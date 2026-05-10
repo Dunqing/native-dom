@@ -82,6 +82,26 @@ impl DocumentStore {
         store
     }
 
+    pub(crate) fn new_empty_document() -> Self {
+        let mut store = Self {
+            nodes: Vec::new(),
+            document_node: NodeId::new(0, 0),
+            document_element: NodeId::new(0, 0),
+            head: NodeId::new(0, 0),
+            body: NodeId::new(0, 0),
+            id_index: HashMap::new(),
+            class_index: HashMap::new(),
+            tag_index: HashMap::new(),
+            stats: StoreStats::default(),
+        };
+        let document = store.insert_node(NodeKind::Document);
+        store.document_node = document;
+        store.document_element = document;
+        store.head = document;
+        store.body = document;
+        store
+    }
+
     pub fn document_node(&self) -> NodeId {
         self.document_node
     }
@@ -144,6 +164,16 @@ impl DocumentStore {
             NodeKind::Text(_) => "#text".to_string(),
             NodeKind::Comment(_) => "#comment".to_string(),
         })
+    }
+
+    pub fn is_element_named(&self, id: NodeId, local_name: impl AsRef<str>) -> bool {
+        let Ok(node) = self.node(id) else {
+            return false;
+        };
+        match &node.kind {
+            NodeKind::Element(element) => element.local_name == local_name.as_ref(),
+            _ => false,
+        }
     }
 
     pub fn children(&self, parent: NodeId) -> Result<Vec<NodeId>, StoreError> {
@@ -267,6 +297,22 @@ impl DocumentStore {
             .unwrap_or_default()
     }
 
+    pub(crate) fn refresh_document_pointers(&mut self) {
+        self.document_element = self
+            .children(self.document_node)
+            .unwrap_or_default()
+            .into_iter()
+            .find(|id| self.is_element_named(*id, "html"))
+            .unwrap_or(self.document_node);
+
+        self.head = self
+            .first_descendant_by_tag(self.document_element, "head")
+            .unwrap_or(self.document_element);
+        self.body = self
+            .first_descendant_by_tag(self.document_element, "body")
+            .unwrap_or(self.document_element);
+    }
+
     fn insert_node(&mut self, kind: NodeKind) -> NodeId {
         let index = self.nodes.len();
         let id = NodeId::new(index, 1);
@@ -276,6 +322,18 @@ impl DocumentStore {
         });
         self.stats.nodes_created += 1;
         id
+    }
+
+    fn first_descendant_by_tag(&self, root: NodeId, tag_name: &str) -> Option<NodeId> {
+        for child in self.children(root).ok()? {
+            if self.is_element_named(child, tag_name) {
+                return Some(child);
+            }
+            if let Some(found) = self.first_descendant_by_tag(child, tag_name) {
+                return Some(found);
+            }
+        }
+        None
     }
 
     fn ensure_parent_node(&self, id: NodeId) -> Result<(), StoreError> {
@@ -429,4 +487,3 @@ mod tests {
         assert_eq!(store.elements_by_class("selected"), Vec::new());
     }
 }
-

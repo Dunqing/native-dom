@@ -9,4 +9,5 @@ repository.workspace = true
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-
+html5ever = "0.39.0"
+markup5ever_rcdom = "0.39.0"
