@@ -24,6 +24,7 @@ import {
   HTMLInputElement,
   HTMLOptionElement,
   HTMLSelectElement,
+  HTMLTemplateElement,
   HTMLTextAreaElement,
   History,
   InputEvent,
@@ -132,6 +133,7 @@ export function register(): Window {
   installGlobal("HTMLInputElement", HTMLInputElement);
   installGlobal("HTMLOptionElement", HTMLOptionElement);
   installGlobal("HTMLSelectElement", HTMLSelectElement);
+  installGlobal("HTMLTemplateElement", HTMLTemplateElement);
   installGlobal("HTMLTextAreaElement", HTMLTextAreaElement);
   installGlobal("MouseEvent", MouseEvent);
   installGlobal("Document", Document);
@@ -216,6 +218,7 @@ export function unregister(): void {
     "HTMLInputElement",
     "HTMLOptionElement",
     "HTMLSelectElement",
+    "HTMLTemplateElement",
     "HTMLTextAreaElement",
     "MouseEvent",
     "Document",

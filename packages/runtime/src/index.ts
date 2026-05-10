@@ -544,10 +544,24 @@ export class Event {
   }
 
   _startDispatch(target: EventTarget, path: EventTarget[]): void {
-    this.target = target;
+    Object.defineProperty(this, "target", {
+      configurable: true,
+      enumerable: true,
+      writable: true,
+      value: target
+    });
     this.#path = path;
     this.#stopped = false;
     this.#immediateStopped = false;
+  }
+
+  _setCurrentTarget(target: EventTarget | null): void {
+    Object.defineProperty(this, "currentTarget", {
+      configurable: true,
+      enumerable: true,
+      writable: true,
+      value: target
+    });
   }
 
   _setPassiveListener(passive: boolean): void {
@@ -555,7 +569,7 @@ export class Event {
   }
 
   _finishDispatch(): void {
-    this.currentTarget = null;
+    this._setCurrentTarget(null);
     this.eventPhase = Event.NONE;
     this.#passiveListener = false;
   }
@@ -777,7 +791,7 @@ export class EventTarget {
 
     if (path.length > 1) {
       for (let index = path.length - 1; index >= 1; index--) {
-        event.currentTarget = path[index];
+        event._setCurrentTarget(path[index]);
         event.eventPhase = Event.CAPTURING_PHASE;
         path[index]._invoke(event, true);
         if (event._propagationStopped) {
@@ -787,19 +801,19 @@ export class EventTarget {
     }
 
     if (!event._propagationStopped || event.currentTarget === this) {
-      event.currentTarget = this;
+      event._setCurrentTarget(this);
       event.eventPhase = Event.CAPTURING_PHASE;
       this._invoke(event, true);
     }
     if (!event._immediatePropagationStopped) {
-      event.currentTarget = this;
+      event._setCurrentTarget(this);
       event.eventPhase = Event.AT_TARGET;
       this._invoke(event, false);
     }
 
     if (event.bubbles && !event._propagationStopped) {
       for (const current of path.slice(1)) {
-        event.currentTarget = current;
+        event._setCurrentTarget(current);
         event.eventPhase = Event.BUBBLING_PHASE;
         current._invoke(event, false);
         if (event._propagationStopped) {
@@ -1290,6 +1304,7 @@ export class Window extends EventTarget {
   readonly HTMLInputElement = HTMLInputElement;
   readonly HTMLOptionElement = HTMLOptionElement;
   readonly HTMLSelectElement = HTMLSelectElement;
+  readonly HTMLTemplateElement = HTMLTemplateElement;
   readonly HTMLTextAreaElement = HTMLTextAreaElement;
   readonly HTMLCollection = NativeNodeList;
   readonly NodeList = NativeNodeList;
@@ -2613,6 +2628,8 @@ function createHTMLElementWrapper(
       return new HTMLOptionElement(document, id, nodeName);
     case "select":
       return new HTMLSelectElement(document, id, nodeName);
+    case "template":
+      return new HTMLTemplateElement(document, id, nodeName);
     case "textarea":
       return new HTMLTextAreaElement(document, id, nodeName);
     default:
@@ -4307,6 +4324,27 @@ export class HTMLHtmlElement extends HTMLElement {}
 
 export class HTMLBodyElement extends HTMLElement {}
 
+export class HTMLTemplateElement extends HTMLElement {
+  readonly #content: DocumentFragment;
+
+  constructor(document: Document, id: NodeId, nodeName: string) {
+    super(document, id, nodeName);
+    this.#content = document.createDocumentFragment();
+  }
+
+  get content(): DocumentFragment {
+    return this.#content;
+  }
+
+  get innerHTML(): string {
+    return this.#content.innerHTML;
+  }
+
+  set innerHTML(html: string) {
+    this.#content.innerHTML = html;
+  }
+}
+
 export class HTMLInputElement extends HTMLElement {
   get accept(): string {
     return this.getAttribute("accept") ?? "";
@@ -4604,6 +4642,17 @@ export class DocumentFragment extends Node {
     }
     const active = activeDocument();
     super(active, active._native.createDocumentFragment(), "#document-fragment");
+  }
+
+  get innerHTML(): string {
+    return this._document._native.serializeChildren(this._id);
+  }
+
+  set innerHTML(html: string) {
+    while (this.firstChild) {
+      this.removeChild(this.firstChild);
+    }
+    this.appendChild(fragmentFromHtml(this._document, html));
   }
 }
 

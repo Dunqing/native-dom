@@ -64,6 +64,7 @@ describe("register", () => {
     expect(globalThis.HTMLFormElement).toBe(window.HTMLFormElement);
     expect(globalThis.HTMLHtmlElement).toBe(window.HTMLHtmlElement);
     expect(globalThis.HTMLBodyElement).toBe(window.HTMLBodyElement);
+    expect(globalThis.HTMLTemplateElement).toBe(window.HTMLTemplateElement);
     expect(globalThis.HTMLCollection).toBe(window.HTMLCollection);
     expect(globalThis.NodeList).toBe(window.NodeList);
     expect(globalThis.MouseEvent).toBe(window.MouseEvent);

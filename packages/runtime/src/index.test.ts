@@ -6,6 +6,7 @@ import {
   HTMLFormElement,
   HTMLElement,
   HTMLInputElement,
+  HTMLTemplateElement,
   PopStateEvent,
   Text,
   Window
@@ -228,6 +229,21 @@ describe("runtime wrappers", () => {
     section.remove();
     expect(section.isConnected).toBe(false);
     expect(window.document.body.contains(section)).toBe(false);
+  });
+
+  it("stores template markup in a document fragment", () => {
+    const window = new Window();
+    const template = window.document.createElement("template") as HTMLTemplateElement;
+
+    template.innerHTML = "<button>Save</button><span>Next</span>";
+
+    expect(template).toBeInstanceOf(HTMLTemplateElement);
+    expect(template.childNodes.length).toBe(0);
+    expect(template.content).toBeInstanceOf(DocumentFragment);
+    expect(template.content.innerHTML).toBe("<button>Save</button><span>Next</span>");
+    expect(template.content.firstChild).toBeInstanceOf(HTMLElement);
+    expect((template.content.firstChild as HTMLElement).outerHTML).toBe("<button>Save</button>");
+    expect(template.content.firstChild?.cloneNode(true).textContent).toBe("Save");
   });
 
   it("supports hasAttribute, classList, and dataset", () => {
@@ -1261,6 +1277,26 @@ describe("runtime wrappers", () => {
       "button-object:2:true",
       "parent-bubble:3:true"
     ]);
+  });
+
+  it("continues bubbling after a listener redefines currentTarget", () => {
+    const window = new Window("<button>Save</button>");
+    const button = window.document.querySelector("button") as HTMLElement;
+    const calls: string[] = [];
+
+    window.document.addEventListener("click", (event) => {
+      calls.push("document");
+      Object.defineProperty(event, "currentTarget", {
+        configurable: true,
+        get() {
+          return window.document;
+        }
+      });
+    });
+    window.addEventListener("click", () => calls.push("window"));
+
+    expect(() => button.click()).not.toThrow();
+    expect(calls).toEqual(["document", "window"]);
   });
 
   it("supports stopImmediatePropagation and mouse event coordinates", () => {
