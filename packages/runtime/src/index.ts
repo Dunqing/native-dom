@@ -2356,8 +2356,20 @@ export class Document extends Node {
     return "interactive";
   }
 
+  get visibilityState(): string {
+    return "visible";
+  }
+
+  get hidden(): boolean {
+    return this.visibilityState !== "visible";
+  }
+
   get styleSheets(): readonly unknown[] {
     return [];
+  }
+
+  hasFocus(): boolean {
+    return true;
   }
 
   get title(): string {

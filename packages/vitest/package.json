@@ -11,7 +11,7 @@
     "typecheck": "tsc -b tsconfig.json --pretty false"
   },
   "dependencies": {
-    "@native-dom/register": "workspace:*"
+    "@native-dom/runtime": "workspace:*"
   },
   "devDependencies": {
     "typescript": "6.0.3",

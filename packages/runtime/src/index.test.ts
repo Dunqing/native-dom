@@ -836,6 +836,9 @@ describe("runtime wrappers", () => {
     expect(window.document.characterSet).toBe("UTF-8");
     expect(window.document.contentType).toBe("text/html");
     expect(window.document.readyState).toBe("interactive");
+    expect(window.document.visibilityState).toBe("visible");
+    expect(window.document.hidden).toBe(false);
+    expect(window.document.hasFocus()).toBe(true);
     expect(window.document.styleSheets).toEqual([]);
     expect(window.NodeFilter.SHOW_ELEMENT).toBe(1);
     expect(new window.ResizeObserver(() => {}).disconnect()).toBeUndefined();
