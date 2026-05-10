@@ -32,6 +32,7 @@ export interface NativeDocument {
   serializeNode(nodeId: number): string;
   serializeChildren(nodeId: number): string;
   textContent(nodeId: number): string;
+  elementsById(id: string): number[];
   querySelector(rootId: number, selector: string): number | null;
   querySelectorAll(rootId: number, selector: string): number[];
 }

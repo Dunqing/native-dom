@@ -307,6 +307,15 @@ impl NativeDocument {
     }
 
     #[napi]
+    pub fn elements_by_id(&self, id: String) -> Vec<i64> {
+        self.store
+            .elements_by_id(id)
+            .into_iter()
+            .map(encode_node_id)
+            .collect()
+    }
+
+    #[napi]
     pub fn query_selector(&self, root_id: i64, selector: String) -> NapiResult<Option<i64>> {
         query_selector(&self.store, decode_node_id(root_id)?, &selector)
             .map(|node| node.map(encode_node_id))

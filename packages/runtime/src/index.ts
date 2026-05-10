@@ -2344,7 +2344,13 @@ export class Document extends Node {
   }
 
   getElementById(id: string): Element | null {
-    return this.querySelector(`#${id}`);
+    for (const nativeId of this._native.elementsById(String(id))) {
+      const element = this._wrap(nativeId) as Element;
+      if (element.isConnected) {
+        return element;
+      }
+    }
+    return null;
   }
 
   createElement(localName: string): HTMLElement {

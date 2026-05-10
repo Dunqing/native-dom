@@ -131,6 +131,17 @@ describe("runtime wrappers", () => {
     );
   });
 
+  it("looks up ids without interpreting them as selectors", () => {
+    const window = new Window(
+      '<label for="v-0:1">Option</label><button id="v-0:1" role="checkbox"></button>'
+    );
+    const button = window.document.getElementById("v-0:1") as HTMLElement;
+    const label = window.document.querySelector("label") as HTMLElement;
+
+    expect(button.nodeName).toBe("BUTTON");
+    expect([...(button.labels ?? [])]).toEqual([label]);
+  });
+
   it("creates elements, attributes, and text nodes through native mutations", () => {
     const window = new Window();
     const card = window.document.createElement("article");

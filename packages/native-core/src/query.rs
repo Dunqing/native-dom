@@ -461,14 +461,13 @@ fn parse_simple_selector(selector: &str) -> Result<SimpleSelector, SelectorError
         return Err(SelectorError::Unsupported(selector.to_string()));
     }
     if let Some(id) = selector.strip_prefix('#') {
-        return non_empty(id, selector).map(|id| SimpleSelector::Id(id.to_string()));
+        return parse_identifier(id, selector).map(SimpleSelector::Id);
     }
     if selector == "*" {
         return Ok(SimpleSelector::Universal);
     }
     if let Some(class_name) = selector.strip_prefix('.') {
-        return non_empty(class_name, selector)
-            .map(|class_name| SimpleSelector::Class(class_name.to_string()));
+        return parse_identifier(class_name, selector).map(SimpleSelector::Class);
     }
     if let Some(attr) = selector
         .strip_prefix('[')
@@ -506,20 +505,24 @@ fn parse_simple_selector(selector: &str) -> Result<SimpleSelector, SelectorError
     }
     if let Some((tag, class_name)) = selector.split_once('.') {
         non_empty(tag, selector)?;
-        non_empty(class_name, selector)?;
+        let class_name = parse_identifier(class_name, selector)?;
         return Ok(SimpleSelector::TagClass {
             tag: tag.to_ascii_lowercase(),
-            class_name: class_name.to_string(),
+            class_name,
         });
     }
 
-    non_empty(selector, selector).map(|tag| SimpleSelector::Tag(tag.to_ascii_lowercase()))
+    parse_identifier(selector, selector).map(|tag| SimpleSelector::Tag(tag.to_ascii_lowercase()))
 }
 
 fn contains_unbracketed(selector: &str, predicate: impl Fn(char) -> bool) -> bool {
     let mut bracket_depth = 0;
-    for character in selector.chars() {
+    let mut characters = selector.chars();
+    while let Some(character) = characters.next() {
         match character {
+            '\\' if bracket_depth == 0 => {
+                characters.next();
+            }
             '[' => bracket_depth += 1,
             ']' => bracket_depth -= 1,
             _ if bracket_depth == 0 && predicate(character) => return true,
@@ -550,7 +553,7 @@ fn parse_compound_selector(selector: &str) -> Result<SimpleSelector, SelectorErr
                 index += character.len_utf8();
                 let (name, next_index) = read_name(selector, index)
                     .ok_or_else(|| SelectorError::Unsupported(selector.to_string()))?;
-                if id.replace(name.to_string()).is_some() {
+                if id.replace(name).is_some() {
                     return Err(SelectorError::Unsupported(selector.to_string()));
                 }
                 index = next_index;
@@ -559,7 +562,7 @@ fn parse_compound_selector(selector: &str) -> Result<SimpleSelector, SelectorErr
                 index += character.len_utf8();
                 let (name, next_index) = read_name(selector, index)
                     .ok_or_else(|| SelectorError::Unsupported(selector.to_string()))?;
-                classes.push(name.to_string());
+                classes.push(name);
                 index = next_index;
             }
             '[' => {
@@ -589,16 +592,48 @@ fn parse_compound_selector(selector: &str) -> Result<SimpleSelector, SelectorErr
     }))
 }
 
-fn read_name(selector: &str, index: usize) -> Option<(&str, usize)> {
+fn read_name(selector: &str, index: usize) -> Option<(String, usize)> {
     let mut end = index;
+    let mut name = String::new();
     while end < selector.len() {
         let character = selector[end..].chars().next().unwrap();
+        if character == '\\' {
+            end += character.len_utf8();
+            if end >= selector.len() {
+                return None;
+            }
+            let escaped = selector[end..].chars().next().unwrap();
+            name.push(escaped);
+            end += escaped.len_utf8();
+            continue;
+        }
         if matches!(character, '#' | '.' | '[' | ']') {
             break;
         }
+        name.push(character);
         end += character.len_utf8();
     }
-    (end > index).then(|| (&selector[index..end], end))
+    (!name.is_empty()).then_some((name, end))
+}
+
+fn parse_identifier(value: &str, full_selector: &str) -> Result<String, SelectorError> {
+    non_empty(value, full_selector)?;
+    Ok(unescape_identifier(value))
+}
+
+fn unescape_identifier(value: &str) -> String {
+    let mut result = String::new();
+    let mut characters = value.chars();
+    while let Some(character) = characters.next() {
+        if character == '\\' {
+            if let Some(escaped) = characters.next() {
+                result.push(escaped);
+            }
+        } else {
+            result.push(character);
+        }
+    }
+    result
 }
 
 fn parse_attribute_selector(
@@ -645,7 +680,7 @@ fn attr_with_value(
     non_empty(name, full_selector)?;
     let value = value.trim_matches(['"', '\'']);
     non_empty(value, full_selector)?;
-    Ok(build(name.to_ascii_lowercase(), value.to_string()))
+    Ok(build(name.to_ascii_lowercase(), unescape_identifier(value)))
 }
 
 fn attribute_to_simple_selector(
@@ -742,6 +777,32 @@ mod tests {
         );
         let main = query_selector(&store, body, "main").unwrap().unwrap();
         assert_eq!(query_selector(&store, main, "*").unwrap(), Some(button));
+    }
+
+    #[test]
+    fn matches_escaped_identifier_selectors() {
+        let store = parse_html_document(
+            "<main><button id='v-0:1' class='size:4'>Save</button><label for='v-0:1'>Save</label></main>",
+        )
+        .unwrap();
+        let body = store.body();
+        let button = query_selector(&store, body, "#v-0\\:1").unwrap().unwrap();
+
+        assert_eq!(store.node_name(button).unwrap(), "BUTTON");
+        assert_eq!(
+            query_selector(&store, body, ".size\\:4").unwrap(),
+            Some(button)
+        );
+        assert_eq!(
+            query_selector(&store, body, "button#v-0\\:1").unwrap(),
+            Some(button)
+        );
+        assert_eq!(
+            query_selector(&store, body, "label[for=\"v-0\\:1\"]")
+                .unwrap()
+                .map(|id| store.node_name(id).unwrap()),
+            Some("LABEL".to_string())
+        );
     }
 
     #[test]
