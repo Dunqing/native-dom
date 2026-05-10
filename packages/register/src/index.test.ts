@@ -14,6 +14,11 @@ describe("register", () => {
     expect(globalThis.Event).toBe(window.Event);
     expect(globalThis.MutationObserver).toBe(window.MutationObserver);
     expect(globalThis.CustomEvent).toBe(window.CustomEvent);
+    expect(globalThis.UIEvent).toBe(window.UIEvent);
+    expect(globalThis.KeyboardEvent).toBe(window.KeyboardEvent);
+    expect(globalThis.InputEvent).toBe(window.InputEvent);
+    expect(globalThis.FocusEvent).toBe(window.FocusEvent);
+    expect(globalThis.SubmitEvent).toBe(window.SubmitEvent);
     expect(globalThis.DOMException).toBe(window.DOMException);
     expect(globalThis.CSSStyleDeclaration).toBe(window.CSSStyleDeclaration);
     expect(globalThis.getComputedStyle(globalThis.document.body).display).toBe("block");

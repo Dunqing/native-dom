@@ -856,4 +856,60 @@ describe("runtime wrappers", () => {
     expect(event.clientY).toBe(34);
     expect(calls).toEqual(["2:12"]);
   });
+
+  it("supports common event constructors", () => {
+    const window = new Window();
+    const input = window.document.createElement("input");
+    const button = window.document.createElement("button");
+    const keyboard = new window.KeyboardEvent("keydown", {
+      bubbles: true,
+      cancelable: true,
+      key: "A",
+      code: "KeyA",
+      location: 1,
+      repeat: true,
+      isComposing: true,
+      ctrlKey: true,
+      shiftKey: true
+    });
+    const inputEvent = new window.InputEvent("input", {
+      bubbles: true,
+      data: "x",
+      inputType: "insertText",
+      isComposing: true
+    });
+    const focus = new window.FocusEvent("focusin", { bubbles: true, relatedTarget: button });
+    const submit = new window.SubmitEvent("submit", {
+      bubbles: true,
+      cancelable: true,
+      submitter: button
+    });
+    const ui = new window.UIEvent("scroll", { bubbles: true, detail: 7, view: window });
+    const calls: string[] = [];
+
+    input.addEventListener("keydown", (event) => {
+      calls.push(`${event.type}:${event instanceof window.KeyboardEvent}`);
+    });
+    input.dispatchEvent(keyboard);
+
+    expect(ui.detail).toBe(7);
+    expect(ui.view).toBe(window);
+    expect(keyboard.key).toBe("A");
+    expect(keyboard.code).toBe("KeyA");
+    expect(keyboard.location).toBe(1);
+    expect(keyboard.repeat).toBe(true);
+    expect(keyboard.isComposing).toBe(true);
+    expect(keyboard.keyCode).toBe(0);
+    expect(keyboard.which).toBe(0);
+    expect(keyboard.getModifierState("Control")).toBe(true);
+    expect(keyboard.getModifierState("Shift")).toBe(true);
+    expect(keyboard.getModifierState("Alt")).toBe(false);
+    expect(inputEvent.data).toBe("x");
+    expect(inputEvent.inputType).toBe("insertText");
+    expect(inputEvent.dataTransfer).toBeNull();
+    expect(inputEvent.isComposing).toBe(true);
+    expect(focus.relatedTarget).toBe(button);
+    expect(submit.submitter).toBe(button);
+    expect(calls).toEqual(["keydown:true"]);
+  });
 });

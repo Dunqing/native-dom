@@ -9,9 +9,14 @@ import { Window as NativeWindow } from "@native-dom/runtime";
 type WindowLike = {
   CustomEvent: any;
   document: any;
+  FocusEvent: any;
   getComputedStyle: any;
+  InputEvent: any;
+  KeyboardEvent: any;
   MouseEvent: any;
   MutationObserver: any;
+  SubmitEvent: any;
+  UIEvent: any;
 };
 
 function createNativeWindow(html = ""): WindowLike {
@@ -580,6 +585,77 @@ describe("happy-dom selected compatibility subset", () => {
         clientX: event.clientX,
         clientY: event.clientY,
         calls
+      };
+    });
+  });
+
+  it("matches common event constructors", () => {
+    compareWithHappyDom((window) => {
+      const button = window.document.createElement("button");
+      const keyboard = new window.KeyboardEvent("keydown", {
+        bubbles: true,
+        cancelable: true,
+        key: "A",
+        code: "KeyA",
+        location: 1,
+        repeat: true,
+        isComposing: true,
+        ctrlKey: true,
+        shiftKey: true
+      });
+      const input = new window.InputEvent("input", {
+        bubbles: true,
+        data: "x",
+        inputType: "insertText",
+        isComposing: true
+      });
+      const focus = new window.FocusEvent("focusin", {
+        bubbles: true,
+        relatedTarget: button
+      });
+      const submit = new window.SubmitEvent("submit", {
+        bubbles: true,
+        cancelable: true,
+        submitter: button
+      });
+      const ui = new window.UIEvent("scroll", { bubbles: true, detail: 7, view: window });
+
+      return {
+        ui: {
+          bubbles: ui.bubbles,
+          detail: ui.detail,
+          view: ui.view === window
+        },
+        keyboard: {
+          bubbles: keyboard.bubbles,
+          cancelable: keyboard.cancelable,
+          key: keyboard.key,
+          code: keyboard.code,
+          location: keyboard.location,
+          repeat: keyboard.repeat,
+          isComposing: keyboard.isComposing,
+          ctrl: keyboard.getModifierState("Control"),
+          shift: keyboard.getModifierState("Shift"),
+          alt: keyboard.getModifierState("Alt"),
+          keyCode: keyboard.keyCode,
+          which: keyboard.which
+        },
+        input: {
+          bubbles: input.bubbles,
+          data: input.data,
+          inputType: input.inputType,
+          dataTransfer: input.dataTransfer,
+          isComposing: input.isComposing
+        },
+        focus: {
+          bubbles: focus.bubbles,
+          relatedTarget: focus.relatedTarget === button
+        },
+        submit: {
+          bubbles: submit.bubbles,
+          cancelable: submit.cancelable,
+          submitter: submit.submitter === button
+        }
       };
     });
   });

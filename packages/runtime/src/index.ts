@@ -146,7 +146,18 @@ export class CustomEvent<T = unknown> extends Event {
   }
 }
 
-export class MouseEvent extends Event {
+export class UIEvent extends Event {
+  readonly detail: number;
+  readonly view: Window | null;
+
+  constructor(type: string, init: UIEventInit = {}) {
+    super(type, init);
+    this.detail = init.detail ?? 0;
+    this.view = init.view ?? null;
+  }
+}
+
+export class MouseEvent extends UIEvent {
   readonly altKey: boolean;
   readonly button: number;
   readonly buttons: number;
@@ -170,6 +181,83 @@ export class MouseEvent extends Event {
     this.screenX = init.screenX ?? 0;
     this.screenY = init.screenY ?? 0;
     this.shiftKey = init.shiftKey ?? false;
+  }
+}
+
+export class KeyboardEvent extends UIEvent {
+  readonly altKey: boolean;
+  readonly code: string;
+  readonly ctrlKey: boolean;
+  readonly isComposing: boolean;
+  readonly key: string;
+  readonly keyCode: number;
+  readonly location: number;
+  readonly metaKey: boolean;
+  readonly repeat: boolean;
+  readonly shiftKey: boolean;
+  readonly which: number;
+
+  constructor(type: string, init: KeyboardEventInit = {}) {
+    super(type, init);
+    this.altKey = init.altKey ?? false;
+    this.code = init.code ?? "";
+    this.ctrlKey = init.ctrlKey ?? false;
+    this.isComposing = init.isComposing ?? false;
+    this.key = init.key ?? "";
+    this.keyCode = init.keyCode ?? 0;
+    this.location = init.location ?? 0;
+    this.metaKey = init.metaKey ?? false;
+    this.repeat = init.repeat ?? false;
+    this.shiftKey = init.shiftKey ?? false;
+    this.which = init.which ?? this.keyCode;
+  }
+
+  getModifierState(keyArg: string): boolean {
+    switch (keyArg) {
+      case "Alt":
+        return this.altKey;
+      case "Control":
+        return this.ctrlKey;
+      case "Meta":
+        return this.metaKey;
+      case "Shift":
+        return this.shiftKey;
+      default:
+        return false;
+    }
+  }
+}
+
+export class InputEvent extends UIEvent {
+  readonly data: string | null;
+  readonly dataTransfer: unknown | null;
+  readonly inputType: string;
+  readonly isComposing: boolean;
+
+  constructor(type: string, init: InputEventInit = {}) {
+    super(type, init);
+    this.data = init.data ?? null;
+    this.dataTransfer = init.dataTransfer ?? null;
+    this.inputType = init.inputType ?? "";
+    this.isComposing = init.isComposing ?? false;
+  }
+}
+
+export class FocusEvent extends UIEvent {
+  readonly relatedTarget: EventTarget | null;
+
+  constructor(type: string, init: FocusEventInit = {}) {
+    super(type, init);
+    this.relatedTarget = init.relatedTarget ?? null;
+  }
+}
+
+export class SubmitEvent extends Event {
+  readonly submitter: HTMLElement | null;
+
+  constructor(type: string, init: SubmitEventInit = {}) {
+    super(type, init);
+    this.submitter = init.submitter ?? null;
   }
 }
 
@@ -509,7 +597,12 @@ export class Window extends EventTarget {
   readonly Document = Document;
   readonly Event = Event;
   readonly CustomEvent = CustomEvent;
+  readonly UIEvent = UIEvent;
   readonly MouseEvent = MouseEvent;
+  readonly KeyboardEvent = KeyboardEvent;
+  readonly InputEvent = InputEvent;
+  readonly FocusEvent = FocusEvent;
+  readonly SubmitEvent = SubmitEvent;
   readonly MutationObserver = MutationObserver;
   readonly DOMException = DOMException;
   readonly Range = Range;
@@ -2311,7 +2404,7 @@ export class HTMLElement extends Element {
     if (this.localName !== "form") {
       return;
     }
-    this.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    this.dispatchEvent(new SubmitEvent("submit", { bubbles: true, cancelable: true }));
   }
 
   reset(): void {
@@ -2336,8 +2429,8 @@ export class HTMLElement extends Element {
       previous.#blurWithoutFocusCheck();
     }
     this._document._setActiveElement(this);
-    this.dispatchEvent(new Event("focus"));
-    this.dispatchEvent(new Event("focusin", { bubbles: true }));
+    this.dispatchEvent(new FocusEvent("focus"));
+    this.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
   }
 
   blur(): void {
@@ -2349,8 +2442,8 @@ export class HTMLElement extends Element {
 
   #blurWithoutFocusCheck(): void {
     this._document._setActiveElement(null);
-    this.dispatchEvent(new Event("blur"));
-    this.dispatchEvent(new Event("focusout", { bubbles: true }));
+    this.dispatchEvent(new FocusEvent("blur"));
+    this.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
   }
 
   #toggleBooleanAttribute(name: string, value: boolean): void {
@@ -2409,17 +2502,50 @@ export interface EventInit {
   composed?: boolean;
 }
 
-export interface MouseEventInit extends EventInit {
+export interface UIEventInit extends EventInit {
+  detail?: number;
+  view?: Window | null;
+}
+
+export interface EventModifierInit extends UIEventInit {
   altKey?: boolean;
+  ctrlKey?: boolean;
+  metaKey?: boolean;
+  shiftKey?: boolean;
+}
+
+export interface MouseEventInit extends EventModifierInit {
   button?: number;
   buttons?: number;
   clientX?: number;
   clientY?: number;
-  ctrlKey?: boolean;
-  metaKey?: boolean;
   screenX?: number;
   screenY?: number;
-  shiftKey?: boolean;
+}
+
+export interface KeyboardEventInit extends EventModifierInit {
+  code?: string;
+  isComposing?: boolean;
+  key?: string;
+  keyCode?: number;
+  location?: number;
+  repeat?: boolean;
+  which?: number;
+}
+
+export interface InputEventInit extends UIEventInit {
+  data?: string | null;
+  dataTransfer?: unknown | null;
+  inputType?: string;
+  isComposing?: boolean;
+}
+
+export interface FocusEventInit extends UIEventInit {
+  relatedTarget?: EventTarget | null;
+}
+
+export interface SubmitEventInit extends EventInit {
+  submitter?: HTMLElement | null;
 }
 
 export class Text extends Node {

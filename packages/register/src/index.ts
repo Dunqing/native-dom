@@ -8,14 +8,19 @@ import {
   Element,
   Event,
   EventTarget,
+  FocusEvent,
   HTMLElement,
+  InputEvent,
+  KeyboardEvent,
   Location,
   MutationObserver,
   MouseEvent,
   Navigator,
   Node,
   Range,
+  SubmitEvent,
   Text,
+  UIEvent,
   Window
 } from "@native-dom/runtime";
 
@@ -28,6 +33,11 @@ export function register(): Window {
   installGlobal("Event", Event);
   installGlobal("EventTarget", EventTarget);
   installGlobal("CustomEvent", CustomEvent);
+  installGlobal("UIEvent", UIEvent);
+  installGlobal("KeyboardEvent", KeyboardEvent);
+  installGlobal("InputEvent", InputEvent);
+  installGlobal("FocusEvent", FocusEvent);
+  installGlobal("SubmitEvent", SubmitEvent);
   installGlobal("DOMException", DOMException);
   installGlobal("MutationObserver", MutationObserver);
   installGlobal("CSSStyleDeclaration", CSSStyleDeclaration);
@@ -63,6 +73,11 @@ export function unregister(): void {
     "Event",
     "EventTarget",
     "CustomEvent",
+    "UIEvent",
+    "KeyboardEvent",
+    "InputEvent",
+    "FocusEvent",
+    "SubmitEvent",
     "DOMException",
     "MutationObserver",
     "CSSStyleDeclaration",
