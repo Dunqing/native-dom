@@ -1,5 +1,5 @@
 use crate::node::{ElementData, NodeData, NodeId, NodeKind};
-use std::collections::{BTreeSet, HashMap};
+use std::collections::HashMap;
 use std::fmt;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -40,9 +40,9 @@ pub struct DocumentStore {
     document_element: NodeId,
     head: NodeId,
     body: NodeId,
-    id_index: HashMap<String, BTreeSet<NodeId>>,
-    class_index: HashMap<String, BTreeSet<NodeId>>,
-    tag_index: HashMap<String, BTreeSet<NodeId>>,
+    id_index: HashMap<String, Vec<NodeId>>,
+    class_index: HashMap<String, Vec<NodeId>>,
+    tag_index: HashMap<String, Vec<NodeId>>,
     stats: StoreStats,
 }
 
@@ -493,23 +493,20 @@ impl DocumentStore {
     }
 
     pub fn elements_by_id(&self, id: impl AsRef<str>) -> Vec<NodeId> {
-        self.id_index
-            .get(id.as_ref())
-            .map(|nodes| nodes.iter().copied().collect())
-            .unwrap_or_default()
+        self.id_index.get(id.as_ref()).cloned().unwrap_or_default()
     }
 
     pub fn elements_by_class(&self, class_name: impl AsRef<str>) -> Vec<NodeId> {
         self.class_index
             .get(class_name.as_ref())
-            .map(|nodes| nodes.iter().copied().collect())
+            .cloned()
             .unwrap_or_default()
     }
 
     pub fn elements_by_tag_name(&self, tag_name: impl AsRef<str>) -> Vec<NodeId> {
         self.tag_index
             .get(&tag_name.as_ref().to_ascii_lowercase())
-            .map(|nodes| nodes.iter().copied().collect())
+            .cloned()
             .unwrap_or_default()
     }
 
@@ -662,17 +659,12 @@ impl DocumentStore {
         let id_attr = element.attributes.get("id").cloned();
         let class_attr = element.attributes.get("class").cloned();
 
-        self.tag_index.entry(local_name).or_default().insert(id);
+        push_index_entry(&mut self.tag_index, local_name, id);
         if let Some(id_attr) = id_attr {
-            self.id_index.entry(id_attr).or_default().insert(id);
+            push_index_entry(&mut self.id_index, id_attr, id);
         }
         if let Some(class_attr) = class_attr {
-            for class_name in class_attr.split_ascii_whitespace() {
-                self.class_index
-                    .entry(class_name.to_string())
-                    .or_default()
-                    .insert(id);
-            }
+            push_class_index_entries(&mut self.class_index, &class_attr, id);
         }
     }
 
@@ -681,18 +673,10 @@ impl DocumentStore {
             return;
         }
         if let Some(old_value) = old_value {
-            if let Some(nodes) = self.id_index.get_mut(old_value) {
-                nodes.remove(&id);
-                if nodes.is_empty() {
-                    self.id_index.remove(old_value);
-                }
-            }
+            remove_index_entry(&mut self.id_index, old_value, id);
         }
         if let Some(new_value) = new_value {
-            self.id_index
-                .entry(new_value.to_string())
-                .or_default()
-                .insert(id);
+            push_index_entry(&mut self.id_index, new_value, id);
         }
     }
 
@@ -701,27 +685,61 @@ impl DocumentStore {
             return;
         }
         if let Some(old_value) = old_value {
-            for class_name in old_value.split_ascii_whitespace() {
-                if let Some(nodes) = self.class_index.get_mut(class_name) {
-                    nodes.remove(&id);
-                    if nodes.is_empty() {
-                        self.class_index.remove(class_name);
-                    }
-                }
-            }
+            remove_class_index_entries(&mut self.class_index, old_value, id);
         }
         if let Some(new_value) = new_value {
-            for class_name in new_value.split_ascii_whitespace() {
-                self.class_index
-                    .entry(class_name.to_string())
-                    .or_default()
-                    .insert(id);
-            }
+            push_class_index_entries(&mut self.class_index, new_value, id);
         }
     }
 
     fn bump_mutation(&mut self) {
         self.stats.mutation_version += 1;
+    }
+}
+
+fn push_index_entry(index: &mut HashMap<String, Vec<NodeId>>, key: impl Into<String>, id: NodeId) {
+    index.entry(key.into()).or_default().push(id);
+}
+
+fn push_class_index_entries(
+    index: &mut HashMap<String, Vec<NodeId>>,
+    class_attr: &str,
+    id: NodeId,
+) {
+    let mut seen_classes = Vec::new();
+    for class_name in class_attr.split_ascii_whitespace() {
+        if seen_classes.contains(&class_name) {
+            continue;
+        }
+        seen_classes.push(class_name);
+        push_index_entry(index, class_name, id);
+    }
+}
+
+fn remove_class_index_entries(
+    index: &mut HashMap<String, Vec<NodeId>>,
+    class_attr: &str,
+    id: NodeId,
+) {
+    let mut seen_classes = Vec::new();
+    for class_name in class_attr.split_ascii_whitespace() {
+        if seen_classes.contains(&class_name) {
+            continue;
+        }
+        seen_classes.push(class_name);
+        remove_index_entry(index, class_name, id);
+    }
+}
+
+fn remove_index_entry(index: &mut HashMap<String, Vec<NodeId>>, key: &str, id: NodeId) {
+    let should_remove = if let Some(nodes) = index.get_mut(key) {
+        nodes.retain(|node_id| *node_id != id);
+        nodes.is_empty()
+    } else {
+        false
+    };
+    if should_remove {
+        index.remove(key);
     }
 }
 
@@ -768,7 +786,7 @@ mod tests {
 
         store.set_attribute(element, "id", "hero").unwrap();
         store
-            .set_attribute(element, "class", "card selected")
+            .set_attribute(element, "class", "card selected card")
             .unwrap();
 
         assert_eq!(store.elements_by_id("hero"), vec![element]);
