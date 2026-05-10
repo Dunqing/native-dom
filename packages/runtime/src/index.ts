@@ -2195,11 +2195,13 @@ export class Element extends Node {
   setAttribute(name: string, value: string): void {
     if (!hasMutationObservers()) {
       this._document._native.setAttribute(this._id, name, String(value));
+      this._document._bumpMutationVersion();
       return;
     }
 
     const oldValue = this.getAttribute(name);
     this._document._native.setAttribute(this._id, name, String(value));
+    this._document._bumpMutationVersion();
     notifyMutation({
       type: "attributes",
       target: this,
@@ -2261,6 +2263,7 @@ export class Element extends Node {
   removeAttribute(name: string): void {
     if (!hasMutationObservers()) {
       this._document._native.removeAttribute(this._id, name);
+      this._document._bumpMutationVersion();
       return;
     }
 
@@ -2269,6 +2272,7 @@ export class Element extends Node {
       return;
     }
     this._document._native.removeAttribute(this._id, name);
+    this._document._bumpMutationVersion();
     notifyMutation({
       type: "attributes",
       target: this,

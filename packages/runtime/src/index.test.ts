@@ -152,6 +152,11 @@ describe("runtime wrappers", () => {
 
     expect(window.document.querySelectorAll(".item").length).toBe(2);
     expect(main.querySelectorAll(".item").length).toBe(2);
+
+    next.className = "other";
+
+    expect(window.document.querySelectorAll(".item").length).toBe(1);
+    expect(main.querySelectorAll(".other").length).toBe(1);
   });
 
   it("supports comments, document fragments, and containment helpers", () => {
