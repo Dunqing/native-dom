@@ -297,6 +297,11 @@ describe("runtime wrappers", () => {
     expect(inserted.previousSibling).toBe(first);
     expect([...list.childNodes]).toEqual([first, inserted, second, text]);
     expect([...list.children]).toEqual([first, inserted, second]);
+    expect(list.childElementCount).toBe(3);
+    expect(list.firstElementChild).toBe(first);
+    expect(list.lastElementChild).toBe(second);
+    expect(first.nextElementSibling).toBe(inserted);
+    expect(second.previousElementSibling).toBe(inserted);
 
     expect(list.replaceChild(replacement, inserted)).toBe(inserted);
     expect(inserted.parentNode).toBeNull();
@@ -306,6 +311,28 @@ describe("runtime wrappers", () => {
     expect(first.parentNode).toBeNull();
     expect(list.firstChild).toBe(replacement);
     expect(replacement.previousSibling).toBeNull();
+  });
+
+  it("supports element collection search helpers", () => {
+    const window = new Window(
+      "<main><section class='item selected' name='panel'></section><section class='item'></section><aside class='item selected' name='panel'></aside></main>"
+    );
+    const main = window.document.querySelector("main") as HTMLElement;
+
+    expect([...window.document.getElementsByClassName("item selected")].map((node) => node.nodeName)).toEqual([
+      "SECTION",
+      "ASIDE"
+    ]);
+    expect([...main.getElementsByClassName("item")].map((node) => node.nodeName)).toEqual([
+      "SECTION",
+      "SECTION",
+      "ASIDE"
+    ]);
+    expect([...window.document.getElementsByName("panel")].map((node) => node.nodeName)).toEqual([
+      "SECTION",
+      "ASIDE"
+    ]);
+    expect(main.firstElementChild?.closest("main")).toBe(main);
   });
 
   it("supports parent and child node convenience mutations", () => {

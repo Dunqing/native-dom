@@ -861,6 +861,19 @@ export class Document extends Node {
     return this.querySelectorAll(tagName);
   }
 
+  getElementsByClassName(classNames: string): NativeNodeList<Element> {
+    return elementsByClassName(this, classNames);
+  }
+
+  getElementsByName(name: string): NativeNodeList<Element> {
+    return new NativeNodeList(
+      this,
+      [...this.querySelectorAll("[name]")]
+        .filter((element) => element.getAttribute("name") === name)
+        .map((element) => element._nativeId)
+    );
+  }
+
   _setActiveElement(element: Element | null): void {
     this.#activeElement = element;
   }
@@ -1172,6 +1185,40 @@ export class Element extends Node {
     return new NativeNodeList(this._document, this._document._native.elementChildren(this._id));
   }
 
+  get childElementCount(): number {
+    return this.children.length;
+  }
+
+  get firstElementChild(): Element | null {
+    return this.children.item(0);
+  }
+
+  get lastElementChild(): Element | null {
+    return this.children.item(this.children.length - 1);
+  }
+
+  get previousElementSibling(): Element | null {
+    let current = this.previousSibling;
+    while (current) {
+      if (current instanceof Element) {
+        return current;
+      }
+      current = current.previousSibling;
+    }
+    return null;
+  }
+
+  get nextElementSibling(): Element | null {
+    let current = this.nextSibling;
+    while (current) {
+      if (current instanceof Element) {
+        return current;
+      }
+      current = current.nextSibling;
+    }
+    return null;
+  }
+
   get tagName(): string {
     return this.nodeName;
   }
@@ -1336,6 +1383,24 @@ export class Element extends Node {
   getElementsByTagName(tagName: string): NativeNodeList<Element> {
     return this.querySelectorAll(tagName);
   }
+
+  getElementsByClassName(classNames: string): NativeNodeList<Element> {
+    return elementsByClassName(this, classNames);
+  }
+}
+
+function elementsByClassName(root: Document | Element, classNames: string): NativeNodeList<Element> {
+  const tokens = classNames.trim().split(/[\t\n\f\r ]+/).filter(Boolean);
+  if (tokens.length === 0) {
+    return new NativeNodeList(root.ownerDocument, []);
+  }
+  const document = root instanceof Document ? root : root.ownerDocument;
+  return new NativeNodeList(
+    document,
+    [...root.querySelectorAll("*")]
+      .filter((element) => tokens.every((token) => element.classList.contains(token)))
+      .map((element) => element._nativeId)
+  );
 }
 
 export class HTMLElement extends Element {

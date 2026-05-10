@@ -100,6 +100,28 @@ describe("happy-dom selected compatibility subset", () => {
     });
   });
 
+  it("matches element traversal and collection helpers", () => {
+    compareWithHappyDom((window) => {
+      window.document.body.innerHTML =
+        '<main><section class="item selected" name="panel"></section><section class="item"></section><aside class="item selected" name="panel"></aside></main>';
+      const main = window.document.querySelector("main");
+
+      return {
+        documentClass: [...window.document.getElementsByClassName("item selected")].map(
+          (node: any) => node.nodeName
+        ),
+        scopedClass: [...main.getElementsByClassName("item")].map((node: any) => node.nodeName),
+        named: [...window.document.getElementsByName("panel")].map((node: any) => node.nodeName),
+        childElementCount: main.childElementCount,
+        firstElementChild: main.firstElementChild?.nodeName,
+        lastElementChild: main.lastElementChild?.nodeName,
+        nextElementSibling: main.firstElementChild?.nextElementSibling?.nodeName,
+        previousElementSibling: main.lastElementChild?.previousElementSibling?.nodeName,
+        closest: main.firstElementChild?.closest("main") === main
+      };
+    });
+  });
+
   it("matches cloneNode, replaceChildren, fragments, comments, and node constants", () => {
     compareWithHappyDom((window) => {
       const parent = window.document.createElement("div");
