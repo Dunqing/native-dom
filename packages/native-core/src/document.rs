@@ -1,0 +1,432 @@
+use crate::node::{ElementData, NodeData, NodeId, NodeKind};
+use std::collections::{BTreeSet, HashMap};
+use std::fmt;
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum StoreError {
+    InvalidNode(NodeId),
+    InvalidParent(NodeId),
+    HierarchyRequest,
+}
+
+impl fmt::Display for StoreError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::InvalidNode(id) => write!(f, "invalid node id {id:?}"),
+            Self::InvalidParent(id) => write!(f, "invalid parent node id {id:?}"),
+            Self::HierarchyRequest => write!(f, "operation would create an invalid DOM hierarchy"),
+        }
+    }
+}
+
+impl std::error::Error for StoreError {}
+
+#[derive(Clone, Debug)]
+struct NodeSlot {
+    generation: u32,
+    node: Option<NodeData>,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct StoreStats {
+    pub mutation_version: u64,
+    pub nodes_created: u64,
+}
+
+#[derive(Clone, Debug)]
+pub struct DocumentStore {
+    nodes: Vec<NodeSlot>,
+    document_node: NodeId,
+    document_element: NodeId,
+    head: NodeId,
+    body: NodeId,
+    id_index: HashMap<String, BTreeSet<NodeId>>,
+    class_index: HashMap<String, BTreeSet<NodeId>>,
+    tag_index: HashMap<String, BTreeSet<NodeId>>,
+    stats: StoreStats,
+}
+
+impl Default for DocumentStore {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl DocumentStore {
+    pub fn new() -> Self {
+        let mut store = Self {
+            nodes: Vec::new(),
+            document_node: NodeId::new(0, 0),
+            document_element: NodeId::new(0, 0),
+            head: NodeId::new(0, 0),
+            body: NodeId::new(0, 0),
+            id_index: HashMap::new(),
+            class_index: HashMap::new(),
+            tag_index: HashMap::new(),
+            stats: StoreStats::default(),
+        };
+
+        let document = store.insert_node(NodeKind::Document);
+        let html = store.create_element("html");
+        let head = store.create_element("head");
+        let body = store.create_element("body");
+
+        store.append_child(document, html).expect("document accepts html");
+        store.append_child(html, head).expect("html accepts head");
+        store.append_child(html, body).expect("html accepts body");
+
+        store.document_node = document;
+        store.document_element = html;
+        store.head = head;
+        store.body = body;
+        store
+    }
+
+    pub fn document_node(&self) -> NodeId {
+        self.document_node
+    }
+
+    pub fn document_element(&self) -> NodeId {
+        self.document_element
+    }
+
+    pub fn head(&self) -> NodeId {
+        self.head
+    }
+
+    pub fn body(&self) -> NodeId {
+        self.body
+    }
+
+    pub fn stats(&self) -> &StoreStats {
+        &self.stats
+    }
+
+    pub fn create_element(&mut self, local_name: impl Into<String>) -> NodeId {
+        let id = self.insert_node(NodeKind::Element(ElementData::new(local_name)));
+        self.index_node(id);
+        id
+    }
+
+    pub fn create_text(&mut self, value: impl Into<String>) -> NodeId {
+        self.insert_node(NodeKind::Text(value.into()))
+    }
+
+    pub fn create_comment(&mut self, value: impl Into<String>) -> NodeId {
+        self.insert_node(NodeKind::Comment(value.into()))
+    }
+
+    pub fn create_document_fragment(&mut self) -> NodeId {
+        self.insert_node(NodeKind::DocumentFragment)
+    }
+
+    pub fn node(&self, id: NodeId) -> Result<&NodeData, StoreError> {
+        self.nodes
+            .get(id.index())
+            .filter(|slot| slot.generation == id.generation())
+            .and_then(|slot| slot.node.as_ref())
+            .ok_or(StoreError::InvalidNode(id))
+    }
+
+    pub fn node_mut(&mut self, id: NodeId) -> Result<&mut NodeData, StoreError> {
+        self.nodes
+            .get_mut(id.index())
+            .filter(|slot| slot.generation == id.generation())
+            .and_then(|slot| slot.node.as_mut())
+            .ok_or(StoreError::InvalidNode(id))
+    }
+
+    pub fn node_name(&self, id: NodeId) -> Result<String, StoreError> {
+        Ok(match &self.node(id)?.kind {
+            NodeKind::Document => "#document".to_string(),
+            NodeKind::DocumentFragment => "#document-fragment".to_string(),
+            NodeKind::Element(element) => element.tag_name.clone(),
+            NodeKind::Text(_) => "#text".to_string(),
+            NodeKind::Comment(_) => "#comment".to_string(),
+        })
+    }
+
+    pub fn children(&self, parent: NodeId) -> Result<Vec<NodeId>, StoreError> {
+        self.node(parent)?;
+        let mut children = Vec::new();
+        let mut current = self.node(parent)?.first_child;
+        while let Some(child) = current {
+            children.push(child);
+            current = self.node(child)?.next_sibling;
+        }
+        Ok(children)
+    }
+
+    pub fn append_child(&mut self, parent: NodeId, child: NodeId) -> Result<NodeId, StoreError> {
+        self.ensure_parent_node(parent)?;
+        self.node(child)?;
+        self.ensure_not_ancestor(child, parent)?;
+
+        if self.node(child)?.parent.is_some() {
+            self.detach(child)?;
+        }
+
+        let old_last = self.node(parent)?.last_child;
+        {
+            let child_node = self.node_mut(child)?;
+            child_node.parent = Some(parent);
+            child_node.previous_sibling = old_last;
+            child_node.next_sibling = None;
+        }
+
+        if let Some(old_last) = old_last {
+            self.node_mut(old_last)?.next_sibling = Some(child);
+        } else {
+            self.node_mut(parent)?.first_child = Some(child);
+        }
+        self.node_mut(parent)?.last_child = Some(child);
+        self.bump_mutation();
+        Ok(child)
+    }
+
+    pub fn remove_child(&mut self, parent: NodeId, child: NodeId) -> Result<NodeId, StoreError> {
+        if self.node(child)?.parent != Some(parent) {
+            return Err(StoreError::HierarchyRequest);
+        }
+        self.detach(child)?;
+        Ok(child)
+    }
+
+    pub fn set_attribute(
+        &mut self,
+        element_id: NodeId,
+        name: impl Into<String>,
+        value: impl Into<String>,
+    ) -> Result<(), StoreError> {
+        let name = name.into().to_ascii_lowercase();
+        let value = value.into();
+        self.unindex_node(element_id);
+        let node = self.node_mut(element_id)?;
+        match &mut node.kind {
+            NodeKind::Element(element) => {
+                element.attributes.insert(name, value);
+            }
+            _ => return Err(StoreError::InvalidNode(element_id)),
+        }
+        self.index_node(element_id);
+        self.bump_mutation();
+        Ok(())
+    }
+
+    pub fn get_attribute(
+        &self,
+        element_id: NodeId,
+        name: impl AsRef<str>,
+    ) -> Result<Option<String>, StoreError> {
+        let node = self.node(element_id)?;
+        match &node.kind {
+            NodeKind::Element(element) => Ok(element
+                .attributes
+                .get(&name.as_ref().to_ascii_lowercase())
+                .cloned()),
+            _ => Err(StoreError::InvalidNode(element_id)),
+        }
+    }
+
+    pub fn remove_attribute(
+        &mut self,
+        element_id: NodeId,
+        name: impl AsRef<str>,
+    ) -> Result<(), StoreError> {
+        self.unindex_node(element_id);
+        let node = self.node_mut(element_id)?;
+        match &mut node.kind {
+            NodeKind::Element(element) => {
+                element.attributes.remove(&name.as_ref().to_ascii_lowercase());
+            }
+            _ => return Err(StoreError::InvalidNode(element_id)),
+        }
+        self.index_node(element_id);
+        self.bump_mutation();
+        Ok(())
+    }
+
+    pub fn elements_by_id(&self, id: impl AsRef<str>) -> Vec<NodeId> {
+        self.id_index
+            .get(id.as_ref())
+            .map(|nodes| nodes.iter().copied().collect())
+            .unwrap_or_default()
+    }
+
+    pub fn elements_by_class(&self, class_name: impl AsRef<str>) -> Vec<NodeId> {
+        self.class_index
+            .get(class_name.as_ref())
+            .map(|nodes| nodes.iter().copied().collect())
+            .unwrap_or_default()
+    }
+
+    pub fn elements_by_tag_name(&self, tag_name: impl AsRef<str>) -> Vec<NodeId> {
+        self.tag_index
+            .get(&tag_name.as_ref().to_ascii_lowercase())
+            .map(|nodes| nodes.iter().copied().collect())
+            .unwrap_or_default()
+    }
+
+    fn insert_node(&mut self, kind: NodeKind) -> NodeId {
+        let index = self.nodes.len();
+        let id = NodeId::new(index, 1);
+        self.nodes.push(NodeSlot {
+            generation: 1,
+            node: Some(NodeData::new(kind)),
+        });
+        self.stats.nodes_created += 1;
+        id
+    }
+
+    fn ensure_parent_node(&self, id: NodeId) -> Result<(), StoreError> {
+        match self.node(id)?.kind {
+            NodeKind::Document | NodeKind::DocumentFragment | NodeKind::Element(_) => Ok(()),
+            _ => Err(StoreError::InvalidParent(id)),
+        }
+    }
+
+    fn ensure_not_ancestor(
+        &self,
+        possible_ancestor: NodeId,
+        node: NodeId,
+    ) -> Result<(), StoreError> {
+        let mut current = Some(node);
+        while let Some(id) = current {
+            if id == possible_ancestor {
+                return Err(StoreError::HierarchyRequest);
+            }
+            current = self.node(id)?.parent;
+        }
+        Ok(())
+    }
+
+    fn detach(&mut self, child: NodeId) -> Result<(), StoreError> {
+        let node = self.node(child)?.clone();
+        let Some(parent) = node.parent else {
+            return Ok(());
+        };
+
+        if let Some(previous) = node.previous_sibling {
+            self.node_mut(previous)?.next_sibling = node.next_sibling;
+        } else {
+            self.node_mut(parent)?.first_child = node.next_sibling;
+        }
+
+        if let Some(next) = node.next_sibling {
+            self.node_mut(next)?.previous_sibling = node.previous_sibling;
+        } else {
+            self.node_mut(parent)?.last_child = node.previous_sibling;
+        }
+
+        let child_node = self.node_mut(child)?;
+        child_node.parent = None;
+        child_node.previous_sibling = None;
+        child_node.next_sibling = None;
+        self.bump_mutation();
+        Ok(())
+    }
+
+    fn index_node(&mut self, id: NodeId) {
+        let Ok(node) = self.node(id) else {
+            return;
+        };
+        let NodeKind::Element(element) = &node.kind else {
+            return;
+        };
+
+        let local_name = element.local_name.clone();
+        let id_attr = element.attributes.get("id").cloned();
+        let class_attr = element.attributes.get("class").cloned();
+
+        self.tag_index.entry(local_name).or_default().insert(id);
+        if let Some(id_attr) = id_attr {
+            self.id_index.entry(id_attr).or_default().insert(id);
+        }
+        if let Some(class_attr) = class_attr {
+            for class_name in class_attr.split_ascii_whitespace() {
+                self.class_index
+                    .entry(class_name.to_string())
+                    .or_default()
+                    .insert(id);
+            }
+        }
+    }
+
+    fn unindex_node(&mut self, id: NodeId) {
+        for nodes in self.id_index.values_mut() {
+            nodes.remove(&id);
+        }
+        self.id_index.retain(|_, nodes| !nodes.is_empty());
+
+        for nodes in self.class_index.values_mut() {
+            nodes.remove(&id);
+        }
+        self.class_index.retain(|_, nodes| !nodes.is_empty());
+
+        for nodes in self.tag_index.values_mut() {
+            nodes.remove(&id);
+        }
+        self.tag_index.retain(|_, nodes| !nodes.is_empty());
+    }
+
+    fn bump_mutation(&mut self) {
+        self.stats.mutation_version += 1;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::DocumentStore;
+
+    #[test]
+    fn append_child_links_parent_and_siblings() {
+        let mut store = DocumentStore::new();
+        let first = store.create_element("section");
+        let second = store.create_text("hello");
+
+        store.append_child(store.body(), first).unwrap();
+        store.append_child(store.body(), second).unwrap();
+
+        assert_eq!(store.children(store.body()).unwrap(), vec![first, second]);
+        assert_eq!(store.node(first).unwrap().parent, Some(store.body()));
+        assert_eq!(store.node(first).unwrap().next_sibling, Some(second));
+        assert_eq!(store.node(second).unwrap().previous_sibling, Some(first));
+    }
+
+    #[test]
+    fn append_child_moves_existing_child() {
+        let mut store = DocumentStore::new();
+        let first_parent = store.create_element("div");
+        let second_parent = store.create_element("main");
+        let child = store.create_element("span");
+
+        store.append_child(store.body(), first_parent).unwrap();
+        store.append_child(store.body(), second_parent).unwrap();
+        store.append_child(first_parent, child).unwrap();
+        store.append_child(second_parent, child).unwrap();
+
+        assert_eq!(store.children(first_parent).unwrap(), Vec::new());
+        assert_eq!(store.children(second_parent).unwrap(), vec![child]);
+        assert_eq!(store.node(child).unwrap().parent, Some(second_parent));
+    }
+
+    #[test]
+    fn indexes_id_class_and_tag_attributes() {
+        let mut store = DocumentStore::new();
+        let element = store.create_element("article");
+
+        store.set_attribute(element, "id", "hero").unwrap();
+        store
+            .set_attribute(element, "class", "card selected")
+            .unwrap();
+
+        assert_eq!(store.elements_by_id("hero"), vec![element]);
+        assert_eq!(store.elements_by_class("card"), vec![element]);
+        assert_eq!(store.elements_by_class("selected"), vec![element]);
+        assert!(store.elements_by_tag_name("article").contains(&element));
+
+        store.set_attribute(element, "class", "card").unwrap();
+        assert_eq!(store.elements_by_class("selected"), Vec::new());
+    }
+}
+

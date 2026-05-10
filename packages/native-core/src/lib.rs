@@ -1,14 +1,20 @@
-pub fn package_name() -> &'static str {
-    "native-dom-native-core"
-}
+mod document;
+mod node;
+
+pub use document::{DocumentStore, StoreError};
+pub use node::{ElementData, NodeData, NodeId, NodeKind};
 
 #[cfg(test)]
 mod tests {
-    use super::package_name;
+    use super::DocumentStore;
 
     #[test]
-    fn exposes_package_name() {
-        assert_eq!(package_name(), "native-dom-native-core");
+    fn creates_default_document_tree() {
+        let store = DocumentStore::new();
+
+        assert_eq!(store.node_name(store.document_node()).unwrap(), "#document");
+        assert_eq!(store.node_name(store.document_element()).unwrap(), "HTML");
+        assert_eq!(store.node_name(store.head()).unwrap(), "HEAD");
+        assert_eq!(store.node_name(store.body()).unwrap(), "BODY");
     }
 }
-
