@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Comment, DocumentFragment, HTMLElement, Window } from "./index.js";
+import { Comment, DocumentFragment, HTMLElement, PopStateEvent, Window } from "./index.js";
 
 describe("runtime wrappers", () => {
   it("wraps parsed body content from the native core", () => {
@@ -727,6 +727,9 @@ describe("runtime wrappers", () => {
     expect(window.location.href).toBe("about:blank");
     expect(window.location.origin).toBe("null");
     expect(window.location.toString()).toBe("about:blank");
+    expect(window.location.protocol).toBe("about:");
+    expect(window.location.host).toBe("");
+    expect(window.location.pathname).toBe("blank");
     expect(window.navigator.userAgent).toContain("NativeDOM");
     expect(window.document.URL).toBe("about:blank");
     expect(window.document.documentURI).toBe("about:blank");
@@ -744,6 +747,43 @@ describe("runtime wrappers", () => {
     expect(created.defaultView).not.toBe(window);
     expect(created.documentElement.outerHTML).toBe("<html><head></head><body></body></html>");
     expect(created.title).toBe("");
+  });
+
+  it("supports location and history state basics", () => {
+    const window = new Window();
+    const states: unknown[] = [];
+
+    window.addEventListener("popstate", (event) => {
+      states.push((event as PopStateEvent).state);
+    });
+
+    window.location.href = "http://localhost/base";
+    expect(window.location.origin).toBe("http://localhost");
+    expect(window.location.protocol).toBe("http:");
+    expect(window.location.host).toBe("localhost");
+    expect(window.location.pathname).toBe("/base");
+
+    window.history.replaceState({ page: 1 }, "", "/first?tab=a#top");
+    expect(window.history.length).toBe(1);
+    expect(window.history.state).toEqual({ page: 1 });
+    expect(window.location.href).toBe("http://localhost/first?tab=a#top");
+    expect(window.location.search).toBe("?tab=a");
+    expect(window.location.hash).toBe("#top");
+
+    window.history.pushState({ page: 2 }, "", "/second");
+    expect(window.history.length).toBe(2);
+    expect(window.history.state).toEqual({ page: 2 });
+    expect(window.location.pathname).toBe("/second");
+
+    window.history.back();
+    expect(window.history.state).toEqual({ page: 1 });
+    expect(window.location.pathname).toBe("/first");
+    expect(states).toEqual([{ page: 1 }]);
+
+    window.location.assign("/assigned");
+    expect(window.location.href).toBe("http://localhost/assigned");
+    window.location.replace("/replaced#hash");
+    expect(window.location.href).toBe("http://localhost/replaced#hash");
   });
 
   it("supports basic document ranges", () => {

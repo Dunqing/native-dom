@@ -39,20 +39,125 @@ export class Location {
   }
 
   set href(value: string) {
-    this.#href = String(value);
+    this.#href = this.#resolveHref(value);
   }
 
   get origin(): string {
-    try {
-      return new URL(this.#href).origin;
-    } catch {
-      return "null";
-    }
+    return this.#url().origin;
   }
+
+  get protocol(): string {
+    return this.#url().protocol;
+  }
+
+  set protocol(value: string) {
+    const url = this.#url();
+    url.protocol = String(value);
+    this.#href = url.href;
+  }
+
+  get host(): string {
+    return this.#url().host;
+  }
+
+  set host(value: string) {
+    const url = this.#url();
+    url.host = String(value);
+    this.#href = url.href;
+  }
+
+  get hostname(): string {
+    return this.#url().hostname;
+  }
+
+  set hostname(value: string) {
+    const url = this.#url();
+    url.hostname = String(value);
+    this.#href = url.href;
+  }
+
+  get port(): string {
+    return this.#url().port;
+  }
+
+  set port(value: string) {
+    const url = this.#url();
+    url.port = String(value);
+    this.#href = url.href;
+  }
+
+  get pathname(): string {
+    return this.#url().pathname;
+  }
+
+  set pathname(value: string) {
+    const url = this.#url();
+    url.pathname = String(value);
+    this.#href = url.href;
+  }
+
+  get search(): string {
+    return this.#url().search;
+  }
+
+  set search(value: string) {
+    const url = this.#url();
+    url.search = String(value);
+    this.#href = url.href;
+  }
+
+  get hash(): string {
+    return this.#url().hash;
+  }
+
+  set hash(value: string) {
+    const url = this.#url();
+    url.hash = String(value);
+    this.#href = url.href;
+  }
+
+  assign(url: string): void {
+    this.href = url;
+  }
+
+  replace(url: string): void {
+    this.href = url;
+  }
+
+  reload(): void {}
 
   toString(): string {
     return this.href;
   }
+
+  #url(): URL {
+    try {
+      return new URL(this.#href);
+    } catch {
+      return new URL(this.#href, locationFallbackBase(this.#href));
+    }
+  }
+
+  #resolveHref(value: string): string {
+    const next = String(value);
+    try {
+      return new URL(next, locationFallbackBase(this.#href)).href;
+    } catch {
+      return next;
+    }
+  }
+}
+
+function locationFallbackBase(href: string): string {
+  try {
+    const current = new URL(href);
+    if (current.protocol !== "about:" && current.protocol !== "data:") {
+      return current.href;
+    }
+  } catch {
+    // Fall back below.
+  }
+  return "http://localhost/";
 }
 
 export class Navigator {
@@ -235,6 +340,15 @@ export class CustomEvent<T = unknown> extends Event {
   constructor(type: string, init: CustomEventInit<T> = {}) {
     super(type, init);
     this.detail = init.detail ?? null;
+  }
+}
+
+export class PopStateEvent extends Event {
+  readonly state: unknown;
+
+  constructor(type: string, init: PopStateEventInit = {}) {
+    super(type, init);
+    this.state = init.state ?? null;
   }
 }
 
@@ -517,6 +631,85 @@ function normalizeListenerOptions(options: EventListenerOptions): Required<AddEv
   };
 }
 
+interface HistoryEntry {
+  state: unknown;
+  url: string;
+}
+
+export class History {
+  #index = 0;
+  #scrollRestoration: "auto" | "manual" = "auto";
+  readonly #location: Location;
+  readonly #eventTarget: EventTarget | null;
+  readonly #entries: HistoryEntry[];
+
+  constructor(location: Location, eventTarget: EventTarget | null = null) {
+    this.#location = location;
+    this.#eventTarget = eventTarget;
+    this.#entries = [{ state: null, url: location.href }];
+  }
+
+  get length(): number {
+    return this.#entries.length;
+  }
+
+  get state(): unknown {
+    return this.#entries[this.#index]?.state ?? null;
+  }
+
+  get scrollRestoration(): "auto" | "manual" {
+    return this.#scrollRestoration;
+  }
+
+  set scrollRestoration(value: string) {
+    if (value === "auto" || value === "manual") {
+      this.#scrollRestoration = value;
+    }
+  }
+
+  pushState(data: unknown, _unused: string, url?: string | URL | null): void {
+    const nextUrl = this.#applyUrl(url);
+    this.#entries.splice(this.#index + 1);
+    this.#entries.push({ state: data, url: nextUrl });
+    this.#index = this.#entries.length - 1;
+  }
+
+  replaceState(data: unknown, _unused: string, url?: string | URL | null): void {
+    const nextUrl = this.#applyUrl(url);
+    this.#entries[this.#index] = { state: data, url: nextUrl };
+  }
+
+  back(): void {
+    this.go(-1);
+  }
+
+  forward(): void {
+    this.go(1);
+  }
+
+  go(delta = 0): void {
+    const numericDelta = Number(delta);
+    if (!Number.isFinite(numericDelta) || numericDelta === 0) {
+      return;
+    }
+    const nextIndex = this.#index + Math.trunc(numericDelta);
+    if (nextIndex < 0 || nextIndex >= this.#entries.length) {
+      return;
+    }
+    this.#index = nextIndex;
+    const entry = this.#entries[this.#index];
+    this.#location.href = entry.url;
+    this.#eventTarget?.dispatchEvent(new PopStateEvent("popstate", { state: entry.state }));
+  }
+
+  #applyUrl(url: string | URL | null | undefined): string {
+    if (url !== undefined && url !== null && String(url) !== "") {
+      this.#location.href = String(url);
+    }
+    return this.#location.href;
+  }
+}
+
 export class Range {
   static readonly START_TO_START = 0;
   static readonly START_TO_END = 1;
@@ -768,6 +961,7 @@ export class Window extends EventTarget {
   readonly top = this;
   readonly parent = this;
   readonly location = new Location();
+  readonly history = new History(this.location, this);
   readonly navigator = new Navigator();
   readonly devicePixelRatio = 1;
   readonly FormData = FormData;
@@ -796,11 +990,13 @@ export class Window extends EventTarget {
   readonly InputEvent = InputEvent;
   readonly FocusEvent = FocusEvent;
   readonly SubmitEvent = SubmitEvent;
+  readonly PopStateEvent = PopStateEvent;
   readonly MutationObserver = MutationObserver;
   readonly DOMException = DOMException;
   readonly Range = Range;
   readonly ValidityState = ValidityState;
   readonly Location = Location;
+  readonly History = History;
   readonly Navigator = Navigator;
   readonly XMLSerializer = XMLSerializer;
   readonly CSSStyleDeclaration = CSSStyleDeclaration;
@@ -3307,6 +3503,10 @@ export interface EventInit {
   bubbles?: boolean;
   cancelable?: boolean;
   composed?: boolean;
+}
+
+export interface PopStateEventInit extends EventInit {
+  state?: unknown;
 }
 
 export interface UIEventInit extends EventInit {

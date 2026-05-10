@@ -21,6 +21,7 @@ describe("register", () => {
     expect(globalThis.InputEvent).toBe(window.InputEvent);
     expect(globalThis.FocusEvent).toBe(window.FocusEvent);
     expect(globalThis.SubmitEvent).toBe(window.SubmitEvent);
+    expect(globalThis.PopStateEvent).toBe(window.PopStateEvent);
     expect(globalThis.DOMException).toBe(window.DOMException);
     expect(globalThis.DOMRect).toBe(window.DOMRect);
     expect(globalThis.DOMRectReadOnly).toBe(window.DOMRectReadOnly);
@@ -30,10 +31,12 @@ describe("register", () => {
     expect(globalThis.cancelAnimationFrame).toBeTypeOf("function");
     expect(globalThis.self).toBe(window);
     expect(globalThis.location).toBe(window.location);
+    expect(globalThis.history).toBe(window.history);
     expect(globalThis.navigator).toBe(window.navigator);
     expect(globalThis.devicePixelRatio).toBe(1);
     expect(globalThis.FormData).toBe(window.FormData);
     expect(globalThis.Range).toBe(window.Range);
+    expect(globalThis.History).toBe(window.History);
     expect(globalThis.ValidityState).toBe(window.ValidityState);
     expect(globalThis.DOMParser).toBe(window.DOMParser);
     expect(globalThis.XMLSerializer).toBe(window.XMLSerializer);
@@ -49,6 +52,7 @@ describe("register", () => {
     expect("window" in globalThis).toBe(false);
     expect("document" in globalThis).toBe(false);
     expect("self" in globalThis).toBe(false);
+    expect("history" in globalThis).toBe(false);
     expect("requestAnimationFrame" in globalThis).toBe(false);
   });
 });

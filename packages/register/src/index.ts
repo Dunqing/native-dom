@@ -14,6 +14,7 @@ import {
   FocusEvent,
   FormData,
   HTMLElement,
+  History,
   InputEvent,
   KeyboardEvent,
   Location,
@@ -22,6 +23,7 @@ import {
   MouseEvent,
   Navigator,
   Node,
+  PopStateEvent,
   Range,
   SubmitEvent,
   SVGElement,
@@ -46,6 +48,7 @@ export function register(): Window {
   installGlobal("InputEvent", InputEvent);
   installGlobal("FocusEvent", FocusEvent);
   installGlobal("SubmitEvent", SubmitEvent);
+  installGlobal("PopStateEvent", PopStateEvent);
   installGlobal("DOMException", DOMException);
   installGlobal("DOMRect", DOMRect);
   installGlobal("DOMRectReadOnly", DOMRectReadOnly);
@@ -56,10 +59,12 @@ export function register(): Window {
   installGlobal("cancelAnimationFrame", window.cancelAnimationFrame.bind(window));
   installGlobal("self", window.self);
   installGlobal("location", window.location);
+  installGlobal("history", window.history);
   installGlobal("navigator", window.navigator);
   installGlobal("devicePixelRatio", window.devicePixelRatio);
   installGlobal("FormData", FormData);
   installGlobal("Location", Location);
+  installGlobal("History", History);
   installGlobal("Navigator", Navigator);
   installGlobal("Range", Range);
   installGlobal("ValidityState", ValidityState);
@@ -97,6 +102,7 @@ export function unregister(): void {
     "InputEvent",
     "FocusEvent",
     "SubmitEvent",
+    "PopStateEvent",
     "DOMException",
     "DOMRect",
     "DOMRectReadOnly",
@@ -107,10 +113,12 @@ export function unregister(): void {
     "cancelAnimationFrame",
     "self",
     "location",
+    "history",
     "navigator",
     "devicePixelRatio",
     "FormData",
     "Location",
+    "History",
     "Navigator",
     "Range",
     "ValidityState",
