@@ -12,6 +12,7 @@ describe("register", () => {
     expect(globalThis.HTMLElement).toBe(window.HTMLElement);
     expect(globalThis.DocumentFragment).toBe(window.DocumentFragment);
     expect(globalThis.Event).toBe(window.Event);
+    expect(globalThis.MutationObserver).toBe(window.MutationObserver);
     expect(globalThis.MouseEvent).toBe(window.MouseEvent);
     expect(globalThis.document.body).toBeInstanceOf(globalThis.HTMLElement);
   });

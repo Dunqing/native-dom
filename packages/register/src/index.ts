@@ -6,6 +6,7 @@ import {
   Event,
   EventTarget,
   HTMLElement,
+  MutationObserver,
   MouseEvent,
   Node,
   Text,
@@ -20,6 +21,7 @@ export function register(): Window {
   installGlobal("Element", Element);
   installGlobal("Event", Event);
   installGlobal("EventTarget", EventTarget);
+  installGlobal("MutationObserver", MutationObserver);
   installGlobal("HTMLElement", HTMLElement);
   installGlobal("DocumentFragment", DocumentFragment);
   installGlobal("HTMLIFrameElement", HTMLElement);
@@ -41,6 +43,7 @@ export function unregister(): void {
     "Element",
     "Event",
     "EventTarget",
+    "MutationObserver",
     "HTMLElement",
     "DocumentFragment",
     "HTMLIFrameElement",

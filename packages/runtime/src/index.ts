@@ -22,6 +22,7 @@ export class Window {
   readonly Document = Document;
   readonly Event = Event;
   readonly MouseEvent = MouseEvent;
+  readonly MutationObserver = MutationObserver;
 
   constructor(html = "") {
     this.document = new Document(this, html);
@@ -144,7 +145,18 @@ export class Node extends EventTarget {
   }
 
   set nodeValue(value: string | null) {
+    const oldValue = this.nodeValue;
     this._document._native.setNodeValue(this._id, value ?? "");
+    if (this.nodeType === 3 || this.nodeType === 8) {
+      notifyMutation({
+        type: "characterData",
+        target: this,
+        addedNodes: [],
+        removedNodes: [],
+        attributeName: null,
+        oldValue
+      });
+    }
   }
 
   get textContent(): string {
@@ -156,10 +168,28 @@ export class Node extends EventTarget {
 
   set textContent(value: string) {
     if (this.nodeType === 3 || this.nodeType === 8) {
+      const oldValue = this.nodeValue;
       this._document._native.setNodeValue(this._id, value);
+      notifyMutation({
+        type: "characterData",
+        target: this,
+        addedNodes: [],
+        removedNodes: [],
+        attributeName: null,
+        oldValue
+      });
       return;
     }
+    const removedNodes = [...this.childNodes];
     this._document._native.setTextContent(this._id, value);
+    notifyMutation({
+      type: "childList",
+      target: this,
+      addedNodes: [...this.childNodes],
+      removedNodes,
+      attributeName: null,
+      oldValue: null
+    });
   }
 
   get ownerDocument(): Document {
@@ -220,6 +250,14 @@ export class Node extends EventTarget {
       return child;
     }
     this._document._native.appendChild(this._id, child._nativeId);
+    notifyMutation({
+      type: "childList",
+      target: this,
+      addedNodes: [child],
+      removedNodes: [],
+      attributeName: null,
+      oldValue: null
+    });
     return child;
   }
 
@@ -252,12 +290,28 @@ export class Node extends EventTarget {
       child._nativeId,
       referenceNode?._nativeId ?? null
     );
+    notifyMutation({
+      type: "childList",
+      target: this,
+      addedNodes: [child],
+      removedNodes: [],
+      attributeName: null,
+      oldValue: null
+    });
     return child;
   }
 
   removeChild<T extends Node>(child: T): T {
     this.#assertSameDocument(child);
     this._document._native.removeChild(this._id, child._nativeId);
+    notifyMutation({
+      type: "childList",
+      target: this,
+      addedNodes: [],
+      removedNodes: [child],
+      attributeName: null,
+      oldValue: null
+    });
     return child;
   }
 
@@ -270,11 +324,30 @@ export class Node extends EventTarget {
       return oldChild;
     }
     this._document._native.replaceChild(this._id, newChild._nativeId, oldChild._nativeId);
+    notifyMutation({
+      type: "childList",
+      target: this,
+      addedNodes: [newChild],
+      removedNodes: [oldChild],
+      attributeName: null,
+      oldValue: null
+    });
     return oldChild;
   }
 
   replaceChildren(...nodes: NodeInput[]): void {
+    const removedNodes = [...this.childNodes];
     this._document._native.clearChildren(this._id);
+    if (removedNodes.length > 0) {
+      notifyMutation({
+        type: "childList",
+        target: this,
+        addedNodes: [],
+        removedNodes,
+        attributeName: null,
+        oldValue: null
+      });
+    }
     this.append(...nodes);
   }
 
@@ -354,6 +427,148 @@ export class Node extends EventTarget {
 
   #toNode(node: NodeInput): Node {
     return typeof node === "string" ? this._document.createTextNode(node) : node;
+  }
+}
+
+export type MutationRecordType = "attributes" | "characterData" | "childList";
+
+export interface MutationObserverInit {
+  attributes?: boolean;
+  attributeFilter?: string[];
+  attributeOldValue?: boolean;
+  characterData?: boolean;
+  characterDataOldValue?: boolean;
+  childList?: boolean;
+  subtree?: boolean;
+}
+
+export class MutationRecord {
+  readonly type: MutationRecordType;
+  readonly target: Node;
+  readonly addedNodes: readonly Node[];
+  readonly removedNodes: readonly Node[];
+  readonly attributeName: string | null;
+  readonly oldValue: string | null;
+
+  constructor(init: {
+    type: MutationRecordType;
+    target: Node;
+    addedNodes: readonly Node[];
+    removedNodes: readonly Node[];
+    attributeName: string | null;
+    oldValue: string | null;
+  }) {
+    this.type = init.type;
+    this.target = init.target;
+    this.addedNodes = init.addedNodes;
+    this.removedNodes = init.removedNodes;
+    this.attributeName = init.attributeName;
+    this.oldValue = init.oldValue;
+  }
+}
+
+type MutationCallback = (records: MutationRecord[], observer: MutationObserver) => void;
+
+const mutationObservers = new Set<MutationObserver>();
+
+export class MutationObserver {
+  readonly #callback: MutationCallback;
+  readonly #observed = new Map<Node, MutationObserverInit>();
+  #records: MutationRecord[] = [];
+  #scheduled = false;
+
+  constructor(callback: MutationCallback) {
+    this.#callback = callback;
+  }
+
+  observe(target: Node, options: MutationObserverInit): void {
+    if (!options.childList && !options.attributes && !options.characterData) {
+      throw new TypeError("MutationObserver options must enable at least one mutation type");
+    }
+    this.#observed.set(target, { ...options });
+    mutationObservers.add(this);
+  }
+
+  disconnect(): void {
+    this.#observed.clear();
+    this.#records = [];
+    mutationObservers.delete(this);
+  }
+
+  takeRecords(): MutationRecord[] {
+    const records = this.#records;
+    this.#records = [];
+    return records;
+  }
+
+  _enqueue(record: MutationRecord): void {
+    const matched = this.#matchingOptions(record);
+    if (!matched) {
+      return;
+    }
+
+    this.#records.push(
+      new MutationRecord({
+        ...record,
+        oldValue:
+          (record.type === "attributes" && matched.attributeOldValue) ||
+          (record.type === "characterData" && matched.characterDataOldValue)
+            ? record.oldValue
+            : null
+      })
+    );
+
+    if (!this.#scheduled) {
+      this.#scheduled = true;
+      queueMicrotask(() => {
+        this.#scheduled = false;
+        const records = this.takeRecords();
+        if (records.length > 0) {
+          this.#callback(records, this);
+        }
+      });
+    }
+  }
+
+  #matchingOptions(record: MutationRecord): MutationObserverInit | null {
+    for (const [target, options] of this.#observed) {
+      if (record.target !== target && !(options.subtree && target.contains(record.target))) {
+        continue;
+      }
+      if (record.type === "childList" && options.childList) {
+        return options;
+      }
+      if (record.type === "attributes" && options.attributes) {
+        if (
+          options.attributeFilter &&
+          (!record.attributeName || !options.attributeFilter.includes(record.attributeName))
+        ) {
+          continue;
+        }
+        return options;
+      }
+      if (record.type === "characterData" && options.characterData) {
+        return options;
+      }
+    }
+    return null;
+  }
+}
+
+function notifyMutation(record: {
+  type: MutationRecordType;
+  target: Node;
+  addedNodes: readonly Node[];
+  removedNodes: readonly Node[];
+  attributeName: string | null;
+  oldValue: string | null;
+}): void {
+  if (mutationObservers.size === 0) {
+    return;
+  }
+  const mutationRecord = new MutationRecord(record);
+  for (const observer of mutationObservers) {
+    observer._enqueue(mutationRecord);
   }
 }
 
@@ -647,7 +862,16 @@ export class Element extends Node {
   }
 
   set innerHTML(html: string) {
+    const removedNodes = [...this.childNodes];
     this._document._native.setInnerHtml(this._id, html);
+    notifyMutation({
+      type: "childList",
+      target: this,
+      addedNodes: [...this.childNodes],
+      removedNodes,
+      attributeName: null,
+      oldValue: null
+    });
   }
 
   get outerHTML(): string {
@@ -681,7 +905,16 @@ export class Element extends Node {
   }
 
   setAttribute(name: string, value: string): void {
+    const oldValue = this.getAttribute(name);
     this._document._native.setAttribute(this._id, name, String(value));
+    notifyMutation({
+      type: "attributes",
+      target: this,
+      addedNodes: [],
+      removedNodes: [],
+      attributeName: name.toLowerCase(),
+      oldValue
+    });
   }
 
   getAttribute(name: string): string | null {
@@ -716,7 +949,16 @@ export class Element extends Node {
   }
 
   removeAttribute(name: string): void {
+    const oldValue = this.getAttribute(name);
     this._document._native.removeAttribute(this._id, name);
+    notifyMutation({
+      type: "attributes",
+      target: this,
+      addedNodes: [],
+      removedNodes: [],
+      attributeName: name.toLowerCase(),
+      oldValue
+    });
   }
 
   querySelector(selector: string): Element | null {

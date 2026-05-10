@@ -268,6 +268,52 @@ describe("runtime wrappers", () => {
     );
   });
 
+  it("delivers basic mutation observer records asynchronously", async () => {
+    const window = new Window("<section id='host'><p>Old</p></section>");
+    const host = window.document.getElementById("host") as HTMLElement;
+    const child = host.firstChild as HTMLElement;
+    const records: string[] = [];
+    const observer = new window.MutationObserver((mutations) => {
+      for (const mutation of mutations) {
+        records.push(
+          [
+            mutation.type,
+            mutation.target.nodeName,
+            mutation.attributeName ?? "",
+            mutation.oldValue ?? "",
+            mutation.addedNodes.length,
+            mutation.removedNodes.length
+          ].join(":")
+        );
+      }
+    });
+
+    observer.observe(host, {
+      attributes: true,
+      attributeOldValue: true,
+      childList: true,
+      characterData: true,
+      characterDataOldValue: true,
+      subtree: true
+    });
+
+    host.setAttribute("data-state", "ready");
+    child.textContent = "New";
+    host.appendChild(window.document.createElement("span"));
+    host.removeChild(child);
+
+    expect(records).toEqual([]);
+    await Promise.resolve();
+
+    expect(records).toEqual([
+      "attributes:SECTION:data-state::0:0",
+      "childList:P:::1:1",
+      "childList:SECTION:::1:0",
+      "childList:SECTION:::0:1"
+    ]);
+    observer.disconnect();
+  });
+
   it("sets textContent through native mutations", () => {
     const window = new Window();
     const element = window.document.createElement("div");
