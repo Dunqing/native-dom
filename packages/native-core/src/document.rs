@@ -222,6 +222,35 @@ impl DocumentStore {
         Ok(child)
     }
 
+    pub fn set_text_content(
+        &mut self,
+        node_id: NodeId,
+        value: impl Into<String>,
+    ) -> Result<(), StoreError> {
+        let value = value.into();
+        if let NodeKind::Text(text) = &mut self.node_mut(node_id)?.kind {
+            *text = value;
+            self.bump_mutation();
+            return Ok(());
+        }
+
+        self.clear_children(node_id)?;
+        if !value.is_empty() {
+            let text = self.create_text(value);
+            self.append_child(node_id, text)?;
+        }
+        self.bump_mutation();
+        Ok(())
+    }
+
+    pub fn clear_children(&mut self, parent: NodeId) -> Result<(), StoreError> {
+        self.ensure_parent_node(parent)?;
+        for child in self.children(parent)? {
+            self.detach(child)?;
+        }
+        Ok(())
+    }
+
     pub fn set_attribute(
         &mut self,
         element_id: NodeId,
@@ -485,5 +514,20 @@ mod tests {
 
         store.set_attribute(element, "class", "card").unwrap();
         assert_eq!(store.elements_by_class("selected"), Vec::new());
+    }
+
+    #[test]
+    fn sets_text_content_by_replacing_children() {
+        let mut store = DocumentStore::new();
+        let element = store.create_element("div");
+        let child = store.create_element("span");
+
+        store.append_child(element, child).unwrap();
+        store.set_text_content(element, "hello").unwrap();
+
+        let children = store.children(element).unwrap();
+        assert_eq!(children.len(), 1);
+        assert_eq!(store.node_name(children[0]).unwrap(), "#text");
+        assert_eq!(store.node(child).unwrap().parent, None);
     }
 }

@@ -41,4 +41,34 @@ describe("runtime wrappers", () => {
     expect(window.document.getElementById("next")?.nodeName).toBe("SECTION");
     expect(window.document.body.innerHTML).toBe('<section id="next">Next</section>');
   });
+
+  it("creates elements, attributes, and text nodes through native mutations", () => {
+    const window = new Window();
+    const card = window.document.createElement("article");
+    const text = window.document.createTextNode("Hello");
+
+    card.id = "card";
+    card.className = "panel selected";
+    card.setAttribute("data-kind", "demo");
+    card.appendChild(text);
+    window.document.body.appendChild(card);
+
+    expect(window.document.getElementById("card")).toBe(card);
+    expect(window.document.querySelector(".selected")).toBe(card);
+    expect(card.getAttribute("data-kind")).toBe("demo");
+    expect(card.outerHTML).toBe(
+      '<article class="panel selected" data-kind="demo" id="card">Hello</article>'
+    );
+  });
+
+  it("sets textContent through native mutations", () => {
+    const window = new Window();
+    const element = window.document.createElement("div");
+
+    element.textContent = "Updated";
+    window.document.body.appendChild(element);
+
+    expect(element.textContent).toBe("Updated");
+    expect(window.document.body.innerHTML).toBe("<div>Updated</div>");
+  });
 });

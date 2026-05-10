@@ -4,6 +4,14 @@ export interface NativeDocument {
   head(): number;
   body(): number;
   nodeName(nodeId: number): string;
+  createElement(localName: string): number;
+  createTextNode(value: string): number;
+  appendChild(parentId: number, childId: number): number;
+  setAttribute(elementId: number, name: string, value: string): void;
+  getAttribute(elementId: number, name: string): string | null;
+  removeAttribute(elementId: number, name: string): void;
+  setTextContent(nodeId: number, value: string): void;
+  serializeNode(nodeId: number): string;
   serializeChildren(nodeId: number): string;
   textContent(nodeId: number): string;
   querySelector(rootId: number, selector: string): number | null;

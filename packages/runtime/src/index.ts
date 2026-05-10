@@ -36,8 +36,17 @@ export class Node {
     return this._document._native.textContent(this._id);
   }
 
+  set textContent(value: string) {
+    this._document._native.setTextContent(this._id, value);
+  }
+
   get ownerDocument(): Document {
     return this._document;
+  }
+
+  appendChild<T extends Node>(child: T): T {
+    this._document._native.appendChild(this._id, child._nativeId);
+    return child;
   }
 
   get _nativeId(): NodeId {
@@ -89,6 +98,14 @@ export class Document extends Node {
     return this.querySelector(`#${id}`);
   }
 
+  createElement(localName: string): HTMLElement {
+    return this._wrap(this._native.createElement(localName)) as HTMLElement;
+  }
+
+  createTextNode(value: string): Text {
+    return this._wrap(this._native.createTextNode(value)) as Text;
+  }
+
   _replaceWithHtml(html: string): void {
     this._native = parseHtmlDocumentNative(html);
     this.#wrappers = new Map();
@@ -123,6 +140,38 @@ export class Element extends Node {
       throw new Error("Only document.body.innerHTML is implemented in the MVP runtime");
     }
     this._document._replaceWithHtml(html);
+  }
+
+  get outerHTML(): string {
+    return this._document._native.serializeNode(this._id);
+  }
+
+  get id(): string {
+    return this.getAttribute("id") ?? "";
+  }
+
+  set id(value: string) {
+    this.setAttribute("id", value);
+  }
+
+  get className(): string {
+    return this.getAttribute("class") ?? "";
+  }
+
+  set className(value: string) {
+    this.setAttribute("class", value);
+  }
+
+  setAttribute(name: string, value: string): void {
+    this._document._native.setAttribute(this._id, name, value);
+  }
+
+  getAttribute(name: string): string | null {
+    return this._document._native.getAttribute(this._id, name);
+  }
+
+  removeAttribute(name: string): void {
+    this._document._native.removeAttribute(this._id, name);
   }
 
   querySelector(selector: string): Element | null {

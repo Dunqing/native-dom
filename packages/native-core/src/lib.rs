@@ -53,6 +53,58 @@ impl NativeDocument {
     }
 
     #[napi]
+    pub fn create_element(&mut self, local_name: String) -> i64 {
+        encode_node_id(self.store.create_element(local_name))
+    }
+
+    #[napi]
+    pub fn create_text_node(&mut self, value: String) -> i64 {
+        encode_node_id(self.store.create_text(value))
+    }
+
+    #[napi]
+    pub fn append_child(&mut self, parent_id: i64, child_id: i64) -> NapiResult<i64> {
+        let child = self
+            .store
+            .append_child(decode_node_id(parent_id)?, decode_node_id(child_id)?)
+            .map_err(to_napi_error)?;
+        Ok(encode_node_id(child))
+    }
+
+    #[napi]
+    pub fn set_attribute(&mut self, element_id: i64, name: String, value: String) -> NapiResult<()> {
+        self.store
+            .set_attribute(decode_node_id(element_id)?, name, value)
+            .map_err(to_napi_error)
+    }
+
+    #[napi]
+    pub fn get_attribute(&self, element_id: i64, name: String) -> NapiResult<Option<String>> {
+        self.store
+            .get_attribute(decode_node_id(element_id)?, name)
+            .map_err(to_napi_error)
+    }
+
+    #[napi]
+    pub fn remove_attribute(&mut self, element_id: i64, name: String) -> NapiResult<()> {
+        self.store
+            .remove_attribute(decode_node_id(element_id)?, name)
+            .map_err(to_napi_error)
+    }
+
+    #[napi]
+    pub fn set_text_content(&mut self, node_id: i64, value: String) -> NapiResult<()> {
+        self.store
+            .set_text_content(decode_node_id(node_id)?, value)
+            .map_err(to_napi_error)
+    }
+
+    #[napi]
+    pub fn serialize_node(&self, node_id: i64) -> NapiResult<String> {
+        serialize_node(&self.store, decode_node_id(node_id)?).map_err(to_napi_error)
+    }
+
+    #[napi]
     pub fn serialize_children(&self, node_id: i64) -> NapiResult<String> {
         serialize_children(&self.store, decode_node_id(node_id)?).map_err(to_napi_error)
     }
