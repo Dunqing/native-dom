@@ -4,11 +4,104 @@ mod parser;
 mod query;
 mod serializer;
 
+use napi::bindgen_prelude::{Error as NapiError, Result as NapiResult, Status};
+use napi_derive::napi;
+
 pub use document::{DocumentStore, StoreError};
 pub use node::{ElementData, NodeData, NodeId, NodeKind};
 pub use parser::parse_html_document;
 pub use query::{query_selector, query_selector_all, SelectorError};
 pub use serializer::{serialize_children, serialize_node, text_content};
+
+#[napi]
+pub struct NativeDocument {
+    store: DocumentStore,
+}
+
+#[napi]
+impl NativeDocument {
+    #[napi(constructor)]
+    pub fn new() -> Self {
+        Self {
+            store: DocumentStore::new(),
+        }
+    }
+
+    #[napi]
+    pub fn document_node(&self) -> i64 {
+        encode_node_id(self.store.document_node())
+    }
+
+    #[napi]
+    pub fn document_element(&self) -> i64 {
+        encode_node_id(self.store.document_element())
+    }
+
+    #[napi]
+    pub fn head(&self) -> i64 {
+        encode_node_id(self.store.head())
+    }
+
+    #[napi]
+    pub fn body(&self) -> i64 {
+        encode_node_id(self.store.body())
+    }
+
+    #[napi]
+    pub fn node_name(&self, node_id: i64) -> NapiResult<String> {
+        self.store.node_name(decode_node_id(node_id)?).map_err(to_napi_error)
+    }
+
+    #[napi]
+    pub fn serialize_children(&self, node_id: i64) -> NapiResult<String> {
+        serialize_children(&self.store, decode_node_id(node_id)?).map_err(to_napi_error)
+    }
+
+    #[napi]
+    pub fn text_content(&self, node_id: i64) -> NapiResult<String> {
+        text_content(&self.store, decode_node_id(node_id)?).map_err(to_napi_error)
+    }
+
+    #[napi]
+    pub fn query_selector(&self, root_id: i64, selector: String) -> NapiResult<Option<i64>> {
+        query_selector(&self.store, decode_node_id(root_id)?, &selector)
+            .map(|node| node.map(encode_node_id))
+            .map_err(to_napi_error)
+    }
+}
+
+#[napi]
+pub fn parse_html_document_native(html: String) -> NapiResult<NativeDocument> {
+    Ok(NativeDocument {
+        store: parse_html_document(&html).map_err(to_napi_error)?,
+    })
+}
+
+impl Default for NativeDocument {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+fn encode_node_id(id: NodeId) -> i64 {
+    ((id.generation() as i64) << 32) | id.index() as i64
+}
+
+fn decode_node_id(value: i64) -> NapiResult<NodeId> {
+    if value < 0 {
+        return Err(NapiError::new(
+            Status::InvalidArg,
+            "node id must be non-negative",
+        ));
+    }
+    let index = (value & 0xffff_ffff) as usize;
+    let generation = ((value >> 32) & 0xffff_ffff) as u32;
+    Ok(NodeId::from_parts(index, generation))
+}
+
+fn to_napi_error(error: impl std::fmt::Display) -> NapiError {
+    NapiError::new(Status::GenericFailure, error.to_string())
+}
 
 #[cfg(test)]
 mod tests {

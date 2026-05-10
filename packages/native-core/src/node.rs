@@ -11,6 +11,10 @@ impl NodeId {
         Self { index, generation }
     }
 
+    pub fn from_parts(index: usize, generation: u32) -> Self {
+        Self { index, generation }
+    }
+
     pub fn index(self) -> usize {
         self.index
     }

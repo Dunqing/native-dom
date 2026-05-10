@@ -2,15 +2,28 @@
   "name": "@native-dom/native-core",
   "version": "0.0.0",
   "private": true,
-  "type": "module",
-  "main": "./dist/index.js",
-  "types": "./dist/index.d.ts",
+  "type": "commonjs",
+  "main": "./index.js",
+  "types": "./src/index.ts",
   "scripts": {
-    "build": "tsc -b tsconfig.json --pretty false",
+    "build": "pnpm run build:native && tsc -b tsconfig.json --pretty false",
+    "build:native": "napi build --platform --release",
     "test": "cargo test -p native_dom_native_core",
     "typecheck": "tsc -b tsconfig.json --pretty false"
   },
+  "napi": {
+    "binaryName": "native_dom_native_core",
+    "targets": [
+      "aarch64-apple-darwin",
+      "x86_64-apple-darwin",
+      "x86_64-pc-windows-msvc",
+      "x86_64-unknown-linux-gnu",
+      "x86_64-unknown-linux-musl",
+      "aarch64-unknown-linux-gnu"
+    ]
+  },
   "devDependencies": {
+    "@napi-rs/cli": "3.6.2",
     "typescript": "6.0.3"
   }
 }
