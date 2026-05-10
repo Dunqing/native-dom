@@ -50,6 +50,17 @@ pub fn query_selector_all(
     selector: &str,
 ) -> Result<Vec<NodeId>, SelectorError> {
     let selector = parse_simple_selector(selector)?;
+    if let Some(candidates) = indexed_candidates(store, &selector) {
+        let result = candidates
+            .into_iter()
+            .filter(|id| {
+                store.is_descendant_of(*id, root).unwrap_or(false)
+                    && matches_selector(store, *id, &selector)
+            })
+            .collect::<Vec<_>>();
+        return Ok(result);
+    }
+
     let mut result = Vec::new();
     visit_descendants(store, root, &mut |id| {
         if matches_selector(store, id, &selector) {
@@ -58,6 +69,16 @@ pub fn query_selector_all(
         Ok(())
     })?;
     Ok(result)
+}
+
+fn indexed_candidates(store: &DocumentStore, selector: &SimpleSelector) -> Option<Vec<NodeId>> {
+    match selector {
+        SimpleSelector::Id(id) => Some(store.elements_by_id(id)),
+        SimpleSelector::Class(class_name) => Some(store.elements_by_class(class_name)),
+        SimpleSelector::Tag(tag) => Some(store.elements_by_tag_name(tag)),
+        SimpleSelector::TagClass { tag, .. } => Some(store.elements_by_tag_name(tag)),
+        SimpleSelector::AttrExists(_) | SimpleSelector::AttrEquals { .. } => None,
+    }
 }
 
 fn visit_descendants(
@@ -207,6 +228,19 @@ mod tests {
     }
 
     #[test]
+    fn indexed_fast_paths_are_scoped_to_the_query_root() {
+        let store = parse_html_document(
+            "<main><section id=inside class=item></section></main><aside class=item></aside>",
+        )
+        .unwrap();
+        let main = query_selector(&store, store.body(), "main").unwrap().unwrap();
+        let matches = query_selector_all(&store, main, ".item").unwrap();
+
+        assert_eq!(matches.len(), 1);
+        assert_eq!(store.get_attribute(matches[0], "id").unwrap().as_deref(), Some("inside"));
+    }
+
+    #[test]
     fn rejects_complex_selectors_until_fallback_exists() {
         let store = parse_html_document("<div><span></span></div>").unwrap();
 
@@ -216,4 +250,3 @@ mod tests {
         ));
     }
 }
-

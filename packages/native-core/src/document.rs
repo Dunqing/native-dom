@@ -187,6 +187,24 @@ impl DocumentStore {
         Ok(children)
     }
 
+    pub fn is_descendant_of(
+        &self,
+        node_id: NodeId,
+        ancestor_id: NodeId,
+    ) -> Result<bool, StoreError> {
+        self.node(node_id)?;
+        self.node(ancestor_id)?;
+
+        let mut current = self.node(node_id)?.parent;
+        while let Some(parent) = current {
+            if parent == ancestor_id {
+                return Ok(true);
+            }
+            current = self.node(parent)?.parent;
+        }
+        Ok(false)
+    }
+
     pub fn append_child(&mut self, parent: NodeId, child: NodeId) -> Result<NodeId, StoreError> {
         self.ensure_parent_node(parent)?;
         self.node(child)?;
