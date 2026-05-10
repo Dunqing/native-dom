@@ -10,6 +10,8 @@ describe("register", () => {
     expect(globalThis.window).toBe(window);
     expect(globalThis.document).toBe(window.document);
     expect(globalThis.HTMLElement).toBe(window.HTMLElement);
+    expect(globalThis.Event).toBe(window.Event);
+    expect(globalThis.MouseEvent).toBe(window.MouseEvent);
     expect(globalThis.document.body).toBeInstanceOf(globalThis.HTMLElement);
   });
 
@@ -21,4 +23,3 @@ describe("register", () => {
     expect("document" in globalThis).toBe(false);
   });
 });
-

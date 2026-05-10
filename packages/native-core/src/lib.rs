@@ -53,6 +53,16 @@ impl NativeDocument {
     }
 
     #[napi]
+    pub fn parent_node(&self, node_id: i64) -> NapiResult<Option<i64>> {
+        Ok(self
+            .store
+            .node(decode_node_id(node_id)?)
+            .map_err(to_napi_error)?
+            .parent
+            .map(encode_node_id))
+    }
+
+    #[napi]
     pub fn create_element(&mut self, local_name: String) -> i64 {
         encode_node_id(self.store.create_element(local_name))
     }

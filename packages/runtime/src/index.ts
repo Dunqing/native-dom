@@ -6,6 +6,7 @@ const nativeCore = require("@native-dom/native-core") as typeof import("@native-
 const { parseHtmlDocumentNative } = nativeCore;
 
 export type NodeId = number;
+type Listener = (event: Event) => void;
 
 export class Window {
   readonly document: Document;
@@ -13,17 +14,102 @@ export class Window {
   readonly Element = Element;
   readonly HTMLElement = HTMLElement;
   readonly Document = Document;
+  readonly Event = Event;
+  readonly MouseEvent = MouseEvent;
 
   constructor(html = "") {
     this.document = new Document(this, html);
   }
 }
 
-export class Node {
+export class Event {
+  readonly type: string;
+  readonly bubbles: boolean;
+  readonly cancelable: boolean;
+  target: EventTarget | null = null;
+  currentTarget: EventTarget | null = null;
+  eventPhase = 0;
+  defaultPrevented = false;
+  #stopped = false;
+
+  constructor(type: string, init: EventInit = {}) {
+    this.type = type;
+    this.bubbles = init.bubbles ?? false;
+    this.cancelable = init.cancelable ?? false;
+  }
+
+  stopPropagation(): void {
+    this.#stopped = true;
+  }
+
+  preventDefault(): void {
+    if (this.cancelable) {
+      this.defaultPrevented = true;
+    }
+  }
+
+  get _propagationStopped(): boolean {
+    return this.#stopped;
+  }
+}
+
+export class MouseEvent extends Event {}
+
+export class EventTarget {
+  #listeners = new Map<string, Set<Listener>>();
+
+  addEventListener(type: string, listener: Listener | null): void {
+    if (!listener) {
+      return;
+    }
+    let listeners = this.#listeners.get(type);
+    if (!listeners) {
+      listeners = new Set();
+      this.#listeners.set(type, listeners);
+    }
+    listeners.add(listener);
+  }
+
+  removeEventListener(type: string, listener: Listener | null): void {
+    if (!listener) {
+      return;
+    }
+    this.#listeners.get(type)?.delete(listener);
+  }
+
+  dispatchEvent(event: Event): boolean {
+    if (!(event instanceof Event)) {
+      throw new TypeError("dispatchEvent() argument must be an Event");
+    }
+
+    event.target = this;
+    const path = event.bubbles && this instanceof Node ? this._eventPath() : [this];
+    for (const current of path) {
+      event.currentTarget = current;
+      event.eventPhase = current === this ? 2 : 3;
+      current._invoke(event);
+      if (event._propagationStopped) {
+        break;
+      }
+    }
+    event.currentTarget = null;
+    event.eventPhase = 0;
+    return !event.defaultPrevented;
+  }
+
+  _invoke(event: Event): void {
+    for (const listener of this.#listeners.get(event.type) ?? []) {
+      listener.call(this, event);
+    }
+  }
+}
+
+export class Node extends EventTarget {
   protected readonly _document: Document;
   protected readonly _id: NodeId;
 
   constructor(document: Document, id: NodeId) {
+    super();
     this._document = document;
     this._id = id;
   }
@@ -44,9 +130,24 @@ export class Node {
     return this._document;
   }
 
+  get parentNode(): Node | null {
+    const id = this._document._native.parentNode(this._id);
+    return id == null ? null : this._document._wrap(id);
+  }
+
   appendChild<T extends Node>(child: T): T {
     this._document._native.appendChild(this._id, child._nativeId);
     return child;
+  }
+
+  _eventPath(): EventTarget[] {
+    const path: EventTarget[] = [this];
+    let current: Node | null = this.parentNode;
+    while (current) {
+      path.push(current);
+      current = current.parentNode;
+    }
+    return path;
   }
 
   get _nativeId(): NodeId {
@@ -187,7 +288,18 @@ export class Element extends Node {
   }
 }
 
-export class HTMLElement extends Element {}
+export class HTMLElement extends Element {
+  click(): void {
+    this.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+  }
+}
+
+export interface EventInit {
+  bubbles?: boolean;
+  cancelable?: boolean;
+}
+
+export interface MouseEventInit extends EventInit {}
 
 export class Text extends Node {}
 

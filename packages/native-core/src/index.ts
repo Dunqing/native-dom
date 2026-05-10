@@ -4,6 +4,7 @@ export interface NativeDocument {
   head(): number;
   body(): number;
   nodeName(nodeId: number): string;
+  parentNode(nodeId: number): number | null;
   createElement(localName: string): number;
   createTextNode(value: string): number;
   appendChild(parentId: number, childId: number): number;

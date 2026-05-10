@@ -1,4 +1,15 @@
-import { Comment, Document, Element, HTMLElement, Node, Text, Window } from "@native-dom/runtime";
+import {
+  Comment,
+  Document,
+  Element,
+  Event,
+  EventTarget,
+  HTMLElement,
+  MouseEvent,
+  Node,
+  Text,
+  Window
+} from "@native-dom/runtime";
 
 export function register(): Window {
   const window = new Window();
@@ -6,7 +17,10 @@ export function register(): Window {
   installGlobal("document", window.document);
   installGlobal("Node", Node);
   installGlobal("Element", Element);
+  installGlobal("Event", Event);
+  installGlobal("EventTarget", EventTarget);
   installGlobal("HTMLElement", HTMLElement);
+  installGlobal("MouseEvent", MouseEvent);
   installGlobal("Document", Document);
   installGlobal("Text", Text);
   installGlobal("Comment", Comment);
@@ -19,7 +33,10 @@ export function unregister(): void {
     "document",
     "Node",
     "Element",
+    "Event",
+    "EventTarget",
     "HTMLElement",
+    "MouseEvent",
     "Document",
     "Text",
     "Comment"
@@ -34,4 +51,3 @@ function installGlobal(name: string, value: unknown): void {
     value
   });
 }
-

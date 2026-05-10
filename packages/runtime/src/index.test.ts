@@ -71,4 +71,24 @@ describe("runtime wrappers", () => {
     expect(element.textContent).toBe("Updated");
     expect(window.document.body.innerHTML).toBe("<div>Updated</div>");
   });
+
+  it("dispatches click events with bubbling", () => {
+    const window = new Window();
+    const parent = window.document.createElement("section");
+    const button = window.document.createElement("button");
+    const calls: string[] = [];
+
+    button.addEventListener("click", (event) => {
+      calls.push(`button:${event.target === button}:${event.currentTarget === button}`);
+    });
+    parent.addEventListener("click", (event) => {
+      calls.push(`parent:${event.target === button}:${event.currentTarget === parent}`);
+    });
+
+    parent.appendChild(button);
+    window.document.body.appendChild(parent);
+    button.click();
+
+    expect(calls).toEqual(["button:true:true", "parent:true:true"]);
+  });
 });
