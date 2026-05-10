@@ -2646,6 +2646,10 @@ function matchesSimpleSelector(element: Element, selector: string): boolean {
   if (selector === "*") {
     return true;
   }
+  const fastMatch = matchesSingleFastSelector(element, selector);
+  if (fastMatch !== null) {
+    return fastMatch;
+  }
   if (/[\s>+~:]/.test(selector)) {
     return false;
   }
@@ -2723,7 +2727,75 @@ function matchesSimpleSelector(element: Element, selector: string): boolean {
 }
 
 function hasClassToken(value: string, token: string): boolean {
-  return value.split(/[\t\n\f\r ]+/).includes(token);
+  if (token === "") {
+    return false;
+  }
+  let index = 0;
+  while (index <= value.length) {
+    const found = value.indexOf(token, index);
+    if (found === -1) {
+      return false;
+    }
+    const before = found === 0 || isHtmlSpace(value.charCodeAt(found - 1));
+    const afterIndex = found + token.length;
+    const after = afterIndex === value.length || isHtmlSpace(value.charCodeAt(afterIndex));
+    if (before && after) {
+      return true;
+    }
+    index = afterIndex + 1;
+  }
+  return false;
+}
+
+function matchesSingleFastSelector(element: Element, selector: string): boolean | null {
+  if (selector.length < 2) {
+    return null;
+  }
+  const first = selector.charCodeAt(0);
+  if (first === 46 && isIdentifierSelector(selector, 1)) {
+    return hasClassToken(element.getAttribute("class") ?? "", selector.slice(1));
+  }
+  if (first === 35 && isIdentifierSelector(selector, 1)) {
+    return element.id === selector.slice(1);
+  }
+  if (isTagSelector(selector)) {
+    return element.tagName.toLowerCase() === selector.toLowerCase();
+  }
+  return null;
+}
+
+function isIdentifierSelector(value: string, start: number): boolean {
+  if (start >= value.length) {
+    return false;
+  }
+  for (let index = start; index < value.length; index++) {
+    if (!isIdentifierCode(value.charCodeAt(index))) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function isTagSelector(value: string): boolean {
+  const first = value.charCodeAt(0);
+  if (!((first >= 65 && first <= 90) || (first >= 97 && first <= 122))) {
+    return false;
+  }
+  return isIdentifierSelector(value, 1);
+}
+
+function isIdentifierCode(code: number): boolean {
+  return (
+    code === 45 ||
+    code === 95 ||
+    (code >= 48 && code <= 57) ||
+    (code >= 65 && code <= 90) ||
+    (code >= 97 && code <= 122)
+  );
+}
+
+function isHtmlSpace(code: number): boolean {
+  return code === 9 || code === 10 || code === 12 || code === 13 || code === 32;
 }
 
 function elementBox(element: Element): { left: number; top: number; width: number; height: number } {

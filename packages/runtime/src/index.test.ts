@@ -93,6 +93,7 @@ describe("runtime wrappers", () => {
     expect(element.matches(".selected")).toBe(true);
     expect(element.matches("div#panel.item[data-kind=primary]")).toBe(true);
     expect(element.matches(".missing")).toBe(false);
+    expect(element.matches(".tem")).toBe(false);
   });
 
   it("replaces document body content through body.innerHTML", () => {
