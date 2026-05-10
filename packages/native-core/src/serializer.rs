@@ -39,6 +39,9 @@ fn serialize_node_into(
                 output.push('"');
             }
             output.push('>');
+            if is_void_element(&element.local_name) {
+                return Ok(());
+            }
             serialize_children_into(store, node_id, output)?;
             output.push_str("</");
             output.push_str(&element.local_name);
@@ -59,11 +62,14 @@ fn serialized_node_len(store: &DocumentStore, node_id: NodeId) -> Result<usize, 
     Ok(match &node.kind {
         NodeKind::Document | NodeKind::DocumentFragment => serialized_children_len(store, node_id)?,
         NodeKind::Element(element) => {
-            let mut len = element.local_name.len() * 2 + 5;
+            let mut len = element.local_name.len() + 2;
             for (name, value) in element.attributes.iter() {
                 len += name.len() + escaped_attribute_len(value) + 4;
             }
-            len + serialized_children_len(store, node_id)?
+            if is_void_element(&element.local_name) {
+                return Ok(len);
+            }
+            len + element.local_name.len() + 3 + serialized_children_len(store, node_id)?
         }
         NodeKind::Text(text) => escaped_text_len(text),
         NodeKind::Comment(comment) => comment.len() + 7,
@@ -111,6 +117,26 @@ fn text_content_into(
         }
     }
     Ok(())
+}
+
+fn is_void_element(local_name: &str) -> bool {
+    matches!(
+        local_name,
+        "area"
+            | "base"
+            | "br"
+            | "col"
+            | "embed"
+            | "hr"
+            | "img"
+            | "input"
+            | "link"
+            | "meta"
+            | "param"
+            | "source"
+            | "track"
+            | "wbr"
+    )
 }
 
 fn push_escaped_text(output: &mut String, value: &str) {
@@ -181,5 +207,19 @@ mod tests {
             "<div data-value=\"&quot;quoted&quot;\" class=\"card\">a &lt; b &amp; c</div>"
         );
         assert_eq!(text_content(&store, element).unwrap(), "a < b & c");
+    }
+
+    #[test]
+    fn serializes_void_elements_without_closing_tags() {
+        let mut store = DocumentStore::new();
+        let image = store.create_element("img");
+
+        store.set_attribute(image, "src", "/avatar.png").unwrap();
+        store.set_attribute(image, "alt", "Avatar").unwrap();
+
+        assert_eq!(
+            serialize_node(&store, image).unwrap(),
+            "<img src=\"/avatar.png\" alt=\"Avatar\">"
+        );
     }
 }
