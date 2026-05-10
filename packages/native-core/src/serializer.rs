@@ -1,11 +1,32 @@
 use crate::{DocumentStore, NodeId, NodeKind, StoreError};
 
 pub fn serialize_node(store: &DocumentStore, node_id: NodeId) -> Result<String, StoreError> {
-    let node = store.node(node_id)?;
     let mut output = String::new();
+    serialize_node_into(store, node_id, &mut output)?;
+    Ok(output)
+}
+
+pub fn serialize_children(store: &DocumentStore, node_id: NodeId) -> Result<String, StoreError> {
+    let mut output = String::new();
+    serialize_children_into(store, node_id, &mut output)?;
+    Ok(output)
+}
+
+pub fn text_content(store: &DocumentStore, node_id: NodeId) -> Result<String, StoreError> {
+    let mut output = String::new();
+    text_content_into(store, node_id, &mut output)?;
+    Ok(output)
+}
+
+fn serialize_node_into(
+    store: &DocumentStore,
+    node_id: NodeId,
+    output: &mut String,
+) -> Result<(), StoreError> {
+    let node = store.node(node_id)?;
     match &node.kind {
         NodeKind::Document | NodeKind::DocumentFragment => {
-            output.push_str(&serialize_children(store, node_id)?);
+            serialize_children_into(store, node_id, output)?;
         }
         NodeKind::Element(element) => {
             output.push('<');
@@ -14,57 +35,79 @@ pub fn serialize_node(store: &DocumentStore, node_id: NodeId) -> Result<String, 
                 output.push(' ');
                 output.push_str(name);
                 output.push_str("=\"");
-                output.push_str(&escape_attribute(value));
+                push_escaped_attribute(output, value);
                 output.push('"');
             }
             output.push('>');
-            output.push_str(&serialize_children(store, node_id)?);
+            serialize_children_into(store, node_id, output)?;
             output.push_str("</");
             output.push_str(&element.local_name);
             output.push('>');
         }
-        NodeKind::Text(text) => output.push_str(&escape_text(text)),
+        NodeKind::Text(text) => push_escaped_text(output, text),
         NodeKind::Comment(comment) => {
             output.push_str("<!--");
             output.push_str(comment);
             output.push_str("-->");
         }
     }
-    Ok(output)
+    Ok(())
 }
 
-pub fn serialize_children(store: &DocumentStore, node_id: NodeId) -> Result<String, StoreError> {
-    let mut output = String::new();
-    for child in store.children(node_id)? {
-        output.push_str(&serialize_node(store, child)?);
+fn serialize_children_into(
+    store: &DocumentStore,
+    node_id: NodeId,
+    output: &mut String,
+) -> Result<(), StoreError> {
+    let mut current = store.node(node_id)?.first_child;
+    while let Some(child) = current {
+        serialize_node_into(store, child, output)?;
+        current = store.node(child)?.next_sibling;
     }
-    Ok(output)
+    Ok(())
 }
 
-pub fn text_content(store: &DocumentStore, node_id: NodeId) -> Result<String, StoreError> {
+fn text_content_into(
+    store: &DocumentStore,
+    node_id: NodeId,
+    output: &mut String,
+) -> Result<(), StoreError> {
     let node = store.node(node_id)?;
-    let mut output = String::new();
     match &node.kind {
         NodeKind::Text(text) => output.push_str(text),
         NodeKind::Comment(_) => {}
         NodeKind::Document | NodeKind::DocumentFragment | NodeKind::Element(_) => {
-            for child in store.children(node_id)? {
-                output.push_str(&text_content(store, child)?);
+            let mut current = node.first_child;
+            while let Some(child) = current {
+                text_content_into(store, child, output)?;
+                current = store.node(child)?.next_sibling;
             }
         }
     }
-    Ok(output)
+    Ok(())
 }
 
-fn escape_text(value: &str) -> String {
-    value
-        .replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
+fn push_escaped_text(output: &mut String, value: &str) {
+    for character in value.chars() {
+        match character {
+            '&' => output.push_str("&amp;"),
+            '<' => output.push_str("&lt;"),
+            '>' => output.push_str("&gt;"),
+            _ => output.push(character),
+        }
+    }
 }
 
-fn escape_attribute(value: &str) -> String {
-    escape_text(value).replace('"', "&quot;")
+fn push_escaped_attribute(output: &mut String, value: &str) {
+    for character in value.chars() {
+        match character {
+            '&' => output.push_str("&amp;"),
+            '<' => output.push_str("&lt;"),
+            '>' => output.push_str("&gt;"),
+            '"' => output.push_str("&quot;"),
+            _ => output.push(character),
+        }
+    }
 }
 
 #[cfg(test)]
