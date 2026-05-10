@@ -364,12 +364,25 @@ export class Node extends EventTarget {
   static readonly COMMENT_NODE = 8;
   static readonly DOCUMENT_NODE = 9;
   static readonly DOCUMENT_FRAGMENT_NODE = 11;
+  static readonly DOCUMENT_POSITION_DISCONNECTED = 1;
+  static readonly DOCUMENT_POSITION_PRECEDING = 2;
+  static readonly DOCUMENT_POSITION_FOLLOWING = 4;
+  static readonly DOCUMENT_POSITION_CONTAINS = 8;
+  static readonly DOCUMENT_POSITION_CONTAINED_BY = 16;
+  static readonly DOCUMENT_POSITION_IMPLEMENTATION_SPECIFIC = 32;
 
   readonly ELEMENT_NODE = Node.ELEMENT_NODE;
   readonly TEXT_NODE = Node.TEXT_NODE;
   readonly COMMENT_NODE = Node.COMMENT_NODE;
   readonly DOCUMENT_NODE = Node.DOCUMENT_NODE;
   readonly DOCUMENT_FRAGMENT_NODE = Node.DOCUMENT_FRAGMENT_NODE;
+  readonly DOCUMENT_POSITION_DISCONNECTED = Node.DOCUMENT_POSITION_DISCONNECTED;
+  readonly DOCUMENT_POSITION_PRECEDING = Node.DOCUMENT_POSITION_PRECEDING;
+  readonly DOCUMENT_POSITION_FOLLOWING = Node.DOCUMENT_POSITION_FOLLOWING;
+  readonly DOCUMENT_POSITION_CONTAINS = Node.DOCUMENT_POSITION_CONTAINS;
+  readonly DOCUMENT_POSITION_CONTAINED_BY = Node.DOCUMENT_POSITION_CONTAINED_BY;
+  readonly DOCUMENT_POSITION_IMPLEMENTATION_SPECIFIC =
+    Node.DOCUMENT_POSITION_IMPLEMENTATION_SPECIFIC;
 
   protected readonly _document: Document;
   protected readonly _id: NodeId;
@@ -462,7 +475,7 @@ export class Node extends EventTarget {
     });
   }
 
-  get ownerDocument(): Document {
+  get ownerDocument(): Document | null {
     return this._document;
   }
 
@@ -509,6 +522,10 @@ export class Node extends EventTarget {
 
   get childNodes(): NativeNodeList<Node> {
     return new NativeNodeList(this._document, this._document._native.childNodes(this._id));
+  }
+
+  hasChildNodes(): boolean {
+    return this.firstChild !== null;
   }
 
   appendChild<T extends Node>(child: T): T {
@@ -647,6 +664,103 @@ export class Node extends EventTarget {
     return false;
   }
 
+  getRootNode(): Node {
+    let current: Node = this;
+    while (current.parentNode) {
+      current = current.parentNode;
+    }
+    return current;
+  }
+
+  isSameNode(other: Node | null): boolean {
+    return this === other;
+  }
+
+  isEqualNode(other: Node | null): boolean {
+    if (!other || this.nodeType !== other.nodeType || this.nodeName !== other.nodeName) {
+      return false;
+    }
+    if (this.nodeValue !== other.nodeValue) {
+      return false;
+    }
+    if (this instanceof Element || other instanceof Element) {
+      if (!(this instanceof Element) || !(other instanceof Element)) {
+        return false;
+      }
+      const attributeNames = this.getAttributeNames();
+      const otherAttributeNames = other.getAttributeNames();
+      if (attributeNames.length !== otherAttributeNames.length) {
+        return false;
+      }
+      for (const name of attributeNames) {
+        if (this.getAttribute(name) !== other.getAttribute(name)) {
+          return false;
+        }
+      }
+    }
+
+    const children = [...this.childNodes];
+    const otherChildren = [...other.childNodes];
+    return (
+      children.length === otherChildren.length &&
+      children.every((child, index) => child.isEqualNode(otherChildren[index]))
+    );
+  }
+
+  compareDocumentPosition(other: Node): number {
+    if (this === other) {
+      return 0;
+    }
+    const root = this.getRootNode();
+    const otherRoot = other.getRootNode();
+    if (root !== otherRoot) {
+      return (
+        Node.DOCUMENT_POSITION_DISCONNECTED |
+        Node.DOCUMENT_POSITION_FOLLOWING |
+        Node.DOCUMENT_POSITION_IMPLEMENTATION_SPECIFIC
+      );
+    }
+    if (this.contains(other)) {
+      return Node.DOCUMENT_POSITION_FOLLOWING | Node.DOCUMENT_POSITION_CONTAINED_BY;
+    }
+    if (other.contains(this)) {
+      return Node.DOCUMENT_POSITION_PRECEDING | Node.DOCUMENT_POSITION_CONTAINS;
+    }
+
+    const order = documentOrder(root);
+    return order.indexOf(this) < order.indexOf(other)
+      ? Node.DOCUMENT_POSITION_FOLLOWING
+      : Node.DOCUMENT_POSITION_PRECEDING;
+  }
+
+  normalize(): void {
+    let child = this.firstChild;
+    while (child) {
+      const next = child.nextSibling;
+      if (child.nodeType !== Node.TEXT_NODE) {
+        child.normalize();
+        child = next;
+        continue;
+      }
+
+      let data = child.nodeValue ?? "";
+      let sibling = next;
+      while (sibling?.nodeType === Node.TEXT_NODE) {
+        data += sibling.nodeValue ?? "";
+        const siblingToRemove = sibling;
+        sibling = sibling.nextSibling;
+        this.removeChild(siblingToRemove);
+      }
+
+      if (data === "") {
+        this.removeChild(child);
+      } else if (child.nodeValue !== data) {
+        child.nodeValue = data;
+      }
+      child = sibling;
+    }
+  }
+
   remove(): void {
     this.parentNode?.removeChild(this);
   }
@@ -707,6 +821,18 @@ export class Node extends EventTarget {
   #toNode(node: NodeInput): Node {
     return typeof node === "string" ? this._document.createTextNode(node) : node;
   }
+}
+
+function documentOrder(root: Node): Node[] {
+  const nodes: Node[] = [];
+  const visit = (node: Node): void => {
+    nodes.push(node);
+    for (const child of node.childNodes) {
+      visit(child);
+    }
+  };
+  visit(root);
+  return nodes;
 }
 
 export interface Attr {
@@ -939,6 +1065,10 @@ export class Document extends Node {
     return this._wrap(this._native.body()) as HTMLElement;
   }
 
+  get ownerDocument(): null {
+    return null;
+  }
+
   get activeElement(): Element | null {
     return this.#activeElement ?? this.body;
   }
@@ -977,6 +1107,10 @@ export class Document extends Node {
 
   createDocumentFragment(): DocumentFragment {
     return this._wrap(this._native.createDocumentFragment()) as DocumentFragment;
+  }
+
+  importNode<T extends Node>(node: T, deep = false): T {
+    return importNodeIntoDocument(this, node, deep) as T;
   }
 
   getElementsByTagName(tagName: string): NativeNodeList<Element> {
@@ -1028,6 +1162,46 @@ export class Document extends Node {
             : new HTMLElement(this, id);
     this.#wrappers.set(id, wrapper);
     return wrapper;
+  }
+}
+
+function importNodeIntoDocument(document: Document, node: Node, deep: boolean): Node {
+  switch (node.nodeType) {
+    case Node.ELEMENT_NODE: {
+      const element = node as Element;
+      const clone = document.createElement(element.localName);
+      for (const attribute of element.attributes) {
+        clone.setAttribute(attribute.name, attribute.value);
+      }
+      if (deep) {
+        appendImportedChildren(document, clone, element);
+      }
+      return clone;
+    }
+    case Node.TEXT_NODE:
+      return document.createTextNode(node.nodeValue ?? "");
+    case Node.COMMENT_NODE:
+      return document.createComment(node.nodeValue ?? "");
+    case Node.DOCUMENT_FRAGMENT_NODE: {
+      const fragment = document.createDocumentFragment();
+      if (deep) {
+        appendImportedChildren(document, fragment, node);
+      }
+      return fragment;
+    }
+    default: {
+      const fragment = document.createDocumentFragment();
+      if (deep) {
+        appendImportedChildren(document, fragment, node);
+      }
+      return fragment;
+    }
+  }
+}
+
+function appendImportedChildren(document: Document, clone: Node, source: Node): void {
+  for (const child of source.childNodes) {
+    clone.appendChild(importNodeIntoDocument(document, child, true));
   }
 }
 
@@ -1532,10 +1706,10 @@ export class Element extends Node {
 
 function elementsByClassName(root: Document | Element, classNames: string): NativeNodeList<Element> {
   const tokens = classNames.trim().split(/[\t\n\f\r ]+/).filter(Boolean);
+  const document = root instanceof Document ? root : (root.ownerDocument as Document);
   if (tokens.length === 0) {
-    return new NativeNodeList(root.ownerDocument, []);
+    return new NativeNodeList(document, []);
   }
-  const document = root instanceof Document ? root : root.ownerDocument;
   return new NativeNodeList(
     document,
     [...root.querySelectorAll("*")]
@@ -1715,7 +1889,7 @@ export class HTMLElement extends Element {
       return undefined;
     }
     return new NativeNodeList(
-      this.ownerDocument,
+      this._document,
       [...this.querySelectorAll("option")].map((option) => option._nativeId)
     );
   }
@@ -1734,7 +1908,7 @@ export class HTMLElement extends Element {
     }
     const formId = this.getAttribute("form");
     if (formId) {
-      const form = this.ownerDocument.getElementById(formId);
+      const form = this._document.getElementById(formId);
       return form instanceof HTMLElement && form.localName === "form" ? form : null;
     }
     const form = this.closest("form");
@@ -1746,7 +1920,7 @@ export class HTMLElement extends Element {
       return undefined;
     }
     return new NativeNodeList(
-      this.ownerDocument,
+      this._document,
       [...this.querySelectorAll("button, fieldset, input, object, output, select, textarea")].map(
         (element) => element._nativeId
       )
@@ -1758,7 +1932,7 @@ export class HTMLElement extends Element {
       return null;
     }
     if (this.htmlFor) {
-      const control = this.ownerDocument.getElementById(this.htmlFor);
+      const control = this._document.getElementById(this.htmlFor);
       return control instanceof HTMLElement ? control : null;
     }
     return [...this.querySelectorAll("button, input, meter, output, progress, select, textarea")]
@@ -1769,11 +1943,11 @@ export class HTMLElement extends Element {
     if (!isLabelableElement(this)) {
       return undefined;
     }
-    const labels = [...this.ownerDocument.querySelectorAll("label")].filter(
+    const labels = [...this._document.querySelectorAll("label")].filter(
       (label): label is HTMLElement => label instanceof HTMLElement && label.control === this
     );
     return new NativeNodeList(
-      this.ownerDocument,
+      this._document,
       labels.map((label) => label._nativeId)
     );
   }
@@ -1807,27 +1981,27 @@ export class HTMLElement extends Element {
   }
 
   focus(): void {
-    if (this.ownerDocument.activeElement === this) {
+    if (this._document.activeElement === this) {
       return;
     }
-    const previous = this.ownerDocument.activeElement;
-    if (previous instanceof HTMLElement && previous !== this.ownerDocument.body) {
+    const previous = this._document.activeElement;
+    if (previous instanceof HTMLElement && previous !== this._document.body) {
       previous.#blurWithoutFocusCheck();
     }
-    this.ownerDocument._setActiveElement(this);
+    this._document._setActiveElement(this);
     this.dispatchEvent(new Event("focus"));
     this.dispatchEvent(new Event("focusin", { bubbles: true }));
   }
 
   blur(): void {
-    if (this.ownerDocument.activeElement !== this) {
+    if (this._document.activeElement !== this) {
       return;
     }
     this.#blurWithoutFocusCheck();
   }
 
   #blurWithoutFocusCheck(): void {
-    this.ownerDocument._setActiveElement(null);
+    this._document._setActiveElement(null);
     this.dispatchEvent(new Event("blur"));
     this.dispatchEvent(new Event("focusout", { bubbles: true }));
   }

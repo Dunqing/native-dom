@@ -464,6 +464,69 @@ describe("runtime wrappers", () => {
     );
   });
 
+  it("supports node comparison, root, and normalization helpers", () => {
+    const window = new Window(
+      "<main id='root'><p data-x='1'>A<!--note--></p><p id='next'>B</p></main>"
+    );
+    const root = window.document.getElementById("root") as HTMLElement;
+    const first = root.firstElementChild as HTMLElement;
+    const second = window.document.getElementById("next") as HTMLElement;
+    const equalClone = root.cloneNode(true);
+    const changedClone = root.cloneNode(true) as HTMLElement;
+    const host = window.document.createElement("div");
+
+    changedClone.firstElementChild?.setAttribute("data-x", "2");
+    host.append(
+      window.document.createTextNode("a"),
+      window.document.createTextNode(""),
+      window.document.createTextNode("b"),
+      window.document.createElement("span")
+    );
+    host.normalize();
+
+    expect(window.document.ownerDocument).toBeNull();
+    expect(root.ownerDocument).toBe(window.document);
+    expect(root.hasChildNodes()).toBe(true);
+    expect(root.getRootNode()).toBe(window.document);
+    expect(root.isSameNode(root)).toBe(true);
+    expect(root.isSameNode(equalClone)).toBe(false);
+    expect(root.isEqualNode(equalClone)).toBe(true);
+    expect(root.isEqualNode(changedClone)).toBe(false);
+    expect(root.compareDocumentPosition(first)).toBe(
+      window.Node.DOCUMENT_POSITION_FOLLOWING | window.Node.DOCUMENT_POSITION_CONTAINED_BY
+    );
+    expect(first.compareDocumentPosition(root)).toBe(
+      window.Node.DOCUMENT_POSITION_PRECEDING | window.Node.DOCUMENT_POSITION_CONTAINS
+    );
+    expect(first.compareDocumentPosition(second)).toBe(window.Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(second.compareDocumentPosition(first)).toBe(window.Node.DOCUMENT_POSITION_PRECEDING);
+    expect(
+      root.compareDocumentPosition(new Window().document.createElement("detached"))
+    ).toBe(
+      window.Node.DOCUMENT_POSITION_DISCONNECTED |
+        window.Node.DOCUMENT_POSITION_FOLLOWING |
+        window.Node.DOCUMENT_POSITION_IMPLEMENTATION_SPECIFIC
+    );
+    expect([...host.childNodes].map((node) => `${node.nodeName}:${node.nodeValue ?? ""}`)).toEqual([
+      "#text:ab",
+      "SPAN:"
+    ]);
+  });
+
+  it("imports nodes into the target document", () => {
+    const window = new Window();
+    const sourceWindow = new Window("<article id='card' data-kind='demo'>Hello<!--note--></article>");
+    const source = sourceWindow.document.getElementById("card") as HTMLElement;
+    const shallow = window.document.importNode(source) as HTMLElement;
+    const deep = window.document.importNode(source, true) as HTMLElement;
+
+    expect(shallow.ownerDocument).toBe(window.document);
+    expect(shallow.outerHTML).toBe('<article data-kind="demo" id="card"></article>');
+    expect(deep.ownerDocument).toBe(window.document);
+    expect(deep.outerHTML).toBe('<article data-kind="demo" id="card">Hello<!--note--></article>');
+    expect(deep.isEqualNode(source)).toBe(true);
+  });
+
   it("delivers basic mutation observer records asynchronously", async () => {
     const window = new Window("<section id='host'><p>Old</p></section>");
     const host = window.document.getElementById("host") as HTMLElement;

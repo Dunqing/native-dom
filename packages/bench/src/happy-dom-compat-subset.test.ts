@@ -146,6 +146,51 @@ describe("happy-dom selected compatibility subset", () => {
     });
   });
 
+  it("matches node comparison, normalization, and importNode helpers", () => {
+    compareWithHappyDom((window) => {
+      const root = window.document.createElement("main");
+      const first = window.document.createElement("p");
+      const second = window.document.createElement("p");
+      const host = window.document.createElement("div");
+
+      first.setAttribute("data-x", "1");
+      first.textContent = "A";
+      second.textContent = "B";
+      root.append(first, second);
+      host.append(
+        window.document.createTextNode("a"),
+        window.document.createTextNode(""),
+        window.document.createTextNode("b"),
+        window.document.createElement("span")
+      );
+      host.normalize();
+
+      const equalClone = root.cloneNode(true);
+      const changedClone = root.cloneNode(true);
+      changedClone.firstChild.setAttribute("data-x", "2");
+      const imported = window.document.importNode(root, true);
+
+      return {
+        documentOwner: window.document.ownerDocument,
+        elementOwner: root.ownerDocument === window.document,
+        hasChildren: root.hasChildNodes(),
+        rootNode: root.getRootNode().nodeName,
+        sameNode: root.isSameNode(root),
+        equalClone: root.isEqualNode(equalClone),
+        changedClone: root.isEqualNode(changedClone),
+        containsPosition: root.compareDocumentPosition(first),
+        containedByPosition: first.compareDocumentPosition(root),
+        followingPosition: first.compareDocumentPosition(second),
+        precedingPosition: second.compareDocumentPosition(first),
+        normalized: [...host.childNodes].map(
+          (node: any) => `${node.nodeName}:${node.nodeValue ?? ""}`
+        ),
+        importedOwner: imported.ownerDocument === window.document,
+        importedEqual: imported.isEqualNode(root)
+      };
+    });
+  });
+
   it("matches selector groups, combinators, and attribute selectors", () => {
     compareWithHappyDom((window) => {
       window.document.body.innerHTML =
