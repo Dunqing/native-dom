@@ -76,6 +76,13 @@ export class Document extends Node {
     return id == null ? null : (this._wrap(id) as Element);
   }
 
+  querySelectorAll(selector: string): NativeNodeList<Element> {
+    return new NativeNodeList(
+      this,
+      this._native.querySelectorAll(this._native.documentNode(), selector)
+    );
+  }
+
   getElementById(id: string): Element | null {
     return this.querySelector(`#${id}`);
   }
@@ -119,6 +126,13 @@ export class Element extends Node {
   querySelector(selector: string): Element | null {
     const id = this._document._native.querySelector(this._id, selector);
     return id == null ? null : (this._document._wrap(id) as Element);
+  }
+
+  querySelectorAll(selector: string): NativeNodeList<Element> {
+    return new NativeNodeList(
+      this._document,
+      this._document._native.querySelectorAll(this._id, selector)
+    );
   }
 }
 

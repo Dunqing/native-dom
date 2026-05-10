@@ -68,6 +68,13 @@ impl NativeDocument {
             .map(|node| node.map(encode_node_id))
             .map_err(to_napi_error)
     }
+
+    #[napi]
+    pub fn query_selector_all(&self, root_id: i64, selector: String) -> NapiResult<Vec<i64>> {
+        query_selector_all(&self.store, decode_node_id(root_id)?, &selector)
+            .map(|nodes| nodes.into_iter().map(encode_node_id).collect())
+            .map_err(to_napi_error)
+    }
 }
 
 #[napi]

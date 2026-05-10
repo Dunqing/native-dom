@@ -23,6 +23,16 @@ describe("runtime wrappers", () => {
     );
   });
 
+  it("returns lazy node lists from querySelectorAll", () => {
+    const window = new Window("<ul><li class='item'>A</li><li class='item'>B</li></ul>");
+
+    const list = window.document.querySelectorAll(".item");
+
+    expect(list.length).toBe(2);
+    expect(list.item(0)?.textContent).toBe("A");
+    expect([...list].map((item) => item.textContent)).toEqual(["A", "B"]);
+  });
+
   it("replaces document body content through body.innerHTML", () => {
     const window = new Window();
 
@@ -32,4 +42,3 @@ describe("runtime wrappers", () => {
     expect(window.document.body.innerHTML).toBe('<section id="next">Next</section>');
   });
 });
-

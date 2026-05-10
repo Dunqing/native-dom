@@ -7,6 +7,7 @@ export interface NativeDocument {
   serializeChildren(nodeId: number): string;
   textContent(nodeId: number): string;
   querySelector(rootId: number, selector: string): number | null;
+  querySelectorAll(rootId: number, selector: string): number[];
 }
 
 export interface NativeDocumentConstructor {
