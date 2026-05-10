@@ -250,6 +250,52 @@ describe("happy-dom selected compatibility subset", () => {
     });
   });
 
+  it("matches form ownership, select options, and submit/reset events", () => {
+    compareWithHappyDom((window) => {
+      window.document.body.innerHTML =
+        '<form id="profile"><input id="name" name="name" value="Ada"><input id="agree" type="checkbox" checked><textarea id="bio">Hello</textarea><select id="role"><option value="dev">Developer</option><option selected>Manager</option></select><button type="submit">Save</button></form>';
+      const form = window.document.getElementById("profile");
+      const name = window.document.getElementById("name");
+      const agree = window.document.getElementById("agree");
+      const bio = window.document.getElementById("bio");
+      const role = window.document.getElementById("role");
+      const calls: string[] = [];
+
+      form.addEventListener("submit", (event: any) => {
+        calls.push(`${event.type}:${event.bubbles}:${event.cancelable}`);
+        event.preventDefault();
+      });
+      form.addEventListener("reset", (event: any) => {
+        calls.push(`${event.type}:${event.bubbles}:${event.cancelable}`);
+      });
+
+      name.value = "Grace";
+      agree.checked = false;
+      bio.value = "Updated";
+      role.value = "dev";
+      form.requestSubmit();
+      form.reset();
+
+      return {
+        form: name.form === form,
+        elements: [...form.elements].map((element: any) => element.id),
+        defaultValue: name.defaultValue,
+        value: name.value,
+        defaultChecked: agree.defaultChecked,
+        checked: agree.checked,
+        textAreaValue: bio.value,
+        selectValue: role.value,
+        selectedIndex: role.selectedIndex,
+        options: [...role.options].map((option: any) => [
+          option.value,
+          option.text,
+          option.selected
+        ]),
+        calls
+      };
+    });
+  });
+
   it("matches inline style, attributes collections, and character data accessors", () => {
     compareWithHappyDom((window) => {
       const element = window.document.createElement("button");

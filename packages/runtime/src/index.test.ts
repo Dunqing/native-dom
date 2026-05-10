@@ -235,7 +235,8 @@ describe("runtime wrappers", () => {
     expect(name.getAttribute("type")).toBe("email");
     expect(name.getAttribute("name")).toBe("contact");
     expect(name.getAttribute("placeholder")).toBe("name@example.com");
-    expect(name.getAttribute("value")).toBe("Grace");
+    expect(name.value).toBe("Grace");
+    expect(name.defaultValue).toBe("Ada");
     expect(name.hasAttribute("required")).toBe(true);
     expect(name.hasAttribute("readonly")).toBe(true);
     expect(label.htmlFor).toBe("name");
@@ -245,9 +246,10 @@ describe("runtime wrappers", () => {
 
     expect(agree.checked).toBe(true);
     agree.checked = false;
-    expect(agree.hasAttribute("checked")).toBe(false);
+    expect(agree.checked).toBe(false);
+    expect(agree.defaultChecked).toBe(true);
     agree.checked = true;
-    expect(agree.getAttribute("checked")).toBe("");
+    expect(agree.checked).toBe(true);
 
     expect(button.disabled).toBe(false);
     button.disabled = true;
@@ -287,6 +289,59 @@ describe("runtime wrappers", () => {
       "blur:false:false",
       "focusout:true:false"
     ]);
+  });
+
+  it("supports form ownership, select options, and submit/reset events", () => {
+    const window = new Window(
+      '<form id="profile"><input id="name" name="name" value="Ada"><input id="agree" type="checkbox" checked><textarea id="bio">Hello</textarea><select id="role"><option value="dev">Developer</option><option selected>Manager</option></select><button type="submit">Save</button></form>'
+    );
+    const form = window.document.getElementById("profile") as HTMLElement;
+    const name = window.document.getElementById("name") as HTMLElement;
+    const agree = window.document.getElementById("agree") as HTMLElement;
+    const bio = window.document.getElementById("bio") as HTMLElement;
+    const role = window.document.getElementById("role") as HTMLElement;
+    const calls: string[] = [];
+
+    form.addEventListener("submit", (event) => {
+      calls.push(`${event.type}:${event.bubbles}:${event.cancelable}`);
+      event.preventDefault();
+    });
+    form.addEventListener("reset", (event) => {
+      calls.push(`${event.type}:${event.bubbles}:${event.cancelable}`);
+    });
+
+    expect(name.form).toBe(form);
+    expect([...(form.elements ?? [])].map((element) => element.id)).toEqual([
+      "name",
+      "agree",
+      "bio",
+      "role",
+      ""
+    ]);
+    expect(name.defaultValue).toBe("Ada");
+    expect(agree.defaultChecked).toBe(true);
+    expect(bio.value).toBe("Hello");
+    expect(role.value).toBe("Manager");
+    expect(role.selectedIndex).toBe(1);
+    expect(
+      [...(role.options ?? [])].map((option) => [option.value, option.text, option.selected])
+    ).toEqual([
+      ["dev", "Developer", false],
+      ["Manager", "Manager", true]
+    ]);
+
+    name.value = "Grace";
+    agree.checked = false;
+    bio.value = "Updated";
+    role.value = "dev";
+    form.requestSubmit();
+    form.reset();
+
+    expect(calls).toEqual(["submit:true:true", "reset:true:true"]);
+    expect(name.value).toBe("Ada");
+    expect(agree.checked).toBe(true);
+    expect(bio.value).toBe("Hello");
+    expect(role.value).toBe("Manager");
   });
 
   it("supports structural child and sibling APIs", () => {

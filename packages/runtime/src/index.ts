@@ -283,8 +283,11 @@ export class Window extends EventTarget {
   readonly Element = Element;
   readonly HTMLElement = HTMLElement;
   readonly DocumentFragment = DocumentFragment;
+  readonly HTMLButtonElement = HTMLElement;
+  readonly HTMLFormElement = HTMLElement;
   readonly HTMLIFrameElement = HTMLElement;
   readonly HTMLInputElement = HTMLElement;
+  readonly HTMLOptionElement = HTMLElement;
   readonly HTMLSelectElement = HTMLElement;
   readonly HTMLTextAreaElement = HTMLElement;
   readonly Document = Document;
@@ -1404,6 +1407,10 @@ function elementsByClassName(root: Document | Element, classNames: string): Nati
 }
 
 export class HTMLElement extends Element {
+  #checked: boolean | null = null;
+  #selected: boolean | null = null;
+  #value: string | null = null;
+
   get hidden(): boolean {
     return this.hasAttribute("hidden");
   }
@@ -1449,23 +1456,60 @@ export class HTMLElement extends Element {
   }
 
   get value(): string {
-    return this.getAttribute("value") ?? "";
+    if (this.localName === "select") {
+      const option = this.options?.item(this.selectedIndex);
+      return option?.value ?? "";
+    }
+    if (this.localName === "option") {
+      return this.getAttribute("value") ?? this.textContent;
+    }
+    if (this.localName === "textarea") {
+      return this.#value ?? this.defaultValue;
+    }
+    return this.#value ?? this.defaultValue;
   }
 
   set value(value: string) {
+    if (this.localName === "select") {
+      const options = [...(this.options ?? [])];
+      const index = options.findIndex((option) => option.value === String(value));
+      if (index !== -1) {
+        this.selectedIndex = index;
+      }
+      return;
+    }
+    this.#value = String(value);
+  }
+
+  get defaultValue(): string {
+    if (this.localName === "textarea") {
+      return this.textContent;
+    }
+    return this.getAttribute("value") ?? "";
+  }
+
+  set defaultValue(value: string) {
+    if (this.localName === "textarea") {
+      this.textContent = String(value);
+      return;
+    }
     this.setAttribute("value", String(value));
   }
 
   get checked(): boolean {
-    return this.hasAttribute("checked");
+    return this.#checked ?? this.defaultChecked;
   }
 
   set checked(value: boolean) {
-    if (value) {
-      this.setAttribute("checked", "");
-    } else {
-      this.removeAttribute("checked");
-    }
+    this.#checked = value;
+  }
+
+  get defaultChecked(): boolean {
+    return this.hasAttribute("checked");
+  }
+
+  set defaultChecked(value: boolean) {
+    this.#toggleBooleanAttribute("checked", value);
   }
 
   get disabled(): boolean {
@@ -1505,11 +1549,70 @@ export class HTMLElement extends Element {
   }
 
   get selected(): boolean {
-    return this.hasAttribute("selected");
+    return this.#selected ?? this.hasAttribute("selected");
   }
 
   set selected(value: boolean) {
-    this.#toggleBooleanAttribute("selected", value);
+    this.#selected = value;
+  }
+
+  get selectedIndex(): number {
+    const options = [...(this.options ?? [])];
+    if (options.length === 0) {
+      return -1;
+    }
+    const selectedIndex = options.findIndex((option) => option.selected);
+    return selectedIndex === -1 ? 0 : selectedIndex;
+  }
+
+  set selectedIndex(value: number) {
+    const options = [...(this.options ?? [])];
+    options.forEach((option, index) => {
+      option.selected = index === value;
+    });
+  }
+
+  get options(): NativeNodeList<HTMLElement> | undefined {
+    if (this.localName !== "select") {
+      return undefined;
+    }
+    return new NativeNodeList(
+      this.ownerDocument,
+      [...this.querySelectorAll("option")].map((option) => option._nativeId)
+    );
+  }
+
+  get text(): string {
+    return this.textContent;
+  }
+
+  set text(value: string) {
+    this.textContent = String(value);
+  }
+
+  get form(): HTMLElement | null {
+    if (!isFormAssociatedElement(this)) {
+      return null;
+    }
+    const formId = this.getAttribute("form");
+    if (formId) {
+      const form = this.ownerDocument.getElementById(formId);
+      return form instanceof HTMLElement && form.localName === "form" ? form : null;
+    }
+    const form = this.closest("form");
+    return form instanceof HTMLElement ? form : null;
+  }
+
+  get elements(): NativeNodeList<HTMLElement> | undefined {
+    if (this.localName !== "form") {
+      return undefined;
+    }
+    return new NativeNodeList(
+      this.ownerDocument,
+      [...this.querySelectorAll("button, fieldset, input, object, output, select, textarea")].map(
+        (element) => element._nativeId
+      )
+    );
   }
 
   get control(): HTMLElement | null {
@@ -1539,6 +1642,30 @@ export class HTMLElement extends Element {
 
   click(): void {
     this.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+  }
+
+  submit(): void {
+    this.requestSubmit();
+  }
+
+  requestSubmit(): void {
+    if (this.localName !== "form") {
+      return;
+    }
+    this.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  }
+
+  reset(): void {
+    if (this.localName !== "form") {
+      return;
+    }
+    const event = new Event("reset", { bubbles: true, cancelable: true });
+    if (!this.dispatchEvent(event)) {
+      return;
+    }
+    for (const element of this.elements ?? []) {
+      element.#resetFormValue();
+    }
   }
 
   focus(): void {
@@ -1574,6 +1701,26 @@ export class HTMLElement extends Element {
       this.removeAttribute(name);
     }
   }
+
+  #resetFormValue(): void {
+    if (this.localName === "input") {
+      this.#value = null;
+      this.#checked = null;
+      return;
+    }
+    if (this.localName === "textarea") {
+      this.#value = null;
+      return;
+    }
+    if (this.localName === "select") {
+      for (const option of this.options ?? []) {
+        option.#selected = null;
+      }
+      const options = [...(this.options ?? [])];
+      const selectedIndex = options.findIndex((option) => option.hasAttribute("selected"));
+      this.selectedIndex = selectedIndex === -1 && options.length > 0 ? 0 : selectedIndex;
+    }
+  }
 }
 
 function isLabelableElement(element: Element): element is HTMLElement {
@@ -1585,6 +1732,15 @@ function isLabelableElement(element: Element): element is HTMLElement {
   }
   return ["button", "meter", "output", "progress", "select", "textarea", "input"].includes(
     element.localName
+  );
+}
+
+function isFormAssociatedElement(element: Element): element is HTMLElement {
+  return (
+    element instanceof HTMLElement &&
+    ["button", "fieldset", "input", "object", "output", "select", "textarea"].includes(
+      element.localName
+    )
   );
 }
 

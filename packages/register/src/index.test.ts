@@ -16,6 +16,7 @@ describe("register", () => {
     expect(globalThis.CustomEvent).toBe(window.CustomEvent);
     expect(globalThis.CSSStyleDeclaration).toBe(window.CSSStyleDeclaration);
     expect(globalThis.getComputedStyle(globalThis.document.body).display).toBe("");
+    expect(globalThis.HTMLFormElement).toBe(window.HTMLFormElement);
     expect(globalThis.MouseEvent).toBe(window.MouseEvent);
     expect(globalThis.document.body).toBeInstanceOf(globalThis.HTMLElement);
   });

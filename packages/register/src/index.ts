@@ -29,8 +29,11 @@ export function register(): Window {
   installGlobal("getComputedStyle", window.getComputedStyle.bind(window));
   installGlobal("HTMLElement", HTMLElement);
   installGlobal("DocumentFragment", DocumentFragment);
+  installGlobal("HTMLButtonElement", HTMLElement);
+  installGlobal("HTMLFormElement", HTMLElement);
   installGlobal("HTMLIFrameElement", HTMLElement);
   installGlobal("HTMLInputElement", HTMLElement);
+  installGlobal("HTMLOptionElement", HTMLElement);
   installGlobal("HTMLSelectElement", HTMLElement);
   installGlobal("HTMLTextAreaElement", HTMLElement);
   installGlobal("MouseEvent", MouseEvent);
@@ -54,8 +57,11 @@ export function unregister(): void {
     "getComputedStyle",
     "HTMLElement",
     "DocumentFragment",
+    "HTMLButtonElement",
+    "HTMLFormElement",
     "HTMLIFrameElement",
     "HTMLInputElement",
+    "HTMLOptionElement",
     "HTMLSelectElement",
     "HTMLTextAreaElement",
     "MouseEvent",
