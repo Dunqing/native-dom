@@ -37,6 +37,22 @@ enum SimpleSelector {
     AttrEquals { name: String, value: String },
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Combinator {
+    Descendant,
+    Child,
+    AdjacentSibling,
+    GeneralSibling,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+struct SelectorStep {
+    combinator: Option<Combinator>,
+    selector: SimpleSelector,
+}
+
+type SelectorChain = Vec<SelectorStep>;
+
 pub fn query_selector(
     store: &DocumentStore,
     root: NodeId,
@@ -52,21 +68,27 @@ pub fn query_selector_all(
     root: NodeId,
     selector: &str,
 ) -> Result<Vec<NodeId>, SelectorError> {
-    let selector = parse_simple_selector(selector)?;
-    if let Some(candidates) = indexed_candidates(store, &selector) {
-        let result = candidates
-            .into_iter()
-            .filter(|id| {
-                store.is_descendant_of(*id, root).unwrap_or(false)
-                    && matches_selector(store, *id, &selector)
-            })
-            .collect::<Vec<_>>();
-        return Ok(result);
+    let chains = parse_selector(selector)?;
+    if chains.len() == 1 && chains[0].len() == 1 {
+        if let Some(candidates) = indexed_candidates(store, &chains[0][0].selector) {
+            let result = candidates
+                .into_iter()
+                .filter(|id| {
+                    store.is_descendant_of(*id, root).unwrap_or(false)
+                        && matches_simple_selector(store, *id, &chains[0][0].selector)
+                })
+                .collect::<Vec<_>>();
+            return Ok(result);
+        }
     }
 
     let mut result = Vec::new();
     visit_descendants(store, root, &mut |id| {
-        if matches_selector(store, id, &selector) {
+        if chains
+            .iter()
+            .any(|chain| matches_selector_chain(store, id, chain))
+            && !result.contains(&id)
+        {
             result.push(id);
         }
         Ok(())
@@ -97,7 +119,71 @@ fn visit_descendants(
     Ok(())
 }
 
-fn matches_selector(store: &DocumentStore, id: NodeId, selector: &SimpleSelector) -> bool {
+fn matches_selector_chain(store: &DocumentStore, id: NodeId, chain: &SelectorChain) -> bool {
+    matches_selector_chain_at(store, id, chain, chain.len() - 1)
+}
+
+fn matches_selector_chain_at(
+    store: &DocumentStore,
+    id: NodeId,
+    chain: &SelectorChain,
+    index: usize,
+) -> bool {
+    let step = &chain[index];
+    if !matches_simple_selector(store, id, &step.selector) {
+        return false;
+    }
+    let Some(combinator) = step.combinator else {
+        return true;
+    };
+    if index == 0 {
+        return false;
+    }
+
+    match combinator {
+        Combinator::Descendant => {
+            let mut current = store.node(id).ok().and_then(|node| node.parent);
+            while let Some(parent) = current {
+                if matches_selector_chain_at(store, parent, chain, index - 1) {
+                    return true;
+                }
+                current = store.node(parent).ok().and_then(|node| node.parent);
+            }
+            false
+        }
+        Combinator::Child => store
+            .node(id)
+            .ok()
+            .and_then(|node| node.parent)
+            .is_some_and(|parent| matches_selector_chain_at(store, parent, chain, index - 1)),
+        Combinator::AdjacentSibling => previous_element_sibling(store, id)
+            .is_some_and(|sibling| matches_selector_chain_at(store, sibling, chain, index - 1)),
+        Combinator::GeneralSibling => {
+            let mut current = previous_element_sibling(store, id);
+            while let Some(sibling) = current {
+                if matches_selector_chain_at(store, sibling, chain, index - 1) {
+                    return true;
+                }
+                current = previous_element_sibling(store, sibling);
+            }
+            false
+        }
+    }
+}
+
+fn previous_element_sibling(store: &DocumentStore, id: NodeId) -> Option<NodeId> {
+    let mut current = store.node(id).ok()?.previous_sibling;
+    while let Some(sibling) = current {
+        let node = store.node(sibling).ok()?;
+        if matches!(node.kind, NodeKind::Element(_)) {
+            return Some(sibling);
+        }
+        current = node.previous_sibling;
+    }
+    None
+}
+
+fn matches_simple_selector(store: &DocumentStore, id: NodeId, selector: &SimpleSelector) -> bool {
     let Ok(node) = store.node(id) else {
         return false;
     };
@@ -126,20 +212,132 @@ fn matches_selector(store: &DocumentStore, id: NodeId, selector: &SimpleSelector
     }
 }
 
-fn parse_simple_selector(selector: &str) -> Result<SimpleSelector, SelectorError> {
+fn parse_selector(selector: &str) -> Result<Vec<SelectorChain>, SelectorError> {
     let selector = selector.trim();
     if selector.is_empty() {
         return Err(SelectorError::Empty);
     }
-    if selector.contains(char::is_whitespace)
+    let mut groups = Vec::new();
+    for group in split_selector_groups(selector)? {
+        groups.push(parse_selector_chain(group)?);
+    }
+    Ok(groups)
+}
+
+fn split_selector_groups(selector: &str) -> Result<Vec<&str>, SelectorError> {
+    let mut groups = Vec::new();
+    let mut start = 0;
+    let mut bracket_depth = 0;
+    let mut paren_depth = 0;
+    for (index, character) in selector.char_indices() {
+        match character {
+            '[' => bracket_depth += 1,
+            ']' => bracket_depth -= 1,
+            '(' => paren_depth += 1,
+            ')' => paren_depth -= 1,
+            ',' if bracket_depth == 0 && paren_depth == 0 => {
+                let group = selector[start..index].trim();
+                non_empty(group, selector)?;
+                groups.push(group);
+                start = index + character.len_utf8();
+            }
+            _ => {}
+        }
+        if bracket_depth < 0 || paren_depth < 0 {
+            return Err(SelectorError::Unsupported(selector.to_string()));
+        }
+    }
+
+    let group = selector[start..].trim();
+    non_empty(group, selector)?;
+    groups.push(group);
+    Ok(groups)
+}
+
+fn parse_selector_chain(selector: &str) -> Result<SelectorChain, SelectorError> {
+    let mut steps = Vec::new();
+    let mut index = 0;
+    let mut combinator = None;
+
+    loop {
+        skip_ascii_whitespace(selector, &mut index);
+        if index >= selector.len() {
+            break;
+        }
+
+        let start = index;
+        let mut bracket_depth = 0;
+        while index < selector.len() {
+            let character = selector[index..].chars().next().unwrap();
+            match character {
+                '[' => bracket_depth += 1,
+                ']' => bracket_depth -= 1,
+                '>' | '+' | '~' if bracket_depth == 0 => break,
+                c if c.is_ascii_whitespace() && bracket_depth == 0 => break,
+                _ => {}
+            }
+            if bracket_depth < 0 {
+                return Err(SelectorError::Unsupported(selector.to_string()));
+            }
+            index += character.len_utf8();
+        }
+
+        let simple = selector[start..index].trim();
+        non_empty(simple, selector)?;
+        steps.push(SelectorStep {
+            combinator,
+            selector: parse_simple_selector(simple)?,
+        });
+
+        let saw_space = skip_ascii_whitespace(selector, &mut index);
+        if index >= selector.len() {
+            break;
+        }
+
+        let character = selector[index..].chars().next().unwrap();
+        combinator = Some(match character {
+            '>' => Combinator::Child,
+            '+' => Combinator::AdjacentSibling,
+            '~' => Combinator::GeneralSibling,
+            _ if saw_space => Combinator::Descendant,
+            _ => return Err(SelectorError::Unsupported(selector.to_string())),
+        });
+        if matches!(character, '>' | '+' | '~') {
+            index += character.len_utf8();
+        }
+    }
+
+    if steps.is_empty() {
+        return Err(SelectorError::Empty);
+    }
+    if steps[0].combinator.is_some() {
+        return Err(SelectorError::Unsupported(selector.to_string()));
+    }
+    Ok(steps)
+}
+
+fn skip_ascii_whitespace(selector: &str, index: &mut usize) -> bool {
+    let mut skipped = false;
+    while *index < selector.len() {
+        let character = selector[*index..].chars().next().unwrap();
+        if !character.is_ascii_whitespace() {
+            break;
+        }
+        skipped = true;
+        *index += character.len_utf8();
+    }
+    skipped
+}
+
+fn parse_simple_selector(selector: &str) -> Result<SimpleSelector, SelectorError> {
+    if selector.contains(':')
         || selector.contains('>')
         || selector.contains('+')
         || selector.contains('~')
-        || selector.contains(':')
+        || selector.contains(char::is_whitespace)
     {
         return Err(SelectorError::Unsupported(selector.to_string()));
     }
-
     if let Some(id) = selector.strip_prefix('#') {
         return non_empty(id, selector).map(|id| SimpleSelector::Id(id.to_string()));
     }
@@ -262,11 +460,46 @@ mod tests {
     }
 
     #[test]
-    fn rejects_complex_selectors_until_fallback_exists() {
+    fn matches_combinators_and_selector_groups() {
+        let store = parse_html_document(
+            "<main><section><p id=first class=item></p><span></span><p id=second class=item></p><em id=third></em></section><aside id=side></aside></main>",
+        )
+        .unwrap();
+        let body = store.body();
+
+        let first = query_selector(&store, body, "#first").unwrap().unwrap();
+        let second = query_selector(&store, body, "#second").unwrap().unwrap();
+        let third = query_selector(&store, body, "#third").unwrap().unwrap();
+        let side = query_selector(&store, body, "#side").unwrap().unwrap();
+
+        assert_eq!(
+            query_selector_all(&store, body, "section .item").unwrap(),
+            vec![first, second]
+        );
+        assert_eq!(
+            query_selector_all(&store, body, "main > aside").unwrap(),
+            vec![side]
+        );
+        assert_eq!(
+            query_selector_all(&store, body, "span + p").unwrap(),
+            vec![second]
+        );
+        assert_eq!(
+            query_selector_all(&store, body, "p ~ em").unwrap(),
+            vec![third]
+        );
+        assert_eq!(
+            query_selector_all(&store, body, "#side, #first").unwrap(),
+            vec![first, side]
+        );
+    }
+
+    #[test]
+    fn rejects_unsupported_pseudo_selectors() {
         let store = parse_html_document("<div><span></span></div>").unwrap();
 
         assert!(matches!(
-            query_selector(&store, store.body(), "div span"),
+            query_selector(&store, store.body(), "div:not(.x)"),
             Err(SelectorError::Unsupported(_))
         ));
     }

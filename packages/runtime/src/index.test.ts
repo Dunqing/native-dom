@@ -38,6 +38,26 @@ describe("runtime wrappers", () => {
     ]);
   });
 
+  it("supports selector groups and common combinators", () => {
+    const window = new Window(
+      "<main><section><p id='first' class='item'></p><span></span><p id='second' class='item'></p><em id='third'></em></section><aside id='side'></aside></main>"
+    );
+
+    expect([...window.document.querySelectorAll("section .item")].map((node) => node.id)).toEqual([
+      "first",
+      "second"
+    ]);
+    expect([...window.document.querySelectorAll("main > aside")].map((node) => node.id)).toEqual([
+      "side"
+    ]);
+    expect(window.document.querySelector("span + p")?.id).toBe("second");
+    expect(window.document.querySelector("p ~ em")?.id).toBe("third");
+    expect([...window.document.querySelectorAll("#side, #first")].map((node) => node.id)).toEqual([
+      "first",
+      "side"
+    ]);
+  });
+
   it("replaces document body content through body.innerHTML", () => {
     const window = new Window();
     const body = window.document.body;
