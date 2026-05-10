@@ -5,9 +5,10 @@ const environment: Environment = {
   name: "native-dom",
   viteEnvironment: "client",
   setup() {
-    register();
+    const window = register();
     return {
       teardown() {
+        window.close();
         unregister();
       }
     };

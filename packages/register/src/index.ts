@@ -18,9 +18,13 @@ import {
   HTMLElement,
   History,
   InputEvent,
+  IntersectionObserver,
+  IntersectionObserverEntry,
   KeyboardEvent,
   Location,
   MathMLElement,
+  MediaQueryList,
+  MediaQueryListEvent,
   MutationObserver,
   MouseEvent,
   NamedNodeMap,
@@ -43,6 +47,8 @@ import {
   XMLSerializer
 } from "@native-dom/runtime";
 
+const installedGlobals = new Map<string, { exists: boolean; value: unknown }>();
+
 export function register(): Window {
   const window = new Window();
   installGlobal("window", window);
@@ -61,6 +67,8 @@ export function register(): Window {
   installGlobal("SubmitEvent", SubmitEvent);
   installGlobal("PopStateEvent", PopStateEvent);
   installGlobal("ResizeObserver", ResizeObserver);
+  installGlobal("IntersectionObserver", IntersectionObserver);
+  installGlobal("IntersectionObserverEntry", IntersectionObserverEntry);
   installGlobal("Selection", Selection);
   installGlobal("DOMException", DOMException);
   installGlobal("DOMRect", DOMRect);
@@ -69,6 +77,12 @@ export function register(): Window {
   installGlobal("CSSStyleDeclaration", CSSStyleDeclaration);
   installGlobal("getComputedStyle", window.getComputedStyle.bind(window));
   installGlobal("getSelection", window.getSelection.bind(window));
+  installGlobal("matchMedia", window.matchMedia.bind(window));
+  installGlobal("setTimeout", window.setTimeout.bind(window));
+  installGlobal("clearTimeout", window.clearTimeout.bind(window));
+  installGlobal("setInterval", window.setInterval.bind(window));
+  installGlobal("clearInterval", window.clearInterval.bind(window));
+  installGlobal("queueMicrotask", window.queueMicrotask.bind(window));
   installGlobal("requestAnimationFrame", window.requestAnimationFrame.bind(window));
   installGlobal("cancelAnimationFrame", window.cancelAnimationFrame.bind(window));
   installGlobal("self", window.self);
@@ -87,6 +101,8 @@ export function register(): Window {
   installGlobal("Navigator", Navigator);
   installGlobal("Screen", Screen);
   installGlobal("ScreenOrientation", ScreenOrientation);
+  installGlobal("MediaQueryList", MediaQueryList);
+  installGlobal("MediaQueryListEvent", MediaQueryListEvent);
   installGlobal("NamedNodeMap", NamedNodeMap);
   installGlobal("NodeFilter", NodeFilter);
   installGlobal("Range", Range);
@@ -134,6 +150,8 @@ export function unregister(): void {
     "SubmitEvent",
     "PopStateEvent",
     "ResizeObserver",
+    "IntersectionObserver",
+    "IntersectionObserverEntry",
     "Selection",
     "DOMException",
     "DOMRect",
@@ -142,6 +160,12 @@ export function unregister(): void {
     "CSSStyleDeclaration",
     "getComputedStyle",
     "getSelection",
+    "matchMedia",
+    "setTimeout",
+    "clearTimeout",
+    "setInterval",
+    "clearInterval",
+    "queueMicrotask",
     "requestAnimationFrame",
     "cancelAnimationFrame",
     "self",
@@ -160,6 +184,8 @@ export function unregister(): void {
     "Navigator",
     "Screen",
     "ScreenOrientation",
+    "MediaQueryList",
+    "MediaQueryListEvent",
     "NamedNodeMap",
     "NodeFilter",
     "Range",
@@ -187,11 +213,27 @@ export function unregister(): void {
     "Comment",
     "XMLSerializer"
   ]) {
-    Reflect.deleteProperty(globalThis, name);
+    const original = installedGlobals.get(name);
+    if (original?.exists) {
+      Object.defineProperty(globalThis, name, {
+        configurable: true,
+        writable: true,
+        value: original.value
+      });
+    } else {
+      Reflect.deleteProperty(globalThis, name);
+    }
   }
+  installedGlobals.clear();
 }
 
 function installGlobal(name: string, value: unknown): void {
+  if (!installedGlobals.has(name)) {
+    installedGlobals.set(name, {
+      exists: name in globalThis,
+      value: (globalThis as Record<string, unknown>)[name]
+    });
+  }
   Object.defineProperty(globalThis, name, {
     configurable: true,
     writable: true,

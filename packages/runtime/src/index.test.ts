@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Comment, DocumentFragment, HTMLElement, PopStateEvent, Window } from "./index.js";
+import { Comment, DocumentFragment, HTMLElement, PopStateEvent, Text, Window } from "./index.js";
 
 describe("runtime wrappers", () => {
   it("wraps parsed body content from the native core", () => {
@@ -760,6 +760,7 @@ describe("runtime wrappers", () => {
     expect(window.document.styleSheets).toEqual([]);
     expect(window.NodeFilter.SHOW_ELEMENT).toBe(1);
     expect(new window.ResizeObserver(() => {}).disconnect()).toBeUndefined();
+    expect(new window.IntersectionObserver(() => {}).takeRecords()).toEqual([]);
 
     window.document.title = "Native DOM";
 
@@ -778,6 +779,56 @@ describe("runtime wrappers", () => {
     dataTransfer.items.add("file");
     expect(dataTransfer.getData("text/plain")).toBe("hello");
     expect(dataTransfer.items.length).toBe(1);
+  });
+
+  it("supports media queries and owned timers", async () => {
+    const window = new Window();
+    const mediaQuery = window.matchMedia("(min-width: 1px)");
+    const changes: string[] = [];
+    let fired = false;
+
+    mediaQuery.addListener((event) => changes.push(event.type));
+    mediaQuery.dispatchEvent(new window.MediaQueryListEvent("change", { media: mediaQuery.media }));
+    window.setTimeout(() => {
+      fired = true;
+    }, 0);
+    window.close();
+    await new Promise((resolve) => globalThis.setTimeout(resolve, 5));
+
+    expect(mediaQuery.matches).toBe(false);
+    expect(changes).toEqual(["change"]);
+    expect(fired).toBe(false);
+  });
+
+  it("constructs text, comments, and fragments from the active document", () => {
+    const window = new Window();
+    const hadDocument = "document" in globalThis;
+    const previousDocument = (globalThis as { document?: unknown }).document;
+    Object.defineProperty(globalThis, "document", {
+      configurable: true,
+      writable: true,
+      value: window.document
+    });
+
+    try {
+      const fragment = new DocumentFragment();
+      fragment.appendChild(new Text("Hello"));
+      fragment.appendChild(new Comment("note"));
+
+      expect(fragment.ownerDocument).toBe(window.document);
+      expect(fragment.textContent).toBe("Hello");
+      expect(fragment.lastChild?.nodeType).toBe(window.Node.COMMENT_NODE);
+    } finally {
+      if (hadDocument) {
+        Object.defineProperty(globalThis, "document", {
+          configurable: true,
+          writable: true,
+          value: previousDocument
+        });
+      } else {
+        Reflect.deleteProperty(globalThis, "document");
+      }
+    }
   });
 
   it("supports tree walking and scroll stubs", () => {

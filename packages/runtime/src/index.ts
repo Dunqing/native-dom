@@ -4,12 +4,22 @@ import type { NativeDocument as NativeDocumentBinding } from "@native-dom/native
 const require = createRequire(import.meta.url);
 const nativeCore = require("@native-dom/native-core") as typeof import("@native-dom/native-core");
 const { parseHtmlDocumentNative } = nativeCore;
+const hostSetTimeout = globalThis.setTimeout.bind(globalThis);
+const hostClearTimeout = globalThis.clearTimeout.bind(globalThis);
+const hostSetInterval = globalThis.setInterval.bind(globalThis);
+const hostClearInterval = globalThis.clearInterval.bind(globalThis);
+const hostQueueMicrotask = globalThis.queueMicrotask.bind(globalThis);
 
 export type NodeId = number;
 type EventListenerCallback = ((event: Event) => void) | { handleEvent(event: Event): void };
 type EventListenerOptions = boolean | AddEventListenerOptions;
 type NodeInput = Node | string;
 type NodeFilterCallback = ((node: Node) => number) | { acceptNode(node: Node): number };
+type TimerHandle = ReturnType<typeof globalThis.setTimeout>;
+type IntersectionObserverCallback = (
+  entries: readonly IntersectionObserverEntry[],
+  observer: IntersectionObserver
+) => void;
 type ResizeObserverCallback = (
   entries: readonly ResizeObserverEntry[],
   observer: ResizeObserver
@@ -222,6 +232,74 @@ export class ResizeObserver {
 
 export interface ResizeObserverEntry {
   target: Element;
+}
+
+export interface IntersectionObserverInit {
+  root?: Element | Document | null;
+  rootMargin?: string;
+  threshold?: number | number[];
+}
+
+export class IntersectionObserverEntry {
+  readonly time: number;
+  readonly rootBounds: DOMRectReadOnly | null;
+  readonly boundingClientRect: DOMRectReadOnly;
+  readonly intersectionRect: DOMRectReadOnly;
+  readonly isIntersecting: boolean;
+  readonly intersectionRatio: number;
+  readonly target: Element;
+
+  constructor(init: {
+    target: Element;
+    time?: number;
+    rootBounds?: DOMRectReadOnly | null;
+    boundingClientRect?: DOMRectReadOnly;
+    intersectionRect?: DOMRectReadOnly;
+    isIntersecting?: boolean;
+    intersectionRatio?: number;
+  }) {
+    this.time = init.time ?? Date.now();
+    this.rootBounds = init.rootBounds ?? null;
+    this.boundingClientRect = init.boundingClientRect ?? new DOMRectReadOnly();
+    this.intersectionRect = init.intersectionRect ?? new DOMRectReadOnly();
+    this.isIntersecting = init.isIntersecting ?? false;
+    this.intersectionRatio = init.intersectionRatio ?? 0;
+    this.target = init.target;
+  }
+}
+
+export class IntersectionObserver {
+  readonly #callback: IntersectionObserverCallback;
+  readonly #observed = new Set<Element>();
+  readonly root: Element | Document | null;
+  readonly rootMargin: string;
+  readonly thresholds: number[];
+
+  constructor(callback: IntersectionObserverCallback, options: IntersectionObserverInit = {}) {
+    this.#callback = callback;
+    this.root = options.root ?? null;
+    this.rootMargin = options.rootMargin ?? "0px";
+    this.thresholds = Array.isArray(options.threshold)
+      ? [...options.threshold]
+      : [options.threshold ?? 0];
+  }
+
+  observe(target: Element): void {
+    this.#observed.add(target);
+    void this.#callback;
+  }
+
+  unobserve(target: Element): void {
+    this.#observed.delete(target);
+  }
+
+  disconnect(): void {
+    this.#observed.clear();
+  }
+
+  takeRecords(): IntersectionObserverEntry[] {
+    return [];
+  }
 }
 
 export class Selection {
@@ -775,6 +853,45 @@ function normalizeListenerOptions(options: EventListenerOptions): Required<AddEv
   };
 }
 
+export class MediaQueryListEvent extends Event {
+  readonly matches: boolean;
+  readonly media: string;
+
+  constructor(type: string, init: { matches?: boolean; media?: string } = {}) {
+    super(type);
+    this.matches = init.matches ?? false;
+    this.media = init.media ?? "";
+  }
+}
+
+export class MediaQueryList extends EventTarget {
+  onchange: ((event: MediaQueryListEvent) => void) | null = null;
+  readonly media: string;
+  readonly matches: boolean;
+
+  constructor(media: string, matches = false) {
+    super();
+    this.media = media;
+    this.matches = matches;
+  }
+
+  addListener(listener: EventListenerCallback | null): void {
+    this.addEventListener("change", listener);
+  }
+
+  removeListener(listener: EventListenerCallback | null): void {
+    this.removeEventListener("change", listener);
+  }
+
+  dispatchEvent(event: Event): boolean {
+    const result = super.dispatchEvent(event);
+    if (event.type === "change" && this.onchange) {
+      this.onchange.call(this, event as MediaQueryListEvent);
+    }
+    return result;
+  }
+}
+
 interface HistoryEntry {
   state: unknown;
   url: string;
@@ -1098,7 +1215,10 @@ export class DOMRect extends DOMRectReadOnly {
 
 export class Window extends EventTarget {
   #animationFrameHandle = 0;
-  readonly #animationFrames = new Map<number, NodeJS.Timeout>();
+  readonly #animationFrames = new Map<number, TimerHandle>();
+  readonly #timeouts = new Set<TimerHandle>();
+  readonly #intervals = new Set<TimerHandle>();
+  #closed = false;
   readonly #selection = new Selection();
   readonly document: Document;
   readonly window = this;
@@ -1113,11 +1233,7 @@ export class Window extends EventTarget {
   readonly innerHeight = 768;
   readonly outerWidth = 1024;
   readonly outerHeight = 768;
-  readonly setTimeout = globalThis.setTimeout.bind(globalThis);
-  readonly clearTimeout = globalThis.clearTimeout.bind(globalThis);
-  readonly setInterval = globalThis.setInterval.bind(globalThis);
-  readonly clearInterval = globalThis.clearInterval.bind(globalThis);
-  readonly queueMicrotask = globalThis.queueMicrotask.bind(globalThis);
+  readonly queueMicrotask = hostQueueMicrotask;
   readonly devicePixelRatio = 1;
   readonly FormData = FormData;
   readonly Node = Node;
@@ -1138,6 +1254,8 @@ export class Window extends EventTarget {
   readonly HTMLCollection = NativeNodeList;
   readonly NodeList = NativeNodeList;
   readonly Document = Document;
+  readonly Text = Text;
+  readonly Comment = Comment;
   readonly DOMParser = DOMParser;
   readonly DOMRect = DOMRect;
   readonly DOMRectReadOnly = DOMRectReadOnly;
@@ -1151,6 +1269,8 @@ export class Window extends EventTarget {
   readonly SubmitEvent = SubmitEvent;
   readonly PopStateEvent = PopStateEvent;
   readonly ResizeObserver = ResizeObserver;
+  readonly IntersectionObserver = IntersectionObserver;
+  readonly IntersectionObserverEntry = IntersectionObserverEntry;
   readonly Selection = Selection;
   readonly DataTransfer = DataTransfer;
   readonly DataTransferItemList = DataTransferItemList;
@@ -1165,6 +1285,8 @@ export class Window extends EventTarget {
   readonly Navigator = Navigator;
   readonly Screen = Screen;
   readonly ScreenOrientation = ScreenOrientation;
+  readonly MediaQueryList = MediaQueryList;
+  readonly MediaQueryListEvent = MediaQueryListEvent;
   readonly NamedNodeMap = NamedNodeMap;
   readonly XMLSerializer = XMLSerializer;
   readonly CSSStyleDeclaration = CSSStyleDeclaration;
@@ -1172,6 +1294,53 @@ export class Window extends EventTarget {
   constructor(html = "") {
     super();
     this.document = new Document(this, html);
+  }
+
+  setTimeout(handler: TimerHandler, timeout?: number, ...arguments_: unknown[]): TimerHandle {
+    const handle = hostSetTimeout(() => {
+      this.#timeouts.delete(handle);
+      if (this.#closed) {
+        return;
+      }
+      if (typeof handler === "function") {
+        handler(...arguments_);
+      } else {
+        globalThis.Function(String(handler))();
+      }
+    }, timeout);
+    this.#timeouts.add(handle);
+    return handle;
+  }
+
+  clearTimeout(handle?: TimerHandle): void {
+    if (handle === undefined) {
+      return;
+    }
+    this.#timeouts.delete(handle);
+    hostClearTimeout(handle);
+  }
+
+  setInterval(handler: TimerHandler, timeout?: number, ...arguments_: unknown[]): TimerHandle {
+    const handle = hostSetInterval(() => {
+      if (this.#closed) {
+        return;
+      }
+      if (typeof handler === "function") {
+        handler(...arguments_);
+      } else {
+        globalThis.Function(String(handler))();
+      }
+    }, timeout);
+    this.#intervals.add(handle);
+    return handle;
+  }
+
+  clearInterval(handle?: TimerHandle): void {
+    if (handle === undefined) {
+      return;
+    }
+    this.#intervals.delete(handle);
+    hostClearInterval(handle);
   }
 
   getComputedStyle(element: Element, _pseudoElement?: string): CSSStyleDeclaration {
@@ -1190,7 +1359,7 @@ export class Window extends EventTarget {
 
   requestAnimationFrame(callback: (time: number) => void): number {
     const id = ++this.#animationFrameHandle;
-    const handle = setTimeout(() => {
+    const handle = hostSetTimeout(() => {
       this.#animationFrames.delete(id);
       callback(Date.now());
     }, 16);
@@ -1201,13 +1370,37 @@ export class Window extends EventTarget {
   cancelAnimationFrame(id: number): void {
     const handle = this.#animationFrames.get(id);
     if (handle) {
-      clearTimeout(handle);
+      hostClearTimeout(handle);
       this.#animationFrames.delete(id);
     }
   }
 
+  matchMedia(query: string): MediaQueryList {
+    return new MediaQueryList(String(query), false);
+  }
+
   getSelection(): Selection {
     return this.#selection;
+  }
+
+  close(): void {
+    this.#closed = true;
+    for (const handle of this.#timeouts) {
+      hostClearTimeout(handle);
+    }
+    this.#timeouts.clear();
+    for (const handle of this.#intervals) {
+      hostClearInterval(handle);
+    }
+    this.#intervals.clear();
+    for (const handle of this.#animationFrames.values()) {
+      hostClearTimeout(handle);
+    }
+    this.#animationFrames.clear();
+  }
+
+  cancelAsync(): void {
+    this.close();
   }
 }
 
@@ -3967,7 +4160,23 @@ export interface ScrollIntoViewOptions {
   inline?: "start" | "center" | "end" | "nearest";
 }
 
+function activeDocument(): Document {
+  const candidate = (globalThis as { document?: unknown }).document;
+  return candidate instanceof Document ? candidate : new Window().document;
+}
+
 export class Text extends Node {
+  constructor(document: Document, id: NodeId, nodeName?: string | null);
+  constructor(data?: string);
+  constructor(documentOrData: Document | string = "", id?: NodeId, nodeName: string | null = "#text") {
+    if (documentOrData instanceof Document && id !== undefined) {
+      super(documentOrData, id, nodeName);
+      return;
+    }
+    const document = activeDocument();
+    super(document, document._native.createTextNode(String(documentOrData ?? "")), "#text");
+  }
+
   get data(): string {
     return this.nodeValue ?? "";
   }
@@ -3978,6 +4187,21 @@ export class Text extends Node {
 }
 
 export class Comment extends Node {
+  constructor(document: Document, id: NodeId, nodeName?: string | null);
+  constructor(data?: string);
+  constructor(
+    documentOrData: Document | string = "",
+    id?: NodeId,
+    nodeName: string | null = "#comment"
+  ) {
+    if (documentOrData instanceof Document && id !== undefined) {
+      super(documentOrData, id, nodeName);
+      return;
+    }
+    const document = activeDocument();
+    super(document, document._native.createComment(String(documentOrData ?? "")), "#comment");
+  }
+
   get data(): string {
     return this.nodeValue ?? "";
   }
@@ -3987,7 +4211,16 @@ export class Comment extends Node {
   }
 }
 
-export class DocumentFragment extends Node {}
+export class DocumentFragment extends Node {
+  constructor(document?: Document, id?: NodeId, nodeName: string | null = "#document-fragment") {
+    if (document instanceof Document && id !== undefined) {
+      super(document, id, nodeName);
+      return;
+    }
+    const active = activeDocument();
+    super(active, active._native.createDocumentFragment(), "#document-fragment");
+  }
+}
 
 export class TreeWalker {
   currentNode: Node;

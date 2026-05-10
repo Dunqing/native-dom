@@ -25,6 +25,8 @@ describe("register", () => {
     expect(globalThis.SubmitEvent).toBe(window.SubmitEvent);
     expect(globalThis.PopStateEvent).toBe(window.PopStateEvent);
     expect(globalThis.ResizeObserver).toBe(window.ResizeObserver);
+    expect(globalThis.IntersectionObserver).toBe(window.IntersectionObserver);
+    expect(globalThis.IntersectionObserverEntry).toBe(window.IntersectionObserverEntry);
     expect(globalThis.Selection).toBe(window.Selection);
     expect(globalThis.DOMException).toBe(window.DOMException);
     expect(globalThis.DOMRect).toBe(window.DOMRect);
@@ -32,6 +34,9 @@ describe("register", () => {
     expect(globalThis.CSSStyleDeclaration).toBe(window.CSSStyleDeclaration);
     expect(globalThis.getComputedStyle(globalThis.document.body).display).toBe("block");
     expect(globalThis.getSelection()).toBe(window.getSelection());
+    expect(globalThis.matchMedia("(min-width: 1px)")).toBeInstanceOf(window.MediaQueryList);
+    expect(globalThis.setTimeout).toBeTypeOf("function");
+    expect(globalThis.clearTimeout).toBeTypeOf("function");
     expect(globalThis.requestAnimationFrame).toBeTypeOf("function");
     expect(globalThis.cancelAnimationFrame).toBeTypeOf("function");
     expect(globalThis.self).toBe(window);
@@ -47,6 +52,8 @@ describe("register", () => {
     expect(globalThis.History).toBe(window.History);
     expect(globalThis.Screen).toBe(window.Screen);
     expect(globalThis.ScreenOrientation).toBe(window.ScreenOrientation);
+    expect(globalThis.MediaQueryList).toBe(window.MediaQueryList);
+    expect(globalThis.MediaQueryListEvent).toBe(window.MediaQueryListEvent);
     expect(globalThis.NamedNodeMap).toBe(window.NamedNodeMap);
     expect(globalThis.NodeFilter).toBe(window.NodeFilter);
     expect(globalThis.ValidityState).toBe(window.ValidityState);
@@ -77,6 +84,7 @@ describe("register", () => {
     expect("innerWidth" in globalThis).toBe(false);
     expect("NamedNodeMap" in globalThis).toBe(false);
     expect("ResizeObserver" in globalThis).toBe(false);
+    expect("IntersectionObserver" in globalThis).toBe(false);
     expect("Selection" in globalThis).toBe(false);
     expect("requestAnimationFrame" in globalThis).toBe(false);
   });
