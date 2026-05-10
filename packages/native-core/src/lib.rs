@@ -8,7 +8,7 @@ use napi::bindgen_prelude::{Error as NapiError, Result as NapiResult, Status};
 use napi_derive::napi;
 
 pub use document::{DocumentStore, StoreError};
-pub use node::{ElementData, NodeData, NodeId, NodeKind};
+pub use node::{AttributeList, ElementData, NodeData, NodeId, NodeKind};
 pub use parser::{parse_html_document, parse_html_fragment};
 pub use query::{query_selector, query_selector_all, SelectorError};
 pub use serializer::{serialize_children, serialize_node, text_content};

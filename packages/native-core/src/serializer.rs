@@ -31,7 +31,7 @@ fn serialize_node_into(
         NodeKind::Element(element) => {
             output.push('<');
             output.push_str(&element.local_name);
-            for (name, value) in &element.attributes {
+            for (name, value) in element.attributes.iter() {
                 output.push(' ');
                 output.push_str(name);
                 output.push_str("=\"");
@@ -60,7 +60,7 @@ fn serialized_node_len(store: &DocumentStore, node_id: NodeId) -> Result<usize, 
         NodeKind::Document | NodeKind::DocumentFragment => serialized_children_len(store, node_id)?,
         NodeKind::Element(element) => {
             let mut len = element.local_name.len() * 2 + 5;
-            for (name, value) in &element.attributes {
+            for (name, value) in element.attributes.iter() {
                 len += name.len() + escaped_attribute_len(value) + 4;
             }
             len + serialized_children_len(store, node_id)?
@@ -173,11 +173,12 @@ mod tests {
         store
             .set_attribute(element, "data-value", "\"quoted\"")
             .unwrap();
+        store.set_attribute(element, "class", "card").unwrap();
         store.append_child(element, text).unwrap();
 
         assert_eq!(
             serialize_node(&store, element).unwrap(),
-            "<div data-value=\"&quot;quoted&quot;\">a &lt; b &amp; c</div>"
+            "<div data-value=\"&quot;quoted&quot;\" class=\"card\">a &lt; b &amp; c</div>"
         );
         assert_eq!(text_content(&store, element).unwrap(), "a < b & c");
     }

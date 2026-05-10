@@ -1,4 +1,4 @@
-use crate::{DocumentStore, NodeId, NodeKind, StoreError};
+use crate::{AttributeList, DocumentStore, NodeId, NodeKind, StoreError};
 use std::fmt;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -318,10 +318,7 @@ fn matches_simple_selector(store: &DocumentStore, id: NodeId, selector: &SimpleS
     }
 }
 
-fn matches_attribute_selector(
-    attributes: &std::collections::BTreeMap<String, String>,
-    selector: &AttributeSelector,
-) -> bool {
+fn matches_attribute_selector(attributes: &AttributeList, selector: &AttributeSelector) -> bool {
     match selector {
         AttributeSelector::Exists(name) => attributes.contains_key(name),
         AttributeSelector::Equals { name, value } => attributes.get(name) == Some(value),

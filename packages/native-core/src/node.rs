@@ -1,5 +1,3 @@
-use std::collections::BTreeMap;
-
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct NodeId {
     index: usize,
@@ -25,10 +23,70 @@ impl NodeId {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Attribute {
+    pub name: String,
+    pub value: String,
+}
+
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct AttributeList {
+    entries: Vec<Attribute>,
+}
+
+impl AttributeList {
+    pub(crate) fn new() -> Self {
+        Self::default()
+    }
+
+    pub(crate) fn insert(&mut self, name: String, value: String) -> Option<String> {
+        if let Some(attribute) = self
+            .entries
+            .iter_mut()
+            .find(|attribute| attribute.name == name)
+        {
+            return Some(std::mem::replace(&mut attribute.value, value));
+        }
+        self.entries.push(Attribute { name, value });
+        None
+    }
+
+    pub(crate) fn get(&self, name: impl AsRef<str>) -> Option<&String> {
+        let name = name.as_ref();
+        self.entries
+            .iter()
+            .find(|attribute| attribute.name == name)
+            .map(|attribute| &attribute.value)
+    }
+
+    pub(crate) fn contains_key(&self, name: impl AsRef<str>) -> bool {
+        self.get(name).is_some()
+    }
+
+    pub(crate) fn remove(&mut self, name: impl AsRef<str>) -> Option<String> {
+        let name = name.as_ref();
+        let index = self
+            .entries
+            .iter()
+            .position(|attribute| attribute.name == name)?;
+        Some(self.entries.remove(index).value)
+    }
+
+    pub(crate) fn keys(&self) -> impl Iterator<Item = &String> {
+        self.entries.iter().map(|attribute| &attribute.name)
+    }
+
+    pub(crate) fn iter(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.entries
+            .iter()
+            .map(|attribute| (attribute.name.as_str(), attribute.value.as_str()))
+    }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ElementData {
     pub local_name: String,
     pub tag_name: String,
-    pub attributes: BTreeMap<String, String>,
+    pub attributes: AttributeList,
 }
 
 impl ElementData {
@@ -37,7 +95,7 @@ impl ElementData {
         Self {
             tag_name: local_name.to_ascii_uppercase(),
             local_name,
-            attributes: BTreeMap::new(),
+            attributes: AttributeList::new(),
         }
     }
 }

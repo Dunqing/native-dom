@@ -138,7 +138,7 @@ describe("runtime wrappers", () => {
     expect(window.document.querySelector(".selected")).toBe(card);
     expect(card.getAttribute("data-kind")).toBe("demo");
     expect(card.outerHTML).toBe(
-      '<article class="panel selected" data-kind="demo" id="card">Hello</article>'
+      '<article id="card" class="panel selected" data-kind="demo">Hello</article>'
     );
   });
 
@@ -228,7 +228,7 @@ describe("runtime wrappers", () => {
     expect(element.getAttribute("data-user-id")).toBe("42");
     expect(element.dataset.userId).toBe("42");
     expect(element.dataset.mode).toBe("test");
-    expect(Object.keys(element.dataset)).toEqual(["mode", "userId"]);
+    expect(Object.keys(element.dataset)).toEqual(["userId", "mode"]);
     delete element.dataset.userId;
     expect(element.hasAttribute("data-user-id")).toBe(false);
   });
@@ -690,9 +690,9 @@ describe("runtime wrappers", () => {
     const deep = window.document.importNode(source, true) as HTMLElement;
 
     expect(shallow.ownerDocument).toBe(window.document);
-    expect(shallow.outerHTML).toBe('<article data-kind="demo" id="card"></article>');
+    expect(shallow.outerHTML).toBe('<article id="card" data-kind="demo"></article>');
     expect(deep.ownerDocument).toBe(window.document);
-    expect(deep.outerHTML).toBe('<article data-kind="demo" id="card">Hello<!--note--></article>');
+    expect(deep.outerHTML).toBe('<article id="card" data-kind="demo">Hello<!--note--></article>');
     expect(deep.isEqualNode(source)).toBe(true);
   });
 

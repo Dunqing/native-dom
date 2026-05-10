@@ -803,12 +803,12 @@ mod tests {
         let mut store = DocumentStore::new();
         let element = store.create_element("article");
 
-        store.set_attribute(element, "data-kind", "demo").unwrap();
         store.set_attribute(element, "id", "card").unwrap();
+        store.set_attribute(element, "data-kind", "demo").unwrap();
 
         assert_eq!(
             store.attribute_names(element).unwrap(),
-            vec!["data-kind".to_string(), "id".to_string()]
+            vec!["id".to_string(), "data-kind".to_string()]
         );
     }
 
