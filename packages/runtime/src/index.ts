@@ -983,6 +983,11 @@ export class Window extends EventTarget {
   readonly innerHeight = 768;
   readonly outerWidth = 1024;
   readonly outerHeight = 768;
+  readonly setTimeout = globalThis.setTimeout.bind(globalThis);
+  readonly clearTimeout = globalThis.clearTimeout.bind(globalThis);
+  readonly setInterval = globalThis.setInterval.bind(globalThis);
+  readonly clearInterval = globalThis.clearInterval.bind(globalThis);
+  readonly queueMicrotask = globalThis.queueMicrotask.bind(globalThis);
   readonly devicePixelRatio = 1;
   readonly FormData = FormData;
   readonly Node = Node;

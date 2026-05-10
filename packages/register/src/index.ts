@@ -65,6 +65,10 @@ export function register(): Window {
   installGlobal("history", window.history);
   installGlobal("navigator", window.navigator);
   installGlobal("screen", window.screen);
+  installGlobal("innerWidth", window.innerWidth);
+  installGlobal("innerHeight", window.innerHeight);
+  installGlobal("outerWidth", window.outerWidth);
+  installGlobal("outerHeight", window.outerHeight);
   installGlobal("devicePixelRatio", window.devicePixelRatio);
   installGlobal("FormData", FormData);
   installGlobal("Location", Location);
@@ -127,6 +131,10 @@ export function unregister(): void {
     "history",
     "navigator",
     "screen",
+    "innerWidth",
+    "innerHeight",
+    "outerWidth",
+    "outerHeight",
     "devicePixelRatio",
     "FormData",
     "Location",
@@ -166,6 +174,7 @@ export function unregister(): void {
 function installGlobal(name: string, value: unknown): void {
   Object.defineProperty(globalThis, name, {
     configurable: true,
+    writable: true,
     value
   });
 }

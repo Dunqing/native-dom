@@ -737,6 +737,8 @@ describe("runtime wrappers", () => {
     expect(window.navigator.userAgent).toContain("NativeDOM");
     expect(window.screen.orientation.type).toBe("landscape-primary");
     expect(window.innerWidth).toBe(1024);
+    expect(window.setTimeout).toBeTypeOf("function");
+    expect(window.clearTimeout).toBeTypeOf("function");
     expect(window.document.URL).toBe("about:blank");
     expect(window.document.documentURI).toBe("about:blank");
     expect(window.document.characterSet).toBe("UTF-8");

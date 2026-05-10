@@ -34,6 +34,8 @@ describe("register", () => {
     expect(globalThis.history).toBe(window.history);
     expect(globalThis.navigator).toBe(window.navigator);
     expect(globalThis.screen).toBe(window.screen);
+    expect(globalThis.innerWidth).toBe(window.innerWidth);
+    expect(globalThis.innerHeight).toBe(window.innerHeight);
     expect(globalThis.devicePixelRatio).toBe(1);
     expect(globalThis.FormData).toBe(window.FormData);
     expect(globalThis.Range).toBe(window.Range);
@@ -51,6 +53,9 @@ describe("register", () => {
     expect(globalThis.NodeList).toBe(window.NodeList);
     expect(globalThis.MouseEvent).toBe(window.MouseEvent);
     expect(globalThis.document.body).toBeInstanceOf(globalThis.HTMLElement);
+
+    globalThis.requestAnimationFrame = () => 1;
+    expect(globalThis.requestAnimationFrame(() => {})).toBe(1);
   });
 
   it("can unregister globals", () => {
@@ -62,6 +67,7 @@ describe("register", () => {
     expect("self" in globalThis).toBe(false);
     expect("history" in globalThis).toBe(false);
     expect("screen" in globalThis).toBe(false);
+    expect("innerWidth" in globalThis).toBe(false);
     expect("NamedNodeMap" in globalThis).toBe(false);
     expect("requestAnimationFrame" in globalThis).toBe(false);
   });
