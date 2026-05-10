@@ -142,9 +142,7 @@ impl DocumentStore {
     {
         let mut element = ElementData::new(local_name);
         for (name, value) in attributes {
-            element
-                .attributes
-                .insert(name.into().to_ascii_lowercase(), value.into());
+            element.attributes.insert(name.into(), value.into());
         }
 
         let id = self.insert_node(NodeKind::Element(element));
@@ -431,17 +429,17 @@ impl DocumentStore {
         name: impl Into<String>,
         value: impl Into<String>,
     ) -> Result<(), StoreError> {
-        let name = name.into().to_ascii_lowercase();
+        let name = name.into();
         let value = value.into();
         let old_value = match &mut self.node_mut(element_id)?.kind {
             NodeKind::Element(element) => element.attributes.insert(name.clone(), value.clone()),
             _ => return Err(StoreError::InvalidNode(element_id)),
         };
 
-        match name.as_str() {
-            "id" => self.update_id_index(element_id, old_value.as_deref(), Some(&value)),
-            "class" => self.update_class_index(element_id, old_value.as_deref(), Some(&value)),
-            _ => {}
+        if name.eq_ignore_ascii_case("id") {
+            self.update_id_index(element_id, old_value.as_deref(), Some(&value));
+        } else if name.eq_ignore_ascii_case("class") {
+            self.update_class_index(element_id, old_value.as_deref(), Some(&value));
         }
 
         self.bump_mutation();
@@ -455,10 +453,7 @@ impl DocumentStore {
     ) -> Result<Option<String>, StoreError> {
         let node = self.node(element_id)?;
         match &node.kind {
-            NodeKind::Element(element) => Ok(element
-                .attributes
-                .get(&name.as_ref().to_ascii_lowercase())
-                .cloned()),
+            NodeKind::Element(element) => Ok(element.attributes.get(name.as_ref()).cloned()),
             _ => Err(StoreError::InvalidNode(element_id)),
         }
     }
@@ -476,16 +471,16 @@ impl DocumentStore {
         element_id: NodeId,
         name: impl AsRef<str>,
     ) -> Result<(), StoreError> {
-        let name = name.as_ref().to_ascii_lowercase();
+        let name = name.as_ref().to_string();
         let old_value = match &mut self.node_mut(element_id)?.kind {
             NodeKind::Element(element) => element.attributes.remove(&name),
             _ => return Err(StoreError::InvalidNode(element_id)),
         };
 
-        match name.as_str() {
-            "id" => self.update_id_index(element_id, old_value.as_deref(), None),
-            "class" => self.update_class_index(element_id, old_value.as_deref(), None),
-            _ => {}
+        if name.eq_ignore_ascii_case("id") {
+            self.update_id_index(element_id, old_value.as_deref(), None);
+        } else if name.eq_ignore_ascii_case("class") {
+            self.update_class_index(element_id, old_value.as_deref(), None);
         }
 
         self.bump_mutation();

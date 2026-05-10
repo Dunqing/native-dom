@@ -2787,36 +2787,38 @@ export class Element extends Node {
   }
 
   setAttribute(name: string, value: string): void {
+    const normalizedName = this.#normalizeAttributeName(name);
     if (!hasMutationObservers()) {
-      this._document._native.setAttribute(this._id, name, String(value));
+      this._document._native.setAttribute(this._id, normalizedName, String(value));
       this._document._bumpMutationVersion();
       return;
     }
 
-    const oldValue = this.getAttribute(name);
-    this._document._native.setAttribute(this._id, name, String(value));
+    const oldValue = this.getAttribute(normalizedName);
+    this._document._native.setAttribute(this._id, normalizedName, String(value));
     this._document._bumpMutationVersion();
     notifyMutation({
       type: "attributes",
       target: this,
       addedNodes: [],
       removedNodes: [],
-      attributeName: name.toLowerCase(),
+      attributeName: normalizedName,
       oldValue
     });
   }
 
   getAttribute(name: string): string | null {
-    return this._document._native.getAttribute(this._id, name);
+    return this._document._native.getAttribute(this._id, this.#normalizeAttributeName(name));
   }
 
   getAttributeNode(name: string): Attr | null {
-    const value = this.getAttribute(name);
+    const normalizedName = this.#normalizeAttributeName(name);
+    const value = this.getAttribute(normalizedName);
     return value == null
       ? null
       : {
-          localName: name.toLowerCase(),
-          name: name.toLowerCase(),
+          localName: normalizedName,
+          name: normalizedName,
           value
         };
   }
@@ -2865,24 +2867,25 @@ export class Element extends Node {
   scrollIntoView(_arg?: boolean | ScrollIntoViewOptions): void {}
 
   removeAttribute(name: string): void {
+    const normalizedName = this.#normalizeAttributeName(name);
     if (!hasMutationObservers()) {
-      this._document._native.removeAttribute(this._id, name);
+      this._document._native.removeAttribute(this._id, normalizedName);
       this._document._bumpMutationVersion();
       return;
     }
 
-    const oldValue = this.getAttribute(name);
+    const oldValue = this.getAttribute(normalizedName);
     if (oldValue === null) {
       return;
     }
-    this._document._native.removeAttribute(this._id, name);
+    this._document._native.removeAttribute(this._id, normalizedName);
     this._document._bumpMutationVersion();
     notifyMutation({
       type: "attributes",
       target: this,
       addedNodes: [],
       removedNodes: [],
-      attributeName: name.toLowerCase(),
+      attributeName: normalizedName,
       oldValue
     });
   }
@@ -2962,6 +2965,10 @@ export class Element extends Node {
     }
   }
 
+  #normalizeAttributeName(name: string): string {
+    const value = String(name);
+    return this.namespaceURI === HTML_NAMESPACE ? value.toLowerCase() : value;
+  }
 }
 
 function matchesSimpleSelector(element: Element, selector: string): boolean {

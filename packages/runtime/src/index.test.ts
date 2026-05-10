@@ -771,6 +771,20 @@ describe("runtime wrappers", () => {
     expect(main.scrollIntoView()).toBeUndefined();
   });
 
+  it("preserves non-html attribute casing", () => {
+    const window = new Window();
+    const svg = window.document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    const div = window.document.createElement("div");
+
+    svg.setAttribute("viewBox", "0 0 16 16");
+    div.setAttribute("DATA-State", "ready");
+
+    expect(svg.getAttribute("viewBox")).toBe("0 0 16 16");
+    expect(svg.outerHTML).toContain('viewBox="0 0 16 16"');
+    expect(div.getAttribute("data-state")).toBe("ready");
+    expect(div.outerHTML).toBe('<div data-state="ready"></div>');
+  });
+
   it("supports location and history state basics", () => {
     const window = new Window();
     const states: unknown[] = [];
