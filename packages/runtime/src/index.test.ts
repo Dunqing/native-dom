@@ -3,6 +3,7 @@ import {
   Comment,
   DocumentFragment,
   HTMLButtonElement,
+  HTMLFormElement,
   HTMLElement,
   HTMLInputElement,
   PopStateEvent,
@@ -526,6 +527,11 @@ describe("runtime wrappers", () => {
     expect(agree.checked).toBe(true);
     expect(bio.value).toBe("Hello");
     expect(role.value).toBe("Manager");
+
+    const detached = window.document.createElement("form") as HTMLFormElement;
+    detached.innerHTML = '<input id="detached" name="detached" required>';
+    expect([...(detached.elements ?? [])].map((element) => element.id)).toEqual(["detached"]);
+    expect(detached.reportValidity()).toBe(false);
   });
 
   it("supports FormData and basic constraint validation", () => {
@@ -587,6 +593,30 @@ describe("runtime wrappers", () => {
     expect(form.checkValidity()).toBe(true);
     form.requestSubmit();
     expect(calls).toEqual(["submit:true:false"]);
+
+    const typed = window.document.createElement("form");
+    typed.innerHTML =
+      '<input id="email" type="email" required><input id="age" type="number" min="18" max="100" required><input id="username" minlength="3" maxlength="5">';
+    window.document.body.appendChild(typed);
+    const email = window.document.getElementById("email") as HTMLInputElement;
+    const age = window.document.getElementById("age") as HTMLInputElement;
+    const username = window.document.getElementById("username") as HTMLInputElement;
+
+    email.value = undefined as unknown as string;
+    age.value = undefined as unknown as string;
+    username.value = "ab";
+    expect(email.validity?.typeMismatch).toBe(true);
+    expect(age.value).toBe("");
+    expect(age.validity?.valueMissing).toBe(true);
+    expect(username.validity?.tooShort).toBe(true);
+    age.value = "101";
+    expect(age.validity?.rangeOverflow).toBe(true);
+    age.value = "17";
+    expect(age.validity?.rangeUnderflow).toBe(true);
+    email.value = "test@example.com";
+    age.value = "25";
+    username.value = "valid";
+    expect(typed.reportValidity()).toBe(true);
   });
 
   it("supports structural child and sibling APIs", () => {

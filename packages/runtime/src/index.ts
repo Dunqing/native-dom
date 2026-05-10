@@ -1157,22 +1157,47 @@ function nodeIndex(node: Node): number {
 }
 
 export class ValidityState {
-  readonly badInput = false;
+  readonly badInput: boolean;
   readonly patternMismatch = false;
-  readonly rangeOverflow = false;
-  readonly rangeUnderflow = false;
+  readonly rangeOverflow: boolean;
+  readonly rangeUnderflow: boolean;
   readonly stepMismatch = false;
-  readonly tooLong = false;
-  readonly tooShort = false;
-  readonly typeMismatch = false;
+  readonly tooLong: boolean;
+  readonly tooShort: boolean;
+  readonly typeMismatch: boolean;
   readonly customError: boolean;
   readonly valueMissing: boolean;
   readonly valid: boolean;
 
-  constructor(init: { customError?: boolean; valueMissing?: boolean } = {}) {
+  constructor(
+    init: {
+      badInput?: boolean;
+      customError?: boolean;
+      rangeOverflow?: boolean;
+      rangeUnderflow?: boolean;
+      tooLong?: boolean;
+      tooShort?: boolean;
+      typeMismatch?: boolean;
+      valueMissing?: boolean;
+    } = {}
+  ) {
+    this.badInput = init.badInput ?? false;
     this.customError = init.customError ?? false;
+    this.rangeOverflow = init.rangeOverflow ?? false;
+    this.rangeUnderflow = init.rangeUnderflow ?? false;
+    this.tooLong = init.tooLong ?? false;
+    this.tooShort = init.tooShort ?? false;
+    this.typeMismatch = init.typeMismatch ?? false;
     this.valueMissing = init.valueMissing ?? false;
-    this.valid = !this.customError && !this.valueMissing;
+    this.valid =
+      !this.badInput &&
+      !this.customError &&
+      !this.rangeOverflow &&
+      !this.rangeUnderflow &&
+      !this.tooLong &&
+      !this.tooShort &&
+      !this.typeMismatch &&
+      !this.valueMissing;
   }
 }
 
@@ -3875,7 +3900,17 @@ export class HTMLElement extends Element {
       }
       return;
     }
-    this.#value = String(value);
+    const nextValue = value === null ? "" : String(value);
+    if (
+      this.localName === "input" &&
+      this.type.toLowerCase() === "number" &&
+      nextValue !== "" &&
+      !isValidNumberValue(nextValue)
+    ) {
+      this.#value = "";
+      return;
+    }
+    this.#value = nextValue;
   }
 
   get defaultValue(): string {
@@ -3984,13 +4019,15 @@ export class HTMLElement extends Element {
     if (this.localName !== "form") {
       return undefined;
     }
+    const selector = "button, fieldset, input, object, output, select, textarea";
+    const descendants = [...this.querySelectorAll(selector)];
+    const external = this.id
+      ? [...this._document.querySelectorAll("[form]")]
+          .filter((element) => element.getAttribute("form") === this.id)
+      : [];
     return new NativeNodeList(
       this._document,
-      [
-        ...this._document.querySelectorAll(
-          "button, fieldset, input, object, output, select, textarea"
-        )
-      ]
+      [...descendants, ...external]
         .filter((element): element is HTMLElement => element instanceof HTMLElement)
         .filter((element) => element.form === this)
         .map((element) => element._nativeId)
@@ -4028,6 +4065,11 @@ export class HTMLElement extends Element {
     }
     return new ValidityState({
       customError: this.#customValidityMessage !== "",
+      rangeOverflow: this.#isRangeOverflow(),
+      rangeUnderflow: this.#isRangeUnderflow(),
+      tooLong: this.#isTooLong(),
+      tooShort: this.#isTooShort(),
+      typeMismatch: this.#isTypeMismatch(),
       valueMissing: this.#isValueMissing()
     });
   }
@@ -4171,6 +4213,48 @@ export class HTMLElement extends Element {
     }
     return this.value === "";
   }
+
+  #isTypeMismatch(): boolean {
+    if (this.localName !== "input" || this.value === "") {
+      return false;
+    }
+    if (this.type.toLowerCase() === "email") {
+      return !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.value);
+    }
+    return false;
+  }
+
+  #isRangeUnderflow(): boolean {
+    if (this.localName !== "input" || this.type.toLowerCase() !== "number" || this.value === "") {
+      return false;
+    }
+    const min = Number.parseFloat(this.getAttribute("min") ?? "");
+    return Number.isFinite(min) && Number.parseFloat(this.value) < min;
+  }
+
+  #isRangeOverflow(): boolean {
+    if (this.localName !== "input" || this.type.toLowerCase() !== "number" || this.value === "") {
+      return false;
+    }
+    const max = Number.parseFloat(this.getAttribute("max") ?? "");
+    return Number.isFinite(max) && Number.parseFloat(this.value) > max;
+  }
+
+  #isTooShort(): boolean {
+    if (!["input", "textarea"].includes(this.localName) || this.value === "") {
+      return false;
+    }
+    const minLength = Number.parseInt(this.getAttribute("minlength") ?? "", 10);
+    return Number.isFinite(minLength) && this.value.length < minLength;
+  }
+
+  #isTooLong(): boolean {
+    if (!["input", "textarea"].includes(this.localName) || this.value === "") {
+      return false;
+    }
+    const maxLength = Number.parseInt(this.getAttribute("maxlength") ?? "", 10);
+    return Number.isFinite(maxLength) && this.value.length > maxLength;
+  }
 }
 
 export class HTMLButtonElement extends HTMLElement {
@@ -4303,6 +4387,10 @@ function toggleBooleanAttribute(element: Element, name: string, value: boolean):
   } else {
     element.removeAttribute(name);
   }
+}
+
+function isValidNumberValue(value: string): boolean {
+  return value.trim() !== "" && Number.isFinite(Number(value));
 }
 
 function isLabelableElement(element: Element): element is HTMLElement {
