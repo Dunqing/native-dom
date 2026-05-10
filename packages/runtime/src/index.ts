@@ -1,16 +1,158 @@
+import {
+  NativeDocument as NativeDocumentBinding,
+  parseHtmlDocumentNative
+} from "@native-dom/native-core";
+
+export type NodeId = number;
+
 export class Window {
   readonly document: Document;
+  readonly Node = Node;
+  readonly Element = Element;
+  readonly HTMLElement = HTMLElement;
+  readonly Document = Document;
 
-  constructor() {
-    this.document = new Document(this);
+  constructor(html = "") {
+    this.document = new Document(this, html);
   }
 }
 
-export class Document {
+export class Node {
+  protected readonly _document: Document;
+  protected readonly _id: NodeId;
+
+  constructor(document: Document, id: NodeId) {
+    this._document = document;
+    this._id = id;
+  }
+
+  get nodeName(): string {
+    return this._document._native.nodeName(this._id);
+  }
+
+  get textContent(): string {
+    return this._document._native.textContent(this._id);
+  }
+
+  get ownerDocument(): Document {
+    return this._document;
+  }
+
+  get _nativeId(): NodeId {
+    return this._id;
+  }
+}
+
+export class Document extends Node {
   readonly defaultView: Window;
+  _native: NativeDocumentBinding;
+  #wrappers = new Map<NodeId, Node>();
 
-  constructor(defaultView: Window) {
+  constructor(defaultView: Window, html = "") {
+    const native = parseHtmlDocumentNative(html);
+    super(undefined as unknown as Document, native.documentNode());
     this.defaultView = defaultView;
+    this._native = native;
+    Object.defineProperty(this, "_document", {
+      configurable: false,
+      value: this
+    });
+  }
+
+  get documentElement(): Element {
+    return this._wrap(this._native.documentElement()) as Element;
+  }
+
+  get head(): Element {
+    return this._wrap(this._native.head()) as Element;
+  }
+
+  get body(): HTMLElement {
+    return this._wrap(this._native.body()) as HTMLElement;
+  }
+
+  querySelector(selector: string): Element | null {
+    const id = this._native.querySelector(this._native.documentNode(), selector);
+    return id == null ? null : (this._wrap(id) as Element);
+  }
+
+  getElementById(id: string): Element | null {
+    return this.querySelector(`#${id}`);
+  }
+
+  _replaceWithHtml(html: string): void {
+    this._native = parseHtmlDocumentNative(html);
+    this.#wrappers = new Map();
+    (this as unknown as { _id: NodeId })._id = this._native.documentNode();
+  }
+
+  _wrap(id: NodeId): Node {
+    const existing = this.#wrappers.get(id);
+    if (existing) {
+      return existing;
+    }
+
+    const nodeName = this._native.nodeName(id);
+    const wrapper =
+      nodeName === "#text"
+        ? new Text(this, id)
+        : nodeName === "#comment"
+          ? new Comment(this, id)
+          : new HTMLElement(this, id);
+    this.#wrappers.set(id, wrapper);
+    return wrapper;
   }
 }
 
+export class Element extends Node {
+  get innerHTML(): string {
+    return this._document._native.serializeChildren(this._id);
+  }
+
+  set innerHTML(html: string) {
+    if (this._id !== this._document.body._nativeId) {
+      throw new Error("Only document.body.innerHTML is implemented in the MVP runtime");
+    }
+    this._document._replaceWithHtml(html);
+  }
+
+  querySelector(selector: string): Element | null {
+    const id = this._document._native.querySelector(this._id, selector);
+    return id == null ? null : (this._document._wrap(id) as Element);
+  }
+}
+
+export class HTMLElement extends Element {}
+
+export class Text extends Node {}
+
+export class Comment extends Node {}
+
+export class NativeNodeList<T extends Node = Node> {
+  readonly #document: Document;
+  readonly #ids: readonly NodeId[];
+
+  constructor(document: Document, ids: readonly NodeId[]) {
+    this.#document = document;
+    this.#ids = ids;
+  }
+
+  get length(): number {
+    return this.#ids.length;
+  }
+
+  item(index: number): T | null {
+    const id = this.#ids[index];
+    return id == null ? null : (this.#document._wrap(id) as T);
+  }
+
+  [Symbol.iterator](): Iterator<T> {
+    let index = 0;
+    return {
+      next: (): IteratorResult<T> => {
+        const value = this.item(index++);
+        return value == null ? { done: true, value: undefined } : { done: false, value };
+      }
+    };
+  }
+}
