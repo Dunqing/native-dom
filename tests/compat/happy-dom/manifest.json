@@ -69,6 +69,8 @@
         "Range.cloneContents",
         "Range.createContextualFragment",
         "Range.collapse",
+        "DOMParser",
+        "XMLSerializer",
         "Node constants",
         "ownerDocument",
         "hasChildNodes",

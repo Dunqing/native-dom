@@ -9,6 +9,7 @@ import { Window as NativeWindow } from "@native-dom/runtime";
 type WindowLike = {
   CustomEvent: any;
   document: any;
+  DOMParser: any;
   FocusEvent: any;
   FormData: any;
   getComputedStyle: any;
@@ -18,6 +19,7 @@ type WindowLike = {
   MutationObserver: any;
   SubmitEvent: any;
   UIEvent: any;
+  XMLSerializer: any;
 };
 
 function createNativeWindow(html = ""): WindowLike {
@@ -274,6 +276,27 @@ describe("happy-dom selected compatibility subset", () => {
           (node: any) => `${node.nodeName}:${node.textContent}`
         ),
         clone: [...clone.childNodes].map((node: any) => node.outerHTML ?? node.textContent)
+      };
+    });
+  });
+
+  it("matches DOMParser and XMLSerializer basics", () => {
+    compareWithHappyDom((window) => {
+      const parsed = new window.DOMParser().parseFromString(
+        "<main><p>A</p></main>",
+        "text/html"
+      );
+      const element = window.document.createElement("div");
+      const serializer = new window.XMLSerializer();
+
+      element.innerHTML = "<span>B</span>";
+
+      return {
+        body: parsed.body.innerHTML,
+        documentElement: parsed.documentElement.outerHTML,
+        element: serializer.serializeToString(element),
+        text: serializer.serializeToString(window.document.createTextNode("x<y")),
+        comment: serializer.serializeToString(window.document.createComment("ok"))
       };
     });
   });

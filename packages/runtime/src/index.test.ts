@@ -668,6 +668,25 @@ describe("runtime wrappers", () => {
     expect(range.collapsed).toBe(true);
   });
 
+  it("supports DOMParser and XMLSerializer basics", () => {
+    const window = new Window();
+    const parsed = new window.DOMParser().parseFromString("<main><p>A</p></main>", "text/html");
+    const element = window.document.createElement("div");
+    const serializer = new window.XMLSerializer();
+
+    element.innerHTML = "<span>B</span>";
+
+    expect(parsed.body.innerHTML).toBe("<main><p>A</p></main>");
+    expect(parsed.documentElement.outerHTML).toBe(
+      "<html><head></head><body><main><p>A</p></main></body></html>"
+    );
+    expect(serializer.serializeToString(element)).toBe(
+      '<div xmlns="http://www.w3.org/1999/xhtml"><span>B</span></div>'
+    );
+    expect(serializer.serializeToString(window.document.createTextNode("x<y"))).toBe("x&lt;y");
+    expect(serializer.serializeToString(window.document.createComment("ok"))).toBe("<!--ok-->");
+  });
+
   it("delivers basic mutation observer records asynchronously", async () => {
     const window = new Window("<section id='host'><p>Old</p></section>");
     const host = window.document.getElementById("host") as HTMLElement;

@@ -28,6 +28,8 @@ describe("register", () => {
     expect(globalThis.FormData).toBe(window.FormData);
     expect(globalThis.Range).toBe(window.Range);
     expect(globalThis.ValidityState).toBe(window.ValidityState);
+    expect(globalThis.DOMParser).toBe(window.DOMParser);
+    expect(globalThis.XMLSerializer).toBe(window.XMLSerializer);
     expect(globalThis.HTMLFormElement).toBe(window.HTMLFormElement);
     expect(globalThis.MouseEvent).toBe(window.MouseEvent);
     expect(globalThis.document.body).toBeInstanceOf(globalThis.HTMLElement);

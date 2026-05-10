@@ -704,6 +704,7 @@ export class Window extends EventTarget {
   readonly HTMLSelectElement = HTMLElement;
   readonly HTMLTextAreaElement = HTMLElement;
   readonly Document = Document;
+  readonly DOMParser = DOMParser;
   readonly Event = Event;
   readonly CustomEvent = CustomEvent;
   readonly UIEvent = UIEvent;
@@ -718,6 +719,7 @@ export class Window extends EventTarget {
   readonly ValidityState = ValidityState;
   readonly Location = Location;
   readonly Navigator = Navigator;
+  readonly XMLSerializer = XMLSerializer;
   readonly CSSStyleDeclaration = CSSStyleDeclaration;
 
   constructor(html = "") {
@@ -1463,6 +1465,32 @@ export class DOMImplementation {
   createHTMLDocument(_title = ""): Document {
     return new Window().document;
   }
+}
+
+export class DOMParser {
+  parseFromString(markup: string, _type: string): Document {
+    return new Window(String(markup)).document;
+  }
+}
+
+export class XMLSerializer {
+  serializeToString(node: Node): string {
+    if (node instanceof Document) {
+      return addRootHtmlNamespace(node.documentElement.outerHTML);
+    }
+    if (node instanceof Element) {
+      return addRootHtmlNamespace(node.outerHTML);
+    }
+    const document = node instanceof Document ? node : node.ownerDocument;
+    return document?._native.serializeNode(node._nativeId) ?? "";
+  }
+}
+
+function addRootHtmlNamespace(markup: string): string {
+  if (/^<[^\s>]+[\s>]/.test(markup) && !/^<[^\s>]+\s[^>]*\bxmlns=/.test(markup)) {
+    return markup.replace(/^<([^\s>]+)/, '<$1 xmlns="http://www.w3.org/1999/xhtml"');
+  }
+  return markup;
 }
 
 export class Document extends Node {

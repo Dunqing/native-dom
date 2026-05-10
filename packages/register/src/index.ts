@@ -5,6 +5,7 @@ import {
   Document,
   DocumentFragment,
   DOMException,
+  DOMParser,
   Element,
   Event,
   EventTarget,
@@ -23,7 +24,8 @@ import {
   Text,
   UIEvent,
   ValidityState,
-  Window
+  Window,
+  XMLSerializer
 } from "@native-dom/runtime";
 
 export function register(): Window {
@@ -63,8 +65,10 @@ export function register(): Window {
   installGlobal("HTMLTextAreaElement", HTMLElement);
   installGlobal("MouseEvent", MouseEvent);
   installGlobal("Document", Document);
+  installGlobal("DOMParser", DOMParser);
   installGlobal("Text", Text);
   installGlobal("Comment", Comment);
+  installGlobal("XMLSerializer", XMLSerializer);
   return window;
 }
 
@@ -105,8 +109,10 @@ export function unregister(): void {
     "HTMLTextAreaElement",
     "MouseEvent",
     "Document",
+    "DOMParser",
     "Text",
-    "Comment"
+    "Comment",
+    "XMLSerializer"
   ]) {
     Reflect.deleteProperty(globalThis, name);
   }
