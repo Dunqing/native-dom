@@ -2725,6 +2725,14 @@ export class CSSStyleDeclaration {
     this.setProperty("clip-path", value);
   }
 
+  get caretColor(): string {
+    return this.getPropertyValue("caret-color");
+  }
+
+  set caretColor(value: string) {
+    this.setProperty("caret-color", value);
+  }
+
   get margin(): string {
     return this.getPropertyValue("margin");
   }
