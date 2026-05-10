@@ -14,6 +14,12 @@ export interface NativeDocumentConstructor {
   new (): NativeDocument;
 }
 
-export declare const NativeDocument: NativeDocumentConstructor;
+export interface NativeCoreBinding {
+  NativeDocument: NativeDocumentConstructor;
+  parseHtmlDocumentNative(html: string): NativeDocument;
+}
 
-export declare function parseHtmlDocumentNative(html: string): NativeDocument;
+const binding = require("../index.js") as NativeCoreBinding;
+
+export const NativeDocument = binding.NativeDocument;
+export const parseHtmlDocumentNative = binding.parseHtmlDocumentNative;

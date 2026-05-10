@@ -1,7 +1,9 @@
-import {
-  NativeDocument as NativeDocumentBinding,
-  parseHtmlDocumentNative
-} from "@native-dom/native-core";
+import { createRequire } from "node:module";
+import type { NativeDocument as NativeDocumentBinding } from "@native-dom/native-core";
+
+const require = createRequire(import.meta.url);
+const nativeCore = require("@native-dom/native-core") as typeof import("@native-dom/native-core");
+const { parseHtmlDocumentNative } = nativeCore;
 
 export type NodeId = number;
 
