@@ -2310,6 +2310,28 @@ export class CSSStyleDeclaration {
     this.setProperty("outline-width", value);
   }
 
+  get outline(): string {
+    return this.getPropertyValue("outline");
+  }
+
+  set outline(value: string) {
+    if (String(value).trim() === "none") {
+      this.setProperty("outline-color", "none");
+      this.setProperty("outline-style", "none");
+      this.setProperty("outline-width", "initial");
+      return;
+    }
+    this.setProperty("outline", value);
+  }
+
+  get animation(): string {
+    return this.getPropertyValue("animation");
+  }
+
+  set animation(value: string) {
+    this.setProperty("animation", value);
+  }
+
   get content(): string {
     return this.getPropertyValue("content");
   }
@@ -2324,6 +2346,14 @@ export class CSSStyleDeclaration {
 
   set width(value: string) {
     this.setProperty("width", value);
+  }
+
+  get minWidth(): string {
+    return this.getPropertyValue("min-width");
+  }
+
+  set minWidth(value: string) {
+    this.setProperty("min-width", value);
   }
 
   get height(): string {
@@ -2526,12 +2556,12 @@ export class CSSStyleDeclaration {
     return this.#properties.get(normalizeStyleName(name)) ?? "";
   }
 
-  setProperty(name: string, value: string | null): void {
+  setProperty(name: string, value: string | number | null): void {
     const normalized = normalizeStyleName(name);
     if (value == null || value === "") {
       this.#properties.delete(normalized);
     } else {
-      this.#properties.set(normalized, String(value).trim());
+      this.#properties.set(normalized, normalizeStyleValue(normalized, value));
     }
     this.#sync();
   }
@@ -2561,6 +2591,25 @@ function normalizeStyleName(name: string): string {
     .trim()
     .replace(/[A-Z]/g, (character) => `-${character.toLowerCase()}`)
     .toLowerCase();
+}
+
+const numericLengthProperties = new Set([
+  "bottom",
+  "height",
+  "left",
+  "margin",
+  "min-width",
+  "padding",
+  "right",
+  "top",
+  "width"
+]);
+
+function normalizeStyleValue(name: string, value: string | number): string {
+  if (typeof value === "number" && numericLengthProperties.has(name)) {
+    return `${value}px`;
+  }
+  return String(value).trim();
 }
 
 export class DOMTokenList {

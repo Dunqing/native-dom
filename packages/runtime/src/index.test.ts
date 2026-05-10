@@ -253,19 +253,23 @@ describe("runtime wrappers", () => {
     element.style.outlineColor = "none";
     element.style.outlineStyle = "none";
     element.style.outlineWidth = "initial";
+    element.style.outline = "none";
+    element.style.animation = "none";
+    element.style.minWidth = "max-content";
     element.style.clipPath = "inset(50%)";
     element.style.transitionDuration = "0s";
     element.style.animationName = "none";
+    (element.style as unknown as { top: number }).top = 0;
 
     expect(element.getAttribute("style")).toBe(
-      "display: none; background-color: red; left: 12px; width: 140px; outline-color: none; outline-style: none; outline-width: initial; clip-path: inset(50%); transition-duration: 0s; animation-name: none;"
+      "display: none; background-color: red; left: 12px; width: 140px; outline-color: none; outline-style: none; outline-width: initial; animation: none; min-width: max-content; clip-path: inset(50%); transition-duration: 0s; animation-name: none; top: 0px;"
     );
     expect(element.style.getPropertyValue("backgroundColor")).toBe("red");
     expect(element.getAttributeNode("style")).toEqual({
       localName: "style",
       name: "style",
       value:
-        "display: none; background-color: red; left: 12px; width: 140px; outline-color: none; outline-style: none; outline-width: initial; clip-path: inset(50%); transition-duration: 0s; animation-name: none;"
+        "display: none; background-color: red; left: 12px; width: 140px; outline-color: none; outline-style: none; outline-width: initial; animation: none; min-width: max-content; clip-path: inset(50%); transition-duration: 0s; animation-name: none; top: 0px;"
     });
     expect(window.getComputedStyle(element).display).toBe("none");
     expect(window.getComputedStyle(window.document.createElement("div")).display).toBe("block");
