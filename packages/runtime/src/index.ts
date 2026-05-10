@@ -966,14 +966,16 @@ export class Node extends EventTarget {
       return child;
     }
     this._document._native.appendChild(this._id, child._nativeId);
-    notifyMutation({
-      type: "childList",
-      target: this,
-      addedNodes: [child],
-      removedNodes: [],
-      attributeName: null,
-      oldValue: null
-    });
+    if (hasMutationObservers()) {
+      notifyMutation({
+        type: "childList",
+        target: this,
+        addedNodes: [child],
+        removedNodes: [],
+        attributeName: null,
+        oldValue: null
+      });
+    }
     return child;
   }
 
@@ -1006,19 +1008,26 @@ export class Node extends EventTarget {
       child._nativeId,
       referenceNode?._nativeId ?? null
     );
-    notifyMutation({
-      type: "childList",
-      target: this,
-      addedNodes: [child],
-      removedNodes: [],
-      attributeName: null,
-      oldValue: null
-    });
+    if (hasMutationObservers()) {
+      notifyMutation({
+        type: "childList",
+        target: this,
+        addedNodes: [child],
+        removedNodes: [],
+        attributeName: null,
+        oldValue: null
+      });
+    }
     return child;
   }
 
   removeChild<T extends Node>(child: T): T {
     this.#assertSameDocument(child);
+    if (!hasMutationObservers()) {
+      this._document._native.removeChild(this._id, child._nativeId);
+      return child;
+    }
+
     const previousSibling = child.previousSibling;
     const nextSibling = child.nextSibling;
     this._document._native.removeChild(this._id, child._nativeId);
@@ -1046,6 +1055,10 @@ export class Node extends EventTarget {
       this.removeChild(oldChild);
       return oldChild;
     }
+    if (!hasMutationObservers()) {
+      this._document._native.replaceChild(this._id, newChild._nativeId, oldChild._nativeId);
+      return oldChild;
+    }
     this.insertBefore(newChild, oldChild);
     this.removeChild(oldChild);
     return oldChild;
@@ -1060,18 +1073,7 @@ export class Node extends EventTarget {
       return;
     }
 
-    const removedNodes = [...this.childNodes];
     this._document._native.clearChildren(this._id);
-    if (removedNodes.length > 0) {
-      notifyMutation({
-        type: "childList",
-        target: this,
-        addedNodes: [],
-        removedNodes,
-        attributeName: null,
-        oldValue: null
-      });
-    }
     this.append(...nodes);
   }
 
