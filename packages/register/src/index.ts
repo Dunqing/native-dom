@@ -21,6 +21,7 @@ import {
   MathMLElement,
   MutationObserver,
   MouseEvent,
+  NamedNodeMap,
   Navigator,
   Node,
   PopStateEvent,
@@ -66,11 +67,16 @@ export function register(): Window {
   installGlobal("Location", Location);
   installGlobal("History", History);
   installGlobal("Navigator", Navigator);
+  installGlobal("NamedNodeMap", NamedNodeMap);
   installGlobal("Range", Range);
   installGlobal("ValidityState", ValidityState);
   installGlobal("HTMLElement", HTMLElement);
+  installGlobal("HTMLHtmlElement", HTMLElement);
+  installGlobal("HTMLBodyElement", HTMLElement);
   installGlobal("SVGElement", SVGElement);
   installGlobal("MathMLElement", MathMLElement);
+  installGlobal("HTMLCollection", window.HTMLCollection);
+  installGlobal("NodeList", window.NodeList);
   installGlobal("DocumentFragment", DocumentFragment);
   installGlobal("HTMLButtonElement", HTMLElement);
   installGlobal("HTMLFormElement", HTMLElement);
@@ -120,11 +126,16 @@ export function unregister(): void {
     "Location",
     "History",
     "Navigator",
+    "NamedNodeMap",
     "Range",
     "ValidityState",
     "HTMLElement",
+    "HTMLHtmlElement",
+    "HTMLBodyElement",
     "SVGElement",
     "MathMLElement",
+    "HTMLCollection",
+    "NodeList",
     "DocumentFragment",
     "HTMLButtonElement",
     "HTMLFormElement",

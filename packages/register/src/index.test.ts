@@ -37,10 +37,15 @@ describe("register", () => {
     expect(globalThis.FormData).toBe(window.FormData);
     expect(globalThis.Range).toBe(window.Range);
     expect(globalThis.History).toBe(window.History);
+    expect(globalThis.NamedNodeMap).toBe(window.NamedNodeMap);
     expect(globalThis.ValidityState).toBe(window.ValidityState);
     expect(globalThis.DOMParser).toBe(window.DOMParser);
     expect(globalThis.XMLSerializer).toBe(window.XMLSerializer);
     expect(globalThis.HTMLFormElement).toBe(window.HTMLFormElement);
+    expect(globalThis.HTMLHtmlElement).toBe(window.HTMLHtmlElement);
+    expect(globalThis.HTMLBodyElement).toBe(window.HTMLBodyElement);
+    expect(globalThis.HTMLCollection).toBe(window.HTMLCollection);
+    expect(globalThis.NodeList).toBe(window.NodeList);
     expect(globalThis.MouseEvent).toBe(window.MouseEvent);
     expect(globalThis.document.body).toBeInstanceOf(globalThis.HTMLElement);
   });
@@ -53,6 +58,7 @@ describe("register", () => {
     expect("document" in globalThis).toBe(false);
     expect("self" in globalThis).toBe(false);
     expect("history" in globalThis).toBe(false);
+    expect("NamedNodeMap" in globalThis).toBe(false);
     expect("requestAnimationFrame" in globalThis).toBe(false);
   });
 });

@@ -134,6 +134,10 @@ describe("runtime wrappers", () => {
     card.appendChild(text);
     window.document.body.appendChild(card);
 
+    expect(card.attributes).toBeInstanceOf(window.NamedNodeMap);
+    expect(card.attributes.item(0)?.name).toBe("id");
+    expect(card.attributes.getNamedItem("class")?.value).toBe("panel selected");
+    expect(card.hasAttributes()).toBe(true);
     expect(window.document.getElementById("card")).toBe(card);
     expect(window.document.querySelector(".selected")).toBe(card);
     expect(card.getAttribute("data-kind")).toBe("demo");

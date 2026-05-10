@@ -968,6 +968,8 @@ export class Window extends EventTarget {
   readonly Node = Node;
   readonly Element = Element;
   readonly HTMLElement = HTMLElement;
+  readonly HTMLHtmlElement = HTMLElement;
+  readonly HTMLBodyElement = HTMLElement;
   readonly SVGElement = SVGElement;
   readonly MathMLElement = MathMLElement;
   readonly DocumentFragment = DocumentFragment;
@@ -978,6 +980,8 @@ export class Window extends EventTarget {
   readonly HTMLOptionElement = HTMLElement;
   readonly HTMLSelectElement = HTMLElement;
   readonly HTMLTextAreaElement = HTMLElement;
+  readonly HTMLCollection = NativeNodeList;
+  readonly NodeList = NativeNodeList;
   readonly Document = Document;
   readonly DOMParser = DOMParser;
   readonly DOMRect = DOMRect;
@@ -998,6 +1002,7 @@ export class Window extends EventTarget {
   readonly Location = Location;
   readonly History = History;
   readonly Navigator = Navigator;
+  readonly NamedNodeMap = NamedNodeMap;
   readonly XMLSerializer = XMLSerializer;
   readonly CSSStyleDeclaration = CSSStyleDeclaration;
 
@@ -1589,6 +1594,33 @@ export interface Attr {
   localName: string;
   name: string;
   value: string;
+}
+
+export class NamedNodeMap extends Array<Attr> {
+  static get [Symbol.species](): ArrayConstructor {
+    return Array;
+  }
+
+  constructor(attributes: Iterable<Attr> = []) {
+    super();
+    for (const attribute of attributes) {
+      this.push(attribute);
+    }
+  }
+
+  item(index: number): Attr | null {
+    return this[index] ?? null;
+  }
+
+  getNamedItem(name: string): Attr | null {
+    const normalizedName = String(name).toLowerCase();
+    return this.find((attribute) => attribute.name === normalizedName) ?? null;
+  }
+
+  getNamedItemNS(_namespace: string | null, localName: string): Attr | null {
+    const normalizedName = String(localName).toLowerCase();
+    return this.find((attribute) => attribute.localName === normalizedName) ?? null;
+  }
 }
 
 export type MutationRecordType = "attributes" | "characterData" | "childList";
@@ -2707,16 +2739,22 @@ export class Element extends Node {
     return this.getAttribute(name) !== null;
   }
 
+  hasAttributes(): boolean {
+    return this.getAttributeNames().length > 0;
+  }
+
   getAttributeNames(): string[] {
     return this._document._native.attributeNames(this._id);
   }
 
-  get attributes(): readonly Attr[] {
-    return this.getAttributeNames().map((name) => ({
-      localName: name,
-      name,
-      value: this.getAttribute(name) ?? ""
-    }));
+  get attributes(): NamedNodeMap {
+    return new NamedNodeMap(
+      this.getAttributeNames().map((name) => ({
+        localName: name,
+        name,
+        value: this.getAttribute(name) ?? ""
+      }))
+    );
   }
 
   matches(selector: string): boolean {
