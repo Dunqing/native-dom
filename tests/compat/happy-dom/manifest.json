@@ -1,0 +1,89 @@
+{
+  "upstream": {
+    "repository": "https://github.com/capricorn86/happy-dom",
+    "license": "MIT",
+    "commit": "cd6f87ff6bcf9636294272e49c8265d12d8439ec"
+  },
+  "statusValues": ["pass", "expected-fail", "out-of-scope", "not-yet-run"],
+  "areas": [
+    {
+      "path": "packages/happy-dom/test/nodes",
+      "status": "not-yet-run",
+      "priority": "mvp"
+    },
+    {
+      "path": "packages/happy-dom/test/dom",
+      "status": "not-yet-run",
+      "priority": "mvp"
+    },
+    {
+      "path": "packages/happy-dom/test/html-parser",
+      "status": "not-yet-run",
+      "priority": "mvp"
+    },
+    {
+      "path": "packages/happy-dom/test/html-serializer",
+      "status": "not-yet-run",
+      "priority": "mvp"
+    },
+    {
+      "path": "packages/happy-dom/test/query-selector",
+      "status": "not-yet-run",
+      "priority": "mvp"
+    },
+    {
+      "path": "packages/happy-dom/test/event",
+      "status": "expected-fail",
+      "priority": "post-mvp",
+      "reason": "EventTarget and dispatch semantics are not implemented yet."
+    },
+    {
+      "path": "packages/happy-dom/test/mutation-observer",
+      "status": "expected-fail",
+      "priority": "post-mvp",
+      "reason": "MutationObserver delivery is not implemented yet."
+    },
+    {
+      "path": "packages/happy-dom/test/window",
+      "status": "not-yet-run",
+      "priority": "mvp-basic"
+    },
+    {
+      "path": "packages/happy-dom/test/browser",
+      "status": "out-of-scope",
+      "priority": "deferred",
+      "reason": "Browser/Page abstractions are intentionally deferred."
+    },
+    {
+      "path": "packages/happy-dom/test/fetch",
+      "status": "out-of-scope",
+      "priority": "deferred",
+      "reason": "Network/resource loading is not part of the MVP."
+    },
+    {
+      "path": "packages/happy-dom/test/css",
+      "status": "out-of-scope",
+      "priority": "deferred",
+      "reason": "Advanced CSS/CSSOM is intentionally deferred."
+    },
+    {
+      "path": "packages/happy-dom/test/history",
+      "status": "out-of-scope",
+      "priority": "deferred",
+      "reason": "Navigation and history are intentionally deferred."
+    },
+    {
+      "path": "packages/happy-dom/test/custom-element",
+      "status": "expected-fail",
+      "priority": "post-mvp",
+      "reason": "Custom elements are planned after the native read-path MVP."
+    },
+    {
+      "path": "packages/happy-dom/test/shadow-root",
+      "status": "expected-fail",
+      "priority": "post-mvp",
+      "reason": "Shadow DOM is planned after custom elements."
+    }
+  ]
+}
+
