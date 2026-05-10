@@ -362,9 +362,12 @@ impl DocumentStore {
         }
 
         if deep {
-            for child in self.children(source)? {
-                let cloned_child = self.clone_node(child, true)?;
+            let mut child = self.node(source)?.first_child;
+            while let Some(child_id) = child {
+                let next_child = self.node(child_id)?.next_sibling;
+                let cloned_child = self.clone_node(child_id, true)?;
                 self.append_child(clone, cloned_child)?;
+                child = next_child;
             }
         }
 
@@ -381,8 +384,11 @@ impl DocumentStore {
         source.ensure_parent_node(source_parent)?;
 
         self.clear_children(parent)?;
-        for child in source.children(source_parent)? {
-            self.append_subtree_from(parent, source, child)?;
+        let mut child = source.node(source_parent)?.first_child;
+        while let Some(child_id) = child {
+            let next_child = source.node(child_id)?.next_sibling;
+            self.append_subtree_from(parent, source, child_id)?;
+            child = next_child;
         }
         Ok(())
     }
@@ -410,8 +416,11 @@ impl DocumentStore {
 
     pub fn clear_children(&mut self, parent: NodeId) -> Result<(), StoreError> {
         self.ensure_parent_node(parent)?;
-        for child in self.children(parent)? {
-            self.detach(child)?;
+        let mut child = self.node(parent)?.first_child;
+        while let Some(child_id) = child {
+            let next_child = self.node(child_id)?.next_sibling;
+            self.detach(child_id)?;
+            child = next_child;
         }
         Ok(())
     }
@@ -506,10 +515,7 @@ impl DocumentStore {
 
     pub(crate) fn refresh_document_pointers(&mut self) {
         self.document_element = self
-            .children(self.document_node)
-            .unwrap_or_default()
-            .into_iter()
-            .find(|id| self.is_element_named(*id, "html"))
+            .first_child_by_tag(self.document_node, "html")
             .unwrap_or(self.document_node);
 
         self.head = self
@@ -532,13 +538,26 @@ impl DocumentStore {
     }
 
     fn first_descendant_by_tag(&self, root: NodeId, tag_name: &str) -> Option<NodeId> {
-        for child in self.children(root).ok()? {
-            if self.is_element_named(child, tag_name) {
-                return Some(child);
+        let mut child = self.node(root).ok()?.first_child;
+        while let Some(child_id) = child {
+            if self.is_element_named(child_id, tag_name) {
+                return Some(child_id);
             }
-            if let Some(found) = self.first_descendant_by_tag(child, tag_name) {
+            if let Some(found) = self.first_descendant_by_tag(child_id, tag_name) {
                 return Some(found);
             }
+            child = self.node(child_id).ok()?.next_sibling;
+        }
+        None
+    }
+
+    fn first_child_by_tag(&self, root: NodeId, tag_name: &str) -> Option<NodeId> {
+        let mut child = self.node(root).ok()?.first_child;
+        while let Some(child_id) = child {
+            if self.is_element_named(child_id, tag_name) {
+                return Some(child_id);
+            }
+            child = self.node(child_id).ok()?.next_sibling;
         }
         None
     }
@@ -553,8 +572,11 @@ impl DocumentStore {
         match &source_node.kind {
             NodeKind::Document | NodeKind::DocumentFragment => {
                 let mut last = None;
-                for child in source.children(source_id)? {
-                    last = Some(self.append_subtree_from(parent, source, child)?);
+                let mut child = source.node(source_id)?.first_child;
+                while let Some(child_id) = child {
+                    let next_child = source.node(child_id)?.next_sibling;
+                    last = Some(self.append_subtree_from(parent, source, child_id)?);
+                    child = next_child;
                 }
                 return last.ok_or(StoreError::InvalidNode(source_id));
             }
@@ -567,8 +589,11 @@ impl DocumentStore {
         }
         self.append_child(parent, id)?;
 
-        for child in source.children(source_id)? {
-            self.append_subtree_from(id, source, child)?;
+        let mut child = source.node(source_id)?.first_child;
+        while let Some(child_id) = child {
+            let next_child = source.node(child_id)?.next_sibling;
+            self.append_subtree_from(id, source, child_id)?;
+            child = next_child;
         }
 
         Ok(id)
@@ -597,21 +622,24 @@ impl DocumentStore {
     }
 
     fn detach(&mut self, child: NodeId) -> Result<(), StoreError> {
-        let node = self.node(child)?.clone();
-        let Some(parent) = node.parent else {
-            return Ok(());
+        let (parent, previous_sibling, next_sibling) = {
+            let node = self.node(child)?;
+            let Some(parent) = node.parent else {
+                return Ok(());
+            };
+            (parent, node.previous_sibling, node.next_sibling)
         };
 
-        if let Some(previous) = node.previous_sibling {
-            self.node_mut(previous)?.next_sibling = node.next_sibling;
+        if let Some(previous) = previous_sibling {
+            self.node_mut(previous)?.next_sibling = next_sibling;
         } else {
-            self.node_mut(parent)?.first_child = node.next_sibling;
+            self.node_mut(parent)?.first_child = next_sibling;
         }
 
-        if let Some(next) = node.next_sibling {
-            self.node_mut(next)?.previous_sibling = node.previous_sibling;
+        if let Some(next) = next_sibling {
+            self.node_mut(next)?.previous_sibling = previous_sibling;
         } else {
-            self.node_mut(parent)?.last_child = node.previous_sibling;
+            self.node_mut(parent)?.last_child = previous_sibling;
         }
 
         let child_node = self.node_mut(child)?;

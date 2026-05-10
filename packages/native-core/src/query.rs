@@ -177,9 +177,12 @@ fn visit_descendants(
     root: NodeId,
     visitor: &mut impl FnMut(NodeId) -> Result<(), SelectorError>,
 ) -> Result<(), SelectorError> {
-    for child in store.children(root)? {
-        visitor(child)?;
-        visit_descendants(store, child, visitor)?;
+    let mut child = store.node(root)?.first_child;
+    while let Some(child_id) = child {
+        let next_child = store.node(child_id)?.next_sibling;
+        visitor(child_id)?;
+        visit_descendants(store, child_id, visitor)?;
+        child = next_child;
     }
     Ok(())
 }
