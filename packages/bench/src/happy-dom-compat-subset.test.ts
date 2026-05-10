@@ -7,7 +7,9 @@ import { Window as NativeWindow } from "@native-dom/runtime";
 // Pinned commit: cd6f87ff6bcf9636294272e49c8265d12d8439ec
 
 type WindowLike = {
+  CustomEvent: any;
   document: any;
+  MouseEvent: any;
   MutationObserver: any;
 };
 
@@ -226,6 +228,101 @@ describe("happy-dom selected compatibility subset", () => {
       button.click();
 
       return calls;
+    });
+  });
+
+  it("matches event phases, listener options, and composed paths", () => {
+    compareWithHappyDom((window) => {
+      const parent = window.document.createElement("section");
+      const button = window.document.createElement("button");
+      const calls: string[] = [];
+
+      window.document.body.appendChild(parent);
+      parent.appendChild(button);
+
+      parent.addEventListener(
+        "activate",
+        (event: any) => {
+          calls.push(`parent-capture:${event.eventPhase}:${event.currentTarget === parent}`);
+        },
+        true
+      );
+      parent.addEventListener("activate", (event: any) => {
+        calls.push(`parent-bubble:${event.eventPhase}:${event.currentTarget === parent}`);
+      });
+      button.addEventListener(
+        "activate",
+        (event: any) => {
+          calls.push(`button-capture:${event.eventPhase}:${event.currentTarget === button}`);
+        },
+        { capture: true }
+      );
+      button.addEventListener("activate", {
+        handleEvent(event: any) {
+          calls.push(`button-object:${event.eventPhase}:${event.currentTarget === button}`);
+        }
+      });
+      button.addEventListener(
+        "activate",
+        (event: any) => {
+          calls.push(`button-once:${event.eventPhase}`);
+          event.preventDefault();
+        },
+        { once: true }
+      );
+
+      const event = new window.CustomEvent("activate", {
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+        detail: { id: "save" }
+      });
+
+      const firstDispatch = button.dispatchEvent(event);
+      const secondDispatch = button.dispatchEvent(
+        new window.CustomEvent("activate", { bubbles: true })
+      );
+
+      return {
+        firstDispatch,
+        secondDispatch,
+        defaultPrevented: event.defaultPrevented,
+        detail: event.detail,
+        eventPhase: event.eventPhase,
+        currentTarget: event.currentTarget,
+        path: event.composedPath().map((target: any) => (target === window ? "window" : target.nodeName)),
+        calls
+      };
+    });
+  });
+
+  it("matches stopImmediatePropagation and MouseEvent coordinates", () => {
+    compareWithHappyDom((window) => {
+      const button = window.document.createElement("button");
+      const calls: string[] = [];
+
+      button.addEventListener("click", (event: any) => {
+        calls.push(`${event.eventPhase}:${event.clientX}:${event.clientY}:${event.button}`);
+        event.stopImmediatePropagation();
+      });
+      button.addEventListener("click", () => {
+        calls.push("skipped");
+      });
+
+      const event = new window.MouseEvent("click", {
+        bubbles: true,
+        button: 1,
+        clientX: 12,
+        clientY: 34
+      });
+
+      return {
+        result: button.dispatchEvent(event),
+        button: event.button,
+        clientX: event.clientX,
+        clientY: event.clientY,
+        calls
+      };
     });
   });
 

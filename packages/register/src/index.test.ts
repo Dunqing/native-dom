@@ -13,6 +13,7 @@ describe("register", () => {
     expect(globalThis.DocumentFragment).toBe(window.DocumentFragment);
     expect(globalThis.Event).toBe(window.Event);
     expect(globalThis.MutationObserver).toBe(window.MutationObserver);
+    expect(globalThis.CustomEvent).toBe(window.CustomEvent);
     expect(globalThis.CSSStyleDeclaration).toBe(window.CSSStyleDeclaration);
     expect(globalThis.getComputedStyle(globalThis.document.body).display).toBe("");
     expect(globalThis.MouseEvent).toBe(window.MouseEvent);

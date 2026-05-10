@@ -378,4 +378,102 @@ describe("runtime wrappers", () => {
 
     expect(calls).toEqual(["button:true:true", "parent:true:true"]);
   });
+
+  it("supports event phases, listener options, and composed paths", () => {
+    const window = new Window();
+    const parent = window.document.createElement("section");
+    const button = window.document.createElement("button");
+    const calls: string[] = [];
+
+    window.document.body.appendChild(parent);
+    parent.appendChild(button);
+
+    parent.addEventListener(
+      "activate",
+      (event) => {
+        calls.push(`parent-capture:${event.eventPhase}:${event.currentTarget === parent}`);
+      },
+      true
+    );
+    parent.addEventListener("activate", (event) => {
+      calls.push(`parent-bubble:${event.eventPhase}:${event.currentTarget === parent}`);
+    });
+    button.addEventListener(
+      "activate",
+      (event) => {
+        calls.push(`button-capture:${event.eventPhase}:${event.currentTarget === button}`);
+      },
+      { capture: true }
+    );
+    button.addEventListener("activate", {
+      handleEvent(event) {
+        calls.push(`button-object:${event.eventPhase}:${event.currentTarget === button}`);
+      }
+    });
+    button.addEventListener(
+      "activate",
+      (event) => {
+        calls.push(`button-once:${event.eventPhase}`);
+        event.preventDefault();
+      },
+      { once: true }
+    );
+
+    const event = new window.CustomEvent("activate", {
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+      detail: { id: "save" }
+    });
+
+    expect(button.dispatchEvent(event)).toBe(false);
+    button.dispatchEvent(new window.CustomEvent("activate", { bubbles: true }));
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(event.detail).toEqual({ id: "save" });
+    expect(event.eventPhase).toBe(window.Event.NONE);
+    expect(event.currentTarget).toBeNull();
+    expect(
+      event
+        .composedPath()
+        .map((target) => (target instanceof window.Node ? target.nodeName : "window"))
+    ).toEqual(["BUTTON", "SECTION", "BODY", "HTML", "#document", "window"]);
+    expect(calls).toEqual([
+      "parent-capture:1:true",
+      "button-capture:1:true",
+      "button-object:2:true",
+      "button-once:2",
+      "parent-bubble:3:true",
+      "parent-capture:1:true",
+      "button-capture:1:true",
+      "button-object:2:true",
+      "parent-bubble:3:true"
+    ]);
+  });
+
+  it("supports stopImmediatePropagation and mouse event coordinates", () => {
+    const window = new Window();
+    const button = window.document.createElement("button");
+    const calls: string[] = [];
+
+    button.addEventListener("click", (event) => {
+      calls.push(`${event.eventPhase}:${(event as typeof event & { clientX: number }).clientX}`);
+      event.stopImmediatePropagation();
+    });
+    button.addEventListener("click", () => {
+      calls.push("skipped");
+    });
+
+    const event = new window.MouseEvent("click", {
+      bubbles: true,
+      button: 1,
+      clientX: 12,
+      clientY: 34
+    });
+
+    expect(button.dispatchEvent(event)).toBe(true);
+    expect(event.button).toBe(1);
+    expect(event.clientY).toBe(34);
+    expect(calls).toEqual(["2:12"]);
+  });
 });

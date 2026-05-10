@@ -1,6 +1,7 @@
 import {
   Comment,
   CSSStyleDeclaration,
+  CustomEvent,
   Document,
   DocumentFragment,
   Element,
@@ -22,6 +23,7 @@ export function register(): Window {
   installGlobal("Element", Element);
   installGlobal("Event", Event);
   installGlobal("EventTarget", EventTarget);
+  installGlobal("CustomEvent", CustomEvent);
   installGlobal("MutationObserver", MutationObserver);
   installGlobal("CSSStyleDeclaration", CSSStyleDeclaration);
   installGlobal("getComputedStyle", window.getComputedStyle.bind(window));
@@ -46,6 +48,7 @@ export function unregister(): void {
     "Element",
     "Event",
     "EventTarget",
+    "CustomEvent",
     "MutationObserver",
     "CSSStyleDeclaration",
     "getComputedStyle",

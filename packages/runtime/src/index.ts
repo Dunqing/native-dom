@@ -6,10 +6,278 @@ const nativeCore = require("@native-dom/native-core") as typeof import("@native-
 const { parseHtmlDocumentNative } = nativeCore;
 
 export type NodeId = number;
-type Listener = (event: Event) => void;
+type EventListenerCallback = ((event: Event) => void) | { handleEvent(event: Event): void };
+type EventListenerOptions = boolean | AddEventListenerOptions;
 type NodeInput = Node | string;
 
-export class Window {
+interface AddEventListenerOptions {
+  capture?: boolean;
+  once?: boolean;
+  passive?: boolean;
+}
+
+export class Event {
+  static readonly NONE = 0;
+  static readonly CAPTURING_PHASE = 1;
+  static readonly AT_TARGET = 2;
+  static readonly BUBBLING_PHASE = 3;
+
+  readonly NONE = Event.NONE;
+  readonly CAPTURING_PHASE = Event.CAPTURING_PHASE;
+  readonly AT_TARGET = Event.AT_TARGET;
+  readonly BUBBLING_PHASE = Event.BUBBLING_PHASE;
+
+  readonly type: string;
+  readonly bubbles: boolean;
+  readonly cancelable: boolean;
+  readonly composed: boolean;
+  readonly timeStamp = Date.now();
+  target: EventTarget | null = null;
+  currentTarget: EventTarget | null = null;
+  eventPhase = 0;
+  defaultPrevented = false;
+  #stopped = false;
+  #immediateStopped = false;
+  #passiveListener = false;
+  #path: EventTarget[] = [];
+
+  constructor(type: string, init: EventInit = {}) {
+    this.type = type;
+    this.bubbles = init.bubbles ?? false;
+    this.cancelable = init.cancelable ?? false;
+    this.composed = init.composed ?? false;
+  }
+
+  stopPropagation(): void {
+    this.#stopped = true;
+  }
+
+  stopImmediatePropagation(): void {
+    this.#stopped = true;
+    this.#immediateStopped = true;
+  }
+
+  preventDefault(): void {
+    if (this.cancelable && !this.#passiveListener) {
+      this.defaultPrevented = true;
+    }
+  }
+
+  composedPath(): EventTarget[] {
+    return [...this.#path];
+  }
+
+  get _propagationStopped(): boolean {
+    return this.#stopped;
+  }
+
+  get _immediatePropagationStopped(): boolean {
+    return this.#immediateStopped;
+  }
+
+  _startDispatch(target: EventTarget, path: EventTarget[]): void {
+    this.target = target;
+    this.#path = path;
+    this.#stopped = false;
+    this.#immediateStopped = false;
+  }
+
+  _setPassiveListener(passive: boolean): void {
+    this.#passiveListener = passive;
+  }
+
+  _finishDispatch(): void {
+    this.currentTarget = null;
+    this.eventPhase = Event.NONE;
+    this.#passiveListener = false;
+  }
+}
+
+export interface CustomEventInit<T = unknown> extends EventInit {
+  detail?: T;
+}
+
+export class CustomEvent<T = unknown> extends Event {
+  readonly detail: T | null;
+
+  constructor(type: string, init: CustomEventInit<T> = {}) {
+    super(type, init);
+    this.detail = init.detail ?? null;
+  }
+}
+
+export class MouseEvent extends Event {
+  readonly altKey: boolean;
+  readonly button: number;
+  readonly buttons: number;
+  readonly clientX: number;
+  readonly clientY: number;
+  readonly ctrlKey: boolean;
+  readonly metaKey: boolean;
+  readonly screenX: number;
+  readonly screenY: number;
+  readonly shiftKey: boolean;
+
+  constructor(type: string, init: MouseEventInit = {}) {
+    super(type, init);
+    this.altKey = init.altKey ?? false;
+    this.button = init.button ?? 0;
+    this.buttons = init.buttons ?? 0;
+    this.clientX = init.clientX ?? 0;
+    this.clientY = init.clientY ?? 0;
+    this.ctrlKey = init.ctrlKey ?? false;
+    this.metaKey = init.metaKey ?? false;
+    this.screenX = init.screenX ?? 0;
+    this.screenY = init.screenY ?? 0;
+    this.shiftKey = init.shiftKey ?? false;
+  }
+}
+
+interface ListenerRecord {
+  callback: EventListenerCallback;
+  capture: boolean;
+  once: boolean;
+  passive: boolean;
+}
+
+export class EventTarget {
+  #listeners = new Map<string, ListenerRecord[]>();
+
+  addEventListener(
+    type: string,
+    listener: EventListenerCallback | null,
+    options: EventListenerOptions = false
+  ): void {
+    if (!listener) {
+      return;
+    }
+    const normalized = normalizeListenerOptions(options);
+    let listeners = this.#listeners.get(type);
+    if (!listeners) {
+      listeners = [];
+      this.#listeners.set(type, listeners);
+    }
+    if (
+      listeners.some(
+        (record) => record.callback === listener && record.capture === normalized.capture
+      )
+    ) {
+      return;
+    }
+    listeners.push({
+      callback: listener,
+      capture: normalized.capture,
+      once: normalized.once,
+      passive: normalized.passive
+    });
+  }
+
+  removeEventListener(
+    type: string,
+    listener: EventListenerCallback | null,
+    options: EventListenerOptions = false
+  ): void {
+    if (!listener) {
+      return;
+    }
+    const capture = normalizeListenerOptions(options).capture;
+    const listeners = this.#listeners.get(type);
+    if (!listeners) {
+      return;
+    }
+    const index = listeners.findIndex(
+      (record) => record.callback === listener && record.capture === capture
+    );
+    if (index !== -1) {
+      listeners.splice(index, 1);
+    }
+  }
+
+  dispatchEvent(event: Event): boolean {
+    if (!(event instanceof Event)) {
+      throw new TypeError("dispatchEvent() argument must be an Event");
+    }
+
+    const path = this instanceof Node ? this._eventPath() : [this];
+    event._startDispatch(this, path);
+
+    if (path.length > 1) {
+      for (let index = path.length - 1; index >= 1; index--) {
+        event.currentTarget = path[index];
+        event.eventPhase = Event.CAPTURING_PHASE;
+        path[index]._invoke(event, true);
+        if (event._propagationStopped) {
+          break;
+        }
+      }
+    }
+
+    if (!event._propagationStopped || event.currentTarget === this) {
+      event.currentTarget = this;
+      event.eventPhase = Event.CAPTURING_PHASE;
+      this._invoke(event, true);
+    }
+    if (!event._immediatePropagationStopped) {
+      event.currentTarget = this;
+      event.eventPhase = Event.AT_TARGET;
+      this._invoke(event, false);
+    }
+
+    if (event.bubbles && !event._propagationStopped) {
+      for (const current of path.slice(1)) {
+        event.currentTarget = current;
+        event.eventPhase = Event.BUBBLING_PHASE;
+        current._invoke(event, false);
+        if (event._propagationStopped) {
+          break;
+        }
+      }
+    }
+
+    event._finishDispatch();
+    return !event.defaultPrevented;
+  }
+
+  _invoke(event: Event, capture: boolean): void {
+    for (const record of [...(this.#listeners.get(event.type) ?? [])]) {
+      if (record.capture !== capture) {
+        continue;
+      }
+      if (record.once) {
+        this.removeEventListener(event.type, record.callback, { capture: record.capture });
+      }
+      event._setPassiveListener(record.passive);
+      if (typeof record.callback === "function") {
+        record.callback.call(this, event);
+      } else {
+        record.callback.handleEvent(event);
+      }
+      event._setPassiveListener(false);
+      if (event._propagationStopped) {
+        if (event._immediatePropagationStopped) {
+          break;
+        }
+      }
+    }
+  }
+}
+
+function normalizeListenerOptions(options: EventListenerOptions): Required<AddEventListenerOptions> {
+  if (typeof options === "boolean") {
+    return {
+      capture: options,
+      once: false,
+      passive: false
+    };
+  }
+  return {
+    capture: options.capture ?? false,
+    once: options.once ?? false,
+    passive: options.passive ?? false
+  };
+}
+
+export class Window extends EventTarget {
   readonly document: Document;
   readonly Node = Node;
   readonly Element = Element;
@@ -21,11 +289,13 @@ export class Window {
   readonly HTMLTextAreaElement = HTMLElement;
   readonly Document = Document;
   readonly Event = Event;
+  readonly CustomEvent = CustomEvent;
   readonly MouseEvent = MouseEvent;
   readonly MutationObserver = MutationObserver;
   readonly CSSStyleDeclaration = CSSStyleDeclaration;
 
   constructor(html = "") {
+    super();
     this.document = new Document(this, html);
   }
 
@@ -36,88 +306,6 @@ export class Window {
       return style;
     }
     return new CSSStyleDeclaration(element.getAttribute("style") ?? "");
-  }
-}
-
-export class Event {
-  readonly type: string;
-  readonly bubbles: boolean;
-  readonly cancelable: boolean;
-  target: EventTarget | null = null;
-  currentTarget: EventTarget | null = null;
-  eventPhase = 0;
-  defaultPrevented = false;
-  #stopped = false;
-
-  constructor(type: string, init: EventInit = {}) {
-    this.type = type;
-    this.bubbles = init.bubbles ?? false;
-    this.cancelable = init.cancelable ?? false;
-  }
-
-  stopPropagation(): void {
-    this.#stopped = true;
-  }
-
-  preventDefault(): void {
-    if (this.cancelable) {
-      this.defaultPrevented = true;
-    }
-  }
-
-  get _propagationStopped(): boolean {
-    return this.#stopped;
-  }
-}
-
-export class MouseEvent extends Event {}
-
-export class EventTarget {
-  #listeners = new Map<string, Set<Listener>>();
-
-  addEventListener(type: string, listener: Listener | null): void {
-    if (!listener) {
-      return;
-    }
-    let listeners = this.#listeners.get(type);
-    if (!listeners) {
-      listeners = new Set();
-      this.#listeners.set(type, listeners);
-    }
-    listeners.add(listener);
-  }
-
-  removeEventListener(type: string, listener: Listener | null): void {
-    if (!listener) {
-      return;
-    }
-    this.#listeners.get(type)?.delete(listener);
-  }
-
-  dispatchEvent(event: Event): boolean {
-    if (!(event instanceof Event)) {
-      throw new TypeError("dispatchEvent() argument must be an Event");
-    }
-
-    event.target = this;
-    const path = event.bubbles && this instanceof Node ? this._eventPath() : [this];
-    for (const current of path) {
-      event.currentTarget = current;
-      event.eventPhase = current === this ? 2 : 3;
-      current._invoke(event);
-      if (event._propagationStopped) {
-        break;
-      }
-    }
-    event.currentTarget = null;
-    event.eventPhase = 0;
-    return !event.defaultPrevented;
-  }
-
-  _invoke(event: Event): void {
-    for (const listener of this.#listeners.get(event.type) ?? []) {
-      listener.call(this, event);
-    }
   }
 }
 
@@ -434,6 +622,7 @@ export class Node extends EventTarget {
       path.push(current);
       current = current.parentNode;
     }
+    path.push(this._document.defaultView);
     return path;
   }
 
@@ -1177,9 +1366,21 @@ export class HTMLElement extends Element {
 export interface EventInit {
   bubbles?: boolean;
   cancelable?: boolean;
+  composed?: boolean;
 }
 
-export interface MouseEventInit extends EventInit {}
+export interface MouseEventInit extends EventInit {
+  altKey?: boolean;
+  button?: number;
+  buttons?: number;
+  clientX?: number;
+  clientY?: number;
+  ctrlKey?: boolean;
+  metaKey?: boolean;
+  screenX?: number;
+  screenY?: number;
+  shiftKey?: boolean;
+}
 
 export class Text extends Node {
   get data(): string {
