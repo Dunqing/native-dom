@@ -61,6 +61,42 @@ describe("runtime wrappers", () => {
     );
   });
 
+  it("supports structural child and sibling APIs", () => {
+    const window = new Window();
+    const list = window.document.createElement("ul");
+    const first = window.document.createElement("li");
+    const second = window.document.createElement("li");
+    const inserted = window.document.createElement("li");
+    const replacement = window.document.createElement("li");
+    const text = window.document.createTextNode("text");
+
+    first.id = "first";
+    second.id = "second";
+    inserted.id = "inserted";
+    replacement.id = "replacement";
+
+    list.appendChild(first);
+    list.appendChild(second);
+    list.insertBefore(inserted, second);
+    list.appendChild(text);
+
+    expect(list.firstChild).toBe(first);
+    expect(list.lastChild).toBe(text);
+    expect(first.nextSibling).toBe(inserted);
+    expect(inserted.previousSibling).toBe(first);
+    expect([...list.childNodes]).toEqual([first, inserted, second, text]);
+    expect([...list.children]).toEqual([first, inserted, second]);
+
+    expect(list.replaceChild(replacement, inserted)).toBe(inserted);
+    expect(inserted.parentNode).toBeNull();
+    expect([...list.children]).toEqual([first, replacement, second]);
+
+    expect(list.removeChild(first)).toBe(first);
+    expect(first.parentNode).toBeNull();
+    expect(list.firstChild).toBe(replacement);
+    expect(replacement.previousSibling).toBeNull();
+  });
+
   it("sets textContent through native mutations", () => {
     const window = new Window();
     const element = window.document.createElement("div");

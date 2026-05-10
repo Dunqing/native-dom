@@ -49,7 +49,9 @@ impl NativeDocument {
 
     #[napi]
     pub fn node_name(&self, node_id: i64) -> NapiResult<String> {
-        self.store.node_name(decode_node_id(node_id)?).map_err(to_napi_error)
+        self.store
+            .node_name(decode_node_id(node_id)?)
+            .map_err(to_napi_error)
     }
 
     #[napi]
@@ -60,6 +62,73 @@ impl NativeDocument {
             .map_err(to_napi_error)?
             .parent
             .map(encode_node_id))
+    }
+
+    #[napi]
+    pub fn first_child(&self, node_id: i64) -> NapiResult<Option<i64>> {
+        Ok(self
+            .store
+            .node(decode_node_id(node_id)?)
+            .map_err(to_napi_error)?
+            .first_child
+            .map(encode_node_id))
+    }
+
+    #[napi]
+    pub fn last_child(&self, node_id: i64) -> NapiResult<Option<i64>> {
+        Ok(self
+            .store
+            .node(decode_node_id(node_id)?)
+            .map_err(to_napi_error)?
+            .last_child
+            .map(encode_node_id))
+    }
+
+    #[napi]
+    pub fn next_sibling(&self, node_id: i64) -> NapiResult<Option<i64>> {
+        Ok(self
+            .store
+            .node(decode_node_id(node_id)?)
+            .map_err(to_napi_error)?
+            .next_sibling
+            .map(encode_node_id))
+    }
+
+    #[napi]
+    pub fn previous_sibling(&self, node_id: i64) -> NapiResult<Option<i64>> {
+        Ok(self
+            .store
+            .node(decode_node_id(node_id)?)
+            .map_err(to_napi_error)?
+            .previous_sibling
+            .map(encode_node_id))
+    }
+
+    #[napi]
+    pub fn child_nodes(&self, node_id: i64) -> NapiResult<Vec<i64>> {
+        self.store
+            .children(decode_node_id(node_id)?)
+            .map(|nodes| nodes.into_iter().map(encode_node_id).collect())
+            .map_err(to_napi_error)
+    }
+
+    #[napi]
+    pub fn element_children(&self, node_id: i64) -> NapiResult<Vec<i64>> {
+        self.store
+            .children(decode_node_id(node_id)?)
+            .map(|nodes| {
+                nodes
+                    .into_iter()
+                    .filter(|id| {
+                        matches!(
+                            self.store.node(*id).map(|node| &node.kind),
+                            Ok(NodeKind::Element(_))
+                        )
+                    })
+                    .map(encode_node_id)
+                    .collect()
+            })
+            .map_err(to_napi_error)
     }
 
     #[napi]
@@ -82,7 +151,57 @@ impl NativeDocument {
     }
 
     #[napi]
-    pub fn set_attribute(&mut self, element_id: i64, name: String, value: String) -> NapiResult<()> {
+    pub fn insert_before(
+        &mut self,
+        parent_id: i64,
+        child_id: i64,
+        reference_id: Option<i64>,
+    ) -> NapiResult<i64> {
+        let child = self
+            .store
+            .insert_before(
+                decode_node_id(parent_id)?,
+                decode_node_id(child_id)?,
+                reference_id.map(decode_node_id).transpose()?,
+            )
+            .map_err(to_napi_error)?;
+        Ok(encode_node_id(child))
+    }
+
+    #[napi]
+    pub fn remove_child(&mut self, parent_id: i64, child_id: i64) -> NapiResult<i64> {
+        let child = self
+            .store
+            .remove_child(decode_node_id(parent_id)?, decode_node_id(child_id)?)
+            .map_err(to_napi_error)?;
+        Ok(encode_node_id(child))
+    }
+
+    #[napi]
+    pub fn replace_child(
+        &mut self,
+        parent_id: i64,
+        new_child_id: i64,
+        old_child_id: i64,
+    ) -> NapiResult<i64> {
+        let old_child = self
+            .store
+            .replace_child(
+                decode_node_id(parent_id)?,
+                decode_node_id(new_child_id)?,
+                decode_node_id(old_child_id)?,
+            )
+            .map_err(to_napi_error)?;
+        Ok(encode_node_id(old_child))
+    }
+
+    #[napi]
+    pub fn set_attribute(
+        &mut self,
+        element_id: i64,
+        name: String,
+        value: String,
+    ) -> NapiResult<()> {
         self.store
             .set_attribute(decode_node_id(element_id)?, name, value)
             .map_err(to_napi_error)
@@ -191,12 +310,14 @@ mod tests {
         let store = parse_html_document("<main id='app'><p>Hello <b>DOM</b></p></main>").unwrap();
         let body_html = serialize_children(&store, store.body()).unwrap();
 
+        assert_eq!(body_html, "<main id=\"app\"><p>Hello <b>DOM</b></p></main>");
         assert_eq!(
-            body_html,
-            "<main id=\"app\"><p>Hello <b>DOM</b></p></main>"
-        );
-        assert_eq!(
-            store.node_name(query_selector(&store, store.body(), "#app").unwrap().unwrap())
+            store
+                .node_name(
+                    query_selector(&store, store.body(), "#app")
+                        .unwrap()
+                        .unwrap()
+                )
                 .unwrap(),
             "MAIN"
         );

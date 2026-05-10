@@ -78,7 +78,9 @@ mod tests {
         let element = store.create_element("div");
         let text = store.create_text("a < b & c");
 
-        store.set_attribute(element, "data-value", "\"quoted\"").unwrap();
+        store
+            .set_attribute(element, "data-value", "\"quoted\"")
+            .unwrap();
         store.append_child(element, text).unwrap();
 
         assert_eq!(
@@ -88,4 +90,3 @@ mod tests {
         assert_eq!(text_content(&store, element).unwrap(), "a < b & c");
     }
 }
-

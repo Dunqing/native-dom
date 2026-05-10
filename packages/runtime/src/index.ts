@@ -135,9 +135,60 @@ export class Node extends EventTarget {
     return id == null ? null : this._document._wrap(id);
   }
 
+  get firstChild(): Node | null {
+    const id = this._document._native.firstChild(this._id);
+    return id == null ? null : this._document._wrap(id);
+  }
+
+  get lastChild(): Node | null {
+    const id = this._document._native.lastChild(this._id);
+    return id == null ? null : this._document._wrap(id);
+  }
+
+  get nextSibling(): Node | null {
+    const id = this._document._native.nextSibling(this._id);
+    return id == null ? null : this._document._wrap(id);
+  }
+
+  get previousSibling(): Node | null {
+    const id = this._document._native.previousSibling(this._id);
+    return id == null ? null : this._document._wrap(id);
+  }
+
+  get childNodes(): NativeNodeList<Node> {
+    return new NativeNodeList(this._document, this._document._native.childNodes(this._id));
+  }
+
   appendChild<T extends Node>(child: T): T {
+    this.#assertSameDocument(child);
     this._document._native.appendChild(this._id, child._nativeId);
     return child;
+  }
+
+  insertBefore<T extends Node>(child: T, referenceNode: Node | null): T {
+    this.#assertSameDocument(child);
+    if (referenceNode) {
+      this.#assertSameDocument(referenceNode);
+    }
+    this._document._native.insertBefore(
+      this._id,
+      child._nativeId,
+      referenceNode?._nativeId ?? null
+    );
+    return child;
+  }
+
+  removeChild<T extends Node>(child: T): T {
+    this.#assertSameDocument(child);
+    this._document._native.removeChild(this._id, child._nativeId);
+    return child;
+  }
+
+  replaceChild<T extends Node>(newChild: Node, oldChild: T): T {
+    this.#assertSameDocument(newChild);
+    this.#assertSameDocument(oldChild);
+    this._document._native.replaceChild(this._id, newChild._nativeId, oldChild._nativeId);
+    return oldChild;
   }
 
   _eventPath(): EventTarget[] {
@@ -152,6 +203,12 @@ export class Node extends EventTarget {
 
   get _nativeId(): NodeId {
     return this._id;
+  }
+
+  #assertSameDocument(node: Node): void {
+    if (node._document !== this._document) {
+      throw new Error("Cross-document node mutations are not implemented");
+    }
   }
 }
 
@@ -232,6 +289,10 @@ export class Document extends Node {
 }
 
 export class Element extends Node {
+  get children(): NativeNodeList<Element> {
+    return new NativeNodeList(this._document, this._document._native.elementChildren(this._id));
+  }
+
   get innerHTML(): string {
     return this._document._native.serializeChildren(this._id);
   }

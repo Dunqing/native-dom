@@ -44,7 +44,11 @@ fn append_rc_node(
         RcNodeData::Element { name, attrs, .. } => {
             let element = store.create_element(name.local.to_string());
             for attr in attrs.borrow().iter() {
-                store.set_attribute(element, attr.name.local.to_string(), attr.value.to_string())?;
+                store.set_attribute(
+                    element,
+                    attr.name.local.to_string(),
+                    attr.value.to_string(),
+                )?;
             }
             element
         }
@@ -67,13 +71,16 @@ mod tests {
         assert_eq!(store.node_name(store.document_element()).unwrap(), "HTML");
         assert_eq!(store.node_name(store.head()).unwrap(), "HEAD");
         assert_eq!(store.node_name(store.body()).unwrap(), "BODY");
-        assert_eq!(serialize_children(&store, store.body()).unwrap(), "<p>Hello</p>");
+        assert_eq!(
+            serialize_children(&store, store.body()).unwrap(),
+            "<p>Hello</p>"
+        );
     }
 
     #[test]
     fn preserves_attributes_and_nested_text() {
-        let store = parse_html_document("<section id=x class='a b'>Hi <em>there</em></section>")
-            .unwrap();
+        let store =
+            parse_html_document("<section id=x class='a b'>Hi <em>there</em></section>").unwrap();
 
         let section = store.elements_by_id("x")[0];
         assert_eq!(store.elements_by_class("a"), vec![section]);

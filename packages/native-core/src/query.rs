@@ -41,7 +41,9 @@ pub fn query_selector(
     root: NodeId,
     selector: &str,
 ) -> Result<Option<NodeId>, SelectorError> {
-    Ok(query_selector_all(store, root, selector)?.into_iter().next())
+    Ok(query_selector_all(store, root, selector)?
+        .into_iter()
+        .next())
 }
 
 pub fn query_selector_all(
@@ -198,8 +200,14 @@ mod tests {
         let body = store.body();
         let button = query_selector(&store, body, "#save").unwrap().unwrap();
 
-        assert_eq!(query_selector(&store, body, ".primary").unwrap(), Some(button));
-        assert_eq!(query_selector(&store, body, "button").unwrap(), Some(button));
+        assert_eq!(
+            query_selector(&store, body, ".primary").unwrap(),
+            Some(button)
+        );
+        assert_eq!(
+            query_selector(&store, body, "button").unwrap(),
+            Some(button)
+        );
         assert_eq!(
             query_selector(&store, body, "button.action").unwrap(),
             Some(button)
@@ -233,11 +241,16 @@ mod tests {
             "<main><section id=inside class=item></section></main><aside class=item></aside>",
         )
         .unwrap();
-        let main = query_selector(&store, store.body(), "main").unwrap().unwrap();
+        let main = query_selector(&store, store.body(), "main")
+            .unwrap()
+            .unwrap();
         let matches = query_selector_all(&store, main, ".item").unwrap();
 
         assert_eq!(matches.len(), 1);
-        assert_eq!(store.get_attribute(matches[0], "id").unwrap().as_deref(), Some("inside"));
+        assert_eq!(
+            store.get_attribute(matches[0], "id").unwrap().as_deref(),
+            Some("inside")
+        );
     }
 
     #[test]

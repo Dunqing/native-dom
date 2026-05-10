@@ -5,9 +5,18 @@ export interface NativeDocument {
   body(): number;
   nodeName(nodeId: number): string;
   parentNode(nodeId: number): number | null;
+  firstChild(nodeId: number): number | null;
+  lastChild(nodeId: number): number | null;
+  nextSibling(nodeId: number): number | null;
+  previousSibling(nodeId: number): number | null;
+  childNodes(nodeId: number): number[];
+  elementChildren(nodeId: number): number[];
   createElement(localName: string): number;
   createTextNode(value: string): number;
   appendChild(parentId: number, childId: number): number;
+  insertBefore(parentId: number, childId: number, referenceId: number | null): number;
+  removeChild(parentId: number, childId: number): number;
+  replaceChild(parentId: number, newChildId: number, oldChildId: number): number;
   setAttribute(elementId: number, name: string, value: string): void;
   getAttribute(elementId: number, name: string): string | null;
   removeAttribute(elementId: number, name: string): void;

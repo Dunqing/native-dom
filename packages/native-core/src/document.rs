@@ -71,7 +71,9 @@ impl DocumentStore {
         let head = store.create_element("head");
         let body = store.create_element("body");
 
-        store.append_child(document, html).expect("document accepts html");
+        store
+            .append_child(document, html)
+            .expect("document accepts html");
         store.append_child(html, head).expect("html accepts head");
         store.append_child(html, body).expect("html accepts body");
 
@@ -232,12 +234,80 @@ impl DocumentStore {
         Ok(child)
     }
 
+    pub fn insert_before(
+        &mut self,
+        parent: NodeId,
+        child: NodeId,
+        reference: Option<NodeId>,
+    ) -> Result<NodeId, StoreError> {
+        self.ensure_parent_node(parent)?;
+        self.node(child)?;
+        self.ensure_not_ancestor(child, parent)?;
+
+        let Some(reference) = reference else {
+            return self.append_child(parent, child);
+        };
+
+        if child == reference {
+            if self.node(child)?.parent == Some(parent) {
+                return Ok(child);
+            }
+            return Err(StoreError::HierarchyRequest);
+        }
+
+        if self.node(reference)?.parent != Some(parent) {
+            return Err(StoreError::HierarchyRequest);
+        }
+
+        if self.node(child)?.parent.is_some() {
+            self.detach(child)?;
+        }
+
+        let previous = self.node(reference)?.previous_sibling;
+        {
+            let child_node = self.node_mut(child)?;
+            child_node.parent = Some(parent);
+            child_node.previous_sibling = previous;
+            child_node.next_sibling = Some(reference);
+        }
+
+        if let Some(previous) = previous {
+            self.node_mut(previous)?.next_sibling = Some(child);
+        } else {
+            self.node_mut(parent)?.first_child = Some(child);
+        }
+        self.node_mut(reference)?.previous_sibling = Some(child);
+        self.bump_mutation();
+        Ok(child)
+    }
+
     pub fn remove_child(&mut self, parent: NodeId, child: NodeId) -> Result<NodeId, StoreError> {
         if self.node(child)?.parent != Some(parent) {
             return Err(StoreError::HierarchyRequest);
         }
         self.detach(child)?;
         Ok(child)
+    }
+
+    pub fn replace_child(
+        &mut self,
+        parent: NodeId,
+        new_child: NodeId,
+        old_child: NodeId,
+    ) -> Result<NodeId, StoreError> {
+        if new_child == old_child {
+            if self.node(old_child)?.parent == Some(parent) {
+                return Ok(old_child);
+            }
+            return Err(StoreError::HierarchyRequest);
+        }
+
+        if self.node(old_child)?.parent != Some(parent) {
+            return Err(StoreError::HierarchyRequest);
+        }
+
+        self.insert_before(parent, new_child, Some(old_child))?;
+        self.remove_child(parent, old_child)
     }
 
     pub fn set_text_content(
@@ -314,7 +384,9 @@ impl DocumentStore {
         let node = self.node_mut(element_id)?;
         match &mut node.kind {
             NodeKind::Element(element) => {
-                element.attributes.remove(&name.as_ref().to_ascii_lowercase());
+                element
+                    .attributes
+                    .remove(&name.as_ref().to_ascii_lowercase());
             }
             _ => return Err(StoreError::InvalidNode(element_id)),
         }
@@ -547,5 +619,53 @@ mod tests {
         assert_eq!(children.len(), 1);
         assert_eq!(store.node_name(children[0]).unwrap(), "#text");
         assert_eq!(store.node(child).unwrap().parent, None);
+    }
+
+    #[test]
+    fn insert_before_links_parent_and_siblings() {
+        let mut store = DocumentStore::new();
+        let first = store.create_element("a");
+        let second = store.create_element("b");
+        let inserted = store.create_element("c");
+
+        store.append_child(store.body(), first).unwrap();
+        store.append_child(store.body(), second).unwrap();
+        store
+            .insert_before(store.body(), inserted, Some(second))
+            .unwrap();
+
+        assert_eq!(
+            store.children(store.body()).unwrap(),
+            vec![first, inserted, second]
+        );
+        assert_eq!(store.node(first).unwrap().next_sibling, Some(inserted));
+        assert_eq!(store.node(inserted).unwrap().previous_sibling, Some(first));
+        assert_eq!(store.node(inserted).unwrap().next_sibling, Some(second));
+        assert_eq!(store.node(second).unwrap().previous_sibling, Some(inserted));
+    }
+
+    #[test]
+    fn replace_child_swaps_nodes_without_losing_sibling_links() {
+        let mut store = DocumentStore::new();
+        let first = store.create_element("a");
+        let old = store.create_element("b");
+        let last = store.create_element("c");
+        let replacement = store.create_element("strong");
+
+        store.append_child(store.body(), first).unwrap();
+        store.append_child(store.body(), old).unwrap();
+        store.append_child(store.body(), last).unwrap();
+        store.replace_child(store.body(), replacement, old).unwrap();
+
+        assert_eq!(
+            store.children(store.body()).unwrap(),
+            vec![first, replacement, last]
+        );
+        assert_eq!(store.node(old).unwrap().parent, None);
+        assert_eq!(
+            store.node(replacement).unwrap().previous_sibling,
+            Some(first)
+        );
+        assert_eq!(store.node(replacement).unwrap().next_sibling, Some(last));
     }
 }
