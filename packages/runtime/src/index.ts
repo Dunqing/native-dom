@@ -2515,6 +2515,7 @@ export type DOMStringMap = Record<string, string>;
 export class CSSStyleDeclaration {
   readonly #properties = new Map<string, string>();
   readonly #element: Element | null;
+  #outlineNone = false;
 
   constructor(cssText = "", element: Element | null = null) {
     this.#element = element;
@@ -2522,13 +2523,14 @@ export class CSSStyleDeclaration {
   }
 
   get cssText(): string {
-    return [...this.#properties]
+    return this.#orderedProperties()
       .map(([name, value]) => `${name}: ${value};`)
       .join(" ");
   }
 
   set cssText(value: string) {
     this.#properties.clear();
+    this.#outlineNone = false;
     for (const declaration of value.split(";")) {
       const [name, ...rest] = declaration.split(":");
       if (!name || rest.length === 0) {
@@ -2540,7 +2542,7 @@ export class CSSStyleDeclaration {
   }
 
   get length(): number {
-    return this.#properties.size;
+    return this.#orderedProperties().length;
   }
 
   get display(): string {
@@ -2549,6 +2551,14 @@ export class CSSStyleDeclaration {
 
   set display(value: string) {
     this.setProperty("display", value);
+  }
+
+  get flexDirection(): string {
+    return this.getPropertyValue("flex-direction");
+  }
+
+  set flexDirection(value: string) {
+    this.setProperty("flex-direction", value);
   }
 
   get backgroundColor(): string {
@@ -2613,9 +2623,12 @@ export class CSSStyleDeclaration {
 
   set outline(value: string) {
     if (String(value).trim() === "none") {
-      this.setProperty("outline-color", "none");
-      this.setProperty("outline-style", "none");
-      this.setProperty("outline-width", "initial");
+      this.#properties.delete("outline");
+      this.#properties.delete("outline-color");
+      this.#properties.delete("outline-style");
+      this.#properties.delete("outline-width");
+      this.#outlineNone = true;
+      this.#sync();
       return;
     }
     this.setProperty("outline", value);
@@ -2789,6 +2802,14 @@ export class CSSStyleDeclaration {
     this.setProperty("transform", value);
   }
 
+  get transformOrigin(): string {
+    return this.getPropertyValue("transform-origin");
+  }
+
+  set transformOrigin(value: string) {
+    this.setProperty("transform-origin", value);
+  }
+
   get WebkitTransform(): string {
     return this.getPropertyValue("WebkitTransform");
   }
@@ -2854,15 +2875,31 @@ export class CSSStyleDeclaration {
   }
 
   item(index: number): string {
-    return [...this.#properties.keys()][index] ?? "";
+    return this.#orderedProperties()[index]?.[0] ?? "";
   }
 
   getPropertyValue(name: string): string {
-    return this.#properties.get(normalizeStyleName(name)) ?? "";
+    const normalized = normalizeStyleName(name);
+    if (this.#outlineNone) {
+      if (normalized === "outline-color" || normalized === "outline-style") {
+        return "none";
+      }
+      if (normalized === "outline-width") {
+        return "initial";
+      }
+    }
+    return this.#properties.get(normalized) ?? "";
   }
 
   setProperty(name: string, value: string | number | null): void {
     const normalized = normalizeStyleName(name);
+    if (normalized === "outline" && String(value).trim() === "none") {
+      this.outline = "none";
+      return;
+    }
+    if (isOutlineProperty(normalized)) {
+      this.#outlineNone = false;
+    }
     if (value == null || String(value).trim() === "") {
       this.#properties.delete(normalized);
     } else {
@@ -2873,10 +2910,23 @@ export class CSSStyleDeclaration {
 
   removeProperty(name: string): string {
     const normalized = normalizeStyleName(name);
-    const previous = this.#properties.get(normalized) ?? "";
+    const previous = this.getPropertyValue(normalized);
+    if (isOutlineProperty(normalized)) {
+      this.#outlineNone = false;
+    }
     this.#properties.delete(normalized);
     this.#sync();
     return previous;
+  }
+
+  #orderedProperties(): [string, string][] {
+    const entries: [string, string][] = [...this.#properties];
+    if (this.#outlineNone) {
+      entries.push(["outline-color", "none"]);
+      entries.push(["outline-style", "none"]);
+      entries.push(["outline-width", "initial"]);
+    }
+    return entries;
   }
 
   #sync(): void {
@@ -2889,6 +2939,15 @@ export class CSSStyleDeclaration {
       }
     }
   }
+}
+
+function isOutlineProperty(name: string): boolean {
+  return (
+    name === "outline" ||
+    name === "outline-color" ||
+    name === "outline-style" ||
+    name === "outline-width"
+  );
 }
 
 function normalizeStyleName(name: string): string {
