@@ -8,6 +8,7 @@ import { Window as NativeWindow } from "@native-dom/runtime";
 
 type WindowLike = {
   document: any;
+  MutationObserver: any;
 };
 
 function createNativeWindow(html = ""): WindowLike {
@@ -22,6 +23,12 @@ function createHappyWindow(html = ""): WindowLike {
 
 function compareWithHappyDom<T>(scenario: (window: WindowLike) => T): void {
   expect(scenario(createNativeWindow())).toEqual(scenario(createHappyWindow()));
+}
+
+async function compareWithHappyDomAsync<T>(
+  scenario: (window: WindowLike) => T | Promise<T>
+): Promise<void> {
+  expect(await scenario(createNativeWindow())).toEqual(await scenario(createHappyWindow()));
 }
 
 describe("happy-dom selected compatibility subset", () => {
@@ -91,6 +98,52 @@ describe("happy-dom selected compatibility subset", () => {
     });
   });
 
+  it("matches cloneNode, replaceChildren, fragments, comments, and node constants", () => {
+    compareWithHappyDom((window) => {
+      const parent = window.document.createElement("div");
+      parent.innerHTML = '<span id="a">A</span><!--x--><span id="b">B</span>';
+
+      const clone = parent.cloneNode(true);
+      parent.replaceChildren("Start ", clone.firstChild.cloneNode(true));
+
+      const fragment = window.document.createDocumentFragment();
+      fragment.appendChild(window.document.createElement("strong"));
+      parent.appendChild(fragment);
+
+      return {
+        html: parent.innerHTML,
+        cloneHTML: clone.innerHTML,
+        childTypes: [...parent.childNodes].map((node: any) => node.nodeType),
+        constants: [parent.ELEMENT_NODE, parent.firstChild.TEXT_NODE],
+        commentData: clone.childNodes[1].data,
+        fragmentEmpty: fragment.childNodes.length === 0
+      };
+    });
+  });
+
+  it("matches selector groups, combinators, and attribute selectors", () => {
+    compareWithHappyDom((window) => {
+      window.document.body.innerHTML =
+        '<main id="app"><section><p id="first" class="item primary" data-kind="submit">A</p><span></span><p id="second" class="item">B</p><em id="third"></em></section><aside id="side"></aside></main>';
+
+      return {
+        descendant: [...window.document.querySelectorAll("section .item")].map(
+          (node: any) => node.id
+        ),
+        child: [...window.document.querySelectorAll("main > aside")].map(
+          (node: any) => node.id
+        ),
+        adjacent: window.document.querySelector("span + p")?.id,
+        generalSibling: window.document.querySelector("p ~ em")?.id,
+        group: [...window.document.querySelectorAll("#side, #first")].map(
+          (node: any) => node.id
+        ),
+        attrIncludes: window.document.querySelector("*[class~=primary]")?.id,
+        tagAttr: window.document.querySelector("p[data-kind=submit]")?.id
+      };
+    });
+  });
+
   it("matches attributes, classList, dataset, and form basics", () => {
     compareWithHappyDom((window) => {
       const element = window.document.createElement("div");
@@ -122,6 +175,39 @@ describe("happy-dom selected compatibility subset", () => {
     });
   });
 
+  it("matches inline style, attributes collections, and character data accessors", () => {
+    compareWithHappyDom((window) => {
+      const element = window.document.createElement("button");
+      const text = window.document.createTextNode("Save");
+      const comment = window.document.createComment("marker");
+
+      element.hidden = true;
+      element.style.display = "none";
+      element.style.setProperty("background-color", "red");
+      element.appendChild(text);
+
+      return {
+        hidden: element.hidden,
+        styleAttribute: element.getAttribute("style"),
+        cssText: element.style.cssText,
+        backgroundColor: element.style.getPropertyValue("background-color"),
+        attrNodeValue: element.getAttributeNode("style")?.value,
+        attributes: [...element.attributes].map((attribute: any) => [
+          attribute.name,
+          attribute.value
+        ]),
+        childNodeZeroData: element.childNodes[0].data,
+        childNodesForEach: (() => {
+          const values: string[] = [];
+          element.childNodes.forEach((node: any) => values.push(node.data));
+          return values;
+        })(),
+        textData: text.data,
+        commentData: comment.data
+      };
+    });
+  });
+
   it("matches basic click bubbling", () => {
     compareWithHappyDom((window) => {
       const parent = window.document.createElement("section");
@@ -140,6 +226,39 @@ describe("happy-dom selected compatibility subset", () => {
       button.click();
 
       return calls;
+    });
+  });
+
+  it("matches basic MutationObserver child, attribute, and character data records", async () => {
+    await compareWithHappyDomAsync(async (window) => {
+      const target = window.document.createElement("section");
+      const records: any[] = [];
+
+      window.document.body.appendChild(target);
+      new window.MutationObserver((batch: any[]) => records.push(...batch)).observe(target, {
+        childList: true,
+        attributes: true,
+        attributeOldValue: true,
+        subtree: true,
+        characterData: true,
+        characterDataOldValue: true
+      });
+
+      const child = window.document.createElement("button");
+      target.appendChild(child);
+      child.setAttribute("data-kind", "save");
+      child.textContent = "Save";
+      child.firstChild.data = "Saved";
+      await Promise.resolve();
+
+      return records.map((record) => ({
+        type: record.type,
+        target: record.target.nodeName,
+        attributeName: record.attributeName,
+        oldValue: record.oldValue,
+        addedNodes: [...record.addedNodes].map((node: any) => node.nodeName),
+        removedNodes: [...record.removedNodes].map((node: any) => node.nodeName)
+      }));
     });
   });
 });

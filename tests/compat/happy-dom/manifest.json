@@ -18,29 +18,49 @@
         "packages/happy-dom/test/html-serializer",
         "packages/happy-dom/test/query-selector",
         "packages/happy-dom/test/event",
+        "packages/happy-dom/test/mutation-observer",
         "packages/happy-dom/test/window"
       ],
       "coveredApis": [
         "document.body.innerHTML",
         "querySelector",
         "querySelectorAll",
+        "selector groups",
+        "selector combinators",
+        "attribute selectors",
         "appendChild",
         "insertBefore",
         "removeChild",
         "replaceChild",
+        "replaceChildren",
+        "cloneNode",
+        "DocumentFragment",
+        "Comment",
+        "Text.data",
+        "Comment.data",
+        "Node constants",
         "firstChild",
         "lastChild",
         "nextSibling",
         "previousSibling",
         "childNodes",
+        "NodeList numeric access",
+        "NodeList.forEach",
         "children",
+        "attributes",
+        "getAttributeNode",
         "classList",
         "dataset",
         "hasAttribute",
+        "hidden",
+        "style",
         "value",
         "checked",
         "disabled",
-        "click bubbling"
+        "click bubbling",
+        "MutationObserver childList",
+        "MutationObserver attributes",
+        "MutationObserver characterData"
       ]
     }
   ],
@@ -74,13 +94,13 @@
       "path": "packages/happy-dom/test/event",
       "status": "expected-fail",
       "priority": "post-mvp",
-      "reason": "EventTarget and dispatch semantics are not implemented yet."
+      "reason": "Basic click bubbling selected subset passes; full event dispatch semantics remain post-MVP."
     },
     {
       "path": "packages/happy-dom/test/mutation-observer",
       "status": "expected-fail",
       "priority": "post-mvp",
-      "reason": "MutationObserver delivery is not implemented yet."
+      "reason": "Basic childList/attributes/characterData selected subset passes; full observer edge cases remain post-MVP."
     },
     {
       "path": "packages/happy-dom/test/window",
@@ -103,7 +123,7 @@
       "path": "packages/happy-dom/test/css",
       "status": "out-of-scope",
       "priority": "deferred",
-      "reason": "Advanced CSS/CSSOM is intentionally deferred."
+      "reason": "Inline style basics are covered by the selected subset; advanced CSS/CSSOM is intentionally deferred."
     },
     {
       "path": "packages/happy-dom/test/history",
