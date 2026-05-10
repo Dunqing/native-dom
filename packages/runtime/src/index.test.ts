@@ -248,6 +248,26 @@ describe("runtime wrappers", () => {
     expect(host.textContent).toBe("start first before done after text");
   });
 
+  it("supports cloneNode and replaceChildren", () => {
+    const window = new Window("<article id='card'><span>Hello</span><!--note--></article>");
+    const card = window.document.getElementById("card") as HTMLElement;
+    const shallow = card.cloneNode() as HTMLElement;
+    const deep = card.cloneNode(true) as HTMLElement;
+
+    expect(shallow).toBeInstanceOf(HTMLElement);
+    expect(shallow.parentNode).toBeNull();
+    expect(shallow.id).toBe("card");
+    expect(shallow.innerHTML).toBe("");
+    expect(deep.innerHTML).toBe("<span>Hello</span><!--note-->");
+
+    card.replaceChildren("Before ", deep, " After");
+
+    expect(card.textContent).toBe("Before Hello After");
+    expect(card.innerHTML).toBe(
+      'Before <article id="card"><span>Hello</span><!--note--></article> After'
+    );
+  });
+
   it("sets textContent through native mutations", () => {
     const window = new Window();
     const element = window.document.createElement("div");

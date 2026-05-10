@@ -21,6 +21,8 @@ export interface NativeDocument {
   insertBefore(parentId: number, childId: number, referenceId: number | null): number;
   removeChild(parentId: number, childId: number): number;
   replaceChild(parentId: number, newChildId: number, oldChildId: number): number;
+  cloneNode(nodeId: number, deep: boolean): number;
+  clearChildren(nodeId: number): void;
   setInnerHtml(nodeId: number, html: string): void;
   setAttribute(elementId: number, name: string, value: string): void;
   getAttribute(elementId: number, name: string): string | null;

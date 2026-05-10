@@ -273,6 +273,15 @@ export class Node extends EventTarget {
     return oldChild;
   }
 
+  replaceChildren(...nodes: NodeInput[]): void {
+    this._document._native.clearChildren(this._id);
+    this.append(...nodes);
+  }
+
+  cloneNode(deep = false): Node {
+    return this._document._wrap(this._document._native.cloneNode(this._id, deep));
+  }
+
   contains(other: Node | null): boolean {
     if (!other || other._document !== this._document) {
       return false;

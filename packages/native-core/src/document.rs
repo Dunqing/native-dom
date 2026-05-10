@@ -354,6 +354,23 @@ impl DocumentStore {
         self.remove_child(parent, old_child)
     }
 
+    pub fn clone_node(&mut self, source: NodeId, deep: bool) -> Result<NodeId, StoreError> {
+        let kind = self.node(source)?.kind.clone();
+        let clone = self.insert_node(kind);
+        if matches!(self.node(clone)?.kind, NodeKind::Element(_)) {
+            self.index_node(clone);
+        }
+
+        if deep {
+            for child in self.children(source)? {
+                let cloned_child = self.clone_node(child, true)?;
+                self.append_child(clone, cloned_child)?;
+            }
+        }
+
+        Ok(clone)
+    }
+
     pub fn replace_children_from(
         &mut self,
         parent: NodeId,
@@ -776,6 +793,33 @@ mod tests {
         assert_eq!(
             store.node_value(comment).unwrap().as_deref(),
             Some("changed")
+        );
+    }
+
+    #[test]
+    fn clones_nodes_shallowly_and_deeply() {
+        let mut store = DocumentStore::new();
+        let element = store.create_element("article");
+        let child = store.create_element("span");
+        let text = store.create_text("hello");
+
+        store.set_attribute(element, "id", "card").unwrap();
+        store.append_child(child, text).unwrap();
+        store.append_child(element, child).unwrap();
+
+        let shallow = store.clone_node(element, false).unwrap();
+        let deep = store.clone_node(element, true).unwrap();
+
+        assert_eq!(store.node(shallow).unwrap().parent, None);
+        assert_eq!(
+            store.get_attribute(shallow, "id").unwrap().as_deref(),
+            Some("card")
+        );
+        assert_eq!(store.children(shallow).unwrap(), Vec::new());
+        assert_eq!(store.children(deep).unwrap().len(), 1);
+        assert_eq!(
+            store.node_name(store.children(deep).unwrap()[0]).unwrap(),
+            "SPAN"
         );
     }
 

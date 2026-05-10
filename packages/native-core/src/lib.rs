@@ -220,6 +220,22 @@ impl NativeDocument {
     }
 
     #[napi]
+    pub fn clone_node(&mut self, node_id: i64, deep: bool) -> NapiResult<i64> {
+        let clone = self
+            .store
+            .clone_node(decode_node_id(node_id)?, deep)
+            .map_err(to_napi_error)?;
+        Ok(encode_node_id(clone))
+    }
+
+    #[napi]
+    pub fn clear_children(&mut self, node_id: i64) -> NapiResult<()> {
+        self.store
+            .clear_children(decode_node_id(node_id)?)
+            .map_err(to_napi_error)
+    }
+
+    #[napi]
     pub fn set_inner_html(&mut self, node_id: i64, html: String) -> NapiResult<()> {
         let node_id = decode_node_id(node_id)?;
         let context_name = match &self.store.node(node_id).map_err(to_napi_error)?.kind {
