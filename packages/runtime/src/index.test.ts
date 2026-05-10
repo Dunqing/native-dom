@@ -649,6 +649,8 @@ describe("runtime wrappers", () => {
     expect(list.lastElementChild).toBe(second);
     expect(first.nextElementSibling).toBe(inserted);
     expect(second.previousElementSibling).toBe(inserted);
+    expect(text.previousElementSibling).toBe(second);
+    expect(first.previousElementSibling).toBeNull();
 
     expect(list.replaceChild(replacement, inserted)).toBe(inserted);
     expect(inserted.parentNode).toBeNull();

@@ -1670,6 +1670,28 @@ export class Node extends EventTarget {
     return id == null ? null : this._document._wrap(id);
   }
 
+  get previousElementSibling(): Element | null {
+    let current = this.previousSibling;
+    while (current) {
+      if (current instanceof Element) {
+        return current;
+      }
+      current = current.previousSibling;
+    }
+    return null;
+  }
+
+  get nextElementSibling(): Element | null {
+    let current = this.nextSibling;
+    while (current) {
+      if (current instanceof Element) {
+        return current;
+      }
+      current = current.nextSibling;
+    }
+    return null;
+  }
+
   get childNodes(): NativeNodeList<Node> {
     return new NativeNodeList(this._document, this._document._native.childNodes(this._id));
   }
