@@ -3,6 +3,7 @@ import {
   Comment,
   DocumentFragment,
   HTMLButtonElement,
+  HTMLCanvasElement,
   HTMLFormElement,
   HTMLElement,
   HTMLInputElement,
@@ -244,6 +245,20 @@ describe("runtime wrappers", () => {
     expect(template.content.firstChild).toBeInstanceOf(HTMLElement);
     expect((template.content.firstChild as HTMLElement).outerHTML).toBe("<button>Save</button>");
     expect(template.content.firstChild?.cloneNode(true).textContent).toBe("Save");
+  });
+
+  it("creates canvas elements with patchable drawing methods", () => {
+    const window = new Window();
+    const canvas = window.document.createElement("canvas") as HTMLCanvasElement;
+
+    canvas.width = 640;
+    canvas.height = 480;
+
+    expect(canvas).toBeInstanceOf(HTMLCanvasElement);
+    expect(canvas.width).toBe(640);
+    expect(canvas.height).toBe(480);
+    expect(canvas.getContext("2d")).toBeNull();
+    expect(canvas.toDataURL()).toBe("data:,");
   });
 
   it("supports hasAttribute, classList, and dataset", () => {

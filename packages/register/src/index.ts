@@ -18,6 +18,7 @@ import {
   FormData,
   HTMLBodyElement,
   HTMLButtonElement,
+  HTMLCanvasElement,
   HTMLFormElement,
   HTMLElement,
   HTMLHtmlElement,
@@ -128,6 +129,7 @@ export function register(): Window {
   installGlobal("NodeList", window.NodeList);
   installGlobal("DocumentFragment", DocumentFragment);
   installGlobal("HTMLButtonElement", HTMLButtonElement);
+  installGlobal("HTMLCanvasElement", HTMLCanvasElement);
   installGlobal("HTMLFormElement", HTMLFormElement);
   installGlobal("HTMLIFrameElement", HTMLElement);
   installGlobal("HTMLInputElement", HTMLInputElement);
@@ -213,6 +215,7 @@ export function unregister(): void {
     "NodeList",
     "DocumentFragment",
     "HTMLButtonElement",
+    "HTMLCanvasElement",
     "HTMLFormElement",
     "HTMLIFrameElement",
     "HTMLInputElement",

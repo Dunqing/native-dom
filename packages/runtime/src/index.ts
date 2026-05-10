@@ -1299,6 +1299,7 @@ export class Window extends EventTarget {
   readonly MathMLElement = MathMLElement;
   readonly DocumentFragment = DocumentFragment;
   readonly HTMLButtonElement = HTMLButtonElement;
+  readonly HTMLCanvasElement = HTMLCanvasElement;
   readonly HTMLFormElement = HTMLFormElement;
   readonly HTMLIFrameElement = HTMLElement;
   readonly HTMLInputElement = HTMLInputElement;
@@ -2616,6 +2617,8 @@ function createHTMLElementWrapper(
   switch (nodeName.toLowerCase()) {
     case "button":
       return new HTMLButtonElement(document, id, nodeName);
+    case "canvas":
+      return new HTMLCanvasElement(document, id, nodeName);
     case "form":
       return new HTMLFormElement(document, id, nodeName);
     case "html":
@@ -4315,6 +4318,32 @@ export class HTMLButtonElement extends HTMLElement {
 
   set disabled(value: boolean) {
     toggleBooleanAttribute(this, "disabled", value);
+  }
+}
+
+export class HTMLCanvasElement extends HTMLElement {
+  get width(): number {
+    return Number.parseInt(this.getAttribute("width") ?? "300", 10);
+  }
+
+  set width(value: number) {
+    this.setAttribute("width", String(value));
+  }
+
+  get height(): number {
+    return Number.parseInt(this.getAttribute("height") ?? "150", 10);
+  }
+
+  set height(value: number) {
+    this.setAttribute("height", String(value));
+  }
+
+  getContext(_contextId: string, ..._arguments_: unknown[]): null {
+    return null;
+  }
+
+  toDataURL(_type?: string, ..._arguments_: unknown[]): string {
+    return "data:,";
   }
 }
 
