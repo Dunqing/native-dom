@@ -439,6 +439,17 @@ export class Node extends EventTarget {
       });
       return;
     }
+
+    if (hasMutationObservers()) {
+      while (this.firstChild) {
+        this.removeChild(this.firstChild);
+      }
+      if (value !== "") {
+        this.appendChild(this._document.createTextNode(value));
+      }
+      return;
+    }
+
     const removedNodes = [...this.childNodes];
     this._document._native.setTextContent(this._id, value);
     notifyMutation({
@@ -562,6 +573,8 @@ export class Node extends EventTarget {
 
   removeChild<T extends Node>(child: T): T {
     this.#assertSameDocument(child);
+    const previousSibling = child.previousSibling;
+    const nextSibling = child.nextSibling;
     this._document._native.removeChild(this._id, child._nativeId);
     notifyMutation({
       type: "childList",
@@ -569,7 +582,9 @@ export class Node extends EventTarget {
       addedNodes: [],
       removedNodes: [child],
       attributeName: null,
-      oldValue: null
+      oldValue: null,
+      previousSibling,
+      nextSibling
     });
     return child;
   }
@@ -577,24 +592,28 @@ export class Node extends EventTarget {
   replaceChild<T extends Node>(newChild: Node, oldChild: T): T {
     this.#assertSameDocument(newChild);
     this.#assertSameDocument(oldChild);
+    if (newChild === oldChild) {
+      return oldChild;
+    }
     if (newChild instanceof DocumentFragment) {
       this.insertBefore(newChild, oldChild);
       this.removeChild(oldChild);
       return oldChild;
     }
-    this._document._native.replaceChild(this._id, newChild._nativeId, oldChild._nativeId);
-    notifyMutation({
-      type: "childList",
-      target: this,
-      addedNodes: [newChild],
-      removedNodes: [oldChild],
-      attributeName: null,
-      oldValue: null
-    });
+    this.insertBefore(newChild, oldChild);
+    this.removeChild(oldChild);
     return oldChild;
   }
 
   replaceChildren(...nodes: NodeInput[]): void {
+    if (hasMutationObservers()) {
+      while (this.firstChild) {
+        this.removeChild(this.firstChild);
+      }
+      this.append(...nodes);
+      return;
+    }
+
     const removedNodes = [...this.childNodes];
     this._document._native.clearChildren(this._id);
     if (removedNodes.length > 0) {
@@ -714,6 +733,8 @@ export class MutationRecord {
   readonly removedNodes: readonly Node[];
   readonly attributeName: string | null;
   readonly oldValue: string | null;
+  readonly previousSibling: Node | null;
+  readonly nextSibling: Node | null;
 
   constructor(init: {
     type: MutationRecordType;
@@ -722,6 +743,8 @@ export class MutationRecord {
     removedNodes: readonly Node[];
     attributeName: string | null;
     oldValue: string | null;
+    previousSibling?: Node | null;
+    nextSibling?: Node | null;
   }) {
     this.type = init.type;
     this.target = init.target;
@@ -729,12 +752,18 @@ export class MutationRecord {
     this.removedNodes = init.removedNodes;
     this.attributeName = init.attributeName;
     this.oldValue = init.oldValue;
+    this.previousSibling = init.previousSibling ?? null;
+    this.nextSibling = init.nextSibling ?? null;
   }
 }
 
 type MutationCallback = (records: MutationRecord[], observer: MutationObserver) => void;
 
 const mutationObservers = new Set<MutationObserver>();
+
+function hasMutationObservers(): boolean {
+  return mutationObservers.size > 0;
+}
 
 export class MutationObserver {
   readonly #callback: MutationCallback;
@@ -746,11 +775,13 @@ export class MutationObserver {
     this.#callback = callback;
   }
 
-  observe(target: Node, options: MutationObserverInit): void {
-    if (!options.childList && !options.attributes && !options.characterData) {
-      throw new TypeError("MutationObserver options must enable at least one mutation type");
+  observe(target: Node, options?: MutationObserverInit): void {
+    if (!target) {
+      throw new TypeError(
+        "Failed to execute 'observe' on 'MutationObserver': The first parameter \"target\" should be of type \"Node\"."
+      );
     }
-    this.#observed.set(target, { ...options });
+    this.#observed.set(target, normalizeMutationObserverOptions(options));
     mutationObservers.add(this);
   }
 
@@ -820,6 +851,46 @@ export class MutationObserver {
   }
 }
 
+function normalizeMutationObserverOptions(options?: MutationObserverInit): MutationObserverInit {
+  if (!options) {
+    throw new TypeError(
+      "Failed to execute 'observe' on 'MutationObserver': The options object must set at least one of 'attributes', 'characterData', or 'childList' to true."
+    );
+  }
+
+  if (options.attributeOldValue && options.attributes === false) {
+    throw new TypeError(
+      "Failed to execute 'observe' on 'MutationObserver': The options object may only set 'attributeOldValue' to true when 'attributes' is true or not present."
+    );
+  }
+  if (options.attributeFilter && options.attributes === false) {
+    throw new TypeError(
+      "Failed to execute 'observe' on 'MutationObserver': The options object may only set 'attributeFilter' when 'attributes' is true or not present."
+    );
+  }
+  if (options.characterDataOldValue && options.characterData === false) {
+    throw new TypeError(
+      "Failed to execute 'observe' on 'MutationObserver': The options object may only set 'characterDataOldValue' to true when 'characterData' is true or not present."
+    );
+  }
+
+  const normalized: MutationObserverInit = {
+    ...options,
+    attributes:
+      options.attributes ?? (options.attributeOldValue || options.attributeFilter ? true : undefined),
+    characterData: options.characterData ?? (options.characterDataOldValue ? true : undefined),
+    attributeFilter: options.attributeFilter?.map((name) => name.toLowerCase())
+  };
+
+  if (!normalized.childList && !normalized.attributes && !normalized.characterData) {
+    throw new TypeError(
+      "Failed to execute 'observe' on 'MutationObserver': The options object must set at least one of 'attributes', 'characterData', or 'childList' to true."
+    );
+  }
+
+  return normalized;
+}
+
 function notifyMutation(record: {
   type: MutationRecordType;
   target: Node;
@@ -827,6 +898,8 @@ function notifyMutation(record: {
   removedNodes: readonly Node[];
   attributeName: string | null;
   oldValue: string | null;
+  previousSibling?: Node | null;
+  nextSibling?: Node | null;
 }): void {
   if (mutationObservers.size === 0) {
     return;
@@ -1411,6 +1484,9 @@ export class Element extends Node {
 
   removeAttribute(name: string): void {
     const oldValue = this.getAttribute(name);
+    if (oldValue === null) {
+      return;
+    }
     this._document._native.removeAttribute(this._id, name);
     notifyMutation({
       type: "attributes",

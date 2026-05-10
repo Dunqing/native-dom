@@ -503,11 +503,86 @@ describe("runtime wrappers", () => {
 
     expect(records).toEqual([
       "attributes:SECTION:data-state::0:0",
-      "childList:P:::1:1",
+      "childList:P:::0:1",
+      "childList:P:::1:0",
       "childList:SECTION:::1:0",
       "childList:SECTION:::0:1"
     ]);
     observer.disconnect();
+  });
+
+  it("normalizes mutation observer options", async () => {
+    const window = new Window();
+    const target = window.document.createElement("div");
+    const text = window.document.createTextNode("old");
+    const records: string[] = [];
+
+    target.appendChild(text);
+    new window.MutationObserver((batch) => {
+      for (const mutation of batch) {
+        records.push(`${mutation.type}:${mutation.attributeName ?? ""}:${mutation.oldValue ?? ""}`);
+      }
+    }).observe(target, {
+      attributeFilter: ["DATA-STATE"],
+      attributeOldValue: true,
+      subtree: true,
+      characterDataOldValue: true
+    });
+
+    target.setAttribute("data-state", "ready");
+    target.setAttribute("data-other", "ignored");
+    text.data = "new";
+    await Promise.resolve();
+
+    expect(records).toEqual(["attributes:data-state:", "characterData::old"]);
+
+    const observer = new window.MutationObserver(() => {});
+    expect(() => observer.observe(target, {})).toThrow(/must set at least one/);
+    expect(() => observer.observe(target, { attributes: false, attributeOldValue: true })).toThrow(
+      /attributeOldValue/
+    );
+    expect(() =>
+      observer.observe(target, { attributes: false, attributeFilter: ["data-state"] })
+    ).toThrow(/attributeFilter/);
+    expect(() =>
+      observer.observe(target, { characterData: false, characterDataOldValue: true })
+    ).toThrow(/characterDataOldValue/);
+  });
+
+  it("reports mutation observer sibling metadata for removals", async () => {
+    const window = new Window("<section id='host'><span>A</span><span>B</span></section>");
+    const host = window.document.getElementById("host") as HTMLElement;
+    const first = host.firstChild as HTMLElement;
+    const second = first.nextSibling as HTMLElement;
+    const records: string[] = [];
+
+    new window.MutationObserver((batch) => {
+      for (const mutation of batch) {
+        records.push(
+          [
+            mutation.type,
+            mutation.target.nodeName,
+            mutation.attributeName ?? "",
+            mutation.previousSibling?.nodeName ?? "",
+            mutation.nextSibling?.nodeName ?? "",
+            mutation.addedNodes.length,
+            mutation.removedNodes.length
+          ].join(":")
+        );
+      }
+    }).observe(host, { childList: true, attributes: true, attributeOldValue: true });
+
+    host.removeAttribute("missing");
+    host.setAttribute("data-state", "ready");
+    host.setAttribute("data-state", "ready");
+    host.removeChild(first);
+    await Promise.resolve();
+
+    expect(records).toEqual([
+      "attributes:SECTION:data-state:::0:0",
+      "attributes:SECTION:data-state:::0:0",
+      `childList:SECTION:::${second.nodeName}:0:1`
+    ]);
   });
 
   it("sets textContent through native mutations", () => {
