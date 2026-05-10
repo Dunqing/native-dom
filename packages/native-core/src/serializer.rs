@@ -145,6 +145,7 @@ fn push_escaped_text(output: &mut String, value: &str) {
             '&' => output.push_str("&amp;"),
             '<' => output.push_str("&lt;"),
             '>' => output.push_str("&gt;"),
+            '\u{a0}' => output.push_str("&nbsp;"),
             _ => output.push(character),
         }
     }
@@ -155,7 +156,6 @@ fn push_escaped_attribute(output: &mut String, value: &str) {
         match character {
             '&' => output.push_str("&amp;"),
             '<' => output.push_str("&lt;"),
-            '>' => output.push_str("&gt;"),
             '"' => output.push_str("&quot;"),
             _ => output.push(character),
         }
@@ -167,6 +167,7 @@ fn escaped_text_len(value: &str) -> usize {
         .chars()
         .map(|character| match character {
             '&' => 5,
+            '\u{a0}' => 6,
             '<' | '>' => 4,
             _ => character.len_utf8(),
         })
@@ -178,7 +179,7 @@ fn escaped_attribute_len(value: &str) -> usize {
         .chars()
         .map(|character| match character {
             '&' => 5,
-            '<' | '>' => 4,
+            '<' => 4,
             '"' => 6,
             _ => character.len_utf8(),
         })
@@ -194,19 +195,19 @@ mod tests {
     fn serializes_elements_text_and_attributes() {
         let mut store = DocumentStore::new();
         let element = store.create_element("div");
-        let text = store.create_text("a < b & c");
+        let text = store.create_text("a < b & c\u{a0}");
 
         store
-            .set_attribute(element, "data-value", "\"quoted\"")
+            .set_attribute(element, "data-value", "\"quoted>\"")
             .unwrap();
         store.set_attribute(element, "class", "card").unwrap();
         store.append_child(element, text).unwrap();
 
         assert_eq!(
             serialize_node(&store, element).unwrap(),
-            "<div data-value=\"&quot;quoted&quot;\" class=\"card\">a &lt; b &amp; c</div>"
+            "<div data-value=\"&quot;quoted>&quot;\" class=\"card\">a &lt; b &amp; c&nbsp;</div>"
         );
-        assert_eq!(text_content(&store, element).unwrap(), "a < b & c");
+        assert_eq!(text_content(&store, element).unwrap(), "a < b & c\u{a0}");
     }
 
     #[test]

@@ -250,15 +250,19 @@ describe("runtime wrappers", () => {
     element.style.setProperty("background-color", "red");
     element.style.left = "12px";
     element.style.width = "140px";
+    element.style.clipPath = "inset(50%)";
+    element.style.transitionDuration = "0s";
+    element.style.animationName = "none";
 
     expect(element.getAttribute("style")).toBe(
-      "display: none; background-color: red; left: 12px; width: 140px;"
+      "display: none; background-color: red; left: 12px; width: 140px; clip-path: inset(50%); transition-duration: 0s; animation-name: none;"
     );
     expect(element.style.getPropertyValue("backgroundColor")).toBe("red");
     expect(element.getAttributeNode("style")).toEqual({
       localName: "style",
       name: "style",
-      value: "display: none; background-color: red; left: 12px; width: 140px;"
+      value:
+        "display: none; background-color: red; left: 12px; width: 140px; clip-path: inset(50%); transition-duration: 0s; animation-name: none;"
     });
     expect(window.getComputedStyle(element).display).toBe("none");
     expect(window.getComputedStyle(window.document.createElement("div")).display).toBe("block");

@@ -2302,6 +2302,78 @@ export class CSSStyleDeclaration {
     this.setProperty("height", value);
   }
 
+  get border(): string {
+    return this.getPropertyValue("border");
+  }
+
+  set border(value: string) {
+    this.setProperty("border", value);
+  }
+
+  get clip(): string {
+    return this.getPropertyValue("clip");
+  }
+
+  set clip(value: string) {
+    this.setProperty("clip", value);
+  }
+
+  get clipPath(): string {
+    return this.getPropertyValue("clip-path");
+  }
+
+  set clipPath(value: string) {
+    this.setProperty("clip-path", value);
+  }
+
+  get margin(): string {
+    return this.getPropertyValue("margin");
+  }
+
+  set margin(value: string) {
+    this.setProperty("margin", value);
+  }
+
+  get overflow(): string {
+    return this.getPropertyValue("overflow");
+  }
+
+  set overflow(value: string) {
+    this.setProperty("overflow", value);
+  }
+
+  get padding(): string {
+    return this.getPropertyValue("padding");
+  }
+
+  set padding(value: string) {
+    this.setProperty("padding", value);
+  }
+
+  get whiteSpace(): string {
+    return this.getPropertyValue("white-space");
+  }
+
+  set whiteSpace(value: string) {
+    this.setProperty("white-space", value);
+  }
+
+  get transitionDuration(): string {
+    return this.getPropertyValue("transition-duration");
+  }
+
+  set transitionDuration(value: string) {
+    this.setProperty("transition-duration", value);
+  }
+
+  get animationName(): string {
+    return this.getPropertyValue("animation-name");
+  }
+
+  set animationName(value: string) {
+    this.setProperty("animation-name", value);
+  }
+
   get top(): string {
     return this.getPropertyValue("top");
   }
