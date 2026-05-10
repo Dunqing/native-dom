@@ -4,12 +4,15 @@ import {
   CustomEvent,
   Document,
   DocumentFragment,
+  DOMException,
   Element,
   Event,
   EventTarget,
   HTMLElement,
+  Location,
   MutationObserver,
   MouseEvent,
+  Navigator,
   Node,
   Text,
   Window
@@ -24,9 +27,15 @@ export function register(): Window {
   installGlobal("Event", Event);
   installGlobal("EventTarget", EventTarget);
   installGlobal("CustomEvent", CustomEvent);
+  installGlobal("DOMException", DOMException);
   installGlobal("MutationObserver", MutationObserver);
   installGlobal("CSSStyleDeclaration", CSSStyleDeclaration);
   installGlobal("getComputedStyle", window.getComputedStyle.bind(window));
+  installGlobal("self", window.self);
+  installGlobal("location", window.location);
+  installGlobal("navigator", window.navigator);
+  installGlobal("Location", Location);
+  installGlobal("Navigator", Navigator);
   installGlobal("HTMLElement", HTMLElement);
   installGlobal("DocumentFragment", DocumentFragment);
   installGlobal("HTMLButtonElement", HTMLElement);
@@ -52,9 +61,15 @@ export function unregister(): void {
     "Event",
     "EventTarget",
     "CustomEvent",
+    "DOMException",
     "MutationObserver",
     "CSSStyleDeclaration",
     "getComputedStyle",
+    "self",
+    "location",
+    "navigator",
+    "Location",
+    "Navigator",
     "HTMLElement",
     "DocumentFragment",
     "HTMLButtonElement",

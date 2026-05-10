@@ -548,6 +548,35 @@ describe("runtime wrappers", () => {
     expect(() => section.insertAdjacentHTML("middle", "<p></p>")).toThrow(window.DOMException);
   });
 
+  it("supports basic window and document metadata", () => {
+    const window = new Window();
+
+    expect(window.window).toBe(window);
+    expect(window.self).toBe(window);
+    expect(window.top).toBe(window);
+    expect(window.parent).toBe(window);
+    expect(window.location.href).toBe("about:blank");
+    expect(window.location.origin).toBe("null");
+    expect(window.location.toString()).toBe("about:blank");
+    expect(window.navigator.userAgent).toContain("NativeDOM");
+    expect(window.document.URL).toBe("about:blank");
+    expect(window.document.documentURI).toBe("about:blank");
+    expect(window.document.characterSet).toBe("UTF-8");
+    expect(window.document.contentType).toBe("text/html");
+    expect(window.document.readyState).toBe("interactive");
+
+    window.document.title = "Native DOM";
+
+    expect(window.document.title).toBe("Native DOM");
+    expect(window.document.head.innerHTML).toBe("<title>Native DOM</title>");
+
+    const created = window.document.implementation.createHTMLDocument("Ignored");
+
+    expect(created.defaultView).not.toBe(window);
+    expect(created.documentElement.outerHTML).toBe("<html><head></head><body></body></html>");
+    expect(created.title).toBe("");
+  });
+
   it("delivers basic mutation observer records asynchronously", async () => {
     const window = new Window("<section id='host'><p>Old</p></section>");
     const host = window.document.getElementById("host") as HTMLElement;

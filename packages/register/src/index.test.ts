@@ -14,8 +14,12 @@ describe("register", () => {
     expect(globalThis.Event).toBe(window.Event);
     expect(globalThis.MutationObserver).toBe(window.MutationObserver);
     expect(globalThis.CustomEvent).toBe(window.CustomEvent);
+    expect(globalThis.DOMException).toBe(window.DOMException);
     expect(globalThis.CSSStyleDeclaration).toBe(window.CSSStyleDeclaration);
     expect(globalThis.getComputedStyle(globalThis.document.body).display).toBe("block");
+    expect(globalThis.self).toBe(window);
+    expect(globalThis.location).toBe(window.location);
+    expect(globalThis.navigator).toBe(window.navigator);
     expect(globalThis.HTMLFormElement).toBe(window.HTMLFormElement);
     expect(globalThis.MouseEvent).toBe(window.MouseEvent);
     expect(globalThis.document.body).toBeInstanceOf(globalThis.HTMLElement);
@@ -27,5 +31,6 @@ describe("register", () => {
 
     expect("window" in globalThis).toBe(false);
     expect("document" in globalThis).toBe(false);
+    expect("self" in globalThis).toBe(false);
   });
 });

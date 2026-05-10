@@ -216,6 +216,33 @@ describe("happy-dom selected compatibility subset", () => {
     });
   });
 
+  it("matches basic window and document metadata", () => {
+    compareWithHappyDom((window) => {
+      window.document.title = "Native DOM";
+      const created = window.document.implementation.createHTMLDocument("Ignored");
+
+      return {
+        href: window.document.URL,
+        documentURI: window.document.documentURI,
+        locationString: String((window as any).location),
+        origin: (window as any).location.origin,
+        hasUserAgent: typeof (window as any).navigator.userAgent === "string",
+        characterSet: window.document.characterSet,
+        contentType: window.document.contentType,
+        readyState: window.document.readyState,
+        title: window.document.title,
+        head: window.document.head.innerHTML,
+        windowSelf: (window as any).window === window,
+        self: (window as any).self === window,
+        top: (window as any).top === window,
+        parent: (window as any).parent === window,
+        createdDocument: created.documentElement.outerHTML,
+        createdTitle: created.title,
+        createdWindow: created.defaultView === window
+      };
+    });
+  });
+
   it("matches selector groups, combinators, and attribute selectors", () => {
     compareWithHappyDom((window) => {
       window.document.body.innerHTML =

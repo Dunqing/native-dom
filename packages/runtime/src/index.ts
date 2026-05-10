@@ -23,6 +23,39 @@ export class DOMException extends Error {
   }
 }
 
+export class Location {
+  #href: string;
+
+  constructor(href = "about:blank") {
+    this.#href = href;
+  }
+
+  get href(): string {
+    return this.#href;
+  }
+
+  set href(value: string) {
+    this.#href = String(value);
+  }
+
+  get origin(): string {
+    try {
+      return new URL(this.#href).origin;
+    } catch {
+      return "null";
+    }
+  }
+
+  toString(): string {
+    return this.href;
+  }
+}
+
+export class Navigator {
+  readonly userAgent =
+    "Mozilla/5.0 (X11; Darwin arm64) AppleWebKit/537.36 (KHTML, like Gecko) NativeDOM/0.0.0";
+}
+
 export class Event {
   static readonly NONE = 0;
   static readonly CAPTURING_PHASE = 1;
@@ -286,6 +319,12 @@ function normalizeListenerOptions(options: EventListenerOptions): Required<AddEv
 
 export class Window extends EventTarget {
   readonly document: Document;
+  readonly window = this;
+  readonly self = this;
+  readonly top = this;
+  readonly parent = this;
+  readonly location = new Location();
+  readonly navigator = new Navigator();
   readonly Node = Node;
   readonly Element = Element;
   readonly HTMLElement = HTMLElement;
@@ -303,6 +342,8 @@ export class Window extends EventTarget {
   readonly MouseEvent = MouseEvent;
   readonly MutationObserver = MutationObserver;
   readonly DOMException = DOMException;
+  readonly Location = Location;
+  readonly Navigator = Navigator;
   readonly CSSStyleDeclaration = CSSStyleDeclaration;
 
   constructor(html = "") {
@@ -1044,8 +1085,15 @@ function notifyMutation(record: {
   }
 }
 
+export class DOMImplementation {
+  createHTMLDocument(_title = ""): Document {
+    return new Window().document;
+  }
+}
+
 export class Document extends Node {
   readonly defaultView: Window;
+  readonly implementation = new DOMImplementation();
   _native: NativeDocumentBinding;
   #wrappers = new Map<NodeId, Node>();
   #activeElement: Element | null = null;
@@ -1071,6 +1119,47 @@ export class Document extends Node {
 
   get body(): HTMLElement {
     return this._wrap(this._native.body()) as HTMLElement;
+  }
+
+  get URL(): string {
+    return this.defaultView.location.href;
+  }
+
+  get documentURI(): string {
+    return this.URL;
+  }
+
+  get characterSet(): string {
+    return "UTF-8";
+  }
+
+  get charset(): string {
+    return this.characterSet;
+  }
+
+  get inputEncoding(): string {
+    return this.characterSet;
+  }
+
+  get contentType(): string {
+    return "text/html";
+  }
+
+  get readyState(): string {
+    return "interactive";
+  }
+
+  get title(): string {
+    return this.head.querySelector("title")?.textContent ?? "";
+  }
+
+  set title(value: string) {
+    let title = this.head.querySelector("title");
+    if (!title) {
+      title = this.createElement("title");
+      this.head.appendChild(title);
+    }
+    title.textContent = String(value);
   }
 
   get ownerDocument(): null {
