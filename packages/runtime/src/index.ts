@@ -2420,6 +2420,14 @@ export class CSSStyleDeclaration {
     this.setProperty("white-space", value);
   }
 
+  get wordWrap(): string {
+    return this.getPropertyValue("word-wrap");
+  }
+
+  set wordWrap(value: string) {
+    this.setProperty("word-wrap", value);
+  }
+
   get transitionDuration(): string {
     return this.getPropertyValue("transition-duration");
   }
@@ -2558,7 +2566,7 @@ export class CSSStyleDeclaration {
 
   setProperty(name: string, value: string | number | null): void {
     const normalized = normalizeStyleName(name);
-    if (value == null || value === "") {
+    if (value == null || String(value).trim() === "") {
       this.#properties.delete(normalized);
     } else {
       this.#properties.set(normalized, normalizeStyleValue(normalized, value));
@@ -2594,6 +2602,7 @@ function normalizeStyleName(name: string): string {
 }
 
 const numericLengthProperties = new Set([
+  "border",
   "bottom",
   "height",
   "left",
@@ -2608,6 +2617,13 @@ const numericLengthProperties = new Set([
 function normalizeStyleValue(name: string, value: string | number): string {
   if (typeof value === "number" && numericLengthProperties.has(name)) {
     return `${value}px`;
+  }
+  if (
+    typeof value === "string" &&
+    numericLengthProperties.has(name) &&
+    /^-?\d+(?:\.\d+)?$/.test(value.trim())
+  ) {
+    return `${value.trim()}px`;
   }
   return String(value).trim();
 }
