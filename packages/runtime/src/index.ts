@@ -2254,6 +2254,14 @@ export class CSSStyleDeclaration {
     this.setProperty("display", value);
   }
 
+  get backgroundColor(): string {
+    return this.getPropertyValue("background-color");
+  }
+
+  set backgroundColor(value: string) {
+    this.setProperty("background-color", value);
+  }
+
   get visibility(): string {
     return this.getPropertyValue("visibility");
   }
@@ -2276,6 +2284,30 @@ export class CSSStyleDeclaration {
 
   set opacity(value: string) {
     this.setProperty("opacity", value);
+  }
+
+  get outlineColor(): string {
+    return this.getPropertyValue("outline-color");
+  }
+
+  set outlineColor(value: string) {
+    this.setProperty("outline-color", value);
+  }
+
+  get outlineStyle(): string {
+    return this.getPropertyValue("outline-style");
+  }
+
+  set outlineStyle(value: string) {
+    this.setProperty("outline-style", value);
+  }
+
+  get outlineWidth(): string {
+    return this.getPropertyValue("outline-width");
+  }
+
+  set outlineWidth(value: string) {
+    this.setProperty("outline-width", value);
   }
 
   get content(): string {
