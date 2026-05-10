@@ -13,6 +13,10 @@ export class Window {
   readonly Node = Node;
   readonly Element = Element;
   readonly HTMLElement = HTMLElement;
+  readonly HTMLIFrameElement = HTMLElement;
+  readonly HTMLInputElement = HTMLElement;
+  readonly HTMLSelectElement = HTMLElement;
+  readonly HTMLTextAreaElement = HTMLElement;
   readonly Document = Document;
   readonly Event = Event;
   readonly MouseEvent = MouseEvent;
@@ -116,6 +120,31 @@ export class Node extends EventTarget {
 
   get nodeName(): string {
     return this._document._native.nodeName(this._id);
+  }
+
+  get nodeType(): number {
+    switch (this.nodeName) {
+      case "#document":
+        return 9;
+      case "#document-fragment":
+        return 11;
+      case "#text":
+        return 3;
+      case "#comment":
+        return 8;
+      default:
+        return 1;
+    }
+  }
+
+  get nodeValue(): string | null {
+    return this.nodeType === 3 || this.nodeType === 8 ? this.textContent : null;
+  }
+
+  set nodeValue(value: string | null) {
+    if (this.nodeType === 3 || this.nodeType === 8) {
+      this.textContent = value ?? "";
+    }
   }
 
   get textContent(): string {
@@ -240,6 +269,10 @@ export class Document extends Node {
     return this._wrap(this._native.body()) as HTMLElement;
   }
 
+  get activeElement(): Element | null {
+    return this.body;
+  }
+
   querySelector(selector: string): Element | null {
     const id = this._native.querySelector(this._native.documentNode(), selector);
     return id == null ? null : (this._wrap(id) as Element);
@@ -258,6 +291,10 @@ export class Document extends Node {
 
   createElement(localName: string): HTMLElement {
     return this._wrap(this._native.createElement(localName)) as HTMLElement;
+  }
+
+  createElementNS(_namespaceURI: string | null, qualifiedName: string): HTMLElement {
+    return this.createElement(qualifiedName);
   }
 
   createTextNode(value: string): Text {
@@ -463,6 +500,18 @@ export class Element extends Node {
     return new NativeNodeList(this._document, this._document._native.elementChildren(this._id));
   }
 
+  get tagName(): string {
+    return this.nodeName;
+  }
+
+  get localName(): string {
+    return this.nodeName.toLowerCase();
+  }
+
+  get namespaceURI(): string {
+    return "http://www.w3.org/1999/xhtml";
+  }
+
   get innerHTML(): string {
     return this._document._native.serializeChildren(this._id);
   }
@@ -515,6 +564,25 @@ export class Element extends Node {
 
   getAttributeNames(): string[] {
     return this._document._native.attributeNames(this._id);
+  }
+
+  matches(selector: string): boolean {
+    return selector.split(",").some((part) => {
+      const trimmed = part.trim();
+      if (trimmed === "") {
+        return false;
+      }
+      if (trimmed === "*") {
+        return true;
+      }
+      try {
+        return this._document._native
+          .querySelectorAll(this._document._native.documentNode(), trimmed)
+          .includes(this._id);
+      } catch {
+        return false;
+      }
+    });
   }
 
   removeAttribute(name: string): void {

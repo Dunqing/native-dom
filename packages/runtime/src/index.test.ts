@@ -31,6 +31,11 @@ describe("runtime wrappers", () => {
     expect(list.length).toBe(2);
     expect(list.item(0)?.textContent).toBe("A");
     expect([...list].map((item) => item.textContent)).toEqual(["A", "B"]);
+    expect([...window.document.body.querySelectorAll("*")].map((item) => item.nodeName)).toEqual([
+      "UL",
+      "LI",
+      "LI"
+    ]);
   });
 
   it("replaces document body content through body.innerHTML", () => {

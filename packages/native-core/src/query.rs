@@ -28,6 +28,7 @@ impl From<StoreError> for SelectorError {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 enum SimpleSelector {
+    Universal,
     Id(String),
     Class(String),
     Tag(String),
@@ -75,6 +76,7 @@ pub fn query_selector_all(
 
 fn indexed_candidates(store: &DocumentStore, selector: &SimpleSelector) -> Option<Vec<NodeId>> {
     match selector {
+        SimpleSelector::Universal => None,
         SimpleSelector::Id(id) => Some(store.elements_by_id(id)),
         SimpleSelector::Class(class_name) => Some(store.elements_by_class(class_name)),
         SimpleSelector::Tag(tag) => Some(store.elements_by_tag_name(tag)),
@@ -104,6 +106,7 @@ fn matches_selector(store: &DocumentStore, id: NodeId, selector: &SimpleSelector
     };
 
     match selector {
+        SimpleSelector::Universal => true,
         SimpleSelector::Id(expected) => element.attributes.get("id") == Some(expected),
         SimpleSelector::Class(expected) => element
             .attributes
@@ -139,6 +142,9 @@ fn parse_simple_selector(selector: &str) -> Result<SimpleSelector, SelectorError
 
     if let Some(id) = selector.strip_prefix('#') {
         return non_empty(id, selector).map(|id| SimpleSelector::Id(id.to_string()));
+    }
+    if selector == "*" {
+        return Ok(SimpleSelector::Universal);
     }
     if let Some(class_name) = selector.strip_prefix('.') {
         return non_empty(class_name, selector)
@@ -220,6 +226,8 @@ mod tests {
             query_selector(&store, body, "[data-kind=submit]").unwrap(),
             Some(button)
         );
+        let main = query_selector(&store, body, "main").unwrap().unwrap();
+        assert_eq!(query_selector(&store, main, "*").unwrap(), Some(button));
     }
 
     #[test]

@@ -20,6 +20,10 @@ export function register(): Window {
   installGlobal("Event", Event);
   installGlobal("EventTarget", EventTarget);
   installGlobal("HTMLElement", HTMLElement);
+  installGlobal("HTMLIFrameElement", HTMLElement);
+  installGlobal("HTMLInputElement", HTMLElement);
+  installGlobal("HTMLSelectElement", HTMLElement);
+  installGlobal("HTMLTextAreaElement", HTMLElement);
   installGlobal("MouseEvent", MouseEvent);
   installGlobal("Document", Document);
   installGlobal("Text", Text);
@@ -36,6 +40,10 @@ export function unregister(): void {
     "Event",
     "EventTarget",
     "HTMLElement",
+    "HTMLIFrameElement",
+    "HTMLInputElement",
+    "HTMLSelectElement",
+    "HTMLTextAreaElement",
     "MouseEvent",
     "Document",
     "Text",
