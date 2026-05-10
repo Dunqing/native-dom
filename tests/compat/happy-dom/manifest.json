@@ -68,6 +68,8 @@
         "hasAttribute",
         "hidden",
         "style",
+        "default display",
+        "inherited visibility",
         "value",
         "type",
         "name",

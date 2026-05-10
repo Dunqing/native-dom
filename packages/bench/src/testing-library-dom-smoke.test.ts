@@ -26,11 +26,13 @@ describe("Testing Library DOM smoke", () => {
       <button>Save</button>
       <button hidden>Hidden</button>
       <div role="button" style="display: none;">Invisible</div>
+      <section style="visibility: hidden;"><button>Covered</button></section>
     `;
 
     expect(getByRole(document.body, "button", { name: "Save" }).textContent).toBe("Save");
     expect(queryByRole(document.body, "button", { name: "Hidden" })).toBeNull();
     expect(queryByRole(document.body, "button", { name: "Invisible" })).toBeNull();
+    expect(queryByRole(document.body, "button", { name: "Covered" })).toBeNull();
   });
 
   it("finds form controls by associated label text", () => {

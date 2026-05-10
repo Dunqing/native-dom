@@ -302,13 +302,59 @@ export class Window extends EventTarget {
     this.document = new Document(this, html);
   }
 
-  getComputedStyle(element: Element): CSSStyleDeclaration {
+  getComputedStyle(element: Element, _pseudoElement?: string): CSSStyleDeclaration {
+    const style = new CSSStyleDeclaration(element.getAttribute("style") ?? "");
     if (element.hasAttribute("hidden")) {
-      const style = new CSSStyleDeclaration();
       style.display = "none";
-      return style;
     }
-    return new CSSStyleDeclaration(element.getAttribute("style") ?? "");
+    if (!style.display) {
+      style.display = defaultDisplayFor(element.localName);
+    }
+    if (!style.visibility) {
+      style.visibility = inheritedVisibility(element);
+    }
+    return style;
+  }
+}
+
+function inheritedVisibility(element: Element): string {
+  let current: Element | null = element;
+  while (current) {
+    const visibility = new CSSStyleDeclaration(current.getAttribute("style") ?? "").visibility;
+    if (visibility) {
+      return visibility;
+    }
+    current = current.parentElement;
+  }
+  return "";
+}
+
+function defaultDisplayFor(localName: string): string {
+  switch (localName) {
+    case "body":
+    case "div":
+    case "form":
+    case "main":
+    case "option":
+    case "p":
+    case "section":
+      return "block";
+    case "button":
+    case "input":
+    case "select":
+    case "textarea":
+      return "inline-block";
+    case "table":
+      return "table";
+    case "tbody":
+      return "table-row-group";
+    case "tr":
+      return "table-row";
+    case "th":
+    case "td":
+      return "table-cell";
+    default:
+      return "";
   }
 }
 
@@ -967,6 +1013,22 @@ export class CSSStyleDeclaration {
 
   set pointerEvents(value: string) {
     this.setProperty("pointer-events", value);
+  }
+
+  get opacity(): string {
+    return this.getPropertyValue("opacity");
+  }
+
+  set opacity(value: string) {
+    this.setProperty("opacity", value);
+  }
+
+  get content(): string {
+    return this.getPropertyValue("content");
+  }
+
+  set content(value: string) {
+    this.setProperty("content", value);
   }
 
   item(index: number): string {

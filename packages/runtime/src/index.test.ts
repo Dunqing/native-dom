@@ -191,6 +191,7 @@ describe("runtime wrappers", () => {
   it("supports inline style and getComputedStyle basics", () => {
     const window = new Window();
     const element = window.document.createElement("button");
+    const child = window.document.createElement("span");
 
     expect(window.Node.ELEMENT_NODE).toBe(1);
     expect(element.ELEMENT_NODE).toBe(1);
@@ -206,9 +207,20 @@ describe("runtime wrappers", () => {
       value: "display: none; background-color: red;"
     });
     expect(window.getComputedStyle(element).display).toBe("none");
+    expect(window.getComputedStyle(window.document.createElement("div")).display).toBe("block");
+    expect(window.getComputedStyle(window.document.createElement("input")).display).toBe(
+      "inline-block"
+    );
 
     element.style.removeProperty("display");
     expect(element.style.display).toBe("");
+    element.style.visibility = "hidden";
+    element.style.opacity = "0";
+    element.style.content = '"*"';
+    element.appendChild(child);
+    expect(window.getComputedStyle(child).visibility).toBe("hidden");
+    expect(window.getComputedStyle(element).opacity).toBe("0");
+    expect(window.getComputedStyle(element, "::before").content).toBe('"*"');
 
     element.hidden = true;
     expect(element.hasAttribute("hidden")).toBe(true);

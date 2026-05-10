@@ -9,6 +9,7 @@ import { Window as NativeWindow } from "@native-dom/runtime";
 type WindowLike = {
   CustomEvent: any;
   document: any;
+  getComputedStyle: any;
   MouseEvent: any;
   MutationObserver: any;
 };
@@ -301,11 +302,20 @@ describe("happy-dom selected compatibility subset", () => {
       const element = window.document.createElement("button");
       const text = window.document.createTextNode("Save");
       const comment = window.document.createComment("marker");
+      const parent = window.document.createElement("section");
+      const child = window.document.createElement("span");
+      const div = window.document.createElement("div");
+      const input = window.document.createElement("input");
 
       element.hidden = true;
       element.style.display = "none";
       element.style.setProperty("background-color", "red");
       element.appendChild(text);
+      parent.style.visibility = "hidden";
+      parent.appendChild(child);
+      window.document.body.appendChild(parent);
+      window.document.body.appendChild(div);
+      window.document.body.appendChild(input);
 
       return {
         hidden: element.hidden,
@@ -323,6 +333,9 @@ describe("happy-dom selected compatibility subset", () => {
           element.childNodes.forEach((node: any) => values.push(node.data));
           return values;
         })(),
+        defaultDisplay: window.getComputedStyle(div).display,
+        inputDisplay: window.getComputedStyle(input).display,
+        inheritedVisibility: window.getComputedStyle(child).visibility,
         textData: text.data,
         commentData: comment.data
       };
