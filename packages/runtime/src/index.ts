@@ -1240,8 +1240,8 @@ export class Window extends EventTarget {
   readonly self = this;
   readonly top = this;
   readonly parent = this;
-  readonly location = new Location();
-  readonly history = new History(this.location, this);
+  readonly location: Location;
+  readonly history: History;
   readonly navigator = new Navigator();
   readonly screen = new Screen();
   readonly innerWidth = 1024;
@@ -1307,8 +1307,10 @@ export class Window extends EventTarget {
   readonly XMLSerializer = XMLSerializer;
   readonly CSSStyleDeclaration = CSSStyleDeclaration;
 
-  constructor(html = "") {
+  constructor(html = "", url = "about:blank") {
     super();
+    this.location = new Location(url);
+    this.history = new History(this.location, this);
     this.document = new Document(this, html);
   }
 

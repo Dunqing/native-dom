@@ -59,7 +59,7 @@ import {
 const installedGlobals = new Map<string, { exists: boolean; value: unknown }>();
 
 export function register(): Window {
-  const window = new Window();
+  const window = new Window("", "http://localhost:3000");
   installGlobal("window", window);
   installGlobal("document", window.document);
   installGlobal("Node", Node);
