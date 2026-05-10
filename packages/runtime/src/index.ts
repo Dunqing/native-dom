@@ -165,6 +165,21 @@ export class Navigator {
     "Mozilla/5.0 (X11; Darwin arm64) AppleWebKit/537.36 (KHTML, like Gecko) NativeDOM/0.0.0";
 }
 
+export class ScreenOrientation {
+  readonly angle = 0;
+  readonly type = "landscape-primary";
+}
+
+export class Screen {
+  readonly width = 1024;
+  readonly height = 768;
+  readonly availWidth = 1024;
+  readonly availHeight = 768;
+  readonly colorDepth = 24;
+  readonly pixelDepth = 24;
+  readonly orientation = new ScreenOrientation();
+}
+
 export type FormDataEntryValue = string;
 
 export class FormData {
@@ -963,6 +978,11 @@ export class Window extends EventTarget {
   readonly location = new Location();
   readonly history = new History(this.location, this);
   readonly navigator = new Navigator();
+  readonly screen = new Screen();
+  readonly innerWidth = 1024;
+  readonly innerHeight = 768;
+  readonly outerWidth = 1024;
+  readonly outerHeight = 768;
   readonly devicePixelRatio = 1;
   readonly FormData = FormData;
   readonly Node = Node;
@@ -1002,6 +1022,8 @@ export class Window extends EventTarget {
   readonly Location = Location;
   readonly History = History;
   readonly Navigator = Navigator;
+  readonly Screen = Screen;
+  readonly ScreenOrientation = ScreenOrientation;
   readonly NamedNodeMap = NamedNodeMap;
   readonly XMLSerializer = XMLSerializer;
   readonly CSSStyleDeclaration = CSSStyleDeclaration;
@@ -1922,6 +1944,10 @@ export class Document extends Node {
 
   get readyState(): string {
     return "interactive";
+  }
+
+  get styleSheets(): readonly unknown[] {
+    return [];
   }
 
   get title(): string {

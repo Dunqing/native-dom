@@ -26,6 +26,8 @@ import {
   Node,
   PopStateEvent,
   Range,
+  Screen,
+  ScreenOrientation,
   SubmitEvent,
   SVGElement,
   Text,
@@ -62,11 +64,14 @@ export function register(): Window {
   installGlobal("location", window.location);
   installGlobal("history", window.history);
   installGlobal("navigator", window.navigator);
+  installGlobal("screen", window.screen);
   installGlobal("devicePixelRatio", window.devicePixelRatio);
   installGlobal("FormData", FormData);
   installGlobal("Location", Location);
   installGlobal("History", History);
   installGlobal("Navigator", Navigator);
+  installGlobal("Screen", Screen);
+  installGlobal("ScreenOrientation", ScreenOrientation);
   installGlobal("NamedNodeMap", NamedNodeMap);
   installGlobal("Range", Range);
   installGlobal("ValidityState", ValidityState);
@@ -121,11 +126,14 @@ export function unregister(): void {
     "location",
     "history",
     "navigator",
+    "screen",
     "devicePixelRatio",
     "FormData",
     "Location",
     "History",
     "Navigator",
+    "Screen",
+    "ScreenOrientation",
     "NamedNodeMap",
     "Range",
     "ValidityState",
