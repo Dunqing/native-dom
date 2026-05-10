@@ -56,6 +56,94 @@ export class Navigator {
     "Mozilla/5.0 (X11; Darwin arm64) AppleWebKit/537.36 (KHTML, like Gecko) NativeDOM/0.0.0";
 }
 
+export type FormDataEntryValue = string;
+
+export class FormData {
+  readonly #entries: Array<[string, FormDataEntryValue]> = [];
+
+  constructor(form?: HTMLElement) {
+    if (!form) {
+      return;
+    }
+    if (!(form instanceof HTMLElement) || form.localName !== "form") {
+      throw new TypeError("FormData constructor argument must be a form element");
+    }
+    for (const element of form.elements ?? []) {
+      const entry = formDataEntryFor(element);
+      if (entry) {
+        this.#entries.push(entry);
+      }
+    }
+  }
+
+  append(name: string, value: FormDataEntryValue): void {
+    this.#entries.push([String(name), String(value)]);
+  }
+
+  delete(name: string): void {
+    const normalizedName = String(name);
+    for (let index = this.#entries.length - 1; index >= 0; index--) {
+      if (this.#entries[index][0] === normalizedName) {
+        this.#entries.splice(index, 1);
+      }
+    }
+  }
+
+  get(name: string): FormDataEntryValue | null {
+    return this.#entries.find(([entryName]) => entryName === String(name))?.[1] ?? null;
+  }
+
+  getAll(name: string): FormDataEntryValue[] {
+    return this.#entries
+      .filter(([entryName]) => entryName === String(name))
+      .map(([, value]) => value);
+  }
+
+  has(name: string): boolean {
+    return this.#entries.some(([entryName]) => entryName === String(name));
+  }
+
+  set(name: string, value: FormDataEntryValue): void {
+    const normalizedName = String(name);
+    const firstIndex = this.#entries.findIndex(([entryName]) => entryName === normalizedName);
+    if (firstIndex === -1) {
+      this.append(normalizedName, value);
+      return;
+    }
+    this.#entries[firstIndex] = [normalizedName, String(value)];
+    for (let index = this.#entries.length - 1; index > firstIndex; index--) {
+      if (this.#entries[index][0] === normalizedName) {
+        this.#entries.splice(index, 1);
+      }
+    }
+  }
+
+  forEach(
+    callback: (value: FormDataEntryValue, key: string, formData: FormData) => void,
+    thisArg?: unknown
+  ): void {
+    for (const [name, value] of this.#entries) {
+      callback.call(thisArg, value, name, this);
+    }
+  }
+
+  entries(): IterableIterator<[string, FormDataEntryValue]> {
+    return this.#entries[Symbol.iterator]();
+  }
+
+  keys(): IterableIterator<string> {
+    return this.#entries.map(([name]) => name)[Symbol.iterator]();
+  }
+
+  values(): IterableIterator<FormDataEntryValue> {
+    return this.#entries.map(([, value]) => value)[Symbol.iterator]();
+  }
+
+  [Symbol.iterator](): IterableIterator<[string, FormDataEntryValue]> {
+    return this.entries();
+  }
+}
+
 export class Event {
   static readonly NONE = 0;
   static readonly CAPTURING_PHASE = 1;
@@ -575,6 +663,26 @@ function nodeIndex(node: Node): number {
   return node.parentNode ? [...node.parentNode.childNodes].indexOf(node) : -1;
 }
 
+export class ValidityState {
+  readonly badInput = false;
+  readonly patternMismatch = false;
+  readonly rangeOverflow = false;
+  readonly rangeUnderflow = false;
+  readonly stepMismatch = false;
+  readonly tooLong = false;
+  readonly tooShort = false;
+  readonly typeMismatch = false;
+  readonly customError: boolean;
+  readonly valueMissing: boolean;
+  readonly valid: boolean;
+
+  constructor(init: { customError?: boolean; valueMissing?: boolean } = {}) {
+    this.customError = init.customError ?? false;
+    this.valueMissing = init.valueMissing ?? false;
+    this.valid = !this.customError && !this.valueMissing;
+  }
+}
+
 export class Window extends EventTarget {
   readonly document: Document;
   readonly window = this;
@@ -583,6 +691,7 @@ export class Window extends EventTarget {
   readonly parent = this;
   readonly location = new Location();
   readonly navigator = new Navigator();
+  readonly FormData = FormData;
   readonly Node = Node;
   readonly Element = Element;
   readonly HTMLElement = HTMLElement;
@@ -606,6 +715,7 @@ export class Window extends EventTarget {
   readonly MutationObserver = MutationObserver;
   readonly DOMException = DOMException;
   readonly Range = Range;
+  readonly ValidityState = ValidityState;
   readonly Location = Location;
   readonly Navigator = Navigator;
   readonly CSSStyleDeclaration = CSSStyleDeclaration;
@@ -2152,6 +2262,7 @@ function elementsByClassName(root: Document | Element, classNames: string): Nati
 
 export class HTMLElement extends Element {
   #checked: boolean | null = null;
+  #customValidityMessage = "";
   #selected: boolean | null = null;
   #value: string | null = null;
 
@@ -2361,9 +2472,14 @@ export class HTMLElement extends Element {
     }
     return new NativeNodeList(
       this._document,
-      [...this.querySelectorAll("button, fieldset, input, object, output, select, textarea")].map(
-        (element) => element._nativeId
-      )
+      [
+        ...this._document.querySelectorAll(
+          "button, fieldset, input, object, output, select, textarea"
+        )
+      ]
+        .filter((element): element is HTMLElement => element instanceof HTMLElement)
+        .filter((element) => element.form === this)
+        .map((element) => element._nativeId)
     );
   }
 
@@ -2392,6 +2508,55 @@ export class HTMLElement extends Element {
     );
   }
 
+  get validity(): ValidityState | undefined {
+    if (!hasValidityState(this)) {
+      return undefined;
+    }
+    return new ValidityState({
+      customError: this.#customValidityMessage !== "",
+      valueMissing: this.#isValueMissing()
+    });
+  }
+
+  get validationMessage(): string {
+    return this.#customValidityMessage;
+  }
+
+  get willValidate(): boolean | undefined {
+    if (this.localName !== "input" && this.localName !== "select") {
+      return undefined;
+    }
+    if (this.disabled || this.readOnly) {
+      return false;
+    }
+    return !(this.localName === "input" && this.type.toLowerCase() === "hidden");
+  }
+
+  setCustomValidity(message: string): void {
+    this.#customValidityMessage = String(message);
+  }
+
+  checkValidity(): boolean {
+    if (this.localName === "form") {
+      return [...(this.elements ?? [])].every((element) => element.checkValidity());
+    }
+    if (!hasValidityState(this)) {
+      return true;
+    }
+    if (
+      this.disabled ||
+      this.readOnly ||
+      (this.localName === "input" && this.type.toLowerCase() === "hidden")
+    ) {
+      return true;
+    }
+    return this.validity?.valid ?? true;
+  }
+
+  reportValidity(): boolean {
+    return this.checkValidity();
+  }
+
   click(): void {
     this.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
   }
@@ -2402,6 +2567,9 @@ export class HTMLElement extends Element {
 
   requestSubmit(): void {
     if (this.localName !== "form") {
+      return;
+    }
+    if (!this.checkValidity()) {
       return;
     }
     this.dispatchEvent(new SubmitEvent("submit", { bubbles: true, cancelable: true }));
@@ -2473,6 +2641,19 @@ export class HTMLElement extends Element {
       this.selectedIndex = selectedIndex === -1 && options.length > 0 ? 0 : selectedIndex;
     }
   }
+
+  #isValueMissing(): boolean {
+    if (!this.required) {
+      return false;
+    }
+    if (this.localName === "input") {
+      const type = this.type.toLowerCase();
+      if (type === "checkbox" || type === "radio") {
+        return !this.checked;
+      }
+    }
+    return this.value === "";
+  }
 }
 
 function isLabelableElement(element: Element): element is HTMLElement {
@@ -2487,6 +2668,13 @@ function isLabelableElement(element: Element): element is HTMLElement {
   );
 }
 
+function hasValidityState(element: Element): element is HTMLElement {
+  return (
+    element instanceof HTMLElement &&
+    ["button", "input", "select", "textarea"].includes(element.localName)
+  );
+}
+
 function isFormAssociatedElement(element: Element): element is HTMLElement {
   return (
     element instanceof HTMLElement &&
@@ -2494,6 +2682,30 @@ function isFormAssociatedElement(element: Element): element is HTMLElement {
       element.localName
     )
   );
+}
+
+function formDataEntryFor(element: HTMLElement): [string, string] | null {
+  if (!["input", "select", "textarea"].includes(element.localName)) {
+    return null;
+  }
+  if (element.disabled || !element.name) {
+    return null;
+  }
+
+  if (element.localName === "input") {
+    const type = element.type.toLowerCase();
+    if (["button", "file", "image", "reset", "submit"].includes(type)) {
+      return null;
+    }
+    if ((type === "checkbox" || type === "radio") && !element.checked) {
+      return null;
+    }
+    if ((type === "checkbox" || type === "radio") && !element.hasAttribute("value")) {
+      return [element.name, "on"];
+    }
+  }
+
+  return [element.name, element.value];
 }
 
 export interface EventInit {

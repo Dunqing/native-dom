@@ -9,6 +9,7 @@ import {
   Event,
   EventTarget,
   FocusEvent,
+  FormData,
   HTMLElement,
   InputEvent,
   KeyboardEvent,
@@ -21,6 +22,7 @@ import {
   SubmitEvent,
   Text,
   UIEvent,
+  ValidityState,
   Window
 } from "@native-dom/runtime";
 
@@ -45,9 +47,11 @@ export function register(): Window {
   installGlobal("self", window.self);
   installGlobal("location", window.location);
   installGlobal("navigator", window.navigator);
+  installGlobal("FormData", FormData);
   installGlobal("Location", Location);
   installGlobal("Navigator", Navigator);
   installGlobal("Range", Range);
+  installGlobal("ValidityState", ValidityState);
   installGlobal("HTMLElement", HTMLElement);
   installGlobal("DocumentFragment", DocumentFragment);
   installGlobal("HTMLButtonElement", HTMLElement);
@@ -85,9 +89,11 @@ export function unregister(): void {
     "self",
     "location",
     "navigator",
+    "FormData",
     "Location",
     "Navigator",
     "Range",
+    "ValidityState",
     "HTMLElement",
     "DocumentFragment",
     "HTMLButtonElement",

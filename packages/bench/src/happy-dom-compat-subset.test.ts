@@ -10,6 +10,7 @@ type WindowLike = {
   CustomEvent: any;
   document: any;
   FocusEvent: any;
+  FormData: any;
   getComputedStyle: any;
   InputEvent: any;
   KeyboardEvent: any;
@@ -423,6 +424,58 @@ describe("happy-dom selected compatibility subset", () => {
           option.text,
           option.selected
         ]),
+        calls
+      };
+    });
+  });
+
+  it("matches FormData and basic constraint validation", () => {
+    compareWithHappyDom((window) => {
+      window.document.body.innerHTML =
+        '<form id="profile"><input id="name" name="name" value="Ada" required><input name="skip" value="x" disabled><input name="agree" type="checkbox" checked><input name="off" type="checkbox"><textarea name="bio">Hello</textarea><select name="role"><option value="dev">Developer</option><option selected>Manager</option></select><button type="submit" name="button" value="save">Save</button></form><input id="external" form="profile" name="external" value="42">';
+      const form = window.document.getElementById("profile");
+      const name = window.document.getElementById("name");
+      const calls: string[] = [];
+      const formData = new window.FormData(form);
+
+      form.addEventListener("submit", (event: any) => {
+        calls.push(`${event.type}:${event instanceof window.SubmitEvent}:${event.defaultPrevented}`);
+      });
+
+      formData.append("name", "Grace");
+      formData.set("bio", "Updated");
+      formData.delete("role");
+
+      name.value = "";
+      const invalid = {
+        willValidate: name.willValidate,
+        valid: name.validity.valid,
+        valueMissing: name.validity.valueMissing,
+        message: name.validationMessage,
+        controlCheck: name.checkValidity(),
+        formCheck: form.checkValidity(),
+        report: form.reportValidity()
+      };
+      form.requestSubmit();
+      name.value = "Ada";
+      name.setCustomValidity("bad");
+      const custom = {
+        customError: name.validity.customError,
+        valid: name.validity.valid,
+        message: name.validationMessage,
+        formCheck: form.checkValidity()
+      };
+      name.setCustomValidity("");
+      form.requestSubmit();
+
+      return {
+        elements: [...form.elements].map((element: any) => element.id || element.name),
+        entries: [...formData.entries()],
+        getName: formData.get("name"),
+        getAllName: formData.getAll("name"),
+        hasRole: formData.has("role"),
+        invalid,
+        custom,
         calls
       };
     });

@@ -356,6 +356,67 @@ describe("runtime wrappers", () => {
     expect(role.value).toBe("Manager");
   });
 
+  it("supports FormData and basic constraint validation", () => {
+    const window = new Window(
+      '<form id="profile"><input id="name" name="name" value="Ada" required><input name="skip" value="x" disabled><input name="agree" type="checkbox" checked><input name="off" type="checkbox"><textarea name="bio">Hello</textarea><select name="role"><option value="dev">Developer</option><option selected>Manager</option></select><button type="submit" name="button" value="save">Save</button></form><input id="external" form="profile" name="external" value="42">'
+    );
+    const form = window.document.getElementById("profile") as HTMLElement;
+    const name = window.document.getElementById("name") as HTMLElement;
+    const calls: string[] = [];
+
+    form.addEventListener("submit", (event) => {
+      calls.push(`${event.type}:${event instanceof window.SubmitEvent}:${event.defaultPrevented}`);
+    });
+
+    expect([...(form.elements ?? [])].map((element) => element.id || element.name)).toEqual([
+      "name",
+      "skip",
+      "agree",
+      "off",
+      "bio",
+      "role",
+      "button",
+      "external"
+    ]);
+
+    const formData = new window.FormData(form);
+    expect([...formData.entries()]).toEqual([
+      ["name", "Ada"],
+      ["agree", "on"],
+      ["bio", "Hello"],
+      ["role", "Manager"],
+      ["external", "42"]
+    ]);
+    formData.append("name", "Grace");
+    formData.set("bio", "Updated");
+    formData.delete("role");
+    expect(formData.get("name")).toBe("Ada");
+    expect(formData.getAll("name")).toEqual(["Ada", "Grace"]);
+    expect(formData.get("bio")).toBe("Updated");
+    expect(formData.has("role")).toBe(false);
+
+    name.value = "";
+    expect(name.willValidate).toBe(true);
+    expect(name.validity?.valid).toBe(false);
+    expect(name.validity?.valueMissing).toBe(true);
+    expect(name.validationMessage).toBe("");
+    expect(name.checkValidity()).toBe(false);
+    expect(form.checkValidity()).toBe(false);
+    expect(form.reportValidity()).toBe(false);
+    form.requestSubmit();
+    expect(calls).toEqual([]);
+
+    name.value = "Ada";
+    name.setCustomValidity("bad");
+    expect(name.validity?.customError).toBe(true);
+    expect(name.validationMessage).toBe("bad");
+    expect(form.checkValidity()).toBe(false);
+    name.setCustomValidity("");
+    expect(form.checkValidity()).toBe(true);
+    form.requestSubmit();
+    expect(calls).toEqual(["submit:true:false"]);
+  });
+
   it("supports structural child and sibling APIs", () => {
     const window = new Window();
     const list = window.document.createElement("ul");
