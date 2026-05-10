@@ -842,6 +842,11 @@ export class Node extends EventTarget {
   }
 
   set nodeValue(value: string | null) {
+    if (!hasMutationObservers()) {
+      this._document._native.setNodeValue(this._id, value ?? "");
+      return;
+    }
+
     const oldValue = this.nodeValue;
     this._document._native.setNodeValue(this._id, value ?? "");
     if (this.nodeType === 3 || this.nodeType === 8) {
@@ -865,6 +870,11 @@ export class Node extends EventTarget {
 
   set textContent(value: string) {
     if (this.nodeType === 3 || this.nodeType === 8) {
+      if (!hasMutationObservers()) {
+        this._document._native.setNodeValue(this._id, value);
+        return;
+      }
+
       const oldValue = this.nodeValue;
       this._document._native.setNodeValue(this._id, value);
       notifyMutation({
@@ -888,16 +898,7 @@ export class Node extends EventTarget {
       return;
     }
 
-    const removedNodes = [...this.childNodes];
     this._document._native.setTextContent(this._id, value);
-    notifyMutation({
-      type: "childList",
-      target: this,
-      addedNodes: [...this.childNodes],
-      removedNodes,
-      attributeName: null,
-      oldValue: null
-    });
   }
 
   get ownerDocument(): Document | null {
@@ -2051,6 +2052,11 @@ export class Element extends Node {
   }
 
   set innerHTML(html: string) {
+    if (!hasMutationObservers()) {
+      this._document._native.setInnerHtml(this._id, html);
+      return;
+    }
+
     const removedNodes = [...this.childNodes];
     this._document._native.setInnerHtml(this._id, html);
     notifyMutation({
@@ -2109,6 +2115,11 @@ export class Element extends Node {
   }
 
   setAttribute(name: string, value: string): void {
+    if (!hasMutationObservers()) {
+      this._document._native.setAttribute(this._id, name, String(value));
+      return;
+    }
+
     const oldValue = this.getAttribute(name);
     this._document._native.setAttribute(this._id, name, String(value));
     notifyMutation({
@@ -2170,6 +2181,11 @@ export class Element extends Node {
   }
 
   removeAttribute(name: string): void {
+    if (!hasMutationObservers()) {
+      this._document._native.removeAttribute(this._id, name);
+      return;
+    }
+
     const oldValue = this.getAttribute(name);
     if (oldValue === null) {
       return;
