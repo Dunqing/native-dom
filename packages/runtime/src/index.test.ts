@@ -1021,6 +1021,26 @@ describe("runtime wrappers", () => {
     expect(window.location.href).toBe("http://localhost/replaced#hash");
   });
 
+  it("provides in-memory web storage", () => {
+    const window = new Window();
+
+    expect(window.localStorage).toBeInstanceOf(window.Storage);
+    expect(window.localStorage.length).toBe(0);
+
+    window.localStorage.setItem("theme", "dark");
+    window.localStorage.setItem("count", "1");
+
+    expect(window.localStorage.getItem("theme")).toBe("dark");
+    expect(window.localStorage.key(1)).toBe("count");
+    expect(window.localStorage.length).toBe(2);
+
+    window.localStorage.removeItem("theme");
+    expect(window.localStorage.getItem("theme")).toBeNull();
+
+    window.localStorage.clear();
+    expect(window.localStorage.length).toBe(0);
+  });
+
   it("supports basic document ranges", () => {
     const window = new Window("<section><p>A</p><p>B</p></section>");
     const section = window.document.querySelector("section") as HTMLElement;

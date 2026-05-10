@@ -48,6 +48,7 @@ import {
   Screen,
   ScreenOrientation,
   Selection,
+  Storage,
   SubmitEvent,
   SVGElement,
   Text,
@@ -102,12 +103,15 @@ export function register(): Window {
   installGlobal("history", window.history);
   installGlobal("navigator", window.navigator);
   installGlobal("screen", window.screen);
+  installGlobal("localStorage", window.localStorage);
+  installGlobal("sessionStorage", window.sessionStorage);
   installGlobal("innerWidth", window.innerWidth);
   installGlobal("innerHeight", window.innerHeight);
   installGlobal("outerWidth", window.outerWidth);
   installGlobal("outerHeight", window.outerHeight);
   installGlobal("devicePixelRatio", window.devicePixelRatio);
   installGlobal("FormData", FormData);
+  installGlobal("Storage", Storage);
   installGlobal("Location", Location);
   installGlobal("History", History);
   installGlobal("Navigator", Navigator);
@@ -188,12 +192,15 @@ export function unregister(): void {
     "history",
     "navigator",
     "screen",
+    "localStorage",
+    "sessionStorage",
     "innerWidth",
     "innerHeight",
     "outerWidth",
     "outerHeight",
     "devicePixelRatio",
     "FormData",
+    "Storage",
     "Location",
     "History",
     "Navigator",

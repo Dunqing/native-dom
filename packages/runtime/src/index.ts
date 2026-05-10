@@ -214,6 +214,34 @@ export class Screen {
   readonly orientation = new ScreenOrientation();
 }
 
+export class Storage {
+  readonly #entries = new Map<string, string>();
+
+  get length(): number {
+    return this.#entries.size;
+  }
+
+  key(index: number): string | null {
+    return [...this.#entries.keys()][index] ?? null;
+  }
+
+  getItem(key: string): string | null {
+    return this.#entries.get(String(key)) ?? null;
+  }
+
+  setItem(key: string, value: string): void {
+    this.#entries.set(String(key), String(value));
+  }
+
+  removeItem(key: string): void {
+    this.#entries.delete(String(key));
+  }
+
+  clear(): void {
+    this.#entries.clear();
+  }
+}
+
 export class ResizeObserver {
   readonly #callback: ResizeObserverCallback;
 
@@ -1298,6 +1326,8 @@ export class Window extends EventTarget {
   readonly history: History;
   readonly navigator = new Navigator();
   readonly screen = new Screen();
+  readonly localStorage = new Storage();
+  readonly sessionStorage = new Storage();
   readonly innerWidth = 1024;
   readonly innerHeight = 768;
   readonly outerWidth = 1024;
@@ -1305,6 +1335,7 @@ export class Window extends EventTarget {
   readonly queueMicrotask = hostQueueMicrotask;
   readonly devicePixelRatio = 1;
   readonly FormData = FormData;
+  readonly Storage = Storage;
   readonly Node = Node;
   readonly Element = Element;
   readonly HTMLElement = HTMLElement;
