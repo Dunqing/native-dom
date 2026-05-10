@@ -5,6 +5,45 @@
     "commit": "cd6f87ff6bcf9636294272e49c8265d12d8439ec"
   },
   "statusValues": ["pass", "expected-fail", "out-of-scope", "not-yet-run"],
+  "selectedTests": [
+    {
+      "name": "mvp-runtime-subset",
+      "status": "pass",
+      "runner": "packages/bench/src/happy-dom-compat-subset.test.ts",
+      "licenseNotice": "tests/compat/happy-dom/LICENSE",
+      "sourceAreas": [
+        "packages/happy-dom/test/nodes",
+        "packages/happy-dom/test/dom",
+        "packages/happy-dom/test/html-parser",
+        "packages/happy-dom/test/html-serializer",
+        "packages/happy-dom/test/query-selector",
+        "packages/happy-dom/test/event",
+        "packages/happy-dom/test/window"
+      ],
+      "coveredApis": [
+        "document.body.innerHTML",
+        "querySelector",
+        "querySelectorAll",
+        "appendChild",
+        "insertBefore",
+        "removeChild",
+        "replaceChild",
+        "firstChild",
+        "lastChild",
+        "nextSibling",
+        "previousSibling",
+        "childNodes",
+        "children",
+        "classList",
+        "dataset",
+        "hasAttribute",
+        "value",
+        "checked",
+        "disabled",
+        "click bubbling"
+      ]
+    }
+  ],
   "areas": [
     {
       "path": "packages/happy-dom/test/nodes",
@@ -86,4 +125,3 @@
     }
   ]
 }
-
