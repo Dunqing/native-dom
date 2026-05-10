@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   Comment,
   DocumentFragment,
+  HTMLButtonElement,
   HTMLElement,
   HTMLInputElement,
   PopStateEvent,
@@ -384,7 +385,8 @@ describe("runtime wrappers", () => {
     );
     const name = window.document.getElementById("name") as HTMLInputElement;
     const agree = window.document.getElementById("agree") as HTMLInputElement;
-    const button = window.document.createElement("button");
+    const button = window.document.createElement("button") as HTMLButtonElement;
+    const span = window.document.createElement("span");
     const label = window.document.querySelector("label") as HTMLElement;
 
     expect(name.type).toBe("text");
@@ -412,6 +414,8 @@ describe("runtime wrappers", () => {
     expect(button).toBeInstanceOf(window.HTMLButtonElement);
     expect("required" in name).toBe(true);
     expect("required" in button).toBe(false);
+    expect("disabled" in button).toBe(true);
+    expect("disabled" in span).toBe(false);
     expect(Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")?.set).toBeTypeOf(
       "function"
     );

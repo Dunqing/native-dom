@@ -3909,18 +3909,6 @@ export class HTMLElement extends Element {
     this.#toggleBooleanAttribute("checked", value);
   }
 
-  get disabled(): boolean {
-    return this.hasAttribute("disabled");
-  }
-
-  set disabled(value: boolean) {
-    if (value) {
-      this.setAttribute("disabled", "");
-    } else {
-      this.removeAttribute("disabled");
-    }
-  }
-
   get readOnly(): boolean {
     return this.hasAttribute("readonly");
   }
@@ -4052,7 +4040,7 @@ export class HTMLElement extends Element {
     if (this.localName !== "input" && this.localName !== "select") {
       return undefined;
     }
-    if (this.disabled || this.readOnly) {
+    if (isDisabledFormElement(this) || this.readOnly) {
       return false;
     }
     return !(this.localName === "input" && this.type.toLowerCase() === "hidden");
@@ -4070,7 +4058,7 @@ export class HTMLElement extends Element {
       return true;
     }
     if (
-      this.disabled ||
+      isDisabledFormElement(this) ||
       this.readOnly ||
       (this.localName === "input" && this.type.toLowerCase() === "hidden")
     ) {
@@ -4185,7 +4173,15 @@ export class HTMLElement extends Element {
   }
 }
 
-export class HTMLButtonElement extends HTMLElement {}
+export class HTMLButtonElement extends HTMLElement {
+  get disabled(): boolean {
+    return this.hasAttribute("disabled");
+  }
+
+  set disabled(value: boolean) {
+    toggleBooleanAttribute(this, "disabled", value);
+  }
+}
 
 export class HTMLFormElement extends HTMLElement {}
 
@@ -4222,6 +4218,14 @@ export class HTMLInputElement extends HTMLElement {
     super.checked = value;
   }
 
+  get disabled(): boolean {
+    return this.hasAttribute("disabled");
+  }
+
+  set disabled(value: boolean) {
+    toggleBooleanAttribute(this, "disabled", value);
+  }
+
   get multiple(): boolean {
     return super.multiple;
   }
@@ -4239,7 +4243,15 @@ export class HTMLInputElement extends HTMLElement {
   }
 }
 
-export class HTMLOptionElement extends HTMLElement {}
+export class HTMLOptionElement extends HTMLElement {
+  get disabled(): boolean {
+    return this.hasAttribute("disabled");
+  }
+
+  set disabled(value: boolean) {
+    toggleBooleanAttribute(this, "disabled", value);
+  }
+}
 
 export class HTMLSelectElement extends HTMLElement {
   get value(): string {
@@ -4248,6 +4260,14 @@ export class HTMLSelectElement extends HTMLElement {
 
   set value(value: string) {
     super.value = value;
+  }
+
+  get disabled(): boolean {
+    return this.hasAttribute("disabled");
+  }
+
+  set disabled(value: boolean) {
+    toggleBooleanAttribute(this, "disabled", value);
   }
 
   get required(): boolean {
@@ -4260,6 +4280,14 @@ export class HTMLSelectElement extends HTMLElement {
 }
 
 export class HTMLTextAreaElement extends HTMLElement {
+  get disabled(): boolean {
+    return this.hasAttribute("disabled");
+  }
+
+  set disabled(value: boolean) {
+    toggleBooleanAttribute(this, "disabled", value);
+  }
+
   get required(): boolean {
     return this.hasAttribute("required");
   }
@@ -4289,6 +4317,10 @@ function isLabelableElement(element: Element): element is HTMLElement {
   );
 }
 
+function isDisabledFormElement(element: HTMLElement): boolean {
+  return element.hasAttribute("disabled");
+}
+
 function hasValidityState(element: Element): element is HTMLElement {
   return (
     element instanceof HTMLElement &&
@@ -4309,7 +4341,7 @@ function formDataEntryFor(element: HTMLElement): [string, string] | null {
   if (!["input", "select", "textarea"].includes(element.localName)) {
     return null;
   }
-  if (element.disabled || !element.name) {
+  if (isDisabledFormElement(element) || !element.name) {
     return null;
   }
 
