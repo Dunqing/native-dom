@@ -1239,18 +1239,18 @@ export class Window extends EventTarget {
   readonly Node = Node;
   readonly Element = Element;
   readonly HTMLElement = HTMLElement;
-  readonly HTMLHtmlElement = HTMLElement;
-  readonly HTMLBodyElement = HTMLElement;
+  readonly HTMLHtmlElement = HTMLHtmlElement;
+  readonly HTMLBodyElement = HTMLBodyElement;
   readonly SVGElement = SVGElement;
   readonly MathMLElement = MathMLElement;
   readonly DocumentFragment = DocumentFragment;
-  readonly HTMLButtonElement = HTMLElement;
-  readonly HTMLFormElement = HTMLElement;
+  readonly HTMLButtonElement = HTMLButtonElement;
+  readonly HTMLFormElement = HTMLFormElement;
   readonly HTMLIFrameElement = HTMLElement;
-  readonly HTMLInputElement = HTMLElement;
-  readonly HTMLOptionElement = HTMLElement;
-  readonly HTMLSelectElement = HTMLElement;
-  readonly HTMLTextAreaElement = HTMLElement;
+  readonly HTMLInputElement = HTMLInputElement;
+  readonly HTMLOptionElement = HTMLOptionElement;
+  readonly HTMLSelectElement = HTMLSelectElement;
+  readonly HTMLTextAreaElement = HTMLTextAreaElement;
   readonly HTMLCollection = NativeNodeList;
   readonly NodeList = NativeNodeList;
   readonly Document = Document;
@@ -2464,7 +2464,7 @@ export class Document extends Node {
               ? new SVGElement(this, id, nodeName)
               : this.#namespaces.get(id) === MATHML_NAMESPACE
                 ? new MathMLElement(this, id, nodeName)
-                : new HTMLElement(this, id, nodeName);
+                : createHTMLElementWrapper(this, id, nodeName);
     this.#wrappers.set(id, wrapper);
     return wrapper;
   }
@@ -2507,6 +2507,33 @@ function importNodeIntoDocument(document: Document, node: Node, deep: boolean): 
 function appendImportedChildren(document: Document, clone: Node, source: Node): void {
   for (const child of source.childNodes) {
     clone.appendChild(importNodeIntoDocument(document, child, true));
+  }
+}
+
+function createHTMLElementWrapper(
+  document: Document,
+  id: NodeId,
+  nodeName: string
+): HTMLElement {
+  switch (nodeName.toLowerCase()) {
+    case "button":
+      return new HTMLButtonElement(document, id, nodeName);
+    case "form":
+      return new HTMLFormElement(document, id, nodeName);
+    case "html":
+      return new HTMLHtmlElement(document, id, nodeName);
+    case "body":
+      return new HTMLBodyElement(document, id, nodeName);
+    case "input":
+      return new HTMLInputElement(document, id, nodeName);
+    case "option":
+      return new HTMLOptionElement(document, id, nodeName);
+    case "select":
+      return new HTMLSelectElement(document, id, nodeName);
+    case "textarea":
+      return new HTMLTextAreaElement(document, id, nodeName);
+    default:
+      return new HTMLElement(document, id, nodeName);
   }
 }
 
@@ -3836,14 +3863,6 @@ export class HTMLElement extends Element {
     }
   }
 
-  get required(): boolean {
-    return this.hasAttribute("required");
-  }
-
-  set required(value: boolean) {
-    this.#toggleBooleanAttribute("required", value);
-  }
-
   get readOnly(): boolean {
     return this.hasAttribute("readonly");
   }
@@ -4092,7 +4111,10 @@ export class HTMLElement extends Element {
   }
 
   #isValueMissing(): boolean {
-    if (!this.required) {
+    if (!["input", "select", "textarea"].includes(this.localName)) {
+      return false;
+    }
+    if (!this.hasAttribute("required")) {
       return false;
     }
     if (this.localName === "input") {
@@ -4102,6 +4124,54 @@ export class HTMLElement extends Element {
       }
     }
     return this.value === "";
+  }
+}
+
+export class HTMLButtonElement extends HTMLElement {}
+
+export class HTMLFormElement extends HTMLElement {}
+
+export class HTMLHtmlElement extends HTMLElement {}
+
+export class HTMLBodyElement extends HTMLElement {}
+
+export class HTMLInputElement extends HTMLElement {
+  get required(): boolean {
+    return this.hasAttribute("required");
+  }
+
+  set required(value: boolean) {
+    toggleBooleanAttribute(this, "required", value);
+  }
+}
+
+export class HTMLOptionElement extends HTMLElement {}
+
+export class HTMLSelectElement extends HTMLElement {
+  get required(): boolean {
+    return this.hasAttribute("required");
+  }
+
+  set required(value: boolean) {
+    toggleBooleanAttribute(this, "required", value);
+  }
+}
+
+export class HTMLTextAreaElement extends HTMLElement {
+  get required(): boolean {
+    return this.hasAttribute("required");
+  }
+
+  set required(value: boolean) {
+    toggleBooleanAttribute(this, "required", value);
+  }
+}
+
+function toggleBooleanAttribute(element: Element, name: string, value: boolean): void {
+  if (value) {
+    element.setAttribute(name, "");
+  } else {
+    element.removeAttribute(name);
   }
 }
 

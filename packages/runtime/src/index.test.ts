@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { Comment, DocumentFragment, HTMLElement, PopStateEvent, Text, Window } from "./index.js";
+import {
+  Comment,
+  DocumentFragment,
+  HTMLElement,
+  HTMLInputElement,
+  PopStateEvent,
+  Text,
+  Window
+} from "./index.js";
 
 describe("runtime wrappers", () => {
   it("wraps parsed body content from the native core", () => {
@@ -338,7 +346,7 @@ describe("runtime wrappers", () => {
   it("identifies wrappers as DOM host objects", () => {
     const window = new Window();
 
-    expect(Object.prototype.toString.call(window.document.body)).toBe("[object HTMLElement]");
+    expect(Object.prototype.toString.call(window.document.body)).toBe("[object HTMLBodyElement]");
     expect(Object.prototype.toString.call(window.document)).toBe("[object Document]");
     expect(Object.prototype.toString.call(window)).toBe("[object Window]");
   });
@@ -359,8 +367,8 @@ describe("runtime wrappers", () => {
     const window = new Window(
       "<label for='name'>Name</label><input id='name' value='Ada'><input id='agree' checked>"
     );
-    const name = window.document.getElementById("name") as HTMLElement;
-    const agree = window.document.getElementById("agree") as HTMLElement;
+    const name = window.document.getElementById("name") as HTMLInputElement;
+    const agree = window.document.getElementById("agree") as HTMLInputElement;
     const button = window.document.createElement("button");
     const label = window.document.querySelector("label") as HTMLElement;
 
@@ -383,6 +391,10 @@ describe("runtime wrappers", () => {
     expect(label.control).toBe(name);
     expect([...(name.labels ?? [])]).toEqual([label]);
     expect(window.document.getElementsByTagName("input").length).toBe(2);
+    expect(name).toBeInstanceOf(window.HTMLInputElement);
+    expect(button).toBeInstanceOf(window.HTMLButtonElement);
+    expect("required" in name).toBe(true);
+    expect("required" in button).toBe(false);
 
     expect(agree.checked).toBe(true);
     agree.checked = false;

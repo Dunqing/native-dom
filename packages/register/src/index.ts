@@ -15,7 +15,15 @@ import {
   EventTarget,
   FocusEvent,
   FormData,
+  HTMLBodyElement,
+  HTMLButtonElement,
+  HTMLFormElement,
   HTMLElement,
+  HTMLHtmlElement,
+  HTMLInputElement,
+  HTMLOptionElement,
+  HTMLSelectElement,
+  HTMLTextAreaElement,
   History,
   InputEvent,
   IntersectionObserver,
@@ -109,20 +117,20 @@ export function register(): Window {
   installGlobal("TreeWalker", TreeWalker);
   installGlobal("ValidityState", ValidityState);
   installGlobal("HTMLElement", HTMLElement);
-  installGlobal("HTMLHtmlElement", HTMLElement);
-  installGlobal("HTMLBodyElement", HTMLElement);
+  installGlobal("HTMLHtmlElement", HTMLHtmlElement);
+  installGlobal("HTMLBodyElement", HTMLBodyElement);
   installGlobal("SVGElement", SVGElement);
   installGlobal("MathMLElement", MathMLElement);
   installGlobal("HTMLCollection", window.HTMLCollection);
   installGlobal("NodeList", window.NodeList);
   installGlobal("DocumentFragment", DocumentFragment);
-  installGlobal("HTMLButtonElement", HTMLElement);
-  installGlobal("HTMLFormElement", HTMLElement);
+  installGlobal("HTMLButtonElement", HTMLButtonElement);
+  installGlobal("HTMLFormElement", HTMLFormElement);
   installGlobal("HTMLIFrameElement", HTMLElement);
-  installGlobal("HTMLInputElement", HTMLElement);
-  installGlobal("HTMLOptionElement", HTMLElement);
-  installGlobal("HTMLSelectElement", HTMLElement);
-  installGlobal("HTMLTextAreaElement", HTMLElement);
+  installGlobal("HTMLInputElement", HTMLInputElement);
+  installGlobal("HTMLOptionElement", HTMLOptionElement);
+  installGlobal("HTMLSelectElement", HTMLSelectElement);
+  installGlobal("HTMLTextAreaElement", HTMLTextAreaElement);
   installGlobal("MouseEvent", MouseEvent);
   installGlobal("Document", Document);
   installGlobal("DOMParser", DOMParser);
