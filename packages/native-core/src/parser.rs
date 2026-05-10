@@ -79,15 +79,12 @@ fn append_rc_node(
         }
         RcNodeData::Comment { contents } => store.create_comment(contents.to_string()),
         RcNodeData::Element { name, attrs, .. } => {
-            let element = store.create_element(name.local.to_string());
-            for attr in attrs.borrow().iter() {
-                store.set_attribute(
-                    element,
-                    attr.name.local.to_string(),
-                    attr.value.to_string(),
-                )?;
-            }
-            element
+            let attrs = attrs
+                .borrow()
+                .iter()
+                .map(|attr| (attr.name.local.to_string(), attr.value.to_string()))
+                .collect::<Vec<_>>();
+            store.create_element_with_attributes(name.local.to_string(), attrs)
         }
     };
 

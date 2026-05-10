@@ -130,6 +130,28 @@ impl DocumentStore {
         id
     }
 
+    pub(crate) fn create_element_with_attributes<I, K, V>(
+        &mut self,
+        local_name: impl Into<String>,
+        attributes: I,
+    ) -> NodeId
+    where
+        I: IntoIterator<Item = (K, V)>,
+        K: Into<String>,
+        V: Into<String>,
+    {
+        let mut element = ElementData::new(local_name);
+        for (name, value) in attributes {
+            element
+                .attributes
+                .insert(name.into().to_ascii_lowercase(), value.into());
+        }
+
+        let id = self.insert_node(NodeKind::Element(element));
+        self.index_node(id);
+        id
+    }
+
     pub fn create_text(&mut self, value: impl Into<String>) -> NodeId {
         self.insert_node(NodeKind::Text(value.into()))
     }
@@ -673,6 +695,30 @@ mod tests {
             store.attribute_names(element).unwrap(),
             vec!["data-kind".to_string(), "id".to_string()]
         );
+    }
+
+    #[test]
+    fn creates_elements_with_attributes_and_indexes_once() {
+        let mut store = DocumentStore::new();
+        let element = store.create_element_with_attributes(
+            "article",
+            [
+                ("id", "card"),
+                ("class", "panel selected"),
+                ("data-kind", "demo"),
+            ],
+        );
+
+        assert_eq!(
+            store
+                .get_attribute(element, "data-kind")
+                .unwrap()
+                .as_deref(),
+            Some("demo")
+        );
+        assert_eq!(store.elements_by_id("card"), vec![element]);
+        assert_eq!(store.elements_by_class("selected"), vec![element]);
+        assert!(store.elements_by_tag_name("article").contains(&element));
     }
 
     #[test]
