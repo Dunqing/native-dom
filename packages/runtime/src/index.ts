@@ -1595,7 +1595,7 @@ export class Document extends Node {
   }
 
   createElement(localName: string): HTMLElement {
-    return this._wrap(this._native.createElement(localName)) as HTMLElement;
+    return this._wrap(this._native.createElement(localName), localName.toUpperCase()) as HTMLElement;
   }
 
   createElementNS(_namespaceURI: string | null, qualifiedName: string): HTMLElement {
@@ -1603,15 +1603,18 @@ export class Document extends Node {
   }
 
   createTextNode(value: string): Text {
-    return this._wrap(this._native.createTextNode(value)) as Text;
+    return this._wrap(this._native.createTextNode(value), "#text") as Text;
   }
 
   createComment(value: string): Comment {
-    return this._wrap(this._native.createComment(value)) as Comment;
+    return this._wrap(this._native.createComment(value), "#comment") as Comment;
   }
 
   createDocumentFragment(): DocumentFragment {
-    return this._wrap(this._native.createDocumentFragment()) as DocumentFragment;
+    return this._wrap(
+      this._native.createDocumentFragment(),
+      "#document-fragment"
+    ) as DocumentFragment;
   }
 
   createRange(): Range {
@@ -1650,7 +1653,7 @@ export class Document extends Node {
     (this as unknown as { _id: NodeId })._id = this._native.documentNode();
   }
 
-  _wrap(id: NodeId): Node {
+  _wrap(id: NodeId, knownNodeName: string | null = null): Node {
     if (id === this._native.documentNode()) {
       return this;
     }
@@ -1660,7 +1663,7 @@ export class Document extends Node {
       return existing;
     }
 
-    const nodeName = this._native.nodeName(id);
+    const nodeName = knownNodeName ?? this._native.nodeName(id);
     const wrapper =
       nodeName === "#text"
         ? new Text(this, id, nodeName)

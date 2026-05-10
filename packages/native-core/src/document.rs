@@ -424,15 +424,17 @@ impl DocumentStore {
     ) -> Result<(), StoreError> {
         let name = name.into().to_ascii_lowercase();
         let value = value.into();
-        self.unindex_node(element_id);
-        let node = self.node_mut(element_id)?;
-        match &mut node.kind {
-            NodeKind::Element(element) => {
-                element.attributes.insert(name, value);
-            }
+        let old_value = match &mut self.node_mut(element_id)?.kind {
+            NodeKind::Element(element) => element.attributes.insert(name.clone(), value.clone()),
             _ => return Err(StoreError::InvalidNode(element_id)),
+        };
+
+        match name.as_str() {
+            "id" => self.update_id_index(element_id, old_value.as_deref(), Some(&value)),
+            "class" => self.update_class_index(element_id, old_value.as_deref(), Some(&value)),
+            _ => {}
         }
-        self.index_node(element_id);
+
         self.bump_mutation();
         Ok(())
     }
@@ -465,17 +467,18 @@ impl DocumentStore {
         element_id: NodeId,
         name: impl AsRef<str>,
     ) -> Result<(), StoreError> {
-        self.unindex_node(element_id);
-        let node = self.node_mut(element_id)?;
-        match &mut node.kind {
-            NodeKind::Element(element) => {
-                element
-                    .attributes
-                    .remove(&name.as_ref().to_ascii_lowercase());
-            }
+        let name = name.as_ref().to_ascii_lowercase();
+        let old_value = match &mut self.node_mut(element_id)?.kind {
+            NodeKind::Element(element) => element.attributes.remove(&name),
             _ => return Err(StoreError::InvalidNode(element_id)),
+        };
+
+        match name.as_str() {
+            "id" => self.update_id_index(element_id, old_value.as_deref(), None),
+            "class" => self.update_class_index(element_id, old_value.as_deref(), None),
+            _ => {}
         }
-        self.index_node(element_id);
+
         self.bump_mutation();
         Ok(())
     }
@@ -645,21 +648,48 @@ impl DocumentStore {
         }
     }
 
-    fn unindex_node(&mut self, id: NodeId) {
-        for nodes in self.id_index.values_mut() {
-            nodes.remove(&id);
+    fn update_id_index(&mut self, id: NodeId, old_value: Option<&str>, new_value: Option<&str>) {
+        if old_value == new_value {
+            return;
         }
-        self.id_index.retain(|_, nodes| !nodes.is_empty());
+        if let Some(old_value) = old_value {
+            if let Some(nodes) = self.id_index.get_mut(old_value) {
+                nodes.remove(&id);
+                if nodes.is_empty() {
+                    self.id_index.remove(old_value);
+                }
+            }
+        }
+        if let Some(new_value) = new_value {
+            self.id_index
+                .entry(new_value.to_string())
+                .or_default()
+                .insert(id);
+        }
+    }
 
-        for nodes in self.class_index.values_mut() {
-            nodes.remove(&id);
+    fn update_class_index(&mut self, id: NodeId, old_value: Option<&str>, new_value: Option<&str>) {
+        if old_value == new_value {
+            return;
         }
-        self.class_index.retain(|_, nodes| !nodes.is_empty());
-
-        for nodes in self.tag_index.values_mut() {
-            nodes.remove(&id);
+        if let Some(old_value) = old_value {
+            for class_name in old_value.split_ascii_whitespace() {
+                if let Some(nodes) = self.class_index.get_mut(class_name) {
+                    nodes.remove(&id);
+                    if nodes.is_empty() {
+                        self.class_index.remove(class_name);
+                    }
+                }
+            }
         }
-        self.tag_index.retain(|_, nodes| !nodes.is_empty());
+        if let Some(new_value) = new_value {
+            for class_name in new_value.split_ascii_whitespace() {
+                self.class_index
+                    .entry(class_name.to_string())
+                    .or_default()
+                    .insert(id);
+            }
+        }
     }
 
     fn bump_mutation(&mut self) {
