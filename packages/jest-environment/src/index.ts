@@ -1,5 +1,5 @@
 import { TestEnvironment } from "jest-environment-node";
-import { register } from "@native-dom/register";
+import { register, unregister } from "@native-dom/register";
 
 export default class NativeDomEnvironment extends TestEnvironment {
   async setup(): Promise<void> {
@@ -10,6 +10,7 @@ export default class NativeDomEnvironment extends TestEnvironment {
   }
 
   async teardown(): Promise<void> {
+    unregister();
     Reflect.deleteProperty(this.global, "window");
     Reflect.deleteProperty(this.global, "document");
     await super.teardown();

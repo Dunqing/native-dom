@@ -1,5 +1,5 @@
 import type { Environment } from "vitest/environments";
-import { register } from "@native-dom/register";
+import { register, unregister } from "@native-dom/register";
 
 const environment: Environment = {
   name: "native-dom",
@@ -8,12 +8,10 @@ const environment: Environment = {
     register();
     return {
       teardown() {
-        Reflect.deleteProperty(globalThis, "window");
-        Reflect.deleteProperty(globalThis, "document");
+        unregister();
       }
     };
   }
 };
 
 export default environment;
-

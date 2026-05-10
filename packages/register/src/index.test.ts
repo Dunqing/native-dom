@@ -1,0 +1,24 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { register, unregister } from "./index.js";
+
+describe("register", () => {
+  afterEach(() => unregister());
+
+  it("installs window, document, and DOM constructors", () => {
+    const window = register();
+
+    expect(globalThis.window).toBe(window);
+    expect(globalThis.document).toBe(window.document);
+    expect(globalThis.HTMLElement).toBe(window.HTMLElement);
+    expect(globalThis.document.body).toBeInstanceOf(globalThis.HTMLElement);
+  });
+
+  it("can unregister globals", () => {
+    register();
+    unregister();
+
+    expect("window" in globalThis).toBe(false);
+    expect("document" in globalThis).toBe(false);
+  });
+});
+
