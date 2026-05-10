@@ -107,6 +107,29 @@ describe("runtime wrappers", () => {
     expect(element.hasAttribute("data-user-id")).toBe(false);
   });
 
+  it("supports basic form element properties", () => {
+    const window = new Window("<input id='name' value='Ada'><input id='agree' checked>");
+    const name = window.document.getElementById("name") as HTMLElement;
+    const agree = window.document.getElementById("agree") as HTMLElement;
+    const button = window.document.createElement("button");
+
+    expect(name.value).toBe("Ada");
+    name.value = "Grace";
+    expect(name.getAttribute("value")).toBe("Grace");
+
+    expect(agree.checked).toBe(true);
+    agree.checked = false;
+    expect(agree.hasAttribute("checked")).toBe(false);
+    agree.checked = true;
+    expect(agree.getAttribute("checked")).toBe("");
+
+    expect(button.disabled).toBe(false);
+    button.disabled = true;
+    expect(button.hasAttribute("disabled")).toBe(true);
+    button.disabled = false;
+    expect(button.hasAttribute("disabled")).toBe(false);
+  });
+
   it("supports structural child and sibling APIs", () => {
     const window = new Window();
     const list = window.document.createElement("ul");

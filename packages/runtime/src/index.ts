@@ -535,6 +535,38 @@ export class Element extends Node {
 }
 
 export class HTMLElement extends Element {
+  get value(): string {
+    return this.getAttribute("value") ?? "";
+  }
+
+  set value(value: string) {
+    this.setAttribute("value", String(value));
+  }
+
+  get checked(): boolean {
+    return this.hasAttribute("checked");
+  }
+
+  set checked(value: boolean) {
+    if (value) {
+      this.setAttribute("checked", "");
+    } else {
+      this.removeAttribute("checked");
+    }
+  }
+
+  get disabled(): boolean {
+    return this.hasAttribute("disabled");
+  }
+
+  set disabled(value: boolean) {
+    if (value) {
+      this.setAttribute("disabled", "");
+    } else {
+      this.removeAttribute("disabled");
+    }
+  }
+
   click(): void {
     this.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
   }
