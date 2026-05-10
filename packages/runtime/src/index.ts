@@ -2703,6 +2703,14 @@ export class CSSStyleDeclaration {
     this.setProperty("width", value);
   }
 
+  get inlineSize(): string {
+    return this.getPropertyValue("inline-size");
+  }
+
+  set inlineSize(value: string) {
+    this.setProperty("inline-size", value);
+  }
+
   get minWidth(): string {
     return this.getPropertyValue("min-width");
   }
@@ -2717,6 +2725,14 @@ export class CSSStyleDeclaration {
 
   set height(value: string) {
     this.setProperty("height", value);
+  }
+
+  get blockSize(): string {
+    return this.getPropertyValue("block-size");
+  }
+
+  set blockSize(value: string) {
+    this.setProperty("block-size", value);
   }
 
   get border(): string {
@@ -3019,9 +3035,11 @@ function normalizeStyleName(name: string): string {
 }
 
 const numericLengthProperties = new Set([
+  "block-size",
   "border",
   "bottom",
   "height",
+  "inline-size",
   "left",
   "margin",
   "min-width",
