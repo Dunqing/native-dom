@@ -13,6 +13,7 @@ export class Window {
   readonly Node = Node;
   readonly Element = Element;
   readonly HTMLElement = HTMLElement;
+  readonly DocumentFragment = DocumentFragment;
   readonly HTMLIFrameElement = HTMLElement;
   readonly HTMLInputElement = HTMLElement;
   readonly HTMLSelectElement = HTMLElement;
@@ -138,20 +139,25 @@ export class Node extends EventTarget {
   }
 
   get nodeValue(): string | null {
-    return this.nodeType === 3 || this.nodeType === 8 ? this.textContent : null;
+    return this._document._native.nodeValue(this._id);
   }
 
   set nodeValue(value: string | null) {
-    if (this.nodeType === 3 || this.nodeType === 8) {
-      this.textContent = value ?? "";
-    }
+    this._document._native.setNodeValue(this._id, value ?? "");
   }
 
   get textContent(): string {
+    if (this.nodeType === 8) {
+      return this.nodeValue ?? "";
+    }
     return this._document._native.textContent(this._id);
   }
 
   set textContent(value: string) {
+    if (this.nodeType === 3 || this.nodeType === 8) {
+      this._document._native.setNodeValue(this._id, value);
+      return;
+    }
     this._document._native.setTextContent(this._id, value);
   }
 
@@ -162,6 +168,22 @@ export class Node extends EventTarget {
   get parentNode(): Node | null {
     const id = this._document._native.parentNode(this._id);
     return id == null ? null : this._document._wrap(id);
+  }
+
+  get parentElement(): Element | null {
+    const parent = this.parentNode;
+    return parent instanceof Element ? parent : null;
+  }
+
+  get isConnected(): boolean {
+    let current: Node | null = this;
+    while (current) {
+      if (current === this._document) {
+        return true;
+      }
+      current = current.parentNode;
+    }
+    return false;
   }
 
   get firstChild(): Node | null {
@@ -190,6 +212,12 @@ export class Node extends EventTarget {
 
   appendChild<T extends Node>(child: T): T {
     this.#assertSameDocument(child);
+    if (child instanceof DocumentFragment) {
+      while (child.firstChild) {
+        this.appendChild(child.firstChild);
+      }
+      return child;
+    }
     this._document._native.appendChild(this._id, child._nativeId);
     return child;
   }
@@ -198,6 +226,12 @@ export class Node extends EventTarget {
     this.#assertSameDocument(child);
     if (referenceNode) {
       this.#assertSameDocument(referenceNode);
+    }
+    if (child instanceof DocumentFragment) {
+      while (child.firstChild) {
+        this.insertBefore(child.firstChild, referenceNode);
+      }
+      return child;
     }
     this._document._native.insertBefore(
       this._id,
@@ -216,8 +250,31 @@ export class Node extends EventTarget {
   replaceChild<T extends Node>(newChild: Node, oldChild: T): T {
     this.#assertSameDocument(newChild);
     this.#assertSameDocument(oldChild);
+    if (newChild instanceof DocumentFragment) {
+      this.insertBefore(newChild, oldChild);
+      this.removeChild(oldChild);
+      return oldChild;
+    }
     this._document._native.replaceChild(this._id, newChild._nativeId, oldChild._nativeId);
     return oldChild;
+  }
+
+  contains(other: Node | null): boolean {
+    if (!other || other._document !== this._document) {
+      return false;
+    }
+    let current: Node | null = other;
+    while (current) {
+      if (current === this) {
+        return true;
+      }
+      current = current.parentNode;
+    }
+    return false;
+  }
+
+  remove(): void {
+    this.parentNode?.removeChild(this);
   }
 
   _eventPath(): EventTarget[] {
@@ -301,6 +358,14 @@ export class Document extends Node {
     return this._wrap(this._native.createTextNode(value)) as Text;
   }
 
+  createComment(value: string): Comment {
+    return this._wrap(this._native.createComment(value)) as Comment;
+  }
+
+  createDocumentFragment(): DocumentFragment {
+    return this._wrap(this._native.createDocumentFragment()) as DocumentFragment;
+  }
+
   _replaceWithHtml(html: string): void {
     this._native = parseHtmlDocumentNative(html);
     this.#wrappers = new Map();
@@ -308,6 +373,10 @@ export class Document extends Node {
   }
 
   _wrap(id: NodeId): Node {
+    if (id === this._native.documentNode()) {
+      return this;
+    }
+
     const existing = this.#wrappers.get(id);
     if (existing) {
       return existing;
@@ -319,7 +388,9 @@ export class Document extends Node {
         ? new Text(this, id)
         : nodeName === "#comment"
           ? new Comment(this, id)
-          : new HTMLElement(this, id);
+          : nodeName === "#document-fragment"
+            ? new DocumentFragment(this, id)
+            : new HTMLElement(this, id);
     this.#wrappers.set(id, wrapper);
     return wrapper;
   }
@@ -650,6 +721,8 @@ export interface MouseEventInit extends EventInit {}
 export class Text extends Node {}
 
 export class Comment extends Node {}
+
+export class DocumentFragment extends Node {}
 
 export class NativeNodeList<T extends Node = Node> {
   readonly #document: Document;

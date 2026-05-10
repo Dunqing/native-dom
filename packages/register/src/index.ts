@@ -1,6 +1,7 @@
 import {
   Comment,
   Document,
+  DocumentFragment,
   Element,
   Event,
   EventTarget,
@@ -20,6 +21,7 @@ export function register(): Window {
   installGlobal("Event", Event);
   installGlobal("EventTarget", EventTarget);
   installGlobal("HTMLElement", HTMLElement);
+  installGlobal("DocumentFragment", DocumentFragment);
   installGlobal("HTMLIFrameElement", HTMLElement);
   installGlobal("HTMLInputElement", HTMLElement);
   installGlobal("HTMLSelectElement", HTMLElement);
@@ -40,6 +42,7 @@ export function unregister(): void {
     "Event",
     "EventTarget",
     "HTMLElement",
+    "DocumentFragment",
     "HTMLIFrameElement",
     "HTMLInputElement",
     "HTMLSelectElement",

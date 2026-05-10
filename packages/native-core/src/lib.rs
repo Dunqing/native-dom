@@ -55,6 +55,20 @@ impl NativeDocument {
     }
 
     #[napi]
+    pub fn node_value(&self, node_id: i64) -> NapiResult<Option<String>> {
+        self.store
+            .node_value(decode_node_id(node_id)?)
+            .map_err(to_napi_error)
+    }
+
+    #[napi]
+    pub fn set_node_value(&mut self, node_id: i64, value: String) -> NapiResult<()> {
+        self.store
+            .set_node_value(decode_node_id(node_id)?, value)
+            .map_err(to_napi_error)
+    }
+
+    #[napi]
     pub fn parent_node(&self, node_id: i64) -> NapiResult<Option<i64>> {
         Ok(self
             .store
@@ -139,6 +153,16 @@ impl NativeDocument {
     #[napi]
     pub fn create_text_node(&mut self, value: String) -> i64 {
         encode_node_id(self.store.create_text(value))
+    }
+
+    #[napi]
+    pub fn create_comment(&mut self, value: String) -> i64 {
+        encode_node_id(self.store.create_comment(value))
+    }
+
+    #[napi]
+    pub fn create_document_fragment(&mut self) -> i64 {
+        encode_node_id(self.store.create_document_fragment())
     }
 
     #[napi]

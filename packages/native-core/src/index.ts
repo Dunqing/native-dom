@@ -4,6 +4,8 @@ export interface NativeDocument {
   head(): number;
   body(): number;
   nodeName(nodeId: number): string;
+  nodeValue(nodeId: number): string | null;
+  setNodeValue(nodeId: number, value: string): void;
   parentNode(nodeId: number): number | null;
   firstChild(nodeId: number): number | null;
   lastChild(nodeId: number): number | null;
@@ -13,6 +15,8 @@ export interface NativeDocument {
   elementChildren(nodeId: number): number[];
   createElement(localName: string): number;
   createTextNode(value: string): number;
+  createComment(value: string): number;
+  createDocumentFragment(): number;
   appendChild(parentId: number, childId: number): number;
   insertBefore(parentId: number, childId: number, referenceId: number | null): number;
   removeChild(parentId: number, childId: number): number;

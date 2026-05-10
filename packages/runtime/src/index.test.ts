@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HTMLElement, Window } from "./index.js";
+import { Comment, DocumentFragment, HTMLElement, Window } from "./index.js";
 
 describe("runtime wrappers", () => {
   it("wraps parsed body content from the native core", () => {
@@ -82,6 +82,38 @@ describe("runtime wrappers", () => {
     expect(card.outerHTML).toBe(
       '<article class="panel selected" data-kind="demo" id="card">Hello</article>'
     );
+  });
+
+  it("supports comments, document fragments, and containment helpers", () => {
+    const window = new Window();
+    const fragment = window.document.createDocumentFragment();
+    const section = window.document.createElement("section");
+    const comment = window.document.createComment("marker");
+
+    expect(fragment).toBeInstanceOf(DocumentFragment);
+    expect(fragment.nodeType).toBe(11);
+    expect(comment).toBeInstanceOf(Comment);
+    expect(comment.nodeType).toBe(8);
+    expect(comment.nodeValue).toBe("marker");
+    comment.textContent = "updated";
+    expect(comment.nodeValue).toBe("updated");
+
+    fragment.appendChild(section);
+    fragment.appendChild(comment);
+    expect(section.isConnected).toBe(false);
+
+    window.document.body.appendChild(fragment);
+
+    expect(fragment.childNodes.length).toBe(0);
+    expect(section.isConnected).toBe(true);
+    expect(section.parentElement).toBe(window.document.body);
+    expect(window.document.body.contains(section)).toBe(true);
+    expect(window.document.body.contains(comment)).toBe(true);
+    expect(window.document.body.innerHTML).toBe("<section></section><!--updated-->");
+
+    section.remove();
+    expect(section.isConnected).toBe(false);
+    expect(window.document.body.contains(section)).toBe(false);
   });
 
   it("supports hasAttribute, classList, and dataset", () => {

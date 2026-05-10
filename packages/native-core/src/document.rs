@@ -190,6 +190,28 @@ impl DocumentStore {
         })
     }
 
+    pub fn node_value(&self, id: NodeId) -> Result<Option<String>, StoreError> {
+        Ok(match &self.node(id)?.kind {
+            NodeKind::Text(value) | NodeKind::Comment(value) => Some(value.clone()),
+            NodeKind::Document | NodeKind::DocumentFragment | NodeKind::Element(_) => None,
+        })
+    }
+
+    pub fn set_node_value(
+        &mut self,
+        id: NodeId,
+        value: impl Into<String>,
+    ) -> Result<(), StoreError> {
+        match &mut self.node_mut(id)?.kind {
+            NodeKind::Text(text) | NodeKind::Comment(text) => {
+                *text = value.into();
+                self.bump_mutation();
+                Ok(())
+            }
+            NodeKind::Document | NodeKind::DocumentFragment | NodeKind::Element(_) => Ok(()),
+        }
+    }
+
     pub fn is_element_named(&self, id: NodeId, local_name: impl AsRef<str>) -> bool {
         let Ok(node) = self.node(id) else {
             return false;
@@ -734,6 +756,27 @@ mod tests {
         assert_eq!(children.len(), 1);
         assert_eq!(store.node_name(children[0]).unwrap(), "#text");
         assert_eq!(store.node(child).unwrap().parent, None);
+    }
+
+    #[test]
+    fn gets_and_sets_character_data_node_values() {
+        let mut store = DocumentStore::new();
+        let text = store.create_text("hello");
+        let comment = store.create_comment("note");
+        let element = store.create_element("div");
+
+        assert_eq!(store.node_value(text).unwrap().as_deref(), Some("hello"));
+        assert_eq!(store.node_value(comment).unwrap().as_deref(), Some("note"));
+        assert_eq!(store.node_value(element).unwrap(), None);
+
+        store.set_node_value(text, "updated").unwrap();
+        store.set_node_value(comment, "changed").unwrap();
+
+        assert_eq!(store.node_value(text).unwrap().as_deref(), Some("updated"));
+        assert_eq!(
+            store.node_value(comment).unwrap().as_deref(),
+            Some("changed")
+        );
     }
 
     #[test]
