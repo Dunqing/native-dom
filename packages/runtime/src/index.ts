@@ -4236,6 +4236,14 @@ export class HTMLInputElement extends HTMLElement {
 export class HTMLOptionElement extends HTMLElement {}
 
 export class HTMLSelectElement extends HTMLElement {
+  get value(): string {
+    return super.value;
+  }
+
+  set value(value: string) {
+    super.value = value;
+  }
+
   get required(): boolean {
     return this.hasAttribute("required");
   }

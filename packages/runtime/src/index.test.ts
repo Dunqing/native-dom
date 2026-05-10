@@ -404,6 +404,9 @@ describe("runtime wrappers", () => {
     expect(Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")?.set).toBeTypeOf(
       "function"
     );
+    expect(Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, "value")?.set).toBeTypeOf(
+      "function"
+    );
 
     expect(agree.checked).toBe(true);
     agree.checked = false;
