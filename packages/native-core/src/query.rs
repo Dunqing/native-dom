@@ -68,6 +68,7 @@ struct CompoundSelector {
     id: Option<String>,
     classes: Vec<String>,
     attributes: Vec<AttributeSelector>,
+    not_tag: Option<String>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -301,6 +302,10 @@ fn matches_simple_selector(store: &DocumentStore, id: NodeId, selector: &SimpleS
                     .attributes
                     .iter()
                     .all(|selector| matches_attribute_selector(&element.attributes, selector))
+                && selector
+                    .not_tag
+                    .as_ref()
+                    .is_none_or(|tag| element.local_name != *tag)
         }
         SimpleSelector::TagAttrExists { tag, name } => {
             element.local_name == *tag && element.attributes.contains_key(name)
@@ -455,29 +460,38 @@ fn skip_ascii_whitespace(selector: &str, index: &mut usize) -> bool {
 }
 
 fn parse_simple_selector(selector: &str) -> Result<SimpleSelector, SelectorError> {
+    let (selector, not_tag) = split_supported_not(selector)?;
     if contains_unbracketed(selector, |character| {
         character == ':' || character == '>' || character == '+' || character.is_whitespace()
     }) {
         return Err(SelectorError::Unsupported(selector.to_string()));
     }
     if let Some(id) = selector.strip_prefix('#') {
-        return parse_identifier(id, selector).map(SimpleSelector::Id);
+        return parse_identifier(id, selector)
+            .map(SimpleSelector::Id)
+            .map(|selector| apply_not_selector(selector, not_tag));
     }
     if selector == "*" {
-        return Ok(SimpleSelector::Universal);
+        return Ok(apply_not_selector(SimpleSelector::Universal, not_tag));
     }
     if let Some(class_name) = selector.strip_prefix('.') {
-        return parse_identifier(class_name, selector).map(SimpleSelector::Class);
+        return parse_identifier(class_name, selector)
+            .map(SimpleSelector::Class)
+            .map(|selector| apply_not_selector(selector, not_tag));
     }
     if let Some(attr) = selector
         .strip_prefix('[')
         .or_else(|| selector.strip_prefix("*["))
         .and_then(|s| s.strip_suffix(']'))
     {
-        return attribute_to_simple_selector(parse_attribute_selector(attr, selector)?);
+        if !attr.contains("][") {
+            return attribute_to_simple_selector(parse_attribute_selector(attr, selector)?)
+                .map(|selector| apply_not_selector(selector, not_tag));
+        }
     }
     if selector.contains('#') || selector.contains('[') || selector.matches('.').count() > 1 {
-        return parse_compound_selector(selector);
+        return parse_compound_selector(selector)
+            .map(|selector| apply_not_selector(selector, not_tag));
     }
     if let Some((tag, attr)) = selector.split_once('[') {
         let attr = attr
@@ -485,7 +499,7 @@ fn parse_simple_selector(selector: &str) -> Result<SimpleSelector, SelectorError
             .ok_or_else(|| SelectorError::Unsupported(selector.to_string()))?;
         non_empty(tag, selector)?;
         let tag = tag.to_ascii_lowercase();
-        return Ok(match parse_attribute_selector(attr, selector)? {
+        let parsed = match parse_attribute_selector(attr, selector)? {
             AttributeSelector::Exists(name) => SimpleSelector::TagAttrExists { tag, name },
             AttributeSelector::Equals { name, value } => {
                 SimpleSelector::TagAttrEquals { tag, name, value }
@@ -500,19 +514,26 @@ fn parse_simple_selector(selector: &str) -> Result<SimpleSelector, SelectorError
                 id: None,
                 classes: Vec::new(),
                 attributes: vec![selector],
+                not_tag: None,
             }),
-        });
+        };
+        return Ok(apply_not_selector(parsed, not_tag));
     }
     if let Some((tag, class_name)) = selector.split_once('.') {
         non_empty(tag, selector)?;
         let class_name = parse_identifier(class_name, selector)?;
-        return Ok(SimpleSelector::TagClass {
-            tag: tag.to_ascii_lowercase(),
-            class_name,
-        });
+        return Ok(apply_not_selector(
+            SimpleSelector::TagClass {
+                tag: tag.to_ascii_lowercase(),
+                class_name,
+            },
+            not_tag,
+        ));
     }
 
-    parse_identifier(selector, selector).map(|tag| SimpleSelector::Tag(tag.to_ascii_lowercase()))
+    parse_identifier(selector, selector)
+        .map(|tag| SimpleSelector::Tag(tag.to_ascii_lowercase()))
+        .map(|selector| apply_not_selector(selector, not_tag))
 }
 
 fn contains_unbracketed(selector: &str, predicate: impl Fn(char) -> bool) -> bool {
@@ -530,6 +551,154 @@ fn contains_unbracketed(selector: &str, predicate: impl Fn(char) -> bool) -> boo
         }
     }
     false
+}
+
+fn split_supported_not(selector: &str) -> Result<(&str, Option<String>), SelectorError> {
+    let Some(index) = find_trailing_not(selector) else {
+        return Ok((selector, None));
+    };
+    let base = selector[..index].trim();
+    non_empty(base, selector)?;
+    let inner = selector[index + ":not(".len()..selector.len() - 1].trim();
+    let not_tag = parse_identifier(inner, selector)?.to_ascii_lowercase();
+    if !is_tag_identifier(&not_tag) {
+        return Err(SelectorError::Unsupported(selector.to_string()));
+    }
+    Ok((base, Some(not_tag)))
+}
+
+fn find_trailing_not(selector: &str) -> Option<usize> {
+    let mut bracket_depth = 0;
+    let mut index = 0;
+    while index < selector.len() {
+        let character = selector[index..].chars().next().unwrap();
+        match character {
+            '\\' if bracket_depth == 0 => {
+                index += character.len_utf8();
+                if index < selector.len() {
+                    index += selector[index..].chars().next().unwrap().len_utf8();
+                }
+                continue;
+            }
+            '[' => bracket_depth += 1,
+            ']' => bracket_depth -= 1,
+            ':' if bracket_depth == 0 && selector[index..].starts_with(":not(") => {
+                return selector.ends_with(')').then_some(index);
+            }
+            _ => {}
+        }
+        index += character.len_utf8();
+    }
+    None
+}
+
+fn apply_not_selector(selector: SimpleSelector, not_tag: Option<String>) -> SimpleSelector {
+    let Some(not_tag) = not_tag else {
+        return selector;
+    };
+    match selector {
+        SimpleSelector::Compound(mut selector) => {
+            selector.not_tag = Some(not_tag);
+            SimpleSelector::Compound(selector)
+        }
+        SimpleSelector::Universal => SimpleSelector::Compound(CompoundSelector {
+            tag: None,
+            id: None,
+            classes: Vec::new(),
+            attributes: Vec::new(),
+            not_tag: Some(not_tag),
+        }),
+        SimpleSelector::Id(id) => SimpleSelector::Compound(CompoundSelector {
+            tag: None,
+            id: Some(id),
+            classes: Vec::new(),
+            attributes: Vec::new(),
+            not_tag: Some(not_tag),
+        }),
+        SimpleSelector::Class(class_name) => SimpleSelector::Compound(CompoundSelector {
+            tag: None,
+            id: None,
+            classes: vec![class_name],
+            attributes: Vec::new(),
+            not_tag: Some(not_tag),
+        }),
+        SimpleSelector::Tag(tag) => SimpleSelector::Compound(CompoundSelector {
+            tag: Some(tag),
+            id: None,
+            classes: Vec::new(),
+            attributes: Vec::new(),
+            not_tag: Some(not_tag),
+        }),
+        SimpleSelector::AttrExists(name) => SimpleSelector::Compound(CompoundSelector {
+            tag: None,
+            id: None,
+            classes: Vec::new(),
+            attributes: vec![AttributeSelector::Exists(name)],
+            not_tag: Some(not_tag),
+        }),
+        SimpleSelector::AttrEquals { name, value } => SimpleSelector::Compound(CompoundSelector {
+            tag: None,
+            id: None,
+            classes: Vec::new(),
+            attributes: vec![AttributeSelector::Equals { name, value }],
+            not_tag: Some(not_tag),
+        }),
+        SimpleSelector::AttrIncludes { name, value } => {
+            SimpleSelector::Compound(CompoundSelector {
+                tag: None,
+                id: None,
+                classes: Vec::new(),
+                attributes: vec![AttributeSelector::Includes { name, value }],
+                not_tag: Some(not_tag),
+            })
+        }
+        SimpleSelector::TagClass { tag, class_name } => {
+            SimpleSelector::Compound(CompoundSelector {
+                tag: Some(tag),
+                id: None,
+                classes: vec![class_name],
+                attributes: Vec::new(),
+                not_tag: Some(not_tag),
+            })
+        }
+        SimpleSelector::TagAttrExists { tag, name } => SimpleSelector::Compound(CompoundSelector {
+            tag: Some(tag),
+            id: None,
+            classes: Vec::new(),
+            attributes: vec![AttributeSelector::Exists(name)],
+            not_tag: Some(not_tag),
+        }),
+        SimpleSelector::TagAttrEquals { tag, name, value } => {
+            SimpleSelector::Compound(CompoundSelector {
+                tag: Some(tag),
+                id: None,
+                classes: Vec::new(),
+                attributes: vec![AttributeSelector::Equals { name, value }],
+                not_tag: Some(not_tag),
+            })
+        }
+        SimpleSelector::TagAttrIncludes { tag, name, value } => {
+            SimpleSelector::Compound(CompoundSelector {
+                tag: Some(tag),
+                id: None,
+                classes: Vec::new(),
+                attributes: vec![AttributeSelector::Includes { name, value }],
+                not_tag: Some(not_tag),
+            })
+        }
+    }
+}
+
+fn is_tag_identifier(value: &str) -> bool {
+    let mut characters = value.chars();
+    let Some(first) = characters.next() else {
+        return false;
+    };
+    if !first.is_ascii_alphabetic() {
+        return false;
+    }
+    characters
+        .all(|character| character.is_ascii_alphanumeric() || character == '-' || character == '_')
 }
 
 fn parse_compound_selector(selector: &str) -> Result<SimpleSelector, SelectorError> {
@@ -589,6 +758,7 @@ fn parse_compound_selector(selector: &str) -> Result<SimpleSelector, SelectorErr
         id,
         classes,
         attributes,
+        not_tag: None,
     }))
 }
 
@@ -695,12 +865,14 @@ fn attribute_to_simple_selector(
             id: None,
             classes: Vec::new(),
             attributes: vec![AttributeSelector::Prefix { name, value }],
+            not_tag: None,
         }),
         AttributeSelector::Suffix { name, value } => SimpleSelector::Compound(CompoundSelector {
             tag: None,
             id: None,
             classes: Vec::new(),
             attributes: vec![AttributeSelector::Suffix { name, value }],
+            not_tag: None,
         }),
         AttributeSelector::Substring { name, value } => {
             SimpleSelector::Compound(CompoundSelector {
@@ -708,6 +880,7 @@ fn attribute_to_simple_selector(
                 id: None,
                 classes: Vec::new(),
                 attributes: vec![AttributeSelector::Substring { name, value }],
+                not_tag: None,
             })
         }
     })
@@ -802,6 +975,35 @@ mod tests {
                 .unwrap()
                 .map(|id| store.node_name(id).unwrap()),
             Some("LABEL".to_string())
+        );
+        assert_eq!(
+            query_selector(
+                &store,
+                body,
+                "[aria-controls~=\"popup\"][role~=\"combobox\"]:not(select)"
+            )
+            .unwrap(),
+            None
+        );
+    }
+
+    #[test]
+    fn matches_trailing_not_tag_selectors() {
+        let store = parse_html_document(
+            "<main><button id='trigger' role='combobox' aria-controls='popup list'></button><select id='native' role='combobox' aria-controls='popup'></select><div id='popup' role='listbox'></div></main>",
+        )
+        .unwrap();
+        let body = store.body();
+        let trigger = query_selector(&store, body, "#trigger").unwrap().unwrap();
+
+        assert_eq!(
+            query_selector(
+                &store,
+                body,
+                "[aria-controls~=\"popup\"][role~=\"combobox\"]:not(select)"
+            )
+            .unwrap(),
+            Some(trigger)
         );
     }
 
