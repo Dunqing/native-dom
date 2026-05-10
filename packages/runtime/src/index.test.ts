@@ -270,11 +270,12 @@ describe("runtime wrappers", () => {
     element.style.clipPath = "inset(50%)";
     element.style.caretColor = "transparent";
     element.style.transitionDuration = "0s";
+    element.style.animationDuration = "0s";
     element.style.animationName = "none";
     (element.style as unknown as { top: number }).top = 0;
 
     expect(element.getAttribute("style")).toBe(
-      "display: none; flex-direction: column; background-color: red; left: 12px; width: 140px; animation: none; min-width: max-content; border: 0px; word-wrap: normal; clip-path: inset(50%); caret-color: transparent; transition-duration: 0s; animation-name: none; top: 0px; outline-color: none; outline-style: none; outline-width: initial;"
+      "display: none; flex-direction: column; background-color: red; left: 12px; width: 140px; animation: none; min-width: max-content; border: 0px; word-wrap: normal; clip-path: inset(50%); caret-color: transparent; transition-duration: 0s; animation-duration: 0s; animation-name: none; top: 0px; outline-color: none; outline-style: none; outline-width: initial;"
     );
     expect(element.style.item(element.style.length - 1)).toBe("outline-width");
     expect(element.style.getPropertyValue("backgroundColor")).toBe("red");
@@ -283,7 +284,7 @@ describe("runtime wrappers", () => {
       localName: "style",
       name: "style",
       value:
-        "display: none; flex-direction: column; background-color: red; left: 12px; width: 140px; animation: none; min-width: max-content; border: 0px; word-wrap: normal; clip-path: inset(50%); caret-color: transparent; transition-duration: 0s; animation-name: none; top: 0px; outline-color: none; outline-style: none; outline-width: initial;"
+        "display: none; flex-direction: column; background-color: red; left: 12px; width: 140px; animation: none; min-width: max-content; border: 0px; word-wrap: normal; clip-path: inset(50%); caret-color: transparent; transition-duration: 0s; animation-duration: 0s; animation-name: none; top: 0px; outline-color: none; outline-style: none; outline-width: initial;"
     });
     expect(window.getComputedStyle(element).display).toBe("none");
     expect(window.getComputedStyle(window.document.createElement("div")).display).toBe("block");

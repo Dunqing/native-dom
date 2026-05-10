@@ -2781,6 +2781,14 @@ export class CSSStyleDeclaration {
     this.setProperty("transition-duration", value);
   }
 
+  get animationDuration(): string {
+    return this.getPropertyValue("animation-duration");
+  }
+
+  set animationDuration(value: string) {
+    this.setProperty("animation-duration", value);
+  }
+
   get animationName(): string {
     return this.getPropertyValue("animation-name");
   }
