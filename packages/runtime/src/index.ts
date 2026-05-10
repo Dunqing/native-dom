@@ -1210,12 +1210,36 @@ export class NativeNodeList<T extends Node = Node> {
   constructor(document: Document, ids: readonly NodeId[]) {
     this.#document = document;
     this.#ids = ids;
-    ids.forEach((_id, index) => {
-      Object.defineProperty(this, index, {
-        configurable: true,
-        enumerable: true,
-        get: () => this.item(index)
-      });
+    return new Proxy(this, {
+      get(target, property): unknown {
+        if (typeof property === "string" && isNodeListIndex(property, target.length)) {
+          return target.item(Number(property));
+        }
+        const value = Reflect.get(target, property, target);
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+      getOwnPropertyDescriptor(target, property): PropertyDescriptor | undefined {
+        if (typeof property === "string" && isNodeListIndex(property, target.length)) {
+          return {
+            configurable: true,
+            enumerable: true,
+            value: target.item(Number(property))
+          };
+        }
+        return Reflect.getOwnPropertyDescriptor(target, property);
+      },
+      has(target, property): boolean {
+        return (
+          (typeof property === "string" && isNodeListIndex(property, target.length)) ||
+          Reflect.has(target, property)
+        );
+      },
+      ownKeys(target): ArrayLike<string | symbol> {
+        return [
+          ...Array.from({ length: target.length }, (_value, index) => String(index)),
+          ...Reflect.ownKeys(target)
+        ];
+      }
     });
   }
 
@@ -1246,4 +1270,12 @@ export class NativeNodeList<T extends Node = Node> {
       }
     };
   }
+}
+
+function isNodeListIndex(property: string, length: number): boolean {
+  if (!/^(0|[1-9]\d*)$/.test(property)) {
+    return false;
+  }
+  const index = Number(property);
+  return Number.isSafeInteger(index) && index >= 0 && index < length;
 }

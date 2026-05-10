@@ -31,6 +31,13 @@ describe("runtime wrappers", () => {
     expect(list.length).toBe(2);
     expect(list.item(0)?.textContent).toBe("A");
     expect([...list].map((item) => item.textContent)).toEqual(["A", "B"]);
+    expect(Array.prototype.slice.call(list).map((item: HTMLElement) => item.textContent)).toEqual([
+      "A",
+      "B"
+    ]);
+    const forEachText: string[] = [];
+    list.forEach((item) => forEachText.push(item.textContent));
+    expect(forEachText).toEqual(["A", "B"]);
     expect([...window.document.body.querySelectorAll("*")].map((item) => item.nodeName)).toEqual([
       "UL",
       "LI",
