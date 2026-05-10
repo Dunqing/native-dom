@@ -1,4 +1,14 @@
-import { getByLabelText, getByRole, queryByRole } from "@testing-library/dom";
+import {
+  fireEvent,
+  getByDisplayValue,
+  getByLabelText,
+  getByPlaceholderText,
+  getByRole,
+  getByTestId,
+  getByText,
+  getByTitle,
+  queryByRole
+} from "@testing-library/dom";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { register, unregister } from "@native-dom/register";
 
@@ -34,5 +44,33 @@ describe("Testing Library DOM smoke", () => {
     expect(input.value).toBe("Ada");
     input.focus();
     expect(document.activeElement).toBe(input);
+  });
+
+  it("supports common Testing Library queries and form events", () => {
+    document.body.innerHTML = `
+      <main>
+        <h1>Profile</h1>
+        <label for="display-name">Display name</label>
+        <input id="display-name" placeholder="Name" value="Ada">
+        <span title="status">Ready</span>
+        <button data-testid="save">Save</button>
+      </main>
+    `;
+    const input = getByPlaceholderText(document.body, "Name") as HTMLInputElement;
+    const events: string[] = [];
+
+    input.addEventListener("input", () => events.push(`input:${input.value}`));
+    input.addEventListener("change", () => events.push(`change:${input.value}`));
+
+    expect(getByText(document.body, "Profile").nodeName).toBe("H1");
+    expect(getByDisplayValue(document.body, "Ada")).toBe(input);
+    expect(getByTitle(document.body, "status").textContent).toBe("Ready");
+    expect(getByTestId(document.body, "save").textContent).toBe("Save");
+
+    fireEvent.input(input, { target: { value: "Grace" } });
+    fireEvent.change(input, { target: { value: "Lin" } });
+
+    expect(events).toEqual(["input:Grace", "change:Lin"]);
+    expect(input.value).toBe("Lin");
   });
 });
