@@ -812,6 +812,8 @@ export class Node extends EventTarget {
   protected readonly _document: Document;
   protected readonly _id: NodeId;
   #nodeName: string | null;
+  #textContentCache = "";
+  #textContentCacheVersion = -1;
 
   constructor(document: Document, id: NodeId, nodeName: string | null = null) {
     super();
@@ -847,12 +849,16 @@ export class Node extends EventTarget {
   set nodeValue(value: string | null) {
     if (!hasMutationObservers()) {
       this._document._native.setNodeValue(this._id, value ?? "");
+      if (this.nodeType === 3 || this.nodeType === 8) {
+        this._document._bumpMutationVersion();
+      }
       return;
     }
 
     const oldValue = this.nodeValue;
     this._document._native.setNodeValue(this._id, value ?? "");
     if (this.nodeType === 3 || this.nodeType === 8) {
+      this._document._bumpMutationVersion();
       notifyMutation({
         type: "characterData",
         target: this,
@@ -865,21 +871,30 @@ export class Node extends EventTarget {
   }
 
   get textContent(): string {
-    if (this.nodeType === 8) {
+    if (this.nodeType === 3 || this.nodeType === 8) {
       return this.nodeValue ?? "";
     }
-    return this._document._native.textContent(this._id);
+    const mutationVersion = this._document._mutationVersion();
+    if (this.#textContentCacheVersion === mutationVersion) {
+      return this.#textContentCache;
+    }
+    const value = this._document._native.textContent(this._id);
+    this.#textContentCache = value;
+    this.#textContentCacheVersion = mutationVersion;
+    return value;
   }
 
   set textContent(value: string) {
     if (this.nodeType === 3 || this.nodeType === 8) {
       if (!hasMutationObservers()) {
         this._document._native.setNodeValue(this._id, value);
+        this._document._bumpMutationVersion();
         return;
       }
 
       const oldValue = this.nodeValue;
       this._document._native.setNodeValue(this._id, value);
+      this._document._bumpMutationVersion();
       notifyMutation({
         type: "characterData",
         target: this,
@@ -902,6 +917,7 @@ export class Node extends EventTarget {
     }
 
     this._document._native.setTextContent(this._id, value);
+    this._document._bumpMutationVersion();
   }
 
   get ownerDocument(): Document | null {
@@ -966,6 +982,7 @@ export class Node extends EventTarget {
       return child;
     }
     this._document._native.appendChild(this._id, child._nativeId);
+    this._document._bumpMutationVersion();
     if (hasMutationObservers()) {
       notifyMutation({
         type: "childList",
@@ -1008,6 +1025,7 @@ export class Node extends EventTarget {
       child._nativeId,
       referenceNode?._nativeId ?? null
     );
+    this._document._bumpMutationVersion();
     if (hasMutationObservers()) {
       notifyMutation({
         type: "childList",
@@ -1025,12 +1043,14 @@ export class Node extends EventTarget {
     this.#assertSameDocument(child);
     if (!hasMutationObservers()) {
       this._document._native.removeChild(this._id, child._nativeId);
+      this._document._bumpMutationVersion();
       return child;
     }
 
     const previousSibling = child.previousSibling;
     const nextSibling = child.nextSibling;
     this._document._native.removeChild(this._id, child._nativeId);
+    this._document._bumpMutationVersion();
     notifyMutation({
       type: "childList",
       target: this,
@@ -1057,6 +1077,7 @@ export class Node extends EventTarget {
     }
     if (!hasMutationObservers()) {
       this._document._native.replaceChild(this._id, newChild._nativeId, oldChild._nativeId);
+      this._document._bumpMutationVersion();
       return oldChild;
     }
     this.insertBefore(newChild, oldChild);
@@ -1074,6 +1095,7 @@ export class Node extends EventTarget {
     }
 
     this._document._native.clearChildren(this._id);
+    this._document._bumpMutationVersion();
     this.append(...nodes);
   }
 
@@ -1505,12 +1527,22 @@ export class Document extends Node {
   _native: NativeDocumentBinding;
   #wrappers = new Map<NodeId, Node>();
   #activeElement: Element | null = null;
+  #documentNodeId: NodeId;
+  #documentElementId: NodeId;
+  #headId: NodeId;
+  #bodyId: NodeId;
+  #mutationVersion = 0;
 
   constructor(defaultView: Window, html = "") {
     const native = parseHtmlDocumentNative(html);
-    super(undefined as unknown as Document, native.documentNode(), "#document");
+    const documentNodeId = native.documentNode();
+    super(undefined as unknown as Document, documentNodeId, "#document");
     this.defaultView = defaultView;
     this._native = native;
+    this.#documentNodeId = documentNodeId;
+    this.#documentElementId = native.documentElement();
+    this.#headId = native.head();
+    this.#bodyId = native.body();
     Object.defineProperty(this, "_document", {
       configurable: false,
       value: this
@@ -1518,15 +1550,15 @@ export class Document extends Node {
   }
 
   get documentElement(): Element {
-    return this._wrap(this._native.documentElement()) as Element;
+    return this._wrap(this.#documentElementId, "HTML") as Element;
   }
 
   get head(): Element {
-    return this._wrap(this._native.head()) as Element;
+    return this._wrap(this.#headId, "HEAD") as Element;
   }
 
   get body(): HTMLElement {
-    return this._wrap(this._native.body()) as HTMLElement;
+    return this._wrap(this.#bodyId, "BODY") as HTMLElement;
   }
 
   get URL(): string {
@@ -1579,14 +1611,14 @@ export class Document extends Node {
   }
 
   querySelector(selector: string): Element | null {
-    const id = this._native.querySelector(this._native.documentNode(), selector);
+    const id = this._native.querySelector(this.#documentNodeId, selector);
     return id == null ? null : (this._wrap(id) as Element);
   }
 
   querySelectorAll(selector: string): NativeNodeList<Element> {
     return new NativeNodeList(
       this,
-      this._native.querySelectorAll(this._native.documentNode(), selector)
+      this._native.querySelectorAll(this.#documentNodeId, selector)
     );
   }
 
@@ -1650,11 +1682,24 @@ export class Document extends Node {
     this._native = parseHtmlDocumentNative(html);
     this.#wrappers = new Map();
     this.#activeElement = null;
-    (this as unknown as { _id: NodeId })._id = this._native.documentNode();
+    this.#documentNodeId = this._native.documentNode();
+    this.#documentElementId = this._native.documentElement();
+    this.#headId = this._native.head();
+    this.#bodyId = this._native.body();
+    this.#mutationVersion++;
+    (this as unknown as { _id: NodeId })._id = this.#documentNodeId;
+  }
+
+  _mutationVersion(): number {
+    return this.#mutationVersion;
+  }
+
+  _bumpMutationVersion(): void {
+    this.#mutationVersion++;
   }
 
   _wrap(id: NodeId, knownNodeName: string | null = null): Node {
-    if (id === this._native.documentNode()) {
+    if (id === this.#documentNodeId) {
       return this;
     }
 
@@ -2064,11 +2109,13 @@ export class Element extends Node {
   set innerHTML(html: string) {
     if (!hasMutationObservers()) {
       this._document._native.setInnerHtml(this._id, html);
+      this._document._bumpMutationVersion();
       return;
     }
 
     const removedNodes = [...this.childNodes];
     this._document._native.setInnerHtml(this._id, html);
+    this._document._bumpMutationVersion();
     notifyMutation({
       type: "childList",
       target: this,

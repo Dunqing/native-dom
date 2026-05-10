@@ -128,6 +128,18 @@ describe("runtime wrappers", () => {
     );
   });
 
+  it("invalidates cached text content after tree and character mutations", () => {
+    const window = new Window("<main><p>Hello</p></main>");
+    const main = window.document.querySelector("main") as HTMLElement;
+    const paragraph = main.firstChild as HTMLElement;
+
+    expect(main.textContent).toBe("Hello");
+    paragraph.textContent = "Updated";
+    expect(main.textContent).toBe("Updated");
+    main.appendChild(window.document.createTextNode(" Tail"));
+    expect(main.textContent).toBe("Updated Tail");
+  });
+
   it("supports comments, document fragments, and containment helpers", () => {
     const window = new Window();
     const fragment = window.document.createDocumentFragment();
