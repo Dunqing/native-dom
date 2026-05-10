@@ -13,24 +13,60 @@ pub fn parse_html_document(html: &str) -> Result<DocumentStore, StoreError> {
 }
 
 pub fn parse_html_fragment(html: &str, context_name: &str) -> Result<DocumentStore, StoreError> {
+    let dom = parse_fragment_dom(html, context_name);
+    let mut store = DocumentStore::new_empty_document();
+    let document_node = store.document_node();
+    append_children(&mut store, document_node, &dom.document)?;
+    unwrap_fragment_document_element(&mut store)?;
+    Ok(store)
+}
+
+pub fn set_html_fragment(
+    store: &mut DocumentStore,
+    parent: NodeId,
+    html: &str,
+    context_name: &str,
+) -> Result<(), StoreError> {
+    let dom = parse_fragment_dom(html, context_name);
+    store.clear_children(parent)?;
+    append_fragment_document_children(store, parent, &dom.document)
+}
+
+fn parse_fragment_dom(html: &str, context_name: &str) -> RcDom {
     let context_name = QualName::new(
         None,
         ns!(html),
         LocalName::from(context_name.to_ascii_lowercase()),
     );
-    let dom = html5ever::parse_fragment(
+    html5ever::parse_fragment(
         RcDom::default(),
         Default::default(),
         context_name,
         vec![],
         false,
     )
-    .one(html);
-    let mut store = DocumentStore::new_empty_document();
-    let document_node = store.document_node();
-    append_children(&mut store, document_node, &dom.document)?;
-    unwrap_fragment_document_element(&mut store)?;
-    Ok(store)
+    .one(html)
+}
+
+fn append_fragment_document_children(
+    store: &mut DocumentStore,
+    parent: NodeId,
+    handle: &Handle,
+) -> Result<(), StoreError> {
+    let children = handle.children.borrow();
+    if children.len() == 1 && is_element_named(&children[0], "html") {
+        append_children(store, parent, &children[0])?;
+        return Ok(());
+    }
+    drop(children);
+    append_children(store, parent, handle)
+}
+
+fn is_element_named(handle: &Handle, local_name: &str) -> bool {
+    matches!(
+        &handle.data,
+        RcNodeData::Element { name, .. } if name.local.as_ref() == local_name
+    )
 }
 
 fn unwrap_fragment_document_element(store: &mut DocumentStore) -> Result<(), StoreError> {

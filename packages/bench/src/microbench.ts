@@ -80,6 +80,17 @@ function appendLoop(document: Document): void {
   document.body.appendChild(list);
 }
 
+function appendFragmentLoop(document: Document): void {
+  const fragment = document.createDocumentFragment();
+  for (let index = 0; index < 250; index++) {
+    const item = document.createElement("li");
+    item.className = "item";
+    item.textContent = `Row ${index}`;
+    fragment.appendChild(item);
+  }
+  document.body.appendChild(fragment);
+}
+
 function readTextContentAfterMutation(document: Document): void {
   const marker = document.createTextNode("");
   document.body.appendChild(marker);
@@ -103,6 +114,23 @@ function queryAfterClassMutation(document: Document): void {
   }
   if (totalLength < 0) {
     throw new Error("unreachable");
+  }
+}
+
+function dispatchDelegatedClicks(window: BenchWindow): void {
+  window.document.body.innerHTML = html;
+  let count = 0;
+  window.document.body.addEventListener("click", () => {
+    count++;
+  });
+  const buttons = Array.from(window.document.querySelectorAll("button"));
+  for (let index = 0; index < iterations * 10; index++) {
+    buttons[index % buttons.length].dispatchEvent(
+      new window.MouseEvent("click", { bubbles: true, cancelable: true })
+    );
+  }
+  if (count !== iterations * 10) {
+    throw new Error(`expected ${iterations * 10} clicks, received ${count}`);
   }
 }
 
@@ -189,6 +217,25 @@ const results: BenchResult[] = [
   bench("jsdom querySelectorAll .item after class mutation", () => {
     queryAfterClassMutation(new JSDOM(html).window.document);
   }),
+  bench("native querySelector button first match", () => {
+    const window = new NativeWindow(html);
+    for (let i = 0; i < iterations * 100; i++) {
+      window.document.querySelector("button");
+    }
+  }),
+  bench("happy-dom querySelector button first match", () => {
+    const window = new HappyWindow();
+    window.document.body.innerHTML = html;
+    for (let i = 0; i < iterations * 100; i++) {
+      window.document.querySelector("button");
+    }
+  }),
+  bench("jsdom querySelector button first match", () => {
+    const dom = new JSDOM(html);
+    for (let i = 0; i < iterations * 100; i++) {
+      dom.window.document.querySelector("button");
+    }
+  }),
   bench("native append 250 li", () => {
     for (let i = 0; i < mutationIterations; i++) {
       appendLoop(new NativeWindow().document as unknown as Document);
@@ -202,6 +249,21 @@ const results: BenchResult[] = [
   bench("jsdom append 250 li", () => {
     for (let i = 0; i < mutationIterations; i++) {
       appendLoop(new JSDOM("").window.document);
+    }
+  }),
+  bench("native append DocumentFragment with 250 li", () => {
+    for (let i = 0; i < mutationIterations; i++) {
+      appendFragmentLoop(new NativeWindow().document as unknown as Document);
+    }
+  }),
+  bench("happy-dom append DocumentFragment with 250 li", () => {
+    for (let i = 0; i < mutationIterations; i++) {
+      appendFragmentLoop(new HappyWindow().document as unknown as Document);
+    }
+  }),
+  bench("jsdom append DocumentFragment with 250 li", () => {
+    for (let i = 0; i < mutationIterations; i++) {
+      appendFragmentLoop(new JSDOM("").window.document);
     }
   }),
   bench("native innerHTML set", () => {
@@ -251,6 +313,15 @@ const results: BenchResult[] = [
   }),
   bench("jsdom textContent read after text mutation", () => {
     readTextContentAfterMutation(new JSDOM(html).window.document);
+  }),
+  bench("native delegated click dispatch", () => {
+    dispatchDelegatedClicks(new NativeWindow() as unknown as BenchWindow);
+  }),
+  bench("happy-dom delegated click dispatch", () => {
+    dispatchDelegatedClicks(new HappyWindow() as unknown as BenchWindow);
+  }),
+  bench("jsdom delegated click dispatch", () => {
+    dispatchDelegatedClicks(new JSDOM("").window as unknown as BenchWindow);
   }),
   bench("native React table render", () => {
     for (let i = 0; i < mutationIterations; i++) {

@@ -18,6 +18,8 @@ export interface NativeDocument {
   createComment(value: string): number;
   createDocumentFragment(): number;
   appendChild(parentId: number, childId: number): number;
+  appendDocumentFragment(parentId: number, fragmentId: number): boolean;
+  insertDocumentFragment(parentId: number, fragmentId: number, referenceId: number | null): boolean;
   insertBefore(parentId: number, childId: number, referenceId: number | null): number;
   removeChild(parentId: number, childId: number): number;
   replaceChild(parentId: number, newChildId: number, oldChildId: number): number;

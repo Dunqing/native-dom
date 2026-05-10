@@ -544,24 +544,32 @@ export class Event {
   }
 
   _startDispatch(target: EventTarget, path: EventTarget[]): void {
-    Object.defineProperty(this, "target", {
-      configurable: true,
-      enumerable: true,
-      writable: true,
-      value: target
-    });
+    try {
+      this.target = target;
+    } catch {
+      Object.defineProperty(this, "target", {
+        configurable: true,
+        enumerable: true,
+        writable: true,
+        value: target
+      });
+    }
     this.#path = path;
     this.#stopped = false;
     this.#immediateStopped = false;
   }
 
   _setCurrentTarget(target: EventTarget | null): void {
-    Object.defineProperty(this, "currentTarget", {
-      configurable: true,
-      enumerable: true,
-      writable: true,
-      value: target
-    });
+    try {
+      this.currentTarget = target;
+    } catch {
+      Object.defineProperty(this, "currentTarget", {
+        configurable: true,
+        enumerable: true,
+        writable: true,
+        value: target
+      });
+    }
   }
 
   _setPassiveListener(passive: boolean): void {
@@ -739,7 +747,7 @@ export class EventTarget {
       return;
     }
     const normalized = normalizeListenerOptions(options);
-    const listenerMap = eventListenersFor(this);
+    const listenerMap = eventListenersFor(this)!;
     let listeners = listenerMap.get(type);
     if (!listeners) {
       listeners = [];
@@ -769,7 +777,7 @@ export class EventTarget {
       return;
     }
     const capture = normalizeListenerOptions(options).capture;
-    const listeners = eventListenersFor(this).get(type);
+    const listeners = eventListenersFor(this, false)?.get(type);
     if (!listeners) {
       return;
     }
@@ -812,7 +820,8 @@ export class EventTarget {
     }
 
     if (event.bubbles && !event._propagationStopped) {
-      for (const current of path.slice(1)) {
+      for (let index = 1; index < path.length; index++) {
+        const current = path[index];
         event._setCurrentTarget(current);
         event.eventPhase = Event.BUBBLING_PHASE;
         current._invoke(event, false);
@@ -827,23 +836,26 @@ export class EventTarget {
   }
 
   _invoke(event: Event, capture: boolean): void {
-    for (const record of [...(eventListenersFor(this).get(event.type) ?? [])]) {
-      if (record.capture !== capture) {
-        continue;
-      }
-      if (record.once) {
-        this.removeEventListener(event.type, record.callback, { capture: record.capture });
-      }
-      event._setPassiveListener(record.passive);
-      if (typeof record.callback === "function") {
-        record.callback.call(this, event);
-      } else {
-        record.callback.handleEvent(event);
-      }
-      event._setPassiveListener(false);
-      if (event._propagationStopped) {
-        if (event._immediatePropagationStopped) {
-          break;
+    const listeners = eventListenersFor(this, false)?.get(event.type);
+    if (listeners) {
+      for (const record of listeners.slice()) {
+        if (record.capture !== capture) {
+          continue;
+        }
+        if (record.once) {
+          this.removeEventListener(event.type, record.callback, { capture: record.capture });
+        }
+        event._setPassiveListener(record.passive);
+        if (typeof record.callback === "function") {
+          record.callback.call(this, event);
+        } else {
+          record.callback.handleEvent(event);
+        }
+        event._setPassiveListener(false);
+        if (event._propagationStopped) {
+          if (event._immediatePropagationStopped) {
+            break;
+          }
         }
       }
     }
@@ -856,15 +868,18 @@ export class EventTarget {
   }
 }
 
-function eventListenersFor(target: EventTarget): Map<string, ListenerRecord[]> {
+function eventListenersFor(
+  target: EventTarget,
+  create = true
+): Map<string, ListenerRecord[]> | undefined {
   const withListeners = target as EventTargetWithListeners;
-  if (!withListeners[eventListenersKey]) {
+  if (!withListeners[eventListenersKey] && create) {
     Object.defineProperty(withListeners, eventListenersKey, {
       configurable: true,
       value: new Map<string, ListenerRecord[]>()
     });
   }
-  return withListeners[eventListenersKey]!;
+  return withListeners[eventListenersKey];
 }
 
 function normalizeListenerOptions(options: EventListenerOptions): Required<AddEventListenerOptions> {
@@ -1719,6 +1734,12 @@ export class Node extends EventTarget {
   appendChild<T extends Node>(child: T): T {
     child = this.#adoptForMutation(child);
     if (child instanceof DocumentFragment) {
+      if (!hasMutationObservers()) {
+        if (this._document._native.appendDocumentFragment(this._id, child._nativeId)) {
+          this._document._bumpMutationVersion();
+        }
+        return child;
+      }
       while (child.firstChild) {
         this.appendChild(child.firstChild);
       }
@@ -1758,6 +1779,17 @@ export class Node extends EventTarget {
       this.#assertSameDocument(referenceNode);
     }
     if (child instanceof DocumentFragment) {
+      if (!hasMutationObservers()) {
+        const moved = this._document._native.insertDocumentFragment(
+          this._id,
+          child._nativeId,
+          referenceNode?._nativeId ?? null
+        );
+        if (moved) {
+          this._document._bumpMutationVersion();
+        }
+        return child;
+      }
       while (child.firstChild) {
         this.insertBefore(child.firstChild, referenceNode);
       }
@@ -4678,6 +4710,11 @@ export class DocumentFragment extends Node {
   }
 
   set innerHTML(html: string) {
+    if (!hasMutationObservers()) {
+      this._document._native.setInnerHtml(this._id, html);
+      this._document._bumpMutationVersion();
+      return;
+    }
     while (this.firstChild) {
       this.removeChild(this.firstChild);
     }

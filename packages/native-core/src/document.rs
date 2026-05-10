@@ -276,6 +276,64 @@ impl DocumentStore {
         Ok(child)
     }
 
+    pub fn append_document_fragment(
+        &mut self,
+        parent: NodeId,
+        fragment: NodeId,
+    ) -> Result<bool, StoreError> {
+        self.insert_document_fragment(parent, fragment, None)
+    }
+
+    pub fn insert_document_fragment(
+        &mut self,
+        parent: NodeId,
+        fragment: NodeId,
+        reference: Option<NodeId>,
+    ) -> Result<bool, StoreError> {
+        self.ensure_parent_node(parent)?;
+        self.ensure_document_fragment(fragment)?;
+        self.ensure_not_ancestor(fragment, parent)?;
+
+        let Some(first_child) = self.node(fragment)?.first_child else {
+            return Ok(false);
+        };
+        let last_child = self.node(fragment)?.last_child.unwrap_or(first_child);
+
+        let previous = if let Some(reference) = reference {
+            if self.node(reference)?.parent != Some(parent) {
+                return Err(StoreError::HierarchyRequest);
+            }
+            self.node(reference)?.previous_sibling
+        } else {
+            self.node(parent)?.last_child
+        };
+
+        {
+            let fragment_node = self.node_mut(fragment)?;
+            fragment_node.first_child = None;
+            fragment_node.last_child = None;
+        }
+
+        self.reparent_sibling_range(first_child, last_child, parent)?;
+        self.node_mut(first_child)?.previous_sibling = previous;
+        self.node_mut(last_child)?.next_sibling = reference;
+
+        if let Some(previous) = previous {
+            self.node_mut(previous)?.next_sibling = Some(first_child);
+        } else {
+            self.node_mut(parent)?.first_child = Some(first_child);
+        }
+
+        if let Some(reference) = reference {
+            self.node_mut(reference)?.previous_sibling = Some(last_child);
+        } else {
+            self.node_mut(parent)?.last_child = Some(last_child);
+        }
+
+        self.bump_mutation();
+        Ok(true)
+    }
+
     pub fn insert_before(
         &mut self,
         parent: NodeId,
@@ -491,6 +549,10 @@ impl DocumentStore {
         self.id_index.get(id.as_ref()).cloned().unwrap_or_default()
     }
 
+    pub(crate) fn indexed_elements_by_id(&self, id: &str) -> &[NodeId] {
+        self.id_index.get(id).map(Vec::as_slice).unwrap_or(&[])
+    }
+
     pub fn elements_by_class(&self, class_name: impl AsRef<str>) -> Vec<NodeId> {
         self.class_index
             .get(class_name.as_ref())
@@ -498,11 +560,25 @@ impl DocumentStore {
             .unwrap_or_default()
     }
 
+    pub(crate) fn indexed_elements_by_class(&self, class_name: &str) -> &[NodeId] {
+        self.class_index
+            .get(class_name)
+            .map(Vec::as_slice)
+            .unwrap_or(&[])
+    }
+
     pub fn elements_by_tag_name(&self, tag_name: impl AsRef<str>) -> Vec<NodeId> {
         self.tag_index
             .get(&tag_name.as_ref().to_ascii_lowercase())
             .cloned()
             .unwrap_or_default()
+    }
+
+    pub(crate) fn indexed_elements_by_tag_name(&self, tag_name: &str) -> &[NodeId] {
+        self.tag_index
+            .get(&tag_name.to_ascii_lowercase())
+            .map(Vec::as_slice)
+            .unwrap_or(&[])
     }
 
     pub(crate) fn refresh_document_pointers(&mut self) {
@@ -598,6 +674,13 @@ impl DocumentStore {
         }
     }
 
+    fn ensure_document_fragment(&self, id: NodeId) -> Result<(), StoreError> {
+        match self.node(id)?.kind {
+            NodeKind::DocumentFragment => Ok(()),
+            _ => Err(StoreError::InvalidParent(id)),
+        }
+    }
+
     fn ensure_not_ancestor(
         &self,
         possible_ancestor: NodeId,
@@ -611,6 +694,24 @@ impl DocumentStore {
             current = self.node(id)?.parent;
         }
         Ok(())
+    }
+
+    fn reparent_sibling_range(
+        &mut self,
+        first: NodeId,
+        last: NodeId,
+        parent: NodeId,
+    ) -> Result<(), StoreError> {
+        let mut current = Some(first);
+        while let Some(id) = current {
+            let next = self.node(id)?.next_sibling;
+            self.node_mut(id)?.parent = Some(parent);
+            if id == last {
+                return Ok(());
+            }
+            current = next;
+        }
+        Err(StoreError::HierarchyRequest)
     }
 
     fn detach(&mut self, child: NodeId) -> Result<(), StoreError> {
@@ -772,6 +873,54 @@ mod tests {
         assert_eq!(store.children(first_parent).unwrap(), Vec::new());
         assert_eq!(store.children(second_parent).unwrap(), vec![child]);
         assert_eq!(store.node(child).unwrap().parent, Some(second_parent));
+    }
+
+    #[test]
+    fn appends_document_fragment_children_in_one_move() {
+        let mut store = DocumentStore::new();
+        let fragment = store.create_document_fragment();
+        let first = store.create_element("span");
+        let second = store.create_element("em");
+
+        store.append_child(fragment, first).unwrap();
+        store.append_child(fragment, second).unwrap();
+        store
+            .append_document_fragment(store.body(), fragment)
+            .unwrap();
+
+        assert_eq!(store.children(fragment).unwrap(), Vec::new());
+        assert_eq!(store.children(store.body()).unwrap(), vec![first, second]);
+        assert_eq!(store.node(first).unwrap().parent, Some(store.body()));
+        assert_eq!(store.node(second).unwrap().parent, Some(store.body()));
+        assert_eq!(store.node(first).unwrap().previous_sibling, None);
+        assert_eq!(store.node(second).unwrap().previous_sibling, Some(first));
+    }
+
+    #[test]
+    fn inserts_document_fragment_children_before_reference() {
+        let mut store = DocumentStore::new();
+        let fragment = store.create_document_fragment();
+        let first = store.create_element("span");
+        let second = store.create_element("em");
+        let reference = store.create_element("p");
+
+        store.append_child(store.body(), reference).unwrap();
+        store.append_child(fragment, first).unwrap();
+        store.append_child(fragment, second).unwrap();
+        store
+            .insert_document_fragment(store.body(), fragment, Some(reference))
+            .unwrap();
+
+        assert_eq!(store.children(fragment).unwrap(), Vec::new());
+        assert_eq!(
+            store.children(store.body()).unwrap(),
+            vec![first, second, reference]
+        );
+        assert_eq!(
+            store.node(reference).unwrap().previous_sibling,
+            Some(second)
+        );
+        assert_eq!(store.node(second).unwrap().next_sibling, Some(reference));
     }
 
     #[test]

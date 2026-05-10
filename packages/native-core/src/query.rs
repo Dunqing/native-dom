@@ -1,5 +1,5 @@
 use crate::{AttributeList, DocumentStore, NodeId, NodeKind, StoreError};
-use std::fmt;
+use std::{collections::HashSet, fmt};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum SelectorError {
@@ -102,9 +102,29 @@ pub fn query_selector(
     root: NodeId,
     selector: &str,
 ) -> Result<Option<NodeId>, SelectorError> {
-    Ok(query_selector_all(store, root, selector)?
-        .into_iter()
-        .next())
+    let chains = parse_selector(selector)?;
+    if chains.len() == 1 && chains[0].len() == 1 {
+        let simple_selector = &chains[0][0].selector;
+        if let Some(candidates) = indexed_candidate_slice(store, simple_selector) {
+            return Ok(candidates.iter().copied().find(|id| {
+                store.is_descendant_of(*id, root).unwrap_or(false)
+                    && matches_simple_selector(store, *id, simple_selector)
+            }));
+        }
+    }
+
+    let mut found = None;
+    visit_descendants_until(store, root, &mut |id| {
+        if chains
+            .iter()
+            .any(|chain| matches_selector_chain(store, id, chain))
+        {
+            found = Some(id);
+            return Ok(false);
+        }
+        Ok(true)
+    })?;
+    Ok(found)
 }
 
 pub fn query_selector_all(
@@ -113,25 +133,40 @@ pub fn query_selector_all(
     selector: &str,
 ) -> Result<Vec<NodeId>, SelectorError> {
     let chains = parse_selector(selector)?;
-    if chains.len() == 1 && chains[0].len() == 1 {
-        if let Some(candidates) = indexed_candidates(store, &chains[0][0].selector) {
-            let result = candidates
-                .into_iter()
-                .filter(|id| {
-                    store.is_descendant_of(*id, root).unwrap_or(false)
-                        && matches_simple_selector(store, *id, &chains[0][0].selector)
-                })
-                .collect::<Vec<_>>();
-            return Ok(result);
+    if chains.len() == 1 {
+        if chains[0].len() == 1 {
+            let simple_selector = &chains[0][0].selector;
+            if let Some(candidates) = indexed_candidate_slice(store, simple_selector) {
+                let result = candidates
+                    .iter()
+                    .copied()
+                    .filter(|id| {
+                        store.is_descendant_of(*id, root).unwrap_or(false)
+                            && matches_simple_selector(store, *id, simple_selector)
+                    })
+                    .collect::<Vec<_>>();
+                return Ok(result);
+            }
         }
+
+        let chain = &chains[0];
+        let mut result = Vec::new();
+        visit_descendants(store, root, &mut |id| {
+            if matches_selector_chain(store, id, chain) {
+                result.push(id);
+            }
+            Ok(())
+        })?;
+        return Ok(result);
     }
 
     let mut result = Vec::new();
+    let mut seen = HashSet::new();
     visit_descendants(store, root, &mut |id| {
         if chains
             .iter()
             .any(|chain| matches_selector_chain(store, id, chain))
-            && !result.contains(&id)
+            && seen.insert(id)
         {
             result.push(id);
         }
@@ -140,37 +175,42 @@ pub fn query_selector_all(
     Ok(result)
 }
 
-fn indexed_candidates(store: &DocumentStore, selector: &SimpleSelector) -> Option<Vec<NodeId>> {
+fn indexed_candidate_slice<'a>(
+    store: &'a DocumentStore,
+    selector: &SimpleSelector,
+) -> Option<&'a [NodeId]> {
     match selector {
         SimpleSelector::Universal => None,
-        SimpleSelector::Id(id) => Some(store.elements_by_id(id)),
-        SimpleSelector::Class(class_name) => Some(store.elements_by_class(class_name)),
-        SimpleSelector::Tag(tag) => Some(store.elements_by_tag_name(tag)),
-        SimpleSelector::TagClass { tag, .. } => Some(store.elements_by_tag_name(tag)),
-        SimpleSelector::Compound(selector) => indexed_compound_candidates(store, selector),
+        SimpleSelector::Id(id) => Some(store.indexed_elements_by_id(id)),
+        SimpleSelector::Class(class_name) => Some(store.indexed_elements_by_class(class_name)),
+        SimpleSelector::Tag(tag) => Some(store.indexed_elements_by_tag_name(tag)),
+        SimpleSelector::TagClass { tag, .. } => Some(store.indexed_elements_by_tag_name(tag)),
+        SimpleSelector::Compound(selector) => indexed_compound_candidate_slice(store, selector),
         SimpleSelector::TagAttrExists { tag, .. }
         | SimpleSelector::TagAttrEquals { tag, .. }
-        | SimpleSelector::TagAttrIncludes { tag, .. } => Some(store.elements_by_tag_name(tag)),
+        | SimpleSelector::TagAttrIncludes { tag, .. } => {
+            Some(store.indexed_elements_by_tag_name(tag))
+        }
         SimpleSelector::AttrExists(_)
         | SimpleSelector::AttrEquals { .. }
         | SimpleSelector::AttrIncludes { .. } => None,
     }
 }
 
-fn indexed_compound_candidates(
-    store: &DocumentStore,
+fn indexed_compound_candidate_slice<'a>(
+    store: &'a DocumentStore,
     selector: &CompoundSelector,
-) -> Option<Vec<NodeId>> {
+) -> Option<&'a [NodeId]> {
     if let Some(id) = &selector.id {
-        return Some(store.elements_by_id(id));
+        return Some(store.indexed_elements_by_id(id));
     }
     if let Some(tag) = &selector.tag {
-        return Some(store.elements_by_tag_name(tag));
+        return Some(store.indexed_elements_by_tag_name(tag));
     }
     selector
         .classes
         .first()
-        .map(|class_name| store.elements_by_class(class_name))
+        .map(|class_name| store.indexed_elements_by_class(class_name))
 }
 
 fn visit_descendants(
@@ -186,6 +226,25 @@ fn visit_descendants(
         child = next_child;
     }
     Ok(())
+}
+
+fn visit_descendants_until(
+    store: &DocumentStore,
+    root: NodeId,
+    visitor: &mut impl FnMut(NodeId) -> Result<bool, SelectorError>,
+) -> Result<bool, SelectorError> {
+    let mut child = store.node(root)?.first_child;
+    while let Some(child_id) = child {
+        let next_child = store.node(child_id)?.next_sibling;
+        if !visitor(child_id)? {
+            return Ok(false);
+        }
+        if !visit_descendants_until(store, child_id, visitor)? {
+            return Ok(false);
+        }
+        child = next_child;
+    }
+    Ok(true)
 }
 
 fn matches_selector_chain(store: &DocumentStore, id: NodeId, chain: &SelectorChain) -> bool {

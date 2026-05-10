@@ -9,7 +9,7 @@ use napi_derive::napi;
 
 pub use document::{DocumentStore, StoreError};
 pub use node::{AttributeList, ElementData, NodeData, NodeId, NodeKind};
-pub use parser::{parse_html_document, parse_html_fragment};
+pub use parser::{parse_html_document, parse_html_fragment, set_html_fragment};
 pub use query::{query_selector, query_selector_all, SelectorError};
 pub use serializer::{serialize_children, serialize_node, text_content};
 
@@ -175,6 +175,33 @@ impl NativeDocument {
     }
 
     #[napi]
+    pub fn append_document_fragment(
+        &mut self,
+        parent_id: i64,
+        fragment_id: i64,
+    ) -> NapiResult<bool> {
+        self.store
+            .append_document_fragment(decode_node_id(parent_id)?, decode_node_id(fragment_id)?)
+            .map_err(to_napi_error)
+    }
+
+    #[napi]
+    pub fn insert_document_fragment(
+        &mut self,
+        parent_id: i64,
+        fragment_id: i64,
+        reference_id: Option<i64>,
+    ) -> NapiResult<bool> {
+        self.store
+            .insert_document_fragment(
+                decode_node_id(parent_id)?,
+                decode_node_id(fragment_id)?,
+                reference_id.map(decode_node_id).transpose()?,
+            )
+            .map_err(to_napi_error)
+    }
+
+    #[napi]
     pub fn insert_before(
         &mut self,
         parent_id: i64,
@@ -240,13 +267,11 @@ impl NativeDocument {
         let node_id = decode_node_id(node_id)?;
         let context_name = match &self.store.node(node_id).map_err(to_napi_error)?.kind {
             NodeKind::Element(element) => element.local_name.clone(),
-            NodeKind::Document | NodeKind::DocumentFragment => "html".to_string(),
+            NodeKind::Document => "html".to_string(),
+            NodeKind::DocumentFragment => "div".to_string(),
             _ => return Err(to_napi_error(StoreError::InvalidParent(node_id))),
         };
-        let fragment = parse_html_fragment(&html, &context_name).map_err(to_napi_error)?;
-        self.store
-            .replace_children_from(node_id, &fragment, fragment.document_node())
-            .map_err(to_napi_error)?;
+        set_html_fragment(&mut self.store, node_id, &html, &context_name).map_err(to_napi_error)?;
         self.store.refresh_document_pointers();
         Ok(())
     }
