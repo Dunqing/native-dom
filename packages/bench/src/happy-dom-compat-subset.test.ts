@@ -148,7 +148,7 @@ describe("happy-dom selected compatibility subset", () => {
   it("matches selector groups, combinators, and attribute selectors", () => {
     compareWithHappyDom((window) => {
       window.document.body.innerHTML =
-        '<main id="app"><section><p id="first" class="item primary" data-kind="submit">A</p><span></span><p id="second" class="item">B</p><em id="third"></em></section><aside id="side"></aside></main>';
+        '<main id="app"><section><p id="first" class="item primary" data-kind="submit" data-id="row-42" title="Open details">A</p><span></span><p id="second" class="item">B</p><em id="third"></em></section><aside id="side" href="/local"></aside><a id="link" class="item primary" href="https://example.test/page"></a></main>';
 
       return {
         descendant: [...window.document.querySelectorAll("section .item")].map(
@@ -163,7 +163,13 @@ describe("happy-dom selected compatibility subset", () => {
           (node: any) => node.id
         ),
         attrIncludes: window.document.querySelector("*[class~=primary]")?.id,
-        tagAttr: window.document.querySelector("p[data-kind=submit]")?.id
+        tagAttr: window.document.querySelector("p[data-kind=submit]")?.id,
+        tagId: window.document.querySelector("p#first")?.id,
+        multiClass: window.document.querySelector("a.item.primary")?.id,
+        tagClassAttr: window.document.querySelector("p.item[data-id^=row]")?.id,
+        attrPrefix: window.document.querySelector("[href^='https://']")?.id,
+        attrSuffix: window.document.querySelector("a[href$='/page']")?.id,
+        attrSubstring: window.document.querySelector("p[title*=details]")?.id
       };
     });
   });

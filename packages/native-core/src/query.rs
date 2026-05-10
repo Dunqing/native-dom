@@ -45,6 +45,7 @@ enum SimpleSelector {
         name: String,
         value: String,
     },
+    Compound(CompoundSelector),
     TagAttrExists {
         tag: String,
         name: String,
@@ -62,10 +63,21 @@ enum SimpleSelector {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
+struct CompoundSelector {
+    tag: Option<String>,
+    id: Option<String>,
+    classes: Vec<String>,
+    attributes: Vec<AttributeSelector>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
 enum AttributeSelector {
     Exists(String),
     Equals { name: String, value: String },
     Includes { name: String, value: String },
+    Prefix { name: String, value: String },
+    Suffix { name: String, value: String },
+    Substring { name: String, value: String },
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -134,6 +146,7 @@ fn indexed_candidates(store: &DocumentStore, selector: &SimpleSelector) -> Optio
         SimpleSelector::Class(class_name) => Some(store.elements_by_class(class_name)),
         SimpleSelector::Tag(tag) => Some(store.elements_by_tag_name(tag)),
         SimpleSelector::TagClass { tag, .. } => Some(store.elements_by_tag_name(tag)),
+        SimpleSelector::Compound(selector) => indexed_compound_candidates(store, selector),
         SimpleSelector::TagAttrExists { tag, .. }
         | SimpleSelector::TagAttrEquals { tag, .. }
         | SimpleSelector::TagAttrIncludes { tag, .. } => Some(store.elements_by_tag_name(tag)),
@@ -141,6 +154,22 @@ fn indexed_candidates(store: &DocumentStore, selector: &SimpleSelector) -> Optio
         | SimpleSelector::AttrEquals { .. }
         | SimpleSelector::AttrIncludes { .. } => None,
     }
+}
+
+fn indexed_compound_candidates(
+    store: &DocumentStore,
+    selector: &CompoundSelector,
+) -> Option<Vec<NodeId>> {
+    if let Some(id) = &selector.id {
+        return Some(store.elements_by_id(id));
+    }
+    if let Some(tag) = &selector.tag {
+        return Some(store.elements_by_tag_name(tag));
+    }
+    selector
+        .classes
+        .first()
+        .map(|class_name| store.elements_by_class(class_name))
 }
 
 fn visit_descendants(
@@ -249,6 +278,27 @@ fn matches_simple_selector(store: &DocumentStore, id: NodeId, selector: &SimpleS
             .attributes
             .get(name)
             .is_some_and(|attr| attr.split_ascii_whitespace().any(|token| token == value)),
+        SimpleSelector::Compound(selector) => {
+            selector
+                .tag
+                .as_ref()
+                .is_none_or(|tag| element.local_name == *tag)
+                && selector
+                    .id
+                    .as_ref()
+                    .is_none_or(|id| element.attributes.get("id") == Some(id))
+                && selector.classes.iter().all(|expected| {
+                    element.attributes.get("class").is_some_and(|class_attr| {
+                        class_attr
+                            .split_ascii_whitespace()
+                            .any(|class| class == expected)
+                    })
+                })
+                && selector
+                    .attributes
+                    .iter()
+                    .all(|selector| matches_attribute_selector(&element.attributes, selector))
+        }
         SimpleSelector::TagAttrExists { tag, name } => {
             element.local_name == *tag && element.attributes.contains_key(name)
         }
@@ -262,6 +312,28 @@ fn matches_simple_selector(store: &DocumentStore, id: NodeId, selector: &SimpleS
                     .get(name)
                     .is_some_and(|attr| attr.split_ascii_whitespace().any(|token| token == value))
         }
+    }
+}
+
+fn matches_attribute_selector(
+    attributes: &std::collections::BTreeMap<String, String>,
+    selector: &AttributeSelector,
+) -> bool {
+    match selector {
+        AttributeSelector::Exists(name) => attributes.contains_key(name),
+        AttributeSelector::Equals { name, value } => attributes.get(name) == Some(value),
+        AttributeSelector::Includes { name, value } => attributes
+            .get(name)
+            .is_some_and(|attr| attr.split_ascii_whitespace().any(|token| token == value)),
+        AttributeSelector::Prefix { name, value } => attributes
+            .get(name)
+            .is_some_and(|attr| attr.starts_with(value)),
+        AttributeSelector::Suffix { name, value } => attributes
+            .get(name)
+            .is_some_and(|attr| attr.ends_with(value)),
+        AttributeSelector::Substring { name, value } => attributes
+            .get(name)
+            .is_some_and(|attr| attr.contains(value)),
     }
 }
 
@@ -383,11 +455,9 @@ fn skip_ascii_whitespace(selector: &str, index: &mut usize) -> bool {
 }
 
 fn parse_simple_selector(selector: &str) -> Result<SimpleSelector, SelectorError> {
-    if selector.contains(':')
-        || selector.contains('>')
-        || selector.contains('+')
-        || selector.contains(char::is_whitespace)
-    {
+    if contains_unbracketed(selector, |character| {
+        character == ':' || character == '>' || character == '+' || character.is_whitespace()
+    }) {
         return Err(SelectorError::Unsupported(selector.to_string()));
     }
     if let Some(id) = selector.strip_prefix('#') {
@@ -407,6 +477,9 @@ fn parse_simple_selector(selector: &str) -> Result<SimpleSelector, SelectorError
     {
         return attribute_to_simple_selector(parse_attribute_selector(attr, selector)?);
     }
+    if selector.contains('#') || selector.contains('[') || selector.matches('.').count() > 1 {
+        return parse_compound_selector(selector);
+    }
     if let Some((tag, attr)) = selector.split_once('[') {
         let attr = attr
             .strip_suffix(']')
@@ -421,6 +494,14 @@ fn parse_simple_selector(selector: &str) -> Result<SimpleSelector, SelectorError
             AttributeSelector::Includes { name, value } => {
                 SimpleSelector::TagAttrIncludes { tag, name, value }
             }
+            selector @ (AttributeSelector::Prefix { .. }
+            | AttributeSelector::Suffix { .. }
+            | AttributeSelector::Substring { .. }) => SimpleSelector::Compound(CompoundSelector {
+                tag: Some(tag),
+                id: None,
+                classes: Vec::new(),
+                attributes: vec![selector],
+            }),
         });
     }
     if let Some((tag, class_name)) = selector.split_once('.') {
@@ -435,6 +516,91 @@ fn parse_simple_selector(selector: &str) -> Result<SimpleSelector, SelectorError
     non_empty(selector, selector).map(|tag| SimpleSelector::Tag(tag.to_ascii_lowercase()))
 }
 
+fn contains_unbracketed(selector: &str, predicate: impl Fn(char) -> bool) -> bool {
+    let mut bracket_depth = 0;
+    for character in selector.chars() {
+        match character {
+            '[' => bracket_depth += 1,
+            ']' => bracket_depth -= 1,
+            _ if bracket_depth == 0 && predicate(character) => return true,
+            _ => {}
+        }
+    }
+    false
+}
+
+fn parse_compound_selector(selector: &str) -> Result<SimpleSelector, SelectorError> {
+    let mut index = 0;
+    let mut tag = None;
+    let mut id = None;
+    let mut classes = Vec::new();
+    let mut attributes = Vec::new();
+
+    if selector.starts_with('*') {
+        index += 1;
+    } else if let Some((name, next_index)) = read_name(selector, index) {
+        tag = Some(name.to_ascii_lowercase());
+        index = next_index;
+    }
+
+    while index < selector.len() {
+        let character = selector[index..].chars().next().unwrap();
+        match character {
+            '#' => {
+                index += character.len_utf8();
+                let (name, next_index) = read_name(selector, index)
+                    .ok_or_else(|| SelectorError::Unsupported(selector.to_string()))?;
+                if id.replace(name.to_string()).is_some() {
+                    return Err(SelectorError::Unsupported(selector.to_string()));
+                }
+                index = next_index;
+            }
+            '.' => {
+                index += character.len_utf8();
+                let (name, next_index) = read_name(selector, index)
+                    .ok_or_else(|| SelectorError::Unsupported(selector.to_string()))?;
+                classes.push(name.to_string());
+                index = next_index;
+            }
+            '[' => {
+                let end = selector[index + character.len_utf8()..]
+                    .find(']')
+                    .map(|relative| index + character.len_utf8() + relative)
+                    .ok_or_else(|| SelectorError::Unsupported(selector.to_string()))?;
+                attributes.push(parse_attribute_selector(
+                    &selector[index + character.len_utf8()..end],
+                    selector,
+                )?);
+                index = end + 1;
+            }
+            _ => return Err(SelectorError::Unsupported(selector.to_string())),
+        }
+    }
+
+    if tag.is_none() && id.is_none() && classes.is_empty() && attributes.is_empty() {
+        return Err(SelectorError::Unsupported(selector.to_string()));
+    }
+
+    Ok(SimpleSelector::Compound(CompoundSelector {
+        tag,
+        id,
+        classes,
+        attributes,
+    }))
+}
+
+fn read_name(selector: &str, index: usize) -> Option<(&str, usize)> {
+    let mut end = index;
+    while end < selector.len() {
+        let character = selector[end..].chars().next().unwrap();
+        if matches!(character, '#' | '.' | '[' | ']') {
+            break;
+        }
+        end += character.len_utf8();
+    }
+    (end > index).then(|| (&selector[index..end], end))
+}
+
 fn parse_attribute_selector(
     attr: &str,
     full_selector: &str,
@@ -442,24 +608,44 @@ fn parse_attribute_selector(
     if attr.is_empty() {
         return Err(SelectorError::Unsupported(full_selector.to_string()));
     }
+    if let Some((name, value)) = attr.split_once("^=") {
+        return attr_with_value(name, value, full_selector, |name, value| {
+            AttributeSelector::Prefix { name, value }
+        });
+    }
+    if let Some((name, value)) = attr.split_once("$=") {
+        return attr_with_value(name, value, full_selector, |name, value| {
+            AttributeSelector::Suffix { name, value }
+        });
+    }
+    if let Some((name, value)) = attr.split_once("*=") {
+        return attr_with_value(name, value, full_selector, |name, value| {
+            AttributeSelector::Substring { name, value }
+        });
+    }
     if let Some((name, value)) = attr.split_once("~=") {
-        non_empty(name, full_selector)?;
-        let value = value.trim_matches(['"', '\'']);
-        non_empty(value, full_selector)?;
-        return Ok(AttributeSelector::Includes {
-            name: name.to_ascii_lowercase(),
-            value: value.to_string(),
+        return attr_with_value(name, value, full_selector, |name, value| {
+            AttributeSelector::Includes { name, value }
         });
     }
     if let Some((name, value)) = attr.split_once('=') {
-        non_empty(name, full_selector)?;
-        let value = value.trim_matches(['"', '\'']);
-        return Ok(AttributeSelector::Equals {
-            name: name.to_ascii_lowercase(),
-            value: value.to_string(),
+        return attr_with_value(name, value, full_selector, |name, value| {
+            AttributeSelector::Equals { name, value }
         });
     }
     Ok(AttributeSelector::Exists(attr.to_ascii_lowercase()))
+}
+
+fn attr_with_value(
+    name: &str,
+    value: &str,
+    full_selector: &str,
+    build: impl FnOnce(String, String) -> AttributeSelector,
+) -> Result<AttributeSelector, SelectorError> {
+    non_empty(name, full_selector)?;
+    let value = value.trim_matches(['"', '\'']);
+    non_empty(value, full_selector)?;
+    Ok(build(name.to_ascii_lowercase(), value.to_string()))
 }
 
 fn attribute_to_simple_selector(
@@ -469,6 +655,26 @@ fn attribute_to_simple_selector(
         AttributeSelector::Exists(name) => SimpleSelector::AttrExists(name),
         AttributeSelector::Equals { name, value } => SimpleSelector::AttrEquals { name, value },
         AttributeSelector::Includes { name, value } => SimpleSelector::AttrIncludes { name, value },
+        AttributeSelector::Prefix { name, value } => SimpleSelector::Compound(CompoundSelector {
+            tag: None,
+            id: None,
+            classes: Vec::new(),
+            attributes: vec![AttributeSelector::Prefix { name, value }],
+        }),
+        AttributeSelector::Suffix { name, value } => SimpleSelector::Compound(CompoundSelector {
+            tag: None,
+            id: None,
+            classes: Vec::new(),
+            attributes: vec![AttributeSelector::Suffix { name, value }],
+        }),
+        AttributeSelector::Substring { name, value } => {
+            SimpleSelector::Compound(CompoundSelector {
+                tag: None,
+                id: None,
+                classes: Vec::new(),
+                attributes: vec![AttributeSelector::Substring { name, value }],
+            })
+        }
     })
 }
 
@@ -522,8 +728,51 @@ mod tests {
             query_selector(&store, body, "button[data-kind=submit]").unwrap(),
             Some(button)
         );
+        assert_eq!(
+            query_selector(&store, body, "button#save").unwrap(),
+            Some(button)
+        );
+        assert_eq!(
+            query_selector(&store, body, "button.primary.action").unwrap(),
+            Some(button)
+        );
+        assert_eq!(
+            query_selector(&store, body, "button.primary[data-kind=submit]").unwrap(),
+            Some(button)
+        );
         let main = query_selector(&store, body, "main").unwrap().unwrap();
         assert_eq!(query_selector(&store, main, "*").unwrap(), Some(button));
+    }
+
+    #[test]
+    fn matches_attribute_operators() {
+        let store = parse_html_document(
+            "<main><a id=target class='item primary' href='https://example.test/page' data-id='row-42' title='Open details'></a><a id=other href='/local'></a></main>",
+        )
+        .unwrap();
+        let body = store.body();
+        let target = query_selector(&store, body, "#target").unwrap().unwrap();
+
+        assert_eq!(
+            query_selector(&store, body, "[href^='https://']").unwrap(),
+            Some(target)
+        );
+        assert_eq!(
+            query_selector(&store, body, "a[href$='/page']").unwrap(),
+            Some(target)
+        );
+        assert_eq!(
+            query_selector(&store, body, "a[title*=details]").unwrap(),
+            Some(target)
+        );
+        assert_eq!(
+            query_selector(&store, body, "a.item[data-id^=row]").unwrap(),
+            Some(target)
+        );
+        assert_eq!(
+            query_selector(&store, body, "a.item[href*='example.test']").unwrap(),
+            Some(target)
+        );
     }
 
     #[test]

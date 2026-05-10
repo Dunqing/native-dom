@@ -65,6 +65,23 @@ describe("runtime wrappers", () => {
     ]);
   });
 
+  it("supports compound selectors and common attribute operators", () => {
+    const window = new Window(
+      "<main><a id='target' class='item primary' href='https://example.test/page' data-id='row-42' title='Open details'></a><a id='other' class='item' href='/local'></a></main>"
+    );
+
+    expect(window.document.querySelector("a#target")?.id).toBe("target");
+    expect(window.document.querySelector("a.item.primary")?.id).toBe("target");
+    expect(window.document.querySelector("a.item[data-id^=row]")?.id).toBe("target");
+    expect(window.document.querySelector("[href^='https://']")?.id).toBe("target");
+    expect(window.document.querySelector("a[href$='/page']")?.id).toBe("target");
+    expect(window.document.querySelector("a[title*=details]")?.id).toBe("target");
+    expect(window.document.querySelector("a[href*='example.test']")?.id).toBe("target");
+    expect(
+      [...window.document.querySelectorAll("a.item[href*=local]")].map((node) => node.id)
+    ).toEqual(["other"]);
+  });
+
   it("replaces document body content through body.innerHTML", () => {
     const window = new Window();
     const body = window.document.body;
