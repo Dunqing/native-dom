@@ -298,10 +298,7 @@ export class Element extends Node {
   }
 
   set innerHTML(html: string) {
-    if (this._id !== this._document.body._nativeId) {
-      throw new Error("Only document.body.innerHTML is implemented in the MVP runtime");
-    }
-    this._document._replaceWithHtml(html);
+    this._document._native.setInnerHtml(this._id, html);
   }
 
   get outerHTML(): string {

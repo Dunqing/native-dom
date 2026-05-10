@@ -35,11 +35,29 @@ describe("runtime wrappers", () => {
 
   it("replaces document body content through body.innerHTML", () => {
     const window = new Window();
+    const body = window.document.body;
 
     window.document.body.innerHTML = "<section id='next'>Next</section>";
 
+    expect(window.document.body).toBe(body);
+    expect(window.document.head.nodeName).toBe("HEAD");
     expect(window.document.getElementById("next")?.nodeName).toBe("SECTION");
     expect(window.document.body.innerHTML).toBe('<section id="next">Next</section>');
+  });
+
+  it("replaces element children through innerHTML without replacing the document", () => {
+    const window = new Window("<main id='app'><p>Old</p></main>");
+    const app = window.document.getElementById("app") as HTMLElement;
+    const body = window.document.body;
+
+    app.innerHTML = "<section><h1>New</h1><p id='copy'>Copy</p></section>";
+
+    expect(window.document.body).toBe(body);
+    expect(window.document.getElementById("app")).toBe(app);
+    expect(window.document.getElementById("copy")?.textContent).toBe("Copy");
+    expect(app.innerHTML).toBe(
+      '<section><h1>New</h1><p id="copy">Copy</p></section>'
+    );
   });
 
   it("creates elements, attributes, and text nodes through native mutations", () => {

@@ -310,6 +310,22 @@ impl DocumentStore {
         self.remove_child(parent, old_child)
     }
 
+    pub fn replace_children_from(
+        &mut self,
+        parent: NodeId,
+        source: &DocumentStore,
+        source_parent: NodeId,
+    ) -> Result<(), StoreError> {
+        self.ensure_parent_node(parent)?;
+        source.ensure_parent_node(source_parent)?;
+
+        self.clear_children(parent)?;
+        for child in source.children(source_parent)? {
+            self.append_subtree_from(parent, source, child)?;
+        }
+        Ok(())
+    }
+
     pub fn set_text_content(
         &mut self,
         node_id: NodeId,
@@ -453,6 +469,37 @@ impl DocumentStore {
             }
         }
         None
+    }
+
+    fn append_subtree_from(
+        &mut self,
+        parent: NodeId,
+        source: &DocumentStore,
+        source_id: NodeId,
+    ) -> Result<NodeId, StoreError> {
+        let source_node = source.node(source_id)?;
+        match &source_node.kind {
+            NodeKind::Document | NodeKind::DocumentFragment => {
+                let mut last = None;
+                for child in source.children(source_id)? {
+                    last = Some(self.append_subtree_from(parent, source, child)?);
+                }
+                return last.ok_or(StoreError::InvalidNode(source_id));
+            }
+            _ => {}
+        }
+
+        let id = self.insert_node(source_node.kind.clone());
+        if matches!(self.node(id)?.kind, NodeKind::Element(_)) {
+            self.index_node(id);
+        }
+        self.append_child(parent, id)?;
+
+        for child in source.children(source_id)? {
+            self.append_subtree_from(id, source, child)?;
+        }
+
+        Ok(id)
     }
 
     fn ensure_parent_node(&self, id: NodeId) -> Result<(), StoreError> {
@@ -667,5 +714,35 @@ mod tests {
             Some(first)
         );
         assert_eq!(store.node(replacement).unwrap().next_sibling, Some(last));
+    }
+
+    #[test]
+    fn replace_children_from_imports_a_detached_subtree() {
+        let mut target = DocumentStore::new();
+        let host = target.create_element("section");
+        let old = target.create_element("span");
+        target.append_child(target.body(), host).unwrap();
+        target.append_child(host, old).unwrap();
+
+        let mut source = DocumentStore::new();
+        let paragraph = source.create_element("p");
+        let text = source.create_text("Hello");
+        source.set_attribute(paragraph, "id", "copy").unwrap();
+        source.append_child(paragraph, text).unwrap();
+        source.append_child(source.body(), paragraph).unwrap();
+
+        target
+            .replace_children_from(host, &source, source.body())
+            .unwrap();
+
+        assert_eq!(target.node(old).unwrap().parent, None);
+        assert_eq!(target.children(host).unwrap().len(), 1);
+        let imported = target.children(host).unwrap()[0];
+        assert_eq!(target.node_name(imported).unwrap(), "P");
+        assert_eq!(
+            target.get_attribute(imported, "id").unwrap().as_deref(),
+            Some("copy")
+        );
+        assert_eq!(target.elements_by_id("copy"), vec![imported]);
     }
 }

@@ -9,7 +9,7 @@ use napi_derive::napi;
 
 pub use document::{DocumentStore, StoreError};
 pub use node::{ElementData, NodeData, NodeId, NodeKind};
-pub use parser::parse_html_document;
+pub use parser::{parse_html_document, parse_html_fragment};
 pub use query::{query_selector, query_selector_all, SelectorError};
 pub use serializer::{serialize_children, serialize_node, text_content};
 
@@ -193,6 +193,22 @@ impl NativeDocument {
             )
             .map_err(to_napi_error)?;
         Ok(encode_node_id(old_child))
+    }
+
+    #[napi]
+    pub fn set_inner_html(&mut self, node_id: i64, html: String) -> NapiResult<()> {
+        let node_id = decode_node_id(node_id)?;
+        let context_name = match &self.store.node(node_id).map_err(to_napi_error)?.kind {
+            NodeKind::Element(element) => element.local_name.clone(),
+            NodeKind::Document | NodeKind::DocumentFragment => "html".to_string(),
+            _ => return Err(to_napi_error(StoreError::InvalidParent(node_id))),
+        };
+        let fragment = parse_html_fragment(&html, &context_name).map_err(to_napi_error)?;
+        self.store
+            .replace_children_from(node_id, &fragment, fragment.document_node())
+            .map_err(to_napi_error)?;
+        self.store.refresh_document_pointers();
+        Ok(())
     }
 
     #[napi]
