@@ -4144,6 +4144,22 @@ export class HTMLHtmlElement extends HTMLElement {}
 export class HTMLBodyElement extends HTMLElement {}
 
 export class HTMLInputElement extends HTMLElement {
+  get value(): string {
+    return super.value;
+  }
+
+  set value(value: string) {
+    super.value = value;
+  }
+
+  get checked(): boolean {
+    return super.checked;
+  }
+
+  set checked(value: boolean) {
+    super.checked = value;
+  }
+
   get required(): boolean {
     return this.hasAttribute("required");
   }

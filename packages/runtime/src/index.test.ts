@@ -396,6 +396,9 @@ describe("runtime wrappers", () => {
     expect(button).toBeInstanceOf(window.HTMLButtonElement);
     expect("required" in name).toBe(true);
     expect("required" in button).toBe(false);
+    expect(Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")?.set).toBeTypeOf(
+      "function"
+    );
 
     expect(agree.checked).toBe(true);
     agree.checked = false;
