@@ -6,6 +6,8 @@ import {
   DocumentFragment,
   DOMException,
   DOMParser,
+  DOMRect,
+  DOMRectReadOnly,
   Element,
   Event,
   EventTarget,
@@ -15,12 +17,14 @@ import {
   InputEvent,
   KeyboardEvent,
   Location,
+  MathMLElement,
   MutationObserver,
   MouseEvent,
   Navigator,
   Node,
   Range,
   SubmitEvent,
+  SVGElement,
   Text,
   UIEvent,
   ValidityState,
@@ -43,18 +47,25 @@ export function register(): Window {
   installGlobal("FocusEvent", FocusEvent);
   installGlobal("SubmitEvent", SubmitEvent);
   installGlobal("DOMException", DOMException);
+  installGlobal("DOMRect", DOMRect);
+  installGlobal("DOMRectReadOnly", DOMRectReadOnly);
   installGlobal("MutationObserver", MutationObserver);
   installGlobal("CSSStyleDeclaration", CSSStyleDeclaration);
   installGlobal("getComputedStyle", window.getComputedStyle.bind(window));
+  installGlobal("requestAnimationFrame", window.requestAnimationFrame.bind(window));
+  installGlobal("cancelAnimationFrame", window.cancelAnimationFrame.bind(window));
   installGlobal("self", window.self);
   installGlobal("location", window.location);
   installGlobal("navigator", window.navigator);
+  installGlobal("devicePixelRatio", window.devicePixelRatio);
   installGlobal("FormData", FormData);
   installGlobal("Location", Location);
   installGlobal("Navigator", Navigator);
   installGlobal("Range", Range);
   installGlobal("ValidityState", ValidityState);
   installGlobal("HTMLElement", HTMLElement);
+  installGlobal("SVGElement", SVGElement);
+  installGlobal("MathMLElement", MathMLElement);
   installGlobal("DocumentFragment", DocumentFragment);
   installGlobal("HTMLButtonElement", HTMLElement);
   installGlobal("HTMLFormElement", HTMLElement);
@@ -87,18 +98,25 @@ export function unregister(): void {
     "FocusEvent",
     "SubmitEvent",
     "DOMException",
+    "DOMRect",
+    "DOMRectReadOnly",
     "MutationObserver",
     "CSSStyleDeclaration",
     "getComputedStyle",
+    "requestAnimationFrame",
+    "cancelAnimationFrame",
     "self",
     "location",
     "navigator",
+    "devicePixelRatio",
     "FormData",
     "Location",
     "Navigator",
     "Range",
     "ValidityState",
     "HTMLElement",
+    "SVGElement",
+    "MathMLElement",
     "DocumentFragment",
     "HTMLButtonElement",
     "HTMLFormElement",

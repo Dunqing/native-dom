@@ -10,6 +10,8 @@ describe("register", () => {
     expect(globalThis.window).toBe(window);
     expect(globalThis.document).toBe(window.document);
     expect(globalThis.HTMLElement).toBe(window.HTMLElement);
+    expect(globalThis.SVGElement).toBe(window.SVGElement);
+    expect(globalThis.document.body).not.toBeInstanceOf(globalThis.SVGElement);
     expect(globalThis.DocumentFragment).toBe(window.DocumentFragment);
     expect(globalThis.Event).toBe(window.Event);
     expect(globalThis.MutationObserver).toBe(window.MutationObserver);
@@ -20,11 +22,16 @@ describe("register", () => {
     expect(globalThis.FocusEvent).toBe(window.FocusEvent);
     expect(globalThis.SubmitEvent).toBe(window.SubmitEvent);
     expect(globalThis.DOMException).toBe(window.DOMException);
+    expect(globalThis.DOMRect).toBe(window.DOMRect);
+    expect(globalThis.DOMRectReadOnly).toBe(window.DOMRectReadOnly);
     expect(globalThis.CSSStyleDeclaration).toBe(window.CSSStyleDeclaration);
     expect(globalThis.getComputedStyle(globalThis.document.body).display).toBe("block");
+    expect(globalThis.requestAnimationFrame).toBeTypeOf("function");
+    expect(globalThis.cancelAnimationFrame).toBeTypeOf("function");
     expect(globalThis.self).toBe(window);
     expect(globalThis.location).toBe(window.location);
     expect(globalThis.navigator).toBe(window.navigator);
+    expect(globalThis.devicePixelRatio).toBe(1);
     expect(globalThis.FormData).toBe(window.FormData);
     expect(globalThis.Range).toBe(window.Range);
     expect(globalThis.ValidityState).toBe(window.ValidityState);
@@ -42,5 +49,6 @@ describe("register", () => {
     expect("window" in globalThis).toBe(false);
     expect("document" in globalThis).toBe(false);
     expect("self" in globalThis).toBe(false);
+    expect("requestAnimationFrame" in globalThis).toBe(false);
   });
 });

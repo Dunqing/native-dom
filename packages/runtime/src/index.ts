@@ -10,6 +10,10 @@ type EventListenerCallback = ((event: Event) => void) | { handleEvent(event: Eve
 type EventListenerOptions = boolean | AddEventListenerOptions;
 type NodeInput = Node | string;
 
+const HTML_NAMESPACE = "http://www.w3.org/1999/xhtml";
+const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
+const MATHML_NAMESPACE = "http://www.w3.org/1998/Math/MathML";
+
 interface AddEventListenerOptions {
   capture?: boolean;
   once?: boolean;
@@ -356,8 +360,16 @@ interface ListenerRecord {
   passive: boolean;
 }
 
+const eventListenersKey = Symbol("NativeDOM.eventListeners");
+
+type EventTargetWithListeners = EventTarget & {
+  [eventListenersKey]?: Map<string, ListenerRecord[]>;
+};
+
 export class EventTarget {
-  #listeners = new Map<string, ListenerRecord[]>();
+  get [Symbol.toStringTag](): string {
+    return this.constructor.name;
+  }
 
   addEventListener(
     type: string,
@@ -368,10 +380,11 @@ export class EventTarget {
       return;
     }
     const normalized = normalizeListenerOptions(options);
-    let listeners = this.#listeners.get(type);
+    const listenerMap = eventListenersFor(this);
+    let listeners = listenerMap.get(type);
     if (!listeners) {
       listeners = [];
-      this.#listeners.set(type, listeners);
+      listenerMap.set(type, listeners);
     }
     if (
       listeners.some(
@@ -397,7 +410,7 @@ export class EventTarget {
       return;
     }
     const capture = normalizeListenerOptions(options).capture;
-    const listeners = this.#listeners.get(type);
+    const listeners = eventListenersFor(this).get(type);
     if (!listeners) {
       return;
     }
@@ -455,7 +468,7 @@ export class EventTarget {
   }
 
   _invoke(event: Event, capture: boolean): void {
-    for (const record of [...(this.#listeners.get(event.type) ?? [])]) {
+    for (const record of [...(eventListenersFor(this).get(event.type) ?? [])]) {
       if (record.capture !== capture) {
         continue;
       }
@@ -476,6 +489,17 @@ export class EventTarget {
       }
     }
   }
+}
+
+function eventListenersFor(target: EventTarget): Map<string, ListenerRecord[]> {
+  const withListeners = target as EventTargetWithListeners;
+  if (!withListeners[eventListenersKey]) {
+    Object.defineProperty(withListeners, eventListenersKey, {
+      configurable: true,
+      value: new Map<string, ListenerRecord[]>()
+    });
+  }
+  return withListeners[eventListenersKey]!;
 }
 
 function normalizeListenerOptions(options: EventListenerOptions): Required<AddEventListenerOptions> {
@@ -683,7 +707,61 @@ export class ValidityState {
   }
 }
 
+export interface DOMRectInit {
+  x?: number;
+  y?: number;
+  width?: number;
+  height?: number;
+}
+
+export class DOMRectReadOnly {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+
+  constructor(x = 0, y = 0, width = 0, height = 0) {
+    this.x = x;
+    this.y = y;
+    this.width = width;
+    this.height = height;
+    this.top = y;
+    this.right = x + width;
+    this.bottom = y + height;
+    this.left = x;
+  }
+
+  static fromRect(rect: DOMRectInit = {}): DOMRectReadOnly {
+    return new DOMRectReadOnly(rect.x ?? 0, rect.y ?? 0, rect.width ?? 0, rect.height ?? 0);
+  }
+
+  toJSON(): Record<string, number> {
+    return {
+      x: this.x,
+      y: this.y,
+      width: this.width,
+      height: this.height,
+      top: this.top,
+      right: this.right,
+      bottom: this.bottom,
+      left: this.left
+    };
+  }
+}
+
+export class DOMRect extends DOMRectReadOnly {
+  static fromRect(rect: DOMRectInit = {}): DOMRect {
+    return new DOMRect(rect.x ?? 0, rect.y ?? 0, rect.width ?? 0, rect.height ?? 0);
+  }
+}
+
 export class Window extends EventTarget {
+  #animationFrameHandle = 0;
+  readonly #animationFrames = new Map<number, NodeJS.Timeout>();
   readonly document: Document;
   readonly window = this;
   readonly self = this;
@@ -691,10 +769,13 @@ export class Window extends EventTarget {
   readonly parent = this;
   readonly location = new Location();
   readonly navigator = new Navigator();
+  readonly devicePixelRatio = 1;
   readonly FormData = FormData;
   readonly Node = Node;
   readonly Element = Element;
   readonly HTMLElement = HTMLElement;
+  readonly SVGElement = SVGElement;
+  readonly MathMLElement = MathMLElement;
   readonly DocumentFragment = DocumentFragment;
   readonly HTMLButtonElement = HTMLElement;
   readonly HTMLFormElement = HTMLElement;
@@ -705,6 +786,8 @@ export class Window extends EventTarget {
   readonly HTMLTextAreaElement = HTMLElement;
   readonly Document = Document;
   readonly DOMParser = DOMParser;
+  readonly DOMRect = DOMRect;
+  readonly DOMRectReadOnly = DOMRectReadOnly;
   readonly Event = Event;
   readonly CustomEvent = CustomEvent;
   readonly UIEvent = UIEvent;
@@ -739,6 +822,24 @@ export class Window extends EventTarget {
       style.visibility = inheritedVisibility(element);
     }
     return style;
+  }
+
+  requestAnimationFrame(callback: (time: number) => void): number {
+    const id = ++this.#animationFrameHandle;
+    const handle = setTimeout(() => {
+      this.#animationFrames.delete(id);
+      callback(Date.now());
+    }, 16);
+    this.#animationFrames.set(id, handle);
+    return id;
+  }
+
+  cancelAnimationFrame(id: number): void {
+    const handle = this.#animationFrames.get(id);
+    if (handle) {
+      clearTimeout(handle);
+      this.#animationFrames.delete(id);
+    }
   }
 }
 
@@ -1289,6 +1390,7 @@ function documentOrder(root: Node): Node[] {
 }
 
 export interface Attr {
+  localName: string;
   name: string;
   value: string;
 }
@@ -1532,6 +1634,7 @@ export class Document extends Node {
   #headId: NodeId;
   #bodyId: NodeId;
   #mutationVersion = 0;
+  #namespaces = new Map<NodeId, string>();
   #queryAllCache = new Map<
     string,
     { readonly version: number; readonly ids: readonly NodeId[] }
@@ -1631,8 +1734,12 @@ export class Document extends Node {
     return this._wrap(this._native.createElement(localName), localName.toUpperCase()) as HTMLElement;
   }
 
-  createElementNS(_namespaceURI: string | null, qualifiedName: string): HTMLElement {
-    return this.createElement(qualifiedName);
+  createElementNS(namespaceURI: string | null, qualifiedName: string): Element {
+    const id = this._native.createElement(qualifiedName);
+    if (namespaceURI) {
+      this.#namespaces.set(id, namespaceURI);
+    }
+    return this._wrap(id, qualifiedName.toUpperCase()) as Element;
   }
 
   createTextNode(value: string): Text {
@@ -1687,6 +1794,7 @@ export class Document extends Node {
     this.#documentElementId = this._native.documentElement();
     this.#headId = this._native.head();
     this.#bodyId = this._native.body();
+    this.#namespaces.clear();
     this.#mutationVersion++;
     this.#queryAllCache.clear();
     (this as unknown as { _id: NodeId })._id = this.#documentNodeId;
@@ -1703,6 +1811,10 @@ export class Document extends Node {
   _bumpMutationVersion(): void {
     this.#mutationVersion++;
     this.#queryAllCache.clear();
+  }
+
+  _namespaceFor(id: NodeId): string {
+    return this.#namespaces.get(id) ?? HTML_NAMESPACE;
   }
 
   _querySelectorAll(rootId: NodeId, selector: string): readonly NodeId[] {
@@ -1737,7 +1849,11 @@ export class Document extends Node {
           ? new Comment(this, id, nodeName)
           : nodeName === "#document-fragment"
             ? new DocumentFragment(this, id, nodeName)
-            : new HTMLElement(this, id, nodeName);
+            : this.#namespaces.get(id) === SVG_NAMESPACE
+              ? new SVGElement(this, id, nodeName)
+              : this.#namespaces.get(id) === MATHML_NAMESPACE
+                ? new MathMLElement(this, id, nodeName)
+                : new HTMLElement(this, id, nodeName);
     this.#wrappers.set(id, wrapper);
     return wrapper;
   }
@@ -1854,6 +1970,134 @@ export class CSSStyleDeclaration {
 
   set content(value: string) {
     this.setProperty("content", value);
+  }
+
+  get width(): string {
+    return this.getPropertyValue("width");
+  }
+
+  set width(value: string) {
+    this.setProperty("width", value);
+  }
+
+  get height(): string {
+    return this.getPropertyValue("height");
+  }
+
+  set height(value: string) {
+    this.setProperty("height", value);
+  }
+
+  get top(): string {
+    return this.getPropertyValue("top");
+  }
+
+  set top(value: string) {
+    this.setProperty("top", value);
+  }
+
+  get right(): string {
+    return this.getPropertyValue("right");
+  }
+
+  set right(value: string) {
+    this.setProperty("right", value);
+  }
+
+  get bottom(): string {
+    return this.getPropertyValue("bottom");
+  }
+
+  set bottom(value: string) {
+    this.setProperty("bottom", value);
+  }
+
+  get left(): string {
+    return this.getPropertyValue("left");
+  }
+
+  set left(value: string) {
+    this.setProperty("left", value);
+  }
+
+  get position(): string {
+    return this.getPropertyValue("position");
+  }
+
+  set position(value: string) {
+    this.setProperty("position", value);
+  }
+
+  get transform(): string {
+    return this.getPropertyValue("transform");
+  }
+
+  set transform(value: string) {
+    this.setProperty("transform", value);
+  }
+
+  get WebkitTransform(): string {
+    return this.getPropertyValue("WebkitTransform");
+  }
+
+  set WebkitTransform(value: string) {
+    this.setProperty("WebkitTransform", value);
+  }
+
+  get MozTransform(): string {
+    return this.getPropertyValue("MozTransform");
+  }
+
+  set MozTransform(value: string) {
+    this.setProperty("MozTransform", value);
+  }
+
+  get msTransform(): string {
+    return this.getPropertyValue("msTransform");
+  }
+
+  set msTransform(value: string) {
+    this.setProperty("msTransform", value);
+  }
+
+  get OTransform(): string {
+    return this.getPropertyValue("OTransform");
+  }
+
+  set OTransform(value: string) {
+    this.setProperty("OTransform", value);
+  }
+
+  get boxSizing(): string {
+    return this.getPropertyValue("boxSizing");
+  }
+
+  set boxSizing(value: string) {
+    this.setProperty("boxSizing", value);
+  }
+
+  get zIndex(): string {
+    return this.getPropertyValue("zIndex");
+  }
+
+  set zIndex(value: string) {
+    this.setProperty("zIndex", value);
+  }
+
+  get touchAction(): string {
+    return this.getPropertyValue("touchAction");
+  }
+
+  set touchAction(value: string) {
+    this.setProperty("touchAction", value);
+  }
+
+  get userSelect(): string {
+    return this.getPropertyValue("userSelect");
+  }
+
+  set userSelect(value: string) {
+    this.setProperty("userSelect", value);
   }
 
   item(index: number): string {
@@ -2120,7 +2364,7 @@ export class Element extends Node {
   }
 
   get namespaceURI(): string {
-    return "http://www.w3.org/1999/xhtml";
+    return this._document._namespaceFor(this._id);
   }
 
   get innerHTML(): string {
@@ -2192,6 +2436,42 @@ export class Element extends Node {
     return this.#style;
   }
 
+  get clientWidth(): number {
+    return elementBox(this).width;
+  }
+
+  get clientHeight(): number {
+    return elementBox(this).height;
+  }
+
+  get scrollWidth(): number {
+    return this.clientWidth;
+  }
+
+  get scrollHeight(): number {
+    return this.clientHeight;
+  }
+
+  get offsetWidth(): number {
+    return elementBox(this).width;
+  }
+
+  get offsetHeight(): number {
+    return elementBox(this).height;
+  }
+
+  getBoundingClientRect(): DOMRect {
+    const box = elementBox(this);
+    return new DOMRect(box.left, box.top, box.width, box.height);
+  }
+
+  getClientRects(): DOMRect[] {
+    if (this.ownerDocument && this.isConnected && elementDisplay(this) !== "none") {
+      return [this.getBoundingClientRect()];
+    }
+    return [];
+  }
+
   setAttribute(name: string, value: string): void {
     if (!hasMutationObservers()) {
       this._document._native.setAttribute(this._id, name, String(value));
@@ -2221,6 +2501,7 @@ export class Element extends Node {
     return value == null
       ? null
       : {
+          localName: name.toLowerCase(),
           name: name.toLowerCase(),
           value
         };
@@ -2236,6 +2517,7 @@ export class Element extends Node {
 
   get attributes(): readonly Attr[] {
     return this.getAttributeNames().map((name) => ({
+      localName: name,
       name,
       value: this.getAttribute(name) ?? ""
     }));
@@ -2247,7 +2529,7 @@ export class Element extends Node {
       if (trimmed === "") {
         return false;
       }
-      if (trimmed === "*") {
+      if (matchesSimpleSelector(this, trimmed)) {
         return true;
       }
       try {
@@ -2357,6 +2639,120 @@ export class Element extends Node {
         );
     }
   }
+
+}
+
+function matchesSimpleSelector(element: Element, selector: string): boolean {
+  if (selector === "*") {
+    return true;
+  }
+  if (/[\s>+~:]/.test(selector)) {
+    return false;
+  }
+
+  let remaining = selector;
+  const tagName = remaining.match(/^[A-Za-z][\w-]*/)?.[0] ?? "";
+  if (tagName) {
+    if (element.tagName.toLowerCase() !== tagName.toLowerCase()) {
+      return false;
+    }
+    remaining = remaining.slice(tagName.length);
+  }
+
+  const idMatches = [...remaining.matchAll(/#([\w-]+)/g)];
+  if (idMatches.some((match) => element.id !== match[1])) {
+    return false;
+  }
+  remaining = remaining.replace(/#[\w-]+/g, "");
+
+  const classMatches = [...remaining.matchAll(/\.([\w-]+)/g)];
+  const className = element.getAttribute("class") ?? "";
+  if (classMatches.some((match) => !hasClassToken(className, match[1]))) {
+    return false;
+  }
+  remaining = remaining.replace(/\.[\w-]+/g, "");
+
+  const attributePattern =
+    /\[([^\]=~|^$*\s]+)(?:\s*([~|^$*]?=)\s*(?:"([^"]*)"|'([^']*)'|([^\]\s]+)))?\]/g;
+  for (const match of remaining.matchAll(attributePattern)) {
+    const actual = element.getAttribute(match[1]);
+    if (actual == null) {
+      return false;
+    }
+    const expected = match[3] ?? match[4] ?? match[5] ?? "";
+    switch (match[2]) {
+      case undefined:
+        break;
+      case "=":
+        if (actual !== expected) {
+          return false;
+        }
+        break;
+      case "^=":
+        if (!actual.startsWith(expected)) {
+          return false;
+        }
+        break;
+      case "$=":
+        if (!actual.endsWith(expected)) {
+          return false;
+        }
+        break;
+      case "*=":
+        if (!actual.includes(expected)) {
+          return false;
+        }
+        break;
+      case "~=":
+        if (!hasClassToken(actual, expected)) {
+          return false;
+        }
+        break;
+      case "|=":
+        if (actual !== expected && !actual.startsWith(`${expected}-`)) {
+          return false;
+        }
+        break;
+      default:
+        return false;
+    }
+  }
+  remaining = remaining.replace(attributePattern, "");
+
+  return remaining === "";
+}
+
+function hasClassToken(value: string, token: string): boolean {
+  return value.split(/[\t\n\f\r ]+/).includes(token);
+}
+
+function elementBox(element: Element): { left: number; top: number; width: number; height: number } {
+  if (elementDisplay(element) === "none") {
+    return { left: 0, top: 0, width: 0, height: 0 };
+  }
+  const style = inlineStyleFor(element);
+  return {
+    left: pixelValue(style.getPropertyValue("left")),
+    top: pixelValue(style.getPropertyValue("top")),
+    width: pixelValue(style.getPropertyValue("width")),
+    height: pixelValue(style.getPropertyValue("height"))
+  };
+}
+
+function elementDisplay(element: Element): string {
+  if (element.hasAttribute("hidden")) {
+    return "none";
+  }
+  return inlineStyleFor(element).display;
+}
+
+function inlineStyleFor(element: Element): CSSStyleDeclaration {
+  return new CSSStyleDeclaration(element.getAttribute("style") ?? "");
+}
+
+function pixelValue(value: string): number {
+  const parsed = Number.parseFloat(value);
+  return Number.isFinite(parsed) ? parsed : 0;
 }
 
 function fragmentFromHtml(document: Document, html: string): DocumentFragment {
@@ -2382,6 +2778,10 @@ function elementsByClassName(root: Document | Element, classNames: string): Nati
       .map((element) => element._nativeId)
   );
 }
+
+export class SVGElement extends Element {}
+
+export class MathMLElement extends Element {}
 
 export class HTMLElement extends Element {
   #checked: boolean | null = null;

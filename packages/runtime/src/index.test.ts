@@ -82,6 +82,19 @@ describe("runtime wrappers", () => {
     ).toEqual(["other"]);
   });
 
+  it("matches simple selectors on detached elements", () => {
+    const window = new Window();
+    const element = window.document.createElement("div");
+
+    element.id = "panel";
+    element.className = "item selected";
+    element.setAttribute("data-kind", "primary");
+
+    expect(element.matches(".selected")).toBe(true);
+    expect(element.matches("div#panel.item[data-kind=primary]")).toBe(true);
+    expect(element.matches(".missing")).toBe(false);
+  });
+
   it("replaces document body content through body.innerHTML", () => {
     const window = new Window();
     const body = window.document.body;
@@ -230,12 +243,17 @@ describe("runtime wrappers", () => {
 
     element.style.display = "none";
     element.style.setProperty("background-color", "red");
+    element.style.left = "12px";
+    element.style.width = "140px";
 
-    expect(element.getAttribute("style")).toBe("display: none; background-color: red;");
+    expect(element.getAttribute("style")).toBe(
+      "display: none; background-color: red; left: 12px; width: 140px;"
+    );
     expect(element.style.getPropertyValue("backgroundColor")).toBe("red");
     expect(element.getAttributeNode("style")).toEqual({
+      localName: "style",
       name: "style",
-      value: "display: none; background-color: red;"
+      value: "display: none; background-color: red; left: 12px; width: 140px;"
     });
     expect(window.getComputedStyle(element).display).toBe("none");
     expect(window.getComputedStyle(window.document.createElement("div")).display).toBe("block");
@@ -256,6 +274,64 @@ describe("runtime wrappers", () => {
     element.hidden = true;
     expect(element.hasAttribute("hidden")).toBe(true);
     expect(window.getComputedStyle(element).display).toBe("none");
+  });
+
+  it("supports geometry stubs from inline styles", () => {
+    const window = new Window();
+    const element = window.document.createElement("div");
+
+    element.style.left = "7px";
+    element.style.top = "11px";
+    element.style.width = "123px";
+    element.style.height = "45px";
+    window.document.body.appendChild(element);
+
+    expect(element.offsetWidth).toBe(123);
+    expect(element.offsetHeight).toBe(45);
+    expect(element.clientWidth).toBe(123);
+    expect(element.getClientRects()).toHaveLength(1);
+    expect(element.getBoundingClientRect().toJSON()).toEqual({
+      x: 7,
+      y: 11,
+      width: 123,
+      height: 45,
+      top: 11,
+      right: 130,
+      bottom: 56,
+      left: 7
+    });
+  });
+
+  it("allows proxied nodes to register and dispatch listeners", () => {
+    const window = new Window();
+    const element = window.document.createElement("button");
+    const proxy = new Proxy(element, {});
+    const calls: string[] = [];
+
+    proxy.addEventListener("click", () => calls.push("clicked"));
+    element.dispatchEvent(new window.Event("click"));
+
+    expect(calls).toEqual(["clicked"]);
+  });
+
+  it("identifies wrappers as DOM host objects", () => {
+    const window = new Window();
+
+    expect(Object.prototype.toString.call(window.document.body)).toBe("[object HTMLElement]");
+    expect(Object.prototype.toString.call(window.document)).toBe("[object Document]");
+    expect(Object.prototype.toString.call(window)).toBe("[object Window]");
+  });
+
+  it("creates namespace-specific element wrappers", () => {
+    const window = new Window();
+    const svg = window.document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    const math = window.document.createElementNS("http://www.w3.org/1998/Math/MathML", "math");
+
+    expect(svg).toBeInstanceOf(window.SVGElement);
+    expect(svg).not.toBeInstanceOf(window.HTMLElement);
+    expect(svg.namespaceURI).toBe("http://www.w3.org/2000/svg");
+    expect(math).toBeInstanceOf(window.MathMLElement);
+    expect(math.namespaceURI).toBe("http://www.w3.org/1998/Math/MathML");
   });
 
   it("supports basic form element properties", () => {

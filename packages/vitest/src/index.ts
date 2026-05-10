@@ -3,7 +3,7 @@ import { register, unregister } from "@native-dom/register";
 
 const environment: Environment = {
   name: "native-dom",
-  transformMode: "web",
+  viteEnvironment: "client",
   setup() {
     register();
     return {
