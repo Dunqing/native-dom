@@ -231,6 +231,13 @@ impl NativeDocument {
     }
 
     #[napi]
+    pub fn attribute_names(&self, element_id: i64) -> NapiResult<Vec<String>> {
+        self.store
+            .attribute_names(decode_node_id(element_id)?)
+            .map_err(to_napi_error)
+    }
+
+    #[napi]
     pub fn remove_attribute(&mut self, element_id: i64, name: String) -> NapiResult<()> {
         self.store
             .remove_attribute(decode_node_id(element_id)?, name)

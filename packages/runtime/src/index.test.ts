@@ -79,6 +79,34 @@ describe("runtime wrappers", () => {
     );
   });
 
+  it("supports hasAttribute, classList, and dataset", () => {
+    const window = new Window();
+    const element = window.document.createElement("div");
+
+    expect(element.hasAttribute("hidden")).toBe(false);
+    element.setAttribute("hidden", "");
+    expect(element.hasAttribute("hidden")).toBe(true);
+
+    element.className = "panel selected";
+    expect(element.classList.contains("panel")).toBe(true);
+    expect(element.classList.item(1)).toBe("selected");
+    element.classList.add("active", "panel");
+    element.classList.remove("selected");
+    expect(element.className).toBe("panel active");
+    expect(element.classList.toggle("active")).toBe(false);
+    expect(element.classList.toggle("forced", true)).toBe(true);
+    expect([...element.classList]).toEqual(["panel", "forced"]);
+
+    element.dataset.userId = "42";
+    element.setAttribute("data-mode", "test");
+    expect(element.getAttribute("data-user-id")).toBe("42");
+    expect(element.dataset.userId).toBe("42");
+    expect(element.dataset.mode).toBe("test");
+    expect(Object.keys(element.dataset)).toEqual(["mode", "userId"]);
+    delete element.dataset.userId;
+    expect(element.hasAttribute("data-user-id")).toBe(false);
+  });
+
   it("supports structural child and sibling APIs", () => {
     const window = new Window();
     const list = window.document.createElement("ul");

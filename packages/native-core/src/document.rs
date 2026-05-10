@@ -391,6 +391,14 @@ impl DocumentStore {
         }
     }
 
+    pub fn attribute_names(&self, element_id: NodeId) -> Result<Vec<String>, StoreError> {
+        let node = self.node(element_id)?;
+        match &node.kind {
+            NodeKind::Element(element) => Ok(element.attributes.keys().cloned().collect()),
+            _ => Err(StoreError::InvalidNode(element_id)),
+        }
+    }
+
     pub fn remove_attribute(
         &mut self,
         element_id: NodeId,
@@ -651,6 +659,20 @@ mod tests {
 
         store.set_attribute(element, "class", "card").unwrap();
         assert_eq!(store.elements_by_class("selected"), Vec::new());
+    }
+
+    #[test]
+    fn returns_attribute_names_in_storage_order() {
+        let mut store = DocumentStore::new();
+        let element = store.create_element("article");
+
+        store.set_attribute(element, "data-kind", "demo").unwrap();
+        store.set_attribute(element, "id", "card").unwrap();
+
+        assert_eq!(
+            store.attribute_names(element).unwrap(),
+            vec!["data-kind".to_string(), "id".to_string()]
+        );
     }
 
     #[test]

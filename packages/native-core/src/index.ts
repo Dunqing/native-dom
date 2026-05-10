@@ -20,6 +20,7 @@ export interface NativeDocument {
   setInnerHtml(nodeId: number, html: string): void;
   setAttribute(elementId: number, name: string, value: string): void;
   getAttribute(elementId: number, name: string): string | null;
+  attributeNames(elementId: number): string[];
   removeAttribute(elementId: number, name: string): void;
   setTextContent(nodeId: number, value: string): void;
   serializeNode(nodeId: number): string;
