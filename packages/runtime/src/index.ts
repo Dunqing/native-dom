@@ -1532,6 +1532,10 @@ export class Document extends Node {
   #headId: NodeId;
   #bodyId: NodeId;
   #mutationVersion = 0;
+  #queryAllCache = new Map<
+    string,
+    { readonly version: number; readonly ids: readonly NodeId[] }
+  >();
 
   constructor(defaultView: Window, html = "") {
     const native = parseHtmlDocumentNative(html);
@@ -1616,10 +1620,7 @@ export class Document extends Node {
   }
 
   querySelectorAll(selector: string): NativeNodeList<Element> {
-    return new NativeNodeList(
-      this,
-      this._native.querySelectorAll(this.#documentNodeId, selector)
-    );
+    return new NativeNodeList(this, this._querySelectorAll(this.#documentNodeId, selector));
   }
 
   getElementById(id: string): Element | null {
@@ -1687,6 +1688,7 @@ export class Document extends Node {
     this.#headId = this._native.head();
     this.#bodyId = this._native.body();
     this.#mutationVersion++;
+    this.#queryAllCache.clear();
     (this as unknown as { _id: NodeId })._id = this.#documentNodeId;
   }
 
@@ -1694,8 +1696,27 @@ export class Document extends Node {
     return this.#mutationVersion;
   }
 
+  _documentNodeId(): NodeId {
+    return this.#documentNodeId;
+  }
+
   _bumpMutationVersion(): void {
     this.#mutationVersion++;
+    this.#queryAllCache.clear();
+  }
+
+  _querySelectorAll(rootId: NodeId, selector: string): readonly NodeId[] {
+    const key = `${rootId}\u0000${selector}`;
+    const cached = this.#queryAllCache.get(key);
+    if (cached?.version === this.#mutationVersion) {
+      return cached.ids;
+    }
+    const ids = this._native.querySelectorAll(rootId, selector);
+    this.#queryAllCache.set(key, {
+      version: this.#mutationVersion,
+      ids
+    });
+    return ids;
   }
 
   _wrap(id: NodeId, knownNodeName: string | null = null): Node {
@@ -2228,8 +2249,8 @@ export class Element extends Node {
         return true;
       }
       try {
-        return this._document._native
-          .querySelectorAll(this._document._native.documentNode(), trimmed)
+        return this._document
+          ._querySelectorAll(this._document._documentNodeId(), trimmed)
           .includes(this._id);
       } catch {
         return false;
@@ -2281,10 +2302,7 @@ export class Element extends Node {
   }
 
   querySelectorAll(selector: string): NativeNodeList<Element> {
-    return new NativeNodeList(
-      this._document,
-      this._document._native.querySelectorAll(this._id, selector)
-    );
+    return new NativeNodeList(this._document, this._document._querySelectorAll(this._id, selector));
   }
 
   closest(selector: string): Element | null {

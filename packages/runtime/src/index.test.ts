@@ -140,6 +140,20 @@ describe("runtime wrappers", () => {
     expect(main.textContent).toBe("Updated Tail");
   });
 
+  it("invalidates cached selector results after mutations", () => {
+    const window = new Window("<main><p class='item'>A</p></main>");
+    const main = window.document.querySelector("main") as HTMLElement;
+
+    expect(window.document.querySelectorAll(".item").length).toBe(1);
+
+    const next = window.document.createElement("p");
+    next.className = "item";
+    main.appendChild(next);
+
+    expect(window.document.querySelectorAll(".item").length).toBe(2);
+    expect(main.querySelectorAll(".item").length).toBe(2);
+  });
+
   it("supports comments, document fragments, and containment helpers", () => {
     const window = new Window();
     const fragment = window.document.createDocumentFragment();
