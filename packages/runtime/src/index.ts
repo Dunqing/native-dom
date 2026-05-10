@@ -811,15 +811,18 @@ export class Node extends EventTarget {
 
   protected readonly _document: Document;
   protected readonly _id: NodeId;
+  #nodeName: string | null;
 
-  constructor(document: Document, id: NodeId) {
+  constructor(document: Document, id: NodeId, nodeName: string | null = null) {
     super();
     this._document = document;
     this._id = id;
+    this.#nodeName = nodeName;
   }
 
   get nodeName(): string {
-    return this._document._native.nodeName(this._id);
+    this.#nodeName ??= this._document._native.nodeName(this._id);
+    return this.#nodeName;
   }
 
   get nodeType(): number {
@@ -1503,7 +1506,7 @@ export class Document extends Node {
 
   constructor(defaultView: Window, html = "") {
     const native = parseHtmlDocumentNative(html);
-    super(undefined as unknown as Document, native.documentNode());
+    super(undefined as unknown as Document, native.documentNode(), "#document");
     this.defaultView = defaultView;
     this._native = native;
     Object.defineProperty(this, "_document", {
@@ -1658,12 +1661,12 @@ export class Document extends Node {
     const nodeName = this._native.nodeName(id);
     const wrapper =
       nodeName === "#text"
-        ? new Text(this, id)
+        ? new Text(this, id, nodeName)
         : nodeName === "#comment"
-          ? new Comment(this, id)
+          ? new Comment(this, id, nodeName)
           : nodeName === "#document-fragment"
-            ? new DocumentFragment(this, id)
-            : new HTMLElement(this, id);
+            ? new DocumentFragment(this, id, nodeName)
+            : new HTMLElement(this, id, nodeName);
     this.#wrappers.set(id, wrapper);
     return wrapper;
   }
@@ -1995,6 +1998,7 @@ function datasetAttributeToProperty(attributeName: string): string | null {
 export class Element extends Node {
   #classList: DOMTokenList | null = null;
   #dataset: DOMStringMap | null = null;
+  #localName: string | null = null;
   #style: CSSStyleDeclaration | null = null;
 
   get children(): NativeNodeList<Element> {
@@ -2040,7 +2044,8 @@ export class Element extends Node {
   }
 
   get localName(): string {
-    return this.nodeName.toLowerCase();
+    this.#localName ??= this.nodeName.toLowerCase();
+    return this.#localName;
   }
 
   get namespaceURI(): string {
