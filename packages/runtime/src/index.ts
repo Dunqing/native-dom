@@ -23,9 +23,19 @@ export class Window {
   readonly Event = Event;
   readonly MouseEvent = MouseEvent;
   readonly MutationObserver = MutationObserver;
+  readonly CSSStyleDeclaration = CSSStyleDeclaration;
 
   constructor(html = "") {
     this.document = new Document(this, html);
+  }
+
+  getComputedStyle(element: Element): CSSStyleDeclaration {
+    if (element.hasAttribute("hidden")) {
+      const style = new CSSStyleDeclaration();
+      style.display = "none";
+      return style;
+    }
+    return new CSSStyleDeclaration(element.getAttribute("style") ?? "");
   }
 }
 
@@ -112,6 +122,18 @@ export class EventTarget {
 }
 
 export class Node extends EventTarget {
+  static readonly ELEMENT_NODE = 1;
+  static readonly TEXT_NODE = 3;
+  static readonly COMMENT_NODE = 8;
+  static readonly DOCUMENT_NODE = 9;
+  static readonly DOCUMENT_FRAGMENT_NODE = 11;
+
+  readonly ELEMENT_NODE = Node.ELEMENT_NODE;
+  readonly TEXT_NODE = Node.TEXT_NODE;
+  readonly COMMENT_NODE = Node.COMMENT_NODE;
+  readonly DOCUMENT_NODE = Node.DOCUMENT_NODE;
+  readonly DOCUMENT_FRAGMENT_NODE = Node.DOCUMENT_FRAGMENT_NODE;
+
   protected readonly _document: Document;
   protected readonly _id: NodeId;
 
@@ -430,6 +452,11 @@ export class Node extends EventTarget {
   }
 }
 
+export interface Attr {
+  name: string;
+  value: string;
+}
+
 export type MutationRecordType = "attributes" | "characterData" | "childList";
 
 export interface MutationObserverInit {
@@ -672,6 +699,106 @@ export class Document extends Node {
 
 export type DOMStringMap = Record<string, string>;
 
+export class CSSStyleDeclaration {
+  readonly #properties = new Map<string, string>();
+  readonly #element: Element | null;
+
+  constructor(cssText = "", element: Element | null = null) {
+    this.#element = element;
+    this.cssText = cssText;
+  }
+
+  get cssText(): string {
+    return [...this.#properties]
+      .map(([name, value]) => `${name}: ${value};`)
+      .join(" ");
+  }
+
+  set cssText(value: string) {
+    this.#properties.clear();
+    for (const declaration of value.split(";")) {
+      const [name, ...rest] = declaration.split(":");
+      if (!name || rest.length === 0) {
+        continue;
+      }
+      this.#properties.set(normalizeStyleName(name), rest.join(":").trim());
+    }
+    this.#sync();
+  }
+
+  get length(): number {
+    return this.#properties.size;
+  }
+
+  get display(): string {
+    return this.getPropertyValue("display");
+  }
+
+  set display(value: string) {
+    this.setProperty("display", value);
+  }
+
+  get visibility(): string {
+    return this.getPropertyValue("visibility");
+  }
+
+  set visibility(value: string) {
+    this.setProperty("visibility", value);
+  }
+
+  get pointerEvents(): string {
+    return this.getPropertyValue("pointer-events");
+  }
+
+  set pointerEvents(value: string) {
+    this.setProperty("pointer-events", value);
+  }
+
+  item(index: number): string {
+    return [...this.#properties.keys()][index] ?? "";
+  }
+
+  getPropertyValue(name: string): string {
+    return this.#properties.get(normalizeStyleName(name)) ?? "";
+  }
+
+  setProperty(name: string, value: string | null): void {
+    const normalized = normalizeStyleName(name);
+    if (value == null || value === "") {
+      this.#properties.delete(normalized);
+    } else {
+      this.#properties.set(normalized, String(value).trim());
+    }
+    this.#sync();
+  }
+
+  removeProperty(name: string): string {
+    const normalized = normalizeStyleName(name);
+    const previous = this.#properties.get(normalized) ?? "";
+    this.#properties.delete(normalized);
+    this.#sync();
+    return previous;
+  }
+
+  #sync(): void {
+    if (this.#element) {
+      const cssText = this.cssText;
+      if (cssText) {
+        this.#element.setAttribute("style", cssText);
+      } else {
+        this.#element.removeAttribute("style");
+      }
+    }
+  }
+}
+
+function normalizeStyleName(name: string): string {
+  return name
+    .trim()
+    .replace(/[A-Z]/g, (character) => `-${character.toLowerCase()}`)
+    .toLowerCase();
+}
+
 export class DOMTokenList {
   readonly #element: Element;
   readonly #attributeName: string;
@@ -840,6 +967,7 @@ function datasetAttributeToProperty(attributeName: string): string | null {
 export class Element extends Node {
   #classList: DOMTokenList | null = null;
   #dataset: DOMStringMap | null = null;
+  #style: CSSStyleDeclaration | null = null;
 
   get children(): NativeNodeList<Element> {
     return new NativeNodeList(this._document, this._document._native.elementChildren(this._id));
@@ -904,6 +1032,11 @@ export class Element extends Node {
     return this.#dataset;
   }
 
+  get style(): CSSStyleDeclaration {
+    this.#style ??= new CSSStyleDeclaration(this.getAttribute("style") ?? "", this);
+    return this.#style;
+  }
+
   setAttribute(name: string, value: string): void {
     const oldValue = this.getAttribute(name);
     this._document._native.setAttribute(this._id, name, String(value));
@@ -921,12 +1054,29 @@ export class Element extends Node {
     return this._document._native.getAttribute(this._id, name);
   }
 
+  getAttributeNode(name: string): Attr | null {
+    const value = this.getAttribute(name);
+    return value == null
+      ? null
+      : {
+          name: name.toLowerCase(),
+          value
+        };
+  }
+
   hasAttribute(name: string): boolean {
     return this.getAttribute(name) !== null;
   }
 
   getAttributeNames(): string[] {
     return this._document._native.attributeNames(this._id);
+  }
+
+  get attributes(): readonly Attr[] {
+    return this.getAttributeNames().map((name) => ({
+      name,
+      value: this.getAttribute(name) ?? ""
+    }));
   }
 
   matches(selector: string): boolean {
@@ -975,6 +1125,18 @@ export class Element extends Node {
 }
 
 export class HTMLElement extends Element {
+  get hidden(): boolean {
+    return this.hasAttribute("hidden");
+  }
+
+  set hidden(value: boolean) {
+    if (value) {
+      this.setAttribute("hidden", "");
+    } else {
+      this.removeAttribute("hidden");
+    }
+  }
+
   get value(): string {
     return this.getAttribute("value") ?? "";
   }
@@ -1019,9 +1181,25 @@ export interface EventInit {
 
 export interface MouseEventInit extends EventInit {}
 
-export class Text extends Node {}
+export class Text extends Node {
+  get data(): string {
+    return this.nodeValue ?? "";
+  }
 
-export class Comment extends Node {}
+  set data(value: string) {
+    this.nodeValue = value;
+  }
+}
+
+export class Comment extends Node {
+  get data(): string {
+    return this.nodeValue ?? "";
+  }
+
+  set data(value: string) {
+    this.nodeValue = value;
+  }
+}
 
 export class DocumentFragment extends Node {}
 
@@ -1032,6 +1210,13 @@ export class NativeNodeList<T extends Node = Node> {
   constructor(document: Document, ids: readonly NodeId[]) {
     this.#document = document;
     this.#ids = ids;
+    ids.forEach((_id, index) => {
+      Object.defineProperty(this, index, {
+        configurable: true,
+        enumerable: true,
+        get: () => this.item(index)
+      });
+    });
   }
 
   get length(): number {
@@ -1041,6 +1226,15 @@ export class NativeNodeList<T extends Node = Node> {
   item(index: number): T | null {
     const id = this.#ids[index];
     return id == null ? null : (this.#document._wrap(id) as T);
+  }
+
+  forEach(callback: (value: T, index: number, list: NativeNodeList<T>) => void): void {
+    for (let index = 0; index < this.length; index++) {
+      const value = this.item(index);
+      if (value) {
+        callback(value, index, this);
+      }
+    }
   }
 
   [Symbol.iterator](): Iterator<T> {

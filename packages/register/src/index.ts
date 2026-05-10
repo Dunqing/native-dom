@@ -1,5 +1,6 @@
 import {
   Comment,
+  CSSStyleDeclaration,
   Document,
   DocumentFragment,
   Element,
@@ -22,6 +23,8 @@ export function register(): Window {
   installGlobal("Event", Event);
   installGlobal("EventTarget", EventTarget);
   installGlobal("MutationObserver", MutationObserver);
+  installGlobal("CSSStyleDeclaration", CSSStyleDeclaration);
+  installGlobal("getComputedStyle", window.getComputedStyle.bind(window));
   installGlobal("HTMLElement", HTMLElement);
   installGlobal("DocumentFragment", DocumentFragment);
   installGlobal("HTMLIFrameElement", HTMLElement);
@@ -44,6 +47,8 @@ export function unregister(): void {
     "Event",
     "EventTarget",
     "MutationObserver",
+    "CSSStyleDeclaration",
+    "getComputedStyle",
     "HTMLElement",
     "DocumentFragment",
     "HTMLIFrameElement",

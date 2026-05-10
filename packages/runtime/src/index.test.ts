@@ -164,6 +164,33 @@ describe("runtime wrappers", () => {
     expect(element.hasAttribute("data-user-id")).toBe(false);
   });
 
+  it("supports inline style and getComputedStyle basics", () => {
+    const window = new Window();
+    const element = window.document.createElement("button");
+
+    expect(window.Node.ELEMENT_NODE).toBe(1);
+    expect(element.ELEMENT_NODE).toBe(1);
+    expect(element.TEXT_NODE).toBe(3);
+
+    element.style.display = "none";
+    element.style.setProperty("background-color", "red");
+
+    expect(element.getAttribute("style")).toBe("display: none; background-color: red;");
+    expect(element.style.getPropertyValue("backgroundColor")).toBe("red");
+    expect(element.getAttributeNode("style")).toEqual({
+      name: "style",
+      value: "display: none; background-color: red;"
+    });
+    expect(window.getComputedStyle(element).display).toBe("none");
+
+    element.style.removeProperty("display");
+    expect(element.style.display).toBe("");
+
+    element.hidden = true;
+    expect(element.hasAttribute("hidden")).toBe(true);
+    expect(window.getComputedStyle(element).display).toBe("none");
+  });
+
   it("supports basic form element properties", () => {
     const window = new Window("<input id='name' value='Ada'><input id='agree' checked>");
     const name = window.document.getElementById("name") as HTMLElement;

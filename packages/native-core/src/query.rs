@@ -32,9 +32,40 @@ enum SimpleSelector {
     Id(String),
     Class(String),
     Tag(String),
-    TagClass { tag: String, class_name: String },
+    TagClass {
+        tag: String,
+        class_name: String,
+    },
     AttrExists(String),
-    AttrEquals { name: String, value: String },
+    AttrEquals {
+        name: String,
+        value: String,
+    },
+    AttrIncludes {
+        name: String,
+        value: String,
+    },
+    TagAttrExists {
+        tag: String,
+        name: String,
+    },
+    TagAttrEquals {
+        tag: String,
+        name: String,
+        value: String,
+    },
+    TagAttrIncludes {
+        tag: String,
+        name: String,
+        value: String,
+    },
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+enum AttributeSelector {
+    Exists(String),
+    Equals { name: String, value: String },
+    Includes { name: String, value: String },
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -103,7 +134,12 @@ fn indexed_candidates(store: &DocumentStore, selector: &SimpleSelector) -> Optio
         SimpleSelector::Class(class_name) => Some(store.elements_by_class(class_name)),
         SimpleSelector::Tag(tag) => Some(store.elements_by_tag_name(tag)),
         SimpleSelector::TagClass { tag, .. } => Some(store.elements_by_tag_name(tag)),
-        SimpleSelector::AttrExists(_) | SimpleSelector::AttrEquals { .. } => None,
+        SimpleSelector::TagAttrExists { tag, .. }
+        | SimpleSelector::TagAttrEquals { tag, .. }
+        | SimpleSelector::TagAttrIncludes { tag, .. } => Some(store.elements_by_tag_name(tag)),
+        SimpleSelector::AttrExists(_)
+        | SimpleSelector::AttrEquals { .. }
+        | SimpleSelector::AttrIncludes { .. } => None,
     }
 }
 
@@ -209,6 +245,23 @@ fn matches_simple_selector(store: &DocumentStore, id: NodeId, selector: &SimpleS
         }
         SimpleSelector::AttrExists(name) => element.attributes.contains_key(name),
         SimpleSelector::AttrEquals { name, value } => element.attributes.get(name) == Some(value),
+        SimpleSelector::AttrIncludes { name, value } => element
+            .attributes
+            .get(name)
+            .is_some_and(|attr| attr.split_ascii_whitespace().any(|token| token == value)),
+        SimpleSelector::TagAttrExists { tag, name } => {
+            element.local_name == *tag && element.attributes.contains_key(name)
+        }
+        SimpleSelector::TagAttrEquals { tag, name, value } => {
+            element.local_name == *tag && element.attributes.get(name) == Some(value)
+        }
+        SimpleSelector::TagAttrIncludes { tag, name, value } => {
+            element.local_name == *tag
+                && element
+                    .attributes
+                    .get(name)
+                    .is_some_and(|attr| attr.split_ascii_whitespace().any(|token| token == value))
+        }
     }
 }
 
@@ -333,7 +386,6 @@ fn parse_simple_selector(selector: &str) -> Result<SimpleSelector, SelectorError
     if selector.contains(':')
         || selector.contains('>')
         || selector.contains('+')
-        || selector.contains('~')
         || selector.contains(char::is_whitespace)
     {
         return Err(SelectorError::Unsupported(selector.to_string()));
@@ -348,11 +400,27 @@ fn parse_simple_selector(selector: &str) -> Result<SimpleSelector, SelectorError
         return non_empty(class_name, selector)
             .map(|class_name| SimpleSelector::Class(class_name.to_string()));
     }
-    if let Some(attr) = selector.strip_prefix('[').and_then(|s| s.strip_suffix(']')) {
-        let (name, value) = parse_attribute_selector(attr, selector)?;
-        return Ok(match value {
-            Some(value) => SimpleSelector::AttrEquals { name, value },
-            None => SimpleSelector::AttrExists(name),
+    if let Some(attr) = selector
+        .strip_prefix('[')
+        .or_else(|| selector.strip_prefix("*["))
+        .and_then(|s| s.strip_suffix(']'))
+    {
+        return attribute_to_simple_selector(parse_attribute_selector(attr, selector)?);
+    }
+    if let Some((tag, attr)) = selector.split_once('[') {
+        let attr = attr
+            .strip_suffix(']')
+            .ok_or_else(|| SelectorError::Unsupported(selector.to_string()))?;
+        non_empty(tag, selector)?;
+        let tag = tag.to_ascii_lowercase();
+        return Ok(match parse_attribute_selector(attr, selector)? {
+            AttributeSelector::Exists(name) => SimpleSelector::TagAttrExists { tag, name },
+            AttributeSelector::Equals { name, value } => {
+                SimpleSelector::TagAttrEquals { tag, name, value }
+            }
+            AttributeSelector::Includes { name, value } => {
+                SimpleSelector::TagAttrIncludes { tag, name, value }
+            }
         });
     }
     if let Some((tag, class_name)) = selector.split_once('.') {
@@ -370,16 +438,38 @@ fn parse_simple_selector(selector: &str) -> Result<SimpleSelector, SelectorError
 fn parse_attribute_selector(
     attr: &str,
     full_selector: &str,
-) -> Result<(String, Option<String>), SelectorError> {
+) -> Result<AttributeSelector, SelectorError> {
     if attr.is_empty() {
         return Err(SelectorError::Unsupported(full_selector.to_string()));
+    }
+    if let Some((name, value)) = attr.split_once("~=") {
+        non_empty(name, full_selector)?;
+        let value = value.trim_matches(['"', '\'']);
+        non_empty(value, full_selector)?;
+        return Ok(AttributeSelector::Includes {
+            name: name.to_ascii_lowercase(),
+            value: value.to_string(),
+        });
     }
     if let Some((name, value)) = attr.split_once('=') {
         non_empty(name, full_selector)?;
         let value = value.trim_matches(['"', '\'']);
-        return Ok((name.to_ascii_lowercase(), Some(value.to_string())));
+        return Ok(AttributeSelector::Equals {
+            name: name.to_ascii_lowercase(),
+            value: value.to_string(),
+        });
     }
-    Ok((attr.to_ascii_lowercase(), None))
+    Ok(AttributeSelector::Exists(attr.to_ascii_lowercase()))
+}
+
+fn attribute_to_simple_selector(
+    selector: AttributeSelector,
+) -> Result<SimpleSelector, SelectorError> {
+    Ok(match selector {
+        AttributeSelector::Exists(name) => SimpleSelector::AttrExists(name),
+        AttributeSelector::Equals { name, value } => SimpleSelector::AttrEquals { name, value },
+        AttributeSelector::Includes { name, value } => SimpleSelector::AttrIncludes { name, value },
+    })
 }
 
 fn non_empty<'a>(value: &'a str, full_selector: &str) -> Result<&'a str, SelectorError> {
@@ -422,6 +512,14 @@ mod tests {
         );
         assert_eq!(
             query_selector(&store, body, "[data-kind=submit]").unwrap(),
+            Some(button)
+        );
+        assert_eq!(
+            query_selector(&store, body, "*[class~=primary]").unwrap(),
+            Some(button)
+        );
+        assert_eq!(
+            query_selector(&store, body, "button[data-kind=submit]").unwrap(),
             Some(button)
         );
         let main = query_selector(&store, body, "main").unwrap().unwrap();
