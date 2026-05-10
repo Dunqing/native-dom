@@ -35,15 +35,20 @@ pub fn parse_html_fragment(html: &str, context_name: &str) -> Result<DocumentSto
 
 fn unwrap_fragment_document_element(store: &mut DocumentStore) -> Result<(), StoreError> {
     let document_node = store.document_node();
-    let children = store.children(document_node)?;
-    if children.len() != 1 || !store.is_element_named(children[0], "html") {
+    let Some(wrapper) = store.node(document_node)?.first_child else {
+        return Ok(());
+    };
+    if store.node(wrapper)?.next_sibling.is_some() || !store.is_element_named(wrapper, "html") {
         return Ok(());
     }
 
-    let wrapper = children[0];
-    for child in store.children(wrapper)? {
-        store.append_child(document_node, child)?;
+    let mut child = store.node(wrapper)?.first_child;
+    while let Some(child_id) = child {
+        let next_child = store.node(child_id)?.next_sibling;
+        store.append_child(document_node, child_id)?;
+        child = next_child;
     }
+
     store.remove_child(document_node, wrapper)?;
     Ok(())
 }
@@ -79,12 +84,13 @@ fn append_rc_node(
         }
         RcNodeData::Comment { contents } => store.create_comment(contents.to_string()),
         RcNodeData::Element { name, attrs, .. } => {
-            let attrs = attrs
-                .borrow()
-                .iter()
-                .map(|attr| (attr.name.local.to_string(), attr.value.to_string()))
-                .collect::<Vec<_>>();
-            store.create_element_with_attributes(name.local.to_string(), attrs)
+            let attrs = attrs.borrow();
+            store.create_element_with_attributes(
+                name.local.to_string(),
+                attrs
+                    .iter()
+                    .map(|attr| (attr.name.local.to_string(), attr.value.to_string())),
+            )
         }
     };
 
