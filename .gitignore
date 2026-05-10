@@ -1,0 +1,11 @@
+node_modules/
+target/
+dist/
+coverage/
+.turbo/
+.cache/
+*.log
+*.node
+*.d.ts.map
+.DS_Store
+
