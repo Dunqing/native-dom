@@ -792,6 +792,7 @@ export class Document extends Node {
   readonly defaultView: Window;
   _native: NativeDocumentBinding;
   #wrappers = new Map<NodeId, Node>();
+  #activeElement: Element | null = null;
 
   constructor(defaultView: Window, html = "") {
     const native = parseHtmlDocumentNative(html);
@@ -817,7 +818,7 @@ export class Document extends Node {
   }
 
   get activeElement(): Element | null {
-    return this.body;
+    return this.#activeElement ?? this.body;
   }
 
   querySelector(selector: string): Element | null {
@@ -856,9 +857,18 @@ export class Document extends Node {
     return this._wrap(this._native.createDocumentFragment()) as DocumentFragment;
   }
 
+  getElementsByTagName(tagName: string): NativeNodeList<Element> {
+    return this.querySelectorAll(tagName);
+  }
+
+  _setActiveElement(element: Element | null): void {
+    this.#activeElement = element;
+  }
+
   _replaceWithHtml(html: string): void {
     this._native = parseHtmlDocumentNative(html);
     this.#wrappers = new Map();
+    this.#activeElement = null;
     (this as unknown as { _id: NodeId })._id = this._native.documentNode();
   }
 
@@ -1311,6 +1321,21 @@ export class Element extends Node {
       this._document._native.querySelectorAll(this._id, selector)
     );
   }
+
+  closest(selector: string): Element | null {
+    let current: Node | null = this;
+    while (current) {
+      if (current instanceof Element && current.matches(selector)) {
+        return current;
+      }
+      current = current.parentNode;
+    }
+    return null;
+  }
+
+  getElementsByTagName(tagName: string): NativeNodeList<Element> {
+    return this.querySelectorAll(tagName);
+  }
 }
 
 export class HTMLElement extends Element {
@@ -1324,6 +1349,38 @@ export class HTMLElement extends Element {
     } else {
       this.removeAttribute("hidden");
     }
+  }
+
+  get type(): string {
+    return this.getAttribute("type") ?? (this.localName === "input" ? "text" : "");
+  }
+
+  set type(value: string) {
+    this.setAttribute("type", String(value));
+  }
+
+  get name(): string {
+    return this.getAttribute("name") ?? "";
+  }
+
+  set name(value: string) {
+    this.setAttribute("name", String(value));
+  }
+
+  get placeholder(): string {
+    return this.getAttribute("placeholder") ?? "";
+  }
+
+  set placeholder(value: string) {
+    this.setAttribute("placeholder", String(value));
+  }
+
+  get htmlFor(): string {
+    return this.getAttribute("for") ?? "";
+  }
+
+  set htmlFor(value: string) {
+    this.setAttribute("for", String(value));
   }
 
   get value(): string {
@@ -1358,9 +1415,112 @@ export class HTMLElement extends Element {
     }
   }
 
+  get required(): boolean {
+    return this.hasAttribute("required");
+  }
+
+  set required(value: boolean) {
+    this.#toggleBooleanAttribute("required", value);
+  }
+
+  get readOnly(): boolean {
+    return this.hasAttribute("readonly");
+  }
+
+  set readOnly(value: boolean) {
+    this.#toggleBooleanAttribute("readonly", value);
+  }
+
+  get multiple(): boolean {
+    return this.hasAttribute("multiple");
+  }
+
+  set multiple(value: boolean) {
+    this.#toggleBooleanAttribute("multiple", value);
+  }
+
+  get selected(): boolean {
+    return this.hasAttribute("selected");
+  }
+
+  set selected(value: boolean) {
+    this.#toggleBooleanAttribute("selected", value);
+  }
+
+  get control(): HTMLElement | null {
+    if (this.localName !== "label") {
+      return null;
+    }
+    if (this.htmlFor) {
+      const control = this.ownerDocument.getElementById(this.htmlFor);
+      return control instanceof HTMLElement ? control : null;
+    }
+    return [...this.querySelectorAll("button, input, meter, output, progress, select, textarea")]
+      .filter(isLabelableElement)[0] ?? null;
+  }
+
+  get labels(): NativeNodeList<HTMLElement> | undefined {
+    if (!isLabelableElement(this)) {
+      return undefined;
+    }
+    const labels = [...this.ownerDocument.querySelectorAll("label")].filter(
+      (label): label is HTMLElement => label instanceof HTMLElement && label.control === this
+    );
+    return new NativeNodeList(
+      this.ownerDocument,
+      labels.map((label) => label._nativeId)
+    );
+  }
+
   click(): void {
     this.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
   }
+
+  focus(): void {
+    if (this.ownerDocument.activeElement === this) {
+      return;
+    }
+    const previous = this.ownerDocument.activeElement;
+    if (previous instanceof HTMLElement && previous !== this.ownerDocument.body) {
+      previous.#blurWithoutFocusCheck();
+    }
+    this.ownerDocument._setActiveElement(this);
+    this.dispatchEvent(new Event("focus"));
+    this.dispatchEvent(new Event("focusin", { bubbles: true }));
+  }
+
+  blur(): void {
+    if (this.ownerDocument.activeElement !== this) {
+      return;
+    }
+    this.#blurWithoutFocusCheck();
+  }
+
+  #blurWithoutFocusCheck(): void {
+    this.ownerDocument._setActiveElement(null);
+    this.dispatchEvent(new Event("blur"));
+    this.dispatchEvent(new Event("focusout", { bubbles: true }));
+  }
+
+  #toggleBooleanAttribute(name: string, value: boolean): void {
+    if (value) {
+      this.setAttribute(name, "");
+    } else {
+      this.removeAttribute(name);
+    }
+  }
+}
+
+function isLabelableElement(element: Element): element is HTMLElement {
+  if (!(element instanceof HTMLElement)) {
+    return false;
+  }
+  if (element.localName === "input" && element.type.toLowerCase() === "hidden") {
+    return false;
+  }
+  return ["button", "meter", "output", "progress", "select", "textarea", "input"].includes(
+    element.localName
+  );
 }
 
 export interface EventInit {

@@ -177,6 +177,51 @@ describe("happy-dom selected compatibility subset", () => {
     });
   });
 
+  it("matches label associations, form properties, and focus events", () => {
+    compareWithHappyDom((window) => {
+      window.document.body.innerHTML =
+        '<label for="name">Name</label><input id="name" value="Ada"><input id="agree" checked>';
+      const name = window.document.getElementById("name");
+      const label = window.document.querySelector("label");
+      const calls: string[] = [];
+
+      name.addEventListener("focus", (event: any) => {
+        calls.push(`${event.type}:${event.bubbles}:${window.document.activeElement === name}`);
+      });
+      name.addEventListener("focusin", (event: any) => {
+        calls.push(`${event.type}:${event.bubbles}:${window.document.activeElement === name}`);
+      });
+      name.addEventListener("blur", (event: any) => {
+        calls.push(`${event.type}:${event.bubbles}:${window.document.activeElement === name}`);
+      });
+      name.addEventListener("focusout", (event: any) => {
+        calls.push(`${event.type}:${event.bubbles}:${window.document.activeElement === name}`);
+      });
+
+      name.type = "email";
+      name.name = "contact";
+      name.placeholder = "name@example.com";
+      name.required = true;
+      name.readOnly = true;
+      name.focus();
+      name.blur();
+
+      return {
+        type: name.type,
+        name: name.name,
+        placeholder: name.placeholder,
+        value: name.value,
+        required: name.required,
+        readOnly: name.readOnly,
+        htmlFor: label.htmlFor,
+        control: label.control?.id,
+        labels: [...(name.labels ?? [])].map((currentLabel: any) => currentLabel.textContent),
+        activeElement: window.document.activeElement?.nodeName,
+        calls
+      };
+    });
+  });
+
   it("matches inline style, attributes collections, and character data accessors", () => {
     compareWithHappyDom((window) => {
       const element = window.document.createElement("button");

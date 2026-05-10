@@ -199,14 +199,32 @@ describe("runtime wrappers", () => {
   });
 
   it("supports basic form element properties", () => {
-    const window = new Window("<input id='name' value='Ada'><input id='agree' checked>");
+    const window = new Window(
+      "<label for='name'>Name</label><input id='name' value='Ada'><input id='agree' checked>"
+    );
     const name = window.document.getElementById("name") as HTMLElement;
     const agree = window.document.getElementById("agree") as HTMLElement;
     const button = window.document.createElement("button");
+    const label = window.document.querySelector("label") as HTMLElement;
 
+    expect(name.type).toBe("text");
+    name.type = "email";
+    name.name = "contact";
+    name.placeholder = "name@example.com";
     expect(name.value).toBe("Ada");
     name.value = "Grace";
+    name.required = true;
+    name.readOnly = true;
+    expect(name.getAttribute("type")).toBe("email");
+    expect(name.getAttribute("name")).toBe("contact");
+    expect(name.getAttribute("placeholder")).toBe("name@example.com");
     expect(name.getAttribute("value")).toBe("Grace");
+    expect(name.hasAttribute("required")).toBe(true);
+    expect(name.hasAttribute("readonly")).toBe(true);
+    expect(label.htmlFor).toBe("name");
+    expect(label.control).toBe(name);
+    expect([...(name.labels ?? [])]).toEqual([label]);
+    expect(window.document.getElementsByTagName("input").length).toBe(2);
 
     expect(agree.checked).toBe(true);
     agree.checked = false;
@@ -219,6 +237,39 @@ describe("runtime wrappers", () => {
     expect(button.hasAttribute("disabled")).toBe(true);
     button.disabled = false;
     expect(button.hasAttribute("disabled")).toBe(false);
+  });
+
+  it("supports focus and blur state with focus events", () => {
+    const window = new Window();
+    const input = window.document.createElement("input");
+    const calls: string[] = [];
+
+    input.addEventListener("focus", (event) => {
+      calls.push(`${event.type}:${event.bubbles}:${window.document.activeElement === input}`);
+    });
+    input.addEventListener("focusin", (event) => {
+      calls.push(`${event.type}:${event.bubbles}:${window.document.activeElement === input}`);
+    });
+    input.addEventListener("blur", (event) => {
+      calls.push(`${event.type}:${event.bubbles}:${window.document.activeElement === input}`);
+    });
+    input.addEventListener("focusout", (event) => {
+      calls.push(`${event.type}:${event.bubbles}:${window.document.activeElement === input}`);
+    });
+
+    window.document.body.appendChild(input);
+
+    expect(window.document.activeElement).toBe(window.document.body);
+    input.focus();
+    expect(window.document.activeElement).toBe(input);
+    input.blur();
+    expect(window.document.activeElement).toBe(window.document.body);
+    expect(calls).toEqual([
+      "focus:false:true",
+      "focusin:true:true",
+      "blur:false:false",
+      "focusout:true:false"
+    ]);
   });
 
   it("supports structural child and sibling APIs", () => {
