@@ -268,7 +268,7 @@ export class DataTransfer {
   dropEffect = "none";
   effectAllowed = "all";
   readonly files: readonly unknown[] = [];
-  readonly items: readonly unknown[] = [];
+  readonly items = new DataTransferItemList();
   readonly #data = new Map<string, string>();
 
   get types(): string[] {
@@ -292,6 +292,21 @@ export class DataTransfer {
   }
 
   setDragImage(_image: Element, _x: number, _y: number): void {}
+}
+
+export class DataTransferItemList extends Array<unknown> {
+  add(item: unknown): unknown {
+    this.push(item);
+    return item;
+  }
+
+  remove(index: number): void {
+    this.splice(index, 1);
+  }
+
+  clear(): void {
+    this.length = 0;
+  }
 }
 
 export type FormDataEntryValue = string;
@@ -1138,6 +1153,7 @@ export class Window extends EventTarget {
   readonly ResizeObserver = ResizeObserver;
   readonly Selection = Selection;
   readonly DataTransfer = DataTransfer;
+  readonly DataTransferItemList = DataTransferItemList;
   readonly MutationObserver = MutationObserver;
   readonly DOMException = DOMException;
   readonly Range = Range;
@@ -1725,9 +1741,10 @@ export class Node extends EventTarget {
   }
 
   #adoptForMutation<T extends Node>(node: T): T {
-    return node._document === this._document
+    const targetDocument = this._document;
+    return !targetDocument || node._document === targetDocument
       ? node
-      : (importNodeIntoDocument(this._document, node, true) as T);
+      : (importNodeIntoDocument(targetDocument, node, true) as T);
   }
 
   #toNode(node: NodeInput): Node {

@@ -775,7 +775,9 @@ describe("runtime wrappers", () => {
     expect(window.getSelection().rangeCount).toBe(0);
     const dataTransfer = new window.DataTransfer();
     dataTransfer.setData("text/plain", "hello");
+    dataTransfer.items.add("file");
     expect(dataTransfer.getData("text/plain")).toBe("hello");
+    expect(dataTransfer.items.length).toBe(1);
   });
 
   it("supports tree walking and scroll stubs", () => {

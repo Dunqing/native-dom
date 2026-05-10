@@ -3,6 +3,7 @@ import {
   CSSStyleDeclaration,
   CustomEvent,
   DataTransfer,
+  DataTransferItemList,
   Document,
   DocumentFragment,
   DOMException,
@@ -52,6 +53,7 @@ export function register(): Window {
   installGlobal("EventTarget", EventTarget);
   installGlobal("CustomEvent", CustomEvent);
   installGlobal("DataTransfer", DataTransfer);
+  installGlobal("DataTransferItemList", DataTransferItemList);
   installGlobal("UIEvent", UIEvent);
   installGlobal("KeyboardEvent", KeyboardEvent);
   installGlobal("InputEvent", InputEvent);
@@ -124,6 +126,7 @@ export function unregister(): void {
     "EventTarget",
     "CustomEvent",
     "DataTransfer",
+    "DataTransferItemList",
     "UIEvent",
     "KeyboardEvent",
     "InputEvent",
