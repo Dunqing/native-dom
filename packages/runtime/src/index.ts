@@ -7,6 +7,7 @@ const { parseHtmlDocumentNative } = nativeCore;
 
 export type NodeId = number;
 type Listener = (event: Event) => void;
+type NodeInput = Node | string;
 
 export class Window {
   readonly document: Document;
@@ -222,6 +223,19 @@ export class Node extends EventTarget {
     return child;
   }
 
+  append(...nodes: NodeInput[]): void {
+    for (const node of nodes) {
+      this.appendChild(this.#toNode(node));
+    }
+  }
+
+  prepend(...nodes: NodeInput[]): void {
+    const reference = this.firstChild;
+    for (const node of nodes) {
+      this.insertBefore(this.#toNode(node), reference);
+    }
+  }
+
   insertBefore<T extends Node>(child: T, referenceNode: Node | null): T {
     this.#assertSameDocument(child);
     if (referenceNode) {
@@ -277,6 +291,38 @@ export class Node extends EventTarget {
     this.parentNode?.removeChild(this);
   }
 
+  before(...nodes: NodeInput[]): void {
+    const parent = this.parentNode;
+    if (!parent) {
+      return;
+    }
+    for (const node of nodes) {
+      parent.insertBefore(this.#toNode(node), this);
+    }
+  }
+
+  after(...nodes: NodeInput[]): void {
+    const parent = this.parentNode;
+    if (!parent) {
+      return;
+    }
+    const reference = this.nextSibling;
+    for (const node of nodes) {
+      parent.insertBefore(this.#toNode(node), reference);
+    }
+  }
+
+  replaceWith(...nodes: NodeInput[]): void {
+    const parent = this.parentNode;
+    if (!parent) {
+      return;
+    }
+    for (const node of nodes) {
+      parent.insertBefore(this.#toNode(node), this);
+    }
+    parent.removeChild(this);
+  }
+
   _eventPath(): EventTarget[] {
     const path: EventTarget[] = [this];
     let current: Node | null = this.parentNode;
@@ -295,6 +341,10 @@ export class Node extends EventTarget {
     if (node._document !== this._document) {
       throw new Error("Cross-document node mutations are not implemented");
     }
+  }
+
+  #toNode(node: NodeInput): Node {
+    return typeof node === "string" ? this._document.createTextNode(node) : node;
   }
 }
 

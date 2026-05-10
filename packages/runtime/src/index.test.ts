@@ -203,6 +203,31 @@ describe("runtime wrappers", () => {
     expect(replacement.previousSibling).toBeNull();
   });
 
+  it("supports parent and child node convenience mutations", () => {
+    const window = new Window();
+    const host = window.document.createElement("div");
+    const first = window.document.createElement("span");
+    const middle = window.document.createElement("strong");
+    const last = window.document.createElement("em");
+
+    first.textContent = "first";
+    middle.textContent = "middle";
+    last.textContent = "last";
+
+    host.append(first, " text");
+    host.prepend("start ");
+    first.after(middle, " after");
+    middle.before(" before ");
+    middle.replaceWith(last);
+
+    expect(host.innerHTML).toBe(
+      "start <span>first</span> before <em>last</em> after text"
+    );
+
+    last.replaceWith("done");
+    expect(host.textContent).toBe("start first before done after text");
+  });
+
   it("sets textContent through native mutations", () => {
     const window = new Window();
     const element = window.document.createElement("div");
