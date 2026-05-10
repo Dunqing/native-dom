@@ -9,10 +9,34 @@ export type NodeId = number;
 type EventListenerCallback = ((event: Event) => void) | { handleEvent(event: Event): void };
 type EventListenerOptions = boolean | AddEventListenerOptions;
 type NodeInput = Node | string;
+type NodeFilterCallback = ((node: Node) => number) | { acceptNode(node: Node): number };
+type ResizeObserverCallback = (
+  entries: readonly ResizeObserverEntry[],
+  observer: ResizeObserver
+) => void;
 
 const HTML_NAMESPACE = "http://www.w3.org/1999/xhtml";
 const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
 const MATHML_NAMESPACE = "http://www.w3.org/1998/Math/MathML";
+
+export const NodeFilter = {
+  FILTER_ACCEPT: 1,
+  FILTER_REJECT: 2,
+  FILTER_SKIP: 3,
+  SHOW_ALL: 0xffffffff,
+  SHOW_ELEMENT: 0x1,
+  SHOW_ATTRIBUTE: 0x2,
+  SHOW_TEXT: 0x4,
+  SHOW_CDATA_SECTION: 0x8,
+  SHOW_ENTITY_REFERENCE: 0x10,
+  SHOW_ENTITY: 0x20,
+  SHOW_PROCESSING_INSTRUCTION: 0x40,
+  SHOW_COMMENT: 0x80,
+  SHOW_DOCUMENT: 0x100,
+  SHOW_DOCUMENT_TYPE: 0x200,
+  SHOW_DOCUMENT_FRAGMENT: 0x400,
+  SHOW_NOTATION: 0x800
+} as const;
 
 interface AddEventListenerOptions {
   capture?: boolean;
@@ -178,6 +202,26 @@ export class Screen {
   readonly colorDepth = 24;
   readonly pixelDepth = 24;
   readonly orientation = new ScreenOrientation();
+}
+
+export class ResizeObserver {
+  readonly #callback: ResizeObserverCallback;
+
+  constructor(callback: ResizeObserverCallback) {
+    this.#callback = callback;
+  }
+
+  observe(_target: Element): void {
+    void this.#callback;
+  }
+
+  unobserve(_target: Element): void {}
+
+  disconnect(): void {}
+}
+
+export interface ResizeObserverEntry {
+  target: Element;
 }
 
 export type FormDataEntryValue = string;
@@ -1020,10 +1064,13 @@ export class Window extends EventTarget {
   readonly FocusEvent = FocusEvent;
   readonly SubmitEvent = SubmitEvent;
   readonly PopStateEvent = PopStateEvent;
+  readonly ResizeObserver = ResizeObserver;
   readonly MutationObserver = MutationObserver;
   readonly DOMException = DOMException;
   readonly Range = Range;
+  readonly TreeWalker = TreeWalker;
   readonly ValidityState = ValidityState;
+  readonly NodeFilter = NodeFilter;
   readonly Location = Location;
   readonly History = History;
   readonly Navigator = Navigator;
@@ -2020,6 +2067,14 @@ export class Document extends Node {
     return new Range(this);
   }
 
+  createTreeWalker(
+    root: Node,
+    whatToShow: number = NodeFilter.SHOW_ALL,
+    filter: NodeFilterCallback | null = null
+  ): TreeWalker {
+    return new TreeWalker(root, whatToShow, filter);
+  }
+
   importNode<T extends Node>(node: T, deep = false): T {
     return importNodeIntoDocument(this, node, deep) as T;
   }
@@ -2806,6 +2861,8 @@ export class Element extends Node {
       }
     });
   }
+
+  scrollIntoView(_arg?: boolean | ScrollIntoViewOptions): void {}
 
   removeAttribute(name: string): void {
     if (!hasMutationObservers()) {
@@ -3624,6 +3681,12 @@ export interface SubmitEventInit extends EventInit {
   submitter?: HTMLElement | null;
 }
 
+export interface ScrollIntoViewOptions {
+  behavior?: "auto" | "instant" | "smooth";
+  block?: "start" | "center" | "end" | "nearest";
+  inline?: "start" | "center" | "end" | "nearest";
+}
+
 export class Text extends Node {
   get data(): string {
     return this.nodeValue ?? "";
@@ -3645,6 +3708,82 @@ export class Comment extends Node {
 }
 
 export class DocumentFragment extends Node {}
+
+export class TreeWalker {
+  currentNode: Node;
+  readonly root: Node;
+  readonly whatToShow: number;
+  readonly filter: NodeFilterCallback | null;
+  readonly #nodes: Node[];
+  #index = 0;
+
+  constructor(
+    root: Node,
+    whatToShow: number = NodeFilter.SHOW_ALL,
+    filter: NodeFilterCallback | null = null
+  ) {
+    this.root = root;
+    this.currentNode = root;
+    this.whatToShow = whatToShow;
+    this.filter = filter;
+    this.#nodes = documentOrder(root);
+  }
+
+  nextNode(): Node | null {
+    for (let index = this.#index + 1; index < this.#nodes.length; index++) {
+      const node = this.#nodes[index];
+      if (this.#accepts(node)) {
+        this.#index = index;
+        this.currentNode = node;
+        return node;
+      }
+    }
+    return null;
+  }
+
+  previousNode(): Node | null {
+    for (let index = this.#index - 1; index >= 0; index--) {
+      const node = this.#nodes[index];
+      if (this.#accepts(node)) {
+        this.#index = index;
+        this.currentNode = node;
+        return node;
+      }
+    }
+    return null;
+  }
+
+  #accepts(node: Node): boolean {
+    if (!(this.whatToShow & nodeFilterMaskFor(node))) {
+      return false;
+    }
+    if (!this.filter) {
+      return true;
+    }
+    const result =
+      typeof this.filter === "function"
+        ? this.filter(node)
+        : this.filter.acceptNode(node);
+    return result === NodeFilter.FILTER_ACCEPT;
+  }
+}
+
+function nodeFilterMaskFor(node: Node): number {
+  switch (node.nodeType) {
+    case Node.ELEMENT_NODE:
+      return NodeFilter.SHOW_ELEMENT;
+    case Node.TEXT_NODE:
+      return NodeFilter.SHOW_TEXT;
+    case Node.COMMENT_NODE:
+      return NodeFilter.SHOW_COMMENT;
+    case Node.DOCUMENT_NODE:
+      return NodeFilter.SHOW_DOCUMENT;
+    case Node.DOCUMENT_FRAGMENT_NODE:
+      return NodeFilter.SHOW_DOCUMENT_FRAGMENT;
+    default:
+      return 0;
+  }
+}
 
 export class NativeNodeList<T extends Node = Node> {
   readonly #document: Document;

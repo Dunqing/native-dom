@@ -745,6 +745,8 @@ describe("runtime wrappers", () => {
     expect(window.document.contentType).toBe("text/html");
     expect(window.document.readyState).toBe("interactive");
     expect(window.document.styleSheets).toEqual([]);
+    expect(window.NodeFilter.SHOW_ELEMENT).toBe(1);
+    expect(new window.ResizeObserver(() => {}).disconnect()).toBeUndefined();
 
     window.document.title = "Native DOM";
 
@@ -756,6 +758,17 @@ describe("runtime wrappers", () => {
     expect(created.defaultView).not.toBe(window);
     expect(created.documentElement.outerHTML).toBe("<html><head></head><body></body></html>");
     expect(created.title).toBe("");
+  });
+
+  it("supports tree walking and scroll stubs", () => {
+    const window = new Window("<main><p>A</p><!--note--><span>B</span></main>");
+    const main = window.document.querySelector("main") as HTMLElement;
+    const walker = window.document.createTreeWalker(main, window.NodeFilter.SHOW_ELEMENT);
+
+    expect(walker.nextNode()).toBe(main.firstChild);
+    expect(walker.nextNode()).toBe(main.lastChild);
+    expect(walker.nextNode()).toBeNull();
+    expect(main.scrollIntoView()).toBeUndefined();
   });
 
   it("supports location and history state basics", () => {

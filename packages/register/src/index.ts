@@ -24,13 +24,16 @@ import {
   NamedNodeMap,
   Navigator,
   Node,
+  NodeFilter,
   PopStateEvent,
   Range,
+  ResizeObserver,
   Screen,
   ScreenOrientation,
   SubmitEvent,
   SVGElement,
   Text,
+  TreeWalker,
   UIEvent,
   ValidityState,
   Window,
@@ -52,6 +55,7 @@ export function register(): Window {
   installGlobal("FocusEvent", FocusEvent);
   installGlobal("SubmitEvent", SubmitEvent);
   installGlobal("PopStateEvent", PopStateEvent);
+  installGlobal("ResizeObserver", ResizeObserver);
   installGlobal("DOMException", DOMException);
   installGlobal("DOMRect", DOMRect);
   installGlobal("DOMRectReadOnly", DOMRectReadOnly);
@@ -77,7 +81,9 @@ export function register(): Window {
   installGlobal("Screen", Screen);
   installGlobal("ScreenOrientation", ScreenOrientation);
   installGlobal("NamedNodeMap", NamedNodeMap);
+  installGlobal("NodeFilter", NodeFilter);
   installGlobal("Range", Range);
+  installGlobal("TreeWalker", TreeWalker);
   installGlobal("ValidityState", ValidityState);
   installGlobal("HTMLElement", HTMLElement);
   installGlobal("HTMLHtmlElement", HTMLElement);
@@ -118,6 +124,7 @@ export function unregister(): void {
     "FocusEvent",
     "SubmitEvent",
     "PopStateEvent",
+    "ResizeObserver",
     "DOMException",
     "DOMRect",
     "DOMRectReadOnly",
@@ -143,7 +150,9 @@ export function unregister(): void {
     "Screen",
     "ScreenOrientation",
     "NamedNodeMap",
+    "NodeFilter",
     "Range",
+    "TreeWalker",
     "ValidityState",
     "HTMLElement",
     "HTMLHtmlElement",
