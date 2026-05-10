@@ -80,6 +80,32 @@ function appendLoop(document: Document): void {
   document.body.appendChild(list);
 }
 
+function readTextContentAfterMutation(document: Document): void {
+  const marker = document.createTextNode("");
+  document.body.appendChild(marker);
+  let totalLength = 0;
+  for (let index = 0; index < iterations; index++) {
+    marker.nodeValue = `tick ${index}`;
+    totalLength += document.body.textContent.length;
+  }
+  if (totalLength < 0) {
+    throw new Error("unreachable");
+  }
+}
+
+function queryAfterClassMutation(document: Document): void {
+  const marker = document.createElement("div");
+  document.body.appendChild(marker);
+  let totalLength = 0;
+  for (let index = 0; index < iterations; index++) {
+    marker.className = index % 2 === 0 ? "item" : "other";
+    totalLength += document.querySelectorAll(".item").length;
+  }
+  if (totalLength < 0) {
+    throw new Error("unreachable");
+  }
+}
+
 function Table(): React.ReactElement {
   return React.createElement(
     "table",
@@ -133,24 +159,35 @@ const results: BenchResult[] = [
       dom.window.document.body.innerHTML;
     }
   }),
-  bench("native querySelectorAll .item", () => {
+  bench("native querySelectorAll .item warm/no mutation", () => {
     const window = new NativeWindow(html);
     for (let i = 0; i < iterations; i++) {
       window.document.querySelectorAll(".item").length;
     }
   }),
-  bench("happy-dom querySelectorAll .item", () => {
+  bench("happy-dom querySelectorAll .item warm/no mutation", () => {
     const window = new HappyWindow();
     window.document.body.innerHTML = html;
     for (let i = 0; i < iterations; i++) {
       window.document.querySelectorAll(".item").length;
     }
   }),
-  bench("jsdom querySelectorAll .item", () => {
+  bench("jsdom querySelectorAll .item warm/no mutation", () => {
     const dom = new JSDOM(html);
     for (let i = 0; i < iterations; i++) {
       dom.window.document.querySelectorAll(".item").length;
     }
+  }),
+  bench("native querySelectorAll .item after class mutation", () => {
+    queryAfterClassMutation(new NativeWindow(html).document as unknown as Document);
+  }),
+  bench("happy-dom querySelectorAll .item after class mutation", () => {
+    const window = new HappyWindow();
+    window.document.body.innerHTML = html;
+    queryAfterClassMutation(window.document as unknown as Document);
+  }),
+  bench("jsdom querySelectorAll .item after class mutation", () => {
+    queryAfterClassMutation(new JSDOM(html).window.document);
   }),
   bench("native append 250 li", () => {
     for (let i = 0; i < mutationIterations; i++) {
@@ -185,24 +222,35 @@ const results: BenchResult[] = [
       dom.window.document.body.innerHTML = html;
     }
   }),
-  bench("native textContent read", () => {
+  bench("native textContent read warm/no mutation", () => {
     const window = new NativeWindow(html);
     for (let i = 0; i < iterations * 20; i++) {
       window.document.body.textContent;
     }
   }),
-  bench("happy-dom textContent read", () => {
+  bench("happy-dom textContent read warm/no mutation", () => {
     const window = new HappyWindow();
     window.document.body.innerHTML = html;
     for (let i = 0; i < iterations * 20; i++) {
       window.document.body.textContent;
     }
   }),
-  bench("jsdom textContent read", () => {
+  bench("jsdom textContent read warm/no mutation", () => {
     const dom = new JSDOM(html);
     for (let i = 0; i < iterations * 20; i++) {
       dom.window.document.body.textContent;
     }
+  }),
+  bench("native textContent read after text mutation", () => {
+    readTextContentAfterMutation(new NativeWindow(html).document as unknown as Document);
+  }),
+  bench("happy-dom textContent read after text mutation", () => {
+    const window = new HappyWindow();
+    window.document.body.innerHTML = html;
+    readTextContentAfterMutation(window.document as unknown as Document);
+  }),
+  bench("jsdom textContent read after text mutation", () => {
+    readTextContentAfterMutation(new JSDOM(html).window.document);
   }),
   bench("native React table render", () => {
     for (let i = 0; i < mutationIterations; i++) {
