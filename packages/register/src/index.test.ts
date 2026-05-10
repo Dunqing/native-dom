@@ -18,6 +18,7 @@ describe("register", () => {
     expect(globalThis.CustomEvent).toBe(window.CustomEvent);
     expect(globalThis.DataTransfer).toBe(window.DataTransfer);
     expect(globalThis.DataTransferItemList).toBe(window.DataTransferItemList);
+    expect(globalThis.FileList).toBe(window.FileList);
     expect(globalThis.UIEvent).toBe(window.UIEvent);
     expect(globalThis.KeyboardEvent).toBe(window.KeyboardEvent);
     expect(globalThis.InputEvent).toBe(window.InputEvent);

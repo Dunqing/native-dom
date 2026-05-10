@@ -13,6 +13,7 @@ import {
   Element,
   Event,
   EventTarget,
+  FileList,
   FocusEvent,
   FormData,
   HTMLBodyElement,
@@ -68,6 +69,7 @@ export function register(): Window {
   installGlobal("CustomEvent", CustomEvent);
   installGlobal("DataTransfer", DataTransfer);
   installGlobal("DataTransferItemList", DataTransferItemList);
+  installGlobal("FileList", FileList);
   installGlobal("UIEvent", UIEvent);
   installGlobal("KeyboardEvent", KeyboardEvent);
   installGlobal("InputEvent", InputEvent);
@@ -151,6 +153,7 @@ export function unregister(): void {
     "CustomEvent",
     "DataTransfer",
     "DataTransferItemList",
+    "FileList",
     "UIEvent",
     "KeyboardEvent",
     "InputEvent",

@@ -376,6 +376,7 @@ describe("runtime wrappers", () => {
 
     expect(name.type).toBe("text");
     name.type = "email";
+    name.accept = "application/pdf";
     name.name = "contact";
     name.placeholder = "name@example.com";
     expect(name.value).toBe("Ada");
@@ -383,6 +384,7 @@ describe("runtime wrappers", () => {
     name.required = true;
     name.readOnly = true;
     expect(name.getAttribute("type")).toBe("email");
+    expect(name.getAttribute("accept")).toBe("application/pdf");
     expect(name.getAttribute("name")).toBe("contact");
     expect(name.getAttribute("placeholder")).toBe("name@example.com");
     expect(name.value).toBe("Grace");
@@ -420,6 +422,9 @@ describe("runtime wrappers", () => {
     const input = window.document.createElement("input");
     const calls: string[] = [];
 
+    (input as unknown as { onchange: (event: Event) => void }).onchange = (event) => {
+      calls.push(`${event.type}:property`);
+    };
     input.addEventListener("focus", (event) => {
       calls.push(`${event.type}:${event.bubbles}:${window.document.activeElement === input}`);
     });
@@ -439,12 +444,14 @@ describe("runtime wrappers", () => {
     input.focus();
     expect(window.document.activeElement).toBe(input);
     input.blur();
+    input.dispatchEvent(new window.Event("change", { bubbles: true }));
     expect(window.document.activeElement).toBe(window.document.body);
     expect(calls).toEqual([
       "focus:false:true",
       "focusin:true:true",
       "blur:false:false",
-      "focusout:true:false"
+      "focusout:true:false",
+      "change:property"
     ]);
   });
 
@@ -799,6 +806,9 @@ describe("runtime wrappers", () => {
     dataTransfer.items.add("file");
     expect(dataTransfer.getData("text/plain")).toBe("hello");
     expect(dataTransfer.items.length).toBe(1);
+    expect(dataTransfer.files).toEqual(["file"]);
+    expect(dataTransfer.files).toBeInstanceOf(window.FileList);
+    expect(dataTransfer.files.item(0)).toBe("file");
   });
 
   it("supports media queries and owned timers", async () => {

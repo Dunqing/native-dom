@@ -345,9 +345,12 @@ export class Selection {
 export class DataTransfer {
   dropEffect = "none";
   effectAllowed = "all";
-  readonly files: readonly unknown[] = [];
   readonly items = new DataTransferItemList();
   readonly #data = new Map<string, string>();
+
+  get files(): FileList {
+    return new FileList(...this.items);
+  }
 
   get types(): string[] {
     return [...this.#data.keys()];
@@ -384,6 +387,12 @@ export class DataTransferItemList extends Array<unknown> {
 
   clear(): void {
     this.length = 0;
+  }
+}
+
+export class FileList extends Array<unknown> {
+  item(index: number): unknown | null {
+    return this[index] ?? null;
   }
 }
 
@@ -822,6 +831,12 @@ export class EventTarget {
         if (event._immediatePropagationStopped) {
           break;
         }
+      }
+    }
+    if (!capture && !event._immediatePropagationStopped) {
+      const handler = (this as Record<string, unknown>)[`on${event.type}`];
+      if (typeof handler === "function") {
+        handler.call(this, event);
       }
     }
   }
@@ -1274,6 +1289,7 @@ export class Window extends EventTarget {
   readonly Selection = Selection;
   readonly DataTransfer = DataTransfer;
   readonly DataTransferItemList = DataTransferItemList;
+  readonly FileList = FileList;
   readonly MutationObserver = MutationObserver;
   readonly DOMException = DOMException;
   readonly Range = Range;
@@ -4152,6 +4168,18 @@ export class HTMLHtmlElement extends HTMLElement {}
 export class HTMLBodyElement extends HTMLElement {}
 
 export class HTMLInputElement extends HTMLElement {
+  get accept(): string {
+    return this.getAttribute("accept") ?? "";
+  }
+
+  set accept(value: string) {
+    this.setAttribute("accept", String(value));
+  }
+
+  get files(): readonly unknown[] {
+    return [];
+  }
+
   get value(): string {
     return super.value;
   }
@@ -4166,6 +4194,14 @@ export class HTMLInputElement extends HTMLElement {
 
   set checked(value: boolean) {
     super.checked = value;
+  }
+
+  get multiple(): boolean {
+    return super.multiple;
+  }
+
+  set multiple(value: boolean) {
+    super.multiple = value;
   }
 
   get required(): boolean {
