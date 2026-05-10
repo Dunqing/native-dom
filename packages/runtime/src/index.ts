@@ -16,6 +16,13 @@ interface AddEventListenerOptions {
   passive?: boolean;
 }
 
+export class DOMException extends Error {
+  constructor(message = "", name = "Error") {
+    super(message);
+    this.name = name;
+  }
+}
+
 export class Event {
   static readonly NONE = 0;
   static readonly CAPTURING_PHASE = 1;
@@ -295,6 +302,7 @@ export class Window extends EventTarget {
   readonly CustomEvent = CustomEvent;
   readonly MouseEvent = MouseEvent;
   readonly MutationObserver = MutationObserver;
+  readonly DOMException = DOMException;
   readonly CSSStyleDeclaration = CSSStyleDeclaration;
 
   constructor(html = "") {
@@ -1564,6 +1572,16 @@ export class Element extends Node {
     return this._document._native.serializeNode(this._id);
   }
 
+  set outerHTML(html: string) {
+    const parent = this.parentNode;
+    if (!parent) {
+      return;
+    }
+    const fragment = fragmentFromHtml(this._document, html);
+    parent.insertBefore(fragment, this);
+    parent.removeChild(this);
+  }
+
   get id(): string {
     return this.getAttribute("id") ?? "";
   }
@@ -1672,6 +1690,23 @@ export class Element extends Node {
     });
   }
 
+  toggleAttribute(name: string, force?: boolean): boolean {
+    if (force === true) {
+      this.setAttribute(name, "");
+      return true;
+    }
+    if (force === false) {
+      this.removeAttribute(name);
+      return false;
+    }
+    if (this.hasAttribute(name)) {
+      this.removeAttribute(name);
+      return false;
+    }
+    this.setAttribute(name, "");
+    return true;
+  }
+
   querySelector(selector: string): Element | null {
     const id = this._document._native.querySelector(this._id, selector);
     return id == null ? null : (this._document._wrap(id) as Element);
@@ -1702,6 +1737,46 @@ export class Element extends Node {
   getElementsByClassName(classNames: string): NativeNodeList<Element> {
     return elementsByClassName(this, classNames);
   }
+
+  insertAdjacentElement(position: string, element: Element): Element | null {
+    return this.#insertAdjacentNode(position, element) ? element : null;
+  }
+
+  insertAdjacentHTML(position: string, html: string): void {
+    this.#insertAdjacentNode(position, fragmentFromHtml(this._document, html));
+  }
+
+  insertAdjacentText(position: string, data: string): void {
+    this.#insertAdjacentNode(position, this._document.createTextNode(String(data)));
+  }
+
+  #insertAdjacentNode(position: string, node: Node): Node | null {
+    switch (position.toLowerCase()) {
+      case "beforebegin":
+        return this.parentNode ? this.parentNode.insertBefore(node, this) : null;
+      case "afterbegin":
+        return this.insertBefore(node, this.firstChild);
+      case "beforeend":
+        return this.appendChild(node);
+      case "afterend":
+        return this.parentNode ? this.parentNode.insertBefore(node, this.nextSibling) : null;
+      default:
+        throw new DOMException(
+          "Position must be one of beforebegin, afterbegin, beforeend, or afterend",
+          "SyntaxError"
+        );
+    }
+  }
+}
+
+function fragmentFromHtml(document: Document, html: string): DocumentFragment {
+  const container = document.createElement("div");
+  const fragment = document.createDocumentFragment();
+  container.innerHTML = html;
+  while (container.firstChild) {
+    fragment.appendChild(container.firstChild);
+  }
+  return fragment;
 }
 
 function elementsByClassName(root: Document | Element, classNames: string): NativeNodeList<Element> {
@@ -1722,6 +1797,14 @@ export class HTMLElement extends Element {
   #checked: boolean | null = null;
   #selected: boolean | null = null;
   #value: string | null = null;
+
+  get innerText(): string {
+    return this.textContent;
+  }
+
+  set innerText(value: string) {
+    this.textContent = String(value);
+  }
 
   get hidden(): boolean {
     return this.hasAttribute("hidden");

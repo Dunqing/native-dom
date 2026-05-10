@@ -527,6 +527,27 @@ describe("runtime wrappers", () => {
     expect(deep.isEqualNode(source)).toBe(true);
   });
 
+  it("supports adjacent insertion, outerHTML replacement, toggleAttribute, and innerText", () => {
+    const window = new Window("<section><div id='target'><span>A</span></div></section>");
+    const section = window.document.querySelector("section") as HTMLElement;
+    const target = window.document.getElementById("target") as HTMLElement;
+    const before = window.document.createElement("i");
+    const after = window.document.createElement("b");
+
+    expect(target.insertAdjacentElement("beforebegin", before)).toBe(before);
+    target.insertAdjacentText("afterbegin", "Start ");
+    target.insertAdjacentHTML("beforeend", "<em>B</em> End");
+    expect(target.insertAdjacentElement("afterend", after)).toBe(after);
+    expect(target.toggleAttribute("hidden")).toBe(true);
+    expect(target.toggleAttribute("hidden", false)).toBe(false);
+    target.innerText = "Plain";
+    target.outerHTML = "<article id='next'>Next</article><aside>Side</aside>";
+
+    expect(section.innerHTML).toBe("<i></i><article id=\"next\">Next</article><aside>Side</aside><b></b>");
+    expect((window.document.getElementById("next") as HTMLElement).innerText).toBe("Next");
+    expect(() => section.insertAdjacentHTML("middle", "<p></p>")).toThrow(window.DOMException);
+  });
+
   it("delivers basic mutation observer records asynchronously", async () => {
     const window = new Window("<section id='host'><p>Old</p></section>");
     const host = window.document.getElementById("host") as HTMLElement;

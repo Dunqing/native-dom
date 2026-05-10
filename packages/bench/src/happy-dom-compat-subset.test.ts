@@ -191,6 +191,31 @@ describe("happy-dom selected compatibility subset", () => {
     });
   });
 
+  it("matches adjacent insertion, outerHTML, toggleAttribute, and innerText basics", () => {
+    compareWithHappyDom((window) => {
+      const wrapper = window.document.createElement("section");
+      wrapper.innerHTML = "<div id='target'><span>A</span></div>";
+      const target = wrapper.firstChild;
+      const after = window.document.createElement("b");
+
+      target.insertAdjacentHTML("beforebegin", "<i></i>");
+      target.insertAdjacentText("afterbegin", "Start ");
+      target.insertAdjacentHTML("beforeend", "<em>B</em>");
+      target.insertAdjacentElement("afterend", after);
+      const toggleOn = target.toggleAttribute("hidden");
+      const toggleOff = target.toggleAttribute("hidden", false);
+      target.innerText = "Plain";
+      target.outerHTML = "<article id='next'>Next</article>";
+
+      return {
+        html: wrapper.innerHTML,
+        toggleOn,
+        toggleOff,
+        text: wrapper.querySelector("article").innerText
+      };
+    });
+  });
+
   it("matches selector groups, combinators, and attribute selectors", () => {
     compareWithHappyDom((window) => {
       window.document.body.innerHTML =
