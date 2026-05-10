@@ -577,6 +577,36 @@ describe("runtime wrappers", () => {
     expect(created.title).toBe("");
   });
 
+  it("supports basic document ranges", () => {
+    const window = new Window("<section><p>A</p><p>B</p></section>");
+    const section = window.document.querySelector("section") as HTMLElement;
+    const first = section.firstChild as HTMLElement;
+    const range = window.document.createRange();
+
+    range.selectNodeContents(section);
+
+    expect(range.startContainer).toBe(section);
+    expect(range.startOffset).toBe(0);
+    expect(range.endContainer).toBe(section);
+    expect(range.endOffset).toBe(2);
+    expect(range.collapsed).toBe(false);
+    expect(range.commonAncestorContainer).toBe(section);
+    expect(String(range)).toBe("AB");
+    expect([...range.cloneContents().childNodes].map((node) => node.nodeName)).toEqual(["P", "P"]);
+
+    const fragment = range.createContextualFragment("<em>C</em>text");
+    expect([...fragment.childNodes].map((node) => `${node.nodeName}:${node.textContent}`)).toEqual([
+      "EM:C",
+      "#text:text"
+    ]);
+
+    range.selectNode(first);
+    expect(range.startContainer).toBe(section);
+    expect(range.endOffset).toBe(1);
+    range.collapse(true);
+    expect(range.collapsed).toBe(true);
+  });
+
   it("delivers basic mutation observer records asynchronously", async () => {
     const window = new Window("<section id='host'><p>Old</p></section>");
     const host = window.document.getElementById("host") as HTMLElement;

@@ -20,6 +20,7 @@ describe("register", () => {
     expect(globalThis.self).toBe(window);
     expect(globalThis.location).toBe(window.location);
     expect(globalThis.navigator).toBe(window.navigator);
+    expect(globalThis.Range).toBe(window.Range);
     expect(globalThis.HTMLFormElement).toBe(window.HTMLFormElement);
     expect(globalThis.MouseEvent).toBe(window.MouseEvent);
     expect(globalThis.document.body).toBeInstanceOf(globalThis.HTMLElement);

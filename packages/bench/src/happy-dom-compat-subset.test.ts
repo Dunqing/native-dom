@@ -243,6 +243,35 @@ describe("happy-dom selected compatibility subset", () => {
     });
   });
 
+  it("matches basic Range behavior", () => {
+    compareWithHappyDom((window) => {
+      window.document.body.innerHTML = "<section><p>A</p><p>B</p></section>";
+      const section = window.document.querySelector("section");
+      const range = window.document.createRange();
+
+      range.selectNodeContents(section);
+      const fragment = range.createContextualFragment("<em>C</em>text");
+      const clone = range.cloneContents();
+      const cloneRange = range.cloneRange();
+      range.collapse(true);
+
+      return {
+        start: cloneRange.startContainer.nodeName,
+        startOffset: cloneRange.startOffset,
+        end: cloneRange.endContainer.nodeName,
+        endOffset: cloneRange.endOffset,
+        collapsedBefore: cloneRange.collapsed,
+        collapsedAfter: range.collapsed,
+        common: cloneRange.commonAncestorContainer.nodeName,
+        text: String(cloneRange),
+        fragment: [...fragment.childNodes].map(
+          (node: any) => `${node.nodeName}:${node.textContent}`
+        ),
+        clone: [...clone.childNodes].map((node: any) => node.outerHTML ?? node.textContent)
+      };
+    });
+  });
+
   it("matches selector groups, combinators, and attribute selectors", () => {
     compareWithHappyDom((window) => {
       window.document.body.innerHTML =

@@ -14,6 +14,7 @@ import {
   MouseEvent,
   Navigator,
   Node,
+  Range,
   Text,
   Window
 } from "@native-dom/runtime";
@@ -36,6 +37,7 @@ export function register(): Window {
   installGlobal("navigator", window.navigator);
   installGlobal("Location", Location);
   installGlobal("Navigator", Navigator);
+  installGlobal("Range", Range);
   installGlobal("HTMLElement", HTMLElement);
   installGlobal("DocumentFragment", DocumentFragment);
   installGlobal("HTMLButtonElement", HTMLElement);
@@ -70,6 +72,7 @@ export function unregister(): void {
     "navigator",
     "Location",
     "Navigator",
+    "Range",
     "HTMLElement",
     "DocumentFragment",
     "HTMLButtonElement",
