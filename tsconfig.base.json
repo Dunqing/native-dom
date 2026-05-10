@@ -1,0 +1,23 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "strict": true,
+    "declaration": true,
+    "declarationMap": true,
+    "sourceMap": true,
+    "composite": true,
+    "skipLibCheck": true,
+    "ignoreDeprecations": "6.0",
+    "baseUrl": ".",
+    "paths": {
+      "@native-dom/native-core": ["packages/native-core/src/index.ts"],
+      "@native-dom/runtime": ["packages/runtime/src/index.ts"],
+      "@native-dom/register": ["packages/register/src/index.ts"],
+      "@native-dom/vitest": ["packages/vitest/src/index.ts"],
+      "@native-dom/jest-environment": ["packages/jest-environment/src/index.ts"]
+    },
+    "forceConsistentCasingInFileNames": true
+  }
+}

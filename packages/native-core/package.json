@@ -1,0 +1,16 @@
+{
+  "name": "@native-dom/native-core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -b tsconfig.json --pretty false",
+    "test": "cargo test -p native_dom_native_core",
+    "typecheck": "tsc -b tsconfig.json --pretty false"
+  },
+  "devDependencies": {
+    "typescript": "6.0.3"
+  }
+}

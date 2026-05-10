@@ -9,6 +9,10 @@
     "typecheck": "pnpm -r typecheck"
   },
   "packageManager": "pnpm@10.28.0",
-  "devDependencies": {}
+  "devDependencies": {
+    "@types/node": "25.6.2",
+    "tsx": "4.21.0",
+    "typescript": "6.0.3",
+    "vitest": "4.1.5"
+  }
 }
-
