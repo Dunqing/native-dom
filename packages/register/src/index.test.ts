@@ -16,6 +16,7 @@ describe("register", () => {
     expect(globalThis.Event).toBe(window.Event);
     expect(globalThis.MutationObserver).toBe(window.MutationObserver);
     expect(globalThis.CustomEvent).toBe(window.CustomEvent);
+    expect(globalThis.DataTransfer).toBe(window.DataTransfer);
     expect(globalThis.UIEvent).toBe(window.UIEvent);
     expect(globalThis.KeyboardEvent).toBe(window.KeyboardEvent);
     expect(globalThis.InputEvent).toBe(window.InputEvent);
@@ -23,11 +24,13 @@ describe("register", () => {
     expect(globalThis.SubmitEvent).toBe(window.SubmitEvent);
     expect(globalThis.PopStateEvent).toBe(window.PopStateEvent);
     expect(globalThis.ResizeObserver).toBe(window.ResizeObserver);
+    expect(globalThis.Selection).toBe(window.Selection);
     expect(globalThis.DOMException).toBe(window.DOMException);
     expect(globalThis.DOMRect).toBe(window.DOMRect);
     expect(globalThis.DOMRectReadOnly).toBe(window.DOMRectReadOnly);
     expect(globalThis.CSSStyleDeclaration).toBe(window.CSSStyleDeclaration);
     expect(globalThis.getComputedStyle(globalThis.document.body).display).toBe("block");
+    expect(globalThis.getSelection()).toBe(window.getSelection());
     expect(globalThis.requestAnimationFrame).toBeTypeOf("function");
     expect(globalThis.cancelAnimationFrame).toBeTypeOf("function");
     expect(globalThis.self).toBe(window);
@@ -73,6 +76,7 @@ describe("register", () => {
     expect("innerWidth" in globalThis).toBe(false);
     expect("NamedNodeMap" in globalThis).toBe(false);
     expect("ResizeObserver" in globalThis).toBe(false);
+    expect("Selection" in globalThis).toBe(false);
     expect("requestAnimationFrame" in globalThis).toBe(false);
   });
 });

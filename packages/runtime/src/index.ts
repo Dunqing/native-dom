@@ -224,6 +224,76 @@ export interface ResizeObserverEntry {
   target: Element;
 }
 
+export class Selection {
+  #ranges: Range[] = [];
+
+  get rangeCount(): number {
+    return this.#ranges.length;
+  }
+
+  get anchorNode(): Node | null {
+    return this.#ranges[0]?.startContainer ?? null;
+  }
+
+  get focusNode(): Node | null {
+    return this.#ranges[0]?.endContainer ?? null;
+  }
+
+  get isCollapsed(): boolean {
+    return this.rangeCount === 0 || this.#ranges.every((range) => range.collapsed);
+  }
+
+  addRange(range: Range): void {
+    this.#ranges = [range];
+  }
+
+  removeAllRanges(): void {
+    this.#ranges = [];
+  }
+
+  getRangeAt(index: number): Range {
+    const range = this.#ranges[index];
+    if (!range) {
+      throw new DOMException("Selection range index is out of bounds", "IndexSizeError");
+    }
+    return range;
+  }
+
+  toString(): string {
+    return this.#ranges.map((range) => String(range)).join("");
+  }
+}
+
+export class DataTransfer {
+  dropEffect = "none";
+  effectAllowed = "all";
+  readonly files: readonly unknown[] = [];
+  readonly items: readonly unknown[] = [];
+  readonly #data = new Map<string, string>();
+
+  get types(): string[] {
+    return [...this.#data.keys()];
+  }
+
+  clearData(format?: string): void {
+    if (format === undefined) {
+      this.#data.clear();
+      return;
+    }
+    this.#data.delete(String(format));
+  }
+
+  getData(format: string): string {
+    return this.#data.get(String(format)) ?? "";
+  }
+
+  setData(format: string, data: string): void {
+    this.#data.set(String(format), String(data));
+  }
+
+  setDragImage(_image: Element, _x: number, _y: number): void {}
+}
+
 export type FormDataEntryValue = string;
 
 export class FormData {
@@ -1014,6 +1084,7 @@ export class DOMRect extends DOMRectReadOnly {
 export class Window extends EventTarget {
   #animationFrameHandle = 0;
   readonly #animationFrames = new Map<number, NodeJS.Timeout>();
+  readonly #selection = new Selection();
   readonly document: Document;
   readonly window = this;
   readonly self = this;
@@ -1065,6 +1136,8 @@ export class Window extends EventTarget {
   readonly SubmitEvent = SubmitEvent;
   readonly PopStateEvent = PopStateEvent;
   readonly ResizeObserver = ResizeObserver;
+  readonly Selection = Selection;
+  readonly DataTransfer = DataTransfer;
   readonly MutationObserver = MutationObserver;
   readonly DOMException = DOMException;
   readonly Range = Range;
@@ -1115,6 +1188,10 @@ export class Window extends EventTarget {
       clearTimeout(handle);
       this.#animationFrames.delete(id);
     }
+  }
+
+  getSelection(): Selection {
+    return this.#selection;
   }
 }
 
@@ -1350,7 +1427,7 @@ export class Node extends EventTarget {
   }
 
   appendChild<T extends Node>(child: T): T {
-    this.#assertSameDocument(child);
+    child = this.#adoptForMutation(child);
     if (child instanceof DocumentFragment) {
       while (child.firstChild) {
         this.appendChild(child.firstChild);
@@ -1386,7 +1463,7 @@ export class Node extends EventTarget {
   }
 
   insertBefore<T extends Node>(child: T, referenceNode: Node | null): T {
-    this.#assertSameDocument(child);
+    child = this.#adoptForMutation(child);
     if (referenceNode) {
       this.#assertSameDocument(referenceNode);
     }
@@ -1441,7 +1518,7 @@ export class Node extends EventTarget {
   }
 
   replaceChild<T extends Node>(newChild: Node, oldChild: T): T {
-    this.#assertSameDocument(newChild);
+    newChild = this.#adoptForMutation(newChild);
     this.#assertSameDocument(oldChild);
     if (newChild === oldChild) {
       return oldChild;
@@ -1645,6 +1722,12 @@ export class Node extends EventTarget {
     if (node._document !== this._document) {
       throw new Error("Cross-document node mutations are not implemented");
     }
+  }
+
+  #adoptForMutation<T extends Node>(node: T): T {
+    return node._document === this._document
+      ? node
+      : (importNodeIntoDocument(this._document, node, true) as T);
   }
 
   #toNode(node: NodeInput): Node {
@@ -2065,6 +2148,10 @@ export class Document extends Node {
 
   createRange(): Range {
     return new Range(this);
+  }
+
+  getSelection(): Selection {
+    return this.defaultView.getSelection();
   }
 
   createTreeWalker(

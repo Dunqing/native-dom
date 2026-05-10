@@ -2,6 +2,7 @@ import {
   Comment,
   CSSStyleDeclaration,
   CustomEvent,
+  DataTransfer,
   Document,
   DocumentFragment,
   DOMException,
@@ -30,6 +31,7 @@ import {
   ResizeObserver,
   Screen,
   ScreenOrientation,
+  Selection,
   SubmitEvent,
   SVGElement,
   Text,
@@ -49,6 +51,7 @@ export function register(): Window {
   installGlobal("Event", Event);
   installGlobal("EventTarget", EventTarget);
   installGlobal("CustomEvent", CustomEvent);
+  installGlobal("DataTransfer", DataTransfer);
   installGlobal("UIEvent", UIEvent);
   installGlobal("KeyboardEvent", KeyboardEvent);
   installGlobal("InputEvent", InputEvent);
@@ -56,12 +59,14 @@ export function register(): Window {
   installGlobal("SubmitEvent", SubmitEvent);
   installGlobal("PopStateEvent", PopStateEvent);
   installGlobal("ResizeObserver", ResizeObserver);
+  installGlobal("Selection", Selection);
   installGlobal("DOMException", DOMException);
   installGlobal("DOMRect", DOMRect);
   installGlobal("DOMRectReadOnly", DOMRectReadOnly);
   installGlobal("MutationObserver", MutationObserver);
   installGlobal("CSSStyleDeclaration", CSSStyleDeclaration);
   installGlobal("getComputedStyle", window.getComputedStyle.bind(window));
+  installGlobal("getSelection", window.getSelection.bind(window));
   installGlobal("requestAnimationFrame", window.requestAnimationFrame.bind(window));
   installGlobal("cancelAnimationFrame", window.cancelAnimationFrame.bind(window));
   installGlobal("self", window.self);
@@ -118,6 +123,7 @@ export function unregister(): void {
     "Event",
     "EventTarget",
     "CustomEvent",
+    "DataTransfer",
     "UIEvent",
     "KeyboardEvent",
     "InputEvent",
@@ -125,12 +131,14 @@ export function unregister(): void {
     "SubmitEvent",
     "PopStateEvent",
     "ResizeObserver",
+    "Selection",
     "DOMException",
     "DOMRect",
     "DOMRectReadOnly",
     "MutationObserver",
     "CSSStyleDeclaration",
     "getComputedStyle",
+    "getSelection",
     "requestAnimationFrame",
     "cancelAnimationFrame",
     "self",

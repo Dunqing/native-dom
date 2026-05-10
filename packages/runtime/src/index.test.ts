@@ -771,6 +771,11 @@ describe("runtime wrappers", () => {
     expect(created.defaultView).not.toBe(window);
     expect(created.documentElement.outerHTML).toBe("<html><head></head><body></body></html>");
     expect(created.title).toBe("");
+    expect(window.getSelection()).toBe(window.document.getSelection());
+    expect(window.getSelection().rangeCount).toBe(0);
+    const dataTransfer = new window.DataTransfer();
+    dataTransfer.setData("text/plain", "hello");
+    expect(dataTransfer.getData("text/plain")).toBe("hello");
   });
 
   it("supports tree walking and scroll stubs", () => {
@@ -796,6 +801,18 @@ describe("runtime wrappers", () => {
     expect(svg.outerHTML).toContain('viewBox="0 0 16 16"');
     expect(div.getAttribute("data-state")).toBe("ready");
     expect(div.outerHTML).toBe('<div data-state="ready"></div>');
+  });
+
+  it("imports nodes inserted from another document", () => {
+    const window = new Window("<main></main>");
+    const otherWindow = new Window("<section><p>External</p></section>");
+    const main = window.document.querySelector("main") as HTMLElement;
+    const external = otherWindow.document.querySelector("section") as HTMLElement;
+
+    const inserted = main.appendChild(external);
+
+    expect(inserted.ownerDocument).toBe(window.document);
+    expect(main.innerHTML).toBe("<section><p>External</p></section>");
   });
 
   it("supports location and history state basics", () => {
