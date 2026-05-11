@@ -1,481 +1,481 @@
-    use super::{
-        DocumentStore, DOCUMENT_POSITION_CONTAINED_BY, DOCUMENT_POSITION_FOLLOWING,
-        DOCUMENT_POSITION_PRECEDING,
-    };
+use super::{
+    DocumentStore, DOCUMENT_POSITION_CONTAINED_BY, DOCUMENT_POSITION_FOLLOWING,
+    DOCUMENT_POSITION_PRECEDING,
+};
 
-    #[test]
-    fn append_child_links_parent_and_siblings() {
-        let mut store = DocumentStore::new();
-        let first = store.create_element("section");
-        let second = store.create_text("hello");
+#[test]
+fn append_child_links_parent_and_siblings() {
+    let mut store = DocumentStore::new();
+    let first = store.create_element("section");
+    let second = store.create_text("hello");
 
-        store.append_child(store.body(), first).unwrap();
-        store.append_child(store.body(), second).unwrap();
+    store.append_child(store.body(), first).unwrap();
+    store.append_child(store.body(), second).unwrap();
 
-        assert_eq!(store.children(store.body()).unwrap(), vec![first, second]);
-        assert_eq!(store.node(first).unwrap().parent, Some(store.body()));
-        assert_eq!(store.node(first).unwrap().next_sibling, Some(second));
-        assert_eq!(store.node(second).unwrap().previous_sibling, Some(first));
-    }
+    assert_eq!(store.children(store.body()).unwrap(), vec![first, second]);
+    assert_eq!(store.node(first).unwrap().parent, Some(store.body()));
+    assert_eq!(store.node(first).unwrap().next_sibling, Some(second));
+    assert_eq!(store.node(second).unwrap().previous_sibling, Some(first));
+}
 
-    #[test]
-    fn append_child_moves_existing_child() {
-        let mut store = DocumentStore::new();
-        let first_parent = store.create_element("div");
-        let second_parent = store.create_element("main");
-        let child = store.create_element("span");
+#[test]
+fn append_child_moves_existing_child() {
+    let mut store = DocumentStore::new();
+    let first_parent = store.create_element("div");
+    let second_parent = store.create_element("main");
+    let child = store.create_element("span");
 
-        store.append_child(store.body(), first_parent).unwrap();
-        store.append_child(store.body(), second_parent).unwrap();
-        store.append_child(first_parent, child).unwrap();
-        store.append_child(second_parent, child).unwrap();
+    store.append_child(store.body(), first_parent).unwrap();
+    store.append_child(store.body(), second_parent).unwrap();
+    store.append_child(first_parent, child).unwrap();
+    store.append_child(second_parent, child).unwrap();
 
-        assert_eq!(store.children(first_parent).unwrap(), Vec::new());
-        assert_eq!(store.children(second_parent).unwrap(), vec![child]);
-        assert_eq!(store.node(child).unwrap().parent, Some(second_parent));
-    }
+    assert_eq!(store.children(first_parent).unwrap(), Vec::new());
+    assert_eq!(store.children(second_parent).unwrap(), vec![child]);
+    assert_eq!(store.node(child).unwrap().parent, Some(second_parent));
+}
 
-    #[test]
-    fn appends_child_with_element_init_in_one_native_operation() {
-        let mut store = DocumentStore::new();
-        let list = store.create_element("ul");
-        let item = store.create_element("li");
-        store.append_child(store.body(), list).unwrap();
+#[test]
+fn appends_child_with_element_init_in_one_native_operation() {
+    let mut store = DocumentStore::new();
+    let list = store.create_element("ul");
+    let item = store.create_element("li");
+    store.append_child(store.body(), list).unwrap();
 
+    store
+        .append_child_with_element_init(
+            list,
+            item,
+            [("class", "item selected"), ("data-index", "1")],
+            Some("Row 1".to_string()),
+        )
+        .unwrap();
+
+    assert_eq!(store.children(list).unwrap(), vec![item]);
+    assert_eq!(
+        store.get_attribute(item, "class").unwrap().as_deref(),
+        Some("item selected")
+    );
+    assert_eq!(
+        store.get_attribute(item, "data-index").unwrap().as_deref(),
+        Some("1")
+    );
+    assert_eq!(crate::text_content(&store, item).unwrap(), "Row 1");
+    assert_eq!(store.indexed_elements_by_class("selected"), &[item]);
+}
+
+#[test]
+fn appends_text_child_in_one_native_operation() {
+    let mut store = DocumentStore::new();
+    let paragraph = store.create_element("p");
+    store.append_child(store.body(), paragraph).unwrap();
+
+    let text = store.append_text_child(paragraph, "Hello").unwrap();
+
+    assert_eq!(store.children(paragraph).unwrap(), vec![text]);
+    assert_eq!(store.node(text).unwrap().parent, Some(paragraph));
+    assert_eq!(crate::text_content(&store, paragraph).unwrap(), "Hello");
+}
+
+#[test]
+fn returns_nodes_in_document_order_from_root() {
+    let mut store = DocumentStore::new();
+    let main = store.create_element("main");
+    let first = store.create_element("p");
+    let text = store.create_text("A");
+    let second = store.create_element("span");
+    store.append_child(store.body(), main).unwrap();
+    store.append_child(main, first).unwrap();
+    store.append_child(first, text).unwrap();
+    store.append_child(main, second).unwrap();
+
+    assert_eq!(
+        store.document_order(main).unwrap(),
+        vec![main, first, text, second]
+    );
+}
+
+#[test]
+fn appends_document_fragment_children_in_one_move() {
+    let mut store = DocumentStore::new();
+    let fragment = store.create_document_fragment();
+    let first = store.create_element("span");
+    let second = store.create_element("em");
+
+    store.append_child(fragment, first).unwrap();
+    store.append_child(fragment, second).unwrap();
+    store
+        .append_document_fragment(store.body(), fragment)
+        .unwrap();
+
+    assert_eq!(store.children(fragment).unwrap(), Vec::new());
+    assert_eq!(store.children(store.body()).unwrap(), vec![first, second]);
+    assert_eq!(store.node(first).unwrap().parent, Some(store.body()));
+    assert_eq!(store.node(second).unwrap().parent, Some(store.body()));
+    assert_eq!(store.node(first).unwrap().previous_sibling, None);
+    assert_eq!(store.node(second).unwrap().previous_sibling, Some(first));
+}
+
+#[test]
+fn inserts_document_fragment_children_before_reference() {
+    let mut store = DocumentStore::new();
+    let fragment = store.create_document_fragment();
+    let first = store.create_element("span");
+    let second = store.create_element("em");
+    let reference = store.create_element("p");
+
+    store.append_child(store.body(), reference).unwrap();
+    store.append_child(fragment, first).unwrap();
+    store.append_child(fragment, second).unwrap();
+    store
+        .insert_document_fragment(store.body(), fragment, Some(reference))
+        .unwrap();
+
+    assert_eq!(store.children(fragment).unwrap(), Vec::new());
+    assert_eq!(
+        store.children(store.body()).unwrap(),
+        vec![first, second, reference]
+    );
+    assert_eq!(
+        store.node(reference).unwrap().previous_sibling,
+        Some(second)
+    );
+    assert_eq!(store.node(second).unwrap().next_sibling, Some(reference));
+}
+
+#[test]
+fn reports_native_tree_relation_helpers() {
+    let mut store = DocumentStore::new();
+    let first = store.create_element("section");
+    let text = store.create_text("gap");
+    let second = store.create_element("article");
+    let child = store.create_element("button");
+    let detached = store.create_element("aside");
+
+    store.append_child(store.body(), first).unwrap();
+    store.append_child(store.body(), text).unwrap();
+    store.append_child(store.body(), second).unwrap();
+    store.append_child(first, child).unwrap();
+
+    assert!(store.is_connected(child).unwrap());
+    assert!(!store.is_connected(detached).unwrap());
+    assert!(store.contains(first, child).unwrap());
+    assert!(store.contains(first, first).unwrap());
+    assert!(!store.contains(second, child).unwrap());
+    assert_eq!(
+        store.first_element_child(store.body()).unwrap(),
+        Some(first)
+    );
+    assert_eq!(
+        store.last_element_child(store.body()).unwrap(),
+        Some(second)
+    );
+    assert_eq!(store.next_element_sibling(first).unwrap(), Some(second));
+    assert_eq!(store.previous_element_sibling(second).unwrap(), Some(first));
+    assert_eq!(store.child_element_count(store.body()).unwrap(), 2);
+    assert_eq!(
+        store.compare_document_position(first, child).unwrap(),
+        DOCUMENT_POSITION_FOLLOWING | DOCUMENT_POSITION_CONTAINED_BY
+    );
+    assert_eq!(
+        store.compare_document_position(second, first).unwrap(),
+        DOCUMENT_POSITION_PRECEDING
+    );
+}
+
+#[test]
+fn indexes_id_class_and_tag_attributes() {
+    let mut store = DocumentStore::new();
+    let element = store.create_element("article");
+
+    store.set_attribute(element, "id", "hero").unwrap();
+    store
+        .set_attribute(element, "class", "card selected card")
+        .unwrap();
+
+    assert_eq!(store.elements_by_id("hero"), vec![element]);
+    assert_eq!(store.elements_by_class("card"), vec![element]);
+    assert_eq!(store.elements_by_class("selected"), vec![element]);
+    assert!(store.elements_by_tag_name("article").contains(&element));
+
+    store.set_attribute(element, "class", "card").unwrap();
+    assert_eq!(store.elements_by_class("selected"), Vec::new());
+}
+
+#[test]
+fn collects_class_and_name_matches_in_tree_order() {
+    let mut store = DocumentStore::new();
+    let main = store.create_element("main");
+    let first = store.create_element("button");
+    let nested = store.create_element("span");
+    let second = store.create_element("button");
+    let outside = store.create_element("button");
+
+    store
+        .set_attribute(first, "class", "item selected")
+        .unwrap();
+    store.set_attribute(first, "name", "action").unwrap();
+    store
+        .set_attribute(nested, "class", "item selected")
+        .unwrap();
+    store.set_attribute(nested, "name", "action").unwrap();
+    store.set_attribute(second, "class", "item").unwrap();
+    store.set_attribute(second, "name", "other").unwrap();
+    store
+        .set_attribute(outside, "class", "item selected")
+        .unwrap();
+    store.set_attribute(outside, "name", "action").unwrap();
+    store.append_child(store.body(), main).unwrap();
+    store.append_child(main, first).unwrap();
+    store.append_child(first, nested).unwrap();
+    store.append_child(main, second).unwrap();
+    store.append_child(store.body(), outside).unwrap();
+
+    assert_eq!(
+        store.elements_by_class_name(main, "selected item").unwrap(),
+        vec![first, nested]
+    );
+    assert_eq!(
+        store.elements_by_name(main, "action").unwrap(),
+        vec![first, nested]
+    );
+    assert_eq!(
         store
-            .append_child_with_element_init(
-                list,
-                item,
-                [("class", "item selected"), ("data-index", "1")],
-                Some("Row 1".to_string()),
-            )
-            .unwrap();
+            .elements_by_class_name(store.body(), "item selected item")
+            .unwrap(),
+        vec![first, nested, outside]
+    );
+}
 
-        assert_eq!(store.children(list).unwrap(), vec![item]);
-        assert_eq!(
-            store.get_attribute(item, "class").unwrap().as_deref(),
-            Some("item selected")
-        );
-        assert_eq!(
-            store.get_attribute(item, "data-index").unwrap().as_deref(),
-            Some("1")
-        );
-        assert_eq!(crate::text_content(&store, item).unwrap(), "Row 1");
-        assert_eq!(store.indexed_elements_by_class("selected"), &[item]);
-    }
+#[test]
+fn finds_scoped_element_by_id_in_tree_order() {
+    let mut store = DocumentStore::new();
+    let main = store.create_element("main");
+    let first = store.create_element("section");
+    let second = store.create_element("section");
+    let outside = store.create_element("section");
+    store.set_attribute(second, "id", "duplicate").unwrap();
+    store.set_attribute(first, "id", "duplicate").unwrap();
+    store.set_attribute(outside, "id", "duplicate").unwrap();
+    store.append_child(store.body(), main).unwrap();
+    store.append_child(main, first).unwrap();
+    store.append_child(main, second).unwrap();
+    store.append_child(store.body(), outside).unwrap();
 
-    #[test]
-    fn appends_text_child_in_one_native_operation() {
-        let mut store = DocumentStore::new();
-        let paragraph = store.create_element("p");
-        store.append_child(store.body(), paragraph).unwrap();
-
-        let text = store.append_text_child(paragraph, "Hello").unwrap();
-
-        assert_eq!(store.children(paragraph).unwrap(), vec![text]);
-        assert_eq!(store.node(text).unwrap().parent, Some(paragraph));
-        assert_eq!(crate::text_content(&store, paragraph).unwrap(), "Hello");
-    }
-
-    #[test]
-    fn returns_nodes_in_document_order_from_root() {
-        let mut store = DocumentStore::new();
-        let main = store.create_element("main");
-        let first = store.create_element("p");
-        let text = store.create_text("A");
-        let second = store.create_element("span");
-        store.append_child(store.body(), main).unwrap();
-        store.append_child(main, first).unwrap();
-        store.append_child(first, text).unwrap();
-        store.append_child(main, second).unwrap();
-
-        assert_eq!(
-            store.document_order(main).unwrap(),
-            vec![main, first, text, second]
-        );
-    }
-
-    #[test]
-    fn appends_document_fragment_children_in_one_move() {
-        let mut store = DocumentStore::new();
-        let fragment = store.create_document_fragment();
-        let first = store.create_element("span");
-        let second = store.create_element("em");
-
-        store.append_child(fragment, first).unwrap();
-        store.append_child(fragment, second).unwrap();
+    assert_eq!(
         store
-            .append_document_fragment(store.body(), fragment)
-            .unwrap();
+            .element_by_id(store.document_node(), "duplicate")
+            .unwrap(),
+        Some(first)
+    );
+    assert_eq!(store.element_by_id(main, "duplicate").unwrap(), Some(first));
+    assert_eq!(
+        store.element_by_id(outside, "duplicate").unwrap(),
+        Some(outside)
+    );
+}
 
-        assert_eq!(store.children(fragment).unwrap(), Vec::new());
-        assert_eq!(store.children(store.body()).unwrap(), vec![first, second]);
-        assert_eq!(store.node(first).unwrap().parent, Some(store.body()));
-        assert_eq!(store.node(second).unwrap().parent, Some(store.body()));
-        assert_eq!(store.node(first).unwrap().previous_sibling, None);
-        assert_eq!(store.node(second).unwrap().previous_sibling, Some(first));
-    }
+#[test]
+fn returns_attribute_names_in_storage_order() {
+    let mut store = DocumentStore::new();
+    let element = store.create_element("article");
 
-    #[test]
-    fn inserts_document_fragment_children_before_reference() {
-        let mut store = DocumentStore::new();
-        let fragment = store.create_document_fragment();
-        let first = store.create_element("span");
-        let second = store.create_element("em");
-        let reference = store.create_element("p");
+    store.set_attribute(element, "id", "card").unwrap();
+    store.set_attribute(element, "data-kind", "demo").unwrap();
 
-        store.append_child(store.body(), reference).unwrap();
-        store.append_child(fragment, first).unwrap();
-        store.append_child(fragment, second).unwrap();
+    assert_eq!(
+        store.attribute_names(element).unwrap(),
+        vec!["id".to_string(), "data-kind".to_string()]
+    );
+}
+
+#[test]
+fn creates_elements_with_attributes_and_indexes_once() {
+    let mut store = DocumentStore::new();
+    let element = store.create_element_with_attributes(
+        "article",
+        [
+            ("id", "card"),
+            ("class", "panel selected"),
+            ("data-kind", "demo"),
+        ],
+    );
+
+    assert_eq!(
         store
-            .insert_document_fragment(store.body(), fragment, Some(reference))
-            .unwrap();
+            .get_attribute(element, "data-kind")
+            .unwrap()
+            .as_deref(),
+        Some("demo")
+    );
+    assert_eq!(store.elements_by_id("card"), vec![element]);
+    assert_eq!(store.elements_by_class("selected"), vec![element]);
+    assert!(store.elements_by_tag_name("article").contains(&element));
+}
 
-        assert_eq!(store.children(fragment).unwrap(), Vec::new());
-        assert_eq!(
-            store.children(store.body()).unwrap(),
-            vec![first, second, reference]
-        );
-        assert_eq!(
-            store.node(reference).unwrap().previous_sibling,
-            Some(second)
-        );
-        assert_eq!(store.node(second).unwrap().next_sibling, Some(reference));
-    }
+#[test]
+fn sets_text_content_by_replacing_children() {
+    let mut store = DocumentStore::new();
+    let element = store.create_element("div");
+    let child = store.create_element("span");
 
-    #[test]
-    fn reports_native_tree_relation_helpers() {
-        let mut store = DocumentStore::new();
-        let first = store.create_element("section");
-        let text = store.create_text("gap");
-        let second = store.create_element("article");
-        let child = store.create_element("button");
-        let detached = store.create_element("aside");
+    store.append_child(element, child).unwrap();
+    store.set_text_content(element, "hello").unwrap();
 
-        store.append_child(store.body(), first).unwrap();
-        store.append_child(store.body(), text).unwrap();
-        store.append_child(store.body(), second).unwrap();
-        store.append_child(first, child).unwrap();
+    let children = store.children(element).unwrap();
+    assert_eq!(children.len(), 1);
+    assert_eq!(store.node_name(children[0]).unwrap(), "#text");
+    assert_eq!(store.node(child).unwrap().parent, None);
+}
 
-        assert!(store.is_connected(child).unwrap());
-        assert!(!store.is_connected(detached).unwrap());
-        assert!(store.contains(first, child).unwrap());
-        assert!(store.contains(first, first).unwrap());
-        assert!(!store.contains(second, child).unwrap());
-        assert_eq!(
-            store.first_element_child(store.body()).unwrap(),
-            Some(first)
-        );
-        assert_eq!(
-            store.last_element_child(store.body()).unwrap(),
-            Some(second)
-        );
-        assert_eq!(store.next_element_sibling(first).unwrap(), Some(second));
-        assert_eq!(store.previous_element_sibling(second).unwrap(), Some(first));
-        assert_eq!(store.child_element_count(store.body()).unwrap(), 2);
-        assert_eq!(
-            store.compare_document_position(first, child).unwrap(),
-            DOCUMENT_POSITION_FOLLOWING | DOCUMENT_POSITION_CONTAINED_BY
-        );
-        assert_eq!(
-            store.compare_document_position(second, first).unwrap(),
-            DOCUMENT_POSITION_PRECEDING
-        );
-    }
+#[test]
+fn normalizes_text_runs_in_subtree() {
+    let mut store = DocumentStore::new();
+    let host = store.create_element("div");
+    let first = store.create_text("A");
+    let second = store.create_text("");
+    let third = store.create_text("B");
+    let child = store.create_element("span");
+    let empty = store.create_text("");
+    store.append_child(store.body(), host).unwrap();
+    store.append_child(host, first).unwrap();
+    store.append_child(host, second).unwrap();
+    store.append_child(host, third).unwrap();
+    store.append_child(host, child).unwrap();
+    store.append_child(child, empty).unwrap();
 
-    #[test]
-    fn indexes_id_class_and_tag_attributes() {
-        let mut store = DocumentStore::new();
-        let element = store.create_element("article");
+    assert!(store.normalize_subtree(host).unwrap());
 
-        store.set_attribute(element, "id", "hero").unwrap();
-        store
-            .set_attribute(element, "class", "card selected card")
-            .unwrap();
+    assert_eq!(store.children(host).unwrap(), vec![first, child]);
+    assert_eq!(store.children(child).unwrap(), Vec::new());
+    assert_eq!(store.node_value(first).unwrap().as_deref(), Some("AB"));
+    assert_eq!(store.node(second).unwrap().parent, None);
+    assert_eq!(store.node(third).unwrap().parent, None);
+    assert_eq!(store.node(empty).unwrap().parent, None);
+}
 
-        assert_eq!(store.elements_by_id("hero"), vec![element]);
-        assert_eq!(store.elements_by_class("card"), vec![element]);
-        assert_eq!(store.elements_by_class("selected"), vec![element]);
-        assert!(store.elements_by_tag_name("article").contains(&element));
+#[test]
+fn gets_and_sets_character_data_node_values() {
+    let mut store = DocumentStore::new();
+    let text = store.create_text("hello");
+    let comment = store.create_comment("note");
+    let element = store.create_element("div");
 
-        store.set_attribute(element, "class", "card").unwrap();
-        assert_eq!(store.elements_by_class("selected"), Vec::new());
-    }
+    assert_eq!(store.node_value(text).unwrap().as_deref(), Some("hello"));
+    assert_eq!(store.node_value(comment).unwrap().as_deref(), Some("note"));
+    assert_eq!(store.node_value(element).unwrap(), None);
 
-    #[test]
-    fn collects_class_and_name_matches_in_tree_order() {
-        let mut store = DocumentStore::new();
-        let main = store.create_element("main");
-        let first = store.create_element("button");
-        let nested = store.create_element("span");
-        let second = store.create_element("button");
-        let outside = store.create_element("button");
+    store.set_node_value(text, "updated").unwrap();
+    store.set_node_value(comment, "changed").unwrap();
 
-        store
-            .set_attribute(first, "class", "item selected")
-            .unwrap();
-        store.set_attribute(first, "name", "action").unwrap();
-        store
-            .set_attribute(nested, "class", "item selected")
-            .unwrap();
-        store.set_attribute(nested, "name", "action").unwrap();
-        store.set_attribute(second, "class", "item").unwrap();
-        store.set_attribute(second, "name", "other").unwrap();
-        store
-            .set_attribute(outside, "class", "item selected")
-            .unwrap();
-        store.set_attribute(outside, "name", "action").unwrap();
-        store.append_child(store.body(), main).unwrap();
-        store.append_child(main, first).unwrap();
-        store.append_child(first, nested).unwrap();
-        store.append_child(main, second).unwrap();
-        store.append_child(store.body(), outside).unwrap();
+    assert_eq!(store.node_value(text).unwrap().as_deref(), Some("updated"));
+    assert_eq!(
+        store.node_value(comment).unwrap().as_deref(),
+        Some("changed")
+    );
+}
 
-        assert_eq!(
-            store.elements_by_class_name(main, "selected item").unwrap(),
-            vec![first, nested]
-        );
-        assert_eq!(
-            store.elements_by_name(main, "action").unwrap(),
-            vec![first, nested]
-        );
-        assert_eq!(
-            store
-                .elements_by_class_name(store.body(), "item selected item")
-                .unwrap(),
-            vec![first, nested, outside]
-        );
-    }
+#[test]
+fn clones_nodes_shallowly_and_deeply() {
+    let mut store = DocumentStore::new();
+    let element = store.create_element("article");
+    let child = store.create_element("span");
+    let text = store.create_text("hello");
 
-    #[test]
-    fn finds_scoped_element_by_id_in_tree_order() {
-        let mut store = DocumentStore::new();
-        let main = store.create_element("main");
-        let first = store.create_element("section");
-        let second = store.create_element("section");
-        let outside = store.create_element("section");
-        store.set_attribute(second, "id", "duplicate").unwrap();
-        store.set_attribute(first, "id", "duplicate").unwrap();
-        store.set_attribute(outside, "id", "duplicate").unwrap();
-        store.append_child(store.body(), main).unwrap();
-        store.append_child(main, first).unwrap();
-        store.append_child(main, second).unwrap();
-        store.append_child(store.body(), outside).unwrap();
+    store.set_attribute(element, "id", "card").unwrap();
+    store.append_child(child, text).unwrap();
+    store.append_child(element, child).unwrap();
 
-        assert_eq!(
-            store
-                .element_by_id(store.document_node(), "duplicate")
-                .unwrap(),
-            Some(first)
-        );
-        assert_eq!(store.element_by_id(main, "duplicate").unwrap(), Some(first));
-        assert_eq!(
-            store.element_by_id(outside, "duplicate").unwrap(),
-            Some(outside)
-        );
-    }
+    let shallow = store.clone_node(element, false).unwrap();
+    let deep = store.clone_node(element, true).unwrap();
 
-    #[test]
-    fn returns_attribute_names_in_storage_order() {
-        let mut store = DocumentStore::new();
-        let element = store.create_element("article");
+    assert_eq!(store.node(shallow).unwrap().parent, None);
+    assert_eq!(
+        store.get_attribute(shallow, "id").unwrap().as_deref(),
+        Some("card")
+    );
+    assert_eq!(store.children(shallow).unwrap(), Vec::new());
+    assert_eq!(store.children(deep).unwrap().len(), 1);
+    assert_eq!(
+        store.node_name(store.children(deep).unwrap()[0]).unwrap(),
+        "SPAN"
+    );
+}
 
-        store.set_attribute(element, "id", "card").unwrap();
-        store.set_attribute(element, "data-kind", "demo").unwrap();
+#[test]
+fn insert_before_links_parent_and_siblings() {
+    let mut store = DocumentStore::new();
+    let first = store.create_element("a");
+    let second = store.create_element("b");
+    let inserted = store.create_element("c");
 
-        assert_eq!(
-            store.attribute_names(element).unwrap(),
-            vec!["id".to_string(), "data-kind".to_string()]
-        );
-    }
+    store.append_child(store.body(), first).unwrap();
+    store.append_child(store.body(), second).unwrap();
+    store
+        .insert_before(store.body(), inserted, Some(second))
+        .unwrap();
 
-    #[test]
-    fn creates_elements_with_attributes_and_indexes_once() {
-        let mut store = DocumentStore::new();
-        let element = store.create_element_with_attributes(
-            "article",
-            [
-                ("id", "card"),
-                ("class", "panel selected"),
-                ("data-kind", "demo"),
-            ],
-        );
+    assert_eq!(
+        store.children(store.body()).unwrap(),
+        vec![first, inserted, second]
+    );
+    assert_eq!(store.node(first).unwrap().next_sibling, Some(inserted));
+    assert_eq!(store.node(inserted).unwrap().previous_sibling, Some(first));
+    assert_eq!(store.node(inserted).unwrap().next_sibling, Some(second));
+    assert_eq!(store.node(second).unwrap().previous_sibling, Some(inserted));
+}
 
-        assert_eq!(
-            store
-                .get_attribute(element, "data-kind")
-                .unwrap()
-                .as_deref(),
-            Some("demo")
-        );
-        assert_eq!(store.elements_by_id("card"), vec![element]);
-        assert_eq!(store.elements_by_class("selected"), vec![element]);
-        assert!(store.elements_by_tag_name("article").contains(&element));
-    }
+#[test]
+fn replace_child_swaps_nodes_without_losing_sibling_links() {
+    let mut store = DocumentStore::new();
+    let first = store.create_element("a");
+    let old = store.create_element("b");
+    let last = store.create_element("c");
+    let replacement = store.create_element("strong");
 
-    #[test]
-    fn sets_text_content_by_replacing_children() {
-        let mut store = DocumentStore::new();
-        let element = store.create_element("div");
-        let child = store.create_element("span");
+    store.append_child(store.body(), first).unwrap();
+    store.append_child(store.body(), old).unwrap();
+    store.append_child(store.body(), last).unwrap();
+    store.replace_child(store.body(), replacement, old).unwrap();
 
-        store.append_child(element, child).unwrap();
-        store.set_text_content(element, "hello").unwrap();
+    assert_eq!(
+        store.children(store.body()).unwrap(),
+        vec![first, replacement, last]
+    );
+    assert_eq!(store.node(old).unwrap().parent, None);
+    assert_eq!(
+        store.node(replacement).unwrap().previous_sibling,
+        Some(first)
+    );
+    assert_eq!(store.node(replacement).unwrap().next_sibling, Some(last));
+}
 
-        let children = store.children(element).unwrap();
-        assert_eq!(children.len(), 1);
-        assert_eq!(store.node_name(children[0]).unwrap(), "#text");
-        assert_eq!(store.node(child).unwrap().parent, None);
-    }
+#[test]
+fn replace_children_from_imports_a_detached_subtree() {
+    let mut target = DocumentStore::new();
+    let host = target.create_element("section");
+    let old = target.create_element("span");
+    target.append_child(target.body(), host).unwrap();
+    target.append_child(host, old).unwrap();
 
-    #[test]
-    fn normalizes_text_runs_in_subtree() {
-        let mut store = DocumentStore::new();
-        let host = store.create_element("div");
-        let first = store.create_text("A");
-        let second = store.create_text("");
-        let third = store.create_text("B");
-        let child = store.create_element("span");
-        let empty = store.create_text("");
-        store.append_child(store.body(), host).unwrap();
-        store.append_child(host, first).unwrap();
-        store.append_child(host, second).unwrap();
-        store.append_child(host, third).unwrap();
-        store.append_child(host, child).unwrap();
-        store.append_child(child, empty).unwrap();
+    let mut source = DocumentStore::new();
+    let paragraph = source.create_element("p");
+    let text = source.create_text("Hello");
+    source.set_attribute(paragraph, "id", "copy").unwrap();
+    source.append_child(paragraph, text).unwrap();
+    source.append_child(source.body(), paragraph).unwrap();
 
-        assert!(store.normalize_subtree(host).unwrap());
+    target
+        .replace_children_from(host, &source, source.body())
+        .unwrap();
 
-        assert_eq!(store.children(host).unwrap(), vec![first, child]);
-        assert_eq!(store.children(child).unwrap(), Vec::new());
-        assert_eq!(store.node_value(first).unwrap().as_deref(), Some("AB"));
-        assert_eq!(store.node(second).unwrap().parent, None);
-        assert_eq!(store.node(third).unwrap().parent, None);
-        assert_eq!(store.node(empty).unwrap().parent, None);
-    }
-
-    #[test]
-    fn gets_and_sets_character_data_node_values() {
-        let mut store = DocumentStore::new();
-        let text = store.create_text("hello");
-        let comment = store.create_comment("note");
-        let element = store.create_element("div");
-
-        assert_eq!(store.node_value(text).unwrap().as_deref(), Some("hello"));
-        assert_eq!(store.node_value(comment).unwrap().as_deref(), Some("note"));
-        assert_eq!(store.node_value(element).unwrap(), None);
-
-        store.set_node_value(text, "updated").unwrap();
-        store.set_node_value(comment, "changed").unwrap();
-
-        assert_eq!(store.node_value(text).unwrap().as_deref(), Some("updated"));
-        assert_eq!(
-            store.node_value(comment).unwrap().as_deref(),
-            Some("changed")
-        );
-    }
-
-    #[test]
-    fn clones_nodes_shallowly_and_deeply() {
-        let mut store = DocumentStore::new();
-        let element = store.create_element("article");
-        let child = store.create_element("span");
-        let text = store.create_text("hello");
-
-        store.set_attribute(element, "id", "card").unwrap();
-        store.append_child(child, text).unwrap();
-        store.append_child(element, child).unwrap();
-
-        let shallow = store.clone_node(element, false).unwrap();
-        let deep = store.clone_node(element, true).unwrap();
-
-        assert_eq!(store.node(shallow).unwrap().parent, None);
-        assert_eq!(
-            store.get_attribute(shallow, "id").unwrap().as_deref(),
-            Some("card")
-        );
-        assert_eq!(store.children(shallow).unwrap(), Vec::new());
-        assert_eq!(store.children(deep).unwrap().len(), 1);
-        assert_eq!(
-            store.node_name(store.children(deep).unwrap()[0]).unwrap(),
-            "SPAN"
-        );
-    }
-
-    #[test]
-    fn insert_before_links_parent_and_siblings() {
-        let mut store = DocumentStore::new();
-        let first = store.create_element("a");
-        let second = store.create_element("b");
-        let inserted = store.create_element("c");
-
-        store.append_child(store.body(), first).unwrap();
-        store.append_child(store.body(), second).unwrap();
-        store
-            .insert_before(store.body(), inserted, Some(second))
-            .unwrap();
-
-        assert_eq!(
-            store.children(store.body()).unwrap(),
-            vec![first, inserted, second]
-        );
-        assert_eq!(store.node(first).unwrap().next_sibling, Some(inserted));
-        assert_eq!(store.node(inserted).unwrap().previous_sibling, Some(first));
-        assert_eq!(store.node(inserted).unwrap().next_sibling, Some(second));
-        assert_eq!(store.node(second).unwrap().previous_sibling, Some(inserted));
-    }
-
-    #[test]
-    fn replace_child_swaps_nodes_without_losing_sibling_links() {
-        let mut store = DocumentStore::new();
-        let first = store.create_element("a");
-        let old = store.create_element("b");
-        let last = store.create_element("c");
-        let replacement = store.create_element("strong");
-
-        store.append_child(store.body(), first).unwrap();
-        store.append_child(store.body(), old).unwrap();
-        store.append_child(store.body(), last).unwrap();
-        store.replace_child(store.body(), replacement, old).unwrap();
-
-        assert_eq!(
-            store.children(store.body()).unwrap(),
-            vec![first, replacement, last]
-        );
-        assert_eq!(store.node(old).unwrap().parent, None);
-        assert_eq!(
-            store.node(replacement).unwrap().previous_sibling,
-            Some(first)
-        );
-        assert_eq!(store.node(replacement).unwrap().next_sibling, Some(last));
-    }
-
-    #[test]
-    fn replace_children_from_imports_a_detached_subtree() {
-        let mut target = DocumentStore::new();
-        let host = target.create_element("section");
-        let old = target.create_element("span");
-        target.append_child(target.body(), host).unwrap();
-        target.append_child(host, old).unwrap();
-
-        let mut source = DocumentStore::new();
-        let paragraph = source.create_element("p");
-        let text = source.create_text("Hello");
-        source.set_attribute(paragraph, "id", "copy").unwrap();
-        source.append_child(paragraph, text).unwrap();
-        source.append_child(source.body(), paragraph).unwrap();
-
-        target
-            .replace_children_from(host, &source, source.body())
-            .unwrap();
-
-        assert_eq!(target.node(old).unwrap().parent, None);
-        assert_eq!(target.children(host).unwrap().len(), 1);
-        let imported = target.children(host).unwrap()[0];
-        assert_eq!(target.node_name(imported).unwrap(), "P");
-        assert_eq!(
-            target.get_attribute(imported, "id").unwrap().as_deref(),
-            Some("copy")
-        );
-        assert_eq!(target.elements_by_id("copy"), vec![imported]);
-    }
+    assert_eq!(target.node(old).unwrap().parent, None);
+    assert_eq!(target.children(host).unwrap().len(), 1);
+    let imported = target.children(host).unwrap()[0];
+    assert_eq!(target.node_name(imported).unwrap(), "P");
+    assert_eq!(
+        target.get_attribute(imported, "id").unwrap().as_deref(),
+        Some("copy")
+    );
+    assert_eq!(target.elements_by_id("copy"), vec![imported]);
+}
