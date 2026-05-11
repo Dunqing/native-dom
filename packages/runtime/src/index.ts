@@ -2846,12 +2846,8 @@ export class Document extends Node {
   }
 
   getElementById(id: string): Element | null {
-    for (const nativeId of this._native.elementsById(String(id))) {
-      if (this._native.isConnected(nativeId)) {
-        return this._wrap(nativeId) as Element;
-      }
-    }
-    return null;
+    const nativeId = this._native.elementById(this.#documentNodeId, String(id));
+    return nativeId == null ? null : (this._wrap(nativeId) as Element);
   }
 
   createElement(localName: string): HTMLElement {
@@ -6312,12 +6308,8 @@ export class DocumentFragment extends Node {
   }
 
   getElementById(id: string): Element | null {
-    for (const nativeId of this._document._native.elementsById(String(id))) {
-      if (this._document._native.contains(this._id, nativeId)) {
-        return this._document._wrap(nativeId) as Element;
-      }
-    }
-    return null;
+    const nativeId = this._document._native.elementById(this._id, String(id));
+    return nativeId == null ? null : (this._document._wrap(nativeId) as Element);
   }
 }
 

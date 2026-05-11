@@ -841,6 +841,26 @@ impl DocumentStore {
         self.id_index.get(id.as_ref()).cloned().unwrap_or_default()
     }
 
+    pub fn element_by_id(
+        &self,
+        root: NodeId,
+        id: impl AsRef<str>,
+    ) -> Result<Option<NodeId>, StoreError> {
+        self.node(root)?;
+        let mut best = None;
+        for candidate in self.indexed_elements_by_id(id.as_ref()).iter().copied() {
+            if candidate != root && !self.is_descendant_of(candidate, root)? {
+                continue;
+            }
+            if best.is_none()
+                || self.first_in_document_order(root, candidate, best.unwrap())? == Some(candidate)
+            {
+                best = Some(candidate);
+            }
+        }
+        Ok(best)
+    }
+
     pub(crate) fn indexed_elements_by_id(&self, id: &str) -> &[NodeId] {
         self.id_index.get(id).map(Vec::as_slice).unwrap_or(&[])
     }
@@ -1584,6 +1604,34 @@ mod tests {
                 .elements_by_class_name(store.body(), "item selected item")
                 .unwrap(),
             vec![first, nested, outside]
+        );
+    }
+
+    #[test]
+    fn finds_scoped_element_by_id_in_tree_order() {
+        let mut store = DocumentStore::new();
+        let main = store.create_element("main");
+        let first = store.create_element("section");
+        let second = store.create_element("section");
+        let outside = store.create_element("section");
+        store.set_attribute(second, "id", "duplicate").unwrap();
+        store.set_attribute(first, "id", "duplicate").unwrap();
+        store.set_attribute(outside, "id", "duplicate").unwrap();
+        store.append_child(store.body(), main).unwrap();
+        store.append_child(main, first).unwrap();
+        store.append_child(main, second).unwrap();
+        store.append_child(store.body(), outside).unwrap();
+
+        assert_eq!(
+            store
+                .element_by_id(store.document_node(), "duplicate")
+                .unwrap(),
+            Some(first)
+        );
+        assert_eq!(store.element_by_id(main, "duplicate").unwrap(), Some(first));
+        assert_eq!(
+            store.element_by_id(outside, "duplicate").unwrap(),
+            Some(outside)
         );
     }
 

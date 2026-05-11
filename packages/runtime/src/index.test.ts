@@ -158,6 +158,21 @@ describe("runtime wrappers", () => {
     expect([...(button.labels ?? [])]).toEqual([label]);
   });
 
+  it("returns duplicate ids in scoped tree order", () => {
+    const window = new Window(
+      "<main><section id='same'>First</section><section id='same'>Second</section></main><aside id='same'>Outside</aside>"
+    );
+    const main = window.document.querySelector("main") as HTMLElement;
+    const fragment = window.document.createDocumentFragment();
+    const nested = window.document.createElement("div");
+    nested.id = "same";
+    fragment.append(nested);
+
+    expect(window.document.getElementById("same")?.textContent).toBe("First");
+    expect(main.querySelector("#same")?.textContent).toBe("First");
+    expect(fragment.getElementById("same")).toBe(nested);
+  });
+
   it("creates elements, attributes, and text nodes through native mutations", () => {
     const window = new Window();
     const card = window.document.createElement("article");

@@ -583,6 +583,14 @@ impl NativeDocument {
     }
 
     #[napi]
+    pub fn element_by_id(&self, root_id: i64, id: String) -> Result<Option<i64>> {
+        self.store
+            .element_by_id(decode_node_id(root_id)?, id)
+            .map(|node| node.map(encode_node_id))
+            .map_err(to_napi_error)
+    }
+
+    #[napi]
     pub fn elements_by_class_name(&self, root_id: i64, class_names: String) -> Result<Vec<i64>> {
         self.store
             .elements_by_class_name(decode_node_id(root_id)?, class_names)
