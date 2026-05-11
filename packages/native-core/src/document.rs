@@ -752,6 +752,16 @@ impl DocumentStore {
         Ok(())
     }
 
+    pub fn normalize_subtree(&mut self, root: NodeId) -> Result<bool, StoreError> {
+        self.node(root)?;
+        let mut changed = false;
+        self.normalize_children(root, &mut changed)?;
+        if changed {
+            self.bump_mutation();
+        }
+        Ok(changed)
+    }
+
     pub fn clear_children(&mut self, parent: NodeId) -> Result<(), StoreError> {
         self.ensure_parent_node(parent)?;
         let mut child = self.node(parent)?.first_child;
@@ -1138,10 +1148,17 @@ impl DocumentStore {
     }
 
     fn detach(&mut self, child: NodeId) -> Result<(), StoreError> {
+        if self.detach_without_bump(child)? {
+            self.bump_mutation();
+        }
+        Ok(())
+    }
+
+    fn detach_without_bump(&mut self, child: NodeId) -> Result<bool, StoreError> {
         let (parent, previous_sibling, next_sibling) = {
             let node = self.node(child)?;
             let Some(parent) = node.parent else {
-                return Ok(());
+                return Ok(false);
             };
             (parent, node.previous_sibling, node.next_sibling)
         };
@@ -1162,7 +1179,53 @@ impl DocumentStore {
         child_node.parent = None;
         child_node.previous_sibling = None;
         child_node.next_sibling = None;
-        self.bump_mutation();
+        Ok(true)
+    }
+
+    fn normalize_children(&mut self, parent: NodeId, changed: &mut bool) -> Result<(), StoreError> {
+        let mut child = self.node(parent)?.first_child;
+        while let Some(child_id) = child {
+            let next = self.node(child_id)?.next_sibling;
+            if !matches!(self.node(child_id)?.kind, NodeKind::Text(_)) {
+                self.normalize_children(child_id, changed)?;
+                child = next;
+                continue;
+            }
+
+            let mut data = match &self.node(child_id)?.kind {
+                NodeKind::Text(text) => text.clone(),
+                _ => unreachable!(),
+            };
+            let mut sibling = next;
+            while let Some(sibling_id) = sibling {
+                let next_sibling = self.node(sibling_id)?.next_sibling;
+                let sibling_text = match &self.node(sibling_id)?.kind {
+                    NodeKind::Text(text) => text.clone(),
+                    _ => break,
+                };
+                data.push_str(&sibling_text);
+                self.detach_without_bump(sibling_id)?;
+                *changed = true;
+                sibling = next_sibling;
+            }
+
+            if data.is_empty() {
+                let next_after_removed_run = self.node(child_id)?.next_sibling;
+                self.detach_without_bump(child_id)?;
+                *changed = true;
+                child = next_after_removed_run;
+                continue;
+            }
+
+            match &mut self.node_mut(child_id)?.kind {
+                NodeKind::Text(text) if *text != data => {
+                    *text = data;
+                    *changed = true;
+                }
+                _ => {}
+            }
+            child = sibling;
+        }
         Ok(())
     }
 
@@ -1575,6 +1638,32 @@ mod tests {
         assert_eq!(children.len(), 1);
         assert_eq!(store.node_name(children[0]).unwrap(), "#text");
         assert_eq!(store.node(child).unwrap().parent, None);
+    }
+
+    #[test]
+    fn normalizes_text_runs_in_subtree() {
+        let mut store = DocumentStore::new();
+        let host = store.create_element("div");
+        let first = store.create_text("A");
+        let second = store.create_text("");
+        let third = store.create_text("B");
+        let child = store.create_element("span");
+        let empty = store.create_text("");
+        store.append_child(store.body(), host).unwrap();
+        store.append_child(host, first).unwrap();
+        store.append_child(host, second).unwrap();
+        store.append_child(host, third).unwrap();
+        store.append_child(host, child).unwrap();
+        store.append_child(child, empty).unwrap();
+
+        assert!(store.normalize_subtree(host).unwrap());
+
+        assert_eq!(store.children(host).unwrap(), vec![first, child]);
+        assert_eq!(store.children(child).unwrap(), Vec::new());
+        assert_eq!(store.node_value(first).unwrap().as_deref(), Some("AB"));
+        assert_eq!(store.node(second).unwrap().parent, None);
+        assert_eq!(store.node(third).unwrap().parent, None);
+        assert_eq!(store.node(empty).unwrap().parent, None);
     }
 
     #[test]

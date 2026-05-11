@@ -552,6 +552,13 @@ impl NativeDocument {
     }
 
     #[napi]
+    pub fn normalize_subtree(&mut self, node_id: i64) -> Result<bool> {
+        self.store
+            .normalize_subtree(decode_node_id(node_id)?)
+            .map_err(to_napi_error)
+    }
+
+    #[napi]
     pub fn serialize_node(&self, node_id: i64) -> Result<String> {
         serialize_node(&self.store, decode_node_id(node_id)?).map_err(to_napi_error)
     }

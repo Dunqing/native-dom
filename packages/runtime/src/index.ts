@@ -2240,6 +2240,13 @@ export class Node extends EventTarget {
   }
 
   normalize(): void {
+    if (!hasMutationObservers()) {
+      if (this._document._native.normalizeSubtree(this._id)) {
+        this._document._bumpMutationVersion();
+      }
+      return;
+    }
+
     let child = this.firstChild;
     while (child) {
       const next = child.nextSibling;
