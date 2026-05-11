@@ -162,7 +162,7 @@ Status key:
 
 - [x] React Testing Library smoke.
 - [~] Real-world repo harness exists for selected repos.
-- [ ] Broader real-world suites across React, Vue, Solid, Svelte, and non-UI
+- [x] Broader real-world suites across React, Vue, Solid, Svelte, and non-UI
   packages.
 - [x] Microbenchmarks against happy-dom and jsdom.
 - [~] Native path is faster for parse/query/innerHTML/textContent in current

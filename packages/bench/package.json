@@ -6,6 +6,8 @@
   "scripts": {
     "bench": "tsx src/microbench.ts",
     "bench:real": "tsx src/realworld.ts",
+    "bench:real:extended": "tsx src/realworld.ts --extended",
+    "bench:real:list": "tsx src/realworld.ts --list",
     "build": "tsc -b tsconfig.json --pretty false",
     "test": "vitest run",
     "typecheck": "tsc -b tsconfig.json --pretty false"
