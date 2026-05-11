@@ -1635,4 +1635,49 @@ describe("runtime wrappers", () => {
     expect(clipboard.clipboardData?.getData("text/plain")).toBe("hello");
     expect(new window.ClipboardEvent("copy").clipboardData).toBeNull();
   });
+
+  it("supports touch events", () => {
+    const window = new Window();
+    const target = window.document.createElement("button");
+    const touch = new window.Touch({
+      clientX: 11,
+      clientY: 12,
+      force: 0.5,
+      identifier: 7,
+      pageX: 13,
+      pageY: 14,
+      radiusX: 2,
+      radiusY: 3,
+      rotationAngle: 45,
+      screenX: 15,
+      screenY: 16,
+      target
+    });
+    const event = new window.TouchEvent("touchstart", {
+      altKey: true,
+      changedTouches: [touch],
+      ctrlKey: true,
+      metaKey: true,
+      shiftKey: true,
+      targetTouches: [touch],
+      touches: [touch]
+    });
+    const legacy = window.document.createEvent("TouchEvent");
+
+    expect(touch.identifier).toBe(7);
+    expect(touch.target).toBe(target);
+    expect(touch.clientX).toBe(11);
+    expect(touch.radiusY).toBe(3);
+    expect(touch.rotationAngle).toBe(45);
+    expect(event).toBeInstanceOf(window.UIEvent);
+    expect(event.altKey).toBe(true);
+    expect(event.ctrlKey).toBe(true);
+    expect(event.metaKey).toBe(true);
+    expect(event.shiftKey).toBe(true);
+    expect(event.touches).toEqual([touch]);
+    expect(event.targetTouches).toEqual([touch]);
+    expect(event.changedTouches).toEqual([touch]);
+    expect(legacy).toBeInstanceOf(window.TouchEvent);
+    expect(new window.TouchEvent("touchstart").touches).toEqual([]);
+  });
 });

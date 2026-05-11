@@ -10,7 +10,9 @@ type WindowLike = {
   CustomEvent: any;
   document: any;
   ClipboardEvent: any;
+  DataTransfer: any;
   DOMParser: any;
+  Event: any;
   FocusEvent: any;
   FormData: any;
   getComputedStyle: any;
@@ -18,9 +20,12 @@ type WindowLike = {
   KeyboardEvent: any;
   MouseEvent: any;
   MutationObserver: any;
+  Node: any;
   NodeFilter: any;
   PointerEvent: any;
   SubmitEvent: any;
+  Touch: any;
+  TouchEvent: any;
   UIEvent: any;
   XMLSerializer: any;
 };
@@ -904,6 +909,69 @@ describe("happy-dom selected compatibility subset", () => {
         clipboardBubbles: clipboard.bubbles,
         clipboardText: clipboard.clipboardData?.getData("text/plain"),
         emptyClipboard: new window.ClipboardEvent("copy").clipboardData
+      };
+    });
+  });
+
+  it("matches touch event constructors", () => {
+    compareWithHappyDom((window) => {
+      const target = window.document.createElement("button");
+      const touch = new window.Touch({
+        clientX: 11,
+        clientY: 12,
+        force: 0.5,
+        identifier: 7,
+        pageX: 13,
+        pageY: 14,
+        radiusX: 2,
+        radiusY: 3,
+        rotationAngle: 45,
+        screenX: 15,
+        screenY: 16,
+        target
+      });
+      const event = new window.TouchEvent("touchstart", {
+        altKey: true,
+        bubbles: true,
+        changedTouches: [touch],
+        ctrlKey: true,
+        metaKey: true,
+        shiftKey: true,
+        targetTouches: [touch],
+        touches: [touch]
+      });
+      const legacy = window.document.createEvent("TouchEvent");
+      const empty = new window.TouchEvent("touchstart");
+
+      return {
+        touchConstructor: touch.constructor === window.Touch,
+        touchIdentifier: touch.identifier,
+        touchTargetName: (touch.target as Element).tagName,
+        touchClientX: touch.clientX,
+        touchClientY: touch.clientY,
+        touchScreenX: touch.screenX,
+        touchScreenY: touch.screenY,
+        touchPageX: touch.pageX,
+        touchPageY: touch.pageY,
+        touchRadiusX: touch.radiusX,
+        touchRadiusY: touch.radiusY,
+        touchRotationAngle: touch.rotationAngle,
+        touchForce: touch.force,
+        touchInstance: event instanceof window.TouchEvent,
+        uiInstance: event instanceof window.UIEvent,
+        bubbles: event.bubbles,
+        altKey: event.altKey,
+        ctrlKey: event.ctrlKey,
+        metaKey: event.metaKey,
+        shiftKey: event.shiftKey,
+        touchesLength: event.touches.length,
+        targetTouchesLength: event.targetTouches.length,
+        changedTouchesLength: event.changedTouches.length,
+        legacyInstance: legacy instanceof window.TouchEvent,
+        emptyAltKey: empty.altKey,
+        emptyTouchesLength: empty.touches.length,
+        emptyTargetTouchesLength: empty.targetTouches.length,
+        emptyChangedTouchesLength: empty.changedTouches.length
       };
     });
   });

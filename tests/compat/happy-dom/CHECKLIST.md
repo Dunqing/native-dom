@@ -84,7 +84,7 @@ Status key:
 - [~] `composedPath()` basics pass without Shadow DOM.
 - [ ] Shadow DOM composed event retargeting.
 - [x] Pointer events.
-- [ ] Touch events.
+- [x] Touch events.
 - [x] Clipboard events.
 - [~] Drag/data transfer stubs exist; full drag/drop behavior unproven.
 - [ ] Full upstream event folder classification.

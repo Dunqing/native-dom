@@ -804,6 +804,57 @@ export class ClipboardEvent extends Event {
   }
 }
 
+export class Touch {
+  readonly clientX: number;
+  readonly clientY: number;
+  readonly force: number;
+  readonly identifier: number;
+  readonly pageX: number;
+  readonly pageY: number;
+  readonly radiusX: number;
+  readonly radiusY: number;
+  readonly rotationAngle: number;
+  readonly screenX: number;
+  readonly screenY: number;
+  readonly target: EventTarget;
+
+  constructor(init: TouchInit) {
+    this.clientX = init.clientX ?? 0;
+    this.clientY = init.clientY ?? 0;
+    this.force = init.force ?? 0;
+    this.identifier = init.identifier;
+    this.pageX = init.pageX ?? 0;
+    this.pageY = init.pageY ?? 0;
+    this.radiusX = init.radiusX ?? 0;
+    this.radiusY = init.radiusY ?? 0;
+    this.rotationAngle = init.rotationAngle ?? 0;
+    this.screenX = init.screenX ?? 0;
+    this.screenY = init.screenY ?? 0;
+    this.target = init.target;
+  }
+}
+
+export class TouchEvent extends UIEvent {
+  readonly altKey: boolean;
+  readonly changedTouches: readonly Touch[];
+  readonly ctrlKey: boolean;
+  readonly metaKey: boolean;
+  readonly shiftKey: boolean;
+  readonly targetTouches: readonly Touch[];
+  readonly touches: readonly Touch[];
+
+  constructor(type: string, init: TouchEventInit = {}) {
+    super(type, init);
+    this.altKey = init.altKey ?? false;
+    this.changedTouches = init.changedTouches ?? [];
+    this.ctrlKey = init.ctrlKey ?? false;
+    this.metaKey = init.metaKey ?? false;
+    this.shiftKey = init.shiftKey ?? false;
+    this.targetTouches = init.targetTouches ?? [];
+    this.touches = init.touches ?? [];
+  }
+}
+
 interface ListenerRecord {
   callback: EventListenerCallback;
   capture: boolean;
@@ -1429,6 +1480,8 @@ export class Window extends EventTarget {
   readonly SubmitEvent = SubmitEvent;
   readonly PopStateEvent = PopStateEvent;
   readonly ClipboardEvent = ClipboardEvent;
+  readonly Touch = Touch;
+  readonly TouchEvent = TouchEvent;
   readonly ResizeObserver = ResizeObserver;
   readonly IntersectionObserver = IntersectionObserver;
   readonly IntersectionObserverEntry = IntersectionObserverEntry;
@@ -2634,6 +2687,9 @@ export class Document extends Node {
       case "clipboardevent":
       case "clipboardevents":
         return new ClipboardEvent("");
+      case "touchevent":
+      case "touchevents":
+        return new TouchEvent("");
       default:
         throw new DOMException(
           `The event interface "${eventInterface}" is not supported.`,
@@ -4881,6 +4937,27 @@ export interface SubmitEventInit extends EventInit {
 
 export interface ClipboardEventInit extends EventInit {
   clipboardData?: DataTransfer | null;
+}
+
+export interface TouchInit {
+  clientX?: number;
+  clientY?: number;
+  force?: number;
+  identifier: number;
+  pageX?: number;
+  pageY?: number;
+  radiusX?: number;
+  radiusY?: number;
+  rotationAngle?: number;
+  screenX?: number;
+  screenY?: number;
+  target: EventTarget;
+}
+
+export interface TouchEventInit extends EventModifierInit {
+  changedTouches?: readonly Touch[];
+  targetTouches?: readonly Touch[];
+  touches?: readonly Touch[];
 }
 
 export interface ScrollIntoViewOptions {

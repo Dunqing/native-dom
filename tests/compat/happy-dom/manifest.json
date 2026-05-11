@@ -164,6 +164,7 @@
         "MouseEvent coordinates",
         "PointerEvent",
         "ClipboardEvent",
+        "TouchEvent",
         "MutationObserver childList",
         "MutationObserver attributes",
         "MutationObserver characterData",
