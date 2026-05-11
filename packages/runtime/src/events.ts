@@ -1,14 +1,44 @@
 import { DataTransfer } from "./platform.js";
 import type { HTMLElement, Window } from "./index.js";
+import type {
+  AddEventListenerOptions,
+  ClipboardEventInit,
+  CustomEventInit,
+  EventInit,
+  EventModifierInit,
+  FocusEventInit,
+  InputEventInit,
+  KeyboardEventInit,
+  MouseEventInit,
+  PointerEventInit,
+  PopStateEventInit,
+  SubmitEventInit,
+  TouchEventInit,
+  TouchInit,
+  UIEventInit
+} from "./event-init.js";
+
+export type {
+  AddEventListenerOptions,
+  ClipboardEventInit,
+  CustomEventInit,
+  EventInit,
+  EventModifierInit,
+  FocusEventInit,
+  InputEventInit,
+  KeyboardEventInit,
+  MouseEventInit,
+  PointerEventInit,
+  PopStateEventInit,
+  SubmitEventInit,
+  TouchEventInit,
+  TouchInit,
+  UIEventInit
+} from "./event-init.js";
+
 
 export type EventListenerCallback = ((event: Event) => void) | { handleEvent(event: Event): void };
 export type EventListenerOptions = boolean | AddEventListenerOptions;
-
-export interface AddEventListenerOptions {
-  capture?: boolean;
-  once?: boolean;
-  passive?: boolean;
-}
 
 export class Event {
   static readonly NONE = 0;
@@ -114,10 +144,6 @@ export class Event {
     this.eventPhase = Event.NONE;
     this.#passiveListener = false;
   }
-}
-
-export interface CustomEventInit<T = unknown> extends EventInit {
-  detail?: T;
 }
 
 export class CustomEvent<T = unknown> extends Event {
@@ -571,98 +597,4 @@ export class MediaQueryList extends EventTarget {
     }
     return result;
   }
-}
-
-export interface EventInit {
-  bubbles?: boolean;
-  cancelable?: boolean;
-  composed?: boolean;
-}
-
-export interface PopStateEventInit extends EventInit {
-  state?: unknown;
-}
-
-export interface UIEventInit extends EventInit {
-  detail?: number;
-  view?: Window | null;
-}
-
-export interface EventModifierInit extends UIEventInit {
-  altKey?: boolean;
-  ctrlKey?: boolean;
-  metaKey?: boolean;
-  shiftKey?: boolean;
-}
-
-export interface MouseEventInit extends EventModifierInit {
-  button?: number;
-  buttons?: number;
-  clientX?: number;
-  clientY?: number;
-  screenX?: number;
-  screenY?: number;
-}
-
-export interface PointerEventInit extends MouseEventInit {
-  height?: number;
-  isPrimary?: boolean;
-  pointerId?: number;
-  pointerType?: string;
-  pressure?: number;
-  tangentialPressure?: number;
-  tiltX?: number;
-  tiltY?: number;
-  twist?: number;
-  width?: number;
-}
-
-export interface KeyboardEventInit extends EventModifierInit {
-  code?: string;
-  isComposing?: boolean;
-  key?: string;
-  keyCode?: number;
-  location?: number;
-  repeat?: boolean;
-  which?: number;
-}
-
-export interface InputEventInit extends UIEventInit {
-  data?: string | null;
-  dataTransfer?: unknown | null;
-  inputType?: string;
-  isComposing?: boolean;
-}
-
-export interface FocusEventInit extends UIEventInit {
-  relatedTarget?: EventTarget | null;
-}
-
-export interface SubmitEventInit extends EventInit {
-  submitter?: HTMLElement | null;
-}
-
-export interface ClipboardEventInit extends EventInit {
-  clipboardData?: DataTransfer | null;
-}
-
-export interface TouchInit {
-  clientX?: number;
-  clientY?: number;
-  force?: number;
-  identifier: number;
-  pageX?: number;
-  pageY?: number;
-  radiusX?: number;
-  radiusY?: number;
-  rotationAngle?: number;
-  screenX?: number;
-  screenY?: number;
-  target: EventTarget;
-}
-
-export interface TouchEventInit extends EventModifierInit {
-  changedTouches?: readonly Touch[];
-  targetTouches?: readonly Touch[];
-  touches?: readonly Touch[];
 }
