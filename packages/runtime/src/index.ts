@@ -1,5 +1,6 @@
 import { createRequire } from "node:module";
 import type { NativeDocument as NativeDocumentBinding } from "@native-dom/native-core";
+import { DOMException } from "./errors.js";
 import {
   getRuntimeStats,
   prepareNativeDocument,
@@ -26,6 +27,7 @@ import {
 export {
   DataTransfer,
   DataTransferItemList,
+  DOMException,
   FileList,
   getRuntimeStats,
   Location,
@@ -90,13 +92,6 @@ interface AddEventListenerOptions {
   capture?: boolean;
   once?: boolean;
   passive?: boolean;
-}
-
-export class DOMException extends Error {
-  constructor(message = "", name = "Error") {
-    super(message);
-    this.name = name;
-  }
 }
 
 export class ResizeObserver {
