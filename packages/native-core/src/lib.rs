@@ -330,9 +330,7 @@ impl NativeDocument {
             NodeKind::DocumentFragment => "div".to_string(),
             _ => return Err(to_napi_error(StoreError::InvalidParent(node_id))),
         };
-        set_html_fragment(&mut self.store, node_id, &html, &context_name).map_err(to_napi_error)?;
-        self.store.refresh_document_pointers();
-        Ok(())
+        set_html_fragment(&mut self.store, node_id, &html, &context_name).map_err(to_napi_error)
     }
 
     #[napi]

@@ -1,13 +1,13 @@
 use crate::{DocumentStore, NodeId, NodeKind, StoreError};
 
 pub fn serialize_node(store: &DocumentStore, node_id: NodeId) -> Result<String, StoreError> {
-    let mut output = String::with_capacity(serialized_node_len(store, node_id)?);
+    let mut output = String::new();
     serialize_node_into(store, node_id, &mut output)?;
     Ok(output)
 }
 
 pub fn serialize_children(store: &DocumentStore, node_id: NodeId) -> Result<String, StoreError> {
-    let mut output = String::with_capacity(serialized_children_len(store, node_id)?);
+    let mut output = String::new();
     serialize_children_into(store, node_id, &mut output)?;
     Ok(output)
 }
@@ -74,48 +74,6 @@ fn serialize_node_into(
         }
     }
     Ok(())
-}
-
-fn serialized_node_len(store: &DocumentStore, node_id: NodeId) -> Result<usize, StoreError> {
-    let node = store.node(node_id)?;
-    Ok(match &node.kind {
-        NodeKind::Document | NodeKind::DocumentFragment => serialized_children_len(store, node_id)?,
-        NodeKind::DocumentType(document_type) => {
-            let mut len = document_type.name.len() + 11;
-            if !document_type.public_id.is_empty() {
-                len += document_type.public_id.len() + 10;
-                if !document_type.system_id.is_empty() {
-                    len += document_type.system_id.len() + 3;
-                }
-            } else if !document_type.system_id.is_empty() {
-                len += document_type.system_id.len() + 10;
-            }
-            len
-        }
-        NodeKind::Element(element) => {
-            let mut len = element.local_name.len() + 2;
-            for (name, value) in element.attributes.iter() {
-                len += name.len() + escaped_attribute_len(value) + 4;
-            }
-            if is_void_element(&element.local_name) {
-                return Ok(len);
-            }
-            let children_root = element.template_content.unwrap_or(node_id);
-            len + element.local_name.len() + 3 + serialized_children_len(store, children_root)?
-        }
-        NodeKind::Text(text) => escaped_text_len(text),
-        NodeKind::Comment(comment) => comment.len() + 7,
-    })
-}
-
-fn serialized_children_len(store: &DocumentStore, node_id: NodeId) -> Result<usize, StoreError> {
-    let mut len = 0;
-    let mut current = store.node(node_id)?.first_child;
-    while let Some(child) = current {
-        len += serialized_node_len(store, child)?;
-        current = store.node(child)?.next_sibling;
-    }
-    Ok(len)
 }
 
 fn serialize_children_into(
@@ -192,30 +150,6 @@ fn push_escaped_attribute(output: &mut String, value: &str) {
             _ => output.push(character),
         }
     }
-}
-
-fn escaped_text_len(value: &str) -> usize {
-    value
-        .chars()
-        .map(|character| match character {
-            '&' => 5,
-            '\u{a0}' => 6,
-            '<' | '>' => 4,
-            _ => character.len_utf8(),
-        })
-        .sum()
-}
-
-fn escaped_attribute_len(value: &str) -> usize {
-    value
-        .chars()
-        .map(|character| match character {
-            '&' => 5,
-            '<' => 4,
-            '"' => 6,
-            _ => character.len_utf8(),
-        })
-        .sum()
 }
 
 #[cfg(test)]

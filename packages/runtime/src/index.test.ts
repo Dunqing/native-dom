@@ -214,6 +214,11 @@ describe("runtime wrappers", () => {
     expect(window.document.querySelector(".other")).toBe(next);
     expect(window.document.querySelectorAll(".item").length).toBe(1);
     expect(main.querySelectorAll(".other").length).toBe(1);
+
+    window.document.body.innerHTML = "<section class='item'>Fresh</section>";
+
+    expect(window.document.querySelectorAll(".item").length).toBe(1);
+    expect(main.querySelector(".other")).toBe(next);
   });
 
   it("supports comments, document fragments, and containment helpers", () => {

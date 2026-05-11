@@ -85,7 +85,6 @@ impl AttributeList {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ElementData {
     pub local_name: String,
-    pub tag_name: String,
     pub attributes: AttributeList,
     pub template_content: Option<NodeId>,
 }
@@ -94,7 +93,6 @@ impl ElementData {
     pub(crate) fn new(local_name: impl Into<String>) -> Self {
         let local_name = local_name.into().to_ascii_lowercase();
         Self {
-            tag_name: local_name.to_ascii_uppercase(),
             local_name,
             attributes: AttributeList::new(),
             template_content: None,
