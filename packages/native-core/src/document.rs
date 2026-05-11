@@ -127,6 +127,7 @@ impl DocumentStore {
     pub fn create_element(&mut self, local_name: impl Into<String>) -> NodeId {
         let id = self.insert_node(NodeKind::Element(ElementData::new(local_name)));
         self.index_node(id);
+        self.ensure_template_content(id);
         id
     }
 
@@ -147,6 +148,7 @@ impl DocumentStore {
 
         let id = self.insert_node(NodeKind::Element(element));
         self.index_node(id);
+        self.ensure_template_content(id);
         id
     }
 
@@ -217,6 +219,28 @@ impl DocumentStore {
         match &node.kind {
             NodeKind::Element(element) => element.local_name == local_name.as_ref(),
             _ => false,
+        }
+    }
+
+    pub fn template_content(&self, id: NodeId) -> Result<Option<NodeId>, StoreError> {
+        match &self.node(id)?.kind {
+            NodeKind::Element(element) => Ok(element.template_content),
+            _ => Err(StoreError::InvalidNode(id)),
+        }
+    }
+
+    pub(crate) fn set_template_content(
+        &mut self,
+        element_id: NodeId,
+        content_id: NodeId,
+    ) -> Result<(), StoreError> {
+        self.ensure_document_fragment(content_id)?;
+        match &mut self.node_mut(element_id)?.kind {
+            NodeKind::Element(element) => {
+                element.template_content = Some(content_id);
+                Ok(())
+            }
+            _ => Err(StoreError::InvalidNode(element_id)),
         }
     }
 
@@ -411,20 +435,21 @@ impl DocumentStore {
     }
 
     pub fn clone_node(&mut self, source: NodeId, deep: bool) -> Result<NodeId, StoreError> {
-        let kind = self.node(source)?.kind.clone();
+        let (kind, source_template_content) = cloneable_kind(&self.node(source)?.kind);
         let clone = self.insert_node(kind);
         if matches!(self.node(clone)?.kind, NodeKind::Element(_)) {
             self.index_node(clone);
         }
+        if let Some(source_content) = source_template_content {
+            let clone_content = self.create_document_fragment();
+            self.set_template_content(clone, clone_content)?;
+            if deep {
+                self.clone_children_into(clone_content, source_content)?;
+            }
+        }
 
         if deep {
-            let mut child = self.node(source)?.first_child;
-            while let Some(child_id) = child {
-                let next_child = self.node(child_id)?.next_sibling;
-                let cloned_child = self.clone_node(child_id, true)?;
-                self.append_child(clone, cloned_child)?;
-                child = next_child;
-            }
+            self.clone_children_into(clone, source)?;
         }
 
         Ok(clone)
@@ -651,11 +676,23 @@ impl DocumentStore {
             _ => {}
         }
 
-        let id = self.insert_node(source_node.kind.clone());
+        let (kind, source_template_content) = cloneable_kind(&source_node.kind);
+        let id = self.insert_node(kind);
         if matches!(self.node(id)?.kind, NodeKind::Element(_)) {
             self.index_node(id);
         }
         self.append_child(parent, id)?;
+
+        if let Some(source_content) = source_template_content {
+            let content = self.create_document_fragment();
+            self.set_template_content(id, content)?;
+            let mut child = source.node(source_content)?.first_child;
+            while let Some(child_id) = child {
+                let next_child = source.node(child_id)?.next_sibling;
+                self.append_subtree_from(content, source, child_id)?;
+                child = next_child;
+            }
+        }
 
         let mut child = source.node(source_id)?.first_child;
         while let Some(child_id) = child {
@@ -665,6 +702,28 @@ impl DocumentStore {
         }
 
         Ok(id)
+    }
+
+    fn clone_children_into(&mut self, parent: NodeId, source: NodeId) -> Result<(), StoreError> {
+        let mut child = self.node(source)?.first_child;
+        while let Some(child_id) = child {
+            let next_child = self.node(child_id)?.next_sibling;
+            let cloned_child = self.clone_node(child_id, true)?;
+            self.append_child(parent, cloned_child)?;
+            child = next_child;
+        }
+        Ok(())
+    }
+
+    fn ensure_template_content(&mut self, id: NodeId) {
+        if !self.is_element_named(id, "template") {
+            return;
+        }
+        let Ok(None) = self.template_content(id) else {
+            return;
+        };
+        let content = self.create_document_fragment();
+        let _ = self.set_template_content(id, content);
     }
 
     fn ensure_parent_node(&self, id: NodeId) -> Result<(), StoreError> {
@@ -836,6 +895,17 @@ fn remove_index_entry(index: &mut HashMap<String, Vec<NodeId>>, key: &str, id: N
     };
     if should_remove {
         index.remove(key);
+    }
+}
+
+fn cloneable_kind(kind: &NodeKind) -> (NodeKind, Option<NodeId>) {
+    match kind {
+        NodeKind::Element(element) => {
+            let mut element = element.clone();
+            let template_content = element.template_content.take();
+            (NodeKind::Element(element), template_content)
+        }
+        _ => (kind.clone(), None),
     }
 }
 

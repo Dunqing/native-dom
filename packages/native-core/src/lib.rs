@@ -166,6 +166,14 @@ impl NativeDocument {
     }
 
     #[napi]
+    pub fn template_content(&self, element_id: i64) -> NapiResult<Option<i64>> {
+        self.store
+            .template_content(decode_node_id(element_id)?)
+            .map(|id| id.map(encode_node_id))
+            .map_err(to_napi_error)
+    }
+
+    #[napi]
     pub fn append_child(&mut self, parent_id: i64, child_id: i64) -> NapiResult<i64> {
         let child = self
             .store

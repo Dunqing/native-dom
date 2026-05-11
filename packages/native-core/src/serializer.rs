@@ -42,7 +42,7 @@ fn serialize_node_into(
             if is_void_element(&element.local_name) {
                 return Ok(());
             }
-            serialize_children_into(store, node_id, output)?;
+            serialize_children_into(store, element.template_content.unwrap_or(node_id), output)?;
             output.push_str("</");
             output.push_str(&element.local_name);
             output.push('>');
@@ -69,7 +69,8 @@ fn serialized_node_len(store: &DocumentStore, node_id: NodeId) -> Result<usize, 
             if is_void_element(&element.local_name) {
                 return Ok(len);
             }
-            len + element.local_name.len() + 3 + serialized_children_len(store, node_id)?
+            let children_root = element.template_content.unwrap_or(node_id);
+            len + element.local_name.len() + 3 + serialized_children_len(store, children_root)?
         }
         NodeKind::Text(text) => escaped_text_len(text),
         NodeKind::Comment(comment) => comment.len() + 7,

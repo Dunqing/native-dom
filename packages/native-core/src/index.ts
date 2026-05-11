@@ -17,6 +17,7 @@ export interface NativeDocument {
   createTextNode(value: string): number;
   createComment(value: string): number;
   createDocumentFragment(): number;
+  templateContent(elementId: number): number | null;
   appendChild(parentId: number, childId: number): number;
   appendDocumentFragment(parentId: number, fragmentId: number): boolean;
   insertDocumentFragment(parentId: number, fragmentId: number, referenceId: number | null): boolean;

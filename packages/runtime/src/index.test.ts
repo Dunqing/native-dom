@@ -245,6 +245,29 @@ describe("runtime wrappers", () => {
     expect(template.content.firstChild).toBeInstanceOf(HTMLElement);
     expect((template.content.firstChild as HTMLElement).outerHTML).toBe("<button>Save</button>");
     expect(template.content.firstChild?.cloneNode(true).textContent).toBe("Save");
+    expect(template.outerHTML).toBe("<template><button>Save</button><span>Next</span></template>");
+    expect(template.cloneNode(true)).toBeInstanceOf(HTMLTemplateElement);
+    expect((template.cloneNode(true) as HTMLTemplateElement).innerHTML).toBe(
+      "<button>Save</button><span>Next</span>"
+    );
+  });
+
+  it("exposes parser-created template content as a detached fragment", () => {
+    const window = new Window(
+      "<template id='tpl'><button id='save'>Save</button><span>Next</span></template>"
+    );
+    const template = window.document.getElementById("tpl") as HTMLTemplateElement;
+
+    expect(template).toBeInstanceOf(HTMLTemplateElement);
+    expect(template.childNodes.length).toBe(0);
+    expect(template.innerHTML).toBe('<button id="save">Save</button><span>Next</span>');
+    expect(template.outerHTML).toBe(
+      '<template id="tpl"><button id="save">Save</button><span>Next</span></template>'
+    );
+    expect(template.textContent).toBe("");
+    expect(template.content.textContent).toBe("SaveNext");
+    expect(window.document.getElementById("save")).toBeNull();
+    expect((template.content.firstChild as HTMLElement).id).toBe("save");
   });
 
   it("creates canvas elements with patchable drawing methods", () => {

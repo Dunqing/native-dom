@@ -4421,7 +4421,11 @@ export class HTMLTemplateElement extends HTMLElement {
 
   constructor(document: Document, id: NodeId, nodeName: string) {
     super(document, id, nodeName);
-    this.#content = document.createDocumentFragment();
+    const contentId = document._native.templateContent(id);
+    this.#content =
+      contentId == null
+        ? document.createDocumentFragment()
+        : (document._wrap(contentId, "#document-fragment") as DocumentFragment);
   }
 
   get content(): DocumentFragment {

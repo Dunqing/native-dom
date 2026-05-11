@@ -183,6 +183,18 @@ impl HtmlSink {
         template_contents[node.index()] = Some(contents);
     }
 
+    fn template_contents_for(&self, node: NodeId) -> NodeId {
+        match self.store().template_content(node) {
+            Ok(Some(contents)) => contents,
+            _ => {
+                let contents = self.store_mut().create_document_fragment();
+                let result = self.store_mut().set_template_content(node, contents);
+                self.record_result(result);
+                contents
+            }
+        }
+    }
+
     fn set_mathml_annotation_xml_integration_point(&self, node: NodeId) {
         let mut points = self.mathml_annotation_xml_integration_points.borrow_mut();
         grow_bools_to_node(&mut points, node);
@@ -354,7 +366,7 @@ impl TreeSink for HtmlSink {
         self.set_element_name(element, name);
 
         if flags.template {
-            let contents = self.store_mut().create_document_fragment();
+            let contents = self.template_contents_for(element);
             self.set_template_contents(element, contents);
         }
         if flags.mathml_annotation_xml_integration_point {
@@ -524,7 +536,7 @@ impl TreeSink for HtmlSink {
 #[cfg(test)]
 mod tests {
     use super::{parse_html_document, parse_html_fragment};
-    use crate::{serialize_children, text_content};
+    use crate::{query_selector, serialize_children, serialize_node, text_content};
 
     #[test]
     fn parses_implicit_html_head_and_body() {
@@ -557,5 +569,29 @@ mod tests {
             serialize_children(&store, store.document_node()).unwrap(),
             "<span>Hi</span><!--ok-->"
         );
+    }
+
+    #[test]
+    fn preserves_template_contents_as_detached_fragments() {
+        let store = parse_html_document(
+            "<template id='tpl'><button id='save'>Save</button><span>Next</span></template>",
+        )
+        .unwrap();
+        let template = store.elements_by_id("tpl")[0];
+        let content = store.template_content(template).unwrap().unwrap();
+
+        assert_eq!(store.children(template).unwrap(), Vec::new());
+        assert_eq!(
+            serialize_children(&store, content).unwrap(),
+            "<button id=\"save\">Save</button><span>Next</span>"
+        );
+        assert_eq!(
+            serialize_node(&store, template).unwrap(),
+            "<template id=\"tpl\"><button id=\"save\">Save</button><span>Next</span></template>"
+        );
+        assert_eq!(text_content(&store, template).unwrap(), "");
+        assert_eq!(text_content(&store, content).unwrap(), "SaveNext");
+        assert_eq!(query_selector(&store, store.body(), "#save").unwrap(), None);
+        assert!(query_selector(&store, content, "#save").unwrap().is_some());
     }
 }

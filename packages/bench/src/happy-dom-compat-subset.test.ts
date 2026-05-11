@@ -75,6 +75,31 @@ describe("happy-dom selected compatibility subset", () => {
     );
   });
 
+  it("matches parser-created template content", () => {
+    compareWithHappyDom((window) => {
+      window.document.body.innerHTML =
+        '<template id="tpl"><button id="save">Save</button><span>Next</span></template>';
+      const template = window.document.getElementById("tpl");
+      const deepClone = template.cloneNode(true);
+      const shallowClone = template.cloneNode(false);
+
+      return {
+        childCount: template.childNodes.length,
+        innerHTML: template.innerHTML,
+        outerHTML: template.outerHTML,
+        textContent: template.textContent,
+        contentText: template.content.textContent,
+        contentChildren: [...template.content.childNodes].map(
+          (node: any) => node.outerHTML ?? node.textContent
+        ),
+        docFindsSave: window.document.getElementById("save") !== null,
+        docQueriesSave: window.document.querySelector("#save") !== null,
+        deepCloneHTML: deepClone.innerHTML,
+        shallowCloneHTML: shallowClone.innerHTML
+      };
+    });
+  });
+
   it("matches core child mutation and traversal APIs", () => {
     compareWithHappyDom((window) => {
       const list = window.document.createElement("ul");

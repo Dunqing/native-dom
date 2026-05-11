@@ -20,7 +20,7 @@ Status key:
 
 ## Highest Priority Gaps
 
-- [ ] Preserve parser-created `<template>` contents in `template.content`.
+- [x] Preserve parser-created `<template>` contents in `template.content`.
 - [ ] Run and classify full upstream `nodes` tests.
 - [ ] Run and classify full upstream `dom` tests.
 - [ ] Run and classify full upstream `html-parser` tests.
@@ -53,7 +53,7 @@ Status key:
 - [x] `innerHTML`, `outerHTML`, `textContent`, `DOMParser`, `XMLSerializer`
   basics.
 - [x] Native direct `html5ever` sink writes into `DocumentStore`.
-- [ ] Parser-created `<template>` content.
+- [x] Parser-created `<template>` content.
 - [ ] Doctype node preservation and document type API.
 - [ ] Processing instruction parity, if needed by upstream tests.
 - [ ] XML/SVG/MathML parsing and serialization edge cases.

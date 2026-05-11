@@ -87,6 +87,7 @@ pub struct ElementData {
     pub local_name: String,
     pub tag_name: String,
     pub attributes: AttributeList,
+    pub template_content: Option<NodeId>,
 }
 
 impl ElementData {
@@ -96,6 +97,7 @@ impl ElementData {
             tag_name: local_name.to_ascii_uppercase(),
             local_name,
             attributes: AttributeList::new(),
+            template_content: None,
         }
     }
 }
