@@ -1,0 +1,411 @@
+import { describe, expect, it } from "vitest";
+import {
+  CSSMediaRule,
+  CSSStyleRule,
+  Comment,
+  DocumentType,
+  DocumentFragment,
+  HTMLButtonElement,
+  HTMLCanvasElement,
+  HTMLFormElement,
+  HTMLElement,
+  HTMLImageElement,
+  HTMLInputElement,
+  HTMLLinkElement,
+  HTMLScriptElement,
+  HTMLStyleElement,
+  HTMLTableCellElement,
+  HTMLTableElement,
+  HTMLTableRowElement,
+  HTMLTableSectionElement,
+  HTMLTemplateElement,
+  PopStateEvent,
+  ShadowRoot,
+  Text,
+  Window,
+  getRuntimeStats,
+  resetRuntimeStats
+} from "./index.js";
+
+describe("runtime core", () => {
+  it("wraps parsed body content from the native core", () => {
+    const window = new Window("<main id='app'><p>Hello <b>DOM</b></p></main>");
+
+    const app = window.document.getElementById("app");
+
+    expect(app).toBeInstanceOf(HTMLElement);
+    expect(app?.nodeName).toBe("MAIN");
+    expect(app?.textContent).toBe("Hello DOM");
+    expect(window.document.body.innerHTML).toBe(
+      '<main id="app"><p>Hello <b>DOM</b></p></main>'
+    );
+  });
+
+  it("preserves wrapper identity for repeated queries", () => {
+    const window = new Window("<button id='save'>Save</button>");
+
+    expect(window.document.querySelector("#save")).toBe(
+      window.document.getElementById("save")
+    );
+  });
+
+  it("profiles runtime operation counters when enabled", () => {
+    resetRuntimeStats(true);
+    try {
+      const window = new Window();
+      const element = window.document.createElement("div");
+      element.setAttribute("data-kind", "profile");
+      element.textContent = "Hello";
+      window.document.body.appendChild(element);
+
+      const stats = getRuntimeStats();
+      expect(stats.nativeCalls.parseHtmlDocumentNative).toBe(1);
+      expect(stats.nativeCalls.createElement).toBe(1);
+      expect(stats.nativeCalls.setAttribute).toBe(1);
+      expect(stats.nativeCalls.setTextContent).toBe(1);
+      expect(stats.nativeCalls.appendChild).toBe(1);
+      expect(stats.operations.createElement).toBe(1);
+      expect(stats.operations.setAttribute).toBe(1);
+      expect(stats.operations.textContentSet).toBe(1);
+      expect(stats.operations.appendChild).toBe(1);
+      expect(stats.operations.mutationBumps).toBe(3);
+      expect(stats.wrappers.created).toBeGreaterThanOrEqual(3);
+      expect(stats.wrappers.byKind.DIV).toBe(1);
+    } finally {
+      resetRuntimeStats(false);
+    }
+  });
+
+  it("returns lazy node lists from querySelectorAll", () => {
+    const window = new Window("<ul><li class='item'>A</li><li class='item'>B</li></ul>");
+
+    const list = window.document.querySelectorAll(".item");
+
+    expect(list.length).toBe(2);
+    expect(list.item(0)?.textContent).toBe("A");
+    expect([...list].map((item) => item.textContent)).toEqual(["A", "B"]);
+    expect(Array.prototype.slice.call(list).map((item: HTMLElement) => item.textContent)).toEqual([
+      "A",
+      "B"
+    ]);
+    const forEachText: string[] = [];
+    list.forEach((item) => forEachText.push(item.textContent));
+    expect(forEachText).toEqual(["A", "B"]);
+    expect([...window.document.body.querySelectorAll("*")].map((item) => item.nodeName)).toEqual([
+      "UL",
+      "LI",
+      "LI"
+    ]);
+  });
+
+  it("supports selector groups and common combinators", () => {
+    const window = new Window(
+      "<main><section><p id='first' class='item'></p><span></span><p id='second' class='item'></p><em id='third'></em></section><aside id='side'></aside></main>"
+    );
+
+    expect([...window.document.querySelectorAll("section .item")].map((node) => node.id)).toEqual([
+      "first",
+      "second"
+    ]);
+    expect([...window.document.querySelectorAll("main > aside")].map((node) => node.id)).toEqual([
+      "side"
+    ]);
+    expect(window.document.querySelector("span + p")?.id).toBe("second");
+    expect(window.document.querySelector("p ~ em")?.id).toBe("third");
+    expect([...window.document.querySelectorAll("#side, #first")].map((node) => node.id)).toEqual([
+      "first",
+      "side"
+    ]);
+  });
+
+  it("supports compound selectors and common attribute operators", () => {
+    const window = new Window(
+      "<main><a id='target' class='item primary' href='https://example.test/page' data-id='row-42' title='Open details'></a><a id='other' class='item' href='/local'></a></main>"
+    );
+
+    expect(window.document.querySelector("a#target")?.id).toBe("target");
+    expect(window.document.querySelector("a.item.primary")?.id).toBe("target");
+    expect(window.document.querySelector("a.item[data-id^=row]")?.id).toBe("target");
+    expect(window.document.querySelector("[href^='https://']")?.id).toBe("target");
+    expect(window.document.querySelector("a[href$='/page']")?.id).toBe("target");
+    expect(window.document.querySelector("a[title*=details]")?.id).toBe("target");
+    expect(window.document.querySelector("a[href*='example.test']")?.id).toBe("target");
+    expect(
+      [...window.document.querySelectorAll("a.item[href*=local]")].map((node) => node.id)
+    ).toEqual(["other"]);
+  });
+
+  it("matches simple selectors on detached elements", () => {
+    const window = new Window();
+    const element = window.document.createElement("div");
+
+    element.id = "panel";
+    element.className = "item selected";
+    element.setAttribute("data-kind", "primary");
+
+    expect(element.matches(".selected")).toBe(true);
+    expect(element.matches("div#panel.item[data-kind=primary]")).toBe(true);
+    expect(element.matches(".missing")).toBe(false);
+    expect(element.matches(".tem")).toBe(false);
+  });
+
+  it("replaces document body content through body.innerHTML", () => {
+    const window = new Window();
+    const body = window.document.body;
+
+    window.document.body.innerHTML = "<section id='next'>Next</section>";
+
+    expect(window.document.body).toBe(body);
+    expect(window.document.head.nodeName).toBe("HEAD");
+    expect(window.document.getElementById("next")?.nodeName).toBe("SECTION");
+    expect(window.document.body.innerHTML).toBe('<section id="next">Next</section>');
+  });
+
+  it("replaces element children through innerHTML without replacing the document", () => {
+    const window = new Window("<main id='app'><p>Old</p></main>");
+    const app = window.document.getElementById("app") as HTMLElement;
+    const body = window.document.body;
+
+    app.innerHTML = "<section><h1>New</h1><p id='copy'>Copy</p></section>";
+
+    expect(window.document.body).toBe(body);
+    expect(window.document.getElementById("app")).toBe(app);
+    expect(window.document.getElementById("copy")?.textContent).toBe("Copy");
+    expect(app.innerHTML).toBe(
+      '<section><h1>New</h1><p id="copy">Copy</p></section>'
+    );
+  });
+
+  it("looks up ids without interpreting them as selectors", () => {
+    const window = new Window(
+      '<label for="v-0:1">Option</label><button id="v-0:1" role="checkbox"></button>'
+    );
+    const button = window.document.getElementById("v-0:1") as HTMLElement;
+    const label = window.document.querySelector("label") as HTMLElement;
+
+    expect(button.nodeName).toBe("BUTTON");
+    expect([...(button.labels ?? [])]).toEqual([label]);
+  });
+
+  it("returns duplicate ids in scoped tree order", () => {
+    const window = new Window(
+      "<main><section id='same'>First</section><section id='same'>Second</section></main><aside id='same'>Outside</aside>"
+    );
+    const main = window.document.querySelector("main") as HTMLElement;
+    const fragment = window.document.createDocumentFragment();
+    const nested = window.document.createElement("div");
+    nested.id = "same";
+    fragment.append(nested);
+
+    expect(window.document.getElementById("same")?.textContent).toBe("First");
+    expect(main.querySelector("#same")?.textContent).toBe("First");
+    expect(fragment.getElementById("same")).toBe(nested);
+  });
+
+  it("creates elements, attributes, and text nodes through native mutations", () => {
+    const window = new Window();
+    const card = window.document.createElement("article");
+    const text = window.document.createTextNode("Hello");
+
+    card.id = "card";
+    card.className = "panel selected";
+    card.setAttribute("data-kind", "demo");
+    card.appendChild(text);
+    window.document.body.appendChild(card);
+
+    expect(card.attributes).toBeInstanceOf(window.NamedNodeMap);
+    expect(card.attributes.item(0)?.name).toBe("id");
+    expect(card.attributes.getNamedItem("class")?.value).toBe("panel selected");
+    expect(card.hasAttributes()).toBe(true);
+    expect(window.document.getElementById("card")).toBe(card);
+    expect(window.document.querySelector(".selected")).toBe(card);
+    expect(card.getAttribute("data-kind")).toBe("demo");
+    expect(card.outerHTML).toBe(
+      '<article id="card" class="panel selected" data-kind="demo">Hello</article>'
+    );
+  });
+
+  it("invalidates cached text content after tree and character mutations", () => {
+    const window = new Window("<main><p>Hello</p></main>");
+    const main = window.document.querySelector("main") as HTMLElement;
+    const paragraph = main.firstChild as HTMLElement;
+
+    expect(main.textContent).toBe("Hello");
+    paragraph.textContent = "Updated";
+    expect(main.textContent).toBe("Updated");
+    main.appendChild(window.document.createTextNode(" Tail"));
+    expect(main.textContent).toBe("Updated Tail");
+  });
+
+  it("invalidates cached selector results after mutations", () => {
+    const window = new Window("<main><p class='item'>A</p></main>");
+    const main = window.document.querySelector("main") as HTMLElement;
+
+    expect(window.document.querySelector(".item")?.textContent).toBe("A");
+    expect(window.document.querySelectorAll(".item").length).toBe(1);
+
+    const next = window.document.createElement("p");
+    next.className = "item";
+    next.textContent = "B";
+    main.appendChild(next);
+
+    expect(window.document.querySelector(".item")?.textContent).toBe("A");
+    expect(window.document.querySelectorAll(".item").length).toBe(2);
+    expect(main.querySelectorAll(".item").length).toBe(2);
+
+    next.className = "other";
+
+    expect(window.document.querySelector(".other")).toBe(next);
+    expect(window.document.querySelectorAll(".item").length).toBe(1);
+    expect(main.querySelectorAll(".other").length).toBe(1);
+
+    window.document.body.innerHTML = "<section class='item'>Fresh</section>";
+
+    expect(window.document.querySelectorAll(".item").length).toBe(1);
+    expect(main.querySelector(".other")).toBe(next);
+  });
+
+  it("keeps selector caches versioned across repeated mutations", () => {
+    const window = new Window("<main></main>");
+    const main = window.document.querySelector("main") as HTMLElement;
+
+    expect(window.document.querySelectorAll(".marker").length).toBe(0);
+
+    for (let index = 0; index < 300; index++) {
+      main.appendChild(window.document.createTextNode("."));
+    }
+
+    const marker = window.document.createElement("span");
+    marker.className = "marker";
+    main.appendChild(marker);
+
+    expect(window.document.querySelector(".marker")).toBe(marker);
+    expect(window.document.querySelectorAll(".marker").length).toBe(1);
+    expect(main.getElementsByClassName("marker").length).toBe(1);
+    expect(marker.matches(".marker")).toBe(true);
+    expect(marker.closest("main")).toBe(main);
+  });
+
+  it("supports comments, document fragments, and containment helpers", () => {
+    const window = new Window();
+    const fragment = window.document.createDocumentFragment();
+    const section = window.document.createElement("section");
+    const comment = window.document.createComment("marker");
+
+    expect(fragment).toBeInstanceOf(DocumentFragment);
+    expect(fragment.nodeType).toBe(11);
+    expect(comment).toBeInstanceOf(Comment);
+    expect(comment.nodeType).toBe(8);
+    expect(comment.nodeValue).toBe("marker");
+    comment.textContent = "updated";
+    expect(comment.nodeValue).toBe("updated");
+
+    fragment.appendChild(section);
+    fragment.appendChild(comment);
+    expect(section.isConnected).toBe(false);
+
+    window.document.body.appendChild(fragment);
+
+    expect(fragment.childNodes.length).toBe(0);
+    expect(section.isConnected).toBe(true);
+    expect(section.parentElement).toBe(window.document.body);
+    expect(window.document.body.contains(section)).toBe(true);
+    expect(window.document.body.contains(comment)).toBe(true);
+    expect(window.document.body.innerHTML).toBe("<section></section><!--updated-->");
+
+    section.remove();
+    expect(section.isConnected).toBe(false);
+    expect(window.document.body.contains(section)).toBe(false);
+  });
+
+  it("stores template markup in a document fragment", () => {
+    const window = new Window();
+    const template = window.document.createElement("template") as HTMLTemplateElement;
+
+    template.innerHTML = "<button>Save</button><span>Next</span>";
+
+    expect(template).toBeInstanceOf(HTMLTemplateElement);
+    expect(template.childNodes.length).toBe(0);
+    expect(template.content).toBeInstanceOf(DocumentFragment);
+    expect(template.content.innerHTML).toBe("<button>Save</button><span>Next</span>");
+    expect(template.content.firstChild).toBeInstanceOf(HTMLElement);
+    expect((template.content.firstChild as HTMLElement).outerHTML).toBe("<button>Save</button>");
+    expect(template.content.firstChild?.cloneNode(true).textContent).toBe("Save");
+    expect(template.outerHTML).toBe("<template><button>Save</button><span>Next</span></template>");
+    expect(template.cloneNode(true)).toBeInstanceOf(HTMLTemplateElement);
+    expect((template.cloneNode(true) as HTMLTemplateElement).innerHTML).toBe(
+      "<button>Save</button><span>Next</span>"
+    );
+  });
+
+  it("exposes parser-created template content as a detached fragment", () => {
+    const window = new Window(
+      "<template id='tpl'><button id='save'>Save</button><span>Next</span></template>"
+    );
+    const template = window.document.getElementById("tpl") as HTMLTemplateElement;
+
+    expect(template).toBeInstanceOf(HTMLTemplateElement);
+    expect(template.childNodes.length).toBe(0);
+    expect(template.innerHTML).toBe('<button id="save">Save</button><span>Next</span>');
+    expect(template.outerHTML).toBe(
+      '<template id="tpl"><button id="save">Save</button><span>Next</span></template>'
+    );
+    expect(template.textContent).toBe("");
+    expect(template.content.textContent).toBe("SaveNext");
+    expect(window.document.getElementById("save")).toBeNull();
+    expect((template.content.firstChild as HTMLElement).id).toBe("save");
+  });
+
+  it("routes template child mutations through the content fragment", () => {
+    const window = new Window();
+    const template = window.document.createElement("template") as HTMLTemplateElement;
+    const div = window.document.createElement("div");
+    const span = window.document.createElement("span");
+    const em = window.document.createElement("em");
+    const strong = window.document.createElement("strong");
+
+    div.textContent = "A";
+    span.textContent = "B";
+    em.textContent = "C";
+    strong.textContent = "D";
+
+    template.appendChild(div);
+    template.appendChild(span);
+    template.insertBefore(em, span);
+    const removed = template.replaceChild(strong, em);
+    template.removeChild(div);
+
+    expect(template.childNodes.length).toBe(0);
+    expect(template.content.childNodes.length).toBe(2);
+    expect(template.firstChild).toBe(strong);
+    expect(template.lastChild).toBe(span);
+    expect(removed.parentNode).toBeNull();
+    expect(template.innerHTML).toBe("<strong>D</strong><span>B</span>");
+
+    template.replaceChildren("Start ", window.document.createElement("button"));
+    expect(template.childNodes.length).toBe(0);
+    expect(template.innerHTML).toBe("Start <button></button>");
+  });
+
+  it("supports DocumentFragment parent-node queries", () => {
+    const window = new Window();
+    const fragment = window.document.createDocumentFragment();
+    const div = window.document.createElement("div");
+    const span = window.document.createElement("span");
+
+    div.id = "root";
+    span.className = "item";
+    span.textContent = "Item";
+    div.appendChild(span);
+    fragment.append("text", div, window.document.createComment("marker"));
+
+    expect([...fragment.children]).toEqual([div]);
+    expect(fragment.childElementCount).toBe(1);
+    expect(fragment.firstElementChild).toBe(div);
+    expect(fragment.lastElementChild).toBe(div);
+    expect(fragment.querySelector(".item")).toBe(span);
+    expect([...fragment.querySelectorAll("span")]).toEqual([span]);
+    expect(fragment.getElementById("root")).toBe(div);
+    expect(fragment.getElementById("missing")).toBeNull();
+  });
+});

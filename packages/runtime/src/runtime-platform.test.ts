@@ -1,0 +1,685 @@
+import { describe, expect, it } from "vitest";
+import {
+  CSSMediaRule,
+  CSSStyleRule,
+  Comment,
+  DocumentType,
+  DocumentFragment,
+  HTMLButtonElement,
+  HTMLCanvasElement,
+  HTMLFormElement,
+  HTMLElement,
+  HTMLImageElement,
+  HTMLInputElement,
+  HTMLLinkElement,
+  HTMLScriptElement,
+  HTMLStyleElement,
+  HTMLTableCellElement,
+  HTMLTableElement,
+  HTMLTableRowElement,
+  HTMLTableSectionElement,
+  HTMLTemplateElement,
+  PopStateEvent,
+  ShadowRoot,
+  Text,
+  Window,
+  getRuntimeStats,
+  resetRuntimeStats
+} from "./index.js";
+
+describe("runtime platform", () => {
+  it("supports adjacent insertion, outerHTML replacement, toggleAttribute, and innerText", () => {
+    const window = new Window("<section><div id='target'><span>A</span></div></section>");
+    const section = window.document.querySelector("section") as HTMLElement;
+    const target = window.document.getElementById("target") as HTMLElement;
+    const before = window.document.createElement("i");
+    const after = window.document.createElement("b");
+
+    expect(target.insertAdjacentElement("beforebegin", before)).toBe(before);
+    target.insertAdjacentText("afterbegin", "Start ");
+    target.insertAdjacentHTML("beforeend", "<em>B</em> End");
+    expect(target.insertAdjacentElement("afterend", after)).toBe(after);
+    expect(target.toggleAttribute("hidden")).toBe(true);
+    expect(target.toggleAttribute("hidden", false)).toBe(false);
+    target.innerText = "Plain";
+    target.outerHTML = "<article id='next'>Next</article><aside>Side</aside>";
+
+    expect(section.innerHTML).toBe("<i></i><article id=\"next\">Next</article><aside>Side</aside><b></b>");
+    expect((window.document.getElementById("next") as HTMLElement).innerText).toBe("Next");
+    expect(() => section.insertAdjacentHTML("middle", "<p></p>")).toThrow(window.DOMException);
+  });
+
+  it("supports basic window and document metadata", () => {
+    const window = new Window();
+
+    expect(window.window).toBe(window);
+    expect(window.self).toBe(window);
+    expect(window.top).toBe(window);
+    expect(window.parent).toBe(window);
+    expect(window.location.href).toBe("about:blank");
+    expect(window.location.origin).toBe("null");
+    expect(window.location.toString()).toBe("about:blank");
+    expect(window.location.protocol).toBe("about:");
+    expect(window.location.host).toBe("");
+    expect(window.location.pathname).toBe("blank");
+    expect(window.navigator.userAgent).toContain("NativeDOM");
+    expect(window.screen.orientation.type).toBe("landscape-primary");
+    expect(window.innerWidth).toBe(1024);
+    expect(window.setTimeout).toBeTypeOf("function");
+    expect(window.clearTimeout).toBeTypeOf("function");
+    expect(window.document.URL).toBe("about:blank");
+    expect(window.document.documentURI).toBe("about:blank");
+    expect(window.document.characterSet).toBe("UTF-8");
+    expect(window.document.contentType).toBe("text/html");
+    expect(window.document.readyState).toBe("interactive");
+    expect(window.document.visibilityState).toBe("visible");
+    expect(window.document.hidden).toBe(false);
+    expect(window.document.hasFocus()).toBe(true);
+    expect(window.document.styleSheets).toEqual([]);
+    expect(window.NodeFilter.SHOW_ELEMENT).toBe(1);
+    expect(new window.ResizeObserver(() => {}).disconnect()).toBeUndefined();
+    expect(new window.IntersectionObserver(() => {}).takeRecords()).toEqual([]);
+
+    window.document.title = "Native DOM";
+
+    expect(window.document.title).toBe("Native DOM");
+    expect(window.document.head.innerHTML).toBe("<title>Native DOM</title>");
+
+    const created = window.document.implementation.createHTMLDocument("Ignored");
+
+    expect(created.defaultView).not.toBe(window);
+    expect(created.documentElement.outerHTML).toBe("<html><head></head><body></body></html>");
+    expect(created.title).toBe("");
+    expect(window.getSelection()).toBe(window.document.getSelection());
+    expect(window.getSelection().rangeCount).toBe(0);
+    const dataTransfer = new window.DataTransfer();
+    dataTransfer.setData("text/plain", "hello");
+    dataTransfer.items.add("file");
+    expect(dataTransfer.getData("text/plain")).toBe("hello");
+    expect(dataTransfer.items.length).toBe(1);
+    expect(dataTransfer.files).toEqual(["file"]);
+    expect(dataTransfer.files).toBeInstanceOf(window.FileList);
+    expect(dataTransfer.files.item(0)).toBe("file");
+  });
+
+  it("supports URL constructors and blob object URLs", () => {
+    const window = new Window();
+    const url = new window.URL("/items?filter=all", "https://example.test/base");
+    const params = new window.URLSearchParams("a=1&a=2");
+    const blob = new window.Blob(["hello"], { type: "text/plain" });
+    const firstObjectUrl = window.URL.createObjectURL(blob);
+    const secondObjectUrl = window.URL.createObjectURL(blob);
+    const file = new window.File(["abc"], "a.txt", {
+      lastModified: 123,
+      type: "text/plain"
+    });
+
+    expect(url.href).toBe("https://example.test/items?filter=all");
+    expect(url.origin).toBe("https://example.test");
+    expect(url.searchParams.get("filter")).toBe("all");
+    expect(params.getAll("a")).toEqual(["1", "2"]);
+    expect(blob.size).toBe(5);
+    expect(blob.type).toBe("text/plain");
+    expect(firstObjectUrl.startsWith("blob:")).toBe(true);
+    expect(secondObjectUrl.startsWith("blob:")).toBe(true);
+    expect(secondObjectUrl).not.toBe(firstObjectUrl);
+    expect(window.URL.revokeObjectURL(firstObjectUrl)).toBeUndefined();
+    expect(window.URL.revokeObjectURL(firstObjectUrl)).toBeUndefined();
+    expect(file).toBeInstanceOf(window.File);
+    expect(file).toBeInstanceOf(window.Blob);
+    expect(file.name).toBe("a.txt");
+    expect(file.type).toBe("text/plain");
+    expect(file.size).toBe(3);
+    expect(file.lastModified).toBe(123);
+  });
+
+  it("supports basic Fetch API globals", async () => {
+    const window = new Window();
+    const headers = new window.Headers({ "x-test": "1" });
+    const request = new window.Request("data:text/plain,hello", { headers });
+    const response = new window.Response("ok", {
+      headers: { "content-type": "text/plain" },
+      status: 201
+    });
+    const fetched = await window.fetch("data:text/plain,hello");
+
+    expect(headers.get("x-test")).toBe("1");
+    expect(request.url).toBe("data:text/plain,hello");
+    expect(request.headers.get("x-test")).toBe("1");
+    expect(response.status).toBe(201);
+    expect(response.headers.get("content-type")).toBe("text/plain");
+    await expect(response.text()).resolves.toBe("ok");
+    expect(fetched.status).toBe(200);
+    expect(fetched.ok).toBe(true);
+    expect(fetched.headers.get("content-type")).toBe("text/plain");
+    await expect(fetched.text()).resolves.toBe("hello");
+    expect(new window.AbortController().signal.aborted).toBe(false);
+  });
+
+  it("supports basic document cookies", () => {
+    const window = new Window();
+
+    expect(window.navigator.cookieEnabled).toBe(true);
+    expect(window.document.cookie).toBe("");
+
+    window.document.cookie = "a=1";
+    window.document.cookie = "b = two words";
+    window.document.cookie = "a=2";
+    window.document.cookie = "bad";
+    window.document.cookie = "empty=";
+
+    expect(window.document.cookie).toBe("b=two words; a=2; bad; empty=");
+  });
+
+  it("supports a basic customElements registry", async () => {
+    const window = new Window();
+    const whenDefined = window.customElements.whenDefined("x-el");
+    class CustomElement extends window.HTMLElement {
+      static observedAttributes = ["data-x"];
+
+      constructor() {
+        super();
+        (this as any).constructed = true;
+      }
+
+      connectedCallback(): void {
+        (this as any).connected = true;
+      }
+
+      disconnectedCallback(): void {
+        (this as any).disconnected = true;
+      }
+
+      attributeChangedCallback(
+        name: string,
+        oldValue: string | null,
+        newValue: string | null
+      ): void {
+        (this as any).attributeChange = [name, oldValue, newValue];
+      }
+    }
+
+    expect(window.customElements).toBeInstanceOf(window.CustomElementRegistry);
+    expect(window.customElements.get("x-el")).toBeUndefined();
+    expect(window.customElements.define("x-el", CustomElement)).toBeUndefined();
+    await expect(whenDefined).resolves.toBeUndefined();
+    expect(window.customElements.get("x-el")).toBe(CustomElement);
+    expect(window.customElements.getName(CustomElement)).toBe("x-el");
+    expect(() => window.customElements.define("x-el", CustomElement)).toThrow(
+      window.DOMException
+    );
+
+    const element = window.document.createElement("x-el") as any;
+
+    expect(element).toBeInstanceOf(CustomElement);
+    expect(element).toBeInstanceOf(window.HTMLElement);
+    expect(element.constructed).toBe(true);
+    expect(element.connected).toBeUndefined();
+
+    window.document.body.appendChild(element);
+    expect(element.connected).toBe(true);
+    element.setAttribute("data-x", "1");
+    expect(element.attributeChange).toEqual(["data-x", null, "1"]);
+    element.removeAttribute("data-x");
+    expect(element.attributeChange).toEqual(["data-x", "1", null]);
+    element.remove();
+    expect(element.disconnected).toBe(true);
+  });
+
+  it("notifies custom elements when moved between connected and detached parents", () => {
+    const window = new Window();
+    const calls: string[] = [];
+
+    class MovingElement extends window.HTMLElement {
+      connectedCallback(): void {
+        calls.push("connected");
+      }
+
+      disconnectedCallback(): void {
+        calls.push("disconnected");
+      }
+    }
+
+    window.customElements.define("x-moving", MovingElement);
+    const element = window.document.createElement("x-moving");
+    const provider = window.document.createElement("div");
+    const connectedParent = window.document.createElement("section");
+
+    window.document.body.appendChild(element);
+    provider.appendChild(element);
+    window.document.body.appendChild(provider);
+    window.document.body.appendChild(connectedParent);
+    connectedParent.appendChild(element);
+
+    expect(calls).toEqual([
+      "connected",
+      "disconnected",
+      "connected",
+      "disconnected",
+      "connected"
+    ]);
+  });
+
+  it("supports basic shadow roots", () => {
+    const window = new Window();
+    const host = window.document.createElement("div");
+
+    expect(host.shadowRoot).toBeNull();
+
+    const root = host.attachShadow({ mode: "open", delegatesFocus: true });
+
+    expect(root).toBeInstanceOf(ShadowRoot);
+    expect(root).toBeInstanceOf(window.ShadowRoot);
+    expect(root.host).toBe(host);
+    expect(root.mode).toBe("open");
+    expect(root.delegatesFocus).toBe(false);
+    expect(host.shadowRoot).toBe(root);
+    expect(root.nodeType).toBe(window.Node.DOCUMENT_FRAGMENT_NODE);
+    expect(root.isConnected).toBe(false);
+
+    root.innerHTML = '<span id="x">Shadow</span>';
+    expect(root.innerHTML).toBe('<span id="x">Shadow</span>');
+    expect(root.textContent).toBe("Shadow");
+    expect(root.querySelector("#x")?.textContent).toBe("Shadow");
+    expect(host.outerHTML).toBe("<div></div>");
+    expect(() => host.attachShadow({ mode: "open" })).toThrow(window.DOMException);
+
+    const closedHost = window.document.createElement("div");
+    const closedRoot = closedHost.attachShadow({ mode: "closed" });
+
+    expect(closedRoot.mode).toBe("closed");
+    expect(closedRoot.host).toBe(closedHost);
+    expect(closedHost.shadowRoot).toBeNull();
+  });
+
+  it("supports basic image elements", () => {
+    const window = new Window("", "https://example.test/base/page.html");
+    const image = window.document.createElement("img") as HTMLImageElement;
+
+    expect(image).toBeInstanceOf(window.HTMLImageElement);
+    expect(image).toBeInstanceOf(window.HTMLElement);
+    expect(image.alt).toBe("");
+    expect(image.src).toBe("");
+    expect(image.currentSrc).toBe("");
+    expect(image.complete).toBe(false);
+    expect(image.naturalWidth).toBe(0);
+    expect(image.naturalHeight).toBe(0);
+    expect(image.width).toBe(0);
+    expect(image.height).toBe(0);
+    expect(image.loading).toBe("auto");
+    expect(image.decoding).toBe("auto");
+    expect(image.crossOrigin).toBeNull();
+    expect(image.referrerPolicy).toBe("");
+
+    image.alt = "Alt";
+    image.src = "/image.png";
+    image.width = 320;
+    image.height = 240;
+    image.loading = "lazy";
+    image.decoding = "async";
+    image.crossOrigin = "anonymous";
+    image.referrerPolicy = "no-referrer";
+    image.sizes = "100vw";
+    image.srcset = "/small.png 1x, /large.png 2x";
+
+    expect(image.src).toBe("https://example.test/image.png");
+    expect(image.currentSrc).toBe("https://example.test/image.png");
+    expect(image.getAttribute("src")).toBe("/image.png");
+    expect(image.width).toBe(320);
+    expect(image.height).toBe(240);
+    expect(image.outerHTML).toBe(
+      '<img alt="Alt" src="/image.png" width="320" height="240" loading="lazy" decoding="async" crossorigin="anonymous" referrerpolicy="no-referrer" sizes="100vw" srcset="/small.png 1x, /large.png 2x">'
+    );
+
+    const constructed = new window.Image(10, 20);
+
+    expect(constructed).toBeInstanceOf(window.Image);
+    expect(constructed).toBeInstanceOf(window.HTMLImageElement);
+    expect(constructed.width).toBe(10);
+    expect(constructed.height).toBe(20);
+    expect(constructed.outerHTML).toBe('<img width="10" height="20">');
+  });
+
+  it("supports basic script and link elements", () => {
+    const window = new Window("", "https://example.test/base/page.html");
+    const script = window.document.createElement("script") as HTMLScriptElement;
+    const link = window.document.createElement("link") as HTMLLinkElement;
+
+    expect(script).toBeInstanceOf(window.HTMLScriptElement);
+    expect(script.src).toBe("");
+    expect(script.type).toBe("");
+    expect(script.async).toBe(false);
+    expect(script.defer).toBe(false);
+    expect(script.crossOrigin).toBe("");
+    expect(script.integrity).toBe("");
+    expect(script.noModule).toBe(false);
+    expect(script.referrerPolicy).toBe("");
+    expect(script.text).toBe("");
+
+    script.src = "/app.js";
+    script.type = "module";
+    script.charset = "utf-8";
+    script.lang = "ts";
+    script.async = true;
+    script.defer = true;
+    script.crossOrigin = "anonymous";
+    script.integrity = "sha";
+    script.noModule = true;
+    script.referrerPolicy = "no-referrer";
+    script.text = "console.log(1)";
+
+    expect(script.src).toBe("https://example.test/app.js");
+    expect(script.getAttribute("src")).toBe("/app.js");
+    expect(script.textContent).toBe("console.log(1)");
+    expect(script.outerHTML).toBe(
+      '<script src="/app.js" type="module" charset="utf-8" lang="ts" async="" defer="" crossorigin="anonymous" integrity="sha" nomodule="" referrerpolicy="no-referrer">console.log(1)</script>'
+    );
+
+    expect(link).toBeInstanceOf(window.HTMLLinkElement);
+    expect(link.href).toBe("");
+    expect(link.rel).toBe("");
+    expect(link.as).toBe("");
+    expect(link.type).toBe("");
+    expect(link.media).toBe("");
+    expect(link.crossOrigin).toBe("");
+    expect(link.referrerPolicy).toBe("");
+    expect(link.disabled).toBeUndefined();
+    expect(link.sheet).toBeNull();
+
+    link.href = "/style.css";
+    link.rel = "stylesheet";
+    link.as = "style";
+    link.type = "text/css";
+    link.media = "screen";
+    link.crossOrigin = "use-credentials";
+    link.referrerPolicy = "origin";
+    link.disabled = true;
+
+    expect(link.href).toBe("https://example.test/style.css");
+    expect(link.getAttribute("href")).toBe("/style.css");
+    expect(link.disabled).toBe(true);
+    expect(link.outerHTML).toBe(
+      '<link href="/style.css" rel="stylesheet" as="style" type="text/css" media="screen" crossorigin="use-credentials" referrerpolicy="origin">'
+    );
+  });
+
+  it("supports basic table element collections and mutations", () => {
+    const window = new Window();
+    const table = window.document.createElement("table") as HTMLTableElement;
+
+    expect(table).toBeInstanceOf(window.HTMLTableElement);
+    expect(table.rows).toHaveLength(0);
+    expect(table.tBodies).toHaveLength(0);
+    expect(table.tHead).toBeNull();
+    expect(table.caption).toBeNull();
+
+    const head = table.createTHead();
+    const headRow = head.insertRow();
+    const headCell = headRow.insertCell();
+    const body = table.createTBody();
+    const row = table.insertRow();
+    const secondCell = row.insertCell();
+    const firstCell = row.insertCell(0);
+
+    headCell.textContent = "H";
+    firstCell.textContent = "A";
+    secondCell.textContent = "B";
+    firstCell.colSpan = 2;
+    secondCell.rowSpan = 3;
+
+    expect(head).toBeInstanceOf(window.HTMLTableSectionElement);
+    expect(row).toBeInstanceOf(window.HTMLTableRowElement);
+    expect(firstCell).toBeInstanceOf(window.HTMLTableCellElement);
+    expect(table.rows).toHaveLength(2);
+    expect(table.tBodies).toHaveLength(1);
+    expect(head.rows).toHaveLength(1);
+    expect(body.rows).toHaveLength(1);
+    expect(row.cells).toHaveLength(2);
+    expect(row.rowIndex).toBe(1);
+    expect(row.sectionRowIndex).toBe(0);
+    expect(firstCell.cellIndex).toBe(0);
+    expect(secondCell.cellIndex).toBe(1);
+    expect(firstCell.colSpan).toBe(2);
+    expect(secondCell.rowSpan).toBe(3);
+    expect([...table.rows].map((entry) => entry.textContent)).toEqual(["H", "AB"]);
+    expect(table.outerHTML).toBe(
+      '<table><thead><tr><td>H</td></tr></thead><tbody><tr><td colspan="2">A</td><td rowspan="3">B</td></tr></tbody></table>'
+    );
+
+    expect(() => table.insertRow(99)).toThrowError(window.DOMException);
+    expect(() => row.insertCell(99)).toThrowError(window.DOMException);
+
+    table.deleteRow(0);
+    row.deleteCell(-1);
+
+    expect(table.rows).toHaveLength(1);
+    expect(row.cells).toHaveLength(1);
+    expect(table.outerHTML).toBe(
+      '<table><thead></thead><tbody><tr><td colspan="2">A</td></tr></tbody></table>'
+    );
+  });
+
+  it("preserves document type nodes", () => {
+    const window = new Window("<!DOCTYPE html><html><body><p>Hello</p></body></html>");
+    const doctype = window.document.doctype;
+    const created = window.document.implementation.createDocumentType("html", "pub", "sys");
+
+    expect(doctype).toBeInstanceOf(DocumentType);
+    expect(doctype?.nodeType).toBe(window.Node.DOCUMENT_TYPE_NODE);
+    expect(doctype?.nodeName).toBe("html");
+    expect(doctype?.name).toBe("html");
+    expect(doctype?.publicId).toBe("");
+    expect(doctype?.systemId).toBe("");
+    expect(doctype?.nodeValue).toBeNull();
+    expect(doctype?.textContent).toBe("");
+    expect(doctype?.outerHTML).toBe("<!DOCTYPE html>");
+    expect([...window.document.childNodes].map((node) => node.nodeName)).toEqual([
+      "html",
+      "HTML"
+    ]);
+    expect(created).toBeInstanceOf(DocumentType);
+    expect(created.ownerDocument).toBe(window.document);
+    expect(created.publicId).toBe("pub");
+    expect(created.systemId).toBe("sys");
+  });
+
+  it("supports media queries and owned timers", async () => {
+    const window = new Window();
+    const mediaQuery = window.matchMedia("(min-width: 1px)");
+    const changes: string[] = [];
+    let fired = false;
+
+    mediaQuery.addListener((event) => changes.push(event.type));
+    mediaQuery.dispatchEvent(new window.MediaQueryListEvent("change", { media: mediaQuery.media }));
+    window.setTimeout(() => {
+      fired = true;
+    }, 0);
+    window.close();
+    await new Promise((resolve) => globalThis.setTimeout(resolve, 5));
+
+    expect(mediaQuery.matches).toBe(false);
+    expect(changes).toEqual(["change"]);
+    expect(fired).toBe(false);
+  });
+
+  it("constructs text, comments, and fragments from the active document", () => {
+    const window = new Window();
+    const hadDocument = "document" in globalThis;
+    const previousDocument = (globalThis as { document?: unknown }).document;
+    Object.defineProperty(globalThis, "document", {
+      configurable: true,
+      writable: true,
+      value: window.document
+    });
+
+    try {
+      const fragment = new DocumentFragment();
+      fragment.appendChild(new Text("Hello"));
+      fragment.appendChild(new Comment("note"));
+
+      expect(fragment.ownerDocument).toBe(window.document);
+      expect(fragment.textContent).toBe("Hello");
+      expect(fragment.lastChild?.nodeType).toBe(window.Node.COMMENT_NODE);
+    } finally {
+      if (hadDocument) {
+        Object.defineProperty(globalThis, "document", {
+          configurable: true,
+          writable: true,
+          value: previousDocument
+        });
+      } else {
+        Reflect.deleteProperty(globalThis, "document");
+      }
+    }
+  });
+
+  it("supports tree walking and scroll stubs", () => {
+    const window = new Window("<main><p>A</p><!--note--><span>B</span></main>");
+    const main = window.document.querySelector("main") as HTMLElement;
+    const walker = window.document.createTreeWalker(main, window.NodeFilter.SHOW_ELEMENT);
+
+    expect(walker.nextNode()).toBe(main.firstChild);
+    expect(walker.nextNode()).toBe(main.lastChild);
+    expect(walker.nextNode()).toBeNull();
+    expect(main.scrollIntoView()).toBeUndefined();
+  });
+
+  it("supports NodeIterator basics", () => {
+    const window = new Window("<main><p>A</p><p>B</p><!--note--></main>");
+    const main = window.document.querySelector("main") as HTMLElement;
+    const iterator = window.document.createNodeIterator(main, window.NodeFilter.SHOW_ELEMENT);
+
+    expect(window.NodeIterator).toBeTypeOf("function");
+    expect(iterator.root).toBe(main);
+    expect(iterator.nextNode()).toBe(main);
+    expect(iterator.nextNode()).toBe(main.firstElementChild);
+    expect(iterator.nextNode()).toBe(main.lastElementChild);
+    expect(iterator.nextNode()).toBeNull();
+    expect(iterator.previousNode()).toBe(main.firstElementChild);
+
+    const filtered = window.document.createNodeIterator(main, window.NodeFilter.SHOW_ALL, {
+      acceptNode: (node) =>
+        node.nodeType === window.Node.TEXT_NODE
+          ? window.NodeFilter.FILTER_ACCEPT
+          : window.NodeFilter.FILTER_SKIP
+    });
+    expect([filtered.nextNode()?.textContent, filtered.nextNode()?.textContent]).toEqual([
+      "A",
+      "B"
+    ]);
+    expect(filtered.nextNode()).toBeNull();
+  });
+
+  it("preserves non-html attribute casing", () => {
+    const window = new Window();
+    const svg = window.document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    const div = window.document.createElement("div");
+
+    svg.setAttribute("viewBox", "0 0 16 16");
+    div.setAttribute("DATA-State", "ready");
+
+    expect(svg.getAttribute("viewBox")).toBe("0 0 16 16");
+    expect(svg.outerHTML).toContain('viewBox="0 0 16 16"');
+    expect(div.getAttribute("data-state")).toBe("ready");
+    expect(div.outerHTML).toBe('<div data-state="ready"></div>');
+  });
+
+  it("imports nodes inserted from another document", () => {
+    const window = new Window("<main></main>");
+    const otherWindow = new Window("<section><p>External</p></section>");
+    const main = window.document.querySelector("main") as HTMLElement;
+    const external = otherWindow.document.querySelector("section") as HTMLElement;
+
+    const inserted = main.appendChild(external);
+
+    expect(inserted.ownerDocument).toBe(window.document);
+    expect(main.innerHTML).toBe("<section><p>External</p></section>");
+  });
+
+  it("supports location and history state basics", () => {
+    const window = new Window();
+    const states: unknown[] = [];
+
+    window.addEventListener("popstate", (event) => {
+      states.push((event as PopStateEvent).state);
+    });
+
+    window.location.href = "http://localhost/base";
+    expect(window.location.origin).toBe("http://localhost");
+    expect(window.location.protocol).toBe("http:");
+    expect(window.location.host).toBe("localhost");
+    expect(window.location.pathname).toBe("/base");
+
+    window.history.replaceState({ page: 1 }, "", "/first?tab=a#top");
+    expect(window.history.length).toBe(1);
+    expect(window.history.state).toEqual({ page: 1 });
+    expect(window.location.href).toBe("http://localhost/first?tab=a#top");
+    expect(window.location.search).toBe("?tab=a");
+    expect(window.location.hash).toBe("#top");
+
+    window.history.pushState({ page: 2 }, "", "/second");
+    expect(window.history.length).toBe(2);
+    expect(window.history.state).toEqual({ page: 2 });
+    expect(window.location.pathname).toBe("/second");
+
+    window.history.back();
+    expect(window.history.state).toEqual({ page: 1 });
+    expect(window.location.pathname).toBe("/first");
+    expect(states).toEqual([{ page: 1 }]);
+
+    window.location.assign("/assigned");
+    expect(window.location.href).toBe("http://localhost/assigned");
+    window.location.replace("/replaced#hash");
+    expect(window.location.href).toBe("http://localhost/replaced#hash");
+  });
+
+  it("provides in-memory web storage", () => {
+    const window = new Window();
+
+    expect(window.localStorage).toBeInstanceOf(window.Storage);
+    expect(window.localStorage.length).toBe(0);
+
+    window.localStorage.setItem("theme", "dark");
+    window.localStorage.setItem("count", "1");
+
+    expect(window.localStorage.getItem("theme")).toBe("dark");
+    expect(window.localStorage.key(1)).toBe("count");
+    expect(window.localStorage.length).toBe(2);
+
+    window.localStorage.removeItem("theme");
+    expect(window.localStorage.getItem("theme")).toBeNull();
+
+    window.localStorage.clear();
+    expect(window.localStorage.length).toBe(0);
+  });
+
+  it("supports basic document ranges", () => {
+    const window = new Window("<section><p>A</p><p>B</p></section>");
+    const section = window.document.querySelector("section") as HTMLElement;
+    const first = section.firstChild as HTMLElement;
+    const range = window.document.createRange();
+
+    range.selectNodeContents(section);
+
+    expect(range.startContainer).toBe(section);
+    expect(range.startOffset).toBe(0);
+    expect(range.endContainer).toBe(section);
+    expect(range.endOffset).toBe(2);
+    expect(range.collapsed).toBe(false);
+    expect(range.commonAncestorContainer).toBe(section);
+    expect(String(range)).toBe("AB");
+    expect([...range.cloneContents().childNodes].map((node) => node.nodeName)).toEqual(["P", "P"]);
+
+    const fragment = range.createContextualFragment("<em>C</em>text");
+    expect([...fragment.childNodes].map((node) => `${node.nodeName}:${node.textContent}`)).toEqual([
+      "EM:C",
+      "#text:text"
+    ]);
+
+    range.selectNode(first);
+    expect(range.startContainer).toBe(section);
+    expect(range.endOffset).toBe(1);
+    range.collapse(true);
+    expect(range.collapsed).toBe(true);
+  });
+});

@@ -1,0 +1,330 @@
+import { describe, expect, it } from "vitest";
+import {
+  CSSMediaRule,
+  CSSStyleRule,
+  Comment,
+  DocumentType,
+  DocumentFragment,
+  HTMLButtonElement,
+  HTMLCanvasElement,
+  HTMLFormElement,
+  HTMLElement,
+  HTMLImageElement,
+  HTMLInputElement,
+  HTMLLinkElement,
+  HTMLScriptElement,
+  HTMLStyleElement,
+  HTMLTableCellElement,
+  HTMLTableElement,
+  HTMLTableRowElement,
+  HTMLTableSectionElement,
+  HTMLTemplateElement,
+  PopStateEvent,
+  ShadowRoot,
+  Text,
+  Window,
+  getRuntimeStats,
+  resetRuntimeStats
+} from "./index.js";
+
+describe("runtime events", () => {
+  it("dispatches click events with bubbling", () => {
+    const window = new Window();
+    const parent = window.document.createElement("section");
+    const button = window.document.createElement("button");
+    const calls: string[] = [];
+
+    button.addEventListener("click", (event) => {
+      calls.push(`button:${event.target === button}:${event.currentTarget === button}`);
+    });
+    parent.addEventListener("click", (event) => {
+      calls.push(`parent:${event.target === button}:${event.currentTarget === parent}`);
+    });
+
+    parent.appendChild(button);
+    window.document.body.appendChild(parent);
+    button.click();
+
+    expect(calls).toEqual(["button:true:true", "parent:true:true"]);
+  });
+
+  it("supports event phases, listener options, and composed paths", () => {
+    const window = new Window();
+    const parent = window.document.createElement("section");
+    const button = window.document.createElement("button");
+    const calls: string[] = [];
+
+    window.document.body.appendChild(parent);
+    parent.appendChild(button);
+
+    parent.addEventListener(
+      "activate",
+      (event) => {
+        calls.push(`parent-capture:${event.eventPhase}:${event.currentTarget === parent}`);
+      },
+      true
+    );
+    parent.addEventListener("activate", (event) => {
+      calls.push(`parent-bubble:${event.eventPhase}:${event.currentTarget === parent}`);
+    });
+    button.addEventListener(
+      "activate",
+      (event) => {
+        calls.push(`button-capture:${event.eventPhase}:${event.currentTarget === button}`);
+      },
+      { capture: true }
+    );
+    button.addEventListener("activate", {
+      handleEvent(event) {
+        calls.push(`button-object:${event.eventPhase}:${event.currentTarget === button}`);
+      }
+    });
+    button.addEventListener(
+      "activate",
+      (event) => {
+        calls.push(`button-once:${event.eventPhase}`);
+        event.preventDefault();
+      },
+      { once: true }
+    );
+
+    const event = new window.CustomEvent("activate", {
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+      detail: { id: "save" }
+    });
+
+    expect(button.dispatchEvent(event)).toBe(false);
+    button.dispatchEvent(new window.CustomEvent("activate", { bubbles: true }));
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(event.detail).toEqual({ id: "save" });
+    expect(event.eventPhase).toBe(window.Event.NONE);
+    expect(event.currentTarget).toBeNull();
+    expect(
+      event
+        .composedPath()
+        .map((target) => (target instanceof window.Node ? target.nodeName : "window"))
+    ).toEqual(["BUTTON", "SECTION", "BODY", "HTML", "#document", "window"]);
+    expect(calls).toEqual([
+      "parent-capture:1:true",
+      "button-capture:1:true",
+      "button-object:2:true",
+      "button-once:2",
+      "parent-bubble:3:true",
+      "parent-capture:1:true",
+      "button-capture:1:true",
+      "button-object:2:true",
+      "parent-bubble:3:true"
+    ]);
+  });
+
+  it("creates legacy events", () => {
+    const window = new Window();
+    const event = window.document.createEvent("Event");
+    const customEvent = window.document.createEvent("CustomEvent") as any;
+    const detail = { id: 1 };
+
+    event.initEvent("click", true, true);
+    customEvent.initCustomEvent("save", true, true, detail);
+
+    expect(event).toBeInstanceOf(window.Event);
+    expect(event.type).toBe("click");
+    expect(event.bubbles).toBe(true);
+    expect(event.cancelable).toBe(true);
+    expect(customEvent).toBeInstanceOf(window.CustomEvent);
+    expect(customEvent.type).toBe("save");
+    expect(customEvent.detail).toBe(detail);
+  });
+
+  it("continues bubbling after a listener redefines currentTarget", () => {
+    const window = new Window("<button>Save</button>");
+    const button = window.document.querySelector("button") as HTMLElement;
+    const calls: string[] = [];
+
+    window.document.addEventListener("click", (event) => {
+      calls.push("document");
+      Object.defineProperty(event, "currentTarget", {
+        configurable: true,
+        get() {
+          return window.document;
+        }
+      });
+    });
+    window.addEventListener("click", () => calls.push("window"));
+
+    expect(() => button.click()).not.toThrow();
+    expect(calls).toEqual(["document", "window"]);
+  });
+
+  it("supports stopImmediatePropagation and mouse event coordinates", () => {
+    const window = new Window();
+    const button = window.document.createElement("button");
+    const calls: string[] = [];
+
+    button.addEventListener("click", (event) => {
+      calls.push(`${event.eventPhase}:${(event as typeof event & { clientX: number }).clientX}`);
+      event.stopImmediatePropagation();
+    });
+    button.addEventListener("click", () => {
+      calls.push("skipped");
+    });
+
+    const event = new window.MouseEvent("click", {
+      bubbles: true,
+      button: 1,
+      clientX: 12,
+      clientY: 34
+    });
+
+    expect(button.dispatchEvent(event)).toBe(true);
+    expect(event.button).toBe(1);
+    expect(event.clientY).toBe(34);
+    expect(calls).toEqual(["2:12"]);
+  });
+
+  it("supports common event constructors", () => {
+    const window = new Window();
+    const input = window.document.createElement("input");
+    const button = window.document.createElement("button");
+    const keyboard = new window.KeyboardEvent("keydown", {
+      bubbles: true,
+      cancelable: true,
+      key: "A",
+      code: "KeyA",
+      location: 1,
+      repeat: true,
+      isComposing: true,
+      ctrlKey: true,
+      shiftKey: true
+    });
+    const inputEvent = new window.InputEvent("input", {
+      bubbles: true,
+      data: "x",
+      inputType: "insertText",
+      isComposing: true
+    });
+    const focus = new window.FocusEvent("focusin", { bubbles: true, relatedTarget: button });
+    const submit = new window.SubmitEvent("submit", {
+      bubbles: true,
+      cancelable: true,
+      submitter: button
+    });
+    const ui = new window.UIEvent("scroll", { bubbles: true, detail: 7, view: window });
+    const calls: string[] = [];
+
+    input.addEventListener("keydown", (event) => {
+      calls.push(`${event.type}:${event instanceof window.KeyboardEvent}`);
+    });
+    input.dispatchEvent(keyboard);
+
+    expect(ui.detail).toBe(7);
+    expect(ui.view).toBe(window);
+    expect(keyboard.key).toBe("A");
+    expect(keyboard.code).toBe("KeyA");
+    expect(keyboard.location).toBe(1);
+    expect(keyboard.repeat).toBe(true);
+    expect(keyboard.isComposing).toBe(true);
+    expect(keyboard.keyCode).toBe(0);
+    expect(keyboard.which).toBe(0);
+    expect(keyboard.getModifierState("Control")).toBe(true);
+    expect(keyboard.getModifierState("Shift")).toBe(true);
+    expect(keyboard.getModifierState("Alt")).toBe(false);
+    expect(inputEvent.data).toBe("x");
+    expect(inputEvent.inputType).toBe("insertText");
+    expect(inputEvent.dataTransfer).toBeNull();
+    expect(inputEvent.isComposing).toBe(true);
+    expect(focus.relatedTarget).toBe(button);
+    expect(submit.submitter).toBe(button);
+    expect(calls).toEqual(["keydown:true"]);
+  });
+
+  it("supports pointer and clipboard events", () => {
+    const window = new Window();
+    const dataTransfer = new window.DataTransfer();
+    const pointer = new window.PointerEvent("pointerdown", {
+      button: 1,
+      buttons: 2,
+      clientX: 11,
+      clientY: 12,
+      height: 3,
+      isPrimary: true,
+      pointerId: 7,
+      pointerType: "pen",
+      pressure: 0.5,
+      tangentialPressure: 0.25,
+      tiltX: 10,
+      tiltY: -10,
+      twist: 45,
+      width: 2
+    });
+
+    dataTransfer.setData("text/plain", "hello");
+    const clipboard = new window.ClipboardEvent("copy", {
+      bubbles: true,
+      clipboardData: dataTransfer
+    });
+
+    expect(pointer).toBeInstanceOf(window.MouseEvent);
+    expect(pointer.pointerId).toBe(7);
+    expect(pointer.pointerType).toBe("pen");
+    expect(pointer.pressure).toBe(0.5);
+    expect(pointer.tangentialPressure).toBe(0.25);
+    expect(pointer.width).toBe(2);
+    expect(pointer.height).toBe(3);
+    expect(pointer.tiltX).toBe(10);
+    expect(pointer.tiltY).toBe(-10);
+    expect(pointer.twist).toBe(45);
+    expect(pointer.isPrimary).toBe(true);
+    expect(pointer.clientX).toBe(11);
+    expect(clipboard).toBeInstanceOf(window.Event);
+    expect(clipboard.clipboardData?.getData("text/plain")).toBe("hello");
+    expect(new window.ClipboardEvent("copy").clipboardData).toBeNull();
+  });
+
+  it("supports touch events", () => {
+    const window = new Window();
+    const target = window.document.createElement("button");
+    const touch = new window.Touch({
+      clientX: 11,
+      clientY: 12,
+      force: 0.5,
+      identifier: 7,
+      pageX: 13,
+      pageY: 14,
+      radiusX: 2,
+      radiusY: 3,
+      rotationAngle: 45,
+      screenX: 15,
+      screenY: 16,
+      target
+    });
+    const event = new window.TouchEvent("touchstart", {
+      altKey: true,
+      changedTouches: [touch],
+      ctrlKey: true,
+      metaKey: true,
+      shiftKey: true,
+      targetTouches: [touch],
+      touches: [touch]
+    });
+    const legacy = window.document.createEvent("TouchEvent");
+
+    expect(touch.identifier).toBe(7);
+    expect(touch.target).toBe(target);
+    expect(touch.clientX).toBe(11);
+    expect(touch.radiusY).toBe(3);
+    expect(touch.rotationAngle).toBe(45);
+    expect(event).toBeInstanceOf(window.UIEvent);
+    expect(event.altKey).toBe(true);
+    expect(event.ctrlKey).toBe(true);
+    expect(event.metaKey).toBe(true);
+    expect(event.shiftKey).toBe(true);
+    expect(event.touches).toEqual([touch]);
+    expect(event.targetTouches).toEqual([touch]);
+    expect(event.changedTouches).toEqual([touch]);
+    expect(legacy).toBeInstanceOf(window.TouchEvent);
+    expect(new window.TouchEvent("touchstart").touches).toEqual([]);
+  });
+});

@@ -1,0 +1,683 @@
+import { describe, expect, it } from "vitest";
+import {
+  CSSMediaRule,
+  CSSStyleRule,
+  Comment,
+  DocumentType,
+  DocumentFragment,
+  HTMLButtonElement,
+  HTMLCanvasElement,
+  HTMLFormElement,
+  HTMLElement,
+  HTMLImageElement,
+  HTMLInputElement,
+  HTMLLinkElement,
+  HTMLScriptElement,
+  HTMLStyleElement,
+  HTMLTableCellElement,
+  HTMLTableElement,
+  HTMLTableRowElement,
+  HTMLTableSectionElement,
+  HTMLTemplateElement,
+  PopStateEvent,
+  ShadowRoot,
+  Text,
+  Window,
+  getRuntimeStats,
+  resetRuntimeStats
+} from "./index.js";
+
+describe("runtime elements", () => {
+  it("adopts nodes into the target document", () => {
+    const sourceWindow = new Window();
+    const targetWindow = new Window();
+    const section = sourceWindow.document.createElement("section");
+
+    section.innerHTML = "<span>Moved</span>";
+    sourceWindow.document.body.appendChild(section);
+
+    const adopted = targetWindow.document.adoptNode(section);
+    targetWindow.document.body.appendChild(adopted);
+
+    expect(adopted.ownerDocument).toBe(targetWindow.document);
+    expect(adopted.outerHTML).toBe("<section><span>Moved</span></section>");
+    expect(sourceWindow.document.querySelector("section")).toBeNull();
+    expect(targetWindow.document.body.innerHTML).toBe("<section><span>Moved</span></section>");
+  });
+
+  it("imports template content across documents", () => {
+    const sourceWindow = new Window();
+    const targetWindow = new Window();
+    const template = sourceWindow.document.createElement("template") as HTMLTemplateElement;
+
+    template.innerHTML = "<button>Save</button>";
+
+    const imported = targetWindow.document.importNode(template, true) as HTMLTemplateElement;
+
+    expect(imported.ownerDocument).toBe(targetWindow.document);
+    expect(imported.childNodes.length).toBe(0);
+    expect(imported.innerHTML).toBe("<button>Save</button>");
+    expect(imported.content.firstChild?.ownerDocument).toBe(targetWindow.document);
+  });
+
+  it("creates canvas elements with patchable drawing methods", () => {
+    const window = new Window();
+    const canvas = window.document.createElement("canvas") as HTMLCanvasElement;
+
+    canvas.width = 640;
+    canvas.height = 480;
+
+    expect(canvas).toBeInstanceOf(HTMLCanvasElement);
+    expect(canvas.width).toBe(640);
+    expect(canvas.height).toBe(480);
+    expect(canvas.getContext("2d")).toBeNull();
+    expect(canvas.toDataURL()).toBe("data:,");
+  });
+
+  it("supports hasAttribute, classList, and dataset", () => {
+    const window = new Window();
+    const element = window.document.createElement("div");
+
+    expect(element.hasAttribute("hidden")).toBe(false);
+    element.setAttribute("hidden", "");
+    expect(element.hasAttribute("hidden")).toBe(true);
+
+    element.className = "panel selected";
+    expect(element.classList.contains("panel")).toBe(true);
+    expect(element.classList.item(1)).toBe("selected");
+    element.classList.add("active", "panel");
+    element.classList.remove("selected");
+    expect(element.className).toBe("panel active");
+    expect(element.classList.toggle("active")).toBe(false);
+    expect(element.classList.toggle("forced", true)).toBe(true);
+    expect([...element.classList]).toEqual(["panel", "forced"]);
+
+    element.dataset.userId = "42";
+    element.setAttribute("data-mode", "test");
+    expect(element.getAttribute("data-user-id")).toBe("42");
+    expect(element.dataset.userId).toBe("42");
+    expect(element.dataset.mode).toBe("test");
+    expect(Object.keys(element.dataset)).toEqual(["userId", "mode"]);
+    delete element.dataset.userId;
+    expect(element.hasAttribute("data-user-id")).toBe(false);
+  });
+
+  it("supports inline style and getComputedStyle basics", () => {
+    const window = new Window();
+    const element = window.document.createElement("button");
+    const child = window.document.createElement("span");
+
+    expect(window.Node.ELEMENT_NODE).toBe(1);
+    expect(element.ELEMENT_NODE).toBe(1);
+    expect(element.TEXT_NODE).toBe(3);
+
+    element.style.display = "none";
+    element.style.flexDirection = "column";
+    element.style.backgroundColor = "red";
+    element.style.left = "12px";
+    element.style.width = "140px";
+    element.style.inlineSize = "100%";
+    element.style.outlineColor = "none";
+    element.style.outlineStyle = "none";
+    element.style.outlineWidth = "initial";
+    element.style.outline = "none";
+    element.style.animation = "none";
+    element.style.minWidth = "max-content";
+    element.style.border = "0";
+    element.style.wordWrap = "normal";
+    element.style.clipPath = "inset(50%)";
+    element.style.caretColor = "transparent";
+    element.style.transitionDuration = "0s";
+    element.style.animationDuration = "0s";
+    element.style.animationName = "none";
+    (element.style as unknown as { blockSize: number }).blockSize = 300;
+    (element.style as unknown as { top: number }).top = 0;
+
+    expect(element.getAttribute("style")).toBe(
+      "display: none; flex-direction: column; background-color: red; left: 12px; width: 140px; inline-size: 100%; animation: none; min-width: max-content; border: 0px; word-wrap: normal; clip-path: inset(50%); caret-color: transparent; transition-duration: 0s; animation-duration: 0s; animation-name: none; block-size: 300px; top: 0px; outline-color: none; outline-style: none; outline-width: initial;"
+    );
+    expect(element.style.item(element.style.length - 1)).toBe("outline-width");
+    expect(element.style.getPropertyValue("backgroundColor")).toBe("red");
+    expect(element.style.getPropertyValue("outline-color")).toBe("none");
+    expect(element.getAttributeNode("style")).toEqual({
+      localName: "style",
+      name: "style",
+      value:
+        "display: none; flex-direction: column; background-color: red; left: 12px; width: 140px; inline-size: 100%; animation: none; min-width: max-content; border: 0px; word-wrap: normal; clip-path: inset(50%); caret-color: transparent; transition-duration: 0s; animation-duration: 0s; animation-name: none; block-size: 300px; top: 0px; outline-color: none; outline-style: none; outline-width: initial;"
+    });
+    expect(window.getComputedStyle(element).display).toBe("none");
+    expect(window.getComputedStyle(window.document.createElement("div")).display).toBe("block");
+    expect(window.getComputedStyle(window.document.createElement("input")).display).toBe(
+      "inline-block"
+    );
+
+    element.style.removeProperty("display");
+    expect(element.style.display).toBe("");
+    element.style.visibility = "hidden";
+    element.style.opacity = "0";
+    element.style.content = '"*"';
+    element.appendChild(child);
+    expect(window.getComputedStyle(child).visibility).toBe("hidden");
+    expect(window.getComputedStyle(element).opacity).toBe("0");
+    expect(window.getComputedStyle(element, "::before").content).toBe('"*"');
+
+    element.hidden = true;
+    expect(element.hasAttribute("hidden")).toBe(true);
+    expect(window.getComputedStyle(element).display).toBe("none");
+  });
+
+  it("supports basic CSSStyleSheet and style elements", () => {
+    const window = new Window();
+    const sheet = new window.CSSStyleSheet();
+
+    expect(sheet.cssRules).toHaveLength(0);
+    expect(sheet.insertRule("body { color: red; margin: 1px; }")).toBe(0);
+    expect(sheet.cssRules).toHaveLength(1);
+    expect(sheet.cssRules[0]).toBeInstanceOf(window.CSSStyleRule);
+    expect(sheet.cssRules[0].type).toBe(window.CSSRule.STYLE_RULE);
+    expect(sheet.cssRules[0].parentStyleSheet).toBe(sheet);
+    expect((sheet.cssRules[0] as CSSStyleRule).selectorText).toBe("body");
+    expect((sheet.cssRules[0] as CSSStyleRule).style.color).toBe("red");
+    expect((sheet.cssRules[0] as CSSStyleRule).style.margin).toBe("1px");
+    expect((sheet.cssRules[0] as CSSStyleRule).style.parentRule).toBe(sheet.cssRules[0]);
+    expect(sheet.insertRule("main { display: block; }", 1)).toBe(1);
+    sheet.deleteRule(0);
+    expect(sheet.cssRules.map((rule) => rule.cssText)).toEqual(["main { display: block; }"]);
+
+    const mediaIndex = sheet.insertRule("@media screen { p { display: none; } }");
+    const mediaRule = sheet.cssRules[mediaIndex] as CSSMediaRule;
+
+    expect(mediaRule).toBeInstanceOf(window.CSSMediaRule);
+    expect(mediaRule.conditionText).toBe("screen");
+    expect(mediaRule.cssRules[0].parentRule).toBe(mediaRule);
+
+    const style = window.document.createElement("style") as HTMLStyleElement;
+
+    expect(style).toBeInstanceOf(window.HTMLStyleElement);
+    expect(style.sheet).toBeNull();
+    style.textContent = "h1 { color: blue; }\np { display: none; }";
+    window.document.head.appendChild(style);
+
+    expect(style.sheet).toBe(window.document.styleSheets[0]);
+    expect(style.sheet?.cssRules).toHaveLength(2);
+    expect((style.sheet?.cssRules[0] as CSSStyleRule).selectorText).toBe("h1");
+    expect((style.sheet?.cssRules[0] as CSSStyleRule).style.color).toBe("blue");
+    style.textContent = "section { visibility: hidden; }";
+    expect(style.sheet?.cssRules.map((rule) => rule.cssText)).toEqual([
+      "section { visibility: hidden; }"
+    ]);
+    style.remove();
+    expect(window.document.styleSheets).toEqual([]);
+    expect(style.sheet).toBeNull();
+  });
+
+  it("supports geometry stubs from inline styles", () => {
+    const window = new Window();
+    const element = window.document.createElement("div");
+
+    element.style.left = "7px";
+    element.style.top = "11px";
+    element.style.width = "123px";
+    element.style.height = "45px";
+    window.document.body.appendChild(element);
+
+    expect(element.offsetWidth).toBe(123);
+    expect(element.offsetHeight).toBe(45);
+    expect(element.clientWidth).toBe(123);
+    expect(element.getClientRects()).toHaveLength(1);
+    expect(element.getBoundingClientRect().toJSON()).toEqual({
+      x: 7,
+      y: 11,
+      width: 123,
+      height: 45,
+      top: 11,
+      right: 130,
+      bottom: 56,
+      left: 7
+    });
+  });
+
+  it("allows proxied nodes to register and dispatch listeners", () => {
+    const window = new Window();
+    const element = window.document.createElement("button");
+    const proxy = new Proxy(element, {});
+    const calls: string[] = [];
+
+    proxy.addEventListener("click", () => calls.push("clicked"));
+    element.dispatchEvent(new window.Event("click"));
+
+    expect(calls).toEqual(["clicked"]);
+  });
+
+  it("identifies wrappers as DOM host objects", () => {
+    const window = new Window();
+
+    expect(Object.prototype.toString.call(window.document.body)).toBe("[object HTMLBodyElement]");
+    expect(Object.prototype.toString.call(window.document)).toBe("[object Document]");
+    expect(Object.prototype.toString.call(window)).toBe("[object Window]");
+  });
+
+  it("creates namespace-specific element wrappers", () => {
+    const window = new Window();
+    const svg = window.document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    const math = window.document.createElementNS("http://www.w3.org/1998/Math/MathML", "math");
+
+    expect(svg).toBeInstanceOf(window.SVGElement);
+    expect(svg).not.toBeInstanceOf(window.HTMLElement);
+    expect(svg.namespaceURI).toBe("http://www.w3.org/2000/svg");
+    expect(math).toBeInstanceOf(window.MathMLElement);
+    expect(math.namespaceURI).toBe("http://www.w3.org/1998/Math/MathML");
+  });
+
+  it("supports basic form element properties", () => {
+    const window = new Window(
+      "<label for='name'>Name</label><input id='name' value='Ada'><input id='agree' checked>"
+    );
+    const name = window.document.getElementById("name") as HTMLInputElement;
+    const agree = window.document.getElementById("agree") as HTMLInputElement;
+    const button = window.document.createElement("button") as HTMLButtonElement;
+    const span = window.document.createElement("span");
+    const label = window.document.querySelector("label") as HTMLElement;
+
+    expect(name.type).toBe("text");
+    name.type = "email";
+    name.accept = "application/pdf";
+    name.name = "contact";
+    name.placeholder = "name@example.com";
+    expect(name.value).toBe("Ada");
+    name.value = "Grace";
+    name.required = true;
+    name.readOnly = true;
+    expect(name.getAttribute("type")).toBe("email");
+    expect(name.getAttribute("accept")).toBe("application/pdf");
+    expect(name.getAttribute("name")).toBe("contact");
+    expect(name.getAttribute("placeholder")).toBe("name@example.com");
+    expect(name.value).toBe("Grace");
+    expect(name.defaultValue).toBe("Ada");
+    expect(name.hasAttribute("required")).toBe(true);
+    expect(name.hasAttribute("readonly")).toBe(true);
+    expect(label.htmlFor).toBe("name");
+    expect(label.control).toBe(name);
+    expect([...(name.labels ?? [])]).toEqual([label]);
+    expect(window.document.getElementsByTagName("input").length).toBe(2);
+    expect(name).toBeInstanceOf(window.HTMLInputElement);
+    expect(button).toBeInstanceOf(window.HTMLButtonElement);
+    expect("required" in name).toBe(true);
+    expect("required" in button).toBe(false);
+    expect("disabled" in button).toBe(true);
+    expect("disabled" in span).toBe(false);
+    expect(Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")?.set).toBeTypeOf(
+      "function"
+    );
+    expect(Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, "value")?.set).toBeTypeOf(
+      "function"
+    );
+
+    expect(agree.checked).toBe(true);
+    agree.checked = false;
+    expect(agree.checked).toBe(false);
+    expect(agree.defaultChecked).toBe(true);
+    agree.checked = true;
+    expect(agree.checked).toBe(true);
+
+    expect(button.disabled).toBe(false);
+    button.disabled = true;
+    expect(button.hasAttribute("disabled")).toBe(true);
+    button.disabled = false;
+    expect(button.hasAttribute("disabled")).toBe(false);
+  });
+
+  it("supports focus and blur state with focus events", () => {
+    const window = new Window();
+    const input = window.document.createElement("input");
+    const calls: string[] = [];
+
+    (input as unknown as { onchange: (event: Event) => void }).onchange = (event) => {
+      calls.push(`${event.type}:property`);
+    };
+    input.addEventListener("focus", (event) => {
+      calls.push(`${event.type}:${event.bubbles}:${window.document.activeElement === input}`);
+    });
+    input.addEventListener("focusin", (event) => {
+      calls.push(`${event.type}:${event.bubbles}:${window.document.activeElement === input}`);
+    });
+    input.addEventListener("blur", (event) => {
+      calls.push(`${event.type}:${event.bubbles}:${window.document.activeElement === input}`);
+    });
+    input.addEventListener("focusout", (event) => {
+      calls.push(`${event.type}:${event.bubbles}:${window.document.activeElement === input}`);
+    });
+
+    window.document.body.appendChild(input);
+
+    expect(window.document.activeElement).toBe(window.document.body);
+    input.focus();
+    expect(window.document.activeElement).toBe(input);
+    input.blur();
+    input.dispatchEvent(new window.Event("change", { bubbles: true }));
+    expect(window.document.activeElement).toBe(window.document.body);
+    expect(calls).toEqual([
+      "focus:false:true",
+      "focusin:true:true",
+      "blur:false:false",
+      "focusout:true:false",
+      "change:property"
+    ]);
+  });
+
+  it("supports form ownership, select options, and submit/reset events", () => {
+    const window = new Window(
+      '<form id="profile"><input id="name" name="name" value="Ada"><input id="agree" type="checkbox" checked><textarea id="bio">Hello</textarea><select id="role"><option value="dev">Developer</option><option selected>Manager</option></select><button type="submit">Save</button></form>'
+    );
+    const form = window.document.getElementById("profile") as HTMLElement;
+    const name = window.document.getElementById("name") as HTMLElement;
+    const agree = window.document.getElementById("agree") as HTMLElement;
+    const bio = window.document.getElementById("bio") as HTMLElement;
+    const role = window.document.getElementById("role") as HTMLElement;
+    const calls: string[] = [];
+
+    form.addEventListener("submit", (event) => {
+      calls.push(`${event.type}:${event.bubbles}:${event.cancelable}`);
+      event.preventDefault();
+    });
+    form.addEventListener("reset", (event) => {
+      calls.push(`${event.type}:${event.bubbles}:${event.cancelable}`);
+    });
+
+    expect(name.form).toBe(form);
+    expect([...(form.elements ?? [])].map((element) => element.id)).toEqual([
+      "name",
+      "agree",
+      "bio",
+      "role",
+      ""
+    ]);
+    expect(name.defaultValue).toBe("Ada");
+    expect(agree.defaultChecked).toBe(true);
+    expect(bio.value).toBe("Hello");
+    expect(role.value).toBe("Manager");
+    expect(role.selectedIndex).toBe(1);
+    expect(
+      [...(role.options ?? [])].map((option) => [option.value, option.text, option.selected])
+    ).toEqual([
+      ["dev", "Developer", false],
+      ["Manager", "Manager", true]
+    ]);
+
+    name.value = "Grace";
+    agree.checked = false;
+    bio.value = "Updated";
+    role.value = "dev";
+    form.requestSubmit();
+    form.reset();
+
+    expect(calls).toEqual(["submit:true:true", "reset:true:true"]);
+    expect(name.value).toBe("Ada");
+    expect(agree.checked).toBe(true);
+    expect(bio.value).toBe("Hello");
+    expect(role.value).toBe("Manager");
+
+    const detached = window.document.createElement("form") as HTMLFormElement;
+    detached.innerHTML = '<input id="detached" name="detached" required>';
+    expect([...(detached.elements ?? [])].map((element) => element.id)).toEqual(["detached"]);
+    expect(detached.reportValidity()).toBe(false);
+  });
+
+  it("supports FormData and basic constraint validation", () => {
+    const window = new Window(
+      '<form id="profile"><input id="name" name="name" value="Ada" required><input name="skip" value="x" disabled><input name="agree" type="checkbox" checked><input name="off" type="checkbox"><textarea name="bio">Hello</textarea><select name="role"><option value="dev">Developer</option><option selected>Manager</option></select><button type="submit" name="button" value="save">Save</button></form><input id="external" form="profile" name="external" value="42">'
+    );
+    const form = window.document.getElementById("profile") as HTMLElement;
+    const name = window.document.getElementById("name") as HTMLElement;
+    const calls: string[] = [];
+
+    form.addEventListener("submit", (event) => {
+      calls.push(`${event.type}:${event instanceof window.SubmitEvent}:${event.defaultPrevented}`);
+    });
+
+    expect([...(form.elements ?? [])].map((element) => element.id || element.name)).toEqual([
+      "name",
+      "skip",
+      "agree",
+      "off",
+      "bio",
+      "role",
+      "button",
+      "external"
+    ]);
+
+    const formData = new window.FormData(form);
+    expect([...formData.entries()]).toEqual([
+      ["name", "Ada"],
+      ["agree", "on"],
+      ["bio", "Hello"],
+      ["role", "Manager"],
+      ["external", "42"]
+    ]);
+    formData.append("name", "Grace");
+    formData.set("bio", "Updated");
+    formData.delete("role");
+    expect(formData.get("name")).toBe("Ada");
+    expect(formData.getAll("name")).toEqual(["Ada", "Grace"]);
+    expect(formData.get("bio")).toBe("Updated");
+    expect(formData.has("role")).toBe(false);
+
+    name.value = "";
+    expect(name.willValidate).toBe(true);
+    expect(name.validity?.valid).toBe(false);
+    expect(name.validity?.valueMissing).toBe(true);
+    expect(name.validationMessage).toBe("");
+    expect(name.checkValidity()).toBe(false);
+    expect(form.checkValidity()).toBe(false);
+    expect(form.reportValidity()).toBe(false);
+    form.requestSubmit();
+    expect(calls).toEqual([]);
+
+    name.value = "Ada";
+    name.setCustomValidity("bad");
+    expect(name.validity?.customError).toBe(true);
+    expect(name.validationMessage).toBe("bad");
+    expect(form.checkValidity()).toBe(false);
+    name.setCustomValidity("");
+    expect(form.checkValidity()).toBe(true);
+    form.requestSubmit();
+    expect(calls).toEqual(["submit:true:false"]);
+
+    const typed = window.document.createElement("form");
+    typed.innerHTML =
+      '<input id="email" type="email" required><input id="age" type="number" min="18" max="100" required><input id="username" minlength="3" maxlength="5">';
+    window.document.body.appendChild(typed);
+    const email = window.document.getElementById("email") as HTMLInputElement;
+    const age = window.document.getElementById("age") as HTMLInputElement;
+    const username = window.document.getElementById("username") as HTMLInputElement;
+
+    email.value = undefined as unknown as string;
+    age.value = undefined as unknown as string;
+    username.value = "ab";
+    expect(email.validity?.typeMismatch).toBe(true);
+    expect(age.value).toBe("");
+    expect(age.validity?.valueMissing).toBe(true);
+    expect(username.validity?.tooShort).toBe(true);
+    age.value = "101";
+    expect(age.validity?.rangeOverflow).toBe(true);
+    age.value = "17";
+    expect(age.validity?.rangeUnderflow).toBe(true);
+    email.value = "test@example.com";
+    age.value = "25";
+    username.value = "valid";
+    expect(typed.reportValidity()).toBe(true);
+  });
+
+  it("supports structural child and sibling APIs", () => {
+    const window = new Window();
+    const list = window.document.createElement("ul");
+    const first = window.document.createElement("li");
+    const second = window.document.createElement("li");
+    const inserted = window.document.createElement("li");
+    const replacement = window.document.createElement("li");
+    const text = window.document.createTextNode("text");
+
+    first.id = "first";
+    second.id = "second";
+    inserted.id = "inserted";
+    replacement.id = "replacement";
+
+    list.appendChild(first);
+    list.appendChild(second);
+    list.insertBefore(inserted, second);
+    list.appendChild(text);
+
+    expect(list.firstChild).toBe(first);
+    expect(list.lastChild).toBe(text);
+    expect(first.nextSibling).toBe(inserted);
+    expect(inserted.previousSibling).toBe(first);
+    expect([...list.childNodes]).toEqual([first, inserted, second, text]);
+    expect([...list.children]).toEqual([first, inserted, second]);
+    expect(list.childElementCount).toBe(3);
+    expect(list.firstElementChild).toBe(first);
+    expect(list.lastElementChild).toBe(second);
+    expect(first.nextElementSibling).toBe(inserted);
+    expect(second.previousElementSibling).toBe(inserted);
+    expect(text.previousElementSibling).toBe(second);
+    expect(first.previousElementSibling).toBeNull();
+
+    expect(list.replaceChild(replacement, inserted)).toBe(inserted);
+    expect(inserted.parentNode).toBeNull();
+    expect([...list.children]).toEqual([first, replacement, second]);
+
+    expect(list.removeChild(first)).toBe(first);
+    expect(first.parentNode).toBeNull();
+    expect(list.firstChild).toBe(replacement);
+    expect(replacement.previousSibling).toBeNull();
+  });
+
+  it("supports element collection search helpers", () => {
+    const window = new Window(
+      "<main><section class='item selected' name='panel'></section><section class='item'></section><aside class='item selected' name='panel'></aside></main>"
+    );
+    const main = window.document.querySelector("main") as HTMLElement;
+
+    expect([...window.document.getElementsByClassName("item selected")].map((node) => node.nodeName)).toEqual([
+      "SECTION",
+      "ASIDE"
+    ]);
+    expect([...main.getElementsByClassName("item")].map((node) => node.nodeName)).toEqual([
+      "SECTION",
+      "SECTION",
+      "ASIDE"
+    ]);
+    expect([...window.document.getElementsByName("panel")].map((node) => node.nodeName)).toEqual([
+      "SECTION",
+      "ASIDE"
+    ]);
+    expect(main.firstElementChild?.closest("main")).toBe(main);
+  });
+
+  it("supports parent and child node convenience mutations", () => {
+    const window = new Window();
+    const host = window.document.createElement("div");
+    const first = window.document.createElement("span");
+    const middle = window.document.createElement("strong");
+    const last = window.document.createElement("em");
+
+    first.textContent = "first";
+    middle.textContent = "middle";
+    last.textContent = "last";
+
+    host.append(first, " text");
+    host.prepend("start ");
+    first.after(middle, " after");
+    middle.before(" before ");
+    middle.replaceWith(last);
+
+    expect(host.innerHTML).toBe(
+      "start <span>first</span> before <em>last</em> after text"
+    );
+
+    last.replaceWith("done");
+    expect(host.textContent).toBe("start first before done after text");
+  });
+
+  it("supports cloneNode and replaceChildren", () => {
+    const window = new Window("<article id='card'><span>Hello</span><!--note--></article>");
+    const card = window.document.getElementById("card") as HTMLElement;
+    const shallow = card.cloneNode() as HTMLElement;
+    const deep = card.cloneNode(true) as HTMLElement;
+
+    expect(shallow).toBeInstanceOf(HTMLElement);
+    expect(shallow.parentNode).toBeNull();
+    expect(shallow.id).toBe("card");
+    expect(shallow.innerHTML).toBe("");
+    expect(deep.innerHTML).toBe("<span>Hello</span><!--note-->");
+
+    card.replaceChildren("Before ", deep, " After");
+
+    expect(card.textContent).toBe("Before Hello After");
+    expect(card.innerHTML).toBe(
+      'Before <article id="card"><span>Hello</span><!--note--></article> After'
+    );
+  });
+
+  it("supports node comparison, root, and normalization helpers", () => {
+    const window = new Window(
+      "<main id='root'><p data-x='1'>A<!--note--></p><p id='next'>B</p></main>"
+    );
+    const root = window.document.getElementById("root") as HTMLElement;
+    const first = root.firstElementChild as HTMLElement;
+    const second = window.document.getElementById("next") as HTMLElement;
+    const equalClone = root.cloneNode(true);
+    const changedClone = root.cloneNode(true) as HTMLElement;
+    const host = window.document.createElement("div");
+
+    changedClone.firstElementChild?.setAttribute("data-x", "2");
+    host.append(
+      window.document.createTextNode("a"),
+      window.document.createTextNode(""),
+      window.document.createTextNode("b"),
+      window.document.createElement("span")
+    );
+    host.normalize();
+
+    expect(window.document.ownerDocument).toBeNull();
+    expect(root.ownerDocument).toBe(window.document);
+    expect(root.hasChildNodes()).toBe(true);
+    expect(root.getRootNode()).toBe(window.document);
+    expect(root.isSameNode(root)).toBe(true);
+    expect(root.isSameNode(equalClone)).toBe(false);
+    expect(root.isEqualNode(equalClone)).toBe(true);
+    expect(root.isEqualNode(changedClone)).toBe(false);
+    expect(root.compareDocumentPosition(first)).toBe(
+      window.Node.DOCUMENT_POSITION_FOLLOWING | window.Node.DOCUMENT_POSITION_CONTAINED_BY
+    );
+    expect(first.compareDocumentPosition(root)).toBe(
+      window.Node.DOCUMENT_POSITION_PRECEDING | window.Node.DOCUMENT_POSITION_CONTAINS
+    );
+    expect(first.compareDocumentPosition(second)).toBe(window.Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(second.compareDocumentPosition(first)).toBe(window.Node.DOCUMENT_POSITION_PRECEDING);
+    expect(
+      root.compareDocumentPosition(new Window().document.createElement("detached"))
+    ).toBe(
+      window.Node.DOCUMENT_POSITION_DISCONNECTED |
+        window.Node.DOCUMENT_POSITION_FOLLOWING |
+        window.Node.DOCUMENT_POSITION_IMPLEMENTATION_SPECIFIC
+    );
+    expect([...host.childNodes].map((node) => `${node.nodeName}:${node.nodeValue ?? ""}`)).toEqual([
+      "#text:ab",
+      "SPAN:"
+    ]);
+  });
+
+  it("imports nodes into the target document", () => {
+    const window = new Window();
+    const sourceWindow = new Window("<article id='card' data-kind='demo'>Hello<!--note--></article>");
+    const source = sourceWindow.document.getElementById("card") as HTMLElement;
+    const shallow = window.document.importNode(source) as HTMLElement;
+    const deep = window.document.importNode(source, true) as HTMLElement;
+
+    expect(shallow.ownerDocument).toBe(window.document);
+    expect(shallow.outerHTML).toBe('<article id="card" data-kind="demo"></article>');
+    expect(deep.ownerDocument).toBe(window.document);
+    expect(deep.outerHTML).toBe('<article id="card" data-kind="demo">Hello<!--note--></article>');
+    expect(deep.isEqualNode(source)).toBe(true);
+  });
+});
