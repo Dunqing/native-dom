@@ -2063,7 +2063,7 @@ export class Node extends EventTarget {
       recordOperation("textContentSet");
     }
     if (this.nodeType === 3 || this.nodeType === 8) {
-      if (!hasMutationObservers()) {
+      if (!hasActiveMutationObservers) {
         this._document._native.setNodeValue(this._id, value);
         this._document._bumpMutationVersion();
         return;
@@ -2083,7 +2083,7 @@ export class Node extends EventTarget {
       return;
     }
 
-    if (hasMutationObservers()) {
+    if (hasActiveMutationObservers) {
       while (this.firstChild) {
         this.removeChild(this.firstChild);
       }
@@ -2158,8 +2158,9 @@ export class Node extends EventTarget {
       recordOperation("appendChild");
     }
     child = this.#adoptForMutation(child);
+    const hasObservers = hasActiveMutationObservers;
     if (child instanceof DocumentFragment) {
-      if (!hasMutationObservers()) {
+      if (!hasObservers) {
         if (this._document._native.appendDocumentFragment(this._id, child._nativeId)) {
           this._document._bumpMutationVersion();
         }
@@ -2171,6 +2172,11 @@ export class Node extends EventTarget {
       return child;
     }
     const hasCustomElements = this._document._hasCustomElementDefinitions();
+    if (!hasObservers && !hasCustomElements) {
+      this._document._native.appendChild(this._id, child._nativeId);
+      this._document._bumpMutationVersion();
+      return child;
+    }
     const oldParent = hasCustomElements ? child.parentNode : null;
     const wasConnected = hasCustomElements && child.isConnected;
     this._document._native.appendChild(this._id, child._nativeId);
@@ -2178,7 +2184,7 @@ export class Node extends EventTarget {
     if (hasCustomElements) {
       notifyCustomElementReparented(child, oldParent, wasConnected);
     }
-    if (hasMutationObservers()) {
+    if (hasObservers) {
       notifyMutation({
         type: "childList",
         target: this,
@@ -2212,8 +2218,9 @@ export class Node extends EventTarget {
     if (referenceNode) {
       this.#assertSameDocument(referenceNode);
     }
+    const hasObservers = hasActiveMutationObservers;
     if (child instanceof DocumentFragment) {
-      if (!hasMutationObservers()) {
+      if (!hasObservers) {
         const moved = this._document._native.insertDocumentFragment(
           this._id,
           child._nativeId,
@@ -2230,6 +2237,15 @@ export class Node extends EventTarget {
       return child;
     }
     const hasCustomElements = this._document._hasCustomElementDefinitions();
+    if (!hasObservers && !hasCustomElements) {
+      this._document._native.insertBefore(
+        this._id,
+        child._nativeId,
+        referenceNode?._nativeId ?? null
+      );
+      this._document._bumpMutationVersion();
+      return child;
+    }
     const oldParent = hasCustomElements ? child.parentNode : null;
     const wasConnected = hasCustomElements && child.isConnected;
     this._document._native.insertBefore(
@@ -2241,7 +2257,7 @@ export class Node extends EventTarget {
     if (hasCustomElements) {
       notifyCustomElementReparented(child, oldParent, wasConnected);
     }
-    if (hasMutationObservers()) {
+    if (hasObservers) {
       notifyMutation({
         type: "childList",
         target: this,
