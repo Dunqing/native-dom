@@ -14,6 +14,24 @@ import {
 } from "./css.js";
 import { DOMException } from "./errors.js";
 import {
+  ClipboardEvent,
+  CustomEvent,
+  Event,
+  EventTarget,
+  FocusEvent,
+  InputEvent,
+  KeyboardEvent,
+  MediaQueryList,
+  MediaQueryListEvent,
+  MouseEvent,
+  PointerEvent,
+  PopStateEvent,
+  SubmitEvent,
+  Touch,
+  TouchEvent,
+  UIEvent
+} from "./events.js";
+import {
   getRuntimeStats,
   prepareNativeDocument,
   recordNativeCall,
@@ -37,28 +55,64 @@ import {
 } from "./platform.js";
 
 export {
-  DOMTokenList,
+  ClipboardEvent,
   CSSMediaRule,
   CSSRule,
   CSSStyleDeclaration,
   CSSStyleRule,
   CSSStyleSheet,
+  CustomEvent,
   DataTransfer,
   DataTransferItemList,
   DOMException,
-  type DOMStringMap,
+  DOMTokenList,
+  Event,
+  EventTarget,
   FileList,
+  FocusEvent,
   getRuntimeStats,
+  InputEvent,
+  KeyboardEvent,
   Location,
+  MediaQueryList,
+  MediaQueryListEvent,
+  MouseEvent,
   Navigator,
+  PointerEvent,
+  PopStateEvent,
   resetRuntimeStats,
   Screen,
   ScreenOrientation,
   setRuntimeStatsEnabled,
   Storage,
+  SubmitEvent,
+  Touch,
+  TouchEvent,
+  UIEvent,
   URL,
-  type RuntimeStatsSnapshot
+  type DOMStringMap,
+  type RuntimeStatsSnapshot,
 };
+
+export type {
+  AddEventListenerOptions,
+  ClipboardEventInit,
+  CustomEventInit,
+  EventInit,
+  EventListenerCallback,
+  EventListenerOptions,
+  EventModifierInit,
+  FocusEventInit,
+  InputEventInit,
+  KeyboardEventInit,
+  MouseEventInit,
+  PointerEventInit,
+  PopStateEventInit,
+  SubmitEventInit,
+  TouchEventInit,
+  TouchInit,
+  UIEventInit
+} from "./events.js";
 
 const require = createRequire(import.meta.url);
 const nativeCore = require("@native-dom/native-core") as typeof import("@native-dom/native-core");
@@ -70,8 +124,6 @@ const hostClearInterval = globalThis.clearInterval.bind(globalThis);
 const hostQueueMicrotask = globalThis.queueMicrotask.bind(globalThis);
 
 export type NodeId = number;
-type EventListenerCallback = ((event: Event) => void) | { handleEvent(event: Event): void };
-type EventListenerOptions = boolean | AddEventListenerOptions;
 type NodeInput = Node | string;
 type NodeFilterCallback = ((node: Node) => number) | { acceptNode(node: Node): number };
 type TimerHandle = ReturnType<typeof globalThis.setTimeout>;
@@ -106,12 +158,6 @@ export const NodeFilter = {
   SHOW_DOCUMENT_FRAGMENT: 0x400,
   SHOW_NOTATION: 0x800
 } as const;
-
-interface AddEventListenerOptions {
-  capture?: boolean;
-  once?: boolean;
-  passive?: boolean;
-}
 
 export class ResizeObserver {
   readonly #callback: ResizeObserverCallback;
@@ -326,565 +372,6 @@ export class FormData {
 
   [Symbol.iterator](): IterableIterator<[string, FormDataEntryValue]> {
     return this.entries();
-  }
-}
-
-export class Event {
-  static readonly NONE = 0;
-  static readonly CAPTURING_PHASE = 1;
-  static readonly AT_TARGET = 2;
-  static readonly BUBBLING_PHASE = 3;
-
-  readonly NONE = Event.NONE;
-  readonly CAPTURING_PHASE = Event.CAPTURING_PHASE;
-  readonly AT_TARGET = Event.AT_TARGET;
-  readonly BUBBLING_PHASE = Event.BUBBLING_PHASE;
-
-  readonly type: string;
-  readonly bubbles: boolean;
-  readonly cancelable: boolean;
-  readonly composed: boolean;
-  readonly timeStamp = Date.now();
-  target: EventTarget | null = null;
-  currentTarget: EventTarget | null = null;
-  eventPhase = 0;
-  defaultPrevented = false;
-  #stopped = false;
-  #immediateStopped = false;
-  #passiveListener = false;
-  #path: EventTarget[] = [];
-
-  constructor(type: string, init: EventInit = {}) {
-    this.type = type;
-    this.bubbles = init.bubbles ?? false;
-    this.cancelable = init.cancelable ?? false;
-    this.composed = init.composed ?? false;
-  }
-
-  initEvent(type: string, bubbles = false, cancelable = false): void {
-    defineReadonlyValue(this, "type", String(type));
-    defineReadonlyValue(this, "bubbles", Boolean(bubbles));
-    defineReadonlyValue(this, "cancelable", Boolean(cancelable));
-    this.defaultPrevented = false;
-  }
-
-  stopPropagation(): void {
-    this.#stopped = true;
-  }
-
-  stopImmediatePropagation(): void {
-    this.#stopped = true;
-    this.#immediateStopped = true;
-  }
-
-  preventDefault(): void {
-    if (this.cancelable && !this.#passiveListener) {
-      this.defaultPrevented = true;
-    }
-  }
-
-  composedPath(): EventTarget[] {
-    return [...this.#path];
-  }
-
-  get _propagationStopped(): boolean {
-    return this.#stopped;
-  }
-
-  get _immediatePropagationStopped(): boolean {
-    return this.#immediateStopped;
-  }
-
-  _startDispatch(target: EventTarget, path: EventTarget[]): void {
-    try {
-      this.target = target;
-    } catch {
-      Object.defineProperty(this, "target", {
-        configurable: true,
-        enumerable: true,
-        writable: true,
-        value: target
-      });
-    }
-    this.#path = path;
-    this.#stopped = false;
-    this.#immediateStopped = false;
-  }
-
-  _setCurrentTarget(target: EventTarget | null): void {
-    try {
-      this.currentTarget = target;
-    } catch {
-      Object.defineProperty(this, "currentTarget", {
-        configurable: true,
-        enumerable: true,
-        writable: true,
-        value: target
-      });
-    }
-  }
-
-  _setPassiveListener(passive: boolean): void {
-    this.#passiveListener = passive;
-  }
-
-  _finishDispatch(): void {
-    this._setCurrentTarget(null);
-    this.eventPhase = Event.NONE;
-    this.#passiveListener = false;
-  }
-}
-
-export interface CustomEventInit<T = unknown> extends EventInit {
-  detail?: T;
-}
-
-export class CustomEvent<T = unknown> extends Event {
-  readonly detail: T | null;
-
-  constructor(type: string, init: CustomEventInit<T> = {}) {
-    super(type, init);
-    this.detail = init.detail ?? null;
-  }
-
-  initCustomEvent(type: string, bubbles = false, cancelable = false, detail: T | null = null): void {
-    this.initEvent(type, bubbles, cancelable);
-    defineReadonlyValue(this, "detail", detail);
-  }
-}
-
-function defineReadonlyValue(target: object, property: string, value: unknown): void {
-  Object.defineProperty(target, property, {
-    configurable: true,
-    enumerable: true,
-    value
-  });
-}
-
-export class PopStateEvent extends Event {
-  readonly state: unknown;
-
-  constructor(type: string, init: PopStateEventInit = {}) {
-    super(type, init);
-    this.state = init.state ?? null;
-  }
-}
-
-export class UIEvent extends Event {
-  readonly detail: number;
-  readonly view: Window | null;
-
-  constructor(type: string, init: UIEventInit = {}) {
-    super(type, init);
-    this.detail = init.detail ?? 0;
-    this.view = init.view ?? null;
-  }
-}
-
-export class MouseEvent extends UIEvent {
-  readonly altKey: boolean;
-  readonly button: number;
-  readonly buttons: number;
-  readonly clientX: number;
-  readonly clientY: number;
-  readonly ctrlKey: boolean;
-  readonly metaKey: boolean;
-  readonly screenX: number;
-  readonly screenY: number;
-  readonly shiftKey: boolean;
-
-  constructor(type: string, init: MouseEventInit = {}) {
-    super(type, init);
-    this.altKey = init.altKey ?? false;
-    this.button = init.button ?? 0;
-    this.buttons = init.buttons ?? 0;
-    this.clientX = init.clientX ?? 0;
-    this.clientY = init.clientY ?? 0;
-    this.ctrlKey = init.ctrlKey ?? false;
-    this.metaKey = init.metaKey ?? false;
-    this.screenX = init.screenX ?? 0;
-    this.screenY = init.screenY ?? 0;
-    this.shiftKey = init.shiftKey ?? false;
-  }
-}
-
-export class PointerEvent extends MouseEvent {
-  readonly height: number;
-  readonly isPrimary: boolean;
-  readonly pointerId: number;
-  readonly pointerType: string;
-  readonly pressure: number;
-  readonly tangentialPressure: number;
-  readonly tiltX: number;
-  readonly tiltY: number;
-  readonly twist: number;
-  readonly width: number;
-
-  constructor(type: string, init: PointerEventInit = {}) {
-    super(type, init);
-    this.height = init.height ?? 1;
-    this.isPrimary = init.isPrimary ?? false;
-    this.pointerId = init.pointerId ?? 0;
-    this.pointerType = init.pointerType ?? "";
-    this.pressure = init.pressure ?? 0;
-    this.tangentialPressure = init.tangentialPressure ?? 0;
-    this.tiltX = init.tiltX ?? 0;
-    this.tiltY = init.tiltY ?? 0;
-    this.twist = init.twist ?? 0;
-    this.width = init.width ?? 1;
-  }
-}
-
-export class KeyboardEvent extends UIEvent {
-  readonly altKey: boolean;
-  readonly code: string;
-  readonly ctrlKey: boolean;
-  readonly isComposing: boolean;
-  readonly key: string;
-  readonly keyCode: number;
-  readonly location: number;
-  readonly metaKey: boolean;
-  readonly repeat: boolean;
-  readonly shiftKey: boolean;
-  readonly which: number;
-
-  constructor(type: string, init: KeyboardEventInit = {}) {
-    super(type, init);
-    this.altKey = init.altKey ?? false;
-    this.code = init.code ?? "";
-    this.ctrlKey = init.ctrlKey ?? false;
-    this.isComposing = init.isComposing ?? false;
-    this.key = init.key ?? "";
-    this.keyCode = init.keyCode ?? 0;
-    this.location = init.location ?? 0;
-    this.metaKey = init.metaKey ?? false;
-    this.repeat = init.repeat ?? false;
-    this.shiftKey = init.shiftKey ?? false;
-    this.which = init.which ?? this.keyCode;
-  }
-
-  getModifierState(keyArg: string): boolean {
-    switch (keyArg) {
-      case "Alt":
-        return this.altKey;
-      case "Control":
-        return this.ctrlKey;
-      case "Meta":
-        return this.metaKey;
-      case "Shift":
-        return this.shiftKey;
-      default:
-        return false;
-    }
-  }
-}
-
-export class InputEvent extends UIEvent {
-  readonly data: string | null;
-  readonly dataTransfer: unknown | null;
-  readonly inputType: string;
-  readonly isComposing: boolean;
-
-  constructor(type: string, init: InputEventInit = {}) {
-    super(type, init);
-    this.data = init.data ?? null;
-    this.dataTransfer = init.dataTransfer ?? null;
-    this.inputType = init.inputType ?? "";
-    this.isComposing = init.isComposing ?? false;
-  }
-}
-
-export class FocusEvent extends UIEvent {
-  readonly relatedTarget: EventTarget | null;
-
-  constructor(type: string, init: FocusEventInit = {}) {
-    super(type, init);
-    this.relatedTarget = init.relatedTarget ?? null;
-  }
-}
-
-export class SubmitEvent extends Event {
-  readonly submitter: HTMLElement | null;
-
-  constructor(type: string, init: SubmitEventInit = {}) {
-    super(type, init);
-    this.submitter = init.submitter ?? null;
-  }
-}
-
-export class ClipboardEvent extends Event {
-  readonly clipboardData: DataTransfer | null;
-
-  constructor(type: string, init: ClipboardEventInit = {}) {
-    super(type, init);
-    this.clipboardData = init.clipboardData ?? null;
-  }
-}
-
-export class Touch {
-  readonly clientX: number;
-  readonly clientY: number;
-  readonly force: number;
-  readonly identifier: number;
-  readonly pageX: number;
-  readonly pageY: number;
-  readonly radiusX: number;
-  readonly radiusY: number;
-  readonly rotationAngle: number;
-  readonly screenX: number;
-  readonly screenY: number;
-  readonly target: EventTarget;
-
-  constructor(init: TouchInit) {
-    this.clientX = init.clientX ?? 0;
-    this.clientY = init.clientY ?? 0;
-    this.force = init.force ?? 0;
-    this.identifier = init.identifier;
-    this.pageX = init.pageX ?? 0;
-    this.pageY = init.pageY ?? 0;
-    this.radiusX = init.radiusX ?? 0;
-    this.radiusY = init.radiusY ?? 0;
-    this.rotationAngle = init.rotationAngle ?? 0;
-    this.screenX = init.screenX ?? 0;
-    this.screenY = init.screenY ?? 0;
-    this.target = init.target;
-  }
-}
-
-export class TouchEvent extends UIEvent {
-  readonly altKey: boolean;
-  readonly changedTouches: readonly Touch[];
-  readonly ctrlKey: boolean;
-  readonly metaKey: boolean;
-  readonly shiftKey: boolean;
-  readonly targetTouches: readonly Touch[];
-  readonly touches: readonly Touch[];
-
-  constructor(type: string, init: TouchEventInit = {}) {
-    super(type, init);
-    this.altKey = init.altKey ?? false;
-    this.changedTouches = init.changedTouches ?? [];
-    this.ctrlKey = init.ctrlKey ?? false;
-    this.metaKey = init.metaKey ?? false;
-    this.shiftKey = init.shiftKey ?? false;
-    this.targetTouches = init.targetTouches ?? [];
-    this.touches = init.touches ?? [];
-  }
-}
-
-interface ListenerRecord {
-  callback: EventListenerCallback;
-  capture: boolean;
-  once: boolean;
-  passive: boolean;
-}
-
-const eventListenersKey = Symbol("NativeDOM.eventListeners");
-
-type EventTargetWithListeners = EventTarget & {
-  [eventListenersKey]?: Map<string, ListenerRecord[]>;
-};
-
-export class EventTarget {
-  get [Symbol.toStringTag](): string {
-    return this.constructor.name;
-  }
-
-  addEventListener(
-    type: string,
-    listener: EventListenerCallback | null,
-    options: EventListenerOptions = false
-  ): void {
-    if (!listener) {
-      return;
-    }
-    const normalized = normalizeListenerOptions(options);
-    const listenerMap = eventListenersFor(this)!;
-    let listeners = listenerMap.get(type);
-    if (!listeners) {
-      listeners = [];
-      listenerMap.set(type, listeners);
-    }
-    if (
-      listeners.some(
-        (record) => record.callback === listener && record.capture === normalized.capture
-      )
-    ) {
-      return;
-    }
-    listeners.push({
-      callback: listener,
-      capture: normalized.capture,
-      once: normalized.once,
-      passive: normalized.passive
-    });
-  }
-
-  removeEventListener(
-    type: string,
-    listener: EventListenerCallback | null,
-    options: EventListenerOptions = false
-  ): void {
-    if (!listener) {
-      return;
-    }
-    const capture = normalizeListenerOptions(options).capture;
-    const listeners = eventListenersFor(this, false)?.get(type);
-    if (!listeners) {
-      return;
-    }
-    const index = listeners.findIndex(
-      (record) => record.callback === listener && record.capture === capture
-    );
-    if (index !== -1) {
-      listeners.splice(index, 1);
-    }
-  }
-
-  dispatchEvent(event: Event): boolean {
-    if (!(event instanceof Event)) {
-      throw new TypeError("dispatchEvent() argument must be an Event");
-    }
-
-    const path = this instanceof Node ? this._eventPath() : [this];
-    event._startDispatch(this, path);
-
-    if (path.length > 1) {
-      for (let index = path.length - 1; index >= 1; index--) {
-        event._setCurrentTarget(path[index]);
-        event.eventPhase = Event.CAPTURING_PHASE;
-        path[index]._invoke(event, true);
-        if (event._propagationStopped) {
-          break;
-        }
-      }
-    }
-
-    if (!event._propagationStopped || event.currentTarget === this) {
-      event._setCurrentTarget(this);
-      event.eventPhase = Event.CAPTURING_PHASE;
-      this._invoke(event, true);
-    }
-    if (!event._immediatePropagationStopped) {
-      event._setCurrentTarget(this);
-      event.eventPhase = Event.AT_TARGET;
-      this._invoke(event, false);
-    }
-
-    if (event.bubbles && !event._propagationStopped) {
-      for (let index = 1; index < path.length; index++) {
-        const current = path[index];
-        event._setCurrentTarget(current);
-        event.eventPhase = Event.BUBBLING_PHASE;
-        current._invoke(event, false);
-        if (event._propagationStopped) {
-          break;
-        }
-      }
-    }
-
-    event._finishDispatch();
-    return !event.defaultPrevented;
-  }
-
-  _invoke(event: Event, capture: boolean): void {
-    const listeners = eventListenersFor(this, false)?.get(event.type);
-    if (listeners) {
-      for (const record of listeners.slice()) {
-        if (record.capture !== capture) {
-          continue;
-        }
-        if (record.once) {
-          this.removeEventListener(event.type, record.callback, { capture: record.capture });
-        }
-        event._setPassiveListener(record.passive);
-        if (typeof record.callback === "function") {
-          record.callback.call(this, event);
-        } else {
-          record.callback.handleEvent(event);
-        }
-        event._setPassiveListener(false);
-        if (event._propagationStopped) {
-          if (event._immediatePropagationStopped) {
-            break;
-          }
-        }
-      }
-    }
-    if (!capture && !event._immediatePropagationStopped) {
-      const handler = (this as Record<string, unknown>)[`on${event.type}`];
-      if (typeof handler === "function") {
-        handler.call(this, event);
-      }
-    }
-  }
-}
-
-function eventListenersFor(
-  target: EventTarget,
-  create = true
-): Map<string, ListenerRecord[]> | undefined {
-  const withListeners = target as EventTargetWithListeners;
-  if (!withListeners[eventListenersKey] && create) {
-    Object.defineProperty(withListeners, eventListenersKey, {
-      configurable: true,
-      value: new Map<string, ListenerRecord[]>()
-    });
-  }
-  return withListeners[eventListenersKey];
-}
-
-function normalizeListenerOptions(options: EventListenerOptions): Required<AddEventListenerOptions> {
-  if (typeof options === "boolean") {
-    return {
-      capture: options,
-      once: false,
-      passive: false
-    };
-  }
-  return {
-    capture: options.capture ?? false,
-    once: options.once ?? false,
-    passive: options.passive ?? false
-  };
-}
-
-export class MediaQueryListEvent extends Event {
-  readonly matches: boolean;
-  readonly media: string;
-
-  constructor(type: string, init: { matches?: boolean; media?: string } = {}) {
-    super(type);
-    this.matches = init.matches ?? false;
-    this.media = init.media ?? "";
-  }
-}
-
-export class MediaQueryList extends EventTarget {
-  onchange: ((event: MediaQueryListEvent) => void) | null = null;
-  readonly media: string;
-  readonly matches: boolean;
-
-  constructor(media: string, matches = false) {
-    super();
-    this.media = media;
-    this.matches = matches;
-  }
-
-  addListener(listener: EventListenerCallback | null): void {
-    this.addEventListener("change", listener);
-  }
-
-  removeListener(listener: EventListenerCallback | null): void {
-    this.removeEventListener("change", listener);
-  }
-
-  dispatchEvent(event: Event): boolean {
-    const result = super.dispatchEvent(event);
-    if (event.type === "change" && this.onchange) {
-      this.onchange.call(this, event as MediaQueryListEvent);
-    }
-    return result;
   }
 }
 
@@ -5113,100 +4600,6 @@ function formDataEntryFor(element: HTMLElement): [string, string] | null {
   }
 
   return [element.name, element.value];
-}
-
-export interface EventInit {
-  bubbles?: boolean;
-  cancelable?: boolean;
-  composed?: boolean;
-}
-
-export interface PopStateEventInit extends EventInit {
-  state?: unknown;
-}
-
-export interface UIEventInit extends EventInit {
-  detail?: number;
-  view?: Window | null;
-}
-
-export interface EventModifierInit extends UIEventInit {
-  altKey?: boolean;
-  ctrlKey?: boolean;
-  metaKey?: boolean;
-  shiftKey?: boolean;
-}
-
-export interface MouseEventInit extends EventModifierInit {
-  button?: number;
-  buttons?: number;
-  clientX?: number;
-  clientY?: number;
-  screenX?: number;
-  screenY?: number;
-}
-
-export interface PointerEventInit extends MouseEventInit {
-  height?: number;
-  isPrimary?: boolean;
-  pointerId?: number;
-  pointerType?: string;
-  pressure?: number;
-  tangentialPressure?: number;
-  tiltX?: number;
-  tiltY?: number;
-  twist?: number;
-  width?: number;
-}
-
-export interface KeyboardEventInit extends EventModifierInit {
-  code?: string;
-  isComposing?: boolean;
-  key?: string;
-  keyCode?: number;
-  location?: number;
-  repeat?: boolean;
-  which?: number;
-}
-
-export interface InputEventInit extends UIEventInit {
-  data?: string | null;
-  dataTransfer?: unknown | null;
-  inputType?: string;
-  isComposing?: boolean;
-}
-
-export interface FocusEventInit extends UIEventInit {
-  relatedTarget?: EventTarget | null;
-}
-
-export interface SubmitEventInit extends EventInit {
-  submitter?: HTMLElement | null;
-}
-
-export interface ClipboardEventInit extends EventInit {
-  clipboardData?: DataTransfer | null;
-}
-
-export interface TouchInit {
-  clientX?: number;
-  clientY?: number;
-  force?: number;
-  identifier: number;
-  pageX?: number;
-  pageY?: number;
-  radiusX?: number;
-  radiusY?: number;
-  rotationAngle?: number;
-  screenX?: number;
-  screenY?: number;
-  target: EventTarget;
-}
-
-export interface TouchEventInit extends EventModifierInit {
-  changedTouches?: readonly Touch[];
-  targetTouches?: readonly Touch[];
-  touches?: readonly Touch[];
 }
 
 export interface ShadowRootInit {
