@@ -1,5 +1,6 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import {
+  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -8,11 +9,13 @@ import {
   rmSync,
   writeFileSync
 } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const tempRoot = join(projectRoot, "tmp");
+const consumerViteVersion = "8.0.12";
+const consumerVitestVersion = "4.1.6";
 mkdirSync(tempRoot, { recursive: true });
 
 const fixtureRoot = mkdtempSync(join(tempRoot, "native-dom-consumer-smoke."));
@@ -46,13 +49,12 @@ try {
   run(
     "npm",
     ["install", "--ignore-scripts", "--no-audit", "--no-fund", "--package-lock=false", ...tarballs],
-    fixtureRoot
+    fixtureRoot,
+    consumerEnv()
   );
 
-  run("npm", ["test"], fixtureRoot, {
-    ...process.env,
-    NAPI_RS_NATIVE_LIBRARY_PATH: nativeBindingPath
-  });
+  installLocalNativeBinding(nativeBindingPath);
+  run("npm", ["test"], fixtureRoot, consumerEnv());
 
   console.log("vitest-environment-native-dom consumer smoke passed");
 } finally {
@@ -71,6 +73,12 @@ function pack(packageName: string): void {
   );
 }
 
+function installLocalNativeBinding(nativeBindingPath: string): void {
+  const packageDirectory = join(fixtureRoot, "node_modules", "@native-dom", "native-core");
+  mkdirSync(packageDirectory, { recursive: true });
+  copyFileSync(nativeBindingPath, join(packageDirectory, basename(nativeBindingPath)));
+}
+
 function writeFixture(): void {
   writeFileSync(
     join(fixtureRoot, "package.json"),
@@ -82,8 +90,8 @@ function writeFixture(): void {
           test: "vitest run"
         },
         devDependencies: {
-          vite: "7.2.7",
-          vitest: "4.1.5"
+          vite: consumerViteVersion,
+          vitest: consumerVitestVersion
         }
       },
       null,
@@ -92,7 +100,7 @@ function writeFixture(): void {
   );
 
   writeFileSync(
-    join(fixtureRoot, "vitest.config.ts"),
+    join(fixtureRoot, "vitest.config.mjs"),
     `import { defineConfig } from "vitest/config";
 
 export default defineConfig({
@@ -210,4 +218,14 @@ function run(
 
 function resolveCommand(command: string): string {
   return process.platform === "win32" ? `${command}.cmd` : command;
+}
+
+function consumerEnv(): NodeJS.ProcessEnv {
+  const env = { ...process.env };
+  for (const key of Object.keys(env)) {
+    if (key.toLowerCase().startsWith("npm_config_")) {
+      delete env[key];
+    }
+  }
+  return env;
 }

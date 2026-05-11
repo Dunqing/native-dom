@@ -50,10 +50,10 @@
     "@native-dom/runtime": "workspace:^"
   },
   "peerDependencies": {
-    "vitest": ">=4.0.0 <5"
+    "vitest": "catalog:peer"
   },
   "devDependencies": {
-    "typescript": "6.0.3",
-    "vitest": "4.1.5"
+    "typescript": "catalog:",
+    "vitest": "catalog:"
   }
 }

@@ -43,10 +43,10 @@
   },
   "dependencies": {
     "@native-dom/register": "workspace:^",
-    "jest-environment-node": "30.4.1"
+    "jest-environment-node": "catalog:"
   },
   "devDependencies": {
-    "typescript": "6.0.3",
-    "vitest": "4.1.5"
+    "typescript": "catalog:",
+    "vitest": "catalog:"
   }
 }

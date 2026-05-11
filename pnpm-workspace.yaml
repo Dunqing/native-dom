@@ -1,6 +1,35 @@
 packages:
   - "packages/*"
 
+catalogMode: strict
+cleanupUnusedCatalogs: true
+
+catalog:
+  "@codspeed/vitest-plugin": 5.4.0
+  "@napi-rs/cli": 3.6.2
+  "@testing-library/dom": 10.4.1
+  "@testing-library/react": 16.3.2
+  "@types/jsdom": 28.0.1
+  "@types/node": 25.6.2
+  "@types/react": 19.2.14
+  "@types/react-dom": 19.2.3
+  "@voidzero-dev/vite-plus-core": 0.1.20
+  "@voidzero-dev/vite-plus-test": 0.1.20
+  bumpp: 11.1.0
+  happy-dom: 20.9.0
+  jest-environment-node: 30.4.1
+  jsdom: 29.1.1
+  react: 19.2.6
+  react-dom: 19.2.6
+  tsx: 4.21.0
+  typescript: 6.0.3
+  vite-plus: 0.1.20
+  vitest: 4.1.6
+
+catalogs:
+  peer:
+    vitest: ">=4.0.0 <5"
+
 overrides:
   vite: npm:@voidzero-dev/vite-plus-core@0.1.20
   vitest: npm:@voidzero-dev/vite-plus-test@0.1.20

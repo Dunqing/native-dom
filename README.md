@@ -54,6 +54,8 @@ The workspace uses [Vite+](https://github.com/voidzero-dev/vite-plus) as the Jav
 - `pnpm -w staged` runs the configured Vite+ staged fixer for files already staged in git.
 - `pnpm -w test:consumer` packs the local Vitest environment packages, installs them into a temporary project, and verifies `environment: "native-dom"` without a bridge file.
 
+External dependency versions are centralized with pnpm catalogs in `pnpm-workspace.yaml`; package manifests should reference shared versions with `catalog:` instead of hard-coding duplicate ranges.
+
 The current `vp check` intentionally leaves TypeScript type checking on `tsc -b` because the tsgolint type-check path does not support this repo's shared `baseUrl`/paths tsconfig shape yet.
 
 Useful native-core commands:
