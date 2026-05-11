@@ -15,6 +15,12 @@ const rows = Array.from(
   (_, index) => `<li class="item" data-index="${index}"><button id="b${index}">Row ${index}</button></li>`
 ).join("");
 const html = `<main id="app"><ul>${rows}</ul></main>`;
+const mixedRows = Array.from(
+  { length: 250 },
+  (_, index) =>
+    `<li class="item ${index % 2 === 0 ? "selected" : "other"}" data-index="${index}"><button id="m${index}">Row ${index}</button></li>`
+).join("");
+const mixedHtml = `<main id="app"><ul>${mixedRows}</ul></main>`;
 const iterations = 100;
 const mutationIterations = 20;
 const renderRows = 75;
@@ -142,6 +148,43 @@ function queryAfterClassMutation(document: Document): void {
   }
 }
 
+function readClassCollections(document: Document): void {
+  let totalLength = 0;
+  for (let index = 0; index < iterations * 20; index++) {
+    totalLength += document.getElementsByClassName(index % 2 === 0 ? "item selected" : "item")
+      .length;
+  }
+  if (totalLength < 0) {
+    throw new Error("unreachable");
+  }
+}
+
+function readRelationHelpers(document: Document): void {
+  const button = document.querySelector("#m200");
+  const app = document.getElementById("app");
+  if (!button || !app) {
+    throw new Error("missing benchmark nodes");
+  }
+
+  const preceding = document.defaultView?.Node.DOCUMENT_POSITION_PRECEDING ?? 2;
+  let hits = 0;
+  for (let index = 0; index < iterations * 200; index++) {
+    if (button.matches("main > ul li.item button")) {
+      hits++;
+    }
+    if (button.closest("main") === app) {
+      hits++;
+    }
+    if (app.contains(button)) {
+      hits++;
+    }
+    hits += (button.compareDocumentPosition(app) & preceding) !== 0 ? 1 : 0;
+  }
+  if (hits !== iterations * 200 * 4) {
+    throw new Error(`unexpected relation helper result: ${hits}`);
+  }
+}
+
 function dispatchDelegatedClicks(window: BenchWindow): void {
   window.document.body.innerHTML = html;
   let count = 0;
@@ -260,6 +303,28 @@ const results: BenchResult[] = [
     for (let i = 0; i < iterations * 100; i++) {
       dom.window.document.querySelector("button");
     }
+  }),
+  bench("native getElementsByClassName mixed tokens", () => {
+    readClassCollections(new NativeWindow(mixedHtml).document as unknown as Document);
+  }),
+  bench("happy-dom getElementsByClassName mixed tokens", () => {
+    const window = new HappyWindow();
+    window.document.body.innerHTML = mixedHtml;
+    readClassCollections(window.document as unknown as Document);
+  }),
+  bench("jsdom getElementsByClassName mixed tokens", () => {
+    readClassCollections(new JSDOM(mixedHtml).window.document);
+  }),
+  bench("native matches closest contains relations", () => {
+    readRelationHelpers(new NativeWindow(mixedHtml).document as unknown as Document);
+  }),
+  bench("happy-dom matches closest contains relations", () => {
+    const window = new HappyWindow();
+    window.document.body.innerHTML = mixedHtml;
+    readRelationHelpers(window.document as unknown as Document);
+  }),
+  bench("jsdom matches closest contains relations", () => {
+    readRelationHelpers(new JSDOM(mixedHtml).window.document);
   }),
   bench("native append 250 li", () => {
     for (let i = 0; i < mutationIterations; i++) {
