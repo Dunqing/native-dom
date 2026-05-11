@@ -221,6 +221,27 @@ describe("runtime wrappers", () => {
     expect(main.querySelector(".other")).toBe(next);
   });
 
+  it("keeps selector caches versioned across repeated mutations", () => {
+    const window = new Window("<main></main>");
+    const main = window.document.querySelector("main") as HTMLElement;
+
+    expect(window.document.querySelectorAll(".marker").length).toBe(0);
+
+    for (let index = 0; index < 300; index++) {
+      main.appendChild(window.document.createTextNode("."));
+    }
+
+    const marker = window.document.createElement("span");
+    marker.className = "marker";
+    main.appendChild(marker);
+
+    expect(window.document.querySelector(".marker")).toBe(marker);
+    expect(window.document.querySelectorAll(".marker").length).toBe(1);
+    expect(main.getElementsByClassName("marker").length).toBe(1);
+    expect(marker.matches(".marker")).toBe(true);
+    expect(marker.closest("main")).toBe(main);
+  });
+
   it("supports comments, document fragments, and containment helpers", () => {
     const window = new Window();
     const fragment = window.document.createDocumentFragment();

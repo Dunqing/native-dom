@@ -3036,16 +3036,22 @@ export class Document extends Node {
 
   _bumpMutationVersion(): void {
     this.#mutationVersion++;
-    this.#queryAllCache.clear();
-    this.#queryOneCache.clear();
-    this.#classNameCache.clear();
-    this.#matchesCache.clear();
-    this.#closestCache.clear();
-    this.#lastQueryAllRootId = null;
-    this.#lastQueryOneRootId = null;
-    this.#lastClassNameRootId = null;
-    this.#lastMatchesId = null;
-    this.#lastClosestId = null;
+    // Cache entries are version-tagged, so hot mutation loops only need to
+    // advance the version. Periodic pruning bounds stale entries.
+    if (
+      (this.#mutationVersion & 1023) === 0 &&
+      (this.#queryAllCache.size > 0 ||
+        this.#queryOneCache.size > 0 ||
+        this.#classNameCache.size > 0 ||
+        this.#matchesCache.size > 0 ||
+        this.#closestCache.size > 0)
+    ) {
+      this.#queryAllCache.clear();
+      this.#queryOneCache.clear();
+      this.#classNameCache.clear();
+      this.#matchesCache.clear();
+      this.#closestCache.clear();
+    }
   }
 
   _namespaceFor(id: NodeId): string {
