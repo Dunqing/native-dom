@@ -1,0 +1,88 @@
+import { DOMException } from "./errors.js";
+import type { HTMLElement, Node } from "./index.js";
+
+export type CustomElementConstructor = {
+  new (): HTMLElement;
+  observedAttributes?: readonly string[];
+};
+
+export interface CustomElementDefinition {
+  readonly constructor: CustomElementConstructor;
+  readonly name: string;
+  readonly observedAttributes: readonly string[];
+}
+
+export class CustomElementRegistry {
+  readonly #definitions = new Map<string, CustomElementDefinition>();
+  readonly #constructorNames = new Map<CustomElementConstructor, string>();
+  readonly #whenDefined = new Map<string, { promise: Promise<void>; resolve: () => void }>();
+  #version = 0;
+
+  define(name: string, constructor: CustomElementConstructor): void {
+    const normalizedName = validateCustomElementName(name);
+    if (this.#definitions.has(normalizedName) || this.#constructorNames.has(constructor)) {
+      throw new DOMException(
+        `The custom element "${normalizedName}" has already been defined.`,
+        "DOMException"
+      );
+    }
+    const definition = {
+      constructor,
+      name: normalizedName,
+      observedAttributes: [...(constructor.observedAttributes ?? [])].map((attribute) =>
+        String(attribute).toLowerCase()
+      )
+    };
+    this.#definitions.set(normalizedName, definition);
+    this.#constructorNames.set(constructor, normalizedName);
+    this.#version++;
+    this.#whenDefined.get(normalizedName)?.resolve();
+  }
+
+  get(name: string): CustomElementConstructor | undefined {
+    return this.#definitions.get(String(name).toLowerCase())?.constructor;
+  }
+
+  getName(constructor: CustomElementConstructor): string | null {
+    return this.#constructorNames.get(constructor) ?? null;
+  }
+
+  whenDefined(name: string): Promise<void> {
+    const normalizedName = validateCustomElementName(name);
+    if (this.#definitions.has(normalizedName)) {
+      return Promise.resolve();
+    }
+    let pending = this.#whenDefined.get(normalizedName);
+    if (!pending) {
+      let resolve!: () => void;
+      const promise = new Promise<void>((resolver) => {
+        resolve = resolver;
+      });
+      pending = { promise, resolve };
+      this.#whenDefined.set(normalizedName, pending);
+    }
+    return pending.promise;
+  }
+
+  upgrade(_root: Node): void {}
+
+  _definitionFor(name: string): CustomElementDefinition | undefined {
+    return this.#definitions.get(String(name).toLowerCase());
+  }
+
+  _hasDefinitions(): boolean {
+    return this.#definitions.size > 0;
+  }
+
+  _version(): number {
+    return this.#version;
+  }
+}
+
+function validateCustomElementName(name: string): string {
+  const normalizedName = String(name).toLowerCase();
+  if (!/^[a-z][.0-9_a-z-]*-[.0-9_a-z-]*$/.test(normalizedName)) {
+    throw new DOMException(`"${name}" is not a valid custom element name.`, "SyntaxError");
+  }
+  return normalizedName;
+}

@@ -12,6 +12,11 @@ import {
   CSSStyleRule,
   CSSStyleSheet
 } from "./css.js";
+import {
+  CustomElementRegistry,
+  type CustomElementConstructor,
+  type CustomElementDefinition
+} from "./custom-elements.js";
 import { DOMException } from "./errors.js";
 import {
   ClipboardEvent,
@@ -37,6 +42,7 @@ import {
   ValidityState,
   type DOMRectInit
 } from "./geometry.js";
+import { History } from "./history.js";
 import {
   IntersectionObserver,
   IntersectionObserverEntry,
@@ -73,6 +79,7 @@ export {
   CSSStyleRule,
   CSSStyleSheet,
   CustomEvent,
+  CustomElementRegistry,
   DataTransfer,
   DataTransferItemList,
   DOMException,
@@ -84,6 +91,7 @@ export {
   FileList,
   FocusEvent,
   getRuntimeStats,
+  History,
   InputEvent,
   IntersectionObserver,
   IntersectionObserverEntry,
@@ -107,6 +115,8 @@ export {
   UIEvent,
   ValidityState,
   URL,
+  type CustomElementConstructor,
+  type CustomElementDefinition,
   type DOMRectInit,
   type DOMStringMap,
   type RuntimeStatsSnapshot,
@@ -300,171 +310,6 @@ export class FormData {
   [Symbol.iterator](): IterableIterator<[string, FormDataEntryValue]> {
     return this.entries();
   }
-}
-
-interface HistoryEntry {
-  state: unknown;
-  url: string;
-}
-
-export class History {
-  #index = 0;
-  #scrollRestoration: "auto" | "manual" = "auto";
-  readonly #location: Location;
-  readonly #eventTarget: EventTarget | null;
-  readonly #entries: HistoryEntry[];
-
-  constructor(location: Location, eventTarget: EventTarget | null = null) {
-    this.#location = location;
-    this.#eventTarget = eventTarget;
-    this.#entries = [{ state: null, url: location.href }];
-  }
-
-  get length(): number {
-    return this.#entries.length;
-  }
-
-  get state(): unknown {
-    return this.#entries[this.#index]?.state ?? null;
-  }
-
-  get scrollRestoration(): "auto" | "manual" {
-    return this.#scrollRestoration;
-  }
-
-  set scrollRestoration(value: string) {
-    if (value === "auto" || value === "manual") {
-      this.#scrollRestoration = value;
-    }
-  }
-
-  pushState(data: unknown, _unused: string, url?: string | URL | null): void {
-    const nextUrl = this.#applyUrl(url);
-    this.#entries.splice(this.#index + 1);
-    this.#entries.push({ state: data, url: nextUrl });
-    this.#index = this.#entries.length - 1;
-  }
-
-  replaceState(data: unknown, _unused: string, url?: string | URL | null): void {
-    const nextUrl = this.#applyUrl(url);
-    this.#entries[this.#index] = { state: data, url: nextUrl };
-  }
-
-  back(): void {
-    this.go(-1);
-  }
-
-  forward(): void {
-    this.go(1);
-  }
-
-  go(delta = 0): void {
-    const numericDelta = Number(delta);
-    if (!Number.isFinite(numericDelta) || numericDelta === 0) {
-      return;
-    }
-    const nextIndex = this.#index + Math.trunc(numericDelta);
-    if (nextIndex < 0 || nextIndex >= this.#entries.length) {
-      return;
-    }
-    this.#index = nextIndex;
-    const entry = this.#entries[this.#index];
-    this.#location.href = entry.url;
-    this.#eventTarget?.dispatchEvent(new PopStateEvent("popstate", { state: entry.state }));
-  }
-
-  #applyUrl(url: string | URL | null | undefined): string {
-    if (url !== undefined && url !== null && String(url) !== "") {
-      this.#location.href = String(url);
-    }
-    return this.#location.href;
-  }
-}
-
-export type CustomElementConstructor = {
-  new (): HTMLElement;
-  observedAttributes?: readonly string[];
-};
-
-interface CustomElementDefinition {
-  readonly constructor: CustomElementConstructor;
-  readonly name: string;
-  readonly observedAttributes: readonly string[];
-}
-
-export class CustomElementRegistry {
-  readonly #definitions = new Map<string, CustomElementDefinition>();
-  readonly #constructorNames = new Map<CustomElementConstructor, string>();
-  readonly #whenDefined = new Map<string, { promise: Promise<void>; resolve: () => void }>();
-  #version = 0;
-
-  define(name: string, constructor: CustomElementConstructor): void {
-    const normalizedName = validateCustomElementName(name);
-    if (this.#definitions.has(normalizedName) || this.#constructorNames.has(constructor)) {
-      throw new DOMException(
-        `The custom element "${normalizedName}" has already been defined.`,
-        "DOMException"
-      );
-    }
-    const definition = {
-      constructor,
-      name: normalizedName,
-      observedAttributes: [...(constructor.observedAttributes ?? [])].map((attribute) =>
-        String(attribute).toLowerCase()
-      )
-    };
-    this.#definitions.set(normalizedName, definition);
-    this.#constructorNames.set(constructor, normalizedName);
-    this.#version++;
-    this.#whenDefined.get(normalizedName)?.resolve();
-  }
-
-  get(name: string): CustomElementConstructor | undefined {
-    return this.#definitions.get(String(name).toLowerCase())?.constructor;
-  }
-
-  getName(constructor: CustomElementConstructor): string | null {
-    return this.#constructorNames.get(constructor) ?? null;
-  }
-
-  whenDefined(name: string): Promise<void> {
-    const normalizedName = validateCustomElementName(name);
-    if (this.#definitions.has(normalizedName)) {
-      return Promise.resolve();
-    }
-    let pending = this.#whenDefined.get(normalizedName);
-    if (!pending) {
-      let resolve!: () => void;
-      const promise = new Promise<void>((resolver) => {
-        resolve = resolver;
-      });
-      pending = { promise, resolve };
-      this.#whenDefined.set(normalizedName, pending);
-    }
-    return pending.promise;
-  }
-
-  upgrade(_root: Node): void {}
-
-  _definitionFor(name: string): CustomElementDefinition | undefined {
-    return this.#definitions.get(String(name).toLowerCase());
-  }
-
-  _hasDefinitions(): boolean {
-    return this.#definitions.size > 0;
-  }
-
-  _version(): number {
-    return this.#version;
-  }
-}
-
-function validateCustomElementName(name: string): string {
-  const normalizedName = String(name).toLowerCase();
-  if (!/^[a-z][.0-9_a-z-]*-[.0-9_a-z-]*$/.test(normalizedName)) {
-    throw new DOMException(`"${name}" is not a valid custom element name.`, "SyntaxError");
-  }
-  return normalizedName;
 }
 
 export class Range {

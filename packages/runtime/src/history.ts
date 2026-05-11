@@ -1,0 +1,82 @@
+import { EventTarget, PopStateEvent } from "./events.js";
+import { Location, URL } from "./platform.js";
+
+interface HistoryEntry {
+  state: unknown;
+  url: string;
+}
+
+export class History {
+  #index = 0;
+  #scrollRestoration: "auto" | "manual" = "auto";
+  readonly #location: Location;
+  readonly #eventTarget: EventTarget | null;
+  readonly #entries: HistoryEntry[];
+
+  constructor(location: Location, eventTarget: EventTarget | null = null) {
+    this.#location = location;
+    this.#eventTarget = eventTarget;
+    this.#entries = [{ state: null, url: location.href }];
+  }
+
+  get length(): number {
+    return this.#entries.length;
+  }
+
+  get state(): unknown {
+    return this.#entries[this.#index]?.state ?? null;
+  }
+
+  get scrollRestoration(): "auto" | "manual" {
+    return this.#scrollRestoration;
+  }
+
+  set scrollRestoration(value: string) {
+    if (value === "auto" || value === "manual") {
+      this.#scrollRestoration = value;
+    }
+  }
+
+  pushState(data: unknown, _unused: string, url?: string | URL | null): void {
+    const nextUrl = this.#applyUrl(url);
+    this.#entries.splice(this.#index + 1);
+    this.#entries.push({ state: data, url: nextUrl });
+    this.#index = this.#entries.length - 1;
+  }
+
+  replaceState(data: unknown, _unused: string, url?: string | URL | null): void {
+    const nextUrl = this.#applyUrl(url);
+    this.#entries[this.#index] = { state: data, url: nextUrl };
+  }
+
+  back(): void {
+    this.go(-1);
+  }
+
+  forward(): void {
+    this.go(1);
+  }
+
+  go(delta = 0): void {
+    const numericDelta = Number(delta);
+    if (!Number.isFinite(numericDelta) || numericDelta === 0) {
+      return;
+    }
+    const nextIndex = this.#index + Math.trunc(numericDelta);
+    if (nextIndex < 0 || nextIndex >= this.#entries.length) {
+      return;
+    }
+    this.#index = nextIndex;
+    const entry = this.#entries[this.#index];
+    this.#location.href = entry.url;
+    this.#eventTarget?.dispatchEvent(new PopStateEvent("popstate", { state: entry.state }));
+  }
+
+  #applyUrl(url: string | URL | null | undefined): string {
+    if (url !== undefined && url !== null && String(url) !== "") {
+      this.#location.href = String(url);
+    }
+    return this.#location.href;
+  }
+}
+
