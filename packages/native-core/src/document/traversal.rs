@@ -1,0 +1,189 @@
+use super::*;
+
+impl DocumentStore {
+    pub fn children(&self, parent: NodeId) -> Result<Vec<NodeId>, StoreError> {
+        self.node(parent)?;
+        let mut children = Vec::new();
+        let mut current = self.node(parent)?.first_child;
+        while let Some(child) = current {
+            children.push(child);
+            current = self.node(child)?.next_sibling;
+        }
+        Ok(children)
+    }
+
+    pub fn document_order(&self, root: NodeId) -> Result<Vec<NodeId>, StoreError> {
+        self.node(root)?;
+        let mut nodes = Vec::new();
+        let mut stack = vec![root];
+        while let Some(id) = stack.pop() {
+            nodes.push(id);
+            let mut child = self.node(id)?.last_child;
+            while let Some(child_id) = child {
+                stack.push(child_id);
+                child = self.node(child_id)?.previous_sibling;
+            }
+        }
+        Ok(nodes)
+    }
+
+    pub fn root_node(&self, node_id: NodeId) -> Result<NodeId, StoreError> {
+        self.node(node_id)?;
+        let mut root = node_id;
+        while let Some(parent) = self.node(root)?.parent {
+            root = parent;
+        }
+        Ok(root)
+    }
+
+    pub fn is_connected(&self, node_id: NodeId) -> Result<bool, StoreError> {
+        Ok(self.root_node(node_id)? == self.document_node)
+    }
+
+    pub fn contains(&self, ancestor_id: NodeId, node_id: NodeId) -> Result<bool, StoreError> {
+        if ancestor_id == node_id {
+            self.node(ancestor_id)?;
+            return Ok(true);
+        }
+        self.is_descendant_of(node_id, ancestor_id)
+    }
+
+    pub fn is_descendant_of(
+        &self,
+        node_id: NodeId,
+        ancestor_id: NodeId,
+    ) -> Result<bool, StoreError> {
+        self.node(node_id)?;
+        self.node(ancestor_id)?;
+
+        let mut current = self.node(node_id)?.parent;
+        while let Some(parent) = current {
+            if parent == ancestor_id {
+                return Ok(true);
+            }
+            current = self.node(parent)?.parent;
+        }
+        Ok(false)
+    }
+
+    pub fn compare_document_position(
+        &self,
+        reference: NodeId,
+        other: NodeId,
+    ) -> Result<i32, StoreError> {
+        self.node(reference)?;
+        self.node(other)?;
+        if reference == other {
+            return Ok(0);
+        }
+
+        let root = self.root_node(reference)?;
+        if root != self.root_node(other)? {
+            return Ok(DOCUMENT_POSITION_DISCONNECTED
+                | DOCUMENT_POSITION_FOLLOWING
+                | DOCUMENT_POSITION_IMPLEMENTATION_SPECIFIC);
+        }
+
+        if self.contains(reference, other)? {
+            return Ok(DOCUMENT_POSITION_FOLLOWING | DOCUMENT_POSITION_CONTAINED_BY);
+        }
+        if self.contains(other, reference)? {
+            return Ok(DOCUMENT_POSITION_PRECEDING | DOCUMENT_POSITION_CONTAINS);
+        }
+
+        Ok(
+            if self.first_in_document_order(root, reference, other)? == Some(reference) {
+                DOCUMENT_POSITION_FOLLOWING
+            } else {
+                DOCUMENT_POSITION_PRECEDING
+            },
+        )
+    }
+
+    pub fn first_element_child(&self, node_id: NodeId) -> Result<Option<NodeId>, StoreError> {
+        self.node(node_id)?;
+        let mut current = self.node(node_id)?.first_child;
+        while let Some(id) = current {
+            let node = self.node(id)?;
+            if matches!(node.kind, NodeKind::Element(_)) {
+                return Ok(Some(id));
+            }
+            current = node.next_sibling;
+        }
+        Ok(None)
+    }
+
+    pub fn last_element_child(&self, node_id: NodeId) -> Result<Option<NodeId>, StoreError> {
+        self.node(node_id)?;
+        let mut current = self.node(node_id)?.last_child;
+        while let Some(id) = current {
+            let node = self.node(id)?;
+            if matches!(node.kind, NodeKind::Element(_)) {
+                return Ok(Some(id));
+            }
+            current = node.previous_sibling;
+        }
+        Ok(None)
+    }
+
+    pub fn next_element_sibling(&self, node_id: NodeId) -> Result<Option<NodeId>, StoreError> {
+        self.node(node_id)?;
+        let mut current = self.node(node_id)?.next_sibling;
+        while let Some(id) = current {
+            let node = self.node(id)?;
+            if matches!(node.kind, NodeKind::Element(_)) {
+                return Ok(Some(id));
+            }
+            current = node.next_sibling;
+        }
+        Ok(None)
+    }
+
+    pub fn previous_element_sibling(&self, node_id: NodeId) -> Result<Option<NodeId>, StoreError> {
+        self.node(node_id)?;
+        let mut current = self.node(node_id)?.previous_sibling;
+        while let Some(id) = current {
+            let node = self.node(id)?;
+            if matches!(node.kind, NodeKind::Element(_)) {
+                return Ok(Some(id));
+            }
+            current = node.previous_sibling;
+        }
+        Ok(None)
+    }
+
+    pub fn child_element_count(&self, node_id: NodeId) -> Result<u32, StoreError> {
+        self.node(node_id)?;
+        let mut count = 0;
+        let mut current = self.node(node_id)?.first_child;
+        while let Some(id) = current {
+            let node = self.node(id)?;
+            if matches!(node.kind, NodeKind::Element(_)) {
+                count += 1;
+            }
+            current = node.next_sibling;
+        }
+        Ok(count)
+    }
+
+    pub(super) fn first_in_document_order(
+        &self,
+        root: NodeId,
+        first: NodeId,
+        second: NodeId,
+    ) -> Result<Option<NodeId>, StoreError> {
+        if root == first || root == second {
+            return Ok(Some(root));
+        }
+
+        let mut child = self.node(root)?.first_child;
+        while let Some(child_id) = child {
+            let next_child = self.node(child_id)?.next_sibling;
+            if let Some(found) = self.first_in_document_order(child_id, first, second)? {
+                return Ok(Some(found));
+            }
+            child = next_child;
+        }
+        Ok(None)
+    }
+}
