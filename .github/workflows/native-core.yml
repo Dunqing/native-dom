@@ -71,6 +71,9 @@ jobs:
       - name: Rust tests
         run: pnpm --filter @native-dom/native-core test
 
+      - name: Build native binding
+        run: pnpm --filter @native-dom/native-core build
+
       - name: Typecheck
         run: pnpm --filter @native-dom/native-core typecheck
 
@@ -156,7 +159,9 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Build native binding
-        run: pnpm --filter @native-dom/native-core build:native -- ${{ matrix.settings.args }}
+        run: |
+          pnpm --filter @native-dom/native-core build:native -- ${{ matrix.settings.args }}
+          pnpm --filter @native-dom/native-core types:normalize
 
       - name: Upload binding artifact
         uses: actions/upload-artifact@v7
@@ -165,6 +170,7 @@ jobs:
           path: |
             ${{ env.NATIVE_CORE_PACKAGE }}/${{ env.NATIVE_CORE_BINARY }}.*.node
             ${{ env.NATIVE_CORE_PACKAGE }}/index.js
+            ${{ env.NATIVE_CORE_PACKAGE }}/index.d.ts
           if-no-files-found: error
 
   smoke:
@@ -206,7 +212,7 @@ jobs:
           name: bindings-${{ matrix.settings.target }}
           path: ${{ env.NATIVE_CORE_PACKAGE }}
 
-      - name: Build TypeScript wrapper
+      - name: Typecheck generated declarations
         run: pnpm --filter @native-dom/native-core typecheck
 
       - name: Smoke test native binding
@@ -250,8 +256,9 @@ jobs:
       - name: Restore generated loader
         run: |
           cp "${NATIVE_CORE_PACKAGE}/artifacts/bindings-x86_64-unknown-linux-gnu/index.js" "${NATIVE_CORE_PACKAGE}/index.js"
+          cp "${NATIVE_CORE_PACKAGE}/artifacts/bindings-x86_64-unknown-linux-gnu/index.d.ts" "${NATIVE_CORE_PACKAGE}/index.d.ts"
 
-      - name: Build TypeScript wrapper
+      - name: Typecheck generated declarations
         run: pnpm --filter @native-dom/native-core typecheck
 
       - name: Move bindings into platform packages

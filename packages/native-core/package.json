@@ -4,10 +4,10 @@
   "description": "Native Rust DOM core for native-dom.",
   "type": "commonjs",
   "main": "./index.js",
-  "types": "./dist/index.d.ts",
+  "types": "./index.d.ts",
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
+      "types": "./index.d.ts",
       "require": "./index.js",
       "default": "./index.js"
     },
@@ -21,11 +21,8 @@
   },
   "files": [
     "README.md",
-    "dist/index.js",
-    "dist/index.js.map",
-    "dist/index.d.ts",
-    "dist/index.d.ts.map",
-    "index.js"
+    "index.js",
+    "index.d.ts"
   ],
   "engines": {
     "node": ">=18"
@@ -34,15 +31,17 @@
     "access": "public"
   },
   "scripts": {
-    "build": "pnpm run build:native && tsc -b tsconfig.json --pretty false",
+    "build": "pnpm run build:native && pnpm run types:normalize",
     "build:native": "napi build --platform --release",
     "build:native:debug": "napi build --platform",
     "artifacts": "napi artifacts --output-dir artifacts --npm-dir npm",
     "create-npm-dirs": "napi create-npm-dirs --npm-dir npm",
     "prepublishOnly": "napi pre-publish --npm-dir npm",
     "test": "cargo test -p native_dom_native_core",
-    "test:binding": "node -e \"const core = require('./dist/index.js'); const doc = core.parseHtmlDocumentNative('<main id=app>ok</main>'); if (doc.nodeName(doc.documentElement()) !== 'HTML') throw new Error('native binding smoke failed')\"",
-    "typecheck": "tsc -b tsconfig.json --pretty false",
+    "test:binding": "node -e \"const core = require('./index.js'); const doc = core.parseHtmlDocumentNative('<main id=app>ok</main>'); if (doc.nodeName(doc.documentElement()) !== 'HTML') throw new Error('native binding smoke failed')\"",
+    "typecheck": "pnpm run types:check && tsc -p tsconfig.json --pretty false",
+    "types:check": "node scripts/normalize-dts.mjs --check",
+    "types:normalize": "node scripts/normalize-dts.mjs",
     "version": "napi version --npm-dir npm"
   },
   "napi": {
