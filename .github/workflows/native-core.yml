@@ -244,6 +244,15 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Validate release tag
+        run: |
+          version="$(node -p "require('./${NATIVE_CORE_PACKAGE}/package.json').version")"
+          tag_version="${GITHUB_REF_NAME#native-core-v}"
+          if [ "${version}" != "${tag_version}" ]; then
+            echo "native-core tag version ${tag_version} does not match package version ${version}" >&2
+            exit 1
+          fi
+
       - name: Create platform package dirs
         run: pnpm --filter @native-dom/native-core create-npm-dirs
 
@@ -277,3 +286,21 @@ jobs:
           fi
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#native-core-v}"
+          notes="Published \`@native-dom/native-core@${version}\` to npm.
+
+          This release includes optional native packages for macOS, Windows, Linux glibc, and Linux musl targets."
+          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+            gh release edit "${GITHUB_REF_NAME}" \
+              --title "@native-dom/native-core ${version}" \
+              --notes "${notes}"
+          else
+            gh release create "${GITHUB_REF_NAME}" \
+              --title "@native-dom/native-core ${version}" \
+              --notes "${notes}"
+          fi

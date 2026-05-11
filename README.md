@@ -35,9 +35,11 @@ Benchmarks live in `@native-dom/bench` and compare native-dom against `happy-dom
 pnpm --filter @native-dom/bench bench
 pnpm --filter @native-dom/bench bench:json
 pnpm --filter @native-dom/bench bench:history
+pnpm --filter @native-dom/bench bench:codspeed
 ```
 
 `bench` and `bench:json` rebuild the native core in release mode before running. `bench:history` appends a machine-local JSONL row to `benchmarks/history/microbench.jsonl`.
+`bench:codspeed` runs the Vitest/CodSpeed benchmark suite for native DOM hot paths. Use `bench:codspeed:release` when you want to rebuild the native core in release mode first.
 
 Latest checked-in microbench history row: `fast-attribute-wrapper-paths`, commit `538eb55`, Node `v25.8.1`, `darwin/arm64`, 100 iterations, 20 mutation iterations, 75 React table rows. Times are milliseconds for the whole benchmark case; lower is better.
 
@@ -146,6 +148,7 @@ pnpm --filter @native-dom/bench bench
 pnpm --filter @native-dom/bench bench:json
 pnpm --filter @native-dom/bench bench:real:list
 pnpm --filter @native-dom/bench bench:real
+pnpm --filter @native-dom/bench bench:codspeed
 ```
 
 ## Architecture
@@ -173,7 +176,19 @@ The compatibility checklist lives in `tests/compat/happy-dom/CHECKLIST.md`.
 
 `@native-dom/native-core` is packaged with `napi-rs`. The root native-core package loads platform-specific optional packages generated under `packages/native-core/npm/*`.
 
-The native-core GitHub Actions workflow builds and smokes macOS, Windows, Linux glibc, and Linux musl targets. Publishing is tag-driven with tags named `native-core-v<version>`.
+The native-core GitHub Actions workflow builds and smokes macOS, Windows, Linux glibc, and Linux musl targets. Publishing is tag-driven with tags named `native-core-v<version>`. The publish job validates that the tag version matches `packages/native-core/package.json`, publishes with npm provenance, and creates or updates the matching GitHub release.
+
+## CI and Performance Monitoring
+
+GitHub Actions workflows:
+
+| Workflow | Purpose |
+| --- | --- |
+| `CI` | Runs workspace install, Rust format, TypeScript typechecks, tests, and builds on pull requests and `main`. |
+| `Native Core` | Builds, smoke-tests, packages, and publishes multi-platform `@native-dom/native-core` releases. |
+| `CodSpeed` | Builds the native core and runs `@native-dom/bench` CodSpeed benchmarks on pull requests and `main`. |
+
+The CodSpeed suite lives in `packages/bench/src/native-dom.codspeed.bench.ts`. It tracks native-dom-only parse, query, mutation, serialization, text, and event hot paths. Cross-runtime comparison benchmarks, including React table render, remain in `packages/bench/src/microbench.ts`.
 
 ## License
 
