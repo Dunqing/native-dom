@@ -1,0 +1,27 @@
+{
+  "name": "@native-dom/native-core-win32-x64-msvc",
+  "version": "0.0.0",
+  "cpu": [
+    "x64"
+  ],
+  "main": "native_dom_native_core.win32-x64-msvc.node",
+  "files": [
+    "native_dom_native_core.win32-x64-msvc.node"
+  ],
+  "description": "Native Rust DOM core for native-dom.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/native-dom/native-dom.git",
+    "directory": "packages/native-core"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "os": [
+    "win32"
+  ]
+}

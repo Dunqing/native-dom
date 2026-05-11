@@ -1,0 +1,268 @@
+name: Native Core
+
+on:
+  pull_request:
+    paths:
+      - Cargo.lock
+      - Cargo.toml
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - packages/native-core/**
+      - .github/workflows/native-core.yml
+  push:
+    branches:
+      - main
+    tags:
+      - native-core-v*
+    paths:
+      - Cargo.lock
+      - Cargo.toml
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - packages/native-core/**
+      - .github/workflows/native-core.yml
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DEBUG: napi:*
+  CARGO_INCREMENTAL: "0"
+  MACOSX_DEPLOYMENT_TARGET: "10.13"
+  NATIVE_CORE_BINARY: native_dom_native_core
+  NATIVE_CORE_PACKAGE: packages/native-core
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Enable pnpm
+        run: corepack enable
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Rust format
+        run: cargo fmt --all -- --check
+
+      - name: Rust tests
+        run: pnpm --filter @native-dom/native-core test
+
+      - name: Typecheck
+        run: pnpm --filter @native-dom/native-core typecheck
+
+  build:
+    name: Build ${{ matrix.settings.target }}
+    runs-on: ${{ matrix.settings.host }}
+    strategy:
+      fail-fast: false
+      matrix:
+        settings:
+          - host: macos-latest
+            target: aarch64-apple-darwin
+            args: --target aarch64-apple-darwin
+          - host: macos-latest
+            target: x86_64-apple-darwin
+            args: --target x86_64-apple-darwin
+          - host: windows-latest
+            target: x86_64-pc-windows-msvc
+            args: --target x86_64-pc-windows-msvc
+          - host: windows-latest
+            target: aarch64-pc-windows-msvc
+            args: --target aarch64-pc-windows-msvc
+          - host: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            args: --target x86_64-unknown-linux-gnu
+          - host: ubuntu-latest
+            target: aarch64-unknown-linux-gnu
+            args: --target aarch64-unknown-linux-gnu --use-napi-cross
+          - host: ubuntu-latest
+            target: x86_64-unknown-linux-musl
+            args: --target x86_64-unknown-linux-musl --cross-compile
+            musl: true
+          - host: ubuntu-latest
+            target: aarch64-unknown-linux-musl
+            args: --target aarch64-unknown-linux-musl --cross-compile
+            musl: true
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Enable pnpm
+        run: corepack enable
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.settings.target }}
+
+      - name: Cache cargo
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            ~/.napi-rs
+            target/
+          key: native-core-${{ matrix.settings.target }}-${{ matrix.settings.host }}-${{ hashFiles('Cargo.lock') }}
+
+      - name: Setup Zig
+        if: ${{ matrix.settings.musl }}
+        uses: mlugg/setup-zig@v2
+        with:
+          version: 0.14.1
+
+      - name: Install cargo-zigbuild
+        if: ${{ matrix.settings.musl }}
+        uses: taiki-e/install-action@v2
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        with:
+          tool: cargo-zigbuild
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build native binding
+        run: pnpm --filter @native-dom/native-core build:native -- ${{ matrix.settings.args }}
+
+      - name: Upload binding artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: bindings-${{ matrix.settings.target }}
+          path: |
+            ${{ env.NATIVE_CORE_PACKAGE }}/${{ env.NATIVE_CORE_BINARY }}.*.node
+            ${{ env.NATIVE_CORE_PACKAGE }}/index.js
+          if-no-files-found: error
+
+  smoke:
+    name: Smoke ${{ matrix.settings.target }} node@${{ matrix.node }}
+    needs:
+      - build
+    runs-on: ${{ matrix.settings.host }}
+    strategy:
+      fail-fast: false
+      matrix:
+        node:
+          - 20
+          - 22
+        settings:
+          - host: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+          - host: windows-latest
+            target: x86_64-pc-windows-msvc
+          - host: macos-latest
+            target: aarch64-apple-darwin
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: ${{ matrix.node }}
+          cache: pnpm
+
+      - name: Enable pnpm
+        run: corepack enable
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Download binding
+        uses: actions/download-artifact@v8
+        with:
+          name: bindings-${{ matrix.settings.target }}
+          path: ${{ env.NATIVE_CORE_PACKAGE }}
+
+      - name: Build TypeScript wrapper
+        run: pnpm --filter @native-dom/native-core typecheck
+
+      - name: Smoke test native binding
+        run: pnpm --filter @native-dom/native-core test:binding
+
+  publish:
+    name: Publish native-core
+    if: ${{ startsWith(github.ref, 'refs/tags/native-core-v') }}
+    needs:
+      - check
+      - build
+      - smoke
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: pnpm
+          registry-url: https://registry.npmjs.org/
+
+      - name: Enable pnpm
+        run: corepack enable
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Create platform package dirs
+        run: pnpm --filter @native-dom/native-core create-npm-dirs
+
+      - name: Download all bindings
+        uses: actions/download-artifact@v8
+        with:
+          path: ${{ env.NATIVE_CORE_PACKAGE }}/artifacts
+
+      - name: Restore generated loader
+        run: |
+          cp "${NATIVE_CORE_PACKAGE}/artifacts/bindings-x86_64-unknown-linux-gnu/index.js" "${NATIVE_CORE_PACKAGE}/index.js"
+
+      - name: Build TypeScript wrapper
+        run: pnpm --filter @native-dom/native-core typecheck
+
+      - name: Move bindings into platform packages
+        run: pnpm --filter @native-dom/native-core artifacts
+
+      - name: List publish contents
+        run: find "${NATIVE_CORE_PACKAGE}" -maxdepth 3 -type f | sort
+
+      - name: Publish
+        working-directory: ${{ env.NATIVE_CORE_PACKAGE }}
+        run: |
+          npm config set provenance true
+          if node -e "process.exit(require('./package.json').version.includes('-') ? 0 : 1)"; then
+            npm publish --access public --tag next
+          else
+            npm publish --access public
+          fi
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
