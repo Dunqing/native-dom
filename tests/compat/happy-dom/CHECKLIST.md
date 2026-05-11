@@ -1,0 +1,177 @@
+# happy-dom Compatibility Checklist
+
+Tracking target: `happy-dom@20.9.0`, pinned upstream commit
+`cd6f87ff6bcf9636294272e49c8265d12d8439ec`.
+
+Status key:
+
+- `[x]` Covered by the selected compatibility subset.
+- `[ ]` Missing, incomplete, or not yet proven against upstream tests.
+- `[~]` Partially covered; more edge cases or upstream folders still need work.
+- `[o]` Intentionally out of current scope.
+
+## Current Baseline
+
+- [x] Selected compatibility subset passes through
+  `packages/bench/src/happy-dom-compat-subset.test.ts`.
+- [x] Basic runtime tests, bench tests, and compatibility manifest tests pass.
+- [~] Full upstream happy-dom folders are tracked in `manifest.json`, but most
+  full folders are still `not-yet-run`.
+
+## Highest Priority Gaps
+
+- [ ] Preserve parser-created `<template>` contents in `template.content`.
+- [ ] Run and classify full upstream `nodes` tests.
+- [ ] Run and classify full upstream `dom` tests.
+- [ ] Run and classify full upstream `html-parser` tests.
+- [ ] Run and classify full upstream `html-serializer` tests.
+- [ ] Run and classify full upstream `query-selector` tests.
+- [ ] Expand compatibility runner so upstream imports can be aliased to
+  `@native-dom/runtime` with expected-failure reporting.
+
+## DOM Core
+
+- [x] Basic `Window`, `Document`, `Node`, `Element`, `HTMLElement`, `Text`,
+  `Comment`, and `DocumentFragment`.
+- [x] Wrapper identity cache for native nodes.
+- [x] Common traversal: `firstChild`, `lastChild`, siblings, children,
+  `childNodes`, `children`.
+- [x] Child mutation: `appendChild`, `insertBefore`, `removeChild`,
+  `replaceChild`, `replaceChildren`.
+- [x] `cloneNode`, `importNode`, `normalize`, `compareDocumentPosition`,
+  `isSameNode`, `isEqualNode`.
+- [~] Cross-document behavior beyond basic `importNode`.
+- [ ] Full `adoptNode` semantics.
+- [ ] Full `NodeIterator`.
+- [~] `TreeWalker` basics exist; full happy-dom parity unproven.
+- [~] `Range` basics pass; full range mutation/extraction edge cases unproven.
+- [~] `Selection` basics exist; full selection API parity unproven.
+
+## Parsing And Serialization
+
+- [x] Common HTML document and fragment parsing.
+- [x] `innerHTML`, `outerHTML`, `textContent`, `DOMParser`, `XMLSerializer`
+  basics.
+- [x] Native direct `html5ever` sink writes into `DocumentStore`.
+- [ ] Parser-created `<template>` content.
+- [ ] Doctype node preservation and document type API.
+- [ ] Processing instruction parity, if needed by upstream tests.
+- [ ] XML/SVG/MathML parsing and serialization edge cases.
+- [ ] Full malformed HTML edge-case parity with happy-dom.
+
+## Selectors
+
+- [x] Fast paths for id, class, tag, and selected attribute queries.
+- [x] Selector groups, descendants, child combinator, adjacent/general sibling
+  combinators.
+- [x] Compound tag/id/class/attribute selectors.
+- [x] Attribute operators: exact, includes, prefix, suffix, substring.
+- [~] Unsupported pseudo selectors are rejected; happy-dom parity by pseudo
+  class is not complete.
+- [ ] Broader pseudo-class support where useful for Testing Library and
+  framework suites.
+- [ ] Full upstream selector test classification.
+
+## Events
+
+- [x] Basic `EventTarget`, capture/target/bubble phases.
+- [x] Listener object support, `once`, `preventDefault`,
+  `stopImmediatePropagation`.
+- [x] `Event`, `CustomEvent`, `UIEvent`, `MouseEvent`, `KeyboardEvent`,
+  `InputEvent`, `FocusEvent`, `SubmitEvent`, `PopStateEvent`.
+- [~] `composedPath()` basics pass without Shadow DOM.
+- [ ] Shadow DOM composed event retargeting.
+- [ ] Pointer events.
+- [ ] Touch events.
+- [ ] Clipboard events.
+- [~] Drag/data transfer stubs exist; full drag/drop behavior unproven.
+- [ ] Full upstream event folder classification.
+
+## MutationObserver And Observers
+
+- [x] Basic `MutationObserver` childList, attributes, characterData records.
+- [x] Option normalization and sibling metadata basics.
+- [~] Full microtask ordering and batching edge cases unproven.
+- [~] `ResizeObserver` stub.
+- [~] `IntersectionObserver` stub.
+- [ ] Full observer edge-case parity with happy-dom.
+
+## Forms
+
+- [x] Basic input, textarea, select, option, button, labels, and form ownership.
+- [x] `form.elements`, `FormData`, submit/reset events.
+- [x] Basic constraint validation: `validity`, `validationMessage`,
+  `checkValidity`, `reportValidity`, `setCustomValidity`, `willValidate`.
+- [~] File input is stubbed.
+- [ ] Full input type behavior parity.
+- [ ] Advanced select/multiple/option edge cases.
+- [ ] Form-associated custom elements.
+
+## CSS And Style
+
+- [x] Inline `style` attribute sync through `CSSStyleDeclaration`.
+- [x] Basic `getComputedStyle()` default display and inherited visibility.
+- [~] Common style property normalization.
+- [ ] Stylesheets, `CSSStyleSheet`, and rule lists.
+- [ ] Cascade and selector-based computed style.
+- [ ] Media query evaluation.
+- [ ] Layout-dependent CSS values.
+- [o] Full browser layout/paint.
+
+## Window And Browser APIs
+
+- [x] Basic `window`, `self`, `top`, `parent`, `location`, `navigator`,
+  `screen`, storage, timers, animation frames.
+- [x] `history` basics exist.
+- [~] `matchMedia`/media query list basics exist; real evaluation is limited.
+- [~] `localStorage` and `sessionStorage` are in-memory only.
+- [ ] `fetch`/resource loading parity.
+- [ ] `WebSocket`.
+- [ ] `XMLHttpRequest`.
+- [ ] `URL.createObjectURL`/blob URL lifecycle.
+- [ ] Cookie jar behavior.
+- [o] happy-dom `Browser`/page abstraction.
+- [o] Real navigation/security model.
+
+## Elements
+
+- [x] Core `HTMLElement`, `HTMLInputElement`, `HTMLSelectElement`,
+  `HTMLTextAreaElement`, `HTMLButtonElement`, `HTMLFormElement`,
+  `HTMLTemplateElement`.
+- [~] `HTMLCanvasElement` stub: `getContext()` returns `null`.
+- [~] `HTMLIFrameElement` maps to generic `HTMLElement`.
+- [ ] Table element APIs.
+- [ ] Image/media element APIs.
+- [ ] Script/link/style element behavior.
+- [ ] Full per-element happy-dom parity.
+
+## Custom Elements And Shadow DOM
+
+- [ ] `customElements` registry.
+- [ ] Custom element constructor/upgrade behavior.
+- [ ] Lifecycle callbacks.
+- [ ] Customized built-in elements.
+- [ ] `attachShadow`.
+- [ ] `ShadowRoot`.
+- [ ] Slotting.
+- [ ] Shadow-aware selectors/events.
+
+## Integration And Performance
+
+- [x] React Testing Library smoke.
+- [~] Real-world repo harness exists for selected repos.
+- [ ] Broader real-world suites across React, Vue, Solid, Svelte, and non-UI
+  packages.
+- [x] Microbenchmarks against happy-dom and jsdom.
+- [~] Native path is faster for parse/query/innerHTML/textContent in current
+  microbench, but first-match selector performance is roughly tied.
+- [ ] Track benchmark history in a stable artifact to catch regressions.
+
+## Release And Packaging
+
+- [x] napi-rs platform package skeletons for macOS, Windows, and Linux targets.
+- [x] GitHub Actions workflow for native-core build/smoke/publish.
+- [x] Package dry-run validation in CI.
+- [ ] First real tagged release through `native-core-v*`.
+- [ ] Verify optional dependency install from published packages on all target
+  platforms.
