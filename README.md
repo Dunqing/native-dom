@@ -176,7 +176,9 @@ The compatibility checklist lives in `tests/compat/happy-dom/CHECKLIST.md`.
 
 `@native-dom/native-core` is packaged with `napi-rs`. The root native-core package loads platform-specific optional packages generated under `packages/native-core/npm/*`.
 
-The native-core GitHub Actions workflow builds and smokes macOS, Windows, Linux glibc, and Linux musl targets. Publishing is tag-driven with tags named `native-core-v<version>`. The publish job validates that the tag version matches `packages/native-core/package.json`, publishes with npm provenance, and creates or updates the matching GitHub release.
+The native-core GitHub Actions workflow builds and smokes macOS, Windows, Linux glibc, and Linux musl targets. Publishing is tag-driven with tags named `native-core-v<version>`. The publish job validates that the tag version matches `packages/native-core/package.json`, publishes through npm trusted publishing with GitHub OIDC, and creates or updates the matching GitHub release.
+
+Trusted publishing must be configured on npm for `@native-dom/native-core` and each generated platform package before the first release. See `packages/native-core/README.md` for the exact package list and `npm trust github` commands.
 
 ## CI and Performance Monitoring
 

@@ -87,4 +87,22 @@ pnpm --filter @native-dom/native-core artifacts
 
 The `Native Core` GitHub Actions workflow builds all configured target binaries, runs smoke checks on representative platforms and Node versions, moves artifacts into the generated platform packages, and publishes `@native-dom/native-core` plus the optional platform packages to npm.
 
-Publishing requires the `NPM_TOKEN` repository secret.
+Publishing uses npm trusted publishing with GitHub Actions OIDC. The publish job uses the GitHub-hosted `native-core.yml` workflow, `id-token: write`, Node 24, and npm `^11.5.1`; it does not require an npm automation token.
+
+Before the first release, configure a GitHub Actions trusted publisher on npm for every package that the napi release publishes. For the current package metadata, use:
+
+```sh
+npm trust github @native-dom/native-core --repo native-dom/native-dom --file native-core.yml --yes
+npm trust github @native-dom/native-core-darwin-arm64 --repo native-dom/native-dom --file native-core.yml --yes
+npm trust github @native-dom/native-core-darwin-x64 --repo native-dom/native-dom --file native-core.yml --yes
+npm trust github @native-dom/native-core-linux-arm64-gnu --repo native-dom/native-dom --file native-core.yml --yes
+npm trust github @native-dom/native-core-linux-arm64-musl --repo native-dom/native-dom --file native-core.yml --yes
+npm trust github @native-dom/native-core-linux-x64-gnu --repo native-dom/native-dom --file native-core.yml --yes
+npm trust github @native-dom/native-core-linux-x64-musl --repo native-dom/native-dom --file native-core.yml --yes
+npm trust github @native-dom/native-core-win32-arm64-msvc --repo native-dom/native-dom --file native-core.yml --yes
+npm trust github @native-dom/native-core-win32-x64-msvc --repo native-dom/native-dom --file native-core.yml --yes
+```
+
+The `--repo` value must exactly match the GitHub repository in each package's `repository.url`. If the project is published from a different GitHub repository, update the package metadata and trusted publisher entries together.
+
+After the trusted publishers are verified, set npm package publishing access to require 2FA and disallow tokens, then revoke any old automation token.
