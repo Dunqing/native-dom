@@ -1066,6 +1066,32 @@ describe("runtime wrappers", () => {
     expect(main.scrollIntoView()).toBeUndefined();
   });
 
+  it("supports NodeIterator basics", () => {
+    const window = new Window("<main><p>A</p><p>B</p><!--note--></main>");
+    const main = window.document.querySelector("main") as HTMLElement;
+    const iterator = window.document.createNodeIterator(main, window.NodeFilter.SHOW_ELEMENT);
+
+    expect(window.NodeIterator).toBeTypeOf("function");
+    expect(iterator.root).toBe(main);
+    expect(iterator.nextNode()).toBe(main);
+    expect(iterator.nextNode()).toBe(main.firstElementChild);
+    expect(iterator.nextNode()).toBe(main.lastElementChild);
+    expect(iterator.nextNode()).toBeNull();
+    expect(iterator.previousNode()).toBe(main.firstElementChild);
+
+    const filtered = window.document.createNodeIterator(main, window.NodeFilter.SHOW_ALL, {
+      acceptNode: (node) =>
+        node.nodeType === window.Node.TEXT_NODE
+          ? window.NodeFilter.FILTER_ACCEPT
+          : window.NodeFilter.FILTER_SKIP
+    });
+    expect([filtered.nextNode()?.textContent, filtered.nextNode()?.textContent]).toEqual([
+      "A",
+      "B"
+    ]);
+    expect(filtered.nextNode()).toBeNull();
+  });
+
   it("preserves non-html attribute casing", () => {
     const window = new Window();
     const svg = window.document.createElementNS("http://www.w3.org/2000/svg", "svg");

@@ -17,6 +17,7 @@ type WindowLike = {
   KeyboardEvent: any;
   MouseEvent: any;
   MutationObserver: any;
+  NodeFilter: any;
   SubmitEvent: any;
   UIEvent: any;
   XMLSerializer: any;
@@ -393,6 +394,31 @@ describe("happy-dom selected compatibility subset", () => {
           (node: any) => `${node.nodeName}:${node.textContent}`
         ),
         clone: [...clone.childNodes].map((node: any) => node.outerHTML ?? node.textContent)
+      };
+    });
+  });
+
+  it("matches basic NodeIterator behavior", () => {
+    compareWithHappyDom((window) => {
+      window.document.body.innerHTML = "<main><p>A</p><p>B</p><!--note--></main>";
+      const main = window.document.querySelector("main");
+      const iterator = window.document.createNodeIterator(main, window.NodeFilter.SHOW_ELEMENT);
+      const first = iterator.nextNode();
+      const second = iterator.nextNode();
+      const third = iterator.nextNode();
+      const filtered = window.document.createNodeIterator(main, window.NodeFilter.SHOW_ALL, {
+        acceptNode: (node: any) =>
+          node.nodeType === window.Node.TEXT_NODE
+            ? window.NodeFilter.FILTER_ACCEPT
+            : window.NodeFilter.FILTER_SKIP
+      });
+
+      return {
+        hasConstructor: typeof (window as any).NodeIterator === "function",
+        root: iterator.root === main,
+        sequence: [first, second, third].map((node: any) => node?.nodeName),
+        filteredText: [filtered.nextNode()?.textContent, filtered.nextNode()?.textContent],
+        done: filtered.nextNode()
       };
     });
   });

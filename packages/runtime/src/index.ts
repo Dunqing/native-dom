@@ -1381,6 +1381,7 @@ export class Window extends EventTarget {
   readonly DOMException = DOMException;
   readonly Range = Range;
   readonly TreeWalker = TreeWalker;
+  readonly NodeIterator = NodeIterator;
   readonly ValidityState = ValidityState;
   readonly NodeFilter = NodeFilter;
   readonly Location = Location;
@@ -2532,6 +2533,14 @@ export class Document extends Node {
     filter: NodeFilterCallback | null = null
   ): TreeWalker {
     return new TreeWalker(root, whatToShow, filter);
+  }
+
+  createNodeIterator(
+    root: Node,
+    whatToShow: number = NodeFilter.SHOW_ALL,
+    filter: NodeFilterCallback | null = null
+  ): NodeIterator {
+    return new NodeIterator(root, whatToShow, filter);
   }
 
   importNode<T extends Node>(node: T, deep = false): T {
@@ -4890,6 +4899,63 @@ export class TreeWalker {
     }
     return null;
   }
+
+  #accepts(node: Node): boolean {
+    if (!(this.whatToShow & nodeFilterMaskFor(node))) {
+      return false;
+    }
+    if (!this.filter) {
+      return true;
+    }
+    const result =
+      typeof this.filter === "function"
+        ? this.filter(node)
+        : this.filter.acceptNode(node);
+    return result === NodeFilter.FILTER_ACCEPT;
+  }
+}
+
+export class NodeIterator {
+  readonly root: Node;
+  readonly whatToShow: number;
+  readonly filter: NodeFilterCallback | null;
+  readonly #nodes: Node[];
+  #index = -1;
+
+  constructor(
+    root: Node,
+    whatToShow: number = NodeFilter.SHOW_ALL,
+    filter: NodeFilterCallback | null = null
+  ) {
+    this.root = root;
+    this.whatToShow = whatToShow;
+    this.filter = filter;
+    this.#nodes = documentOrder(root);
+  }
+
+  nextNode(): Node | null {
+    for (let index = this.#index + 1; index < this.#nodes.length; index++) {
+      const node = this.#nodes[index];
+      if (this.#accepts(node)) {
+        this.#index = index;
+        return node;
+      }
+    }
+    return null;
+  }
+
+  previousNode(): Node | null {
+    for (let index = this.#index - 1; index >= 0; index--) {
+      const node = this.#nodes[index];
+      if (this.#accepts(node)) {
+        this.#index = index;
+        return node;
+      }
+    }
+    return null;
+  }
+
+  detach(): void {}
 
   #accepts(node: Node): boolean {
     if (!(this.whatToShow & nodeFilterMaskFor(node))) {

@@ -74,6 +74,7 @@
         "Range.cloneContents",
         "Range.createContextualFragment",
         "Range.collapse",
+        "NodeIterator basics",
         "DOMParser",
         "XMLSerializer",
         "Node constants",

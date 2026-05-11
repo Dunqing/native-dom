@@ -43,7 +43,8 @@ Status key:
 - [~] Cross-document behavior beyond basic `importNode`.
 - [~] Basic `adoptNode` works by detaching the source and importing into the
   target document; true cross-store object identity is not yet preserved.
-- [ ] Full `NodeIterator`.
+- [~] `NodeIterator` basics exist; full mutation edge cases and upstream folder
+  parity are unproven.
 - [~] `TreeWalker` basics exist; full happy-dom parity unproven.
 - [~] `Range` basics pass; full range mutation/extraction edge cases unproven.
 - [~] `Selection` basics exist; full selection API parity unproven.
