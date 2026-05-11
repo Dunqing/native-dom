@@ -25,6 +25,10 @@ type WindowLike = {
   HTMLElement: any;
   HTMLImageElement: any;
   HTMLStyleElement: any;
+  HTMLTableCellElement: any;
+  HTMLTableElement: any;
+  HTMLTableRowElement: any;
+  HTMLTableSectionElement: any;
   Image: any;
   InputEvent: any;
   KeyboardEvent: any;
@@ -911,6 +915,79 @@ describe("happy-dom selected compatibility subset", () => {
           width: constructed.width,
           height: constructed.height,
           outerHTML: constructed.outerHTML
+        }
+      };
+    });
+  });
+
+  it("matches basic table element behavior", () => {
+    compareWithHappyDom((window) => {
+      const table = window.document.createElement("table");
+      const defaults = {
+        tableInstance: table instanceof window.HTMLTableElement,
+        rows: table.rows.length,
+        bodies: table.tBodies.length,
+        head: table.tHead,
+        caption: table.caption
+      };
+
+      const head = table.createTHead();
+      const headRow = head.insertRow();
+      const headCell = headRow.insertCell();
+      const body = table.createTBody();
+      const row = table.insertRow();
+      const secondCell = row.insertCell();
+      const firstCell = row.insertCell(0);
+
+      headCell.textContent = "H";
+      firstCell.textContent = "A";
+      secondCell.textContent = "B";
+
+      const badRowName = (() => {
+        try {
+          table.insertRow(99);
+          return "";
+        } catch (error) {
+          return (error as Error).name;
+        }
+      })();
+      const badCellName = (() => {
+        try {
+          row.insertCell(99);
+          return "";
+        } catch (error) {
+          return (error as Error).name;
+        }
+      })();
+
+      const beforeDelete = {
+        headInstance: head instanceof window.HTMLTableSectionElement,
+        rowInstance: row instanceof window.HTMLTableRowElement,
+        cellInstance: firstCell instanceof window.HTMLTableCellElement,
+        rows: table.rows.length,
+        bodies: table.tBodies.length,
+        rowIndex: row.rowIndex,
+        sectionRowIndex: row.sectionRowIndex,
+        cells: row.cells.length,
+        firstCellIndex: firstCell.cellIndex,
+        secondCellIndex: secondCell.cellIndex,
+        rowTexts: [...table.rows].map((entry: any) => entry.textContent),
+        cellTexts: [...row.cells].map((entry: any) => entry.textContent),
+        outerHTML: table.outerHTML
+      };
+
+      table.deleteRow(0);
+      row.deleteCell(-1);
+
+      return {
+        defaults,
+        beforeDelete,
+        badRowName,
+        badCellName,
+        afterDelete: {
+          rows: table.rows.length,
+          cells: row.cells.length,
+          outerHTML: table.outerHTML
         }
       };
     });
