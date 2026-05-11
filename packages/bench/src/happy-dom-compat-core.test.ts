@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   compareWithHappyDom,
   compareWithHappyDomAsync,
@@ -389,10 +389,7 @@ describe("happy-dom selected core compatibility", () => {
 
   it("matches DOMParser and XMLSerializer basics", () => {
     compareWithHappyDom((window) => {
-      const parsed = new window.DOMParser().parseFromString(
-        "<main><p>A</p></main>",
-        "text/html"
-      );
+      const parsed = new window.DOMParser().parseFromString("<main><p>A</p></main>", "text/html");
       const element = window.document.createElement("div");
       const serializer = new window.XMLSerializer();
 
@@ -444,14 +441,10 @@ describe("happy-dom selected core compatibility", () => {
         descendant: [...window.document.querySelectorAll("section .item")].map(
           (node: any) => node.id
         ),
-        child: [...window.document.querySelectorAll("main > aside")].map(
-          (node: any) => node.id
-        ),
+        child: [...window.document.querySelectorAll("main > aside")].map((node: any) => node.id),
         adjacent: window.document.querySelector("span + p")?.id,
         generalSibling: window.document.querySelector("p ~ em")?.id,
-        group: [...window.document.querySelectorAll("#side, #first")].map(
-          (node: any) => node.id
-        ),
+        group: [...window.document.querySelectorAll("#side, #first")].map((node: any) => node.id),
         attrIncludes: window.document.querySelector("*[class~=primary]")?.id,
         tagAttr: window.document.querySelector("p[data-kind=submit]")?.id,
         tagId: window.document.querySelector("p#first")?.id,

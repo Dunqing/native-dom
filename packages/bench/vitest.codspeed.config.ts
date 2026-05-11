@@ -1,5 +1,5 @@
 import codspeedPlugin from "@codspeed/vitest-plugin";
-import { defineConfig } from "vitest/config";
+import { defineConfig } from "vite-plus/test/config";
 
 export default defineConfig({
   plugins: [codspeedPlugin()],

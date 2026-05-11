@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   compareWithHappyDom,
   compareWithHappyDomAsync,
@@ -88,7 +88,9 @@ describe("happy-dom selected event compatibility", () => {
         detail: event.detail,
         eventPhase: event.eventPhase,
         currentTarget: event.currentTarget,
-        path: event.composedPath().map((target: any) => (target === window ? "window" : target.nodeName)),
+        path: event
+          .composedPath()
+          .map((target: any) => (target === window ? "window" : target.nodeName)),
         calls
       };
     });

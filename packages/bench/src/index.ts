@@ -8,4 +8,3 @@ export function bench(name: string, fn: () => void): BenchResult {
   fn();
   return { name, milliseconds: performance.now() - start };
 }
-

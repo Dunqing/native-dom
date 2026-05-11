@@ -25,16 +25,11 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v6
-        with:
-          run_install: false
-
-      - name: Setup Node
-        uses: actions/setup-node@v6
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@v1
         with:
           node-version: 24
-          cache: pnpm
+          cache: true
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
@@ -53,16 +48,22 @@ jobs:
           key: ci-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: vp install --frozen-lockfile
 
       - name: Rust format
         run: cargo fmt --all -- --check
 
+      - name: Static check
+        run: vp check --no-error-on-unmatched-pattern
+
       - name: Typecheck
-        run: pnpm -w typecheck
+        run: vp run -r typecheck
 
       - name: Test
-        run: pnpm -w test
+        run: vp run -r test
 
       - name: Build
-        run: pnpm -w build
+        run: vp run -r build
+
+      - name: Vite+ pack check
+        run: vp run -w pack:js:check

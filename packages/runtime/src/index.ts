@@ -1,17 +1,7 @@
 import { createRequire } from "node:module";
 import type { NativeDocument as NativeDocumentBinding } from "@native-dom/native-core";
-import {
-  createDataset,
-  DOMTokenList,
-  type DOMStringMap
-} from "./attributes.js";
-import {
-  CSSMediaRule,
-  CSSRule,
-  CSSStyleDeclaration,
-  CSSStyleRule,
-  CSSStyleSheet
-} from "./css.js";
+import { createDataset, DOMTokenList, type DOMStringMap } from "./attributes.js";
+import { CSSMediaRule, CSSRule, CSSStyleDeclaration, CSSStyleRule, CSSStyleSheet } from "./css.js";
 import {
   CustomElementRegistry,
   type CustomElementConstructor,
@@ -36,18 +26,9 @@ import {
   TouchEvent,
   UIEvent
 } from "./events.js";
-import {
-  DOMRect,
-  DOMRectReadOnly,
-  ValidityState,
-  type DOMRectInit
-} from "./geometry.js";
+import { DOMRect, DOMRectReadOnly, ValidityState, type DOMRectInit } from "./geometry.js";
 import { History } from "./history.js";
-import {
-  IntersectionObserver,
-  IntersectionObserverEntry,
-  ResizeObserver
-} from "./observers.js";
+import { IntersectionObserver, IntersectionObserverEntry, ResizeObserver } from "./observers.js";
 import {
   getRuntimeStats,
   prepareNativeDocument,
@@ -119,7 +100,7 @@ export {
   type CustomElementDefinition,
   type DOMRectInit,
   type DOMStringMap,
-  type RuntimeStatsSnapshot,
+  type RuntimeStatsSnapshot
 };
 
 export type {
@@ -443,7 +424,10 @@ export class Range {
   }
 
   deleteContents(): void {
-    if (this.startContainer !== this.endContainer || this.startContainer.nodeType === Node.TEXT_NODE) {
+    if (
+      this.startContainer !== this.endContainer ||
+      this.startContainer.nodeType === Node.TEXT_NODE
+    ) {
       return;
     }
     const children = [...this.startContainer.childNodes].slice(this.startOffset, this.endOffset);
@@ -1568,7 +1552,8 @@ function normalizeMutationObserverOptions(options?: MutationObserverInit): Mutat
   const normalized: MutationObserverInit = {
     ...options,
     attributes:
-      options.attributes ?? (options.attributeOldValue || options.attributeFilter ? true : undefined),
+      options.attributes ??
+      (options.attributeOldValue || options.attributeFilter ? true : undefined),
     characterData: options.characterData ?? (options.characterDataOldValue ? true : undefined),
     attributeFilter: options.attributeFilter?.map((name) => name.toLowerCase())
   };
@@ -1696,18 +1681,12 @@ export class Document extends Node {
   #mutationVersion = 0;
   #namespaces = new Map<NodeId, string>();
   #cookies = new Map<string, CookieEntry>();
-  #queryAllCache = new Map<
-    string,
-    { readonly version: number; readonly ids: readonly NodeId[] }
-  >();
+  #queryAllCache = new Map<string, { readonly version: number; readonly ids: readonly NodeId[] }>();
   #lastQueryAllRootId: NodeId | null = null;
   #lastQueryAllSelector = "";
   #lastQueryAllVersion = -1;
   #lastQueryAllIds: readonly NodeId[] = [];
-  #queryOneCache = new Map<
-    string,
-    { readonly version: number; readonly id: NodeId | null }
-  >();
+  #queryOneCache = new Map<string, { readonly version: number; readonly id: NodeId | null }>();
   #lastQueryOneRootId: NodeId | null = null;
   #lastQueryOneSelector = "";
   #lastQueryOneVersion = -1;
@@ -1720,18 +1699,12 @@ export class Document extends Node {
   #lastClassNameSelector = "";
   #lastClassNameVersion = -1;
   #lastClassNameIds: readonly NodeId[] = [];
-  #matchesCache = new Map<
-    string,
-    { readonly version: number; readonly result: boolean }
-  >();
+  #matchesCache = new Map<string, { readonly version: number; readonly result: boolean }>();
   #lastMatchesId: NodeId | null = null;
   #lastMatchesSelector = "";
   #lastMatchesVersion = -1;
   #lastMatchesResult = false;
-  #closestCache = new Map<
-    string,
-    { readonly version: number; readonly id: NodeId | null }
-  >();
+  #closestCache = new Map<string, { readonly version: number; readonly id: NodeId | null }>();
   #lastClosestId: NodeId | null = null;
   #lastClosestSelector = "";
   #lastClosestVersion = -1;
@@ -2042,11 +2015,17 @@ export class Document extends Node {
   }
 
   getElementsByClassName(classNames: string): NativeNodeList<Element> {
-    return new NativeNodeList(this, this._elementsByClassName(this.#documentNodeId, String(classNames)));
+    return new NativeNodeList(
+      this,
+      this._elementsByClassName(this.#documentNodeId, String(classNames))
+    );
   }
 
   getElementsByName(name: string): NativeNodeList<Element> {
-    return new NativeNodeList(this, this._native.elementsByName(this.#documentNodeId, String(name)));
+    return new NativeNodeList(
+      this,
+      this._native.elementsByName(this.#documentNodeId, String(name))
+    );
   }
 
   _setActiveElement(element: Element | null): void {
@@ -2405,11 +2384,7 @@ function appendImportedChildren(document: Document, clone: Node, source: Node): 
   }
 }
 
-function createHTMLElementWrapper(
-  document: Document,
-  id: NodeId,
-  nodeName: string
-): HTMLElement {
+function createHTMLElementWrapper(document: Document, id: NodeId, nodeName: string): HTMLElement {
   switch (nodeName) {
     case "BUTTON":
       return new HTMLButtonElement(document, id, nodeName);
@@ -2513,7 +2488,7 @@ export class Element extends Node {
     }
     const mode = init.mode;
     if (mode !== "open" && mode !== "closed") {
-      throw new TypeError("Shadow root mode must be \"open\" or \"closed\".");
+      throw new TypeError('Shadow root mode must be "open" or "closed".');
     }
     const root = new ShadowRoot(
       this._document,
@@ -2786,7 +2761,10 @@ export class Element extends Node {
   }
 
   getElementsByClassName(classNames: string): NativeNodeList<Element> {
-    return new NativeNodeList(this._document, this._document._elementsByClassName(this._id, String(classNames)));
+    return new NativeNodeList(
+      this._document,
+      this._document._elementsByClassName(this._id, String(classNames))
+    );
   }
 
   insertAdjacentElement(position: string, element: Element): Element | null {
@@ -2870,7 +2848,12 @@ export class Element extends Node {
   }
 }
 
-function elementBox(element: Element): { left: number; top: number; width: number; height: number } {
+function elementBox(element: Element): {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+} {
   if (elementDisplay(element) === "none") {
     return { left: 0, top: 0, width: 0, height: 0 };
   }
@@ -3162,8 +3145,9 @@ export class HTMLElement extends Element {
     const selector = "button, fieldset, input, object, output, select, textarea";
     const descendants = [...this.querySelectorAll(selector)];
     const external = this.id
-      ? [...this._document.querySelectorAll("[form]")]
-          .filter((element) => element.getAttribute("form") === this.id)
+      ? [...this._document.querySelectorAll("[form]")].filter(
+          (element) => element.getAttribute("form") === this.id
+        )
       : [];
     return new NativeNodeList(
       this._document,
@@ -3182,8 +3166,11 @@ export class HTMLElement extends Element {
       const control = this._document.getElementById(this.htmlFor);
       return control instanceof HTMLElement ? control : null;
     }
-    return [...this.querySelectorAll("button, input, meter, output, progress, select, textarea")]
-      .filter(isLabelableElement)[0] ?? null;
+    return (
+      [...this.querySelectorAll("button, input, meter, output, progress, select, textarea")].filter(
+        isLabelableElement
+      )[0] ?? null
+    );
   }
 
   get labels(): NativeNodeList<HTMLElement> | undefined {
@@ -3761,7 +3748,10 @@ export class HTMLTableElement extends HTMLElement {
   }
 
   createTHead(): HTMLTableSectionElement {
-    return this.tHead ?? this.appendChild(this._document.createElement("thead") as HTMLTableSectionElement);
+    return (
+      this.tHead ??
+      this.appendChild(this._document.createElement("thead") as HTMLTableSectionElement)
+    );
   }
 
   deleteTHead(): void {
@@ -3769,7 +3759,10 @@ export class HTMLTableElement extends HTMLElement {
   }
 
   createTFoot(): HTMLTableSectionElement {
-    return this.tFoot ?? this.appendChild(this._document.createElement("tfoot") as HTMLTableSectionElement);
+    return (
+      this.tFoot ??
+      this.appendChild(this._document.createElement("tfoot") as HTMLTableSectionElement)
+    );
   }
 
   deleteTFoot(): void {
@@ -3925,7 +3918,11 @@ function normalizeTableIndex(index: number, length: number, allowAppend: boolean
   if (normalizedIndex === -1) {
     return allowAppend ? length : length - 1;
   }
-  if (normalizedIndex < 0 || normalizedIndex > length || (!allowAppend && normalizedIndex === length)) {
+  if (
+    normalizedIndex < 0 ||
+    normalizedIndex > length ||
+    (!allowAppend && normalizedIndex === length)
+  ) {
     throw new DOMException("The index is outside the allowed range.", "IndexSizeError");
   }
   return normalizedIndex;
@@ -4296,7 +4293,11 @@ function activeDocument(): Document {
 export class Text extends Node {
   constructor(document: Document, id: NodeId, nodeName?: string | null);
   constructor(data?: string);
-  constructor(documentOrData: Document | string = "", id?: NodeId, nodeName: string | null = "#text") {
+  constructor(
+    documentOrData: Document | string = "",
+    id?: NodeId,
+    nodeName: string | null = "#text"
+  ) {
     if (documentOrData instanceof Document && id !== undefined) {
       super(documentOrData, id, nodeName);
       return;
@@ -4503,9 +4504,7 @@ export class TreeWalker {
       return true;
     }
     const result =
-      typeof this.filter === "function"
-        ? this.filter(node)
-        : this.filter.acceptNode(node);
+      typeof this.filter === "function" ? this.filter(node) : this.filter.acceptNode(node);
     return result === NodeFilter.FILTER_ACCEPT;
   }
 }
@@ -4563,9 +4562,7 @@ export class NodeIterator {
       return true;
     }
     const result =
-      typeof this.filter === "function"
-        ? this.filter(node)
-        : this.filter.acceptNode(node);
+      typeof this.filter === "function" ? this.filter(node) : this.filter.acceptNode(node);
     return result === NodeFilter.FILTER_ACCEPT;
   }
 }

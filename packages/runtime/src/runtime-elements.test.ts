@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   CSSMediaRule,
   CSSStyleRule,
@@ -306,12 +306,12 @@ describe("runtime elements", () => {
     expect("required" in button).toBe(false);
     expect("disabled" in button).toBe(true);
     expect("disabled" in span).toBe(false);
-    expect(Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")?.set).toBeTypeOf(
-      "function"
-    );
-    expect(Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, "value")?.set).toBeTypeOf(
-      "function"
-    );
+    expect(
+      Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")?.set
+    ).toBeTypeOf("function");
+    expect(
+      Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, "value")?.set
+    ).toBeTypeOf("function");
 
     expect(agree.checked).toBe(true);
     agree.checked = false;
@@ -557,10 +557,9 @@ describe("runtime elements", () => {
     );
     const main = window.document.querySelector("main") as HTMLElement;
 
-    expect([...window.document.getElementsByClassName("item selected")].map((node) => node.nodeName)).toEqual([
-      "SECTION",
-      "ASIDE"
-    ]);
+    expect(
+      [...window.document.getElementsByClassName("item selected")].map((node) => node.nodeName)
+    ).toEqual(["SECTION", "ASIDE"]);
     expect([...main.getElementsByClassName("item")].map((node) => node.nodeName)).toEqual([
       "SECTION",
       "SECTION",
@@ -590,9 +589,7 @@ describe("runtime elements", () => {
     middle.before(" before ");
     middle.replaceWith(last);
 
-    expect(host.innerHTML).toBe(
-      "start <span>first</span> before <em>last</em> after text"
-    );
+    expect(host.innerHTML).toBe("start <span>first</span> before <em>last</em> after text");
 
     last.replaceWith("done");
     expect(host.textContent).toBe("start first before done after text");
@@ -654,9 +651,7 @@ describe("runtime elements", () => {
     );
     expect(first.compareDocumentPosition(second)).toBe(window.Node.DOCUMENT_POSITION_FOLLOWING);
     expect(second.compareDocumentPosition(first)).toBe(window.Node.DOCUMENT_POSITION_PRECEDING);
-    expect(
-      root.compareDocumentPosition(new Window().document.createElement("detached"))
-    ).toBe(
+    expect(root.compareDocumentPosition(new Window().document.createElement("detached"))).toBe(
       window.Node.DOCUMENT_POSITION_DISCONNECTED |
         window.Node.DOCUMENT_POSITION_FOLLOWING |
         window.Node.DOCUMENT_POSITION_IMPLEMENTATION_SPECIFIC
@@ -669,7 +664,9 @@ describe("runtime elements", () => {
 
   it("imports nodes into the target document", () => {
     const window = new Window();
-    const sourceWindow = new Window("<article id='card' data-kind='demo'>Hello<!--note--></article>");
+    const sourceWindow = new Window(
+      "<article id='card' data-kind='demo'>Hello<!--note--></article>"
+    );
     const source = sourceWindow.document.getElementById("card") as HTMLElement;
     const shallow = window.document.importNode(source) as HTMLElement;
     const deep = window.document.importNode(source, true) as HTMLElement;

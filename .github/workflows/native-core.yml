@@ -9,6 +9,7 @@ on:
       - pnpm-lock.yaml
       - pnpm-workspace.yaml
       - tsconfig.base.json
+      - vite.config.ts
       - packages/native-core/**
       - .github/workflows/native-core.yml
   push:
@@ -23,6 +24,7 @@ on:
       - pnpm-lock.yaml
       - pnpm-workspace.yaml
       - tsconfig.base.json
+      - vite.config.ts
       - packages/native-core/**
       - .github/workflows/native-core.yml
   workflow_dispatch:
@@ -49,16 +51,11 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v6
-        with:
-          run_install: false
-
-      - name: Setup Node
-        uses: actions/setup-node@v6
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@v1
         with:
           node-version: 24
-          cache: pnpm
+          cache: true
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
@@ -66,7 +63,7 @@ jobs:
           components: rustfmt
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: vp install --frozen-lockfile
 
       - name: Rust format
         run: cargo fmt --all -- --check
@@ -120,16 +117,11 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v6
-        with:
-          run_install: false
-
-      - name: Setup Node
-        uses: actions/setup-node@v6
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@v1
         with:
           node-version: 24
-          cache: pnpm
+          cache: true
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
@@ -162,7 +154,7 @@ jobs:
           tool: cargo-zigbuild
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: vp install --frozen-lockfile
 
       - name: Build native binding
         run: |
@@ -200,19 +192,14 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v6
-        with:
-          run_install: false
-
-      - name: Setup Node
-        uses: actions/setup-node@v6
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@v1
         with:
           node-version: ${{ matrix.node }}
-          cache: pnpm
+          cache: true
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: vp install --frozen-lockfile
 
       - name: Download binding
         uses: actions/download-artifact@v8
@@ -240,25 +227,20 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v6
-        with:
-          run_install: false
-
-      - name: Setup Node
-        uses: actions/setup-node@v6
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@v1
         with:
           node-version: 24
-          registry-url: https://registry.npmjs.org/
-          package-manager-cache: false
+          cache: true
 
       - name: Ensure npm supports trusted publishing
         run: |
           npm install --global npm@^11.5.1
+          npm config set registry https://registry.npmjs.org/
           npm --version
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: vp install --frozen-lockfile
 
       - name: Validate release tag
         run: |

@@ -18,7 +18,8 @@ import { bench, type BenchResult } from "./index.js";
 
 const rows = Array.from(
   { length: 250 },
-  (_, index) => `<li class="item" data-index="${index}"><button id="b${index}">Row ${index}</button></li>`
+  (_, index) =>
+    `<li class="item" data-index="${index}"><button id="b${index}">Row ${index}</button></li>`
 ).join("");
 const html = `<main id="app"><ul>${rows}</ul></main>`;
 const mixedRows = Array.from(
@@ -80,7 +81,7 @@ function withGlobals<T>(window: BenchWindow, run: () => T, restore = true): T {
         ? window
         : name === "document"
           ? window.document
-          : Reflect.get(window, name) ?? Reflect.get(window.document.defaultView ?? window, name);
+          : (Reflect.get(window, name) ?? Reflect.get(window.document.defaultView ?? window, name));
     if (value != null) {
       Object.defineProperty(globalThis, name, {
         configurable: true,
@@ -142,7 +143,7 @@ function insertAdjacentHtmlLoop(document: Document): void {
 
 function replaceOuterHtmlLoop(document: Document): void {
   const host = document.createElement("main");
-  host.innerHTML = "<section id=\"target\"></section>";
+  host.innerHTML = '<section id="target"></section>';
   document.body.appendChild(host);
   for (let index = 0; index < 100; index++) {
     const target = document.getElementById("target");
@@ -182,8 +183,9 @@ function queryAfterClassMutation(document: Document): void {
 function readClassCollections(document: Document): void {
   let totalLength = 0;
   for (let index = 0; index < iterations * 20; index++) {
-    totalLength += document.getElementsByClassName(index % 2 === 0 ? "item selected" : "item")
-      .length;
+    totalLength += document.getElementsByClassName(
+      index % 2 === 0 ? "item selected" : "item"
+    ).length;
   }
   if (totalLength < 0) {
     throw new Error("unreachable");
@@ -253,17 +255,21 @@ function Table(): React.ReactElement {
 }
 
 function renderReactTable(window: BenchWindow): void {
-  withGlobals(window, () => {
-    const container = window.document.createElement("div");
-    window.document.body.appendChild(container);
-    const root = createRoot(container);
-    flushSync(() => {
-      root.render(React.createElement(Table));
-    });
-    flushSync(() => {
-      root.unmount();
-    });
-  }, false);
+  withGlobals(
+    window,
+    () => {
+      const container = window.document.createElement("div");
+      window.document.body.appendChild(container);
+      const root = createRoot(container);
+      flushSync(() => {
+        root.render(React.createElement(Table));
+      });
+      flushSync(() => {
+        root.unmount();
+      });
+    },
+    false
+  );
 }
 
 const results: BenchResult[] = [

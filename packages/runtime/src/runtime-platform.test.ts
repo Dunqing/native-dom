@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   CSSMediaRule,
   CSSStyleRule,
@@ -44,7 +44,9 @@ describe("runtime platform", () => {
     target.innerText = "Plain";
     target.outerHTML = "<article id='next'>Next</article><aside>Side</aside>";
 
-    expect(section.innerHTML).toBe("<i></i><article id=\"next\">Next</article><aside>Side</aside><b></b>");
+    expect(section.innerHTML).toBe(
+      '<i></i><article id="next">Next</article><aside>Side</aside><b></b>'
+    );
     expect((window.document.getElementById("next") as HTMLElement).innerText).toBe("Next");
     expect(() => section.insertAdjacentHTML("middle", "<p></p>")).toThrow(window.DOMException);
   });
@@ -205,9 +207,7 @@ describe("runtime platform", () => {
     await expect(whenDefined).resolves.toBeUndefined();
     expect(window.customElements.get("x-el")).toBe(CustomElement);
     expect(window.customElements.getName(CustomElement)).toBe("x-el");
-    expect(() => window.customElements.define("x-el", CustomElement)).toThrow(
-      window.DOMException
-    );
+    expect(() => window.customElements.define("x-el", CustomElement)).toThrow(window.DOMException);
 
     const element = window.document.createElement("x-el") as any;
 
@@ -251,13 +251,7 @@ describe("runtime platform", () => {
     window.document.body.appendChild(connectedParent);
     connectedParent.appendChild(element);
 
-    expect(calls).toEqual([
-      "connected",
-      "disconnected",
-      "connected",
-      "disconnected",
-      "connected"
-    ]);
+    expect(calls).toEqual(["connected", "disconnected", "connected", "disconnected", "connected"]);
   });
 
   it("supports basic shadow roots", () => {
@@ -473,10 +467,7 @@ describe("runtime platform", () => {
     expect(doctype?.nodeValue).toBeNull();
     expect(doctype?.textContent).toBe("");
     expect(doctype?.outerHTML).toBe("<!DOCTYPE html>");
-    expect([...window.document.childNodes].map((node) => node.nodeName)).toEqual([
-      "html",
-      "HTML"
-    ]);
+    expect([...window.document.childNodes].map((node) => node.nodeName)).toEqual(["html", "HTML"]);
     expect(created).toBeInstanceOf(DocumentType);
     expect(created.ownerDocument).toBe(window.document);
     expect(created.publicId).toBe("pub");

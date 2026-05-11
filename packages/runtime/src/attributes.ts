@@ -136,7 +136,9 @@ export function createDataset(element: Element): DOMStringMap {
       };
     },
     has(_target, property): boolean {
-      return typeof property === "string" && element.hasAttribute(datasetPropertyToAttribute(property));
+      return (
+        typeof property === "string" && element.hasAttribute(datasetPropertyToAttribute(property))
+      );
     },
     ownKeys(): string[] {
       return element
@@ -162,7 +164,5 @@ function datasetAttributeToProperty(attributeName: string): string | null {
   if (!attributeName.startsWith("data-") || attributeName.length === 5) {
     return null;
   }
-  return attributeName
-    .slice(5)
-    .replace(/-([a-z])/g, (_match, char: string) => char.toUpperCase());
+  return attributeName.slice(5).replace(/-([a-z])/g, (_match, char: string) => char.toUpperCase());
 }

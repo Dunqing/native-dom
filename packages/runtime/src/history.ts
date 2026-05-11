@@ -79,4 +79,3 @@ export class History {
     return this.#location.href;
   }
 }
-

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   compareWithHappyDom,
   compareWithHappyDomAsync,
@@ -140,7 +140,9 @@ describe("happy-dom selected forms and style compatibility", () => {
       const formData = new window.FormData(form);
 
       form.addEventListener("submit", (event: any) => {
-        calls.push(`${event.type}:${event instanceof window.SubmitEvent}:${event.defaultPrevented}`);
+        calls.push(
+          `${event.type}:${event instanceof window.SubmitEvent}:${event.defaultPrevented}`
+        );
       });
 
       formData.append("name", "Grace");

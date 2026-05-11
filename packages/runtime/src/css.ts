@@ -551,10 +551,7 @@ export class CSSStyleSheet {
     }
     const rules = parseCssRules(String(ruleText), this);
     if (rules.length !== 1) {
-      throw new DOMException(
-        `Failed to parse the rule '${String(ruleText)}'.`,
-        "SyntaxError"
-      );
+      throw new DOMException(`Failed to parse the rule '${String(ruleText)}'.`, "SyntaxError");
     }
     this.cssRules.splice(normalizedIndex, 0, rules[0]);
     return normalizedIndex;
@@ -645,7 +642,7 @@ function findMatchingCssBrace(source: string, openBrace: number): number {
       }
       continue;
     }
-    if (character === "\"" || character === "'") {
+    if (character === '"' || character === "'") {
       quote = character;
       continue;
     }
@@ -711,4 +708,3 @@ function normalizeStyleValue(name: string, value: string | number): string {
   }
   return String(value).trim();
 }
-

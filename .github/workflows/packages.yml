@@ -7,6 +7,7 @@ on:
       - pnpm-lock.yaml
       - pnpm-workspace.yaml
       - tsconfig.base.json
+      - vite.config.ts
       - packages/native-core/**
       - packages/runtime/**
       - packages/register/**
@@ -24,6 +25,7 @@ on:
       - pnpm-lock.yaml
       - pnpm-workspace.yaml
       - tsconfig.base.json
+      - vite.config.ts
       - packages/native-core/**
       - packages/runtime/**
       - packages/register/**
@@ -52,49 +54,50 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v6
-        with:
-          run_install: false
-
-      - name: Setup Node
-        uses: actions/setup-node@v6
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@v1
         with:
           node-version: 24
-          cache: pnpm
+          cache: true
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: vp install --frozen-lockfile
 
       - name: Build native binding
         run: pnpm --filter @native-dom/native-core build:native
 
+      - name: Static check
+        run: vp check --no-error-on-unmatched-pattern
+
       - name: Typecheck packages
         run: |
-          pnpm --filter @native-dom/runtime typecheck
-          pnpm --filter @native-dom/register typecheck
-          pnpm --filter @native-dom/vitest typecheck
-          pnpm --filter vitest-environment-native-dom typecheck
-          pnpm --filter @native-dom/jest-environment typecheck
+          vp run --filter @native-dom/runtime typecheck
+          vp run --filter @native-dom/register typecheck
+          vp run --filter @native-dom/vitest typecheck
+          vp run --filter vitest-environment-native-dom typecheck
+          vp run --filter @native-dom/jest-environment typecheck
 
       - name: Test packages
         run: |
-          pnpm --filter @native-dom/runtime test
-          pnpm --filter @native-dom/register test
-          pnpm --filter @native-dom/vitest test
-          pnpm --filter vitest-environment-native-dom test
-          pnpm --filter @native-dom/jest-environment test
+          vp run --filter @native-dom/runtime test
+          vp run --filter @native-dom/register test
+          vp run --filter @native-dom/vitest test
+          vp run --filter vitest-environment-native-dom test
+          vp run --filter @native-dom/jest-environment test
 
       - name: Build packages
         run: |
-          pnpm --filter @native-dom/runtime build
-          pnpm --filter @native-dom/register build
-          pnpm --filter @native-dom/vitest build
-          pnpm --filter vitest-environment-native-dom build
-          pnpm --filter @native-dom/jest-environment build
+          vp run --filter @native-dom/runtime build
+          vp run --filter @native-dom/register build
+          vp run --filter @native-dom/vitest build
+          vp run --filter vitest-environment-native-dom build
+          vp run --filter @native-dom/jest-environment build
+
+      - name: Vite+ pack check
+        run: vp run -w pack:js:check
 
       - name: Pack dry run
         run: |
@@ -116,25 +119,20 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v6
-        with:
-          run_install: false
-
-      - name: Setup Node
-        uses: actions/setup-node@v6
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@v1
         with:
           node-version: 24
-          registry-url: https://registry.npmjs.org/
-          package-manager-cache: false
+          cache: true
 
       - name: Ensure npm supports trusted publishing
         run: |
           npm install --global npm@^11.5.1
+          npm config set registry https://registry.npmjs.org/
           npm --version
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: vp install --frozen-lockfile
 
       - name: Build native binding
         run: pnpm --filter @native-dom/native-core build:native
@@ -163,11 +161,14 @@ jobs:
 
       - name: Build packages
         run: |
-          pnpm --filter @native-dom/runtime build
-          pnpm --filter @native-dom/register build
-          pnpm --filter @native-dom/vitest build
-          pnpm --filter vitest-environment-native-dom build
-          pnpm --filter @native-dom/jest-environment build
+          vp run --filter @native-dom/runtime build
+          vp run --filter @native-dom/register build
+          vp run --filter @native-dom/vitest build
+          vp run --filter vitest-environment-native-dom build
+          vp run --filter @native-dom/jest-environment build
+
+      - name: Vite+ pack check
+        run: vp run -w pack:js:check
 
       - name: Pack packages
         run: |

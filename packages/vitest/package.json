@@ -43,7 +43,7 @@
   },
   "scripts": {
     "build": "tsc -b tsconfig.json --pretty false",
-    "test": "vitest run --passWithNoTests",
+    "test": "vp test run --passWithNoTests",
     "typecheck": "tsc -b tsconfig.json --pretty false"
   },
   "dependencies": {

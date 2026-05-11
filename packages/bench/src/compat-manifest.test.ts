@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import manifest from "../../../tests/compat/happy-dom/manifest.json" with { type: "json" };
 
 describe("happy-dom compatibility manifest", () => {

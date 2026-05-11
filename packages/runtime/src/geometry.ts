@@ -94,4 +94,3 @@ export class DOMRect extends DOMRectReadOnly {
     return new DOMRect(rect.x ?? 0, rect.y ?? 0, rect.width ?? 0, rect.height ?? 0);
   }
 }
-

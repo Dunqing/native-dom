@@ -36,7 +36,6 @@ export type {
   UIEventInit
 } from "./event-init.js";
 
-
 export type EventListenerCallback = ((event: Event) => void) | { handleEvent(event: Event): void };
 export type EventListenerOptions = boolean | AddEventListenerOptions;
 
@@ -154,7 +153,12 @@ export class CustomEvent<T = unknown> extends Event {
     this.detail = init.detail ?? null;
   }
 
-  initCustomEvent(type: string, bubbles = false, cancelable = false, detail: T | null = null): void {
+  initCustomEvent(
+    type: string,
+    bubbles = false,
+    cancelable = false,
+    detail: T | null = null
+  ): void {
     this.initEvent(type, bubbles, cancelable);
     defineReadonlyValue(this, "detail", detail);
   }
@@ -545,7 +549,9 @@ function eventListenersFor(
   return withListeners[eventListenersKey];
 }
 
-function normalizeListenerOptions(options: EventListenerOptions): Required<AddEventListenerOptions> {
+function normalizeListenerOptions(
+  options: EventListenerOptions
+): Required<AddEventListenerOptions> {
   if (typeof options === "boolean") {
     return {
       capture: options,

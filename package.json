@@ -4,21 +4,34 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "pnpm -r build",
+    "build": "vp run -r build",
+    "build:cached": "vp run --cache -r build",
+    "check": "vp check --no-error-on-unmatched-pattern",
+    "check:fix": "vp check --fix --no-error-on-unmatched-pattern",
+    "fmt": "vp fmt --check . --no-error-on-unmatched-pattern",
+    "fmt:fix": "vp fmt . --no-error-on-unmatched-pattern",
+    "lint": "vp lint . --no-error-on-unmatched-pattern",
+    "lint:fix": "vp lint . --fix --no-error-on-unmatched-pattern",
     "release:packages": "bumpp packages/runtime/package.json packages/register/package.json packages/vitest/package.json packages/vitest-environment/package.json packages/jest-environment/package.json --execute \"pnpm release:packages:check\" --commit \"release: packages v%s\" --tag \"packages-v%s\" --all",
-    "release:packages:check": "pnpm -w typecheck && pnpm -w test && pnpm -w build && pnpm release:packages:pack",
+    "release:packages:check": "pnpm -w check && pnpm -w typecheck && pnpm -w test && pnpm -w build && pnpm -w pack:js:check && pnpm release:packages:pack",
     "release:packages:pack": "pnpm --filter @native-dom/runtime pack --dry-run && pnpm --filter @native-dom/register pack --dry-run && pnpm --filter @native-dom/vitest pack --dry-run && pnpm --filter vitest-environment-native-dom pack --dry-run && pnpm --filter @native-dom/jest-environment pack --dry-run",
     "release:native-core": "bumpp packages/native-core/package.json packages/native-core/Cargo.toml --execute \"pnpm release:native-core:sync\" --commit \"release: native-core v%s\" --tag \"native-core-v%s\" --all",
     "release:native-core:sync": "pnpm --filter @native-dom/native-core version && cargo check -p native_dom_native_core",
-    "test": "pnpm -r test",
-    "typecheck": "pnpm -r typecheck"
+    "pack:js:check": "vp pack --workspace --filter @native-dom/runtime --filter @native-dom/register --filter @native-dom/vitest --filter vitest-environment-native-dom --filter @native-dom/jest-environment --no-write --dts --sourcemap --unbundle --root src",
+    "staged": "vp staged",
+    "test": "vp run -r test",
+    "typecheck": "vp run -r typecheck",
+    "typecheck:cached": "vp run --cache -r typecheck"
   },
   "packageManager": "pnpm@10.28.0",
   "devDependencies": {
     "@types/node": "25.6.2",
+    "@voidzero-dev/vite-plus-core": "0.1.20",
+    "@voidzero-dev/vite-plus-test": "0.1.20",
     "bumpp": "11.1.0",
     "tsx": "4.21.0",
     "typescript": "6.0.3",
+    "vite-plus": "0.1.20",
     "vitest": "4.1.5"
   }
 }

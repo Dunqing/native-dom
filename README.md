@@ -22,26 +22,37 @@ Pure JavaScript DOM implementations are easy to install and easy to debug, but l
 
 ## Package Map
 
-| Package | What it does |
-| --- | --- |
-| `@native-dom/native-core` | Rust `DocumentStore` and N-API bindings for parse, query, serialize, traversal, and native mutation helpers. |
-| `@native-dom/runtime` | DOM-facing `Window`, `Document`, `Node`, `Element`, events, observers, forms, storage, and wrapper cache. |
-| `@native-dom/register` | Installs a runtime window and DOM constructors on `globalThis`, then restores the previous globals. |
-| `@native-dom/vitest` | Scoped implementation module for the Vitest environment. |
-| `vitest-environment-native-dom` | Vitest package-name adapter. Install this and configure `environment: "native-dom"`. |
-| `@native-dom/jest-environment` | Jest environment adapter backed by `@native-dom/register`. |
-| `@native-dom/bench` | Private workspace package for microbenchmarks, selected happy-dom compatibility checks, Testing Library smoke tests, and real-world repo harnesses. |
+| Package                         | What it does                                                                                                                                        |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@native-dom/native-core`       | Rust `DocumentStore` and N-API bindings for parse, query, serialize, traversal, and native mutation helpers.                                        |
+| `@native-dom/runtime`           | DOM-facing `Window`, `Document`, `Node`, `Element`, events, observers, forms, storage, and wrapper cache.                                           |
+| `@native-dom/register`          | Installs a runtime window and DOM constructors on `globalThis`, then restores the previous globals.                                                 |
+| `@native-dom/vitest`            | Scoped implementation module for the Vitest environment.                                                                                            |
+| `vitest-environment-native-dom` | Vitest package-name adapter. Install this and configure `environment: "native-dom"`.                                                                |
+| `@native-dom/jest-environment`  | Jest environment adapter backed by `@native-dom/register`.                                                                                          |
+| `@native-dom/bench`             | Private workspace package for microbenchmarks, selected happy-dom compatibility checks, Testing Library smoke tests, and real-world repo harnesses. |
 
 ## Getting Started
 
 For repo development:
 
 ```sh
-pnpm install
+vp install
+pnpm -w check
 pnpm -w typecheck
 pnpm -w test
 pnpm -w build
 ```
+
+The workspace uses [Vite+](https://github.com/voidzero-dev/vite-plus) as the JavaScript toolchain entry point:
+
+- `vp check` runs Oxfmt and Oxlint from the shared `vite.config.ts`.
+- `vp run -r <script>` runs package scripts through Vite Task.
+- `vp test` runs the Vite+ bundled Vitest command.
+- `vp pack` is used as a no-write library-packaging check before npm pack dry runs.
+- `pnpm -w staged` runs the configured Vite+ staged fixer for files already staged in git.
+
+The current `vp check` intentionally leaves TypeScript type checking on `tsc -b` because the tsgolint type-check path does not support this repo's shared `baseUrl`/paths tsconfig shape yet.
 
 Useful native-core commands:
 
@@ -129,11 +140,11 @@ The detailed compatibility checklist lives in [`tests/compat/happy-dom/CHECKLIST
 
 ## How It Compares
 
-| Runtime | Good fit | Tradeoff |
-| --- | --- | --- |
-| `native-dom` | Test suites where parse, query, serialization, or mutation cost is visible. | Native package complexity, incomplete API surface, still experimental. |
-| `happy-dom` | Broad browser-like API coverage with a pure JS install story. | Hot DOM operations can be slower on large fixture-heavy tests. |
-| `jsdom` | Suites that need mature web-platform semantics and ecosystem familiarity. | Heavier runtime and usually slower for parse/query/mutation microbenches. |
+| Runtime      | Good fit                                                                    | Tradeoff                                                                  |
+| ------------ | --------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `native-dom` | Test suites where parse, query, serialization, or mutation cost is visible. | Native package complexity, incomplete API surface, still experimental.    |
+| `happy-dom`  | Broad browser-like API coverage with a pure JS install story.               | Hot DOM operations can be slower on large fixture-heavy tests.            |
+| `jsdom`      | Suites that need mature web-platform semantics and ecosystem familiarity.   | Heavier runtime and usually slower for parse/query/mutation microbenches. |
 
 The practical migration path is not "replace every jsdom use". Start with component tests, Testing Library tests, and suites already using happy-dom.
 
@@ -163,18 +174,18 @@ pnpm --filter @native-dom/bench bench:real:extended
 
 The checked-in benchmark history is in [`benchmarks/history/microbench.jsonl`](benchmarks/history/microbench.jsonl). The current snapshot below is from `fast-attribute-wrapper-paths`, commit `538eb55`, Node `v25.8.1`, `darwin/arm64`, 100 iterations, 20 mutation iterations, and 75 React table rows. Times are milliseconds for the whole benchmark case; lower is better.
 
-| Case | native-dom | happy-dom | jsdom | native vs happy-dom |
-| --- | ---: | ---: | ---: | ---: |
-| Parse + serialize body | 70.70 | 397.30 | 701.87 | 5.6x |
-| `querySelectorAll(".item")`, warm | 0.93 | 9.29 | 12.12 | 10.0x |
-| `querySelectorAll(".item")`, after class mutation | 2.49 | 27.82 | 16.34 | 11.2x |
-| `getElementsByClassName()` mixed tokens | 1.22 | 4.65 | 13.02 | 3.8x |
-| Append 250 `li` nodes | 5.73 | 31.94 | 60.14 | 5.6x |
-| `insertAdjacentHTML()` 250 rows | 16.40 | 72.68 | 147.49 | 4.4x |
-| `innerHTML` set | 48.00 | 335.20 | 340.22 | 7.0x |
-| `textContent` read after mutation | 1.11 | 6.17 | 7.95 | 5.6x |
-| Delegated click dispatch | 3.35 | 7.40 | 15.26 | 2.2x |
-| React table render | 58.18 | 81.77 | 86.19 | 1.4x |
+| Case                                              | native-dom | happy-dom |  jsdom | native vs happy-dom |
+| ------------------------------------------------- | ---------: | --------: | -----: | ------------------: |
+| Parse + serialize body                            |      70.70 |    397.30 | 701.87 |                5.6x |
+| `querySelectorAll(".item")`, warm                 |       0.93 |      9.29 |  12.12 |               10.0x |
+| `querySelectorAll(".item")`, after class mutation |       2.49 |     27.82 |  16.34 |               11.2x |
+| `getElementsByClassName()` mixed tokens           |       1.22 |      4.65 |  13.02 |                3.8x |
+| Append 250 `li` nodes                             |       5.73 |     31.94 |  60.14 |                5.6x |
+| `insertAdjacentHTML()` 250 rows                   |      16.40 |     72.68 | 147.49 |                4.4x |
+| `innerHTML` set                                   |      48.00 |    335.20 | 340.22 |                7.0x |
+| `textContent` read after mutation                 |       1.11 |      6.17 |   7.95 |                5.6x |
+| Delegated click dispatch                          |       3.35 |      7.40 |  15.26 |                2.2x |
+| React table render                                |      58.18 |     81.77 |  86.19 |                1.4x |
 
 Benchmark notes:
 
@@ -226,11 +237,11 @@ The full native matrix only runs for release validation because Node native bina
 
 ## CI
 
-| Workflow | What it checks |
-| --- | --- |
-| `CI` | Workspace install, Rust format, TypeScript typecheck, tests, and build. |
+| Workflow      | What it checks                                                                   |
+| ------------- | -------------------------------------------------------------------------------- |
+| `CI`          | Workspace install, Rust format, TypeScript typecheck, tests, and build.          |
 | `Native Core` | Native-core check on PRs/main; full platform release matrix on tags/manual runs. |
-| `CodSpeed` | Builds native-core/runtime and runs the CodSpeed benchmark suite. |
+| `CodSpeed`    | Builds native-core/runtime and runs the CodSpeed benchmark suite.                |
 
 Keep `main` green before cutting a release tag.
 

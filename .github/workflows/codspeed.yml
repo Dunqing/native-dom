@@ -26,16 +26,11 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v6
-        with:
-          run_install: false
-
-      - name: Setup Node
-        uses: actions/setup-node@v6
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@v1
         with:
           node-version: 24
-          cache: pnpm
+          cache: true
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
@@ -52,16 +47,16 @@ jobs:
           key: codspeed-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: vp install --frozen-lockfile
 
       - name: Build native core
-        run: pnpm --filter @native-dom/native-core build:native
+        run: vp run --filter @native-dom/native-core build
 
       - name: Build runtime package
-        run: pnpm --filter @native-dom/runtime build
+        run: vp run --filter @native-dom/runtime build
 
       - name: Run benchmarks
         uses: CodSpeedHQ/action@v4
         with:
           mode: simulation
-          run: pnpm --filter @native-dom/bench bench:codspeed
+          run: vp run --filter @native-dom/bench bench:codspeed

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   CSSMediaRule,
   CSSStyleRule,
@@ -36,17 +36,13 @@ describe("runtime core", () => {
     expect(app).toBeInstanceOf(HTMLElement);
     expect(app?.nodeName).toBe("MAIN");
     expect(app?.textContent).toBe("Hello DOM");
-    expect(window.document.body.innerHTML).toBe(
-      '<main id="app"><p>Hello <b>DOM</b></p></main>'
-    );
+    expect(window.document.body.innerHTML).toBe('<main id="app"><p>Hello <b>DOM</b></p></main>');
   });
 
   it("preserves wrapper identity for repeated queries", () => {
     const window = new Window("<button id='save'>Save</button>");
 
-    expect(window.document.querySelector("#save")).toBe(
-      window.document.getElementById("save")
-    );
+    expect(window.document.querySelector("#save")).toBe(window.document.getElementById("save"));
   });
 
   it("profiles runtime operation counters when enabled", () => {
@@ -171,9 +167,7 @@ describe("runtime core", () => {
     expect(window.document.body).toBe(body);
     expect(window.document.getElementById("app")).toBe(app);
     expect(window.document.getElementById("copy")?.textContent).toBe("Copy");
-    expect(app.innerHTML).toBe(
-      '<section><h1>New</h1><p id="copy">Copy</p></section>'
-    );
+    expect(app.innerHTML).toBe('<section><h1>New</h1><p id="copy">Copy</p></section>');
   });
 
   it("looks up ids without interpreting them as selectors", () => {

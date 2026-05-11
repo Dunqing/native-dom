@@ -1,5 +1,5 @@
 import { Window as HappyWindow } from "happy-dom";
-import { expect } from "vitest";
+import { expect } from "vite-plus/test";
 import { Window as NativeWindow } from "@native-dom/runtime";
 
 // Selected compatibility checks derived from happy-dom's MIT-licensed suite.

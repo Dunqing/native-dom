@@ -13,11 +13,11 @@ Status key:
 ## Current Baseline
 
 - [x] Selected compatibility subset passes through
-  `packages/bench/src/happy-dom-compat-subset.test.ts`.
+      `packages/bench/src/happy-dom-compat-subset.test.ts`.
 - [x] Basic runtime tests, bench tests, and compatibility manifest tests pass.
 - [x] Real-world harness currently passes all tracked suites: Chakra React,
-  TanStack React Query, TanStack Solid Query, Nuxt UI, Grid Layout Plus, Svelte
-  runtime-browser, TanStack Lit Query, and TanStack Query Core.
+      TanStack React Query, TanStack Solid Query, Nuxt UI, Grid Layout Plus, Svelte
+      runtime-browser, TanStack Lit Query, and TanStack Query Core.
 - [~] Full upstream happy-dom folders are tracked in `manifest.json`, but most
   full folders are still `not-yet-run`.
 
@@ -30,19 +30,19 @@ Status key:
 - [ ] Run and classify full upstream `html-serializer` tests.
 - [ ] Run and classify full upstream `query-selector` tests.
 - [ ] Expand compatibility runner so upstream imports can be aliased to
-  `@native-dom/runtime` with expected-failure reporting.
+      `@native-dom/runtime` with expected-failure reporting.
 
 ## DOM Core
 
 - [x] Basic `Window`, `Document`, `Node`, `Element`, `HTMLElement`, `Text`,
-  `Comment`, and `DocumentFragment`.
+      `Comment`, and `DocumentFragment`.
 - [x] Wrapper identity cache for native nodes.
 - [x] Common traversal: `firstChild`, `lastChild`, siblings, children,
-  `childNodes`, `children`.
+      `childNodes`, `children`.
 - [x] Child mutation: `appendChild`, `insertBefore`, `removeChild`,
-  `replaceChild`, `replaceChildren`.
+      `replaceChild`, `replaceChildren`.
 - [x] `cloneNode`, `importNode`, `normalize`, `compareDocumentPosition`,
-  `isSameNode`, `isEqualNode`.
+      `isSameNode`, `isEqualNode`.
 - [~] Cross-document behavior beyond basic `importNode`.
 - [~] Basic `adoptNode` works by detaching the source and importing into the
   target document; true cross-store object identity is not yet preserved.
@@ -56,7 +56,7 @@ Status key:
 
 - [x] Common HTML document and fragment parsing.
 - [x] `innerHTML`, `outerHTML`, `textContent`, `DOMParser`, `XMLSerializer`
-  basics.
+      basics.
 - [x] Native direct `html5ever` sink writes into `DocumentStore`.
 - [x] Parser-created `<template>` content.
 - [x] Doctype node preservation and document type API.
@@ -68,11 +68,11 @@ Status key:
 
 - [x] Fast paths for id, class, tag, and selected attribute queries.
 - [x] Selector groups, descendants, child combinator, adjacent/general sibling
-  combinators.
+      combinators.
 - [x] Compound tag/id/class/attribute selectors.
 - [x] Attribute operators: exact, includes, prefix, suffix, substring.
 - [x] Common framework-generated selector pseudos: `:not(...)`,
-  `:nth-child()`, `:first-child`, and `:last-child`.
+      `:nth-child()`, `:first-child`, and `:last-child`.
 - [~] Unsupported pseudo selectors are rejected; happy-dom parity by pseudo
   class is not complete.
 - [~] Broader pseudo-class support where useful for Testing Library and
@@ -83,9 +83,9 @@ Status key:
 
 - [x] Basic `EventTarget`, capture/target/bubble phases.
 - [x] Listener object support, `once`, `preventDefault`,
-  `stopImmediatePropagation`.
+      `stopImmediatePropagation`.
 - [x] `Event`, `CustomEvent`, `UIEvent`, `MouseEvent`, `KeyboardEvent`,
-  `InputEvent`, `FocusEvent`, `SubmitEvent`, `PopStateEvent`.
+      `InputEvent`, `FocusEvent`, `SubmitEvent`, `PopStateEvent`.
 - [~] `composedPath()` basics pass without Shadow DOM.
 - [ ] Shadow DOM composed event retargeting.
 - [x] Pointer events.
@@ -108,7 +108,7 @@ Status key:
 - [x] Basic input, textarea, select, option, button, labels, and form ownership.
 - [x] `form.elements`, `FormData`, submit/reset events.
 - [x] Basic constraint validation: `validity`, `validationMessage`,
-  `checkValidity`, `reportValidity`, `setCustomValidity`, `willValidate`.
+      `checkValidity`, `reportValidity`, `setCustomValidity`, `willValidate`.
 - [~] File input is stubbed.
 - [ ] Full input type behavior parity.
 - [ ] Advanced select/multiple/option edge cases.
@@ -128,7 +128,7 @@ Status key:
 ## Window And Browser APIs
 
 - [x] Basic `window`, `self`, `top`, `parent`, `location`, `navigator`,
-  `screen`, storage, timers, animation frames.
+      `screen`, storage, timers, animation frames.
 - [x] `history` basics exist.
 - [~] `matchMedia`/media query list basics exist; real evaluation is limited.
 - [~] `localStorage` and `sessionStorage` are in-memory only.
@@ -143,8 +143,8 @@ Status key:
 ## Elements
 
 - [x] Core `HTMLElement`, `HTMLInputElement`, `HTMLSelectElement`,
-  `HTMLTextAreaElement`, `HTMLButtonElement`, `HTMLFormElement`,
-  `HTMLTemplateElement`.
+      `HTMLTextAreaElement`, `HTMLButtonElement`, `HTMLFormElement`,
+      `HTMLTemplateElement`.
 - [~] `HTMLCanvasElement` stub: `getContext()` returns `null`.
 - [~] `HTMLIFrameElement` maps to generic `HTMLElement`.
 - [~] Basic table element APIs.
@@ -157,7 +157,7 @@ Status key:
 - [~] Basic `customElements` registry.
 - [~] Custom element constructor behavior for `document.createElement()`.
 - [x] Basic lifecycle callbacks, including reparenting between connected and
-  detached parents.
+      detached parents.
 - [ ] Customized built-in elements.
 - [~] Basic `attachShadow`.
 - [~] Basic `ShadowRoot`.
@@ -169,19 +169,19 @@ Status key:
 - [x] React Testing Library smoke.
 - [~] Real-world repo harness exists for selected repos.
 - [x] Broader real-world suites across React, Vue, Solid, Svelte, and non-UI
-  packages.
+      packages.
 - [x] Full tracked real-world catalog passes with native-dom as of
-  2026-05-11: 22 Chakra files, 22 TanStack React Query files, 13 TanStack
-  Solid Query files, 117 Nuxt UI files, 2 Grid Layout Plus files, 1 Svelte
-  runtime-browser file, 9 TanStack Lit Query files, and TanStack Query Core.
+      2026-05-11: 22 Chakra files, 22 TanStack React Query files, 13 TanStack
+      Solid Query files, 117 Nuxt UI files, 2 Grid Layout Plus files, 1 Svelte
+      runtime-browser file, 9 TanStack Lit Query files, and TanStack Query Core.
 - [x] Vitest environment supports the current Vitest API and a legacy
-  `transformMode` entry for Vitest 2 real-world suites.
+      `transformMode` entry for Vitest 2 real-world suites.
 - [x] Microbenchmarks against happy-dom and jsdom; benchmark scripts rebuild the
-  native-core release binary before running so debug NAPI builds do not skew
-  comparisons.
+      native-core release binary before running so debug NAPI builds do not skew
+      comparisons.
 - [x] Current release microbench is faster than happy-dom on parse/serialize,
-  repeated `innerHTML`, selector paths, append paths, `textContent`, delegated
-  events, and is roughly tied on React table render.
+      repeated `innerHTML`, selector paths, append paths, `textContent`, delegated
+      events, and is roughly tied on React table render.
 - [x] Track benchmark history in a stable artifact to catch regressions.
 
 ## Release And Packaging
@@ -191,4 +191,4 @@ Status key:
 - [x] Package dry-run validation in CI.
 - [ ] First real tagged release through `native-core-v*`.
 - [ ] Verify optional dependency install from published packages on all target
-  platforms.
+      platforms.
