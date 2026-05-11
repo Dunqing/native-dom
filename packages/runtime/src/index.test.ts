@@ -9,6 +9,7 @@ import {
   HTMLCanvasElement,
   HTMLFormElement,
   HTMLElement,
+  HTMLImageElement,
   HTMLInputElement,
   HTMLStyleElement,
   HTMLTemplateElement,
@@ -1098,6 +1099,54 @@ describe("runtime wrappers", () => {
     window.document.cookie = "empty=";
 
     expect(window.document.cookie).toBe("b=two words; a=2; bad; empty=");
+  });
+
+  it("supports basic image elements", () => {
+    const window = new Window("", "https://example.test/base/page.html");
+    const image = window.document.createElement("img") as HTMLImageElement;
+
+    expect(image).toBeInstanceOf(window.HTMLImageElement);
+    expect(image).toBeInstanceOf(window.HTMLElement);
+    expect(image.alt).toBe("");
+    expect(image.src).toBe("");
+    expect(image.currentSrc).toBe("");
+    expect(image.complete).toBe(false);
+    expect(image.naturalWidth).toBe(0);
+    expect(image.naturalHeight).toBe(0);
+    expect(image.width).toBe(0);
+    expect(image.height).toBe(0);
+    expect(image.loading).toBe("auto");
+    expect(image.decoding).toBe("auto");
+    expect(image.crossOrigin).toBeNull();
+    expect(image.referrerPolicy).toBe("");
+
+    image.alt = "Alt";
+    image.src = "/image.png";
+    image.width = 320;
+    image.height = 240;
+    image.loading = "lazy";
+    image.decoding = "async";
+    image.crossOrigin = "anonymous";
+    image.referrerPolicy = "no-referrer";
+    image.sizes = "100vw";
+    image.srcset = "/small.png 1x, /large.png 2x";
+
+    expect(image.src).toBe("https://example.test/image.png");
+    expect(image.currentSrc).toBe("https://example.test/image.png");
+    expect(image.getAttribute("src")).toBe("/image.png");
+    expect(image.width).toBe(320);
+    expect(image.height).toBe(240);
+    expect(image.outerHTML).toBe(
+      '<img alt="Alt" src="/image.png" width="320" height="240" loading="lazy" decoding="async" crossorigin="anonymous" referrerpolicy="no-referrer" sizes="100vw" srcset="/small.png 1x, /large.png 2x">'
+    );
+
+    const constructed = new window.Image(10, 20);
+
+    expect(constructed).toBeInstanceOf(window.Image);
+    expect(constructed).toBeInstanceOf(window.HTMLImageElement);
+    expect(constructed.width).toBe(10);
+    expect(constructed.height).toBe(20);
+    expect(constructed.outerHTML).toBe('<img width="10" height="20">');
   });
 
   it("preserves document type nodes", () => {

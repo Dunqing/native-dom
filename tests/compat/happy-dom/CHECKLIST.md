@@ -143,7 +143,7 @@ Status key:
 - [~] `HTMLCanvasElement` stub: `getContext()` returns `null`.
 - [~] `HTMLIFrameElement` maps to generic `HTMLElement`.
 - [ ] Table element APIs.
-- [ ] Image/media element APIs.
+- [~] Basic image element APIs.
 - [ ] Script/link/style element behavior.
 - [ ] Full per-element happy-dom parity.
 

@@ -22,7 +22,10 @@ type WindowLike = {
   FocusEvent: any;
   FormData: any;
   getComputedStyle: any;
+  HTMLElement: any;
+  HTMLImageElement: any;
   HTMLStyleElement: any;
+  Image: any;
   InputEvent: any;
   KeyboardEvent: any;
   MouseEvent: any;
@@ -846,6 +849,69 @@ describe("happy-dom selected compatibility subset", () => {
         cookieEnabled: window.navigator.cookieEnabled,
         initial,
         cookie: window.document.cookie
+      };
+    });
+  });
+
+  it("matches basic image element behavior", () => {
+    compareWithHappyDom((window) => {
+      const image = window.document.createElement("img");
+      const defaults = {
+        imageInstance: image instanceof window.HTMLImageElement,
+        htmlInstance: image instanceof window.HTMLElement,
+        alt: image.alt,
+        src: image.src,
+        currentSrc: image.currentSrc,
+        complete: image.complete,
+        naturalWidth: image.naturalWidth,
+        naturalHeight: image.naturalHeight,
+        width: image.width,
+        height: image.height,
+        loading: image.loading,
+        decoding: image.decoding,
+        crossOrigin: image.crossOrigin,
+        referrerPolicy: image.referrerPolicy,
+        sizes: image.sizes,
+        srcset: image.srcset
+      };
+
+      image.alt = "Alt";
+      image.src = "image.png";
+      image.width = 320;
+      image.height = 240;
+      image.loading = "lazy";
+      image.decoding = "async";
+      image.crossOrigin = "anonymous";
+      image.referrerPolicy = "no-referrer";
+      image.sizes = "100vw";
+      image.srcset = "small.png 1x, large.png 2x";
+
+      const constructed = new window.Image(10, 20);
+
+      return {
+        defaults,
+        afterProps: {
+          alt: image.alt,
+          src: image.src,
+          currentSrc: image.currentSrc,
+          attrSrc: image.getAttribute("src"),
+          width: image.width,
+          height: image.height,
+          loading: image.loading,
+          decoding: image.decoding,
+          crossOrigin: image.crossOrigin,
+          referrerPolicy: image.referrerPolicy,
+          sizes: image.sizes,
+          srcset: image.srcset,
+          outerHTML: image.outerHTML
+        },
+        constructed: {
+          imageInstance: constructed instanceof window.Image,
+          htmlImageInstance: constructed instanceof window.HTMLImageElement,
+          width: constructed.width,
+          height: constructed.height,
+          outerHTML: constructed.outerHTML
+        }
       };
     });
   });

@@ -1460,6 +1460,7 @@ export class Window extends EventTarget {
   readonly parent = this;
   readonly location: Location;
   readonly history: History;
+  readonly Image: new (width?: number, height?: number) => HTMLImageElement;
   readonly navigator = new Navigator();
   readonly screen = new Screen();
   readonly localStorage = new Storage();
@@ -1488,6 +1489,7 @@ export class Window extends EventTarget {
   readonly HTMLCanvasElement = HTMLCanvasElement;
   readonly HTMLFormElement = HTMLFormElement;
   readonly HTMLIFrameElement = HTMLElement;
+  readonly HTMLImageElement = HTMLImageElement;
   readonly HTMLInputElement = HTMLInputElement;
   readonly HTMLOptionElement = HTMLOptionElement;
   readonly HTMLSelectElement = HTMLSelectElement;
@@ -1550,6 +1552,7 @@ export class Window extends EventTarget {
     this.location = new Location(url);
     this.history = new History(this.location, this);
     this.document = new Document(this, html);
+    this.Image = createImageConstructor(this.document);
   }
 
   setTimeout(handler: TimerHandler, timeout?: number, ...arguments_: unknown[]): TimerHandle {
@@ -2989,6 +2992,8 @@ function createHTMLElementWrapper(
       return new HTMLHtmlElement(document, id, nodeName);
     case "body":
       return new HTMLBodyElement(document, id, nodeName);
+    case "img":
+      return new HTMLImageElement(document, id, nodeName);
     case "input":
       return new HTMLInputElement(document, id, nodeName);
     case "option":
@@ -4416,6 +4421,26 @@ function pixelValue(value: string): number {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
+function parseNonNegativeInteger(value: string | null, fallback: number): number {
+  const parsed = Number.parseInt(value ?? "", 10);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
+}
+
+function resolveElementUrl(element: Element, value: string): string {
+  if (!value) {
+    return "";
+  }
+  const base = element.ownerDocument?.URL ?? "about:blank";
+  if (base.startsWith("about:") || base.startsWith("data:")) {
+    return value;
+  }
+  try {
+    return new URL(value, base).href;
+  } catch {
+    return value;
+  }
+}
+
 function fragmentFromHtml(document: Document, html: string): DocumentFragment {
   const container = document.createElement("div");
   const fragment = document.createDocumentFragment();
@@ -4923,6 +4948,132 @@ export class HTMLFormElement extends HTMLElement {}
 export class HTMLHtmlElement extends HTMLElement {}
 
 export class HTMLBodyElement extends HTMLElement {}
+
+export class HTMLImageElement extends HTMLElement {
+  get alt(): string {
+    return this.getAttribute("alt") ?? "";
+  }
+
+  set alt(value: string) {
+    this.setAttribute("alt", String(value));
+  }
+
+  get src(): string {
+    return resolveElementUrl(this, this.getAttribute("src") ?? "");
+  }
+
+  set src(value: string) {
+    this.setAttribute("src", String(value));
+  }
+
+  get currentSrc(): string {
+    return this.src;
+  }
+
+  get srcset(): string {
+    return this.getAttribute("srcset") ?? "";
+  }
+
+  set srcset(value: string) {
+    this.setAttribute("srcset", String(value));
+  }
+
+  get sizes(): string {
+    return this.getAttribute("sizes") ?? "";
+  }
+
+  set sizes(value: string) {
+    this.setAttribute("sizes", String(value));
+  }
+
+  get width(): number {
+    return parseNonNegativeInteger(this.getAttribute("width"), 0);
+  }
+
+  set width(value: number) {
+    this.setAttribute("width", String(Math.max(0, Number(value) || 0)));
+  }
+
+  get height(): number {
+    return parseNonNegativeInteger(this.getAttribute("height"), 0);
+  }
+
+  set height(value: number) {
+    this.setAttribute("height", String(Math.max(0, Number(value) || 0)));
+  }
+
+  get naturalWidth(): number {
+    return 0;
+  }
+
+  get naturalHeight(): number {
+    return 0;
+  }
+
+  get complete(): boolean {
+    return false;
+  }
+
+  get loading(): string {
+    return this.getAttribute("loading") ?? "auto";
+  }
+
+  set loading(value: string) {
+    this.setAttribute("loading", String(value));
+  }
+
+  get decoding(): string {
+    return this.getAttribute("decoding") ?? "auto";
+  }
+
+  set decoding(value: string) {
+    this.setAttribute("decoding", String(value));
+  }
+
+  get crossOrigin(): string | null {
+    return this.getAttribute("crossorigin");
+  }
+
+  set crossOrigin(value: string | null) {
+    if (value === null) {
+      this.removeAttribute("crossorigin");
+      return;
+    }
+    this.setAttribute("crossorigin", String(value));
+  }
+
+  get referrerPolicy(): string {
+    return this.getAttribute("referrerpolicy") ?? "";
+  }
+
+  set referrerPolicy(value: string) {
+    this.setAttribute("referrerpolicy", String(value));
+  }
+}
+
+function createImageConstructor(
+  document: Document
+): new (width?: number, height?: number) => HTMLImageElement {
+  const ImageConstructor = function Image(width?: number, height?: number): HTMLImageElement {
+    const element = document.createElement("img") as HTMLImageElement;
+    Object.setPrototypeOf(element, ImageConstructor.prototype);
+    if (width !== undefined) {
+      element.width = width;
+    }
+    if (height !== undefined) {
+      element.height = height;
+    }
+    return element;
+  } as unknown as new (width?: number, height?: number) => HTMLImageElement;
+
+  Object.setPrototypeOf(ImageConstructor.prototype, HTMLImageElement.prototype);
+  Object.defineProperty(ImageConstructor.prototype, "constructor", {
+    configurable: true,
+    value: ImageConstructor,
+    writable: true
+  });
+  return ImageConstructor;
+}
 
 export class HTMLTemplateElement extends HTMLElement {
   readonly #content: DocumentFragment;

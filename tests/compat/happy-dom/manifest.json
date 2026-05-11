@@ -50,6 +50,8 @@
         "HTMLTemplateElement content",
         "HTMLTemplateElement append/insert/remove/replaceChild content routing",
         "HTMLStyleElement.sheet",
+        "HTMLImageElement",
+        "Image constructor",
         "Comment",
         "innerText",
         "toggleAttribute",
