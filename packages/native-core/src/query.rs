@@ -169,6 +169,36 @@ pub fn query_selector(
     Ok(found)
 }
 
+pub fn matches_selector(
+    store: &DocumentStore,
+    id: NodeId,
+    selector: &str,
+) -> Result<bool, SelectorError> {
+    store.node(id)?;
+    let chains = parse_selector(selector)?;
+    Ok(matches_selector_chains(store, id, &chains))
+}
+
+pub fn closest(
+    store: &DocumentStore,
+    id: NodeId,
+    selector: &str,
+) -> Result<Option<NodeId>, SelectorError> {
+    store.node(id)?;
+    let chains = parse_selector(selector)?;
+    let mut current = Some(id);
+    while let Some(current_id) = current {
+        let node = store.node(current_id)?;
+        if matches!(node.kind, NodeKind::Element(_))
+            && matches_selector_chains(store, current_id, &chains)
+        {
+            return Ok(Some(current_id));
+        }
+        current = node.parent;
+    }
+    Ok(None)
+}
+
 pub fn query_selector_all(
     store: &DocumentStore,
     root: NodeId,
@@ -215,6 +245,12 @@ pub fn query_selector_all(
         Ok(())
     })?;
     Ok(result)
+}
+
+fn matches_selector_chains(store: &DocumentStore, id: NodeId, chains: &[SelectorChain]) -> bool {
+    chains
+        .iter()
+        .any(|chain| matches_selector_chain(store, id, chain))
 }
 
 fn indexed_candidate_slice<'a>(
@@ -1188,7 +1224,7 @@ fn non_empty<'a>(value: &'a str, full_selector: &str) -> Result<&'a str, Selecto
 
 #[cfg(test)]
 mod tests {
-    use super::{query_selector, query_selector_all, SelectorError};
+    use super::{closest, matches_selector, query_selector, query_selector_all, SelectorError};
     use crate::parse_html_document;
 
     #[test]
@@ -1242,6 +1278,28 @@ mod tests {
         );
         let main = query_selector(&store, body, "main").unwrap().unwrap();
         assert_eq!(query_selector(&store, main, "*").unwrap(), Some(button));
+    }
+
+    #[test]
+    fn matches_selector_and_closest_reuse_parsed_selector_chains() {
+        let store = parse_html_document(
+            "<main class=shell><section data-kind=panel><button id=save class='primary action'>Save</button></section></main>",
+        )
+        .unwrap();
+        let body = store.body();
+        let main = query_selector(&store, body, "main").unwrap().unwrap();
+        let section = query_selector(&store, body, "section").unwrap().unwrap();
+        let button = query_selector(&store, body, "#save").unwrap().unwrap();
+
+        assert!(matches_selector(&store, button, "main > section button.primary").unwrap());
+        assert!(matches_selector(&store, button, "a, button.action").unwrap());
+        assert!(!matches_selector(&store, section, "button.primary").unwrap());
+        assert_eq!(
+            closest(&store, button, "[data-kind=panel], main").unwrap(),
+            Some(section)
+        );
+        assert_eq!(closest(&store, button, ".shell").unwrap(), Some(main));
+        assert_eq!(closest(&store, button, "aside").unwrap(), None);
     }
 
     #[test]

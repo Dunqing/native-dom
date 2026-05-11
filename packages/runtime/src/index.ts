@@ -1956,14 +1956,7 @@ export class Node extends EventTarget {
   }
 
   get isConnected(): boolean {
-    let current: Node | null = this;
-    while (current) {
-      if (current === this._document) {
-        return true;
-      }
-      current = current.parentNode;
-    }
-    return false;
+    return this._document._native.isConnected(this._id);
   }
 
   get firstChild(): Node | null {
@@ -1987,25 +1980,13 @@ export class Node extends EventTarget {
   }
 
   get previousElementSibling(): Element | null {
-    let current = this.previousSibling;
-    while (current) {
-      if (current instanceof Element) {
-        return current;
-      }
-      current = current.previousSibling;
-    }
-    return null;
+    const id = this._document._native.previousElementSibling(this._id);
+    return id == null ? null : (this._document._wrap(id) as Element);
   }
 
   get nextElementSibling(): Element | null {
-    let current = this.nextSibling;
-    while (current) {
-      if (current instanceof Element) {
-        return current;
-      }
-      current = current.nextSibling;
-    }
-    return null;
+    const id = this._document._native.nextElementSibling(this._id);
+    return id == null ? null : (this._document._wrap(id) as Element);
   }
 
   get childNodes(): NativeNodeList<Node> {
@@ -2198,14 +2179,7 @@ export class Node extends EventTarget {
     if (!other || other._document !== this._document) {
       return false;
     }
-    let current: Node | null = other;
-    while (current) {
-      if (current === this) {
-        return true;
-      }
-      current = current.parentNode;
-    }
-    return false;
+    return this._document._native.contains(this._id, other._nativeId);
   }
 
   getRootNode(): Node {
@@ -2255,26 +2229,14 @@ export class Node extends EventTarget {
     if (this === other) {
       return 0;
     }
-    const root = this.getRootNode();
-    const otherRoot = other.getRootNode();
-    if (root !== otherRoot) {
+    if (other._document !== this._document) {
       return (
         Node.DOCUMENT_POSITION_DISCONNECTED |
         Node.DOCUMENT_POSITION_FOLLOWING |
         Node.DOCUMENT_POSITION_IMPLEMENTATION_SPECIFIC
       );
     }
-    if (this.contains(other)) {
-      return Node.DOCUMENT_POSITION_FOLLOWING | Node.DOCUMENT_POSITION_CONTAINED_BY;
-    }
-    if (other.contains(this)) {
-      return Node.DOCUMENT_POSITION_PRECEDING | Node.DOCUMENT_POSITION_CONTAINS;
-    }
-
-    const order = documentOrder(root);
-    return order.indexOf(this) < order.indexOf(other)
-      ? Node.DOCUMENT_POSITION_FOLLOWING
-      : Node.DOCUMENT_POSITION_PRECEDING;
+    return this._document._native.compareDocumentPosition(this._id, other._nativeId);
   }
 
   normalize(): void {
@@ -2855,9 +2817,8 @@ export class Document extends Node {
 
   getElementById(id: string): Element | null {
     for (const nativeId of this._native.elementsById(String(id))) {
-      const element = this._wrap(nativeId) as Element;
-      if (element.isConnected) {
-        return element;
+      if (this._native.isConnected(nativeId)) {
+        return this._wrap(nativeId) as Element;
       }
     }
     return null;
@@ -2999,16 +2960,14 @@ export class Document extends Node {
   }
 
   getElementsByClassName(classNames: string): NativeNodeList<Element> {
-    return elementsByClassName(this, classNames);
+    return new NativeNodeList(
+      this,
+      this._native.elementsByClassName(this.#documentNodeId, String(classNames))
+    );
   }
 
   getElementsByName(name: string): NativeNodeList<Element> {
-    return new NativeNodeList(
-      this,
-      [...this.querySelectorAll("[name]")]
-        .filter((element) => element.getAttribute("name") === name)
-        .map((element) => element._nativeId)
-    );
+    return new NativeNodeList(this, this._native.elementsByName(this.#documentNodeId, String(name)));
   }
 
   _setActiveElement(element: Element | null): void {
@@ -4153,37 +4112,27 @@ export class Element extends Node {
   }
 
   get childElementCount(): number {
-    return this.children.length;
+    return this._document._native.childElementCount(this._id);
   }
 
   get firstElementChild(): Element | null {
-    return this.children.item(0);
+    const id = this._document._native.firstElementChild(this._id);
+    return id == null ? null : (this._document._wrap(id) as Element);
   }
 
   get lastElementChild(): Element | null {
-    return this.children.item(this.children.length - 1);
+    const id = this._document._native.lastElementChild(this._id);
+    return id == null ? null : (this._document._wrap(id) as Element);
   }
 
   get previousElementSibling(): Element | null {
-    let current = this.previousSibling;
-    while (current) {
-      if (current instanceof Element) {
-        return current;
-      }
-      current = current.previousSibling;
-    }
-    return null;
+    const id = this._document._native.previousElementSibling(this._id);
+    return id == null ? null : (this._document._wrap(id) as Element);
   }
 
   get nextElementSibling(): Element | null {
-    let current = this.nextSibling;
-    while (current) {
-      if (current instanceof Element) {
-        return current;
-      }
-      current = current.nextSibling;
-    }
-    return null;
+    const id = this._document._native.nextElementSibling(this._id);
+    return id == null ? null : (this._document._wrap(id) as Element);
   }
 
   get tagName(): string {
@@ -4388,22 +4337,11 @@ export class Element extends Node {
   }
 
   matches(selector: string): boolean {
-    return selector.split(",").some((part) => {
-      const trimmed = part.trim();
-      if (trimmed === "") {
-        return false;
-      }
-      if (matchesSimpleSelector(this, trimmed)) {
-        return true;
-      }
-      try {
-        return this._document
-          ._querySelectorAll(this._document._documentNodeId(), trimmed)
-          .includes(this._id);
-      } catch {
-        return false;
-      }
-    });
+    try {
+      return this._document._native.matchesSelector(this._id, selector);
+    } catch {
+      return false;
+    }
   }
 
   scrollIntoView(_arg?: boolean | ScrollIntoViewOptions): void {}
@@ -4461,14 +4399,12 @@ export class Element extends Node {
   }
 
   closest(selector: string): Element | null {
-    let current: Node | null = this;
-    while (current) {
-      if (current instanceof Element && current.matches(selector)) {
-        return current;
-      }
-      current = current.parentNode;
+    try {
+      const id = this._document._native.closest(this._id, selector);
+      return id == null ? null : (this._document._wrap(id) as Element);
+    } catch {
+      return null;
     }
-    return null;
   }
 
   getElementsByTagName(tagName: string): NativeNodeList<Element> {
@@ -4476,7 +4412,10 @@ export class Element extends Node {
   }
 
   getElementsByClassName(classNames: string): NativeNodeList<Element> {
-    return elementsByClassName(this, classNames);
+    return new NativeNodeList(
+      this._document,
+      this._document._native.elementsByClassName(this._id, String(classNames))
+    );
   }
 
   insertAdjacentElement(position: string, element: Element): Element | null {
@@ -4513,162 +4452,6 @@ export class Element extends Node {
     const value = String(name);
     return this.namespaceURI === HTML_NAMESPACE ? value.toLowerCase() : value;
   }
-}
-
-function matchesSimpleSelector(element: Element, selector: string): boolean {
-  if (selector === "*") {
-    return true;
-  }
-  const fastMatch = matchesSingleFastSelector(element, selector);
-  if (fastMatch !== null) {
-    return fastMatch;
-  }
-  if (/[\s>+~:]/.test(selector)) {
-    return false;
-  }
-
-  let remaining = selector;
-  const tagName = remaining.match(/^[A-Za-z][\w-]*/)?.[0] ?? "";
-  if (tagName) {
-    if (element.tagName.toLowerCase() !== tagName.toLowerCase()) {
-      return false;
-    }
-    remaining = remaining.slice(tagName.length);
-  }
-
-  const idMatches = [...remaining.matchAll(/#([\w-]+)/g)];
-  if (idMatches.some((match) => element.id !== match[1])) {
-    return false;
-  }
-  remaining = remaining.replace(/#[\w-]+/g, "");
-
-  const classMatches = [...remaining.matchAll(/\.([\w-]+)/g)];
-  const className = element.getAttribute("class") ?? "";
-  if (classMatches.some((match) => !hasClassToken(className, match[1]))) {
-    return false;
-  }
-  remaining = remaining.replace(/\.[\w-]+/g, "");
-
-  const attributePattern =
-    /\[([^\]=~|^$*\s]+)(?:\s*([~|^$*]?=)\s*(?:"([^"]*)"|'([^']*)'|([^\]\s]+)))?\]/g;
-  for (const match of remaining.matchAll(attributePattern)) {
-    const actual = element.getAttribute(match[1]);
-    if (actual == null) {
-      return false;
-    }
-    const expected = match[3] ?? match[4] ?? match[5] ?? "";
-    switch (match[2]) {
-      case undefined:
-        break;
-      case "=":
-        if (actual !== expected) {
-          return false;
-        }
-        break;
-      case "^=":
-        if (!actual.startsWith(expected)) {
-          return false;
-        }
-        break;
-      case "$=":
-        if (!actual.endsWith(expected)) {
-          return false;
-        }
-        break;
-      case "*=":
-        if (!actual.includes(expected)) {
-          return false;
-        }
-        break;
-      case "~=":
-        if (!hasClassToken(actual, expected)) {
-          return false;
-        }
-        break;
-      case "|=":
-        if (actual !== expected && !actual.startsWith(`${expected}-`)) {
-          return false;
-        }
-        break;
-      default:
-        return false;
-    }
-  }
-  remaining = remaining.replace(attributePattern, "");
-
-  return remaining === "";
-}
-
-function hasClassToken(value: string, token: string): boolean {
-  if (token === "") {
-    return false;
-  }
-  let index = 0;
-  while (index <= value.length) {
-    const found = value.indexOf(token, index);
-    if (found === -1) {
-      return false;
-    }
-    const before = found === 0 || isHtmlSpace(value.charCodeAt(found - 1));
-    const afterIndex = found + token.length;
-    const after = afterIndex === value.length || isHtmlSpace(value.charCodeAt(afterIndex));
-    if (before && after) {
-      return true;
-    }
-    index = afterIndex + 1;
-  }
-  return false;
-}
-
-function matchesSingleFastSelector(element: Element, selector: string): boolean | null {
-  if (selector.length < 2) {
-    return null;
-  }
-  const first = selector.charCodeAt(0);
-  if (first === 46 && isIdentifierSelector(selector, 1)) {
-    return hasClassToken(element.getAttribute("class") ?? "", selector.slice(1));
-  }
-  if (first === 35 && isIdentifierSelector(selector, 1)) {
-    return element.id === selector.slice(1);
-  }
-  if (isTagSelector(selector)) {
-    return element.tagName.toLowerCase() === selector.toLowerCase();
-  }
-  return null;
-}
-
-function isIdentifierSelector(value: string, start: number): boolean {
-  if (start >= value.length) {
-    return false;
-  }
-  for (let index = start; index < value.length; index++) {
-    if (!isIdentifierCode(value.charCodeAt(index))) {
-      return false;
-    }
-  }
-  return true;
-}
-
-function isTagSelector(value: string): boolean {
-  const first = value.charCodeAt(0);
-  if (!((first >= 65 && first <= 90) || (first >= 97 && first <= 122))) {
-    return false;
-  }
-  return isIdentifierSelector(value, 1);
-}
-
-function isIdentifierCode(code: number): boolean {
-  return (
-    code === 45 ||
-    code === 95 ||
-    (code >= 48 && code <= 57) ||
-    (code >= 65 && code <= 90) ||
-    (code >= 97 && code <= 122)
-  );
-}
-
-function isHtmlSpace(code: number): boolean {
-  return code === 9 || code === 10 || code === 12 || code === 13 || code === 32;
 }
 
 function elementBox(element: Element): { left: number; top: number; width: number; height: number } {
@@ -4728,20 +4511,6 @@ function fragmentFromHtml(document: Document, html: string): DocumentFragment {
     fragment.appendChild(container.firstChild);
   }
   return fragment;
-}
-
-function elementsByClassName(root: Document | Element, classNames: string): NativeNodeList<Element> {
-  const tokens = classNames.trim().split(/[\t\n\f\r ]+/).filter(Boolean);
-  const document = root instanceof Document ? root : (root.ownerDocument as Document);
-  if (tokens.length === 0) {
-    return new NativeNodeList(document, []);
-  }
-  return new NativeNodeList(
-    document,
-    [...root.querySelectorAll("*")]
-      .filter((element) => tokens.every((token) => element.classList.contains(token)))
-      .map((element) => element._nativeId)
-  );
 }
 
 export class SVGElement extends Element {}
@@ -6291,16 +6060,17 @@ export class DocumentFragment extends Node {
   }
 
   get childElementCount(): number {
-    return this.children.length;
+    return this._document._native.childElementCount(this._id);
   }
 
   get firstElementChild(): Element | null {
-    return this.children.item(0);
+    const id = this._document._native.firstElementChild(this._id);
+    return id == null ? null : (this._document._wrap(id) as Element);
   }
 
   get lastElementChild(): Element | null {
-    const children = this.children;
-    return children.item(children.length - 1);
+    const id = this._document._native.lastElementChild(this._id);
+    return id == null ? null : (this._document._wrap(id) as Element);
   }
 
   get innerHTML(): string {
@@ -6330,9 +6100,8 @@ export class DocumentFragment extends Node {
 
   getElementById(id: string): Element | null {
     for (const nativeId of this._document._native.elementsById(String(id))) {
-      const element = this._document._wrap(nativeId) as Element;
-      if (this.contains(element)) {
-        return element;
+      if (this._document._native.contains(this._id, nativeId)) {
+        return this._document._wrap(nativeId) as Element;
       }
     }
     return null;

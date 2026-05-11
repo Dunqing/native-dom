@@ -10,7 +10,7 @@ use napi_derive::napi;
 pub use document::{DocumentStore, StoreError};
 pub use node::{AttributeList, DocumentTypeData, ElementData, NodeData, NodeId, NodeKind};
 pub use parser::{parse_html_document, parse_html_fragment, set_html_fragment};
-pub use query::{query_selector, query_selector_all, SelectorError};
+pub use query::{closest, matches_selector, query_selector, query_selector_all, SelectorError};
 pub use serializer::{serialize_children, serialize_node, text_content};
 
 #[napi]
@@ -140,6 +140,66 @@ impl NativeDocument {
             .map_err(to_napi_error)?
             .previous_sibling
             .map(encode_node_id))
+    }
+
+    #[napi]
+    pub fn is_connected(&self, node_id: i64) -> Result<bool> {
+        self.store
+            .is_connected(decode_node_id(node_id)?)
+            .map_err(to_napi_error)
+    }
+
+    #[napi]
+    pub fn contains(&self, ancestor_id: i64, node_id: i64) -> Result<bool> {
+        self.store
+            .contains(decode_node_id(ancestor_id)?, decode_node_id(node_id)?)
+            .map_err(to_napi_error)
+    }
+
+    #[napi]
+    pub fn compare_document_position(&self, node_id: i64, other_id: i64) -> Result<i32> {
+        self.store
+            .compare_document_position(decode_node_id(node_id)?, decode_node_id(other_id)?)
+            .map_err(to_napi_error)
+    }
+
+    #[napi]
+    pub fn first_element_child(&self, node_id: i64) -> Result<Option<i64>> {
+        self.store
+            .first_element_child(decode_node_id(node_id)?)
+            .map(|node| node.map(encode_node_id))
+            .map_err(to_napi_error)
+    }
+
+    #[napi]
+    pub fn last_element_child(&self, node_id: i64) -> Result<Option<i64>> {
+        self.store
+            .last_element_child(decode_node_id(node_id)?)
+            .map(|node| node.map(encode_node_id))
+            .map_err(to_napi_error)
+    }
+
+    #[napi]
+    pub fn next_element_sibling(&self, node_id: i64) -> Result<Option<i64>> {
+        self.store
+            .next_element_sibling(decode_node_id(node_id)?)
+            .map(|node| node.map(encode_node_id))
+            .map_err(to_napi_error)
+    }
+
+    #[napi]
+    pub fn previous_element_sibling(&self, node_id: i64) -> Result<Option<i64>> {
+        self.store
+            .previous_element_sibling(decode_node_id(node_id)?)
+            .map(|node| node.map(encode_node_id))
+            .map_err(to_napi_error)
+    }
+
+    #[napi]
+    pub fn child_element_count(&self, node_id: i64) -> Result<u32> {
+        self.store
+            .child_element_count(decode_node_id(node_id)?)
+            .map_err(to_napi_error)
     }
 
     #[napi]
@@ -390,6 +450,34 @@ impl NativeDocument {
             .into_iter()
             .map(encode_node_id)
             .collect()
+    }
+
+    #[napi]
+    pub fn elements_by_class_name(&self, root_id: i64, class_names: String) -> Result<Vec<i64>> {
+        self.store
+            .elements_by_class_name(decode_node_id(root_id)?, class_names)
+            .map(|nodes| nodes.into_iter().map(encode_node_id).collect())
+            .map_err(to_napi_error)
+    }
+
+    #[napi]
+    pub fn elements_by_name(&self, root_id: i64, name: String) -> Result<Vec<i64>> {
+        self.store
+            .elements_by_name(decode_node_id(root_id)?, name)
+            .map(|nodes| nodes.into_iter().map(encode_node_id).collect())
+            .map_err(to_napi_error)
+    }
+
+    #[napi]
+    pub fn matches_selector(&self, element_id: i64, selector: String) -> Result<bool> {
+        matches_selector(&self.store, decode_node_id(element_id)?, &selector).map_err(to_napi_error)
+    }
+
+    #[napi]
+    pub fn closest(&self, element_id: i64, selector: String) -> Result<Option<i64>> {
+        closest(&self.store, decode_node_id(element_id)?, &selector)
+            .map(|node| node.map(encode_node_id))
+            .map_err(to_napi_error)
     }
 
     #[napi]

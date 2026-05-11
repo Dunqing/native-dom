@@ -33,6 +33,13 @@ pub struct StoreStats {
     pub nodes_created: u64,
 }
 
+const DOCUMENT_POSITION_DISCONNECTED: i32 = 1;
+const DOCUMENT_POSITION_PRECEDING: i32 = 2;
+const DOCUMENT_POSITION_FOLLOWING: i32 = 4;
+const DOCUMENT_POSITION_CONTAINS: i32 = 8;
+const DOCUMENT_POSITION_CONTAINED_BY: i32 = 16;
+const DOCUMENT_POSITION_IMPLEMENTATION_SPECIFIC: i32 = 32;
+
 #[derive(Clone, Debug)]
 pub struct DocumentStore {
     nodes: Vec<NodeSlot>,
@@ -306,6 +313,27 @@ impl DocumentStore {
         Ok(children)
     }
 
+    pub fn root_node(&self, node_id: NodeId) -> Result<NodeId, StoreError> {
+        self.node(node_id)?;
+        let mut root = node_id;
+        while let Some(parent) = self.node(root)?.parent {
+            root = parent;
+        }
+        Ok(root)
+    }
+
+    pub fn is_connected(&self, node_id: NodeId) -> Result<bool, StoreError> {
+        Ok(self.root_node(node_id)? == self.document_node)
+    }
+
+    pub fn contains(&self, ancestor_id: NodeId, node_id: NodeId) -> Result<bool, StoreError> {
+        if ancestor_id == node_id {
+            self.node(ancestor_id)?;
+            return Ok(true);
+        }
+        self.is_descendant_of(node_id, ancestor_id)
+    }
+
     pub fn is_descendant_of(
         &self,
         node_id: NodeId,
@@ -322,6 +350,106 @@ impl DocumentStore {
             current = self.node(parent)?.parent;
         }
         Ok(false)
+    }
+
+    pub fn compare_document_position(
+        &self,
+        reference: NodeId,
+        other: NodeId,
+    ) -> Result<i32, StoreError> {
+        self.node(reference)?;
+        self.node(other)?;
+        if reference == other {
+            return Ok(0);
+        }
+
+        let root = self.root_node(reference)?;
+        if root != self.root_node(other)? {
+            return Ok(DOCUMENT_POSITION_DISCONNECTED
+                | DOCUMENT_POSITION_FOLLOWING
+                | DOCUMENT_POSITION_IMPLEMENTATION_SPECIFIC);
+        }
+
+        if self.contains(reference, other)? {
+            return Ok(DOCUMENT_POSITION_FOLLOWING | DOCUMENT_POSITION_CONTAINED_BY);
+        }
+        if self.contains(other, reference)? {
+            return Ok(DOCUMENT_POSITION_PRECEDING | DOCUMENT_POSITION_CONTAINS);
+        }
+
+        Ok(
+            if self.first_in_document_order(root, reference, other)? == Some(reference) {
+                DOCUMENT_POSITION_FOLLOWING
+            } else {
+                DOCUMENT_POSITION_PRECEDING
+            },
+        )
+    }
+
+    pub fn first_element_child(&self, node_id: NodeId) -> Result<Option<NodeId>, StoreError> {
+        self.node(node_id)?;
+        let mut current = self.node(node_id)?.first_child;
+        while let Some(id) = current {
+            let node = self.node(id)?;
+            if matches!(node.kind, NodeKind::Element(_)) {
+                return Ok(Some(id));
+            }
+            current = node.next_sibling;
+        }
+        Ok(None)
+    }
+
+    pub fn last_element_child(&self, node_id: NodeId) -> Result<Option<NodeId>, StoreError> {
+        self.node(node_id)?;
+        let mut current = self.node(node_id)?.last_child;
+        while let Some(id) = current {
+            let node = self.node(id)?;
+            if matches!(node.kind, NodeKind::Element(_)) {
+                return Ok(Some(id));
+            }
+            current = node.previous_sibling;
+        }
+        Ok(None)
+    }
+
+    pub fn next_element_sibling(&self, node_id: NodeId) -> Result<Option<NodeId>, StoreError> {
+        self.node(node_id)?;
+        let mut current = self.node(node_id)?.next_sibling;
+        while let Some(id) = current {
+            let node = self.node(id)?;
+            if matches!(node.kind, NodeKind::Element(_)) {
+                return Ok(Some(id));
+            }
+            current = node.next_sibling;
+        }
+        Ok(None)
+    }
+
+    pub fn previous_element_sibling(&self, node_id: NodeId) -> Result<Option<NodeId>, StoreError> {
+        self.node(node_id)?;
+        let mut current = self.node(node_id)?.previous_sibling;
+        while let Some(id) = current {
+            let node = self.node(id)?;
+            if matches!(node.kind, NodeKind::Element(_)) {
+                return Ok(Some(id));
+            }
+            current = node.previous_sibling;
+        }
+        Ok(None)
+    }
+
+    pub fn child_element_count(&self, node_id: NodeId) -> Result<u32, StoreError> {
+        self.node(node_id)?;
+        let mut count = 0;
+        let mut current = self.node(node_id)?.first_child;
+        while let Some(id) = current {
+            let node = self.node(id)?;
+            if matches!(node.kind, NodeKind::Element(_)) {
+                count += 1;
+            }
+            current = node.next_sibling;
+        }
+        Ok(count)
     }
 
     pub fn append_child(&mut self, parent: NodeId, child: NodeId) -> Result<NodeId, StoreError> {
@@ -643,6 +771,52 @@ impl DocumentStore {
             .unwrap_or(&[])
     }
 
+    pub fn elements_by_class_name(
+        &self,
+        root: NodeId,
+        class_names: impl AsRef<str>,
+    ) -> Result<Vec<NodeId>, StoreError> {
+        self.node(root)?;
+        let mut tokens = Vec::new();
+        for token in class_names.as_ref().split_ascii_whitespace() {
+            if !tokens.contains(&token) {
+                tokens.push(token);
+            }
+        }
+        if tokens.is_empty() {
+            return Ok(Vec::new());
+        }
+
+        let mut result = Vec::new();
+        self.collect_descendant_elements_matching(root, &mut result, &mut |_id, element| {
+            element.attributes.get("class").is_some_and(|class_attr| {
+                tokens.iter().all(|token| {
+                    class_attr
+                        .split_ascii_whitespace()
+                        .any(|class| class == *token)
+                })
+            })
+        })?;
+        Ok(result)
+    }
+
+    pub fn elements_by_name(
+        &self,
+        root: NodeId,
+        name: impl AsRef<str>,
+    ) -> Result<Vec<NodeId>, StoreError> {
+        self.node(root)?;
+        let name = name.as_ref();
+        let mut result = Vec::new();
+        self.collect_descendant_elements_matching(root, &mut result, &mut |_id, element| {
+            element
+                .attributes
+                .get("name")
+                .is_some_and(|value| value == name)
+        })?;
+        Ok(result)
+    }
+
     pub fn elements_by_tag_name(&self, tag_name: impl AsRef<str>) -> Vec<NodeId> {
         self.tag_index
             .get(&tag_name.as_ref().to_ascii_lowercase())
@@ -704,6 +878,52 @@ impl DocumentStore {
             child = self.node(child_id).ok()?.next_sibling;
         }
         None
+    }
+
+    fn first_in_document_order(
+        &self,
+        root: NodeId,
+        first: NodeId,
+        second: NodeId,
+    ) -> Result<Option<NodeId>, StoreError> {
+        if root == first || root == second {
+            return Ok(Some(root));
+        }
+
+        let mut child = self.node(root)?.first_child;
+        while let Some(child_id) = child {
+            let next_child = self.node(child_id)?.next_sibling;
+            if let Some(found) = self.first_in_document_order(child_id, first, second)? {
+                return Ok(Some(found));
+            }
+            child = next_child;
+        }
+        Ok(None)
+    }
+
+    fn collect_descendant_elements_matching(
+        &self,
+        root: NodeId,
+        result: &mut Vec<NodeId>,
+        predicate: &mut impl FnMut(NodeId, &ElementData) -> bool,
+    ) -> Result<(), StoreError> {
+        let mut child = self.node(root)?.first_child;
+        while let Some(child_id) = child {
+            let (next_child, matches) = {
+                let node = self.node(child_id)?;
+                let matches = match &node.kind {
+                    NodeKind::Element(element) => predicate(child_id, element),
+                    _ => false,
+                };
+                (node.next_sibling, matches)
+            };
+            if matches {
+                result.push(child_id);
+            }
+            self.collect_descendant_elements_matching(child_id, result, predicate)?;
+            child = next_child;
+        }
+        Ok(())
     }
 
     fn append_subtree_from(
@@ -962,7 +1182,10 @@ fn cloneable_kind(kind: &NodeKind) -> (NodeKind, Option<NodeId>) {
 
 #[cfg(test)]
 mod tests {
-    use super::DocumentStore;
+    use super::{
+        DocumentStore, DOCUMENT_POSITION_CONTAINED_BY, DOCUMENT_POSITION_FOLLOWING,
+        DOCUMENT_POSITION_PRECEDING,
+    };
 
     #[test]
     fn append_child_links_parent_and_siblings() {
@@ -1045,6 +1268,46 @@ mod tests {
     }
 
     #[test]
+    fn reports_native_tree_relation_helpers() {
+        let mut store = DocumentStore::new();
+        let first = store.create_element("section");
+        let text = store.create_text("gap");
+        let second = store.create_element("article");
+        let child = store.create_element("button");
+        let detached = store.create_element("aside");
+
+        store.append_child(store.body(), first).unwrap();
+        store.append_child(store.body(), text).unwrap();
+        store.append_child(store.body(), second).unwrap();
+        store.append_child(first, child).unwrap();
+
+        assert!(store.is_connected(child).unwrap());
+        assert!(!store.is_connected(detached).unwrap());
+        assert!(store.contains(first, child).unwrap());
+        assert!(store.contains(first, first).unwrap());
+        assert!(!store.contains(second, child).unwrap());
+        assert_eq!(
+            store.first_element_child(store.body()).unwrap(),
+            Some(first)
+        );
+        assert_eq!(
+            store.last_element_child(store.body()).unwrap(),
+            Some(second)
+        );
+        assert_eq!(store.next_element_sibling(first).unwrap(), Some(second));
+        assert_eq!(store.previous_element_sibling(second).unwrap(), Some(first));
+        assert_eq!(store.child_element_count(store.body()).unwrap(), 2);
+        assert_eq!(
+            store.compare_document_position(first, child).unwrap(),
+            DOCUMENT_POSITION_FOLLOWING | DOCUMENT_POSITION_CONTAINED_BY
+        );
+        assert_eq!(
+            store.compare_document_position(second, first).unwrap(),
+            DOCUMENT_POSITION_PRECEDING
+        );
+    }
+
+    #[test]
     fn indexes_id_class_and_tag_attributes() {
         let mut store = DocumentStore::new();
         let element = store.create_element("article");
@@ -1061,6 +1324,51 @@ mod tests {
 
         store.set_attribute(element, "class", "card").unwrap();
         assert_eq!(store.elements_by_class("selected"), Vec::new());
+    }
+
+    #[test]
+    fn collects_class_and_name_matches_in_tree_order() {
+        let mut store = DocumentStore::new();
+        let main = store.create_element("main");
+        let first = store.create_element("button");
+        let nested = store.create_element("span");
+        let second = store.create_element("button");
+        let outside = store.create_element("button");
+
+        store
+            .set_attribute(first, "class", "item selected")
+            .unwrap();
+        store.set_attribute(first, "name", "action").unwrap();
+        store
+            .set_attribute(nested, "class", "item selected")
+            .unwrap();
+        store.set_attribute(nested, "name", "action").unwrap();
+        store.set_attribute(second, "class", "item").unwrap();
+        store.set_attribute(second, "name", "other").unwrap();
+        store
+            .set_attribute(outside, "class", "item selected")
+            .unwrap();
+        store.set_attribute(outside, "name", "action").unwrap();
+        store.append_child(store.body(), main).unwrap();
+        store.append_child(main, first).unwrap();
+        store.append_child(first, nested).unwrap();
+        store.append_child(main, second).unwrap();
+        store.append_child(store.body(), outside).unwrap();
+
+        assert_eq!(
+            store.elements_by_class_name(main, "selected item").unwrap(),
+            vec![first, nested]
+        );
+        assert_eq!(
+            store.elements_by_name(main, "action").unwrap(),
+            vec![first, nested]
+        );
+        assert_eq!(
+            store
+                .elements_by_class_name(store.body(), "item selected item")
+                .unwrap(),
+            vec![first, nested, outside]
+        );
     }
 
     #[test]
