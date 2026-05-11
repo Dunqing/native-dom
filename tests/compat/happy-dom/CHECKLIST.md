@@ -114,7 +114,7 @@ Status key:
 - [x] Inline `style` attribute sync through `CSSStyleDeclaration`.
 - [x] Basic `getComputedStyle()` default display and inherited visibility.
 - [~] Common style property normalization.
-- [ ] Stylesheets, `CSSStyleSheet`, and rule lists.
+- [~] Basic `CSSStyleSheet`, style rules, and `document.styleSheets`.
 - [ ] Cascade and selector-based computed style.
 - [ ] Media query evaluation.
 - [ ] Layout-dependent CSS values.

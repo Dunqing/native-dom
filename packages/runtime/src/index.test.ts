@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  CSSMediaRule,
+  CSSStyleRule,
   Comment,
   DocumentType,
   DocumentFragment,
@@ -8,6 +10,7 @@ import {
   HTMLFormElement,
   HTMLElement,
   HTMLInputElement,
+  HTMLStyleElement,
   HTMLTemplateElement,
   PopStateEvent,
   Text,
@@ -460,6 +463,51 @@ describe("runtime wrappers", () => {
     element.hidden = true;
     expect(element.hasAttribute("hidden")).toBe(true);
     expect(window.getComputedStyle(element).display).toBe("none");
+  });
+
+  it("supports basic CSSStyleSheet and style elements", () => {
+    const window = new Window();
+    const sheet = new window.CSSStyleSheet();
+
+    expect(sheet.cssRules).toHaveLength(0);
+    expect(sheet.insertRule("body { color: red; margin: 1px; }")).toBe(0);
+    expect(sheet.cssRules).toHaveLength(1);
+    expect(sheet.cssRules[0]).toBeInstanceOf(window.CSSStyleRule);
+    expect(sheet.cssRules[0].type).toBe(window.CSSRule.STYLE_RULE);
+    expect(sheet.cssRules[0].parentStyleSheet).toBe(sheet);
+    expect((sheet.cssRules[0] as CSSStyleRule).selectorText).toBe("body");
+    expect((sheet.cssRules[0] as CSSStyleRule).style.color).toBe("red");
+    expect((sheet.cssRules[0] as CSSStyleRule).style.margin).toBe("1px");
+    expect((sheet.cssRules[0] as CSSStyleRule).style.parentRule).toBe(sheet.cssRules[0]);
+    expect(sheet.insertRule("main { display: block; }", 1)).toBe(1);
+    sheet.deleteRule(0);
+    expect(sheet.cssRules.map((rule) => rule.cssText)).toEqual(["main { display: block; }"]);
+
+    const mediaIndex = sheet.insertRule("@media screen { p { display: none; } }");
+    const mediaRule = sheet.cssRules[mediaIndex] as CSSMediaRule;
+
+    expect(mediaRule).toBeInstanceOf(window.CSSMediaRule);
+    expect(mediaRule.conditionText).toBe("screen");
+    expect(mediaRule.cssRules[0].parentRule).toBe(mediaRule);
+
+    const style = window.document.createElement("style") as HTMLStyleElement;
+
+    expect(style).toBeInstanceOf(window.HTMLStyleElement);
+    expect(style.sheet).toBeNull();
+    style.textContent = "h1 { color: blue; }\np { display: none; }";
+    window.document.head.appendChild(style);
+
+    expect(style.sheet).toBe(window.document.styleSheets[0]);
+    expect(style.sheet?.cssRules).toHaveLength(2);
+    expect((style.sheet?.cssRules[0] as CSSStyleRule).selectorText).toBe("h1");
+    expect((style.sheet?.cssRules[0] as CSSStyleRule).style.color).toBe("blue");
+    style.textContent = "section { visibility: hidden; }";
+    expect(style.sheet?.cssRules.map((rule) => rule.cssText)).toEqual([
+      "section { visibility: hidden; }"
+    ]);
+    style.remove();
+    expect(window.document.styleSheets).toEqual([]);
+    expect(style.sheet).toBeNull();
   });
 
   it("supports geometry stubs from inline styles", () => {

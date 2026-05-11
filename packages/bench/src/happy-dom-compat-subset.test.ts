@@ -10,12 +10,17 @@ type WindowLike = {
   CustomEvent: any;
   document: any;
   ClipboardEvent: any;
+  CSSMediaRule: any;
+  CSSRule: any;
+  CSSStyleRule: any;
+  CSSStyleSheet: any;
   DataTransfer: any;
   DOMParser: any;
   Event: any;
   FocusEvent: any;
   FormData: any;
   getComputedStyle: any;
+  HTMLStyleElement: any;
   InputEvent: any;
   KeyboardEvent: any;
   MouseEvent: any;
@@ -722,6 +727,64 @@ describe("happy-dom selected compatibility subset", () => {
         inheritedVisibility: window.getComputedStyle(child).visibility,
         textData: text.data,
         commentData: comment.data
+      };
+    });
+  });
+
+  it("matches basic CSSStyleSheet and style element behavior", () => {
+    compareWithHappyDom((window) => {
+      const sheet = new window.CSSStyleSheet();
+      const firstIndex = sheet.insertRule("body { color: red; margin: 1px; }");
+      const firstRule = sheet.cssRules[0];
+      const secondIndex = sheet.insertRule("main { display: block; }", 1);
+
+      sheet.deleteRule(0);
+
+      const mediaIndex = sheet.insertRule("@media screen { p { display: none; } }");
+      const mediaRule = sheet.cssRules[mediaIndex];
+      const style = window.document.createElement("style");
+      const detachedSheet = style.sheet;
+
+      style.textContent = "h1 { color: blue; }\np { display: none; }";
+      window.document.head.appendChild(style);
+
+      const attachedSheet = style.sheet;
+      const documentSheet = window.document.styleSheets[0];
+      const initialStyleRules = [...attachedSheet.cssRules].map((rule: any) => rule.cssText);
+
+      style.textContent = "section { visibility: hidden; }";
+      const updatedStyleRules = [...style.sheet.cssRules].map((rule: any) => rule.cssText);
+      style.remove();
+
+      return {
+        firstIndex,
+        firstInstance: firstRule instanceof window.CSSStyleRule,
+        firstType: firstRule.type,
+        styleRuleType: window.CSSRule.STYLE_RULE,
+        firstParentSheet: firstRule.parentStyleSheet === sheet,
+        firstParentRule: firstRule.parentRule,
+        firstSelector: firstRule.selectorText,
+        firstCssText: firstRule.cssText,
+        firstStyleText: firstRule.style.cssText,
+        firstColor: firstRule.style.color,
+        firstMargin: firstRule.style.margin,
+        firstStyleParentRule: firstRule.style.parentRule === firstRule,
+        secondIndex,
+        afterDeleteRules: [...sheet.cssRules].map((rule: any) => rule.cssText),
+        mediaInstance: mediaRule instanceof window.CSSMediaRule,
+        mediaType: mediaRule.type,
+        mediaRuleType: window.CSSRule.MEDIA_RULE,
+        mediaCondition: mediaRule.conditionText,
+        mediaChildParent: mediaRule.cssRules[0].parentRule === mediaRule,
+        mediaChildParentSheet: mediaRule.cssRules[0].parentStyleSheet === sheet,
+        styleInstance: style instanceof window.HTMLStyleElement,
+        detachedSheet,
+        documentStyleSheetsLength: window.document.styleSheets.length,
+        styleSheetIdentity: attachedSheet === documentSheet,
+        initialStyleRules,
+        updatedStyleRules,
+        styleSheetsAfterRemove: window.document.styleSheets.length,
+        detachedAfterRemove: style.sheet
       };
     });
   });

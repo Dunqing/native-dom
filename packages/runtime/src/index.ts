@@ -1458,6 +1458,7 @@ export class Window extends EventTarget {
   readonly HTMLInputElement = HTMLInputElement;
   readonly HTMLOptionElement = HTMLOptionElement;
   readonly HTMLSelectElement = HTMLSelectElement;
+  readonly HTMLStyleElement = HTMLStyleElement;
   readonly HTMLTemplateElement = HTMLTemplateElement;
   readonly HTMLTextAreaElement = HTMLTextAreaElement;
   readonly HTMLCollection = NativeNodeList;
@@ -1506,6 +1507,10 @@ export class Window extends EventTarget {
   readonly NamedNodeMap = NamedNodeMap;
   readonly XMLSerializer = XMLSerializer;
   readonly CSSStyleDeclaration = CSSStyleDeclaration;
+  readonly CSSRule = CSSRule;
+  readonly CSSStyleRule = CSSStyleRule;
+  readonly CSSMediaRule = CSSMediaRule;
+  readonly CSSStyleSheet = CSSStyleSheet;
 
   constructor(html = "", url = "about:blank") {
     super();
@@ -2579,8 +2584,11 @@ export class Document extends Node {
     return this.visibilityState !== "visible";
   }
 
-  get styleSheets(): readonly unknown[] {
-    return [];
+  get styleSheets(): readonly CSSStyleSheet[] {
+    return [...this.querySelectorAll("style")]
+      .filter((element): element is HTMLStyleElement => element instanceof HTMLStyleElement)
+      .map((element) => element.sheet)
+      .filter((sheet): sheet is CSSStyleSheet => sheet !== null);
   }
 
   hasFocus(): boolean {
@@ -2907,6 +2915,8 @@ function createHTMLElementWrapper(
       return new HTMLOptionElement(document, id, nodeName);
     case "select":
       return new HTMLSelectElement(document, id, nodeName);
+    case "style":
+      return new HTMLStyleElement(document, id, nodeName);
     case "template":
       return new HTMLTemplateElement(document, id, nodeName);
     case "textarea":
@@ -2919,6 +2929,8 @@ function createHTMLElementWrapper(
 export type DOMStringMap = Record<string, string>;
 
 export class CSSStyleDeclaration {
+  parentRule: CSSRule | null = null;
+
   readonly #properties = new Map<string, string>();
   readonly #element: Element | null;
   #outlineNone = false;
@@ -2973,6 +2985,14 @@ export class CSSStyleDeclaration {
 
   set backgroundColor(value: string) {
     this.setProperty("background-color", value);
+  }
+
+  get color(): string {
+    return this.getPropertyValue("color");
+  }
+
+  set color(value: string) {
+    this.setProperty("color", value);
   }
 
   get visibility(): string {
@@ -3377,6 +3397,201 @@ export class CSSStyleDeclaration {
       }
     }
   }
+}
+
+export class CSSRule {
+  static readonly STYLE_RULE = 1;
+  static readonly MEDIA_RULE = 4;
+
+  readonly type: number;
+  parentRule: CSSRule | null = null;
+  parentStyleSheet: CSSStyleSheet | null = null;
+
+  constructor(type: number) {
+    this.type = type;
+  }
+
+  get cssText(): string {
+    return "";
+  }
+}
+
+export class CSSStyleRule extends CSSRule {
+  selectorText: string;
+  readonly style: CSSStyleDeclaration;
+
+  constructor(selectorText: string, styleText: string) {
+    super(CSSRule.STYLE_RULE);
+    this.selectorText = selectorText.trim();
+    this.style = new CSSStyleDeclaration(styleText);
+    this.style.parentRule = this;
+  }
+
+  get cssText(): string {
+    const declarations = this.style.cssText;
+    return `${this.selectorText} {${declarations ? ` ${declarations} ` : " "}}`;
+  }
+}
+
+export class CSSMediaRule extends CSSRule {
+  readonly conditionText: string;
+  readonly cssRules: CSSRule[] = [];
+  readonly media: string[] & { mediaText: string };
+
+  constructor(conditionText: string, rules: CSSRule[] = []) {
+    super(CSSRule.MEDIA_RULE);
+    this.conditionText = conditionText.trim();
+    this.media = Object.assign([this.conditionText], { mediaText: this.conditionText });
+    for (const rule of rules) {
+      rule.parentRule = this;
+      this.cssRules.push(rule);
+    }
+  }
+
+  get cssText(): string {
+    const inner = this.cssRules.map((rule) => `  ${rule.cssText}`).join("\n");
+    return `@media ${this.conditionText} {\n${inner}\n}`;
+  }
+}
+
+export class CSSStyleSheet {
+  readonly cssRules: CSSRule[] = [];
+  disabled = false;
+  href: string | null = null;
+  ownerRule: CSSRule | null = null;
+  title: string | null = null;
+
+  constructor(cssText = "") {
+    if (cssText) {
+      this.replaceSync(cssText);
+    }
+  }
+
+  insertRule(ruleText: string, index = this.cssRules.length): number {
+    const normalizedIndex = Number(index);
+    if (
+      !Number.isInteger(normalizedIndex) ||
+      normalizedIndex < 0 ||
+      normalizedIndex > this.cssRules.length
+    ) {
+      throw new DOMException("The index provided is outside the rule list.", "IndexSizeError");
+    }
+    const rules = parseCssRules(String(ruleText), this);
+    if (rules.length !== 1) {
+      throw new DOMException(
+        `Failed to parse the rule '${String(ruleText)}'.`,
+        "SyntaxError"
+      );
+    }
+    this.cssRules.splice(normalizedIndex, 0, rules[0]);
+    return normalizedIndex;
+  }
+
+  deleteRule(index = 0): void {
+    const normalizedIndex = Number(index);
+    if (
+      Number.isInteger(normalizedIndex) &&
+      normalizedIndex >= 0 &&
+      normalizedIndex < this.cssRules.length
+    ) {
+      this.cssRules.splice(normalizedIndex, 1);
+    }
+  }
+
+  replaceSync(cssText: string): void {
+    this.cssRules.splice(0, this.cssRules.length, ...parseCssRules(String(cssText), this));
+  }
+}
+
+function parseCssRules(cssText: string, sheet: CSSStyleSheet): CSSRule[] {
+  const rules: CSSRule[] = [];
+  const source = stripCssComments(cssText);
+  let cursor = 0;
+  while (cursor < source.length) {
+    while (/\s/.test(source[cursor] ?? "")) {
+      cursor++;
+    }
+    if (cursor >= source.length) {
+      break;
+    }
+
+    const openBrace = source.indexOf("{", cursor);
+    if (openBrace === -1) {
+      throw new DOMException(`Failed to parse the rule '${cssText}'.`, "SyntaxError");
+    }
+    const closeBrace = findMatchingCssBrace(source, openBrace);
+    if (closeBrace === -1) {
+      throw new DOMException(`Failed to parse the rule '${cssText}'.`, "SyntaxError");
+    }
+
+    const prelude = source.slice(cursor, openBrace).trim();
+    const block = source.slice(openBrace + 1, closeBrace).trim();
+    const rule = createCssRule(prelude, block, sheet, cssText);
+    rules.push(rule);
+    cursor = closeBrace + 1;
+  }
+  return rules;
+}
+
+function createCssRule(
+  prelude: string,
+  block: string,
+  sheet: CSSStyleSheet,
+  sourceText: string
+): CSSRule {
+  if (!prelude) {
+    throw new DOMException(`Failed to parse the rule '${sourceText}'.`, "SyntaxError");
+  }
+  if (prelude.toLowerCase().startsWith("@media ")) {
+    const mediaRule = new CSSMediaRule(prelude.slice(7), parseCssRules(block, sheet));
+    mediaRule.parentStyleSheet = sheet;
+    for (const child of mediaRule.cssRules) {
+      child.parentRule = mediaRule;
+      child.parentStyleSheet = sheet;
+    }
+    return mediaRule;
+  }
+  if (prelude.startsWith("@") || !block.includes(":")) {
+    throw new DOMException(`Failed to parse the rule '${sourceText}'.`, "SyntaxError");
+  }
+  const rule = new CSSStyleRule(prelude, block);
+  rule.parentStyleSheet = sheet;
+  return rule;
+}
+
+function findMatchingCssBrace(source: string, openBrace: number): number {
+  let depth = 0;
+  let quote: string | null = null;
+  for (let index = openBrace; index < source.length; index++) {
+    const character = source[index];
+    if (quote) {
+      if (character === "\\" && index + 1 < source.length) {
+        index++;
+      } else if (character === quote) {
+        quote = null;
+      }
+      continue;
+    }
+    if (character === "\"" || character === "'") {
+      quote = character;
+      continue;
+    }
+    if (character === "{") {
+      depth++;
+      continue;
+    }
+    if (character === "}") {
+      depth--;
+      if (depth === 0) {
+        return index;
+      }
+    }
+  }
+  return -1;
+}
+
+function stripCssComments(cssText: string): string {
+  return cssText.replace(/\/\*[\s\S]*?\*\//g, "");
 }
 
 function isOutlineProperty(name: string): boolean {
@@ -4777,6 +4992,48 @@ export class HTMLSelectElement extends HTMLElement {
 
   set required(value: boolean) {
     toggleBooleanAttribute(this, "required", value);
+  }
+}
+
+export class HTMLStyleElement extends HTMLElement {
+  #sheet: CSSStyleSheet | null = null;
+  #sheetText = "";
+
+  get disabled(): boolean {
+    return this.hasAttribute("disabled");
+  }
+
+  set disabled(value: boolean) {
+    toggleBooleanAttribute(this, "disabled", value);
+  }
+
+  get media(): string {
+    return this.getAttribute("media") ?? "";
+  }
+
+  set media(value: string) {
+    this.setAttribute("media", String(value));
+  }
+
+  get type(): string {
+    return this.getAttribute("type") ?? "";
+  }
+
+  set type(value: string) {
+    this.setAttribute("type", String(value));
+  }
+
+  get sheet(): CSSStyleSheet | null {
+    if (!this.isConnected) {
+      return null;
+    }
+    this.#sheet ??= new CSSStyleSheet();
+    const text = this.textContent;
+    if (text !== this.#sheetText) {
+      this.#sheet.replaceSync(text);
+      this.#sheetText = text;
+    }
+    return this.#sheet;
   }
 }
 
