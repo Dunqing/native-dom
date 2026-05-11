@@ -4,7 +4,7 @@ mod parser;
 mod query;
 mod serializer;
 
-use napi::bindgen_prelude::{Error as NapiError, Result as NapiResult, Status};
+use napi::bindgen_prelude::{Error as NapiError, Result, Status};
 use napi_derive::napi;
 
 pub use document::{DocumentStore, StoreError};
@@ -53,14 +53,14 @@ impl NativeDocument {
     }
 
     #[napi]
-    pub fn node_name(&self, node_id: i64) -> NapiResult<String> {
+    pub fn node_name(&self, node_id: i64) -> Result<String> {
         self.store
             .node_name(decode_node_id(node_id)?)
             .map_err(to_napi_error)
     }
 
     #[napi]
-    pub fn node_type(&self, node_id: i64) -> NapiResult<i32> {
+    pub fn node_type(&self, node_id: i64) -> Result<i32> {
         Ok(
             match &self
                 .store
@@ -79,21 +79,21 @@ impl NativeDocument {
     }
 
     #[napi]
-    pub fn node_value(&self, node_id: i64) -> NapiResult<Option<String>> {
+    pub fn node_value(&self, node_id: i64) -> Result<Option<String>> {
         self.store
             .node_value(decode_node_id(node_id)?)
             .map_err(to_napi_error)
     }
 
     #[napi]
-    pub fn set_node_value(&mut self, node_id: i64, value: String) -> NapiResult<()> {
+    pub fn set_node_value(&mut self, node_id: i64, value: String) -> Result<()> {
         self.store
             .set_node_value(decode_node_id(node_id)?, value)
             .map_err(to_napi_error)
     }
 
     #[napi]
-    pub fn parent_node(&self, node_id: i64) -> NapiResult<Option<i64>> {
+    pub fn parent_node(&self, node_id: i64) -> Result<Option<i64>> {
         Ok(self
             .store
             .node(decode_node_id(node_id)?)
@@ -103,7 +103,7 @@ impl NativeDocument {
     }
 
     #[napi]
-    pub fn first_child(&self, node_id: i64) -> NapiResult<Option<i64>> {
+    pub fn first_child(&self, node_id: i64) -> Result<Option<i64>> {
         Ok(self
             .store
             .node(decode_node_id(node_id)?)
@@ -113,7 +113,7 @@ impl NativeDocument {
     }
 
     #[napi]
-    pub fn last_child(&self, node_id: i64) -> NapiResult<Option<i64>> {
+    pub fn last_child(&self, node_id: i64) -> Result<Option<i64>> {
         Ok(self
             .store
             .node(decode_node_id(node_id)?)
@@ -123,7 +123,7 @@ impl NativeDocument {
     }
 
     #[napi]
-    pub fn next_sibling(&self, node_id: i64) -> NapiResult<Option<i64>> {
+    pub fn next_sibling(&self, node_id: i64) -> Result<Option<i64>> {
         Ok(self
             .store
             .node(decode_node_id(node_id)?)
@@ -133,7 +133,7 @@ impl NativeDocument {
     }
 
     #[napi]
-    pub fn previous_sibling(&self, node_id: i64) -> NapiResult<Option<i64>> {
+    pub fn previous_sibling(&self, node_id: i64) -> Result<Option<i64>> {
         Ok(self
             .store
             .node(decode_node_id(node_id)?)
@@ -143,7 +143,7 @@ impl NativeDocument {
     }
 
     #[napi]
-    pub fn child_nodes(&self, node_id: i64) -> NapiResult<Vec<i64>> {
+    pub fn child_nodes(&self, node_id: i64) -> Result<Vec<i64>> {
         self.store
             .children(decode_node_id(node_id)?)
             .map(|nodes| nodes.into_iter().map(encode_node_id).collect())
@@ -151,7 +151,7 @@ impl NativeDocument {
     }
 
     #[napi]
-    pub fn element_children(&self, node_id: i64) -> NapiResult<Vec<i64>> {
+    pub fn element_children(&self, node_id: i64) -> Result<Vec<i64>> {
         self.store
             .children(decode_node_id(node_id)?)
             .map(|nodes| {
@@ -200,28 +200,28 @@ impl NativeDocument {
     }
 
     #[napi]
-    pub fn document_type_name(&self, node_id: i64) -> NapiResult<String> {
+    pub fn document_type_name(&self, node_id: i64) -> Result<String> {
         self.store
             .document_type_name(decode_node_id(node_id)?)
             .map_err(to_napi_error)
     }
 
     #[napi]
-    pub fn document_type_public_id(&self, node_id: i64) -> NapiResult<String> {
+    pub fn document_type_public_id(&self, node_id: i64) -> Result<String> {
         self.store
             .document_type_public_id(decode_node_id(node_id)?)
             .map_err(to_napi_error)
     }
 
     #[napi]
-    pub fn document_type_system_id(&self, node_id: i64) -> NapiResult<String> {
+    pub fn document_type_system_id(&self, node_id: i64) -> Result<String> {
         self.store
             .document_type_system_id(decode_node_id(node_id)?)
             .map_err(to_napi_error)
     }
 
     #[napi]
-    pub fn template_content(&self, element_id: i64) -> NapiResult<Option<i64>> {
+    pub fn template_content(&self, element_id: i64) -> Result<Option<i64>> {
         self.store
             .template_content(decode_node_id(element_id)?)
             .map(|id| id.map(encode_node_id))
@@ -229,7 +229,7 @@ impl NativeDocument {
     }
 
     #[napi]
-    pub fn append_child(&mut self, parent_id: i64, child_id: i64) -> NapiResult<i64> {
+    pub fn append_child(&mut self, parent_id: i64, child_id: i64) -> Result<i64> {
         let child = self
             .store
             .append_child(decode_node_id(parent_id)?, decode_node_id(child_id)?)
@@ -238,11 +238,7 @@ impl NativeDocument {
     }
 
     #[napi]
-    pub fn append_document_fragment(
-        &mut self,
-        parent_id: i64,
-        fragment_id: i64,
-    ) -> NapiResult<bool> {
+    pub fn append_document_fragment(&mut self, parent_id: i64, fragment_id: i64) -> Result<bool> {
         self.store
             .append_document_fragment(decode_node_id(parent_id)?, decode_node_id(fragment_id)?)
             .map_err(to_napi_error)
@@ -254,7 +250,7 @@ impl NativeDocument {
         parent_id: i64,
         fragment_id: i64,
         reference_id: Option<i64>,
-    ) -> NapiResult<bool> {
+    ) -> Result<bool> {
         self.store
             .insert_document_fragment(
                 decode_node_id(parent_id)?,
@@ -270,7 +266,7 @@ impl NativeDocument {
         parent_id: i64,
         child_id: i64,
         reference_id: Option<i64>,
-    ) -> NapiResult<i64> {
+    ) -> Result<i64> {
         let child = self
             .store
             .insert_before(
@@ -283,7 +279,7 @@ impl NativeDocument {
     }
 
     #[napi]
-    pub fn remove_child(&mut self, parent_id: i64, child_id: i64) -> NapiResult<i64> {
+    pub fn remove_child(&mut self, parent_id: i64, child_id: i64) -> Result<i64> {
         let child = self
             .store
             .remove_child(decode_node_id(parent_id)?, decode_node_id(child_id)?)
@@ -297,7 +293,7 @@ impl NativeDocument {
         parent_id: i64,
         new_child_id: i64,
         old_child_id: i64,
-    ) -> NapiResult<i64> {
+    ) -> Result<i64> {
         let old_child = self
             .store
             .replace_child(
@@ -310,7 +306,7 @@ impl NativeDocument {
     }
 
     #[napi]
-    pub fn clone_node(&mut self, node_id: i64, deep: bool) -> NapiResult<i64> {
+    pub fn clone_node(&mut self, node_id: i64, deep: bool) -> Result<i64> {
         let clone = self
             .store
             .clone_node(decode_node_id(node_id)?, deep)
@@ -319,14 +315,14 @@ impl NativeDocument {
     }
 
     #[napi]
-    pub fn clear_children(&mut self, node_id: i64) -> NapiResult<()> {
+    pub fn clear_children(&mut self, node_id: i64) -> Result<()> {
         self.store
             .clear_children(decode_node_id(node_id)?)
             .map_err(to_napi_error)
     }
 
     #[napi]
-    pub fn set_inner_html(&mut self, node_id: i64, html: String) -> NapiResult<()> {
+    pub fn set_inner_html(&mut self, node_id: i64, html: String) -> Result<()> {
         let node_id = decode_node_id(node_id)?;
         let context_name = match &self.store.node(node_id).map_err(to_napi_error)?.kind {
             NodeKind::Element(element) => element.local_name.clone(),
@@ -340,57 +336,52 @@ impl NativeDocument {
     }
 
     #[napi]
-    pub fn set_attribute(
-        &mut self,
-        element_id: i64,
-        name: String,
-        value: String,
-    ) -> NapiResult<()> {
+    pub fn set_attribute(&mut self, element_id: i64, name: String, value: String) -> Result<()> {
         self.store
             .set_attribute(decode_node_id(element_id)?, name, value)
             .map_err(to_napi_error)
     }
 
     #[napi]
-    pub fn get_attribute(&self, element_id: i64, name: String) -> NapiResult<Option<String>> {
+    pub fn get_attribute(&self, element_id: i64, name: String) -> Result<Option<String>> {
         self.store
             .get_attribute(decode_node_id(element_id)?, name)
             .map_err(to_napi_error)
     }
 
     #[napi]
-    pub fn attribute_names(&self, element_id: i64) -> NapiResult<Vec<String>> {
+    pub fn attribute_names(&self, element_id: i64) -> Result<Vec<String>> {
         self.store
             .attribute_names(decode_node_id(element_id)?)
             .map_err(to_napi_error)
     }
 
     #[napi]
-    pub fn remove_attribute(&mut self, element_id: i64, name: String) -> NapiResult<()> {
+    pub fn remove_attribute(&mut self, element_id: i64, name: String) -> Result<()> {
         self.store
             .remove_attribute(decode_node_id(element_id)?, name)
             .map_err(to_napi_error)
     }
 
     #[napi]
-    pub fn set_text_content(&mut self, node_id: i64, value: String) -> NapiResult<()> {
+    pub fn set_text_content(&mut self, node_id: i64, value: String) -> Result<()> {
         self.store
             .set_text_content(decode_node_id(node_id)?, value)
             .map_err(to_napi_error)
     }
 
     #[napi]
-    pub fn serialize_node(&self, node_id: i64) -> NapiResult<String> {
+    pub fn serialize_node(&self, node_id: i64) -> Result<String> {
         serialize_node(&self.store, decode_node_id(node_id)?).map_err(to_napi_error)
     }
 
     #[napi]
-    pub fn serialize_children(&self, node_id: i64) -> NapiResult<String> {
+    pub fn serialize_children(&self, node_id: i64) -> Result<String> {
         serialize_children(&self.store, decode_node_id(node_id)?).map_err(to_napi_error)
     }
 
     #[napi]
-    pub fn text_content(&self, node_id: i64) -> NapiResult<String> {
+    pub fn text_content(&self, node_id: i64) -> Result<String> {
         text_content(&self.store, decode_node_id(node_id)?).map_err(to_napi_error)
     }
 
@@ -404,14 +395,14 @@ impl NativeDocument {
     }
 
     #[napi]
-    pub fn query_selector(&self, root_id: i64, selector: String) -> NapiResult<Option<i64>> {
+    pub fn query_selector(&self, root_id: i64, selector: String) -> Result<Option<i64>> {
         query_selector(&self.store, decode_node_id(root_id)?, &selector)
             .map(|node| node.map(encode_node_id))
             .map_err(to_napi_error)
     }
 
     #[napi]
-    pub fn query_selector_all(&self, root_id: i64, selector: String) -> NapiResult<Vec<i64>> {
+    pub fn query_selector_all(&self, root_id: i64, selector: String) -> Result<Vec<i64>> {
         query_selector_all(&self.store, decode_node_id(root_id)?, &selector)
             .map(|nodes| nodes.into_iter().map(encode_node_id).collect())
             .map_err(to_napi_error)
@@ -419,7 +410,7 @@ impl NativeDocument {
 }
 
 #[napi]
-pub fn parse_html_document_native(html: String) -> NapiResult<NativeDocument> {
+pub fn parse_html_document_native(html: String) -> Result<NativeDocument> {
     Ok(NativeDocument {
         store: parse_html_document(&html).map_err(to_napi_error)?,
     })
@@ -435,7 +426,7 @@ fn encode_node_id(id: NodeId) -> i64 {
     ((id.generation() as i64) << 32) | id.index() as i64
 }
 
-fn decode_node_id(value: i64) -> NapiResult<NodeId> {
+fn decode_node_id(value: i64) -> Result<NodeId> {
     if value < 0 {
         return Err(NapiError::new(
             Status::InvalidArg,

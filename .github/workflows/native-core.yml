@@ -161,7 +161,6 @@ jobs:
       - name: Build native binding
         run: |
           pnpm --filter @native-dom/native-core build:native -- ${{ matrix.settings.args }}
-          pnpm --filter @native-dom/native-core types:normalize
 
       - name: Upload binding artifact
         uses: actions/upload-artifact@v7
