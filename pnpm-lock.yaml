@@ -73,7 +73,7 @@ importers:
   packages/jest-environment:
     dependencies:
       '@native-dom/register':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../register
       jest-environment-node:
         specifier: 30.4.1
@@ -98,7 +98,7 @@ importers:
   packages/register:
     dependencies:
       '@native-dom/runtime':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../runtime
     devDependencies:
       typescript:
@@ -111,7 +111,7 @@ importers:
   packages/runtime:
     dependencies:
       '@native-dom/native-core':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../native-core
     devDependencies:
       typescript:
@@ -124,7 +124,7 @@ importers:
   packages/vitest:
     dependencies:
       '@native-dom/runtime':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../runtime
     devDependencies:
       typescript:

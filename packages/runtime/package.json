@@ -1,17 +1,48 @@
 {
   "name": "@native-dom/runtime",
   "version": "0.0.0",
-  "private": true,
+  "description": "DOM runtime facade backed by native-dom's Rust core.",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "README.md",
+    "dist/**/*.js",
+    "dist/**/*.js.map",
+    "dist/**/*.d.ts",
+    "dist/**/*.d.ts.map",
+    "!dist/**/*.test.js",
+    "!dist/**/*.test.js.map",
+    "!dist/**/*.test.d.ts",
+    "!dist/**/*.test.d.ts.map"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Dunqing/native-dom.git",
+    "directory": "packages/runtime"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "build": "tsc -b tsconfig.json --pretty false",
     "test": "vitest run",
     "typecheck": "tsc -b tsconfig.json --pretty false"
   },
   "dependencies": {
-    "@native-dom/native-core": "workspace:*"
+    "@native-dom/native-core": "workspace:^"
   },
   "devDependencies": {
     "typescript": "6.0.3",
