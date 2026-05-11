@@ -323,6 +323,38 @@ describe("runtime wrappers", () => {
     expect(fragment.getElementById("missing")).toBeNull();
   });
 
+  it("adopts nodes into the target document", () => {
+    const sourceWindow = new Window();
+    const targetWindow = new Window();
+    const section = sourceWindow.document.createElement("section");
+
+    section.innerHTML = "<span>Moved</span>";
+    sourceWindow.document.body.appendChild(section);
+
+    const adopted = targetWindow.document.adoptNode(section);
+    targetWindow.document.body.appendChild(adopted);
+
+    expect(adopted.ownerDocument).toBe(targetWindow.document);
+    expect(adopted.outerHTML).toBe("<section><span>Moved</span></section>");
+    expect(sourceWindow.document.querySelector("section")).toBeNull();
+    expect(targetWindow.document.body.innerHTML).toBe("<section><span>Moved</span></section>");
+  });
+
+  it("imports template content across documents", () => {
+    const sourceWindow = new Window();
+    const targetWindow = new Window();
+    const template = sourceWindow.document.createElement("template") as HTMLTemplateElement;
+
+    template.innerHTML = "<button>Save</button>";
+
+    const imported = targetWindow.document.importNode(template, true) as HTMLTemplateElement;
+
+    expect(imported.ownerDocument).toBe(targetWindow.document);
+    expect(imported.childNodes.length).toBe(0);
+    expect(imported.innerHTML).toBe("<button>Save</button>");
+    expect(imported.content.firstChild?.ownerDocument).toBe(targetWindow.document);
+  });
+
   it("creates canvas elements with patchable drawing methods", () => {
     const window = new Window();
     const canvas = window.document.createElement("canvas") as HTMLCanvasElement;

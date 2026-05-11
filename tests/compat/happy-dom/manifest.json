@@ -85,6 +85,7 @@
         "compareDocumentPosition",
         "normalize",
         "importNode",
+        "adoptNode basics",
         "firstChild",
         "lastChild",
         "nextSibling",

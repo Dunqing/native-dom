@@ -2538,6 +2538,20 @@ export class Document extends Node {
     return importNodeIntoDocument(this, node, deep) as T;
   }
 
+  adoptNode<T extends Node>(node: T): T {
+    if (node instanceof Document) {
+      throw new DOMException("Document nodes cannot be adopted.", "NotSupportedError");
+    }
+    if (node.ownerDocument === this) {
+      node.parentNode?.removeChild(node);
+      return node;
+    }
+
+    const adopted = importNodeIntoDocument(this, node, true) as T;
+    node.parentNode?.removeChild(node);
+    return adopted;
+  }
+
   getElementsByTagName(tagName: string): NativeNodeList<Element> {
     return this.querySelectorAll(tagName);
   }
@@ -2641,7 +2655,11 @@ function importNodeIntoDocument(document: Document, node: Node, deep: boolean): 
         clone.setAttribute(attribute.name, attribute.value);
       }
       if (deep) {
-        appendImportedChildren(document, clone, element);
+        appendImportedChildren(
+          document,
+          clone,
+          element instanceof HTMLTemplateElement ? element.content : element
+        );
       }
       return clone;
     }

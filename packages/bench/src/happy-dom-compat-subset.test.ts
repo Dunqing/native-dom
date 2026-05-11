@@ -290,6 +290,32 @@ describe("happy-dom selected compatibility subset", () => {
     });
   });
 
+  it("matches basic adoptNode and template import behavior", () => {
+    compareWithHappyDom((window) => {
+      const otherWindow = new ((window as any).constructor as new () => WindowLike)();
+      const external = otherWindow.document.createElement("section");
+      const template = otherWindow.document.createElement("template");
+
+      external.innerHTML = "<span>Moved</span>";
+      otherWindow.document.body.appendChild(external);
+      template.innerHTML = "<button>Save</button>";
+
+      const adopted = window.document.adoptNode(external);
+      const importedTemplate = window.document.importNode(template, true);
+      window.document.body.appendChild(adopted);
+
+      return {
+        adoptedOwner: adopted.ownerDocument === window.document,
+        adoptedHTML: adopted.outerHTML,
+        removedFromOriginal: otherWindow.document.querySelector("section") === null,
+        bodyHTML: window.document.body.innerHTML,
+        templateOwner: importedTemplate.ownerDocument === window.document,
+        templateChildCount: importedTemplate.childNodes.length,
+        templateHTML: importedTemplate.innerHTML
+      };
+    });
+  });
+
   it("matches adjacent insertion, outerHTML, toggleAttribute, and innerText basics", () => {
     compareWithHappyDom((window) => {
       const wrapper = window.document.createElement("section");

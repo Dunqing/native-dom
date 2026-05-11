@@ -41,7 +41,8 @@ Status key:
 - [x] `cloneNode`, `importNode`, `normalize`, `compareDocumentPosition`,
   `isSameNode`, `isEqualNode`.
 - [~] Cross-document behavior beyond basic `importNode`.
-- [ ] Full `adoptNode` semantics.
+- [~] Basic `adoptNode` works by detaching the source and importing into the
+  target document; true cross-store object identity is not yet preserved.
 - [ ] Full `NodeIterator`.
 - [~] `TreeWalker` basics exist; full happy-dom parity unproven.
 - [~] `Range` basics pass; full range mutation/extraction edge cases unproven.
