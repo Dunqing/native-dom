@@ -5001,12 +5001,25 @@ export class SVGElement extends Element {}
 
 export class MathMLElement extends Element {}
 
-export class HTMLElement extends Element {
-  #checked: boolean | null = null;
-  #customValidityMessage = "";
-  #selected: boolean | null = null;
-  #value: string | null = null;
+interface HTMLElementState {
+  checked?: boolean | null;
+  customValidityMessage?: string;
+  selected?: boolean | null;
+  value?: string | null;
+}
 
+const htmlElementState = new WeakMap<HTMLElement, HTMLElementState>();
+
+function getHTMLElementState(element: HTMLElement): HTMLElementState {
+  let state = htmlElementState.get(element);
+  if (!state) {
+    state = {};
+    htmlElementState.set(element, state);
+  }
+  return state;
+}
+
+export class HTMLElement extends Element {
   constructor(document?: Document, id?: NodeId, nodeName: string | null = null) {
     if (document && id !== undefined) {
       super(document, id, nodeName);
@@ -5085,9 +5098,9 @@ export class HTMLElement extends Element {
       return this.getAttribute("value") ?? this.textContent;
     }
     if (this.localName === "textarea") {
-      return this.#value ?? this.defaultValue;
+      return htmlElementState.get(this)?.value ?? this.defaultValue;
     }
-    return this.#value ?? this.defaultValue;
+    return htmlElementState.get(this)?.value ?? this.defaultValue;
   }
 
   set value(value: string) {
@@ -5106,10 +5119,10 @@ export class HTMLElement extends Element {
       nextValue !== "" &&
       !isValidNumberValue(nextValue)
     ) {
-      this.#value = "";
+      getHTMLElementState(this).value = "";
       return;
     }
-    this.#value = nextValue;
+    getHTMLElementState(this).value = nextValue;
   }
 
   get defaultValue(): string {
@@ -5128,11 +5141,11 @@ export class HTMLElement extends Element {
   }
 
   get checked(): boolean {
-    return this.#checked ?? this.defaultChecked;
+    return htmlElementState.get(this)?.checked ?? this.defaultChecked;
   }
 
   set checked(value: boolean) {
-    this.#checked = value;
+    getHTMLElementState(this).checked = value;
   }
 
   get defaultChecked(): boolean {
@@ -5160,11 +5173,11 @@ export class HTMLElement extends Element {
   }
 
   get selected(): boolean {
-    return this.#selected ?? this.hasAttribute("selected");
+    return htmlElementState.get(this)?.selected ?? this.hasAttribute("selected");
   }
 
   set selected(value: boolean) {
-    this.#selected = value;
+    getHTMLElementState(this).selected = value;
   }
 
   get selectedIndex(): number {
@@ -5263,7 +5276,7 @@ export class HTMLElement extends Element {
       return undefined;
     }
     return new ValidityState({
-      customError: this.#customValidityMessage !== "",
+      customError: (htmlElementState.get(this)?.customValidityMessage ?? "") !== "",
       rangeOverflow: this.#isRangeOverflow(),
       rangeUnderflow: this.#isRangeUnderflow(),
       tooLong: this.#isTooLong(),
@@ -5274,7 +5287,7 @@ export class HTMLElement extends Element {
   }
 
   get validationMessage(): string {
-    return this.#customValidityMessage;
+    return htmlElementState.get(this)?.customValidityMessage ?? "";
   }
 
   get willValidate(): boolean | undefined {
@@ -5288,7 +5301,7 @@ export class HTMLElement extends Element {
   }
 
   setCustomValidity(message: string): void {
-    this.#customValidityMessage = String(message);
+    getHTMLElementState(this).customValidityMessage = String(message);
   }
 
   checkValidity(): boolean {
@@ -5379,17 +5392,18 @@ export class HTMLElement extends Element {
 
   #resetFormValue(): void {
     if (this.localName === "input") {
-      this.#value = null;
-      this.#checked = null;
+      const state = getHTMLElementState(this);
+      state.value = null;
+      state.checked = null;
       return;
     }
     if (this.localName === "textarea") {
-      this.#value = null;
+      getHTMLElementState(this).value = null;
       return;
     }
     if (this.localName === "select") {
       for (const option of this.options ?? []) {
-        option.#selected = null;
+        getHTMLElementState(option).selected = null;
       }
       const options = [...(this.options ?? [])];
       const selectedIndex = options.findIndex((option) => option.hasAttribute("selected"));
