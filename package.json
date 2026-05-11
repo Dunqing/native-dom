@@ -5,12 +5,15 @@
   "type": "module",
   "scripts": {
     "build": "pnpm -r build",
+    "release:native-core": "bumpp packages/native-core/package.json packages/native-core/Cargo.toml --execute \"pnpm release:native-core:sync\" --commit \"release: native-core v%s\" --tag \"native-core-v%s\" --all",
+    "release:native-core:sync": "pnpm --filter @native-dom/native-core version && cargo check -p native_dom_native_core",
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck"
   },
   "packageManager": "pnpm@10.28.0",
   "devDependencies": {
     "@types/node": "25.6.2",
+    "bumpp": "11.1.0",
     "tsx": "4.21.0",
     "typescript": "6.0.3",
     "vitest": "4.1.5"

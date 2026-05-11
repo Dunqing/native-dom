@@ -80,10 +80,22 @@ pnpm --filter @native-dom/native-core artifacts
 
 ## Release
 
-1. Update `packages/native-core/package.json`.
-2. Commit the version change.
-3. Create a git tag named `native-core-v<version>`.
-4. Push the tag.
+Native core releases are controlled by `bumpp` from the repository root:
+
+```sh
+pnpm release:native-core
+```
+
+The command prompts for the next version, updates `packages/native-core/package.json` and `packages/native-core/Cargo.toml`, runs `napi version --npm-dir npm` to sync generated platform package versions, runs `cargo check -p native_dom_native_core` to refresh `Cargo.lock`, commits as `release: native-core v<version>`, creates the `native-core-v<version>` tag, and pushes the commit and tag.
+
+Run the normal checks before releasing:
+
+```sh
+pnpm -w typecheck
+pnpm -w test
+pnpm -w build
+pnpm --filter @native-dom/native-core pack --dry-run
+```
 
 The `Native Core` GitHub Actions workflow builds all configured target binaries, runs smoke checks on representative platforms and Node versions, moves artifacts into the generated platform packages, and publishes `@native-dom/native-core` plus the optional platform packages to npm.
 
