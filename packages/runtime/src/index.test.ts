@@ -1592,4 +1592,47 @@ describe("runtime wrappers", () => {
     expect(submit.submitter).toBe(button);
     expect(calls).toEqual(["keydown:true"]);
   });
+
+  it("supports pointer and clipboard events", () => {
+    const window = new Window();
+    const dataTransfer = new window.DataTransfer();
+    const pointer = new window.PointerEvent("pointerdown", {
+      button: 1,
+      buttons: 2,
+      clientX: 11,
+      clientY: 12,
+      height: 3,
+      isPrimary: true,
+      pointerId: 7,
+      pointerType: "pen",
+      pressure: 0.5,
+      tangentialPressure: 0.25,
+      tiltX: 10,
+      tiltY: -10,
+      twist: 45,
+      width: 2
+    });
+
+    dataTransfer.setData("text/plain", "hello");
+    const clipboard = new window.ClipboardEvent("copy", {
+      bubbles: true,
+      clipboardData: dataTransfer
+    });
+
+    expect(pointer).toBeInstanceOf(window.MouseEvent);
+    expect(pointer.pointerId).toBe(7);
+    expect(pointer.pointerType).toBe("pen");
+    expect(pointer.pressure).toBe(0.5);
+    expect(pointer.tangentialPressure).toBe(0.25);
+    expect(pointer.width).toBe(2);
+    expect(pointer.height).toBe(3);
+    expect(pointer.tiltX).toBe(10);
+    expect(pointer.tiltY).toBe(-10);
+    expect(pointer.twist).toBe(45);
+    expect(pointer.isPrimary).toBe(true);
+    expect(pointer.clientX).toBe(11);
+    expect(clipboard).toBeInstanceOf(window.Event);
+    expect(clipboard.clipboardData?.getData("text/plain")).toBe("hello");
+    expect(new window.ClipboardEvent("copy").clipboardData).toBeNull();
+  });
 });

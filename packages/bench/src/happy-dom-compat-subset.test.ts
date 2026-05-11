@@ -9,6 +9,7 @@ import { Window as NativeWindow } from "@native-dom/runtime";
 type WindowLike = {
   CustomEvent: any;
   document: any;
+  ClipboardEvent: any;
   DOMParser: any;
   FocusEvent: any;
   FormData: any;
@@ -18,6 +19,7 @@ type WindowLike = {
   MouseEvent: any;
   MutationObserver: any;
   NodeFilter: any;
+  PointerEvent: any;
   SubmitEvent: any;
   UIEvent: any;
   XMLSerializer: any;
@@ -854,6 +856,54 @@ describe("happy-dom selected compatibility subset", () => {
         clientX: event.clientX,
         clientY: event.clientY,
         calls
+      };
+    });
+  });
+
+  it("matches pointer and clipboard event constructors", () => {
+    compareWithHappyDom((window) => {
+      const dataTransfer = new window.DataTransfer();
+      const pointer = new window.PointerEvent("pointerdown", {
+        button: 1,
+        buttons: 2,
+        clientX: 11,
+        clientY: 12,
+        height: 3,
+        isPrimary: true,
+        pointerId: 7,
+        pointerType: "pen",
+        pressure: 0.5,
+        tangentialPressure: 0.25,
+        tiltX: 10,
+        tiltY: -10,
+        twist: 45,
+        width: 2
+      });
+
+      dataTransfer.setData("text/plain", "hello");
+      const clipboard = new window.ClipboardEvent("copy", {
+        bubbles: true,
+        clipboardData: dataTransfer
+      });
+
+      return {
+        pointerInstance: pointer instanceof window.PointerEvent,
+        mouseInstance: pointer instanceof window.MouseEvent,
+        pointerId: pointer.pointerId,
+        pointerType: pointer.pointerType,
+        pressure: pointer.pressure,
+        tangentialPressure: pointer.tangentialPressure,
+        width: pointer.width,
+        height: pointer.height,
+        tiltX: pointer.tiltX,
+        tiltY: pointer.tiltY,
+        twist: pointer.twist,
+        isPrimary: pointer.isPrimary,
+        clientX: pointer.clientX,
+        clipboardInstance: clipboard instanceof window.ClipboardEvent,
+        clipboardBubbles: clipboard.bubbles,
+        clipboardText: clipboard.clipboardData?.getData("text/plain"),
+        emptyClipboard: new window.ClipboardEvent("copy").clipboardData
       };
     });
   });

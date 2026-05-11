@@ -691,6 +691,33 @@ export class MouseEvent extends UIEvent {
   }
 }
 
+export class PointerEvent extends MouseEvent {
+  readonly height: number;
+  readonly isPrimary: boolean;
+  readonly pointerId: number;
+  readonly pointerType: string;
+  readonly pressure: number;
+  readonly tangentialPressure: number;
+  readonly tiltX: number;
+  readonly tiltY: number;
+  readonly twist: number;
+  readonly width: number;
+
+  constructor(type: string, init: PointerEventInit = {}) {
+    super(type, init);
+    this.height = init.height ?? 1;
+    this.isPrimary = init.isPrimary ?? false;
+    this.pointerId = init.pointerId ?? 0;
+    this.pointerType = init.pointerType ?? "";
+    this.pressure = init.pressure ?? 0;
+    this.tangentialPressure = init.tangentialPressure ?? 0;
+    this.tiltX = init.tiltX ?? 0;
+    this.tiltY = init.tiltY ?? 0;
+    this.twist = init.twist ?? 0;
+    this.width = init.width ?? 1;
+  }
+}
+
 export class KeyboardEvent extends UIEvent {
   readonly altKey: boolean;
   readonly code: string;
@@ -765,6 +792,15 @@ export class SubmitEvent extends Event {
   constructor(type: string, init: SubmitEventInit = {}) {
     super(type, init);
     this.submitter = init.submitter ?? null;
+  }
+}
+
+export class ClipboardEvent extends Event {
+  readonly clipboardData: DataTransfer | null;
+
+  constructor(type: string, init: ClipboardEventInit = {}) {
+    super(type, init);
+    this.clipboardData = init.clipboardData ?? null;
   }
 }
 
@@ -1386,11 +1422,13 @@ export class Window extends EventTarget {
   readonly CustomEvent = CustomEvent;
   readonly UIEvent = UIEvent;
   readonly MouseEvent = MouseEvent;
+  readonly PointerEvent = PointerEvent;
   readonly KeyboardEvent = KeyboardEvent;
   readonly InputEvent = InputEvent;
   readonly FocusEvent = FocusEvent;
   readonly SubmitEvent = SubmitEvent;
   readonly PopStateEvent = PopStateEvent;
+  readonly ClipboardEvent = ClipboardEvent;
   readonly ResizeObserver = ResizeObserver;
   readonly IntersectionObserver = IntersectionObserver;
   readonly IntersectionObserverEntry = IntersectionObserverEntry;
@@ -2581,6 +2619,9 @@ export class Document extends Node {
       case "mouseevent":
       case "mouseevents":
         return new MouseEvent("");
+      case "pointerevent":
+      case "pointerevents":
+        return new PointerEvent("");
       case "keyboardevent":
       case "keyboardevents":
         return new KeyboardEvent("");
@@ -2590,6 +2631,9 @@ export class Document extends Node {
       case "inputevent":
       case "inputevents":
         return new InputEvent("");
+      case "clipboardevent":
+      case "clipboardevents":
+        return new ClipboardEvent("");
       default:
         throw new DOMException(
           `The event interface "${eventInterface}" is not supported.`,
@@ -4797,6 +4841,19 @@ export interface MouseEventInit extends EventModifierInit {
   screenY?: number;
 }
 
+export interface PointerEventInit extends MouseEventInit {
+  height?: number;
+  isPrimary?: boolean;
+  pointerId?: number;
+  pointerType?: string;
+  pressure?: number;
+  tangentialPressure?: number;
+  tiltX?: number;
+  tiltY?: number;
+  twist?: number;
+  width?: number;
+}
+
 export interface KeyboardEventInit extends EventModifierInit {
   code?: string;
   isComposing?: boolean;
@@ -4820,6 +4877,10 @@ export interface FocusEventInit extends UIEventInit {
 
 export interface SubmitEventInit extends EventInit {
   submitter?: HTMLElement | null;
+}
+
+export interface ClipboardEventInit extends EventInit {
+  clipboardData?: DataTransfer | null;
 }
 
 export interface ScrollIntoViewOptions {

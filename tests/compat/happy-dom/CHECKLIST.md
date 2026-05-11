@@ -83,9 +83,9 @@ Status key:
   `InputEvent`, `FocusEvent`, `SubmitEvent`, `PopStateEvent`.
 - [~] `composedPath()` basics pass without Shadow DOM.
 - [ ] Shadow DOM composed event retargeting.
-- [ ] Pointer events.
+- [x] Pointer events.
 - [ ] Touch events.
-- [ ] Clipboard events.
+- [x] Clipboard events.
 - [~] Drag/data transfer stubs exist; full drag/drop behavior unproven.
 - [ ] Full upstream event folder classification.
 

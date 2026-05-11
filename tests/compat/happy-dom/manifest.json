@@ -162,6 +162,8 @@
         "FocusEvent",
         "SubmitEvent",
         "MouseEvent coordinates",
+        "PointerEvent",
+        "ClipboardEvent",
         "MutationObserver childList",
         "MutationObserver attributes",
         "MutationObserver characterData",
