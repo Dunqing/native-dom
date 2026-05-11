@@ -2699,6 +2699,10 @@ export class Document extends Node {
     string,
     { readonly version: number; readonly ids: readonly NodeId[] }
   >();
+  #queryOneCache = new Map<
+    string,
+    { readonly version: number; readonly id: NodeId | null }
+  >();
 
   constructor(defaultView: Window, html = "") {
     const native = parseHtmlDocumentNative(html);
@@ -2818,7 +2822,7 @@ export class Document extends Node {
   }
 
   querySelector(selector: string): Element | null {
-    const id = this._native.querySelector(this.#documentNodeId, selector);
+    const id = this._querySelector(this.#documentNodeId, selector);
     return id == null ? null : (this._wrap(id) as Element);
   }
 
@@ -2995,6 +2999,7 @@ export class Document extends Node {
     this.#namespaces.clear();
     this.#mutationVersion++;
     this.#queryAllCache.clear();
+    this.#queryOneCache.clear();
     (this as unknown as { _id: NodeId })._id = this.#documentNodeId;
   }
 
@@ -3013,6 +3018,7 @@ export class Document extends Node {
   _bumpMutationVersion(): void {
     this.#mutationVersion++;
     this.#queryAllCache.clear();
+    this.#queryOneCache.clear();
   }
 
   _namespaceFor(id: NodeId): string {
@@ -3031,6 +3037,20 @@ export class Document extends Node {
       ids
     });
     return ids;
+  }
+
+  _querySelector(rootId: NodeId, selector: string): NodeId | null {
+    const key = `${rootId}\u0000${selector}`;
+    const cached = this.#queryOneCache.get(key);
+    if (cached?.version === this.#mutationVersion) {
+      return cached.id;
+    }
+    const id = this._native.querySelector(rootId, selector) ?? null;
+    this.#queryOneCache.set(key, {
+      version: this.#mutationVersion,
+      id
+    });
+    return id;
   }
 
   _wrap(id: NodeId, knownNodeName: string | null = null): Node {
@@ -4355,7 +4375,7 @@ export class Element extends Node {
   }
 
   querySelector(selector: string): Element | null {
-    const id = this._document._native.querySelector(this._id, selector);
+    const id = this._document._querySelector(this._id, selector);
     return id == null ? null : (this._document._wrap(id) as Element);
   }
 
@@ -6223,7 +6243,7 @@ export class DocumentFragment extends Node {
   }
 
   querySelector(selector: string): Element | null {
-    const id = this._document._native.querySelector(this._id, selector);
+    const id = this._document._querySelector(this._id, selector);
     return id == null ? null : (this._document._wrap(id) as Element);
   }
 

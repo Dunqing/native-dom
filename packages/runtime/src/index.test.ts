@@ -197,17 +197,21 @@ describe("runtime wrappers", () => {
     const window = new Window("<main><p class='item'>A</p></main>");
     const main = window.document.querySelector("main") as HTMLElement;
 
+    expect(window.document.querySelector(".item")?.textContent).toBe("A");
     expect(window.document.querySelectorAll(".item").length).toBe(1);
 
     const next = window.document.createElement("p");
     next.className = "item";
+    next.textContent = "B";
     main.appendChild(next);
 
+    expect(window.document.querySelector(".item")?.textContent).toBe("A");
     expect(window.document.querySelectorAll(".item").length).toBe(2);
     expect(main.querySelectorAll(".item").length).toBe(2);
 
     next.className = "other";
 
+    expect(window.document.querySelector(".other")).toBe(next);
     expect(window.document.querySelectorAll(".item").length).toBe(1);
     expect(main.querySelectorAll(".other").length).toBe(1);
   });
