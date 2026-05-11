@@ -1,0 +1,95 @@
+import { describe, expect, it } from "vitest";
+import {
+  compareWithHappyDom,
+  compareWithHappyDomAsync,
+  createHappyWindow,
+  createNativeWindow,
+  type WindowLike
+} from "./happy-dom-compat-helpers.js";
+
+describe("happy-dom selected observer compatibility", () => {
+  it("matches basic MutationObserver child, attribute, and character data records", async () => {
+    await compareWithHappyDomAsync(async (window) => {
+      const target = window.document.createElement("section");
+      const records: any[] = [];
+
+      window.document.body.appendChild(target);
+      new window.MutationObserver((batch: any[]) => records.push(...batch)).observe(target, {
+        childList: true,
+        attributes: true,
+        attributeOldValue: true,
+        subtree: true,
+        characterData: true,
+        characterDataOldValue: true
+      });
+
+      const child = window.document.createElement("button");
+      target.appendChild(child);
+      child.setAttribute("data-kind", "save");
+      child.textContent = "Save";
+      child.firstChild.data = "Saved";
+      await Promise.resolve();
+
+      return records.map((record) => ({
+        type: record.type,
+        target: record.target.nodeName,
+        attributeName: record.attributeName,
+        oldValue: record.oldValue,
+        addedNodes: [...record.addedNodes].map((node: any) => node.nodeName),
+        removedNodes: [...record.removedNodes].map((node: any) => node.nodeName)
+      }));
+    });
+  });
+
+  it("matches MutationObserver option normalization and child removal metadata", async () => {
+    await compareWithHappyDomAsync(async (window) => {
+      const host = window.document.createElement("div");
+      host.innerHTML = "<span id='a'></span><span id='b'></span>";
+      const text = window.document.createTextNode("old");
+      const records: any[] = [];
+      const errors: string[] = [];
+
+      host.firstChild.appendChild(text);
+      new window.MutationObserver((batch: any[]) => records.push(...batch)).observe(host, {
+        attributeFilter: ["DATA-STATE"],
+        attributeOldValue: true,
+        subtree: true,
+        characterDataOldValue: true,
+        childList: true
+      });
+
+      for (const options of [
+        {},
+        { attributes: false, attributeOldValue: true },
+        { attributes: false, attributeFilter: ["data-state"] },
+        { characterData: false, characterDataOldValue: true }
+      ]) {
+        try {
+          new window.MutationObserver(() => {}).observe(host, options);
+        } catch (error: any) {
+          errors.push(error.message);
+        }
+      }
+
+      host.setAttribute("data-state", "ready");
+      host.setAttribute("data-other", "ignored");
+      text.data = "new";
+      host.replaceChildren("x", window.document.createElement("em"));
+      await Promise.resolve();
+
+      return {
+        errors: errors.map((message) => message.replace(/^Failed to execute.*?: /, "")),
+        records: records.map((record) => ({
+          type: record.type,
+          target: record.target.nodeName,
+          attributeName: record.attributeName,
+          oldValue: record.oldValue,
+          addedNodes: [...record.addedNodes].map((node: any) => node.nodeName),
+          removedNodes: [...record.removedNodes].map((node: any) => node.nodeName),
+          previousSibling: record.previousSibling?.nodeName ?? null,
+          nextSibling: record.nextSibling?.nodeName ?? null
+        }))
+      };
+    });
+  });
+});
