@@ -4776,6 +4776,23 @@ export class DocumentFragment extends Node {
     super(active, active._native.createDocumentFragment(), "#document-fragment");
   }
 
+  get children(): NativeNodeList<Element> {
+    return new NativeNodeList(this._document, this._document._native.elementChildren(this._id));
+  }
+
+  get childElementCount(): number {
+    return this.children.length;
+  }
+
+  get firstElementChild(): Element | null {
+    return this.children.item(0);
+  }
+
+  get lastElementChild(): Element | null {
+    const children = this.children;
+    return children.item(children.length - 1);
+  }
+
   get innerHTML(): string {
     return this._document._native.serializeChildren(this._id);
   }
@@ -4790,6 +4807,25 @@ export class DocumentFragment extends Node {
       this.removeChild(this.firstChild);
     }
     this.appendChild(fragmentFromHtml(this._document, html));
+  }
+
+  querySelector(selector: string): Element | null {
+    const id = this._document._native.querySelector(this._id, selector);
+    return id == null ? null : (this._document._wrap(id) as Element);
+  }
+
+  querySelectorAll(selector: string): NativeNodeList<Element> {
+    return new NativeNodeList(this._document, this._document._querySelectorAll(this._id, selector));
+  }
+
+  getElementById(id: string): Element | null {
+    for (const nativeId of this._document._native.elementsById(String(id))) {
+      const element = this._document._wrap(nativeId) as Element;
+      if (this.contains(element)) {
+        return element;
+      }
+    }
+    return null;
   }
 }
 

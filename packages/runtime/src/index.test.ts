@@ -301,6 +301,28 @@ describe("runtime wrappers", () => {
     expect(template.innerHTML).toBe("Start <button></button>");
   });
 
+  it("supports DocumentFragment parent-node queries", () => {
+    const window = new Window();
+    const fragment = window.document.createDocumentFragment();
+    const div = window.document.createElement("div");
+    const span = window.document.createElement("span");
+
+    div.id = "root";
+    span.className = "item";
+    span.textContent = "Item";
+    div.appendChild(span);
+    fragment.append("text", div, window.document.createComment("marker"));
+
+    expect([...fragment.children]).toEqual([div]);
+    expect(fragment.childElementCount).toBe(1);
+    expect(fragment.firstElementChild).toBe(div);
+    expect(fragment.lastElementChild).toBe(div);
+    expect(fragment.querySelector(".item")).toBe(span);
+    expect([...fragment.querySelectorAll("span")]).toEqual([span]);
+    expect(fragment.getElementById("root")).toBe(div);
+    expect(fragment.getElementById("missing")).toBeNull();
+  });
+
   it("creates canvas elements with patchable drawing methods", () => {
     const window = new Window();
     const canvas = window.document.createElement("canvas") as HTMLCanvasElement;
