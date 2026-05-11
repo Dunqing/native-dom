@@ -104,15 +104,15 @@ Publishing uses npm trusted publishing with GitHub Actions OIDC. The publish job
 Before the first release, configure a GitHub Actions trusted publisher on npm for every package that the napi release publishes. For the current package metadata, use:
 
 ```sh
-npm trust github @native-dom/native-core --repo native-dom/native-dom --file native-core.yml --yes
-npm trust github @native-dom/native-core-darwin-arm64 --repo native-dom/native-dom --file native-core.yml --yes
-npm trust github @native-dom/native-core-darwin-x64 --repo native-dom/native-dom --file native-core.yml --yes
-npm trust github @native-dom/native-core-linux-arm64-gnu --repo native-dom/native-dom --file native-core.yml --yes
-npm trust github @native-dom/native-core-linux-arm64-musl --repo native-dom/native-dom --file native-core.yml --yes
-npm trust github @native-dom/native-core-linux-x64-gnu --repo native-dom/native-dom --file native-core.yml --yes
-npm trust github @native-dom/native-core-linux-x64-musl --repo native-dom/native-dom --file native-core.yml --yes
-npm trust github @native-dom/native-core-win32-arm64-msvc --repo native-dom/native-dom --file native-core.yml --yes
-npm trust github @native-dom/native-core-win32-x64-msvc --repo native-dom/native-dom --file native-core.yml --yes
+npm trust github @native-dom/native-core --repo Dunqing/native-dom --file native-core.yml --yes
+npm trust github @native-dom/native-core-darwin-arm64 --repo Dunqing/native-dom --file native-core.yml --yes
+npm trust github @native-dom/native-core-darwin-x64 --repo Dunqing/native-dom --file native-core.yml --yes
+npm trust github @native-dom/native-core-linux-arm64-gnu --repo Dunqing/native-dom --file native-core.yml --yes
+npm trust github @native-dom/native-core-linux-arm64-musl --repo Dunqing/native-dom --file native-core.yml --yes
+npm trust github @native-dom/native-core-linux-x64-gnu --repo Dunqing/native-dom --file native-core.yml --yes
+npm trust github @native-dom/native-core-linux-x64-musl --repo Dunqing/native-dom --file native-core.yml --yes
+npm trust github @native-dom/native-core-win32-arm64-msvc --repo Dunqing/native-dom --file native-core.yml --yes
+npm trust github @native-dom/native-core-win32-x64-msvc --repo Dunqing/native-dom --file native-core.yml --yes
 ```
 
 The `--repo` value must exactly match the GitHub repository in each package's `repository.url`. If the project is published from a different GitHub repository, update the package metadata and trusted publisher entries together.

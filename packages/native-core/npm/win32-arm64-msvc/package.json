@@ -15,7 +15,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/native-dom/native-dom.git",
+    "url": "git+https://github.com/Dunqing/native-dom.git",
     "directory": "packages/native-core"
   },
   "publishConfig": {
