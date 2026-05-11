@@ -15,6 +15,58 @@ The goal is practical compatibility with `happy-dom`-style test environments for
 | `@native-dom/jest-environment` | Jest environment adapter built on `@native-dom/register`. |
 | `@native-dom/bench` | Microbenchmarks, real-world repo harnesses, and selected happy-dom compatibility checks. |
 
+## Comparison
+
+`native-dom` sits between happy-dom and jsdom in scope. It targets fast, practical DOM behavior for Node-based frontend tests, with a happy-dom-compatible API surface where that compatibility helps real test suites.
+
+| Runtime | Best Fit | Strengths | Tradeoffs |
+| --- | --- | --- | --- |
+| `native-dom` | Frontend unit/component tests that need fast parse/query/mutation paths. | Rust-backed storage, parsing, serialization, selectors, indexed lookup, native mutation helpers, stable JS wrapper identity, Vitest/Jest adapters. | Experimental, incomplete browser API coverage, no layout engine, and some APIs are compatibility stubs. |
+| `happy-dom` | Broad browser-like test API coverage with a pure JS implementation. | Mature API breadth, simple install story, no native build. | Hot DOM operations can spend more time in JS object graphs for large fixture-heavy tests. |
+| `jsdom` | Tests that need deeper web-platform semantics and ecosystem familiarity. | Mature project, broad compatibility, widely used by Jest users. | Heavier runtime and usually slower for parse/query/mutation microbenchmarks. |
+
+The intended migration target is not every jsdom or happy-dom suite. The first-class path is: component tests, Testing Library tests, framework render smoke tests, and repositories where DOM parse/query/mutation cost is visible in test runtime.
+
+## Benchmarks
+
+Benchmarks live in `@native-dom/bench` and compare native-dom against `happy-dom@20.9.0` and `jsdom@29.1.1`.
+
+```sh
+pnpm --filter @native-dom/bench bench
+pnpm --filter @native-dom/bench bench:json
+pnpm --filter @native-dom/bench bench:history
+```
+
+`bench` and `bench:json` rebuild the native core in release mode before running. `bench:history` appends a machine-local JSONL row to `benchmarks/history/microbench.jsonl`.
+
+Latest checked-in microbench history row: `fast-attribute-wrapper-paths`, commit `538eb55`, Node `v25.8.1`, `darwin/arm64`, 100 iterations, 20 mutation iterations, 75 React table rows. Times are milliseconds for the whole benchmark case; lower is better.
+
+| Case | native-dom | happy-dom | jsdom | native vs happy-dom |
+| --- | ---: | ---: | ---: | ---: |
+| Parse + serialize body | 70.70 | 397.30 | 701.87 | 5.6x |
+| `querySelectorAll(".item")`, warm | 0.93 | 9.29 | 12.12 | 10.0x |
+| `querySelectorAll(".item")`, after class mutation | 2.49 | 27.82 | 16.34 | 11.2x |
+| `querySelector("button")` first match | 1.11 | 4.18 | 34.33 | 3.8x |
+| `getElementsByClassName()` mixed tokens | 1.22 | 4.65 | 13.02 | 3.8x |
+| `matches()` / `closest()` / relation helpers | 4.43 | 7.40 | 51.18 | 1.7x |
+| Append 250 `li` nodes | 5.73 | 31.94 | 60.14 | 5.6x |
+| Append fragment with 250 `li` nodes | 5.96 | 38.43 | 67.63 | 6.4x |
+| `insertAdjacentHTML()` 250 rows | 16.40 | 72.68 | 147.49 | 4.4x |
+| `outerHTML` replace 100 times | 19.47 | 46.28 | 104.94 | 2.4x |
+| `innerHTML` set | 48.00 | 335.20 | 340.22 | 7.0x |
+| `textContent` read, warm | 0.91 | 65.36 | 74.97 | 71.6x |
+| `textContent` read after mutation | 1.11 | 6.17 | 7.95 | 5.6x |
+| Delegated click dispatch | 3.35 | 7.40 | 15.26 | 2.2x |
+| React table render | 58.18 | 81.77 | 86.19 | 1.4x |
+
+Interpret these as directional, not universal. Some cases benefit from native-dom caches while happy-dom and jsdom recompute more eagerly; the post-mutation cases are included to keep those wins honest. Real repository results matter more than a single microbench table, so the bench package also includes a real-world Vitest harness:
+
+```sh
+pnpm --filter @native-dom/bench bench:real:list
+pnpm --filter @native-dom/bench bench:real
+pnpm --filter @native-dom/bench bench:real:extended
+```
+
 ## Quick Start
 
 ```sh
