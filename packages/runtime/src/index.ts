@@ -1562,6 +1562,7 @@ export class Window extends EventTarget {
   readonly SVGElement = SVGElement;
   readonly MathMLElement = MathMLElement;
   readonly DocumentFragment = DocumentFragment;
+  readonly ShadowRoot = ShadowRoot;
   readonly HTMLButtonElement = HTMLButtonElement;
   readonly HTMLCanvasElement = HTMLCanvasElement;
   readonly HTMLFormElement = HTMLFormElement;
@@ -4040,6 +4041,7 @@ export class Element extends Node {
   #classList: DOMTokenList | null = null;
   #dataset: DOMStringMap | null = null;
   #localName: string | null = null;
+  #shadowRoot: ShadowRoot | null = null;
   #style: CSSStyleDeclaration | null = null;
 
   get children(): NativeNodeList<Element> {
@@ -4091,6 +4093,28 @@ export class Element extends Node {
 
   get namespaceURI(): string {
     return this._document._namespaceFor(this._id);
+  }
+
+  get shadowRoot(): ShadowRoot | null {
+    return this.#shadowRoot?.mode === "open" ? this.#shadowRoot : null;
+  }
+
+  attachShadow(init: ShadowRootInit): ShadowRoot {
+    if (this.#shadowRoot) {
+      throw new DOMException("Shadow root has already been attached.", "DOMException");
+    }
+    const mode = init.mode;
+    if (mode !== "open" && mode !== "closed") {
+      throw new TypeError("Shadow root mode must be \"open\" or \"closed\".");
+    }
+    const root = new ShadowRoot(
+      this._document,
+      this._document._native.createDocumentFragment(),
+      this,
+      mode
+    );
+    this.#shadowRoot = root;
+    return root;
   }
 
   get innerHTML(): string {
@@ -6033,6 +6057,11 @@ export interface TouchEventInit extends EventModifierInit {
   touches?: readonly Touch[];
 }
 
+export interface ShadowRootInit {
+  delegatesFocus?: boolean;
+  mode: "open" | "closed";
+}
+
 export interface ScrollIntoViewOptions {
   behavior?: "auto" | "instant" | "smooth";
   block?: "start" | "center" | "end" | "nearest";
@@ -6188,6 +6217,18 @@ export class DocumentFragment extends Node {
       }
     }
     return null;
+  }
+}
+
+export class ShadowRoot extends DocumentFragment {
+  readonly delegatesFocus = false;
+  readonly host: Element;
+  readonly mode: "open" | "closed";
+
+  constructor(document: Document, id: NodeId, host: Element, mode: "open" | "closed") {
+    super(document, id, "#document-fragment");
+    this.host = host;
+    this.mode = mode;
   }
 }
 

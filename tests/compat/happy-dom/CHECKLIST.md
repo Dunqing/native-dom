@@ -153,8 +153,8 @@ Status key:
 - [~] Custom element constructor behavior for `document.createElement()`.
 - [~] Basic lifecycle callbacks.
 - [ ] Customized built-in elements.
-- [ ] `attachShadow`.
-- [ ] `ShadowRoot`.
+- [~] Basic `attachShadow`.
+- [~] Basic `ShadowRoot`.
 - [ ] Slotting.
 - [ ] Shadow-aware selectors/events.
 

@@ -20,6 +20,7 @@ import {
   HTMLTableSectionElement,
   HTMLTemplateElement,
   PopStateEvent,
+  ShadowRoot,
   Text,
   Window
 } from "./index.js";
@@ -1160,6 +1161,38 @@ describe("runtime wrappers", () => {
     expect(element.attributeChange).toEqual(["data-x", "1", null]);
     element.remove();
     expect(element.disconnected).toBe(true);
+  });
+
+  it("supports basic shadow roots", () => {
+    const window = new Window();
+    const host = window.document.createElement("div");
+
+    expect(host.shadowRoot).toBeNull();
+
+    const root = host.attachShadow({ mode: "open", delegatesFocus: true });
+
+    expect(root).toBeInstanceOf(ShadowRoot);
+    expect(root).toBeInstanceOf(window.ShadowRoot);
+    expect(root.host).toBe(host);
+    expect(root.mode).toBe("open");
+    expect(root.delegatesFocus).toBe(false);
+    expect(host.shadowRoot).toBe(root);
+    expect(root.nodeType).toBe(window.Node.DOCUMENT_FRAGMENT_NODE);
+    expect(root.isConnected).toBe(false);
+
+    root.innerHTML = '<span id="x">Shadow</span>';
+    expect(root.innerHTML).toBe('<span id="x">Shadow</span>');
+    expect(root.textContent).toBe("Shadow");
+    expect(root.querySelector("#x")?.textContent).toBe("Shadow");
+    expect(host.outerHTML).toBe("<div></div>");
+    expect(() => host.attachShadow({ mode: "open" })).toThrow(window.DOMException);
+
+    const closedHost = window.document.createElement("div");
+    const closedRoot = closedHost.attachShadow({ mode: "closed" });
+
+    expect(closedRoot.mode).toBe("closed");
+    expect(closedRoot.host).toBe(closedHost);
+    expect(closedHost.shadowRoot).toBeNull();
   });
 
   it("supports basic image elements", () => {

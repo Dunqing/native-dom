@@ -188,6 +188,8 @@
         "customElements.whenDefined",
         "customElements.getName",
         "basic custom element callbacks",
+        "attachShadow",
+        "ShadowRoot basics",
         "MutationObserver childList",
         "MutationObserver attributes",
         "MutationObserver characterData",

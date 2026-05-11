@@ -42,6 +42,7 @@ type WindowLike = {
   Node: any;
   NodeFilter: any;
   PointerEvent: any;
+  ShadowRoot: any;
   SubmitEvent: any;
   Touch: any;
   TouchEvent: any;
@@ -928,6 +929,46 @@ describe("happy-dom selected compatibility subset", () => {
         afterRemoveAttribute,
         disconnected: element.disconnected,
         duplicateName
+      };
+    });
+  });
+
+  it("matches basic shadow root behavior", () => {
+    compareWithHappyDom((window) => {
+      const host = window.document.createElement("div");
+      const initialShadowRoot = host.shadowRoot;
+      const root = host.attachShadow({ mode: "open", delegatesFocus: true });
+
+      root.innerHTML = '<span id="x">Shadow</span>';
+
+      const duplicateName = (() => {
+        try {
+          host.attachShadow({ mode: "open" });
+          return "";
+        } catch (error) {
+          return (error as Error).name;
+        }
+      })();
+      const closedHost = window.document.createElement("div");
+      const closedRoot = closedHost.attachShadow({ mode: "closed" });
+
+      return {
+        initialShadowRoot,
+        rootInstance: root instanceof window.ShadowRoot,
+        host: root.host === host,
+        mode: root.mode,
+        delegatesFocus: root.delegatesFocus,
+        openShadowRoot: host.shadowRoot === root,
+        nodeType: root.nodeType,
+        isConnected: root.isConnected,
+        innerHTML: root.innerHTML,
+        textContent: root.textContent,
+        queriedText: root.querySelector("#x")?.textContent,
+        hostOuterHTML: host.outerHTML,
+        duplicateName,
+        closedMode: closedRoot.mode,
+        closedHost: closedRoot.host === closedHost,
+        closedShadowRoot: closedHost.shadowRoot
       };
     });
   });
