@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "bench": "tsx src/microbench.ts",
+    "bench:real": "tsx src/realworld.ts",
     "build": "tsc -b tsconfig.json --pretty false",
     "test": "vitest run",
     "typecheck": "tsc -b tsconfig.json --pretty false"
