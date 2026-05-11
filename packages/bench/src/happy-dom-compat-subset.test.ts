@@ -7,6 +7,7 @@ import { Window as NativeWindow } from "@native-dom/runtime";
 // Pinned commit: cd6f87ff6bcf9636294272e49c8265d12d8439ec
 
 type WindowLike = {
+  AbortController: any;
   Blob: any;
   CustomEvent: any;
   document: any;
@@ -20,9 +21,11 @@ type WindowLike = {
   DataTransfer: any;
   DOMParser: any;
   Event: any;
+  fetch: any;
   File: any;
   FocusEvent: any;
   FormData: any;
+  Headers: any;
   getComputedStyle: any;
   HTMLElement: any;
   HTMLImageElement: any;
@@ -42,6 +45,8 @@ type WindowLike = {
   Node: any;
   NodeFilter: any;
   PointerEvent: any;
+  Request: any;
+  Response: any;
   ShadowRoot: any;
   SubmitEvent: any;
   Touch: any;
@@ -840,6 +845,34 @@ describe("happy-dom selected compatibility subset", () => {
         fileType: file.type,
         fileSize: file.size,
         fileLastModified: file.lastModified
+      };
+    });
+  });
+
+  it("matches basic Fetch API globals", async () => {
+    await compareWithHappyDomAsync(async (window) => {
+      const headers = new window.Headers({ "x-test": "1" });
+      const request = new window.Request("data:text/plain,hello", { headers });
+      const response = new window.Response("ok", {
+        headers: { "content-type": "text/plain" },
+        status: 201
+      });
+      const responseText = await response.text();
+      const fetched = await window.fetch("data:text/plain,hello");
+      const fetchedText = await fetched.text();
+
+      return {
+        headers: headers.get("x-test"),
+        requestUrl: request.url,
+        requestHeader: request.headers.get("x-test"),
+        responseStatus: response.status,
+        responseHeader: response.headers.get("content-type"),
+        responseText,
+        fetchStatus: fetched.status,
+        fetchOk: fetched.ok,
+        fetchHeader: fetched.headers.get("content-type"),
+        fetchedText,
+        abortSignal: new window.AbortController().signal.aborted
       };
     });
   });

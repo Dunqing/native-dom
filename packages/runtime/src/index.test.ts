@@ -1093,6 +1093,29 @@ describe("runtime wrappers", () => {
     expect(file.lastModified).toBe(123);
   });
 
+  it("supports basic Fetch API globals", async () => {
+    const window = new Window();
+    const headers = new window.Headers({ "x-test": "1" });
+    const request = new window.Request("data:text/plain,hello", { headers });
+    const response = new window.Response("ok", {
+      headers: { "content-type": "text/plain" },
+      status: 201
+    });
+    const fetched = await window.fetch("data:text/plain,hello");
+
+    expect(headers.get("x-test")).toBe("1");
+    expect(request.url).toBe("data:text/plain,hello");
+    expect(request.headers.get("x-test")).toBe("1");
+    expect(response.status).toBe(201);
+    expect(response.headers.get("content-type")).toBe("text/plain");
+    await expect(response.text()).resolves.toBe("ok");
+    expect(fetched.status).toBe(200);
+    expect(fetched.ok).toBe(true);
+    expect(fetched.headers.get("content-type")).toBe("text/plain");
+    await expect(fetched.text()).resolves.toBe("hello");
+    expect(new window.AbortController().signal.aborted).toBe(false);
+  });
+
   it("supports basic document cookies", () => {
     const window = new Window();
 

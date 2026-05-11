@@ -127,7 +127,7 @@ Status key:
 - [x] `history` basics exist.
 - [~] `matchMedia`/media query list basics exist; real evaluation is limited.
 - [~] `localStorage` and `sessionStorage` are in-memory only.
-- [ ] `fetch`/resource loading parity.
+- [~] Basic host-backed `fetch`/Fetch API globals.
 - [ ] `WebSocket`.
 - [ ] `XMLHttpRequest`.
 - [x] `URL.createObjectURL`/blob URL lifecycle.

@@ -1545,6 +1545,11 @@ export class Window extends EventTarget {
   readonly URLSearchParams = globalThis.URLSearchParams;
   readonly Blob = globalThis.Blob;
   readonly File = globalThis.File;
+  readonly Headers = globalThis.Headers;
+  readonly Request = globalThis.Request;
+  readonly Response = globalThis.Response;
+  readonly AbortController = globalThis.AbortController;
+  readonly fetch = globalThis.fetch.bind(globalThis);
   readonly customElements = new CustomElementRegistry();
   readonly innerWidth = 1024;
   readonly innerHeight = 768;
