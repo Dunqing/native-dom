@@ -1186,6 +1186,40 @@ describe("runtime wrappers", () => {
     expect(element.disconnected).toBe(true);
   });
 
+  it("notifies custom elements when moved between connected and detached parents", () => {
+    const window = new Window();
+    const calls: string[] = [];
+
+    class MovingElement extends window.HTMLElement {
+      connectedCallback(): void {
+        calls.push("connected");
+      }
+
+      disconnectedCallback(): void {
+        calls.push("disconnected");
+      }
+    }
+
+    window.customElements.define("x-moving", MovingElement);
+    const element = window.document.createElement("x-moving");
+    const provider = window.document.createElement("div");
+    const connectedParent = window.document.createElement("section");
+
+    window.document.body.appendChild(element);
+    provider.appendChild(element);
+    window.document.body.appendChild(provider);
+    window.document.body.appendChild(connectedParent);
+    connectedParent.appendChild(element);
+
+    expect(calls).toEqual([
+      "connected",
+      "disconnected",
+      "connected",
+      "disconnected",
+      "connected"
+    ]);
+  });
+
   it("supports basic shadow roots", () => {
     const window = new Window();
     const host = window.document.createElement("div");

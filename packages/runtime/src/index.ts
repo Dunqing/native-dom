@@ -2024,11 +2024,11 @@ export class Node extends EventTarget {
       }
       return child;
     }
+    const oldParent = child.parentNode;
+    const wasConnected = child.isConnected;
     this._document._native.appendChild(this._id, child._nativeId);
     this._document._bumpMutationVersion();
-    if (child.isConnected) {
-      notifyCustomElementConnected(child);
-    }
+    notifyCustomElementReparented(child, oldParent, wasConnected);
     if (hasMutationObservers()) {
       notifyMutation({
         type: "childList",
@@ -2077,15 +2077,15 @@ export class Node extends EventTarget {
       }
       return child;
     }
+    const oldParent = child.parentNode;
+    const wasConnected = child.isConnected;
     this._document._native.insertBefore(
       this._id,
       child._nativeId,
       referenceNode?._nativeId ?? null
     );
     this._document._bumpMutationVersion();
-    if (child.isConnected) {
-      notifyCustomElementConnected(child);
-    }
+    notifyCustomElementReparented(child, oldParent, wasConnected);
     if (hasMutationObservers()) {
       notifyMutation({
         type: "childList",
@@ -2144,14 +2144,14 @@ export class Node extends EventTarget {
     }
     if (!hasMutationObservers()) {
       const oldWasConnected = oldChild.isConnected;
+      const newOldParent = newChild.parentNode;
+      const newWasConnected = newChild.isConnected;
       this._document._native.replaceChild(this._id, newChild._nativeId, oldChild._nativeId);
       this._document._bumpMutationVersion();
       if (oldWasConnected) {
         notifyCustomElementDisconnected(oldChild);
       }
-      if (newChild.isConnected) {
-        notifyCustomElementConnected(newChild);
-      }
+      notifyCustomElementReparented(newChild, newOldParent, newWasConnected);
       return oldChild;
     }
     this.insertBefore(newChild, oldChild);
@@ -5639,6 +5639,21 @@ function normalizeTableIndex(index: number, length: number, allowAppend: boolean
 
 function customElementDefinitionFor(element: Element): CustomElementDefinition | undefined {
   return element.ownerDocument?.defaultView.customElements._definitionFor(element.localName);
+}
+
+function notifyCustomElementReparented(
+  node: Node,
+  oldParent: Node | null,
+  wasConnected: boolean
+): void {
+  const movedBetweenParents = oldParent !== null && oldParent !== node.parentNode;
+  const isConnected = node.isConnected;
+  if (wasConnected && (movedBetweenParents || !isConnected)) {
+    notifyCustomElementDisconnected(node);
+  }
+  if (isConnected && (!wasConnected || movedBetweenParents)) {
+    notifyCustomElementConnected(node);
+  }
 }
 
 function notifyCustomElementConnected(node: Node): void {
