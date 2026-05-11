@@ -26,6 +26,24 @@ pub fn parse_html_fragment(html: &str, context_name: &str) -> Result<DocumentSto
     Ok(store)
 }
 
+pub fn create_html_fragment(
+    store: &mut DocumentStore,
+    html: &str,
+    context_name: &str,
+) -> Result<NodeId, StoreError> {
+    let fragment = store.create_document_fragment();
+    let mut target = std::mem::replace(store, DocumentStore::new_empty_document());
+    let output = parse_fragment_into_sink(target, fragment, html, context_name);
+    target = output.store;
+    let result = match output.error {
+        Some(error) => Err(error),
+        None => unwrap_fragment_document_element(&mut target, fragment).map(|()| fragment),
+    };
+    target.refresh_document_pointers();
+    *store = target;
+    result
+}
+
 pub fn set_html_fragment(
     store: &mut DocumentStore,
     parent: NodeId,
@@ -584,7 +602,8 @@ impl TreeSink for HtmlSink {
 #[cfg(test)]
 mod tests {
     use super::{
-        insert_html_fragment, parse_html_document, parse_html_fragment, replace_with_html_fragment,
+        create_html_fragment, insert_html_fragment, parse_html_document, parse_html_fragment,
+        replace_with_html_fragment,
     };
     use crate::{query_selector, serialize_children, serialize_node, text_content};
 
@@ -619,6 +638,18 @@ mod tests {
             serialize_children(&store, store.document_node()).unwrap(),
             "<span>Hi</span><!--ok-->"
         );
+    }
+
+    #[test]
+    fn creates_detached_html_fragments_in_existing_store() {
+        let mut store = parse_html_document("<main></main>").unwrap();
+        let fragment = create_html_fragment(&mut store, "<span>Hi</span><!--ok-->", "div").unwrap();
+
+        assert_eq!(
+            serialize_children(&store, fragment).unwrap(),
+            "<span>Hi</span><!--ok-->"
+        );
+        assert_eq!(store.node(fragment).unwrap().parent, None);
     }
 
     #[test]

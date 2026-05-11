@@ -11,8 +11,8 @@ use std::{cell::RefCell, collections::HashMap};
 pub use document::{DocumentStore, StoreError};
 pub use node::{AttributeList, DocumentTypeData, ElementData, NodeData, NodeId, NodeKind};
 pub use parser::{
-    insert_html_fragment, parse_html_document, parse_html_fragment, replace_with_html_fragment,
-    set_html_fragment,
+    create_html_fragment, insert_html_fragment, parse_html_document, parse_html_fragment,
+    replace_with_html_fragment, set_html_fragment,
 };
 pub use query::{closest, matches_selector, query_selector, query_selector_all, SelectorError};
 pub use serializer::{serialize_children, serialize_node, text_content};
@@ -271,6 +271,13 @@ impl NativeDocument {
     #[napi]
     pub fn create_document_fragment(&mut self) -> i64 {
         encode_node_id(self.store.create_document_fragment())
+    }
+
+    #[napi]
+    pub fn create_html_fragment(&mut self, html: String, context_name: String) -> Result<i64> {
+        create_html_fragment(&mut self.store, &html, &context_name)
+            .map(encode_node_id)
+            .map_err(to_napi_error)
     }
 
     #[napi]

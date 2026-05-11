@@ -4713,13 +4713,9 @@ function resolveElementUrl(element: Element, value: string): string {
 }
 
 function fragmentFromHtml(document: Document, html: string): DocumentFragment {
-  const container = document.createElement("div");
-  const fragment = document.createDocumentFragment();
-  container.innerHTML = html;
-  while (container.firstChild) {
-    fragment.appendChild(container.firstChild);
-  }
-  return fragment;
+  return document._wrap(
+    document._native.createHtmlFragment(String(html), "div")
+  ) as DocumentFragment;
 }
 
 export class SVGElement extends Element {}
