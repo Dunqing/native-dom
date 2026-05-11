@@ -39,7 +39,7 @@
     "prepublishOnly": "napi pre-publish --npm-dir npm",
     "test": "cargo test -p native_dom_native_core",
     "test:binding": "node -e \"const core = require('./index.js'); const doc = core.parseHtmlDocumentNative('<main id=app>ok</main>'); if (doc.nodeName(doc.documentElement()) !== 'HTML') throw new Error('native binding smoke failed')\"",
-    "typecheck": "pnpm run build:native:debug && tsc -p tsconfig.json --pretty false",
+    "typecheck": "tsc -p tsconfig.json --pretty false",
     "version": "napi version --npm-dir npm"
   },
   "napi": {
