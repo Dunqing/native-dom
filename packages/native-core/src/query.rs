@@ -139,14 +139,33 @@ struct SelectorStep {
 
 type SelectorChain = Vec<SelectorStep>;
 
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct ParsedSelector {
+    chains: Vec<SelectorChain>,
+}
+
+pub(crate) fn parse_selector_list(selector: &str) -> Result<ParsedSelector, SelectorError> {
+    Ok(ParsedSelector {
+        chains: parse_selector(selector)?,
+    })
+}
+
 pub fn query_selector(
     store: &DocumentStore,
     root: NodeId,
     selector: &str,
 ) -> Result<Option<NodeId>, SelectorError> {
-    let chains = parse_selector(selector)?;
-    if chains.len() == 1 && chains[0].len() == 1 {
-        let simple_selector = &chains[0][0].selector;
+    let parsed = parse_selector_list(selector)?;
+    query_selector_with_parsed(store, root, &parsed)
+}
+
+pub(crate) fn query_selector_with_parsed(
+    store: &DocumentStore,
+    root: NodeId,
+    parsed: &ParsedSelector,
+) -> Result<Option<NodeId>, SelectorError> {
+    if parsed.chains.len() == 1 && parsed.chains[0].len() == 1 {
+        let simple_selector = &parsed.chains[0][0].selector;
         if let Some(candidates) = indexed_candidate_slice(store, simple_selector) {
             return Ok(candidates.iter().copied().find(|id| {
                 store.is_descendant_of(*id, root).unwrap_or(false)
@@ -157,10 +176,7 @@ pub fn query_selector(
 
     let mut found = None;
     visit_descendants_until(store, root, &mut |id| {
-        if chains
-            .iter()
-            .any(|chain| matches_selector_chain(store, id, chain))
-        {
+        if matches_selector_chains(store, id, &parsed.chains) {
             found = Some(id);
             return Ok(false);
         }
@@ -175,8 +191,16 @@ pub fn matches_selector(
     selector: &str,
 ) -> Result<bool, SelectorError> {
     store.node(id)?;
-    let chains = parse_selector(selector)?;
-    Ok(matches_selector_chains(store, id, &chains))
+    let parsed = parse_selector_list(selector)?;
+    Ok(matches_selector_with_parsed(store, id, &parsed))
+}
+
+pub(crate) fn matches_selector_with_parsed(
+    store: &DocumentStore,
+    id: NodeId,
+    parsed: &ParsedSelector,
+) -> bool {
+    matches_selector_chains(store, id, &parsed.chains)
 }
 
 pub fn closest(
@@ -185,12 +209,21 @@ pub fn closest(
     selector: &str,
 ) -> Result<Option<NodeId>, SelectorError> {
     store.node(id)?;
-    let chains = parse_selector(selector)?;
+    let parsed = parse_selector_list(selector)?;
+    closest_with_parsed(store, id, &parsed)
+}
+
+pub(crate) fn closest_with_parsed(
+    store: &DocumentStore,
+    id: NodeId,
+    parsed: &ParsedSelector,
+) -> Result<Option<NodeId>, SelectorError> {
+    store.node(id)?;
     let mut current = Some(id);
     while let Some(current_id) = current {
         let node = store.node(current_id)?;
         if matches!(node.kind, NodeKind::Element(_))
-            && matches_selector_chains(store, current_id, &chains)
+            && matches_selector_chains(store, current_id, &parsed.chains)
         {
             return Ok(Some(current_id));
         }
@@ -204,10 +237,18 @@ pub fn query_selector_all(
     root: NodeId,
     selector: &str,
 ) -> Result<Vec<NodeId>, SelectorError> {
-    let chains = parse_selector(selector)?;
-    if chains.len() == 1 {
-        if chains[0].len() == 1 {
-            let simple_selector = &chains[0][0].selector;
+    let parsed = parse_selector_list(selector)?;
+    query_selector_all_with_parsed(store, root, &parsed)
+}
+
+pub(crate) fn query_selector_all_with_parsed(
+    store: &DocumentStore,
+    root: NodeId,
+    parsed: &ParsedSelector,
+) -> Result<Vec<NodeId>, SelectorError> {
+    if parsed.chains.len() == 1 {
+        if parsed.chains[0].len() == 1 {
+            let simple_selector = &parsed.chains[0][0].selector;
             if let Some(candidates) = indexed_candidate_slice(store, simple_selector) {
                 let result = candidates
                     .iter()
@@ -221,7 +262,7 @@ pub fn query_selector_all(
             }
         }
 
-        let chain = &chains[0];
+        let chain = &parsed.chains[0];
         let mut result = Vec::new();
         visit_descendants(store, root, &mut |id| {
             if matches_selector_chain(store, id, chain) {
@@ -235,11 +276,7 @@ pub fn query_selector_all(
     let mut result = Vec::new();
     let mut seen = HashSet::new();
     visit_descendants(store, root, &mut |id| {
-        if chains
-            .iter()
-            .any(|chain| matches_selector_chain(store, id, chain))
-            && seen.insert(id)
-        {
+        if matches_selector_chains(store, id, &parsed.chains) && seen.insert(id) {
             result.push(id);
         }
         Ok(())

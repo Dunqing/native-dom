@@ -787,17 +787,32 @@ impl DocumentStore {
             return Ok(Vec::new());
         }
 
-        let mut result = Vec::new();
-        self.collect_descendant_elements_matching(root, &mut result, &mut |_id, element| {
-            element.attributes.get("class").is_some_and(|class_attr| {
-                tokens.iter().all(|token| {
-                    class_attr
-                        .split_ascii_whitespace()
-                        .any(|class| class == *token)
-                })
+        let candidate_token = tokens
+            .iter()
+            .min_by_key(|token| self.indexed_elements_by_class(token).len())
+            .copied()
+            .unwrap_or_default();
+        Ok(self
+            .indexed_elements_by_class(candidate_token)
+            .iter()
+            .copied()
+            .filter(|id| self.is_descendant_of(*id, root).unwrap_or(false))
+            .filter(|id| {
+                self.node(*id)
+                    .ok()
+                    .and_then(|node| match &node.kind {
+                        NodeKind::Element(element) => element.attributes.get("class"),
+                        _ => None,
+                    })
+                    .is_some_and(|class_attr| {
+                        tokens.iter().all(|token| {
+                            class_attr
+                                .split_ascii_whitespace()
+                                .any(|class| class == *token)
+                        })
+                    })
             })
-        })?;
-        Ok(result)
+            .collect())
     }
 
     pub fn elements_by_name(

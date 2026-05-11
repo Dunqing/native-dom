@@ -6,6 +6,7 @@ mod serializer;
 
 use napi::bindgen_prelude::{Error as NapiError, Result, Status};
 use napi_derive::napi;
+use std::{cell::RefCell, collections::HashMap};
 
 pub use document::{DocumentStore, StoreError};
 pub use node::{AttributeList, DocumentTypeData, ElementData, NodeData, NodeId, NodeKind};
@@ -16,6 +17,7 @@ pub use serializer::{serialize_children, serialize_node, text_content};
 #[napi]
 pub struct NativeDocument {
     store: DocumentStore,
+    selector_cache: RefCell<HashMap<String, query::ParsedSelector>>,
 }
 
 #[napi]
@@ -24,6 +26,7 @@ impl NativeDocument {
     pub fn new() -> Self {
         Self {
             store: DocumentStore::new(),
+            selector_cache: RefCell::new(HashMap::new()),
         }
     }
 
@@ -470,28 +473,59 @@ impl NativeDocument {
 
     #[napi]
     pub fn matches_selector(&self, element_id: i64, selector: String) -> Result<bool> {
-        matches_selector(&self.store, decode_node_id(element_id)?, &selector).map_err(to_napi_error)
+        let element_id = decode_node_id(element_id)?;
+        self.with_parsed_selector(selector, |parsed| {
+            Ok(query::matches_selector_with_parsed(
+                &self.store,
+                element_id,
+                parsed,
+            ))
+        })
     }
 
     #[napi]
     pub fn closest(&self, element_id: i64, selector: String) -> Result<Option<i64>> {
-        closest(&self.store, decode_node_id(element_id)?, &selector)
-            .map(|node| node.map(encode_node_id))
-            .map_err(to_napi_error)
+        let element_id = decode_node_id(element_id)?;
+        self.with_parsed_selector(selector, |parsed| {
+            query::closest_with_parsed(&self.store, element_id, parsed)
+                .map(|node| node.map(encode_node_id))
+        })
     }
 
     #[napi]
     pub fn query_selector(&self, root_id: i64, selector: String) -> Result<Option<i64>> {
-        query_selector(&self.store, decode_node_id(root_id)?, &selector)
-            .map(|node| node.map(encode_node_id))
-            .map_err(to_napi_error)
+        let root_id = decode_node_id(root_id)?;
+        self.with_parsed_selector(selector, |parsed| {
+            query::query_selector_with_parsed(&self.store, root_id, parsed)
+                .map(|node| node.map(encode_node_id))
+        })
     }
 
     #[napi]
     pub fn query_selector_all(&self, root_id: i64, selector: String) -> Result<Vec<i64>> {
-        query_selector_all(&self.store, decode_node_id(root_id)?, &selector)
-            .map(|nodes| nodes.into_iter().map(encode_node_id).collect())
-            .map_err(to_napi_error)
+        let root_id = decode_node_id(root_id)?;
+        self.with_parsed_selector(selector, |parsed| {
+            query::query_selector_all_with_parsed(&self.store, root_id, parsed)
+                .map(|nodes| nodes.into_iter().map(encode_node_id).collect())
+        })
+    }
+
+    fn with_parsed_selector<T>(
+        &self,
+        selector: String,
+        run: impl FnOnce(&query::ParsedSelector) -> std::result::Result<T, SelectorError>,
+    ) -> Result<T> {
+        let mut cache = self.selector_cache.borrow_mut();
+        if !cache.contains_key(&selector) {
+            cache.insert(
+                selector.clone(),
+                query::parse_selector_list(&selector).map_err(to_napi_error)?,
+            );
+        }
+        run(cache
+            .get(&selector)
+            .expect("selector cache entry should exist after insertion"))
+        .map_err(to_napi_error)
     }
 }
 
@@ -499,6 +533,7 @@ impl NativeDocument {
 pub fn parse_html_document_native(html: String) -> Result<NativeDocument> {
     Ok(NativeDocument {
         store: parse_html_document(&html).map_err(to_napi_error)?,
+        selector_cache: RefCell::new(HashMap::new()),
     })
 }
 

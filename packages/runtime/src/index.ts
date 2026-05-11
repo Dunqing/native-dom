@@ -2688,6 +2688,30 @@ export class Document extends Node {
   #lastQueryOneSelector = "";
   #lastQueryOneVersion = -1;
   #lastQueryOneId: NodeId | null = null;
+  #classNameCache = new Map<
+    string,
+    { readonly version: number; readonly ids: readonly NodeId[] }
+  >();
+  #lastClassNameRootId: NodeId | null = null;
+  #lastClassNameSelector = "";
+  #lastClassNameVersion = -1;
+  #lastClassNameIds: readonly NodeId[] = [];
+  #matchesCache = new Map<
+    string,
+    { readonly version: number; readonly result: boolean }
+  >();
+  #lastMatchesId: NodeId | null = null;
+  #lastMatchesSelector = "";
+  #lastMatchesVersion = -1;
+  #lastMatchesResult = false;
+  #closestCache = new Map<
+    string,
+    { readonly version: number; readonly id: NodeId | null }
+  >();
+  #lastClosestId: NodeId | null = null;
+  #lastClosestSelector = "";
+  #lastClosestVersion = -1;
+  #lastClosestResult: NodeId | null = null;
 
   constructor(defaultView: Window, html = "") {
     const native = parseHtmlDocumentNative(html);
@@ -2960,10 +2984,7 @@ export class Document extends Node {
   }
 
   getElementsByClassName(classNames: string): NativeNodeList<Element> {
-    return new NativeNodeList(
-      this,
-      this._native.elementsByClassName(this.#documentNodeId, String(classNames))
-    );
+    return new NativeNodeList(this, this._elementsByClassName(this.#documentNodeId, String(classNames)));
   }
 
   getElementsByName(name: string): NativeNodeList<Element> {
@@ -2986,8 +3007,14 @@ export class Document extends Node {
     this.#mutationVersion++;
     this.#queryAllCache.clear();
     this.#queryOneCache.clear();
+    this.#classNameCache.clear();
+    this.#matchesCache.clear();
+    this.#closestCache.clear();
     this.#lastQueryAllRootId = null;
     this.#lastQueryOneRootId = null;
+    this.#lastClassNameRootId = null;
+    this.#lastMatchesId = null;
+    this.#lastClosestId = null;
     (this as unknown as { _id: NodeId })._id = this.#documentNodeId;
   }
 
@@ -3011,8 +3038,14 @@ export class Document extends Node {
     this.#mutationVersion++;
     this.#queryAllCache.clear();
     this.#queryOneCache.clear();
+    this.#classNameCache.clear();
+    this.#matchesCache.clear();
+    this.#closestCache.clear();
     this.#lastQueryAllRootId = null;
     this.#lastQueryOneRootId = null;
+    this.#lastClassNameRootId = null;
+    this.#lastMatchesId = null;
+    this.#lastClosestId = null;
   }
 
   _namespaceFor(id: NodeId): string {
@@ -3077,6 +3110,96 @@ export class Document extends Node {
     this.#lastQueryOneVersion = this.#mutationVersion;
     this.#lastQueryOneId = id;
     return id;
+  }
+
+  _elementsByClassName(rootId: NodeId, classNames: string): readonly NodeId[] {
+    if (
+      this.#lastClassNameVersion === this.#mutationVersion &&
+      this.#lastClassNameRootId === rootId &&
+      this.#lastClassNameSelector === classNames
+    ) {
+      return this.#lastClassNameIds;
+    }
+
+    const key = `${rootId}\u0000${classNames}`;
+    const cached = this.#classNameCache.get(key);
+    if (cached?.version === this.#mutationVersion) {
+      this.#lastClassNameRootId = rootId;
+      this.#lastClassNameSelector = classNames;
+      this.#lastClassNameVersion = this.#mutationVersion;
+      this.#lastClassNameIds = cached.ids;
+      return cached.ids;
+    }
+    const ids = this._native.elementsByClassName(rootId, classNames);
+    this.#classNameCache.set(key, {
+      version: this.#mutationVersion,
+      ids
+    });
+    this.#lastClassNameRootId = rootId;
+    this.#lastClassNameSelector = classNames;
+    this.#lastClassNameVersion = this.#mutationVersion;
+    this.#lastClassNameIds = ids;
+    return ids;
+  }
+
+  _matchesSelector(id: NodeId, selector: string): boolean {
+    if (
+      this.#lastMatchesVersion === this.#mutationVersion &&
+      this.#lastMatchesId === id &&
+      this.#lastMatchesSelector === selector
+    ) {
+      return this.#lastMatchesResult;
+    }
+
+    const key = `${id}\u0000${selector}`;
+    const cached = this.#matchesCache.get(key);
+    if (cached?.version === this.#mutationVersion) {
+      this.#lastMatchesId = id;
+      this.#lastMatchesSelector = selector;
+      this.#lastMatchesVersion = this.#mutationVersion;
+      this.#lastMatchesResult = cached.result;
+      return cached.result;
+    }
+    const result = this._native.matchesSelector(id, selector);
+    this.#matchesCache.set(key, {
+      version: this.#mutationVersion,
+      result
+    });
+    this.#lastMatchesId = id;
+    this.#lastMatchesSelector = selector;
+    this.#lastMatchesVersion = this.#mutationVersion;
+    this.#lastMatchesResult = result;
+    return result;
+  }
+
+  _closest(id: NodeId, selector: string): NodeId | null {
+    if (
+      this.#lastClosestVersion === this.#mutationVersion &&
+      this.#lastClosestId === id &&
+      this.#lastClosestSelector === selector
+    ) {
+      return this.#lastClosestResult;
+    }
+
+    const key = `${id}\u0000${selector}`;
+    const cached = this.#closestCache.get(key);
+    if (cached?.version === this.#mutationVersion) {
+      this.#lastClosestId = id;
+      this.#lastClosestSelector = selector;
+      this.#lastClosestVersion = this.#mutationVersion;
+      this.#lastClosestResult = cached.id;
+      return cached.id;
+    }
+    const result = this._native.closest(id, selector) ?? null;
+    this.#closestCache.set(key, {
+      version: this.#mutationVersion,
+      id: result
+    });
+    this.#lastClosestId = id;
+    this.#lastClosestSelector = selector;
+    this.#lastClosestVersion = this.#mutationVersion;
+    this.#lastClosestResult = result;
+    return result;
   }
 
   _wrapCreatedHTMLElement(id: NodeId, nodeName: string): HTMLElement {
@@ -4338,7 +4461,7 @@ export class Element extends Node {
 
   matches(selector: string): boolean {
     try {
-      return this._document._native.matchesSelector(this._id, selector);
+      return this._document._matchesSelector(this._id, selector);
     } catch {
       return false;
     }
@@ -4400,7 +4523,7 @@ export class Element extends Node {
 
   closest(selector: string): Element | null {
     try {
-      const id = this._document._native.closest(this._id, selector);
+      const id = this._document._closest(this._id, selector);
       return id == null ? null : (this._document._wrap(id) as Element);
     } catch {
       return null;
@@ -4412,10 +4535,7 @@ export class Element extends Node {
   }
 
   getElementsByClassName(classNames: string): NativeNodeList<Element> {
-    return new NativeNodeList(
-      this._document,
-      this._document._native.elementsByClassName(this._id, String(classNames))
-    );
+    return new NativeNodeList(this._document, this._document._elementsByClassName(this._id, String(classNames)));
   }
 
   insertAdjacentElement(position: string, element: Element): Element | null {
