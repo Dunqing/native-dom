@@ -97,7 +97,7 @@ pnpm -w build
 pnpm --filter @native-dom/native-core pack --dry-run
 ```
 
-The `Native Core` GitHub Actions workflow builds all configured target binaries, runs smoke checks on representative platforms and Node versions, moves artifacts into the generated platform packages, and publishes `@native-dom/native-core` plus the optional platform packages to npm.
+The `Native Core` GitHub Actions workflow runs a single-platform check on pull requests and `main`. The full target matrix runs only for `native-core-v<version>` tags or manual workflow dispatch, then runs smoke checks on representative platforms and Node versions, moves artifacts into the generated platform packages, and publishes `@native-dom/native-core` plus the optional platform packages to npm.
 
 Publishing uses npm trusted publishing with GitHub Actions OIDC. The publish job uses the GitHub-hosted `native-core.yml` workflow, `id-token: write`, Node 24, and npm `^11.5.1`; it does not require an npm automation token.
 

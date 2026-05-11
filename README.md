@@ -182,7 +182,7 @@ Use `bumpp` to control native-core releases:
 pnpm release:native-core
 ```
 
-The native-core GitHub Actions workflow builds and smokes macOS, Windows, Linux glibc, and Linux musl targets. Publishing is tag-driven with tags named `native-core-v<version>`. The publish job validates that the tag version matches `packages/native-core/package.json`, publishes through npm trusted publishing with GitHub OIDC, and creates or updates the matching GitHub release.
+The native-core GitHub Actions workflow runs a lightweight native check on pull requests and `main`. The full macOS, Windows, Linux glibc, and Linux musl matrix runs only for `native-core-v<version>` tags or manual release validation, because those binaries are platform-specific npm optional packages. Publishing is tag-driven with tags named `native-core-v<version>`. The publish job validates that the tag version matches `packages/native-core/package.json`, publishes through npm trusted publishing with GitHub OIDC, and creates or updates the matching GitHub release.
 
 Trusted publishing must be configured on npm for `@native-dom/native-core` and each generated platform package before the first release. See `packages/native-core/README.md` for the exact package list and `npm trust github` commands.
 
@@ -193,8 +193,8 @@ GitHub Actions workflows:
 | Workflow | Purpose |
 | --- | --- |
 | `CI` | Runs workspace install, Rust format, TypeScript typechecks, tests, and builds on pull requests and `main`. |
-| `Native Core` | Builds, smoke-tests, packages, and publishes multi-platform `@native-dom/native-core` releases. |
-| `CodSpeed` | Builds the native core and runs `@native-dom/bench` CodSpeed benchmarks on pull requests and `main`. |
+| `Native Core` | Runs native-core checks on pull requests and `main`; builds, smoke-tests, packages, and publishes multi-platform `@native-dom/native-core` releases on tags/manual runs. |
+| `CodSpeed` | Builds native-core/runtime and runs `@native-dom/bench` CodSpeed benchmarks on pull requests and `main`. |
 
 The CodSpeed suite lives in `packages/bench/src/native-dom.codspeed.bench.ts`. It tracks native-dom-only parse, query, mutation, serialization, text, and event hot paths. Cross-runtime comparison benchmarks, including React table render, remain in `packages/bench/src/microbench.ts`.
 

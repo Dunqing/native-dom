@@ -57,6 +57,9 @@ jobs:
       - name: Build native core
         run: pnpm --filter @native-dom/native-core build:native
 
+      - name: Build runtime package
+        run: pnpm --filter @native-dom/runtime build
+
       - name: Run benchmarks
         uses: CodSpeedHQ/action@v4
         with:
