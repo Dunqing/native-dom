@@ -304,6 +304,81 @@ impl NativeDocument {
     }
 
     #[napi]
+    pub fn append_child_with_element_init(
+        &mut self,
+        parent_id: i64,
+        child_id: i64,
+        attribute_names: Vec<String>,
+        attribute_values: Vec<String>,
+        text_content: Option<String>,
+    ) -> Result<i64> {
+        if attribute_names.len() != attribute_values.len() {
+            return Err(NapiError::new(
+                Status::InvalidArg,
+                "attribute name/value arrays must have the same length",
+            ));
+        }
+        let child = self
+            .store
+            .append_child_with_element_init(
+                decode_node_id(parent_id)?,
+                decode_node_id(child_id)?,
+                attribute_names.into_iter().zip(attribute_values),
+                text_content,
+            )
+            .map_err(to_napi_error)?;
+        Ok(encode_node_id(child))
+    }
+
+    #[napi]
+    pub fn append_child_with_text_init(
+        &mut self,
+        parent_id: i64,
+        child_id: i64,
+        text_content: Option<String>,
+    ) -> Result<i64> {
+        let child = self
+            .store
+            .append_child_with_text_init(
+                decode_node_id(parent_id)?,
+                decode_node_id(child_id)?,
+                text_content,
+            )
+            .map_err(to_napi_error)?;
+        Ok(encode_node_id(child))
+    }
+
+    #[napi]
+    pub fn append_child_with_attribute_and_text_init(
+        &mut self,
+        parent_id: i64,
+        child_id: i64,
+        attribute_name: String,
+        attribute_value: String,
+        text_content: Option<String>,
+    ) -> Result<i64> {
+        let child = self
+            .store
+            .append_child_with_element_init(
+                decode_node_id(parent_id)?,
+                decode_node_id(child_id)?,
+                [(attribute_name, attribute_value)],
+                text_content,
+            )
+            .map_err(to_napi_error)?;
+        Ok(encode_node_id(child))
+    }
+
+    #[napi]
+    pub fn append_text_child(&mut self, parent_id: i64, value: String) -> Result<i64> {
+        let child = self
+            .store
+            .append_text_child(decode_node_id(parent_id)?, value)
+            .map_err(to_napi_error)?;
+        Ok(encode_node_id(child))
+    }
+
+    #[napi]
     pub fn append_document_fragment(&mut self, parent_id: i64, fragment_id: i64) -> Result<bool> {
         self.store
             .append_document_fragment(decode_node_id(parent_id)?, decode_node_id(fragment_id)?)

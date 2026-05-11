@@ -479,6 +479,69 @@ impl DocumentStore {
         Ok(child)
     }
 
+    pub fn append_child_with_element_init<I, K, V>(
+        &mut self,
+        parent: NodeId,
+        child: NodeId,
+        attributes: I,
+        text_content: Option<String>,
+    ) -> Result<NodeId, StoreError>
+    where
+        I: IntoIterator<Item = (K, V)>,
+        K: Into<String>,
+        V: Into<String>,
+    {
+        self.ensure_parent_node(parent)?;
+        match self.node(child)?.kind {
+            NodeKind::Element(_) => {}
+            _ => return Err(StoreError::InvalidNode(child)),
+        }
+
+        for (name, value) in attributes {
+            self.set_attribute(child, name, value)?;
+        }
+        if let Some(text_content) = text_content {
+            self.set_text_content(child, text_content)?;
+        }
+
+        self.append_child(parent, child)
+    }
+
+    pub fn append_child_with_text_init(
+        &mut self,
+        parent: NodeId,
+        child: NodeId,
+        text_content: Option<String>,
+    ) -> Result<NodeId, StoreError> {
+        self.ensure_parent_node(parent)?;
+        match self.node(child)?.kind {
+            NodeKind::Element(_) => {}
+            _ => return Err(StoreError::InvalidNode(child)),
+        }
+
+        if let Some(text_content) = text_content {
+            if self.node(child)?.first_child.is_some() {
+                self.clear_children(child)?;
+            }
+            if !text_content.is_empty() {
+                let text = self.create_text(text_content);
+                self.append_child(child, text)?;
+            }
+        }
+
+        self.append_child(parent, child)
+    }
+
+    pub fn append_text_child(
+        &mut self,
+        parent: NodeId,
+        value: impl Into<String>,
+    ) -> Result<NodeId, StoreError> {
+        self.ensure_parent_node(parent)?;
+        let text = self.create_text(value);
+        self.append_child(parent, text)
+    }
+
     pub fn append_document_fragment(
         &mut self,
         parent: NodeId,
@@ -1232,6 +1295,48 @@ mod tests {
         assert_eq!(store.children(first_parent).unwrap(), Vec::new());
         assert_eq!(store.children(second_parent).unwrap(), vec![child]);
         assert_eq!(store.node(child).unwrap().parent, Some(second_parent));
+    }
+
+    #[test]
+    fn appends_child_with_element_init_in_one_native_operation() {
+        let mut store = DocumentStore::new();
+        let list = store.create_element("ul");
+        let item = store.create_element("li");
+        store.append_child(store.body(), list).unwrap();
+
+        store
+            .append_child_with_element_init(
+                list,
+                item,
+                [("class", "item selected"), ("data-index", "1")],
+                Some("Row 1".to_string()),
+            )
+            .unwrap();
+
+        assert_eq!(store.children(list).unwrap(), vec![item]);
+        assert_eq!(
+            store.get_attribute(item, "class").unwrap().as_deref(),
+            Some("item selected")
+        );
+        assert_eq!(
+            store.get_attribute(item, "data-index").unwrap().as_deref(),
+            Some("1")
+        );
+        assert_eq!(crate::text_content(&store, item).unwrap(), "Row 1");
+        assert_eq!(store.indexed_elements_by_class("selected"), &[item]);
+    }
+
+    #[test]
+    fn appends_text_child_in_one_native_operation() {
+        let mut store = DocumentStore::new();
+        let paragraph = store.create_element("p");
+        store.append_child(store.body(), paragraph).unwrap();
+
+        let text = store.append_text_child(paragraph, "Hello").unwrap();
+
+        assert_eq!(store.children(paragraph).unwrap(), vec![text]);
+        assert_eq!(store.node(text).unwrap().parent, Some(paragraph));
+        assert_eq!(crate::text_content(&store, paragraph).unwrap(), "Hello");
     }
 
     #[test]
