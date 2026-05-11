@@ -10,7 +10,10 @@ use std::{cell::RefCell, collections::HashMap};
 
 pub use document::{DocumentStore, StoreError};
 pub use node::{AttributeList, DocumentTypeData, ElementData, NodeData, NodeId, NodeKind};
-pub use parser::{parse_html_document, parse_html_fragment, set_html_fragment};
+pub use parser::{
+    insert_html_fragment, parse_html_document, parse_html_fragment, replace_with_html_fragment,
+    set_html_fragment,
+};
 pub use query::{closest, matches_selector, query_selector, query_selector_all, SelectorError};
 pub use serializer::{serialize_children, serialize_node, text_content};
 
@@ -394,6 +397,40 @@ impl NativeDocument {
             _ => return Err(to_napi_error(StoreError::InvalidParent(node_id))),
         };
         set_html_fragment(&mut self.store, node_id, &html, &context_name).map_err(to_napi_error)
+    }
+
+    #[napi]
+    pub fn insert_html_fragment(
+        &mut self,
+        parent_id: i64,
+        reference_id: Option<i64>,
+        html: String,
+        context_name: String,
+    ) -> Result<bool> {
+        insert_html_fragment(
+            &mut self.store,
+            decode_node_id(parent_id)?,
+            reference_id.map(decode_node_id).transpose()?,
+            &html,
+            &context_name,
+        )
+        .map_err(to_napi_error)
+    }
+
+    #[napi]
+    pub fn replace_with_html_fragment(
+        &mut self,
+        node_id: i64,
+        html: String,
+        context_name: String,
+    ) -> Result<bool> {
+        replace_with_html_fragment(
+            &mut self.store,
+            decode_node_id(node_id)?,
+            &html,
+            &context_name,
+        )
+        .map_err(to_napi_error)
     }
 
     #[napi]

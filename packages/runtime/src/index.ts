@@ -4322,10 +4322,17 @@ export class Element extends Node {
   }
 
   set outerHTML(html: string) {
-    const parent = this.parentNode;
-    if (!parent) {
+    const parentId = this._document._native.parentNode(this._id);
+    if (parentId == null) {
       return;
     }
+    if (!hasMutationObservers() && !this._document._hasCustomElementDefinitions()) {
+      if (this._document._native.replaceWithHtmlFragment(this._id, html, "div")) {
+        this._document._bumpMutationVersion();
+      }
+      return;
+    }
+    const parent = this._document._wrap(parentId);
     const fragment = fragmentFromHtml(this._document, html);
     parent.insertBefore(fragment, this);
     parent.removeChild(this);
@@ -4543,6 +4550,51 @@ export class Element extends Node {
   }
 
   insertAdjacentHTML(position: string, html: string): void {
+    if (!hasMutationObservers() && !this._document._hasCustomElementDefinitions()) {
+      const normalized = position.toLowerCase();
+      let moved = false;
+      switch (normalized) {
+        case "beforebegin": {
+          const parentId = this._document._native.parentNode(this._id);
+          if (parentId != null) {
+            moved = this._document._native.insertHtmlFragment(parentId, this._id, html, "div");
+          }
+          break;
+        }
+        case "afterbegin":
+          moved = this._document._native.insertHtmlFragment(
+            this._id,
+            this._document._native.firstChild(this._id),
+            html,
+            "div"
+          );
+          break;
+        case "beforeend":
+          moved = this._document._native.insertHtmlFragment(this._id, null, html, "div");
+          break;
+        case "afterend": {
+          const parentId = this._document._native.parentNode(this._id);
+          if (parentId != null) {
+            moved = this._document._native.insertHtmlFragment(
+              parentId,
+              this._document._native.nextSibling(this._id),
+              html,
+              "div"
+            );
+          }
+          break;
+        }
+        default:
+          throw new DOMException(
+            "Position must be one of beforebegin, afterbegin, beforeend, or afterend",
+            "SyntaxError"
+          );
+      }
+      if (moved) {
+        this._document._bumpMutationVersion();
+      }
+      return;
+    }
     this.#insertAdjacentNode(position, fragmentFromHtml(this._document, html));
   }
 

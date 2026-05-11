@@ -49,6 +49,47 @@ pub fn set_html_fragment(
     result
 }
 
+pub fn insert_html_fragment(
+    store: &mut DocumentStore,
+    parent: NodeId,
+    reference: Option<NodeId>,
+    html: &str,
+    context_name: &str,
+) -> Result<bool, StoreError> {
+    store.node(parent)?;
+    if let Some(reference) = reference {
+        store.node(reference)?;
+    }
+
+    let fragment = store.create_document_fragment();
+    let mut target = std::mem::replace(store, DocumentStore::new_empty_document());
+    let output = parse_fragment_into_sink(target, fragment, html, context_name);
+    target = output.store;
+    let result = match output.error {
+        Some(error) => Err(error),
+        None => unwrap_fragment_document_element(&mut target, fragment)
+            .and_then(|()| target.insert_document_fragment(parent, fragment, reference)),
+    };
+    target.refresh_document_pointers();
+    *store = target;
+    result
+}
+
+pub fn replace_with_html_fragment(
+    store: &mut DocumentStore,
+    node: NodeId,
+    html: &str,
+    context_name: &str,
+) -> Result<bool, StoreError> {
+    let Some(parent) = store.node(node)?.parent else {
+        return Ok(false);
+    };
+    insert_html_fragment(store, parent, Some(node), html, context_name)?;
+    store.remove_child(parent, node)?;
+    store.refresh_document_pointers();
+    Ok(true)
+}
+
 fn parse_fragment_into_sink(
     store: DocumentStore,
     document: NodeId,
@@ -542,7 +583,9 @@ impl TreeSink for HtmlSink {
 
 #[cfg(test)]
 mod tests {
-    use super::{parse_html_document, parse_html_fragment};
+    use super::{
+        insert_html_fragment, parse_html_document, parse_html_fragment, replace_with_html_fragment,
+    };
     use crate::{query_selector, serialize_children, serialize_node, text_content};
 
     #[test]
@@ -576,6 +619,54 @@ mod tests {
             serialize_children(&store, store.document_node()).unwrap(),
             "<span>Hi</span><!--ok-->"
         );
+    }
+
+    #[test]
+    fn inserts_html_fragments_at_native_references() {
+        let mut store =
+            parse_html_document("<main><p id=target>Text</p><footer></footer></main>").unwrap();
+        let body = store.body();
+        let target = query_selector(&store, body, "#target").unwrap().unwrap();
+        let footer = query_selector(&store, body, "footer").unwrap().unwrap();
+        let main = query_selector(&store, body, "main").unwrap().unwrap();
+
+        assert!(
+            insert_html_fragment(&mut store, main, Some(target), "<header>A</header>", "div")
+                .unwrap()
+        );
+        assert!(
+            insert_html_fragment(&mut store, main, Some(footer), "<aside>B</aside>", "div")
+                .unwrap()
+        );
+        assert!(insert_html_fragment(&mut store, target, None, "<span>C</span>", "div").unwrap());
+
+        assert_eq!(
+            serialize_children(&store, main).unwrap(),
+            "<header>A</header><p id=\"target\">Text<span>C</span></p><aside>B</aside><footer></footer>"
+        );
+    }
+
+    #[test]
+    fn replaces_nodes_with_html_fragments() {
+        let mut store =
+            parse_html_document("<main><p id=target>Old</p><footer>End</footer></main>").unwrap();
+        let body = store.body();
+        let target = query_selector(&store, body, "#target").unwrap().unwrap();
+        let main = query_selector(&store, body, "main").unwrap().unwrap();
+
+        assert!(replace_with_html_fragment(
+            &mut store,
+            target,
+            "<section>New</section><aside>Side</aside>",
+            "div"
+        )
+        .unwrap());
+
+        assert_eq!(
+            serialize_children(&store, main).unwrap(),
+            "<section>New</section><aside>Side</aside><footer>End</footer>"
+        );
+        assert!(query_selector(&store, body, "#target").unwrap().is_none());
     }
 
     #[test]
