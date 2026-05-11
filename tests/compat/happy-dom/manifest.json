@@ -44,6 +44,8 @@
         "outerHTML replacement",
         "cloneNode",
         "DocumentFragment",
+        "HTMLTemplateElement content",
+        "HTMLTemplateElement append/insert/remove/replaceChild content routing",
         "Comment",
         "innerText",
         "toggleAttribute",

@@ -270,6 +270,37 @@ describe("runtime wrappers", () => {
     expect((template.content.firstChild as HTMLElement).id).toBe("save");
   });
 
+  it("routes template child mutations through the content fragment", () => {
+    const window = new Window();
+    const template = window.document.createElement("template") as HTMLTemplateElement;
+    const div = window.document.createElement("div");
+    const span = window.document.createElement("span");
+    const em = window.document.createElement("em");
+    const strong = window.document.createElement("strong");
+
+    div.textContent = "A";
+    span.textContent = "B";
+    em.textContent = "C";
+    strong.textContent = "D";
+
+    template.appendChild(div);
+    template.appendChild(span);
+    template.insertBefore(em, span);
+    const removed = template.replaceChild(strong, em);
+    template.removeChild(div);
+
+    expect(template.childNodes.length).toBe(0);
+    expect(template.content.childNodes.length).toBe(2);
+    expect(template.firstChild).toBe(strong);
+    expect(template.lastChild).toBe(span);
+    expect(removed.parentNode).toBeNull();
+    expect(template.innerHTML).toBe("<strong>D</strong><span>B</span>");
+
+    template.replaceChildren("Start ", window.document.createElement("button"));
+    expect(template.childNodes.length).toBe(0);
+    expect(template.innerHTML).toBe("Start <button></button>");
+  });
+
   it("creates canvas elements with patchable drawing methods", () => {
     const window = new Window();
     const canvas = window.document.createElement("canvas") as HTMLCanvasElement;

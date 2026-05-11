@@ -4432,12 +4432,48 @@ export class HTMLTemplateElement extends HTMLElement {
     return this.#content;
   }
 
+  get firstChild(): Node | null {
+    return this.#content.firstChild;
+  }
+
+  get lastChild(): Node | null {
+    return this.#content.lastChild;
+  }
+
   get innerHTML(): string {
     return this.#content.innerHTML;
   }
 
   set innerHTML(html: string) {
     this.#content.innerHTML = html;
+  }
+
+  appendChild<T extends Node>(child: T): T {
+    return this.#content.appendChild(child);
+  }
+
+  append(...nodes: NodeInput[]): void {
+    this.#content.append(...nodes);
+  }
+
+  prepend(...nodes: NodeInput[]): void {
+    this.#content.prepend(...nodes);
+  }
+
+  insertBefore<T extends Node>(child: T, referenceNode: Node | null): T {
+    return this.#content.insertBefore(child, referenceNode);
+  }
+
+  removeChild<T extends Node>(child: T): T {
+    return this.#content.removeChild(child);
+  }
+
+  replaceChild<T extends Node>(newChild: Node, oldChild: T): T {
+    return this.#content.replaceChild(newChild, oldChild);
+  }
+
+  replaceChildren(...nodes: NodeInput[]): void {
+    this.#content.replaceChildren(...nodes);
   }
 }
 

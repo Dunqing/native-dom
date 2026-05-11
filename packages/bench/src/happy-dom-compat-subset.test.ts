@@ -100,6 +100,47 @@ describe("happy-dom selected compatibility subset", () => {
     });
   });
 
+  it("matches template content mutation routing", () => {
+    compareWithHappyDom((window) => {
+      const template = window.document.createElement("template");
+      const div = window.document.createElement("div");
+      const span = window.document.createElement("span");
+      const em = window.document.createElement("em");
+      const strong = window.document.createElement("strong");
+
+      div.textContent = "A";
+      span.textContent = "B";
+      em.textContent = "C";
+      strong.textContent = "D";
+
+      template.appendChild(div);
+      template.appendChild(span);
+      template.insertBefore(em, span);
+      const removed = template.replaceChild(strong, em);
+      template.removeChild(div);
+      const afterRemove = {
+        childCount: template.childNodes.length,
+        contentCount: template.content.childNodes.length,
+        first: template.firstChild?.nodeName,
+        last: template.lastChild?.nodeName,
+        removedParent: removed.parentNode === null,
+        html: template.innerHTML
+      };
+
+      template.append("Start ", window.document.createElement("button"));
+
+      return {
+        afterRemove,
+        afterAppend: {
+          childCount: template.childNodes.length,
+          contentCount: template.content.childNodes.length,
+          first: template.firstChild?.nodeName,
+          html: template.innerHTML
+        }
+      };
+    });
+  });
+
   it("matches core child mutation and traversal APIs", () => {
     compareWithHappyDom((window) => {
       const list = window.document.createElement("ul");
