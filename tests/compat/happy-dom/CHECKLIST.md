@@ -176,10 +176,12 @@ Status key:
   runtime-browser file, 9 TanStack Lit Query files, and TanStack Query Core.
 - [x] Vitest environment supports the current Vitest API and a legacy
   `transformMode` entry for Vitest 2 real-world suites.
-- [x] Microbenchmarks against happy-dom and jsdom.
-- [~] Current microbench is mixed: native-dom is strong on warm `textContent`,
-  fragment append, and several query paths, but still trails happy-dom on
-  parse/serialize, repeated `innerHTML`, and first-match `querySelector`.
+- [x] Microbenchmarks against happy-dom and jsdom; benchmark scripts rebuild the
+  native-core release binary before running so debug NAPI builds do not skew
+  comparisons.
+- [x] Current release microbench is faster than happy-dom on parse/serialize,
+  repeated `innerHTML`, selector paths, append paths, `textContent`, delegated
+  events, and is roughly tied on React table render.
 - [x] Track benchmark history in a stable artifact to catch regressions.
 
 ## Release And Packaging

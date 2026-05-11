@@ -430,6 +430,9 @@ function parseArguments(args: string[]): {
   };
 
   for (const arg of args) {
+    if (arg === "--") {
+      continue;
+    }
     if (arg === "--json") {
       parsed.json = true;
       continue;
