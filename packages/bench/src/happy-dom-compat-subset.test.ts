@@ -444,6 +444,33 @@ describe("happy-dom selected compatibility subset", () => {
     });
   });
 
+  it("matches document type parsing and creation basics", () => {
+    compareWithHappyDom((window) => {
+      const parsed = new window.DOMParser().parseFromString(
+        '<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.01//EN" "http://www.w3.org/TR/html4/strict.dtd"><html><body><p>A</p></body></html>',
+        "text/html"
+      );
+      const created = window.document.implementation.createDocumentType("html", "pub", "sys");
+
+      return {
+        hasDoctype: parsed.doctype !== null,
+        nodeType: parsed.doctype?.nodeType,
+        nodeName: parsed.doctype?.nodeName,
+        name: parsed.doctype?.name,
+        publicId: parsed.doctype?.publicId,
+        systemId: parsed.doctype?.systemId,
+        nodeValue: parsed.doctype?.nodeValue,
+        textContent: parsed.doctype?.textContent,
+        childNodes: [...parsed.childNodes].map((node: any) => node.nodeName),
+        body: parsed.body.innerHTML,
+        createdNodeType: created.nodeType,
+        createdName: created.name,
+        createdPublicId: created.publicId,
+        createdSystemId: created.systemId
+      };
+    });
+  });
+
   it("matches selector groups, combinators, and attribute selectors", () => {
     compareWithHappyDom((window) => {
       window.document.body.innerHTML =

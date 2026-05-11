@@ -28,6 +28,25 @@ fn serialize_node_into(
         NodeKind::Document | NodeKind::DocumentFragment => {
             serialize_children_into(store, node_id, output)?;
         }
+        NodeKind::DocumentType(document_type) => {
+            output.push_str("<!DOCTYPE ");
+            output.push_str(&document_type.name);
+            if !document_type.public_id.is_empty() {
+                output.push_str(" PUBLIC \"");
+                output.push_str(&document_type.public_id);
+                output.push('"');
+                if !document_type.system_id.is_empty() {
+                    output.push_str(" \"");
+                    output.push_str(&document_type.system_id);
+                    output.push('"');
+                }
+            } else if !document_type.system_id.is_empty() {
+                output.push_str(" SYSTEM \"");
+                output.push_str(&document_type.system_id);
+                output.push('"');
+            }
+            output.push('>');
+        }
         NodeKind::Element(element) => {
             output.push('<');
             output.push_str(&element.local_name);
@@ -61,6 +80,18 @@ fn serialized_node_len(store: &DocumentStore, node_id: NodeId) -> Result<usize, 
     let node = store.node(node_id)?;
     Ok(match &node.kind {
         NodeKind::Document | NodeKind::DocumentFragment => serialized_children_len(store, node_id)?,
+        NodeKind::DocumentType(document_type) => {
+            let mut len = document_type.name.len() + 11;
+            if !document_type.public_id.is_empty() {
+                len += document_type.public_id.len() + 10;
+                if !document_type.system_id.is_empty() {
+                    len += document_type.system_id.len() + 3;
+                }
+            } else if !document_type.system_id.is_empty() {
+                len += document_type.system_id.len() + 10;
+            }
+            len
+        }
         NodeKind::Element(element) => {
             let mut len = element.local_name.len() + 2;
             for (name, value) in element.attributes.iter() {
@@ -108,7 +139,7 @@ fn text_content_into(
     let node = store.node(node_id)?;
     match &node.kind {
         NodeKind::Text(text) => output.push_str(text),
-        NodeKind::Comment(_) => {}
+        NodeKind::Comment(_) | NodeKind::DocumentType(_) => {}
         NodeKind::Document | NodeKind::DocumentFragment | NodeKind::Element(_) => {
             let mut current = node.first_child;
             while let Some(child) = current {

@@ -56,7 +56,7 @@ Status key:
   basics.
 - [x] Native direct `html5ever` sink writes into `DocumentStore`.
 - [x] Parser-created `<template>` content.
-- [ ] Doctype node preservation and document type API.
+- [x] Doctype node preservation and document type API.
 - [ ] Processing instruction parity, if needed by upstream tests.
 - [ ] XML/SVG/MathML parsing and serialization edge cases.
 - [ ] Full malformed HTML edge-case parity with happy-dom.

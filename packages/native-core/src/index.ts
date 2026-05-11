@@ -1,9 +1,11 @@
 export interface NativeDocument {
   documentNode(): number;
   documentElement(): number;
+  documentType(): number | null;
   head(): number;
   body(): number;
   nodeName(nodeId: number): string;
+  nodeType(nodeId: number): number;
   nodeValue(nodeId: number): string | null;
   setNodeValue(nodeId: number, value: string): void;
   parentNode(nodeId: number): number | null;
@@ -16,7 +18,11 @@ export interface NativeDocument {
   createElement(localName: string): number;
   createTextNode(value: string): number;
   createComment(value: string): number;
+  createDocumentType(name: string, publicId: string, systemId: string): number;
   createDocumentFragment(): number;
+  documentTypeName(nodeId: number): string;
+  documentTypePublicId(nodeId: number): string;
+  documentTypeSystemId(nodeId: number): string;
   templateContent(elementId: number): number | null;
   appendChild(parentId: number, childId: number): number;
   appendDocumentFragment(parentId: number, fragmentId: number): boolean;

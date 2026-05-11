@@ -419,10 +419,17 @@ impl TreeSink for HtmlSink {
 
     fn append_doctype_to_document(
         &self,
-        _name: StrTendril,
-        _public_id: StrTendril,
-        _system_id: StrTendril,
+        name: StrTendril,
+        public_id: StrTendril,
+        system_id: StrTendril,
     ) {
+        let document_type = self.store_mut().create_document_type(
+            name.to_string(),
+            public_id.to_string(),
+            system_id.to_string(),
+        );
+        let result = self.store_mut().append_child(self.document, document_type);
+        self.record_result(result);
     }
 
     fn mark_script_already_started(&self, _node: &Self::Handle) {}
@@ -593,5 +600,36 @@ mod tests {
         assert_eq!(text_content(&store, content).unwrap(), "SaveNext");
         assert_eq!(query_selector(&store, store.body(), "#save").unwrap(), None);
         assert!(query_selector(&store, content, "#save").unwrap().is_some());
+    }
+
+    #[test]
+    fn preserves_document_type_nodes() {
+        let store = parse_html_document(
+            "<!doctype html public \"-//W3C//DTD HTML 4.01//EN\" \"http://www.w3.org/TR/html4/strict.dtd\"><p>Hello</p>",
+        )
+        .unwrap();
+        let document_type = store.document_type().unwrap();
+
+        assert_eq!(store.node_name(document_type).unwrap(), "html");
+        assert_eq!(
+            store.document_type_public_id(document_type).unwrap(),
+            "-//W3C//DTD HTML 4.01//EN"
+        );
+        assert_eq!(
+            store.document_type_system_id(document_type).unwrap(),
+            "http://www.w3.org/TR/html4/strict.dtd"
+        );
+        assert_eq!(
+            serialize_node(&store, document_type).unwrap(),
+            "<!DOCTYPE html PUBLIC \"-//W3C//DTD HTML 4.01//EN\" \"http://www.w3.org/TR/html4/strict.dtd\">"
+        );
+        assert_eq!(
+            store.node(document_type).unwrap().parent,
+            Some(store.document_node())
+        );
+        assert_eq!(
+            store.node(document_type).unwrap().next_sibling,
+            Some(store.document_element())
+        );
     }
 }

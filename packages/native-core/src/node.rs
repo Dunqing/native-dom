@@ -103,8 +103,30 @@ impl ElementData {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
+pub struct DocumentTypeData {
+    pub name: String,
+    pub public_id: String,
+    pub system_id: String,
+}
+
+impl DocumentTypeData {
+    pub(crate) fn new(
+        name: impl Into<String>,
+        public_id: impl Into<String>,
+        system_id: impl Into<String>,
+    ) -> Self {
+        Self {
+            name: name.into(),
+            public_id: public_id.into(),
+            system_id: system_id.into(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub enum NodeKind {
     Document,
+    DocumentType(DocumentTypeData),
     DocumentFragment,
     Element(ElementData),
     Text(String),

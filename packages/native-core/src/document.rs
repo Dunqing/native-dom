@@ -1,4 +1,4 @@
-use crate::node::{ElementData, NodeData, NodeId, NodeKind};
+use crate::node::{DocumentTypeData, ElementData, NodeData, NodeId, NodeKind};
 use std::collections::HashMap;
 use std::fmt;
 
@@ -112,6 +112,18 @@ impl DocumentStore {
         self.document_element
     }
 
+    pub fn document_type(&self) -> Option<NodeId> {
+        let mut child = self.node(self.document_node).ok()?.first_child;
+        while let Some(child_id) = child {
+            let node = self.node(child_id).ok()?;
+            if matches!(node.kind, NodeKind::DocumentType(_)) {
+                return Some(child_id);
+            }
+            child = node.next_sibling;
+        }
+        None
+    }
+
     pub fn head(&self) -> NodeId {
         self.head
     }
@@ -160,6 +172,17 @@ impl DocumentStore {
         self.insert_node(NodeKind::Comment(value.into()))
     }
 
+    pub fn create_document_type(
+        &mut self,
+        name: impl Into<String>,
+        public_id: impl Into<String>,
+        system_id: impl Into<String>,
+    ) -> NodeId {
+        self.insert_node(NodeKind::DocumentType(DocumentTypeData::new(
+            name, public_id, system_id,
+        )))
+    }
+
     pub fn create_document_fragment(&mut self) -> NodeId {
         self.insert_node(NodeKind::DocumentFragment)
     }
@@ -183,6 +206,7 @@ impl DocumentStore {
     pub fn node_name(&self, id: NodeId) -> Result<String, StoreError> {
         Ok(match &self.node(id)?.kind {
             NodeKind::Document => "#document".to_string(),
+            NodeKind::DocumentType(document_type) => document_type.name.clone(),
             NodeKind::DocumentFragment => "#document-fragment".to_string(),
             NodeKind::Element(element) => element.tag_name.clone(),
             NodeKind::Text(_) => "#text".to_string(),
@@ -193,7 +217,10 @@ impl DocumentStore {
     pub fn node_value(&self, id: NodeId) -> Result<Option<String>, StoreError> {
         Ok(match &self.node(id)?.kind {
             NodeKind::Text(value) | NodeKind::Comment(value) => Some(value.clone()),
-            NodeKind::Document | NodeKind::DocumentFragment | NodeKind::Element(_) => None,
+            NodeKind::Document
+            | NodeKind::DocumentType(_)
+            | NodeKind::DocumentFragment
+            | NodeKind::Element(_) => None,
         })
     }
 
@@ -208,7 +235,31 @@ impl DocumentStore {
                 self.bump_mutation();
                 Ok(())
             }
-            NodeKind::Document | NodeKind::DocumentFragment | NodeKind::Element(_) => Ok(()),
+            NodeKind::Document
+            | NodeKind::DocumentType(_)
+            | NodeKind::DocumentFragment
+            | NodeKind::Element(_) => Ok(()),
+        }
+    }
+
+    pub fn document_type_name(&self, id: NodeId) -> Result<String, StoreError> {
+        match &self.node(id)?.kind {
+            NodeKind::DocumentType(document_type) => Ok(document_type.name.clone()),
+            _ => Err(StoreError::InvalidNode(id)),
+        }
+    }
+
+    pub fn document_type_public_id(&self, id: NodeId) -> Result<String, StoreError> {
+        match &self.node(id)?.kind {
+            NodeKind::DocumentType(document_type) => Ok(document_type.public_id.clone()),
+            _ => Err(StoreError::InvalidNode(id)),
+        }
+    }
+
+    pub fn document_type_system_id(&self, id: NodeId) -> Result<String, StoreError> {
+        match &self.node(id)?.kind {
+            NodeKind::DocumentType(document_type) => Ok(document_type.system_id.clone()),
+            _ => Err(StoreError::InvalidNode(id)),
         }
     }
 

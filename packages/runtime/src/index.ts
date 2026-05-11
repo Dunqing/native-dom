@@ -1379,6 +1379,7 @@ export class Window extends EventTarget {
   readonly Text = Text;
   readonly Comment = Comment;
   readonly DOMParser = DOMParser;
+  readonly DocumentType = DocumentType;
   readonly DOMRect = DOMRect;
   readonly DOMRectReadOnly = DOMRectReadOnly;
   readonly Event = Event;
@@ -1576,6 +1577,7 @@ export class Node extends EventTarget {
   static readonly TEXT_NODE = 3;
   static readonly COMMENT_NODE = 8;
   static readonly DOCUMENT_NODE = 9;
+  static readonly DOCUMENT_TYPE_NODE = 10;
   static readonly DOCUMENT_FRAGMENT_NODE = 11;
   static readonly DOCUMENT_POSITION_DISCONNECTED = 1;
   static readonly DOCUMENT_POSITION_PRECEDING = 2;
@@ -1588,6 +1590,7 @@ export class Node extends EventTarget {
   readonly TEXT_NODE = Node.TEXT_NODE;
   readonly COMMENT_NODE = Node.COMMENT_NODE;
   readonly DOCUMENT_NODE = Node.DOCUMENT_NODE;
+  readonly DOCUMENT_TYPE_NODE = Node.DOCUMENT_TYPE_NODE;
   readonly DOCUMENT_FRAGMENT_NODE = Node.DOCUMENT_FRAGMENT_NODE;
   readonly DOCUMENT_POSITION_DISCONNECTED = Node.DOCUMENT_POSITION_DISCONNECTED;
   readonly DOCUMENT_POSITION_PRECEDING = Node.DOCUMENT_POSITION_PRECEDING;
@@ -1619,6 +1622,8 @@ export class Node extends EventTarget {
     switch (this.nodeName) {
       case "#document":
         return 9;
+      case "#document-type":
+        return 10;
       case "#document-fragment":
         return 11;
       case "#text":
@@ -2352,8 +2357,21 @@ function notifyMutation(record: {
 }
 
 export class DOMImplementation {
+  readonly #document: Document | null;
+
+  constructor(document: Document | null = null) {
+    this.#document = document;
+  }
+
   createHTMLDocument(_title = ""): Document {
     return new Window().document;
+  }
+
+  createDocumentType(name: string, publicId = "", systemId = ""): DocumentType {
+    const document = this.#document ?? new Window().document;
+    return document._wrap(
+      document._native.createDocumentType(String(name), String(publicId), String(systemId))
+    ) as DocumentType;
   }
 }
 
@@ -2385,7 +2403,7 @@ function addRootHtmlNamespace(markup: string): string {
 
 export class Document extends Node {
   readonly defaultView: Window;
-  readonly implementation = new DOMImplementation();
+  readonly implementation: DOMImplementation;
   _native: NativeDocumentBinding;
   #wrappers = new Map<NodeId, Node>();
   #activeElement: Element | null = null;
@@ -2410,6 +2428,7 @@ export class Document extends Node {
     this.#documentElementId = native.documentElement();
     this.#headId = native.head();
     this.#bodyId = native.body();
+    this.implementation = new DOMImplementation(this);
     Object.defineProperty(this, "_document", {
       configurable: false,
       value: this
@@ -2418,6 +2437,11 @@ export class Document extends Node {
 
   get documentElement(): Element {
     return this._wrap(this.#documentElementId, "HTML") as Element;
+  }
+
+  get doctype(): DocumentType | null {
+    const id = this._native.documentType();
+    return id == null ? null : (this._wrap(id) as DocumentType);
   }
 
   get head(): Element {
@@ -2688,19 +2712,22 @@ export class Document extends Node {
       return existing;
     }
 
+    const nodeType = this._native.nodeType(id);
     const nodeName = knownNodeName ?? this._native.nodeName(id);
     const wrapper =
-      nodeName === "#text"
+      nodeType === Node.TEXT_NODE
         ? new Text(this, id, nodeName)
-        : nodeName === "#comment"
+        : nodeType === Node.COMMENT_NODE
           ? new Comment(this, id, nodeName)
-          : nodeName === "#document-fragment"
-            ? new DocumentFragment(this, id, nodeName)
-            : this.#namespaces.get(id) === SVG_NAMESPACE
-              ? new SVGElement(this, id, nodeName)
-              : this.#namespaces.get(id) === MATHML_NAMESPACE
-                ? new MathMLElement(this, id, nodeName)
-                : createHTMLElementWrapper(this, id, nodeName);
+          : nodeType === Node.DOCUMENT_TYPE_NODE
+            ? new DocumentType(this, id, nodeName)
+            : nodeType === Node.DOCUMENT_FRAGMENT_NODE
+              ? new DocumentFragment(this, id, nodeName)
+              : this.#namespaces.get(id) === SVG_NAMESPACE
+                ? new SVGElement(this, id, nodeName)
+                : this.#namespaces.get(id) === MATHML_NAMESPACE
+                  ? new MathMLElement(this, id, nodeName)
+                  : createHTMLElementWrapper(this, id, nodeName);
     this.#wrappers.set(id, wrapper);
     return wrapper;
   }
@@ -2727,6 +2754,14 @@ function importNodeIntoDocument(document: Document, node: Node, deep: boolean): 
       return document.createTextNode(node.nodeValue ?? "");
     case Node.COMMENT_NODE:
       return document.createComment(node.nodeValue ?? "");
+    case Node.DOCUMENT_TYPE_NODE: {
+      const documentType = node as DocumentType;
+      return document.implementation.createDocumentType(
+        documentType.name,
+        documentType.publicId,
+        documentType.systemId
+      );
+    }
     case Node.DOCUMENT_FRAGMENT_NODE: {
       const fragment = document.createDocumentFragment();
       if (deep) {
@@ -4844,6 +4879,44 @@ export class Comment extends Node {
   }
 }
 
+export class DocumentType extends Node {
+  constructor(document: Document, id: NodeId, nodeName: string | null = null) {
+    super(document, id, nodeName);
+  }
+
+  get name(): string {
+    return this._document._native.documentTypeName(this._id);
+  }
+
+  get publicId(): string {
+    return this._document._native.documentTypePublicId(this._id);
+  }
+
+  get systemId(): string {
+    return this._document._native.documentTypeSystemId(this._id);
+  }
+
+  get nodeType(): number {
+    return Node.DOCUMENT_TYPE_NODE;
+  }
+
+  get nodeValue(): null {
+    return null;
+  }
+
+  set nodeValue(_value: string | null) {}
+
+  get textContent(): string {
+    return "";
+  }
+
+  set textContent(_value: string) {}
+
+  get outerHTML(): string {
+    return this._document._native.serializeNode(this._id);
+  }
+}
+
 export class DocumentFragment extends Node {
   constructor(document?: Document, id?: NodeId, nodeName: string | null = "#document-fragment") {
     if (document instanceof Document && id !== undefined) {
@@ -5033,6 +5106,8 @@ function nodeFilterMaskFor(node: Node): number {
       return NodeFilter.SHOW_COMMENT;
     case Node.DOCUMENT_NODE:
       return NodeFilter.SHOW_DOCUMENT;
+    case Node.DOCUMENT_TYPE_NODE:
+      return NodeFilter.SHOW_DOCUMENT_TYPE;
     case Node.DOCUMENT_FRAGMENT_NODE:
       return NodeFilter.SHOW_DOCUMENT_FRAGMENT;
     default:

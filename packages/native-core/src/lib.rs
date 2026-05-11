@@ -8,7 +8,7 @@ use napi::bindgen_prelude::{Error as NapiError, Result as NapiResult, Status};
 use napi_derive::napi;
 
 pub use document::{DocumentStore, StoreError};
-pub use node::{AttributeList, ElementData, NodeData, NodeId, NodeKind};
+pub use node::{AttributeList, DocumentTypeData, ElementData, NodeData, NodeId, NodeKind};
 pub use parser::{parse_html_document, parse_html_fragment, set_html_fragment};
 pub use query::{query_selector, query_selector_all, SelectorError};
 pub use serializer::{serialize_children, serialize_node, text_content};
@@ -38,6 +38,11 @@ impl NativeDocument {
     }
 
     #[napi]
+    pub fn document_type(&self) -> Option<i64> {
+        self.store.document_type().map(encode_node_id)
+    }
+
+    #[napi]
     pub fn head(&self) -> i64 {
         encode_node_id(self.store.head())
     }
@@ -52,6 +57,25 @@ impl NativeDocument {
         self.store
             .node_name(decode_node_id(node_id)?)
             .map_err(to_napi_error)
+    }
+
+    #[napi]
+    pub fn node_type(&self, node_id: i64) -> NapiResult<i32> {
+        Ok(
+            match &self
+                .store
+                .node(decode_node_id(node_id)?)
+                .map_err(to_napi_error)?
+                .kind
+            {
+                NodeKind::Element(_) => 1,
+                NodeKind::Text(_) => 3,
+                NodeKind::Comment(_) => 8,
+                NodeKind::Document => 9,
+                NodeKind::DocumentType(_) => 10,
+                NodeKind::DocumentFragment => 11,
+            },
+        )
     }
 
     #[napi]
@@ -161,8 +185,39 @@ impl NativeDocument {
     }
 
     #[napi]
+    pub fn create_document_type(
+        &mut self,
+        name: String,
+        public_id: String,
+        system_id: String,
+    ) -> i64 {
+        encode_node_id(self.store.create_document_type(name, public_id, system_id))
+    }
+
+    #[napi]
     pub fn create_document_fragment(&mut self) -> i64 {
         encode_node_id(self.store.create_document_fragment())
+    }
+
+    #[napi]
+    pub fn document_type_name(&self, node_id: i64) -> NapiResult<String> {
+        self.store
+            .document_type_name(decode_node_id(node_id)?)
+            .map_err(to_napi_error)
+    }
+
+    #[napi]
+    pub fn document_type_public_id(&self, node_id: i64) -> NapiResult<String> {
+        self.store
+            .document_type_public_id(decode_node_id(node_id)?)
+            .map_err(to_napi_error)
+    }
+
+    #[napi]
+    pub fn document_type_system_id(&self, node_id: i64) -> NapiResult<String> {
+        self.store
+            .document_type_system_id(decode_node_id(node_id)?)
+            .map_err(to_napi_error)
     }
 
     #[napi]
