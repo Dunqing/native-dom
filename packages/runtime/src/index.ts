@@ -1338,6 +1338,7 @@ export class CustomElementRegistry {
   readonly #definitions = new Map<string, CustomElementDefinition>();
   readonly #constructorNames = new Map<CustomElementConstructor, string>();
   readonly #whenDefined = new Map<string, { promise: Promise<void>; resolve: () => void }>();
+  #version = 0;
 
   define(name: string, constructor: CustomElementConstructor): void {
     const normalizedName = validateCustomElementName(name);
@@ -1356,6 +1357,7 @@ export class CustomElementRegistry {
     };
     this.#definitions.set(normalizedName, definition);
     this.#constructorNames.set(constructor, normalizedName);
+    this.#version++;
     this.#whenDefined.get(normalizedName)?.resolve();
   }
 
@@ -1392,6 +1394,10 @@ export class CustomElementRegistry {
 
   _hasDefinitions(): boolean {
     return this.#definitions.size > 0;
+  }
+
+  _version(): number {
+    return this.#version;
   }
 }
 
@@ -2601,12 +2607,13 @@ export class MutationRecord {
 type MutationCallback = (records: MutationRecord[], observer: MutationObserver) => void;
 
 const mutationObservers = new Set<MutationObserver>();
+let hasActiveMutationObservers = false;
 
 function hasMutationObservers(): boolean {
   if (runtimeStats.enabled) {
     recordOperation("observerChecks");
   }
-  return mutationObservers.size > 0;
+  return hasActiveMutationObservers;
 }
 
 export class MutationObserver {
@@ -2627,12 +2634,14 @@ export class MutationObserver {
     }
     this.#observed.set(target, normalizeMutationObserverOptions(options));
     mutationObservers.add(this);
+    hasActiveMutationObservers = true;
   }
 
   disconnect(): void {
     this.#observed.clear();
     this.#records = [];
     mutationObservers.delete(this);
+    hasActiveMutationObservers = mutationObservers.size > 0;
   }
 
   takeRecords(): MutationRecord[] {
@@ -2889,6 +2898,8 @@ export class Document extends Node {
   #lastClosestSelector = "";
   #lastClosestVersion = -1;
   #lastClosestResult: NodeId | null = null;
+  #customElementRegistryVersion = -1;
+  #hasCustomElementDefinitions = false;
 
   constructor(defaultView: Window, html = "") {
     if (runtimeStats.enabled) {
@@ -3244,9 +3255,18 @@ export class Document extends Node {
 
   _hasCustomElementDefinitions(): boolean {
     if (runtimeStats.enabled) {
-      recordOperation("customElementChecks");
+      recordOperation("customElementCheckCalls");
     }
-    return this.defaultView.customElements._hasDefinitions();
+    const registry = this.defaultView.customElements;
+    const version = registry._version();
+    if (version !== this.#customElementRegistryVersion) {
+      if (runtimeStats.enabled) {
+        recordOperation("customElementRegistryReads");
+      }
+      this.#customElementRegistryVersion = version;
+      this.#hasCustomElementDefinitions = registry._hasDefinitions();
+    }
+    return this.#hasCustomElementDefinitions;
   }
 
   _bumpMutationVersion(): void {
