@@ -6,7 +6,7 @@ A DOM runtime for frontend tests, with the hot DOM paths backed by Rust.
 
 The target is not "a browser in Node". The target is narrower and more practical: Vitest, Jest, Testing Library, and framework component tests that currently use `happy-dom` or `jsdom` and spend noticeable time building, querying, or rewriting DOM fixtures.
 
-This repo is still pre-release. Most packages are workspace-private today while the native package and release pipeline are being hardened.
+This repo is still pre-release. The runtime, test-runner adapters, and native core are published for testing; the benchmark harness remains workspace-private.
 
 ## Why This Exists
 
@@ -29,7 +29,7 @@ Pure JavaScript DOM implementations are easy to install and easy to debug, but l
 | `@native-dom/register` | Installs a runtime window and DOM constructors on `globalThis`, then restores the previous globals. |
 | `@native-dom/vitest` | Vitest environment backed by `@native-dom/runtime`. |
 | `@native-dom/jest-environment` | Jest environment adapter backed by `@native-dom/register`. |
-| `@native-dom/bench` | Microbenchmarks, selected happy-dom compatibility checks, Testing Library smoke tests, and real-world repo harnesses. |
+| `@native-dom/bench` | Private workspace package for microbenchmarks, selected happy-dom compatibility checks, Testing Library smoke tests, and real-world repo harnesses. |
 
 ## Getting Started
 
@@ -198,16 +198,28 @@ Release versions are controlled with `bumpp`:
 
 ```sh
 pnpm release:native-core
+pnpm release:packages
 ```
 
-That command updates the native package metadata, runs the native version sync, commits as `release: native-core v<version>`, creates a `native-core-v<version>` tag, and pushes the commit and tag.
+`release:native-core` updates the native package metadata, runs the native version sync, commits as `release: native-core v<version>`, creates a `native-core-v<version>` tag, and pushes the commit and tag.
+
+`release:packages` updates the JS-facing packages together:
+
+- `@native-dom/runtime`
+- `@native-dom/register`
+- `@native-dom/vitest`
+- `@native-dom/jest-environment`
+
+It intentionally does not release `@native-dom/bench`.
 
 The `Native Core` GitHub Actions workflow has two modes:
 
 - Pull requests and `main`: run a lightweight native check.
 - `native-core-v<version>` tags or manual dispatch: build and smoke-test macOS, Windows, Linux glibc, and Linux musl artifacts.
 
-The full matrix only runs for release validation because Node native binaries are OS, CPU, and libc specific. Publishing uses npm trusted publishing with GitHub OIDC. The npm trusted publisher setup commands are documented in [`packages/native-core/README.md`](packages/native-core/README.md).
+The `JS Packages` workflow checks and packs the JS-facing packages on relevant changes. `packages-v<version>` tags publish those packages in dependency order: runtime, register, Vitest environment, then Jest environment.
+
+The full native matrix only runs for release validation because Node native binaries are OS, CPU, and libc specific. Publishing uses npm trusted publishing with GitHub OIDC. The npm trusted publisher setup commands for native-core are documented in [`packages/native-core/README.md`](packages/native-core/README.md). JS package trusted publishing is configured against `.github/workflows/packages.yml`.
 
 ## CI
 
