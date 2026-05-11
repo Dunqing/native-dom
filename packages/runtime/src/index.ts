@@ -2699,10 +2699,18 @@ export class Document extends Node {
     string,
     { readonly version: number; readonly ids: readonly NodeId[] }
   >();
+  #lastQueryAllRootId: NodeId | null = null;
+  #lastQueryAllSelector = "";
+  #lastQueryAllVersion = -1;
+  #lastQueryAllIds: readonly NodeId[] = [];
   #queryOneCache = new Map<
     string,
     { readonly version: number; readonly id: NodeId | null }
   >();
+  #lastQueryOneRootId: NodeId | null = null;
+  #lastQueryOneSelector = "";
+  #lastQueryOneVersion = -1;
+  #lastQueryOneId: NodeId | null = null;
 
   constructor(defaultView: Window, html = "") {
     const native = parseHtmlDocumentNative(html);
@@ -3000,6 +3008,8 @@ export class Document extends Node {
     this.#mutationVersion++;
     this.#queryAllCache.clear();
     this.#queryOneCache.clear();
+    this.#lastQueryAllRootId = null;
+    this.#lastQueryOneRootId = null;
     (this as unknown as { _id: NodeId })._id = this.#documentNodeId;
   }
 
@@ -3019,6 +3029,8 @@ export class Document extends Node {
     this.#mutationVersion++;
     this.#queryAllCache.clear();
     this.#queryOneCache.clear();
+    this.#lastQueryAllRootId = null;
+    this.#lastQueryOneRootId = null;
   }
 
   _namespaceFor(id: NodeId): string {
@@ -3026,9 +3038,21 @@ export class Document extends Node {
   }
 
   _querySelectorAll(rootId: NodeId, selector: string): readonly NodeId[] {
+    if (
+      this.#lastQueryAllVersion === this.#mutationVersion &&
+      this.#lastQueryAllRootId === rootId &&
+      this.#lastQueryAllSelector === selector
+    ) {
+      return this.#lastQueryAllIds;
+    }
+
     const key = `${rootId}\u0000${selector}`;
     const cached = this.#queryAllCache.get(key);
     if (cached?.version === this.#mutationVersion) {
+      this.#lastQueryAllRootId = rootId;
+      this.#lastQueryAllSelector = selector;
+      this.#lastQueryAllVersion = this.#mutationVersion;
+      this.#lastQueryAllIds = cached.ids;
       return cached.ids;
     }
     const ids = this._native.querySelectorAll(rootId, selector);
@@ -3036,13 +3060,29 @@ export class Document extends Node {
       version: this.#mutationVersion,
       ids
     });
+    this.#lastQueryAllRootId = rootId;
+    this.#lastQueryAllSelector = selector;
+    this.#lastQueryAllVersion = this.#mutationVersion;
+    this.#lastQueryAllIds = ids;
     return ids;
   }
 
   _querySelector(rootId: NodeId, selector: string): NodeId | null {
+    if (
+      this.#lastQueryOneVersion === this.#mutationVersion &&
+      this.#lastQueryOneRootId === rootId &&
+      this.#lastQueryOneSelector === selector
+    ) {
+      return this.#lastQueryOneId;
+    }
+
     const key = `${rootId}\u0000${selector}`;
     const cached = this.#queryOneCache.get(key);
     if (cached?.version === this.#mutationVersion) {
+      this.#lastQueryOneRootId = rootId;
+      this.#lastQueryOneSelector = selector;
+      this.#lastQueryOneVersion = this.#mutationVersion;
+      this.#lastQueryOneId = cached.id;
       return cached.id;
     }
     const id = this._native.querySelector(rootId, selector) ?? null;
@@ -3050,6 +3090,10 @@ export class Document extends Node {
       version: this.#mutationVersion,
       id
     });
+    this.#lastQueryOneRootId = rootId;
+    this.#lastQueryOneSelector = selector;
+    this.#lastQueryOneVersion = this.#mutationVersion;
+    this.#lastQueryOneId = id;
     return id;
   }
 
