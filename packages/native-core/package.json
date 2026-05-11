@@ -36,7 +36,7 @@
     "build:native:debug": "napi build --platform",
     "artifacts": "napi artifacts --output-dir artifacts --npm-dir npm",
     "create-npm-dirs": "napi create-npm-dirs --npm-dir npm",
-    "prepublishOnly": "napi pre-publish --npm-dir npm",
+    "prepublishOnly": "napi pre-publish --npm-dir npm --no-gh-release",
     "test": "cargo test -p native_dom_native_core",
     "test:binding": "node -e \"const core = require('./index.js'); const doc = core.parseHtmlDocumentNative('<main id=app>ok</main>'); if (doc.nodeName(doc.documentElement()) !== 'HTML') throw new Error('native binding smoke failed')\"",
     "typecheck": "pnpm run build:native:debug && pnpm run typecheck:dts",
