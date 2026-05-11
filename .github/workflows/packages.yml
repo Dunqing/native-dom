@@ -11,6 +11,7 @@ on:
       - packages/runtime/**
       - packages/register/**
       - packages/vitest/**
+      - packages/vitest-environment/**
       - packages/jest-environment/**
       - .github/workflows/packages.yml
   push:
@@ -27,6 +28,7 @@ on:
       - packages/runtime/**
       - packages/register/**
       - packages/vitest/**
+      - packages/vitest-environment/**
       - packages/jest-environment/**
       - .github/workflows/packages.yml
   workflow_dispatch:
@@ -75,6 +77,7 @@ jobs:
           pnpm --filter @native-dom/runtime typecheck
           pnpm --filter @native-dom/register typecheck
           pnpm --filter @native-dom/vitest typecheck
+          pnpm --filter vitest-environment-native-dom typecheck
           pnpm --filter @native-dom/jest-environment typecheck
 
       - name: Test packages
@@ -82,6 +85,7 @@ jobs:
           pnpm --filter @native-dom/runtime test
           pnpm --filter @native-dom/register test
           pnpm --filter @native-dom/vitest test
+          pnpm --filter vitest-environment-native-dom test
           pnpm --filter @native-dom/jest-environment test
 
       - name: Build packages
@@ -89,6 +93,7 @@ jobs:
           pnpm --filter @native-dom/runtime build
           pnpm --filter @native-dom/register build
           pnpm --filter @native-dom/vitest build
+          pnpm --filter vitest-environment-native-dom build
           pnpm --filter @native-dom/jest-environment build
 
       - name: Pack dry run
@@ -96,6 +101,7 @@ jobs:
           pnpm --filter @native-dom/runtime pack --dry-run
           pnpm --filter @native-dom/register pack --dry-run
           pnpm --filter @native-dom/vitest pack --dry-run
+          pnpm --filter vitest-environment-native-dom pack --dry-run
           pnpm --filter @native-dom/jest-environment pack --dry-run
 
   publish:
@@ -143,6 +149,7 @@ jobs:
             "packages/runtime/package.json",
             "packages/register/package.json",
             "packages/vitest/package.json",
+            "packages/vitest-environment/package.json",
             "packages/jest-environment/package.json",
           ];
           for (const path of packages) {
@@ -159,6 +166,7 @@ jobs:
           pnpm --filter @native-dom/runtime build
           pnpm --filter @native-dom/register build
           pnpm --filter @native-dom/vitest build
+          pnpm --filter vitest-environment-native-dom build
           pnpm --filter @native-dom/jest-environment build
 
       - name: Pack packages
@@ -168,6 +176,7 @@ jobs:
           pnpm --filter @native-dom/runtime pack --pack-destination "${pack_dir}"
           pnpm --filter @native-dom/register pack --pack-destination "${pack_dir}"
           pnpm --filter @native-dom/vitest pack --pack-destination "${pack_dir}"
+          pnpm --filter vitest-environment-native-dom pack --pack-destination "${pack_dir}"
           pnpm --filter @native-dom/jest-environment pack --pack-destination "${pack_dir}"
           find "${pack_dir}" -maxdepth 1 -type f -name '*.tgz' | sort
 
@@ -194,6 +203,7 @@ jobs:
           publish_package "@native-dom/runtime" "native-dom-runtime-${version}.tgz"
           publish_package "@native-dom/register" "native-dom-register-${version}.tgz"
           publish_package "@native-dom/vitest" "native-dom-vitest-${version}.tgz"
+          publish_package "vitest-environment-native-dom" "vitest-environment-native-dom-${version}.tgz"
           publish_package "@native-dom/jest-environment" "native-dom-jest-environment-${version}.tgz"
 
       - name: Create GitHub release
@@ -206,6 +216,7 @@ jobs:
           - \`@native-dom/runtime@${version}\`
           - \`@native-dom/register@${version}\`
           - \`@native-dom/vitest@${version}\`
+          - \`vitest-environment-native-dom@${version}\`
           - \`@native-dom/jest-environment@${version}\`
 
           \`@native-dom/bench\` is intentionally private and is not published."

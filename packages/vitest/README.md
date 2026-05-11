@@ -12,10 +12,12 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   test: {
-    environment: "@native-dom/vitest"
+    environment: "native-dom"
   }
 });
 ```
+
+Install `vitest-environment-native-dom` for the config above. Vitest resolves custom environments by package name, so `environment: "native-dom"` loads `vitest-environment-native-dom`, which re-exports this package.
 
 For CLI experiments you can also point Vitest at the built environment file:
 

@@ -27,7 +27,8 @@ Pure JavaScript DOM implementations are easy to install and easy to debug, but l
 | `@native-dom/native-core` | Rust `DocumentStore` and N-API bindings for parse, query, serialize, traversal, and native mutation helpers. |
 | `@native-dom/runtime` | DOM-facing `Window`, `Document`, `Node`, `Element`, events, observers, forms, storage, and wrapper cache. |
 | `@native-dom/register` | Installs a runtime window and DOM constructors on `globalThis`, then restores the previous globals. |
-| `@native-dom/vitest` | Vitest environment backed by `@native-dom/runtime`. |
+| `@native-dom/vitest` | Scoped implementation module for the Vitest environment. |
+| `vitest-environment-native-dom` | Vitest package-name adapter. Install this and configure `environment: "native-dom"`. |
 | `@native-dom/jest-environment` | Jest environment adapter backed by `@native-dom/register`. |
 | `@native-dom/bench` | Private workspace package for microbenchmarks, selected happy-dom compatibility checks, Testing Library smoke tests, and real-world repo harnesses. |
 
@@ -87,10 +88,12 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   test: {
-    environment: "@native-dom/vitest"
+    environment: "native-dom"
   }
 });
 ```
+
+Install `vitest-environment-native-dom` for that config. Vitest loads custom environments through `vitest-environment-${name}` package names, so the scoped `@native-dom/vitest` package remains the implementation module rather than the config string.
 
 Jest:
 
