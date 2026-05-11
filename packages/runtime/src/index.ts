@@ -544,6 +544,13 @@ export class Event {
     this.composed = init.composed ?? false;
   }
 
+  initEvent(type: string, bubbles = false, cancelable = false): void {
+    defineReadonlyValue(this, "type", String(type));
+    defineReadonlyValue(this, "bubbles", Boolean(bubbles));
+    defineReadonlyValue(this, "cancelable", Boolean(cancelable));
+    this.defaultPrevented = false;
+  }
+
   stopPropagation(): void {
     this.#stopped = true;
   }
@@ -622,6 +629,19 @@ export class CustomEvent<T = unknown> extends Event {
     super(type, init);
     this.detail = init.detail ?? null;
   }
+
+  initCustomEvent(type: string, bubbles = false, cancelable = false, detail: T | null = null): void {
+    this.initEvent(type, bubbles, cancelable);
+    defineReadonlyValue(this, "detail", detail);
+  }
+}
+
+function defineReadonlyValue(target: object, property: string, value: unknown): void {
+  Object.defineProperty(target, property, {
+    configurable: true,
+    enumerable: true,
+    value
+  });
 }
 
 export class PopStateEvent extends Event {
@@ -2521,6 +2541,37 @@ export class Document extends Node {
 
   createRange(): Range {
     return new Range(this);
+  }
+
+  createEvent(eventInterface: string): Event {
+    switch (String(eventInterface).toLowerCase()) {
+      case "customevent":
+        return new CustomEvent("");
+      case "event":
+      case "events":
+      case "htmlevents":
+        return new Event("");
+      case "uievent":
+      case "uievents":
+        return new UIEvent("");
+      case "mouseevent":
+      case "mouseevents":
+        return new MouseEvent("");
+      case "keyboardevent":
+      case "keyboardevents":
+        return new KeyboardEvent("");
+      case "focusevent":
+      case "focusevents":
+        return new FocusEvent("");
+      case "inputevent":
+      case "inputevents":
+        return new InputEvent("");
+      default:
+        throw new DOMException(
+          `The event interface "${eventInterface}" is not supported.`,
+          "NotSupportedError"
+        );
+    }
   }
 
   getSelection(): Selection {

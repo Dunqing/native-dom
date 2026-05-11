@@ -778,6 +778,29 @@ describe("happy-dom selected compatibility subset", () => {
     });
   });
 
+  it("matches legacy document.createEvent basics", () => {
+    compareWithHappyDom((window) => {
+      const event = window.document.createEvent("Event");
+      const customEvent = window.document.createEvent("CustomEvent");
+      const detail = { id: "save" };
+
+      event.initEvent("click", true, true);
+      customEvent.initCustomEvent("activate", true, true, detail);
+
+      return {
+        eventInstance: event instanceof window.Event,
+        eventType: event.type,
+        eventBubbles: event.bubbles,
+        eventCancelable: event.cancelable,
+        customInstance: customEvent instanceof window.CustomEvent,
+        customType: customEvent.type,
+        customBubbles: customEvent.bubbles,
+        customCancelable: customEvent.cancelable,
+        customDetail: customEvent.detail === detail
+      };
+    });
+  });
+
   it("matches stopImmediatePropagation and MouseEvent coordinates", () => {
     compareWithHappyDom((window) => {
       const button = window.document.createElement("button");

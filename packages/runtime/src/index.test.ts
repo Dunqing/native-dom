@@ -1448,6 +1448,24 @@ describe("runtime wrappers", () => {
     ]);
   });
 
+  it("creates legacy events", () => {
+    const window = new Window();
+    const event = window.document.createEvent("Event");
+    const customEvent = window.document.createEvent("CustomEvent") as any;
+    const detail = { id: 1 };
+
+    event.initEvent("click", true, true);
+    customEvent.initCustomEvent("save", true, true, detail);
+
+    expect(event).toBeInstanceOf(window.Event);
+    expect(event.type).toBe("click");
+    expect(event.bubbles).toBe(true);
+    expect(event.cancelable).toBe(true);
+    expect(customEvent).toBeInstanceOf(window.CustomEvent);
+    expect(customEvent.type).toBe("save");
+    expect(customEvent.detail).toBe(detail);
+  });
+
   it("continues bubbling after a listener redefines currentTarget", () => {
     const window = new Window("<button>Save</button>");
     const button = window.document.querySelector("button") as HTMLElement;
