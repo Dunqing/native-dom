@@ -177,8 +177,9 @@ Status key:
 - [x] Vitest environment supports the current Vitest API and a legacy
   `transformMode` entry for Vitest 2 real-world suites.
 - [x] Microbenchmarks against happy-dom and jsdom.
-- [~] Native path is faster for parse/query/innerHTML/textContent in current
-  microbench, but first-match selector performance is roughly tied.
+- [~] Current microbench is mixed: native-dom is strong on warm `textContent`,
+  fragment append, and several query paths, but still trails happy-dom on
+  parse/serialize, repeated `innerHTML`, and first-match `querySelector`.
 - [x] Track benchmark history in a stable artifact to catch regressions.
 
 ## Release And Packaging
