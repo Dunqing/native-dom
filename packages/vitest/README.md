@@ -1,0 +1,46 @@
+# @native-dom/vitest
+
+Vitest environment for `native-dom`.
+
+This package creates a `Window` from `@native-dom/runtime`, copies compatible host globals such as `fetch`, `Blob`, `URL`, and typed arrays into the window when needed, then uses Vitest's `populateGlobal()` helper to install browser globals for each test environment.
+
+## Usage
+
+```ts
+// vitest.config.ts
+import { defineConfig } from "vitest/config";
+
+export default defineConfig({
+  test: {
+    environment: "@native-dom/vitest"
+  }
+});
+```
+
+For CLI experiments you can also point Vitest at the built environment file:
+
+```sh
+pnpm exec vitest run --environment ./node_modules/@native-dom/vitest/dist/index.js
+```
+
+## Profiling
+
+Set `NATIVE_DOM_VITEST_PROFILE=1` to emit setup and teardown timing records to stderr:
+
+```sh
+NATIVE_DOM_VITEST_PROFILE=1 pnpm exec vitest run
+```
+
+The benchmark harness parses these records to track environment overhead in real-world suites.
+
+## Legacy Entry
+
+`src/legacy.ts` exports the same environment with `transformMode: "web"` for older Vitest suites that still depend on the legacy environment shape.
+
+## Development
+
+```sh
+pnpm --filter @native-dom/vitest build
+pnpm --filter @native-dom/vitest typecheck
+pnpm --filter @native-dom/vitest test
+```
