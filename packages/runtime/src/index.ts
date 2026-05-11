@@ -3463,13 +3463,6 @@ export class Document extends Node {
   }
 
   _wrapCreatedHTMLElement(id: NodeId, nodeName: string): HTMLElement {
-    const existing = this.#wrappers.get(id);
-    if (existing) {
-      if (runtimeStats.enabled) {
-        runtimeStats.wrappers.cacheHits++;
-      }
-      return existing as HTMLElement;
-    }
     const wrapper = createHTMLElementWrapper(this, id, nodeName);
     this.#wrappers.set(id, wrapper);
     if (runtimeStats.enabled) {
