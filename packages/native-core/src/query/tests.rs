@@ -1,0 +1,322 @@
+    use super::{closest, matches_selector, query_selector, query_selector_all, SelectorError};
+    use crate::parse_html_document;
+
+    #[test]
+    fn matches_id_class_tag_and_attribute_fast_paths() {
+        let store = parse_html_document(
+            "<main><button id=save class='primary action' data-kind=submit>Save</button></main>",
+        )
+        .unwrap();
+        let body = store.body();
+        let button = query_selector(&store, body, "#save").unwrap().unwrap();
+
+        assert_eq!(
+            query_selector(&store, body, ".primary").unwrap(),
+            Some(button)
+        );
+        assert_eq!(
+            query_selector(&store, body, "button").unwrap(),
+            Some(button)
+        );
+        assert_eq!(
+            query_selector(&store, body, "button.action").unwrap(),
+            Some(button)
+        );
+        assert_eq!(
+            query_selector(&store, body, "[data-kind]").unwrap(),
+            Some(button)
+        );
+        assert_eq!(
+            query_selector(&store, body, "[data-kind=submit]").unwrap(),
+            Some(button)
+        );
+        assert_eq!(
+            query_selector(&store, body, "*[class~=primary]").unwrap(),
+            Some(button)
+        );
+        assert_eq!(
+            query_selector(&store, body, "button[data-kind=submit]").unwrap(),
+            Some(button)
+        );
+        assert_eq!(
+            query_selector(&store, body, "button#save").unwrap(),
+            Some(button)
+        );
+        assert_eq!(
+            query_selector(&store, body, "button.primary.action").unwrap(),
+            Some(button)
+        );
+        assert_eq!(
+            query_selector(&store, body, "button.primary[data-kind=submit]").unwrap(),
+            Some(button)
+        );
+        let main = query_selector(&store, body, "main").unwrap().unwrap();
+        assert_eq!(query_selector(&store, main, "*").unwrap(), Some(button));
+    }
+
+    #[test]
+    fn matches_selector_and_closest_reuse_parsed_selector_chains() {
+        let store = parse_html_document(
+            "<main class=shell><section data-kind=panel><button id=save class='primary action'>Save</button></section></main>",
+        )
+        .unwrap();
+        let body = store.body();
+        let main = query_selector(&store, body, "main").unwrap().unwrap();
+        let section = query_selector(&store, body, "section").unwrap().unwrap();
+        let button = query_selector(&store, body, "#save").unwrap().unwrap();
+
+        assert!(matches_selector(&store, button, "main > section button.primary").unwrap());
+        assert!(matches_selector(&store, button, "a, button.action").unwrap());
+        assert!(!matches_selector(&store, section, "button.primary").unwrap());
+        assert_eq!(
+            closest(&store, button, "[data-kind=panel], main").unwrap(),
+            Some(section)
+        );
+        assert_eq!(closest(&store, button, ".shell").unwrap(), Some(main));
+        assert_eq!(closest(&store, button, "aside").unwrap(), None);
+    }
+
+    #[test]
+    fn matches_escaped_identifier_selectors() {
+        let store = parse_html_document(
+            "<main><button id='v-0:1' class='size:4'>Save</button><label for='v-0:1'>Save</label></main>",
+        )
+        .unwrap();
+        let body = store.body();
+        let button = query_selector(&store, body, "#v-0\\:1").unwrap().unwrap();
+
+        assert_eq!(store.node_name(button).unwrap(), "BUTTON");
+        assert_eq!(
+            query_selector(&store, body, ".size\\:4").unwrap(),
+            Some(button)
+        );
+        assert_eq!(
+            query_selector(&store, body, "button#v-0\\:1").unwrap(),
+            Some(button)
+        );
+        assert_eq!(
+            query_selector(&store, body, "label[for=\"v-0\\:1\"]")
+                .unwrap()
+                .map(|id| store.node_name(id).unwrap()),
+            Some("LABEL".to_string())
+        );
+        assert_eq!(
+            query_selector(
+                &store,
+                body,
+                "[aria-controls~=\"popup\"][role~=\"combobox\"]:not(select)"
+            )
+            .unwrap(),
+            None
+        );
+    }
+
+    #[test]
+    fn matches_trailing_not_tag_selectors() {
+        let store = parse_html_document(
+            "<main><button id='trigger' role='combobox' aria-controls='popup list'></button><select id='native' role='combobox' aria-controls='popup'></select><div id='popup' role='listbox'></div></main>",
+        )
+        .unwrap();
+        let body = store.body();
+        let trigger = query_selector(&store, body, "#trigger").unwrap().unwrap();
+
+        assert_eq!(
+            query_selector(
+                &store,
+                body,
+                "[aria-controls~=\"popup\"][role~=\"combobox\"]:not(select)"
+            )
+            .unwrap(),
+            Some(trigger)
+        );
+    }
+
+    #[test]
+    fn matches_trailing_not_compound_selectors() {
+        let store = parse_html_document(
+            "<head><style data-emotion='css'></style><style data-emotion='css' data-s=''></style></head><body><div class='item blocked'></div><div class='item'></div></body>",
+        )
+        .unwrap();
+        let head = store.head();
+        let body = store.body();
+        let style = query_selector(&store, head, "style[data-emotion]:not([data-s])")
+            .unwrap()
+            .unwrap();
+        let item = query_selector(&store, body, ".item:not(.blocked)")
+            .unwrap()
+            .unwrap();
+
+        assert_eq!(store.node_name(style).unwrap(), "STYLE");
+        assert_eq!(store.node_name(item).unwrap(), "DIV");
+        assert_eq!(
+            store.get_attribute(item, "class").unwrap().as_deref(),
+            Some("item")
+        );
+    }
+
+    #[test]
+    fn matches_attribute_operators() {
+        let store = parse_html_document(
+            "<main><a id=target class='item primary' href='https://example.test/page' data-id='row-42' title='Open details'></a><a id=other href='/local'></a></main>",
+        )
+        .unwrap();
+        let body = store.body();
+        let target = query_selector(&store, body, "#target").unwrap().unwrap();
+
+        assert_eq!(
+            query_selector(&store, body, "[href^='https://']").unwrap(),
+            Some(target)
+        );
+        assert_eq!(
+            query_selector(&store, body, "a[href$='/page']").unwrap(),
+            Some(target)
+        );
+        assert_eq!(
+            query_selector(&store, body, "a[title*=details]").unwrap(),
+            Some(target)
+        );
+        assert_eq!(
+            query_selector(&store, body, "a.item[data-id^=row]").unwrap(),
+            Some(target)
+        );
+        assert_eq!(
+            query_selector(&store, body, "a.item[href*='example.test']").unwrap(),
+            Some(target)
+        );
+    }
+
+    #[test]
+    fn matches_quoted_empty_attribute_values() {
+        let store = parse_html_document(
+            "<main><div id=target data-v-app=''></div><div id=other data-v-app='mounted'></div></main>",
+        )
+        .unwrap();
+        let body = store.body();
+        let target = query_selector(&store, body, "#target").unwrap().unwrap();
+
+        assert_eq!(
+            query_selector(&store, body, "div[data-v-app=\"\"]").unwrap(),
+            Some(target)
+        );
+        assert_eq!(
+            query_selector(&store, body, "[data-v-app='']").unwrap(),
+            Some(target)
+        );
+        assert_eq!(
+            query_selector(&store, body, "div[data-v-app^=\"\"]").unwrap(),
+            None
+        );
+        assert!(matches!(
+            query_selector(&store, body, "div[data-v-app=]"),
+            Err(SelectorError::Unsupported(_))
+        ));
+    }
+
+    #[test]
+    fn matches_child_position_pseudo_classes() {
+        let store = parse_html_document(
+            "<ul><li id=one></li><template></template><li id=two></li><li id=three></li></ul>",
+        )
+        .unwrap();
+        let body = store.body();
+        let one = query_selector(&store, body, "#one").unwrap().unwrap();
+        let two = query_selector(&store, body, "#two").unwrap().unwrap();
+        let three = query_selector(&store, body, "#three").unwrap().unwrap();
+
+        assert_eq!(
+            query_selector(&store, body, "li:nth-child(1)").unwrap(),
+            Some(one)
+        );
+        assert_eq!(
+            query_selector(&store, body, "li:nth-child(3)").unwrap(),
+            Some(two)
+        );
+        assert_eq!(
+            query_selector(&store, body, "li:nth-child(even)").unwrap(),
+            Some(three)
+        );
+        assert_eq!(
+            query_selector(&store, body, "li:first-child").unwrap(),
+            Some(one)
+        );
+        assert_eq!(
+            query_selector(&store, body, "li:last-child").unwrap(),
+            Some(three)
+        );
+    }
+
+    #[test]
+    fn returns_results_in_tree_order() {
+        let store =
+            parse_html_document("<ul><li class=item>1</li><li><span class=item>2</span></li></ul>")
+                .unwrap();
+
+        let matches = query_selector_all(&store, store.body(), ".item").unwrap();
+
+        assert_eq!(matches.len(), 2);
+        assert_eq!(store.node_name(matches[0]).unwrap(), "LI");
+        assert_eq!(store.node_name(matches[1]).unwrap(), "SPAN");
+    }
+
+    #[test]
+    fn indexed_fast_paths_are_scoped_to_the_query_root() {
+        let store = parse_html_document(
+            "<main><section id=inside class=item></section></main><aside class=item></aside>",
+        )
+        .unwrap();
+        let main = query_selector(&store, store.body(), "main")
+            .unwrap()
+            .unwrap();
+        let matches = query_selector_all(&store, main, ".item").unwrap();
+
+        assert_eq!(matches.len(), 1);
+        assert_eq!(
+            store.get_attribute(matches[0], "id").unwrap().as_deref(),
+            Some("inside")
+        );
+    }
+
+    #[test]
+    fn matches_combinators_and_selector_groups() {
+        let store = parse_html_document(
+            "<main><section><p id=first class=item></p><span></span><p id=second class=item></p><em id=third></em></section><aside id=side></aside></main>",
+        )
+        .unwrap();
+        let body = store.body();
+
+        let first = query_selector(&store, body, "#first").unwrap().unwrap();
+        let second = query_selector(&store, body, "#second").unwrap().unwrap();
+        let third = query_selector(&store, body, "#third").unwrap().unwrap();
+        let side = query_selector(&store, body, "#side").unwrap().unwrap();
+
+        assert_eq!(
+            query_selector_all(&store, body, "section .item").unwrap(),
+            vec![first, second]
+        );
+        assert_eq!(
+            query_selector_all(&store, body, "main > aside").unwrap(),
+            vec![side]
+        );
+        assert_eq!(
+            query_selector_all(&store, body, "span + p").unwrap(),
+            vec![second]
+        );
+        assert_eq!(
+            query_selector_all(&store, body, "p ~ em").unwrap(),
+            vec![third]
+        );
+        assert_eq!(
+            query_selector_all(&store, body, "#side, #first").unwrap(),
+            vec![first, side]
+        );
+    }
+
+    #[test]
+    fn rejects_unsupported_pseudo_selectors() {
+        let store = parse_html_document("<div><span></span></div>").unwrap();
+
+        assert!(matches!(
+            query_selector(&store, store.body(), "div:hover"),
+            Err(SelectorError::Unsupported(_))
+        ));
+    }
