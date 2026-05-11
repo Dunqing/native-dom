@@ -292,10 +292,6 @@ jobs:
 
       - name: Publish
         working-directory: ${{ env.NATIVE_CORE_PACKAGE }}
-        env:
-          # npm requires packages to exist before trusted publishing can be configured.
-          # Set NPM_TOKEN only for the first bootstrap publish, then delete the secret.
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           if node -e "process.exit(require('./package.json').version.includes('-') ? 0 : 1)"; then
             npm publish --access public --tag next
