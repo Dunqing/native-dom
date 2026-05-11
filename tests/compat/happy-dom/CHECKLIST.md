@@ -15,6 +15,9 @@ Status key:
 - [x] Selected compatibility subset passes through
   `packages/bench/src/happy-dom-compat-subset.test.ts`.
 - [x] Basic runtime tests, bench tests, and compatibility manifest tests pass.
+- [x] Real-world harness currently passes all tracked suites: Chakra React,
+  TanStack React Query, TanStack Solid Query, Nuxt UI, Grid Layout Plus, Svelte
+  runtime-browser, TanStack Lit Query, and TanStack Query Core.
 - [~] Full upstream happy-dom folders are tracked in `manifest.json`, but most
   full folders are still `not-yet-run`.
 
@@ -68,9 +71,11 @@ Status key:
   combinators.
 - [x] Compound tag/id/class/attribute selectors.
 - [x] Attribute operators: exact, includes, prefix, suffix, substring.
+- [x] Common framework-generated selector pseudos: `:not(...)`,
+  `:nth-child()`, `:first-child`, and `:last-child`.
 - [~] Unsupported pseudo selectors are rejected; happy-dom parity by pseudo
   class is not complete.
-- [ ] Broader pseudo-class support where useful for Testing Library and
+- [~] Broader pseudo-class support where useful for Testing Library and
   framework suites.
 - [ ] Full upstream selector test classification.
 
@@ -151,7 +156,8 @@ Status key:
 
 - [~] Basic `customElements` registry.
 - [~] Custom element constructor behavior for `document.createElement()`.
-- [~] Basic lifecycle callbacks.
+- [x] Basic lifecycle callbacks, including reparenting between connected and
+  detached parents.
 - [ ] Customized built-in elements.
 - [~] Basic `attachShadow`.
 - [~] Basic `ShadowRoot`.
@@ -164,6 +170,12 @@ Status key:
 - [~] Real-world repo harness exists for selected repos.
 - [x] Broader real-world suites across React, Vue, Solid, Svelte, and non-UI
   packages.
+- [x] Full tracked real-world catalog passes with native-dom as of
+  2026-05-11: 22 Chakra files, 22 TanStack React Query files, 13 TanStack
+  Solid Query files, 117 Nuxt UI files, 2 Grid Layout Plus files, 1 Svelte
+  runtime-browser file, 9 TanStack Lit Query files, and TanStack Query Core.
+- [x] Vitest environment supports the current Vitest API and a legacy
+  `transformMode` entry for Vitest 2 real-world suites.
 - [x] Microbenchmarks against happy-dom and jsdom.
 - [~] Native path is faster for parse/query/innerHTML/textContent in current
   microbench, but first-match selector performance is roughly tied.
