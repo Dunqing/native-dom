@@ -167,7 +167,7 @@ Status key:
 - [x] Microbenchmarks against happy-dom and jsdom.
 - [~] Native path is faster for parse/query/innerHTML/textContent in current
   microbench, but first-match selector performance is roughly tied.
-- [ ] Track benchmark history in a stable artifact to catch regressions.
+- [x] Track benchmark history in a stable artifact to catch regressions.
 
 ## Release And Packaging
 

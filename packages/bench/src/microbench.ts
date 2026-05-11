@@ -1,3 +1,7 @@
+import { appendFileSync, mkdirSync } from "node:fs";
+import { dirname } from "node:path";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { Window as HappyWindow } from "happy-dom";
 import { JSDOM } from "jsdom";
 import React from "react";
@@ -14,8 +18,29 @@ const html = `<main id="app"><ul>${rows}</ul></main>`;
 const iterations = 100;
 const mutationIterations = 20;
 const renderRows = 75;
+const defaultHistoryFile = fileURLToPath(
+  new URL("../../../benchmarks/history/microbench.jsonl", import.meta.url)
+);
+
+interface MicrobenchRun {
+  commit: string | null;
+  config: {
+    iterations: number;
+    mutationIterations: number;
+    renderRows: number;
+  };
+  kind: "microbench";
+  label?: string;
+  node: string;
+  platform: string;
+  arch: string;
+  results: BenchResult[];
+  timestamp: string;
+}
 
 type BenchWindow = Window & typeof globalThis;
+
+const options = parseArguments(process.argv.slice(2));
 
 function withGlobals<T>(window: BenchWindow, run: () => T, restore = true): T {
   const previous = new Map<string, unknown>();
@@ -340,6 +365,97 @@ const results: BenchResult[] = [
   })
 ];
 
-for (const result of results) {
-  console.log(`${result.name}: ${result.milliseconds.toFixed(2)}ms`);
+const run = createMicrobenchRun(results);
+
+if (options.history) {
+  appendHistory(options.historyFile ?? defaultHistoryFile, run);
+}
+
+if (options.json) {
+  console.log(JSON.stringify(run, null, 2));
+} else {
+  for (const result of results) {
+    console.log(`${result.name}: ${result.milliseconds.toFixed(2)}ms`);
+  }
+  if (options.history) {
+    console.log(`history appended: ${options.historyFile ?? defaultHistoryFile}`);
+  }
+}
+
+function createMicrobenchRun(runResults: BenchResult[]): MicrobenchRun {
+  return {
+    kind: "microbench",
+    timestamp: new Date().toISOString(),
+    label: options.label,
+    commit: currentGitCommit(),
+    node: process.version,
+    platform: process.platform,
+    arch: process.arch,
+    config: {
+      iterations,
+      mutationIterations,
+      renderRows
+    },
+    results: runResults
+  };
+}
+
+function appendHistory(file: string, runResult: MicrobenchRun): void {
+  mkdirSync(dirname(file), { recursive: true });
+  appendFileSync(file, `${JSON.stringify(runResult)}\n`, "utf8");
+}
+
+function currentGitCommit(): string | null {
+  const result = spawnSync("git", ["rev-parse", "--short", "HEAD"], {
+    cwd: fileURLToPath(new URL("../../..", import.meta.url)),
+    encoding: "utf8"
+  });
+  return result.status === 0 ? result.stdout.trim() : null;
+}
+
+function parseArguments(args: string[]): {
+  history: boolean;
+  historyFile?: string;
+  json: boolean;
+  label?: string;
+} {
+  const parsed: {
+    history: boolean;
+    historyFile?: string;
+    json: boolean;
+    label?: string;
+  } = {
+    history: false,
+    json: false
+  };
+
+  for (const arg of args) {
+    if (arg === "--json") {
+      parsed.json = true;
+      continue;
+    }
+    if (arg === "--history") {
+      parsed.history = true;
+      continue;
+    }
+    const [name, value] = splitOption(arg);
+    switch (name) {
+      case "--history-file":
+        parsed.history = true;
+        parsed.historyFile = value;
+        break;
+      case "--label":
+        parsed.label = value;
+        break;
+      default:
+        throw new Error(`Unknown argument: ${arg}`);
+    }
+  }
+
+  return parsed;
+}
+
+function splitOption(arg: string): [string, string] {
+  const separator = arg.indexOf("=");
+  return separator === -1 ? [arg, ""] : [arg.slice(0, separator), arg.slice(separator + 1)];
 }
