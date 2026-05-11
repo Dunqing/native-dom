@@ -1,11 +1,13 @@
 mod document;
+mod napi_helpers;
 mod node;
 mod parser;
 mod query;
 mod serializer;
 
-use napi::bindgen_prelude::{Error as NapiError, Result, Status};
+use napi::bindgen_prelude::Result;
 use napi_derive::napi;
+use napi_helpers::{decode_node_id, encode_node_id, invalid_arg_error, to_napi_error};
 use std::{cell::RefCell, collections::HashMap};
 
 pub use document::{DocumentStore, StoreError};
@@ -328,8 +330,7 @@ impl NativeDocument {
         text_content: Option<String>,
     ) -> Result<i64> {
         if attribute_names.len() != attribute_values.len() {
-            return Err(NapiError::new(
-                Status::InvalidArg,
+            return Err(invalid_arg_error(
                 "attribute name/value arrays must have the same length",
             ));
         }
@@ -685,55 +686,5 @@ impl Default for NativeDocument {
     }
 }
 
-fn encode_node_id(id: NodeId) -> i64 {
-    ((id.generation() as i64) << 32) | id.index() as i64
-}
-
-fn decode_node_id(value: i64) -> Result<NodeId> {
-    if value < 0 {
-        return Err(NapiError::new(
-            Status::InvalidArg,
-            "node id must be non-negative",
-        ));
-    }
-    let index = (value & 0xffff_ffff) as usize;
-    let generation = ((value >> 32) & 0xffff_ffff) as u32;
-    Ok(NodeId::from_parts(index, generation))
-}
-
-fn to_napi_error(error: impl std::fmt::Display) -> NapiError {
-    NapiError::new(Status::GenericFailure, error.to_string())
-}
-
 #[cfg(test)]
-mod tests {
-    use super::{parse_html_document, query_selector, serialize_children, DocumentStore};
-
-    #[test]
-    fn creates_default_document_tree() {
-        let store = DocumentStore::new();
-
-        assert_eq!(store.node_name(store.document_node()).unwrap(), "#document");
-        assert_eq!(store.node_name(store.document_element()).unwrap(), "HTML");
-        assert_eq!(store.node_name(store.head()).unwrap(), "HEAD");
-        assert_eq!(store.node_name(store.body()).unwrap(), "BODY");
-    }
-
-    #[test]
-    fn parses_and_serializes_basic_html() {
-        let store = parse_html_document("<main id='app'><p>Hello <b>DOM</b></p></main>").unwrap();
-        let body_html = serialize_children(&store, store.body()).unwrap();
-
-        assert_eq!(body_html, "<main id=\"app\"><p>Hello <b>DOM</b></p></main>");
-        assert_eq!(
-            store
-                .node_name(
-                    query_selector(&store, store.body(), "#app")
-                        .unwrap()
-                        .unwrap()
-                )
-                .unwrap(),
-            "MAIN"
-        );
-    }
-}
+mod tests;
