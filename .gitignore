@@ -5,7 +5,9 @@ coverage/
 .turbo/
 .cache/
 *.log
+*.tgz
 *.node
+packages/native-core/artifacts/
 packages/native-core/index.js
 packages/native-core/index.d.ts
 *.d.ts.map
