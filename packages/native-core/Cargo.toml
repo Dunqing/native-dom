@@ -10,7 +10,6 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 html5ever = "0.39.0"
-markup5ever_rcdom = "0.39.0"
 napi = { version = "3.8.6", default-features = false, features = ["napi8"] }
 napi-derive = "3.5.5"
 
