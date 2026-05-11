@@ -22,7 +22,9 @@ import {
   PopStateEvent,
   ShadowRoot,
   Text,
-  Window
+  Window,
+  getRuntimeStats,
+  resetRuntimeStats
 } from "./index.js";
 
 describe("runtime wrappers", () => {
@@ -45,6 +47,33 @@ describe("runtime wrappers", () => {
     expect(window.document.querySelector("#save")).toBe(
       window.document.getElementById("save")
     );
+  });
+
+  it("profiles runtime operation counters when enabled", () => {
+    resetRuntimeStats(true);
+    try {
+      const window = new Window();
+      const element = window.document.createElement("div");
+      element.setAttribute("data-kind", "profile");
+      element.textContent = "Hello";
+      window.document.body.appendChild(element);
+
+      const stats = getRuntimeStats();
+      expect(stats.nativeCalls.parseHtmlDocumentNative).toBe(1);
+      expect(stats.nativeCalls.createElement).toBe(1);
+      expect(stats.nativeCalls.setAttribute).toBe(1);
+      expect(stats.nativeCalls.setTextContent).toBe(1);
+      expect(stats.nativeCalls.appendChild).toBe(1);
+      expect(stats.operations.createElement).toBe(1);
+      expect(stats.operations.setAttribute).toBe(1);
+      expect(stats.operations.textContentSet).toBe(1);
+      expect(stats.operations.appendChild).toBe(1);
+      expect(stats.operations.mutationBumps).toBe(3);
+      expect(stats.wrappers.created).toBeGreaterThanOrEqual(3);
+      expect(stats.wrappers.byKind.DIV).toBe(1);
+    } finally {
+      resetRuntimeStats(false);
+    }
   });
 
   it("returns lazy node lists from querySelectorAll", () => {

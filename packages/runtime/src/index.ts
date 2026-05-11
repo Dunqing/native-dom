@@ -48,6 +48,150 @@ export const NodeFilter = {
   SHOW_NOTATION: 0x800
 } as const;
 
+export interface RuntimeStatsSnapshot {
+  enabled: boolean;
+  nativeCalls: Record<string, number>;
+  operations: Record<string, number>;
+  wrappers: {
+    created: number;
+    cacheHits: number;
+    documentHits: number;
+    byKind: Record<string, number>;
+  };
+}
+
+interface MutableRuntimeStats {
+  enabled: boolean;
+  nativeCalls: Record<string, number>;
+  operations: Record<string, number>;
+  wrappers: {
+    created: number;
+    cacheHits: number;
+    documentHits: number;
+    byKind: Record<string, number>;
+  };
+}
+
+const runtimeStats: MutableRuntimeStats = createRuntimeStats(false);
+const nativeDocumentProxyCache = new WeakMap<object, NativeDocumentBinding>();
+
+export function resetRuntimeStats(enabled = true): RuntimeStatsSnapshot {
+  runtimeStats.enabled = enabled;
+  runtimeStats.nativeCalls = emptyCounterMap();
+  runtimeStats.operations = emptyCounterMap();
+  runtimeStats.wrappers = {
+    created: 0,
+    cacheHits: 0,
+    documentHits: 0,
+    byKind: emptyCounterMap()
+  };
+  return getRuntimeStats();
+}
+
+export function setRuntimeStatsEnabled(enabled: boolean): RuntimeStatsSnapshot {
+  runtimeStats.enabled = enabled;
+  return getRuntimeStats();
+}
+
+export function getRuntimeStats(): RuntimeStatsSnapshot {
+  return {
+    enabled: runtimeStats.enabled,
+    nativeCalls: snapshotCounterMap(runtimeStats.nativeCalls),
+    operations: snapshotCounterMap(runtimeStats.operations),
+    wrappers: {
+      created: runtimeStats.wrappers.created,
+      cacheHits: runtimeStats.wrappers.cacheHits,
+      documentHits: runtimeStats.wrappers.documentHits,
+      byKind: snapshotCounterMap(runtimeStats.wrappers.byKind)
+    }
+  };
+}
+
+function createRuntimeStats(enabled: boolean): MutableRuntimeStats {
+  return {
+    enabled,
+    nativeCalls: emptyCounterMap(),
+    operations: emptyCounterMap(),
+    wrappers: {
+      created: 0,
+      cacheHits: 0,
+      documentHits: 0,
+      byKind: emptyCounterMap()
+    }
+  };
+}
+
+function emptyCounterMap(): Record<string, number> {
+  return Object.create(null) as Record<string, number>;
+}
+
+function snapshotCounterMap(counts: Record<string, number>): Record<string, number> {
+  return Object.fromEntries(
+    Object.entries(counts).sort(([left], [right]) => left.localeCompare(right))
+  );
+}
+
+function incrementCounter(counts: Record<string, number>, name: string): void {
+  counts[name] = (counts[name] ?? 0) + 1;
+}
+
+function recordNativeCall(name: string): void {
+  if (!runtimeStats.enabled) {
+    return;
+  }
+  incrementCounter(runtimeStats.nativeCalls, name);
+}
+
+function recordOperation(name: string): void {
+  if (!runtimeStats.enabled) {
+    return;
+  }
+  incrementCounter(runtimeStats.operations, name);
+}
+
+function recordWrapperCreated(kind: string): void {
+  if (!runtimeStats.enabled) {
+    return;
+  }
+  runtimeStats.wrappers.created++;
+  incrementCounter(runtimeStats.wrappers.byKind, kind);
+}
+
+function instrumentNativeDocument(native: NativeDocumentBinding): NativeDocumentBinding {
+  if (!runtimeStats.enabled || typeof native !== "object" || native === null) {
+    return native;
+  }
+  const cached = nativeDocumentProxyCache.get(native as object);
+  if (cached) {
+    return cached;
+  }
+
+  const functionCache = new Map<PropertyKey, unknown>();
+  const proxy = new Proxy(native as object, {
+    get(target, property, receiver) {
+      const value = Reflect.get(target, property, receiver);
+      if (typeof value !== "function") {
+        return value;
+      }
+      if (functionCache.has(property)) {
+        return functionCache.get(property);
+      }
+      const wrapped = (...args: unknown[]) => {
+        recordNativeCall(String(property));
+        return Reflect.apply(value, target, args);
+      };
+      functionCache.set(property, wrapped);
+      return wrapped;
+    }
+  }) as NativeDocumentBinding;
+  nativeDocumentProxyCache.set(native as object, proxy);
+  return proxy;
+}
+
+function prepareNativeDocument(native: NativeDocumentBinding): NativeDocumentBinding {
+  return runtimeStats.enabled ? instrumentNativeDocument(native) : native;
+}
+
 interface AddEventListenerOptions {
   capture?: boolean;
   once?: boolean;
@@ -1868,6 +2012,9 @@ export class Node extends EventTarget {
   }
 
   set nodeValue(value: string | null) {
+    if (runtimeStats.enabled) {
+      recordOperation("nodeValueSet");
+    }
     if (!hasMutationObservers()) {
       this._document._native.setNodeValue(this._id, value ?? "");
       if (this.nodeType === 3 || this.nodeType === 8) {
@@ -1906,6 +2053,9 @@ export class Node extends EventTarget {
   }
 
   set textContent(value: string) {
+    if (runtimeStats.enabled) {
+      recordOperation("textContentSet");
+    }
     if (this.nodeType === 3 || this.nodeType === 8) {
       if (!hasMutationObservers()) {
         this._document._native.setNodeValue(this._id, value);
@@ -1998,6 +2148,9 @@ export class Node extends EventTarget {
   }
 
   appendChild<T extends Node>(child: T): T {
+    if (runtimeStats.enabled) {
+      recordOperation("appendChild");
+    }
     child = this.#adoptForMutation(child);
     if (child instanceof DocumentFragment) {
       if (!hasMutationObservers()) {
@@ -2046,6 +2199,9 @@ export class Node extends EventTarget {
   }
 
   insertBefore<T extends Node>(child: T, referenceNode: Node | null): T {
+    if (runtimeStats.enabled) {
+      recordOperation("insertBefore");
+    }
     child = this.#adoptForMutation(child);
     if (referenceNode) {
       this.#assertSameDocument(referenceNode);
@@ -2093,6 +2249,9 @@ export class Node extends EventTarget {
   }
 
   removeChild<T extends Node>(child: T): T {
+    if (runtimeStats.enabled) {
+      recordOperation("removeChild");
+    }
     this.#assertSameDocument(child);
     const hasCustomElements = this._document._hasCustomElementDefinitions();
     const wasConnected = hasCustomElements && child.isConnected;
@@ -2127,6 +2286,9 @@ export class Node extends EventTarget {
   }
 
   replaceChild<T extends Node>(newChild: Node, oldChild: T): T {
+    if (runtimeStats.enabled) {
+      recordOperation("replaceChild");
+    }
     newChild = this.#adoptForMutation(newChild);
     this.#assertSameDocument(oldChild);
     if (newChild === oldChild) {
@@ -2158,6 +2320,9 @@ export class Node extends EventTarget {
   }
 
   replaceChildren(...nodes: NodeInput[]): void {
+    if (runtimeStats.enabled) {
+      recordOperation("replaceChildren");
+    }
     if (hasMutationObservers()) {
       while (this.firstChild) {
         this.removeChild(this.firstChild);
@@ -2240,6 +2405,9 @@ export class Node extends EventTarget {
   }
 
   normalize(): void {
+    if (runtimeStats.enabled) {
+      recordOperation("normalize");
+    }
     if (!hasMutationObservers()) {
       if (this._document._native.normalizeSubtree(this._id)) {
         this._document._bumpMutationVersion();
@@ -2435,6 +2603,9 @@ type MutationCallback = (records: MutationRecord[], observer: MutationObserver) 
 const mutationObservers = new Set<MutationObserver>();
 
 function hasMutationObservers(): boolean {
+  if (runtimeStats.enabled) {
+    recordOperation("observerChecks");
+  }
   return mutationObservers.size > 0;
 }
 
@@ -2720,7 +2891,10 @@ export class Document extends Node {
   #lastClosestResult: NodeId | null = null;
 
   constructor(defaultView: Window, html = "") {
-    const native = parseHtmlDocumentNative(html);
+    if (runtimeStats.enabled) {
+      recordNativeCall("parseHtmlDocumentNative");
+    }
+    const native = prepareNativeDocument(parseHtmlDocumentNative(html));
     const documentNodeId = native.documentNode();
     super(undefined as unknown as Document, documentNodeId, "#document");
     this.defaultView = defaultView;
@@ -2734,6 +2908,9 @@ export class Document extends Node {
       configurable: false,
       value: this
     });
+    if (runtimeStats.enabled) {
+      recordWrapperCreated("#document");
+    }
   }
 
   get documentElement(): Element {
@@ -2851,11 +3028,14 @@ export class Document extends Node {
   }
 
   createElement(localName: string): HTMLElement {
+    if (runtimeStats.enabled) {
+      recordOperation("createElement");
+    }
     const normalizedName = String(localName).toLowerCase();
     const id = this._native.createElement(normalizedName);
     const nodeName = normalizedName.toUpperCase();
     const definition =
-      normalizedName.includes("-") && this.defaultView.customElements._hasDefinitions()
+      normalizedName.includes("-") && this._hasCustomElementDefinitions()
         ? this.defaultView.customElements._definitionFor(normalizedName)
         : undefined;
     if (definition) {
@@ -2877,6 +3057,9 @@ export class Document extends Node {
   }
 
   createElementNS(namespaceURI: string | null, qualifiedName: string): Element {
+    if (runtimeStats.enabled) {
+      recordOperation("createElementNS");
+    }
     const id = this._native.createElement(qualifiedName);
     if (namespaceURI) {
       this.#namespaces.set(id, namespaceURI);
@@ -2885,23 +3068,41 @@ export class Document extends Node {
   }
 
   createTextNode(value: string): Text {
+    if (runtimeStats.enabled) {
+      recordOperation("createTextNode");
+    }
     const id = this._native.createTextNode(value);
     const node = new Text(this, id, "#text");
     this.#wrappers.set(id, node);
+    if (runtimeStats.enabled) {
+      recordWrapperCreated("#text");
+    }
     return node;
   }
 
   createComment(value: string): Comment {
+    if (runtimeStats.enabled) {
+      recordOperation("createComment");
+    }
     const id = this._native.createComment(value);
     const node = new Comment(this, id, "#comment");
     this.#wrappers.set(id, node);
+    if (runtimeStats.enabled) {
+      recordWrapperCreated("#comment");
+    }
     return node;
   }
 
   createDocumentFragment(): DocumentFragment {
+    if (runtimeStats.enabled) {
+      recordOperation("createDocumentFragment");
+    }
     const id = this._native.createDocumentFragment();
     const fragment = new DocumentFragment(this, id, "#document-fragment");
     this.#wrappers.set(id, fragment);
+    if (runtimeStats.enabled) {
+      recordWrapperCreated("#document-fragment");
+    }
     return fragment;
   }
 
@@ -3004,7 +3205,10 @@ export class Document extends Node {
   }
 
   _replaceWithHtml(html: string): void {
-    this._native = parseHtmlDocumentNative(html);
+    if (runtimeStats.enabled) {
+      recordNativeCall("parseHtmlDocumentNative");
+    }
+    this._native = prepareNativeDocument(parseHtmlDocumentNative(html));
     this.#wrappers = new Map();
     this.#activeElement = null;
     this.#documentNodeId = this._native.documentNode();
@@ -3039,10 +3243,16 @@ export class Document extends Node {
   }
 
   _hasCustomElementDefinitions(): boolean {
+    if (runtimeStats.enabled) {
+      recordOperation("customElementChecks");
+    }
     return this.defaultView.customElements._hasDefinitions();
   }
 
   _bumpMutationVersion(): void {
+    if (runtimeStats.enabled) {
+      recordOperation("mutationBumps");
+    }
     this.#mutationVersion++;
     // Cache entries are version-tagged, so hot mutation loops only need to
     // advance the version. Periodic pruning bounds stale entries.
@@ -3219,20 +3429,32 @@ export class Document extends Node {
   _wrapCreatedHTMLElement(id: NodeId, nodeName: string): HTMLElement {
     const existing = this.#wrappers.get(id);
     if (existing) {
+      if (runtimeStats.enabled) {
+        runtimeStats.wrappers.cacheHits++;
+      }
       return existing as HTMLElement;
     }
     const wrapper = createHTMLElementWrapper(this, id, nodeName);
     this.#wrappers.set(id, wrapper);
+    if (runtimeStats.enabled) {
+      recordWrapperCreated(nodeName);
+    }
     return wrapper;
   }
 
   _wrap(id: NodeId, knownNodeName: string | null = null): Node {
     if (id === this.#documentNodeId) {
+      if (runtimeStats.enabled) {
+        runtimeStats.wrappers.documentHits++;
+      }
       return this;
     }
 
     const existing = this.#wrappers.get(id);
     if (existing) {
+      if (runtimeStats.enabled) {
+        runtimeStats.wrappers.cacheHits++;
+      }
       return existing;
     }
 
@@ -3250,6 +3472,9 @@ export class Document extends Node {
                   ? new MathMLElement(this, id, knownNodeName)
                   : createHTMLElementWrapper(this, id, knownNodeName);
       this.#wrappers.set(id, wrapper);
+      if (runtimeStats.enabled) {
+        recordWrapperCreated(knownNodeName);
+      }
       return wrapper;
     }
 
@@ -3270,6 +3495,9 @@ export class Document extends Node {
                   ? new MathMLElement(this, id, nodeName)
                   : createHTMLElementWrapper(this, id, nodeName);
     this.#wrappers.set(id, wrapper);
+    if (runtimeStats.enabled) {
+      recordWrapperCreated(nodeName);
+    }
     return wrapper;
   }
 }
@@ -4437,6 +4665,9 @@ export class Element extends Node {
   }
 
   setAttribute(name: string, value: string): void {
+    if (runtimeStats.enabled) {
+      recordOperation("setAttribute");
+    }
     const normalizedName = this.#normalizeAttributeName(name);
     const stringValue = String(value);
     const hasObservers = hasMutationObservers();
@@ -4514,6 +4745,9 @@ export class Element extends Node {
   scrollIntoView(_arg?: boolean | ScrollIntoViewOptions): void {}
 
   removeAttribute(name: string): void {
+    if (runtimeStats.enabled) {
+      recordOperation("removeAttribute");
+    }
     const normalizedName = this.#normalizeAttributeName(name);
     const oldValue = this.getAttribute(normalizedName);
     if (oldValue === null) {

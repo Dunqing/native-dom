@@ -7,7 +7,13 @@ import { JSDOM } from "jsdom";
 import React from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
-import { Window as NativeWindow } from "@native-dom/runtime";
+import {
+  Window as NativeWindow,
+  getRuntimeStats,
+  resetRuntimeStats,
+  setRuntimeStatsEnabled,
+  type RuntimeStatsSnapshot
+} from "@native-dom/runtime";
 import { bench, type BenchResult } from "./index.js";
 
 const rows = Array.from(
@@ -41,6 +47,7 @@ interface MicrobenchRun {
   platform: string;
   arch: string;
   results: BenchResult[];
+  profiles?: Record<string, RuntimeStatsSnapshot>;
   timestamp: string;
 }
 
@@ -484,7 +491,10 @@ const results: BenchResult[] = [
   })
 ];
 
-const run = createMicrobenchRun(results);
+const profiles = {
+  nativeReactTableRender: profileNativeReactTable()
+};
+const run = createMicrobenchRun(results, profiles);
 
 if (options.history) {
   appendHistory(options.historyFile ?? defaultHistoryFile, run);
@@ -496,12 +506,49 @@ if (options.json) {
   for (const result of results) {
     console.log(`${result.name}: ${result.milliseconds.toFixed(2)}ms`);
   }
+  printRuntimeProfile("native React table render", profiles.nativeReactTableRender);
   if (options.history) {
     console.log(`history appended: ${options.historyFile ?? defaultHistoryFile}`);
   }
 }
 
-function createMicrobenchRun(runResults: BenchResult[]): MicrobenchRun {
+function profileNativeReactTable(): RuntimeStatsSnapshot {
+  resetRuntimeStats(true);
+  try {
+    for (let i = 0; i < mutationIterations; i++) {
+      renderReactTable(new NativeWindow() as unknown as BenchWindow);
+    }
+    return getRuntimeStats();
+  } finally {
+    setRuntimeStatsEnabled(false);
+  }
+}
+
+function printRuntimeProfile(name: string, profile: RuntimeStatsSnapshot): void {
+  console.log(`${name} runtime profile:`);
+  console.log(
+    `  wrappers: created=${profile.wrappers.created} cacheHits=${profile.wrappers.cacheHits} documentHits=${profile.wrappers.documentHits}`
+  );
+  console.log(`  wrapper kinds: ${formatCounters(profile.wrappers.byKind, 8)}`);
+  console.log(`  operations: ${formatCounters(profile.operations, 12)}`);
+  console.log(`  native calls: ${formatCounters(profile.nativeCalls, 16)}`);
+}
+
+function formatCounters(counts: Record<string, number>, limit: number): string {
+  const entries = Object.entries(counts).sort((left, right) => right[1] - left[1]);
+  if (entries.length === 0) {
+    return "-";
+  }
+  return entries
+    .slice(0, limit)
+    .map(([name, count]) => `${name}=${count}`)
+    .join(", ");
+}
+
+function createMicrobenchRun(
+  runResults: BenchResult[],
+  runProfiles?: Record<string, RuntimeStatsSnapshot>
+): MicrobenchRun {
   return {
     kind: "microbench",
     timestamp: new Date().toISOString(),
@@ -515,7 +562,8 @@ function createMicrobenchRun(runResults: BenchResult[]): MicrobenchRun {
       mutationIterations,
       renderRows
     },
-    results: runResults
+    results: runResults,
+    profiles: runProfiles
   };
 }
 
