@@ -131,7 +131,7 @@ Status key:
 - [ ] `WebSocket`.
 - [ ] `XMLHttpRequest`.
 - [x] `URL.createObjectURL`/blob URL lifecycle.
-- [ ] Cookie jar behavior.
+- [~] Basic `document.cookie` jar behavior.
 - [o] happy-dom `Browser`/page abstraction.
 - [o] Real navigation/security model.
 

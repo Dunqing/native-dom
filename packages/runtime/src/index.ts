@@ -225,6 +225,7 @@ function locationFallbackBase(href: string): string {
 export class Navigator {
   readonly userAgent =
     "Mozilla/5.0 (X11; Darwin arm64) AppleWebKit/537.36 (KHTML, like Gecko) NativeDOM/0.0.0";
+  readonly cookieEnabled = true;
 }
 
 export class ScreenOrientation {
@@ -2529,6 +2530,37 @@ function addRootHtmlNamespace(markup: string): string {
   return markup;
 }
 
+interface CookieEntry {
+  readonly hasValue: boolean;
+  readonly name: string;
+  readonly value: string;
+}
+
+function parseDocumentCookie(cookieText: string): CookieEntry | null {
+  const [pair] = cookieText.split(";");
+  const trimmedPair = pair?.trim() ?? "";
+  if (!trimmedPair) {
+    return null;
+  }
+  const equalsIndex = trimmedPair.indexOf("=");
+  if (equalsIndex === -1) {
+    return {
+      hasValue: false,
+      name: trimmedPair,
+      value: ""
+    };
+  }
+  const name = trimmedPair.slice(0, equalsIndex).trim();
+  if (!name) {
+    return null;
+  }
+  return {
+    hasValue: true,
+    name,
+    value: trimmedPair.slice(equalsIndex + 1).trim()
+  };
+}
+
 export class Document extends Node {
   readonly defaultView: Window;
   readonly implementation: DOMImplementation;
@@ -2541,6 +2573,7 @@ export class Document extends Node {
   #bodyId: NodeId;
   #mutationVersion = 0;
   #namespaces = new Map<NodeId, string>();
+  #cookies = new Map<string, CookieEntry>();
   #queryAllCache = new Map<
     string,
     { readonly version: number; readonly ids: readonly NodeId[] }
@@ -2614,6 +2647,21 @@ export class Document extends Node {
 
   get hidden(): boolean {
     return this.visibilityState !== "visible";
+  }
+
+  get cookie(): string {
+    return [...this.#cookies.values()]
+      .map((cookie) => (cookie.hasValue ? `${cookie.name}=${cookie.value}` : cookie.name))
+      .join("; ");
+  }
+
+  set cookie(value: string) {
+    const cookie = parseDocumentCookie(String(value));
+    if (!cookie) {
+      return;
+    }
+    this.#cookies.delete(cookie.name);
+    this.#cookies.set(cookie.name, cookie);
   }
 
   get styleSheets(): readonly CSSStyleSheet[] {

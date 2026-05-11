@@ -27,6 +27,7 @@ type WindowLike = {
   KeyboardEvent: any;
   MouseEvent: any;
   MutationObserver: any;
+  navigator: any;
   Node: any;
   NodeFilter: any;
   PointerEvent: any;
@@ -827,6 +828,24 @@ describe("happy-dom selected compatibility subset", () => {
         fileType: file.type,
         fileSize: file.size,
         fileLastModified: file.lastModified
+      };
+    });
+  });
+
+  it("matches basic document cookie behavior", () => {
+    compareWithHappyDom((window) => {
+      const initial = window.document.cookie;
+
+      window.document.cookie = "a=1";
+      window.document.cookie = "b = two words";
+      window.document.cookie = "a=2";
+      window.document.cookie = "bad";
+      window.document.cookie = "empty=";
+
+      return {
+        cookieEnabled: window.navigator.cookieEnabled,
+        initial,
+        cookie: window.document.cookie
       };
     });
   });

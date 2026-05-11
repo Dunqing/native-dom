@@ -1085,6 +1085,21 @@ describe("runtime wrappers", () => {
     expect(file.lastModified).toBe(123);
   });
 
+  it("supports basic document cookies", () => {
+    const window = new Window();
+
+    expect(window.navigator.cookieEnabled).toBe(true);
+    expect(window.document.cookie).toBe("");
+
+    window.document.cookie = "a=1";
+    window.document.cookie = "b = two words";
+    window.document.cookie = "a=2";
+    window.document.cookie = "bad";
+    window.document.cookie = "empty=";
+
+    expect(window.document.cookie).toBe("b=two words; a=2; bad; empty=");
+  });
+
   it("preserves document type nodes", () => {
     const window = new Window("<!DOCTYPE html><html><body><p>Hello</p></body></html>");
     const doctype = window.document.doctype;

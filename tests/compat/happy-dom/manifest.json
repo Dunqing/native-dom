@@ -173,6 +173,8 @@
         "Blob",
         "File",
         "URL.createObjectURL",
+        "document.cookie",
+        "navigator.cookieEnabled",
         "MutationObserver childList",
         "MutationObserver attributes",
         "MutationObserver characterData",
