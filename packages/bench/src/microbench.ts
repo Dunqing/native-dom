@@ -122,6 +122,30 @@ function appendFragmentLoop(document: Document): void {
   document.body.appendChild(fragment);
 }
 
+function insertAdjacentHtmlLoop(document: Document): void {
+  const list = document.createElement("ul");
+  document.body.appendChild(list);
+  for (let index = 0; index < 250; index++) {
+    list.insertAdjacentHTML(
+      "beforeend",
+      `<li class="item" data-index="${index}"><button>Row ${index}</button></li>`
+    );
+  }
+}
+
+function replaceOuterHtmlLoop(document: Document): void {
+  const host = document.createElement("main");
+  host.innerHTML = "<section id=\"target\"></section>";
+  document.body.appendChild(host);
+  for (let index = 0; index < 100; index++) {
+    const target = document.getElementById("target");
+    if (!target) {
+      throw new Error("missing outerHTML replacement target");
+    }
+    target.outerHTML = `<section id="target"><span>${index}</span><button>Save</button></section>`;
+  }
+}
+
 function readTextContentAfterMutation(document: Document): void {
   const marker = document.createTextNode("");
   document.body.appendChild(marker);
@@ -354,6 +378,36 @@ const results: BenchResult[] = [
   bench("jsdom append DocumentFragment with 250 li", () => {
     for (let i = 0; i < mutationIterations; i++) {
       appendFragmentLoop(new JSDOM("").window.document);
+    }
+  }),
+  bench("native insertAdjacentHTML beforeend 250 li", () => {
+    for (let i = 0; i < mutationIterations; i++) {
+      insertAdjacentHtmlLoop(new NativeWindow().document as unknown as Document);
+    }
+  }),
+  bench("happy-dom insertAdjacentHTML beforeend 250 li", () => {
+    for (let i = 0; i < mutationIterations; i++) {
+      insertAdjacentHtmlLoop(new HappyWindow().document as unknown as Document);
+    }
+  }),
+  bench("jsdom insertAdjacentHTML beforeend 250 li", () => {
+    for (let i = 0; i < mutationIterations; i++) {
+      insertAdjacentHtmlLoop(new JSDOM("").window.document);
+    }
+  }),
+  bench("native outerHTML replace 100", () => {
+    for (let i = 0; i < mutationIterations; i++) {
+      replaceOuterHtmlLoop(new NativeWindow().document as unknown as Document);
+    }
+  }),
+  bench("happy-dom outerHTML replace 100", () => {
+    for (let i = 0; i < mutationIterations; i++) {
+      replaceOuterHtmlLoop(new HappyWindow().document as unknown as Document);
+    }
+  }),
+  bench("jsdom outerHTML replace 100", () => {
+    for (let i = 0; i < mutationIterations; i++) {
+      replaceOuterHtmlLoop(new JSDOM("").window.document);
     }
   }),
   bench("native innerHTML set", () => {
