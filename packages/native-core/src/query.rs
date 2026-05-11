@@ -68,7 +68,7 @@ struct CompoundSelector {
     id: Option<String>,
     classes: Vec<String>,
     attributes: Vec<AttributeSelector>,
-    not_tag: Option<String>,
+    not_selector: Option<Box<SimpleSelector>>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -362,9 +362,9 @@ fn matches_simple_selector(store: &DocumentStore, id: NodeId, selector: &SimpleS
                     .iter()
                     .all(|selector| matches_attribute_selector(&element.attributes, selector))
                 && selector
-                    .not_tag
+                    .not_selector
                     .as_ref()
-                    .is_none_or(|tag| element.local_name != *tag)
+                    .is_none_or(|selector| !matches_simple_selector(store, id, selector))
         }
         SimpleSelector::TagAttrExists { tag, name } => {
             element.local_name == *tag && element.attributes.contains_key(name)
@@ -573,7 +573,7 @@ fn parse_simple_selector(selector: &str) -> Result<SimpleSelector, SelectorError
                 id: None,
                 classes: Vec::new(),
                 attributes: vec![selector],
-                not_tag: None,
+                not_selector: None,
             }),
         };
         return Ok(apply_not_selector(parsed, not_tag));
@@ -619,11 +619,11 @@ fn split_supported_not(selector: &str) -> Result<(&str, Option<String>), Selecto
     let base = selector[..index].trim();
     non_empty(base, selector)?;
     let inner = selector[index + ":not(".len()..selector.len() - 1].trim();
-    let not_tag = parse_identifier(inner, selector)?.to_ascii_lowercase();
-    if !is_tag_identifier(&not_tag) {
+    if inner.is_empty() || contains_unbracketed(inner, |character| character == ',') {
         return Err(SelectorError::Unsupported(selector.to_string()));
     }
-    Ok((base, Some(not_tag)))
+    parse_simple_selector(inner)?;
+    Ok((base, Some(inner.to_string())))
 }
 
 fn find_trailing_not(selector: &str) -> Option<usize> {
@@ -651,13 +651,17 @@ fn find_trailing_not(selector: &str) -> Option<usize> {
     None
 }
 
-fn apply_not_selector(selector: SimpleSelector, not_tag: Option<String>) -> SimpleSelector {
-    let Some(not_tag) = not_tag else {
+fn apply_not_selector(selector: SimpleSelector, not_selector: Option<String>) -> SimpleSelector {
+    let Some(not_selector) = not_selector else {
         return selector;
     };
+    let Ok(not_selector) = parse_simple_selector(&not_selector) else {
+        return selector;
+    };
+    let not_selector = Some(Box::new(not_selector));
     match selector {
         SimpleSelector::Compound(mut selector) => {
-            selector.not_tag = Some(not_tag);
+            selector.not_selector = not_selector;
             SimpleSelector::Compound(selector)
         }
         SimpleSelector::Universal => SimpleSelector::Compound(CompoundSelector {
@@ -665,42 +669,42 @@ fn apply_not_selector(selector: SimpleSelector, not_tag: Option<String>) -> Simp
             id: None,
             classes: Vec::new(),
             attributes: Vec::new(),
-            not_tag: Some(not_tag),
+            not_selector,
         }),
         SimpleSelector::Id(id) => SimpleSelector::Compound(CompoundSelector {
             tag: None,
             id: Some(id),
             classes: Vec::new(),
             attributes: Vec::new(),
-            not_tag: Some(not_tag),
+            not_selector,
         }),
         SimpleSelector::Class(class_name) => SimpleSelector::Compound(CompoundSelector {
             tag: None,
             id: None,
             classes: vec![class_name],
             attributes: Vec::new(),
-            not_tag: Some(not_tag),
+            not_selector,
         }),
         SimpleSelector::Tag(tag) => SimpleSelector::Compound(CompoundSelector {
             tag: Some(tag),
             id: None,
             classes: Vec::new(),
             attributes: Vec::new(),
-            not_tag: Some(not_tag),
+            not_selector,
         }),
         SimpleSelector::AttrExists(name) => SimpleSelector::Compound(CompoundSelector {
             tag: None,
             id: None,
             classes: Vec::new(),
             attributes: vec![AttributeSelector::Exists(name)],
-            not_tag: Some(not_tag),
+            not_selector,
         }),
         SimpleSelector::AttrEquals { name, value } => SimpleSelector::Compound(CompoundSelector {
             tag: None,
             id: None,
             classes: Vec::new(),
             attributes: vec![AttributeSelector::Equals { name, value }],
-            not_tag: Some(not_tag),
+            not_selector,
         }),
         SimpleSelector::AttrIncludes { name, value } => {
             SimpleSelector::Compound(CompoundSelector {
@@ -708,7 +712,7 @@ fn apply_not_selector(selector: SimpleSelector, not_tag: Option<String>) -> Simp
                 id: None,
                 classes: Vec::new(),
                 attributes: vec![AttributeSelector::Includes { name, value }],
-                not_tag: Some(not_tag),
+                not_selector,
             })
         }
         SimpleSelector::TagClass { tag, class_name } => {
@@ -717,7 +721,7 @@ fn apply_not_selector(selector: SimpleSelector, not_tag: Option<String>) -> Simp
                 id: None,
                 classes: vec![class_name],
                 attributes: Vec::new(),
-                not_tag: Some(not_tag),
+                not_selector,
             })
         }
         SimpleSelector::TagAttrExists { tag, name } => SimpleSelector::Compound(CompoundSelector {
@@ -725,7 +729,7 @@ fn apply_not_selector(selector: SimpleSelector, not_tag: Option<String>) -> Simp
             id: None,
             classes: Vec::new(),
             attributes: vec![AttributeSelector::Exists(name)],
-            not_tag: Some(not_tag),
+            not_selector,
         }),
         SimpleSelector::TagAttrEquals { tag, name, value } => {
             SimpleSelector::Compound(CompoundSelector {
@@ -733,7 +737,7 @@ fn apply_not_selector(selector: SimpleSelector, not_tag: Option<String>) -> Simp
                 id: None,
                 classes: Vec::new(),
                 attributes: vec![AttributeSelector::Equals { name, value }],
-                not_tag: Some(not_tag),
+                not_selector,
             })
         }
         SimpleSelector::TagAttrIncludes { tag, name, value } => {
@@ -742,22 +746,10 @@ fn apply_not_selector(selector: SimpleSelector, not_tag: Option<String>) -> Simp
                 id: None,
                 classes: Vec::new(),
                 attributes: vec![AttributeSelector::Includes { name, value }],
-                not_tag: Some(not_tag),
+                not_selector,
             })
         }
     }
-}
-
-fn is_tag_identifier(value: &str) -> bool {
-    let mut characters = value.chars();
-    let Some(first) = characters.next() else {
-        return false;
-    };
-    if !first.is_ascii_alphabetic() {
-        return false;
-    }
-    characters
-        .all(|character| character.is_ascii_alphanumeric() || character == '-' || character == '_')
 }
 
 fn parse_compound_selector(selector: &str) -> Result<SimpleSelector, SelectorError> {
@@ -817,7 +809,7 @@ fn parse_compound_selector(selector: &str) -> Result<SimpleSelector, SelectorErr
         id,
         classes,
         attributes,
-        not_tag: None,
+        not_selector: None,
     }))
 }
 
@@ -924,14 +916,14 @@ fn attribute_to_simple_selector(
             id: None,
             classes: Vec::new(),
             attributes: vec![AttributeSelector::Prefix { name, value }],
-            not_tag: None,
+            not_selector: None,
         }),
         AttributeSelector::Suffix { name, value } => SimpleSelector::Compound(CompoundSelector {
             tag: None,
             id: None,
             classes: Vec::new(),
             attributes: vec![AttributeSelector::Suffix { name, value }],
-            not_tag: None,
+            not_selector: None,
         }),
         AttributeSelector::Substring { name, value } => {
             SimpleSelector::Compound(CompoundSelector {
@@ -939,7 +931,7 @@ fn attribute_to_simple_selector(
                 id: None,
                 classes: Vec::new(),
                 attributes: vec![AttributeSelector::Substring { name, value }],
-                not_tag: None,
+                not_selector: None,
             })
         }
     })
@@ -1067,6 +1059,29 @@ mod tests {
     }
 
     #[test]
+    fn matches_trailing_not_compound_selectors() {
+        let store = parse_html_document(
+            "<head><style data-emotion='css'></style><style data-emotion='css' data-s=''></style></head><body><div class='item blocked'></div><div class='item'></div></body>",
+        )
+        .unwrap();
+        let head = store.head();
+        let body = store.body();
+        let style = query_selector(&store, head, "style[data-emotion]:not([data-s])")
+            .unwrap()
+            .unwrap();
+        let item = query_selector(&store, body, ".item:not(.blocked)")
+            .unwrap()
+            .unwrap();
+
+        assert_eq!(store.node_name(style).unwrap(), "STYLE");
+        assert_eq!(store.node_name(item).unwrap(), "DIV");
+        assert_eq!(
+            store.get_attribute(item, "class").unwrap().as_deref(),
+            Some("item")
+        );
+    }
+
+    #[test]
     fn matches_attribute_operators() {
         let store = parse_html_document(
             "<main><a id=target class='item primary' href='https://example.test/page' data-id='row-42' title='Open details'></a><a id=other href='/local'></a></main>",
@@ -1168,7 +1183,7 @@ mod tests {
         let store = parse_html_document("<div><span></span></div>").unwrap();
 
         assert!(matches!(
-            query_selector(&store, store.body(), "div:not(.x)"),
+            query_selector(&store, store.body(), "div:hover"),
             Err(SelectorError::Unsupported(_))
         ));
     }
