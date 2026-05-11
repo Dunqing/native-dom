@@ -74,6 +74,9 @@ jobs:
       - name: Typecheck
         run: pnpm --filter @native-dom/native-core typecheck
 
+      - name: Package dry run
+        run: pnpm --filter @native-dom/native-core pack --dry-run
+
   build:
     name: Build ${{ matrix.settings.target }}
     runs-on: ${{ matrix.settings.host }}
