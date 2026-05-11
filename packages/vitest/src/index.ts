@@ -71,7 +71,14 @@ const environment: Environment = {
   name: "native-dom",
   viteEnvironment: "client",
   setup(global) {
+    const profile = startProfile();
+    const setupStart = mark(profile);
+
+    const createWindowStart = mark(profile);
     const window = new Window("", "http://localhost:3000");
+    profileRecord(profile, "createWindowMs", createWindowStart);
+
+    const captureHostStart = mark(profile);
     const hostCompatValues = new Map<string, unknown>();
 
     for (const key of hostCompatKeys) {
@@ -80,23 +87,38 @@ const environment: Environment = {
         hostCompatValues.set(key, value);
       }
     }
+    profileRecord(profile, "captureHostCompatMs", captureHostStart);
 
+    const installHostStart = mark(profile);
     for (const [key, value] of hostCompatValues) {
       const target = window as unknown as Record<string, unknown>;
       if (typeof target[key] === "undefined") {
         target[key] = value;
       }
     }
+    profileRecord(profile, "installHostCompatMs", installHostStart);
 
+    const populateStart = mark(profile);
     const { keys, originals } = populateGlobal(global, window, {
       bindFunctions: true,
       additionalKeys
     });
+    profileRecord(profile, "populateGlobalMs", populateStart);
+
+    const installEventTargetStart = mark(profile);
     installGlobalEventTarget(global);
     keys.add("_invoke");
+    profileRecord(profile, "installEventTargetMs", installEventTargetStart);
+    profileRecord(profile, "totalMs", setupStart);
+    emitProfile("setup", profile, {
+      hostCompatKeys: hostCompatValues.size,
+      globalKeys: keys.size
+    });
 
     return {
       teardown(global) {
+        const teardownProfile = startProfile();
+        const teardownStart = mark(teardownProfile);
         window.close();
         for (const key of keys) {
           Reflect.deleteProperty(global, key);
@@ -108,6 +130,10 @@ const environment: Environment = {
             value
           });
         }
+        profileRecord(teardownProfile, "totalMs", teardownStart);
+        emitProfile("teardown", teardownProfile, {
+          globalKeys: keys.size
+        });
       }
     };
   }
@@ -125,4 +151,61 @@ function installGlobalEventTarget(global: Record<string, unknown>): void {
       value: prototype[key]
     });
   }
+}
+
+type ProfileTiming =
+  | "createWindowMs"
+  | "captureHostCompatMs"
+  | "installHostCompatMs"
+  | "populateGlobalMs"
+  | "installEventTargetMs"
+  | "totalMs";
+
+type EnvironmentProfile = Partial<Record<ProfileTiming, number>>;
+
+function startProfile(): EnvironmentProfile | null {
+  return isProfileEnabled() ? {} : null;
+}
+
+function mark(profile: EnvironmentProfile | null): number {
+  return profile ? now() : 0;
+}
+
+function profileRecord(
+  profile: EnvironmentProfile | null,
+  field: ProfileTiming,
+  start: number
+): void {
+  if (profile) {
+    profile[field] = now() - start;
+  }
+}
+
+function emitProfile(
+  phase: "setup" | "teardown",
+  profile: EnvironmentProfile | null,
+  extra: Record<string, number>
+): void {
+  if (!profile) {
+    return;
+  }
+  console.error(
+    `[native-dom:vitest-profile] ${JSON.stringify({
+      phase,
+      pid: typeof process === "undefined" ? undefined : process.pid,
+      ...profile,
+      ...extra
+    })}`
+  );
+}
+
+function isProfileEnabled(): boolean {
+  return (
+    typeof process !== "undefined" &&
+    /^(1|true|yes)$/i.test(process.env.NATIVE_DOM_VITEST_PROFILE ?? "")
+  );
+}
+
+function now(): number {
+  return performance.now();
 }
