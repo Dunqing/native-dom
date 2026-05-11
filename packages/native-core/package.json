@@ -1,6 +1,6 @@
 {
   "name": "@native-dom/native-core",
-  "version": "0.0.0",
+  "version": "0.0.1",
   "description": "Native Rust DOM core for native-dom.",
   "type": "commonjs",
   "main": "./index.js",
