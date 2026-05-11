@@ -24,16 +24,22 @@ const hostCompatKeys = [
   "MessagePort",
   "Request",
   "Response",
+  "ReadableStream",
   "SharedArrayBuffer",
   "structuredClone",
+  "TextDecoderStream",
   "TextDecoder",
+  "TextEncoderStream",
   "TextEncoder",
+  "TransformStream",
   "Uint8Array",
   "Uint8ClampedArray",
   "Uint16Array",
   "Uint32Array",
   "URL",
   "URLSearchParams",
+  "Window",
+  "WritableStream",
   "WebSocket"
 ];
 
@@ -41,6 +47,7 @@ const additionalKeys = [
   ...hostCompatKeys,
   "DataTransfer",
   "DataTransferItemList",
+  "EventTarget",
   "FileList",
   "IntersectionObserver",
   "IntersectionObserverEntry",
@@ -67,7 +74,7 @@ const additionalKeys = [
   "matchMedia"
 ];
 
-const environment: Environment = {
+export const environment: Environment = {
   name: "native-dom",
   viteEnvironment: "client",
   setup(global) {

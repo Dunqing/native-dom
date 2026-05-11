@@ -1530,6 +1530,7 @@ export class Window extends EventTarget {
   #closed = false;
   readonly #selection = new Selection();
   readonly document: Document;
+  readonly Window = Window;
   readonly window = this;
   readonly self = this;
   readonly top = this;
@@ -1594,6 +1595,7 @@ export class Window extends EventTarget {
   readonly DocumentType = DocumentType;
   readonly DOMRect = DOMRect;
   readonly DOMRectReadOnly = DOMRectReadOnly;
+  readonly EventTarget = EventTarget;
   readonly Event = Event;
   readonly CustomEvent = CustomEvent;
   readonly UIEvent = UIEvent;
