@@ -15,6 +15,7 @@
     "build:native:release": "pnpm -w --filter @native-dom/native-core build:native",
     "build": "tsc -b tsconfig.json --pretty false",
     "test": "vp test run",
+    "test:consumer": "tsx src/vitest-environment-consumer-smoke.ts",
     "typecheck": "tsc -b tsconfig.json --pretty false"
   },
   "dependencies": {

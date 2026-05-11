@@ -99,6 +99,9 @@ jobs:
       - name: Vite+ pack check
         run: vp run -w pack:js:check
 
+      - name: Consumer Vitest environment smoke
+        run: vp run -w test:consumer
+
       - name: Pack dry run
         run: |
           pnpm --filter @native-dom/runtime pack --dry-run

@@ -42,6 +42,7 @@ pnpm -w check
 pnpm -w typecheck
 pnpm -w test
 pnpm -w build
+pnpm -w test:consumer
 ```
 
 The workspace uses [Vite+](https://github.com/voidzero-dev/vite-plus) as the JavaScript toolchain entry point:
@@ -51,6 +52,7 @@ The workspace uses [Vite+](https://github.com/voidzero-dev/vite-plus) as the Jav
 - `vp test` runs the Vite+ bundled Vitest command.
 - `vp pack` is used as a no-write library-packaging check before npm pack dry runs.
 - `pnpm -w staged` runs the configured Vite+ staged fixer for files already staged in git.
+- `pnpm -w test:consumer` packs the local Vitest environment packages, installs them into a temporary project, and verifies `environment: "native-dom"` without a bridge file.
 
 The current `vp check` intentionally leaves TypeScript type checking on `tsc -b` because the tsgolint type-check path does not support this repo's shared `baseUrl`/paths tsconfig shape yet.
 

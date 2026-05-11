@@ -67,3 +67,6 @@ jobs:
 
       - name: Vite+ pack check
         run: vp run -w pack:js:check
+
+      - name: Consumer Vitest environment smoke
+        run: vp run -w test:consumer

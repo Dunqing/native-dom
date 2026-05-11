@@ -1,0 +1,213 @@
+import { execFileSync, spawnSync } from "node:child_process";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync
+} from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
+const tempRoot = join(projectRoot, "tmp");
+mkdirSync(tempRoot, { recursive: true });
+
+const fixtureRoot = mkdtempSync(join(tempRoot, "native-dom-consumer-smoke."));
+const packDirectory = join(fixtureRoot, "packs");
+mkdirSync(packDirectory, { recursive: true });
+
+try {
+  run("pnpm", ["--filter", "@native-dom/native-core", "build:native:debug"], projectRoot);
+  run("pnpm", ["--filter", "@native-dom/runtime", "build"], projectRoot);
+  run("pnpm", ["--filter", "@native-dom/vitest", "build"], projectRoot);
+  run("pnpm", ["--filter", "vitest-environment-native-dom", "build"], projectRoot);
+
+  const nativeBindingPath = findNativeBindingPath();
+
+  pack("@native-dom/native-core");
+  pack("@native-dom/runtime");
+  pack("@native-dom/vitest");
+  pack("vitest-environment-native-dom");
+
+  writeFixture();
+
+  const tarballs = readdirSync(packDirectory)
+    .filter((file) => file.endsWith(".tgz"))
+    .map((file) => join(packDirectory, file))
+    .sort();
+
+  if (tarballs.length !== 4) {
+    throw new Error(`Expected 4 packed packages, found ${tarballs.length}: ${tarballs.join(", ")}`);
+  }
+
+  run(
+    "npm",
+    ["install", "--ignore-scripts", "--no-audit", "--no-fund", "--package-lock=false", ...tarballs],
+    fixtureRoot
+  );
+
+  run("npm", ["test"], fixtureRoot, {
+    ...process.env,
+    NAPI_RS_NATIVE_LIBRARY_PATH: nativeBindingPath
+  });
+
+  console.log("vitest-environment-native-dom consumer smoke passed");
+} finally {
+  if (!process.env.NATIVE_DOM_KEEP_CONSUMER_SMOKE) {
+    rmSync(fixtureRoot, { recursive: true, force: true });
+  } else {
+    console.log(`consumer smoke fixture kept at ${fixtureRoot}`);
+  }
+}
+
+function pack(packageName: string): void {
+  run(
+    "pnpm",
+    ["--filter", packageName, "pack", "--pack-destination", packDirectory, "--json"],
+    projectRoot
+  );
+}
+
+function writeFixture(): void {
+  writeFileSync(
+    join(fixtureRoot, "package.json"),
+    `${JSON.stringify(
+      {
+        private: true,
+        type: "module",
+        scripts: {
+          test: "vitest run"
+        },
+        devDependencies: {
+          vite: "7.2.7",
+          vitest: "4.1.5"
+        }
+      },
+      null,
+      2
+    )}\n`
+  );
+
+  writeFileSync(
+    join(fixtureRoot, "vitest.config.ts"),
+    `import { defineConfig } from "vitest/config";
+
+export default defineConfig({
+  test: {
+    environment: "native-dom",
+    include: ["dom.test.ts"]
+  }
+});
+`
+  );
+
+  writeFileSync(
+    join(fixtureRoot, "dom.test.ts"),
+    `import { expect, it } from "vitest";
+
+it("loads native-dom through Vitest's environment package convention", () => {
+  const host = document.createElement("main");
+  host.innerHTML = '<button class="primary">Save</button>';
+  document.body.appendChild(host);
+
+  expect(window.document).toBe(document);
+  expect(document.querySelector("button.primary")?.textContent).toBe("Save");
+  expect(globalThis.HTMLElement).toBe(window.HTMLElement);
+});
+`
+  );
+}
+
+function findNativeBindingPath(): string {
+  for (const candidate of nativeBindingCandidates()) {
+    const path = join(projectRoot, "packages", "native-core", candidate);
+    if (existsSync(path)) {
+      return path;
+    }
+  }
+
+  const available = readdirSync(join(projectRoot, "packages", "native-core"))
+    .filter((file) => file.startsWith("native_dom_native_core.") && file.endsWith(".node"))
+    .sort();
+
+  throw new Error(
+    `Could not find a native binding for ${process.platform}/${process.arch}. Available bindings: ${available.join(", ")}`
+  );
+}
+
+function nativeBindingCandidates(): string[] {
+  switch (process.platform) {
+    case "darwin":
+      return [
+        `native_dom_native_core.darwin-${process.arch}.node`,
+        "native_dom_native_core.darwin-universal.node"
+      ];
+    case "linux":
+      return [`native_dom_native_core.linux-${process.arch}-${isMusl() ? "musl" : "gnu"}.node`];
+    case "win32":
+      return [`native_dom_native_core.win32-${process.arch}-msvc.node`];
+    default:
+      return [];
+  }
+}
+
+function isMusl(): boolean {
+  if (process.platform !== "linux") {
+    return false;
+  }
+
+  try {
+    return readFileSync("/usr/bin/ldd", "utf8").includes("musl");
+  } catch {}
+
+  const report = process.report?.getReport() as
+    | { header?: Record<string, unknown>; sharedObjects?: string[] }
+    | undefined;
+  if (report?.header && "glibcVersionRuntime" in report.header) {
+    return false;
+  }
+  if (
+    report?.sharedObjects?.some((file) => file.includes("libc.musl-") || file.includes("ld-musl-"))
+  ) {
+    return true;
+  }
+
+  try {
+    return execFileSync("ldd", ["--version"], { encoding: "utf8" }).includes("musl");
+  } catch {
+    return false;
+  }
+}
+
+function run(
+  command: string,
+  args: readonly string[],
+  cwd: string,
+  env: NodeJS.ProcessEnv = process.env
+): void {
+  const result = spawnSync(resolveCommand(command), [...args], {
+    cwd,
+    env,
+    encoding: "utf8"
+  });
+
+  if (result.status !== 0) {
+    throw new Error(
+      [
+        `Command failed: ${command} ${args.join(" ")}`,
+        `cwd: ${cwd}`,
+        result.stdout.trim(),
+        result.stderr.trim()
+      ]
+        .filter(Boolean)
+        .join("\n\n")
+    );
+  }
+}
+
+function resolveCommand(command: string): string {
+  return process.platform === "win32" ? `${command}.cmd` : command;
+}
