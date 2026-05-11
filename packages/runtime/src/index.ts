@@ -4436,25 +4436,31 @@ export class Element extends Node {
 
   setAttribute(name: string, value: string): void {
     const normalizedName = this.#normalizeAttributeName(name);
-    const oldValue = this.getAttribute(normalizedName);
-    if (!hasMutationObservers()) {
-      this._document._native.setAttribute(this._id, normalizedName, String(value));
+    const stringValue = String(value);
+    const hasObservers = hasMutationObservers();
+    const hasCustomElements = this._document._hasCustomElementDefinitions();
+    if (!hasObservers && !hasCustomElements) {
+      this._document._native.setAttribute(this._id, normalizedName, stringValue);
       this._document._bumpMutationVersion();
-      notifyCustomElementAttributeChanged(this, normalizedName, oldValue, String(value));
       return;
     }
 
-    this._document._native.setAttribute(this._id, normalizedName, String(value));
+    const oldValue = this.getAttribute(normalizedName);
+    this._document._native.setAttribute(this._id, normalizedName, stringValue);
     this._document._bumpMutationVersion();
-    notifyCustomElementAttributeChanged(this, normalizedName, oldValue, String(value));
-    notifyMutation({
-      type: "attributes",
-      target: this,
-      addedNodes: [],
-      removedNodes: [],
-      attributeName: normalizedName,
-      oldValue
-    });
+    if (hasCustomElements) {
+      notifyCustomElementAttributeChanged(this, normalizedName, oldValue, stringValue);
+    }
+    if (hasObservers) {
+      notifyMutation({
+        type: "attributes",
+        target: this,
+        addedNodes: [],
+        removedNodes: [],
+        attributeName: normalizedName,
+        oldValue
+      });
+    }
   }
 
   getAttribute(name: string): string | null {
