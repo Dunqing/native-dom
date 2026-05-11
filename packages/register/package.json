@@ -1,6 +1,6 @@
 {
   "name": "@native-dom/register",
-  "version": "0.0.0",
+  "version": "0.0.2",
   "description": "Global DOM installer for native-dom.",
   "type": "module",
   "main": "./dist/index.js",

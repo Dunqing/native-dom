@@ -1,6 +1,6 @@
 {
   "name": "@native-dom/vitest",
-  "version": "0.0.0",
+  "version": "0.0.2",
   "description": "Vitest environment backed by native-dom.",
   "type": "module",
   "main": "./dist/index.js",
