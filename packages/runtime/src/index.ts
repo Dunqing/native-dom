@@ -2336,16 +2336,15 @@ export class Node extends EventTarget {
   }
 }
 
-function documentOrder(root: Node): Node[] {
-  const nodes: Node[] = [];
-  const visit = (node: Node): void => {
-    nodes.push(node);
-    for (const child of node.childNodes) {
-      visit(child);
-    }
+function nativeDocumentOrder(root: Node): { document: Document; ids: readonly NodeId[] } {
+  const document = root.ownerDocument;
+  if (!document) {
+    throw new Error("Node has no owner document");
+  }
+  return {
+    document,
+    ids: document._native.documentOrderIds(root._nativeId)
   };
-  visit(root);
-  return nodes;
 }
 
 export interface Attr {
@@ -6332,7 +6331,8 @@ export class TreeWalker {
   readonly root: Node;
   readonly whatToShow: number;
   readonly filter: NodeFilterCallback | null;
-  readonly #nodes: Node[];
+  readonly #document: Document;
+  readonly #nodeIds: readonly NodeId[];
   #index = 0;
 
   constructor(
@@ -6344,12 +6344,14 @@ export class TreeWalker {
     this.currentNode = root;
     this.whatToShow = whatToShow;
     this.filter = filter;
-    this.#nodes = documentOrder(root);
+    const order = nativeDocumentOrder(root);
+    this.#document = order.document;
+    this.#nodeIds = order.ids;
   }
 
   nextNode(): Node | null {
-    for (let index = this.#index + 1; index < this.#nodes.length; index++) {
-      const node = this.#nodes[index];
+    for (let index = this.#index + 1; index < this.#nodeIds.length; index++) {
+      const node = this.#document._wrap(this.#nodeIds[index]);
       if (this.#accepts(node)) {
         this.#index = index;
         this.currentNode = node;
@@ -6361,7 +6363,7 @@ export class TreeWalker {
 
   previousNode(): Node | null {
     for (let index = this.#index - 1; index >= 0; index--) {
-      const node = this.#nodes[index];
+      const node = this.#document._wrap(this.#nodeIds[index]);
       if (this.#accepts(node)) {
         this.#index = index;
         this.currentNode = node;
@@ -6390,7 +6392,8 @@ export class NodeIterator {
   readonly root: Node;
   readonly whatToShow: number;
   readonly filter: NodeFilterCallback | null;
-  readonly #nodes: Node[];
+  readonly #document: Document;
+  readonly #nodeIds: readonly NodeId[];
   #index = -1;
 
   constructor(
@@ -6401,12 +6404,14 @@ export class NodeIterator {
     this.root = root;
     this.whatToShow = whatToShow;
     this.filter = filter;
-    this.#nodes = documentOrder(root);
+    const order = nativeDocumentOrder(root);
+    this.#document = order.document;
+    this.#nodeIds = order.ids;
   }
 
   nextNode(): Node | null {
-    for (let index = this.#index + 1; index < this.#nodes.length; index++) {
-      const node = this.#nodes[index];
+    for (let index = this.#index + 1; index < this.#nodeIds.length; index++) {
+      const node = this.#document._wrap(this.#nodeIds[index]);
       if (this.#accepts(node)) {
         this.#index = index;
         return node;
@@ -6417,7 +6422,7 @@ export class NodeIterator {
 
   previousNode(): Node | null {
     for (let index = this.#index - 1; index >= 0; index--) {
-      const node = this.#nodes[index];
+      const node = this.#document._wrap(this.#nodeIds[index]);
       if (this.#accepts(node)) {
         this.#index = index;
         return node;

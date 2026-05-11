@@ -313,6 +313,21 @@ impl DocumentStore {
         Ok(children)
     }
 
+    pub fn document_order(&self, root: NodeId) -> Result<Vec<NodeId>, StoreError> {
+        self.node(root)?;
+        let mut nodes = Vec::new();
+        let mut stack = vec![root];
+        while let Some(id) = stack.pop() {
+            nodes.push(id);
+            let mut child = self.node(id)?.last_child;
+            while let Some(child_id) = child {
+                stack.push(child_id);
+                child = self.node(child_id)?.previous_sibling;
+            }
+        }
+        Ok(nodes)
+    }
+
     pub fn root_node(&self, node_id: NodeId) -> Result<NodeId, StoreError> {
         self.node(node_id)?;
         let mut root = node_id;
@@ -1337,6 +1352,24 @@ mod tests {
         assert_eq!(store.children(paragraph).unwrap(), vec![text]);
         assert_eq!(store.node(text).unwrap().parent, Some(paragraph));
         assert_eq!(crate::text_content(&store, paragraph).unwrap(), "Hello");
+    }
+
+    #[test]
+    fn returns_nodes_in_document_order_from_root() {
+        let mut store = DocumentStore::new();
+        let main = store.create_element("main");
+        let first = store.create_element("p");
+        let text = store.create_text("A");
+        let second = store.create_element("span");
+        store.append_child(store.body(), main).unwrap();
+        store.append_child(main, first).unwrap();
+        store.append_child(first, text).unwrap();
+        store.append_child(main, second).unwrap();
+
+        assert_eq!(
+            store.document_order(main).unwrap(),
+            vec![main, first, text, second]
+        );
     }
 
     #[test]
