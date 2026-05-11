@@ -38,6 +38,11 @@ import {
   type DOMRectInit
 } from "./geometry.js";
 import {
+  IntersectionObserver,
+  IntersectionObserverEntry,
+  ResizeObserver
+} from "./observers.js";
+import {
   getRuntimeStats,
   prepareNativeDocument,
   recordNativeCall,
@@ -80,6 +85,8 @@ export {
   FocusEvent,
   getRuntimeStats,
   InputEvent,
+  IntersectionObserver,
+  IntersectionObserverEntry,
   KeyboardEvent,
   Location,
   MediaQueryList,
@@ -89,6 +96,7 @@ export {
   PointerEvent,
   PopStateEvent,
   resetRuntimeStats,
+  ResizeObserver,
   Screen,
   ScreenOrientation,
   setRuntimeStatsEnabled,
@@ -123,6 +131,12 @@ export type {
   TouchInit,
   UIEventInit
 } from "./events.js";
+export type {
+  IntersectionObserverCallback,
+  IntersectionObserverInit,
+  ResizeObserverCallback,
+  ResizeObserverEntry
+} from "./observers.js";
 
 const require = createRequire(import.meta.url);
 const nativeCore = require("@native-dom/native-core") as typeof import("@native-dom/native-core");
@@ -137,15 +151,6 @@ export type NodeId = number;
 type NodeInput = Node | string;
 type NodeFilterCallback = ((node: Node) => number) | { acceptNode(node: Node): number };
 type TimerHandle = ReturnType<typeof globalThis.setTimeout>;
-type IntersectionObserverCallback = (
-  entries: readonly IntersectionObserverEntry[],
-  observer: IntersectionObserver
-) => void;
-type ResizeObserverCallback = (
-  entries: readonly ResizeObserverEntry[],
-  observer: ResizeObserver
-) => void;
-
 const HTML_NAMESPACE = "http://www.w3.org/1999/xhtml";
 const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
 const MATHML_NAMESPACE = "http://www.w3.org/1998/Math/MathML";
@@ -168,94 +173,6 @@ export const NodeFilter = {
   SHOW_DOCUMENT_FRAGMENT: 0x400,
   SHOW_NOTATION: 0x800
 } as const;
-
-export class ResizeObserver {
-  readonly #callback: ResizeObserverCallback;
-
-  constructor(callback: ResizeObserverCallback) {
-    this.#callback = callback;
-  }
-
-  observe(_target: Element): void {
-    void this.#callback;
-  }
-
-  unobserve(_target: Element): void {}
-
-  disconnect(): void {}
-}
-
-export interface ResizeObserverEntry {
-  target: Element;
-}
-
-export interface IntersectionObserverInit {
-  root?: Element | Document | null;
-  rootMargin?: string;
-  threshold?: number | number[];
-}
-
-export class IntersectionObserverEntry {
-  readonly time: number;
-  readonly rootBounds: DOMRectReadOnly | null;
-  readonly boundingClientRect: DOMRectReadOnly;
-  readonly intersectionRect: DOMRectReadOnly;
-  readonly isIntersecting: boolean;
-  readonly intersectionRatio: number;
-  readonly target: Element;
-
-  constructor(init: {
-    target: Element;
-    time?: number;
-    rootBounds?: DOMRectReadOnly | null;
-    boundingClientRect?: DOMRectReadOnly;
-    intersectionRect?: DOMRectReadOnly;
-    isIntersecting?: boolean;
-    intersectionRatio?: number;
-  }) {
-    this.time = init.time ?? Date.now();
-    this.rootBounds = init.rootBounds ?? null;
-    this.boundingClientRect = init.boundingClientRect ?? new DOMRectReadOnly();
-    this.intersectionRect = init.intersectionRect ?? new DOMRectReadOnly();
-    this.isIntersecting = init.isIntersecting ?? false;
-    this.intersectionRatio = init.intersectionRatio ?? 0;
-    this.target = init.target;
-  }
-}
-
-export class IntersectionObserver {
-  readonly #callback: IntersectionObserverCallback;
-  readonly #observed = new Set<Element>();
-  readonly root: Element | Document | null;
-  readonly rootMargin: string;
-  readonly thresholds: number[];
-
-  constructor(callback: IntersectionObserverCallback, options: IntersectionObserverInit = {}) {
-    this.#callback = callback;
-    this.root = options.root ?? null;
-    this.rootMargin = options.rootMargin ?? "0px";
-    this.thresholds = Array.isArray(options.threshold)
-      ? [...options.threshold]
-      : [options.threshold ?? 0];
-  }
-
-  observe(target: Element): void {
-    this.#observed.add(target);
-    void this.#callback;
-  }
-
-  unobserve(target: Element): void {
-    this.#observed.delete(target);
-  }
-
-  disconnect(): void {
-    this.#observed.clear();
-  }
-
-  takeRecords(): IntersectionObserverEntry[] {
-    return [];
-  }
-}
 
 export class Selection {
   #ranges: Range[] = [];
