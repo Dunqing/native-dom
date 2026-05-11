@@ -15,6 +15,8 @@ type WindowLike = {
   CSSRule: any;
   CSSStyleRule: any;
   CSSStyleSheet: any;
+  CustomElementRegistry: any;
+  customElements: any;
   DataTransfer: any;
   DOMParser: any;
   Event: any;
@@ -855,6 +857,77 @@ describe("happy-dom selected compatibility subset", () => {
         cookieEnabled: window.navigator.cookieEnabled,
         initial,
         cookie: window.document.cookie
+      };
+    });
+  });
+
+  it("matches basic customElements registry behavior", async () => {
+    await compareWithHappyDomAsync(async (window) => {
+      const whenDefined = window.customElements.whenDefined("x-el");
+      class CustomElement extends window.HTMLElement {
+        static observedAttributes = ["data-x"];
+
+        constructor() {
+          super();
+          (this as any).constructed = true;
+        }
+
+        connectedCallback(): void {
+          (this as any).connected = true;
+        }
+
+        disconnectedCallback(): void {
+          (this as any).disconnected = true;
+        }
+
+        attributeChangedCallback(
+          name: string,
+          oldValue: string | null,
+          newValue: string | null
+        ): void {
+          (this as any).attributeChange = [name, oldValue, newValue];
+        }
+      }
+
+      const beforeGet = window.customElements.get("x-el");
+      const defineResult = window.customElements.define("x-el", CustomElement);
+      await whenDefined;
+      const element = window.document.createElement("x-el") as any;
+      const beforeAppend = {
+        registryInstance: window.customElements instanceof window.CustomElementRegistry,
+        beforeGet,
+        defineResult,
+        getMatches: window.customElements.get("x-el") === CustomElement,
+        getName: window.customElements.getName?.(CustomElement),
+        elementInstance: element instanceof CustomElement,
+        htmlInstance: element instanceof window.HTMLElement,
+        constructed: element.constructed,
+        connected: element.connected
+      };
+
+      window.document.body.appendChild(element);
+      element.setAttribute("data-x", "1");
+      const afterAttribute = element.attributeChange;
+      element.removeAttribute("data-x");
+      const afterRemoveAttribute = element.attributeChange;
+      element.remove();
+
+      const duplicateName = (() => {
+        try {
+          window.customElements.define("x-el", CustomElement);
+          return "";
+        } catch (error) {
+          return (error as Error).name;
+        }
+      })();
+
+      return {
+        beforeAppend,
+        connected: element.connected,
+        afterAttribute,
+        afterRemoveAttribute,
+        disconnected: element.disconnected,
+        duplicateName
       };
     });
   });

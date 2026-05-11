@@ -1179,6 +1179,82 @@ export class History {
   }
 }
 
+export type CustomElementConstructor = {
+  new (): HTMLElement;
+  observedAttributes?: readonly string[];
+};
+
+interface CustomElementDefinition {
+  readonly constructor: CustomElementConstructor;
+  readonly name: string;
+  readonly observedAttributes: readonly string[];
+}
+
+export class CustomElementRegistry {
+  readonly #definitions = new Map<string, CustomElementDefinition>();
+  readonly #constructorNames = new Map<CustomElementConstructor, string>();
+  readonly #whenDefined = new Map<string, { promise: Promise<void>; resolve: () => void }>();
+
+  define(name: string, constructor: CustomElementConstructor): void {
+    const normalizedName = validateCustomElementName(name);
+    if (this.#definitions.has(normalizedName) || this.#constructorNames.has(constructor)) {
+      throw new DOMException(
+        `The custom element "${normalizedName}" has already been defined.`,
+        "DOMException"
+      );
+    }
+    const definition = {
+      constructor,
+      name: normalizedName,
+      observedAttributes: [...(constructor.observedAttributes ?? [])].map((attribute) =>
+        String(attribute).toLowerCase()
+      )
+    };
+    this.#definitions.set(normalizedName, definition);
+    this.#constructorNames.set(constructor, normalizedName);
+    this.#whenDefined.get(normalizedName)?.resolve();
+  }
+
+  get(name: string): CustomElementConstructor | undefined {
+    return this.#definitions.get(String(name).toLowerCase())?.constructor;
+  }
+
+  getName(constructor: CustomElementConstructor): string | null {
+    return this.#constructorNames.get(constructor) ?? null;
+  }
+
+  whenDefined(name: string): Promise<void> {
+    const normalizedName = validateCustomElementName(name);
+    if (this.#definitions.has(normalizedName)) {
+      return Promise.resolve();
+    }
+    let pending = this.#whenDefined.get(normalizedName);
+    if (!pending) {
+      let resolve!: () => void;
+      const promise = new Promise<void>((resolver) => {
+        resolve = resolver;
+      });
+      pending = { promise, resolve };
+      this.#whenDefined.set(normalizedName, pending);
+    }
+    return pending.promise;
+  }
+
+  upgrade(_root: Node): void {}
+
+  _definitionFor(name: string): CustomElementDefinition | undefined {
+    return this.#definitions.get(String(name).toLowerCase());
+  }
+}
+
+function validateCustomElementName(name: string): string {
+  const normalizedName = String(name).toLowerCase();
+  if (!/^[a-z][.0-9_a-z-]*-[.0-9_a-z-]*$/.test(normalizedName)) {
+    throw new DOMException(`"${name}" is not a valid custom element name.`, "SyntaxError");
+  }
+  return normalizedName;
+}
+
 export class Range {
   static readonly START_TO_START = 0;
   static readonly START_TO_END = 1;
@@ -1469,6 +1545,7 @@ export class Window extends EventTarget {
   readonly URLSearchParams = globalThis.URLSearchParams;
   readonly Blob = globalThis.Blob;
   readonly File = globalThis.File;
+  readonly customElements = new CustomElementRegistry();
   readonly innerWidth = 1024;
   readonly innerHeight = 768;
   readonly outerWidth = 1024;
@@ -1552,6 +1629,7 @@ export class Window extends EventTarget {
   readonly CSSStyleRule = CSSStyleRule;
   readonly CSSMediaRule = CSSMediaRule;
   readonly CSSStyleSheet = CSSStyleSheet;
+  readonly CustomElementRegistry = CustomElementRegistry;
 
   constructor(html = "", url = "about:blank") {
     super();
@@ -1942,6 +2020,9 @@ export class Node extends EventTarget {
     }
     this._document._native.appendChild(this._id, child._nativeId);
     this._document._bumpMutationVersion();
+    if (child.isConnected) {
+      notifyCustomElementConnected(child);
+    }
     if (hasMutationObservers()) {
       notifyMutation({
         type: "childList",
@@ -1996,6 +2077,9 @@ export class Node extends EventTarget {
       referenceNode?._nativeId ?? null
     );
     this._document._bumpMutationVersion();
+    if (child.isConnected) {
+      notifyCustomElementConnected(child);
+    }
     if (hasMutationObservers()) {
       notifyMutation({
         type: "childList",
@@ -2011,9 +2095,13 @@ export class Node extends EventTarget {
 
   removeChild<T extends Node>(child: T): T {
     this.#assertSameDocument(child);
+    const wasConnected = child.isConnected;
     if (!hasMutationObservers()) {
       this._document._native.removeChild(this._id, child._nativeId);
       this._document._bumpMutationVersion();
+      if (wasConnected) {
+        notifyCustomElementDisconnected(child);
+      }
       return child;
     }
 
@@ -2021,6 +2109,9 @@ export class Node extends EventTarget {
     const nextSibling = child.nextSibling;
     this._document._native.removeChild(this._id, child._nativeId);
     this._document._bumpMutationVersion();
+    if (wasConnected) {
+      notifyCustomElementDisconnected(child);
+    }
     notifyMutation({
       type: "childList",
       target: this,
@@ -2046,8 +2137,15 @@ export class Node extends EventTarget {
       return oldChild;
     }
     if (!hasMutationObservers()) {
+      const oldWasConnected = oldChild.isConnected;
       this._document._native.replaceChild(this._id, newChild._nativeId, oldChild._nativeId);
       this._document._bumpMutationVersion();
+      if (oldWasConnected) {
+        notifyCustomElementDisconnected(oldChild);
+      }
+      if (newChild.isConnected) {
+        notifyCustomElementConnected(newChild);
+      }
       return oldChild;
     }
     this.insertBefore(newChild, oldChild);
@@ -2545,6 +2643,12 @@ interface CookieEntry {
   readonly value: string;
 }
 
+let customElementConstruction: {
+  readonly document: Document;
+  readonly id: NodeId;
+  readonly nodeName: string;
+} | null = null;
+
 function parseDocumentCookie(cookieText: string): CookieEntry | null {
   const [pair] = cookieText.split(";");
   const trimmedPair = pair?.trim() ?? "";
@@ -2725,7 +2829,25 @@ export class Document extends Node {
   }
 
   createElement(localName: string): HTMLElement {
-    return this._wrap(this._native.createElement(localName), localName.toUpperCase()) as HTMLElement;
+    const normalizedName = String(localName).toLowerCase();
+    const id = this._native.createElement(normalizedName);
+    const definition = this.defaultView.customElements._definitionFor(normalizedName);
+    if (definition) {
+      const previousConstruction = customElementConstruction;
+      customElementConstruction = {
+        document: this,
+        id,
+        nodeName: normalizedName.toUpperCase()
+      };
+      try {
+        const element = new definition.constructor();
+        this._storeWrapper(id, element);
+        return element;
+      } finally {
+        customElementConstruction = previousConstruction;
+      }
+    }
+    return this._wrap(id, normalizedName.toUpperCase()) as HTMLElement;
   }
 
   createElementNS(namespaceURI: string | null, qualifiedName: string): Element {
@@ -2874,6 +2996,10 @@ export class Document extends Node {
 
   _documentNodeId(): NodeId {
     return this.#documentNodeId;
+  }
+
+  _storeWrapper(id: NodeId, node: Node): void {
+    this.#wrappers.set(id, node);
   }
 
   _bumpMutationVersion(): void {
@@ -4074,15 +4200,17 @@ export class Element extends Node {
 
   setAttribute(name: string, value: string): void {
     const normalizedName = this.#normalizeAttributeName(name);
+    const oldValue = this.getAttribute(normalizedName);
     if (!hasMutationObservers()) {
       this._document._native.setAttribute(this._id, normalizedName, String(value));
       this._document._bumpMutationVersion();
+      notifyCustomElementAttributeChanged(this, normalizedName, oldValue, String(value));
       return;
     }
 
-    const oldValue = this.getAttribute(normalizedName);
     this._document._native.setAttribute(this._id, normalizedName, String(value));
     this._document._bumpMutationVersion();
+    notifyCustomElementAttributeChanged(this, normalizedName, oldValue, String(value));
     notifyMutation({
       type: "attributes",
       target: this,
@@ -4154,18 +4282,20 @@ export class Element extends Node {
 
   removeAttribute(name: string): void {
     const normalizedName = this.#normalizeAttributeName(name);
-    if (!hasMutationObservers()) {
-      this._document._native.removeAttribute(this._id, normalizedName);
-      this._document._bumpMutationVersion();
-      return;
-    }
-
     const oldValue = this.getAttribute(normalizedName);
     if (oldValue === null) {
       return;
     }
+    if (!hasMutationObservers()) {
+      this._document._native.removeAttribute(this._id, normalizedName);
+      this._document._bumpMutationVersion();
+      notifyCustomElementAttributeChanged(this, normalizedName, oldValue, null);
+      return;
+    }
+
     this._document._native.removeAttribute(this._id, normalizedName);
     this._document._bumpMutationVersion();
+    notifyCustomElementAttributeChanged(this, normalizedName, oldValue, null);
     notifyMutation({
       type: "attributes",
       target: this,
@@ -4495,6 +4625,23 @@ export class HTMLElement extends Element {
   #customValidityMessage = "";
   #selected: boolean | null = null;
   #value: string | null = null;
+
+  constructor(document?: Document, id?: NodeId, nodeName: string | null = null) {
+    if (document && id !== undefined) {
+      super(document, id, nodeName);
+      return;
+    }
+    if (customElementConstruction) {
+      super(
+        customElementConstruction.document,
+        customElementConstruction.id,
+        customElementConstruction.nodeName
+      );
+      return;
+    }
+    const active = activeDocument();
+    super(active, active._native.createElement("div"), "DIV");
+  }
 
   get innerText(): string {
     return this.textContent;
@@ -5459,6 +5606,58 @@ function normalizeTableIndex(index: number, length: number, allowAppend: boolean
     throw new DOMException("The index is outside the allowed range.", "IndexSizeError");
   }
   return normalizedIndex;
+}
+
+function customElementDefinitionFor(element: Element): CustomElementDefinition | undefined {
+  return element.ownerDocument?.defaultView.customElements._definitionFor(element.localName);
+}
+
+function notifyCustomElementConnected(node: Node): void {
+  if (node instanceof Element) {
+    const callback = (node as { connectedCallback?: () => void }).connectedCallback;
+    if (customElementDefinitionFor(node) && typeof callback === "function") {
+      callback.call(node);
+    }
+  }
+  for (const child of node.childNodes) {
+    notifyCustomElementConnected(child);
+  }
+}
+
+function notifyCustomElementDisconnected(node: Node): void {
+  if (node instanceof Element) {
+    const callback = (node as { disconnectedCallback?: () => void }).disconnectedCallback;
+    if (customElementDefinitionFor(node) && typeof callback === "function") {
+      callback.call(node);
+    }
+  }
+  for (const child of node.childNodes) {
+    notifyCustomElementDisconnected(child);
+  }
+}
+
+function notifyCustomElementAttributeChanged(
+  element: Element,
+  name: string,
+  oldValue: string | null,
+  newValue: string | null
+): void {
+  const definition = customElementDefinitionFor(element);
+  if (!definition?.observedAttributes.includes(name)) {
+    return;
+  }
+  const callback = (
+    element as {
+      attributeChangedCallback?: (
+        name: string,
+        oldValue: string | null,
+        newValue: string | null
+      ) => void;
+    }
+  ).attributeChangedCallback;
+  if (typeof callback === "function") {
+    callback.call(element, name, oldValue, newValue);
+  }
 }
 
 export class HTMLTemplateElement extends HTMLElement {

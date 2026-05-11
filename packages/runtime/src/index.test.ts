@@ -1107,6 +1107,61 @@ describe("runtime wrappers", () => {
     expect(window.document.cookie).toBe("b=two words; a=2; bad; empty=");
   });
 
+  it("supports a basic customElements registry", async () => {
+    const window = new Window();
+    const whenDefined = window.customElements.whenDefined("x-el");
+    class CustomElement extends window.HTMLElement {
+      static observedAttributes = ["data-x"];
+
+      constructor() {
+        super();
+        (this as any).constructed = true;
+      }
+
+      connectedCallback(): void {
+        (this as any).connected = true;
+      }
+
+      disconnectedCallback(): void {
+        (this as any).disconnected = true;
+      }
+
+      attributeChangedCallback(
+        name: string,
+        oldValue: string | null,
+        newValue: string | null
+      ): void {
+        (this as any).attributeChange = [name, oldValue, newValue];
+      }
+    }
+
+    expect(window.customElements).toBeInstanceOf(window.CustomElementRegistry);
+    expect(window.customElements.get("x-el")).toBeUndefined();
+    expect(window.customElements.define("x-el", CustomElement)).toBeUndefined();
+    await expect(whenDefined).resolves.toBeUndefined();
+    expect(window.customElements.get("x-el")).toBe(CustomElement);
+    expect(window.customElements.getName(CustomElement)).toBe("x-el");
+    expect(() => window.customElements.define("x-el", CustomElement)).toThrow(
+      window.DOMException
+    );
+
+    const element = window.document.createElement("x-el") as any;
+
+    expect(element).toBeInstanceOf(CustomElement);
+    expect(element).toBeInstanceOf(window.HTMLElement);
+    expect(element.constructed).toBe(true);
+    expect(element.connected).toBeUndefined();
+
+    window.document.body.appendChild(element);
+    expect(element.connected).toBe(true);
+    element.setAttribute("data-x", "1");
+    expect(element.attributeChange).toEqual(["data-x", null, "1"]);
+    element.removeAttribute("data-x");
+    expect(element.attributeChange).toEqual(["data-x", "1", null]);
+    element.remove();
+    expect(element.disconnected).toBe(true);
+  });
+
   it("supports basic image elements", () => {
     const window = new Window("", "https://example.test/base/page.html");
     const image = window.document.createElement("img") as HTMLImageElement;

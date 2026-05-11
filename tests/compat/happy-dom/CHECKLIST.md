@@ -149,9 +149,9 @@ Status key:
 
 ## Custom Elements And Shadow DOM
 
-- [ ] `customElements` registry.
-- [ ] Custom element constructor/upgrade behavior.
-- [ ] Lifecycle callbacks.
+- [~] Basic `customElements` registry.
+- [~] Custom element constructor behavior for `document.createElement()`.
+- [~] Basic lifecycle callbacks.
 - [ ] Customized built-in elements.
 - [ ] `attachShadow`.
 - [ ] `ShadowRoot`.
