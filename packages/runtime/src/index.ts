@@ -1245,6 +1245,10 @@ export class CustomElementRegistry {
   _definitionFor(name: string): CustomElementDefinition | undefined {
     return this.#definitions.get(String(name).toLowerCase());
   }
+
+  _hasDefinitions(): boolean {
+    return this.#definitions.size > 0;
+  }
 }
 
 function validateCustomElementName(name: string): string {
@@ -2026,11 +2030,14 @@ export class Node extends EventTarget {
       }
       return child;
     }
-    const oldParent = child.parentNode;
-    const wasConnected = child.isConnected;
+    const hasCustomElements = this._document._hasCustomElementDefinitions();
+    const oldParent = hasCustomElements ? child.parentNode : null;
+    const wasConnected = hasCustomElements && child.isConnected;
     this._document._native.appendChild(this._id, child._nativeId);
     this._document._bumpMutationVersion();
-    notifyCustomElementReparented(child, oldParent, wasConnected);
+    if (hasCustomElements) {
+      notifyCustomElementReparented(child, oldParent, wasConnected);
+    }
     if (hasMutationObservers()) {
       notifyMutation({
         type: "childList",
@@ -2079,15 +2086,18 @@ export class Node extends EventTarget {
       }
       return child;
     }
-    const oldParent = child.parentNode;
-    const wasConnected = child.isConnected;
+    const hasCustomElements = this._document._hasCustomElementDefinitions();
+    const oldParent = hasCustomElements ? child.parentNode : null;
+    const wasConnected = hasCustomElements && child.isConnected;
     this._document._native.insertBefore(
       this._id,
       child._nativeId,
       referenceNode?._nativeId ?? null
     );
     this._document._bumpMutationVersion();
-    notifyCustomElementReparented(child, oldParent, wasConnected);
+    if (hasCustomElements) {
+      notifyCustomElementReparented(child, oldParent, wasConnected);
+    }
     if (hasMutationObservers()) {
       notifyMutation({
         type: "childList",
@@ -2103,11 +2113,13 @@ export class Node extends EventTarget {
 
   removeChild<T extends Node>(child: T): T {
     this.#assertSameDocument(child);
-    const wasConnected = child.isConnected;
-    if (!hasMutationObservers()) {
+    const hasCustomElements = this._document._hasCustomElementDefinitions();
+    const wasConnected = hasCustomElements && child.isConnected;
+    const hasObservers = hasMutationObservers();
+    if (!hasObservers) {
       this._document._native.removeChild(this._id, child._nativeId);
       this._document._bumpMutationVersion();
-      if (wasConnected) {
+      if (hasCustomElements && wasConnected) {
         notifyCustomElementDisconnected(child);
       }
       return child;
@@ -2117,7 +2129,7 @@ export class Node extends EventTarget {
     const nextSibling = child.nextSibling;
     this._document._native.removeChild(this._id, child._nativeId);
     this._document._bumpMutationVersion();
-    if (wasConnected) {
+    if (hasCustomElements && wasConnected) {
       notifyCustomElementDisconnected(child);
     }
     notifyMutation({
@@ -2145,15 +2157,18 @@ export class Node extends EventTarget {
       return oldChild;
     }
     if (!hasMutationObservers()) {
-      const oldWasConnected = oldChild.isConnected;
-      const newOldParent = newChild.parentNode;
-      const newWasConnected = newChild.isConnected;
+      const hasCustomElements = this._document._hasCustomElementDefinitions();
+      const oldWasConnected = hasCustomElements && oldChild.isConnected;
+      const newOldParent = hasCustomElements ? newChild.parentNode : null;
+      const newWasConnected = hasCustomElements && newChild.isConnected;
       this._document._native.replaceChild(this._id, newChild._nativeId, oldChild._nativeId);
       this._document._bumpMutationVersion();
-      if (oldWasConnected) {
+      if (hasCustomElements && oldWasConnected) {
         notifyCustomElementDisconnected(oldChild);
       }
-      notifyCustomElementReparented(newChild, newOldParent, newWasConnected);
+      if (hasCustomElements) {
+        notifyCustomElementReparented(newChild, newOldParent, newWasConnected);
+      }
       return oldChild;
     }
     this.insertBefore(newChild, oldChild);
@@ -2851,13 +2866,17 @@ export class Document extends Node {
   createElement(localName: string): HTMLElement {
     const normalizedName = String(localName).toLowerCase();
     const id = this._native.createElement(normalizedName);
-    const definition = this.defaultView.customElements._definitionFor(normalizedName);
+    const nodeName = normalizedName.toUpperCase();
+    const definition =
+      normalizedName.includes("-") && this.defaultView.customElements._hasDefinitions()
+        ? this.defaultView.customElements._definitionFor(normalizedName)
+        : undefined;
     if (definition) {
       const previousConstruction = customElementConstruction;
       customElementConstruction = {
         document: this,
         id,
-        nodeName: normalizedName.toUpperCase()
+        nodeName
       };
       try {
         const element = new definition.constructor();
@@ -2867,7 +2886,7 @@ export class Document extends Node {
         customElementConstruction = previousConstruction;
       }
     }
-    return this._wrap(id, normalizedName.toUpperCase()) as HTMLElement;
+    return this._wrapCreatedHTMLElement(id, nodeName);
   }
 
   createElementNS(namespaceURI: string | null, qualifiedName: string): Element {
@@ -3025,6 +3044,10 @@ export class Document extends Node {
     this.#wrappers.set(id, node);
   }
 
+  _hasCustomElementDefinitions(): boolean {
+    return this.defaultView.customElements._hasDefinitions();
+  }
+
   _bumpMutationVersion(): void {
     this.#mutationVersion++;
     this.#queryAllCache.clear();
@@ -3095,6 +3118,16 @@ export class Document extends Node {
     this.#lastQueryOneVersion = this.#mutationVersion;
     this.#lastQueryOneId = id;
     return id;
+  }
+
+  _wrapCreatedHTMLElement(id: NodeId, nodeName: string): HTMLElement {
+    const existing = this.#wrappers.get(id);
+    if (existing) {
+      return existing as HTMLElement;
+    }
+    const wrapper = createHTMLElementWrapper(this, id, nodeName);
+    this.#wrappers.set(id, wrapper);
+    return wrapper;
   }
 
   _wrap(id: NodeId, knownNodeName: string | null = null): Node {
@@ -3185,45 +3218,45 @@ function createHTMLElementWrapper(
   id: NodeId,
   nodeName: string
 ): HTMLElement {
-  switch (nodeName.toLowerCase()) {
-    case "button":
+  switch (nodeName) {
+    case "BUTTON":
       return new HTMLButtonElement(document, id, nodeName);
-    case "canvas":
+    case "CANVAS":
       return new HTMLCanvasElement(document, id, nodeName);
-    case "form":
+    case "FORM":
       return new HTMLFormElement(document, id, nodeName);
-    case "html":
+    case "HTML":
       return new HTMLHtmlElement(document, id, nodeName);
-    case "body":
+    case "BODY":
       return new HTMLBodyElement(document, id, nodeName);
-    case "img":
+    case "IMG":
       return new HTMLImageElement(document, id, nodeName);
-    case "input":
+    case "INPUT":
       return new HTMLInputElement(document, id, nodeName);
-    case "link":
+    case "LINK":
       return new HTMLLinkElement(document, id, nodeName);
-    case "option":
+    case "OPTION":
       return new HTMLOptionElement(document, id, nodeName);
-    case "script":
+    case "SCRIPT":
       return new HTMLScriptElement(document, id, nodeName);
-    case "select":
+    case "SELECT":
       return new HTMLSelectElement(document, id, nodeName);
-    case "style":
+    case "STYLE":
       return new HTMLStyleElement(document, id, nodeName);
-    case "table":
+    case "TABLE":
       return new HTMLTableElement(document, id, nodeName);
-    case "tbody":
-    case "tfoot":
-    case "thead":
+    case "TBODY":
+    case "TFOOT":
+    case "THEAD":
       return new HTMLTableSectionElement(document, id, nodeName);
-    case "td":
-    case "th":
+    case "TD":
+    case "TH":
       return new HTMLTableCellElement(document, id, nodeName);
-    case "template":
+    case "TEMPLATE":
       return new HTMLTemplateElement(document, id, nodeName);
-    case "tr":
+    case "TR":
       return new HTMLTableRowElement(document, id, nodeName);
-    case "textarea":
+    case "TEXTAREA":
       return new HTMLTextAreaElement(document, id, nodeName);
     default:
       return new HTMLElement(document, id, nodeName);
