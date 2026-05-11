@@ -1054,6 +1054,37 @@ describe("runtime wrappers", () => {
     expect(dataTransfer.files.item(0)).toBe("file");
   });
 
+  it("supports URL constructors and blob object URLs", () => {
+    const window = new Window();
+    const url = new window.URL("/items?filter=all", "https://example.test/base");
+    const params = new window.URLSearchParams("a=1&a=2");
+    const blob = new window.Blob(["hello"], { type: "text/plain" });
+    const firstObjectUrl = window.URL.createObjectURL(blob);
+    const secondObjectUrl = window.URL.createObjectURL(blob);
+    const file = new window.File(["abc"], "a.txt", {
+      lastModified: 123,
+      type: "text/plain"
+    });
+
+    expect(url.href).toBe("https://example.test/items?filter=all");
+    expect(url.origin).toBe("https://example.test");
+    expect(url.searchParams.get("filter")).toBe("all");
+    expect(params.getAll("a")).toEqual(["1", "2"]);
+    expect(blob.size).toBe(5);
+    expect(blob.type).toBe("text/plain");
+    expect(firstObjectUrl.startsWith("blob:")).toBe(true);
+    expect(secondObjectUrl.startsWith("blob:")).toBe(true);
+    expect(secondObjectUrl).not.toBe(firstObjectUrl);
+    expect(window.URL.revokeObjectURL(firstObjectUrl)).toBeUndefined();
+    expect(window.URL.revokeObjectURL(firstObjectUrl)).toBeUndefined();
+    expect(file).toBeInstanceOf(window.File);
+    expect(file).toBeInstanceOf(window.Blob);
+    expect(file.name).toBe("a.txt");
+    expect(file.type).toBe("text/plain");
+    expect(file.size).toBe(3);
+    expect(file.lastModified).toBe(123);
+  });
+
   it("preserves document type nodes", () => {
     const window = new Window("<!DOCTYPE html><html><body><p>Hello</p></body></html>");
     const doctype = window.document.doctype;

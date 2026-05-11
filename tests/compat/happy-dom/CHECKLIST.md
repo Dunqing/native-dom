@@ -130,7 +130,7 @@ Status key:
 - [ ] `fetch`/resource loading parity.
 - [ ] `WebSocket`.
 - [ ] `XMLHttpRequest`.
-- [ ] `URL.createObjectURL`/blob URL lifecycle.
+- [x] `URL.createObjectURL`/blob URL lifecycle.
 - [ ] Cookie jar behavior.
 - [o] happy-dom `Browser`/page abstraction.
 - [o] Real navigation/security model.

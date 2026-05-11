@@ -182,6 +182,34 @@ export class Location {
   }
 }
 
+const objectUrlRegistry = new Map<string, Blob>();
+let objectUrlCounter = 0;
+
+export class URL extends globalThis.URL {
+  static createObjectURL(object: Blob): string {
+    const createObjectURL = globalThis.URL.createObjectURL;
+    if (typeof createObjectURL === "function") {
+      return createObjectURL.call(globalThis.URL, object);
+    }
+    const random =
+      typeof globalThis.crypto?.randomUUID === "function"
+        ? globalThis.crypto.randomUUID()
+        : String(++objectUrlCounter);
+    const objectUrl = `blob:native-dom:${random}`;
+    objectUrlRegistry.set(objectUrl, object);
+    return objectUrl;
+  }
+
+  static revokeObjectURL(url: string): void {
+    const revokeObjectURL = globalThis.URL.revokeObjectURL;
+    if (typeof revokeObjectURL === "function") {
+      revokeObjectURL.call(globalThis.URL, String(url));
+      return;
+    }
+    objectUrlRegistry.delete(String(url));
+  }
+}
+
 function locationFallbackBase(href: string): string {
   try {
     const current = new URL(href);
@@ -1435,6 +1463,10 @@ export class Window extends EventTarget {
   readonly screen = new Screen();
   readonly localStorage = new Storage();
   readonly sessionStorage = new Storage();
+  readonly URL = URL;
+  readonly URLSearchParams = globalThis.URLSearchParams;
+  readonly Blob = globalThis.Blob;
+  readonly File = globalThis.File;
   readonly innerWidth = 1024;
   readonly innerHeight = 768;
   readonly outerWidth = 1024;

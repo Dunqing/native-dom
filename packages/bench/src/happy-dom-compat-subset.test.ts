@@ -7,6 +7,7 @@ import { Window as NativeWindow } from "@native-dom/runtime";
 // Pinned commit: cd6f87ff6bcf9636294272e49c8265d12d8439ec
 
 type WindowLike = {
+  Blob: any;
   CustomEvent: any;
   document: any;
   ClipboardEvent: any;
@@ -17,6 +18,7 @@ type WindowLike = {
   DataTransfer: any;
   DOMParser: any;
   Event: any;
+  File: any;
   FocusEvent: any;
   FormData: any;
   getComputedStyle: any;
@@ -32,6 +34,8 @@ type WindowLike = {
   Touch: any;
   TouchEvent: any;
   UIEvent: any;
+  URL: any;
+  URLSearchParams: any;
   XMLSerializer: any;
 };
 
@@ -785,6 +789,44 @@ describe("happy-dom selected compatibility subset", () => {
         updatedStyleRules,
         styleSheetsAfterRemove: window.document.styleSheets.length,
         detachedAfterRemove: style.sheet
+      };
+    });
+  });
+
+  it("matches URL constructors and blob object URL basics", () => {
+    compareWithHappyDom((window) => {
+      const url = new window.URL("/items?filter=all", "https://example.test/base");
+      const params = new window.URLSearchParams("a=1&a=2");
+      const blob = new window.Blob(["hello"], { type: "text/plain" });
+      const firstObjectUrl = window.URL.createObjectURL(blob);
+      const secondObjectUrl = window.URL.createObjectURL(blob);
+      const firstRevoke = window.URL.revokeObjectURL(firstObjectUrl);
+      const secondRevoke = window.URL.revokeObjectURL(firstObjectUrl);
+      const file = new window.File(["abc"], "a.txt", {
+        lastModified: 123,
+        type: "text/plain"
+      });
+
+      return {
+        href: url.href,
+        origin: url.origin,
+        pathname: url.pathname,
+        search: url.search,
+        searchParam: url.searchParams.get("filter"),
+        allParams: params.getAll("a"),
+        blobSize: blob.size,
+        blobType: blob.type,
+        firstObjectUrlPrefix: firstObjectUrl.startsWith("blob:"),
+        secondObjectUrlPrefix: secondObjectUrl.startsWith("blob:"),
+        objectUrlsDiffer: firstObjectUrl !== secondObjectUrl,
+        firstRevoke,
+        secondRevoke,
+        fileInstance: file instanceof window.File,
+        fileBlobInstance: file instanceof window.Blob,
+        fileName: file.name,
+        fileType: file.type,
+        fileSize: file.size,
+        fileLastModified: file.lastModified
       };
     });
   });
