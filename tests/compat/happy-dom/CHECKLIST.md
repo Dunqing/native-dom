@@ -144,7 +144,7 @@ Status key:
 - [~] `HTMLIFrameElement` maps to generic `HTMLElement`.
 - [~] Basic table element APIs.
 - [~] Basic image element APIs.
-- [ ] Script/link/style element behavior.
+- [~] Basic script/link/style element behavior.
 - [ ] Full per-element happy-dom parity.
 
 ## Custom Elements And Shadow DOM

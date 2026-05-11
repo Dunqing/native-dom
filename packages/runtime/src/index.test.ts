@@ -11,6 +11,8 @@ import {
   HTMLElement,
   HTMLImageElement,
   HTMLInputElement,
+  HTMLLinkElement,
+  HTMLScriptElement,
   HTMLStyleElement,
   HTMLTableCellElement,
   HTMLTableElement,
@@ -1151,6 +1153,69 @@ describe("runtime wrappers", () => {
     expect(constructed.width).toBe(10);
     expect(constructed.height).toBe(20);
     expect(constructed.outerHTML).toBe('<img width="10" height="20">');
+  });
+
+  it("supports basic script and link elements", () => {
+    const window = new Window("", "https://example.test/base/page.html");
+    const script = window.document.createElement("script") as HTMLScriptElement;
+    const link = window.document.createElement("link") as HTMLLinkElement;
+
+    expect(script).toBeInstanceOf(window.HTMLScriptElement);
+    expect(script.src).toBe("");
+    expect(script.type).toBe("");
+    expect(script.async).toBe(false);
+    expect(script.defer).toBe(false);
+    expect(script.crossOrigin).toBe("");
+    expect(script.integrity).toBe("");
+    expect(script.noModule).toBe(false);
+    expect(script.referrerPolicy).toBe("");
+    expect(script.text).toBe("");
+
+    script.src = "/app.js";
+    script.type = "module";
+    script.charset = "utf-8";
+    script.lang = "ts";
+    script.async = true;
+    script.defer = true;
+    script.crossOrigin = "anonymous";
+    script.integrity = "sha";
+    script.noModule = true;
+    script.referrerPolicy = "no-referrer";
+    script.text = "console.log(1)";
+
+    expect(script.src).toBe("https://example.test/app.js");
+    expect(script.getAttribute("src")).toBe("/app.js");
+    expect(script.textContent).toBe("console.log(1)");
+    expect(script.outerHTML).toBe(
+      '<script src="/app.js" type="module" charset="utf-8" lang="ts" async="" defer="" crossorigin="anonymous" integrity="sha" nomodule="" referrerpolicy="no-referrer">console.log(1)</script>'
+    );
+
+    expect(link).toBeInstanceOf(window.HTMLLinkElement);
+    expect(link.href).toBe("");
+    expect(link.rel).toBe("");
+    expect(link.as).toBe("");
+    expect(link.type).toBe("");
+    expect(link.media).toBe("");
+    expect(link.crossOrigin).toBe("");
+    expect(link.referrerPolicy).toBe("");
+    expect(link.disabled).toBeUndefined();
+    expect(link.sheet).toBeNull();
+
+    link.href = "/style.css";
+    link.rel = "stylesheet";
+    link.as = "style";
+    link.type = "text/css";
+    link.media = "screen";
+    link.crossOrigin = "use-credentials";
+    link.referrerPolicy = "origin";
+    link.disabled = true;
+
+    expect(link.href).toBe("https://example.test/style.css");
+    expect(link.getAttribute("href")).toBe("/style.css");
+    expect(link.disabled).toBe(true);
+    expect(link.outerHTML).toBe(
+      '<link href="/style.css" rel="stylesheet" as="style" type="text/css" media="screen" crossorigin="use-credentials" referrerpolicy="origin">'
+    );
   });
 
   it("supports basic table element collections and mutations", () => {

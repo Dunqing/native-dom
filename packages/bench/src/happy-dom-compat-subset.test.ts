@@ -24,6 +24,8 @@ type WindowLike = {
   getComputedStyle: any;
   HTMLElement: any;
   HTMLImageElement: any;
+  HTMLLinkElement: any;
+  HTMLScriptElement: any;
   HTMLStyleElement: any;
   HTMLTableCellElement: any;
   HTMLTableElement: any;
@@ -988,6 +990,91 @@ describe("happy-dom selected compatibility subset", () => {
           rows: table.rows.length,
           cells: row.cells.length,
           outerHTML: table.outerHTML
+        }
+      };
+    });
+  });
+
+  it("matches basic script and link element behavior", () => {
+    compareWithHappyDom((window) => {
+      const script = window.document.createElement("script");
+      const link = window.document.createElement("link");
+      const scriptDefaults = {
+        instance: script instanceof window.HTMLScriptElement,
+        src: script.src,
+        type: script.type,
+        async: script.async,
+        defer: script.defer,
+        crossOrigin: script.crossOrigin,
+        integrity: script.integrity,
+        noModule: script.noModule,
+        referrerPolicy: script.referrerPolicy,
+        text: script.text
+      };
+      const linkDefaults = {
+        instance: link instanceof window.HTMLLinkElement,
+        href: link.href,
+        rel: link.rel,
+        as: link.as,
+        type: link.type,
+        media: link.media,
+        crossOrigin: link.crossOrigin,
+        referrerPolicy: link.referrerPolicy,
+        disabled: link.disabled,
+        sheet: link.sheet
+      };
+
+      script.src = "app.js";
+      script.type = "module";
+      script.charset = "utf-8";
+      script.lang = "ts";
+      script.async = true;
+      script.defer = true;
+      script.crossOrigin = "anonymous";
+      script.integrity = "sha";
+      script.noModule = true;
+      script.referrerPolicy = "no-referrer";
+      script.text = "console.log(1)";
+
+      link.href = "style.css";
+      link.rel = "stylesheet";
+      link.as = "style";
+      link.type = "text/css";
+      link.media = "screen";
+      link.crossOrigin = "use-credentials";
+      link.referrerPolicy = "origin";
+      link.disabled = true;
+
+      return {
+        scriptDefaults,
+        linkDefaults,
+        scriptAfter: {
+          src: script.src,
+          attrSrc: script.getAttribute("src"),
+          type: script.type,
+          charset: script.charset,
+          lang: script.lang,
+          async: script.async,
+          defer: script.defer,
+          crossOrigin: script.crossOrigin,
+          integrity: script.integrity,
+          noModule: script.noModule,
+          referrerPolicy: script.referrerPolicy,
+          text: script.text,
+          textContent: script.textContent,
+          outerHTML: script.outerHTML
+        },
+        linkAfter: {
+          href: link.href,
+          attrHref: link.getAttribute("href"),
+          rel: link.rel,
+          as: link.as,
+          type: link.type,
+          media: link.media,
+          crossOrigin: link.crossOrigin,
+          referrerPolicy: link.referrerPolicy,
+          disabled: link.disabled,
+          outerHTML: link.outerHTML
         }
       };
     });

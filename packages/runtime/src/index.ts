@@ -1491,7 +1491,9 @@ export class Window extends EventTarget {
   readonly HTMLIFrameElement = HTMLElement;
   readonly HTMLImageElement = HTMLImageElement;
   readonly HTMLInputElement = HTMLInputElement;
+  readonly HTMLLinkElement = HTMLLinkElement;
   readonly HTMLOptionElement = HTMLOptionElement;
+  readonly HTMLScriptElement = HTMLScriptElement;
   readonly HTMLSelectElement = HTMLSelectElement;
   readonly HTMLStyleElement = HTMLStyleElement;
   readonly HTMLTableCellElement = HTMLTableCellElement;
@@ -3000,8 +3002,12 @@ function createHTMLElementWrapper(
       return new HTMLImageElement(document, id, nodeName);
     case "input":
       return new HTMLInputElement(document, id, nodeName);
+    case "link":
+      return new HTMLLinkElement(document, id, nodeName);
     case "option":
       return new HTMLOptionElement(document, id, nodeName);
+    case "script":
+      return new HTMLScriptElement(document, id, nodeName);
     case "select":
       return new HTMLSelectElement(document, id, nodeName);
     case "style":
@@ -5088,6 +5094,168 @@ function createImageConstructor(
     writable: true
   });
   return ImageConstructor;
+}
+
+export class HTMLLinkElement extends HTMLElement {
+  #disabled: boolean | undefined;
+
+  get href(): string {
+    return resolveElementUrl(this, this.getAttribute("href") ?? "");
+  }
+
+  set href(value: string) {
+    this.setAttribute("href", String(value));
+  }
+
+  get rel(): string {
+    return this.getAttribute("rel") ?? "";
+  }
+
+  set rel(value: string) {
+    this.setAttribute("rel", String(value));
+  }
+
+  get as(): string {
+    return this.getAttribute("as") ?? "";
+  }
+
+  set as(value: string) {
+    this.setAttribute("as", String(value));
+  }
+
+  get type(): string {
+    return this.getAttribute("type") ?? "";
+  }
+
+  set type(value: string) {
+    this.setAttribute("type", String(value));
+  }
+
+  get media(): string {
+    return this.getAttribute("media") ?? "";
+  }
+
+  set media(value: string) {
+    this.setAttribute("media", String(value));
+  }
+
+  get crossOrigin(): string {
+    return this.getAttribute("crossorigin") ?? "";
+  }
+
+  set crossOrigin(value: string) {
+    this.setAttribute("crossorigin", String(value));
+  }
+
+  get referrerPolicy(): string {
+    return this.getAttribute("referrerpolicy") ?? "";
+  }
+
+  set referrerPolicy(value: string) {
+    this.setAttribute("referrerpolicy", String(value));
+  }
+
+  get disabled(): boolean | undefined {
+    return this.#disabled;
+  }
+
+  set disabled(value: boolean) {
+    this.#disabled = Boolean(value);
+  }
+
+  get sheet(): CSSStyleSheet | null {
+    return null;
+  }
+}
+
+export class HTMLScriptElement extends HTMLElement {
+  get src(): string {
+    return resolveElementUrl(this, this.getAttribute("src") ?? "");
+  }
+
+  set src(value: string) {
+    this.setAttribute("src", String(value));
+  }
+
+  get type(): string {
+    return this.getAttribute("type") ?? "";
+  }
+
+  set type(value: string) {
+    this.setAttribute("type", String(value));
+  }
+
+  get charset(): string {
+    return this.getAttribute("charset") ?? "";
+  }
+
+  set charset(value: string) {
+    this.setAttribute("charset", String(value));
+  }
+
+  get lang(): string {
+    return this.getAttribute("lang") ?? "";
+  }
+
+  set lang(value: string) {
+    this.setAttribute("lang", String(value));
+  }
+
+  get async(): boolean {
+    return this.hasAttribute("async");
+  }
+
+  set async(value: boolean) {
+    toggleBooleanAttribute(this, "async", value);
+  }
+
+  get defer(): boolean {
+    return this.hasAttribute("defer");
+  }
+
+  set defer(value: boolean) {
+    toggleBooleanAttribute(this, "defer", value);
+  }
+
+  get noModule(): boolean {
+    return this.hasAttribute("nomodule");
+  }
+
+  set noModule(value: boolean) {
+    toggleBooleanAttribute(this, "nomodule", value);
+  }
+
+  get crossOrigin(): string {
+    return this.getAttribute("crossorigin") ?? "";
+  }
+
+  set crossOrigin(value: string) {
+    this.setAttribute("crossorigin", String(value));
+  }
+
+  get integrity(): string {
+    return this.getAttribute("integrity") ?? "";
+  }
+
+  set integrity(value: string) {
+    this.setAttribute("integrity", String(value));
+  }
+
+  get referrerPolicy(): string {
+    return this.getAttribute("referrerpolicy") ?? "";
+  }
+
+  set referrerPolicy(value: string) {
+    this.setAttribute("referrerpolicy", String(value));
+  }
+
+  get text(): string {
+    return this.textContent;
+  }
+
+  set text(value: string) {
+    this.textContent = String(value);
+  }
 }
 
 export class HTMLTableElement extends HTMLElement {
