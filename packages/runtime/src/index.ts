@@ -2883,18 +2883,24 @@ export class Document extends Node {
   }
 
   createTextNode(value: string): Text {
-    return this._wrap(this._native.createTextNode(value), "#text") as Text;
+    const id = this._native.createTextNode(value);
+    const node = new Text(this, id, "#text");
+    this.#wrappers.set(id, node);
+    return node;
   }
 
   createComment(value: string): Comment {
-    return this._wrap(this._native.createComment(value), "#comment") as Comment;
+    const id = this._native.createComment(value);
+    const node = new Comment(this, id, "#comment");
+    this.#wrappers.set(id, node);
+    return node;
   }
 
   createDocumentFragment(): DocumentFragment {
-    return this._wrap(
-      this._native.createDocumentFragment(),
-      "#document-fragment"
-    ) as DocumentFragment;
+    const id = this._native.createDocumentFragment();
+    const fragment = new DocumentFragment(this, id, "#document-fragment");
+    this.#wrappers.set(id, fragment);
+    return fragment;
   }
 
   createRange(): Range {
@@ -3228,8 +3234,25 @@ export class Document extends Node {
       return existing;
     }
 
+    if (knownNodeName != null) {
+      const wrapper =
+        knownNodeName === "#text"
+          ? new Text(this, id, knownNodeName)
+          : knownNodeName === "#comment"
+            ? new Comment(this, id, knownNodeName)
+            : knownNodeName === "#document-fragment"
+              ? new DocumentFragment(this, id, knownNodeName)
+              : this.#namespaces.get(id) === SVG_NAMESPACE
+                ? new SVGElement(this, id, knownNodeName)
+                : this.#namespaces.get(id) === MATHML_NAMESPACE
+                  ? new MathMLElement(this, id, knownNodeName)
+                  : createHTMLElementWrapper(this, id, knownNodeName);
+      this.#wrappers.set(id, wrapper);
+      return wrapper;
+    }
+
     const nodeType = this._native.nodeType(id);
-    const nodeName = knownNodeName ?? this._native.nodeName(id);
+    const nodeName = this._native.nodeName(id);
     const wrapper =
       nodeType === Node.TEXT_NODE
         ? new Text(this, id, nodeName)
