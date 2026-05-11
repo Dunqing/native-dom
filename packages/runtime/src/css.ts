@@ -1,0 +1,714 @@
+import { DOMException } from "./errors.js";
+import type { Element } from "./index.js";
+
+export class CSSStyleDeclaration {
+  parentRule: CSSRule | null = null;
+
+  readonly #properties = new Map<string, string>();
+  readonly #element: Element | null;
+  #outlineNone = false;
+
+  constructor(cssText = "", element: Element | null = null) {
+    this.#element = element;
+    this.cssText = cssText;
+  }
+
+  get cssText(): string {
+    return this.#orderedProperties()
+      .map(([name, value]) => `${name}: ${value};`)
+      .join(" ");
+  }
+
+  set cssText(value: string) {
+    this.#properties.clear();
+    this.#outlineNone = false;
+    for (const declaration of value.split(";")) {
+      const [name, ...rest] = declaration.split(":");
+      if (!name || rest.length === 0) {
+        continue;
+      }
+      this.#properties.set(normalizeStyleName(name), rest.join(":").trim());
+    }
+    this.#sync();
+  }
+
+  get length(): number {
+    return this.#orderedProperties().length;
+  }
+
+  get display(): string {
+    return this.getPropertyValue("display");
+  }
+
+  set display(value: string) {
+    this.setProperty("display", value);
+  }
+
+  get flexDirection(): string {
+    return this.getPropertyValue("flex-direction");
+  }
+
+  set flexDirection(value: string) {
+    this.setProperty("flex-direction", value);
+  }
+
+  get backgroundColor(): string {
+    return this.getPropertyValue("background-color");
+  }
+
+  set backgroundColor(value: string) {
+    this.setProperty("background-color", value);
+  }
+
+  get color(): string {
+    return this.getPropertyValue("color");
+  }
+
+  set color(value: string) {
+    this.setProperty("color", value);
+  }
+
+  get visibility(): string {
+    return this.getPropertyValue("visibility");
+  }
+
+  set visibility(value: string) {
+    this.setProperty("visibility", value);
+  }
+
+  get pointerEvents(): string {
+    return this.getPropertyValue("pointer-events");
+  }
+
+  set pointerEvents(value: string) {
+    this.setProperty("pointer-events", value);
+  }
+
+  get opacity(): string {
+    return this.getPropertyValue("opacity");
+  }
+
+  set opacity(value: string) {
+    this.setProperty("opacity", value);
+  }
+
+  get outlineColor(): string {
+    return this.getPropertyValue("outline-color");
+  }
+
+  set outlineColor(value: string) {
+    this.setProperty("outline-color", value);
+  }
+
+  get outlineStyle(): string {
+    return this.getPropertyValue("outline-style");
+  }
+
+  set outlineStyle(value: string) {
+    this.setProperty("outline-style", value);
+  }
+
+  get outlineWidth(): string {
+    return this.getPropertyValue("outline-width");
+  }
+
+  set outlineWidth(value: string) {
+    this.setProperty("outline-width", value);
+  }
+
+  get outline(): string {
+    return this.getPropertyValue("outline");
+  }
+
+  set outline(value: string) {
+    if (String(value).trim() === "none") {
+      this.#properties.delete("outline");
+      this.#properties.delete("outline-color");
+      this.#properties.delete("outline-style");
+      this.#properties.delete("outline-width");
+      this.#outlineNone = true;
+      this.#sync();
+      return;
+    }
+    this.setProperty("outline", value);
+  }
+
+  get animation(): string {
+    return this.getPropertyValue("animation");
+  }
+
+  set animation(value: string) {
+    this.setProperty("animation", value);
+  }
+
+  get content(): string {
+    return this.getPropertyValue("content");
+  }
+
+  set content(value: string) {
+    this.setProperty("content", value);
+  }
+
+  get width(): string {
+    return this.getPropertyValue("width");
+  }
+
+  set width(value: string) {
+    this.setProperty("width", value);
+  }
+
+  get inlineSize(): string {
+    return this.getPropertyValue("inline-size");
+  }
+
+  set inlineSize(value: string) {
+    this.setProperty("inline-size", value);
+  }
+
+  get minWidth(): string {
+    return this.getPropertyValue("min-width");
+  }
+
+  set minWidth(value: string) {
+    this.setProperty("min-width", value);
+  }
+
+  get height(): string {
+    return this.getPropertyValue("height");
+  }
+
+  set height(value: string) {
+    this.setProperty("height", value);
+  }
+
+  get blockSize(): string {
+    return this.getPropertyValue("block-size");
+  }
+
+  set blockSize(value: string) {
+    this.setProperty("block-size", value);
+  }
+
+  get border(): string {
+    return this.getPropertyValue("border");
+  }
+
+  set border(value: string) {
+    this.setProperty("border", value);
+  }
+
+  get clip(): string {
+    return this.getPropertyValue("clip");
+  }
+
+  set clip(value: string) {
+    this.setProperty("clip", value);
+  }
+
+  get clipPath(): string {
+    return this.getPropertyValue("clip-path");
+  }
+
+  set clipPath(value: string) {
+    this.setProperty("clip-path", value);
+  }
+
+  get caretColor(): string {
+    return this.getPropertyValue("caret-color");
+  }
+
+  set caretColor(value: string) {
+    this.setProperty("caret-color", value);
+  }
+
+  get margin(): string {
+    return this.getPropertyValue("margin");
+  }
+
+  set margin(value: string) {
+    this.setProperty("margin", value);
+  }
+
+  get overflow(): string {
+    return this.getPropertyValue("overflow");
+  }
+
+  set overflow(value: string) {
+    this.setProperty("overflow", value);
+  }
+
+  get padding(): string {
+    return this.getPropertyValue("padding");
+  }
+
+  set padding(value: string) {
+    this.setProperty("padding", value);
+  }
+
+  get whiteSpace(): string {
+    return this.getPropertyValue("white-space");
+  }
+
+  set whiteSpace(value: string) {
+    this.setProperty("white-space", value);
+  }
+
+  get wordWrap(): string {
+    return this.getPropertyValue("word-wrap");
+  }
+
+  set wordWrap(value: string) {
+    this.setProperty("word-wrap", value);
+  }
+
+  get transitionDuration(): string {
+    return this.getPropertyValue("transition-duration");
+  }
+
+  set transitionDuration(value: string) {
+    this.setProperty("transition-duration", value);
+  }
+
+  get animationDuration(): string {
+    return this.getPropertyValue("animation-duration");
+  }
+
+  set animationDuration(value: string) {
+    this.setProperty("animation-duration", value);
+  }
+
+  get animationName(): string {
+    return this.getPropertyValue("animation-name");
+  }
+
+  set animationName(value: string) {
+    this.setProperty("animation-name", value);
+  }
+
+  get top(): string {
+    return this.getPropertyValue("top");
+  }
+
+  set top(value: string) {
+    this.setProperty("top", value);
+  }
+
+  get right(): string {
+    return this.getPropertyValue("right");
+  }
+
+  set right(value: string) {
+    this.setProperty("right", value);
+  }
+
+  get bottom(): string {
+    return this.getPropertyValue("bottom");
+  }
+
+  set bottom(value: string) {
+    this.setProperty("bottom", value);
+  }
+
+  get left(): string {
+    return this.getPropertyValue("left");
+  }
+
+  set left(value: string) {
+    this.setProperty("left", value);
+  }
+
+  get position(): string {
+    return this.getPropertyValue("position");
+  }
+
+  set position(value: string) {
+    this.setProperty("position", value);
+  }
+
+  get transform(): string {
+    return this.getPropertyValue("transform");
+  }
+
+  set transform(value: string) {
+    this.setProperty("transform", value);
+  }
+
+  get transformOrigin(): string {
+    return this.getPropertyValue("transform-origin");
+  }
+
+  set transformOrigin(value: string) {
+    this.setProperty("transform-origin", value);
+  }
+
+  get WebkitTransform(): string {
+    return this.getPropertyValue("WebkitTransform");
+  }
+
+  set WebkitTransform(value: string) {
+    this.setProperty("WebkitTransform", value);
+  }
+
+  get MozTransform(): string {
+    return this.getPropertyValue("MozTransform");
+  }
+
+  set MozTransform(value: string) {
+    this.setProperty("MozTransform", value);
+  }
+
+  get msTransform(): string {
+    return this.getPropertyValue("msTransform");
+  }
+
+  set msTransform(value: string) {
+    this.setProperty("msTransform", value);
+  }
+
+  get OTransform(): string {
+    return this.getPropertyValue("OTransform");
+  }
+
+  set OTransform(value: string) {
+    this.setProperty("OTransform", value);
+  }
+
+  get boxSizing(): string {
+    return this.getPropertyValue("boxSizing");
+  }
+
+  set boxSizing(value: string) {
+    this.setProperty("boxSizing", value);
+  }
+
+  get zIndex(): string {
+    return this.getPropertyValue("zIndex");
+  }
+
+  set zIndex(value: string) {
+    this.setProperty("zIndex", value);
+  }
+
+  get touchAction(): string {
+    return this.getPropertyValue("touchAction");
+  }
+
+  set touchAction(value: string) {
+    this.setProperty("touchAction", value);
+  }
+
+  get userSelect(): string {
+    return this.getPropertyValue("userSelect");
+  }
+
+  set userSelect(value: string) {
+    this.setProperty("userSelect", value);
+  }
+
+  item(index: number): string {
+    return this.#orderedProperties()[index]?.[0] ?? "";
+  }
+
+  getPropertyValue(name: string): string {
+    const normalized = normalizeStyleName(name);
+    if (this.#outlineNone) {
+      if (normalized === "outline-color" || normalized === "outline-style") {
+        return "none";
+      }
+      if (normalized === "outline-width") {
+        return "initial";
+      }
+    }
+    return this.#properties.get(normalized) ?? "";
+  }
+
+  setProperty(name: string, value: string | number | null): void {
+    const normalized = normalizeStyleName(name);
+    if (normalized === "outline" && String(value).trim() === "none") {
+      this.outline = "none";
+      return;
+    }
+    if (isOutlineProperty(normalized)) {
+      this.#outlineNone = false;
+    }
+    if (value == null || String(value).trim() === "") {
+      this.#properties.delete(normalized);
+    } else {
+      this.#properties.set(normalized, normalizeStyleValue(normalized, value));
+    }
+    this.#sync();
+  }
+
+  removeProperty(name: string): string {
+    const normalized = normalizeStyleName(name);
+    const previous = this.getPropertyValue(normalized);
+    if (isOutlineProperty(normalized)) {
+      this.#outlineNone = false;
+    }
+    this.#properties.delete(normalized);
+    this.#sync();
+    return previous;
+  }
+
+  #orderedProperties(): [string, string][] {
+    const entries: [string, string][] = [...this.#properties];
+    if (this.#outlineNone) {
+      entries.push(["outline-color", "none"]);
+      entries.push(["outline-style", "none"]);
+      entries.push(["outline-width", "initial"]);
+    }
+    return entries;
+  }
+
+  #sync(): void {
+    if (this.#element) {
+      const cssText = this.cssText;
+      if (cssText) {
+        this.#element.setAttribute("style", cssText);
+      } else {
+        this.#element.removeAttribute("style");
+      }
+    }
+  }
+}
+
+export class CSSRule {
+  static readonly STYLE_RULE = 1;
+  static readonly MEDIA_RULE = 4;
+
+  readonly type: number;
+  parentRule: CSSRule | null = null;
+  parentStyleSheet: CSSStyleSheet | null = null;
+
+  constructor(type: number) {
+    this.type = type;
+  }
+
+  get cssText(): string {
+    return "";
+  }
+}
+
+export class CSSStyleRule extends CSSRule {
+  selectorText: string;
+  readonly style: CSSStyleDeclaration;
+
+  constructor(selectorText: string, styleText: string) {
+    super(CSSRule.STYLE_RULE);
+    this.selectorText = selectorText.trim();
+    this.style = new CSSStyleDeclaration(styleText);
+    this.style.parentRule = this;
+  }
+
+  get cssText(): string {
+    const declarations = this.style.cssText;
+    return `${this.selectorText} {${declarations ? ` ${declarations} ` : " "}}`;
+  }
+}
+
+export class CSSMediaRule extends CSSRule {
+  readonly conditionText: string;
+  readonly cssRules: CSSRule[] = [];
+  readonly media: string[] & { mediaText: string };
+
+  constructor(conditionText: string, rules: CSSRule[] = []) {
+    super(CSSRule.MEDIA_RULE);
+    this.conditionText = conditionText.trim();
+    this.media = Object.assign([this.conditionText], { mediaText: this.conditionText });
+    for (const rule of rules) {
+      rule.parentRule = this;
+      this.cssRules.push(rule);
+    }
+  }
+
+  get cssText(): string {
+    const inner = this.cssRules.map((rule) => `  ${rule.cssText}`).join("\n");
+    return `@media ${this.conditionText} {\n${inner}\n}`;
+  }
+}
+
+export class CSSStyleSheet {
+  readonly cssRules: CSSRule[] = [];
+  disabled = false;
+  href: string | null = null;
+  ownerRule: CSSRule | null = null;
+  title: string | null = null;
+
+  constructor(cssText = "") {
+    if (cssText) {
+      this.replaceSync(cssText);
+    }
+  }
+
+  insertRule(ruleText: string, index = this.cssRules.length): number {
+    const normalizedIndex = Number(index);
+    if (
+      !Number.isInteger(normalizedIndex) ||
+      normalizedIndex < 0 ||
+      normalizedIndex > this.cssRules.length
+    ) {
+      throw new DOMException("The index provided is outside the rule list.", "IndexSizeError");
+    }
+    const rules = parseCssRules(String(ruleText), this);
+    if (rules.length !== 1) {
+      throw new DOMException(
+        `Failed to parse the rule '${String(ruleText)}'.`,
+        "SyntaxError"
+      );
+    }
+    this.cssRules.splice(normalizedIndex, 0, rules[0]);
+    return normalizedIndex;
+  }
+
+  deleteRule(index = 0): void {
+    const normalizedIndex = Number(index);
+    if (
+      Number.isInteger(normalizedIndex) &&
+      normalizedIndex >= 0 &&
+      normalizedIndex < this.cssRules.length
+    ) {
+      this.cssRules.splice(normalizedIndex, 1);
+    }
+  }
+
+  replaceSync(cssText: string): void {
+    this.cssRules.splice(0, this.cssRules.length, ...parseCssRules(String(cssText), this));
+  }
+}
+
+function parseCssRules(cssText: string, sheet: CSSStyleSheet): CSSRule[] {
+  const rules: CSSRule[] = [];
+  const source = stripCssComments(cssText);
+  let cursor = 0;
+  while (cursor < source.length) {
+    while (/\s/.test(source[cursor] ?? "")) {
+      cursor++;
+    }
+    if (cursor >= source.length) {
+      break;
+    }
+
+    const openBrace = source.indexOf("{", cursor);
+    if (openBrace === -1) {
+      throw new DOMException(`Failed to parse the rule '${cssText}'.`, "SyntaxError");
+    }
+    const closeBrace = findMatchingCssBrace(source, openBrace);
+    if (closeBrace === -1) {
+      throw new DOMException(`Failed to parse the rule '${cssText}'.`, "SyntaxError");
+    }
+
+    const prelude = source.slice(cursor, openBrace).trim();
+    const block = source.slice(openBrace + 1, closeBrace).trim();
+    const rule = createCssRule(prelude, block, sheet, cssText);
+    rules.push(rule);
+    cursor = closeBrace + 1;
+  }
+  return rules;
+}
+
+function createCssRule(
+  prelude: string,
+  block: string,
+  sheet: CSSStyleSheet,
+  sourceText: string
+): CSSRule {
+  if (!prelude) {
+    throw new DOMException(`Failed to parse the rule '${sourceText}'.`, "SyntaxError");
+  }
+  if (prelude.toLowerCase().startsWith("@media ")) {
+    const mediaRule = new CSSMediaRule(prelude.slice(7), parseCssRules(block, sheet));
+    mediaRule.parentStyleSheet = sheet;
+    for (const child of mediaRule.cssRules) {
+      child.parentRule = mediaRule;
+      child.parentStyleSheet = sheet;
+    }
+    return mediaRule;
+  }
+  if (prelude.startsWith("@") || !block.includes(":")) {
+    throw new DOMException(`Failed to parse the rule '${sourceText}'.`, "SyntaxError");
+  }
+  const rule = new CSSStyleRule(prelude, block);
+  rule.parentStyleSheet = sheet;
+  return rule;
+}
+
+function findMatchingCssBrace(source: string, openBrace: number): number {
+  let depth = 0;
+  let quote: string | null = null;
+  for (let index = openBrace; index < source.length; index++) {
+    const character = source[index];
+    if (quote) {
+      if (character === "\\" && index + 1 < source.length) {
+        index++;
+      } else if (character === quote) {
+        quote = null;
+      }
+      continue;
+    }
+    if (character === "\"" || character === "'") {
+      quote = character;
+      continue;
+    }
+    if (character === "{") {
+      depth++;
+      continue;
+    }
+    if (character === "}") {
+      depth--;
+      if (depth === 0) {
+        return index;
+      }
+    }
+  }
+  return -1;
+}
+
+function stripCssComments(cssText: string): string {
+  return cssText.replace(/\/\*[\s\S]*?\*\//g, "");
+}
+
+function isOutlineProperty(name: string): boolean {
+  return (
+    name === "outline" ||
+    name === "outline-color" ||
+    name === "outline-style" ||
+    name === "outline-width"
+  );
+}
+
+function normalizeStyleName(name: string): string {
+  return name
+    .trim()
+    .replace(/[A-Z]/g, (character) => `-${character.toLowerCase()}`)
+    .toLowerCase();
+}
+
+const numericLengthProperties = new Set([
+  "block-size",
+  "border",
+  "bottom",
+  "height",
+  "inline-size",
+  "left",
+  "margin",
+  "min-width",
+  "padding",
+  "right",
+  "top",
+  "width"
+]);
+
+function normalizeStyleValue(name: string, value: string | number): string {
+  if (typeof value === "number" && numericLengthProperties.has(name)) {
+    return `${value}px`;
+  }
+  if (
+    typeof value === "string" &&
+    numericLengthProperties.has(name) &&
+    /^-?\d+(?:\.\d+)?$/.test(value.trim())
+  ) {
+    return `${value.trim()}px`;
+  }
+  return String(value).trim();
+}
+
