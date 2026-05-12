@@ -451,6 +451,11 @@ describe("runtime elements", () => {
     expect(input.width).toBe(60);
     expect(input.getAttribute("height")).toBe("50");
     expect(input.getAttribute("width")).toBe("60");
+    const detachedCheckboxCloneSource = window.document.createElement("input") as HTMLInputElement;
+    detachedCheckboxCloneSource.type = "checkbox";
+    const detachedCheckboxClone = detachedCheckboxCloneSource.cloneNode() as HTMLInputElement;
+    expect(detachedCheckboxClone.type).toBe("checkbox");
+    expect(detachedCheckboxClone.value).toBe("on");
 
     input.type = "email";
     input.multiple = true;
@@ -465,8 +470,25 @@ describe("runtime elements", () => {
     input.value = "bad";
     expect(input.value).toBe("40");
     input.type = "number";
+    input.min = "";
+    input.max = "";
+    input.step = "";
     input.value = "NaN";
     expect(input.value).toBe("");
+    input.stepUp();
+    expect(input.value).toBe("1");
+    input.step = "2";
+    input.stepUp(3);
+    expect(input.value).toBe("6");
+    input.min = "1";
+    input.value = "10";
+    input.stepUp();
+    expect(input.value).toBe("11");
+    input.max = "12";
+    input.stepUp(10);
+    expect(input.value).toBe("11");
+    input.stepDown();
+    expect(input.value).toBe("9");
     input.type = "date";
     input.value = "2020-02-31";
     expect(input.value).toBe("");
@@ -492,11 +514,16 @@ describe("runtime elements", () => {
     input.type = "checkbox";
     input.value = "checked-value";
     expect(input.getAttribute("value")).toBe("checked-value");
+    let detachedInputEvents = 0;
+    input.addEventListener("input", () => {
+      detachedInputEvents++;
+    });
     input.checked = false;
     input.indeterminate = true;
     input.dispatchEvent(new window.MouseEvent("click", { bubbles: true, cancelable: true }));
     expect(input.checked).toBe(true);
     expect(input.indeterminate).toBe(false);
+    expect(detachedInputEvents).toBe(0);
 
     const firstRadio = window.document.createElement("input") as HTMLInputElement;
     const secondRadio = window.document.createElement("input") as HTMLInputElement;
@@ -605,6 +632,7 @@ describe("runtime elements", () => {
       changeCount++;
     });
     label.append(checkbox, labelText);
+    window.document.body.appendChild(label);
     labelText.click();
     expect(checkbox.checked).toBe(true);
     expect(changeCount).toBe(1);

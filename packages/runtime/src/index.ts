@@ -1458,6 +1458,7 @@ export class Node extends EventTarget {
   }
 
   cloneNode(deep = false): Node {
+    flushPendingElementInit(this);
     const clone = this._document._wrap(this._document._native.cloneNode(this._id, deep));
     copyHTMLElementState(this, clone);
     return clone;
@@ -4426,6 +4427,14 @@ export class HTMLElement extends Element {
     this.value = serialized;
   }
 
+  stepUp(increment = 1): void {
+    stepInputValue(this, increment, 1);
+  }
+
+  stepDown(increment = 1): void {
+    stepInputValue(this, increment, -1);
+  }
+
   get form(): HTMLElement | null {
     if (this.localName === "label") {
       const controlForm = this.control?.form ?? null;
@@ -4571,7 +4580,7 @@ export class HTMLElement extends Element {
       }
       this.indeterminate = previousIndeterminate;
     }
-    if (result && this.checked !== previousChecked) {
+    if (result && this.checked !== previousChecked && this.isConnected) {
       super.dispatchEvent(new Event("input", { bubbles: true }));
       super.dispatchEvent(new Event("change", { bubbles: true }));
     }
@@ -4874,6 +4883,66 @@ function inputNumberToValue(type: string, value: number, element: HTMLElement): 
     default:
       return String(value);
   }
+}
+
+function stepInputValue(element: HTMLElement, increment: number, direction: 1 | -1): void {
+  if (element.localName !== "input") {
+    return;
+  }
+  const type = element.type.toLowerCase();
+  if (type !== "number" && type !== "range") {
+    throw new DOMException("This form element is not steppable.");
+  }
+
+  const normalizedIncrement = Number(increment);
+  if (!Number.isFinite(normalizedIncrement) || normalizedIncrement === 0) {
+    return;
+  }
+
+  const step = inputStepValue(element);
+  const min = Number.parseFloat(element.min);
+  const max = Number.parseFloat(element.max);
+  const base = Number.isFinite(min) ? min : 0;
+  const current = Number.parseFloat(element.value);
+  const value = Number.isFinite(current) ? current : 0;
+  const offset = (value - base) / step;
+  const aligned = isNearlyInteger(offset);
+  let wholeIncrement = Math.trunc(Math.abs(normalizedIncrement));
+  if (wholeIncrement === 0) {
+    return;
+  }
+  if (value < 0 && Number.isFinite(min) && min < 0) {
+    wholeIncrement = 1;
+  }
+
+  let nextIndex =
+    direction === 1
+      ? Math.ceil(offset - FLOAT_EPSILON) + (aligned ? wholeIncrement : wholeIncrement - 1)
+      : Math.floor(offset + FLOAT_EPSILON) - (aligned ? wholeIncrement : wholeIncrement - 1);
+
+  if (Number.isFinite(max)) {
+    nextIndex = Math.min(nextIndex, Math.floor((max - base) / step + FLOAT_EPSILON));
+  }
+  if (Number.isFinite(min)) {
+    nextIndex = Math.max(nextIndex, Math.ceil((min - base) / step - FLOAT_EPSILON));
+  }
+
+  element.value = serializeSteppedNumber(base + nextIndex * step);
+}
+
+const FLOAT_EPSILON = 1e-10;
+
+function inputStepValue(element: HTMLElement): number {
+  const step = Number.parseFloat(element.getAttribute("step") ?? "");
+  return Number.isFinite(step) && step > 0 ? step : 1;
+}
+
+function isNearlyInteger(value: number): boolean {
+  return Math.abs(value - Math.round(value)) < FLOAT_EPSILON;
+}
+
+function serializeSteppedNumber(value: number): string {
+  return String(Number(value.toFixed(12)));
 }
 
 function inputValueAsDate(type: string, value: string): Date | null {
