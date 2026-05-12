@@ -162,9 +162,14 @@ function locationFallbackBase(href: string): string {
 }
 
 export class Navigator {
-  readonly userAgent =
-    "Mozilla/5.0 (X11; Darwin arm64) AppleWebKit/537.36 (KHTML, like Gecko) NativeDOM/0.0.0";
+  readonly userAgent: string;
   readonly cookieEnabled = true;
+
+  constructor(init: { userAgent?: string } = {}) {
+    this.userAgent =
+      init.userAgent ??
+      "Mozilla/5.0 (X11; Darwin arm64) AppleWebKit/537.36 (KHTML, like Gecko) NativeDOM/0.0.0";
+  }
 }
 
 export class ScreenOrientation {
@@ -173,13 +178,20 @@ export class ScreenOrientation {
 }
 
 export class Screen {
-  readonly width = 1024;
-  readonly height = 768;
-  readonly availWidth = 1024;
-  readonly availHeight = 768;
+  readonly width: number;
+  readonly height: number;
+  readonly availWidth: number;
+  readonly availHeight: number;
   readonly colorDepth = 24;
   readonly pixelDepth = 24;
   readonly orientation = new ScreenOrientation();
+
+  constructor(width = 1024, height = 768) {
+    this.width = width;
+    this.height = height;
+    this.availWidth = width;
+    this.availHeight = height;
+  }
 }
 
 export class Storage {

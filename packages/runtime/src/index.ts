@@ -466,6 +466,33 @@ function nodeIndex(node: Node): number {
   return node.parentNode ? [...node.parentNode.childNodes].indexOf(node) : -1;
 }
 
+export interface WindowOptions {
+  console?: typeof globalThis.console;
+  height?: number;
+  innerHeight?: number;
+  innerWidth?: number;
+  settings?: {
+    navigator?: {
+      userAgent?: string;
+    };
+    viewport?: {
+      height?: number;
+      width?: number;
+    };
+  };
+  url?: string;
+  width?: number;
+}
+
+interface NormalizedWindowOptions {
+  console: typeof globalThis.console;
+  height: number;
+  html: string;
+  navigatorUserAgent?: string;
+  url: string;
+  width: number;
+}
+
 export class Window extends EventTarget {
   #animationFrameHandle = 0;
   readonly #animationFrames = new Map<number, TimerHandle>();
@@ -482,8 +509,9 @@ export class Window extends EventTarget {
   readonly location: Location;
   readonly history: History;
   readonly Image: new (width?: number, height?: number) => HTMLImageElement;
-  readonly navigator = new Navigator();
-  readonly screen = new Screen();
+  readonly console: typeof globalThis.console;
+  readonly navigator: Navigator;
+  readonly screen: Screen;
   readonly localStorage = new Storage();
   readonly sessionStorage = new Storage();
   readonly URL = URL;
@@ -491,15 +519,15 @@ export class Window extends EventTarget {
   readonly Blob = globalThis.Blob;
   readonly File = globalThis.File;
   readonly Headers = globalThis.Headers;
-  readonly Request = globalThis.Request;
+  readonly Request: typeof globalThis.Request;
   readonly Response = globalThis.Response;
   readonly AbortController = globalThis.AbortController;
   readonly fetch = globalThis.fetch.bind(globalThis);
   readonly customElements = new CustomElementRegistry();
-  readonly innerWidth = 1024;
-  readonly innerHeight = 768;
-  readonly outerWidth = 1024;
-  readonly outerHeight = 768;
+  readonly innerWidth: number;
+  readonly innerHeight: number;
+  readonly outerWidth: number;
+  readonly outerHeight: number;
   readonly queueMicrotask = hostQueueMicrotask;
   readonly devicePixelRatio = 1;
   readonly FormData = FormData;
@@ -583,11 +611,22 @@ export class Window extends EventTarget {
   readonly CSSStyleSheet = CSSStyleSheet;
   readonly CustomElementRegistry = CustomElementRegistry;
 
-  constructor(html = "", url = "about:blank") {
+  constructor(html?: string, url?: string);
+  constructor(options?: WindowOptions);
+  constructor(htmlOrOptions: string | WindowOptions = "", url = "about:blank") {
     super();
-    this.location = new Location(url);
+    const options = normalizeWindowOptions(htmlOrOptions, url);
+    this.console = options.console;
+    this.innerWidth = options.width;
+    this.innerHeight = options.height;
+    this.outerWidth = options.width;
+    this.outerHeight = options.height;
+    this.navigator = new Navigator({ userAgent: options.navigatorUserAgent });
+    this.screen = new Screen(options.width, options.height);
+    this.location = new Location(options.url);
     this.history = new History(this.location, this);
-    this.document = new Document(this, html);
+    this.Request = createRequestConstructor(this.location);
+    this.document = new Document(this, options.html);
     this.Image = createImageConstructor(this.document);
   }
 
@@ -697,6 +736,89 @@ export class Window extends EventTarget {
   cancelAsync(): void {
     this.close();
   }
+}
+
+function normalizeWindowOptions(
+  htmlOrOptions: string | WindowOptions | undefined,
+  url: string
+): NormalizedWindowOptions {
+  if (isWindowOptions(htmlOrOptions)) {
+    const viewport = htmlOrOptions.settings?.viewport;
+    const width = numberOption(
+      htmlOrOptions.width ?? htmlOrOptions.innerWidth ?? viewport?.width,
+      1024
+    );
+    const height = numberOption(
+      htmlOrOptions.height ?? htmlOrOptions.innerHeight ?? viewport?.height,
+      768
+    );
+    return {
+      console: htmlOrOptions.console ?? globalThis.console,
+      height,
+      html: "",
+      navigatorUserAgent: htmlOrOptions.settings?.navigator?.userAgent,
+      url: htmlOrOptions.url ?? url,
+      width
+    };
+  }
+
+  return {
+    console: globalThis.console,
+    height: 768,
+    html: htmlOrOptions ?? "",
+    url,
+    width: 1024
+  };
+}
+
+function isWindowOptions(value: unknown): value is WindowOptions {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function numberOption(value: unknown, fallback: number): number {
+  if (value === undefined) {
+    return fallback;
+  }
+  const number = Number(value);
+  return Number.isFinite(number) ? number : fallback;
+}
+
+function createRequestConstructor(location: Location): typeof globalThis.Request {
+  const NativeDOMRequest = class extends globalThis.Request {
+    constructor(
+      input: ConstructorParameters<typeof globalThis.Request>[0],
+      init?: ConstructorParameters<typeof globalThis.Request>[1]
+    ) {
+      super(resolveRequestInput(input, location.href), init);
+    }
+  };
+
+  return NativeDOMRequest as typeof globalThis.Request;
+}
+
+function resolveRequestInput(
+  input: ConstructorParameters<typeof globalThis.Request>[0],
+  baseUrl: string
+): ConstructorParameters<typeof globalThis.Request>[0] {
+  if (typeof input !== "string") {
+    return input;
+  }
+
+  try {
+    return new globalThis.URL(input).href;
+  } catch {
+    // Resolve relative URLs below.
+  }
+
+  for (const base of [baseUrl, "http://localhost/"]) {
+    try {
+      return new globalThis.URL(input, base).href;
+    } catch {
+      // Keep trying fallbacks.
+    }
+  }
+
+  return input;
 }
 
 function inheritedVisibility(element: Element): string {
@@ -810,8 +932,9 @@ export class Node extends EventTarget {
     if (runtimeStats.enabled) {
       recordOperation("nodeValueSet");
     }
+    const nextValue = value == null ? "" : String(value);
     if (!hasMutationObservers()) {
-      this._document._native.setNodeValue(this._id, value ?? "");
+      this._document._native.setNodeValue(this._id, nextValue);
       if (this.nodeType === 3 || this.nodeType === 8) {
         this._document._bumpMutationVersion();
       }
@@ -819,7 +942,7 @@ export class Node extends EventTarget {
     }
 
     const oldValue = this.nodeValue;
-    this._document._native.setNodeValue(this._id, value ?? "");
+    this._document._native.setNodeValue(this._id, nextValue);
     if (this.nodeType === 3 || this.nodeType === 8) {
       this._document._bumpMutationVersion();
       notifyMutation({
@@ -851,15 +974,16 @@ export class Node extends EventTarget {
     if (runtimeStats.enabled) {
       recordOperation("textContentSet");
     }
+    const nextValue = String(value);
     if (this.nodeType === 3 || this.nodeType === 8) {
       if (!hasActiveMutationObservers) {
-        this._document._native.setNodeValue(this._id, value);
+        this._document._native.setNodeValue(this._id, nextValue);
         this._document._bumpMutationVersion();
         return;
       }
 
       const oldValue = this.nodeValue;
-      this._document._native.setNodeValue(this._id, value);
+      this._document._native.setNodeValue(this._id, nextValue);
       this._document._bumpMutationVersion();
       notifyMutation({
         type: "characterData",
@@ -876,13 +1000,13 @@ export class Node extends EventTarget {
       while (this.firstChild) {
         this.removeChild(this.firstChild);
       }
-      if (value !== "") {
-        this.appendChild(this._document.createTextNode(value));
+      if (nextValue !== "") {
+        this.appendChild(this._document.createTextNode(nextValue));
       }
       return;
     }
 
-    this._document._native.setTextContent(this._id, value);
+    this._document._native.setTextContent(this._id, nextValue);
     this._document._bumpMutationVersion();
   }
 

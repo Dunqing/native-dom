@@ -293,6 +293,11 @@ describe("runtime core", () => {
     expect(comment.nodeValue).toBe("marker");
     comment.textContent = "updated";
     expect(comment.nodeValue).toBe("updated");
+    const coercionComment = window.document.createComment("coerce");
+    coercionComment.textContent = 0 as unknown as string;
+    expect(coercionComment.nodeValue).toBe("0");
+    coercionComment.nodeValue = true as unknown as string;
+    expect(coercionComment.textContent).toBe("true");
 
     fragment.appendChild(section);
     fragment.appendChild(comment);

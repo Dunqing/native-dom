@@ -104,6 +104,40 @@ describe("runtime platform", () => {
     expect(dataTransfer.files.item(0)).toBe("file");
   });
 
+  it("accepts happy-dom style window options", () => {
+    const customConsole = globalThis.console;
+    const window = new Window({
+      console: customConsole,
+      height: 600,
+      settings: {
+        navigator: { userAgent: "CustomAgent/1.0" },
+        viewport: { width: 1920, height: 1080 }
+      },
+      url: "https://example.test/base/page.html",
+      width: 800
+    });
+    const viewportWindow = new Window({
+      settings: { viewport: { width: 320, height: 480 } }
+    });
+    const deprecatedSizeWindow = new Window({ innerWidth: 640, innerHeight: 360 });
+    const request = new window.Request("child?x=1");
+
+    expect(window.innerWidth).toBe(800);
+    expect(window.innerHeight).toBe(600);
+    expect(window.outerWidth).toBe(800);
+    expect(window.outerHeight).toBe(600);
+    expect(window.screen.width).toBe(800);
+    expect(window.screen.height).toBe(600);
+    expect(window.console).toBe(customConsole);
+    expect(window.navigator.userAgent).toBe("CustomAgent/1.0");
+    expect(window.location.href).toBe("https://example.test/base/page.html");
+    expect(request.url).toBe("https://example.test/base/child?x=1");
+    expect(viewportWindow.innerWidth).toBe(320);
+    expect(viewportWindow.innerHeight).toBe(480);
+    expect(deprecatedSizeWindow.innerWidth).toBe(640);
+    expect(deprecatedSizeWindow.innerHeight).toBe(360);
+  });
+
   it("supports URL constructors and blob object URLs", () => {
     const window = new Window();
     const url = new window.URL("/items?filter=all", "https://example.test/base");

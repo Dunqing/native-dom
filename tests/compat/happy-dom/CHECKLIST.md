@@ -21,8 +21,8 @@ Status key:
 - [x] Full upstream happy-dom target folders run through
       `scripts/happy-dom-upstream-compat.mjs`.
 - [~] Current upstream target-folder report:
-  194 files, 4,669 tests, 700 passing, 3,478 expected failures,
-  491 out-of-scope, and 0 unexpected failures.
+  194 files, 4,669 tests, 1,525 passing, 2,757 expected failures,
+  387 out-of-scope, and 0 unexpected failures.
 
 ## Highest Priority Gaps
 
@@ -36,6 +36,8 @@ Status key:
       `@native-dom/runtime` with expected-failure reporting.
 - [ ] Reduce runner/shim noise so upstream failures point at runtime APIs more
       often than happy-dom internals.
+- [x] Accept happy-dom-style `new Window({ ...options })` constructor inputs so
+      upstream failures do not collapse into parser string-conversion errors.
 - [ ] Fix compatibility failures in frontend-test-impact batches:
       MutationObserver microtask ordering/batching, selector pseudo-class
       parity, Range/Selection/TreeWalker edge cases, form/select/input edge
