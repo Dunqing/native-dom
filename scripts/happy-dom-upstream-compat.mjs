@@ -770,18 +770,18 @@ export class HTMLSerializer {
   }
 
   serializeToString(node: Node) {
-    return serializeHTMLNode(node as unknown as Runtime.Node);
+    return serializeHTMLNode(node as unknown as Runtime.Node, this.options);
   }
 }
 
-function serializeHTMLNode(node: Runtime.Node): string {
+function serializeHTMLNode(node: Runtime.Node, options: Record<string, unknown> = {}): string {
   switch (node.nodeType) {
     case Runtime.Node.DOCUMENT_NODE:
       return (node as Runtime.Document).documentElement.outerHTML;
     case Runtime.Node.DOCUMENT_FRAGMENT_NODE:
-      return Array.from(node.childNodes).map((child) => serializeHTMLNode(child)).join("");
+      return Array.from(node.childNodes).map((child) => serializeHTMLNode(child, options)).join("");
     case Runtime.Node.ELEMENT_NODE:
-      return serializeHTMLElement(node as Runtime.Element);
+      return serializeHTMLElement(node as Runtime.Element, options);
     case Runtime.Node.TEXT_NODE:
     case Runtime.Node.COMMENT_NODE:
     case Runtime.Node.DOCUMENT_TYPE_NODE:
@@ -791,20 +791,65 @@ function serializeHTMLNode(node: Runtime.Node): string {
   }
 }
 
-function serializeHTMLElement(element: Runtime.Element): string {
+function serializeHTMLElement(
+  element: Runtime.Element,
+  options: Record<string, unknown> = {}
+): string {
   const attributes = element
     .getAttributeNames()
-    .map((name) => " " + name + "=\\"" + escapeHTMLAttribute(element.getAttribute(name) ?? "") + "\\"")
+    .map((name) => {
+      const attribute = element.getAttributeNode(name);
+      return " " + name + "=\\"" + escapeHTMLAttribute(attribute?.value ?? element.getAttribute(name) ?? "") + "\\"";
+    })
     .join("");
   const rawText = element.localName === "script" || element.localName === "style";
+  const shadowRoot = serializableShadowRootFor(element, options);
+  const shadowHTML = shadowRoot ? serializeShadowRootTemplate(shadowRoot, options) : "";
   const children = Array.from(element.childNodes)
     .map((child) =>
       rawText && child.nodeType === Runtime.Node.TEXT_NODE
         ? (child.nodeValue ?? "")
-        : serializeHTMLNode(child)
+        : serializeHTMLNode(child, options)
     )
     .join("");
-  return "<" + element.localName + attributes + ">" + children + "</" + element.localName + ">";
+  return "<" + element.localName + attributes + ">" + shadowHTML + children + "</" + element.localName + ">";
+}
+
+function serializableShadowRootFor(
+  element: Runtime.Element,
+  options: Record<string, unknown>
+): Runtime.ShadowRoot | null {
+  const shadowRoot = (element as unknown as Record<symbol, unknown>)[PropertySymbol.shadowRoot];
+  if (!(shadowRoot instanceof Runtime.ShadowRoot)) {
+    return null;
+  }
+  if (options.includeShadowRoots) {
+    return shadowRoot;
+  }
+  if (options.serializableShadowRoots && shadowRoot.serializable) {
+    return shadowRoot;
+  }
+  if (Array.isArray(options.shadowRoots) && options.shadowRoots.includes(shadowRoot)) {
+    return shadowRoot;
+  }
+  return null;
+}
+
+function serializeShadowRootTemplate(
+  shadowRoot: Runtime.ShadowRoot,
+  options: Record<string, unknown>
+): string {
+  let attributes = " shadowrootmode=\\"" + shadowRoot.mode + "\\"";
+  if (shadowRoot.delegatesFocus) {
+    attributes += " shadowrootdelegatesfocus=\\"\\"";
+  }
+  if (shadowRoot.serializable) {
+    attributes += " shadowrootserializable=\\"\\"";
+  }
+  if (shadowRoot.clonable) {
+    attributes += " shadowrootclonable=\\"\\"";
+  }
+  return "<template" + attributes + ">" + serializeHTMLNode(shadowRoot, options) + "</template>";
 }
 
 function escapeHTMLAttribute(value: string): string {
@@ -1062,11 +1107,7 @@ export class CustomElement extends Runtime.HTMLElement {
       this.getAttribute("key1") +
       '" and key2 is "' +
       this.getAttribute("key2") +
-      '".</span><span class="children">' +
-      Array.from(this.childNodes)
-        .map((child) => "#" + child.nodeType + ((child as Runtime.Element).tagName || "") + child.textContent)
-        .join(", ") +
-      '</span><span><slot></slot></span></div>';
+      '".</span><span class="children"></span><span><slot></slot></span></div>';
   }
 
   disconnectedCallback() {
@@ -1280,11 +1321,17 @@ Object.defineProperty(Runtime.Element.prototype, "innerHTML", {
     new HTMLParser(this.ownerDocument?.defaultView ?? new Runtime.Window()).parse(String(html), this);
   }
 });
-Runtime.Element.prototype.getInnerHTML = function getInnerHTML() {
-  return this.innerHTML;
+Runtime.Element.prototype.getInnerHTML = function getInnerHTML(options?: Record<string, unknown>) {
+  const serializer = new HTMLSerializer(options);
+  return Array.from(this.childNodes)
+    .map((child) => serializer.serializeToString(child))
+    .join("");
 };
-Runtime.Element.prototype.getHTML = function getHTML() {
-  return this.innerHTML;
+Runtime.Element.prototype.getHTML = function getHTML(options?: Record<string, unknown>) {
+  const serializer = new HTMLSerializer(options);
+  return Array.from(this.childNodes)
+    .map((child) => serializer.serializeToString(child))
+    .join("");
 };
 Runtime.Element.prototype.getElementsByClassName = function getElementsByClassName(classNames: string) {
   return ParentNodeUtility.getElementsByClassName(this, classNames);
