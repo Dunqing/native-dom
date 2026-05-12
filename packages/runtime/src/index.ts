@@ -25,7 +25,7 @@ import {
   normalizeCharacterDataOffset,
   substringCharacterData
 } from "./character-data-utils.js";
-import { copyCloneState, copyHTMLElementState } from "./clone-state.js";
+import { copyCloneState } from "./clone-state.js";
 import { NativeNodeList } from "./collections.js";
 import {
   CSS,
@@ -40,6 +40,16 @@ import {
   type CustomElementConstructor,
   type CustomElementDefinition
 } from "./custom-elements.js";
+import {
+  cancelCustomElementUpgradesInSubtree,
+  constructCustomElement,
+  currentCustomElementConstruction,
+  notifyCustomElementAttributeChanged,
+  notifyCustomElementConnected,
+  notifyCustomElementDisconnected,
+  notifyCustomElementReparented,
+  queueCustomElementUpgradesInSubtree
+} from "./custom-element-lifecycle.js";
 import { cookieKey, parseDocumentCookie, type CookieEntry } from "./cookies.js";
 import { DOMImplementation, DOMParser, XMLSerializer } from "./document-io.js";
 import {
@@ -1507,12 +1517,6 @@ Object.defineProperties(Node.prototype, {
   }
 });
 
-let customElementConstruction: {
-  readonly document: Document;
-  readonly id: NodeId;
-  readonly nodeName: string;
-} | null = null;
-
 export class Document extends Node {
   readonly defaultView: Window;
   readonly implementation: DOMImplementation;
@@ -2714,27 +2718,6 @@ function createCustomElementWrapper(
   return constructCustomElement(document, id, nodeName, definition);
 }
 
-function constructCustomElement(
-  document: Document,
-  id: NodeId,
-  nodeName: string,
-  definition: CustomElementDefinition
-): HTMLElement {
-  const previousConstruction = customElementConstruction;
-  customElementConstruction = {
-    document,
-    id,
-    nodeName
-  };
-  try {
-    const element = new definition.constructor();
-    document._storeWrapper(id, element);
-    return element;
-  } finally {
-    customElementConstruction = previousConstruction;
-  }
-}
-
 function createSVGElementWrapper(document: Document, id: NodeId, nodeName: string): SVGElement {
   if (nodeName === "style") {
     return new SVGStyleElement(document, id, nodeName);
@@ -3760,6 +3743,7 @@ export class HTMLElement extends Element {
       super(document, id, nodeName);
       return;
     }
+    const customElementConstruction = currentCustomElementConstruction();
     if (customElementConstruction) {
       super(
         customElementConstruction.document,
@@ -7354,162 +7338,6 @@ export class HTMLTableCellElement extends HTMLElement {
 
   set scope(value: string) {
     this.setAttribute("scope", String(value));
-  }
-}
-
-function customElementDefinitionFor(element: Element): CustomElementDefinition | undefined {
-  const registry = element.ownerDocument?.defaultView.customElements;
-  return typeof registry?._definitionFor === "function"
-    ? registry._definitionFor(element.localName)
-    : undefined;
-}
-
-const pendingCustomElementUpgrades = new WeakMap<HTMLElement, () => void>();
-
-function queueCustomElementUpgradesInSubtree(node: Node): void {
-  queueCustomElementUpgrade(node);
-  for (const child of node.childNodes) {
-    queueCustomElementUpgradesInSubtree(child);
-  }
-}
-
-function queueCustomElementUpgrade(node: Node): void {
-  if (!(node instanceof HTMLElement) || !node.isConnected || !node.localName.includes("-")) {
-    return;
-  }
-  const registry = node.ownerDocument?.defaultView.customElements;
-  if (
-    typeof registry?._definitionFor !== "function" ||
-    typeof registry?._enqueueUpgrade !== "function"
-  ) {
-    return;
-  }
-  const existingDefinition = registry._definitionFor(node.localName);
-  if (existingDefinition) {
-    if (node instanceof existingDefinition.constructor) {
-      return;
-    }
-    upgradeCustomElement(node);
-    return;
-  }
-  if (pendingCustomElementUpgrades.has(node)) {
-    return;
-  }
-  const callback = () => upgradeCustomElement(node);
-  pendingCustomElementUpgrades.set(node, callback);
-  registry._enqueueUpgrade(node.localName, callback);
-}
-
-function cancelCustomElementUpgradesInSubtree(node: Node): void {
-  cancelCustomElementUpgrade(node);
-  for (const child of node.childNodes) {
-    cancelCustomElementUpgradesInSubtree(child);
-  }
-}
-
-function cancelCustomElementUpgrade(node: Node): void {
-  if (!(node instanceof HTMLElement)) {
-    return;
-  }
-  const callback = pendingCustomElementUpgrades.get(node);
-  if (!callback) {
-    return;
-  }
-  pendingCustomElementUpgrades.delete(node);
-  const registry = node.ownerDocument?.defaultView.customElements;
-  if (typeof registry?._cancelUpgrade === "function") {
-    registry._cancelUpgrade(node.localName, callback);
-  }
-}
-
-function upgradeCustomElement(element: HTMLElement): void {
-  pendingCustomElementUpgrades.delete(element);
-  if (!element.isConnected) {
-    return;
-  }
-  const definition = customElementDefinitionFor(element);
-  if (!definition || definition.extends !== undefined) {
-    return;
-  }
-  const upgraded = constructCustomElement(
-    element.ownerDocument!,
-    element._nativeId,
-    element.nodeName,
-    definition
-  );
-  transferUpgradedElementState(element, upgraded);
-  notifyCustomElementConnected(upgraded);
-}
-
-function transferUpgradedElementState(source: HTMLElement, target: HTMLElement): void {
-  copyHTMLElementState(source, target);
-  const attributes = elementAttributeNodes.get(source);
-  if (attributes) {
-    elementAttributeNodes.set(target, attributes);
-    for (const attribute of attributes.values()) {
-      attribute[attrOwnerElementSymbol] = target;
-    }
-  }
-  for (const key of Reflect.ownKeys(source)) {
-    const descriptor = Object.getOwnPropertyDescriptor(source, key);
-    if (descriptor?.configurable) {
-      Object.defineProperty(target, key, descriptor);
-    }
-  }
-}
-
-function notifyCustomElementReparented(
-  node: Node,
-  oldParent: Node | null,
-  wasConnected: boolean
-): void {
-  const movedBetweenParents = oldParent !== null && oldParent !== node.parentNode;
-  const isConnected = node.isConnected;
-  if (wasConnected && (movedBetweenParents || !isConnected)) {
-    notifyCustomElementDisconnected(node);
-  }
-  if (isConnected && (!wasConnected || movedBetweenParents)) {
-    notifyCustomElementConnected(node);
-  }
-}
-
-function notifyCustomElementConnected(node: Node): void {
-  if (node instanceof Element) {
-    const callback = customElementDefinitionFor(node)?.connectedCallback;
-    if (typeof callback === "function") {
-      callback.call(node as HTMLElement);
-    }
-  }
-  for (const child of node.childNodes) {
-    notifyCustomElementConnected(child);
-  }
-}
-
-function notifyCustomElementDisconnected(node: Node): void {
-  if (node instanceof Element) {
-    const callback = customElementDefinitionFor(node)?.disconnectedCallback;
-    if (typeof callback === "function") {
-      callback.call(node as HTMLElement);
-    }
-  }
-  for (const child of node.childNodes) {
-    notifyCustomElementDisconnected(child);
-  }
-}
-
-function notifyCustomElementAttributeChanged(
-  element: Element,
-  name: string,
-  oldValue: string | null,
-  newValue: string | null
-): void {
-  const definition = customElementDefinitionFor(element);
-  if (!definition?.observedAttributes.includes(name)) {
-    return;
-  }
-  const callback = definition.attributeChangedCallback;
-  if (typeof callback === "function") {
-    callback.call(element as HTMLElement, name, oldValue, newValue);
   }
 }
 
