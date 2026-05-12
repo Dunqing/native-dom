@@ -777,8 +777,8 @@ export const DOMPoint = Runtime.DOMPoint;
 export const DOMPointReadOnly = Runtime.DOMPointReadOnly;
 export const DOMRectList = Array;
 export const DOMTokenList = Runtime.DOMTokenList;
-export const DOMMatrix = UnsupportedHappyDomExport;
-export const DOMMatrixReadOnly = UnsupportedHappyDomExport;
+export const DOMMatrix = Runtime.SVGMatrix;
+export const DOMMatrixReadOnly = Runtime.SVGMatrix;
 
 export const FormData = Runtime.FormData;
 export const ValidityState = Runtime.ValidityState;
@@ -862,6 +862,7 @@ export const SVGAnimatedBoolean = Runtime.SVGAnimatedBoolean;
 export const SVGAnimatedEnumeration = Runtime.SVGAnimatedEnumeration;
 export const SVGAnimatedInteger = Runtime.SVGAnimatedInteger;
 export const SVGAnimatedLength = Runtime.SVGAnimatedLength;
+export const SVGAnimatedLengthList = Runtime.SVGAnimatedLengthList;
 export const SVGAnimatedNumber = Runtime.SVGAnimatedNumber;
 export const SVGAnimatedNumberList = Runtime.SVGAnimatedNumberList;
 export const SVGAnimatedPreserveAspectRatio = Runtime.SVGAnimatedPreserveAspectRatio;
@@ -1111,7 +1112,20 @@ export const CharacterDataUtility = {
     return node.substringData(offset, count);
   }
 };
-export const HTMLElementUtility = {};
+export const HTMLElementUtility = {
+  blur(element: Runtime.Element) {
+    element.dispatchEvent(new Runtime.Event("blur"));
+  },
+  focus(element: Runtime.Element) {
+    element.dispatchEvent(new Runtime.Event("focus"));
+  }
+};
+Runtime.SVGElement.prototype.blur = function blur() {
+  return HTMLElementUtility.blur(this);
+};
+Runtime.SVGElement.prototype.focus = function focus() {
+  return HTMLElementUtility.focus(this);
+};
 function shimNodePrefix(node: Runtime.Node): string | null {
   return ((node as Record<symbol, unknown>)[PropertySymbol.prefix] as string | undefined) ?? null;
 }

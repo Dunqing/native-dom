@@ -73,6 +73,7 @@ import {
   SVGAnimatedEnumeration,
   SVGAnimatedInteger,
   SVGAnimatedLength,
+  SVGAnimatedLengthList,
   SVGAnimatedNumber,
   SVGAnimatedNumberList,
   SVGAnimatedPreserveAspectRatio,
@@ -141,6 +142,7 @@ export {
   SVGAnimatedEnumeration,
   SVGAnimatedInteger,
   SVGAnimatedLength,
+  SVGAnimatedLengthList,
   SVGAnimatedNumber,
   SVGAnimatedNumberList,
   SVGAnimatedPreserveAspectRatio,
@@ -662,6 +664,7 @@ export class Window extends EventTarget {
   readonly SVGAnimatedEnumeration = SVGAnimatedEnumeration;
   readonly SVGAnimatedInteger = SVGAnimatedInteger;
   readonly SVGAnimatedLength = SVGAnimatedLength;
+  readonly SVGAnimatedLengthList = SVGAnimatedLengthList;
   readonly SVGAnimatedNumber = SVGAnimatedNumber;
   readonly SVGAnimatedNumberList = SVGAnimatedNumberList;
   readonly SVGAnimatedPreserveAspectRatio = SVGAnimatedPreserveAspectRatio;
@@ -669,6 +672,8 @@ export class Window extends EventTarget {
   readonly SVGAnimatedString = SVGAnimatedString;
   readonly SVGAnimatedTransformList = SVGAnimatedTransformList;
   readonly SVGLength = SVGLength;
+  readonly DOMMatrix = SVGMatrix;
+  readonly DOMMatrixReadOnly = SVGMatrix;
   readonly SVGMatrix = SVGMatrix;
   readonly SVGNumber = SVGNumber;
   readonly SVGPoint = SVGPoint;

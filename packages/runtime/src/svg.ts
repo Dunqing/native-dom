@@ -1,10 +1,15 @@
+import { DOMRect } from "./geometry.js";
+
 const ILLEGAL_CONSTRUCTOR_SYMBOL = Symbol.for("illegalConstructor");
 
 type AttributeHost = {
+  addEventListener?(type: string, listener: (event: unknown) => void): void;
   getAttribute(name: string): string | null;
+  removeAttribute?(name: string): void;
   setAttribute(name: string, value: string): void;
   localName?: string;
-  ownerDocument?: { querySelectorAll(selector: string): unknown };
+  parentElement?: AttributeHost | null;
+  ownerDocument?: { defaultView?: Record<string, unknown>; querySelectorAll(selector: string): unknown };
   querySelector?(selector: string): unknown;
   querySelectorAll?(selector: string): unknown;
 };
@@ -34,6 +39,7 @@ const SVG_LENGTH_UNIT_SUFFIX = new Map<number, string>(
 );
 
 const cache = new WeakMap<object, Map<string, unknown>>();
+const eventHandlerCache = new WeakMap<object, Map<string, (event: unknown) => void>>();
 
 function assertIllegalConstructor(symbol: symbol): void {
   if (symbol !== ILLEGAL_CONSTRUCTOR_SYMBOL) {
@@ -210,6 +216,74 @@ export class SVGAnimatedLength {
   set animVal(_value: SVGLength) {}
 }
 
+class ReflectedLengthList extends Array<SVGLength> {
+  static get [Symbol.species](): ArrayConstructor {
+    return Array;
+  }
+
+  readonly #access: AttributeAccess;
+  readonly #readOnly: boolean;
+  #lastValue: string | null = null;
+
+  constructor(accessOptions: AttributeAccess, readOnly = false) {
+    super();
+    this.#access = accessOptions;
+    this.#readOnly = readOnly;
+    return new Proxy(this, {
+      get(target, property, _receiver) {
+        if (property === "length" || (typeof property === "string" && /^\d+$/.test(property))) {
+          target.#syncFromAttribute();
+        }
+        const value = Reflect.get(target, property, target);
+        return typeof value === "function" ? value.bind(target) : value;
+      }
+    });
+  }
+
+  get numberOfItems(): number {
+    this.#syncFromAttribute();
+    return this.length;
+  }
+
+  #syncFromAttribute(): void {
+    const raw = this.#access.getAttribute() ?? "";
+    if (raw === this.#lastValue) {
+      return;
+    }
+    this.splice(0, this.length);
+    const parts = raw.trim().split(/\s+/).filter(Boolean);
+    for (const _part of parts) {
+      const index = this.length;
+      this.push(
+        new SVGLength(ILLEGAL_CONSTRUCTOR_SYMBOL, null, {
+          readOnly: this.#readOnly,
+          getAttribute: () => (this.#access.getAttribute() ?? "").trim().split(/\s+/).filter(Boolean)[index] ?? "",
+          setAttribute: (value) => {
+            const values = (this.#access.getAttribute() ?? "").trim().split(/\s+/).filter(Boolean);
+            values[index] = value;
+            const next = values.join(" ");
+            this.#lastValue = next;
+            this.#access.setAttribute?.(next);
+          }
+        })
+      );
+    }
+    this.#lastValue = raw;
+  }
+}
+
+export class SVGAnimatedLengthList {
+  readonly baseVal: ReflectedLengthList;
+  readonly animVal: ReflectedLengthList;
+
+  constructor(symbol: symbol = ILLEGAL_CONSTRUCTOR_SYMBOL, _window?: unknown, options?: AttributeAccess) {
+    assertIllegalConstructor(symbol);
+    const accessOptions = options ?? { getAttribute: () => null };
+    this.baseVal = new ReflectedLengthList(accessOptions);
+    this.animVal = new ReflectedLengthList(accessOptions, true);
+  }
+}
+
 export class SVGAnimatedString {
   #access: AttributeAccess;
 
@@ -359,10 +433,34 @@ export class SVGAnimatedEnumeration {
 }
 
 export class SVGNumber {
-  value = 0;
+  #value = 0;
+  #readOnly: boolean;
+  #onChange: (() => void) | null;
 
-  constructor(symbol: symbol = ILLEGAL_CONSTRUCTOR_SYMBOL, _window?: unknown) {
+  constructor(
+    symbol: symbol = ILLEGAL_CONSTRUCTOR_SYMBOL,
+    _window?: unknown,
+    options?: { readOnly?: boolean; onChange?: () => void }
+  ) {
     assertIllegalConstructor(symbol);
+    this.#readOnly = options?.readOnly ?? false;
+    this.#onChange = options?.onChange ?? null;
+  }
+
+  get value(): number {
+    return this.#value;
+  }
+
+  set value(value: number) {
+    if (this.#readOnly) {
+      throw new TypeError("Failed to set the 'value' property on 'SVGNumber': The object is read-only.");
+    }
+    this.#value = numberValue(value);
+    this.#onChange?.();
+  }
+
+  _set(value: number): void {
+    this.#value = value;
   }
 }
 
@@ -407,7 +505,7 @@ class ReflectedNumberList extends Array<SVGNumber> {
   appendItem(number: SVGNumber): SVGNumber {
     this.#assertWritable("appendItem");
     this.#syncFromAttribute();
-    this.push(number);
+    this.push(this.#trackedNumber(number.value));
     this.#write();
     return number;
   }
@@ -425,11 +523,18 @@ class ReflectedNumberList extends Array<SVGNumber> {
     }
     this.splice(0, this.length);
     for (const part of raw.trim().split(/[\s,]+/).filter(Boolean)) {
-      const number = new SVGNumber(ILLEGAL_CONSTRUCTOR_SYMBOL);
-      number.value = numberValue(part);
-      this.push(number);
+      this.push(this.#trackedNumber(numberValue(part)));
     }
     this.#lastValue = raw;
+  }
+
+  #trackedNumber(value: number): SVGNumber {
+    const number = new SVGNumber(ILLEGAL_CONSTRUCTOR_SYMBOL, null, {
+      readOnly: this.#readOnly,
+      onChange: () => this.#write()
+    });
+    number._set(value);
+    return number;
   }
 
   #write(): void {
@@ -508,6 +613,13 @@ export class SVGStringList extends Array<string> {
     return String(value);
   }
 
+  removeItem(index: number): string {
+    this.#syncFromAttribute();
+    const [value] = this.splice(index, 1);
+    this.#write();
+    return value ?? "";
+  }
+
   clear(): void {
     this.splice(0, this.length);
     this.#write();
@@ -530,11 +642,50 @@ export class SVGStringList extends Array<string> {
 }
 
 export class SVGPoint {
-  x = 0;
-  y = 0;
+  #x = 0;
+  #y = 0;
+  #readOnly: boolean;
+  #onChange: (() => void) | null;
 
-  constructor(symbol: symbol = ILLEGAL_CONSTRUCTOR_SYMBOL, _window?: unknown) {
+  constructor(
+    symbol: symbol = ILLEGAL_CONSTRUCTOR_SYMBOL,
+    _window?: unknown,
+    options?: { readOnly?: boolean; onChange?: () => void }
+  ) {
     assertIllegalConstructor(symbol);
+    this.#readOnly = options?.readOnly ?? false;
+    this.#onChange = options?.onChange ?? null;
+  }
+
+  get x(): number {
+    return this.#x;
+  }
+
+  set x(value: number) {
+    this.#assertWritable("x");
+    this.#x = numberValue(value);
+    this.#onChange?.();
+  }
+
+  get y(): number {
+    return this.#y;
+  }
+
+  set y(value: number) {
+    this.#assertWritable("y");
+    this.#y = numberValue(value);
+    this.#onChange?.();
+  }
+
+  _set(x: number, y: number): void {
+    this.#x = x;
+    this.#y = y;
+  }
+
+  #assertWritable(property: string): void {
+    if (this.#readOnly) {
+      throw new TypeError(`Failed to set the '${property}' property on 'SVGPoint': The object is read-only.`);
+    }
   }
 }
 
@@ -544,11 +695,27 @@ export class SVGPointList extends Array<SVGPoint> {
   }
 
   readonly #access: AttributeAccess;
+  readonly #readOnly: boolean;
+  #lastValue: string | null = null;
 
-  constructor(symbol: symbol = ILLEGAL_CONSTRUCTOR_SYMBOL, _window?: unknown, options?: AttributeAccess) {
+  constructor(
+    symbol: symbol = ILLEGAL_CONSTRUCTOR_SYMBOL,
+    _window?: unknown,
+    options?: AttributeAccess & { readOnly?: boolean }
+  ) {
     assertIllegalConstructor(symbol);
     super();
     this.#access = options ?? { getAttribute: () => null };
+    this.#readOnly = options?.readOnly ?? false;
+    return new Proxy(this, {
+      get(target, property, _receiver) {
+        if (property === "length" || (typeof property === "string" && /^\d+$/.test(property))) {
+          target.#syncFromAttribute();
+        }
+        const value = Reflect.get(target, property, target);
+        return typeof value === "function" ? value.bind(target) : value;
+      }
+    });
   }
 
   get numberOfItems(): number {
@@ -561,17 +728,59 @@ export class SVGPointList extends Array<SVGPoint> {
     return this[index] ?? new SVGPoint(ILLEGAL_CONSTRUCTOR_SYMBOL);
   }
 
+  appendItem(point: SVGPoint): SVGPoint {
+    this.#assertWritable("appendItem");
+    this.#syncFromAttribute();
+    this.push(this.#trackedPoint(point.x, point.y));
+    this.#write();
+    return point;
+  }
+
+  removeItem(index: number): SVGPoint {
+    this.#assertWritable("removeItem");
+    this.#syncFromAttribute();
+    const [point] = this.splice(index, 1);
+    this.#write();
+    return point ?? new SVGPoint(ILLEGAL_CONSTRUCTOR_SYMBOL);
+  }
+
+  clear(): void {
+    this.#assertWritable("clear");
+    this.splice(0, this.length);
+    this.#write();
+  }
+
   #syncFromAttribute(): void {
-    if (this.length > 0) {
+    const raw = this.#access.getAttribute() ?? "";
+    if (raw === this.#lastValue) {
       return;
     }
-    const raw = this.#access.getAttribute() ?? "";
+    this.splice(0, this.length);
     const values = raw.trim().split(/[\s,]+/).filter(Boolean).map(Number);
     for (let index = 0; index < values.length; index += 2) {
-      const point = new SVGPoint(ILLEGAL_CONSTRUCTOR_SYMBOL);
-      point.x = values[index] ?? 0;
-      point.y = values[index + 1] ?? 0;
-      this.push(point);
+      this.push(this.#trackedPoint(values[index] ?? 0, values[index + 1] ?? 0));
+    }
+    this.#lastValue = raw;
+  }
+
+  #trackedPoint(x: number, y: number): SVGPoint {
+    const point = new SVGPoint(ILLEGAL_CONSTRUCTOR_SYMBOL, null, {
+      readOnly: this.#readOnly,
+      onChange: () => this.#write()
+    });
+    point._set(x, y);
+    return point;
+  }
+
+  #write(): void {
+    const value = this.map((point) => `${formatNumber(point.x)} ${formatNumber(point.y)}`).join(" ");
+    this.#lastValue = value;
+    this.#access.setAttribute?.(value);
+  }
+
+  #assertWritable(method: string): void {
+    if (this.#readOnly) {
+      throw new TypeError(`Failed to execute '${method}' on 'SVGPointList': The object is read-only.`);
     }
   }
 }
@@ -999,12 +1208,12 @@ export const SVGPreserveAspectRatioMeetOrSliceEnum = {
 const enumValues: Record<string, { values: Array<string | null>; defaultValue: string }> = {
   clipPathUnits: { values: ["userSpaceOnUse", "objectBoundingBox"], defaultValue: "userSpaceOnUse" },
   edgeMode: { values: ["duplicate", "wrap", "none"], defaultValue: "duplicate" },
-  filterUnits: { values: ["userSpaceOnUse", "objectBoundingBox"], defaultValue: "objectBoundingBox" },
+  filterUnits: { values: ["userSpaceOnUse", "objectBoundingBox"], defaultValue: "userSpaceOnUse" },
   gradientUnits: { values: ["userSpaceOnUse", "objectBoundingBox"], defaultValue: "objectBoundingBox" },
   lengthAdjust: { values: ["spacing", "spacingAndGlyphs"], defaultValue: "spacing" },
   markerUnits: { values: ["userSpaceOnUse", "strokeWidth"], defaultValue: "strokeWidth" },
   maskContentUnits: { values: ["userSpaceOnUse", "objectBoundingBox"], defaultValue: "userSpaceOnUse" },
-  maskUnits: { values: ["userSpaceOnUse", "objectBoundingBox"], defaultValue: "objectBoundingBox" },
+  maskUnits: { values: ["userSpaceOnUse", "objectBoundingBox"], defaultValue: "userSpaceOnUse" },
   mode: {
     values: [
       "normal",
@@ -1035,7 +1244,7 @@ const enumValues: Record<string, { values: Array<string | null>; defaultValue: s
   patternUnits: { values: ["userSpaceOnUse", "objectBoundingBox"], defaultValue: "objectBoundingBox" },
   primitiveUnits: { values: ["userSpaceOnUse", "objectBoundingBox"], defaultValue: "userSpaceOnUse" },
   spreadMethod: { values: ["pad", "reflect", "repeat"], defaultValue: "pad" },
-  stitchTiles: { values: ["stitch", "noStitch"], defaultValue: "noStitch" },
+  stitchTiles: { values: ["stitch", "noStitch"], defaultValue: "stitch" },
   xChannelSelector: { values: ["r", "g", "b", "a"], defaultValue: "r" },
   yChannelSelector: { values: ["r", "g", "b", "a"], defaultValue: "r" }
 };
@@ -1188,13 +1397,25 @@ export function installSVGElementAccessors(prototype: object): void {
   for (const property of enumProperties) {
     defineGetter(prototype, property, (host) => animatedEnumeration(host, property));
   }
-  defineGetter(prototype, "dx", (host) => animatedNumber(host, "dx"));
-  defineGetter(prototype, "dy", (host) => animatedNumber(host, "dy"));
+  defineGetter(prototype, "dx", (host) =>
+    isSVGTextPositioning(host) ? animatedLengthList(host, "dx") : animatedNumber(host, "dx")
+  );
+  defineGetter(prototype, "dy", (host) =>
+    isSVGTextPositioning(host) ? animatedLengthList(host, "dy") : animatedNumber(host, "dy")
+  );
   defineGetter(prototype, "x", (host) =>
-    isSVGPointLight(host) ? animatedNumber(host, "x") : animatedLength(host, "x")
+    isSVGTextPositioning(host)
+      ? animatedLengthList(host, "x")
+      : isSVGPointLight(host)
+        ? animatedNumber(host, "x")
+        : animatedLength(host, "x")
   );
   defineGetter(prototype, "y", (host) =>
-    isSVGPointLight(host) ? animatedNumber(host, "y") : animatedLength(host, "y")
+    isSVGTextPositioning(host)
+      ? animatedLengthList(host, "y")
+      : isSVGPointLight(host)
+        ? animatedNumber(host, "y")
+        : animatedLength(host, "y")
   );
   defineGetter(prototype, "crossOrigin", (host) => host.getAttribute("crossorigin"));
   defineGetter(prototype, "decoding", (host) => host.getAttribute("decoding") ?? "sync");
@@ -1219,7 +1440,12 @@ export function installSVGElementAccessors(prototype: object): void {
     cached(host, "svg:points", () => new SVGPointList(ILLEGAL_CONSTRUCTOR_SYMBOL, null, access(host, "points")))
   );
   defineGetter(prototype, "animatedPoints", (host) =>
-    cached(host, "svg:animatedPoints", () => new SVGPointList(ILLEGAL_CONSTRUCTOR_SYMBOL, null, access(host, "points")))
+    cached(host, "svg:animatedPoints", () =>
+      new SVGPointList(ILLEGAL_CONSTRUCTOR_SYMBOL, null, {
+        ...access(host, "points"),
+        readOnly: true
+      })
+    )
   );
   defineGetter(prototype, "transform", (host) =>
     cached(host, "svg:transform", () =>
@@ -1237,6 +1463,8 @@ export function installSVGElementAccessors(prototype: object): void {
     )
   );
   defineCurrentScale(prototype);
+  defineSVGElementProperties(prototype);
+  defineSVGEventProperties(prototype);
   defineSVGMethods(prototype);
 }
 
@@ -1277,12 +1505,20 @@ function animatedNumber(host: AttributeHost, property: string): SVGAnimatedNumbe
         property === "amplitude" ||
         property === "exponent" ||
         property === "slope" ||
-        property === "specularExponent"
+        property === "specularConstant" ||
+        property === "specularExponent" ||
+        property === "surfaceScale"
           ? 1
           : property === "stdDeviationX" || property === "stdDeviationY"
             ? 2
             : 0
     })
+  );
+}
+
+function animatedLengthList(host: AttributeHost, property: string): SVGAnimatedLengthList {
+  return cached(host, `svg:length-list:${property}`, () =>
+    new SVGAnimatedLengthList(ILLEGAL_CONSTRUCTOR_SYMBOL, null, access(host, property))
   );
 }
 
@@ -1334,6 +1570,86 @@ function defineCurrentScale(prototype: object): void {
       scale.set(this, parsed < 1 ? 1 : parsed);
     }
   });
+}
+
+function defineSVGElementProperties(prototype: object): void {
+  Object.defineProperty(prototype, "ownerSVGElement", {
+    configurable: true,
+    enumerable: true,
+    get() {
+      return closestSVGAncestor(this as unknown as AttributeHost);
+    }
+  });
+  Object.defineProperty(prototype, "viewportElement", {
+    configurable: true,
+    enumerable: true,
+    get() {
+      return closestSVGAncestor(this as unknown as AttributeHost);
+    }
+  });
+  Object.defineProperty(prototype, "tabIndex", {
+    configurable: true,
+    enumerable: true,
+    get() {
+      const value = (this as unknown as AttributeHost).getAttribute("tabindex");
+      return value === null ? -1 : Number.parseInt(value, 10);
+    },
+    set(value: number) {
+      if (Number(value) === -1) {
+        (this as unknown as AttributeHost).removeAttribute?.("tabindex");
+      } else {
+        (this as unknown as AttributeHost).setAttribute("tabindex", String(Number(value)));
+      }
+    }
+  });
+}
+
+function defineSVGEventProperties(prototype: object): void {
+  for (const event of ["begin", "end", "repeat"]) {
+    Object.defineProperty(prototype, `on${event}`, {
+      configurable: true,
+      enumerable: true,
+      get() {
+        return svgEventHandler(this as unknown as AttributeHost, event);
+      },
+      set(listener: ((event: unknown) => void) | null) {
+        const handlers = eventHandlersFor(this as object);
+        if (typeof listener === "function") {
+          handlers.set(event, listener);
+          (this as unknown as AttributeHost).addEventListener?.(event, listener);
+        } else {
+          handlers.delete(event);
+        }
+      }
+    });
+  }
+}
+
+function svgEventHandler(host: AttributeHost, event: string): ((event: unknown) => void) | null {
+  const handlers = eventHandlersFor(host as object);
+  const stored = handlers.get(event);
+  if (stored) {
+    return stored;
+  }
+  const source = host.getAttribute(`on${event}`);
+  if (source === null) {
+    return null;
+  }
+  const handler = (domEvent: unknown) => {
+    const windowObject = host.ownerDocument?.defaultView ?? {};
+    new Function("event", "window", source).call(host, domEvent, windowObject);
+  };
+  handlers.set(event, handler);
+  return handler;
+}
+
+function eventHandlersFor(host: object): Map<string, (event: unknown) => void> {
+  let handlers = eventHandlerCache.get(host);
+  if (!handlers) {
+    handlers = new Map();
+    eventHandlerCache.set(host, handlers);
+  }
+  return handlers;
 }
 
 function defineSVGMethods(prototype: object): void {
@@ -1390,6 +1706,27 @@ function defineSVGMethods(prototype: object): void {
     checkEnclosure() {
       return false;
     },
+    isPointInFill() {
+      return false;
+    },
+    isPointInStroke() {
+      return false;
+    },
+    getTotalLength() {
+      return 0;
+    },
+    getPointAtLength() {
+      return new SVGPoint(ILLEGAL_CONSTRUCTOR_SYMBOL);
+    },
+    getBBox() {
+      return new DOMRect();
+    },
+    getCTM() {
+      return new SVGMatrix(ILLEGAL_CONSTRUCTOR_SYMBOL);
+    },
+    getScreenCTM() {
+      return new SVGMatrix(ILLEGAL_CONSTRUCTOR_SYMBOL);
+    },
     deselectAll() {},
     decode() {
       return Promise.resolve();
@@ -1445,6 +1782,22 @@ function defineSVGMethods(prototype: object): void {
 function isSVGPointLight(host: AttributeHost): boolean {
   const localName = host.localName?.toLowerCase();
   return localName === "fepointlight" || localName === "fespotlight";
+}
+
+function isSVGTextPositioning(host: AttributeHost): boolean {
+  const localName = host.localName?.toLowerCase();
+  return localName === "text" || localName === "tspan" || localName === "textpath";
+}
+
+function closestSVGAncestor(host: AttributeHost): AttributeHost | null {
+  let parent = host.parentElement ?? null;
+  while (parent) {
+    if (parent.localName?.toLowerCase() === "svg") {
+      return parent;
+    }
+    parent = parent.parentElement ?? null;
+  }
+  return null;
 }
 
 function preserveAspectRatioAlign(value: string | undefined): number {
