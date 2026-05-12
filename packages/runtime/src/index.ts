@@ -49,6 +49,11 @@ import {
 } from "./dom-utils.js";
 import { DOMException } from "./errors.js";
 import {
+  elementNamespaceURISymbol,
+  elementShadowRootSymbol,
+  elementTagNameSymbol
+} from "./element-symbols.js";
+import {
   activateDetailsForClick,
   activateFormControlForClick,
   activateLabelControlForClick,
@@ -1500,10 +1505,6 @@ Object.defineProperties(Node.prototype, {
     value: Node.DOCUMENT_POSITION_IMPLEMENTATION_SPECIFIC
   }
 });
-
-const elementNamespaceURISymbol = Symbol.for("namespaceURI");
-const elementShadowRootSymbol = Symbol.for("shadowRoot");
-const elementTagNameSymbol = Symbol.for("tagName");
 
 let customElementConstruction: {
   readonly document: Document;
