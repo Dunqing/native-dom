@@ -382,6 +382,26 @@ describe("runtime platform", () => {
     expect(calls).toEqual(["connected", "disconnected", "connected", "disconnected", "connected"]);
   });
 
+  it("upgrades parsed custom elements when wrappers are created", () => {
+    const window = new Window();
+    const calls: string[] = [];
+
+    class ParsedElement extends window.HTMLElement {
+      connectedCallback(): void {
+        calls.push("connected");
+        this.attachShadow({ mode: "open" }).innerHTML = "<span>Shadow</span>";
+      }
+    }
+
+    window.customElements.define("x-parsed", ParsedElement);
+    window.document.body.innerHTML = "<x-parsed></x-parsed>";
+    const element = window.document.body.firstElementChild as HTMLElement;
+
+    expect(element).toBeInstanceOf(ParsedElement);
+    expect(calls).toEqual(["connected"]);
+    expect(element.shadowRoot?.innerHTML).toBe("<span>Shadow</span>");
+  });
+
   it("supports basic shadow roots", () => {
     const window = new Window();
     const host = window.document.createElement("div");
@@ -438,6 +458,23 @@ describe("runtime platform", () => {
     expect(closedRoot.serializable).toBe(true);
     expect(closedRoot.slotAssignment).toBe("manual");
     expect(closedHost.shadowRoot).toBeNull();
+  });
+
+  it("clones element symbol metadata and clonable shadow roots", () => {
+    const window = new Window();
+    const host = window.document.createElement("div");
+    const root = host.attachShadow({ mode: "open", clonable: true } as ShadowRootInit);
+
+    (host as unknown as Record<symbol, string>)[Symbol.for("tagName")] = "tagName";
+    (host as unknown as Record<symbol, string>)[Symbol.for("namespaceURI")] = "namespaceURI";
+    root.innerHTML = "<span>Shadow</span>";
+
+    const clone = host.cloneNode(true) as HTMLElement;
+
+    expect(clone.tagName).toBe("tagName");
+    expect(clone.namespaceURI).toBe("namespaceURI");
+    expect(clone.shadowRoot?.innerHTML).toBe("<span>Shadow</span>");
+    expect(clone.shadowRoot?.host).toBe(clone);
   });
 
   it("supports basic image elements", () => {

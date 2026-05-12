@@ -1361,8 +1361,9 @@ export class Node extends EventTarget {
     flushPendingElementInit(this);
     child = this.#adoptForMutation(child);
     const hasObservers = hasActiveMutationObservers;
+    const hasCustomElements = this._document._hasCustomElementDefinitions();
     if (child instanceof DocumentFragment) {
-      if (!hasObservers) {
+      if (!hasObservers && !hasCustomElements) {
         if (this.isConnected) {
           this._document._installWindowNamedPropertiesForSubtree(child);
         }
@@ -1376,7 +1377,6 @@ export class Node extends EventTarget {
       }
       return child;
     }
-    const hasCustomElements = this._document._hasCustomElementDefinitions();
     if (!hasObservers && !hasCustomElements) {
       if (!appendPendingElementInit(this, child)) {
         flushPendingElementInit(child);
@@ -1452,8 +1452,9 @@ export class Node extends EventTarget {
       this.#assertSameDocument(referenceNode);
     }
     const hasObservers = hasActiveMutationObservers;
+    const hasCustomElements = this._document._hasCustomElementDefinitions();
     if (child instanceof DocumentFragment) {
-      if (!hasObservers) {
+      if (!hasObservers && !hasCustomElements) {
         if (this.isConnected) {
           this._document._installWindowNamedPropertiesForSubtree(child);
         }
@@ -1472,7 +1473,6 @@ export class Node extends EventTarget {
       }
       return child;
     }
-    const hasCustomElements = this._document._hasCustomElementDefinitions();
     flushPendingElementInit(child);
     if (!hasObservers && !hasCustomElements) {
       this._document._native.insertBefore(
@@ -1629,7 +1629,7 @@ export class Node extends EventTarget {
   cloneNode(deep = false): Node {
     flushPendingElementInit(this);
     const clone = this._document._wrap(this._document._native.cloneNode(this._id, deep));
-    copyHTMLElementState(this, clone);
+    copyCloneState(this, clone, Boolean(deep));
     return clone;
   }
 
@@ -1965,6 +1965,9 @@ const attrOwnerDocumentSymbol = Symbol.for("ownerDocument");
 const attrPrefixSymbol = Symbol.for("prefix");
 const attrSpecifiedSymbol = Symbol.for("specified");
 const attrValueSymbol = Symbol.for("value");
+const elementNamespaceURISymbol = Symbol.for("namespaceURI");
+const elementShadowRootSymbol = Symbol.for("shadowRoot");
+const elementTagNameSymbol = Symbol.for("tagName");
 
 export class Attr {
   [attrLocalNameSymbol]: string;
@@ -3660,6 +3663,10 @@ function appendImportedChildren(document: Document, clone: Node, source: Node): 
 }
 
 function createHTMLElementWrapper(document: Document, id: NodeId, nodeName: string): HTMLElement {
+  const customElement = createCustomElementWrapper(document, id, nodeName);
+  if (customElement) {
+    return customElement;
+  }
   switch (nodeName) {
     case "A":
       return new HTMLAnchorElement(document, id, nodeName);
@@ -3768,6 +3775,32 @@ function createHTMLElementWrapper(document: Document, id: NodeId, nodeName: stri
   }
 }
 
+function createCustomElementWrapper(
+  document: Document,
+  id: NodeId,
+  nodeName: string
+): HTMLElement | null {
+  const localName = nodeName.toLowerCase();
+  if (!localName.includes("-") || !document._hasCustomElementDefinitions()) {
+    return null;
+  }
+  const definition = document.defaultView.customElements._definitionFor(localName);
+  if (!definition) {
+    return null;
+  }
+  const previousConstruction = customElementConstruction;
+  customElementConstruction = {
+    document,
+    id,
+    nodeName
+  };
+  try {
+    return new definition.constructor();
+  } finally {
+    customElementConstruction = previousConstruction;
+  }
+}
+
 export class Element extends Node {
   #classList: DOMTokenList | null = null;
   #dataset: DOMStringMap | null = null;
@@ -3810,6 +3843,10 @@ export class Element extends Node {
   }
 
   get tagName(): string {
+    const tagName = (this as Record<symbol, unknown>)[elementTagNameSymbol];
+    if (typeof tagName === "string") {
+      return tagName;
+    }
     return this.nodeName;
   }
 
@@ -3819,6 +3856,10 @@ export class Element extends Node {
   }
 
   get namespaceURI(): string {
+    const namespaceURI = (this as Record<symbol, unknown>)[elementNamespaceURISymbol];
+    if (typeof namespaceURI === "string") {
+      return namespaceURI;
+    }
     return this._document._namespaceFor(this._id);
   }
 
@@ -3842,7 +3883,7 @@ export class Element extends Node {
     );
     this._document._storeWrapper(root._nativeId, root);
     this.#shadowRoot = root;
-    Object.defineProperty(this, Symbol.for("shadowRoot"), {
+    Object.defineProperty(this, elementShadowRootSymbol, {
       configurable: true,
       value: root
     });
@@ -3864,7 +3905,9 @@ export class Element extends Node {
 
   set innerHTML(html: string) {
     flushPendingElementInit(this);
-    if (!hasMutationObservers()) {
+    const hasObservers = hasMutationObservers();
+    const hasCustomElements = this._document._hasCustomElementDefinitions();
+    if (!hasObservers && !hasCustomElements) {
       this._document._native.setInnerHtml(this._id, html);
       this._document._bumpMutationVersion();
       if (this.isConnected) {
@@ -3879,14 +3922,25 @@ export class Element extends Node {
     if (this.isConnected) {
       this._document._installWindowNamedPropertiesForSubtree(this);
     }
-    notifyMutation({
-      type: "childList",
-      target: this,
-      addedNodes: [...this.childNodes],
-      removedNodes,
-      attributeName: null,
-      oldValue: null
-    });
+    const addedNodes = [...this.childNodes];
+    if (hasCustomElements && this.isConnected) {
+      for (const removedNode of removedNodes) {
+        notifyCustomElementDisconnected(removedNode);
+      }
+      for (const addedNode of addedNodes) {
+        notifyCustomElementConnected(addedNode);
+      }
+    }
+    if (hasObservers) {
+      notifyMutation({
+        type: "childList",
+        target: this,
+        addedNodes,
+        removedNodes,
+        attributeName: null,
+        oldValue: null
+      });
+    }
   }
 
   getInnerHTML(_options?: { includeShadowRoots?: boolean }): string {
@@ -5184,6 +5238,69 @@ function copyHTMLElementState(source: Node, clone: Node): void {
     ...state,
     files: state.files ? new FileList(...state.files) : undefined
   });
+}
+
+function copyCloneState(source: Node, clone: Node, deep: boolean): void {
+  copyHTMLElementState(source, clone);
+  copyElementCloneState(source, clone, deep);
+  if (!deep) {
+    return;
+  }
+  const sourceChildren = [...source.childNodes];
+  const cloneChildren = [...clone.childNodes];
+  for (let index = 0; index < sourceChildren.length; index++) {
+    const sourceChild = sourceChildren[index];
+    const cloneChild = cloneChildren[index];
+    if (sourceChild && cloneChild) {
+      copyCloneState(sourceChild, cloneChild, true);
+    }
+  }
+}
+
+function copyElementCloneState(source: Node, clone: Node, deep: boolean): void {
+  if (!(source instanceof Element) || !(clone instanceof Element)) {
+    return;
+  }
+  copyElementSymbolProperty(source, clone, elementTagNameSymbol);
+  copyElementSymbolProperty(source, clone, elementNamespaceURISymbol);
+  const sourceShadowRoot = (source as unknown as Record<symbol, unknown>)[elementShadowRootSymbol];
+  if (!(sourceShadowRoot instanceof ShadowRoot)) {
+    return;
+  }
+  const existingCloneShadowRoot = (clone as unknown as Record<symbol, unknown>)[
+    elementShadowRootSymbol
+  ];
+  let cloneShadowRoot: ShadowRoot;
+  if (existingCloneShadowRoot instanceof ShadowRoot) {
+    cloneShadowRoot = existingCloneShadowRoot;
+  } else {
+    cloneShadowRoot = clone.attachShadow({
+      mode: sourceShadowRoot.mode,
+      clonable: sourceShadowRoot.clonable,
+      delegatesFocus: sourceShadowRoot.delegatesFocus,
+      serializable: sourceShadowRoot.serializable,
+      slotAssignment: sourceShadowRoot.slotAssignment
+    } as ShadowRootInit & {
+      clonable?: boolean;
+      serializable?: boolean;
+      slotAssignment?: "manual" | "named";
+    });
+  }
+  if (!deep || !sourceShadowRoot.clonable) {
+    return;
+  }
+  cloneShadowRoot.textContent = "";
+  for (const child of sourceShadowRoot.childNodes) {
+    cloneShadowRoot.appendChild(child.cloneNode(true));
+  }
+}
+
+function copyElementSymbolProperty(source: Element, clone: Element, symbol: symbol): void {
+  const descriptor = Object.getOwnPropertyDescriptor(source, symbol);
+  if (!descriptor) {
+    return;
+  }
+  Object.defineProperty(clone, symbol, descriptor);
 }
 
 export class HTMLElement extends Element {
