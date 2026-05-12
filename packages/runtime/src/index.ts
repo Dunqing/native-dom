@@ -3814,9 +3814,10 @@ export class HTMLElement extends Element {
     if (this.localName !== "select") {
       return undefined;
     }
+    flushPendingElementInit(this);
     const list = new NativeNodeList(
       this._document,
-      optionElementsFor(this).map((option) => option._nativeId)
+      this._document._native.optionElementIds(this._id)
     ) as NativeNodeList<HTMLElement> & { selectedIndex: number };
     Object.defineProperty(list, "selectedIndex", {
       configurable: true,
@@ -4039,48 +4040,25 @@ export class HTMLElement extends Element {
     if (this.localName !== "form") {
       return undefined;
     }
-    const selector = "button, fieldset, input, object, output, select, textarea";
-    const descendants = [...this.querySelectorAll(selector)];
-    const external = this.id
-      ? [...this._document.querySelectorAll("[form]")].filter(
-          (element) => element.getAttribute("form") === this.id
-        )
-      : [];
-    return new NativeNodeList(
-      this._document,
-      [...descendants, ...external]
-        .filter((element): element is HTMLElement => element instanceof HTMLElement)
-        .filter((element) => element.form === this)
-        .map((element) => element._nativeId)
-    );
+    flushPendingElementInit(this);
+    return new NativeNodeList(this._document, this._document._native.formControlIds(this._id));
   }
 
   get control(): HTMLElement | null {
     if (this.localName !== "label") {
       return null;
     }
-    if (this.htmlFor) {
-      const control = this._document.getElementById(this.htmlFor);
-      return control instanceof HTMLElement ? control : null;
-    }
-    return (
-      [...this.querySelectorAll("button, input, meter, output, progress, select, textarea")].filter(
-        isLabelableElement
-      )[0] ?? null
-    );
+    flushPendingElementInit(this);
+    const id = this._document._native.labelControlId(this._id);
+    return id == null ? null : (this._document._wrap(id) as HTMLElement);
   }
 
   get labels(): NativeNodeList<HTMLElement> | undefined {
     if (!isLabelableElement(this)) {
       return undefined;
     }
-    const labels = [...this._document.querySelectorAll("label")].filter(
-      (label): label is HTMLElement => label instanceof HTMLElement && label.control === this
-    );
-    return new NativeNodeList(
-      this._document,
-      labels.map((label) => label._nativeId)
-    );
+    flushPendingElementInit(this);
+    return new NativeNodeList(this._document, this._document._native.labelIdsForControl(this._id));
   }
 
   get validity(): ValidityState | undefined {
@@ -4583,19 +4561,14 @@ function syncOwnerSelectAfterOptionSelected(option: HTMLElement, selected: boole
 }
 
 function optionElementsFor(select: HTMLElement): HTMLElement[] {
-  const options: HTMLElement[] = [];
-  const visit = (node: Node): void => {
-    for (const child of node.childNodes) {
-      if (child instanceof HTMLElement) {
-        if (child.localName === "option") {
-          options.push(child);
-        }
-        visit(child);
-      }
-    }
-  };
-  visit(select);
-  return options;
+  const document = select.ownerDocument;
+  if (!document) {
+    return [];
+  }
+  flushPendingElementInit(select);
+  return document._native
+    .optionElementIds(select._nativeId)
+    .map((id) => document._wrap(id) as HTMLElement);
 }
 
 export class HTMLButtonElement extends HTMLElement {

@@ -553,6 +553,36 @@ describe("runtime elements", () => {
     expect(detached.reportValidity()).toBe(false);
   });
 
+  it("uses native collectors for form, select, and label relationships", () => {
+    resetRuntimeStats(true);
+    try {
+      const window = new Window(
+        '<form id="profile"><label for="name">Name</label><input id="name"><select id="role"><option>Dev</option></select></form><input id="external" form="profile">'
+      );
+      const form = window.document.getElementById("profile") as HTMLElement;
+      const select = window.document.getElementById("role") as HTMLElement;
+      const label = window.document.querySelector("label") as HTMLElement;
+      const input = window.document.getElementById("name") as HTMLElement;
+
+      expect([...(form.elements ?? [])].map((element) => element.id)).toEqual([
+        "name",
+        "role",
+        "external"
+      ]);
+      expect([...(select.options ?? [])].map((option) => option.text)).toEqual(["Dev"]);
+      expect(label.control).toBe(input);
+      expect([...(input.labels ?? [])]).toEqual([label]);
+
+      const stats = getRuntimeStats();
+      expect(stats.nativeCalls.formControlIds).toBe(1);
+      expect(stats.nativeCalls.optionElementIds).toBe(1);
+      expect(stats.nativeCalls.labelControlId).toBe(1);
+      expect(stats.nativeCalls.labelIdsForControl).toBe(1);
+    } finally {
+      resetRuntimeStats(false);
+    }
+  });
+
   it("supports FormData and basic constraint validation", () => {
     const window = new Window(
       '<form id="profile"><input id="name" name="name" value="Ada" required><input name="skip" value="x" disabled><input name="agree" type="checkbox" checked><input name="off" type="checkbox"><textarea name="bio">Hello</textarea><select name="role"><option value="dev">Developer</option><option selected>Manager</option></select><button type="submit" name="button" value="save">Save</button></form><input id="external" form="profile" name="external" value="42">'

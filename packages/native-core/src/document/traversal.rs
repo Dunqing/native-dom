@@ -194,6 +194,82 @@ impl DocumentStore {
         Ok(count)
     }
 
+    pub fn option_element_ids(&self, root: NodeId) -> Result<Vec<NodeId>, StoreError> {
+        self.node(root)?;
+        let mut result = Vec::new();
+        self.collect_descendant_elements_matching(root, &mut result, &mut |_, element| {
+            element.local_name == "option"
+        })?;
+        Ok(result)
+    }
+
+    pub fn form_control_ids(&self, form: NodeId) -> Result<Vec<NodeId>, StoreError> {
+        let form_element = self.element_data(form)?;
+        if form_element.local_name != "form" {
+            return Err(StoreError::InvalidNode(form));
+        }
+
+        let form_id = form_element.attributes.get("id").cloned().unwrap_or_default();
+        let mut result = Vec::new();
+        self.collect_descendant_elements_matching(form, &mut result, &mut |_, element| {
+            is_form_associated_element(element)
+                && element
+                    .attributes
+                    .get("form")
+                    .is_none_or(|value| value.is_empty())
+        })?;
+
+        if !form_id.is_empty() {
+            let mut external = Vec::new();
+            self.collect_descendant_elements_matching(self.document_node, &mut external, &mut |id, element| {
+                is_form_associated_element(element)
+                    && element.attributes.get("form").is_some_and(|value| value == &form_id)
+                    && !result.contains(&id)
+            })?;
+            result.extend(external);
+        }
+
+        Ok(result)
+    }
+
+    pub fn label_control_id(&self, label: NodeId) -> Result<Option<NodeId>, StoreError> {
+        let label_element = self.element_data(label)?;
+        if label_element.local_name != "label" {
+            return Err(StoreError::InvalidNode(label));
+        }
+
+        if let Some(for_id) = label_element
+            .attributes
+            .get("for")
+            .filter(|value| !value.is_empty())
+        {
+            return self.element_by_id(self.document_node, for_id);
+        }
+
+        self.first_labelable_descendant(label)
+    }
+
+    pub fn label_ids_for_control(&self, control: NodeId) -> Result<Vec<NodeId>, StoreError> {
+        let control_element = self.element_data(control)?;
+        if !is_labelable_element(control_element) {
+            return Err(StoreError::InvalidNode(control));
+        }
+
+        let control_id = control_element.attributes.get("id").cloned();
+        let mut result = Vec::new();
+        self.collect_descendant_elements_matching(self.document_node, &mut result, &mut |id, element| {
+            if element.local_name != "label" {
+                return false;
+            }
+            if let Some(for_id) = element.attributes.get("for").filter(|value| !value.is_empty()) {
+                return control_id.as_ref() == Some(for_id)
+                    && self.element_by_id(self.document_node, for_id).ok().flatten() == Some(control);
+            }
+            self.first_labelable_descendant(id).ok().flatten() == Some(control)
+        })?;
+        Ok(result)
+    }
+
     pub(super) fn first_in_document_order(
         &self,
         root: NodeId,
@@ -214,6 +290,30 @@ impl DocumentStore {
         }
         Ok(None)
     }
+
+    fn first_labelable_descendant(&self, root: NodeId) -> Result<Option<NodeId>, StoreError> {
+        let mut child = self.node(root)?.first_child;
+        while let Some(child_id) = child {
+            let node = self.node(child_id)?;
+            if let NodeKind::Element(element) = &node.kind {
+                if is_labelable_element(element) {
+                    return Ok(Some(child_id));
+                }
+            }
+            if let Some(found) = self.first_labelable_descendant(child_id)? {
+                return Ok(Some(found));
+            }
+            child = node.next_sibling;
+        }
+        Ok(None)
+    }
+
+    fn element_data(&self, id: NodeId) -> Result<&ElementData, StoreError> {
+        match &self.node(id)?.kind {
+            NodeKind::Element(element) => Ok(element),
+            _ => Err(StoreError::InvalidNode(id)),
+        }
+    }
 }
 
 fn node_filter_mask(kind: &NodeKind) -> u32 {
@@ -225,4 +325,26 @@ fn node_filter_mask(kind: &NodeKind) -> u32 {
         NodeKind::DocumentType(_) => 0x200,
         NodeKind::DocumentFragment => 0x400,
     }
+}
+
+fn is_form_associated_element(element: &ElementData) -> bool {
+    matches!(
+        element.local_name.as_str(),
+        "button" | "fieldset" | "input" | "object" | "output" | "select" | "textarea"
+    )
+}
+
+fn is_labelable_element(element: &ElementData) -> bool {
+    if element.local_name == "input"
+        && element
+            .attributes
+            .get("type")
+            .is_some_and(|value| value.eq_ignore_ascii_case("hidden"))
+    {
+        return false;
+    }
+    matches!(
+        element.local_name.as_str(),
+        "button" | "meter" | "output" | "progress" | "select" | "textarea" | "input"
+    )
 }

@@ -142,6 +142,46 @@ fn returns_filter_scoped_nodes_in_document_order() {
 }
 
 #[test]
+fn collects_form_select_and_label_related_ids() {
+    let mut store = DocumentStore::new();
+    let form = store.create_element("form");
+    let input = store.create_element("input");
+    let select = store.create_element("select");
+    let option = store.create_element("option");
+    let external = store.create_element("textarea");
+    let label = store.create_element("label");
+    let implicit_label = store.create_element("label");
+    let button = store.create_element("button");
+
+    store.set_attribute(form, "id", "profile").unwrap();
+    store.set_attribute(input, "id", "name").unwrap();
+    store.set_attribute(external, "form", "profile").unwrap();
+    store.set_attribute(label, "for", "name").unwrap();
+
+    store.append_child(store.body(), form).unwrap();
+    store.append_child(form, input).unwrap();
+    store.append_child(form, select).unwrap();
+    store.append_child(select, option).unwrap();
+    store.append_child(store.body(), external).unwrap();
+    store.append_child(store.body(), label).unwrap();
+    store.append_child(store.body(), implicit_label).unwrap();
+    store.append_child(implicit_label, button).unwrap();
+
+    assert_eq!(store.option_element_ids(select).unwrap(), vec![option]);
+    assert_eq!(
+        store.form_control_ids(form).unwrap(),
+        vec![input, select, external]
+    );
+    assert_eq!(store.label_control_id(label).unwrap(), Some(input));
+    assert_eq!(store.label_control_id(implicit_label).unwrap(), Some(button));
+    assert_eq!(store.label_ids_for_control(input).unwrap(), vec![label]);
+    assert_eq!(
+        store.label_ids_for_control(button).unwrap(),
+        vec![implicit_label]
+    );
+}
+
+#[test]
 fn appends_document_fragment_children_in_one_move() {
     let mut store = DocumentStore::new();
     let fragment = store.create_document_fragment();

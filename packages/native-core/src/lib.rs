@@ -649,6 +649,38 @@ impl NativeDocument {
     }
 
     #[napi]
+    pub fn option_element_ids(&self, root_id: i64) -> Result<Vec<i64>> {
+        self.store
+            .option_element_ids(decode_node_id(root_id)?)
+            .map(|nodes| nodes.into_iter().map(encode_node_id).collect())
+            .map_err(to_napi_error)
+    }
+
+    #[napi]
+    pub fn form_control_ids(&self, form_id: i64) -> Result<Vec<i64>> {
+        self.store
+            .form_control_ids(decode_node_id(form_id)?)
+            .map(|nodes| nodes.into_iter().map(encode_node_id).collect())
+            .map_err(to_napi_error)
+    }
+
+    #[napi]
+    pub fn label_control_id(&self, label_id: i64) -> Result<Option<i64>> {
+        self.store
+            .label_control_id(decode_node_id(label_id)?)
+            .map(|node| node.map(encode_node_id))
+            .map_err(to_napi_error)
+    }
+
+    #[napi]
+    pub fn label_ids_for_control(&self, control_id: i64) -> Result<Vec<i64>> {
+        self.store
+            .label_ids_for_control(decode_node_id(control_id)?)
+            .map(|nodes| nodes.into_iter().map(encode_node_id).collect())
+            .map_err(to_napi_error)
+    }
+
+    #[napi]
     pub fn matches_selector(&self, element_id: i64, selector: String) -> Result<bool> {
         let element_id = decode_node_id(element_id)?;
         self.with_parsed_selector(selector, |parsed| {
