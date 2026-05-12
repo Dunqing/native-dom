@@ -90,7 +90,14 @@ describe("runtime elements", () => {
     expect(imported.ownerDocument).toBe(targetWindow.document);
     expect(imported.childNodes.length).toBe(0);
     expect(imported.innerHTML).toBe("<button>Save</button>");
+    expect(imported.getInnerHTML()).toBe("<button>Save</button>");
+    expect(imported.getHTML()).toBe("<button>Save</button>");
     expect(imported.content.firstChild?.ownerDocument).toBe(targetWindow.document);
+
+    const host = targetWindow.document.createElement("section");
+    host.appendChild(imported);
+    expect(host.getInnerHTML()).toBe("<template><button>Save</button></template>");
+    expect(host.getHTML()).toBe("<template><button>Save</button></template>");
   });
 
   it("creates canvas elements with patchable drawing methods", () => {

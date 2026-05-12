@@ -3577,6 +3577,14 @@ export class Element extends Node {
     });
   }
 
+  getInnerHTML(_options?: { includeShadowRoots?: boolean }): string {
+    return this.innerHTML;
+  }
+
+  getHTML(_options?: { serializableShadowRoots?: boolean; shadowRoots?: ShadowRoot[] }): string {
+    return this.innerHTML;
+  }
+
   get outerHTML(): string {
     flushPendingElementInit(this);
     return this._document._native.serializeNode(this._id);
@@ -7841,6 +7849,14 @@ export class HTMLTemplateElement extends HTMLElement {
 
   set innerHTML(html: string) {
     this.#content.innerHTML = html;
+  }
+
+  getInnerHTML(_options?: { includeShadowRoots?: boolean }): string {
+    return this.innerHTML;
+  }
+
+  getHTML(_options?: { serializableShadowRoots?: boolean; shadowRoots?: ShadowRoot[] }): string {
+    return this.innerHTML;
   }
 
   appendChild<T extends Node>(child: T): T {
