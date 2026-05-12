@@ -18,6 +18,13 @@ import {
   suppressedAttributeNodeSync
 } from "./attribute-nodes.js";
 import { createDataset, DOMTokenList, type DOMStringMap } from "./attributes.js";
+import {
+  activeDocument,
+  isValidXmlName,
+  normalizeCharacterDataCount,
+  normalizeCharacterDataOffset,
+  substringCharacterData
+} from "./character-data-utils.js";
 import { NativeNodeList } from "./collections.js";
 import {
   CSS,
@@ -8187,37 +8194,6 @@ export interface ScrollIntoViewOptions {
   behavior?: "auto" | "instant" | "smooth";
   block?: "start" | "center" | "end" | "nearest";
   inline?: "start" | "center" | "end" | "nearest";
-}
-
-function activeDocument(): Document {
-  const candidate = (globalThis as { document?: unknown }).document;
-  return candidate instanceof Document ? candidate : new Window().document;
-}
-
-function isValidXmlName(value: string): boolean {
-  return /^[A-Za-z_:][A-Za-z0-9_.:-]*$/.test(value);
-}
-
-function normalizeCharacterDataOffset(data: string, offset: number): number {
-  const normalized = Math.trunc(Number(offset));
-  if (!Number.isFinite(normalized) || normalized < 0 || normalized > data.length) {
-    throw new DOMException("The index is outside the allowed range.", "IndexSizeError");
-  }
-  return normalized;
-}
-
-function normalizeCharacterDataCount(count: number): number {
-  const normalized = Math.trunc(Number(count));
-  if (!Number.isFinite(normalized) || normalized < 0) {
-    throw new DOMException("The index is outside the allowed range.", "IndexSizeError");
-  }
-  return normalized;
-}
-
-function substringCharacterData(data: string, offset: number, count: number): string {
-  const start = normalizeCharacterDataOffset(data, offset);
-  const normalizedCount = normalizeCharacterDataCount(count);
-  return data.slice(start, start + normalizedCount);
 }
 
 export class Text extends Node {
