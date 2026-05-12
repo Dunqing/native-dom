@@ -613,8 +613,29 @@ export const MutationRecord = Runtime.MutationRecord;
 export const DOMParser = Runtime.DOMParser;
 export const XMLSerializer = Runtime.XMLSerializer;
 export class HTMLSerializer {
+  constructor(options = {}) {
+    this.options = options;
+  }
+
   serializeToString(node: Node) {
-    return new Runtime.XMLSerializer().serializeToString(node as unknown as Runtime.Node);
+    return serializeHTMLNode(node as unknown as Runtime.Node);
+  }
+}
+
+function serializeHTMLNode(node: Runtime.Node): string {
+  switch (node.nodeType) {
+    case Runtime.Node.DOCUMENT_NODE:
+      return (node as Runtime.Document).documentElement.outerHTML;
+    case Runtime.Node.DOCUMENT_FRAGMENT_NODE:
+      return Array.from(node.childNodes).map((child) => serializeHTMLNode(child)).join("");
+    case Runtime.Node.ELEMENT_NODE:
+      return (node as Runtime.Element).outerHTML;
+    case Runtime.Node.TEXT_NODE:
+    case Runtime.Node.COMMENT_NODE:
+    case Runtime.Node.DOCUMENT_TYPE_NODE:
+      return new Runtime.XMLSerializer().serializeToString(node);
+    default:
+      return "";
   }
 }
 export class HTMLParser {
