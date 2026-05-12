@@ -815,6 +815,8 @@ const nativeDocumentQuerySelectorAll = Runtime.Document.prototype.querySelectorA
 const nativeDocumentQuerySelector = Runtime.Document.prototype.querySelector;
 const nativeElementQuerySelectorAll = Runtime.Element.prototype.querySelectorAll;
 const nativeElementQuerySelector = Runtime.Element.prototype.querySelector;
+const nativeDocumentFragmentQuerySelectorAll = Runtime.DocumentFragment.prototype.querySelectorAll;
+const nativeDocumentFragmentQuerySelector = Runtime.DocumentFragment.prototype.querySelector;
 const nativeElementMatches = Runtime.Element.prototype.matches;
 const nativeNodeAppend = Runtime.Node.prototype.append;
 const nativeNodePrepend = Runtime.Node.prototype.prepend;
@@ -825,6 +827,21 @@ const nativeNodeBefore = Runtime.Node.prototype.before;
 const nativeNodeAfter = Runtime.Node.prototype.after;
 const nativeHTMLElementBlur = Runtime.HTMLElement.prototype.blur;
 const nativeHTMLElementFocus = Runtime.HTMLElement.prototype.focus;
+const nativeTextAppendData = Runtime.Text.prototype.appendData;
+const nativeTextDeleteData = Runtime.Text.prototype.deleteData;
+const nativeTextInsertData = Runtime.Text.prototype.insertData;
+const nativeTextReplaceData = Runtime.Text.prototype.replaceData;
+const nativeTextSubstringData = Runtime.Text.prototype.substringData;
+const nativeCommentAppendData = Runtime.Comment.prototype.appendData;
+const nativeCommentDeleteData = Runtime.Comment.prototype.deleteData;
+const nativeCommentInsertData = Runtime.Comment.prototype.insertData;
+const nativeCommentReplaceData = Runtime.Comment.prototype.replaceData;
+const nativeCommentSubstringData = Runtime.Comment.prototype.substringData;
+const nativeProcessingAppendData = Runtime.ProcessingInstruction.prototype.appendData;
+const nativeProcessingDeleteData = Runtime.ProcessingInstruction.prototype.deleteData;
+const nativeProcessingInsertData = Runtime.ProcessingInstruction.prototype.insertData;
+const nativeProcessingReplaceData = Runtime.ProcessingInstruction.prototype.replaceData;
+const nativeProcessingSubstringData = Runtime.ProcessingInstruction.prototype.substringData;
 const nativeNodePreviousElementSibling = Object.getOwnPropertyDescriptor(
   Runtime.Node.prototype,
   "previousElementSibling"
@@ -843,15 +860,23 @@ const nativeElementNextElementSibling = Object.getOwnPropertyDescriptor(
 )?.get;
 
 export const QuerySelector = {
-  querySelectorAll(parentNode: Runtime.Element | Runtime.Document, selector: string) {
-    return parentNode instanceof Runtime.Document
-      ? nativeDocumentQuerySelectorAll.call(parentNode, selector)
-      : nativeElementQuerySelectorAll.call(parentNode, selector);
+  querySelectorAll(parentNode: Runtime.Element | Runtime.Document | Runtime.DocumentFragment, selector: string) {
+    if (parentNode instanceof Runtime.Document) {
+      return nativeDocumentQuerySelectorAll.call(parentNode, selector);
+    }
+    if (parentNode instanceof Runtime.DocumentFragment) {
+      return nativeDocumentFragmentQuerySelectorAll.call(parentNode, selector);
+    }
+    return nativeElementQuerySelectorAll.call(parentNode, selector);
   },
-  querySelector(parentNode: Runtime.Element | Runtime.Document, selector: string) {
-    return parentNode instanceof Runtime.Document
-      ? nativeDocumentQuerySelector.call(parentNode, selector)
-      : nativeElementQuerySelector.call(parentNode, selector);
+  querySelector(parentNode: Runtime.Element | Runtime.Document | Runtime.DocumentFragment, selector: string) {
+    if (parentNode instanceof Runtime.Document) {
+      return nativeDocumentQuerySelector.call(parentNode, selector);
+    }
+    if (parentNode instanceof Runtime.DocumentFragment) {
+      return nativeDocumentFragmentQuerySelector.call(parentNode, selector);
+    }
+    return nativeElementQuerySelector.call(parentNode, selector);
   },
   matches(element: Runtime.Element, selector: string) {
     return nativeElementMatches.call(element, selector);
@@ -1148,6 +1173,18 @@ Runtime.Document.prototype.getElementsByTagNameNS = function getElementsByTagNam
 Runtime.Document.prototype.getElementById = function getElementById(id: string) {
   return ParentNodeUtility.getElementById(this, id);
 };
+Runtime.DocumentFragment.prototype.querySelectorAll = function querySelectorAll(selector: string) {
+  return QuerySelector.querySelectorAll(this, selector);
+};
+Runtime.DocumentFragment.prototype.querySelector = function querySelector(selector: string) {
+  return QuerySelector.querySelector(this, selector);
+};
+Object.defineProperty(Runtime.DocumentFragment.prototype, PropertySymbol.rootNode, {
+  configurable: true,
+  get() {
+    return this;
+  }
+});
 Runtime.Element.prototype.querySelectorAll = function querySelectorAll(selector: string) {
   return QuerySelector.querySelectorAll(this, selector);
 };
@@ -1198,27 +1235,100 @@ Object.defineProperty(Runtime.Element.prototype, "nextElementSibling", {
 });
 
 export const CharacterDataUtility = {
-  appendData(node: { appendData(data: string): void }, data: string) {
-    node.appendData(data);
+  appendData(node: Runtime.Text | Runtime.Comment | Runtime.ProcessingInstruction, data: string) {
+    nativeAppendData(node, data);
   },
-  deleteData(node: { deleteData(offset: number, count: number): void }, offset: number, count: number) {
-    node.deleteData(offset, count);
+  deleteData(node: Runtime.Text | Runtime.Comment | Runtime.ProcessingInstruction, offset: number, count: number) {
+    nativeDeleteData(node, offset, count);
   },
-  insertData(node: { insertData(offset: number, data: string): void }, offset: number, data: string) {
-    node.insertData(offset, data);
+  insertData(node: Runtime.Text | Runtime.Comment | Runtime.ProcessingInstruction, offset: number, data: string) {
+    nativeInsertData(node, offset, data);
   },
   replaceData(
-    node: { replaceData(offset: number, count: number, data: string): void },
+    node: Runtime.Text | Runtime.Comment | Runtime.ProcessingInstruction,
     offset: number,
     count: number,
     data: string
   ) {
-    node.replaceData(offset, count, data);
+    nativeReplaceData(node, offset, count, data);
   },
-  substringData(node: { substringData(offset: number, count: number): string }, offset: number, count: number) {
-    return node.substringData(offset, count);
+  substringData(node: Runtime.Text | Runtime.Comment | Runtime.ProcessingInstruction, offset: number, count: number) {
+    return nativeSubstringData(node, offset, count);
   }
 };
+
+function nativeAppendData(node: Runtime.Text | Runtime.Comment | Runtime.ProcessingInstruction, data: string): void {
+  if (node instanceof Runtime.Text) return nativeTextAppendData.call(node, data);
+  if (node instanceof Runtime.ProcessingInstruction) return nativeProcessingAppendData.call(node, data);
+  return nativeCommentAppendData.call(node, data);
+}
+
+function nativeDeleteData(
+  node: Runtime.Text | Runtime.Comment | Runtime.ProcessingInstruction,
+  offset: number,
+  count: number
+): void {
+  if (node instanceof Runtime.Text) return nativeTextDeleteData.call(node, offset, count);
+  if (node instanceof Runtime.ProcessingInstruction) return nativeProcessingDeleteData.call(node, offset, count);
+  return nativeCommentDeleteData.call(node, offset, count);
+}
+
+function nativeInsertData(
+  node: Runtime.Text | Runtime.Comment | Runtime.ProcessingInstruction,
+  offset: number,
+  data: string
+): void {
+  if (node instanceof Runtime.Text) return nativeTextInsertData.call(node, offset, data);
+  if (node instanceof Runtime.ProcessingInstruction) return nativeProcessingInsertData.call(node, offset, data);
+  return nativeCommentInsertData.call(node, offset, data);
+}
+
+function nativeReplaceData(
+  node: Runtime.Text | Runtime.Comment | Runtime.ProcessingInstruction,
+  offset: number,
+  count: number,
+  data: string
+): void {
+  if (node instanceof Runtime.Text) return nativeTextReplaceData.call(node, offset, count, data);
+  if (node instanceof Runtime.ProcessingInstruction) return nativeProcessingReplaceData.call(node, offset, count, data);
+  return nativeCommentReplaceData.call(node, offset, count, data);
+}
+
+function nativeSubstringData(
+  node: Runtime.Text | Runtime.Comment | Runtime.ProcessingInstruction,
+  offset: number,
+  count: number
+): string {
+  if (node instanceof Runtime.Text) return nativeTextSubstringData.call(node, offset, count);
+  if (node instanceof Runtime.ProcessingInstruction) return nativeProcessingSubstringData.call(node, offset, count);
+  return nativeCommentSubstringData.call(node, offset, count);
+}
+
+Runtime.Text.prototype.appendData = function appendData(data: string) {
+  return CharacterDataUtility.appendData(this, data);
+};
+Runtime.Text.prototype.deleteData = function deleteData(offset: number, count: number) {
+  return CharacterDataUtility.deleteData(this, offset, count);
+};
+Runtime.Text.prototype.insertData = function insertData(offset: number, data: string) {
+  return CharacterDataUtility.insertData(this, offset, data);
+};
+Runtime.Text.prototype.replaceData = function replaceData(offset: number, count: number, data: string) {
+  return CharacterDataUtility.replaceData(this, offset, count, data);
+};
+Runtime.Text.prototype.substringData = function substringData(offset: number, count: number) {
+  return CharacterDataUtility.substringData(this, offset, count);
+};
+Runtime.Comment.prototype.appendData = Runtime.Text.prototype.appendData;
+Runtime.Comment.prototype.deleteData = Runtime.Text.prototype.deleteData;
+Runtime.Comment.prototype.insertData = Runtime.Text.prototype.insertData;
+Runtime.Comment.prototype.replaceData = Runtime.Text.prototype.replaceData;
+Runtime.Comment.prototype.substringData = Runtime.Text.prototype.substringData;
+Runtime.ProcessingInstruction.prototype.appendData = Runtime.Text.prototype.appendData;
+Runtime.ProcessingInstruction.prototype.deleteData = Runtime.Text.prototype.deleteData;
+Runtime.ProcessingInstruction.prototype.insertData = Runtime.Text.prototype.insertData;
+Runtime.ProcessingInstruction.prototype.replaceData = Runtime.Text.prototype.replaceData;
+Runtime.ProcessingInstruction.prototype.substringData = Runtime.Text.prototype.substringData;
 export const HTMLElementUtility = {
   blur(element: Runtime.Element) {
     if (element instanceof Runtime.HTMLElement) {
@@ -1303,6 +1413,9 @@ function shimIsEqualNode(nodeA: Runtime.Node | null, nodeB: Runtime.Node | null)
       nodeA.namespaceURI === nodeB.namespaceURI &&
       nodeA.value === nodeB.value
     );
+  }
+  if ("target" in nodeA && "target" in nodeB && nodeA.target !== nodeB.target) {
+    return false;
   }
   if ("data" in nodeA && "data" in nodeB) {
     return String(nodeA.data) === String(nodeB.data);
