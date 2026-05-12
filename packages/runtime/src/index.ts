@@ -1,7 +1,14 @@
 import { createRequire } from "node:module";
 import type { NativeDocument as NativeDocumentBinding } from "@native-dom/native-core";
 import { createDataset, DOMTokenList, type DOMStringMap } from "./attributes.js";
-import { CSSMediaRule, CSSRule, CSSStyleDeclaration, CSSStyleRule, CSSStyleSheet } from "./css.js";
+import {
+  CSS,
+  CSSMediaRule,
+  CSSRule,
+  CSSStyleDeclaration,
+  CSSStyleRule,
+  CSSStyleSheet
+} from "./css.js";
 import {
   CustomElementRegistry,
   type CustomElementConstructor,
@@ -54,6 +61,7 @@ import {
 
 export {
   ClipboardEvent,
+  CSS,
   CSSMediaRule,
   CSSRule,
   CSSStyleDeclaration,
@@ -466,6 +474,13 @@ function nodeIndex(node: Node): number {
   return node.parentNode ? [...node.parentNode.childNodes].indexOf(node) : -1;
 }
 
+function normalizeSelectorInput(selector: unknown): string {
+  if (typeof selector === "symbol") {
+    throw new TypeError("Cannot convert a Symbol value to a string");
+  }
+  return String(selector);
+}
+
 export interface WindowOptions {
   console?: typeof globalThis.console;
   height?: number;
@@ -619,6 +634,7 @@ export class Window extends EventTarget {
   readonly NamedNodeMap = NamedNodeMap;
   readonly XMLSerializer = XMLSerializer;
   readonly CSSStyleDeclaration = CSSStyleDeclaration;
+  readonly CSS = CSS;
   readonly CSSRule = CSSRule;
   readonly CSSStyleRule = CSSStyleRule;
   readonly CSSMediaRule = CSSMediaRule;
@@ -2049,12 +2065,15 @@ export class Document extends Node {
   }
 
   querySelector(selector: string): Element | null {
-    const id = this._querySelector(this.#documentNodeId, selector);
+    const id = this._querySelector(this.#documentNodeId, normalizeSelectorInput(selector));
     return id == null ? null : (this._wrap(id) as Element);
   }
 
   querySelectorAll(selector: string): NativeNodeList<Element> {
-    return new NativeNodeList(this, this._querySelectorAll(this.#documentNodeId, selector));
+    return new NativeNodeList(
+      this,
+      this._querySelectorAll(this.#documentNodeId, normalizeSelectorInput(selector))
+    );
   }
 
   getElementById(id: string): Element | null {
@@ -2897,7 +2916,7 @@ export class Element extends Node {
 
   matches(selector: string): boolean {
     try {
-      return this._document._matchesSelector(this._id, selector);
+      return this._document._matchesSelector(this._id, normalizeSelectorInput(selector));
     } catch {
       return false;
     }
@@ -2952,17 +2971,20 @@ export class Element extends Node {
   }
 
   querySelector(selector: string): Element | null {
-    const id = this._document._querySelector(this._id, selector);
+    const id = this._document._querySelector(this._id, normalizeSelectorInput(selector));
     return id == null ? null : (this._document._wrap(id) as Element);
   }
 
   querySelectorAll(selector: string): NativeNodeList<Element> {
-    return new NativeNodeList(this._document, this._document._querySelectorAll(this._id, selector));
+    return new NativeNodeList(
+      this._document,
+      this._document._querySelectorAll(this._id, normalizeSelectorInput(selector))
+    );
   }
 
   closest(selector: string): Element | null {
     try {
-      const id = this._document._closest(this._id, selector);
+      const id = this._document._closest(this._id, normalizeSelectorInput(selector));
       return id == null ? null : (this._document._wrap(id) as Element);
     } catch {
       return null;
@@ -4636,12 +4658,15 @@ export class DocumentFragment extends Node {
   }
 
   querySelector(selector: string): Element | null {
-    const id = this._document._querySelector(this._id, selector);
+    const id = this._document._querySelector(this._id, normalizeSelectorInput(selector));
     return id == null ? null : (this._document._wrap(id) as Element);
   }
 
   querySelectorAll(selector: string): NativeNodeList<Element> {
-    return new NativeNodeList(this._document, this._document._querySelectorAll(this._id, selector));
+    return new NativeNodeList(
+      this._document,
+      this._document._querySelectorAll(this._id, normalizeSelectorInput(selector))
+    );
   }
 
   getElementById(id: string): Element | null {

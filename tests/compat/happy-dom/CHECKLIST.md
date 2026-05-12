@@ -21,7 +21,7 @@ Status key:
 - [x] Full upstream happy-dom target folders run through
       `scripts/happy-dom-upstream-compat.mjs`.
 - [~] Current upstream target-folder report:
-  194 files, 4,669 tests, 1,539 passing, 2,745 expected failures,
+  194 files, 4,669 tests, 1,563 passing, 2,721 expected failures,
   385 out-of-scope, and 0 unexpected failures.
 
 ## Highest Priority Gaps
@@ -40,9 +40,13 @@ Status key:
       upstream failures do not collapse into parser string-conversion errors.
 - [x] Fix MutationObserver microtask ordering/batching against the upstream
       `mutation-observer` folder.
-- [ ] Fix remaining frontend-test-impact batches: selector pseudo-class parity,
-      Range/Selection/TreeWalker edge cases, form/select/input edge cases, and
-      CSS/style basics only where tests require them.
+- [~] Improve selector pseudo-class parity: bare child-position pseudos,
+  type-position pseudos, `:checked`, `:disabled`, selector coercion, and
+  `CSS.escape()` are covered; `:scope`, `:root`, `:has`, `:is`, `:where`,
+  and advanced nth-child variants remain.
+- [ ] Fix remaining frontend-test-impact batches: Range/Selection/TreeWalker
+      edge cases, form/select/input edge cases, and CSS/style basics only where
+      tests require them.
 
 ## DOM Core
 

@@ -87,9 +87,16 @@ enum AttributeSelector {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 enum PseudoClassSelector {
+    Checked,
+    Disabled,
     FirstChild,
+    FirstOfType,
     LastChild,
+    LastOfType,
     NthChild(NthChildPattern),
+    NthOfType(NthChildPattern),
+    OnlyChild,
+    OnlyOfType,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -508,11 +515,35 @@ fn matches_pseudo_class_selector(
     selector: &PseudoClassSelector,
 ) -> bool {
     match selector {
+        PseudoClassSelector::Checked => element_has_attribute(store, id, "checked")
+            || element_has_attribute(store, id, "selected"),
+        PseudoClassSelector::Disabled => element_has_attribute(store, id, "disabled"),
         PseudoClassSelector::FirstChild => element_sibling_position(store, id) == Some(1),
+        PseudoClassSelector::FirstOfType => element_type_position(store, id) == Some(1),
         PseudoClassSelector::LastChild => is_last_element_child(store, id),
+        PseudoClassSelector::LastOfType => is_last_element_of_type(store, id),
         PseudoClassSelector::NthChild(pattern) => {
             element_sibling_position(store, id).is_some_and(|position| pattern.matches(position))
         }
+        PseudoClassSelector::NthOfType(pattern) => {
+            element_type_position(store, id).is_some_and(|position| pattern.matches(position))
+        }
+        PseudoClassSelector::OnlyChild => {
+            element_sibling_position(store, id) == Some(1) && is_last_element_child(store, id)
+        }
+        PseudoClassSelector::OnlyOfType => {
+            element_type_position(store, id) == Some(1) && is_last_element_of_type(store, id)
+        }
+    }
+}
+
+fn element_has_attribute(store: &DocumentStore, id: NodeId, attribute: &str) -> bool {
+    let Ok(node) = store.node(id) else {
+        return false;
+    };
+    match &node.kind {
+        NodeKind::Element(element) => element.attributes.contains_key(attribute),
+        _ => false,
     }
 }
 
@@ -526,6 +557,26 @@ fn element_sibling_position(store: &DocumentStore, id: NodeId) -> Option<usize> 
             position += 1;
             if current_id == id {
                 return Some(position);
+            }
+        }
+        current = node.next_sibling;
+    }
+    None
+}
+
+fn element_type_position(store: &DocumentStore, id: NodeId) -> Option<usize> {
+    let tag_name = element_local_name(store, id)?;
+    let parent = store.node(id).ok()?.parent?;
+    let mut current = store.node(parent).ok()?.first_child;
+    let mut position = 0;
+    while let Some(current_id) = current {
+        let node = store.node(current_id).ok()?;
+        if let NodeKind::Element(element) = &node.kind {
+            if element.local_name == tag_name {
+                position += 1;
+                if current_id == id {
+                    return Some(position);
+                }
             }
         }
         current = node.next_sibling;
@@ -549,6 +600,39 @@ fn is_last_element_child(store: &DocumentStore, id: NodeId) -> bool {
         current = node.next_sibling;
     }
     last_element == Some(id)
+}
+
+fn is_last_element_of_type(store: &DocumentStore, id: NodeId) -> bool {
+    let Some(tag_name) = element_local_name(store, id) else {
+        return false;
+    };
+    let Some(parent) = store.node(id).ok().and_then(|node| node.parent) else {
+        return false;
+    };
+    let mut current = store.node(parent).ok().and_then(|node| node.first_child);
+    let mut last_element = None;
+    while let Some(current_id) = current {
+        let Ok(node) = store.node(current_id) else {
+            return false;
+        };
+        if let NodeKind::Element(element) = &node.kind {
+            if element.local_name == tag_name {
+                last_element = Some(current_id);
+            }
+        }
+        current = node.next_sibling;
+    }
+    last_element == Some(id)
+}
+
+fn element_local_name(store: &DocumentStore, id: NodeId) -> Option<String> {
+    let Ok(node) = store.node(id) else {
+        return None;
+    };
+    match &node.kind {
+        NodeKind::Element(element) => Some(element.local_name.clone()),
+        _ => None,
+    }
 }
 
 fn matches_attribute_selector(attributes: &AttributeList, selector: &AttributeSelector) -> bool {

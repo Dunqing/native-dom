@@ -128,6 +128,9 @@ fn skip_ascii_whitespace(selector: &str, index: &mut usize) -> bool {
 
 fn parse_simple_selector(selector: &str) -> Result<SimpleSelector, SelectorError> {
     let (selector, suffixes) = split_supported_suffixes(selector)?;
+    if selector.is_empty() {
+        return Ok(apply_selector_suffixes(SimpleSelector::Universal, suffixes));
+    }
     if contains_unbracketed(selector, |character| {
         character == ':' || character == '>' || character == '+' || character.is_whitespace()
     }) {
@@ -226,7 +229,6 @@ fn split_supported_suffixes(selector: &str) -> Result<(&str, SelectorSuffixes), 
         return Ok((selector, SelectorSuffixes::default()));
     };
     let base = selector[..index].trim();
-    non_empty(base, selector)?;
 
     let mut suffixes = SelectorSuffixes::default();
     while index < selector.len() {
@@ -249,12 +251,39 @@ fn split_supported_suffixes(selector: &str) -> Result<(&str, SelectorSuffixes), 
                     inner, selector,
                 )?));
             index = next_index;
+        } else if selector[index..].starts_with(":nth-of-type(") {
+            let (inner, next_index) =
+                read_pseudo_function_argument(selector, index, ":nth-of-type(")?;
+            suffixes
+                .pseudos
+                .push(PseudoClassSelector::NthOfType(parse_nth_child_pattern(
+                    inner, selector,
+                )?));
+            index = next_index;
         } else if selector[index..].starts_with(":first-child") {
             index += ":first-child".len();
             suffixes.pseudos.push(PseudoClassSelector::FirstChild);
         } else if selector[index..].starts_with(":last-child") {
             index += ":last-child".len();
             suffixes.pseudos.push(PseudoClassSelector::LastChild);
+        } else if selector[index..].starts_with(":only-child") {
+            index += ":only-child".len();
+            suffixes.pseudos.push(PseudoClassSelector::OnlyChild);
+        } else if selector[index..].starts_with(":first-of-type") {
+            index += ":first-of-type".len();
+            suffixes.pseudos.push(PseudoClassSelector::FirstOfType);
+        } else if selector[index..].starts_with(":last-of-type") {
+            index += ":last-of-type".len();
+            suffixes.pseudos.push(PseudoClassSelector::LastOfType);
+        } else if selector[index..].starts_with(":only-of-type") {
+            index += ":only-of-type".len();
+            suffixes.pseudos.push(PseudoClassSelector::OnlyOfType);
+        } else if selector[index..].starts_with(":checked") {
+            index += ":checked".len();
+            suffixes.pseudos.push(PseudoClassSelector::Checked);
+        } else if selector[index..].starts_with(":disabled") {
+            index += ":disabled".len();
+            suffixes.pseudos.push(PseudoClassSelector::Disabled);
         } else {
             return Err(SelectorError::Unsupported(selector.to_string()));
         }

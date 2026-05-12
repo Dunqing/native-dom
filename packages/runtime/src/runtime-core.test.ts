@@ -145,6 +145,21 @@ describe("runtime core", () => {
     expect(element.matches(".tem")).toBe(false);
   });
 
+  it("coerces selector inputs and exposes CSS.escape", () => {
+    const window = new Window();
+    const container = window.document.createElement("div");
+
+    container.innerHTML = `<span><false></false><true></true></span><div class="before:after"></div>`;
+
+    expect(container.querySelectorAll(false as unknown as string).length).toBe(1);
+    expect(container.querySelector(true as unknown as string)?.tagName).toBe("TRUE");
+    expect(() => container.querySelectorAll(Symbol("test") as unknown as string)).toThrow(
+      TypeError
+    );
+    expect(window.CSS.escape("before:after")).toBe("before\\:after");
+    expect(container.querySelectorAll(`.${window.CSS.escape("before:after")}`).length).toBe(1);
+  });
+
   it("replaces document body content through body.innerHTML", () => {
     const window = new Window();
     const body = window.document.body;

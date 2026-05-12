@@ -215,13 +215,15 @@ fn matches_quoted_empty_attribute_values() {
 #[test]
 fn matches_child_position_pseudo_classes() {
     let store = parse_html_document(
-        "<ul><li id=one></li><template></template><li id=two></li><li id=three></li></ul>",
+        "<ul><li id=one checked></li><template></template><li id=two disabled></li><li id=three></li><span id=four></span></ul>",
     )
     .unwrap();
     let body = store.body();
     let one = query_selector(&store, body, "#one").unwrap().unwrap();
     let two = query_selector(&store, body, "#two").unwrap().unwrap();
     let three = query_selector(&store, body, "#three").unwrap().unwrap();
+    let four = query_selector(&store, body, "#four").unwrap().unwrap();
+    let list = query_selector(&store, body, "ul").unwrap().unwrap();
 
     assert_eq!(
         query_selector(&store, body, "li:nth-child(1)").unwrap(),
@@ -241,8 +243,24 @@ fn matches_child_position_pseudo_classes() {
     );
     assert_eq!(
         query_selector(&store, body, "li:last-child").unwrap(),
-        Some(three)
+        None
     );
+    assert_eq!(query_selector(&store, list, ":first-child").unwrap(), Some(one));
+    assert_eq!(query_selector(&store, list, ":last-child").unwrap(), Some(four));
+    assert_eq!(
+        query_selector(&store, body, "li:first-of-type").unwrap(),
+        Some(one)
+    );
+    assert_eq!(
+        query_selector(&store, body, "span:only-of-type").unwrap(),
+        Some(four)
+    );
+    assert_eq!(
+        query_selector(&store, body, "span:nth-of-type(1)").unwrap(),
+        Some(four)
+    );
+    assert_eq!(query_selector(&store, body, ":checked").unwrap(), Some(one));
+    assert_eq!(query_selector(&store, body, ":disabled").unwrap(), Some(two));
 }
 
 #[test]

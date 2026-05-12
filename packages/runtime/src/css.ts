@@ -1,6 +1,50 @@
 import { DOMException } from "./errors.js";
 import type { Element } from "./index.js";
 
+export const CSS = {
+  escape: cssEscape
+};
+
+function cssEscape(value: unknown): string {
+  const string = String(value);
+  let result = "";
+  for (let index = 0; index < string.length; index += 1) {
+    const codeUnit = string.charCodeAt(index);
+    const character = string.charAt(index);
+
+    if (codeUnit === 0x0000) {
+      result += "\uFFFD";
+      continue;
+    }
+    if (
+      (codeUnit >= 0x0001 && codeUnit <= 0x001f) ||
+      codeUnit === 0x007f ||
+      (index === 0 && codeUnit >= 0x0030 && codeUnit <= 0x0039) ||
+      (index === 1 && codeUnit >= 0x0030 && codeUnit <= 0x0039 && string.charCodeAt(0) === 0x002d)
+    ) {
+      result += `\\${codeUnit.toString(16)} `;
+      continue;
+    }
+    if (index === 0 && codeUnit === 0x002d && string.length === 1) {
+      result += "\\-";
+      continue;
+    }
+    if (
+      codeUnit >= 0x0080 ||
+      codeUnit === 0x002d ||
+      codeUnit === 0x005f ||
+      (codeUnit >= 0x0030 && codeUnit <= 0x0039) ||
+      (codeUnit >= 0x0041 && codeUnit <= 0x005a) ||
+      (codeUnit >= 0x0061 && codeUnit <= 0x007a)
+    ) {
+      result += character;
+      continue;
+    }
+    result += `\\${character}`;
+  }
+  return result;
+}
+
 export class CSSStyleDeclaration {
   parentRule: CSSRule | null = null;
 
