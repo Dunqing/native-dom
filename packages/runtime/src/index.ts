@@ -58,6 +58,7 @@ import {
   resolveElementUrl,
   serializeNonNegativeNumber
 } from "./dom-utils.js";
+import { adoptWrapperIdentity, importNodeIntoDocument } from "./document-node-helpers.js";
 import { DOMException } from "./errors.js";
 import {
   elementNamespaceURISymbol,
@@ -2517,74 +2518,6 @@ export class Document extends Node {
       recordWrapperCreated(nodeName);
     }
     return wrapper;
-  }
-}
-
-function importNodeIntoDocument(document: Document, node: Node, deep: boolean): Node {
-  switch (node.nodeType) {
-    case Node.ELEMENT_NODE: {
-      const element = node as Element;
-      const clone = document.createElement(element.localName);
-      for (const attribute of element.attributes) {
-        clone.setAttribute(attribute.name, attribute.value ?? "");
-      }
-      if (deep) {
-        appendImportedChildren(
-          document,
-          clone,
-          element instanceof HTMLTemplateElement ? element.content : element
-        );
-      }
-      return clone;
-    }
-    case Node.TEXT_NODE:
-      return document.createTextNode(node.nodeValue ?? "");
-    case Node.COMMENT_NODE:
-      return document.createComment(node.nodeValue ?? "");
-    case Node.DOCUMENT_TYPE_NODE: {
-      const documentType = node as DocumentType;
-      return document.implementation.createDocumentType(
-        documentType.name,
-        documentType.publicId,
-        documentType.systemId
-      );
-    }
-    case Node.DOCUMENT_FRAGMENT_NODE: {
-      const fragment = document.createDocumentFragment();
-      if (deep) {
-        appendImportedChildren(document, fragment, node);
-      }
-      return fragment;
-    }
-    default: {
-      const fragment = document.createDocumentFragment();
-      if (deep) {
-        appendImportedChildren(document, fragment, node);
-      }
-      return fragment;
-    }
-  }
-}
-
-function appendImportedChildren(document: Document, clone: Node, source: Node): void {
-  for (const child of source.childNodes) {
-    clone.appendChild(importNodeIntoDocument(document, child, true));
-  }
-}
-
-function adoptWrapperIdentity(document: Document, source: Node, adopted: Node): void {
-  const sourceChildren = [...source.childNodes];
-  const adoptedChildren = [...adopted.childNodes];
-  const mutableSource = source as unknown as { _document: Document; _id: NodeId };
-  mutableSource._document = document;
-  mutableSource._id = adopted._nativeId;
-  document._storeWrapper(adopted._nativeId, source);
-  for (let index = 0; index < sourceChildren.length; index++) {
-    const sourceChild = sourceChildren[index];
-    const adoptedChild = adoptedChildren[index];
-    if (sourceChild && adoptedChild) {
-      adoptWrapperIdentity(document, sourceChild, adoptedChild);
-    }
   }
 }
 
