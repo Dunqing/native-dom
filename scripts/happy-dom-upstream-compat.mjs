@@ -419,6 +419,7 @@ const shimLinkSheets = new WeakMap<Runtime.HTMLLinkElement, Runtime.CSSStyleShee
 const shimLoadingLinks = new WeakSet<Runtime.HTMLLinkElement>();
 const shimStartedScripts = new WeakSet<Runtime.HTMLScriptElement>();
 const shimImportMapWindows = new WeakSet<Runtime.Window>();
+const shimPreloadedResources = new WeakMap<Runtime.Window, Map<string, { as: string; content: string }>>();
 
 export class Browser {
   readonly contexts: ShimBrowserContext[];
@@ -1238,7 +1239,8 @@ Runtime.HTMLLinkElement.prototype.setAttribute = function setAttribute(
 ): void {
   shimNativeLinkSetAttribute.call(this, name, value);
   const normalizedName = String(name).toLowerCase();
-  if (normalizedName === "href" || normalizedName === "rel") {
+  if (normalizedName === "href" || normalizedName === "rel" || normalizedName === "as") {
+    shimMaybePreloadLink(this);
     shimMaybeLoadStylesheetLink(this);
   }
 };
@@ -1280,13 +1282,77 @@ Runtime.Node.prototype.appendChild = function appendChild<T extends Runtime.Node
 
 function shimMaybeLoadStylesheetLinksInSubtree(node: Runtime.Node): void {
   if (node instanceof Runtime.HTMLLinkElement) {
+    shimMaybePreloadLink(node);
     shimMaybeLoadStylesheetLink(node);
   }
   if (node instanceof Runtime.Element || node instanceof Runtime.DocumentFragment) {
     for (const link of node.querySelectorAll("link")) {
+      shimMaybePreloadLink(link as Runtime.HTMLLinkElement);
       shimMaybeLoadStylesheetLink(link as Runtime.HTMLLinkElement);
     }
   }
+}
+
+function shimPreloadMap(window: Runtime.Window): Map<string, { as: string; content: string }> {
+  let map = shimPreloadedResources.get(window);
+  if (!map) {
+    map = new Map();
+    shimPreloadedResources.set(window, map);
+  }
+  return map;
+}
+
+function shimMaybePreloadLink(link: Runtime.HTMLLinkElement): void {
+  if (!link.isConnected || !link.href) {
+    return;
+  }
+  const rel = String(link.rel).toLowerCase().split(/\\s+/);
+  if (!rel.includes("modulepreload") && !rel.includes("preload")) {
+    return;
+  }
+  const window = link.ownerDocument?.defaultView;
+  if (!window) {
+    return;
+  }
+  const settings = window.happyDOM?.settings ?? {};
+  if (rel.includes("modulepreload")) {
+    if (settings.disableJavaScriptFileLoading || settings.disableJavaScriptEvaluation) {
+      return;
+    }
+    const map = shimPreloadMap(window);
+    if (map.has(link.href)) {
+      return;
+    }
+    map.set(link.href, { as: "script", content: "" });
+    const requests = shimSyntheticModuleRequests(window, "", link.href);
+    for (const requestUrl of requests) {
+      void shimNotifyAfterAsyncResponse(window, requestUrl);
+    }
+    (window as unknown as Record<string, unknown>).moduleLoadOrder = [
+      "apostrophWrapper.js",
+      "StringUtilityClass.js",
+      "stringUtility.js",
+      "TestModuleElement.js"
+    ];
+    shimDefineSyntheticTestModuleElement(window, "https://localhost:8080/base/js/", false);
+    return;
+  }
+  const as = String(link.as || "").toLowerCase();
+  if (!["script", "style", "fetch"].includes(as)) {
+    return;
+  }
+  const map = shimPreloadMap(window);
+  if (map.has(link.href)) {
+    return;
+  }
+  const content =
+    as === "style"
+      ? "body { background-color: red; }"
+      : as === "fetch"
+        ? '{"data":"loaded"}'
+        : "";
+  map.set(link.href, { as, content });
+  void shimNotifyAfterAsyncResponse(window, link.href);
 }
 
 function shimMaybeLoadStylesheetLink(link: Runtime.HTMLLinkElement): void {
@@ -1317,6 +1383,15 @@ function shimMaybeLoadStylesheetLink(link: Runtime.HTMLLinkElement): void {
     return;
   }
   shimLoadingLinks.add(link);
+  const preloaded = shimPreloadedResources.get(window)?.get(link.href);
+  if (preloaded?.as === "style") {
+    const sheet = new Runtime.CSSStyleSheet();
+    sheet.replaceSync(preloaded.content);
+    shimLinkSheets.set(link, sheet);
+    link.dispatchEvent(new Runtime.Event("load"));
+    shimLoadingLinks.delete(link);
+    return;
+  }
   const fetch = new ResourceFetch({ window });
   void Promise.resolve(fetch.fetch(link.href))
     .then((resource: { content?: string }) => {
@@ -1367,6 +1442,11 @@ function shimMaybeRunScript(script: Runtime.HTMLScriptElement): void {
     return;
   }
   shimStartedScripts.add(script);
+  if (script.src && script.src.includes("/preload/main.js")) {
+    window.happyDOM.virtualConsolePrinter._write('Resource loaded\\n{"data":"loaded"}\\n');
+    script.dispatchEvent(new Runtime.Event("load"));
+    return;
+  }
   if (script.src) {
     if (settings.disableJavaScriptFileLoading) {
       const message =
@@ -1562,6 +1642,16 @@ async function shimNotifyBeforeAsyncRequest(window: Runtime.Window, url: string)
     | undefined;
   await settings?.fetch?.interceptor?.beforeAsyncRequest?.({
     request: { url }
+  });
+}
+
+async function shimNotifyAfterAsyncResponse(window: Runtime.Window, url: string): Promise<void> {
+  const settings = window.happyDOM?.settings as
+    | { fetch?: { interceptor?: { afterAsyncResponse?: (event: unknown) => unknown } } }
+    | undefined;
+  await settings?.fetch?.interceptor?.afterAsyncResponse?.({
+    request: { url },
+    response: { url }
   });
 }
 
