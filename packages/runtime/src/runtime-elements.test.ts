@@ -8,6 +8,7 @@ import {
   DocumentFragment,
   Element,
   Event,
+  FocusEvent,
   HTMLAnchorElement,
   HTMLAreaElement,
   HTMLBaseElement,
@@ -1186,16 +1187,24 @@ describe("runtime elements", () => {
       calls.push(`${event.type}:property`);
     };
     input.addEventListener("focus", (event) => {
-      calls.push(`${event.type}:${event.bubbles}:${window.document.activeElement === input}`);
+      calls.push(
+        `${event.type}:${event.bubbles}:${event.composed}:${window.document.activeElement === input}`
+      );
     });
     input.addEventListener("focusin", (event) => {
-      calls.push(`${event.type}:${event.bubbles}:${window.document.activeElement === input}`);
+      calls.push(
+        `${event.type}:${event.bubbles}:${event.composed}:${window.document.activeElement === input}`
+      );
     });
     input.addEventListener("blur", (event) => {
-      calls.push(`${event.type}:${event.bubbles}:${window.document.activeElement === input}`);
+      calls.push(
+        `${event.type}:${event.bubbles}:${event.composed}:${window.document.activeElement === input}`
+      );
     });
     input.addEventListener("focusout", (event) => {
-      calls.push(`${event.type}:${event.bubbles}:${window.document.activeElement === input}`);
+      calls.push(
+        `${event.type}:${event.bubbles}:${event.composed}:${window.document.activeElement === input}`
+      );
     });
 
     window.document.body.appendChild(input);
@@ -1218,14 +1227,48 @@ describe("runtime elements", () => {
     input.remove();
     expect(window.document.activeElement).toBe(window.document.body);
     expect(calls).toEqual([
-      "focus:false:true",
-      "focusin:true:true",
-      "blur:false:false",
-      "focusout:true:false",
+      "focus:false:true:true",
+      "focusin:true:true:true",
+      "blur:false:true:false",
+      "focusout:true:true:false",
       "change:property",
-      "focus:false:true",
-      "focusin:true:true"
+      "focus:false:true:true",
+      "focusin:true:true:true"
     ]);
+  });
+
+  it("supports focus and blur on SVG elements with related targets", () => {
+    const window = new Window();
+    const svg = window.document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    const div = window.document.createElement("div");
+    const calls: string[] = [];
+
+    svg.addEventListener("focus", (event) => {
+      calls.push(
+        `svg:${event.type}:${event.composed}:${(event as FocusEvent).relatedTarget === null}`
+      );
+    });
+    svg.addEventListener("blur", (event) => {
+      calls.push(
+        `svg:${event.type}:${event.composed}:${(event as FocusEvent).relatedTarget === div}`
+      );
+    });
+    div.addEventListener("focus", (event) => {
+      calls.push(
+        `div:${event.type}:${event.composed}:${(event as FocusEvent).relatedTarget === svg}`
+      );
+    });
+
+    svg.focus();
+    expect(window.document.activeElement).toBe(window.document.body);
+    window.document.body.append(svg, div);
+    svg.focus();
+    expect(window.document.activeElement).toBe(svg);
+    div.focus();
+    expect(window.document.activeElement).toBe(div);
+    div.blur();
+    expect(window.document.activeElement).toBe(window.document.body);
+    expect(calls).toEqual(["svg:focus:true:true", "svg:blur:true:true", "div:focus:true:true"]);
   });
 
   it("supports form ownership, select options, and submit/reset events", () => {

@@ -3528,12 +3528,21 @@ export class Element extends Node {
       this,
       init
     );
+    this._document._storeWrapper(root._nativeId, root);
     this.#shadowRoot = root;
     Object.defineProperty(this, Symbol.for("shadowRoot"), {
       configurable: true,
       value: root
     });
     return root;
+  }
+
+  focus(): void {
+    focusElement(this);
+  }
+
+  blur(): void {
+    blurElement(this);
   }
 
   get innerHTML(): string {
@@ -5486,32 +5495,11 @@ export class HTMLElement extends Element {
   }
 
   focus(): void {
-    if (isDisabledFormElement(this) || isInertElement(this)) {
-      return;
-    }
-    if (this._document.activeElement === this) {
-      return;
-    }
-    const previous = this._document.activeElement;
-    if (previous instanceof HTMLElement && previous !== this._document.body) {
-      previous.#blurWithoutFocusCheck();
-    }
-    this._document._setActiveElement(this);
-    this.dispatchEvent(new FocusEvent("focus"));
-    this.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+    focusElement(this);
   }
 
   blur(): void {
-    if (this._document.activeElement !== this) {
-      return;
-    }
-    this.#blurWithoutFocusCheck();
-  }
-
-  #blurWithoutFocusCheck(): void {
-    this._document._setActiveElement(null);
-    this.dispatchEvent(new FocusEvent("blur"));
-    this.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+    blurElement(this);
   }
 
   #toggleBooleanAttribute(name: string, value: boolean): void {
@@ -5602,6 +5590,65 @@ export class HTMLElement extends Element {
   }
 }
 
+function focusElement(element: Element): void {
+  const document = element.ownerDocument;
+  if (!document || !isConnectedForFocus(element)) {
+    return;
+  }
+  if (
+    (element instanceof HTMLElement && isDisabledFormElement(element)) ||
+    isInertElement(element)
+  ) {
+    return;
+  }
+
+  const previous = document._activeElementRaw();
+  if (previous === element) {
+    return;
+  }
+  const relatedTarget = previous && isConnectedForFocus(previous) ? previous : null;
+  if (previous && !isConnectedForFocus(previous)) {
+    document._setActiveElement(null);
+  }
+  if (relatedTarget) {
+    blurFocusedElement(relatedTarget, element);
+  }
+
+  document._setActiveElement(element);
+  element.dispatchEvent(new FocusEvent("focus", { composed: true, relatedTarget }));
+  element.dispatchEvent(
+    new FocusEvent("focusin", { bubbles: true, composed: true, relatedTarget })
+  );
+}
+
+function blurElement(element: Element): void {
+  const document = element.ownerDocument;
+  if (!document || document._activeElementRaw() !== element) {
+    return;
+  }
+  if (!isConnectedForFocus(element)) {
+    document._setActiveElement(null);
+    return;
+  }
+  blurFocusedElement(element, null);
+}
+
+function blurFocusedElement(element: Element, relatedTarget: Element | null): void {
+  element.ownerDocument?._setActiveElement(null);
+  element.dispatchEvent(new FocusEvent("blur", { composed: true, relatedTarget }));
+  element.dispatchEvent(
+    new FocusEvent("focusout", { bubbles: true, composed: true, relatedTarget })
+  );
+}
+
+function isConnectedForFocus(element: Element): boolean {
+  if (element.isConnected) {
+    return true;
+  }
+  const root = element.getRootNode();
+  return root instanceof ShadowRoot && root.host.isConnected;
+}
+
 function parseReflectedInteger(value: string | null, fallback: number): number {
   if (value === null) {
     return fallback;
@@ -5626,13 +5673,13 @@ function defaultTabIndexFor(element: HTMLElement): number {
   return -1;
 }
 
-function isInertElement(element: HTMLElement): boolean {
-  let current: HTMLElement | null = element;
+function isInertElement(element: Element): boolean {
+  let current: Element | null = element;
   while (current) {
-    if (current.inert) {
+    if (current instanceof HTMLElement && current.inert) {
       return true;
     }
-    current = current.parentElement instanceof HTMLElement ? current.parentElement : null;
+    current = current.parentElement;
   }
   return false;
 }
