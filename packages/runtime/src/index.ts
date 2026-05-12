@@ -3030,6 +3030,8 @@ export class Element extends Node {
   #localName: string | null = null;
   #shadowRoot: ShadowRoot | null = null;
   #style: CSSStyleDeclaration | null = null;
+  #scrollLeft = 0;
+  #scrollTop = 0;
 
   get children(): NativeNodeList<Element> {
     flushPendingElementInit(this);
@@ -3176,6 +3178,22 @@ export class Element extends Node {
     return this.#classList;
   }
 
+  set classList(value: string | DOMTokenList) {
+    this.className = String(value);
+  }
+
+  get role(): string | null {
+    return this.getAttribute("role");
+  }
+
+  set role(value: string | null) {
+    if (value === null) {
+      this.removeAttribute("role");
+      return;
+    }
+    this.setAttribute("role", String(value));
+  }
+
   get dataset(): DOMStringMap {
     this.#dataset ??= createDataset(this);
     return this.#dataset;
@@ -3186,12 +3204,24 @@ export class Element extends Node {
     return this.#style;
   }
 
+  set style(value: string | CSSStyleDeclaration) {
+    this.style.cssText = String(value);
+  }
+
   get clientWidth(): number {
     return elementBox(this).width;
   }
 
   get clientHeight(): number {
     return elementBox(this).height;
+  }
+
+  get clientLeft(): number {
+    return 0;
+  }
+
+  get clientTop(): number {
+    return 0;
   }
 
   get scrollWidth(): number {
@@ -3202,12 +3232,36 @@ export class Element extends Node {
     return this.clientHeight;
   }
 
+  get scrollLeft(): number {
+    return this.#scrollLeft;
+  }
+
+  set scrollLeft(value: number) {
+    this.#scrollLeft = normalizeScrollValue(value);
+  }
+
+  get scrollTop(): number {
+    return this.#scrollTop;
+  }
+
+  set scrollTop(value: number) {
+    this.#scrollTop = normalizeScrollValue(value);
+  }
+
   get offsetWidth(): number {
     return elementBox(this).width;
   }
 
   get offsetHeight(): number {
     return elementBox(this).height;
+  }
+
+  get offsetLeft(): number {
+    return 0;
+  }
+
+  get offsetTop(): number {
+    return 0;
   }
 
   getBoundingClientRect(): DOMRect {
@@ -3454,6 +3508,10 @@ export class Element extends Node {
     return this.querySelectorAll(tagName);
   }
 
+  getElementsByTagNameNS(_namespaceURI: string | null, localName: string): NativeNodeList<Element> {
+    return this.querySelectorAll(localName === "*" ? "*" : localName);
+  }
+
   getElementsByClassName(classNames: string): NativeNodeList<Element> {
     flushPendingElementInit(this);
     return new NativeNodeList(
@@ -3520,6 +3578,45 @@ export class Element extends Node {
     this.#insertAdjacentNode(position, this._document.createTextNode(String(data)));
   }
 
+  scroll(options?: ScrollToOptions): void;
+  scroll(x: number, y: number): void;
+  scroll(first?: number | ScrollToOptions, second?: number): void {
+    applyElementScroll(this, "scroll", first, second, false);
+  }
+
+  scrollTo(options?: ScrollToOptions): void;
+  scrollTo(x: number, y: number): void;
+  scrollTo(first?: number | ScrollToOptions, second?: number): void {
+    applyElementScroll(this, "scrollTo", first, second, false);
+  }
+
+  scrollBy(options?: ScrollToOptions): void;
+  scrollBy(x: number, y: number): void;
+  scrollBy(first?: number | ScrollToOptions, second?: number): void {
+    applyElementScroll(this, "scrollBy", first, second, true);
+  }
+
+  setPointerCapture(pointerId: number): void {
+    let captured = pointerCaptureIds.get(this);
+    if (!captured) {
+      captured = new Set();
+      pointerCaptureIds.set(this, captured);
+    }
+    captured.add(Number(pointerId));
+  }
+
+  hasPointerCapture(pointerId: number): boolean {
+    return pointerCaptureIds.get(this)?.has(Number(pointerId)) ?? false;
+  }
+
+  releasePointerCapture(pointerId: number): void {
+    pointerCaptureIds.get(this)?.delete(Number(pointerId));
+  }
+
+  toString(): string {
+    return this.outerHTML;
+  }
+
   #insertAdjacentNode(position: string, node: Node): Node | null {
     switch (position.toLowerCase()) {
       case "beforebegin":
@@ -3542,6 +3639,66 @@ export class Element extends Node {
     const value = String(name);
     return this.namespaceURI === HTML_NAMESPACE ? value.toLowerCase() : value;
   }
+}
+
+const pointerCaptureIds = new WeakMap<Element, Set<number>>();
+
+function normalizeScrollValue(value: unknown): number {
+  const number = Number(value);
+  return Number.isFinite(number) ? number : 0;
+}
+
+function applyElementScroll(
+  element: Element,
+  functionName: "scroll" | "scrollBy" | "scrollTo",
+  first: number | ScrollToOptions | undefined,
+  second: number | undefined,
+  relative: boolean
+): void {
+  const options = parseScrollArguments(functionName, first, second);
+  const commit = () => {
+    if (options.left !== undefined) {
+      element.scrollLeft = relative
+        ? element.scrollLeft + normalizeScrollValue(options.left)
+        : normalizeScrollValue(options.left);
+    }
+    if (options.top !== undefined) {
+      element.scrollTop = relative
+        ? element.scrollTop + normalizeScrollValue(options.top)
+        : normalizeScrollValue(options.top);
+    }
+  };
+  if (options.behavior === "smooth") {
+    hostSetTimeout(commit, 0);
+    return;
+  }
+  commit();
+}
+
+function parseScrollArguments(
+  functionName: "scroll" | "scrollBy" | "scrollTo",
+  first: number | ScrollToOptions | undefined,
+  second: number | undefined
+): { behavior?: ScrollBehavior; left?: number; top?: number } {
+  if (first === undefined) {
+    return {};
+  }
+  if (typeof first === "object" && first !== null) {
+    return {
+      behavior: first.behavior,
+      left: first.left,
+      top: first.top
+    };
+  }
+  if (second === undefined) {
+    throw new TypeError(
+      `Failed to execute '${functionName}' on 'Element': The provided value is not of type 'ScrollToOptions'.`
+    );
+  }
+  return {
+    left: first,
+    top: second
+  };
 }
 
 function elementBox(element: Element): {
@@ -3774,6 +3931,51 @@ export class HTMLElement extends Element {
 
   set innerText(value: string) {
     this.textContent = String(value);
+  }
+
+  get accessKey(): string {
+    return this.getAttribute("accesskey") ?? "";
+  }
+
+  set accessKey(value: string) {
+    this.setAttribute("accesskey", String(value));
+  }
+
+  get contentEditable(): string {
+    const value = (this.getAttribute("contenteditable") ?? "inherit").toLowerCase();
+    return isValidContentEditableValue(value) ? value : "inherit";
+  }
+
+  set contentEditable(value: string) {
+    const normalized = String(value).toLowerCase();
+    if (!isValidContentEditableValue(normalized)) {
+      throw new SyntaxError(
+        `Failed to set the 'contentEditable' property on 'HTMLElement': The value provided ('${String(
+          value
+        )}') is not one of 'true', 'false', 'plaintext-only', or 'inherit'.`
+      );
+    }
+    this.setAttribute("contenteditable", normalized);
+  }
+
+  get isContentEditable(): boolean {
+    const value = this.contentEditable;
+    if (value === "true" || value === "plaintext-only") {
+      return true;
+    }
+    if (value === "false") {
+      return false;
+    }
+    const parent = this.parentElement;
+    return parent instanceof HTMLElement ? parent.isContentEditable : false;
+  }
+
+  get dir(): string {
+    return this.getAttribute("dir") ?? "";
+  }
+
+  set dir(value: string) {
+    this.setAttribute("dir", String(value));
   }
 
   get hidden(): boolean {
@@ -4033,7 +4235,7 @@ export class HTMLElement extends Element {
   }
 
   get tabIndex(): number {
-    return parseReflectedInteger(this.getAttribute("tabindex"), 0);
+    return parseReflectedInteger(this.getAttribute("tabindex"), defaultTabIndexFor(this));
   }
 
   set tabIndex(value: number) {
@@ -4649,7 +4851,7 @@ export class HTMLElement extends Element {
   }
 
   focus(): void {
-    if (isDisabledFormElement(this)) {
+    if (isDisabledFormElement(this) || isInertElement(this)) {
       return;
     }
     if (this._document.activeElement === this) {
@@ -4771,6 +4973,32 @@ function parseReflectedInteger(value: string | null, fallback: number): number {
   }
   const parsed = Number.parseInt(value, 10);
   return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+function isValidContentEditableValue(value: string): boolean {
+  return value === "true" || value === "false" || value === "plaintext-only" || value === "inherit";
+}
+
+function defaultTabIndexFor(element: HTMLElement): number {
+  if (
+    ["button", "input", "select", "textarea"].includes(element.localName) ||
+    element.localName === "area" ||
+    (element.localName === "a" && element.hasAttribute("href"))
+  ) {
+    return 0;
+  }
+  return -1;
+}
+
+function isInertElement(element: HTMLElement): boolean {
+  let current: HTMLElement | null = element;
+  while (current) {
+    if (current.inert) {
+      return true;
+    }
+    current = current.parentElement instanceof HTMLElement ? current.parentElement : null;
+  }
+  return false;
 }
 
 function normalizeReflectedInteger(value: unknown, fallback: number): number {
