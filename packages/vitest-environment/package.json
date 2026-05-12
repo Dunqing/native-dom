@@ -37,9 +37,9 @@
     "access": "public"
   },
   "scripts": {
-    "build": "tsc -b tsconfig.json --pretty false",
+    "build": "vp pack src/index.ts",
     "test": "vp test run --passWithNoTests",
-    "typecheck": "tsc -b tsconfig.json --pretty false"
+    "typecheck": "vp check --no-fmt --no-lint --no-error-on-unmatched-pattern"
   },
   "dependencies": {
     "@native-dom/vitest": "workspace:^"

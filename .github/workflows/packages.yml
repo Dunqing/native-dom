@@ -70,7 +70,7 @@ jobs:
         run: pnpm --filter @native-dom/native-core build:native
 
       - name: Static check
-        run: vp check --no-error-on-unmatched-pattern
+        run: pnpm -w check
 
       - name: Typecheck packages
         run: |

@@ -41,4 +41,4 @@ pnpm --filter @native-dom/runtime typecheck
 pnpm --filter @native-dom/runtime test
 ```
 
-The runtime depends on a working `@native-dom/native-core` binding. The workspace typecheck command builds a debug native binding before checking this package.
+The runtime depends on a working `@native-dom/native-core` binding at runtime. Static checks run through Vite+; tests and package builds should be run after the native binding has been built locally.

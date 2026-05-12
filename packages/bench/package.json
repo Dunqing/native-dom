@@ -13,10 +13,10 @@
     "bench:real:extended": "tsx src/realworld.ts --extended",
     "bench:real:list": "tsx src/realworld.ts --list",
     "build:native:release": "pnpm -w --filter @native-dom/native-core build:native",
-    "build": "tsc -b tsconfig.json --pretty false",
+    "build": "vp pack src/index.ts",
     "test": "vp test run",
     "test:consumer": "tsx src/vitest-environment-consumer-smoke.ts",
-    "typecheck": "tsc -b tsconfig.json --pretty false"
+    "typecheck": "vp check --no-fmt --no-lint --no-error-on-unmatched-pattern"
   },
   "dependencies": {
     "@native-dom/register": "workspace:*",

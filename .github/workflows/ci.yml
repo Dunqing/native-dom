@@ -54,7 +54,7 @@ jobs:
         run: cargo fmt --all -- --check
 
       - name: Static check
-        run: vp check --no-error-on-unmatched-pattern
+        run: pnpm -w check
 
       - name: Typecheck
         run: vp run -r typecheck

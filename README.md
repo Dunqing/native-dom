@@ -47,16 +47,14 @@ pnpm -w test:consumer
 
 The workspace uses [Vite+](https://github.com/voidzero-dev/vite-plus) as the JavaScript toolchain entry point:
 
-- `vp check` runs Oxfmt and Oxlint from the shared `vite.config.ts`.
+- `vp check` runs Oxfmt, Oxlint, and type checking from the shared `vite.config.ts`.
 - `vp run -r <script>` runs package scripts through Vite Task.
 - `vp test` runs the Vite+ bundled Vitest command.
-- `vp pack` is used as a no-write library-packaging check before npm pack dry runs.
+- `vp pack` builds the JS packages, generates declaration files, and runs a no-write packaging check before npm pack dry runs.
 - `pnpm -w staged` runs the configured Vite+ staged fixer for files already staged in git.
 - `pnpm -w test:consumer` packs the local Vitest environment packages, installs them into a temporary project, and verifies `environment: "native-dom"` without a bridge file.
 
 External dependency versions are centralized with pnpm catalogs in `pnpm-workspace.yaml`; package manifests should reference shared versions with `catalog:` instead of hard-coding duplicate ranges.
-
-The current `vp check` intentionally leaves TypeScript type checking on `tsc -b` because the tsgolint type-check path does not support this repo's shared `baseUrl`/paths tsconfig shape yet.
 
 Useful native-core commands:
 

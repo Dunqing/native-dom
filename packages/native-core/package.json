@@ -40,7 +40,7 @@
     "test": "cargo test -p native_dom_native_core",
     "test:binding": "node -e \"const core = require('./index.js'); const doc = core.parseHtmlDocumentNative('<main id=app>ok</main>'); if (doc.nodeName(doc.documentElement()) !== 'HTML') throw new Error('native binding smoke failed')\"",
     "typecheck": "pnpm run build:native:debug && pnpm run typecheck:dts",
-    "typecheck:dts": "tsc -p tsconfig.json --pretty false",
+    "typecheck:dts": "vp check --no-fmt --no-lint --no-error-on-unmatched-pattern index.d.ts",
     "version": "napi version --npm-dir npm"
   },
   "napi": {

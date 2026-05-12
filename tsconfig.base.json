@@ -11,14 +11,6 @@
     "composite": true,
     "skipLibCheck": true,
     "ignoreDeprecations": "6.0",
-    "baseUrl": ".",
-    "paths": {
-      "@native-dom/runtime": ["packages/runtime/src/index.ts"],
-      "@native-dom/register": ["packages/register/src/index.ts"],
-      "@native-dom/vitest": ["packages/vitest/src/index.ts"],
-      "@native-dom/jest-environment": ["packages/jest-environment/src/index.ts"],
-      "vitest-environment-native-dom": ["packages/vitest-environment/src/index.ts"]
-    },
     "forceConsistentCasingInFileNames": true
   }
 }

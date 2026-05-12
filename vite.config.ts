@@ -11,6 +11,21 @@ const ignoredPaths = [
 ];
 
 export default defineConfig({
+  resolve: {
+    alias: {
+      "@native-dom/jest-environment": new URL(
+        "./packages/jest-environment/src/index.ts",
+        import.meta.url
+      ).pathname,
+      "@native-dom/register": new URL("./packages/register/src/index.ts", import.meta.url).pathname,
+      "@native-dom/runtime": new URL("./packages/runtime/src/index.ts", import.meta.url).pathname,
+      "@native-dom/vitest": new URL("./packages/vitest/src/index.ts", import.meta.url).pathname,
+      "vitest-environment-native-dom": new URL(
+        "./packages/vitest-environment/src/index.ts",
+        import.meta.url
+      ).pathname
+    }
+  },
   test: {
     include: ["packages/{bench,register,runtime}/src/**/*.{test,bench}.ts"],
     exclude: ["**/dist/**", "**/node_modules/**"],
@@ -19,13 +34,19 @@ export default defineConfig({
   lint: {
     ignorePatterns: ignoredPaths,
     options: {
-      typeAware: false,
-      typeCheck: false
+      typeAware: true,
+      typeCheck: true
     },
     rules: {
       "no-unsafe-optional-chaining": "off",
       "no-unused-expressions": "off",
       "no-unused-vars": "off",
+      "typescript/no-base-to-string": "off",
+      "typescript/no-duplicate-type-constituents": "off",
+      "typescript/no-implied-eval": "off",
+      "typescript/no-misused-spread": "off",
+      "typescript/no-redundant-type-constituents": "off",
+      "typescript/unbound-method": "off",
       "typescript/no-this-alias": "off"
     }
   },
@@ -36,6 +57,13 @@ export default defineConfig({
     singleQuote: false,
     sortPackageJson: false,
     trailingComma: "none"
+  },
+  pack: {
+    dts: true,
+    fixedExtension: false,
+    root: "src",
+    sourcemap: true,
+    unbundle: true
   },
   run: {
     cache: {
