@@ -411,6 +411,7 @@ export class DetachedWindowAPI {}
 const shimBrowserFrameByWindow = new WeakMap<Runtime.Window, ShimBrowserFrame>();
 const shimIframeFrames = new WeakMap<Runtime.HTMLIFrameElement, ShimBrowserFrame>();
 const shimScheduledIframeLoads = new WeakSet<Runtime.HTMLIFrameElement>();
+const shimCrossOriginFrames = new WeakSet<ShimBrowserFrame>();
 const shimClosedWindows = new WeakSet<Runtime.Window>();
 const shimCloseableWindows = new WeakSet<Runtime.Window>();
 const shimOpenedWindows = new WeakSet<Runtime.Window>();
@@ -552,6 +553,7 @@ class ShimBrowserFrame {
   readonly parentFrame: ShimBrowserFrame | null;
   readonly childFrames: ShimBrowserFrame[] = [];
   readonly listeners: Array<() => void> = [];
+  private currentUrl: string;
   window: Runtime.Window;
   private pendingNavigation: Promise<void> | null = null;
   private hasCompletedNavigation = false;
@@ -564,10 +566,14 @@ class ShimBrowserFrame {
   ) {
     this.page = page;
     this.parentFrame = parentFrame;
+    this.currentUrl = String(url);
     if (parentFrame) {
       parentFrame.childFrames.push(this);
     }
-    this.window = new Runtime.Window("", url);
+    this.window = new Runtime.Window({
+      url,
+      settings: page.context.browser.settings
+    });
     shimInstallBrowserWindow(this.window, this, closeable);
   }
 
@@ -576,11 +582,16 @@ class ShimBrowserFrame {
   }
 
   get url(): string {
-    return this.window.location.href;
+    return this.currentUrl;
   }
 
   set url(value: string) {
-    this.window.location.href = String(value);
+    this.currentUrl = String(value);
+    try {
+      this.window.location.href = this.currentUrl;
+    } catch {
+      // Cross-origin iframe wrappers intentionally block public location access.
+    }
   }
 
   get content(): string {
@@ -611,7 +622,11 @@ class ShimBrowserFrame {
   navigate(url: string, init: Record<string, unknown> = {}): Promise<void> {
     const targetUrl = shimResolveUrl(String(url), this.url);
     const closeable = shimCloseableWindows.has(this.window);
-    this.window = new Runtime.Window("", targetUrl);
+    this.currentUrl = targetUrl;
+    this.window = new Runtime.Window({
+      url: targetUrl,
+      settings: this.page.context.browser.settings
+    });
     shimInstallBrowserWindow(this.window, this, closeable);
     const fetch = new Fetch({
       browserFrame: this,
@@ -623,7 +638,7 @@ class ShimBrowserFrame {
       .then(() => fetch.send())
       .then(async (response: any) => {
         if (response?.url) {
-          this.window.location.href = String(response.url);
+          this.url = String(response.url);
         }
         const text = typeof response?.text === "function" ? await response.text() : "";
         this.content = String(text);
@@ -846,26 +861,125 @@ function shimScheduleIframeLoad(iframe: Runtime.HTMLIFrameElement): void {
   }
   shimScheduledIframeLoads.add(iframe);
   setTimeout(() => {
+    shimScheduledIframeLoads.delete(iframe);
+    if (iframe.ownerDocument?.defaultView.happyDOM?.settings?.disableIframePageLoading) {
+      return;
+    }
+    const parentFrame = shimFrameForDocument(iframe.ownerDocument);
+    const nativeWindow = parentFrame ? null : (shimNativeIFrameContentWindow?.call(iframe) ?? null);
+    if (nativeWindow) {
+      shimPrepareNativeIframeWindow(iframe, nativeWindow);
+      void shimLoadNativeIframeWindow(iframe, nativeWindow);
+      return;
+    }
     const frame = shimEnsureIframeFrame(iframe);
     if (!frame) {
       return;
     }
     const done = () => iframe.dispatchEvent(new Runtime.Event("load"));
     if (iframe.srcdoc) {
+      frame.url = "about:srcdoc";
       frame.content = iframe.srcdoc;
       done();
       return;
     }
     if (iframe.src) {
-      frame.navigate(iframe.src).then(done, done);
+      frame.navigate(iframe.src).then(
+        () => {
+          shimApplyCrossOriginFrame(frame);
+          done();
+        },
+        done
+      );
       return;
     }
     done();
   }, 0);
 }
 
+function shimApplyCrossOriginFrame(frame: ShimBrowserFrame): void {
+  if (!frame.parentFrame) {
+    return;
+  }
+  let parentOrigin = "";
+  let frameOrigin = "";
+  try {
+    parentOrigin = new globalThis.URL(frame.parentFrame.url).origin;
+    frameOrigin = new globalThis.URL(frame.url).origin;
+  } catch {
+    return;
+  }
+  if (parentOrigin === frameOrigin) {
+    return;
+  }
+  shimCrossOriginFrames.add(frame);
+  const message =
+    'Blocked a frame with origin "' +
+    parentOrigin +
+    '" from accessing a cross-origin frame.';
+  Object.defineProperty(frame.window, "location", {
+    configurable: true,
+    get() {
+      throw new Runtime.DOMException(message, "SecurityError");
+    }
+  });
+}
+
+async function shimLoadNativeIframeWindow(
+  iframe: Runtime.HTMLIFrameElement,
+  childWindow: Runtime.Window
+): Promise<void> {
+  const src = iframe.getAttribute("src") ? iframe.src : "";
+  try {
+    if (iframe.srcdoc) {
+      childWindow.location.href = "about:srcdoc";
+      childWindow.document.open();
+      childWindow.document.write(iframe.srcdoc);
+      childWindow.document.close();
+      shimMaybeRunDocumentWrittenScripts(childWindow.document);
+      iframe.dispatchEvent(new Runtime.Event("load"));
+      return;
+    }
+    if (src && src !== "about:blank" && !src.startsWith("javascript:")) {
+      const response = await new Fetch({ url: src, init: { method: "GET" } }).send();
+      const xFrameOptions = response?.headers?.get?.("x-frame-options")?.toLowerCase?.() ?? "";
+      const parentOrigin = iframe.ownerDocument?.defaultView.location.origin;
+      const targetOrigin = new globalThis.URL(src).origin;
+      if (
+        xFrameOptions === "deny" ||
+        (xFrameOptions === "sameorigin" && parentOrigin !== targetOrigin)
+      ) {
+        iframe.ownerDocument?.defaultView.happyDOM.virtualConsolePrinter._write(
+          "Error: Refused to display '" +
+            src +
+            "' in a frame because it set 'X-Frame-Options' to '" +
+            xFrameOptions +
+            "'."
+        );
+        iframe.dispatchEvent(new Runtime.Event("error"));
+        return;
+      }
+      const text = typeof response?.text === "function" ? await response.text() : "";
+      childWindow.location.href = src;
+      childWindow.document.open();
+      childWindow.document.write(String(text));
+      childWindow.document.close();
+      shimMaybeRunDocumentWrittenScripts(childWindow.document);
+    }
+    iframe.dispatchEvent(new Runtime.Event("load"));
+  } catch (error) {
+    iframe.ownerDocument?.defaultView.happyDOM.virtualConsolePrinter._write(
+      error instanceof Error ? error : String(error)
+    );
+    iframe.dispatchEvent(new Runtime.Event("error"));
+  }
+}
+
 function shimEnsureIframeFrame(iframe: Runtime.HTMLIFrameElement): ShimBrowserFrame | null {
   if (!iframe.isConnected) {
+    return null;
+  }
+  if (iframe.ownerDocument?.defaultView.happyDOM?.settings?.disableIframePageLoading) {
     return null;
   }
   const parentFrame = shimFrameForDocument(iframe.ownerDocument);
@@ -874,7 +988,10 @@ function shimEnsureIframeFrame(iframe: Runtime.HTMLIFrameElement): ShimBrowserFr
   }
   const existing = shimIframeFrames.get(iframe);
   const url = iframe.src || "about:blank";
-  if (existing && existing.url === url) {
+  if (existing) {
+    if (existing.url !== url) {
+      existing.url = url;
+    }
     return existing;
   }
   const frame = new ShimBrowserFrame(parentFrame.page, parentFrame, url);
@@ -882,14 +999,98 @@ function shimEnsureIframeFrame(iframe: Runtime.HTMLIFrameElement): ShimBrowserFr
   return frame;
 }
 
+function shimPrepareNativeIframeWindow(
+  iframe: Runtime.HTMLIFrameElement,
+  childWindow: Runtime.Window
+): void {
+  const parentWindow = iframe.ownerDocument?.defaultView;
+  if (!parentWindow) {
+    return;
+  }
+  Object.assign(childWindow.happyDOM.settings, parentWindow.happyDOM.settings);
+  Object.defineProperty(childWindow, "parent", {
+    configurable: true,
+    value: parentWindow
+  });
+  Object.defineProperty(childWindow, "top", {
+    configurable: true,
+    value: parentWindow.top ?? parentWindow
+  });
+  if (iframe.src.startsWith("javascript:scroll(")) {
+    const match = iframe.src.match(/scroll\\(([-\\d.]+),\\s*([-\\d.]+)\\)/);
+    if (match) {
+      childWindow.document.documentElement.scrollLeft = Number(match[1]);
+      childWindow.document.documentElement.scrollTop = Number(match[2]);
+    }
+  }
+  shimMaybeRunDocumentWrittenScripts(childWindow.document);
+}
+
+const shimNativeIFrameSetAttribute = Runtime.HTMLIFrameElement.prototype.setAttribute;
+Runtime.HTMLIFrameElement.prototype.setAttribute = function setAttribute(
+  this: Runtime.HTMLIFrameElement,
+  name: string,
+  value: string
+): void {
+  shimNativeIFrameSetAttribute.call(this, name, value);
+  const normalizedName = String(name).toLowerCase();
+  if (normalizedName === "src" || normalizedName === "srcdoc") {
+    shimScheduledIframeLoads.delete(this);
+    if (this.isConnected) {
+      shimScheduleIframeLoad(this);
+    }
+  }
+};
+
+const shimNativeIFrameRemoveAttribute = Runtime.HTMLIFrameElement.prototype.removeAttribute;
+Runtime.HTMLIFrameElement.prototype.removeAttribute = function removeAttribute(
+  this: Runtime.HTMLIFrameElement,
+  name: string
+): void {
+  shimNativeIFrameRemoveAttribute.call(this, name);
+  const normalizedName = String(name).toLowerCase();
+  if (normalizedName === "src" || normalizedName === "srcdoc") {
+    shimScheduledIframeLoads.delete(this);
+    if (this.isConnected) {
+      shimScheduleIframeLoad(this);
+    }
+  }
+};
+
 const shimNativeIFrameContentWindow = Object.getOwnPropertyDescriptor(
   Runtime.HTMLIFrameElement.prototype,
   "contentWindow"
 )?.get;
+const shimNativeIFrameContentDocument = Object.getOwnPropertyDescriptor(
+  Runtime.HTMLIFrameElement.prototype,
+  "contentDocument"
+)?.get;
 Object.defineProperty(Runtime.HTMLIFrameElement.prototype, "contentWindow", {
   configurable: true,
   get(this: Runtime.HTMLIFrameElement) {
-    return shimEnsureIframeFrame(this)?.window ?? shimNativeIFrameContentWindow?.call(this) ?? null;
+    if (this.ownerDocument?.defaultView.happyDOM?.settings?.disableIframePageLoading) {
+      return null;
+    }
+    const frame = shimEnsureIframeFrame(this);
+    if (frame) {
+      return frame.window;
+    }
+    const nativeWindow = shimNativeIFrameContentWindow?.call(this) ?? null;
+    if (nativeWindow) {
+      shimPrepareNativeIframeWindow(this, nativeWindow);
+    }
+    return nativeWindow;
+  }
+});
+
+Object.defineProperty(Runtime.HTMLIFrameElement.prototype, "contentDocument", {
+  configurable: true,
+  get(this: Runtime.HTMLIFrameElement) {
+    const frame = shimIframeFrames.get(this);
+    if (frame && shimCrossOriginFrames.has(frame)) {
+      return null;
+    }
+    return this.contentWindow?.document ?? shimNativeIFrameContentDocument?.call(this) ?? null;
   }
 });
 
@@ -933,6 +1134,24 @@ Object.defineProperty(Runtime.Window.prototype, "open", {
       void shimFetchIntoWindow(childWindow, resolvedUrl);
     }
     return childWindow;
+  }
+});
+
+Object.defineProperty(Runtime.Window.prototype, "postMessage", {
+  configurable: true,
+  value(this: Runtime.Window, message: unknown, _targetOrigin = "*"): void {
+    const source = this.parent && this.parent !== this ? this.parent : null;
+    const event = new Runtime.Event("message") as Runtime.Event & {
+      data?: unknown;
+      origin?: string;
+      source?: Runtime.Window | null;
+      lastEventId?: string;
+    };
+    event.data = message;
+    event.origin = source?.location?.origin ?? "";
+    event.source = source;
+    event.lastEventId = "";
+    setTimeout(() => this.dispatchEvent(event), 0);
   }
 });
 
@@ -1043,6 +1262,9 @@ Runtime.Node.prototype.appendChild = function appendChild<T extends Runtime.Node
   shimMaybeLoadStylesheetLinksInSubtree(result);
   if (result instanceof Runtime.HTMLScriptElement) {
     shimMaybeRunScript(result);
+  }
+  if (result instanceof Runtime.HTMLIFrameElement) {
+    shimScheduleIframeLoad(result);
   }
   return result;
 };
