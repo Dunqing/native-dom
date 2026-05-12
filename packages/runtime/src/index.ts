@@ -66,6 +66,33 @@ import {
   Storage,
   URL
 } from "./platform.js";
+import {
+  SVGAngle,
+  SVGAnimatedAngle,
+  SVGAnimatedBoolean,
+  SVGAnimatedEnumeration,
+  SVGAnimatedInteger,
+  SVGAnimatedLength,
+  SVGAnimatedNumber,
+  SVGAnimatedNumberList,
+  SVGAnimatedPreserveAspectRatio,
+  SVGAnimatedRect,
+  SVGAnimatedString,
+  SVGAnimatedTransformList,
+  SVGLength,
+  SVGMatrix,
+  SVGNumber,
+  SVGPoint,
+  SVGPointList,
+  SVGPreserveAspectRatio,
+  SVGPreserveAspectRatioAlignEnum,
+  SVGPreserveAspectRatioMeetOrSliceEnum,
+  SVGRect,
+  SVGStringList,
+  SVGTransform,
+  SVGTransformList,
+  installSVGElementAccessors
+} from "./svg.js";
 
 export {
   ClipboardEvent,
@@ -108,6 +135,30 @@ export {
   ScreenOrientation,
   setRuntimeStatsEnabled,
   Storage,
+  SVGAngle,
+  SVGAnimatedAngle,
+  SVGAnimatedBoolean,
+  SVGAnimatedEnumeration,
+  SVGAnimatedInteger,
+  SVGAnimatedLength,
+  SVGAnimatedNumber,
+  SVGAnimatedNumberList,
+  SVGAnimatedPreserveAspectRatio,
+  SVGAnimatedRect,
+  SVGAnimatedString,
+  SVGAnimatedTransformList,
+  SVGLength,
+  SVGMatrix,
+  SVGNumber,
+  SVGPoint,
+  SVGPointList,
+  SVGPreserveAspectRatio,
+  SVGPreserveAspectRatioAlignEnum,
+  SVGPreserveAspectRatioMeetOrSliceEnum,
+  SVGRect,
+  SVGStringList,
+  SVGTransform,
+  SVGTransformList,
   SubmitEvent,
   Touch,
   TouchEvent,
@@ -604,6 +655,34 @@ export class Window extends EventTarget {
   readonly HTMLDialogElement = HTMLDialogElement;
   readonly HTMLDivElement = HTMLElement;
   readonly SVGElement = SVGElement;
+  readonly SVGComponentTransferFunctionElement = SVGElement;
+  readonly SVGAngle = SVGAngle;
+  readonly SVGAnimatedAngle = SVGAnimatedAngle;
+  readonly SVGAnimatedBoolean = SVGAnimatedBoolean;
+  readonly SVGAnimatedEnumeration = SVGAnimatedEnumeration;
+  readonly SVGAnimatedInteger = SVGAnimatedInteger;
+  readonly SVGAnimatedLength = SVGAnimatedLength;
+  readonly SVGAnimatedNumber = SVGAnimatedNumber;
+  readonly SVGAnimatedNumberList = SVGAnimatedNumberList;
+  readonly SVGAnimatedPreserveAspectRatio = SVGAnimatedPreserveAspectRatio;
+  readonly SVGAnimatedRect = SVGAnimatedRect;
+  readonly SVGAnimatedString = SVGAnimatedString;
+  readonly SVGAnimatedTransformList = SVGAnimatedTransformList;
+  readonly SVGLength = SVGLength;
+  readonly SVGMatrix = SVGMatrix;
+  readonly SVGNumber = SVGNumber;
+  readonly SVGPoint = SVGPoint;
+  readonly SVGPointList = SVGPointList;
+  readonly SVGPreserveAspectRatio = SVGPreserveAspectRatio;
+  readonly SVGRect = SVGRect;
+  readonly SVGStringList = SVGStringList;
+  readonly SVGTransform = SVGTransform;
+  readonly SVGTransformList = SVGTransformList;
+  readonly SVGUnitTypes = {
+    SVG_UNIT_TYPE_UNKNOWN: 0,
+    SVG_UNIT_TYPE_USERSPACEONUSE: 1,
+    SVG_UNIT_TYPE_OBJECTBOUNDINGBOX: 2
+  };
   readonly MathMLElement = MathMLElement;
   readonly DocumentFragment = DocumentFragment;
   readonly ShadowRoot = ShadowRoot;
@@ -4656,7 +4735,69 @@ function stripElementMarkupContent(value: string): string | null {
   return sawElementMarkup ? output : null;
 }
 
-export class SVGElement extends Element {}
+export class SVGElement extends Element {
+  static SVG_CHANNEL_UNKNOWN = 0;
+  static SVG_CHANNEL_R = 1;
+  static SVG_CHANNEL_G = 2;
+  static SVG_CHANNEL_B = 3;
+  static SVG_CHANNEL_A = 4;
+  static SVG_EDGEMODE_UNKNOWN = 0;
+  static SVG_EDGEMODE_DUPLICATE = 1;
+  static SVG_EDGEMODE_WRAP = 2;
+  static SVG_EDGEMODE_NONE = 3;
+  static SVG_FEBLEND_MODE_UNKNOWN = 0;
+  static SVG_FEBLEND_MODE_NORMAL = 1;
+  static SVG_FEBLEND_MODE_MULTIPLY = 2;
+  static SVG_FEBLEND_MODE_SCREEN = 3;
+  static SVG_FEBLEND_MODE_DARKEN = 4;
+  static SVG_FEBLEND_MODE_LIGHTEN = 5;
+  static SVG_FEBLEND_MODE_OVERLAY = 6;
+  static SVG_FEBLEND_MODE_COLOR_DODGE = 7;
+  static SVG_FEBLEND_MODE_COLOR_BURN = 8;
+  static SVG_FEBLEND_MODE_HARD_LIGHT = 9;
+  static SVG_FEBLEND_MODE_SOFT_LIGHT = 10;
+  static SVG_FEBLEND_MODE_DIFFERENCE = 11;
+  static SVG_FEBLEND_MODE_EXCLUSION = 12;
+  static SVG_FEBLEND_MODE_HUE = 13;
+  static SVG_FEBLEND_MODE_SATURATION = 14;
+  static SVG_FEBLEND_MODE_COLOR = 15;
+  static SVG_FEBLEND_MODE_LUMINOSITY = 16;
+  static SVG_FEBLEND_TYPE_UNKNOWN = 0;
+  static SVG_FEBLEND_TYPE_MATRIX = 1;
+  static SVG_FEBLEND_TYPE_SATURATE = 2;
+  static SVG_FEBLEND_TYPE_HUEROTATE = 3;
+  static SVG_FEBLEND_TYPE_LUMINANCETOALPHA = 4;
+  static SVG_FECOMPONENTTRANSFER_TYPE_UNKNOWN = 0;
+  static SVG_FECOMPONENTTRANSFER_TYPE_IDENTITY = 1;
+  static SVG_FECOMPONENTTRANSFER_TYPE_TABLE = 2;
+  static SVG_FECOMPONENTTRANSFER_TYPE_DISCRETE = 3;
+  static SVG_FECOMPONENTTRANSFER_TYPE_LINEAR = 4;
+  static SVG_FECOMPONENTTRANSFER_TYPE_GAMMA = 5;
+  static SVG_FECOMPOSITE_OPERATOR_UNKNOWN = 0;
+  static SVG_FECOMPOSITE_OPERATOR_OVER = 1;
+  static SVG_FECOMPOSITE_OPERATOR_IN = 2;
+  static SVG_FECOMPOSITE_OPERATOR_OUT = 3;
+  static SVG_FECOMPOSITE_OPERATOR_ATOP = 4;
+  static SVG_FECOMPOSITE_OPERATOR_XOR = 5;
+  static SVG_FECOMPOSITE_OPERATOR_ARITHMETIC = 6;
+  static SVG_MARKERUNITS_UNKNOWN = 0;
+  static SVG_MARKERUNITS_USERSPACEONUSE = 1;
+  static SVG_MARKERUNITS_STROKEWIDTH = 2;
+  static SVG_MARKER_ORIENT_UNKNOWN = 0;
+  static SVG_MARKER_ORIENT_AUTO = 1;
+  static SVG_MARKER_ORIENT_ANGLE = 2;
+  static SVG_MORPHOLOGY_OPERATOR_UNKNOWN = 0;
+  static SVG_MORPHOLOGY_OPERATOR_ERODE = 1;
+  static SVG_MORPHOLOGY_OPERATOR_DILATE = 2;
+  static SVG_STITCHTYPE_UNKNOWN = 0;
+  static SVG_STITCHTYPE_STITCH = 1;
+  static SVG_STITCHTYPE_NOSTITCH = 2;
+  static SVG_TURBULENCE_TYPE_UNKNOWN = 0;
+  static SVG_TURBULENCE_TYPE_FRACTALNOISE = 1;
+  static SVG_TURBULENCE_TYPE_TURBULENCE = 2;
+}
+
+installSVGElementAccessors(SVGElement.prototype);
 
 export class MathMLElement extends Element {}
 

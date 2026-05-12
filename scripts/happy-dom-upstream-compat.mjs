@@ -828,8 +828,6 @@ export const BrowserErrorCaptureEnum = {
   processLevel: "processLevel",
   disabled: "disabled"
 };
-export const SVGPreserveAspectRatioAlignEnum = {};
-export const SVGPreserveAspectRatioMeetOrSliceEnum = {};
 export const SVGTransformTypeEnum = {};
 export const TextTrackKindEnum = {
   subtitles: "subtitles",
@@ -850,14 +848,30 @@ export const HTMLInputElementSelectionModeEnum = {
   end: "end"
 };
 
-export const SVGAngle = UnsupportedHappyDomExport;
-export const SVGAnimatedRect = UnsupportedHappyDomExport;
-export const SVGLength = UnsupportedHappyDomExport;
-export const SVGMatrix = UnsupportedHappyDomExport;
-export const SVGNumber = UnsupportedHappyDomExport;
-export const SVGPoint = UnsupportedHappyDomExport;
-export const SVGRect = UnsupportedHappyDomExport;
-export const SVGTransform = UnsupportedHappyDomExport;
+export const SVGAngle = Runtime.SVGAngle;
+export const SVGAnimatedAngle = Runtime.SVGAnimatedAngle;
+export const SVGAnimatedBoolean = Runtime.SVGAnimatedBoolean;
+export const SVGAnimatedEnumeration = Runtime.SVGAnimatedEnumeration;
+export const SVGAnimatedInteger = Runtime.SVGAnimatedInteger;
+export const SVGAnimatedLength = Runtime.SVGAnimatedLength;
+export const SVGAnimatedNumber = Runtime.SVGAnimatedNumber;
+export const SVGAnimatedNumberList = Runtime.SVGAnimatedNumberList;
+export const SVGAnimatedPreserveAspectRatio = Runtime.SVGAnimatedPreserveAspectRatio;
+export const SVGAnimatedRect = Runtime.SVGAnimatedRect;
+export const SVGAnimatedString = Runtime.SVGAnimatedString;
+export const SVGAnimatedTransformList = Runtime.SVGAnimatedTransformList;
+export const SVGLength = Runtime.SVGLength;
+export const SVGMatrix = Runtime.SVGMatrix;
+export const SVGNumber = Runtime.SVGNumber;
+export const SVGPoint = Runtime.SVGPoint;
+export const SVGPointList = Runtime.SVGPointList;
+export const SVGPreserveAspectRatio = Runtime.SVGPreserveAspectRatio;
+export const SVGPreserveAspectRatioAlignEnum = Runtime.SVGPreserveAspectRatioAlignEnum;
+export const SVGPreserveAspectRatioMeetOrSliceEnum = Runtime.SVGPreserveAspectRatioMeetOrSliceEnum;
+export const SVGRect = Runtime.SVGRect;
+export const SVGStringList = Runtime.SVGStringList;
+export const SVGTransform = Runtime.SVGTransform;
+export const SVGTransformList = Runtime.SVGTransformList;
 
 export const CustomElement = class CustomElement extends Runtime.HTMLElement {};
 export const AdoptedStyleSheetCustomElement = CustomElement;
@@ -1038,6 +1052,9 @@ Runtime.Element.prototype.getElementsByTagNameNS = function getElementsByTagName
   localName: string
 ) {
   return ParentNodeUtility.getElementsByTagNameNS(this, namespaceURI, localName);
+};
+Runtime.SVGElement.prototype.getElementById = function getElementById(id: string) {
+  return ParentNodeUtility.getElementById(this, id);
 };
 Object.defineProperty(Runtime.Node.prototype, "previousElementSibling", {
   configurable: true,
