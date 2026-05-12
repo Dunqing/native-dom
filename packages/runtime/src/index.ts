@@ -187,6 +187,7 @@ import {
   setRuntimeStatsEnabled,
   type RuntimeStatsSnapshot
 } from "./stats.js";
+import { collectionFromElements, normalizeTableIndex } from "./table-helpers.js";
 import {
   DataTransfer,
   DataTransferItemList,
@@ -7428,51 +7429,6 @@ export class HTMLTableCellElement extends HTMLElement {
   set scope(value: string) {
     this.setAttribute("scope", String(value));
   }
-}
-
-function collectionFromElements<T extends Element>(
-  document: Document,
-  elements: readonly T[]
-): NativeNodeList<T> {
-  return new NativeNodeList(
-    document,
-    elements.map((element) => element._nativeId)
-  );
-}
-
-function normalizeTableIndex(
-  index: number,
-  length: number,
-  allowAppend: boolean,
-  options: {
-    collection: string;
-    context: string;
-    deleteCollection: string;
-    method: string;
-  }
-): number {
-  const normalizedIndex = Number(index);
-  if (!Number.isFinite(normalizedIndex)) {
-    return allowAppend ? length : length - 1;
-  }
-  const integerIndex = Math.trunc(normalizedIndex);
-  if (integerIndex === -1) {
-    return allowAppend ? length : length - 1;
-  }
-  if (integerIndex < -1) {
-    throw new DOMException(
-      `Failed to execute '${options.method}' on '${options.context}': The index provided (${integerIndex}) is less than -1.`,
-      "IndexSizeError"
-    );
-  }
-  if (integerIndex > length || (!allowAppend && integerIndex === length)) {
-    const collection = allowAppend ? options.collection : options.deleteCollection;
-    throw new DOMException(
-      `Failed to execute '${options.method}' on '${options.context}': The index provided (${integerIndex}) is greater than the number of ${collection} (${length}).`,
-      "IndexSizeError"
-    );
-  }
-  return integerIndex;
 }
 
 function customElementDefinitionFor(element: Element): CustomElementDefinition | undefined {
