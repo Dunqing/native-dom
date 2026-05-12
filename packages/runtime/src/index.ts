@@ -589,6 +589,7 @@ export class Window extends EventTarget {
   readonly MathMLElement = MathMLElement;
   readonly DocumentFragment = DocumentFragment;
   readonly ShadowRoot = ShadowRoot;
+  readonly HTMLAnchorElement = HTMLAnchorElement;
   readonly HTMLButtonElement = HTMLButtonElement;
   readonly HTMLCanvasElement = HTMLCanvasElement;
   readonly HTMLFormElement = HTMLFormElement;
@@ -2260,6 +2261,31 @@ export class Document extends Node {
       .filter((sheet): sheet is CSSStyleSheet => sheet !== null);
   }
 
+  get links(): NativeNodeList<Element> {
+    return this.querySelectorAll("a[href],area[href]");
+  }
+
+  get forms(): NativeNodeList<HTMLFormElement> {
+    return new NativeNodeList(
+      this,
+      [...this.querySelectorAll("form")].map((element) => element._nativeId)
+    );
+  }
+
+  get images(): NativeNodeList<HTMLImageElement> {
+    return new NativeNodeList(
+      this,
+      [...this.querySelectorAll("img")].map((element) => element._nativeId)
+    );
+  }
+
+  get scripts(): NativeNodeList<HTMLScriptElement> {
+    return new NativeNodeList(
+      this,
+      [...this.querySelectorAll("script")].map((element) => element._nativeId)
+    );
+  }
+
   hasFocus(): boolean {
     return true;
   }
@@ -2862,6 +2888,8 @@ function appendImportedChildren(document: Document, clone: Node, source: Node): 
 
 function createHTMLElementWrapper(document: Document, id: NodeId, nodeName: string): HTMLElement {
   switch (nodeName) {
+    case "A":
+      return new HTMLAnchorElement(document, id, nodeName);
     case "BUTTON":
       return new HTMLButtonElement(document, id, nodeName);
     case "CANVAS":
@@ -4876,6 +4904,206 @@ export class HTMLFormElement extends HTMLElement {
 export class HTMLHtmlElement extends HTMLElement {}
 
 export class HTMLBodyElement extends HTMLElement {}
+
+export class HTMLAnchorElement extends HTMLElement {
+  #relList: DOMTokenList | null = null;
+
+  get [Symbol.toStringTag](): string {
+    return "HTMLAnchorElement";
+  }
+
+  get download(): string {
+    return this.getAttribute("download") ?? "";
+  }
+
+  set download(value: string) {
+    this.setAttribute("download", String(value));
+  }
+
+  get href(): string {
+    return resolveElementUrl(this, this.getAttribute("href") ?? "");
+  }
+
+  set href(value: string) {
+    this.setAttribute("href", String(value));
+  }
+
+  get hreflang(): string {
+    return this.getAttribute("hreflang") ?? "";
+  }
+
+  set hreflang(value: string) {
+    this.setAttribute("hreflang", String(value));
+  }
+
+  get ping(): string {
+    return this.getAttribute("ping") ?? "";
+  }
+
+  set ping(value: string) {
+    this.setAttribute("ping", String(value));
+  }
+
+  get referrerPolicy(): string {
+    return this.getAttribute("referrerpolicy") ?? "";
+  }
+
+  set referrerPolicy(value: string) {
+    this.setAttribute("referrerpolicy", String(value));
+  }
+
+  get rel(): string {
+    return this.getAttribute("rel") ?? "";
+  }
+
+  set rel(value: string) {
+    this.setAttribute("rel", String(value));
+  }
+
+  get relList(): DOMTokenList {
+    this.#relList ??= new DOMTokenList(this, "rel");
+    return this.#relList;
+  }
+
+  set relList(value: string | DOMTokenList) {
+    this.rel = String(value);
+  }
+
+  get target(): string {
+    return this.getAttribute("target") ?? "";
+  }
+
+  set target(value: string) {
+    this.setAttribute("target", String(value));
+  }
+
+  get type(): string {
+    return this.getAttribute("type") ?? "";
+  }
+
+  set type(value: string) {
+    this.setAttribute("type", String(value));
+  }
+
+  get origin(): string {
+    return this.#url()?.origin ?? "";
+  }
+
+  get protocol(): string {
+    return this.#url()?.protocol ?? ":";
+  }
+
+  set protocol(value: string) {
+    this.#mutateUrl((url) => {
+      url.protocol = String(value);
+    });
+  }
+
+  get username(): string {
+    return this.#url()?.username ?? "";
+  }
+
+  set username(value: string) {
+    this.#mutateUrl((url) => {
+      url.username = String(value);
+    });
+  }
+
+  get password(): string {
+    return this.#url()?.password ?? "";
+  }
+
+  set password(value: string) {
+    this.#mutateUrl((url) => {
+      url.password = String(value);
+    });
+  }
+
+  get host(): string {
+    return this.#url()?.host ?? "";
+  }
+
+  set host(value: string) {
+    this.#mutateUrl((url) => {
+      url.host = String(value);
+    });
+  }
+
+  get hostname(): string {
+    return this.#url()?.hostname ?? "";
+  }
+
+  set hostname(value: string) {
+    this.#mutateUrl((url) => {
+      url.hostname = String(value);
+    });
+  }
+
+  get port(): string {
+    return this.#url()?.port ?? "";
+  }
+
+  set port(value: string) {
+    this.#mutateUrl((url) => {
+      url.port = String(value);
+    });
+  }
+
+  get pathname(): string {
+    return this.#url()?.pathname ?? "";
+  }
+
+  set pathname(value: string) {
+    this.#mutateUrl((url) => {
+      url.pathname = String(value);
+    });
+  }
+
+  get search(): string {
+    return this.#url()?.search ?? "";
+  }
+
+  set search(value: string) {
+    this.#mutateUrl((url) => {
+      url.search = String(value);
+    });
+  }
+
+  get hash(): string {
+    return this.#url()?.hash ?? "";
+  }
+
+  set hash(value: string) {
+    this.#mutateUrl((url) => {
+      url.hash = String(value);
+    });
+  }
+
+  toString(): string {
+    return this.href;
+  }
+
+  #url(): globalThis.URL | null {
+    const href = this.getAttribute("href");
+    if (!href) {
+      return null;
+    }
+    try {
+      return new globalThis.URL(href, this.ownerDocument?.URL ?? "about:blank");
+    } catch {
+      return null;
+    }
+  }
+
+  #mutateUrl(mutator: (url: globalThis.URL) => void): void {
+    const url = this.#url();
+    if (!url) {
+      return;
+    }
+    mutator(url);
+    this.href = url.href;
+  }
+}
 
 export class HTMLImageElement extends HTMLElement {
   get alt(): string {

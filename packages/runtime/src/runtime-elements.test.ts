@@ -5,6 +5,7 @@ import {
   Comment,
   DocumentType,
   DocumentFragment,
+  HTMLAnchorElement,
   HTMLButtonElement,
   HTMLCanvasElement,
   HTMLFormElement,
@@ -385,6 +386,41 @@ describe("runtime elements", () => {
     input.dispatchEvent(new window.Event("change"));
     expect(input.getAttribute("onchange")).toBeNull();
     expect((window as unknown as { changed: boolean }).changed).toBe(true);
+  });
+
+  it("supports document collections and anchor URL reflection", () => {
+    const window = new Window({ url: "https://www.somesite.com/test.html" });
+    const anchor = window.document.createElement("a") as HTMLAnchorElement;
+    const form = window.document.createElement("form");
+    const image = window.document.createElement("img");
+    const script = window.document.createElement("script");
+
+    anchor.href = "test";
+    anchor.rel = "noopener noreferrer";
+    anchor.target = "_blank";
+    anchor.download = "file.txt";
+    form.append(anchor);
+    window.document.body.append(form, image, script);
+
+    expect(anchor).toBeInstanceOf(HTMLAnchorElement);
+    expect(Object.prototype.toString.call(anchor)).toBe("[object HTMLAnchorElement]");
+    expect(anchor.href).toBe("https://www.somesite.com/test");
+    expect(anchor.toString()).toBe("https://www.somesite.com/test");
+    expect(anchor.origin).toBe("https://www.somesite.com");
+    expect(anchor.relList[0]).toBe("noopener");
+    anchor.protocol = "http";
+    anchor.username = "user";
+    anchor.password = "pw";
+    anchor.host = "example.test:8080";
+    anchor.pathname = "/next";
+    anchor.search = "?q=1";
+    anchor.hash = "#top";
+    expect(anchor.href).toBe("http://user:pw@example.test:8080/next?q=1#top");
+    expect(anchor.download).toBe("file.txt");
+    expect(window.document.links.item(0)).toBe(anchor);
+    expect(window.document.forms.item(0)).toBe(form);
+    expect(window.document.images.item(0)).toBe(image);
+    expect(window.document.scripts.item(0)).toBe(script);
   });
 
   it("supports form control selection and sanitized values", () => {

@@ -430,7 +430,7 @@ export const NodeFilter = Runtime.NodeFilter;
 export const Selection = Runtime.Selection;
 export const Range = Runtime.Range;
 
-export const HTMLAnchorElement = Runtime.HTMLElement;
+export const HTMLAnchorElement = Runtime.HTMLAnchorElement;
 export const HTMLAreaElement = Runtime.HTMLElement;
 export const HTMLAudioElement = Runtime.HTMLElement;
 export const HTMLBodyElement = Runtime.HTMLBodyElement;
