@@ -1231,6 +1231,19 @@ export class Node extends EventTarget {
   }
 
   append(...nodes: NodeInput[]): void {
+    flushPendingElementInit(this);
+    if (!hasActiveMutationObservers && !this._document._hasCustomElementDefinitions()) {
+      const children = this.#toMutationNodes(nodes);
+      if (children && children.length > 0) {
+        for (const child of children) {
+          flushPendingElementInit(child);
+        }
+        if (this._document._native.appendChildren(this._id, children.map((node) => node._nativeId))) {
+          this._document._bumpMutationVersion();
+        }
+        return;
+      }
+    }
     for (const node of nodes) {
       this.appendChild(this.#toNode(node));
     }
@@ -1386,7 +1399,26 @@ export class Node extends EventTarget {
       recordOperation("replaceChildren");
     }
     flushPendingElementInit(this);
-    if (hasMutationObservers()) {
+    const hasObservers = hasMutationObservers();
+    const hasCustomElements = this._document._hasCustomElementDefinitions();
+    if (!hasObservers && !hasCustomElements) {
+      const children = this.#toMutationNodes(nodes);
+      if (children) {
+        for (const child of children) {
+          flushPendingElementInit(child);
+        }
+        if (
+          this._document._native.replaceChildren(
+            this._id,
+            children.map((node) => node._nativeId)
+          )
+        ) {
+          this._document._bumpMutationVersion();
+        }
+        return;
+      }
+    }
+    if (hasObservers) {
       while (this.firstChild) {
         this.removeChild(this.firstChild);
       }
@@ -1573,6 +1605,18 @@ export class Node extends EventTarget {
 
   #toNode(node: NodeInput): Node {
     return typeof node === "string" ? this._document.createTextNode(node) : node;
+  }
+
+  #toMutationNodes(nodes: NodeInput[]): Node[] | null {
+    const children: Node[] = [];
+    for (const node of nodes) {
+      const child = this.#adoptForMutation(this.#toNode(node));
+      if (child instanceof DocumentFragment) {
+        return null;
+      }
+      children.push(child);
+    }
+    return children;
   }
 }
 

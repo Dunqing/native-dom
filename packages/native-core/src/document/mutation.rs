@@ -28,6 +28,45 @@ impl DocumentStore {
         Ok(child)
     }
 
+    pub fn append_children(
+        &mut self,
+        parent: NodeId,
+        children: &[NodeId],
+    ) -> Result<bool, StoreError> {
+        if children.is_empty() {
+            return Ok(false);
+        }
+        self.ensure_parent_node(parent)?;
+        for child in children {
+            self.node(*child)?;
+            self.ensure_not_ancestor(*child, parent)?;
+        }
+
+        for child in children {
+            if self.node(*child)?.parent.is_some() {
+                self.detach_without_bump(*child)?;
+            }
+
+            let old_last = self.node(parent)?.last_child;
+            {
+                let child_node = self.node_mut(*child)?;
+                child_node.parent = Some(parent);
+                child_node.previous_sibling = old_last;
+                child_node.next_sibling = None;
+            }
+
+            if let Some(old_last) = old_last {
+                self.node_mut(old_last)?.next_sibling = Some(*child);
+            } else {
+                self.node_mut(parent)?.first_child = Some(*child);
+            }
+            self.node_mut(parent)?.last_child = Some(*child);
+        }
+
+        self.bump_mutation();
+        Ok(true)
+    }
+
     pub fn append_child_with_element_init<I, K, V>(
         &mut self,
         parent: NodeId,
@@ -223,6 +262,30 @@ impl DocumentStore {
 
         self.insert_before(parent, new_child, Some(old_child))?;
         self.remove_child(parent, old_child)
+    }
+
+    pub fn replace_children(
+        &mut self,
+        parent: NodeId,
+        children: &[NodeId],
+    ) -> Result<bool, StoreError> {
+        self.ensure_parent_node(parent)?;
+        for child in children {
+            self.node(*child)?;
+            self.ensure_not_ancestor(*child, parent)?;
+        }
+
+        let had_children = self.node(parent)?.first_child.is_some();
+        self.clear_children(parent)?;
+        if children.is_empty() {
+            if had_children {
+                self.bump_mutation();
+            }
+            return Ok(had_children);
+        }
+
+        self.append_children(parent, children)?;
+        Ok(true)
     }
 
     pub fn clone_node(&mut self, source: NodeId, deep: bool) -> Result<NodeId, StoreError> {

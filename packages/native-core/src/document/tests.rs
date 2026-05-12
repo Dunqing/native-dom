@@ -36,6 +36,28 @@ fn append_child_moves_existing_child() {
 }
 
 #[test]
+fn appends_children_in_one_native_operation() {
+    let mut store = DocumentStore::new();
+    let list = store.create_element("ul");
+    let first = store.create_element("li");
+    let second = store.create_element("li");
+    let third = store.create_element("li");
+
+    store.append_child(store.body(), list).unwrap();
+    store.append_child(store.body(), third).unwrap();
+    assert!(store.append_children(list, &[first, second, third]).unwrap());
+
+    assert_eq!(store.children(store.body()).unwrap(), vec![list]);
+    assert_eq!(store.children(list).unwrap(), vec![first, second, third]);
+    assert_eq!(store.node(first).unwrap().previous_sibling, None);
+    assert_eq!(store.node(first).unwrap().next_sibling, Some(second));
+    assert_eq!(store.node(second).unwrap().previous_sibling, Some(first));
+    assert_eq!(store.node(second).unwrap().next_sibling, Some(third));
+    assert_eq!(store.node(third).unwrap().previous_sibling, Some(second));
+    assert_eq!(store.node(third).unwrap().next_sibling, None);
+}
+
+#[test]
 fn appends_child_with_element_init_in_one_native_operation() {
     let mut store = DocumentStore::new();
     let list = store.create_element("ul");
@@ -478,4 +500,25 @@ fn replace_children_from_imports_a_detached_subtree() {
         Some("copy")
     );
     assert_eq!(target.elements_by_id("copy"), vec![imported]);
+}
+
+#[test]
+fn replaces_children_with_existing_nodes_in_one_native_operation() {
+    let mut store = DocumentStore::new();
+    let host = store.create_element("section");
+    let old = store.create_element("span");
+    let first = store.create_element("p");
+    let second = store.create_element("button");
+
+    store.append_child(store.body(), host).unwrap();
+    store.append_child(host, old).unwrap();
+    store.append_child(store.body(), first).unwrap();
+
+    assert!(store.replace_children(host, &[first, second]).unwrap());
+
+    assert_eq!(store.children(store.body()).unwrap(), vec![host]);
+    assert_eq!(store.children(host).unwrap(), vec![first, second]);
+    assert_eq!(store.node(old).unwrap().parent, None);
+    assert_eq!(store.node(first).unwrap().parent, Some(host));
+    assert_eq!(store.node(second).unwrap().parent, Some(host));
 }

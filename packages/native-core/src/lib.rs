@@ -321,6 +321,17 @@ impl NativeDocument {
     }
 
     #[napi]
+    pub fn append_children(&mut self, parent_id: i64, child_ids: Vec<i64>) -> Result<bool> {
+        let children = child_ids
+            .into_iter()
+            .map(decode_node_id)
+            .collect::<Result<Vec<_>>>()?;
+        self.store
+            .append_children(decode_node_id(parent_id)?, &children)
+            .map_err(to_napi_error)
+    }
+
+    #[napi]
     pub fn append_child_with_element_init(
         &mut self,
         parent_id: i64,
@@ -460,6 +471,17 @@ impl NativeDocument {
             )
             .map_err(to_napi_error)?;
         Ok(encode_node_id(old_child))
+    }
+
+    #[napi]
+    pub fn replace_children(&mut self, parent_id: i64, child_ids: Vec<i64>) -> Result<bool> {
+        let children = child_ids
+            .into_iter()
+            .map(decode_node_id)
+            .collect::<Result<Vec<_>>>()?;
+        self.store
+            .replace_children(decode_node_id(parent_id)?, &children)
+            .map_err(to_napi_error)
     }
 
     #[napi]

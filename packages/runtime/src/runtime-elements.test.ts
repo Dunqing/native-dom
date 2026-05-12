@@ -725,6 +725,32 @@ describe("runtime elements", () => {
     expect(host.textContent).toBe("start first before done after text");
   });
 
+  it("batches variadic append and replaceChildren through native operations", () => {
+    resetRuntimeStats(true);
+    try {
+      const window = new Window();
+      const host = window.document.createElement("div");
+      const first = window.document.createElement("span");
+      const second = window.document.createElement("em");
+
+      first.textContent = "A";
+      second.textContent = "B";
+      host.append(first, ":", second);
+      window.document.body.appendChild(host);
+
+      const replacement = window.document.createElement("strong");
+      replacement.textContent = "C";
+      host.replaceChildren("R", replacement);
+
+      expect(host.innerHTML).toBe("R<strong>C</strong>");
+      const stats = getRuntimeStats();
+      expect(stats.nativeCalls.appendChildren).toBe(1);
+      expect(stats.nativeCalls.replaceChildren).toBe(1);
+    } finally {
+      resetRuntimeStats(false);
+    }
+  });
+
   it("supports cloneNode and replaceChildren", () => {
     const window = new Window("<article id='card'><span>Hello</span><!--note--></article>");
     const card = window.document.getElementById("card") as HTMLElement;
