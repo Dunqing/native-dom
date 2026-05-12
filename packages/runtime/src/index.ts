@@ -744,6 +744,7 @@ export class Window extends EventTarget {
   readonly Document = Document;
   readonly Text = Text;
   readonly Comment = Comment;
+  readonly ProcessingInstruction = ProcessingInstruction;
   readonly DOMParser = DOMParser;
   readonly DocumentType = DocumentType;
   readonly DOMRect = DOMRect;
@@ -1109,6 +1110,7 @@ function defaultDisplayFor(localName: string): string {
 
 export class Node extends EventTarget {
   static readonly ELEMENT_NODE = 1;
+  static readonly PROCESSING_INSTRUCTION_NODE = 7;
   static readonly TEXT_NODE = 3;
   static readonly COMMENT_NODE = 8;
   static readonly DOCUMENT_NODE = 9;
@@ -1122,6 +1124,7 @@ export class Node extends EventTarget {
   static readonly DOCUMENT_POSITION_IMPLEMENTATION_SPECIFIC = 32;
 
   declare readonly ELEMENT_NODE: typeof Node.ELEMENT_NODE;
+  declare readonly PROCESSING_INSTRUCTION_NODE: typeof Node.PROCESSING_INSTRUCTION_NODE;
   declare readonly TEXT_NODE: typeof Node.TEXT_NODE;
   declare readonly COMMENT_NODE: typeof Node.COMMENT_NODE;
   declare readonly DOCUMENT_NODE: typeof Node.DOCUMENT_NODE;
@@ -2976,6 +2979,33 @@ export class Document extends Node {
     this.#wrappers.set(id, node);
     if (runtimeStats.enabled) {
       recordWrapperCreated("#comment");
+    }
+    return node;
+  }
+
+  createProcessingInstruction(target: string, data: string): ProcessingInstruction {
+    if (arguments.length < 2) {
+      throw new TypeError(
+        `Failed to execute 'createProcessingInstruction' on 'Document': 2 arguments required, but only ${arguments.length} present.`
+      );
+    }
+    const normalizedTarget = String(target);
+    const normalizedData = String(data);
+    if (!isValidXmlName(normalizedTarget)) {
+      throw new DOMException(
+        `Failed to execute 'createProcessingInstruction' on 'Document': The target provided ('${normalizedTarget}') is not a valid name.`
+      );
+    }
+    if (normalizedData.includes("?>")) {
+      throw new DOMException(
+        `Failed to execute 'createProcessingInstruction' on 'Document': The data provided ('?>') contains '?>'`
+      );
+    }
+    const id = this._native.createComment(normalizedData);
+    const node = new ProcessingInstruction(this, id, normalizedTarget);
+    this.#wrappers.set(id, node);
+    if (runtimeStats.enabled) {
+      recordWrapperCreated(normalizedTarget);
     }
     return node;
   }
@@ -10058,6 +10088,10 @@ function activeDocument(): Document {
   return candidate instanceof Document ? candidate : new Window().document;
 }
 
+function isValidXmlName(value: string): boolean {
+  return /^[A-Za-z_:][A-Za-z0-9_.:-]*$/.test(value);
+}
+
 function normalizeCharacterDataOffset(data: string, offset: number): number {
   const normalized = Math.trunc(Number(offset));
   if (!Number.isFinite(normalized) || normalized < 0 || normalized > data.length) {
@@ -10211,6 +10245,83 @@ export class Comment extends Node {
 
   substringData(offset: number, count: number): string {
     return substringCharacterData(this.data, offset, count);
+  }
+}
+
+export class ProcessingInstruction extends Node {
+  constructor(document: Document, id: NodeId, nodeName?: string | null);
+  constructor(target?: string, data?: string);
+  constructor(
+    documentOrTarget: Document | string = "",
+    idOrData?: NodeId | string,
+    nodeName: string | null = null
+  ) {
+    if (documentOrTarget instanceof Document && typeof idOrData === "number") {
+      super(documentOrTarget, idOrData, nodeName);
+      return;
+    }
+    const document = activeDocument();
+    const target = String(documentOrTarget ?? "");
+    const data = String(idOrData ?? "");
+    if (!isValidXmlName(target)) {
+      throw new DOMException(
+        `Failed to execute 'createProcessingInstruction' on 'Document': The target provided ('${target}') is not a valid name.`
+      );
+    }
+    if (data.includes("?>")) {
+      throw new DOMException(
+        `Failed to execute 'createProcessingInstruction' on 'Document': The data provided ('?>') contains '?>'`
+      );
+    }
+    super(document, document._native.createComment(data), target);
+  }
+
+  get nodeType(): number {
+    return Node.PROCESSING_INSTRUCTION_NODE;
+  }
+
+  get target(): string {
+    return this.nodeName;
+  }
+
+  get data(): string {
+    return this.nodeValue ?? "";
+  }
+
+  set data(value: string) {
+    this.nodeValue = String(value);
+  }
+
+  get length(): number {
+    return this.data.length;
+  }
+
+  appendData(data: string): void {
+    this.data += String(data);
+  }
+
+  deleteData(offset: number, count: number): void {
+    this.replaceData(offset, count, "");
+  }
+
+  insertData(offset: number, data: string): void {
+    this.replaceData(offset, 0, String(data));
+  }
+
+  replaceData(offset: number, count: number, data: string): void {
+    const start = normalizeCharacterDataOffset(this.data, offset);
+    const normalizedCount = normalizeCharacterDataCount(count);
+    this.data = `${this.data.slice(0, start)}${String(data)}${this.data.slice(
+      start + normalizedCount
+    )}`;
+  }
+
+  substringData(offset: number, count: number): string {
+    return substringCharacterData(this.data, offset, count);
+  }
+
+  cloneNode(): ProcessingInstruction {
+    return this._document.createProcessingInstruction(this.target, this.data);
   }
 }
 

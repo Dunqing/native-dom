@@ -20,6 +20,7 @@ import {
   HTMLTableSectionElement,
   HTMLTemplateElement,
   PopStateEvent,
+  ProcessingInstruction,
   ShadowRoot,
   Text,
   Window,
@@ -120,6 +121,24 @@ describe("runtime core", () => {
     expect(first.nextSibling).toBe(tail);
     expect(tail.wholeText).toBe("HelloWorld");
     expect(() => first.splitText(10)).toThrow(window.DOMException);
+
+    const instruction = window.document.createProcessingInstruction("xml-stylesheet", "href='x'");
+    expect(instruction).toBeInstanceOf(ProcessingInstruction);
+    expect(instruction.nodeType).toBe(window.Node.PROCESSING_INSTRUCTION_NODE);
+    expect(instruction.target).toBe("xml-stylesheet");
+    expect(instruction.data).toBe("href='x'");
+    expect(instruction.ownerDocument).toBe(window.document);
+    expect(
+      instruction.isEqualNode(
+        window.document.createProcessingInstruction("xml-stylesheet", "href='x'")
+      )
+    ).toBe(true);
+    expect(() => window.document.createProcessingInstruction("-bad", "")).toThrow(
+      window.DOMException
+    );
+    expect(() => window.document.createProcessingInstruction("ok", "bad?>")).toThrow(
+      window.DOMException
+    );
   });
 
   it("returns lazy node lists from querySelectorAll", () => {
