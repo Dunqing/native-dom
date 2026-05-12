@@ -773,12 +773,212 @@ export const PackageVersion = { version: "native-dom-compat" };
 export const VirtualConsole = console.Console ?? UnsupportedHappyDomExport;
 export const VirtualConsolePrinter = UnsupportedHappyDomExport;
 
-export const ParentNodeUtility = {};
-export const ChildNodeUtility = {};
-export const NonDocumentChildNodeUtility = {};
-export const CharacterDataUtility = {};
+function shimNodeFromInput(parent: Runtime.Node, value: Runtime.Node | string): Runtime.Node {
+  if (value instanceof Runtime.Node) {
+    return value;
+  }
+  const document = parent instanceof Runtime.Document ? parent : parent.ownerDocument;
+  return (document ?? new Runtime.Window().document).createTextNode(String(value));
+}
+
+function shimDescendantElements(parent: Runtime.Node): Runtime.Element[] {
+  const elements: Runtime.Element[] = [];
+  for (const child of parent.childNodes) {
+    if (child instanceof Runtime.Element) {
+      elements.push(child);
+    }
+    elements.push(...shimDescendantElements(child));
+  }
+  return elements;
+}
+
+function shimCollection(parent: Runtime.Node, elements: Runtime.Element[]): Runtime.NativeNodeList<Runtime.Element> {
+  const document = parent instanceof Runtime.Document ? parent : parent.ownerDocument;
+  return new Runtime.NativeNodeList(
+    document ?? new Runtime.Window().document,
+    elements.map((element) => element._nativeId)
+  );
+}
+
+export const ParentNodeUtility = {
+  append(parent: Runtime.Node, ...nodes: Array<Runtime.Node | string>) {
+    parent.append(...nodes.map((node) => shimNodeFromInput(parent, node)));
+  },
+  prepend(parent: Runtime.Node, ...nodes: Array<Runtime.Node | string>) {
+    parent.prepend(...nodes.map((node) => shimNodeFromInput(parent, node)));
+  },
+  replaceChildren(parent: Runtime.Node, ...nodes: Array<Runtime.Node | string>) {
+    parent.replaceChildren(...nodes.map((node) => shimNodeFromInput(parent, node)));
+  },
+  getElementsByClassName(parent: Runtime.Node, classNames: string) {
+    const tokens = String(classNames).trim().split(/\\s+/).filter(Boolean);
+    return shimCollection(
+      parent,
+      shimDescendantElements(parent).filter((element) =>
+        tokens.every((token) => element.classList.contains(token))
+      )
+    );
+  },
+  getElementsByTagName(parent: Runtime.Node, tagName: string) {
+    const normalized = String(tagName).toLowerCase();
+    return shimCollection(
+      parent,
+      shimDescendantElements(parent).filter(
+        (element) => normalized === "*" || element.localName.toLowerCase() === normalized
+      )
+    );
+  },
+  getElementsByTagNameNS(parent: Runtime.Node, namespaceURI: string | null, localName: string) {
+    const namespace = namespaceURI === "*" ? "*" : namespaceURI;
+    const name = String(localName);
+    return shimCollection(
+      parent,
+      shimDescendantElements(parent).filter(
+        (element) =>
+          (namespace === "*" || element.namespaceURI === namespace) &&
+          (name === "*" || element.localName === name)
+      )
+    );
+  },
+  getElementById(parent: Runtime.Node, id: string) {
+    const normalized = String(id);
+    return shimDescendantElements(parent).find((element) => element.id === normalized) ?? null;
+  }
+};
+
+export const ChildNodeUtility = {
+  remove(node: Runtime.Node) {
+    node.remove();
+  },
+  replaceWith(node: Runtime.Node, ...nodes: Array<Runtime.Node | string>) {
+    node.replaceWith(...nodes.map((value) => shimNodeFromInput(node, value)));
+  },
+  before(node: Runtime.Node, ...nodes: Array<Runtime.Node | string>) {
+    node.before(...nodes.map((value) => shimNodeFromInput(node, value)));
+  },
+  after(node: Runtime.Node, ...nodes: Array<Runtime.Node | string>) {
+    node.after(...nodes.map((value) => shimNodeFromInput(node, value)));
+  }
+};
+
+export const NonDocumentChildNodeUtility = {
+  previousElementSibling(node: Runtime.Node) {
+    return node.previousElementSibling;
+  },
+  nextElementSibling(node: Runtime.Node) {
+    return node.nextElementSibling;
+  }
+};
+
+export const CharacterDataUtility = {
+  appendData(node: { appendData(data: string): void }, data: string) {
+    node.appendData(data);
+  },
+  deleteData(node: { deleteData(offset: number, count: number): void }, offset: number, count: number) {
+    node.deleteData(offset, count);
+  },
+  insertData(node: { insertData(offset: number, data: string): void }, offset: number, data: string) {
+    node.insertData(offset, data);
+  },
+  replaceData(
+    node: { replaceData(offset: number, count: number, data: string): void },
+    offset: number,
+    count: number,
+    data: string
+  ) {
+    node.replaceData(offset, count, data);
+  },
+  substringData(node: { substringData(offset: number, count: number): string }, offset: number, count: number) {
+    return node.substringData(offset, count);
+  }
+};
 export const HTMLElementUtility = {};
-export const NodeUtility = {};
+function shimNodePrefix(node: Runtime.Node): string | null {
+  return ((node as Record<symbol, unknown>)[PropertySymbol.prefix] as string | undefined) ?? null;
+}
+
+function shimAttributeListsEqual(elementA: Runtime.Element, elementB: Runtime.Element): boolean {
+  const attributesA = Array.from(elementA.attributes);
+  const attributesB = Array.from(elementB.attributes);
+  if (attributesA.length !== attributesB.length) {
+    return false;
+  }
+  return attributesA.every((attributeA) => {
+    const attributeB = attributesB.find(
+      (candidate) =>
+        candidate.localName === attributeA.localName &&
+        candidate.namespaceURI === attributeA.namespaceURI
+    );
+    return attributeB !== undefined && attributeB.value === attributeA.value;
+  });
+}
+
+function shimIsEqualNode(nodeA: Runtime.Node | null, nodeB: Runtime.Node | null): boolean {
+  if (nodeA === nodeB) {
+    return true;
+  }
+  if (!nodeA || !nodeB || nodeA.nodeType !== nodeB.nodeType) {
+    return false;
+  }
+  if (nodeA instanceof Runtime.DocumentType && nodeB instanceof Runtime.DocumentType) {
+    return (
+      nodeA.name === nodeB.name &&
+      nodeA.publicId === nodeB.publicId &&
+      nodeA.systemId === nodeB.systemId
+    );
+  }
+  if (nodeA instanceof Runtime.Element && nodeB instanceof Runtime.Element) {
+    if (
+      nodeA.localName !== nodeB.localName ||
+      nodeA.namespaceURI !== nodeB.namespaceURI ||
+      shimNodePrefix(nodeA) !== shimNodePrefix(nodeB) ||
+      !shimAttributeListsEqual(nodeA, nodeB) ||
+      nodeA.childNodes.length !== nodeB.childNodes.length
+    ) {
+      return false;
+    }
+    return Array.from(nodeA.childNodes).every((child, index) =>
+      shimIsEqualNode(child, nodeB.childNodes[index] ?? null)
+    );
+  }
+  if (nodeA instanceof Runtime.Attr && nodeB instanceof Runtime.Attr) {
+    return (
+      nodeA.localName === nodeB.localName &&
+      nodeA.namespaceURI === nodeB.namespaceURI &&
+      nodeA.value === nodeB.value
+    );
+  }
+  if ("data" in nodeA && "data" in nodeB) {
+    return String(nodeA.data) === String(nodeB.data);
+  }
+  return nodeA.isEqualNode(nodeB);
+}
+
+export const NodeUtility = {
+  isTextNode(node: Runtime.Node | null) {
+    return node?.nodeType === Runtime.Node.TEXT_NODE;
+  },
+  isInclusiveAncestor(ancestorNode: Runtime.Node, referenceNode: Runtime.Node) {
+    return ancestorNode === referenceNode || ancestorNode.contains(referenceNode);
+  },
+  isFollowing(nodeA: Runtime.Node, nodeB: Runtime.Node) {
+    return (
+      nodeA !== nodeB &&
+      (nodeB.compareDocumentPosition(nodeA) & Runtime.Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+    );
+  },
+  getNodeLength(node: Runtime.Node) {
+    if (node.nodeType === Runtime.Node.DOCUMENT_TYPE_NODE) {
+      return 0;
+    }
+    if ("data" in node) {
+      return String(node.data).length;
+    }
+    return node.childNodes.length;
+  },
+  attributeListsEqual: shimAttributeListsEqual,
+  isEqualNode: shimIsEqualNode
+};
 export const NodeFactory = {};
 export const HTMLInputElementDateUtility = {
   dateIsoWeek: Runtime.inputDateIsoWeek,
