@@ -736,7 +736,13 @@ export const BrowserErrorCaptureEnum = {
 export const SVGPreserveAspectRatioAlignEnum = {};
 export const SVGPreserveAspectRatioMeetOrSliceEnum = {};
 export const SVGTransformTypeEnum = {};
-export const TextTrackKindEnum = {};
+export const TextTrackKindEnum = {
+  subtitles: "subtitles",
+  captions: "captions",
+  descriptions: "descriptions",
+  chapters: "chapters",
+  metadata: "metadata"
+};
 export const HTMLInputElementSelectionDirectionEnum = {
   backward: "backward",
   forward: "forward",

@@ -637,8 +637,8 @@ describe("runtime elements", () => {
     track.src = "captions.vtt";
     track.srclang = "en";
     track.label = "English";
+    track.id = "caption-track";
     track.default = true;
-    track.track.mode = "showing";
     expect(track.kind).toBe("metadata");
     expect(track.src).toBe("https://www.somesite.com/captions.vtt");
     expect(track.getAttribute("src")).toBe("captions.vtt");
@@ -648,7 +648,10 @@ describe("runtime elements", () => {
     expect(track.track.kind).toBe("metadata");
     expect(track.track.label).toBe("English");
     expect(track.track.language).toBe("en");
+    expect(track.track.id).toBe("caption-track");
     expect(track.track.mode).toBe("showing");
+    track.track.mode = "hidden";
+    expect(track.track.mode).toBe("hidden");
 
     expect(meterElement).toBeInstanceOf(HTMLMeterElement);
     expect(meter.low).toBe(0);

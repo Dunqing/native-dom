@@ -6597,7 +6597,7 @@ export class TextTrack extends EventTarget {
   readonly #kind: string;
   readonly #label: string;
   readonly #language: string;
-  #mode = "disabled";
+  #mode: string | null = null;
   readonly cues = null;
   readonly activeCues = null;
 
@@ -6628,8 +6628,12 @@ export class TextTrack extends EventTarget {
     return this.#trackElement?.srclang ?? this.#language;
   }
 
+  get id(): string {
+    return this.#trackElement?.id ?? "";
+  }
+
   get mode(): string {
-    return this.#mode;
+    return this.#mode ?? (this.#trackElement?.default ? "showing" : "disabled");
   }
 
   set mode(value: string) {
