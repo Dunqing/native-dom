@@ -2152,6 +2152,7 @@ export class Document extends Node {
   #lastClosestResult: NodeId | null = null;
   #customElementRegistryVersion = -1;
   #hasCustomElementDefinitions = false;
+  #hasWritten = false;
 
   constructor(defaultView: Window, html = "") {
     if (runtimeStats.enabled) {
@@ -2180,6 +2181,10 @@ export class Document extends Node {
     return this._wrap(this.#documentElementId, "HTML") as Element;
   }
 
+  get children(): NativeNodeList<Element> {
+    return new NativeNodeList(this, [this.#documentElementId]);
+  }
+
   get doctype(): DocumentType | null {
     const id = this._native.documentType();
     return id == null ? null : (this._wrap(id) as DocumentType);
@@ -2202,7 +2207,7 @@ export class Document extends Node {
   }
 
   get characterSet(): string {
-    return "UTF-8";
+    return this.head.querySelector("meta[charset]")?.getAttribute("charset") ?? "UTF-8";
   }
 
   get charset(): string {
@@ -2215,6 +2220,10 @@ export class Document extends Node {
 
   get contentType(): string {
     return "text/html";
+  }
+
+  get referrer(): string {
+    return "";
   }
 
   get readyState(): string {
@@ -2470,6 +2479,29 @@ export class Document extends Node {
       this,
       this._native.elementsByName(this.#documentNodeId, String(name))
     );
+  }
+
+  open(): Document {
+    this._replaceWithHtml("");
+    this.#hasWritten = false;
+    return this;
+  }
+
+  close(): void {}
+
+  write(...markup: string[]): void {
+    const html = markup.map((part) => String(part)).join("");
+    if (!this.#hasWritten) {
+      this._replaceWithHtml(html);
+      this.#hasWritten = true;
+      return;
+    }
+
+    const parsed = new Window(html).document;
+    const nodes = [...parsed.head.childNodes, ...parsed.body.childNodes].map((node) =>
+      this.importNode(node, true)
+    );
+    this.body.append(...nodes);
   }
 
   _setActiveElement(element: Element | null): void {

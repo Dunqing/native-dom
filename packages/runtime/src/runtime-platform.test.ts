@@ -103,6 +103,8 @@ describe("runtime platform", () => {
     expect(window.document.documentURI).toBe("about:blank");
     expect(window.document.characterSet).toBe("UTF-8");
     expect(window.document.contentType).toBe("text/html");
+    expect(window.document.referrer).toBe("");
+    expect(window.document.children.item(0)).toBe(window.document.documentElement);
     expect(window.document.readyState).toBe("interactive");
     expect(window.document.visibilityState).toBe("visible");
     expect(window.document.hidden).toBe(false);
@@ -116,6 +118,19 @@ describe("runtime platform", () => {
 
     expect(window.document.title).toBe("Native DOM");
     expect(window.document.head.innerHTML).toBe("<title>Native DOM</title>");
+
+    window.document.write(
+      '<html><head><meta charset="windows-1252"><title>Written</title></head><body><main>Body</main></body></html>'
+    );
+    expect(window.document.characterSet).toBe("windows-1252");
+    expect(window.document.title).toBe("Written");
+    expect(window.document.body.innerHTML).toBe("<main>Body</main>");
+    window.document.write("<span>More</span>");
+    expect(window.document.body.innerHTML).toBe("<main>Body</main><span>More</span>");
+    expect(window.document.open()).toBe(window.document);
+    window.document.write("<p>Reset</p>");
+    window.document.close();
+    expect(window.document.body.innerHTML).toBe("<p>Reset</p>");
 
     const created = window.document.implementation.createHTMLDocument("Ignored");
 
