@@ -3719,18 +3719,13 @@ export class HTMLElement extends Element {
         return;
       }
       if (type === "range") {
-        getHTMLElementState(this).value = sanitizeRangeValue(this, nextValue);
+        getHTMLElementState(this).value = sanitizeInputValue(this, nextValue);
         return;
       }
-    }
-    if (
-      this.localName === "input" &&
-      this.type.toLowerCase() === "number" &&
-      nextValue !== "" &&
-      !isValidNumberValue(nextValue)
-    ) {
-      getHTMLElementState(this).value = "";
-      return;
+      if (["date", "datetime-local", "month", "number", "time", "week"].includes(type)) {
+        getHTMLElementState(this).value = sanitizeInputValue(this, nextValue);
+        return;
+      }
     }
     getHTMLElementState(this).value = nextValue;
     if (isTextSelectionElement(this)) {
@@ -4355,6 +4350,29 @@ function sanitizeRangeValue(element: HTMLElement, value: string): string {
   return String(Math.min(fallbackMax, Math.max(fallbackMin, number)));
 }
 
+export function sanitizeInputValue(element: HTMLElement, value: string): string {
+  const type = element.type.toLowerCase();
+  const nextValue = value === null ? "" : String(value);
+  switch (type) {
+    case "number":
+      return nextValue === "" || isValidNumberValue(nextValue) ? nextValue : "";
+    case "range":
+      return sanitizeRangeValue(element, nextValue);
+    case "date":
+      return isValidDateValue(nextValue) ? nextValue : "";
+    case "datetime-local":
+      return normalizeDateTimeLocalValue(nextValue);
+    case "month":
+      return sanitizeMonthValue(element, nextValue);
+    case "time":
+      return normalizeTimeValue(nextValue);
+    case "week":
+      return sanitizeWeekValue(element, nextValue);
+    default:
+      return nextValue;
+  }
+}
+
 function inputValueAsNumber(type: string, value: string, element: HTMLElement): number {
   if (value === "" && type !== "range") {
     return Number.NaN;
@@ -4556,6 +4574,113 @@ function isoWeekStart(year: number, week: number): Date {
   const monday = new Date(fourthOfJanuary);
   monday.setUTCDate(fourthOfJanuary.getUTCDate() - day + 1 + (week - 1) * 7);
   return monday;
+}
+
+export function inputDateIsoWeek(date: Date): string {
+  return numberToWeekValue(date.getTime());
+}
+
+export function inputIsoWeekDate(value: string): Date {
+  const match = /^(\d{4})-W(\d{2})$/.exec(value);
+  if (!match) {
+    return new Date(Number.NaN);
+  }
+  const date = isoWeekStart(Number(match[1]), Number(match[2]));
+  return inputDateIsoWeek(date) === value ? date : new Date(Number.NaN);
+}
+
+function isValidDateValue(value: string): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) {
+    return false;
+  }
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return (
+    month >= 1 &&
+    month <= 12 &&
+    day >= 1 &&
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day
+  );
+}
+
+function normalizeDateTimeLocalValue(value: string): string {
+  const match = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?)$/.exec(value);
+  if (!match || !isValidDateValue(match[1])) {
+    return "";
+  }
+  const time = normalizeTimeValue(match[2]);
+  return time ? `${match[1]}T${time}` : "";
+}
+
+function sanitizeMonthValue(element: HTMLElement, value: string): string {
+  const number = validMonthValueAsNumber(value);
+  if (Number.isNaN(number)) {
+    return "";
+  }
+  const min = validMonthValueAsNumber(element.min);
+  if (!Number.isNaN(min) && number < min) {
+    return "";
+  }
+  const max = validMonthValueAsNumber(element.max);
+  if (!Number.isNaN(max) && number > max) {
+    return "";
+  }
+  return value;
+}
+
+function validMonthValueAsNumber(value: string): number {
+  const match = /^(\d{4})-(\d{2})$/.exec(value);
+  if (!match) {
+    return Number.NaN;
+  }
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  if (year < 1 || month < 1 || month > 12) {
+    return Number.NaN;
+  }
+  return (year - 1970) * 12 + month - 1;
+}
+
+function normalizeTimeValue(value: string): string {
+  const match = /^(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?$/.exec(value);
+  if (!match) {
+    return "";
+  }
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  const seconds = Number(match[3] ?? 0);
+  if (hours > 23 || minutes > 59 || seconds > 59) {
+    return "";
+  }
+  const base = `${match[1]}:${match[2]}`;
+  if (match[3] === undefined) {
+    return base;
+  }
+  const fraction = (match[4] ?? "").replace(/0+$/, "");
+  if (seconds === 0 && fraction === "") {
+    return base;
+  }
+  const withSeconds = `${base}:${match[3]}`;
+  return fraction ? `${withSeconds}.${fraction}` : withSeconds;
+}
+
+function sanitizeWeekValue(element: HTMLElement, value: string): string {
+  const date = inputIsoWeekDate(value);
+  if (Number.isNaN(date.getTime())) {
+    return "";
+  }
+  if (element.min && value < element.min) {
+    return "";
+  }
+  if (element.max && value > element.max) {
+    return "";
+  }
+  return value;
 }
 
 function syncOwnerSelectAfterOptionSelected(option: HTMLElement, selected: boolean): void {

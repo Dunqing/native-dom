@@ -753,8 +753,13 @@ export const CharacterDataUtility = {};
 export const HTMLElementUtility = {};
 export const NodeUtility = {};
 export const NodeFactory = {};
-export const HTMLInputElementDateUtility = {};
-export const HTMLInputElementValueSanitizer = {};
+export const HTMLInputElementDateUtility = {
+  dateIsoWeek: Runtime.inputDateIsoWeek,
+  isoWeekDate: Runtime.inputIsoWeekDate
+};
+export const HTMLInputElementValueSanitizer = {
+  sanitize: Runtime.sanitizeInputValue
+};
 export const MediaStream = UnsupportedHappyDomExport;
 export const MediaStreamTrack = UnsupportedHappyDomExport;
 export const RemotePlayback = UnsupportedHappyDomExport;
