@@ -57,13 +57,13 @@ jobs:
         run: pnpm -w check
 
       - name: Typecheck
-        run: vp run -r typecheck
+        run: pnpm -w typecheck
 
       - name: Test
-        run: vp run -r test
+        run: pnpm -w test
 
       - name: Build
-        run: vp run -r build
+        run: pnpm -w build
 
       - name: Vite+ pack check
         run: vp run -w pack:js:check

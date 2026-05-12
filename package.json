@@ -4,8 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "vp run -r build",
-    "build:cached": "vp run --cache -r build",
+    "build": "vp run --filter './packages/*' build",
+    "build:cached": "vp run --cache --filter './packages/*' build",
     "check": "pnpm --filter @native-dom/native-core build:native:debug && vp check --no-error-on-unmatched-pattern",
     "check:fix": "pnpm --filter @native-dom/native-core build:native:debug && vp check --fix --no-error-on-unmatched-pattern",
     "fmt": "vp fmt --check . --no-error-on-unmatched-pattern",
@@ -19,7 +19,7 @@
     "release:native-core:sync": "pnpm --filter @native-dom/native-core version && cargo check -p native_dom_native_core",
     "pack:js:check": "pnpm --filter @native-dom/runtime exec vp pack src/index.ts --no-write --no-clean && pnpm --filter @native-dom/register exec vp pack src/index.ts --no-write --no-clean && pnpm --filter @native-dom/vitest exec vp pack src/index.ts src/legacy.ts --no-write --no-clean && pnpm --filter vitest-environment-native-dom exec vp pack src/index.ts --no-write --no-clean && pnpm --filter @native-dom/jest-environment exec vp pack src/index.ts --no-write --no-clean",
     "staged": "vp staged",
-    "test": "pnpm --filter @native-dom/native-core build:native:debug && vp run -r test",
+    "test": "pnpm --filter @native-dom/native-core build:native:debug && vp run --filter './packages/*' test",
     "test:consumer": "pnpm --filter @native-dom/bench test:consumer",
     "typecheck": "pnpm --filter @native-dom/native-core build:native:debug && vp check --no-fmt --no-lint --no-error-on-unmatched-pattern",
     "typecheck:cached": "pnpm --filter @native-dom/native-core build:native:debug && vp check --no-fmt --no-lint --no-error-on-unmatched-pattern"
