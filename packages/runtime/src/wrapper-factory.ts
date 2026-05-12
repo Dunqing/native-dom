@@ -1,0 +1,210 @@
+import { constructCustomElement } from "./custom-element-lifecycle.js";
+import type { CustomElementDefinition } from "./custom-elements.js";
+import { asciiLowercase, isKnownHTMLElementName } from "./element-names.js";
+import {
+  HTMLAnchorElement,
+  HTMLAreaElement,
+  HTMLAudioElement,
+  HTMLBaseElement,
+  HTMLBodyElement,
+  HTMLButtonElement,
+  HTMLCanvasElement,
+  HTMLDataElement,
+  HTMLDataListElement,
+  HTMLDialogElement,
+  HTMLFieldSetElement,
+  HTMLFormElement,
+  HTMLHtmlElement,
+  HTMLIFrameElement,
+  HTMLImageElement,
+  HTMLInputElement,
+  HTMLLegendElement,
+  HTMLLIElement,
+  HTMLLinkElement,
+  HTMLMapElement,
+  HTMLMetaElement,
+  HTMLMeterElement,
+  HTMLModElement,
+  HTMLObjectElement,
+  HTMLOListElement,
+  HTMLOptGroupElement,
+  HTMLOptionElement,
+  HTMLOutputElement,
+  HTMLProgressElement,
+  HTMLQuoteElement,
+  HTMLScriptElement,
+  HTMLSelectElement,
+  HTMLSlotElement,
+  HTMLSourceElement,
+  HTMLStyleElement,
+  HTMLTableCaptionElement,
+  HTMLTableCellElement,
+  HTMLTableColElement,
+  HTMLTableElement,
+  HTMLTableRowElement,
+  HTMLTableSectionElement,
+  HTMLTemplateElement,
+  HTMLTextAreaElement,
+  HTMLTimeElement,
+  HTMLTitleElement,
+  HTMLTrackElement,
+  HTMLUnknownElement,
+  HTMLVideoElement,
+  HTMLElement,
+  HTMLEmbedElement,
+  SVGElement,
+  SVGScriptElement,
+  SVGStyleElement,
+  type Document,
+  type NodeId
+} from "./index.js";
+
+export function createHTMLElementWrapper(
+  document: Document,
+  id: NodeId,
+  nodeName: string
+): HTMLElement {
+  const customElement = createCustomElementWrapper(document, id, nodeName);
+  if (customElement) {
+    return customElement;
+  }
+  switch (nodeName) {
+    case "A":
+      return new HTMLAnchorElement(document, id, nodeName);
+    case "AREA":
+      return new HTMLAreaElement(document, id, nodeName);
+    case "AUDIO":
+      return new HTMLAudioElement(document, id, nodeName);
+    case "BASE":
+      return new HTMLBaseElement(document, id, nodeName);
+    case "BLOCKQUOTE":
+    case "Q":
+      return new HTMLQuoteElement(document, id, nodeName);
+    case "BUTTON":
+      return new HTMLButtonElement(document, id, nodeName);
+    case "CANVAS":
+      return new HTMLCanvasElement(document, id, nodeName);
+    case "CAPTION":
+      return new HTMLTableCaptionElement(document, id, nodeName);
+    case "COL":
+    case "COLGROUP":
+      return new HTMLTableColElement(document, id, nodeName);
+    case "DATA":
+      return new HTMLDataElement(document, id, nodeName);
+    case "DATALIST":
+      return new HTMLDataListElement(document, id, nodeName);
+    case "DEL":
+    case "INS":
+      return new HTMLModElement(document, id, nodeName);
+    case "DIALOG":
+      return new HTMLDialogElement(document, id, nodeName);
+    case "EMBED":
+      return new HTMLEmbedElement(document, id, nodeName);
+    case "FIELDSET":
+      return new HTMLFieldSetElement(document, id, nodeName);
+    case "FORM":
+      return new HTMLFormElement(document, id, nodeName);
+    case "HTML":
+      return new HTMLHtmlElement(document, id, nodeName);
+    case "BODY":
+      return new HTMLBodyElement(document, id, nodeName);
+    case "IMG":
+      return new HTMLImageElement(document, id, nodeName);
+    case "IFRAME":
+      return new HTMLIFrameElement(document, id, nodeName);
+    case "INPUT":
+      return new HTMLInputElement(document, id, nodeName);
+    case "LEGEND":
+      return new HTMLLegendElement(document, id, nodeName);
+    case "LI":
+      return new HTMLLIElement(document, id, nodeName);
+    case "LINK":
+      return new HTMLLinkElement(document, id, nodeName);
+    case "MAP":
+      return new HTMLMapElement(document, id, nodeName);
+    case "META":
+      return new HTMLMetaElement(document, id, nodeName);
+    case "METER":
+      return new HTMLMeterElement(document, id, nodeName);
+    case "OBJECT":
+      return new HTMLObjectElement(document, id, nodeName);
+    case "OL":
+      return new HTMLOListElement(document, id, nodeName);
+    case "OPTGROUP":
+      return new HTMLOptGroupElement(document, id, nodeName);
+    case "OPTION":
+      return new HTMLOptionElement(document, id, nodeName);
+    case "OUTPUT":
+      return new HTMLOutputElement(document, id, nodeName);
+    case "PROGRESS":
+      return new HTMLProgressElement(document, id, nodeName);
+    case "SCRIPT":
+      return new HTMLScriptElement(document, id, nodeName);
+    case "SELECT":
+      return new HTMLSelectElement(document, id, nodeName);
+    case "SLOT":
+      return new HTMLSlotElement(document, id, nodeName);
+    case "SOURCE":
+      return new HTMLSourceElement(document, id, nodeName);
+    case "STYLE":
+      return new HTMLStyleElement(document, id, nodeName);
+    case "TABLE":
+      return new HTMLTableElement(document, id, nodeName);
+    case "TBODY":
+    case "TFOOT":
+    case "THEAD":
+      return new HTMLTableSectionElement(document, id, nodeName);
+    case "TD":
+    case "TH":
+      return new HTMLTableCellElement(document, id, nodeName);
+    case "TEMPLATE":
+      return new HTMLTemplateElement(document, id, nodeName);
+    case "TIME":
+      return new HTMLTimeElement(document, id, nodeName);
+    case "TITLE":
+      return new HTMLTitleElement(document, id, nodeName);
+    case "TRACK":
+      return new HTMLTrackElement(document, id, nodeName);
+    case "TR":
+      return new HTMLTableRowElement(document, id, nodeName);
+    case "TEXTAREA":
+      return new HTMLTextAreaElement(document, id, nodeName);
+    case "VIDEO":
+      return new HTMLVideoElement(document, id, nodeName);
+    default:
+      return isKnownHTMLElementName(nodeName) || nodeName.includes("-")
+        ? new HTMLElement(document, id, nodeName)
+        : new HTMLUnknownElement(document, id, nodeName);
+  }
+}
+
+function createCustomElementWrapper(
+  document: Document,
+  id: NodeId,
+  nodeName: string
+): HTMLElement | null {
+  const localName = asciiLowercase(nodeName);
+  if (!localName.includes("-") || !document._hasCustomElementDefinitions()) {
+    return null;
+  }
+  const definition: CustomElementDefinition | undefined =
+    document.defaultView.customElements._definitionFor(localName);
+  if (!definition || definition.extends !== undefined) {
+    return null;
+  }
+  return constructCustomElement(document, id, nodeName, definition);
+}
+
+export function createSVGElementWrapper(
+  document: Document,
+  id: NodeId,
+  nodeName: string
+): SVGElement {
+  if (nodeName === "style") {
+    return new SVGStyleElement(document, id, nodeName);
+  }
+  if (nodeName === "script") {
+    return new SVGScriptElement(document, id, nodeName);
+  }
+  return new SVGElement(document, id, nodeName);
+}
