@@ -411,6 +411,9 @@ export class DetachedWindowAPI {}
 const shimBrowserFrameByWindow = new WeakMap<Runtime.Window, ShimBrowserFrame>();
 const shimIframeFrames = new WeakMap<Runtime.HTMLIFrameElement, ShimBrowserFrame>();
 const shimScheduledIframeLoads = new WeakSet<Runtime.HTMLIFrameElement>();
+const shimClosedWindows = new WeakSet<Runtime.Window>();
+const shimCloseableWindows = new WeakSet<Runtime.Window>();
+const shimOpenedWindows = new WeakSet<Runtime.Window>();
 
 export class Browser {
   readonly contexts: ShimBrowserContext[];
@@ -435,7 +438,7 @@ export class Browser {
   }
 
   newPage(): ShimBrowserPage {
-    return this.defaultContext.newPage();
+    return this.defaultContext.newPage(false);
   }
 
   async close(): Promise<void> {
@@ -461,8 +464,8 @@ class ShimBrowserContext {
     this.browser = browser;
   }
 
-  newPage(): ShimBrowserPage {
-    const page = new ShimBrowserPage(this);
+  newPage(closeable = false): ShimBrowserPage {
+    const page = new ShimBrowserPage(this, closeable);
     this.pages.push(page);
     return page;
   }
@@ -488,9 +491,9 @@ class ShimBrowserPage {
   };
   closed = false;
 
-  constructor(context: ShimBrowserContext) {
+  constructor(context: ShimBrowserContext, closeable = false) {
     this.context = context;
-    this.mainFrame = new ShimBrowserFrame(this, null);
+    this.mainFrame = new ShimBrowserFrame(this, null, "about:blank", closeable);
   }
 
   get frames(): ShimBrowserFrame[] {
@@ -523,6 +526,7 @@ class ShimBrowserPage {
 
   async close(): Promise<void> {
     this.closed = true;
+    shimCloseableWindows.add(this.mainFrame.window);
     this.mainFrame.window.close();
   }
 
@@ -548,14 +552,19 @@ class ShimBrowserFrame {
   private pendingNavigation: Promise<void> | null = null;
   private hasCompletedNavigation = false;
 
-  constructor(page: ShimBrowserPage, parentFrame: ShimBrowserFrame | null, url = "about:blank") {
+  constructor(
+    page: ShimBrowserPage,
+    parentFrame: ShimBrowserFrame | null,
+    url = "about:blank",
+    closeable = false
+  ) {
     this.page = page;
     this.parentFrame = parentFrame;
     if (parentFrame) {
       parentFrame.childFrames.push(this);
     }
     this.window = new Runtime.Window("", url);
-    shimBrowserFrameByWindow.set(this.window, this);
+    shimInstallBrowserWindow(this.window, this, closeable);
   }
 
   get document(): Runtime.Document {
@@ -597,8 +606,9 @@ class ShimBrowserFrame {
 
   navigate(url: string, init: Record<string, unknown> = {}): Promise<void> {
     const targetUrl = shimResolveUrl(String(url), this.url);
+    const closeable = shimCloseableWindows.has(this.window);
     this.window = new Runtime.Window("", targetUrl);
-    shimBrowserFrameByWindow.set(this.window, this);
+    shimInstallBrowserWindow(this.window, this, closeable);
     const fetch = new Fetch({
       browserFrame: this,
       window: this.window,
@@ -634,6 +644,17 @@ function shimResolveUrl(url: string, base: string): string {
     return new globalThis.URL(url, base).href;
   } catch {
     return url;
+  }
+}
+
+function shimInstallBrowserWindow(
+  window: Runtime.Window,
+  frame: ShimBrowserFrame,
+  closeable: boolean
+): void {
+  shimBrowserFrameByWindow.set(window, frame);
+  if (closeable) {
+    shimCloseableWindows.add(window);
   }
 }
 
@@ -858,6 +879,115 @@ Object.defineProperty(Runtime.HTMLIFrameElement.prototype, "contentWindow", {
     return shimEnsureIframeFrame(this)?.window ?? shimNativeIFrameContentWindow?.call(this) ?? null;
   }
 });
+
+const shimNativeWindowClose = Runtime.Window.prototype.close;
+Object.defineProperty(Runtime.Window.prototype, "closed", {
+  configurable: true,
+  get(this: Runtime.Window) {
+    return shimClosedWindows.has(this);
+  }
+});
+Runtime.Window.prototype.close = function close(this: Runtime.Window): void {
+  if (!shimCloseableWindows.has(this)) {
+    return;
+  }
+  shimClosedWindows.add(this);
+  shimNativeWindowClose.call(this);
+};
+
+Object.defineProperty(Runtime.Window.prototype, "open", {
+  configurable: true,
+  value(this: Runtime.Window, url = "", target = "_blank", features = "") {
+    const frame = shimBrowserFrameByWindow.get(this);
+    const resolvedUrl = url ? shimResolveUrl(String(url), this.location.href) : "about:blank";
+    if (frame) {
+      if (target === "_self" || target === "" || target === undefined) {
+        void frame.navigate(resolvedUrl);
+        return frame.window;
+      }
+      const page = frame.page.context.newPage(true);
+      void page.mainFrame.navigate(resolvedUrl);
+      return page.mainFrame.window;
+    }
+
+    const childWindow = new Runtime.Window({
+      url: resolvedUrl,
+      settings: this.happyDOM?.settings as Record<string, unknown> | undefined
+    });
+    shimCloseableWindows.add(childWindow);
+    shimOpenedWindows.add(childWindow);
+    if (url) {
+      void shimFetchIntoWindow(childWindow, resolvedUrl);
+    }
+    return childWindow;
+  }
+});
+
+function shimFetchIntoWindow(window: Runtime.Window, url: string): Promise<void> {
+  const fetch = new Fetch({ url, init: { method: "GET" } });
+  return Promise.resolve(fetch.send())
+    .then(async (response: any) => {
+      if (response?.url) {
+        window.location.href = String(response.url);
+      }
+      const text = typeof response?.text === "function" ? await response.text() : "";
+      window.document.open();
+      window.document.write(String(text));
+      window.document.close();
+    });
+}
+
+const shimNativeHTMLElementDispatchEvent = Runtime.HTMLElement.prototype.dispatchEvent;
+Runtime.HTMLElement.prototype.dispatchEvent = function dispatchEvent(
+  this: Runtime.HTMLElement,
+  event: Runtime.Event
+): boolean {
+  const result = shimNativeHTMLElementDispatchEvent.call(this, event);
+  if (result && event.type === "click") {
+    shimActivateHyperlinkForClick(this);
+  }
+  return result;
+};
+
+function shimActivateHyperlinkForClick(target: Runtime.HTMLElement): void {
+  const element =
+    target.localName === "a" || target.localName === "area"
+      ? target
+      : (target.closest("a[href],area[href]") as Runtime.HTMLElement | null);
+  if (!element || (element.localName !== "a" && element.localName !== "area")) {
+    return;
+  }
+  const href = element.href;
+  if (!href) {
+    return;
+  }
+  const window = element.ownerDocument?.defaultView;
+  if (!window) {
+    return;
+  }
+  const relList = String(element.rel ?? "")
+    .split(/\\s+/)
+    .filter(Boolean);
+  const features = relList
+    .filter((rel) => rel === "noreferrer" || rel === "noopener")
+    .join(",");
+  const targetName = element.target || "_self";
+  if (shimBrowserFrameByWindow.has(window) || targetName === "_blank") {
+    window.open(href, targetName, features);
+    return;
+  }
+
+  const navigationSettings = (window.happyDOM?.settings?.navigation ?? {}) as Record<string, unknown>;
+  if (navigationSettings.disableFallbackToSetURL) {
+    return;
+  }
+  if (shimOpenedWindows.has(window) && !navigationSettings.disableChildPageNavigation) {
+    void shimFetchIntoWindow(window, href);
+    window.close();
+    return;
+  }
+  window.location.href = href;
+}
 
 export const Document = Runtime.Document;
 export const DOMImplementation = Runtime.DOMImplementation;

@@ -4996,6 +4996,11 @@ function resolveElementUrl(element: Element, value: string): string {
   }
   const base = element.ownerDocument?.URL ?? "about:blank";
   if (base.startsWith("about:") || base.startsWith("data:")) {
+    try {
+      return new URL(value).href;
+    } catch {
+      // Relative URLs cannot be resolved against about:blank or data: URLs.
+    }
     return value;
   }
   try {
