@@ -741,7 +741,7 @@ describe("runtime elements", () => {
     const window = new Window(
       '<form id="profile"><input id="name" name="name" value="Ada"><input id="agree" type="checkbox" checked><textarea id="bio">Hello</textarea><select id="role"><option value="dev">Developer</option><option selected>Manager</option></select><button type="submit">Save</button></form>'
     );
-    const form = window.document.getElementById("profile") as HTMLElement;
+    const form = window.document.getElementById("profile") as HTMLFormElement;
     const name = window.document.getElementById("name") as HTMLElement;
     const agree = window.document.getElementById("agree") as HTMLElement;
     const bio = window.document.getElementById("bio") as HTMLElement;
@@ -764,6 +764,31 @@ describe("runtime elements", () => {
       "role",
       ""
     ]);
+    const elements = form.elements!;
+    expect(elements.namedItem("name")).toBe(name);
+    const choiceOne = window.document.createElement("input") as HTMLInputElement;
+    const choiceTwo = window.document.createElement("input") as HTMLInputElement;
+    choiceOne.name = "choice";
+    choiceTwo.name = "choice";
+    choiceOne.value = "one";
+    choiceTwo.value = "two";
+    choiceTwo.checked = true;
+    form.append(choiceOne, choiceTwo);
+    const choices = elements.namedItem("choice") as HTMLInputElement[] & { value: string };
+    expect(Array.isArray(choices)).toBe(true);
+    expect(choices.value).toBe("two");
+    expect(form.length).toBe(7);
+    expect(elements.length).toBe(7);
+    expect((form as unknown as Record<string, HTMLInputElement[]>).choice).toHaveLength(2);
+    choiceOne.name = "updatedChoice";
+    expect((form as unknown as Record<string, HTMLElement>).updatedChoice).toBe(choiceOne);
+    expect((form as unknown as Record<string, HTMLElement>).choice).toBe(choiceTwo);
+    choiceTwo.remove();
+    expect(form.length).toBe(6);
+    expect(elements.length).toBe(6);
+    expect((form as unknown as Record<string, unknown>).choice).toBeUndefined();
+    expect((elements.namedItem("updatedChoice") as HTMLInputElement).value).toBe("one");
+
     expect(name.defaultValue).toBe("Ada");
     expect(agree.defaultChecked).toBe(true);
     expect(bio.value).toBe("Hello");

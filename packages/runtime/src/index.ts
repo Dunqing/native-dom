@@ -3203,6 +3203,10 @@ export class Element extends Node {
       recordOperation("setAttribute");
     }
     const normalizedName = this.#normalizeAttributeName(name);
+    const shouldSyncFormNames =
+      this instanceof HTMLElement &&
+      isFormAssociatedElement(this) &&
+      (normalizedName === "id" || normalizedName === "name");
     const stringValue = String(value);
     const hasObservers = hasMutationObservers();
     const hasCustomElements = this._document._hasCustomElementDefinitions();
@@ -3215,6 +3219,9 @@ export class Element extends Node {
       flushPendingElementInit(this);
       this._document._native.setAttribute(this._id, normalizedName, stringValue);
       this._document._bumpMutationVersion();
+      if (shouldSyncFormNames) {
+        syncAssociatedFormNamedProperties(this);
+      }
       return;
     }
 
@@ -3222,6 +3229,9 @@ export class Element extends Node {
     const oldValue = this.getAttribute(normalizedName);
     this._document._native.setAttribute(this._id, normalizedName, stringValue);
     this._document._bumpMutationVersion();
+    if (shouldSyncFormNames) {
+      syncAssociatedFormNamedProperties(this);
+    }
     if (hasCustomElements) {
       notifyCustomElementAttributeChanged(this, normalizedName, oldValue, stringValue);
     }
@@ -3322,6 +3332,10 @@ export class Element extends Node {
       recordOperation("removeAttribute");
     }
     const normalizedName = this.#normalizeAttributeName(name);
+    const shouldSyncFormNames =
+      this instanceof HTMLElement &&
+      isFormAssociatedElement(this) &&
+      (normalizedName === "id" || normalizedName === "name" || normalizedName === "form");
     const oldValue = this.getAttribute(normalizedName);
     if (oldValue === null) {
       return;
@@ -3330,11 +3344,17 @@ export class Element extends Node {
       if (canDeferElementInit(this)) {
         setPendingElementAttribute(this, normalizedName, null);
         this._document._bumpMutationVersion();
+        if (shouldSyncFormNames) {
+          syncAssociatedFormNamedProperties(this);
+        }
         return;
       }
       flushPendingElementInit(this);
       this._document._native.removeAttribute(this._id, normalizedName);
       this._document._bumpMutationVersion();
+      if (shouldSyncFormNames) {
+        syncAssociatedFormNamedProperties(this);
+      }
       notifyCustomElementAttributeChanged(this, normalizedName, oldValue, null);
       return;
     }
@@ -3342,12 +3362,18 @@ export class Element extends Node {
     if (!hasMutationObservers()) {
       this._document._native.removeAttribute(this._id, normalizedName);
       this._document._bumpMutationVersion();
+      if (shouldSyncFormNames) {
+        syncAssociatedFormNamedProperties(this);
+      }
       notifyCustomElementAttributeChanged(this, normalizedName, oldValue, null);
       return;
     }
 
     this._document._native.removeAttribute(this._id, normalizedName);
     this._document._bumpMutationVersion();
+    if (shouldSyncFormNames) {
+      syncAssociatedFormNamedProperties(this);
+    }
     notifyCustomElementAttributeChanged(this, normalizedName, oldValue, null);
     notifyMutation({
       type: "attributes",
@@ -4429,7 +4455,13 @@ export class HTMLElement extends Element {
       return undefined;
     }
     flushPendingElementInit(this);
-    return new NativeNodeList(this._document, this._document._native.formControlIds(this._id));
+    const ids = this._document._native.formControlIds(this._id);
+    syncFormNamedProperties(this, ids);
+    return new NativeNodeList(
+      this._document,
+      () => this._document._native.formControlIds(this._id),
+      ids
+    );
   }
 
   get control(): HTMLElement | null {
@@ -6636,6 +6668,64 @@ function isFormAssociatedElement(element: Element): element is HTMLElement {
   );
 }
 
+const formNamedProperties = new WeakMap<HTMLElement, Set<string>>();
+
+function syncAssociatedFormNamedProperties(element: HTMLElement): void {
+  const form = element.form;
+  if (form instanceof HTMLElement) {
+    syncFormNamedProperties(form);
+  }
+}
+
+function syncFormNamedProperties(form: HTMLElement, ids?: readonly NodeId[]): void {
+  if (form.localName !== "form") {
+    return;
+  }
+  const controls =
+    ids ?? form.ownerDocument?._native.formControlIds(form._nativeId as NodeId) ?? [];
+  const previousNames = formNamedProperties.get(form) ?? new Set<string>();
+  const nextNames = new Set<string>();
+  const document = form.ownerDocument;
+  if (!document) {
+    return;
+  }
+  for (const id of controls) {
+    const control = document._wrap(id);
+    if (!(control instanceof HTMLElement)) {
+      continue;
+    }
+    for (const name of [control.name, control.id]) {
+      if (
+        name &&
+        !isNodeListIndex(name, Number.MAX_SAFE_INTEGER) &&
+        (!(name in form) || previousNames.has(name))
+      ) {
+        nextNames.add(name);
+      }
+    }
+  }
+
+  for (const name of previousNames) {
+    if (!nextNames.has(name)) {
+      delete (form as unknown as Record<string, unknown>)[name];
+    }
+  }
+
+  for (const name of nextNames) {
+    if (previousNames.has(name)) {
+      continue;
+    }
+    Object.defineProperty(form, name, {
+      configurable: true,
+      enumerable: false,
+      get(this: HTMLElement): HTMLElement | HTMLElement[] | undefined {
+        return this.elements?.namedItem(name) ?? undefined;
+      }
+    });
+  }
+  formNamedProperties.set(form, nextNames);
+}
+
 function formDataEntryFor(element: HTMLElement): [string, string] | null {
   if (!["input", "select", "textarea"].includes(element.localName)) {
     return null;
@@ -7083,11 +7173,21 @@ function nodeFilterMaskFor(node: Node): number {
 
 export class NativeNodeList<T extends Node = Node> {
   readonly #document: Document;
-  readonly #ids: readonly NodeId[];
+  readonly #ids: readonly NodeId[] | (() => readonly NodeId[]);
+  #cachedIds: readonly NodeId[] | null = null;
+  #cachedVersion = -1;
 
-  constructor(document: Document, ids: readonly NodeId[]) {
+  constructor(
+    document: Document,
+    ids: readonly NodeId[] | (() => readonly NodeId[]),
+    initialIds?: readonly NodeId[]
+  ) {
     this.#document = document;
     this.#ids = ids;
+    if (typeof ids === "function" && initialIds) {
+      this.#cachedIds = initialIds;
+      this.#cachedVersion = document._mutationVersion();
+    }
     return new Proxy(this, {
       get(target, property): unknown {
         if (typeof property === "string" && isNodeListIndex(property, target.length)) {
@@ -7128,11 +7228,11 @@ export class NativeNodeList<T extends Node = Node> {
   }
 
   get length(): number {
-    return this.#ids.length;
+    return this.#currentIds().length;
   }
 
   item(index: number): T | null {
-    const id = this.#ids[index];
+    const id = this.#currentIds()[index];
     return id == null ? null : (this.#document._wrap(id) as T);
   }
 
@@ -7150,7 +7250,7 @@ export class NativeNodeList<T extends Node = Node> {
     if (matches.length === 0) {
       return null;
     }
-    return matches.length === 1 ? matches[0] : matches;
+    return matches.length === 1 ? matches[0] : createRadioNodeList(matches);
   }
 
   forEach(callback: (value: T, index: number, list: NativeNodeList<T>) => void): void {
@@ -7171,6 +7271,41 @@ export class NativeNodeList<T extends Node = Node> {
       }
     };
   }
+
+  #currentIds(): readonly NodeId[] {
+    if (typeof this.#ids !== "function") {
+      return this.#ids;
+    }
+    const version = this.#document._mutationVersion();
+    if (this.#cachedVersion !== version) {
+      this.#cachedIds = this.#ids();
+      this.#cachedVersion = version;
+    }
+    return this.#cachedIds ?? [];
+  }
+}
+
+function createRadioNodeList<T extends Node>(items: T[]): T[] {
+  Object.defineProperty(items, "value", {
+    configurable: true,
+    enumerable: false,
+    get(): string {
+      const checked = items.find(
+        (item): item is T & HTMLElement => item instanceof HTMLElement && item.checked
+      );
+      const selected = checked ?? (items[0] instanceof HTMLElement ? items[0] : null);
+      return selected?.value ?? "";
+    },
+    set(value: string): void {
+      for (const item of items) {
+        if (item instanceof HTMLElement && item.value === String(value)) {
+          item.checked = true;
+          return;
+        }
+      }
+    }
+  });
+  return items;
 }
 
 function isNodeListIndex(property: string, length: number): boolean {
