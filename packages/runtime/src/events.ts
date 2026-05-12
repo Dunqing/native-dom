@@ -528,6 +528,9 @@ const eventHandlerAttributes = [
   "webkitfullscreenchange",
   "webkitfullscreenerror",
   "webkittransitionend",
+  "webglcontextcreationerror",
+  "webglcontextlost",
+  "webglcontextrestored",
   "wheel"
 ] as const;
 const eventHandlers = new WeakMap<EventTarget, Map<string, EventHandler | null>>();

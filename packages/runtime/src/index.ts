@@ -614,7 +614,7 @@ export class Window extends EventTarget {
   readonly HTMLFormElement = HTMLFormElement;
   readonly HTMLEmbedElement = HTMLEmbedElement;
   readonly HTMLFieldSetElement = HTMLFieldSetElement;
-  readonly HTMLIFrameElement = HTMLElement;
+  readonly HTMLIFrameElement = HTMLIFrameElement;
   readonly HTMLImageElement = HTMLImageElement;
   readonly HTMLMediaElement = HTMLMediaElement;
   readonly HTMLAudioElement = HTMLAudioElement;
@@ -678,6 +678,8 @@ export class Window extends EventTarget {
   readonly TouchEvent = TouchEvent;
   readonly MediaStream = MediaStream;
   readonly MediaStreamTrack = MediaStreamTrack;
+  readonly CanvasCaptureMediaStreamTrack = CanvasCaptureMediaStreamTrack;
+  readonly OffscreenCanvas = OffscreenCanvas;
   readonly RemotePlayback = RemotePlayback;
   readonly TimeRanges = TimeRanges;
   readonly TextTrack = TextTrack;
@@ -3409,6 +3411,8 @@ function createHTMLElementWrapper(document: Document, id: NodeId, nodeName: stri
       return new HTMLBodyElement(document, id, nodeName);
     case "IMG":
       return new HTMLImageElement(document, id, nodeName);
+    case "IFRAME":
+      return new HTMLIFrameElement(document, id, nodeName);
     case "INPUT":
       return new HTMLInputElement(document, id, nodeName);
     case "LEGEND":
@@ -6340,7 +6344,30 @@ export class HTMLCanvasElement extends HTMLElement {
   }
 
   toDataURL(_type?: string, ..._arguments_: unknown[]): string {
-    return "data:,";
+    return "";
+  }
+
+  toBlob(callback: (blob: Blob | null) => void, _type?: string, _quality?: unknown): void {
+    callback(new Blob([]));
+  }
+
+  captureStream(frameRate = 60): MediaStream {
+    return new MediaStream([new CanvasCaptureMediaStreamTrack(this.width, this.height, frameRate)]);
+  }
+
+  transferControlToOffscreen(): OffscreenCanvas {
+    return new OffscreenCanvas(this.width, this.height);
+  }
+}
+
+export class OffscreenCanvas {
+  constructor(
+    public width: number,
+    public height: number
+  ) {}
+
+  getContext(_contextId: string, ..._arguments_: unknown[]): null {
+    return null;
   }
 }
 
@@ -6713,6 +6740,82 @@ export class HTMLAreaElement extends HTMLAnchorElement {
 
   set shape(value: string) {
     this.setAttribute("shape", String(value));
+  }
+}
+
+export class HTMLIFrameElement extends HTMLElement {
+  #contentWindow: Window | null = null;
+  #sandbox: DOMTokenList | null = null;
+
+  get allow(): string {
+    return this.getAttribute("allow") ?? "";
+  }
+
+  set allow(value: string) {
+    this.setAttribute("allow", String(value));
+  }
+
+  get height(): string {
+    return this.getAttribute("height") ?? "";
+  }
+
+  set height(value: string) {
+    this.setAttribute("height", String(value));
+  }
+
+  get width(): string {
+    return this.getAttribute("width") ?? "";
+  }
+
+  set width(value: string) {
+    this.setAttribute("width", String(value));
+  }
+
+  get name(): string {
+    return this.getAttribute("name") ?? "";
+  }
+
+  set name(value: string) {
+    this.setAttribute("name", String(value));
+  }
+
+  get src(): string {
+    return resolveElementUrl(this, this.getAttribute("src") ?? "");
+  }
+
+  set src(value: string) {
+    this.setAttribute("src", String(value));
+    this.#contentWindow = null;
+  }
+
+  get sandbox(): DOMTokenList {
+    this.#sandbox ??= new DOMTokenList(this, "sandbox");
+    return this.#sandbox;
+  }
+
+  set sandbox(value: string | DOMTokenList) {
+    this.setAttribute("sandbox", String(value));
+  }
+
+  get srcdoc(): string {
+    return this.getAttribute("srcdoc") ?? "";
+  }
+
+  set srcdoc(value: string) {
+    this.setAttribute("srcdoc", String(value));
+    this.#contentWindow = null;
+  }
+
+  get contentWindow(): Window | null {
+    if (!this.isConnected) {
+      return null;
+    }
+    this.#contentWindow ??= new Window(this.srcdoc || "", this.src || "about:blank");
+    return this.#contentWindow;
+  }
+
+  get contentDocument(): Document | null {
+    return this.contentWindow?.document ?? null;
   }
 }
 
@@ -7772,6 +7875,42 @@ export class MediaStreamTrack extends EventTarget {
 
   stop(): void {
     this.#readyState = "ended";
+  }
+}
+
+const CANVAS_CAPTURE_DEVICE_ID =
+  "S3F/aBCdEfGHIjKlMnOpQRStUvWxYz1234567890+1AbC2DEf2GHi3jK34le+ab12C3+1aBCdEf==";
+
+export class CanvasCaptureMediaStreamTrack extends MediaStreamTrack {
+  constructor(width = 300, height = 150, frameRate = 60) {
+    super(ILLEGAL_CONSTRUCTOR_SYMBOL);
+    defineSymbolValue(this, KIND_SYMBOL, "video");
+    defineSymbolValue(this, CAPABILITIES_SYMBOL, {
+      aspectRatio: {
+        max: width,
+        min: 0.006666666666666667
+      },
+      deviceId: CANVAS_CAPTURE_DEVICE_ID,
+      facingMode: [],
+      frameRate: {
+        max: Number(frameRate),
+        min: 0
+      },
+      height: {
+        max: height,
+        min: 1
+      },
+      resizeMode: ["none", "crop-and-scale"],
+      width: {
+        max: width,
+        min: 1
+      }
+    });
+    defineSymbolValue(this, SETTINGS_SYMBOL, {
+      deviceId: CANVAS_CAPTURE_DEVICE_ID,
+      frameRate: Number(frameRate),
+      resizeMode: "none"
+    });
   }
 }
 

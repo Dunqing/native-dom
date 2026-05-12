@@ -117,7 +117,8 @@ describe("runtime elements", () => {
     expect(canvas.width).toBe(640);
     expect(canvas.height).toBe(480);
     expect(canvas.getContext("2d")).toBeNull();
-    expect(canvas.toDataURL()).toBe("data:,");
+    expect(canvas.toDataURL()).toBe("");
+    expect(canvas.captureStream().getVideoTracks()).toHaveLength(1);
   });
 
   it("supports hasAttribute, classList, and dataset", () => {
