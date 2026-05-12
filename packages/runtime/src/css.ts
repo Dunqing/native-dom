@@ -625,7 +625,10 @@ export class CSSStyleRule extends CSSRule {
 
   get cssText(): string {
     const declarations = this.style.cssText;
-    return `${this.selectorText} {${declarations ? ` ${declarations} ` : " "}}`;
+    const selectorText =
+      (this as unknown as Record<symbol, unknown>)[Symbol.for("selectorText")] ??
+      this.selectorText;
+    return `${String(selectorText)} {${declarations ? ` ${declarations} ` : " "}}`;
   }
 }
 
