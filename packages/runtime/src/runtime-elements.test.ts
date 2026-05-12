@@ -159,6 +159,20 @@ describe("runtime elements", () => {
     expect(element.hasAttribute("data-user-id")).toBe(false);
   });
 
+  it("renders connected innerText with block breaks and text transforms", () => {
+    const window = new Window();
+    const element = window.document.createElement("div");
+
+    element.innerHTML =
+      '<div>The <strong>quick</strong> brown fox</div><script>ignored()</script><style>span { text-transform: uppercase; display: block; }</style><span>jumped over the lazy dog</span><svg>Hidden</svg>';
+    expect(element.innerText).toBe(
+      "The quick brown foxignored()span { text-transform: uppercase; display: block; }jumped over the lazy dogHidden"
+    );
+
+    window.document.body.appendChild(element);
+    expect(element.innerText).toBe("The quick brown fox\nJUMPED OVER THE LAZY DOG");
+  });
+
   it("supports Attr nodes and NamedNodeMap mutations", () => {
     const window = new Window();
     const element = window.document.createElement("div");

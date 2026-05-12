@@ -4683,6 +4683,108 @@ function applyStyleRules(
   }
 }
 
+function renderedInnerText(element: HTMLElement): string {
+  if (!element.isConnected) {
+    return element.textContent;
+  }
+  const parts: string[] = [];
+  collectRenderedInnerText(element, "", parts, true);
+  return parts.join("").replace(/^\n+|\n+$/g, "");
+}
+
+function collectRenderedInnerText(
+  node: Node,
+  inheritedTextTransform: string,
+  parts: string[],
+  isRoot = false
+): boolean {
+  if (node.nodeType === Node.TEXT_NODE) {
+    const text = applyTextTransform(node.textContent, inheritedTextTransform);
+    if (text === "") {
+      return false;
+    }
+    parts.push(text);
+    return true;
+  }
+
+  if (!(node instanceof Element)) {
+    let produced = false;
+    for (const child of node.childNodes) {
+      produced = collectRenderedInnerText(child, inheritedTextTransform, parts) || produced;
+    }
+    return produced;
+  }
+
+  if (
+    node.localName === "script" ||
+    node.localName === "style" ||
+    node.localName === "svg" ||
+    node instanceof SVGElement
+  ) {
+    return false;
+  }
+
+  const style = computedStyleFor(node);
+  if (style.display === "none" || style.visibility === "hidden") {
+    return false;
+  }
+
+  const display = style.display || defaultDisplayFor(node.localName);
+  const isBlock = !isRoot && isInnerTextBlockDisplay(display);
+  const textTransform = style.getPropertyValue("text-transform") || inheritedTextTransform;
+  if (isBlock && hasRenderedInnerText(parts)) {
+    appendInnerTextLineBreak(parts);
+  }
+
+  let produced = false;
+  for (const child of node.childNodes) {
+    produced = collectRenderedInnerText(child, textTransform, parts) || produced;
+  }
+
+  if (isBlock && produced) {
+    appendInnerTextLineBreak(parts);
+  }
+  return produced;
+}
+
+function hasRenderedInnerText(parts: readonly string[]): boolean {
+  return parts.some((part) => part !== "\n" && part !== "");
+}
+
+function appendInnerTextLineBreak(parts: string[]): void {
+  if (parts.length > 0 && !parts[parts.length - 1].endsWith("\n")) {
+    parts.push("\n");
+  }
+}
+
+function isInnerTextBlockDisplay(display: string): boolean {
+  return (
+    display === "block" ||
+    display === "flex" ||
+    display === "grid" ||
+    display === "list-item" ||
+    display === "table" ||
+    display === "table-row" ||
+    display === "table-cell"
+  );
+}
+
+function applyTextTransform(text: string, transform: string): string {
+  switch (transform) {
+    case "uppercase":
+      return text.toUpperCase();
+    case "lowercase":
+      return text.toLowerCase();
+    case "capitalize":
+      return text.replace(
+        /(^|[\t\n\f\r ])([^\t\n\f\r ])/g,
+        (_match, prefix: string, char: string) => `${prefix}${char.toUpperCase()}`
+      );
+    default:
+      return text;
+  }
+}
+
 function appendCssText(target: CSSStyleDeclaration, cssText: string): void {
   target.cssText = [target.cssText, cssText].filter(Boolean).join(" ");
 }
@@ -5050,7 +5152,7 @@ export class HTMLElement extends Element {
   }
 
   get innerText(): string {
-    return this.textContent;
+    return renderedInnerText(this);
   }
 
   set innerText(value: string) {
