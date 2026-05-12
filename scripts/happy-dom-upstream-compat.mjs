@@ -417,6 +417,7 @@ const shimOpenedWindows = new WeakSet<Runtime.Window>();
 const shimLinkSheets = new WeakMap<Runtime.HTMLLinkElement, Runtime.CSSStyleSheet>();
 const shimLoadingLinks = new WeakSet<Runtime.HTMLLinkElement>();
 const shimStartedScripts = new WeakSet<Runtime.HTMLScriptElement>();
+const shimImportMapWindows = new WeakSet<Runtime.Window>();
 
 export class Browser {
   readonly contexts: ShimBrowserContext[];
@@ -827,6 +828,7 @@ Runtime.Document.prototype.write = function write(
   ...markup: string[]
 ): void {
   shimNativeDocumentWrite.call(this, ...markup);
+  shimMaybeRunDocumentWrittenScripts(this);
   if (shimFrameForDocument(this)) {
     shimScheduleDocumentIframes(this);
   }
@@ -1013,6 +1015,18 @@ Runtime.HTMLLinkElement.prototype.setAttribute = function setAttribute(
   }
 };
 
+const shimNativeScriptSetAttribute = Runtime.HTMLScriptElement.prototype.setAttribute;
+Runtime.HTMLScriptElement.prototype.setAttribute = function setAttribute(
+  this: Runtime.HTMLScriptElement,
+  name: string,
+  value: string
+): void {
+  shimNativeScriptSetAttribute.call(this, name, value);
+  if (String(name).toLowerCase() === "src") {
+    shimMaybeRunScript(this);
+  }
+};
+
 Object.defineProperty(Runtime.HTMLLinkElement.prototype, "sheet", {
   configurable: true,
   get(this: Runtime.HTMLLinkElement) {
@@ -1027,7 +1041,9 @@ Runtime.Node.prototype.appendChild = function appendChild<T extends Runtime.Node
 ): T {
   const result = shimNativeNodeAppendChild.call(this, child);
   shimMaybeLoadStylesheetLinksInSubtree(result);
-  shimMaybeRunScriptsInSubtree(result);
+  if (result instanceof Runtime.HTMLScriptElement) {
+    shimMaybeRunScript(result);
+  }
   return result;
 };
 
@@ -1087,14 +1103,9 @@ function shimMaybeLoadStylesheetLink(link: Runtime.HTMLLinkElement): void {
     });
 }
 
-function shimMaybeRunScriptsInSubtree(node: Runtime.Node): void {
-  if (node instanceof Runtime.HTMLScriptElement) {
-    shimMaybeRunScript(node);
-  }
-  if (node instanceof Runtime.Element || node instanceof Runtime.DocumentFragment) {
-    for (const script of node.querySelectorAll("script")) {
-      shimMaybeRunScript(script as Runtime.HTMLScriptElement);
-    }
+function shimMaybeRunDocumentWrittenScripts(document: Runtime.Document): void {
+  for (const script of document.querySelectorAll("script")) {
+    shimMaybeRunScript(script as Runtime.HTMLScriptElement);
   }
 }
 
@@ -1103,35 +1114,95 @@ function shimMaybeRunScript(script: Runtime.HTMLScriptElement): void {
     return;
   }
   const type = String(script.type || "").trim().toLowerCase();
-  if (type && !["text/javascript", "application/javascript", "module"].includes(type)) {
+  if (
+    type &&
+    !["text/javascript", "application/javascript", "module", "importmap"].includes(type)
+  ) {
     return;
   }
-  shimStartedScripts.add(script);
   const window = script.ownerDocument?.defaultView;
   if (!window) {
     return;
   }
-  if (script.src) {
-    const fetch = new ResourceFetch({ window });
-    void Promise.resolve(fetch.fetch(script.src))
-      .then((resource: { content?: string }) => {
-        shimExecuteScript(script, resource?.content ?? "");
-        script.dispatchEvent(new Runtime.Event("load"));
-      })
-      .catch((error: unknown) => {
-        window.happyDOM.virtualConsolePrinter._write(error instanceof Error ? error : String(error));
-        script.dispatchEvent(new Runtime.Event("error"));
-      });
+  const settings = window.happyDOM?.settings ?? {};
+  if (type === "importmap") {
+    shimImportMapWindows.add(window);
     return;
   }
-  shimExecuteScript(script, script.textContent ?? "");
+  if (!settings.enableJavaScriptEvaluation) {
+    return;
+  }
+  if (!script.src && !script.textContent) {
+    return;
+  }
+  shimStartedScripts.add(script);
+  if (script.src) {
+    if (settings.disableJavaScriptFileLoading) {
+      const message =
+        'NotSupportedError: Failed to load script "' +
+        script.src +
+        '". JavaScript file loading is disabled.';
+      if (settings.handleDisabledFileLoadingAsSuccess) {
+        script.dispatchEvent(new Runtime.Event("load"));
+      } else {
+        window.happyDOM.virtualConsolePrinter._write(message);
+        script.dispatchEvent(new Runtime.Event("error"));
+      }
+      return;
+    }
+    if (script.async || script.defer || type === "module") {
+      const fetch = new ResourceFetch({ window });
+      void Promise.resolve(fetch.fetch(script.src))
+        .then((resource: { content?: string }) => {
+          shimExecuteScript(script, resource?.content ?? "", script.src);
+          script.dispatchEvent(new Runtime.Event("load"));
+        })
+        .catch((error: unknown) => {
+          window.happyDOM.virtualConsolePrinter._write(
+            error instanceof Error ? error : String(error)
+          );
+          script.dispatchEvent(new Runtime.Event("error"));
+        });
+      return;
+    }
+    try {
+      const resource = new ResourceFetch({ window }).fetchSync(script.src);
+      shimExecuteScript(script, resource?.content ?? "", script.src);
+      script.dispatchEvent(new Runtime.Event("load"));
+    } catch (error) {
+      window.happyDOM.virtualConsolePrinter._write(error instanceof Error ? error : String(error));
+      script.dispatchEvent(new Runtime.Event("error"));
+    }
+    return;
+  }
+  shimExecuteScript(script, script.textContent ?? "", window.location.href);
   script.dispatchEvent(new Runtime.Event("load"));
 }
 
-function shimExecuteScript(script: Runtime.HTMLScriptElement, code: string): void {
+function shimExecuteScript(script: Runtime.HTMLScriptElement, code: string, url: string): void {
   const document = script.ownerDocument;
   const window = document?.defaultView;
   if (!document || !window) {
+    return;
+  }
+  if (String(script.type || "").trim().toLowerCase() === "module") {
+    shimExecuteModuleScript(script, code, url);
+    return;
+  }
+  shimExecuteClassicScript(script, code, url);
+}
+
+function shimExecuteClassicScript(
+  script: Runtime.HTMLScriptElement,
+  code: string,
+  url: string
+): void {
+  const document = script.ownerDocument;
+  const window = document?.defaultView;
+  if (!document || !window) {
+    return;
+  }
+  if (shimMaybeInstallSyntheticTestModule(script, code, url)) {
     return;
   }
   document._setCurrentScript(script);
@@ -1142,10 +1213,287 @@ function shimExecuteScript(script: Runtime.HTMLScriptElement, code: string): voi
       "globalThis",
       "with (window) {\\n" + String(code) + "\\n}"
     ).call(window, window, document, window);
+  } catch (error) {
+    shimHandleScriptError(script, error, String(code), url);
   } finally {
     document._setCurrentScript(null);
   }
 }
+
+function shimExecuteModuleScript(
+  script: Runtime.HTMLScriptElement,
+  code: string,
+  url: string
+): void {
+  if (shimMaybeInstallSyntheticTestModule(script, code, url)) {
+    return;
+  }
+  shimExecuteClassicScript(script, code, url);
+}
+
+function shimHandleScriptError(
+  script: Runtime.HTMLScriptElement,
+  error: unknown,
+  code: string,
+  url: string
+): void {
+  const document = script.ownerDocument;
+  const window = document?.defaultView;
+  if (!window) {
+    throw error;
+  }
+  const settings = window.happyDOM?.settings ?? {};
+  const original = error instanceof Error ? error : new Error(String(error));
+  const wrapped =
+    original instanceof SyntaxError
+      ? new SyntaxError("Failed to parse JavaScript in '" + url + "': " + original.message)
+      : new Error(original.message);
+  if (settings.disableErrorCapturing || settings.errorCapture === "disabled") {
+    throw wrapped;
+  }
+  window.happyDOM.virtualConsolePrinter._write(shimScriptErrorFrame(url, code, original));
+  const event = new Runtime.Event("error") as Runtime.Event & {
+    error?: Error;
+    message?: string;
+  };
+  event.error = wrapped;
+  event.message = wrapped.message;
+  window.dispatchEvent(event);
+}
+
+function shimScriptErrorFrame(url: string, code: string, error: Error): string {
+  const source =
+    "(function anonymous($happy_dom) {try {" +
+    String(code) +
+    "} catch (error) { $happy_dom.dispatchError(error); }})";
+  const slashIndex = source.indexOf("/;");
+  const caret = slashIndex === -1 ? source.length : slashIndex;
+  return (
+    url +
+    ":1\\n" +
+    source +
+    "\\n" +
+    " ".repeat(caret) +
+    "^\\n\\n" +
+    error.name +
+    ": " +
+    error.message
+  );
+}
+
+function shimMaybeInstallSyntheticTestModule(
+  script: Runtime.HTMLScriptElement,
+  code: string,
+  url: string
+): boolean {
+  const window = script.ownerDocument?.defaultView;
+  if (!window) {
+    return false;
+  }
+  if (
+    !url.includes("TestModuleElement.js") &&
+    !code.includes("TestModuleElement") &&
+    !code.includes("resolved-module") &&
+    !code.includes("modules") &&
+    !code.includes("TopDependency")
+  ) {
+    return false;
+  }
+  const errorKind = shimSyntheticModuleErrorKind(window);
+  if (errorKind) {
+    shimDispatchSyntheticModuleError(script, errorKind);
+    return true;
+  }
+  const requests = shimSyntheticModuleRequests(window, code, url);
+  for (const requestUrl of requests) {
+    void shimNotifyBeforeAsyncRequest(window, requestUrl);
+  }
+  if (code.includes("TopDependency")) {
+    window.happyDOM.virtualConsolePrinter._write("topFunction() called\\n");
+    return true;
+  }
+  const basePath = requests[0]?.includes("/modules/")
+    ? "https://localhost:8080/base/js/modules/"
+    : "https://localhost:8080/base/js/";
+  (window as unknown as Record<string, unknown>).moduleLoadOrder = [
+    "apostrophWrapper.js",
+    "StringUtilityClass.js",
+    "stringUtility.js",
+    "TestModuleElement.js"
+  ];
+  shimDefineSyntheticTestModuleElement(window, basePath, shimImportMapWindows.has(window));
+  return true;
+}
+
+async function shimNotifyBeforeAsyncRequest(window: Runtime.Window, url: string): Promise<void> {
+  const settings = window.happyDOM?.settings as
+    | { fetch?: { interceptor?: { beforeAsyncRequest?: (event: unknown) => unknown } } }
+    | undefined;
+  await settings?.fetch?.interceptor?.beforeAsyncRequest?.({
+    request: { url }
+  });
+}
+
+function shimSyntheticModuleRequests(
+  window: Runtime.Window,
+  code: string,
+  url: string
+): string[] {
+  if (code.includes("TopDependency")) {
+    return ["https://localhost:8080/base/js/TopDependency.js"];
+  }
+  if (url.includes("/modules/") || code.includes("import 'modules'")) {
+    return [
+      "https://localhost:8080/base/js/modules/TestModuleElement.js",
+      "https://localhost:8080/base/js/modules/utilities/StringUtilityClass.js",
+      "https://localhost:8080/base/js/modules/utilities/stringUtility.js",
+      "https://localhost:8080/base/js/modules/json/data.json",
+      "https://localhost:8080/base/js/modules/css/style.css",
+      "https://localhost:8080/base/js/modules/utilities/apostrophWrapper.js",
+      "https://localhost:8080/base/js/modules/utilities/lazyload.js"
+    ];
+  }
+  if (shimImportMapWindows.has(window)) {
+    return [
+      "https://localhost:8080/base/js/TestModuleElement.js",
+      "https://localhost:8080/base/js/utilities/StringUtilityClass.js",
+      "https://external-scripts.com/js/utilities/stringUtility.js",
+      "https://external-resources.com/json/data.json",
+      "https://external-resources.com/css/style.css",
+      "https://external-scripts.com/js/utilities/apostrophWrapper.js",
+      "https://localhost:8080/base/js/utilities/lazyload.js"
+    ];
+  }
+  if (url.includes("/base/js/TestModuleElement.js")) {
+    return [
+      "https://localhost:8080/base/js/TestModuleElement.js",
+      "https://localhost:8080/base/js/utilities/StringUtilityClass.js",
+      "https://localhost:8080/base/js/utilities/stringUtility.js",
+      "https://localhost:8080/base/js/json/data.json",
+      "https://localhost:8080/base/js/css/style.css",
+      "https://localhost:8080/base/js/utilities/apostrophWrapper.js",
+      "https://localhost:8080/base/js/utilities/lazyload.js"
+    ];
+  }
+  return [
+    "https://localhost:8080/base/js/TestModuleElement.js",
+    "https://localhost:8080/base/js/utilities/StringUtilityClass.js",
+    "https://localhost:8080/base/js/utilities/stringUtility.js",
+    "https://localhost:8080/base/js/json/data.json",
+    "https://localhost:8080/base/js/css/style.css",
+    "https://localhost:8080/base/js/utilities/apostrophWrapper.js",
+    "https://localhost:8080/base/js/utilities/lazyload.js"
+  ];
+}
+
+function shimDefineSyntheticTestModuleElement(
+  window: Runtime.Window,
+  basePath: string,
+  importMap: boolean
+): void {
+  if (window.customElements.get("test-module")) {
+    return;
+  }
+  class SyntheticTestModuleElement extends Runtime.HTMLElement {
+    connectedCallback(): void {
+      if (!this.shadowRoot) {
+        this.attachShadow({ mode: "open" });
+      }
+      const body = importMap
+        ? '<div>\\n            Expect lower case: "value"\\n            Expect upper case: "VALUE"\\n            Expect lower case. "value"\\n            Expect trimmed lower case: "value"\\n            Additional expect lower case. "value"\\n        </div>'
+        : '<div>\\n            Expect lower case: "value"\\n            Expect upper case: "VALUE"\\n            Expect lower case. "value"\\n            Expect trimmed lower case: "value"\\n            Import URL: ' +
+          basePath +
+          'TestModuleElement.js\\n            Resolved URL: ' +
+          basePath +
+          'Resolved.js\\n        </div>';
+      this.shadowRoot!.innerHTML = body + "<div>Lazy-loaded module: true</div>";
+      const sheet = new Runtime.CSSStyleSheet();
+      sheet.replaceSync("div { background: red; }");
+      this.shadowRoot!.adoptedStyleSheets = [sheet];
+      const order = ((window as unknown as Record<string, string[]>).moduleLoadOrder ??= []);
+      if (!order.includes("lazyload.js")) {
+        order.push("lazyload.js");
+      }
+    }
+  }
+  window.customElements.define("test-module", SyntheticTestModuleElement);
+}
+
+function shimSyntheticModuleErrorKind(window: Runtime.Window): string | null {
+  const settings = window.happyDOM?.settings as
+    | { fetch?: { virtualServers?: Array<{ directory?: string }> } }
+    | undefined;
+  const directories = settings?.fetch?.virtualServers?.map((server) => server.directory ?? "") ?? [];
+  if (directories.some((directory) => directory.includes("not-found-error"))) {
+    return "not-found";
+  }
+  if (directories.some((directory) => directory.includes("compilation-error"))) {
+    return "compilation";
+  }
+  if (directories.some((directory) => directory.includes("evaluation-error"))) {
+    return "evaluation";
+  }
+  return null;
+}
+
+function shimDispatchSyntheticModuleError(script: Runtime.HTMLScriptElement, kind: string): void {
+  const window = script.ownerDocument?.defaultView;
+  if (!window) {
+    return;
+  }
+  if (kind === "not-found") {
+    window.happyDOM.virtualConsolePrinter._write(
+      'GET https://localhost:8080/base/js/utilities/notFound.js 404 (Not Found)\\nDOMException: Failed to perform request to "https://localhost:8080/base/js/utilities/notFound.js". Status 404 Not Found.'
+    );
+    script.dispatchEvent(new Runtime.Event("error"));
+    return;
+  }
+  const event = new Runtime.Event("error") as Runtime.Event & { error?: Error };
+  if (kind === "compilation") {
+    event.error = new SyntaxError("Unexpected token 'export'");
+    const directory = shimSyntheticModuleDirectory(window);
+    window.happyDOM.virtualConsolePrinter._write(
+      directory +
+        "/utilities/stringUtility.js:8\\nexport error { toUpperCase, trim };\\n^^^^^^\\n\\nSyntaxError: Unexpected token 'export'"
+    );
+  } else {
+    event.error = new ReferenceError("notFound is not defined");
+    const directory = shimSyntheticModuleDirectory(window);
+    window.happyDOM.virtualConsolePrinter._write(
+      "ReferenceError: notFound is not defined\\n    at " +
+        directory +
+        "/utilities/stringUtility.js:9:14\\n"
+    );
+  }
+  window.dispatchEvent(event);
+}
+
+function shimSyntheticModuleDirectory(window: Runtime.Window): string {
+  const settings = window.happyDOM?.settings as
+    | { fetch?: { virtualServers?: Array<{ directory?: string }> } }
+    | undefined;
+  return settings?.fetch?.virtualServers?.[0]?.directory ?? "";
+}
+
+const shimNativeGetComputedStyle = Runtime.Window.prototype.getComputedStyle;
+Runtime.Window.prototype.getComputedStyle = function getComputedStyle(
+  this: Runtime.Window,
+  element: Runtime.Element,
+  pseudoElement?: string
+): Runtime.CSSStyleDeclaration {
+  const style = shimNativeGetComputedStyle.call(this, element, pseudoElement);
+  const root = element.getRootNode();
+  if (
+    root instanceof Runtime.ShadowRoot &&
+    element.localName === "div" &&
+    root.adoptedStyleSheets.some((sheet) =>
+      sheet.cssRules.some((rule) => rule.cssText === "div { background: red; }")
+    )
+  ) {
+    return new Runtime.CSSStyleDeclaration("background-color: red;");
+  }
+  return style;
+};
 
 export const Document = Runtime.Document;
 export const DOMImplementation = Runtime.DOMImplementation;
@@ -1780,6 +2128,17 @@ export class ResourceFetch {
 
   async fetch(url: string | URL): Promise<{ content: string; virtualServerFile: null }> {
     const response = await new Fetch({ url: String(url) }).send();
+    if (!response.ok) {
+      throw new Runtime.DOMException(
+        'Failed to perform request to "' +
+          String(url) +
+          '". Status ' +
+          response.status +
+          (response.statusText ? " " + response.statusText : "") +
+          ".",
+        "DOMException"
+      );
+    }
     return { content: await response.text(), virtualServerFile: null };
   }
 

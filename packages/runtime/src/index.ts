@@ -9476,6 +9476,10 @@ export class HTMLLinkElement extends HTMLElement {
 }
 
 export class HTMLScriptElement extends HTMLElement {
+  static supports(type: string): boolean {
+    return ["classic", "module", "importmap"].includes(String(type));
+  }
+
   #blocking: DOMTokenList | null = null;
 
   get src(): string {
