@@ -11448,6 +11448,36 @@ export class ShadowRoot extends DocumentFragment {
   setHTMLUnsafe(html: string): void {
     this.innerHTML = String(html);
   }
+
+  toString(): string {
+    return this.innerHTML;
+  }
+
+  cloneNode(deep = false): ShadowRoot {
+    const clone = new ShadowRoot(
+      this._document,
+      this._document._native.createDocumentFragment(),
+      this.host,
+      {
+        mode: this.mode,
+        clonable: this.clonable,
+        delegatesFocus: this.delegatesFocus,
+        serializable: this.serializable,
+        slotAssignment: this.slotAssignment
+      } as ShadowRootInit & {
+        clonable?: boolean;
+        serializable?: boolean;
+        slotAssignment?: "manual" | "named";
+      }
+    );
+    this._document._storeWrapper(clone._nativeId, clone);
+    if (deep) {
+      for (const child of this.childNodes) {
+        clone.appendChild(child.cloneNode(true));
+      }
+    }
+    return clone;
+  }
 }
 
 export class TreeWalker {
