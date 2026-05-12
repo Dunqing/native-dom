@@ -818,6 +818,8 @@ const nativeElementQuerySelector = Runtime.Element.prototype.querySelector;
 const nativeDocumentFragmentQuerySelectorAll = Runtime.DocumentFragment.prototype.querySelectorAll;
 const nativeDocumentFragmentQuerySelector = Runtime.DocumentFragment.prototype.querySelector;
 const nativeElementMatches = Runtime.Element.prototype.matches;
+const nativeElementBlur = Runtime.Element.prototype.blur;
+const nativeElementFocus = Runtime.Element.prototype.focus;
 const nativeNodeAppend = Runtime.Node.prototype.append;
 const nativeNodePrepend = Runtime.Node.prototype.prepend;
 const nativeNodeReplaceChildren = Runtime.Node.prototype.replaceChildren;
@@ -825,8 +827,6 @@ const nativeNodeRemove = Runtime.Node.prototype.remove;
 const nativeNodeReplaceWith = Runtime.Node.prototype.replaceWith;
 const nativeNodeBefore = Runtime.Node.prototype.before;
 const nativeNodeAfter = Runtime.Node.prototype.after;
-const nativeHTMLElementBlur = Runtime.HTMLElement.prototype.blur;
-const nativeHTMLElementFocus = Runtime.HTMLElement.prototype.focus;
 const nativeTextAppendData = Runtime.Text.prototype.appendData;
 const nativeTextDeleteData = Runtime.Text.prototype.deleteData;
 const nativeTextInsertData = Runtime.Text.prototype.insertData;
@@ -1331,20 +1331,10 @@ Runtime.ProcessingInstruction.prototype.replaceData = Runtime.Text.prototype.rep
 Runtime.ProcessingInstruction.prototype.substringData = Runtime.Text.prototype.substringData;
 export const HTMLElementUtility = {
   blur(element: Runtime.Element) {
-    if (element instanceof Runtime.HTMLElement) {
-      nativeHTMLElementBlur.call(element);
-    } else {
-      element.dispatchEvent(new Runtime.Event("blur"));
-      element.dispatchEvent(new Runtime.Event("focusout", { bubbles: true }));
-    }
+    nativeElementBlur.call(element);
   },
   focus(element: Runtime.Element) {
-    if (element instanceof Runtime.HTMLElement) {
-      nativeHTMLElementFocus.call(element);
-    } else {
-      element.dispatchEvent(new Runtime.Event("focus"));
-      element.dispatchEvent(new Runtime.Event("focusin", { bubbles: true }));
-    }
+    nativeElementFocus.call(element);
   }
 };
 Runtime.SVGElement.prototype.blur = function blur() {
