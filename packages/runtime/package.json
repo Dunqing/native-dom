@@ -45,7 +45,6 @@
     "@native-dom/native-core": "workspace:^"
   },
   "devDependencies": {
-    "typescript": "catalog:",
     "vitest": "catalog:"
   }
 }

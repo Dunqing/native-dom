@@ -46,7 +46,6 @@
     "jest-environment-node": "catalog:"
   },
   "devDependencies": {
-    "typescript": "catalog:",
     "vitest": "catalog:"
   }
 }

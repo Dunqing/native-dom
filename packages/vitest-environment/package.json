@@ -48,7 +48,6 @@
     "vitest": "catalog:peer"
   },
   "devDependencies": {
-    "typescript": "catalog:",
     "vitest": "catalog:"
   }
 }

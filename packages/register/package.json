@@ -45,7 +45,6 @@
     "@native-dom/runtime": "workspace:^"
   },
   "devDependencies": {
-    "typescript": "catalog:",
     "vitest": "catalog:"
   }
 }
