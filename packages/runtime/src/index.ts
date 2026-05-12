@@ -2920,6 +2920,10 @@ export class Document extends Node {
     this.#activeElement = element;
   }
 
+  _activeElementRaw(): Element | null {
+    return this.#activeElement;
+  }
+
   _replaceWithHtml(html: string): void {
     if (runtimeStats.enabled) {
       recordNativeCall("parseHtmlDocumentNative");
@@ -3519,9 +3523,13 @@ export class Element extends Node {
       this._document,
       this._document._native.createDocumentFragment(),
       this,
-      mode
+      init
     );
     this.#shadowRoot = root;
+    Object.defineProperty(this, Symbol.for("shadowRoot"), {
+      configurable: true,
+      value: root
+    });
     return root;
   }
 
@@ -8587,14 +8595,76 @@ export class DocumentFragment extends Node {
 }
 
 export class ShadowRoot extends DocumentFragment {
-  readonly delegatesFocus = false;
+  readonly clonable: boolean;
+  readonly delegatesFocus: boolean;
   readonly host: Element;
   readonly mode: "open" | "closed";
+  readonly serializable: boolean;
+  readonly slotAssignment: "manual" | "named";
+  #adoptedStyleSheets: CSSStyleSheet[] = [];
 
-  constructor(document: Document, id: NodeId, host: Element, mode: "open" | "closed") {
+  constructor(document: Document, id: NodeId, host: Element, init: ShadowRootInit) {
     super(document, id, "#document-fragment");
+    const options = init as ShadowRootInit & {
+      clonable?: boolean;
+      delegateFocus?: boolean;
+      serializable?: boolean;
+      slotAssignment?: "manual" | "named";
+    };
     this.host = host;
-    this.mode = mode;
+    this.mode = init.mode;
+    this.clonable = Boolean(options.clonable);
+    this.delegatesFocus = Boolean(init.delegatesFocus ?? options.delegateFocus);
+    this.serializable = Boolean(options.serializable);
+    this.slotAssignment = options.slotAssignment === "manual" ? "manual" : "named";
+  }
+
+  get adoptedStyleSheets(): CSSStyleSheet[] {
+    return this.#adoptedStyleSheets;
+  }
+
+  set adoptedStyleSheets(value: CSSStyleSheet[]) {
+    this.#adoptedStyleSheets = Array.isArray(value) ? [...value] : [];
+  }
+
+  get activeElement(): Element | null {
+    if (!this.host.isConnected) {
+      return null;
+    }
+    const active = this._document._activeElementRaw();
+    if (!active) {
+      return null;
+    }
+    if (this.contains(active)) {
+      return active;
+    }
+    for (const child of this.querySelectorAll("*")) {
+      const nested = (child as unknown as Record<symbol, unknown>)[Symbol.for("shadowRoot")];
+      if (nested instanceof ShadowRoot && nested.contains(active)) {
+        return child;
+      }
+    }
+    return null;
+  }
+
+  get fullscreenElement(): null {
+    return null;
+  }
+
+  get pictureInPictureElement(): null {
+    return null;
+  }
+
+  get pointerLockElement(): null {
+    return null;
+  }
+
+  getAnimations(): [] {
+    return [];
+  }
+
+  setHTMLUnsafe(html: string): void {
+    this.innerHTML = String(html);
   }
 }
 

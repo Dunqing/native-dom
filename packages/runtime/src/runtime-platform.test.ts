@@ -385,7 +385,14 @@ describe("runtime platform", () => {
     expect(root).toBeInstanceOf(window.ShadowRoot);
     expect(root.host).toBe(host);
     expect(root.mode).toBe("open");
-    expect(root.delegatesFocus).toBe(false);
+    expect(root.delegatesFocus).toBe(true);
+    expect(root.clonable).toBe(false);
+    expect(root.serializable).toBe(false);
+    expect(root.slotAssignment).toBe("named");
+    expect(root.fullscreenElement).toBeNull();
+    expect(root.pictureInPictureElement).toBeNull();
+    expect(root.pointerLockElement).toBeNull();
+    expect(root.getAnimations()).toEqual([]);
     expect(host.shadowRoot).toBe(root);
     expect(root.nodeType).toBe(window.Node.DOCUMENT_FRAGMENT_NODE);
     expect(root.isConnected).toBe(false);
@@ -394,14 +401,33 @@ describe("runtime platform", () => {
     expect(root.innerHTML).toBe('<span id="x">Shadow</span>');
     expect(root.textContent).toBe("Shadow");
     expect(root.querySelector("#x")?.textContent).toBe("Shadow");
+    root.adoptedStyleSheets = [new window.CSSStyleSheet()];
+    expect(root.adoptedStyleSheets).toHaveLength(1);
+    root.setHTMLUnsafe("<button>Focus</button>");
+    const button = root.querySelector("button") as HTMLElement;
+    expect(root.innerHTML).toBe("<button>Focus</button>");
+    expect(root.activeElement).toBeNull();
+    window.document.body.appendChild(host);
+    button.focus();
+    expect(root.activeElement).toBe(button);
+    host.remove();
+    expect(root.activeElement).toBeNull();
     expect(host.outerHTML).toBe("<div></div>");
     expect(() => host.attachShadow({ mode: "open" })).toThrow(window.DOMException);
 
     const closedHost = window.document.createElement("div");
-    const closedRoot = closedHost.attachShadow({ mode: "closed" });
+    const closedRoot = closedHost.attachShadow({
+      mode: "closed",
+      clonable: true,
+      serializable: true,
+      slotAssignment: "manual"
+    } as ShadowRootInit);
 
     expect(closedRoot.mode).toBe("closed");
     expect(closedRoot.host).toBe(closedHost);
+    expect(closedRoot.clonable).toBe(true);
+    expect(closedRoot.serializable).toBe(true);
+    expect(closedRoot.slotAssignment).toBe("manual");
     expect(closedHost.shadowRoot).toBeNull();
   });
 
