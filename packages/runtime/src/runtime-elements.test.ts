@@ -316,6 +316,9 @@ describe("runtime elements", () => {
     window.document.head.appendChild(style);
 
     expect(style.sheet).toBe(window.document.styleSheets[0]);
+    style.disabled = true;
+    expect(style.disabled).toBe(true);
+    expect(style.getAttribute("disabled")).toBeNull();
     expect(style.sheet?.cssRules).toHaveLength(2);
     expect((style.sheet?.cssRules[0] as CSSStyleRule).selectorText).toBe("h1");
     expect((style.sheet?.cssRules[0] as CSSStyleRule).style.color).toBe("blue");
@@ -568,6 +571,7 @@ describe("runtime elements", () => {
     const handlers = element as unknown as {
       onanimationend: ((event: Event) => unknown) | null;
       onauxclick: ((event: Event) => unknown) | null;
+      onmessageerror: ((event: Event) => unknown) | null;
     };
 
     element.slot = "main";
@@ -601,6 +605,11 @@ describe("runtime elements", () => {
     };
     element.dispatchEvent(new window.Event("animationend"));
     expect((window as unknown as { animationEnded: boolean }).animationEnded).toBe(true);
+    handlers.onmessageerror = () => {
+      (window as unknown as { messageErrored: boolean }).messageErrored = true;
+    };
+    element.dispatchEvent(new window.Event("messageerror"));
+    expect((window as unknown as { messageErrored: boolean }).messageErrored).toBe(true);
 
     area.href = "test";
     area.alt = "map target";

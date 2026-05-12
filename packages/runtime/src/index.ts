@@ -4276,6 +4276,7 @@ interface HTMLElementState {
   selectionEnd?: number;
   selectionStart?: number;
   selectionValueLength?: number;
+  styleDisabled?: boolean;
   value?: string | null;
   width?: number;
 }
@@ -8007,11 +8008,11 @@ export class HTMLStyleElement extends HTMLElement {
   #sheetText = "";
 
   get disabled(): boolean {
-    return this.hasAttribute("disabled");
+    return htmlElementState.get(this)?.styleDisabled ?? false;
   }
 
   set disabled(value: boolean) {
-    toggleBooleanAttribute(this, "disabled", value);
+    getHTMLElementState(this).styleDisabled = Boolean(value);
   }
 
   get media(): string {
