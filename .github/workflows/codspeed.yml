@@ -59,4 +59,4 @@ jobs:
         uses: CodSpeedHQ/action@v4
         with:
           mode: simulation
-          run: vp run --filter @native-dom/bench bench:codspeed
+          run: vp exec --filter @native-dom/bench -- vitest bench --run --config vitest.codspeed.config.ts

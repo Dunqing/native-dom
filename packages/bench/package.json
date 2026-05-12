@@ -7,7 +7,7 @@
     "bench": "vp run --filter @native-dom/bench build:native:release && tsx src/microbench.ts",
     "bench:history": "vp run --filter @native-dom/bench build:native:release && tsx src/microbench.ts --history",
     "bench:json": "vp run --filter @native-dom/bench build:native:release && tsx src/microbench.ts --json",
-    "bench:codspeed": "vp test bench --run --config vitest.codspeed.config.ts",
+    "bench:codspeed": "vitest bench --run --config vitest.codspeed.config.ts",
     "bench:codspeed:release": "vp run --filter @native-dom/bench build:native:release && vp run --filter @native-dom/bench bench:codspeed",
     "bench:real": "tsx src/realworld.ts",
     "bench:real:extended": "tsx src/realworld.ts --extended",

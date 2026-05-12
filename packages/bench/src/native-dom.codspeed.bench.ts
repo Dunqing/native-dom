@@ -1,4 +1,4 @@
-import { bench, describe, type BenchOptions } from "vite-plus/test";
+import { bench, describe, type BenchOptions } from "vitest";
 import { Window as NativeWindow } from "@native-dom/runtime";
 
 const rows = Array.from(
