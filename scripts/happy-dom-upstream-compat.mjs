@@ -733,6 +733,7 @@ export const DOMExceptionNameEnum = {
   typeMismatchError: "TypeMismatchError",
   securityError: "SecurityError",
   networkError: "NetworkError",
+  domException: "DOMException",
   abortError: "AbortError",
   urlMismatchError: "URLMismatchError",
   quotaExceededError: "QuotaExceededError",
@@ -903,10 +904,12 @@ const nativeElementFocus = Runtime.Element.prototype.focus;
 const nativeNodeAppend = Runtime.Node.prototype.append;
 const nativeNodePrepend = Runtime.Node.prototype.prepend;
 const nativeNodeReplaceChildren = Runtime.Node.prototype.replaceChildren;
+const nativeNodeAppendChild = Runtime.Node.prototype.appendChild;
 const nativeNodeRemove = Runtime.Node.prototype.remove;
 const nativeNodeReplaceWith = Runtime.Node.prototype.replaceWith;
 const nativeNodeBefore = Runtime.Node.prototype.before;
 const nativeNodeAfter = Runtime.Node.prototype.after;
+const nativeNodeParentNode = Object.getOwnPropertyDescriptor(Runtime.Node.prototype, "parentNode")?.get;
 const nativeTextAppendData = Runtime.Text.prototype.appendData;
 const nativeTextDeleteData = Runtime.Text.prototype.deleteData;
 const nativeTextInsertData = Runtime.Text.prototype.insertData;
@@ -922,6 +925,8 @@ const nativeProcessingDeleteData = Runtime.ProcessingInstruction.prototype.delet
 const nativeProcessingInsertData = Runtime.ProcessingInstruction.prototype.insertData;
 const nativeProcessingReplaceData = Runtime.ProcessingInstruction.prototype.replaceData;
 const nativeProcessingSubstringData = Runtime.ProcessingInstruction.prototype.substringData;
+const shimParentNodes = new WeakMap<Runtime.Node, Runtime.Node>();
+const shimChildNodes = new WeakMap<Runtime.Node, Runtime.Node[]>();
 const nativeNodePreviousElementSibling = Object.getOwnPropertyDescriptor(
   Runtime.Node.prototype,
   "previousElementSibling"
@@ -1181,6 +1186,14 @@ function shimCollection(parent: Runtime.Node, elements: Runtime.Element[]): Runt
   );
 }
 
+function usesShimChildNodes(node: Runtime.Node): boolean {
+  return (
+    !(node instanceof Runtime.Document) &&
+    !(node instanceof Runtime.Element) &&
+    !(node instanceof Runtime.DocumentFragment)
+  );
+}
+
 export const ParentNodeUtility = {
   append(parent: Runtime.Node, ...nodes: Array<Runtime.Node | string>) {
     nativeNodeAppend.call(parent, ...nodes.map((node) => shimNodeFromInput(parent, node)));
@@ -1263,6 +1276,25 @@ Runtime.Node.prototype.prepend = function prepend(...nodes: Array<Runtime.Node |
 };
 Runtime.Node.prototype.replaceChildren = function replaceChildren(...nodes: Array<Runtime.Node | string>) {
   return ParentNodeUtility.replaceChildren(this, ...nodes);
+};
+Runtime.Node.prototype.appendChild = function appendChild(child: Runtime.Node) {
+  if (usesShimChildNodes(this)) {
+    const node = shimNodeFromInput(this, child) as Runtime.Node;
+    const previousParent = shimParentNodes.get(node);
+    if (previousParent) {
+      const previousSiblings = shimChildNodes.get(previousParent);
+      const index = previousSiblings?.indexOf(node) ?? -1;
+      if (index !== -1) {
+        previousSiblings?.splice(index, 1);
+      }
+    }
+    const children = shimChildNodes.get(this) ?? [];
+    children.push(node);
+    shimChildNodes.set(this, children);
+    shimParentNodes.set(node, this);
+    return node;
+  }
+  return nativeNodeAppendChild.call(this, child);
 };
 Runtime.Node.prototype.remove = function remove() {
   return ChildNodeUtility.remove(this);
@@ -1384,6 +1416,29 @@ Object.defineProperty(Runtime.Element.prototype, "nextElementSibling", {
   configurable: true,
   get() {
     return NonDocumentChildNodeUtility.nextElementSibling(this);
+  }
+});
+Object.defineProperty(Runtime.Node.prototype, "parentNode", {
+  configurable: true,
+  get() {
+    if (shimParentNodes.has(this)) {
+      return shimParentNodes.get(this) ?? null;
+    }
+    try {
+      return nativeNodeParentNode?.call(this) ?? null;
+    } catch {
+      return null;
+    }
+  }
+});
+Object.defineProperty(Runtime.Node.prototype, "parentElement", {
+  configurable: true,
+  get() {
+    let parent: Runtime.Node | null = this.parentNode;
+    while (parent && !(parent instanceof Runtime.Element)) {
+      parent = parent.parentNode;
+    }
+    return parent instanceof Runtime.Element ? parent : null;
   }
 });
 
@@ -1585,6 +1640,9 @@ export const NodeUtility = {
     }
     if ("data" in node) {
       return String(node.data).length;
+    }
+    if (shimChildNodes.has(node)) {
+      return shimChildNodes.get(node)?.length ?? 0;
     }
     return node.childNodes.length;
   },

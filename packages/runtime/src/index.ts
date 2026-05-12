@@ -602,7 +602,10 @@ export interface HappyDOMDetachedWindowAPI {
   setURL(url: string): void;
   waitUntilComplete(): Promise<void>;
   settings: Record<string, unknown>;
-  virtualConsolePrinter: Record<string, never>;
+  virtualConsolePrinter: {
+    readAsString(): string;
+    _write(value: unknown): void;
+  };
 }
 
 export class Window extends EventTarget {
@@ -981,6 +984,7 @@ function createHappyDOMApi(
   window: Window,
   options: NormalizedWindowOptions
 ): HappyDOMDetachedWindowAPI {
+  const virtualConsoleMessages: string[] = [];
   return {
     close() {
       window.close();
@@ -994,8 +998,22 @@ function createHappyDOMApi(
       });
     },
     settings: normalizeHappyDOMSettings(window, options),
-    virtualConsolePrinter: {}
+    virtualConsolePrinter: {
+      readAsString() {
+        return virtualConsoleMessages.join("\n");
+      },
+      _write(value: unknown) {
+        virtualConsoleMessages.push(formatVirtualConsoleValue(value));
+      }
+    }
   };
+}
+
+function formatVirtualConsoleValue(value: unknown): string {
+  if (value instanceof Error) {
+    return value.stack ?? `${value.name}: ${value.message}`;
+  }
+  return String(value);
 }
 
 function normalizeHappyDOMSettings(
@@ -1152,6 +1170,15 @@ export class Node extends EventTarget {
 
   constructor(document: Document, id: NodeId, nodeName: string | null = null) {
     super();
+    if (arguments.length === 0) {
+      const window = (this as unknown as Record<symbol, unknown>)[Symbol.for("window")];
+      if (!(window instanceof Window)) {
+        throw new TypeError("Illegal constructor");
+      }
+      document = window.document;
+      id = document.createDocumentFragment()._nativeId;
+      nodeName = "";
+    }
     this._document = document;
     this._id = id;
     this.#nodeName = nodeName;
@@ -1358,6 +1385,12 @@ export class Node extends EventTarget {
     if (runtimeStats.enabled) {
       recordOperation("appendChild");
     }
+    if (child.contains(this)) {
+      throw new DOMException(
+        "Failed to execute 'appendChild' on 'Node': The new node is a parent of the node to insert to.",
+        "DOMException"
+      );
+    }
     flushPendingElementInit(this);
     child = this.#adoptForMutation(child);
     const hasObservers = hasActiveMutationObservers;
@@ -1446,10 +1479,27 @@ export class Node extends EventTarget {
     if (runtimeStats.enabled) {
       recordOperation("insertBefore");
     }
+    if (arguments.length < 2) {
+      throw new TypeError(
+        "Failed to execute 'insertBefore' on 'Node': 2 arguments required, but only 1 present."
+      );
+    }
+    if (child.contains(this)) {
+      throw new DOMException(
+        "Failed to execute 'insertBefore' on 'Node': The new node is a parent of the node to insert to.",
+        "DOMException"
+      );
+    }
     flushPendingElementInit(this);
     child = this.#adoptForMutation(child);
     if (referenceNode) {
       this.#assertSameDocument(referenceNode);
+      if (referenceNode.parentNode !== this) {
+        throw new DOMException(
+          "Failed to execute 'insertBefore' on 'Node': The node before which the new node is to be inserted is not a child of this node.",
+          "DOMException"
+        );
+      }
     }
     const hasObservers = hasActiveMutationObservers;
     const hasCustomElements = this._document._hasCustomElementDefinitions();
@@ -1797,9 +1847,12 @@ export class Node extends EventTarget {
 
   #adoptForMutation<T extends Node>(node: T): T {
     const targetDocument = this._document;
-    return !targetDocument || node._document === targetDocument
-      ? node
-      : (importNodeIntoDocument(targetDocument, node, true) as T);
+    if (!targetDocument || node._document === targetDocument) {
+      return node;
+    }
+    const adopted = importNodeIntoDocument(targetDocument, node, true);
+    adoptWrapperIdentity(targetDocument, node, adopted);
+    return node;
   }
 
   #toNode(node: NodeInput): Node {
@@ -3662,6 +3715,22 @@ function importNodeIntoDocument(document: Document, node: Node, deep: boolean): 
 function appendImportedChildren(document: Document, clone: Node, source: Node): void {
   for (const child of source.childNodes) {
     clone.appendChild(importNodeIntoDocument(document, child, true));
+  }
+}
+
+function adoptWrapperIdentity(document: Document, source: Node, adopted: Node): void {
+  const sourceChildren = [...source.childNodes];
+  const adoptedChildren = [...adopted.childNodes];
+  const mutableSource = source as unknown as { _document: Document; _id: NodeId };
+  mutableSource._document = document;
+  mutableSource._id = adopted._nativeId;
+  document._storeWrapper(adopted._nativeId, source);
+  for (let index = 0; index < sourceChildren.length; index++) {
+    const sourceChild = sourceChildren[index];
+    const adoptedChild = adoptedChildren[index];
+    if (sourceChild && adoptedChild) {
+      adoptWrapperIdentity(document, sourceChild, adoptedChild);
+    }
   }
 }
 

@@ -199,6 +199,30 @@ describe("runtime events", () => {
     expect(state.skipped).toBeUndefined();
   });
 
+  it("reports sync and async listener errors to window error events", async () => {
+    const window = new Window();
+    const button = window.document.createElement("button");
+    const errors: unknown[] = [];
+
+    window.addEventListener("error", (event) => {
+      errors.push((event as typeof event & { error?: unknown }).error);
+    });
+    button.addEventListener("click", () => {
+      throw new Error("sync");
+    });
+    button.addEventListener("focus", async () => {
+      await Promise.resolve();
+      throw new Error("async");
+    });
+
+    expect(() => button.dispatchEvent(new window.Event("click"))).not.toThrow();
+    button.dispatchEvent(new window.Event("focus"));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(errors.map((error) => (error as Error).message)).toEqual(["sync", "async"]);
+    expect(window.happyDOM.virtualConsolePrinter.readAsString()).toContain("Error: sync");
+  });
+
   it("supports common event constructors", () => {
     const window = new Window();
     const input = window.document.createElement("input");

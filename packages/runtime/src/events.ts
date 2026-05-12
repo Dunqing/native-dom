@@ -663,10 +663,16 @@ export class EventTarget {
           this.removeEventListener(event.type, record.callback, { capture: record.capture });
         }
         event._setPassiveListener(record.passive);
-        if (typeof record.callback === "function") {
-          record.callback.call(this, event);
-        } else {
-          record.callback.handleEvent(event);
+        try {
+          const result =
+            typeof record.callback === "function"
+              ? record.callback.call(this, event)
+              : record.callback.handleEvent(event);
+          if (isPromiseLike(result)) {
+            result.catch((error: unknown) => reportListenerError(this, error));
+          }
+        } catch (error) {
+          reportListenerError(this, error);
         }
         event._setPassiveListener(false);
         if (event._propagationStopped) {
@@ -683,6 +689,56 @@ export class EventTarget {
       }
     }
   }
+}
+
+function isPromiseLike(value: unknown): value is PromiseLike<unknown> & {
+  catch(onRejected: (error: unknown) => void): unknown;
+} {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    typeof (value as { catch?: unknown }).catch === "function"
+  );
+}
+
+function reportListenerError(target: EventTarget, error: unknown): void {
+  const window = windowForEventTarget(target);
+  if (!window) {
+    throw error;
+  }
+  const errorEvent = new Event("error") as Event & {
+    error?: unknown;
+    message?: string;
+  };
+  const message = error instanceof Error ? error.message : String(error);
+  Object.defineProperty(errorEvent, "error", {
+    configurable: true,
+    enumerable: true,
+    value: error
+  });
+  Object.defineProperty(errorEvent, "message", {
+    configurable: true,
+    enumerable: true,
+    value: message
+  });
+  window.happyDOM.virtualConsolePrinter._write(error);
+  window.dispatchEvent(errorEvent);
+}
+
+function windowForEventTarget(target: EventTarget): Window | null {
+  const candidate = target as EventTarget & {
+    defaultView?: Window | null;
+    document?: { defaultView?: Window | null };
+    ownerDocument?: { defaultView?: Window | null } | null;
+    window?: Window;
+  };
+  return (
+    candidate.ownerDocument?.defaultView ??
+    candidate.document?.defaultView ??
+    candidate.defaultView ??
+    (candidate.window === candidate ? candidate.window : null) ??
+    null
+  );
 }
 
 function eventListenersFor(
