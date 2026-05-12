@@ -77,6 +77,16 @@ import {
   stepInputValue
 } from "./input-values.js";
 import {
+  CAPABILITIES_SYMBOL,
+  ID_SYMBOL,
+  ILLEGAL_CONSTRUCTOR_SYMBOL,
+  KIND_SYMBOL,
+  LABEL_SYMBOL,
+  LANGUAGE_SYMBOL,
+  SETTINGS_SYMBOL,
+  TRACK_SYMBOL
+} from "./internal-symbols.js";
+import {
   disconnectMutationObserversForDocument,
   hasMutationObservers,
   MutationObserver,
@@ -304,15 +314,6 @@ const MATHML_NAMESPACE = "http://www.w3.org/1998/Math/MathML";
 const XML_NAMESPACE = "http://www.w3.org/XML/1998/namespace";
 const XMLNS_NAMESPACE = "http://www.w3.org/2000/xmlns/";
 const XLINK_NAMESPACE = "http://www.w3.org/1999/xlink";
-const ILLEGAL_CONSTRUCTOR_SYMBOL = Symbol.for("illegalConstructor");
-const ID_SYMBOL = Symbol.for("id");
-const KIND_SYMBOL = Symbol.for("kind");
-const LABEL_SYMBOL = Symbol.for("label");
-const LANGUAGE_SYMBOL = Symbol.for("language");
-const TRACK_SYMBOL = Symbol.for("track");
-const CAPABILITIES_SYMBOL = Symbol.for("capabilities");
-const SETTINGS_SYMBOL = Symbol.for("settings");
-
 interface PendingElementInit {
   attributes: Map<string, string | null>;
   hasTextContent: boolean;
