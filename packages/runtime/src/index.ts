@@ -1429,6 +1429,7 @@ export class Node extends EventTarget {
       this.#installWindowNamedPropertiesForInsertedNode(child);
       notifySlotChanges(slotSnapshot);
       notifyConnectedSlotChanges(child);
+      queueCustomElementUpgradesInSubtree(child);
       return child;
     }
     flushPendingElementInit(child);
@@ -1452,6 +1453,7 @@ export class Node extends EventTarget {
     }
     notifySlotChanges(slotSnapshot);
     notifyConnectedSlotChanges(child);
+    queueCustomElementUpgradesInSubtree(child);
     return child;
   }
 
@@ -1590,6 +1592,7 @@ export class Node extends EventTarget {
       if (hasCustomElements && wasConnected) {
         notifyCustomElementDisconnected(child);
       }
+      cancelCustomElementUpgradesInSubtree(child);
       notifySlotChanges(slotSnapshot);
       return child;
     }
@@ -1601,6 +1604,7 @@ export class Node extends EventTarget {
     if (hasCustomElements && wasConnected) {
       notifyCustomElementDisconnected(child);
     }
+    cancelCustomElementUpgradesInSubtree(child);
     notifyMutation({
       type: "childList",
       target: this,
@@ -3402,6 +3406,12 @@ export class Document extends Node {
       recordOperation("customElementCheckCalls");
     }
     const registry = this.defaultView.customElements;
+    if (
+      typeof registry?._version !== "function" ||
+      typeof registry?._hasDefinitions !== "function"
+    ) {
+      return false;
+    }
     const version = registry._version();
     if (version !== this.#customElementRegistryVersion) {
       if (runtimeStats.enabled) {
@@ -10200,7 +10210,104 @@ function normalizeTableIndex(
 }
 
 function customElementDefinitionFor(element: Element): CustomElementDefinition | undefined {
-  return element.ownerDocument?.defaultView.customElements._definitionFor(element.localName);
+  const registry = element.ownerDocument?.defaultView.customElements;
+  return typeof registry?._definitionFor === "function"
+    ? registry._definitionFor(element.localName)
+    : undefined;
+}
+
+const pendingCustomElementUpgrades = new WeakMap<HTMLElement, () => void>();
+
+function queueCustomElementUpgradesInSubtree(node: Node): void {
+  queueCustomElementUpgrade(node);
+  for (const child of node.childNodes) {
+    queueCustomElementUpgradesInSubtree(child);
+  }
+}
+
+function queueCustomElementUpgrade(node: Node): void {
+  if (!(node instanceof HTMLElement) || !node.isConnected || !node.localName.includes("-")) {
+    return;
+  }
+  const registry = node.ownerDocument?.defaultView.customElements;
+  if (
+    typeof registry?._definitionFor !== "function" ||
+    typeof registry?._enqueueUpgrade !== "function"
+  ) {
+    return;
+  }
+  const existingDefinition = registry._definitionFor(node.localName);
+  if (existingDefinition) {
+    if (node instanceof existingDefinition.constructor) {
+      return;
+    }
+    upgradeCustomElement(node);
+    return;
+  }
+  if (pendingCustomElementUpgrades.has(node)) {
+    return;
+  }
+  const callback = () => upgradeCustomElement(node);
+  pendingCustomElementUpgrades.set(node, callback);
+  registry._enqueueUpgrade(node.localName, callback);
+}
+
+function cancelCustomElementUpgradesInSubtree(node: Node): void {
+  cancelCustomElementUpgrade(node);
+  for (const child of node.childNodes) {
+    cancelCustomElementUpgradesInSubtree(child);
+  }
+}
+
+function cancelCustomElementUpgrade(node: Node): void {
+  if (!(node instanceof HTMLElement)) {
+    return;
+  }
+  const callback = pendingCustomElementUpgrades.get(node);
+  if (!callback) {
+    return;
+  }
+  pendingCustomElementUpgrades.delete(node);
+  const registry = node.ownerDocument?.defaultView.customElements;
+  if (typeof registry?._cancelUpgrade === "function") {
+    registry._cancelUpgrade(node.localName, callback);
+  }
+}
+
+function upgradeCustomElement(element: HTMLElement): void {
+  pendingCustomElementUpgrades.delete(element);
+  if (!element.isConnected) {
+    return;
+  }
+  const definition = customElementDefinitionFor(element);
+  if (!definition || definition.extends !== undefined) {
+    return;
+  }
+  const upgraded = constructCustomElement(
+    element.ownerDocument!,
+    element._nativeId,
+    element.nodeName,
+    definition
+  );
+  transferUpgradedElementState(element, upgraded);
+  notifyCustomElementConnected(upgraded);
+}
+
+function transferUpgradedElementState(source: HTMLElement, target: HTMLElement): void {
+  copyHTMLElementState(source, target);
+  const attributes = elementAttributeNodes.get(source);
+  if (attributes) {
+    elementAttributeNodes.set(target, attributes);
+    for (const attribute of attributes.values()) {
+      attribute[attrOwnerElementSymbol] = target;
+    }
+  }
+  for (const key of Reflect.ownKeys(source)) {
+    const descriptor = Object.getOwnPropertyDescriptor(source, key);
+    if (descriptor?.configurable) {
+      Object.defineProperty(target, key, descriptor);
+    }
+  }
 }
 
 function notifyCustomElementReparented(

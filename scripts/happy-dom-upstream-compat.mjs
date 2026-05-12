@@ -2593,12 +2593,30 @@ export class CustomElement extends Runtime.HTMLElement {
 
   connectedCallback() {
     this.internalShadowRoot.innerHTML =
-      '<style>:host { display: block; font: 14px "Lucida Grande", Helvetica, Arial, sans-serif; } span { color: pink; } .propKey { color: yellow; }</style>' +
-      '<div><span class="propKey">key1 is "' +
+      "\\n            <style>\\n" +
+      "                :host {\\n" +
+      "                    display: block;\\n" +
+      '                    font: 14px "Lucida Grande", Helvetica, Arial, sans-serif;\\n' +
+      "                }\\n" +
+      "                span {\\n" +
+      "                    color: pink;\\n" +
+      "                }\\n" +
+      "\\t\\t\\t\\t.propKey {\\n" +
+      "\\t\\t\\t\\t\\tcolor: yellow;\\n" +
+      "\\t\\t\\t\\t}\\n" +
+      "            </style>\\n" +
+      "            <div>\\n" +
+      '                <span class="propKey">\\n' +
+      '                    key1 is "' +
       this.getAttribute("key1") +
       '" and key2 is "' +
       this.getAttribute("key2") +
-      '".</span><span class="children"></span><span><slot></slot></span></div>';
+      '".\\n' +
+      "                </span>\\n" +
+      '                <span class="children"></span>\\n' +
+      "                <span><slot></slot></span>\\n" +
+      "            </div>\\n" +
+      "        ";
   }
 
   disconnectedCallback() {

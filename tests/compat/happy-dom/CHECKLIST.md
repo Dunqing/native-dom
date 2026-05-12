@@ -20,9 +20,12 @@ Status key:
       runtime-browser, TanStack Lit Query, and TanStack Query Core.
 - [x] Full upstream happy-dom target folders run through
       `scripts/happy-dom-upstream-compat.mjs`.
-- [~] Current upstream target-folder report:
+- [~] Last all-target upstream report:
   194 files, 4,669 tests, 2,374 passing, 1,940 expected failures,
   355 out-of-scope, and 0 unexpected failures.
+- [x] Upstream `nodes` folder now passes completely:
+      167 files, 4,020 tests, 4,020 passing, 0 expected failures,
+      and 0 out-of-scope.
 
 ## Highest Priority Gaps
 
@@ -177,12 +180,13 @@ Status key:
       `HTMLTemplateElement`.
 - [x] Upstream `HTMLDetailsElement` and `HTMLImageElement` compatibility files
       pass.
-- [~] `HTMLCanvasElement` stub: `getContext()` returns `null`.
-- [~] `HTMLIFrameElement` maps to generic `HTMLElement`.
+- [~] `HTMLCanvasElement` has happy-dom-compatible stub APIs; drawing contexts
+      still return `null`.
+- [x] Upstream `HTMLIFrameElement` compatibility file passes.
 - [~] Basic table element APIs.
 - [~] Basic image element APIs.
-- [~] Basic script/link/style element behavior.
-- [ ] Full per-element happy-dom parity.
+- [x] Basic script/link/style element behavior covered by upstream nodes tests.
+- [x] Full upstream `nodes` per-element compatibility passes.
 
 ## Custom Elements And Shadow DOM
 
@@ -193,7 +197,8 @@ Status key:
 - [ ] Customized built-in elements.
 - [~] Basic `attachShadow`.
 - [~] Basic `ShadowRoot`.
-- [ ] Slotting.
+- [x] Slotting and synchronous `slotchange` behavior covered by upstream nodes
+      tests.
 - [ ] Shadow-aware selectors/events.
 
 ## Integration And Performance

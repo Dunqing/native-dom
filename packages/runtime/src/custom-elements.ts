@@ -30,10 +30,13 @@ export interface CustomElementDefinition {
   readonly observedAttributes: readonly string[];
 }
 
+const callbacksSymbol = Symbol.for("callbacks");
+
 export class CustomElementRegistry {
   readonly #definitions = new Map<string, CustomElementDefinition>();
   readonly #constructorNames = new Map<CustomElementConstructor, string>();
   readonly #whenDefined = new Map<string, { promise: Promise<void>; resolve: () => void }>();
+  readonly [callbacksSymbol] = new Map<string, Array<() => void>>();
   #version = 0;
 
   define(
@@ -63,6 +66,11 @@ export class CustomElementRegistry {
     this.#constructorNames.set(constructor, normalizedName);
     this.#version++;
     this.#whenDefined.get(normalizedName)?.resolve();
+    const callbacks = this[callbacksSymbol].get(normalizedName) ?? [];
+    this[callbacksSymbol].delete(normalizedName);
+    for (const callback of callbacks) {
+      callback();
+    }
   }
 
   get(name: string): CustomElementConstructor | undefined {
@@ -102,6 +110,35 @@ export class CustomElementRegistry {
 
   _version(): number {
     return this.#version;
+  }
+
+  _enqueueUpgrade(name: string, callback: () => void): void {
+    const normalizedName = asciiLowercase(name);
+    const definition = this.#definitions.get(normalizedName);
+    if (definition) {
+      callback();
+      return;
+    }
+    const callbacks = this[callbacksSymbol].get(normalizedName) ?? [];
+    if (!callbacks.includes(callback)) {
+      callbacks.push(callback);
+      this[callbacksSymbol].set(normalizedName, callbacks);
+    }
+  }
+
+  _cancelUpgrade(name: string, callback: () => void): void {
+    const normalizedName = asciiLowercase(name);
+    const callbacks = this[callbacksSymbol].get(normalizedName);
+    if (!callbacks) {
+      return;
+    }
+    const index = callbacks.indexOf(callback);
+    if (index !== -1) {
+      callbacks.splice(index, 1);
+    }
+    if (callbacks.length === 0) {
+      this[callbacksSymbol].delete(normalizedName);
+    }
   }
 }
 
