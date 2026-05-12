@@ -56,6 +56,7 @@ import {
   HTMLVideoElement,
   MediaStream,
   MediaStreamTrack,
+  NamedNodeMap,
   PopStateEvent,
   ShadowRoot,
   SubmitEvent,
@@ -191,6 +192,47 @@ describe("runtime elements", () => {
     expect(clone.ownerElement).toBeNull();
     expect(clone.name).toBe("data-kind");
     expect(clone.value).toBe("dialog");
+  });
+
+  it("tracks namespace attributes in Attr nodes and NamedNodeMap", () => {
+    const window = new Window();
+    const element = window.document.createElement("div");
+
+    element.setAttributeNS("urn:test", "global:key", "one");
+    element.setAttributeNS("urn:test", "global:key", "two");
+    element.setAttributeNS("urn:other", "key", "three");
+
+    expect(element.getAttributeNS("urn:test", "key")).toBe("two");
+    expect(element.getAttributeNS("urn:other", "key")).toBe("three");
+    expect(element.getAttributeNames()).toEqual(["global:key", "key"]);
+    expect(element.hasAttributeNS("urn:test", "key")).toBe(true);
+    expect(element.attributes.getNamedItemNS("urn:test", "key")?.name).toBe("global:key");
+    expect(element.attributes.getNamedItemNS("urn:test", "key")?.ownerDocument).toBe(
+      window.document
+    );
+    expect((element.attributes as NamedNodeMap & Record<string, Attr | null>)["global:key"]).toBe(
+      element.attributes.getNamedItem("global:key")
+    );
+
+    element.removeAttributeNS("urn:test", "key");
+    expect(element.hasAttributeNS("urn:test", "key")).toBe(false);
+    expect(element.getAttributeNames()).toEqual(["key"]);
+  });
+
+  it("infers common XML namespaces for SVG attributes", () => {
+    const window = new Window();
+    const svg = window.document.createElementNS("http://www.w3.org/2000/svg", "svg");
+
+    svg.setAttribute("xmlns:xlink", "test");
+    svg.setAttribute("xlink:href", "#a");
+
+    expect(svg.attributes.getNamedItem("xmlns:xlink")?.namespaceURI).toBe(
+      "http://www.w3.org/2000/xmlns/"
+    );
+    expect(svg.attributes.getNamedItem("xlink:href")?.namespaceURI).toBe(
+      "http://www.w3.org/1999/xlink"
+    );
+    expect(svg.getAttributeNS("http://www.w3.org/1999/xlink", "href")).toBe("#a");
   });
 
   it("exposes connected id elements as window named properties", () => {

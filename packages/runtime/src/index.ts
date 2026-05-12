@@ -164,6 +164,9 @@ type TimerHandle = ReturnType<typeof globalThis.setTimeout>;
 const HTML_NAMESPACE = "http://www.w3.org/1999/xhtml";
 const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
 const MATHML_NAMESPACE = "http://www.w3.org/1998/Math/MathML";
+const XML_NAMESPACE = "http://www.w3.org/XML/1998/namespace";
+const XMLNS_NAMESPACE = "http://www.w3.org/2000/xmlns/";
+const XLINK_NAMESPACE = "http://www.w3.org/1999/xlink";
 const ILLEGAL_CONSTRUCTOR_SYMBOL = Symbol.for("illegalConstructor");
 const ID_SYMBOL = Symbol.for("id");
 const KIND_SYMBOL = Symbol.for("kind");
@@ -1945,6 +1948,10 @@ export class Attr {
     return this[attrOwnerElementSymbol];
   }
 
+  get ownerDocument(): Document | null {
+    return this.ownerElement?.ownerDocument ?? null;
+  }
+
   cloneNode(): Attr {
     const clone = new Attr(this.name, this.namespaceURI, this.value);
     clone[attrLocalNameSymbol] = this.localName;
@@ -1978,6 +1985,7 @@ export class NamedNodeMap extends Array<Attr> {
     this.#ownerElement = ownerElement;
     for (const attribute of attributes) {
       this.push(attribute);
+      this.#defineNamedProperty(attribute);
     }
   }
 
@@ -2050,9 +2058,41 @@ export class NamedNodeMap extends Array<Attr> {
     }
     return this.#ownerElement.setAttributeNode(attribute);
   }
+
+  #defineNamedProperty(attribute: Attr): void {
+    if (attribute.name in this) {
+      return;
+    }
+    Object.defineProperty(this, attribute.name, {
+      configurable: true,
+      enumerable: false,
+      get: () => this.getNamedItem(attribute.name)
+    });
+  }
 }
 
 const elementAttributeNodes = new WeakMap<Element, Map<string, Attr>>();
+const suppressedAttributeNodeSync = new WeakSet<Element>();
+
+function normalizeAttributeNamespace(namespaceURI: string | null): string | null {
+  if (namespaceURI === null || namespaceURI === undefined || namespaceURI === "") {
+    return null;
+  }
+  return String(namespaceURI);
+}
+
+function inferredAttributeNamespace(name: string): string | null {
+  if (name === "xmlns" || name.startsWith("xmlns:")) {
+    return XMLNS_NAMESPACE;
+  }
+  if (name.startsWith("xml:")) {
+    return XML_NAMESPACE;
+  }
+  if (name.startsWith("xlink:")) {
+    return XLINK_NAMESPACE;
+  }
+  return null;
+}
 
 function attributeNodeKey(namespaceURI: string | null, localName: string): string {
   return `${namespaceURI ?? ""}\u0000${localName}`;
@@ -2080,24 +2120,89 @@ function detachStoredAttributeNode(
   }
 }
 
+function detachStoredAttributeNodesByName(element: Element, name: string): void {
+  const attributes = elementAttributeNodes.get(element);
+  if (!attributes) {
+    return;
+  }
+  for (const [key, attribute] of attributes) {
+    if (attribute.name === name) {
+      attribute[attrOwnerElementSymbol] = null;
+      attributes.delete(key);
+    }
+  }
+}
+
+function storedAttributeNode(
+  element: Element,
+  namespaceURI: string | null,
+  localName: string
+): Attr | null {
+  return elementAttributeNodes.get(element)?.get(attributeNodeKey(namespaceURI, localName)) ?? null;
+}
+
+function storedAttributeNodeByName(element: Element, name: string): Attr | null {
+  const attributes = elementAttributeNodes.get(element);
+  if (!attributes) {
+    return null;
+  }
+  for (const attribute of attributes.values()) {
+    if (attribute.name === name) {
+      return attribute;
+    }
+  }
+  return null;
+}
+
+function setStoredAttributeNode(
+  element: Element,
+  name: string,
+  namespaceURI: string | null,
+  value: string
+): Attr {
+  const normalizedNamespace = normalizeAttributeNamespace(namespaceURI);
+  const { localName, prefix } = parseQualifiedAttributeName(name);
+  const key = attributeNodeKey(normalizedNamespace, localName);
+  const attributes = storedAttributeNodesFor(element);
+  let attribute = attributes.get(key);
+  if (!attribute) {
+    attribute = new Attr(name, normalizedNamespace, value);
+    attributes.set(key, attribute);
+  }
+  attribute[attrNameSymbol] = name;
+  attribute[attrLocalNameSymbol] = localName;
+  attribute[attrNamespaceURISymbol] = normalizedNamespace;
+  attribute[attrPrefixSymbol] = prefix;
+  attribute[attrValueSymbol] = value;
+  attribute[attrOwnerElementSymbol] = element;
+  return attribute;
+}
+
 function attrForElement(
   element: Element,
   name: string,
   namespaceURI: string | null = null
 ): Attr | null {
-  const value = element.getAttributeNS(namespaceURI, name);
+  const normalizedNamespace = normalizeAttributeNamespace(namespaceURI);
+  if (normalizedNamespace === null) {
+    const storedByName = storedAttributeNodeByName(element, name);
+    if (storedByName) {
+      return storedByName;
+    }
+  }
+  const value = element.getAttributeNS(normalizedNamespace, name);
   if (value === null) {
     return null;
   }
   const { localName } = parseQualifiedAttributeName(name);
-  const key = attributeNodeKey(namespaceURI, localName);
+  const key = attributeNodeKey(normalizedNamespace, localName);
   const stored = storedAttributeNodesFor(element).get(key);
   if (stored) {
     stored[attrValueSymbol] = value;
     stored[attrOwnerElementSymbol] = element;
     return stored;
   }
-  const attribute = new Attr(name, namespaceURI, value);
+  const attribute = new Attr(name, normalizedNamespace, value);
   attribute[attrOwnerElementSymbol] = element;
   storedAttributeNodesFor(element).set(key, attribute);
   return attribute;
@@ -3782,6 +3887,12 @@ export class Element extends Node {
     const shouldSyncWindowName = normalizedName === "id" && stringValue !== "";
     const hasObservers = hasMutationObservers();
     const hasCustomElements = this._document._hasCustomElementDefinitions();
+    if (!suppressedAttributeNodeSync.has(this)) {
+      const inferredNamespace = inferredAttributeNamespace(normalizedName);
+      if (inferredNamespace !== null || elementAttributeNodes.has(this)) {
+        setStoredAttributeNode(this, normalizedName, inferredNamespace, stringValue);
+      }
+    }
     if (!hasObservers && !hasCustomElements) {
       if (canDeferElementInit(this)) {
         setPendingElementAttribute(this, normalizedName, stringValue);
@@ -3843,20 +3954,52 @@ export class Element extends Node {
     }
   }
 
-  getAttributeNS(_namespaceURI: string | null, localName: string): string | null {
-    return this.getAttribute(localName);
+  getAttributeNS(namespaceURI: string | null, localName: string): string | null {
+    const normalizedNamespace = normalizeAttributeNamespace(namespaceURI);
+    const normalizedLocalName =
+      normalizedNamespace === null ? this.#normalizeAttributeName(localName) : String(localName);
+    const stored = storedAttributeNode(this, normalizedNamespace, normalizedLocalName);
+    if (stored) {
+      return stored[attrValueSymbol];
+    }
+    return normalizedNamespace === null ? this.getAttribute(normalizedLocalName) : null;
   }
 
-  setAttributeNS(_namespaceURI: string | null, qualifiedName: string, value: string): void {
-    this.setAttribute(qualifiedName, value);
+  setAttributeNS(namespaceURI: string | null, qualifiedName: string, value: string): void {
+    const normalizedNamespace = normalizeAttributeNamespace(namespaceURI);
+    const normalizedName =
+      normalizedNamespace === null ? this.#normalizeAttributeName(qualifiedName) : String(qualifiedName);
+    setStoredAttributeNode(this, normalizedName, normalizedNamespace, String(value));
+    suppressedAttributeNodeSync.add(this);
+    try {
+      this.setAttribute(normalizedName, value);
+    } finally {
+      suppressedAttributeNodeSync.delete(this);
+    }
   }
 
-  removeAttributeNS(_namespaceURI: string | null, localName: string): void {
-    this.removeAttribute(localName);
+  removeAttributeNS(namespaceURI: string | null, localName: string): void {
+    const normalizedNamespace = normalizeAttributeNamespace(namespaceURI);
+    const normalizedLocalName =
+      normalizedNamespace === null ? this.#normalizeAttributeName(localName) : String(localName);
+    const stored = storedAttributeNode(this, normalizedNamespace, normalizedLocalName);
+    if (stored) {
+      detachStoredAttributeNode(this, normalizedNamespace, normalizedLocalName);
+      suppressedAttributeNodeSync.add(this);
+      try {
+        this.removeAttribute(stored.name);
+      } finally {
+        suppressedAttributeNodeSync.delete(this);
+      }
+      return;
+    }
+    if (normalizedNamespace === null) {
+      this.removeAttribute(normalizedLocalName);
+    }
   }
 
-  hasAttributeNS(_namespaceURI: string | null, localName: string): boolean {
-    return this.hasAttribute(localName);
+  hasAttributeNS(namespaceURI: string | null, localName: string): boolean {
+    return this.getAttributeNS(namespaceURI, localName) !== null;
   }
 
   getAttributeNode(name: string): Attr | null {
@@ -3921,25 +4064,43 @@ export class Element extends Node {
   getAttributeNames(): string[] {
     const names = this._document._native.attributeNames(this._id);
     const pendingInit = pendingElementInits.get(this);
-    if (!pendingInit || pendingInit.attributes.size === 0) {
-      return names;
-    }
-    const nextNames = names.filter((name) => pendingInit.attributes.get(name) !== null);
-    for (const [name, value] of pendingInit.attributes) {
-      if (value !== null && !nextNames.includes(name)) {
-        nextNames.push(name);
+    const nextNames =
+      !pendingInit || pendingInit.attributes.size === 0
+        ? [...names]
+        : names.filter((name) => pendingInit.attributes.get(name) !== null);
+    if (pendingInit) {
+      for (const [name, value] of pendingInit.attributes) {
+        if (value !== null && !nextNames.includes(name)) {
+          nextNames.push(name);
+        }
       }
     }
-    return nextNames;
+    const storedAttributes = elementAttributeNodes.get(this);
+    if (!storedAttributes || storedAttributes.size === 0) {
+      return nextNames;
+    }
+    const storedNames = new Set([...storedAttributes.values()].map((attribute) => attribute.name));
+    const nativeNames = nextNames.filter((name) => !storedNames.has(name));
+    for (const attribute of storedAttributes.values()) {
+      nativeNames.push(attribute.name);
+    }
+    return nativeNames;
   }
 
   get attributes(): NamedNodeMap {
-    return new NamedNodeMap(
-      this.getAttributeNames()
-        .map((name) => attrForElement(this, name))
-        .filter((attribute): attribute is Attr => attribute !== null),
-      this
-    );
+    const storedByName = new Map<string, Attr[]>();
+    for (const attribute of elementAttributeNodes.get(this)?.values() ?? []) {
+      const attributes = storedByName.get(attribute.name);
+      if (attributes) {
+        attributes.push(attribute);
+      } else {
+        storedByName.set(attribute.name, [attribute]);
+      }
+    }
+    const attributes = this.getAttributeNames()
+      .map((name) => storedByName.get(name)?.shift() ?? attrForElement(this, name))
+      .filter((attribute): attribute is Attr => attribute !== null);
+    return new NamedNodeMap(attributes, this);
   }
 
   matches(selector: string): boolean {
@@ -3966,7 +4127,9 @@ export class Element extends Node {
     if (oldValue === null) {
       return;
     }
-    detachStoredAttributeNode(this, null, normalizedName);
+    if (!suppressedAttributeNodeSync.has(this)) {
+      detachStoredAttributeNodesByName(this, normalizedName);
+    }
     if (!hasMutationObservers() && !this._document._hasCustomElementDefinitions()) {
       if (canDeferElementInit(this)) {
         setPendingElementAttribute(this, normalizedName, null);
