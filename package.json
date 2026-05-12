@@ -21,6 +21,7 @@
     "staged": "vp staged",
     "test": "vp run --filter @native-dom/native-core build:native:debug && vp run --filter './packages/*' test",
     "test:consumer": "vp run --filter @native-dom/bench test:consumer",
+    "test:published": "node scripts/smoke-published.mjs",
     "typecheck": "vp run --filter @native-dom/native-core build:native:debug && vp check --no-fmt --no-lint --no-error-on-unmatched-pattern",
     "typecheck:cached": "vp run --filter @native-dom/native-core build:native:debug && vp check --no-fmt --no-lint --no-error-on-unmatched-pattern"
   },

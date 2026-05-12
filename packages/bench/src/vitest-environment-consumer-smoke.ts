@@ -16,6 +16,7 @@ const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..")
 const tempRoot = join(projectRoot, "tmp");
 const consumerViteVersion = "8.0.12";
 const consumerVitestVersion = "4.1.6";
+const consumerJestVersion = "30.4.2";
 mkdirSync(tempRoot, { recursive: true });
 
 const fixtureRoot = mkdtempSync(join(tempRoot, "native-dom-consumer-smoke."));
@@ -25,15 +26,19 @@ mkdirSync(packDirectory, { recursive: true });
 try {
   run("pnpm", ["--filter", "@native-dom/native-core", "build:native:debug"], projectRoot);
   run("pnpm", ["--filter", "@native-dom/runtime", "build"], projectRoot);
+  run("pnpm", ["--filter", "@native-dom/register", "build"], projectRoot);
   run("pnpm", ["--filter", "@native-dom/vitest", "build"], projectRoot);
   run("pnpm", ["--filter", "vitest-environment-native-dom", "build"], projectRoot);
+  run("pnpm", ["--filter", "@native-dom/jest-environment", "build"], projectRoot);
 
   const nativeBindingPath = findNativeBindingPath();
 
   pack("@native-dom/native-core");
   pack("@native-dom/runtime");
+  pack("@native-dom/register");
   pack("@native-dom/vitest");
   pack("vitest-environment-native-dom");
+  pack("@native-dom/jest-environment");
 
   writeFixture();
 
@@ -42,8 +47,8 @@ try {
     .map((file) => join(packDirectory, file))
     .sort();
 
-  if (tarballs.length !== 4) {
-    throw new Error(`Expected 4 packed packages, found ${tarballs.length}: ${tarballs.join(", ")}`);
+  if (tarballs.length !== 6) {
+    throw new Error(`Expected 6 packed packages, found ${tarballs.length}: ${tarballs.join(", ")}`);
   }
 
   run(
@@ -55,8 +60,9 @@ try {
 
   installLocalNativeBinding(nativeBindingPath);
   run("npm", ["test"], fixtureRoot, consumerEnv());
+  run("npm", ["run", "test:jest"], fixtureRoot, consumerEnv());
 
-  console.log("vitest-environment-native-dom consumer smoke passed");
+  console.log("native-dom consumer smoke passed");
 } finally {
   if (!process.env.NATIVE_DOM_KEEP_CONSUMER_SMOKE) {
     rmSync(fixtureRoot, { recursive: true, force: true });
@@ -87,9 +93,11 @@ function writeFixture(): void {
         private: true,
         type: "module",
         scripts: {
-          test: "vitest run"
+          test: "vitest run",
+          "test:jest": "jest --config jest.config.cjs --runInBand"
         },
         devDependencies: {
+          jest: consumerJestVersion,
           vite: consumerViteVersion,
           vitest: consumerVitestVersion
         }
@@ -124,6 +132,28 @@ it("loads native-dom through Vitest's environment package convention", () => {
   expect(window.document).toBe(document);
   expect(document.querySelector("button.primary")?.textContent).toBe("Save");
   expect(globalThis.HTMLElement).toBe(window.HTMLElement);
+});
+`
+  );
+
+  writeFileSync(
+    join(fixtureRoot, "jest.config.cjs"),
+    `module.exports = {
+  testEnvironment: "@native-dom/jest-environment",
+  testMatch: ["**/jest.test.cjs"]
+};
+`
+  );
+
+  writeFileSync(
+    join(fixtureRoot, "jest.test.cjs"),
+    `test("loads native-dom through Jest's environment package", () => {
+  document.body.innerHTML = "<main><button>Save</button></main>";
+  const button = document.querySelector("button");
+
+  expect(button).toBeInstanceOf(HTMLButtonElement);
+  expect(button.textContent).toBe("Save");
+  expect(window.document).toBe(document);
 });
 `
   );

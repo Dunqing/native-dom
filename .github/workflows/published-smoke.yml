@@ -1,0 +1,28 @@
+name: Published Smoke
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Published native-dom version to install from npm"
+        required: false
+        default: "latest"
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: Published packages
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@v1
+        with:
+          node-version: 24
+          cache: false
+
+      - name: Smoke published packages
+        run: node scripts/smoke-published.mjs --version "${{ inputs.version }}"

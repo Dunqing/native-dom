@@ -210,6 +210,11 @@ jobs:
           publish_package "vitest-environment-native-dom" "vitest-environment-native-dom-${version}.tgz"
           publish_package "@native-dom/jest-environment" "native-dom-jest-environment-${version}.tgz"
 
+      - name: Smoke published packages
+        run: |
+          version="${GITHUB_REF_NAME#packages-v}"
+          node scripts/smoke-published.mjs --version "${version}"
+
       - name: Create GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
