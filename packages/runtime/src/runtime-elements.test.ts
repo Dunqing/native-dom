@@ -86,13 +86,22 @@ describe("runtime elements", () => {
 
     element.className = "panel selected";
     expect(element.classList.contains("panel")).toBe(true);
+    expect(element.classList[0]).toBe("panel");
     expect(element.classList.item(1)).toBe("selected");
+    expect(element.classList.item("x")).toBe("panel");
     element.classList.add("active", "panel");
     element.classList.remove("selected");
     expect(element.className).toBe("panel active");
+    expect(element.classList[1]).toBe("active");
     expect(element.classList.toggle("active")).toBe(false);
     expect(element.classList.toggle("forced", true)).toBe(true);
     expect([...element.classList]).toEqual(["panel", "forced"]);
+    expect([...element.classList.entries()]).toEqual([
+      [0, "panel"],
+      [1, "forced"]
+    ]);
+    expect([...element.classList.keys()]).toEqual([0, 1]);
+    expect([...element.classList.values()]).toEqual(["panel", "forced"]);
 
     element.dataset.userId = "42";
     element.setAttribute("data-mode", "test");

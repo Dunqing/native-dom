@@ -50,25 +50,73 @@ export interface DOMRectInit {
   height?: number;
 }
 
+export interface DOMPointInit {
+  x?: number;
+  y?: number;
+  z?: number;
+  w?: number;
+}
+
+export class DOMPointReadOnly {
+  x: number;
+  y: number;
+  z: number;
+  w: number;
+
+  constructor(x = 0, y = 0, z = 0, w = 1) {
+    this.x = Number(x);
+    this.y = Number(y);
+    this.z = Number(z);
+    this.w = Number(w);
+  }
+
+  static fromPoint(point: DOMPointInit = {}): DOMPointReadOnly {
+    return new DOMPointReadOnly(point.x ?? 0, point.y ?? 0, point.z ?? 0, point.w ?? 1);
+  }
+
+  toJSON(): Record<string, number> {
+    return {
+      x: this.x,
+      y: this.y,
+      z: this.z,
+      w: this.w
+    };
+  }
+}
+
+export class DOMPoint extends DOMPointReadOnly {
+  static fromPoint(point: DOMPointInit = {}): DOMPoint {
+    return new DOMPoint(point.x ?? 0, point.y ?? 0, point.z ?? 0, point.w ?? 1);
+  }
+}
+
 export class DOMRectReadOnly {
   x: number;
   y: number;
   width: number;
   height: number;
-  top: number;
-  right: number;
-  bottom: number;
-  left: number;
 
   constructor(x = 0, y = 0, width = 0, height = 0) {
-    this.x = x;
-    this.y = y;
-    this.width = width;
-    this.height = height;
-    this.top = y;
-    this.right = x + width;
-    this.bottom = y + height;
-    this.left = x;
+    this.x = Number(x);
+    this.y = Number(y);
+    this.width = Number(width);
+    this.height = Number(height);
+  }
+
+  get top(): number {
+    return this.y;
+  }
+
+  get right(): number {
+    return this.x + this.width;
+  }
+
+  get bottom(): number {
+    return this.y + this.height;
+  }
+
+  get left(): number {
+    return this.x;
   }
 
   static fromRect(rect: DOMRectInit = {}): DOMRectReadOnly {

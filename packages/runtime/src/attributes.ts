@@ -3,16 +3,44 @@ import type { Element } from "./index.js";
 export type DOMStringMap = Record<string, string>;
 
 export class DOMTokenList {
+  [index: number]: string | undefined;
+
   readonly #element: Element;
   readonly #attributeName: string;
+  readonly #supportedTokens: Set<string> | null;
+  #indexedLength = 0;
 
-  constructor(element: Element, attributeName: string) {
-    this.#element = element;
-    this.#attributeName = attributeName;
+  constructor(element: Element, attributeName: string, supportedTokens?: string[]);
+  constructor(
+    illegalConstructorSymbol: unknown,
+    element: Element,
+    attributeName: string,
+    supportedTokens?: string[]
+  );
+  constructor(
+    elementOrIllegalConstructorSymbol: Element | unknown,
+    attributeNameOrElement: string | Element,
+    supportedTokensOrAttributeName?: string[] | string,
+    maybeSupportedTokens?: string[]
+  ) {
+    const usingHappyDomInternalSignature = typeof attributeNameOrElement !== "string";
+    this.#element = (usingHappyDomInternalSignature
+      ? attributeNameOrElement
+      : elementOrIllegalConstructorSymbol) as Element;
+    this.#attributeName = (usingHappyDomInternalSignature
+      ? supportedTokensOrAttributeName
+      : attributeNameOrElement) as string;
+    const supportedTokens = usingHappyDomInternalSignature
+      ? maybeSupportedTokens
+      : supportedTokensOrAttributeName;
+    this.#supportedTokens = Array.isArray(supportedTokens) ? new Set(supportedTokens) : null;
+    this.#syncIndexes();
   }
 
   get length(): number {
-    return this.#tokens().length;
+    const tokens = this.#tokens();
+    this.#syncIndexes(tokens);
+    return tokens.length;
   }
 
   get value(): string {
@@ -21,10 +49,13 @@ export class DOMTokenList {
 
   set value(value: string) {
     this.#element.setAttribute(this.#attributeName, value);
+    this.#syncIndexes();
   }
 
-  item(index: number): string | null {
-    return this.#tokens()[index] ?? null;
+  item(index: number | string): string | null {
+    const number = Number(index);
+    const normalized = Number.isNaN(number) ? 0 : Math.trunc(number);
+    return this.#tokens()[normalized] ?? null;
   }
 
   contains(token: string): boolean {
@@ -80,8 +111,29 @@ export class DOMTokenList {
     return true;
   }
 
-  forEach(callback: (token: string, index: number, list: DOMTokenList) => void): void {
-    this.#tokens().forEach((token, index) => callback(token, index, this));
+  values(): IterableIterator<string> {
+    return this.#tokens()[Symbol.iterator]();
+  }
+
+  entries(): IterableIterator<[number, string]> {
+    return this.#tokens().entries();
+  }
+
+  keys(): IterableIterator<number> {
+    return this.#tokens().keys();
+  }
+
+  supports(token: string): boolean {
+    validateToken(token);
+    return this.#supportedTokens?.has(token) ?? false;
+  }
+
+  forEach(
+    callback: (this: unknown, token: string, index: number, list: DOMTokenList) => void,
+    thisArg?: unknown
+  ): void {
+    const callbackThis = thisArg ?? this.#element.ownerDocument?.defaultView;
+    this.#tokens().forEach((token, index) => callback.call(callbackThis, token, index, this));
   }
 
   toString(): string {
@@ -99,6 +151,22 @@ export class DOMTokenList {
 
   #setTokens(tokens: string[]): void {
     this.#element.setAttribute(this.#attributeName, tokens.join(" "));
+    this.#syncIndexes(tokens);
+  }
+
+  #syncIndexes(tokens = this.#tokens()): void {
+    for (let index = 0; index < this.#indexedLength; index += 1) {
+      delete this[index];
+    }
+    for (let index = 0; index < tokens.length; index += 1) {
+      Object.defineProperty(this, index, {
+        configurable: true,
+        enumerable: true,
+        value: tokens[index],
+        writable: false
+      });
+    }
+    this.#indexedLength = tokens.length;
   }
 }
 

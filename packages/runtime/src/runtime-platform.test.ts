@@ -5,6 +5,9 @@ import {
   Comment,
   DocumentType,
   DocumentFragment,
+  DOMPoint,
+  DOMPointReadOnly,
+  DOMRect,
   HTMLButtonElement,
   HTMLCanvasElement,
   HTMLFormElement,
@@ -49,6 +52,33 @@ describe("runtime platform", () => {
     );
     expect((window.document.getElementById("next") as HTMLElement).innerText).toBe("Next");
     expect(() => section.insertAdjacentHTML("middle", "<p></p>")).toThrow(window.DOMException);
+  });
+
+  it("supports DOM geometry value objects", () => {
+    const window = new Window();
+    const point = new DOMPoint(1, 2, 3, 4);
+    const defaultPoint = DOMPointReadOnly.fromPoint({ x: 5 });
+    const rect = new DOMRect(null as unknown as number, null as unknown as number, 3, 4);
+
+    expect(point).toBeInstanceOf(DOMPointReadOnly);
+    expect(point.toJSON()).toEqual({ x: 1, y: 2, z: 3, w: 4 });
+    point.x = 10;
+    expect(point.x).toBe(10);
+    expect(defaultPoint.toJSON()).toEqual({ x: 5, y: 0, z: 0, w: 1 });
+    expect(rect.toJSON()).toEqual({
+      x: 0,
+      y: 0,
+      width: 3,
+      height: 4,
+      top: 0,
+      right: 3,
+      bottom: 4,
+      left: 0
+    });
+    rect.width = 7;
+    expect(rect.right).toBe(7);
+    expect(window.DOMPoint).toBe(DOMPoint);
+    expect(window.DOMPointReadOnly).toBe(DOMPointReadOnly);
   });
 
   it("supports basic window and document metadata", () => {

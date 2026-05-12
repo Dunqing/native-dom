@@ -33,7 +33,15 @@ import {
   TouchEvent,
   UIEvent
 } from "./events.js";
-import { DOMRect, DOMRectReadOnly, ValidityState, type DOMRectInit } from "./geometry.js";
+import {
+  DOMPoint,
+  DOMPointReadOnly,
+  DOMRect,
+  DOMRectReadOnly,
+  ValidityState,
+  type DOMPointInit,
+  type DOMRectInit
+} from "./geometry.js";
 import { History } from "./history.js";
 import { IntersectionObserver, IntersectionObserverEntry, ResizeObserver } from "./observers.js";
 import {
@@ -73,6 +81,8 @@ export {
   DataTransferItemList,
   DOMException,
   DOMTokenList,
+  DOMPoint,
+  DOMPointReadOnly,
   DOMRect,
   DOMRectReadOnly,
   Event,
@@ -106,6 +116,7 @@ export {
   URL,
   type CustomElementConstructor,
   type CustomElementDefinition,
+  type DOMPointInit,
   type DOMRectInit,
   type DOMStringMap,
   type RuntimeStatsSnapshot
@@ -604,6 +615,8 @@ export class Window extends EventTarget {
   readonly DocumentType = DocumentType;
   readonly DOMRect = DOMRect;
   readonly DOMRectReadOnly = DOMRectReadOnly;
+  readonly DOMPoint = DOMPoint;
+  readonly DOMPointReadOnly = DOMPointReadOnly;
   readonly EventTarget = EventTarget;
   readonly Event = Event;
   readonly CustomEvent = CustomEvent;
