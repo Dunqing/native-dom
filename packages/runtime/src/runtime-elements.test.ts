@@ -46,6 +46,7 @@ import {
   HTMLTemplateElement,
   HTMLTextAreaElement,
   HTMLTimeElement,
+  HTMLTrackElement,
   PopStateEvent,
   ShadowRoot,
   SubmitEvent,
@@ -533,6 +534,7 @@ describe("runtime elements", () => {
     const area = window.document.createElement("area") as HTMLAreaElement;
     const base = window.document.createElement("base") as HTMLBaseElement;
     const source = window.document.createElement("source") as HTMLSourceElement;
+    const track = window.document.createElement("track") as HTMLTrackElement;
     const meterElement = window.document.createElement("meter");
     const progressElement = window.document.createElement("progress");
     const meter = meterElement as unknown as {
@@ -626,6 +628,27 @@ describe("runtime elements", () => {
     expect(source.type).toBe("video/mp4");
     expect(source.width).toBe(0);
     expect(source.height).toBe(80);
+
+    expect(track).toBeInstanceOf(HTMLTrackElement);
+    expect(track.kind).toBe("subtitles");
+    expect(track.readyState).toBe(HTMLTrackElement.NONE);
+    expect(track.track).toBeInstanceOf(window.TextTrack);
+    track.kind = "invalid";
+    track.src = "captions.vtt";
+    track.srclang = "en";
+    track.label = "English";
+    track.default = true;
+    track.track.mode = "showing";
+    expect(track.kind).toBe("metadata");
+    expect(track.src).toBe("https://www.somesite.com/captions.vtt");
+    expect(track.getAttribute("src")).toBe("captions.vtt");
+    expect(track.srclang).toBe("en");
+    expect(track.label).toBe("English");
+    expect(track.default).toBe(true);
+    expect(track.track.kind).toBe("metadata");
+    expect(track.track.label).toBe("English");
+    expect(track.track.language).toBe("en");
+    expect(track.track.mode).toBe("showing");
 
     expect(meterElement).toBeInstanceOf(HTMLMeterElement);
     expect(meter.low).toBe(0);

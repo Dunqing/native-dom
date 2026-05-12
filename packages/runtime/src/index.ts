@@ -637,6 +637,7 @@ export class Window extends EventTarget {
   readonly HTMLTemplateElement = HTMLTemplateElement;
   readonly HTMLTextAreaElement = HTMLTextAreaElement;
   readonly HTMLTimeElement = HTMLTimeElement;
+  readonly HTMLTrackElement = HTMLTrackElement;
   readonly HTMLCollection = NativeNodeList;
   readonly NodeList = NativeNodeList;
   readonly Document = Document;
@@ -662,6 +663,7 @@ export class Window extends EventTarget {
   readonly ClipboardEvent = ClipboardEvent;
   readonly Touch = Touch;
   readonly TouchEvent = TouchEvent;
+  readonly TextTrack = TextTrack;
   readonly ResizeObserver = ResizeObserver;
   readonly IntersectionObserver = IntersectionObserver;
   readonly IntersectionObserverEntry = IntersectionObserverEntry;
@@ -3403,6 +3405,8 @@ function createHTMLElementWrapper(document: Document, id: NodeId, nodeName: stri
       return new HTMLTemplateElement(document, id, nodeName);
     case "TIME":
       return new HTMLTimeElement(document, id, nodeName);
+    case "TRACK":
+      return new HTMLTrackElement(document, id, nodeName);
     case "TR":
       return new HTMLTableRowElement(document, id, nodeName);
     case "TEXTAREA":
@@ -6570,6 +6574,131 @@ export class HTMLSourceElement extends HTMLElement {
 
   set width(value: number) {
     this.setAttribute("width", serializeNonNegativeNumber(value));
+  }
+}
+
+const VALID_TRACK_KINDS = new Set([
+  "subtitles",
+  "captions",
+  "descriptions",
+  "chapters",
+  "metadata"
+]);
+
+function normalizeTrackKind(value: string | null): string {
+  if (value === null) {
+    return "subtitles";
+  }
+  return VALID_TRACK_KINDS.has(value) ? value : "metadata";
+}
+
+export class TextTrack extends EventTarget {
+  readonly #trackElement: HTMLTrackElement | null;
+  readonly #kind: string;
+  readonly #label: string;
+  readonly #language: string;
+  #mode = "disabled";
+  readonly cues = null;
+  readonly activeCues = null;
+
+  constructor(kindOrElement: HTMLTrackElement | string = "subtitles", label = "", language = "") {
+    super();
+    if (kindOrElement instanceof HTMLTrackElement) {
+      this.#trackElement = kindOrElement;
+      this.#kind = "subtitles";
+      this.#label = "";
+      this.#language = "";
+      return;
+    }
+    this.#trackElement = null;
+    this.#kind = normalizeTrackKind(String(kindOrElement));
+    this.#label = String(label);
+    this.#language = String(language);
+  }
+
+  get kind(): string {
+    return this.#trackElement?.kind ?? this.#kind;
+  }
+
+  get label(): string {
+    return this.#trackElement?.label ?? this.#label;
+  }
+
+  get language(): string {
+    return this.#trackElement?.srclang ?? this.#language;
+  }
+
+  get mode(): string {
+    return this.#mode;
+  }
+
+  set mode(value: string) {
+    const mode = String(value);
+    if (mode === "disabled" || mode === "hidden" || mode === "showing") {
+      this.#mode = mode;
+    }
+  }
+}
+
+export class HTMLTrackElement extends HTMLElement {
+  static readonly NONE = 0;
+  static readonly LOADING = 1;
+  static readonly LOADED = 2;
+  static readonly ERROR = 3;
+
+  readonly NONE = HTMLTrackElement.NONE;
+  readonly LOADING = HTMLTrackElement.LOADING;
+  readonly LOADED = HTMLTrackElement.LOADED;
+  readonly ERROR = HTMLTrackElement.ERROR;
+  #track: TextTrack | null = null;
+
+  get kind(): string {
+    return normalizeTrackKind(this.getAttribute("kind"));
+  }
+
+  set kind(value: string) {
+    this.setAttribute("kind", normalizeTrackKind(String(value)));
+  }
+
+  get src(): string {
+    return resolveElementUrl(this, this.getAttribute("src") ?? "");
+  }
+
+  set src(value: string) {
+    this.setAttribute("src", String(value));
+  }
+
+  get srclang(): string {
+    return this.getAttribute("srclang") ?? "";
+  }
+
+  set srclang(value: string) {
+    this.setAttribute("srclang", String(value));
+  }
+
+  get label(): string {
+    return this.getAttribute("label") ?? "";
+  }
+
+  set label(value: string) {
+    this.setAttribute("label", String(value));
+  }
+
+  get default(): boolean {
+    return this.hasAttribute("default");
+  }
+
+  set default(value: boolean) {
+    toggleBooleanAttribute(this, "default", value);
+  }
+
+  get readyState(): number {
+    return HTMLTrackElement.NONE;
+  }
+
+  get track(): TextTrack {
+    this.#track ??= new TextTrack(this);
+    return this.#track;
   }
 }
 
