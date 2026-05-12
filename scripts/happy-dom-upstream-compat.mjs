@@ -781,7 +781,7 @@ function serializeHTMLNode(node: Runtime.Node): string {
     case Runtime.Node.DOCUMENT_FRAGMENT_NODE:
       return Array.from(node.childNodes).map((child) => serializeHTMLNode(child)).join("");
     case Runtime.Node.ELEMENT_NODE:
-      return (node as Runtime.Element).outerHTML;
+      return serializeHTMLElement(node as Runtime.Element);
     case Runtime.Node.TEXT_NODE:
     case Runtime.Node.COMMENT_NODE:
     case Runtime.Node.DOCUMENT_TYPE_NODE:
@@ -790,9 +790,36 @@ function serializeHTMLNode(node: Runtime.Node): string {
       return "";
   }
 }
+
+function serializeHTMLElement(element: Runtime.Element): string {
+  const attributes = element
+    .getAttributeNames()
+    .map((name) => " " + name + "=\\"" + escapeHTMLAttribute(element.getAttribute(name) ?? "") + "\\"")
+    .join("");
+  const rawText = element.localName === "script" || element.localName === "style";
+  const children = Array.from(element.childNodes)
+    .map((child) =>
+      rawText && child.nodeType === Runtime.Node.TEXT_NODE
+        ? (child.nodeValue ?? "")
+        : serializeHTMLNode(child)
+    )
+    .join("");
+  return "<" + element.localName + attributes + ">" + children + "</" + element.localName + ">";
+}
+
+function escapeHTMLAttribute(value: string): string {
+  return String(value)
+    .replaceAll("&", "&amp;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;");
+}
+
 export class HTMLParser {
   #window: Runtime.Window;
+  window: Runtime.Window;
   constructor(window: Runtime.Window = new Runtime.Window()) {
+    this.window = window;
     this.#window = window;
   }
   parse(html: string, rootNode?: Runtime.Document | Runtime.DocumentFragment | Runtime.Element) {
@@ -1193,6 +1220,25 @@ Runtime.Element.prototype.querySelector = function querySelector(selector: strin
 };
 Runtime.Element.prototype.matches = function matches(selector: string) {
   return QuerySelector.matches(this, selector);
+};
+Object.defineProperty(Runtime.Element.prototype, "innerHTML", {
+  configurable: true,
+  get() {
+    const serializer = new HTMLSerializer();
+    return Array.from(this.childNodes)
+      .map((child) => serializer.serializeToString(child))
+      .join("");
+  },
+  set(html: string) {
+    this.textContent = "";
+    new HTMLParser(this.ownerDocument?.defaultView ?? new Runtime.Window()).parse(String(html), this);
+  }
+});
+Runtime.Element.prototype.getInnerHTML = function getInnerHTML() {
+  return this.innerHTML;
+};
+Runtime.Element.prototype.getHTML = function getHTML() {
+  return this.innerHTML;
 };
 Runtime.Element.prototype.getElementsByClassName = function getElementsByClassName(classNames: string) {
   return ParentNodeUtility.getElementsByClassName(this, classNames);
