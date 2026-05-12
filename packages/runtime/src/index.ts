@@ -6014,7 +6014,30 @@ export class HTMLElement extends Element {
 
   checkValidity(): boolean {
     if (this.localName === "form") {
-      return [...(this.elements ?? [])].every((element) => element.checkValidity());
+      let valid = true;
+      const checkedRadioGroups = new Set<string>();
+      for (const element of this.elements ?? []) {
+        if (
+          element.localName === "input" &&
+          element.type.toLowerCase() === "radio" &&
+          element.hasAttribute("required")
+        ) {
+          const groupName = element.name || `__radio_${element._nativeId}`;
+          if (checkedRadioGroups.has(groupName)) {
+            continue;
+          }
+          checkedRadioGroups.add(groupName);
+          const group = radioGroupElementsFor(element);
+          const groupValid = group.some((radio) => radio.checked);
+          if (!groupValid) {
+            element.dispatchEvent(new Event("invalid", { bubbles: true, cancelable: true }));
+            valid = false;
+          }
+          continue;
+        }
+        valid = element.checkValidity() && valid;
+      }
+      return valid;
     }
     if (!hasValidityState(this)) {
       return true;
@@ -6024,7 +6047,7 @@ export class HTMLElement extends Element {
     }
     const valid = this.validity?.valid ?? true;
     if (!valid) {
-      this.dispatchEvent(new Event("invalid", { cancelable: true }));
+      this.dispatchEvent(new Event("invalid", { bubbles: true, cancelable: true }));
     }
     return valid;
   }
@@ -6093,10 +6116,25 @@ export class HTMLElement extends Element {
     if (this.localName !== "form") {
       return;
     }
-    if (!this.checkValidity()) {
+    const effectiveSubmitter = submitter ?? this;
+    const skipsValidation = this.hasAttribute("novalidate") || Boolean(submitter?.formNoValidate);
+    if (!skipsValidation && !this.checkValidity()) {
       return;
     }
-    this.dispatchEvent(new SubmitEvent("submit", { bubbles: true, cancelable: true, submitter }));
+    const event = new SubmitEvent("submit", {
+      bubbles: true,
+      cancelable: true,
+      submitter: effectiveSubmitter
+    });
+    if (!this.dispatchEvent(event)) {
+      return;
+    }
+    if ((this.getAttribute("method") ?? "get").toLowerCase() === "dialog") {
+      const dialog = this.closest("dialog") as HTMLElement | null;
+      dialog?.close(submitter?.value ?? "");
+      return;
+    }
+    submitFormToLocation(this, submitter);
   }
 
   reset(): void {
@@ -6146,6 +6184,10 @@ export class HTMLElement extends Element {
       const options = [...(this.options ?? [])];
       const selectedIndex = options.findIndex((option) => option.hasAttribute("selected"));
       this.selectedIndex = selectedIndex === -1 && options.length > 0 ? 0 : selectedIndex;
+      return;
+    }
+    if (this.localName === "output") {
+      this.value = this.defaultValue;
     }
   }
 
@@ -9834,6 +9876,14 @@ export class HTMLOutputElement extends HTMLElement {
     return "output";
   }
 
+  get defaultValue(): string {
+    return this.getAttribute("value") ?? "";
+  }
+
+  set defaultValue(value: string) {
+    this.setAttribute("value", String(value));
+  }
+
   get value(): string {
     return this.textContent;
   }
@@ -10095,6 +10145,88 @@ function isLabelableElement(element: Element): element is HTMLElement {
 
 function isDisabledFormElement(element: HTMLElement): boolean {
   return element.hasAttribute("disabled");
+}
+
+function submitFormToLocation(form: HTMLElement, submitter: HTMLElement | null): void {
+  const method = (submitter?.formMethod || form.getAttribute("method") || "get").toLowerCase();
+  if (method !== "get") {
+    return;
+  }
+  const action =
+    submitter?.getAttribute("formaction") ||
+    form.getAttribute("action") ||
+    form.ownerDocument?.URL ||
+    "";
+  if (!action) {
+    return;
+  }
+  let url: URL;
+  try {
+    url = new URL(action, form.ownerDocument?.URL ?? "about:blank");
+  } catch {
+    return;
+  }
+  url.search = "";
+  for (const [name, value] of successfulFormEntries(form, submitter)) {
+    url.searchParams.append(name, value);
+  }
+  const window = form.ownerDocument?.defaultView;
+  if (window) {
+    window.location.href = url.href;
+  }
+}
+
+function successfulFormEntries(
+  form: HTMLElement,
+  submitter: HTMLElement | null
+): Array<[string, string]> {
+  const entries: Array<[string, string]> = [];
+  for (const control of form.elements ?? []) {
+    if (!isSuccessfulFormControl(control, submitter)) {
+      continue;
+    }
+    if (control.localName === "select") {
+      for (const option of control.selectedOptions ?? []) {
+        entries.push([control.name, option.value]);
+      }
+      continue;
+    }
+    entries.push([control.name, control.value]);
+  }
+  if (
+    submitter &&
+    submitter.form === form &&
+    submitter.name &&
+    ![...(form.elements ?? [])].includes(submitter) &&
+    isSubmitButton(submitter)
+  ) {
+    entries.push([submitter.name, submitter.value]);
+  }
+  return entries;
+}
+
+function isSuccessfulFormControl(control: HTMLElement, submitter: HTMLElement | null): boolean {
+  if (!control.name || isDisabledFormElement(control)) {
+    return false;
+  }
+  const type = control.type.toLowerCase();
+  if (control.localName === "button" || (control.localName === "input" && isSubmitButton(control))) {
+    return control === submitter && control.value !== "";
+  }
+  if (control.localName === "input" && ["button", "reset"].includes(type)) {
+    return false;
+  }
+  if (control.localName === "input" && ["checkbox", "radio"].includes(type)) {
+    return control.checked;
+  }
+  return true;
+}
+
+function isSubmitButton(element: HTMLElement): boolean {
+  if (element.localName === "button") {
+    return element.type === "submit";
+  }
+  return element.localName === "input" && ["submit", "image"].includes(element.type.toLowerCase());
 }
 
 function isBarredFromConstraintValidation(element: HTMLElement): boolean {
