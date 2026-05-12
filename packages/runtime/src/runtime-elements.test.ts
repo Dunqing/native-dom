@@ -25,6 +25,7 @@ import {
   HTMLTextAreaElement,
   PopStateEvent,
   ShadowRoot,
+  SubmitEvent,
   Text,
   Window,
   getRuntimeStats,
@@ -552,6 +553,9 @@ describe("runtime elements", () => {
     input.size = 42;
     expect(input.size).toBe(42);
     expect(input.getAttribute("size")).toBe("42");
+    input.required = true;
+    input.type = "button";
+    expect(input.checkValidity()).toBe(true);
     input.popoverTargetElement = div;
     input.popoverTargetAction = "show";
     expect(input.popoverTargetElement).toBe(div);
@@ -564,6 +568,10 @@ describe("runtime elements", () => {
     expect(button.type).toBe("menu");
     button.type = "MeNu";
     expect(button.type).toBe("submit");
+    const validationButton = window.document.createElement("button") as HTMLButtonElement;
+    validationButton.setCustomValidity("invalid");
+    validationButton.type = "button";
+    expect(validationButton.checkValidity()).toBe(true);
 
     image.useMap = "test-map";
     image.isMap = true;
@@ -601,6 +609,29 @@ describe("runtime elements", () => {
     expect(checkbox.checked).toBe(true);
     expect(changeCount).toBe(1);
     expect(label.form).toBeNull();
+
+    const form = window.document.createElement("form") as HTMLFormElement;
+    const submitButton = window.document.createElement("button") as HTMLButtonElement;
+    const resetButton = window.document.createElement("button") as HTMLButtonElement;
+    const resetInput = window.document.createElement("input") as HTMLInputElement;
+    let submitter: HTMLElement | null = null;
+    let resetCount = 0;
+    form.addEventListener("submit", (event) => {
+      submitter = (event as SubmitEvent).submitter;
+    });
+    form.addEventListener("reset", () => {
+      resetCount++;
+    });
+    resetInput.defaultValue = "initial";
+    resetInput.value = "changed";
+    resetButton.type = "reset";
+    form.append(submitButton, resetInput, resetButton);
+    window.document.body.appendChild(form);
+    submitButton.dispatchEvent(new window.MouseEvent("click"));
+    expect(submitter).toBe(submitButton);
+    resetButton.click();
+    expect(resetCount).toBe(1);
+    expect(resetInput.value).toBe("initial");
 
     const details = window.document.createElement("details");
     const summary = window.document.createElement("summary");

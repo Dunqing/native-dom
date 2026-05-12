@@ -4469,13 +4469,10 @@ export class HTMLElement extends Element {
   }
 
   get willValidate(): boolean | undefined {
-    if (this.localName !== "input" && this.localName !== "select") {
+    if (!hasValidityState(this)) {
       return undefined;
     }
-    if (isDisabledFormElement(this) || this.readOnly) {
-      return false;
-    }
-    return !(this.localName === "input" && this.type.toLowerCase() === "hidden");
+    return !isBarredFromConstraintValidation(this);
   }
 
   setCustomValidity(message: string): void {
@@ -4489,11 +4486,7 @@ export class HTMLElement extends Element {
     if (!hasValidityState(this)) {
       return true;
     }
-    if (
-      isDisabledFormElement(this) ||
-      this.readOnly ||
-      (this.localName === "input" && this.type.toLowerCase() === "hidden")
-    ) {
+    if (isBarredFromConstraintValidation(this)) {
       return true;
     }
     const valid = this.validity?.valid ?? true;
@@ -4517,6 +4510,7 @@ export class HTMLElement extends Element {
       if (result && event.type === "click") {
         activateLabelControlForClick(this);
         activateDetailsForClick(this);
+        activateFormControlForClick(this);
       }
       return result;
     }
@@ -4562,14 +4556,14 @@ export class HTMLElement extends Element {
     this.requestSubmit();
   }
 
-  requestSubmit(): void {
+  requestSubmit(submitter: HTMLElement | null = null): void {
     if (this.localName !== "form") {
       return;
     }
     if (!this.checkValidity()) {
       return;
     }
-    this.dispatchEvent(new SubmitEvent("submit", { bubbles: true, cancelable: true }));
+    this.dispatchEvent(new SubmitEvent("submit", { bubbles: true, cancelable: true, submitter }));
   }
 
   reset(): void {
@@ -6576,6 +6570,25 @@ function activateDetailsForClick(target: HTMLElement): void {
   details.open = !details.open;
 }
 
+function activateFormControlForClick(target: HTMLElement): void {
+  if (target.localName !== "button" && target.localName !== "input") {
+    return;
+  }
+  const type = target.type.toLowerCase();
+  if (type !== "submit" && type !== "image" && type !== "reset") {
+    return;
+  }
+  const form = target.form;
+  if (!(form instanceof HTMLElement)) {
+    return;
+  }
+  if (type === "reset") {
+    form.reset();
+    return;
+  }
+  form.requestSubmit(target);
+}
+
 function isValidNumberValue(value: string): boolean {
   return value.trim() !== "" && Number.isFinite(Number(value));
 }
@@ -6594,6 +6607,17 @@ function isLabelableElement(element: Element): element is HTMLElement {
 
 function isDisabledFormElement(element: HTMLElement): boolean {
   return element.hasAttribute("disabled");
+}
+
+function isBarredFromConstraintValidation(element: HTMLElement): boolean {
+  if (isDisabledFormElement(element) || element.readOnly) {
+    return true;
+  }
+  const type = element.type.toLowerCase();
+  return (
+    (element.localName === "input" && ["hidden", "reset", "button"].includes(type)) ||
+    (element.localName === "button" && ["reset", "button"].includes(type))
+  );
 }
 
 function hasValidityState(element: Element): element is HTMLElement {
