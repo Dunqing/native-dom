@@ -164,6 +164,8 @@ describe("runtime elements", () => {
     const element = window.document.createElement("div");
     const attribute = window.document.createAttribute("data-kind");
 
+    expect(attribute.value).toBeNull();
+    expect(attribute.ownerDocument).toBe(window.document);
     attribute.value = "card";
     expect(attribute.nodeType).toBe(2);
     expect(attribute.ownerElement).toBeNull();
@@ -201,10 +203,14 @@ describe("runtime elements", () => {
     element.setAttributeNS("urn:test", "global:key", "one");
     element.setAttributeNS("urn:test", "global:key", "two");
     element.setAttributeNS("urn:other", "key", "three");
+    element.setAttribute("ns1:key", "plain-one");
+    element.setAttribute("ns2:key", "plain-two");
 
     expect(element.getAttributeNS("urn:test", "key")).toBe("two");
     expect(element.getAttributeNS("urn:other", "key")).toBe("three");
-    expect(element.getAttributeNames()).toEqual(["global:key", "key"]);
+    expect(element.getAttribute("ns1:key")).toBe("plain-one");
+    expect(element.getAttribute("ns2:key")).toBe("plain-two");
+    expect(element.getAttributeNames()).toEqual(["global:key", "key", "ns1:key", "ns2:key"]);
     expect(element.hasAttributeNS("urn:test", "key")).toBe(true);
     expect(element.attributes.getNamedItemNS("urn:test", "key")?.name).toBe("global:key");
     expect(element.attributes.getNamedItemNS("urn:test", "key")?.ownerDocument).toBe(
@@ -216,7 +222,14 @@ describe("runtime elements", () => {
 
     element.removeAttributeNS("urn:test", "key");
     expect(element.hasAttributeNS("urn:test", "key")).toBe(false);
-    expect(element.getAttributeNames()).toEqual(["key"]);
+    expect(element.getAttributeNames()).toEqual(["key", "ns1:key", "ns2:key"]);
+
+    element.setAttribute("key", "plain");
+    const namespaced = window.document.createAttributeNS("urn:third", "key");
+    namespaced.value = "namespaced";
+    expect(element.attributes.setNamedItem(namespaced)).toBeNull();
+    expect(element.getAttribute("key")).toBe("plain");
+    expect(element.getAttributeNS("urn:third", "key")).toBe("namespaced");
   });
 
   it("infers common XML namespaces for SVG attributes", () => {

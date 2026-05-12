@@ -1955,6 +1955,7 @@ const attrLocalNameSymbol = Symbol.for("localName");
 const attrNameSymbol = Symbol.for("name");
 const attrNamespaceURISymbol = Symbol.for("namespaceURI");
 const attrOwnerElementSymbol = Symbol.for("ownerElement");
+const attrOwnerDocumentSymbol = Symbol.for("ownerDocument");
 const attrPrefixSymbol = Symbol.for("prefix");
 const attrSpecifiedSymbol = Symbol.for("specified");
 const attrValueSymbol = Symbol.for("value");
@@ -1964,17 +1965,27 @@ export class Attr {
   [attrNameSymbol]: string;
   [attrNamespaceURISymbol]: string | null;
   [attrOwnerElementSymbol]: Element | null = null;
+  [attrOwnerDocumentSymbol]: Document | null;
   [attrPrefixSymbol]: string | null;
   [attrSpecifiedSymbol] = true;
-  [attrValueSymbol]: string;
+  [attrValueSymbol]: string | null;
 
-  constructor(name: string, namespaceURI: string | null = null, value = "") {
-    const { localName, prefix } = parseQualifiedAttributeName(name);
+  constructor(
+    name: string,
+    namespaceURI: string | null = null,
+    value: string | null = null,
+    ownerDocument: Document | null = null
+  ) {
+    const { localName, prefix } =
+      namespaceURI === null
+        ? { localName: String(name), prefix: null }
+        : parseQualifiedAttributeName(name);
     this[attrLocalNameSymbol] = localName;
     this[attrNameSymbol] = String(name);
     this[attrNamespaceURISymbol] = namespaceURI;
+    this[attrOwnerDocumentSymbol] = ownerDocument;
     this[attrPrefixSymbol] = prefix;
-    this[attrValueSymbol] = String(value);
+    this[attrValueSymbol] = value === null ? null : String(value);
   }
 
   get [Symbol.toStringTag](): string {
@@ -2005,7 +2016,7 @@ export class Attr {
     return this[attrPrefixSymbol];
   }
 
-  get value(): string {
+  get value(): string | null {
     const owner = this.ownerElement;
     if (!owner) {
       return this[attrValueSymbol];
@@ -2021,7 +2032,7 @@ export class Attr {
     }
   }
 
-  get nodeValue(): string {
+  get nodeValue(): string | null {
     return this.value;
   }
 
@@ -2029,7 +2040,7 @@ export class Attr {
     this.value = String(value);
   }
 
-  get textContent(): string {
+  get textContent(): string | null {
     return this.value;
   }
 
@@ -2046,11 +2057,11 @@ export class Attr {
   }
 
   get ownerDocument(): Document | null {
-    return this.ownerElement?.ownerDocument ?? null;
+    return this.ownerElement?.ownerDocument ?? this[attrOwnerDocumentSymbol];
   }
 
   cloneNode(): Attr {
-    const clone = new Attr(this.name, this.namespaceURI, this.value);
+    const clone = new Attr(this.name, this.namespaceURI, this.value, this.ownerDocument);
     clone[attrLocalNameSymbol] = this.localName;
     clone[attrPrefixSymbol] = this.prefix;
     clone[attrSpecifiedSymbol] = this.specified;
@@ -2258,12 +2269,15 @@ function setStoredAttributeNode(
   value: string
 ): Attr {
   const normalizedNamespace = normalizeAttributeNamespace(namespaceURI);
-  const { localName, prefix } = parseQualifiedAttributeName(name);
+  const { localName, prefix } =
+    normalizedNamespace === null
+      ? { localName: name, prefix: null }
+      : parseQualifiedAttributeName(name);
   const key = attributeNodeKey(normalizedNamespace, localName);
   const attributes = storedAttributeNodesFor(element);
   let attribute = attributes.get(key);
   if (!attribute) {
-    attribute = new Attr(name, normalizedNamespace, value);
+    attribute = new Attr(name, normalizedNamespace, value, element.ownerDocument);
     attributes.set(key, attribute);
   }
   attribute[attrNameSymbol] = name;
@@ -2291,7 +2305,8 @@ function attrForElement(
   if (value === null) {
     return null;
   }
-  const { localName } = parseQualifiedAttributeName(name);
+  const { localName } =
+    normalizedNamespace === null ? { localName: name } : parseQualifiedAttributeName(name);
   const key = attributeNodeKey(normalizedNamespace, localName);
   const stored = storedAttributeNodesFor(element).get(key);
   if (stored) {
@@ -2299,7 +2314,7 @@ function attrForElement(
     stored[attrOwnerElementSymbol] = element;
     return stored;
   }
-  const attribute = new Attr(name, normalizedNamespace, value);
+  const attribute = new Attr(name, normalizedNamespace, value, element.ownerDocument);
   attribute[attrOwnerElementSymbol] = element;
   storedAttributeNodesFor(element).set(key, attribute);
   return attribute;
@@ -2899,11 +2914,11 @@ export class Document extends Node {
   }
 
   createAttribute(name: string): Attr {
-    return new Attr(String(name).toLowerCase());
+    return new Attr(String(name).toLowerCase(), null, null, this);
   }
 
   createAttributeNS(namespaceURI: string | null, qualifiedName: string): Attr {
-    return new Attr(String(qualifiedName), namespaceURI);
+    return new Attr(String(qualifiedName), namespaceURI, null, this);
   }
 
   createElement(localName: string): HTMLElement {
@@ -3556,7 +3571,7 @@ function importNodeIntoDocument(document: Document, node: Node, deep: boolean): 
       const element = node as Element;
       const clone = document.createElement(element.localName);
       for (const attribute of element.attributes) {
-        clone.setAttribute(attribute.name, attribute.value);
+        clone.setAttribute(attribute.name, attribute.value ?? "");
       }
       if (deep) {
         appendImportedChildren(
@@ -4093,10 +4108,32 @@ export class Element extends Node {
     const normalizedNamespace = normalizeAttributeNamespace(namespaceURI);
     const normalizedName =
       normalizedNamespace === null ? this.#normalizeAttributeName(qualifiedName) : String(qualifiedName);
+    const previousNullNamespaceValue =
+      normalizedNamespace === null ? null : this.getAttribute(normalizedName);
+    const storedAttributes = elementAttributeNodes.get(this);
+    const hasStoredNonNullNamespaceAttribute =
+      normalizedNamespace !== null &&
+      [...(storedAttributes?.values() ?? [])].some(
+        (attribute) => attribute.name === normalizedName && attribute.namespaceURI !== null
+      );
+    const shouldPreserveNullNamespaceAttribute =
+      normalizedNamespace !== null &&
+      previousNullNamespaceValue !== null &&
+      (storedAttributeNode(this, null, normalizedName) !== null ||
+        !hasStoredNonNullNamespaceAttribute);
+    if (
+      shouldPreserveNullNamespaceAttribute &&
+      storedAttributeNode(this, null, normalizedName) === null
+    ) {
+      setStoredAttributeNode(this, normalizedName, null, previousNullNamespaceValue);
+    }
     setStoredAttributeNode(this, normalizedName, normalizedNamespace, String(value));
     suppressedAttributeNodeSync.add(this);
     try {
       this.setAttribute(normalizedName, value);
+      if (shouldPreserveNullNamespaceAttribute && previousNullNamespaceValue !== null) {
+        this.setAttribute(normalizedName, previousNullNamespaceValue);
+      }
     } finally {
       suppressedAttributeNodeSync.delete(this);
     }
@@ -4147,7 +4184,7 @@ export class Element extends Node {
     }
     const previous = this.getAttributeNodeNS(attribute.namespaceURI, attribute.localName);
     const key = attributeNodeKey(attribute.namespaceURI, attribute.localName);
-    const nextValue = attribute.value;
+    const nextValue = attribute.value ?? "";
     if (attribute.ownerElement && attribute.ownerElement !== this) {
       attribute.ownerElement.removeAttributeNode(attribute);
     }
