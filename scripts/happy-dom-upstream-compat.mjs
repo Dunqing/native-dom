@@ -1173,7 +1173,22 @@ export const NodeUtility = {
   attributeListsEqual: shimAttributeListsEqual,
   isEqualNode: shimIsEqualNode
 };
-export const NodeFactory = {};
+export const NodeFactory = {
+  ownerDocuments: [] as Runtime.Document[],
+  createNode<T extends Runtime.Node>(
+    ownerDocument: Runtime.Document,
+    nodeClass: new (...args: any[]) => T,
+    ...args: any[]
+  ): T {
+    if (nodeClass === Runtime.Node) {
+      return new Runtime.Node(ownerDocument, ownerDocument.createDocumentFragment()._nativeId, "") as T;
+    }
+    return new nodeClass(...args);
+  },
+  pullOwnerDocument() {
+    return this.ownerDocuments.pop() ?? null;
+  }
+};
 export const HTMLInputElementDateUtility = {
   dateIsoWeek: Runtime.inputDateIsoWeek,
   isoWeekDate: Runtime.inputIsoWeekDate

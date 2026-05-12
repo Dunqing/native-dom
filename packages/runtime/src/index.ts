@@ -1185,6 +1185,10 @@ export class Node extends EventTarget {
     return this._document;
   }
 
+  get baseURI(): string {
+    return this._document.baseURI;
+  }
+
   get parentNode(): Node | null {
     const id = this._document._native.parentNode(this._id);
     return id == null ? null : this._document._wrap(id);
