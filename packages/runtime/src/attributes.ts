@@ -24,12 +24,12 @@ export class DOMTokenList {
     maybeSupportedTokens?: string[]
   ) {
     const usingHappyDomInternalSignature = typeof attributeNameOrElement !== "string";
-    this.#element = (usingHappyDomInternalSignature
-      ? attributeNameOrElement
-      : elementOrIllegalConstructorSymbol) as Element;
-    this.#attributeName = (usingHappyDomInternalSignature
-      ? supportedTokensOrAttributeName
-      : attributeNameOrElement) as string;
+    this.#element = (
+      usingHappyDomInternalSignature ? attributeNameOrElement : elementOrIllegalConstructorSymbol
+    ) as Element;
+    this.#attributeName = (
+      usingHappyDomInternalSignature ? supportedTokensOrAttributeName : attributeNameOrElement
+    ) as string;
     const supportedTokens = usingHappyDomInternalSignature
       ? maybeSupportedTokens
       : supportedTokensOrAttributeName;

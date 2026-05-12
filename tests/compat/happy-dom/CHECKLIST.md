@@ -21,7 +21,7 @@ Status key:
 - [x] Full upstream happy-dom target folders run through
       `scripts/happy-dom-upstream-compat.mjs`.
 - [~] Current upstream target-folder report:
-  194 files, 4,669 tests, 2,001 passing, 2,298 expected failures,
+  194 files, 4,669 tests, 2,119 passing, 2,180 expected failures,
   370 out-of-scope, and 0 unexpected failures.
 
 ## Highest Priority Gaps
@@ -34,8 +34,10 @@ Status key:
 - [x] Run and classify full upstream `query-selector` tests.
 - [x] Expand compatibility runner so upstream imports can be aliased to
       `@native-dom/runtime` with expected-failure reporting.
-- [ ] Reduce runner/shim noise so upstream failures point at runtime APIs more
-      often than happy-dom internals.
+- [~] Reduce runner/shim noise so upstream failures point at runtime APIs more
+  often than happy-dom internals; DOMPoint/DOMPointReadOnly, HTML input
+  value utilities, and HTMLSerializer shim noise are reduced, while
+  DOMMatrix and a few happy-dom internals remain.
 - [x] Accept happy-dom-style `new Window({ ...options })` constructor inputs so
       upstream failures do not collapse into parser string-conversion errors.
 - [x] Fix MutationObserver microtask ordering/batching against the upstream
@@ -44,8 +46,8 @@ Status key:
   type-position pseudos, `:checked`, `:disabled`, selector coercion, and
   `CSS.escape()` are covered; `:scope`, `:root`, `:is`, and `:where` have
   basic native support; `:has` and advanced nth-child variants remain.
-- [~] Fix remaining frontend-test-impact batches: upstream `HTMLSelectElement`
-  and `HTMLTextAreaElement` files now pass; input/form edge cases,
+- [~] Fix remaining frontend-test-impact batches: upstream `HTMLSelectElement`,
+  `HTMLTextAreaElement`, and input value utility files now pass; form edge cases,
   Range/Selection/TreeWalker edge cases, and CSS/style basics still need
   more batches.
 

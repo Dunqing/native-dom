@@ -4,7 +4,7 @@
     "license": "MIT",
     "commit": "cd6f87ff6bcf9636294272e49c8265d12d8439ec"
   },
-  "generatedAt": "2026-05-12T04:07:19.144Z",
+  "generatedAt": "2026-05-12T05:29:31.984Z",
   "runner": {
     "command": "scripts/happy-dom-upstream-compat.mjs",
     "areas": [
@@ -27,8 +27,8 @@
     "areas": 8,
     "files": 194,
     "total": 4669,
-    "pass": 2001,
-    "expectedFail": 2298,
+    "pass": 2119,
+    "expectedFail": 2180,
     "outOfScope": 370,
     "unexpectedFail": 0,
     "skipped": 0
@@ -40,8 +40,8 @@
       "files": 167,
       "tests": {
         "total": 4020,
-        "pass": 1733,
-        "expectedFail": 1932,
+        "pass": 1806,
+        "expectedFail": 1859,
         "outOfScope": 355,
         "unexpectedFail": 0,
         "skipped": 0
@@ -53,8 +53,8 @@
       "files": 8,
       "tests": {
         "total": 259,
-        "pass": 38,
-        "expectedFail": 221,
+        "pass": 66,
+        "expectedFail": 193,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
@@ -66,8 +66,8 @@
       "files": 2,
       "tests": {
         "total": 94,
-        "pass": 62,
-        "expectedFail": 27,
+        "pass": 67,
+        "expectedFail": 22,
         "outOfScope": 5,
         "unexpectedFail": 0,
         "skipped": 0
@@ -79,8 +79,8 @@
       "files": 1,
       "tests": {
         "total": 18,
-        "pass": 0,
-        "expectedFail": 17,
+        "pass": 10,
+        "expectedFail": 7,
         "outOfScope": 1,
         "unexpectedFail": 0,
         "skipped": 0
@@ -92,8 +92,8 @@
       "files": 2,
       "tests": {
         "total": 157,
-        "pass": 109,
-        "expectedFail": 47,
+        "pass": 111,
+        "expectedFail": 45,
         "outOfScope": 1,
         "unexpectedFail": 0,
         "skipped": 0
@@ -145,31 +145,31 @@
         "area": "packages/happy-dom/test/nodes",
         "status": "expected-fail",
         "category": "behavior-mismatch",
-        "count": 1064
+        "count": 1066
       },
       {
         "area": "packages/happy-dom/test/nodes",
         "status": "expected-fail",
         "category": "missing-api",
-        "count": 755
+        "count": 680
       },
       {
         "area": "packages/happy-dom/test/dom",
         "status": "expected-fail",
         "category": "unsupported-happy-dom-internal",
-        "count": 204
+        "count": 189
       },
       {
         "area": "packages/happy-dom/test/nodes",
         "status": "out-of-scope",
         "category": "behavior-mismatch",
-        "count": 150
+        "count": 151
       },
       {
         "area": "packages/happy-dom/test/nodes",
         "status": "out-of-scope",
         "category": "missing-api",
-        "count": 141
+        "count": 140
       },
       {
         "area": "packages/happy-dom/test/nodes",
@@ -193,7 +193,7 @@
         "area": "packages/happy-dom/test/html-parser",
         "status": "expected-fail",
         "category": "behavior-mismatch",
-        "count": 25
+        "count": 21
       },
       {
         "area": "packages/happy-dom/test/event",
@@ -205,7 +205,7 @@
         "area": "packages/happy-dom/test/query-selector",
         "status": "expected-fail",
         "category": "runtime-error",
-        "count": 20
+        "count": 18
       },
       {
         "area": "packages/happy-dom/test/nodes",
@@ -214,28 +214,10 @@
         "count": 17
       },
       {
-        "area": "packages/happy-dom/test/html-serializer",
-        "status": "expected-fail",
-        "category": "behavior-mismatch",
-        "count": 15
-      },
-      {
         "area": "packages/happy-dom/test/window",
         "status": "expected-fail",
         "category": "missing-api",
         "count": 15
-      },
-      {
-        "area": "packages/happy-dom/test/dom",
-        "status": "expected-fail",
-        "category": "behavior-mismatch",
-        "count": 9
-      },
-      {
-        "area": "packages/happy-dom/test/dom",
-        "status": "expected-fail",
-        "category": "missing-api",
-        "count": 8
       },
       {
         "area": "packages/happy-dom/test/event",
@@ -256,6 +238,12 @@
         "count": 6
       },
       {
+        "area": "packages/happy-dom/test/html-serializer",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 5
+      },
+      {
         "area": "packages/happy-dom/test/html-parser",
         "status": "out-of-scope",
         "category": "behavior-mismatch",
@@ -266,6 +254,18 @@
         "status": "out-of-scope",
         "category": "missing-api",
         "count": 3
+      },
+      {
+        "area": "packages/happy-dom/test/dom",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 2
+      },
+      {
+        "area": "packages/happy-dom/test/dom",
+        "status": "expected-fail",
+        "category": "missing-api",
+        "count": 2
       },
       {
         "area": "packages/happy-dom/test/html-serializer",
@@ -295,12 +295,6 @@
         "area": "packages/happy-dom/test/html-parser",
         "status": "expected-fail",
         "category": "runtime-error",
-        "count": 1
-      },
-      {
-        "area": "packages/happy-dom/test/html-parser",
-        "status": "expected-fail",
-        "category": "missing-api",
         "count": 1
       },
       {
@@ -366,12 +360,6 @@
         "count": 60
       },
       {
-        "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElementValueSanitizer.test.ts",
-        "status": "expected-fail",
-        "category": "missing-api",
-        "count": 56
-      },
-      {
         "file": "packages/happy-dom/test/nodes/html-area-element/HTMLAreaElement.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
@@ -405,25 +393,25 @@
         "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
-        "count": 34
+        "count": 36
       },
       {
         "file": "packages/happy-dom/test/nodes/document/Document.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
-        "count": 31
-      },
-      {
-        "file": "packages/happy-dom/test/nodes/element/Element.test.ts",
-        "status": "expected-fail",
-        "category": "behavior-mismatch",
-        "count": 30
+        "count": 32
       },
       {
         "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
         "count": 30
+      },
+      {
+        "file": "packages/happy-dom/test/nodes/element/Element.test.ts",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 29
       },
       {
         "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
@@ -444,12 +432,6 @@
         "count": 25
       },
       {
-        "file": "packages/happy-dom/test/nodes/document/Document.test.ts",
-        "status": "expected-fail",
-        "category": "missing-api",
-        "count": 24
-      },
-      {
         "file": "packages/happy-dom/test/nodes/svg-fe-blend-element/SVGFEBlendElement.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
@@ -460,12 +442,6 @@
         "status": "expected-fail",
         "category": "missing-api",
         "count": 24
-      },
-      {
-        "file": "packages/happy-dom/test/html-parser/HTMLParser.test.ts",
-        "status": "expected-fail",
-        "category": "behavior-mismatch",
-        "count": 23
       },
       {
         "file": "packages/happy-dom/test/nodes/html-source-element/HTMLSourceElement.test.ts",
@@ -516,19 +492,13 @@
         "count": 20
       },
       {
-        "file": "packages/happy-dom/test/query-selector/QuerySelector.test.ts",
+        "file": "packages/happy-dom/test/html-parser/HTMLParser.test.ts",
         "status": "expected-fail",
-        "category": "runtime-error",
-        "count": 20
-      },
-      {
-        "file": "packages/happy-dom/test/nodes/html-media-element/TextTrack.test.ts",
-        "status": "out-of-scope",
-        "category": "missing-api",
+        "category": "behavior-mismatch",
         "count": 19
       },
       {
-        "file": "packages/happy-dom/test/nodes/html-script-element/HTMLScriptElement.test.ts",
+        "file": "packages/happy-dom/test/nodes/html-media-element/TextTrack.test.ts",
         "status": "out-of-scope",
         "category": "missing-api",
         "count": 19
@@ -543,6 +513,12 @@
         "file": "packages/happy-dom/test/nodes/html-script-element/HTMLScriptElement.test.ts",
         "status": "out-of-scope",
         "category": "runtime-error",
+        "count": 18
+      },
+      {
+        "file": "packages/happy-dom/test/nodes/html-script-element/HTMLScriptElement.test.ts",
+        "status": "out-of-scope",
+        "category": "missing-api",
         "count": 18
       },
       {
@@ -561,6 +537,12 @@
         "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
         "status": "expected-fail",
         "category": "missing-api",
+        "count": 18
+      },
+      {
+        "file": "packages/happy-dom/test/query-selector/QuerySelector.test.ts",
+        "status": "expected-fail",
+        "category": "runtime-error",
         "count": 18
       },
       {
@@ -618,12 +600,6 @@
         "count": 16
       },
       {
-        "file": "packages/happy-dom/test/html-serializer/HTMLSerializer.test.ts",
-        "status": "expected-fail",
-        "category": "behavior-mismatch",
-        "count": 15
-      },
-      {
         "file": "packages/happy-dom/test/nodes/html-table-element/HTMLTableElement.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
@@ -634,6 +610,24 @@
         "status": "expected-fail",
         "category": "missing-api",
         "count": 15
+      },
+      {
+        "file": "packages/happy-dom/test/nodes/svg-fe-composite-element/SVGFECompositeElement.test.ts",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 15
+      },
+      {
+        "file": "packages/happy-dom/test/nodes/svg-fe-displacement-map-element/SVGFEDisplacementMapElement.test.ts",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 15
+      },
+      {
+        "file": "packages/happy-dom/test/nodes/svg-fe-gaussian-blur-element/SVGFEGaussianBlurElement.test.ts",
+        "status": "expected-fail",
+        "category": "missing-api",
+        "count": 15
       }
     ]
   },
@@ -641,116 +635,47 @@
     {
       "path": "packages/happy-dom/test/dom/DOMPoint.test.ts",
       "area": "packages/happy-dom/test/dom",
-      "status": "expected-fail",
+      "status": "pass",
       "tests": {
         "total": 9,
-        "pass": 0,
-        "expectedFail": 9,
+        "pass": 9,
+        "expectedFail": 0,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 9,
-      "failureSamples": [
-        {
-          "fullName": "DOMPoint constructor() Sets properties.",
-          "status": "expected-fail",
-          "category": "unsupported-happy-dom-internal",
-          "message": "Error: This happy-dom internal API is not exposed by native-dom's compatibility shim."
-        },
-        {
-          "fullName": "DOMPoint get x() Returns x property.",
-          "status": "expected-fail",
-          "category": "unsupported-happy-dom-internal",
-          "message": "Error: This happy-dom internal API is not exposed by native-dom's compatibility shim."
-        },
-        {
-          "fullName": "DOMPoint set x() Sets x property.",
-          "status": "expected-fail",
-          "category": "unsupported-happy-dom-internal",
-          "message": "Error: This happy-dom internal API is not exposed by native-dom's compatibility shim."
-        },
-        {
-          "fullName": "DOMPoint get y() Returns y property.",
-          "status": "expected-fail",
-          "category": "unsupported-happy-dom-internal",
-          "message": "Error: This happy-dom internal API is not exposed by native-dom's compatibility shim."
-        },
-        {
-          "fullName": "DOMPoint set y() Sets y property.",
-          "status": "expected-fail",
-          "category": "unsupported-happy-dom-internal",
-          "message": "Error: This happy-dom internal API is not exposed by native-dom's compatibility shim."
-        }
-      ]
+      "failureCount": 0,
+      "failureSamples": []
     },
     {
       "path": "packages/happy-dom/test/dom/DOMPointReadOnly.test.ts",
       "area": "packages/happy-dom/test/dom",
-      "status": "expected-fail",
+      "status": "pass",
       "tests": {
         "total": 7,
-        "pass": 0,
-        "expectedFail": 7,
+        "pass": 7,
+        "expectedFail": 0,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 7,
-      "failureSamples": [
-        {
-          "fullName": "DOMPointReadOnly constructor() Sets properties.",
-          "status": "expected-fail",
-          "category": "unsupported-happy-dom-internal",
-          "message": "Error: This happy-dom internal API is not exposed by native-dom's compatibility shim."
-        },
-        {
-          "fullName": "DOMPointReadOnly get x() Returns x property.",
-          "status": "expected-fail",
-          "category": "unsupported-happy-dom-internal",
-          "message": "Error: This happy-dom internal API is not exposed by native-dom's compatibility shim."
-        },
-        {
-          "fullName": "DOMPointReadOnly get y() Returns y property.",
-          "status": "expected-fail",
-          "category": "unsupported-happy-dom-internal",
-          "message": "Error: This happy-dom internal API is not exposed by native-dom's compatibility shim."
-        },
-        {
-          "fullName": "DOMPointReadOnly get z() Returns z property.",
-          "status": "expected-fail",
-          "category": "unsupported-happy-dom-internal",
-          "message": "Error: This happy-dom internal API is not exposed by native-dom's compatibility shim."
-        },
-        {
-          "fullName": "DOMPointReadOnly get w() Returns w property.",
-          "status": "expected-fail",
-          "category": "unsupported-happy-dom-internal",
-          "message": "Error: This happy-dom internal API is not exposed by native-dom's compatibility shim."
-        }
-      ]
+      "failureCount": 0,
+      "failureSamples": []
     },
     {
       "path": "packages/happy-dom/test/dom/DOMRect.test.ts",
       "area": "packages/happy-dom/test/dom",
-      "status": "expected-fail",
+      "status": "pass",
       "tests": {
         "total": 15,
-        "pass": 14,
-        "expectedFail": 1,
+        "pass": 15,
+        "expectedFail": 0,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 1,
-      "failureSamples": [
-        {
-          "fullName": "DOMRect constructor() Sets properties.",
-          "status": "expected-fail",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected null to be +0 // Object.is equality"
-        }
-      ]
+      "failureCount": 0,
+      "failureSamples": []
     },
     {
       "path": "packages/happy-dom/test/dom/DOMRectList.test.ts",
@@ -789,70 +714,32 @@
     {
       "path": "packages/happy-dom/test/dom/DOMRectReadOnly.test.ts",
       "area": "packages/happy-dom/test/dom",
-      "status": "expected-fail",
+      "status": "pass",
       "tests": {
         "total": 11,
-        "pass": 10,
-        "expectedFail": 1,
+        "pass": 11,
+        "expectedFail": 0,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 1,
-      "failureSamples": [
-        {
-          "fullName": "DOMRectReadOnly constructor() Sets properties.",
-          "status": "expected-fail",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected null to be +0 // Object.is equality"
-        }
-      ]
+      "failureCount": 0,
+      "failureSamples": []
     },
     {
       "path": "packages/happy-dom/test/dom/DOMTokenList.test.ts",
       "area": "packages/happy-dom/test/dom",
-      "status": "expected-fail",
+      "status": "pass",
       "tests": {
         "total": 22,
-        "pass": 12,
-        "expectedFail": 10,
+        "pass": 22,
+        "expectedFail": 0,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 10,
-      "failureSamples": [
-        {
-          "fullName": "DOMTokenList get length() Is an integer representing the number of objects stored in the object.",
-          "status": "expected-fail",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected undefined to be 'class1' // Object.is equality"
-        },
-        {
-          "fullName": "DOMTokenList set value() Sets the attribute value.",
-          "status": "expected-fail",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected undefined to be 'class3' // Object.is equality"
-        },
-        {
-          "fullName": "DOMTokenList item() Returns an item in the list.",
-          "status": "expected-fail",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected null to be 'class1' // Object.is equality"
-        },
-        {
-          "fullName": "DOMTokenList values() A stringifier property that returns the value of the list as a string.",
-          "status": "expected-fail",
-          "category": "missing-api",
-          "message": "TypeError: classList.values is not a function"
-        },
-        {
-          "fullName": "DOMTokenList entries() Returns an iterator, allowing you to go through all key/value pairs contained in this object.",
-          "status": "expected-fail",
-          "category": "missing-api",
-          "message": "TypeError: classList.entries is not a function"
-        }
-      ]
+      "failureCount": 0,
+      "failureSamples": []
     },
     {
       "path": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
@@ -1062,7 +949,7 @@
           "fullName": "Event get timeStamp() Returns the value returned by performance.now() at the time it was created.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected 1778558826845 to be 12345 // Object.is equality"
+          "message": "AssertionError: expected 1778563759629 to be 12345 // Object.is equality"
         },
         {
           "fullName": "Event composedPath() Excludes Window from the composed path if the event type is \"load\".",
@@ -1246,13 +1133,13 @@
       "status": "expected-fail",
       "tests": {
         "total": 78,
-        "pass": 48,
-        "expectedFail": 25,
+        "pass": 53,
+        "expectedFail": 20,
         "outOfScope": 5,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 30,
+      "failureCount": 25,
       "failureSamples": [
         {
           "fullName": "HTMLParser parse() Parses HTML with a single <div> with attributes.",
@@ -1292,43 +1179,43 @@
       "status": "expected-fail",
       "tests": {
         "total": 18,
-        "pass": 0,
-        "expectedFail": 17,
+        "pass": 10,
+        "expectedFail": 7,
         "outOfScope": 1,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 18,
+      "failureCount": 8,
       "failureSamples": [
         {
-          "fullName": "HTMLSerializer serializeToString() Serializes a <div> element.",
+          "fullName": "HTMLSerializer serializeToString() Includes shadow roots of custom elements when \"allShadowRoots\" is set as an option.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected '<div xmlns=\"http://www.w3.org/1999/xh…' to be '<div attr1=\"value1\" attr2=\"value2\" at…' // Object.is equality"
+          "message": "AssertionError: expected '<div><custom-elementkey1=\"value1\"key2…' to be '<div><custom-elementkey1=\"value1\"key2…' // Object.is equality"
         },
         {
-          "fullName": "HTMLSerializer serializeToString() Serializes void elements elements like img correctly.",
+          "fullName": "HTMLSerializer serializeToString() Excludes shadow roots of custom elements when \"excludeShadowRootTags\" is set as an option.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected '<div xmlns=\"http://www.w3.org/1999/xh…' to be '<div><img src=\"https://localhost/img.…' // Object.is equality"
+          "message": "AssertionError: expected '<div><custom-elementkey1=\"value1\"key2…' to be '<div><custom-elementkey1=\"value1\"key2…' // Object.is equality"
         },
         {
-          "fullName": "HTMLSerializer serializeToString() Serializes a comment node.",
+          "fullName": "HTMLSerializer serializeToString() Renders the code from the documentation for server-side rendering as expected.",
           "status": "expected-fail",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected '<div xmlns=\"http://www.w3.org/1999/xh…' to be '<div><!--Some comment.--></div>' // Object.is equality"
+          "category": "missing-api",
+          "message": "TypeError: document.body.querySelector(...)?.getInnerHTML is not a function"
         },
         {
-          "fullName": "HTMLSerializer serializeToString() Serializes a text nodes.",
+          "fullName": "HTMLSerializer serializeToString() Does not escape unicode attributes.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected '<div xmlns=\"http://www.w3.org/1999/xh…' to be '<div>Text 1.Text 2.</div>' // Object.is equality"
+          "message": "AssertionError: expected '<div attr1=\"Hello \\u2068John\\u2069\" a…' to be '<div attr1=\"Hello \\u2068John\\u2069\" a…' // Object.is equality"
         },
         {
-          "fullName": "HTMLSerializer serializeToString() Serializes a template node.",
+          "fullName": "HTMLSerializer serializeToString() Serializes the is value.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected '<template xmlns=\"http://www.w3.org/19…' to be '<template><div>Test</div></template>' // Object.is equality"
+          "message": "AssertionError: expected '<div></div>' to be '<div is=\"custom-element\"></div>' // Object.is equality"
         }
       ]
     },
@@ -1626,43 +1513,43 @@
       "status": "expected-fail",
       "tests": {
         "total": 345,
-        "pass": 269,
-        "expectedFail": 72,
+        "pass": 284,
+        "expectedFail": 57,
         "outOfScope": 4,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 76,
+      "failureCount": 61,
       "failureSamples": [
         {
-          "fullName": "Document get charset() Returns the value of a \"charset\" attribute set in a meta element.",
-          "status": "expected-fail",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected 'UTF-8' to be 'windows-1252' // Object.is equality"
-        },
-        {
-          "fullName": "Document get characterSet() Returns the value of a \"charset\" attribute set in a meta element.",
-          "status": "expected-fail",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected 'UTF-8' to be 'windows-1252' // Object.is equality"
-        },
-        {
-          "fullName": "Document get referrer() Returns empty string.",
-          "status": "expected-fail",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected undefined to be '' // Object.is equality"
-        },
-        {
-          "fullName": "Document get children() Returns Element child nodes.",
+          "fullName": "Document get links() Returns a elements.",
           "status": "expected-fail",
           "category": "missing-api",
           "message": "TypeError: Cannot read properties of undefined (reading 'length')"
         },
         {
-          "fullName": "Document get children() Is a getter.",
+          "fullName": "Document get forms() Returns a elements.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected 'undefined' to be 'function' // Object.is equality"
+          "message": "AssertionError: expected undefined to be an instance of NativeNodeList"
+        },
+        {
+          "fullName": "Document get scripts() Returns script elements.",
+          "status": "out-of-scope",
+          "category": "runtime-error",
+          "message": "TypeError: undefined is not iterable (cannot read property Symbol(Symbol.iterator))"
+        },
+        {
+          "fullName": "Document set cookie() Replaces cookie with the same name, but treats cookies with no value set differently from cookies with a value.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected 'name' to be 'name=value2; name' // Object.is equality"
+        },
+        {
+          "fullName": "Document set cookie() Sets a cookie with an invalid domain.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected 'name=value1' to be '' // Object.is equality"
         }
       ]
     },
@@ -1672,13 +1559,13 @@
       "status": "expected-fail",
       "tests": {
         "total": 173,
-        "pass": 82,
-        "expectedFail": 89,
+        "pass": 83,
+        "expectedFail": 88,
         "outOfScope": 2,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 91,
+      "failureCount": 90,
       "failureSamples": [
         {
           "fullName": "Element get onfullscreenerror() Returns the event listener.",
@@ -2769,13 +2656,13 @@
       "status": "expected-fail",
       "tests": {
         "total": 348,
-        "pass": 288,
-        "expectedFail": 60,
+        "pass": 286,
+        "expectedFail": 62,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 60,
+      "failureCount": 62,
       "failureSamples": [
         {
           "fullName": "HTMLInputElement get list() Returns the associated datalist element.",
@@ -2812,76 +2699,32 @@
     {
       "path": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElementDateUtility.test.ts",
       "area": "packages/happy-dom/test/nodes",
-      "status": "expected-fail",
+      "status": "pass",
       "tests": {
         "total": 2,
-        "pass": 0,
-        "expectedFail": 2,
+        "pass": 2,
+        "expectedFail": 0,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 2,
-      "failureSamples": [
-        {
-          "fullName": "HTMLInputElementDateUtility dateIsoWeek() Returns the ISO week number",
-          "status": "expected-fail",
-          "category": "missing-api",
-          "message": "TypeError: HTMLInputElementDateUtility.dateIsoWeek is not a function"
-        },
-        {
-          "fullName": "HTMLInputElementDateUtility isoWeekDate() Returns the ISO week number",
-          "status": "expected-fail",
-          "category": "missing-api",
-          "message": "TypeError: HTMLInputElementDateUtility.isoWeekDate is not a function"
-        }
-      ]
+      "failureCount": 0,
+      "failureSamples": []
     },
     {
       "path": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElementValueSanitizer.test.ts",
       "area": "packages/happy-dom/test/nodes",
-      "status": "expected-fail",
+      "status": "pass",
       "tests": {
         "total": 56,
-        "pass": 0,
-        "expectedFail": 56,
+        "pass": 56,
+        "expectedFail": 0,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 56,
-      "failureSamples": [
-        {
-          "fullName": "HTMLInputElementValueSanitizer sanitize For input type number Should return \"'1.25'\" for value \"'1.25'\"",
-          "status": "expected-fail",
-          "category": "missing-api",
-          "message": "TypeError: HTMLInputElementValueSanitizer.sanitize is not a function"
-        },
-        {
-          "fullName": "HTMLInputElementValueSanitizer sanitize For input type number Should return \"''\" for value \"'not a number'\"",
-          "status": "expected-fail",
-          "category": "missing-api",
-          "message": "TypeError: HTMLInputElementValueSanitizer.sanitize is not a function"
-        },
-        {
-          "fullName": "HTMLInputElementValueSanitizer sanitize For input type number Should return \"''\" for value \"'NaN'\"",
-          "status": "expected-fail",
-          "category": "missing-api",
-          "message": "TypeError: HTMLInputElementValueSanitizer.sanitize is not a function"
-        },
-        {
-          "fullName": "HTMLInputElementValueSanitizer sanitize For input type range Should return \"'25'\" for value \"'25'\"",
-          "status": "expected-fail",
-          "category": "missing-api",
-          "message": "TypeError: HTMLInputElementValueSanitizer.sanitize is not a function"
-        },
-        {
-          "fullName": "HTMLInputElementValueSanitizer sanitize For input type range Should return \"'50'\" for value \"'NaN'\"",
-          "status": "expected-fail",
-          "category": "missing-api",
-          "message": "TypeError: HTMLInputElementValueSanitizer.sanitize is not a function"
-        }
-      ]
+      "failureCount": 0,
+      "failureSamples": []
     },
     {
       "path": "packages/happy-dom/test/nodes/html-label-element/HTMLLabelElement.test.ts",
@@ -4658,13 +4501,13 @@
       "status": "expected-fail",
       "tests": {
         "total": 81,
-        "pass": 56,
-        "expectedFail": 25,
+        "pass": 57,
+        "expectedFail": 24,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 25,
+      "failureCount": 24,
       "failureSamples": [
         {
           "fullName": "Node constructor Throws an exception if called without using the NodeFactory or define \"ownerDocument\" as a property on the class",
@@ -4734,7 +4577,7 @@
           "fullName": "NodeList forEach() Defaults \"thisArg\" to the Window instance.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected undefined to be Window{ …(112) } // Object.is equality"
+          "message": "AssertionError: expected undefined to be Window{ …(114) } // Object.is equality"
         },
         {
           "fullName": "NodeList forEach() Calls a callback for each node with correct thisArg and parent",
@@ -7499,13 +7342,13 @@
       "status": "expected-fail",
       "tests": {
         "total": 154,
-        "pass": 108,
-        "expectedFail": 45,
+        "pass": 110,
+        "expectedFail": 43,
         "outOfScope": 1,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 46,
+      "failureCount": 44,
       "failureSamples": [
         {
           "fullName": "QuerySelector querySelectorAll() Throws an error for invalid selectors.",
@@ -7679,142 +7522,6 @@
   "gaps": [
     {
       "area": "packages/happy-dom/test/dom",
-      "file": "packages/happy-dom/test/dom/DOMPoint.test.ts",
-      "test": "DOMPoint constructor() Sets properties.",
-      "status": "expected-fail",
-      "category": "unsupported-happy-dom-internal",
-      "message": "Error: This happy-dom internal API is not exposed by native-dom's compatibility shim."
-    },
-    {
-      "area": "packages/happy-dom/test/dom",
-      "file": "packages/happy-dom/test/dom/DOMPoint.test.ts",
-      "test": "DOMPoint get x() Returns x property.",
-      "status": "expected-fail",
-      "category": "unsupported-happy-dom-internal",
-      "message": "Error: This happy-dom internal API is not exposed by native-dom's compatibility shim."
-    },
-    {
-      "area": "packages/happy-dom/test/dom",
-      "file": "packages/happy-dom/test/dom/DOMPoint.test.ts",
-      "test": "DOMPoint set x() Sets x property.",
-      "status": "expected-fail",
-      "category": "unsupported-happy-dom-internal",
-      "message": "Error: This happy-dom internal API is not exposed by native-dom's compatibility shim."
-    },
-    {
-      "area": "packages/happy-dom/test/dom",
-      "file": "packages/happy-dom/test/dom/DOMPoint.test.ts",
-      "test": "DOMPoint get y() Returns y property.",
-      "status": "expected-fail",
-      "category": "unsupported-happy-dom-internal",
-      "message": "Error: This happy-dom internal API is not exposed by native-dom's compatibility shim."
-    },
-    {
-      "area": "packages/happy-dom/test/dom",
-      "file": "packages/happy-dom/test/dom/DOMPoint.test.ts",
-      "test": "DOMPoint set y() Sets y property.",
-      "status": "expected-fail",
-      "category": "unsupported-happy-dom-internal",
-      "message": "Error: This happy-dom internal API is not exposed by native-dom's compatibility shim."
-    },
-    {
-      "area": "packages/happy-dom/test/dom",
-      "file": "packages/happy-dom/test/dom/DOMPoint.test.ts",
-      "test": "DOMPoint get z() Returns z property.",
-      "status": "expected-fail",
-      "category": "unsupported-happy-dom-internal",
-      "message": "Error: This happy-dom internal API is not exposed by native-dom's compatibility shim."
-    },
-    {
-      "area": "packages/happy-dom/test/dom",
-      "file": "packages/happy-dom/test/dom/DOMPoint.test.ts",
-      "test": "DOMPoint set z() Sets z property.",
-      "status": "expected-fail",
-      "category": "unsupported-happy-dom-internal",
-      "message": "Error: This happy-dom internal API is not exposed by native-dom's compatibility shim."
-    },
-    {
-      "area": "packages/happy-dom/test/dom",
-      "file": "packages/happy-dom/test/dom/DOMPoint.test.ts",
-      "test": "DOMPoint get w() Returns w property.",
-      "status": "expected-fail",
-      "category": "unsupported-happy-dom-internal",
-      "message": "Error: This happy-dom internal API is not exposed by native-dom's compatibility shim."
-    },
-    {
-      "area": "packages/happy-dom/test/dom",
-      "file": "packages/happy-dom/test/dom/DOMPoint.test.ts",
-      "test": "DOMPoint set w() Sets w property.",
-      "status": "expected-fail",
-      "category": "unsupported-happy-dom-internal",
-      "message": "Error: This happy-dom internal API is not exposed by native-dom's compatibility shim."
-    },
-    {
-      "area": "packages/happy-dom/test/dom",
-      "file": "packages/happy-dom/test/dom/DOMPointReadOnly.test.ts",
-      "test": "DOMPointReadOnly constructor() Sets properties.",
-      "status": "expected-fail",
-      "category": "unsupported-happy-dom-internal",
-      "message": "Error: This happy-dom internal API is not exposed by native-dom's compatibility shim."
-    },
-    {
-      "area": "packages/happy-dom/test/dom",
-      "file": "packages/happy-dom/test/dom/DOMPointReadOnly.test.ts",
-      "test": "DOMPointReadOnly get x() Returns x property.",
-      "status": "expected-fail",
-      "category": "unsupported-happy-dom-internal",
-      "message": "Error: This happy-dom internal API is not exposed by native-dom's compatibility shim."
-    },
-    {
-      "area": "packages/happy-dom/test/dom",
-      "file": "packages/happy-dom/test/dom/DOMPointReadOnly.test.ts",
-      "test": "DOMPointReadOnly get y() Returns y property.",
-      "status": "expected-fail",
-      "category": "unsupported-happy-dom-internal",
-      "message": "Error: This happy-dom internal API is not exposed by native-dom's compatibility shim."
-    },
-    {
-      "area": "packages/happy-dom/test/dom",
-      "file": "packages/happy-dom/test/dom/DOMPointReadOnly.test.ts",
-      "test": "DOMPointReadOnly get z() Returns z property.",
-      "status": "expected-fail",
-      "category": "unsupported-happy-dom-internal",
-      "message": "Error: This happy-dom internal API is not exposed by native-dom's compatibility shim."
-    },
-    {
-      "area": "packages/happy-dom/test/dom",
-      "file": "packages/happy-dom/test/dom/DOMPointReadOnly.test.ts",
-      "test": "DOMPointReadOnly get w() Returns w property.",
-      "status": "expected-fail",
-      "category": "unsupported-happy-dom-internal",
-      "message": "Error: This happy-dom internal API is not exposed by native-dom's compatibility shim."
-    },
-    {
-      "area": "packages/happy-dom/test/dom",
-      "file": "packages/happy-dom/test/dom/DOMPointReadOnly.test.ts",
-      "test": "DOMPointReadOnly toJSON() Returns rect as JSON.",
-      "status": "expected-fail",
-      "category": "unsupported-happy-dom-internal",
-      "message": "Error: This happy-dom internal API is not exposed by native-dom's compatibility shim."
-    },
-    {
-      "area": "packages/happy-dom/test/dom",
-      "file": "packages/happy-dom/test/dom/DOMPointReadOnly.test.ts",
-      "test": "DOMPointReadOnly fromPoint() Creates a new DOMPointReadOnly object.",
-      "status": "expected-fail",
-      "category": "missing-api",
-      "message": "TypeError: DOMPointReadOnly.fromPoint is not a function"
-    },
-    {
-      "area": "packages/happy-dom/test/dom",
-      "file": "packages/happy-dom/test/dom/DOMRect.test.ts",
-      "test": "DOMRect constructor() Sets properties.",
-      "status": "expected-fail",
-      "category": "behavior-mismatch",
-      "message": "AssertionError: expected null to be +0 // Object.is equality"
-    },
-    {
-      "area": "packages/happy-dom/test/dom",
       "file": "packages/happy-dom/test/dom/DOMRectList.test.ts",
       "test": "DOMRectList constructor() Throws an error if the constructor is called without the illegalConstructorSymbol.",
       "status": "expected-fail",
@@ -7836,94 +7543,6 @@
       "status": "expected-fail",
       "category": "missing-api",
       "message": "TypeError: list.item is not a function"
-    },
-    {
-      "area": "packages/happy-dom/test/dom",
-      "file": "packages/happy-dom/test/dom/DOMRectReadOnly.test.ts",
-      "test": "DOMRectReadOnly constructor() Sets properties.",
-      "status": "expected-fail",
-      "category": "behavior-mismatch",
-      "message": "AssertionError: expected null to be +0 // Object.is equality"
-    },
-    {
-      "area": "packages/happy-dom/test/dom",
-      "file": "packages/happy-dom/test/dom/DOMTokenList.test.ts",
-      "test": "DOMTokenList get length() Is an integer representing the number of objects stored in the object.",
-      "status": "expected-fail",
-      "category": "behavior-mismatch",
-      "message": "AssertionError: expected undefined to be 'class1' // Object.is equality"
-    },
-    {
-      "area": "packages/happy-dom/test/dom",
-      "file": "packages/happy-dom/test/dom/DOMTokenList.test.ts",
-      "test": "DOMTokenList set value() Sets the attribute value.",
-      "status": "expected-fail",
-      "category": "behavior-mismatch",
-      "message": "AssertionError: expected undefined to be 'class3' // Object.is equality"
-    },
-    {
-      "area": "packages/happy-dom/test/dom",
-      "file": "packages/happy-dom/test/dom/DOMTokenList.test.ts",
-      "test": "DOMTokenList item() Returns an item in the list.",
-      "status": "expected-fail",
-      "category": "behavior-mismatch",
-      "message": "AssertionError: expected null to be 'class1' // Object.is equality"
-    },
-    {
-      "area": "packages/happy-dom/test/dom",
-      "file": "packages/happy-dom/test/dom/DOMTokenList.test.ts",
-      "test": "DOMTokenList values() A stringifier property that returns the value of the list as a string.",
-      "status": "expected-fail",
-      "category": "missing-api",
-      "message": "TypeError: classList.values is not a function"
-    },
-    {
-      "area": "packages/happy-dom/test/dom",
-      "file": "packages/happy-dom/test/dom/DOMTokenList.test.ts",
-      "test": "DOMTokenList entries() Returns an iterator, allowing you to go through all key/value pairs contained in this object.",
-      "status": "expected-fail",
-      "category": "missing-api",
-      "message": "TypeError: classList.entries is not a function"
-    },
-    {
-      "area": "packages/happy-dom/test/dom",
-      "file": "packages/happy-dom/test/dom/DOMTokenList.test.ts",
-      "test": "DOMTokenList forEach() Defaults \"thisArg\" to the Window instance.",
-      "status": "expected-fail",
-      "category": "behavior-mismatch",
-      "message": "AssertionError: expected undefined to be Window{ …(112) } // Object.is equality"
-    },
-    {
-      "area": "packages/happy-dom/test/dom",
-      "file": "packages/happy-dom/test/dom/DOMTokenList.test.ts",
-      "test": "DOMTokenList forEach() Executes a provided callback function once for each DOMTokenList element.",
-      "status": "expected-fail",
-      "category": "behavior-mismatch",
-      "message": "AssertionError: expected undefined to be {} // Object.is equality"
-    },
-    {
-      "area": "packages/happy-dom/test/dom",
-      "file": "packages/happy-dom/test/dom/DOMTokenList.test.ts",
-      "test": "DOMTokenList keys() Returns an iterator, allowing you to go through all keys of the key/value pairs contained in this object.",
-      "status": "expected-fail",
-      "category": "missing-api",
-      "message": "TypeError: classList.keys is not a function"
-    },
-    {
-      "area": "packages/happy-dom/test/dom",
-      "file": "packages/happy-dom/test/dom/DOMTokenList.test.ts",
-      "test": "DOMTokenList supports() Returns true if the token is in the list",
-      "status": "expected-fail",
-      "category": "missing-api",
-      "message": "TypeError: domTokenList.supports is not a function"
-    },
-    {
-      "area": "packages/happy-dom/test/dom",
-      "file": "packages/happy-dom/test/dom/DOMTokenList.test.ts",
-      "test": "DOMTokenList whitespace handling Normalizes whitespace to a single space",
-      "status": "expected-fail",
-      "category": "missing-api",
-      "message": "TypeError: element.classList.values is not a function"
     },
     {
       "area": "packages/happy-dom/test/dom",
@@ -9563,7 +9182,7 @@
       "test": "Event get timeStamp() Returns the value returned by performance.now() at the time it was created.",
       "status": "expected-fail",
       "category": "behavior-mismatch",
-      "message": "AssertionError: expected 1778558826845 to be 12345 // Object.is equality"
+      "message": "AssertionError: expected 1778563759629 to be 12345 // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/event",
@@ -9715,7 +9334,7 @@
       "test": "HTMLParser parse() Parses XML with \"xmlns:xlink\" defined as attribute.",
       "status": "expected-fail",
       "category": "behavior-mismatch",
-      "message": "AssertionError: expected '<body xmlns=\"http://www.w3.org/1999/x…' to be '<body><svg xmlns=\"http://www.w3.org/2…' // Object.is equality"
+      "message": "AssertionError: expected '<body><svg xmlns=\"http://www.w3.org/2…' to be '<body><svg xmlns=\"http://www.w3.org/2…' // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/html-parser",
@@ -9763,47 +9382,7 @@
       "test": "HTMLParser parse() Handles multiple <html> tag names",
       "status": "expected-fail",
       "category": "behavior-mismatch",
-      "message": "AssertionError: expected '<html xmlns=\"http://www.w3.org/1999/x…' to be '<html style=\"color: red\"><head></head…' // Object.is equality"
-    },
-    {
-      "area": "packages/happy-dom/test/html-parser",
-      "file": "packages/happy-dom/test/html-parser/HTMLParser.test.ts",
-      "test": "HTMLParser parse() Handles multiple <head> tag names without <body>",
-      "status": "expected-fail",
-      "category": "behavior-mismatch",
-      "message": "AssertionError: expected '<html xmlns=\"http://www.w3.org/1999/x…' to be '<html><head style=\"color: red\">\\n    …' // Object.is equality"
-    },
-    {
-      "area": "packages/happy-dom/test/html-parser",
-      "file": "packages/happy-dom/test/html-parser/HTMLParser.test.ts",
-      "test": "HTMLParser parse() Handles multiple <head> tag names with <body>",
-      "status": "expected-fail",
-      "category": "behavior-mismatch",
-      "message": "AssertionError: expected '<html xmlns=\"http://www.w3.org/1999/x…' to be '<html><head>\\n                    <ti…' // Object.is equality"
-    },
-    {
-      "area": "packages/happy-dom/test/html-parser",
-      "file": "packages/happy-dom/test/html-parser/HTMLParser.test.ts",
-      "test": "HTMLParser parse() Handles multiple <body> tag names",
-      "status": "expected-fail",
-      "category": "behavior-mismatch",
-      "message": "AssertionError: expected '<html xmlns=\"http://www.w3.org/1999/x…' to be '<html><head></head><body style=\"color…' // Object.is equality"
-    },
-    {
-      "area": "packages/happy-dom/test/html-parser",
-      "file": "packages/happy-dom/test/html-parser/HTMLParser.test.ts",
-      "test": "HTMLParser parse() Handles body in head",
-      "status": "expected-fail",
-      "category": "behavior-mismatch",
-      "message": "AssertionError: expected '<html xmlns=\"http://www.w3.org/1999/x…' to be '<html><head>\\n                    </h…' // Object.is equality"
-    },
-    {
-      "area": "packages/happy-dom/test/html-parser",
-      "file": "packages/happy-dom/test/html-parser/HTMLParser.test.ts",
-      "test": "HTMLParser parse() Handles body in body",
-      "status": "expected-fail",
-      "category": "behavior-mismatch",
-      "message": "AssertionError: expected '<html xmlns=\"http://www.w3.org/1999/x…' to be '<html><head></head><body>\\n          …' // Object.is equality"
+      "message": "AssertionError: expected '<html><head></head>\\n                …' to be '<html style=\"color: red\"><head></head…' // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/html-parser",
@@ -9811,7 +9390,7 @@
       "test": "HTMLParser parse() Handles body in div",
       "status": "expected-fail",
       "category": "behavior-mismatch",
-      "message": "AssertionError: expected '<html xmlns=\"http://www.w3.org/1999/x…' to be '<!DOCTYPE html><html><head>\\n        …' // Object.is equality"
+      "message": "AssertionError: expected '<html><head>\\n                       …' to be '<!DOCTYPE html><html><head>\\n        …' // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/html-parser",
@@ -9819,15 +9398,15 @@
       "test": "HTMLParser parse() Handles content outside document element",
       "status": "expected-fail",
       "category": "behavior-mismatch",
-      "message": "AssertionError: expected '<html xmlns=\"http://www.w3.org/1999/x…' to be '<!DOCTYPE html><html><head></head><bo…' // Object.is equality"
+      "message": "AssertionError: expected '<html><head></head><body style=\"color…' to be '<!DOCTYPE html><html><head></head><bo…' // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/html-parser",
       "file": "packages/happy-dom/test/html-parser/HTMLParser.test.ts",
       "test": "HTMLParser parse() Handles namespaced XML",
       "status": "expected-fail",
-      "category": "missing-api",
-      "message": "TypeError: Cannot read properties of undefined (reading '0')"
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected '<html><head></head><body><personxml:p…' to be '<!--?xml version=\"1.0\" encoding=\"UTF-…' // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/html-parser",
@@ -9835,7 +9414,7 @@
       "test": "HTMLParser parse() Closes invalid elements inside table if there is no parent to move them to",
       "status": "expected-fail",
       "category": "behavior-mismatch",
-      "message": "AssertionError: expected '<table xmlns=\"http://www.w3.org/1999/…' to be '<table><div></div><tbody><tr><th>Test…' // Object.is equality"
+      "message": "AssertionError: expected '<table><div>Test 1Test 2Test 3</div><…' to be '<table><div></div><tbody><tr><th>Test…' // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/html-parser",
@@ -9867,7 +9446,7 @@
       "test": "HTMLParser parse() Handles document without doctype",
       "status": "expected-fail",
       "category": "behavior-mismatch",
-      "message": "AssertionError: expected '<html xmlns=\"http://www.w3.org/1999/x…' to be '<html lang=\"en\"><head>\\n             …' // Object.is equality"
+      "message": "AssertionError: expected '<html><head>\\n                       …' to be '<html lang=\"en\"><head>\\n             …' // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/html-parser",
@@ -9880,66 +9459,10 @@
     {
       "area": "packages/happy-dom/test/html-serializer",
       "file": "packages/happy-dom/test/html-serializer/HTMLSerializer.test.ts",
-      "test": "HTMLSerializer serializeToString() Serializes a <div> element.",
-      "status": "expected-fail",
-      "category": "behavior-mismatch",
-      "message": "AssertionError: expected '<div xmlns=\"http://www.w3.org/1999/xh…' to be '<div attr1=\"value1\" attr2=\"value2\" at…' // Object.is equality"
-    },
-    {
-      "area": "packages/happy-dom/test/html-serializer",
-      "file": "packages/happy-dom/test/html-serializer/HTMLSerializer.test.ts",
-      "test": "HTMLSerializer serializeToString() Serializes void elements elements like img correctly.",
-      "status": "expected-fail",
-      "category": "behavior-mismatch",
-      "message": "AssertionError: expected '<div xmlns=\"http://www.w3.org/1999/xh…' to be '<div><img src=\"https://localhost/img.…' // Object.is equality"
-    },
-    {
-      "area": "packages/happy-dom/test/html-serializer",
-      "file": "packages/happy-dom/test/html-serializer/HTMLSerializer.test.ts",
-      "test": "HTMLSerializer serializeToString() Serializes a comment node.",
-      "status": "expected-fail",
-      "category": "behavior-mismatch",
-      "message": "AssertionError: expected '<div xmlns=\"http://www.w3.org/1999/xh…' to be '<div><!--Some comment.--></div>' // Object.is equality"
-    },
-    {
-      "area": "packages/happy-dom/test/html-serializer",
-      "file": "packages/happy-dom/test/html-serializer/HTMLSerializer.test.ts",
-      "test": "HTMLSerializer serializeToString() Serializes a text nodes.",
-      "status": "expected-fail",
-      "category": "behavior-mismatch",
-      "message": "AssertionError: expected '<div xmlns=\"http://www.w3.org/1999/xh…' to be '<div>Text 1.Text 2.</div>' // Object.is equality"
-    },
-    {
-      "area": "packages/happy-dom/test/html-serializer",
-      "file": "packages/happy-dom/test/html-serializer/HTMLSerializer.test.ts",
-      "test": "HTMLSerializer serializeToString() Serializes a template node.",
-      "status": "expected-fail",
-      "category": "behavior-mismatch",
-      "message": "AssertionError: expected '<template xmlns=\"http://www.w3.org/19…' to be '<template><div>Test</div></template>' // Object.is equality"
-    },
-    {
-      "area": "packages/happy-dom/test/html-serializer",
-      "file": "packages/happy-dom/test/html-serializer/HTMLSerializer.test.ts",
-      "test": "HTMLSerializer serializeToString() Serializes a mix of nodes.",
-      "status": "expected-fail",
-      "category": "behavior-mismatch",
-      "message": "AssertionError: expected '<div xmlns=\"http://www.w3.org/1999/xh…' to be '<div><!--Comment 1.-->Text 1.<!--Comm…' // Object.is equality"
-    },
-    {
-      "area": "packages/happy-dom/test/html-serializer",
-      "file": "packages/happy-dom/test/html-serializer/HTMLSerializer.test.ts",
-      "test": "HTMLSerializer serializeToString() Serializes a custom element.",
-      "status": "expected-fail",
-      "category": "behavior-mismatch",
-      "message": "AssertionError: expected '<div xmlns=\"http://www.w3.org/1999/xh…' to be '<div><custom-element attr1=\"value1\" a…' // Object.is equality"
-    },
-    {
-      "area": "packages/happy-dom/test/html-serializer",
-      "file": "packages/happy-dom/test/html-serializer/HTMLSerializer.test.ts",
       "test": "HTMLSerializer serializeToString() Includes shadow roots of custom elements when \"allShadowRoots\" is set as an option.",
       "status": "expected-fail",
       "category": "behavior-mismatch",
-      "message": "AssertionError: expected '<divxmlns=\"http://www.w3.org/1999/xht…' to be '<div><custom-elementkey1=\"value1\"key2…' // Object.is equality"
+      "message": "AssertionError: expected '<div><custom-elementkey1=\"value1\"key2…' to be '<div><custom-elementkey1=\"value1\"key2…' // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/html-serializer",
@@ -9947,7 +9470,7 @@
       "test": "HTMLSerializer serializeToString() Excludes shadow roots of custom elements when \"excludeShadowRootTags\" is set as an option.",
       "status": "expected-fail",
       "category": "behavior-mismatch",
-      "message": "AssertionError: expected '<divxmlns=\"http://www.w3.org/1999/xht…' to be '<div><custom-elementkey1=\"value1\"key2…' // Object.is equality"
+      "message": "AssertionError: expected '<div><custom-elementkey1=\"value1\"key2…' to be '<div><custom-elementkey1=\"value1\"key2…' // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/html-serializer",
@@ -9955,7 +9478,7 @@
       "test": "HTMLSerializer serializeToString() Renders the code from the documentation for server-side rendering as expected.",
       "status": "expected-fail",
       "category": "missing-api",
-      "message": "TypeError: document.write is not a function"
+      "message": "TypeError: document.body.querySelector(...)?.getInnerHTML is not a function"
     },
     {
       "area": "packages/happy-dom/test/html-serializer",
@@ -9963,7 +9486,7 @@
       "test": "HTMLSerializer serializeToString() Does not escape unicode attributes.",
       "status": "expected-fail",
       "category": "behavior-mismatch",
-      "message": "AssertionError: expected '<div xmlns=\"http://www.w3.org/1999/xh…' to be '<div attr1=\"Hello \\u2068John\\u2069\" a…' // Object.is equality"
+      "message": "AssertionError: expected '<div attr1=\"Hello \\u2068John\\u2069\" a…' to be '<div attr1=\"Hello \\u2068John\\u2069\" a…' // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/html-serializer",
@@ -9971,23 +9494,7 @@
       "test": "HTMLSerializer serializeToString() Serializes the is value.",
       "status": "expected-fail",
       "category": "behavior-mismatch",
-      "message": "AssertionError: expected '<div xmlns=\"http://www.w3.org/1999/xh…' to be '<div is=\"custom-element\"></div>' // Object.is equality"
-    },
-    {
-      "area": "packages/happy-dom/test/html-serializer",
-      "file": "packages/happy-dom/test/html-serializer/HTMLSerializer.test.ts",
-      "test": "HTMLSerializer serializeToString() Ignores the is value if the is attribute is present.",
-      "status": "expected-fail",
-      "category": "behavior-mismatch",
-      "message": "AssertionError: expected '<div xmlns=\"http://www.w3.org/1999/xh…' to be '<div is=\"custom-replacement\"></div>' // Object.is equality"
-    },
-    {
-      "area": "packages/happy-dom/test/html-serializer",
-      "file": "packages/happy-dom/test/html-serializer/HTMLSerializer.test.ts",
-      "test": "HTMLSerializer serializeToString() Serializes text content.",
-      "status": "expected-fail",
-      "category": "behavior-mismatch",
-      "message": "AssertionError: expected '<div xmlns=\"http://www.w3.org/1999/xh…' to be '<div>&lt;b&gt;a&lt;/b&gt;</div>' // Object.is equality"
+      "message": "AssertionError: expected '<div></div>' to be '<div is=\"custom-element\"></div>' // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/html-serializer",
@@ -9995,7 +9502,7 @@
       "test": "HTMLSerializer serializeToString() Serializes attributes to prevent injection attacks.",
       "status": "expected-fail",
       "category": "behavior-mismatch",
-      "message": "AssertionError: expected '<a xmlns=\"http://www.w3.org/1999/xhtm…' to be '<a href=\"https://example.com&quot; st…' // Object.is equality"
+      "message": "AssertionError: expected '<a>I\\'m a link!</a>' to be '<a href=\"https://example.com&quot; st…' // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/html-serializer",
@@ -10004,14 +9511,6 @@
       "status": "expected-fail",
       "category": "missing-api",
       "message": "TypeError: div.setAttributeNS is not a function"
-    },
-    {
-      "area": "packages/happy-dom/test/html-serializer",
-      "file": "packages/happy-dom/test/html-serializer/HTMLSerializer.test.ts",
-      "test": "HTMLSerializer serializeToString() Serializes attributes with different namespace and the same key.",
-      "status": "expected-fail",
-      "category": "behavior-mismatch",
-      "message": "AssertionError: expected '<div xmlns=\"http://www.w3.org/1999/xh…' to be '<div ns1:key=\"value1\" ns2:key=\"value1…' // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/nodes",
@@ -10360,46 +9859,6 @@
     {
       "area": "packages/happy-dom/test/nodes",
       "file": "packages/happy-dom/test/nodes/document/Document.test.ts",
-      "test": "Document get charset() Returns the value of a \"charset\" attribute set in a meta element.",
-      "status": "expected-fail",
-      "category": "behavior-mismatch",
-      "message": "AssertionError: expected 'UTF-8' to be 'windows-1252' // Object.is equality"
-    },
-    {
-      "area": "packages/happy-dom/test/nodes",
-      "file": "packages/happy-dom/test/nodes/document/Document.test.ts",
-      "test": "Document get characterSet() Returns the value of a \"charset\" attribute set in a meta element.",
-      "status": "expected-fail",
-      "category": "behavior-mismatch",
-      "message": "AssertionError: expected 'UTF-8' to be 'windows-1252' // Object.is equality"
-    },
-    {
-      "area": "packages/happy-dom/test/nodes",
-      "file": "packages/happy-dom/test/nodes/document/Document.test.ts",
-      "test": "Document get referrer() Returns empty string.",
-      "status": "expected-fail",
-      "category": "behavior-mismatch",
-      "message": "AssertionError: expected undefined to be '' // Object.is equality"
-    },
-    {
-      "area": "packages/happy-dom/test/nodes",
-      "file": "packages/happy-dom/test/nodes/document/Document.test.ts",
-      "test": "Document get children() Returns Element child nodes.",
-      "status": "expected-fail",
-      "category": "missing-api",
-      "message": "TypeError: Cannot read properties of undefined (reading 'length')"
-    },
-    {
-      "area": "packages/happy-dom/test/nodes",
-      "file": "packages/happy-dom/test/nodes/document/Document.test.ts",
-      "test": "Document get children() Is a getter.",
-      "status": "expected-fail",
-      "category": "behavior-mismatch",
-      "message": "AssertionError: expected 'undefined' to be 'function' // Object.is equality"
-    },
-    {
-      "area": "packages/happy-dom/test/nodes",
-      "file": "packages/happy-dom/test/nodes/document/Document.test.ts",
       "test": "Document get links() Returns a elements.",
       "status": "expected-fail",
       "category": "missing-api",
@@ -10466,72 +9925,32 @@
       "file": "packages/happy-dom/test/nodes/document/Document.test.ts",
       "test": "Document get title() Returns title trimmed.",
       "status": "expected-fail",
-      "category": "missing-api",
-      "message": "TypeError: document.write is not a function"
-    },
-    {
-      "area": "packages/happy-dom/test/nodes",
-      "file": "packages/happy-dom/test/nodes/document/Document.test.ts",
-      "test": "Document get title() Returns empty string if no title is set.",
-      "status": "expected-fail",
-      "category": "missing-api",
-      "message": "TypeError: document.write is not a function"
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected '\\n                        Hello world…' to be 'Hello world!' // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/nodes",
       "file": "packages/happy-dom/test/nodes/document/Document.test.ts",
       "test": "Document get title() Should only return the data of Text nodes inside the HTMLTitleElement",
       "status": "expected-fail",
-      "category": "missing-api",
-      "message": "TypeError: document.write is not a function"
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected '\\n                        Hello world…' to be 'Hello world!  really?' // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/nodes",
       "file": "packages/happy-dom/test/nodes/document/Document.test.ts",
       "test": "Document set title() Sets text content of HTMLTitleElement.",
       "status": "expected-fail",
-      "category": "missing-api",
-      "message": "TypeError: document.write is not a function"
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected '  New title!  ' to be 'New title!' // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/nodes",
       "file": "packages/happy-dom/test/nodes/document/Document.test.ts",
       "test": "Document set title() Creates a new title element if it does not exist.",
       "status": "expected-fail",
-      "category": "missing-api",
-      "message": "TypeError: document.write is not a function"
-    },
-    {
-      "area": "packages/happy-dom/test/nodes",
-      "file": "packages/happy-dom/test/nodes/document/Document.test.ts",
-      "test": "Document get body() Returns <body> element.",
-      "status": "expected-fail",
-      "category": "missing-api",
-      "message": "TypeError: Cannot read properties of undefined (reading '0')"
-    },
-    {
-      "area": "packages/happy-dom/test/nodes",
-      "file": "packages/happy-dom/test/nodes/document/Document.test.ts",
-      "test": "Document get head() Returns <head> element.",
-      "status": "expected-fail",
-      "category": "missing-api",
-      "message": "TypeError: Cannot read properties of undefined (reading '0')"
-    },
-    {
-      "area": "packages/happy-dom/test/nodes",
-      "file": "packages/happy-dom/test/nodes/document/Document.test.ts",
-      "test": "Document get documentElement() Returns <html> element.",
-      "status": "expected-fail",
-      "category": "missing-api",
-      "message": "TypeError: Cannot read properties of undefined (reading '0')"
-    },
-    {
-      "area": "packages/happy-dom/test/nodes",
-      "file": "packages/happy-dom/test/nodes/document/Document.test.ts",
-      "test": "Document get doctype() Returns DocumentType element.",
-      "status": "expected-fail",
-      "category": "missing-api",
-      "message": "TypeError: document.write is not a function"
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected '  New title!  ' to be 'New title!' // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/nodes",
@@ -10706,48 +10125,8 @@
       "file": "packages/happy-dom/test/nodes/document/Document.test.ts",
       "test": "Document write() Replaces the content of documentElement with new content the first time it is called and writes the body part to the body the second time.",
       "status": "expected-fail",
-      "category": "missing-api",
-      "message": "TypeError: document.write is not a function"
-    },
-    {
-      "area": "packages/happy-dom/test/nodes",
-      "file": "packages/happy-dom/test/nodes/document/Document.test.ts",
-      "test": "Document write() Adds elements outside of the <html> tag to the <body> tag.",
-      "status": "expected-fail",
-      "category": "missing-api",
-      "message": "TypeError: document.write is not a function"
-    },
-    {
-      "area": "packages/happy-dom/test/nodes",
-      "file": "packages/happy-dom/test/nodes/document/Document.test.ts",
-      "test": "Document write() Adds elements outside of the <html> tag to the <body> tag.",
-      "status": "expected-fail",
-      "category": "missing-api",
-      "message": "TypeError: document.write is not a function"
-    },
-    {
-      "area": "packages/happy-dom/test/nodes",
-      "file": "packages/happy-dom/test/nodes/document/Document.test.ts",
-      "test": "Document write() Adds <html>, <head>, and <body> tags if they are missing.",
-      "status": "expected-fail",
-      "category": "missing-api",
-      "message": "TypeError: document.write is not a function"
-    },
-    {
-      "area": "packages/happy-dom/test/nodes",
-      "file": "packages/happy-dom/test/nodes/document/Document.test.ts",
-      "test": "Document open() Clears the document and opens it for writing.",
-      "status": "expected-fail",
-      "category": "missing-api",
-      "message": "TypeError: document.write is not a function"
-    },
-    {
-      "area": "packages/happy-dom/test/nodes",
-      "file": "packages/happy-dom/test/nodes/document/Document.test.ts",
-      "test": "Document close() Has a close method.",
-      "status": "expected-fail",
-      "category": "missing-api",
-      "message": "TypeError: document.close is not a function"
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected '<html><head>\\n\\t\\t\\t\\t\\t\\t<title>Titl…' to be '<html><head>\\n\\t\\t\\t\\t\\t\\t<title>Titl…' // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/nodes",
@@ -11012,14 +10391,6 @@
       "status": "expected-fail",
       "category": "behavior-mismatch",
       "message": "AssertionError: expected null to be 'role' // Object.is equality"
-    },
-    {
-      "area": "packages/happy-dom/test/nodes",
-      "file": "packages/happy-dom/test/nodes/element/Element.test.ts",
-      "test": "Element get classList() Returns a DOMTokenList object.",
-      "status": "expected-fail",
-      "category": "behavior-mismatch",
-      "message": "AssertionError: expected undefined to be 'value1' // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/nodes",
@@ -11676,6 +11047,478 @@
       "status": "expected-fail",
       "category": "behavior-mismatch",
       "message": "AssertionError: expected '' to be '[object NamedNodeMap]' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/element/NamedNodeMap.test.ts",
+      "test": "NamedNodeMap get toString() Returns a string.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected '' to be '[object NamedNodeMap]' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/element/NamedNodeMap.test.ts",
+      "test": "NamedNodeMap Symbol.iterator() Returns iterator when using namespaces.",
+      "status": "expected-fail",
+      "category": "missing-api",
+      "message": "TypeError: element.setAttributeNS is not a function"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/element/NamedNodeMap.test.ts",
+      "test": "NamedNodeMap item() Returns item by index when using namespaces.",
+      "status": "expected-fail",
+      "category": "missing-api",
+      "message": "TypeError: element.setAttributeNS is not a function"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/element/NamedNodeMap.test.ts",
+      "test": "NamedNodeMap getNamedItemNS() Returns an attribute by name.",
+      "status": "expected-fail",
+      "category": "missing-api",
+      "message": "TypeError: element.setAttributeNS is not a function"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/element/NamedNodeMap.test.ts",
+      "test": "NamedNodeMap setNamedItem() Adds an attribute when not existing.",
+      "status": "expected-fail",
+      "category": "missing-api",
+      "message": "TypeError: element.attributes.removeNamedItem is not a function"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/element/NamedNodeMap.test.ts",
+      "test": "NamedNodeMap setNamedItem() Replaces an attribute when existing.",
+      "status": "expected-fail",
+      "category": "missing-api",
+      "message": "TypeError: document.createAttribute is not a function"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/element/NamedNodeMap.test.ts",
+      "test": "NamedNodeMap setNamedItem() Doesn't replace item with different namespace.",
+      "status": "expected-fail",
+      "category": "missing-api",
+      "message": "TypeError: document.createAttributeNS is not a function"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/element/NamedNodeMap.test.ts",
+      "test": "NamedNodeMap setNamedItemNS() Adds an namespaced attribute when not existing.",
+      "status": "expected-fail",
+      "category": "missing-api",
+      "message": "TypeError: element.setAttributeNS is not a function"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/element/NamedNodeMap.test.ts",
+      "test": "NamedNodeMap setNamedItemNS() Replaces an attribute when existing.",
+      "status": "expected-fail",
+      "category": "missing-api",
+      "message": "TypeError: element.setAttributeNS is not a function"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/element/NamedNodeMap.test.ts",
+      "test": "NamedNodeMap removeNamedItem() Removes an attribute from the list.",
+      "status": "expected-fail",
+      "category": "missing-api",
+      "message": "TypeError: element.attributes.removeNamedItem is not a function"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/element/NamedNodeMap.test.ts",
+      "test": "NamedNodeMap removeNamedItem() Uses the last attribute when multiple attributes have the same name.",
+      "status": "expected-fail",
+      "category": "missing-api",
+      "message": "TypeError: element.setAttributeNS is not a function"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/element/NamedNodeMap.test.ts",
+      "test": "NamedNodeMap removeNamedItem() Throws a NotFoundError on a missing attribute.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected TypeError: element.attributes.removeNamed… to deeply equal NotFoundError: Failed to execute 'removeN…"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-anchor-element/HTMLAnchorElement.test.ts",
+      "test": "HTMLAnchorElement Object.prototype.toString Returns `[object HTMLAnchorElement]`",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected '[object HTMLElement]' to be '[object HTMLAnchorElement]' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-anchor-element/HTMLAnchorElement.test.ts",
+      "test": "HTMLAnchorElement get download() Returns the \"download\" attribute.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 'test' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-anchor-element/HTMLAnchorElement.test.ts",
+      "test": "HTMLAnchorElement set download() Sets the attribute \"download\".",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected null to be 'test' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-anchor-element/HTMLAnchorElement.test.ts",
+      "test": "HTMLAnchorElement get hreflang() Returns the \"hreflang\" attribute.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 'test' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-anchor-element/HTMLAnchorElement.test.ts",
+      "test": "HTMLAnchorElement set hreflang() Sets the attribute \"hreflang\".",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected null to be 'test' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-anchor-element/HTMLAnchorElement.test.ts",
+      "test": "HTMLAnchorElement get ping() Returns the \"ping\" attribute.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 'test' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-anchor-element/HTMLAnchorElement.test.ts",
+      "test": "HTMLAnchorElement set ping() Sets the attribute \"ping\".",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected null to be 'test' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-anchor-element/HTMLAnchorElement.test.ts",
+      "test": "HTMLAnchorElement get target() Returns the \"target\" attribute.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 'test' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-anchor-element/HTMLAnchorElement.test.ts",
+      "test": "HTMLAnchorElement set target() Sets the attribute \"target\".",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected null to be 'test' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-anchor-element/HTMLAnchorElement.test.ts",
+      "test": "HTMLAnchorElement get referrerPolicy() Returns the \"referrerPolicy\" attribute.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 'test' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-anchor-element/HTMLAnchorElement.test.ts",
+      "test": "HTMLAnchorElement set referrerPolicy() Sets the attribute \"referrerPolicy\".",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected null to be 'test' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-anchor-element/HTMLAnchorElement.test.ts",
+      "test": "HTMLAnchorElement get rel() Returns the \"rel\" attribute.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 'test' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-anchor-element/HTMLAnchorElement.test.ts",
+      "test": "HTMLAnchorElement set rel() Sets the attribute \"rel\".",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected null to be 'test' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-anchor-element/HTMLAnchorElement.test.ts",
+      "test": "HTMLAnchorElement get href() Returns the \"href\" attribute.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 'https://www.somesite.com/test' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-anchor-element/HTMLAnchorElement.test.ts",
+      "test": "HTMLAnchorElement get href() Returns the \"href\" attribute when scheme is http.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 'http://www.example.com/' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-anchor-element/HTMLAnchorElement.test.ts",
+      "test": "HTMLAnchorElement get href() Returns the \"href\" attribute when scheme is tel.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 'tel:+123456789' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-anchor-element/HTMLAnchorElement.test.ts",
+      "test": "HTMLAnchorElement get href() Returns the \"href\" attribute when scheme-relative",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 'https://example.com/' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-anchor-element/HTMLAnchorElement.test.ts",
+      "test": "HTMLAnchorElement get href() Returns empty string if \"href\" attribute is empty.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be '' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-anchor-element/HTMLAnchorElement.test.ts",
+      "test": "HTMLAnchorElement get relList() Returns a DOMTokenList object.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be an instance of DOMTokenList"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-anchor-element/HTMLAnchorElement.test.ts",
+      "test": "HTMLAnchorElement set relList() Sets the attribute \"rel\".",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected null to be 'value1 value2' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-anchor-element/HTMLAnchorElement.test.ts",
+      "test": "HTMLAnchorElement toString() Returns the \"href\" attribute.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected '[object HTMLElement]' to be 'https://www.somesite.com/test' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-anchor-element/HTMLAnchorElement.test.ts",
+      "test": "HTMLAnchorElement toString() Returns the \"href\" attribute when scheme is http.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected '[object HTMLElement]' to be 'http://www.example.com/' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-anchor-element/HTMLAnchorElement.test.ts",
+      "test": "HTMLAnchorElement toString() Returns the \"href\" attribute when scheme is tel.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected '[object HTMLElement]' to be 'tel:+123456789' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-anchor-element/HTMLAnchorElement.test.ts",
+      "test": "HTMLAnchorElement toString() Returns the \"href\" attribute when scheme-relative",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected '[object HTMLElement]' to be 'https://example.com/' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-anchor-element/HTMLAnchorElement.test.ts",
+      "test": "HTMLAnchorElement toString() Returns empty string if \"href\" attribute is empty.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected '[object HTMLElement]' to be '' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-anchor-element/HTMLAnchorElement.test.ts",
+      "test": "HTMLAnchorElement set href() Sets the attribute \"href\".",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected null to be 'test' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-anchor-element/HTMLAnchorElement.test.ts",
+      "test": "HTMLAnchorElement get origin() Returns the href URL's origin.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 'https://www.example.com' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-anchor-element/HTMLAnchorElement.test.ts",
+      "test": "HTMLAnchorElement get origin() Returns the href URL's origin with port when non-standard.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 'http://www.example.com:8080' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-anchor-element/HTMLAnchorElement.test.ts",
+      "test": "HTMLAnchorElement get protocol() Returns the href URL's protocol.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 'https:' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-anchor-element/HTMLAnchorElement.test.ts",
+      "test": "HTMLAnchorElement set protocol() Sets the href URL's protocol.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 'https:' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-anchor-element/HTMLAnchorElement.test.ts",
+      "test": "HTMLAnchorElement get username() Returns the href URL's username.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 'user' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-anchor-element/HTMLAnchorElement.test.ts",
+      "test": "HTMLAnchorElement set username() Sets the href URL's username.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 'user' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-anchor-element/HTMLAnchorElement.test.ts",
+      "test": "HTMLAnchorElement get password() Returns the href URL's password.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 'pw' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-anchor-element/HTMLAnchorElement.test.ts",
+      "test": "HTMLAnchorElement set password() Sets the href URL's password.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 'pw' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-anchor-element/HTMLAnchorElement.test.ts",
+      "test": "HTMLAnchorElement get host() Returns the href URL's host.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 'www.example.com' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-anchor-element/HTMLAnchorElement.test.ts",
+      "test": "HTMLAnchorElement set host() Sets the href URL's host.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 'www.example.com' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-anchor-element/HTMLAnchorElement.test.ts",
+      "test": "HTMLAnchorElement get hostname() Returns the href URL's hostname.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 'www.example.com' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-anchor-element/HTMLAnchorElement.test.ts",
+      "test": "HTMLAnchorElement set hostname() Sets the href URL's hostname.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 'www.example.com' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-anchor-element/HTMLAnchorElement.test.ts",
+      "test": "HTMLAnchorElement get port() Returns the href URL's port.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be '' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-anchor-element/HTMLAnchorElement.test.ts",
+      "test": "HTMLAnchorElement set port() Sets the href URL's port.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be '' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-anchor-element/HTMLAnchorElement.test.ts",
+      "test": "HTMLAnchorElement get pathname() Returns the href URL's pathname.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be '/path' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-anchor-element/HTMLAnchorElement.test.ts",
+      "test": "HTMLAnchorElement set pathname() Sets the href URL's pathname.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be '/path' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-anchor-element/HTMLAnchorElement.test.ts",
+      "test": "HTMLAnchorElement get search() Returns the href URL's search.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be '?q1=a' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-anchor-element/HTMLAnchorElement.test.ts",
+      "test": "HTMLAnchorElement set search() Sets the href URL's search.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be '?q1=a' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-anchor-element/HTMLAnchorElement.test.ts",
+      "test": "HTMLAnchorElement get hash() Returns the href URL's hash.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be '#xyz' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-anchor-element/HTMLAnchorElement.test.ts",
+      "test": "HTMLAnchorElement set hash() Sets the href URL's hash.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be '#xyz' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-anchor-element/HTMLAnchorElement.test.ts",
+      "test": "HTMLAnchorElement dispatchEvent() Handles \"noopener\" and \"noreferrer\" set in the \"rel\" attribute.",
+      "status": "expected-fail",
+      "category": "missing-api",
+      "message": "TypeError: browser.newPage is not a function"
     }
   ]
 }
