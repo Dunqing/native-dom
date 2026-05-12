@@ -2330,7 +2330,15 @@ export class Document extends Node {
   }
 
   get title(): string {
-    return this.head.querySelector("title")?.textContent ?? "";
+    const title = this.head.querySelector("title");
+    if (!title) {
+      return "";
+    }
+    return [...title.childNodes]
+      .filter((node) => node.nodeType === Node.TEXT_NODE)
+      .map((node) => node.textContent)
+      .join("")
+      .trim();
   }
 
   set title(value: string) {

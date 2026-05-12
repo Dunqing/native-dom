@@ -118,6 +118,13 @@ describe("runtime platform", () => {
 
     expect(window.document.title).toBe("Native DOM");
     expect(window.document.head.innerHTML).toBe("<title>Native DOM</title>");
+    window.document.head.innerHTML = "";
+    const nestedTitle = window.document.createElement("title");
+    const nestedSpan = window.document.createElement("span");
+    nestedSpan.textContent = "ignored";
+    nestedTitle.append(" Hello ", nestedSpan, " world ");
+    window.document.head.appendChild(nestedTitle);
+    expect(window.document.title).toBe("Hello  world");
 
     window.document.write(
       '<html><head><meta charset="windows-1252"><title>Written</title></head><body><main>Body</main></body></html>'
