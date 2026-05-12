@@ -1,0 +1,25 @@
+import type { NativeNodeList } from "./collections.js";
+import type { Element, HTMLElement } from "./index.js";
+
+export function installIndexedCollectionAccessors(
+  prototype: HTMLElement,
+  collectionFor: (this: HTMLElement) => NativeNodeList<HTMLElement> | undefined
+): void {
+  for (let index = 0; index < 256; index += 1) {
+    Object.defineProperty(prototype, String(index), {
+      configurable: true,
+      enumerable: false,
+      get(this: HTMLElement): HTMLElement | null {
+        return collectionFor.call(this)?.item(index) ?? null;
+      }
+    });
+  }
+}
+
+export function toggleBooleanAttribute(element: Element, name: string, value: boolean): void {
+  if (value) {
+    element.setAttribute(name, "");
+  } else {
+    element.removeAttribute(name);
+  }
+}

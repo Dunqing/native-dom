@@ -109,6 +109,7 @@ import {
   setSelectionToEnd,
   syncSelectionForCurrentValue
 } from "./html-interaction.js";
+import { installIndexedCollectionAccessors, toggleBooleanAttribute } from "./html-helpers.js";
 import {
   inputDateToValue,
   inputNumberToValue,
@@ -8176,29 +8177,6 @@ installIndexedCollectionAccessors(HTMLSelectElement.prototype, function selectOp
 installIndexedCollectionAccessors(HTMLFormElement.prototype, function formElements() {
   return this.elements;
 });
-
-function installIndexedCollectionAccessors(
-  prototype: HTMLElement,
-  collectionFor: (this: HTMLElement) => NativeNodeList<HTMLElement> | undefined
-): void {
-  for (let index = 0; index < 256; index += 1) {
-    Object.defineProperty(prototype, String(index), {
-      configurable: true,
-      enumerable: false,
-      get(this: HTMLElement): HTMLElement | null {
-        return collectionFor.call(this)?.item(index) ?? null;
-      }
-    });
-  }
-}
-
-function toggleBooleanAttribute(element: Element, name: string, value: boolean): void {
-  if (value) {
-    element.setAttribute(name, "");
-  } else {
-    element.removeAttribute(name);
-  }
-}
 
 export interface ShadowRootInit {
   delegatesFocus?: boolean;
