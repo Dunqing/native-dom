@@ -25,6 +25,7 @@ import {
   normalizeCharacterDataOffset,
   substringCharacterData
 } from "./character-data-utils.js";
+import { copyCloneState, copyHTMLElementState } from "./clone-state.js";
 import { NativeNodeList } from "./collections.js";
 import {
   CSS,
@@ -3752,83 +3753,6 @@ export class SVGScriptElement extends SVGElement {
 installSVGElementAccessors(SVGElement.prototype);
 
 export class MathMLElement extends Element {}
-
-function copyHTMLElementState(source: Node, clone: Node): void {
-  if (!(source instanceof HTMLElement) || !(clone instanceof HTMLElement)) {
-    return;
-  }
-  const state = htmlElementState.get(source);
-  if (!state) {
-    return;
-  }
-  htmlElementState.set(clone, {
-    ...state,
-    files: state.files ? new FileList(...state.files) : undefined
-  });
-}
-
-function copyCloneState(source: Node, clone: Node, deep: boolean): void {
-  copyHTMLElementState(source, clone);
-  copyElementCloneState(source, clone, deep);
-  if (!deep) {
-    return;
-  }
-  const sourceChildren = [...source.childNodes];
-  const cloneChildren = [...clone.childNodes];
-  for (let index = 0; index < sourceChildren.length; index++) {
-    const sourceChild = sourceChildren[index];
-    const cloneChild = cloneChildren[index];
-    if (sourceChild && cloneChild) {
-      copyCloneState(sourceChild, cloneChild, true);
-    }
-  }
-}
-
-function copyElementCloneState(source: Node, clone: Node, deep: boolean): void {
-  if (!(source instanceof Element) || !(clone instanceof Element)) {
-    return;
-  }
-  copyElementSymbolProperty(source, clone, elementTagNameSymbol);
-  copyElementSymbolProperty(source, clone, elementNamespaceURISymbol);
-  const sourceShadowRoot = (source as unknown as Record<symbol, unknown>)[elementShadowRootSymbol];
-  if (!(sourceShadowRoot instanceof ShadowRoot)) {
-    return;
-  }
-  const existingCloneShadowRoot = (clone as unknown as Record<symbol, unknown>)[
-    elementShadowRootSymbol
-  ];
-  let cloneShadowRoot: ShadowRoot;
-  if (existingCloneShadowRoot instanceof ShadowRoot) {
-    cloneShadowRoot = existingCloneShadowRoot;
-  } else {
-    cloneShadowRoot = clone.attachShadow({
-      mode: sourceShadowRoot.mode,
-      clonable: sourceShadowRoot.clonable,
-      delegatesFocus: sourceShadowRoot.delegatesFocus,
-      serializable: sourceShadowRoot.serializable,
-      slotAssignment: sourceShadowRoot.slotAssignment
-    } as ShadowRootInit & {
-      clonable?: boolean;
-      serializable?: boolean;
-      slotAssignment?: "manual" | "named";
-    });
-  }
-  if (!deep || !sourceShadowRoot.clonable) {
-    return;
-  }
-  cloneShadowRoot.textContent = "";
-  for (const child of sourceShadowRoot.childNodes) {
-    cloneShadowRoot.appendChild(child.cloneNode(true));
-  }
-}
-
-function copyElementSymbolProperty(source: Element, clone: Element, symbol: symbol): void {
-  const descriptor = Object.getOwnPropertyDescriptor(source, symbol);
-  if (!descriptor) {
-    return;
-  }
-  Object.defineProperty(clone, symbol, descriptor);
-}
 
 export class HTMLElement extends Element {
   constructor(document?: Document, id?: NodeId, nodeName: string | null = null) {
