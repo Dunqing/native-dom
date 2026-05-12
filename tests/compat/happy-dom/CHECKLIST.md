@@ -21,7 +21,7 @@ Status key:
 - [x] Full upstream happy-dom target folders run through
       `scripts/happy-dom-upstream-compat.mjs`.
 - [~] Current upstream target-folder report:
-  194 files, 4,669 tests, 1,991 passing, 2,308 expected failures,
+  194 files, 4,669 tests, 2,001 passing, 2,298 expected failures,
   370 out-of-scope, and 0 unexpected failures.
 
 ## Highest Priority Gaps
@@ -42,8 +42,8 @@ Status key:
       `mutation-observer` folder.
 - [~] Improve selector pseudo-class parity: bare child-position pseudos,
   type-position pseudos, `:checked`, `:disabled`, selector coercion, and
-  `CSS.escape()` are covered; `:scope`, `:root`, `:has`, `:is`, `:where`,
-  and advanced nth-child variants remain.
+  `CSS.escape()` are covered; `:scope`, `:root`, `:is`, and `:where` have
+  basic native support; `:has` and advanced nth-child variants remain.
 - [~] Fix remaining frontend-test-impact batches: upstream `HTMLSelectElement`
   and `HTMLTextAreaElement` files now pass; input/form edge cases,
   Range/Selection/TreeWalker edge cases, and CSS/style basics still need
@@ -94,6 +94,7 @@ Status key:
   class is not complete.
 - [~] Broader pseudo-class support where useful for Testing Library and
   framework suites.
+- [x] Basic `:scope`, `:root`, `:is()`, and `:where()` support.
 - [x] Full upstream selector test classification.
 
 ## Events

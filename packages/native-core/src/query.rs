@@ -73,6 +73,7 @@ struct CompoundSelector {
     attributes: Vec<AttributeSelector>,
     pseudos: Vec<PseudoClassSelector>,
     not_selector: Option<Box<SimpleSelector>>,
+    any_selectors: Vec<SimpleSelector>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -97,6 +98,8 @@ enum PseudoClassSelector {
     NthOfType(NthChildPattern),
     OnlyChild,
     OnlyOfType,
+    Root,
+    Scope,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -125,11 +128,12 @@ impl NthChildPattern {
 struct SelectorSuffixes {
     not_selector: Option<Box<SimpleSelector>>,
     pseudos: Vec<PseudoClassSelector>,
+    any_selectors: Vec<SimpleSelector>,
 }
 
 impl SelectorSuffixes {
     fn is_empty(&self) -> bool {
-        self.not_selector.is_none() && self.pseudos.is_empty()
+        self.not_selector.is_none() && self.pseudos.is_empty() && self.any_selectors.is_empty()
     }
 }
 
@@ -173,14 +177,14 @@ pub(crate) fn query_selector_with_parsed(
         if let Some(candidates) = indexed_candidate_slice(store, simple_selector) {
             return Ok(candidates.iter().copied().find(|id| {
                 store.is_descendant_of(*id, root).unwrap_or(false)
-                    && matches_simple_selector(store, *id, simple_selector)
+                    && matches_simple_selector(store, *id, simple_selector, Some(root))
             }));
         }
     }
 
     let mut found = None;
     visit_descendants_until(store, root, &mut |id| {
-        if matches_selector_chains(store, id, &parsed.chains) {
+        if matches_selector_chains(store, id, &parsed.chains, Some(root)) {
             found = Some(id);
             return Ok(false);
         }
@@ -204,7 +208,7 @@ pub(crate) fn matches_selector_with_parsed(
     id: NodeId,
     parsed: &ParsedSelector,
 ) -> bool {
-    matches_selector_chains(store, id, &parsed.chains)
+    matches_selector_chains(store, id, &parsed.chains, Some(id))
 }
 
 pub fn closest(
@@ -227,7 +231,7 @@ pub(crate) fn closest_with_parsed(
     while let Some(current_id) = current {
         let node = store.node(current_id)?;
         if matches!(node.kind, NodeKind::Element(_))
-            && matches_selector_chains(store, current_id, &parsed.chains)
+            && matches_selector_chains(store, current_id, &parsed.chains, Some(id))
         {
             return Ok(Some(current_id));
         }
@@ -259,7 +263,7 @@ pub(crate) fn query_selector_all_with_parsed(
                     .copied()
                     .filter(|id| {
                         store.is_descendant_of(*id, root).unwrap_or(false)
-                            && matches_simple_selector(store, *id, simple_selector)
+                            && matches_simple_selector(store, *id, simple_selector, Some(root))
                     })
                     .collect::<Vec<_>>();
                 return Ok(result);
@@ -269,7 +273,7 @@ pub(crate) fn query_selector_all_with_parsed(
         let chain = &parsed.chains[0];
         let mut result = Vec::new();
         visit_descendants(store, root, &mut |id| {
-            if matches_selector_chain(store, id, chain) {
+            if matches_selector_chain(store, id, chain, Some(root)) {
                 result.push(id);
             }
             Ok(())
@@ -280,7 +284,7 @@ pub(crate) fn query_selector_all_with_parsed(
     let mut result = Vec::new();
     let mut seen = HashSet::new();
     visit_descendants(store, root, &mut |id| {
-        if matches_selector_chains(store, id, &parsed.chains) && seen.insert(id) {
+        if matches_selector_chains(store, id, &parsed.chains, Some(root)) && seen.insert(id) {
             result.push(id);
         }
         Ok(())
@@ -288,10 +292,15 @@ pub(crate) fn query_selector_all_with_parsed(
     Ok(result)
 }
 
-fn matches_selector_chains(store: &DocumentStore, id: NodeId, chains: &[SelectorChain]) -> bool {
+fn matches_selector_chains(
+    store: &DocumentStore,
+    id: NodeId,
+    chains: &[SelectorChain],
+    scope: Option<NodeId>,
+) -> bool {
     chains
         .iter()
-        .any(|chain| matches_selector_chain(store, id, chain))
+        .any(|chain| matches_selector_chain(store, id, chain, scope))
 }
 
 fn indexed_candidate_slice<'a>(
@@ -366,8 +375,13 @@ fn visit_descendants_until(
     Ok(true)
 }
 
-fn matches_selector_chain(store: &DocumentStore, id: NodeId, chain: &SelectorChain) -> bool {
-    matches_selector_chain_at(store, id, chain, chain.len() - 1)
+fn matches_selector_chain(
+    store: &DocumentStore,
+    id: NodeId,
+    chain: &SelectorChain,
+    scope: Option<NodeId>,
+) -> bool {
+    matches_selector_chain_at(store, id, chain, chain.len() - 1, scope)
 }
 
 fn matches_selector_chain_at(
@@ -375,9 +389,10 @@ fn matches_selector_chain_at(
     id: NodeId,
     chain: &SelectorChain,
     index: usize,
+    scope: Option<NodeId>,
 ) -> bool {
     let step = &chain[index];
-    if !matches_simple_selector(store, id, &step.selector) {
+    if !matches_simple_selector(store, id, &step.selector, scope) {
         return false;
     }
     let Some(combinator) = step.combinator else {
@@ -391,7 +406,7 @@ fn matches_selector_chain_at(
         Combinator::Descendant => {
             let mut current = store.node(id).ok().and_then(|node| node.parent);
             while let Some(parent) = current {
-                if matches_selector_chain_at(store, parent, chain, index - 1) {
+                if matches_selector_chain_at(store, parent, chain, index - 1, scope) {
                     return true;
                 }
                 current = store.node(parent).ok().and_then(|node| node.parent);
@@ -402,13 +417,16 @@ fn matches_selector_chain_at(
             .node(id)
             .ok()
             .and_then(|node| node.parent)
-            .is_some_and(|parent| matches_selector_chain_at(store, parent, chain, index - 1)),
-        Combinator::AdjacentSibling => previous_element_sibling(store, id)
-            .is_some_and(|sibling| matches_selector_chain_at(store, sibling, chain, index - 1)),
+            .is_some_and(|parent| {
+                matches_selector_chain_at(store, parent, chain, index - 1, scope)
+            }),
+        Combinator::AdjacentSibling => previous_element_sibling(store, id).is_some_and(|sibling| {
+            matches_selector_chain_at(store, sibling, chain, index - 1, scope)
+        }),
         Combinator::GeneralSibling => {
             let mut current = previous_element_sibling(store, id);
             while let Some(sibling) = current {
-                if matches_selector_chain_at(store, sibling, chain, index - 1) {
+                if matches_selector_chain_at(store, sibling, chain, index - 1, scope) {
                     return true;
                 }
                 current = previous_element_sibling(store, sibling);
@@ -430,7 +448,15 @@ fn previous_element_sibling(store: &DocumentStore, id: NodeId) -> Option<NodeId>
     None
 }
 
-fn matches_simple_selector(store: &DocumentStore, id: NodeId, selector: &SimpleSelector) -> bool {
+fn matches_simple_selector(
+    store: &DocumentStore,
+    id: NodeId,
+    selector: &SimpleSelector,
+    scope: Option<NodeId>,
+) -> bool {
+    if matches_scope_only_selector(selector) {
+        return Some(id) == scope;
+    }
     let Ok(node) = store.node(id) else {
         return false;
     };
@@ -486,11 +512,16 @@ fn matches_simple_selector(store: &DocumentStore, id: NodeId, selector: &SimpleS
                 && selector
                     .pseudos
                     .iter()
-                    .all(|selector| matches_pseudo_class_selector(store, id, selector))
+                    .all(|selector| matches_pseudo_class_selector(store, id, selector, scope))
                 && selector
                     .not_selector
                     .as_ref()
-                    .is_none_or(|selector| !matches_simple_selector(store, id, selector))
+                    .is_none_or(|selector| !matches_simple_selector(store, id, selector, scope))
+                && (selector.any_selectors.is_empty()
+                    || selector
+                        .any_selectors
+                        .iter()
+                        .any(|selector| matches_simple_selector(store, id, selector, scope)))
         }
         SimpleSelector::TagAttrExists { tag, name } => {
             element.local_name == *tag && element.attributes.contains_key(name)
@@ -513,10 +544,13 @@ fn matches_pseudo_class_selector(
     store: &DocumentStore,
     id: NodeId,
     selector: &PseudoClassSelector,
+    scope: Option<NodeId>,
 ) -> bool {
     match selector {
-        PseudoClassSelector::Checked => element_has_attribute(store, id, "checked")
-            || element_has_attribute(store, id, "selected"),
+        PseudoClassSelector::Checked => {
+            element_has_attribute(store, id, "checked")
+                || element_has_attribute(store, id, "selected")
+        }
         PseudoClassSelector::Disabled => element_has_attribute(store, id, "disabled"),
         PseudoClassSelector::FirstChild => element_sibling_position(store, id) == Some(1),
         PseudoClassSelector::FirstOfType => element_type_position(store, id) == Some(1),
@@ -534,7 +568,27 @@ fn matches_pseudo_class_selector(
         PseudoClassSelector::OnlyOfType => {
             element_type_position(store, id) == Some(1) && is_last_element_of_type(store, id)
         }
+        PseudoClassSelector::Root => id == store.document_element(),
+        PseudoClassSelector::Scope => Some(id) == scope,
     }
+}
+
+fn matches_scope_only_selector(selector: &SimpleSelector) -> bool {
+    matches!(
+        selector,
+        SimpleSelector::Compound(CompoundSelector {
+            tag: None,
+            id: None,
+            classes,
+            attributes,
+            pseudos,
+            not_selector: None,
+            any_selectors,
+        }) if classes.is_empty()
+            && attributes.is_empty()
+            && any_selectors.is_empty()
+            && matches!(pseudos.as_slice(), [PseudoClassSelector::Scope])
+    )
 }
 
 fn element_has_attribute(store: &DocumentStore, id: NodeId, attribute: &str) -> bool {

@@ -241,12 +241,15 @@ fn matches_child_position_pseudo_classes() {
         query_selector(&store, body, "li:first-child").unwrap(),
         Some(one)
     );
+    assert_eq!(query_selector(&store, body, "li:last-child").unwrap(), None);
     assert_eq!(
-        query_selector(&store, body, "li:last-child").unwrap(),
-        None
+        query_selector(&store, list, ":first-child").unwrap(),
+        Some(one)
     );
-    assert_eq!(query_selector(&store, list, ":first-child").unwrap(), Some(one));
-    assert_eq!(query_selector(&store, list, ":last-child").unwrap(), Some(four));
+    assert_eq!(
+        query_selector(&store, list, ":last-child").unwrap(),
+        Some(four)
+    );
     assert_eq!(
         query_selector(&store, body, "li:first-of-type").unwrap(),
         Some(one)
@@ -260,7 +263,66 @@ fn matches_child_position_pseudo_classes() {
         Some(four)
     );
     assert_eq!(query_selector(&store, body, ":checked").unwrap(), Some(one));
-    assert_eq!(query_selector(&store, body, ":disabled").unwrap(), Some(two));
+    assert_eq!(
+        query_selector(&store, body, ":disabled").unwrap(),
+        Some(two)
+    );
+}
+
+#[test]
+fn matches_scope_and_root_pseudo_classes() {
+    let store = parse_html_document(
+        "<main id=scope><span id=direct></span><p><span id=nested></span></p></main>",
+    )
+    .unwrap();
+    let body = store.body();
+    let document_element = store.document_element();
+    let main = query_selector(&store, body, "#scope").unwrap().unwrap();
+    let direct = query_selector(&store, body, "#direct").unwrap().unwrap();
+    let nested = query_selector(&store, body, "#nested").unwrap().unwrap();
+
+    assert_eq!(
+        query_selector(&store, store.document_node(), ":root").unwrap(),
+        Some(document_element)
+    );
+    assert!(matches_selector(&store, document_element, ":root").unwrap());
+    assert!(!matches_selector(&store, main, ":root").unwrap());
+    assert!(matches_selector(&store, main, ":scope").unwrap());
+    assert_eq!(
+        query_selector_all(&store, main, ":scope").unwrap(),
+        Vec::<_>::new()
+    );
+    assert_eq!(
+        query_selector_all(&store, main, ":scope > span").unwrap(),
+        vec![direct]
+    );
+    assert_eq!(
+        query_selector_all(&store, main, ":scope span").unwrap(),
+        vec![direct, nested]
+    );
+}
+
+#[test]
+fn matches_is_and_where_pseudo_functions() {
+    let store = parse_html_document(
+        "<main><div id=first></div><span id=target class=match data-kind='a,b'></span></main>",
+    )
+    .unwrap();
+    let body = store.body();
+    let first = query_selector(&store, body, "#first").unwrap().unwrap();
+    let target = query_selector(&store, body, "#target").unwrap().unwrap();
+
+    assert_eq!(
+        query_selector(&store, body, ":is(span.match)").unwrap(),
+        Some(target)
+    );
+    assert_eq!(
+        query_selector(&store, body, ":where(div, span[data-kind='a,b'])").unwrap(),
+        Some(first)
+    );
+    assert!(matches_selector(&store, target, ":is(div, span.match)").unwrap());
+    assert!(matches_selector(&store, target, "span:where([data-kind='a,b'])").unwrap());
+    assert!(!matches_selector(&store, target, ":where(div)").unwrap());
 }
 
 #[test]

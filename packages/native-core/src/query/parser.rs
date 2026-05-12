@@ -186,6 +186,7 @@ fn parse_simple_selector(selector: &str) -> Result<SimpleSelector, SelectorError
                 attributes: vec![selector],
                 pseudos: Vec::new(),
                 not_selector: None,
+                any_selectors: Vec::new(),
             }),
         };
         return Ok(apply_selector_suffixes(parsed, suffixes));
@@ -242,6 +243,18 @@ fn split_supported_suffixes(selector: &str) -> Result<(&str, SelectorSuffixes), 
             }
             suffixes.not_selector = Some(Box::new(parse_simple_selector(inner)?));
             index = next_index;
+        } else if selector[index..].starts_with(":is(") {
+            let (inner, next_index) = read_pseudo_function_argument(selector, index, ":is(")?;
+            suffixes
+                .any_selectors
+                .extend(parse_simple_selector_group(inner, selector)?);
+            index = next_index;
+        } else if selector[index..].starts_with(":where(") {
+            let (inner, next_index) = read_pseudo_function_argument(selector, index, ":where(")?;
+            suffixes
+                .any_selectors
+                .extend(parse_simple_selector_group(inner, selector)?);
+            index = next_index;
         } else if selector[index..].starts_with(":nth-child(") {
             let (inner, next_index) =
                 read_pseudo_function_argument(selector, index, ":nth-child(")?;
@@ -284,6 +297,12 @@ fn split_supported_suffixes(selector: &str) -> Result<(&str, SelectorSuffixes), 
         } else if selector[index..].starts_with(":disabled") {
             index += ":disabled".len();
             suffixes.pseudos.push(PseudoClassSelector::Disabled);
+        } else if selector[index..].starts_with(":root") {
+            index += ":root".len();
+            suffixes.pseudos.push(PseudoClassSelector::Root);
+        } else if selector[index..].starts_with(":scope") {
+            index += ":scope".len();
+            suffixes.pseudos.push(PseudoClassSelector::Scope);
         } else {
             return Err(SelectorError::Unsupported(selector.to_string()));
         }
@@ -343,6 +362,19 @@ fn read_pseudo_function_argument<'a>(
     Err(SelectorError::Unsupported(selector.to_string()))
 }
 
+fn parse_simple_selector_group(
+    selector_group: &str,
+    full_selector: &str,
+) -> Result<Vec<SimpleSelector>, SelectorError> {
+    if selector_group.is_empty() {
+        return Err(SelectorError::Unsupported(full_selector.to_string()));
+    }
+    split_selector_groups(selector_group)?
+        .into_iter()
+        .map(parse_simple_selector)
+        .collect()
+}
+
 fn parse_nth_child_pattern(
     value: &str,
     full_selector: &str,
@@ -395,6 +427,7 @@ fn apply_selector_suffixes(selector: SimpleSelector, suffixes: SelectorSuffixes)
                 selector.not_selector = suffixes.not_selector;
             }
             selector.pseudos.extend(suffixes.pseudos);
+            selector.any_selectors.extend(suffixes.any_selectors);
             SimpleSelector::Compound(selector)
         }
         SimpleSelector::Universal => SimpleSelector::Compound(CompoundSelector {
@@ -404,6 +437,7 @@ fn apply_selector_suffixes(selector: SimpleSelector, suffixes: SelectorSuffixes)
             attributes: Vec::new(),
             pseudos: suffixes.pseudos,
             not_selector: suffixes.not_selector,
+            any_selectors: suffixes.any_selectors,
         }),
         SimpleSelector::Id(id) => SimpleSelector::Compound(CompoundSelector {
             tag: None,
@@ -412,6 +446,7 @@ fn apply_selector_suffixes(selector: SimpleSelector, suffixes: SelectorSuffixes)
             attributes: Vec::new(),
             pseudos: suffixes.pseudos,
             not_selector: suffixes.not_selector,
+            any_selectors: suffixes.any_selectors,
         }),
         SimpleSelector::Class(class_name) => SimpleSelector::Compound(CompoundSelector {
             tag: None,
@@ -420,6 +455,7 @@ fn apply_selector_suffixes(selector: SimpleSelector, suffixes: SelectorSuffixes)
             attributes: Vec::new(),
             pseudos: suffixes.pseudos,
             not_selector: suffixes.not_selector,
+            any_selectors: suffixes.any_selectors,
         }),
         SimpleSelector::Tag(tag) => SimpleSelector::Compound(CompoundSelector {
             tag: Some(tag),
@@ -428,6 +464,7 @@ fn apply_selector_suffixes(selector: SimpleSelector, suffixes: SelectorSuffixes)
             attributes: Vec::new(),
             pseudos: suffixes.pseudos,
             not_selector: suffixes.not_selector,
+            any_selectors: suffixes.any_selectors,
         }),
         SimpleSelector::AttrExists(name) => SimpleSelector::Compound(CompoundSelector {
             tag: None,
@@ -436,6 +473,7 @@ fn apply_selector_suffixes(selector: SimpleSelector, suffixes: SelectorSuffixes)
             attributes: vec![AttributeSelector::Exists(name)],
             pseudos: suffixes.pseudos,
             not_selector: suffixes.not_selector,
+            any_selectors: suffixes.any_selectors,
         }),
         SimpleSelector::AttrEquals { name, value } => SimpleSelector::Compound(CompoundSelector {
             tag: None,
@@ -444,6 +482,7 @@ fn apply_selector_suffixes(selector: SimpleSelector, suffixes: SelectorSuffixes)
             attributes: vec![AttributeSelector::Equals { name, value }],
             pseudos: suffixes.pseudos,
             not_selector: suffixes.not_selector,
+            any_selectors: suffixes.any_selectors,
         }),
         SimpleSelector::AttrIncludes { name, value } => {
             SimpleSelector::Compound(CompoundSelector {
@@ -453,6 +492,7 @@ fn apply_selector_suffixes(selector: SimpleSelector, suffixes: SelectorSuffixes)
                 attributes: vec![AttributeSelector::Includes { name, value }],
                 pseudos: suffixes.pseudos,
                 not_selector: suffixes.not_selector,
+                any_selectors: suffixes.any_selectors,
             })
         }
         SimpleSelector::TagClass { tag, class_name } => {
@@ -463,6 +503,7 @@ fn apply_selector_suffixes(selector: SimpleSelector, suffixes: SelectorSuffixes)
                 attributes: Vec::new(),
                 pseudos: suffixes.pseudos,
                 not_selector: suffixes.not_selector,
+                any_selectors: suffixes.any_selectors,
             })
         }
         SimpleSelector::TagAttrExists { tag, name } => SimpleSelector::Compound(CompoundSelector {
@@ -472,6 +513,7 @@ fn apply_selector_suffixes(selector: SimpleSelector, suffixes: SelectorSuffixes)
             attributes: vec![AttributeSelector::Exists(name)],
             pseudos: suffixes.pseudos,
             not_selector: suffixes.not_selector,
+            any_selectors: suffixes.any_selectors,
         }),
         SimpleSelector::TagAttrEquals { tag, name, value } => {
             SimpleSelector::Compound(CompoundSelector {
@@ -481,6 +523,7 @@ fn apply_selector_suffixes(selector: SimpleSelector, suffixes: SelectorSuffixes)
                 attributes: vec![AttributeSelector::Equals { name, value }],
                 pseudos: suffixes.pseudos,
                 not_selector: suffixes.not_selector,
+                any_selectors: suffixes.any_selectors,
             })
         }
         SimpleSelector::TagAttrIncludes { tag, name, value } => {
@@ -491,6 +534,7 @@ fn apply_selector_suffixes(selector: SimpleSelector, suffixes: SelectorSuffixes)
                 attributes: vec![AttributeSelector::Includes { name, value }],
                 pseudos: suffixes.pseudos,
                 not_selector: suffixes.not_selector,
+                any_selectors: suffixes.any_selectors,
             })
         }
     }
@@ -555,6 +599,7 @@ fn parse_compound_selector(selector: &str) -> Result<SimpleSelector, SelectorErr
         attributes,
         pseudos: Vec::new(),
         not_selector: None,
+        any_selectors: Vec::new(),
     }))
 }
 
@@ -688,6 +733,7 @@ fn attribute_to_simple_selector(
             attributes: vec![AttributeSelector::Prefix { name, value }],
             pseudos: Vec::new(),
             not_selector: None,
+            any_selectors: Vec::new(),
         }),
         AttributeSelector::Suffix { name, value } => SimpleSelector::Compound(CompoundSelector {
             tag: None,
@@ -696,6 +742,7 @@ fn attribute_to_simple_selector(
             attributes: vec![AttributeSelector::Suffix { name, value }],
             pseudos: Vec::new(),
             not_selector: None,
+            any_selectors: Vec::new(),
         }),
         AttributeSelector::Substring { name, value } => {
             SimpleSelector::Compound(CompoundSelector {
@@ -705,6 +752,7 @@ fn attribute_to_simple_selector(
                 attributes: vec![AttributeSelector::Substring { name, value }],
                 pseudos: Vec::new(),
                 not_selector: None,
+                any_selectors: Vec::new(),
             })
         }
     })
