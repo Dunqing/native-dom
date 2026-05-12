@@ -21,8 +21,8 @@ Status key:
 - [x] Full upstream happy-dom target folders run through
       `scripts/happy-dom-upstream-compat.mjs`.
 - [~] Current upstream target-folder report:
-  194 files, 4,669 tests, 2,119 passing, 2,180 expected failures,
-  370 out-of-scope, and 0 unexpected failures.
+  194 files, 4,669 tests, 2,374 passing, 1,940 expected failures,
+  355 out-of-scope, and 0 unexpected failures.
 
 ## Highest Priority Gaps
 
@@ -47,9 +47,10 @@ Status key:
   `CSS.escape()` are covered; `:scope`, `:root`, `:is`, and `:where` have
   basic native support; `:has` and advanced nth-child variants remain.
 - [~] Fix remaining frontend-test-impact batches: upstream `HTMLSelectElement`,
-  `HTMLTextAreaElement`, and input value utility files now pass; form edge cases,
-  Range/Selection/TreeWalker edge cases, and CSS/style basics still need
-  more batches.
+  `HTMLTextAreaElement`, `HTMLButtonElement`, `HTMLLabelElement`,
+  `HTMLDetailsElement`, `HTMLImageElement`, `Text`, and input value utility
+  files now pass; live form collections, Range/Selection/TreeWalker edge cases,
+  and CSS/style basics still need more batches.
 
 ## DOM Core
 
@@ -131,14 +132,15 @@ Status key:
 - [x] Basic input, textarea, select, option, button, labels, and form ownership.
 - [x] `form.elements`, `FormData`, submit/reset events.
 - [x] Checkbox/radio `value` defaults to `"on"` when no value has been set.
-- [x] Upstream `HTMLSelectElement` and `HTMLTextAreaElement` compatibility files
-      pass.
+- [x] Upstream `HTMLSelectElement`, `HTMLTextAreaElement`, `HTMLButtonElement`,
+      and `HTMLLabelElement` compatibility files pass.
 - [~] Input value sanitization, selection ranges, value-as-number/date, reflected
   submitter attributes, and file-list basics are partially covered.
 - [x] Basic constraint validation: `validity`, `validationMessage`,
       `checkValidity`, `reportValidity`, `setCustomValidity`, `willValidate`.
 - [~] File input has a mutable `FileList` stub and fake-path value behavior.
 - [ ] Full input type behavior parity.
+- [ ] Live `form.elements` / named item collection parity.
 - [ ] Advanced select/multiple/option edge cases.
 - [ ] Form-associated custom elements.
 
@@ -173,6 +175,8 @@ Status key:
 - [x] Core `HTMLElement`, `HTMLInputElement`, `HTMLSelectElement`,
       `HTMLTextAreaElement`, `HTMLButtonElement`, `HTMLFormElement`,
       `HTMLTemplateElement`.
+- [x] Upstream `HTMLDetailsElement` and `HTMLImageElement` compatibility files
+      pass.
 - [~] `HTMLCanvasElement` stub: `getContext()` returns `null`.
 - [~] `HTMLIFrameElement` maps to generic `HTMLElement`.
 - [~] Basic table element APIs.
