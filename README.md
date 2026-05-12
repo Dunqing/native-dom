@@ -53,7 +53,7 @@ The workspace uses [Vite+](https://github.com/voidzero-dev/vite-plus) as the Jav
 - `vp pack` builds the JS packages, generates declaration files, and runs a no-write packaging check before npm pack dry runs.
 - `pnpm -w staged` runs the configured Vite+ staged fixer for files already staged in git.
 - `pnpm -w test:consumer` packs the local Vitest environment packages, installs them into a temporary project, and verifies `environment: "native-dom"` without a bridge file.
-- `pnpm -w test:published -- --version 0.0.4` installs the published npm packages into an isolated temp project and checks the runtime, register, Vitest, and Jest entrypoints.
+- `pnpm -w test:published -- --version 0.0.5` installs the published JS npm packages plus the latest published native core into an isolated temp project and checks the runtime, register, Vitest, and Jest entrypoints. Pass `--native-core-version <version>` when validating a specific native-core release.
 
 External dependency versions are centralized with pnpm catalogs in `pnpm-workspace.yaml`; package manifests should reference shared versions with `catalog:` instead of hard-coding duplicate ranges.
 

@@ -3,8 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const nativeDomPackages = [
-  "@native-dom/native-core",
+const jsPackages = [
   "@native-dom/runtime",
   "@native-dom/register",
   "@native-dom/vitest",
@@ -16,11 +15,14 @@ const thirdPartyPackages = ["vitest@4.1.6", "@testing-library/dom@10.4.1", "jest
 
 const options = parseArgs(process.argv.slice(2));
 const version = options.version ?? process.env.NATIVE_DOM_PUBLISHED_VERSION ?? "latest";
+const nativeCoreVersion =
+  options.nativeCoreVersion ?? process.env.NATIVE_DOM_NATIVE_CORE_VERSION ?? "latest";
 const keepFixture =
   options.keep || /^(1|true|yes)$/i.test(process.env.NATIVE_DOM_KEEP_PUBLISHED_SMOKE ?? "");
 const fixtureRoot = mkdtempSync(join(tmpdir(), "native-dom-published-smoke-"));
 
-console.log(`published package smoke: @native-dom packages ${version}`);
+console.log(`published package smoke: JS packages ${version}`);
+console.log(`published package smoke: native core ${nativeCoreVersion}`);
 console.log(`fixture: ${fixtureRoot}`);
 
 try {
@@ -33,11 +35,12 @@ try {
       "--no-audit",
       "--no-fund",
       "--package-lock=false",
-      ...nativeDomPackages.map((name) => packageSpec(name, version)),
+      packageSpec("@native-dom/native-core", nativeCoreVersion),
+      ...jsPackages.map((name) => packageSpec(name, version)),
       ...thirdPartyPackages
     ],
     fixtureRoot,
-    { retries: 2 }
+    { retries: 6, retryDelayMs: 10_000 }
   );
 
   run("npm", ["run", "smoke:node"], fixtureRoot);
@@ -55,7 +58,7 @@ try {
 }
 
 function parseArgs(args) {
-  const parsed = { keep: false, version: undefined };
+  const parsed = { keep: false, nativeCoreVersion: undefined, version: undefined };
 
   for (let index = 0; index < args.length; index += 1) {
     const arg = args[index];
@@ -69,6 +72,14 @@ function parseArgs(args) {
       parsed.version = value;
     } else if (arg.startsWith("--version=")) {
       parsed.version = arg.slice("--version=".length);
+    } else if (arg === "--native-core-version") {
+      const value = args[++index];
+      if (!value) {
+        throw new Error("--native-core-version requires a value");
+      }
+      parsed.nativeCoreVersion = value;
+    } else if (arg.startsWith("--native-core-version=")) {
+      parsed.nativeCoreVersion = arg.slice("--native-core-version=".length);
     } else {
       throw new Error(`Unknown argument: ${arg}`);
     }
@@ -76,6 +87,9 @@ function parseArgs(args) {
 
   if (parsed.version === "") {
     throw new Error("--version cannot be empty");
+  }
+  if (parsed.nativeCoreVersion === "") {
+    throw new Error("--native-core-version cannot be empty");
   }
 
   return parsed;
@@ -243,6 +257,7 @@ function writeJson(path, value) {
 
 function run(command, args, cwd, options = {}) {
   const retries = options.retries ?? 0;
+  const retryDelayMs = options.retryDelayMs ?? 0;
   let lastError;
 
   for (let attempt = 0; attempt <= retries; attempt += 1) {
@@ -265,6 +280,9 @@ function run(command, args, cwd, options = {}) {
     lastError = commandError(command, args, cwd, result);
     if (attempt < retries) {
       console.error(`${lastError.message}\n\nRetrying (${attempt + 1}/${retries})...`);
+      if (retryDelayMs > 0) {
+        sleep(retryDelayMs);
+      }
     }
   }
 
@@ -286,6 +304,10 @@ function commandError(command, args, cwd, result) {
 
 function resolveCommand(command) {
   return process.platform === "win32" ? `${command}.cmd` : command;
+}
+
+function sleep(ms) {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 }
 
 function cleanEnv() {
