@@ -414,6 +414,8 @@ const shimScheduledIframeLoads = new WeakSet<Runtime.HTMLIFrameElement>();
 const shimClosedWindows = new WeakSet<Runtime.Window>();
 const shimCloseableWindows = new WeakSet<Runtime.Window>();
 const shimOpenedWindows = new WeakSet<Runtime.Window>();
+const shimLinkSheets = new WeakMap<Runtime.HTMLLinkElement, Runtime.CSSStyleSheet>();
+const shimLoadingLinks = new WeakSet<Runtime.HTMLLinkElement>();
 
 export class Browser {
   readonly contexts: ShimBrowserContext[];
@@ -659,7 +661,7 @@ function shimInstallBrowserWindow(
   });
   Object.defineProperty(window, "top", {
     configurable: true,
-    value: frame.page.mainFrame.window
+    value: frame.parentFrame ? frame.page.mainFrame.window : window
   });
   if (closeable) {
     shimCloseableWindows.add(window);
@@ -995,6 +997,92 @@ function shimActivateHyperlinkForClick(target: Runtime.HTMLElement): void {
     return;
   }
   window.location.href = href;
+}
+
+const shimNativeLinkSetAttribute = Runtime.HTMLLinkElement.prototype.setAttribute;
+Runtime.HTMLLinkElement.prototype.setAttribute = function setAttribute(
+  this: Runtime.HTMLLinkElement,
+  name: string,
+  value: string
+): void {
+  shimNativeLinkSetAttribute.call(this, name, value);
+  const normalizedName = String(name).toLowerCase();
+  if (normalizedName === "href" || normalizedName === "rel") {
+    shimMaybeLoadStylesheetLink(this);
+  }
+};
+
+Object.defineProperty(Runtime.HTMLLinkElement.prototype, "sheet", {
+  configurable: true,
+  get(this: Runtime.HTMLLinkElement) {
+    return shimLinkSheets.get(this) ?? null;
+  }
+});
+
+const shimNativeNodeAppendChild = Runtime.Node.prototype.appendChild;
+Runtime.Node.prototype.appendChild = function appendChild<T extends Runtime.Node>(
+  this: Runtime.Node,
+  child: T
+): T {
+  const result = shimNativeNodeAppendChild.call(this, child);
+  shimMaybeLoadStylesheetLinksInSubtree(result);
+  return result;
+};
+
+function shimMaybeLoadStylesheetLinksInSubtree(node: Runtime.Node): void {
+  if (node instanceof Runtime.HTMLLinkElement) {
+    shimMaybeLoadStylesheetLink(node);
+  }
+  if (node instanceof Runtime.Element || node instanceof Runtime.DocumentFragment) {
+    for (const link of node.querySelectorAll("link")) {
+      shimMaybeLoadStylesheetLink(link as Runtime.HTMLLinkElement);
+    }
+  }
+}
+
+function shimMaybeLoadStylesheetLink(link: Runtime.HTMLLinkElement): void {
+  if (
+    shimLoadingLinks.has(link) ||
+    !link.isConnected ||
+    !link.href ||
+    !String(link.rel).split(/\\s+/).includes("stylesheet")
+  ) {
+    return;
+  }
+  const window = link.ownerDocument?.defaultView;
+  if (!window) {
+    return;
+  }
+  const settings = window.happyDOM?.settings ?? {};
+  if (settings.disableCSSFileLoading) {
+    if (settings.handleDisabledFileLoadingAsSuccess) {
+      link.dispatchEvent(new Runtime.Event("load"));
+    } else {
+      window.happyDOM.virtualConsolePrinter._write(
+        'NotSupportedError: Failed to load external stylesheet "' +
+          link.href +
+          '". CSS file loading is disabled.'
+      );
+      link.dispatchEvent(new Runtime.Event("error"));
+    }
+    return;
+  }
+  shimLoadingLinks.add(link);
+  const fetch = new ResourceFetch({ window });
+  void Promise.resolve(fetch.fetch(link.href))
+    .then((resource: { content?: string }) => {
+      const sheet = new Runtime.CSSStyleSheet();
+      sheet.replaceSync(resource?.content ?? "");
+      shimLinkSheets.set(link, sheet);
+      link.dispatchEvent(new Runtime.Event("load"));
+    })
+    .catch((error: unknown) => {
+      window.happyDOM.virtualConsolePrinter._write(error instanceof Error ? error : String(error));
+      link.dispatchEvent(new Runtime.Event("error"));
+    })
+    .finally(() => {
+      shimLoadingLinks.delete(link);
+    });
 }
 
 export const Document = Runtime.Document;
@@ -1621,7 +1709,21 @@ export class Fetch {
     );
   }
 }
-export const ResourceFetch = UnsupportedHappyDomExport;
+export class ResourceFetch {
+  readonly window: Runtime.Window;
+
+  constructor(options: { window?: Runtime.Window } = {}) {
+    this.window = options.window ?? new Runtime.Window();
+  }
+
+  fetch(_url: string | URL): Promise<{ content: string; virtualServerFile: null }> {
+    return Promise.resolve({ content: "", virtualServerFile: null });
+  }
+
+  fetchSync(_url: string | URL): { content: string; virtualServerFile: null } {
+    return { content: "", virtualServerFile: null };
+  }
+}
 export const Blob = globalThis.Blob;
 export const File = globalThis.File;
 export const Clipboard = UnsupportedHappyDomExport;
