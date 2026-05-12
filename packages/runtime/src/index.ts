@@ -76,6 +76,12 @@ import {
   URL
 } from "./platform.js";
 import {
+  NodeFilter,
+  NodeIterator,
+  TreeWalker,
+  type NodeFilterCallback
+} from "./traversal.js";
+import {
   SVGAngle,
   SVGAnimatedAngle,
   SVGAnimatedBoolean,
@@ -139,6 +145,8 @@ export {
   MutationObserver,
   MutationRecord,
   Navigator,
+  NodeFilter,
+  NodeIterator,
   PointerEvent,
   PopStateEvent,
   Range,
@@ -177,6 +185,7 @@ export {
   SubmitEvent,
   Touch,
   TouchEvent,
+  TreeWalker,
   UIEvent,
   ValidityState,
   URL,
@@ -189,6 +198,7 @@ export {
 };
 
 export type { MutationObserverInit, MutationRecordType } from "./mutation.js";
+export type { NodeFilterCallback } from "./traversal.js";
 export type {
   AddEventListenerOptions,
   ClipboardEventInit,
@@ -226,7 +236,6 @@ const hostQueueMicrotask = globalThis.queueMicrotask.bind(globalThis);
 
 export type NodeId = number;
 type NodeInput = Node | string;
-type NodeFilterCallback = ((node: Node) => number) | { acceptNode(node: Node): number };
 type TimerHandle = ReturnType<typeof globalThis.setTimeout>;
 const HTML_NAMESPACE = "http://www.w3.org/1999/xhtml";
 const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
@@ -250,25 +259,6 @@ interface PendingElementInit {
 }
 
 const pendingElementInits = new WeakMap<object, PendingElementInit>();
-
-export const NodeFilter = {
-  FILTER_ACCEPT: 1,
-  FILTER_REJECT: 2,
-  FILTER_SKIP: 3,
-  SHOW_ALL: 0xffffffff,
-  SHOW_ELEMENT: 0x1,
-  SHOW_ATTRIBUTE: 0x2,
-  SHOW_TEXT: 0x4,
-  SHOW_CDATA_SECTION: 0x8,
-  SHOW_ENTITY_REFERENCE: 0x10,
-  SHOW_ENTITY: 0x20,
-  SHOW_PROCESSING_INSTRUCTION: 0x40,
-  SHOW_COMMENT: 0x80,
-  SHOW_DOCUMENT: 0x100,
-  SHOW_DOCUMENT_TYPE: 0x200,
-  SHOW_DOCUMENT_FRAGMENT: 0x400,
-  SHOW_NOTATION: 0x800
-} as const;
 
 export type FormDataEntryValue = string;
 
@@ -1716,23 +1706,6 @@ Object.defineProperties(Node.prototype, {
     value: Node.DOCUMENT_POSITION_IMPLEMENTATION_SPECIFIC
   }
 });
-
-function nativeDocumentOrder(
-  root: Node,
-  whatToShow: number = NodeFilter.SHOW_ALL
-): { document: Document; ids: readonly NodeId[] } {
-  const document = root.ownerDocument;
-  if (!document) {
-    throw new Error("Node has no owner document");
-  }
-  return {
-    document,
-    ids:
-      whatToShow === NodeFilter.SHOW_ALL
-        ? document._native.documentOrderIds(root._nativeId)
-        : document._native.documentOrderIdsByFilter(root._nativeId, whatToShow >>> 0)
-  };
-}
 
 function pendingElementInitFor(element: Element): PendingElementInit {
   let init = pendingElementInits.get(element);
@@ -11262,143 +11235,6 @@ export class ShadowRoot extends DocumentFragment {
       }
     }
     return clone;
-  }
-}
-
-export class TreeWalker {
-  currentNode: Node;
-  readonly root: Node;
-  readonly whatToShow: number;
-  readonly filter: NodeFilterCallback | null;
-  readonly #document: Document;
-  readonly #nodeIds: readonly NodeId[];
-  #index = 0;
-
-  constructor(
-    root: Node,
-    whatToShow: number = NodeFilter.SHOW_ALL,
-    filter: NodeFilterCallback | null = null
-  ) {
-    this.root = root;
-    this.currentNode = root;
-    this.whatToShow = whatToShow;
-    this.filter = filter;
-    const order = nativeDocumentOrder(root, whatToShow);
-    this.#document = order.document;
-    this.#nodeIds = order.ids;
-  }
-
-  nextNode(): Node | null {
-    for (let index = this.#index + 1; index < this.#nodeIds.length; index++) {
-      const node = this.#document._wrap(this.#nodeIds[index]);
-      if (this.#accepts(node)) {
-        this.#index = index;
-        this.currentNode = node;
-        return node;
-      }
-    }
-    return null;
-  }
-
-  previousNode(): Node | null {
-    for (let index = this.#index - 1; index >= 0; index--) {
-      const node = this.#document._wrap(this.#nodeIds[index]);
-      if (this.#accepts(node)) {
-        this.#index = index;
-        this.currentNode = node;
-        return node;
-      }
-    }
-    return null;
-  }
-
-  #accepts(node: Node): boolean {
-    if (!(this.whatToShow & nodeFilterMaskFor(node))) {
-      return false;
-    }
-    if (!this.filter) {
-      return true;
-    }
-    const result =
-      typeof this.filter === "function" ? this.filter(node) : this.filter.acceptNode(node);
-    return result === NodeFilter.FILTER_ACCEPT;
-  }
-}
-
-export class NodeIterator {
-  readonly root: Node;
-  readonly whatToShow: number;
-  readonly filter: NodeFilterCallback | null;
-  readonly #document: Document;
-  readonly #nodeIds: readonly NodeId[];
-  #index = -1;
-
-  constructor(
-    root: Node,
-    whatToShow: number = NodeFilter.SHOW_ALL,
-    filter: NodeFilterCallback | null = null
-  ) {
-    this.root = root;
-    this.whatToShow = whatToShow;
-    this.filter = filter;
-    const order = nativeDocumentOrder(root, whatToShow);
-    this.#document = order.document;
-    this.#nodeIds = order.ids;
-  }
-
-  nextNode(): Node | null {
-    for (let index = this.#index + 1; index < this.#nodeIds.length; index++) {
-      const node = this.#document._wrap(this.#nodeIds[index]);
-      if (this.#accepts(node)) {
-        this.#index = index;
-        return node;
-      }
-    }
-    return null;
-  }
-
-  previousNode(): Node | null {
-    for (let index = this.#index - 1; index >= 0; index--) {
-      const node = this.#document._wrap(this.#nodeIds[index]);
-      if (this.#accepts(node)) {
-        this.#index = index;
-        return node;
-      }
-    }
-    return null;
-  }
-
-  detach(): void {}
-
-  #accepts(node: Node): boolean {
-    if (!(this.whatToShow & nodeFilterMaskFor(node))) {
-      return false;
-    }
-    if (!this.filter) {
-      return true;
-    }
-    const result =
-      typeof this.filter === "function" ? this.filter(node) : this.filter.acceptNode(node);
-    return result === NodeFilter.FILTER_ACCEPT;
-  }
-}
-
-function nodeFilterMaskFor(node: Node): number {
-  switch (node.nodeType) {
-    case Node.ELEMENT_NODE:
-      return NodeFilter.SHOW_ELEMENT;
-    case Node.TEXT_NODE:
-      return NodeFilter.SHOW_TEXT;
-    case Node.COMMENT_NODE:
-      return NodeFilter.SHOW_COMMENT;
-    case Node.DOCUMENT_NODE:
-      return NodeFilter.SHOW_DOCUMENT;
-    case Node.DOCUMENT_TYPE_NODE:
-      return NodeFilter.SHOW_DOCUMENT_TYPE;
-    case Node.DOCUMENT_FRAGMENT_NODE:
-      return NodeFilter.SHOW_DOCUMENT_FRAGMENT;
-    default:
-      return 0;
   }
 }
 
