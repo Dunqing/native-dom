@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
+  Attr,
   CSSMediaRule,
   CSSStyleRule,
   Comment,
@@ -133,6 +134,41 @@ describe("runtime elements", () => {
     expect(element.hasAttribute("data-user-id")).toBe(false);
   });
 
+  it("supports Attr nodes and NamedNodeMap mutations", () => {
+    const window = new Window();
+    const element = window.document.createElement("div");
+    const attribute = window.document.createAttribute("data-kind");
+
+    attribute.value = "card";
+    expect(attribute.nodeType).toBe(2);
+    expect(attribute.ownerElement).toBeNull();
+    expect(element.setAttributeNode(attribute)).toBeNull();
+    expect(attribute.ownerElement).toBe(element);
+    expect(element.getAttribute("data-kind")).toBe("card");
+    expect(element.getAttributeNode("data-kind")).toBe(attribute);
+
+    attribute.value = "panel";
+    expect(element.getAttribute("data-kind")).toBe("panel");
+
+    const replacement = window.document.createAttribute("data-kind");
+    replacement.value = "dialog";
+    expect(element.attributes.setNamedItem(replacement)).toBe(attribute);
+    expect(attribute.ownerElement).toBeNull();
+    expect(replacement.ownerElement).toBe(element);
+    expect(element.attributes.toString()).toBe("[object NamedNodeMap]");
+    expect(element.attributes.getNamedItem("data-kind")).toBe(replacement);
+    expect(element.attributes.removeNamedItem("data-kind")).toBe(replacement);
+    expect(element.getAttribute("data-kind")).toBeNull();
+    expect(replacement.ownerElement).toBeNull();
+    expect(() => element.attributes.removeNamedItem("data-kind")).toThrow(window.DOMException);
+
+    const clone = replacement.cloneNode();
+    expect(clone).toBeInstanceOf(Attr);
+    expect(clone.ownerElement).toBeNull();
+    expect(clone.name).toBe("data-kind");
+    expect(clone.value).toBe("dialog");
+  });
+
   it("supports inline style and getComputedStyle basics", () => {
     const window = new Window();
     const element = window.document.createElement("button");
@@ -170,12 +206,13 @@ describe("runtime elements", () => {
     expect(element.style.item(element.style.length - 1)).toBe("outline-width");
     expect(element.style.getPropertyValue("backgroundColor")).toBe("red");
     expect(element.style.getPropertyValue("outline-color")).toBe("none");
-    expect(element.getAttributeNode("style")).toEqual({
-      localName: "style",
-      name: "style",
-      value:
-        "display: none; flex-direction: column; background-color: red; left: 12px; width: 140px; inline-size: 100%; animation: none; min-width: max-content; border: 0px; word-wrap: normal; clip-path: inset(50%); caret-color: transparent; transition-duration: 0s; animation-duration: 0s; animation-name: none; block-size: 300px; top: 0px; outline-color: none; outline-style: none; outline-width: initial;"
-    });
+    const styleAttribute = element.getAttributeNode("style");
+    expect(styleAttribute).toBeInstanceOf(Attr);
+    expect(styleAttribute?.localName).toBe("style");
+    expect(styleAttribute?.name).toBe("style");
+    expect(styleAttribute?.value).toBe(
+      "display: none; flex-direction: column; background-color: red; left: 12px; width: 140px; inline-size: 100%; animation: none; min-width: max-content; border: 0px; word-wrap: normal; clip-path: inset(50%); caret-color: transparent; transition-duration: 0s; animation-duration: 0s; animation-name: none; block-size: 300px; top: 0px; outline-color: none; outline-style: none; outline-width: initial;"
+    );
     expect(window.getComputedStyle(element).display).toBe("none");
     expect(window.getComputedStyle(window.document.createElement("div")).display).toBe("block");
     expect(window.getComputedStyle(window.document.createElement("input")).display).toBe(

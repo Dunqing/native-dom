@@ -578,6 +578,7 @@ export class Window extends EventTarget {
   readonly outerHeight: number;
   readonly queueMicrotask = hostQueueMicrotask;
   readonly devicePixelRatio = 1;
+  readonly Attr = Attr;
   readonly FormData = FormData;
   readonly Storage = Storage;
   readonly Node = Node;
@@ -1800,10 +1801,119 @@ function flushPendingElementInit(node: Node): void {
   document._bumpMutationVersion();
 }
 
-export interface Attr {
-  localName: string;
-  name: string;
-  value: string;
+const attrLocalNameSymbol = Symbol.for("localName");
+const attrNameSymbol = Symbol.for("name");
+const attrNamespaceURISymbol = Symbol.for("namespaceURI");
+const attrOwnerElementSymbol = Symbol.for("ownerElement");
+const attrPrefixSymbol = Symbol.for("prefix");
+const attrSpecifiedSymbol = Symbol.for("specified");
+const attrValueSymbol = Symbol.for("value");
+
+export class Attr {
+  [attrLocalNameSymbol]: string;
+  [attrNameSymbol]: string;
+  [attrNamespaceURISymbol]: string | null;
+  [attrOwnerElementSymbol]: Element | null = null;
+  [attrPrefixSymbol]: string | null;
+  [attrSpecifiedSymbol] = true;
+  [attrValueSymbol]: string;
+
+  constructor(name: string, namespaceURI: string | null = null, value = "") {
+    const { localName, prefix } = parseQualifiedAttributeName(name);
+    this[attrLocalNameSymbol] = localName;
+    this[attrNameSymbol] = String(name);
+    this[attrNamespaceURISymbol] = namespaceURI;
+    this[attrPrefixSymbol] = prefix;
+    this[attrValueSymbol] = String(value);
+  }
+
+  get [Symbol.toStringTag](): string {
+    return "Attr";
+  }
+
+  get nodeType(): number {
+    return 2;
+  }
+
+  get nodeName(): string {
+    return this.name;
+  }
+
+  get namespaceURI(): string | null {
+    return this[attrNamespaceURISymbol];
+  }
+
+  get name(): string {
+    return this[attrNameSymbol];
+  }
+
+  get localName(): string {
+    return this[attrLocalNameSymbol];
+  }
+
+  get prefix(): string | null {
+    return this[attrPrefixSymbol];
+  }
+
+  get value(): string {
+    const owner = this.ownerElement;
+    if (!owner) {
+      return this[attrValueSymbol];
+    }
+    return owner.getAttributeNS(this.namespaceURI, this.localName) ?? this[attrValueSymbol];
+  }
+
+  set value(value: string) {
+    this[attrValueSymbol] = String(value);
+    const owner = this.ownerElement;
+    if (owner) {
+      owner.setAttributeNS(this.namespaceURI, this.name, this[attrValueSymbol]);
+    }
+  }
+
+  get nodeValue(): string {
+    return this.value;
+  }
+
+  set nodeValue(value: string) {
+    this.value = String(value);
+  }
+
+  get textContent(): string {
+    return this.value;
+  }
+
+  set textContent(value: string) {
+    this.value = String(value);
+  }
+
+  get specified(): boolean {
+    return this[attrSpecifiedSymbol];
+  }
+
+  get ownerElement(): Element | null {
+    return this[attrOwnerElementSymbol];
+  }
+
+  cloneNode(): Attr {
+    const clone = new Attr(this.name, this.namespaceURI, this.value);
+    clone[attrLocalNameSymbol] = this.localName;
+    clone[attrPrefixSymbol] = this.prefix;
+    clone[attrSpecifiedSymbol] = this.specified;
+    return clone;
+  }
+}
+
+function parseQualifiedAttributeName(name: string): { localName: string; prefix: string | null } {
+  const stringName = String(name);
+  const colonIndex = stringName.indexOf(":");
+  if (colonIndex === -1) {
+    return { localName: stringName, prefix: null };
+  }
+  return {
+    localName: stringName.slice(colonIndex + 1),
+    prefix: stringName.slice(0, colonIndex)
+  };
 }
 
 export class NamedNodeMap extends Array<Attr> {
@@ -1811,11 +1921,22 @@ export class NamedNodeMap extends Array<Attr> {
     return Array;
   }
 
-  constructor(attributes: Iterable<Attr> = []) {
+  readonly #ownerElement: Element | null;
+
+  constructor(attributes: Iterable<Attr> = [], ownerElement: Element | null = null) {
     super();
+    this.#ownerElement = ownerElement;
     for (const attribute of attributes) {
       this.push(attribute);
     }
+  }
+
+  get [Symbol.toStringTag](): string {
+    return "NamedNodeMap";
+  }
+
+  toString(): string {
+    return "[object NamedNodeMap]";
   }
 
   item(index: number): Attr | null {
@@ -1829,8 +1950,107 @@ export class NamedNodeMap extends Array<Attr> {
 
   getNamedItemNS(_namespace: string | null, localName: string): Attr | null {
     const normalizedName = String(localName).toLowerCase();
-    return this.find((attribute) => attribute.localName === normalizedName) ?? null;
+    return (
+      this.find(
+        (attribute) =>
+          attribute.localName === normalizedName && attribute.namespaceURI === _namespace
+      ) ?? null
+    );
   }
+
+  setNamedItem(attribute: Attr): Attr | null {
+    return this.#setNamedItem(attribute);
+  }
+
+  setNamedItemNS(attribute: Attr): Attr | null {
+    return this.#setNamedItem(attribute);
+  }
+
+  removeNamedItem(name: string): Attr {
+    const attribute = this.getNamedItem(name);
+    if (!attribute || !this.#ownerElement) {
+      throw new DOMException(
+        `Failed to execute 'removeNamedItem' on 'NamedNodeMap': No item with name '${String(
+          name
+        )}' was found.`,
+        "NotFoundError"
+      );
+    }
+    this.#ownerElement.removeAttributeNode(attribute);
+    return attribute;
+  }
+
+  removeNamedItemNS(namespaceURI: string | null, localName: string): Attr {
+    const attribute = this.getNamedItemNS(namespaceURI, localName);
+    if (!attribute || !this.#ownerElement) {
+      throw new DOMException(
+        `Failed to execute 'removeNamedItemNS' on 'NamedNodeMap': No item with namespace '${String(
+          namespaceURI
+        )}' and local name '${String(localName)}' was found.`,
+        "NotFoundError"
+      );
+    }
+    this.#ownerElement.removeAttributeNode(attribute);
+    return attribute;
+  }
+
+  #setNamedItem(attribute: Attr): Attr | null {
+    if (!this.#ownerElement) {
+      return null;
+    }
+    return this.#ownerElement.setAttributeNode(attribute);
+  }
+}
+
+const elementAttributeNodes = new WeakMap<Element, Map<string, Attr>>();
+
+function attributeNodeKey(namespaceURI: string | null, localName: string): string {
+  return `${namespaceURI ?? ""}\u0000${localName}`;
+}
+
+function storedAttributeNodesFor(element: Element): Map<string, Attr> {
+  let attributes = elementAttributeNodes.get(element);
+  if (!attributes) {
+    attributes = new Map();
+    elementAttributeNodes.set(element, attributes);
+  }
+  return attributes;
+}
+
+function detachStoredAttributeNode(
+  element: Element,
+  namespaceURI: string | null,
+  localName: string
+): void {
+  const attributes = elementAttributeNodes.get(element);
+  const attribute = attributes?.get(attributeNodeKey(namespaceURI, localName));
+  if (attribute) {
+    attribute[attrOwnerElementSymbol] = null;
+    attributes?.delete(attributeNodeKey(namespaceURI, localName));
+  }
+}
+
+function attrForElement(
+  element: Element,
+  name: string,
+  namespaceURI: string | null = null
+): Attr | null {
+  const value = element.getAttributeNS(namespaceURI, name);
+  if (value === null) {
+    return null;
+  }
+  const { localName } = parseQualifiedAttributeName(name);
+  const key = attributeNodeKey(namespaceURI, localName);
+  const stored = storedAttributeNodesFor(element).get(key);
+  if (stored) {
+    stored[attrValueSymbol] = value;
+    stored[attrOwnerElementSymbol] = element;
+    return stored;
+  }
+  const attribute = new Attr(name, namespaceURI, value);
+  attribute[attrOwnerElementSymbol] = element;
+  storedAttributeNodesFor(element).set(key, attribute);
+  return attribute;
 }
 
 export type MutationRecordType = "attributes" | "characterData" | "childList";
@@ -2419,6 +2639,14 @@ export class Document extends Node {
   getElementById(id: string): Element | null {
     const nativeId = this._native.elementById(this.#documentNodeId, String(id));
     return nativeId == null ? null : (this._wrap(nativeId) as Element);
+  }
+
+  createAttribute(name: string): Attr {
+    return new Attr(String(name).toLowerCase());
+  }
+
+  createAttributeNS(namespaceURI: string | null, qualifiedName: string): Attr {
+    return new Attr(String(qualifiedName), namespaceURI);
   }
 
   createElement(localName: string): HTMLElement {
@@ -3391,14 +3619,53 @@ export class Element extends Node {
 
   getAttributeNode(name: string): Attr | null {
     const normalizedName = this.#normalizeAttributeName(name);
-    const value = this.getAttribute(normalizedName);
-    return value == null
-      ? null
-      : {
-          localName: normalizedName,
-          name: normalizedName,
-          value
-        };
+    return attrForElement(this, normalizedName);
+  }
+
+  getAttributeNodeNS(namespaceURI: string | null, localName: string): Attr | null {
+    return attrForElement(this, String(localName), namespaceURI);
+  }
+
+  setAttributeNode(attribute: Attr): Attr | null {
+    return this.setAttributeNodeNS(attribute);
+  }
+
+  setAttributeNodeNS(attribute: Attr): Attr | null {
+    if (!(attribute instanceof Attr)) {
+      throw new TypeError(
+        "Failed to execute 'setAttributeNode' on 'Element': parameter 1 is not of type 'Attr'."
+      );
+    }
+    const previous = this.getAttributeNodeNS(attribute.namespaceURI, attribute.localName);
+    const key = attributeNodeKey(attribute.namespaceURI, attribute.localName);
+    const nextValue = attribute.value;
+    if (attribute.ownerElement && attribute.ownerElement !== this) {
+      attribute.ownerElement.removeAttributeNode(attribute);
+    }
+    attribute[attrValueSymbol] = nextValue;
+    attribute[attrOwnerElementSymbol] = this;
+    storedAttributeNodesFor(this).set(key, attribute);
+    this.setAttributeNS(attribute.namespaceURI, attribute.name, nextValue);
+    if (previous && previous !== attribute) {
+      previous[attrOwnerElementSymbol] = null;
+    }
+    return previous === attribute ? null : previous;
+  }
+
+  removeAttributeNode(attribute: Attr): Attr {
+    if (!(attribute instanceof Attr)) {
+      throw new TypeError(
+        "Failed to execute 'removeAttributeNode' on 'Element': parameter 1 is not of type 'Attr'."
+      );
+    }
+    const current = this.getAttributeNodeNS(attribute.namespaceURI, attribute.localName);
+    if (!current) {
+      throw new DOMException("The node is not an attribute of this element.", "NotFoundError");
+    }
+    this.removeAttributeNS(attribute.namespaceURI, attribute.localName);
+    detachStoredAttributeNode(this, attribute.namespaceURI, attribute.localName);
+    current[attrOwnerElementSymbol] = null;
+    return current;
   }
 
   hasAttribute(name: string): boolean {
@@ -3426,11 +3693,10 @@ export class Element extends Node {
 
   get attributes(): NamedNodeMap {
     return new NamedNodeMap(
-      this.getAttributeNames().map((name) => ({
-        localName: name,
-        name,
-        value: this.getAttribute(name) ?? ""
-      }))
+      this.getAttributeNames()
+        .map((name) => attrForElement(this, name))
+        .filter((attribute): attribute is Attr => attribute !== null),
+      this
     );
   }
 
@@ -3458,6 +3724,7 @@ export class Element extends Node {
     if (oldValue === null) {
       return;
     }
+    detachStoredAttributeNode(this, null, normalizedName);
     if (!hasMutationObservers() && !this._document._hasCustomElementDefinitions()) {
       if (canDeferElementInit(this)) {
         setPendingElementAttribute(this, normalizedName, null);
