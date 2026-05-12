@@ -67,10 +67,10 @@ jobs:
         run: vp install --frozen-lockfile
 
       - name: Build native binding
-        run: pnpm --filter @native-dom/native-core build:native
+        run: vp run --filter @native-dom/native-core build:native
 
       - name: Static check
-        run: pnpm -w check
+        run: vp run -w check
 
       - name: Typecheck packages
         run: |
@@ -104,11 +104,11 @@ jobs:
 
       - name: Pack dry run
         run: |
-          pnpm --filter @native-dom/runtime pack --dry-run
-          pnpm --filter @native-dom/register pack --dry-run
-          pnpm --filter @native-dom/vitest pack --dry-run
-          pnpm --filter vitest-environment-native-dom pack --dry-run
-          pnpm --filter @native-dom/jest-environment pack --dry-run
+          vp pm pack --filter @native-dom/runtime -- --dry-run
+          vp pm pack --filter @native-dom/register -- --dry-run
+          vp pm pack --filter @native-dom/vitest -- --dry-run
+          vp pm pack --filter vitest-environment-native-dom -- --dry-run
+          vp pm pack --filter @native-dom/jest-environment -- --dry-run
 
   publish:
     name: Publish JS packages
@@ -138,7 +138,7 @@ jobs:
         run: vp install --frozen-lockfile
 
       - name: Build native binding
-        run: pnpm --filter @native-dom/native-core build:native
+        run: vp run --filter @native-dom/native-core build:native
 
       - name: Validate release tag
         run: |
@@ -177,11 +177,11 @@ jobs:
         run: |
           pack_dir="${RUNNER_TEMP}/native-dom-js-packages"
           mkdir -p "${pack_dir}"
-          pnpm --filter @native-dom/runtime pack --pack-destination "${pack_dir}"
-          pnpm --filter @native-dom/register pack --pack-destination "${pack_dir}"
-          pnpm --filter @native-dom/vitest pack --pack-destination "${pack_dir}"
-          pnpm --filter vitest-environment-native-dom pack --pack-destination "${pack_dir}"
-          pnpm --filter @native-dom/jest-environment pack --pack-destination "${pack_dir}"
+          vp pm pack --filter @native-dom/runtime --pack-destination "${pack_dir}"
+          vp pm pack --filter @native-dom/register --pack-destination "${pack_dir}"
+          vp pm pack --filter @native-dom/vitest --pack-destination "${pack_dir}"
+          vp pm pack --filter vitest-environment-native-dom --pack-destination "${pack_dir}"
+          vp pm pack --filter @native-dom/jest-environment --pack-destination "${pack_dir}"
           find "${pack_dir}" -maxdepth 1 -type f -name '*.tgz' | sort
 
       - name: Publish

@@ -31,7 +31,7 @@
     "access": "public"
   },
   "scripts": {
-    "build": "pnpm run build:native",
+    "build": "napi build --platform --release",
     "build:native": "napi build --platform --release",
     "build:native:debug": "napi build --platform",
     "artifacts": "napi artifacts --output-dir artifacts --npm-dir npm",
@@ -39,7 +39,7 @@
     "prepublishOnly": "napi pre-publish --npm-dir npm --no-gh-release",
     "test": "cargo test -p native_dom_native_core",
     "test:binding": "node -e \"const core = require('./index.js'); const doc = core.parseHtmlDocumentNative('<main id=app>ok</main>'); if (doc.nodeName(doc.documentElement()) !== 'HTML') throw new Error('native binding smoke failed')\"",
-    "typecheck": "pnpm run build:native:debug && pnpm run typecheck:dts",
+    "typecheck": "vp run --filter @native-dom/native-core build:native:debug && vp run --filter @native-dom/native-core typecheck:dts",
     "typecheck:dts": "vp check --no-fmt --no-lint --no-error-on-unmatched-pattern index.d.ts",
     "version": "napi version --npm-dir npm"
   },

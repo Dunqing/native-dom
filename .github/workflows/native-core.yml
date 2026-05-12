@@ -69,16 +69,16 @@ jobs:
         run: cargo fmt --all -- --check
 
       - name: Rust tests
-        run: pnpm --filter @native-dom/native-core test
+        run: vp run --filter @native-dom/native-core test
 
       - name: Build native binding
-        run: pnpm --filter @native-dom/native-core build
+        run: vp run --filter @native-dom/native-core build
 
       - name: Typecheck
-        run: pnpm --filter @native-dom/native-core typecheck:dts
+        run: vp run --filter @native-dom/native-core typecheck:dts
 
       - name: Package dry run
-        run: pnpm --filter @native-dom/native-core pack --dry-run
+        run: vp pm pack --filter @native-dom/native-core -- --dry-run
 
   build:
     name: Build ${{ matrix.settings.target }}
@@ -158,7 +158,7 @@ jobs:
 
       - name: Build native binding
         run: |
-          pnpm --filter @native-dom/native-core exec napi build --platform --release ${{ matrix.settings.args }}
+          vp exec --filter @native-dom/native-core -- napi build --platform --release ${{ matrix.settings.args }}
 
       - name: Upload binding artifact
         uses: actions/upload-artifact@v7
@@ -208,10 +208,10 @@ jobs:
           path: ${{ env.NATIVE_CORE_PACKAGE }}
 
       - name: Typecheck generated declarations
-        run: pnpm --filter @native-dom/native-core typecheck:dts
+        run: vp run --filter @native-dom/native-core typecheck:dts
 
       - name: Smoke test native binding
-        run: pnpm --filter @native-dom/native-core test:binding
+        run: vp run --filter @native-dom/native-core test:binding
 
   publish:
     name: Publish native-core
@@ -252,7 +252,7 @@ jobs:
           fi
 
       - name: Create platform package dirs
-        run: pnpm --filter @native-dom/native-core create-npm-dirs
+        run: vp run --filter @native-dom/native-core create-npm-dirs
 
       - name: Download all bindings
         uses: actions/download-artifact@v8
@@ -265,10 +265,10 @@ jobs:
           cp "${NATIVE_CORE_PACKAGE}/artifacts/bindings-x86_64-unknown-linux-gnu/index.d.ts" "${NATIVE_CORE_PACKAGE}/index.d.ts"
 
       - name: Typecheck generated declarations
-        run: pnpm --filter @native-dom/native-core typecheck:dts
+        run: vp run --filter @native-dom/native-core typecheck:dts
 
       - name: Move bindings into platform packages
-        run: pnpm --filter @native-dom/native-core artifacts
+        run: vp run --filter @native-dom/native-core artifacts
 
       - name: List publish contents
         run: find "${NATIVE_CORE_PACKAGE}" -maxdepth 3 -type f | sort

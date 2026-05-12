@@ -54,16 +54,16 @@ jobs:
         run: cargo fmt --all -- --check
 
       - name: Static check
-        run: pnpm -w check
+        run: vp run -w check
 
       - name: Typecheck
-        run: pnpm -w typecheck
+        run: vp run -w typecheck
 
       - name: Test
-        run: pnpm -w test
+        run: vp run -w test
 
       - name: Build
-        run: pnpm -w build
+        run: vp run -w build
 
       - name: Vite+ pack check
         run: vp run -w pack:js:check
