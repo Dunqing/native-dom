@@ -144,6 +144,10 @@ fn parse_simple_selector(selector: &str) -> Result<SimpleSelector, SelectorError
     if selector == "*" {
         return Ok(apply_selector_suffixes(SimpleSelector::Universal, suffixes));
     }
+    if selector.contains('#') || selector.contains('[') || selector.matches('.').count() > 1 {
+        return parse_compound_selector(selector)
+            .map(|selector| apply_selector_suffixes(selector, suffixes));
+    }
     if let Some(class_name) = selector.strip_prefix('.') {
         return parse_identifier(class_name, selector)
             .map(SimpleSelector::Class)
@@ -158,10 +162,6 @@ fn parse_simple_selector(selector: &str) -> Result<SimpleSelector, SelectorError
             return attribute_to_simple_selector(parse_attribute_selector(attr, selector)?)
                 .map(|selector| apply_selector_suffixes(selector, suffixes));
         }
-    }
-    if selector.contains('#') || selector.contains('[') || selector.matches('.').count() > 1 {
-        return parse_compound_selector(selector)
-            .map(|selector| apply_selector_suffixes(selector, suffixes));
     }
     if let Some((tag, attr)) = selector.split_once('[') {
         let attr = attr

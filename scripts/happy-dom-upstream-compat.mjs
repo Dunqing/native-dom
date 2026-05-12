@@ -422,7 +422,69 @@ export const Text = Runtime.Text;
 export const Comment = Runtime.Comment;
 export const Attr = UnsupportedHappyDomExport;
 export const CharacterData = Runtime.Node;
-export const HTMLCollection = Runtime.NativeNodeList;
+const shimHTMLCollectionInstances = new WeakSet<object>();
+export class HTMLCollection<T = Runtime.Element> extends Array<T> {
+  readonly #items: () => T[];
+
+  constructor(symbol?: symbol, items: T[] | (() => T[]) = []) {
+    if (symbol !== PropertySymbol.illegalConstructor) {
+      throw new TypeError("Illegal constructor");
+    }
+    super();
+    this.#items = typeof items === "function" ? items : () => items;
+    const proxy = new Proxy(this, {
+      get(target, property, receiver) {
+        if (property === "length") {
+          return target.#items().length;
+        }
+        if (typeof property === "string" && /^\\d+$/.test(property)) {
+          return target.#items()[Number(property)];
+        }
+        const value = Reflect.get(target, property, target);
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+      getOwnPropertyDescriptor(target, property) {
+        if (typeof property === "string" && /^\\d+$/.test(property)) {
+          const item = target.#items()[Number(property)];
+          if (item !== undefined) {
+            return { configurable: true, enumerable: true, value: item };
+          }
+        }
+        return Reflect.getOwnPropertyDescriptor(target, property);
+      },
+      has(target, property) {
+        return (
+          (typeof property === "string" &&
+            /^\\d+$/.test(property) &&
+            Number(property) < target.#items().length) ||
+          Reflect.has(target, property)
+        );
+      },
+      ownKeys(target) {
+        return [
+          ...Array.from({ length: target.#items().length }, (_value, index) => String(index)),
+          ...Reflect.ownKeys(target)
+        ];
+      }
+    });
+    shimHTMLCollectionInstances.add(this);
+    shimHTMLCollectionInstances.add(proxy);
+    return proxy;
+  }
+
+  static [Symbol.hasInstance](instance: unknown) {
+    return (
+      (typeof instance === "object" &&
+        instance !== null &&
+        shimHTMLCollectionInstances.has(instance)) ||
+      instance instanceof Runtime.NativeNodeList
+    );
+  }
+
+  item(index: number): T | null {
+    return this.#items()[index] ?? null;
+  }
+}
 export const NodeList = Runtime.NativeNodeList;
 export const NodeIterator = Runtime.NodeIterator;
 export const TreeWalker = Runtime.TreeWalker;
@@ -659,15 +721,48 @@ export class HTMLParser {
   }
 }
 
+const nativeDocumentQuerySelectorAll = Runtime.Document.prototype.querySelectorAll;
+const nativeDocumentQuerySelector = Runtime.Document.prototype.querySelector;
+const nativeElementQuerySelectorAll = Runtime.Element.prototype.querySelectorAll;
+const nativeElementQuerySelector = Runtime.Element.prototype.querySelector;
+const nativeElementMatches = Runtime.Element.prototype.matches;
+const nativeNodeAppend = Runtime.Node.prototype.append;
+const nativeNodePrepend = Runtime.Node.prototype.prepend;
+const nativeNodeReplaceChildren = Runtime.Node.prototype.replaceChildren;
+const nativeNodeRemove = Runtime.Node.prototype.remove;
+const nativeNodeReplaceWith = Runtime.Node.prototype.replaceWith;
+const nativeNodeBefore = Runtime.Node.prototype.before;
+const nativeNodeAfter = Runtime.Node.prototype.after;
+const nativeNodePreviousElementSibling = Object.getOwnPropertyDescriptor(
+  Runtime.Node.prototype,
+  "previousElementSibling"
+)?.get;
+const nativeNodeNextElementSibling = Object.getOwnPropertyDescriptor(
+  Runtime.Node.prototype,
+  "nextElementSibling"
+)?.get;
+const nativeElementPreviousElementSibling = Object.getOwnPropertyDescriptor(
+  Runtime.Element.prototype,
+  "previousElementSibling"
+)?.get;
+const nativeElementNextElementSibling = Object.getOwnPropertyDescriptor(
+  Runtime.Element.prototype,
+  "nextElementSibling"
+)?.get;
+
 export const QuerySelector = {
   querySelectorAll(parentNode: Runtime.Element | Runtime.Document, selector: string) {
-    return parentNode.querySelectorAll(selector);
+    return parentNode instanceof Runtime.Document
+      ? nativeDocumentQuerySelectorAll.call(parentNode, selector)
+      : nativeElementQuerySelectorAll.call(parentNode, selector);
   },
   querySelector(parentNode: Runtime.Element | Runtime.Document, selector: string) {
-    return parentNode.querySelector(selector);
+    return parentNode instanceof Runtime.Document
+      ? nativeDocumentQuerySelector.call(parentNode, selector)
+      : nativeElementQuerySelector.call(parentNode, selector);
   },
   matches(element: Runtime.Element, selector: string) {
-    return element.matches(selector);
+    return nativeElementMatches.call(element, selector);
   }
 };
 
@@ -802,13 +897,13 @@ function shimCollection(parent: Runtime.Node, elements: Runtime.Element[]): Runt
 
 export const ParentNodeUtility = {
   append(parent: Runtime.Node, ...nodes: Array<Runtime.Node | string>) {
-    parent.append(...nodes.map((node) => shimNodeFromInput(parent, node)));
+    nativeNodeAppend.call(parent, ...nodes.map((node) => shimNodeFromInput(parent, node)));
   },
   prepend(parent: Runtime.Node, ...nodes: Array<Runtime.Node | string>) {
-    parent.prepend(...nodes.map((node) => shimNodeFromInput(parent, node)));
+    nativeNodePrepend.call(parent, ...nodes.map((node) => shimNodeFromInput(parent, node)));
   },
   replaceChildren(parent: Runtime.Node, ...nodes: Array<Runtime.Node | string>) {
-    parent.replaceChildren(...nodes.map((node) => shimNodeFromInput(parent, node)));
+    nativeNodeReplaceChildren.call(parent, ...nodes.map((node) => shimNodeFromInput(parent, node)));
   },
   getElementsByClassName(parent: Runtime.Node, classNames: string) {
     const tokens = String(classNames).trim().split(/\\s+/).filter(Boolean);
@@ -848,27 +943,104 @@ export const ParentNodeUtility = {
 
 export const ChildNodeUtility = {
   remove(node: Runtime.Node) {
-    node.remove();
+    nativeNodeRemove.call(node);
   },
   replaceWith(node: Runtime.Node, ...nodes: Array<Runtime.Node | string>) {
-    node.replaceWith(...nodes.map((value) => shimNodeFromInput(node, value)));
+    nativeNodeReplaceWith.call(node, ...nodes.map((value) => shimNodeFromInput(node, value)));
   },
   before(node: Runtime.Node, ...nodes: Array<Runtime.Node | string>) {
-    node.before(...nodes.map((value) => shimNodeFromInput(node, value)));
+    nativeNodeBefore.call(node, ...nodes.map((value) => shimNodeFromInput(node, value)));
   },
   after(node: Runtime.Node, ...nodes: Array<Runtime.Node | string>) {
-    node.after(...nodes.map((value) => shimNodeFromInput(node, value)));
+    nativeNodeAfter.call(node, ...nodes.map((value) => shimNodeFromInput(node, value)));
   }
 };
 
 export const NonDocumentChildNodeUtility = {
   previousElementSibling(node: Runtime.Node) {
-    return node.previousElementSibling;
+    return node instanceof Runtime.Element
+      ? nativeElementPreviousElementSibling?.call(node) ?? null
+      : nativeNodePreviousElementSibling?.call(node) ?? null;
   },
   nextElementSibling(node: Runtime.Node) {
-    return node.nextElementSibling;
+    return node instanceof Runtime.Element
+      ? nativeElementNextElementSibling?.call(node) ?? null
+      : nativeNodeNextElementSibling?.call(node) ?? null;
   }
 };
+
+Runtime.Node.prototype.append = function append(...nodes: Array<Runtime.Node | string>) {
+  return ParentNodeUtility.append(this, ...nodes);
+};
+Runtime.Node.prototype.prepend = function prepend(...nodes: Array<Runtime.Node | string>) {
+  return ParentNodeUtility.prepend(this, ...nodes);
+};
+Runtime.Node.prototype.replaceChildren = function replaceChildren(...nodes: Array<Runtime.Node | string>) {
+  return ParentNodeUtility.replaceChildren(this, ...nodes);
+};
+Runtime.Node.prototype.remove = function remove() {
+  return ChildNodeUtility.remove(this);
+};
+Runtime.Node.prototype.replaceWith = function replaceWith(...nodes: Array<Runtime.Node | string>) {
+  return ChildNodeUtility.replaceWith(this, ...nodes);
+};
+Runtime.Node.prototype.before = function before(...nodes: Array<Runtime.Node | string>) {
+  return ChildNodeUtility.before(this, ...nodes);
+};
+Runtime.Node.prototype.after = function after(...nodes: Array<Runtime.Node | string>) {
+  return ChildNodeUtility.after(this, ...nodes);
+};
+Runtime.Document.prototype.querySelectorAll = function querySelectorAll(selector: string) {
+  return QuerySelector.querySelectorAll(this, selector);
+};
+Runtime.Document.prototype.querySelector = function querySelector(selector: string) {
+  return QuerySelector.querySelector(this, selector);
+};
+Runtime.Element.prototype.querySelectorAll = function querySelectorAll(selector: string) {
+  return QuerySelector.querySelectorAll(this, selector);
+};
+Runtime.Element.prototype.querySelector = function querySelector(selector: string) {
+  return QuerySelector.querySelector(this, selector);
+};
+Runtime.Element.prototype.matches = function matches(selector: string) {
+  return QuerySelector.matches(this, selector);
+};
+Runtime.Element.prototype.getElementsByClassName = function getElementsByClassName(classNames: string) {
+  return ParentNodeUtility.getElementsByClassName(this, classNames);
+};
+Runtime.Element.prototype.getElementsByTagName = function getElementsByTagName(tagName: string) {
+  return ParentNodeUtility.getElementsByTagName(this, tagName);
+};
+Runtime.Element.prototype.getElementsByTagNameNS = function getElementsByTagNameNS(
+  namespaceURI: string | null,
+  localName: string
+) {
+  return ParentNodeUtility.getElementsByTagNameNS(this, namespaceURI, localName);
+};
+Object.defineProperty(Runtime.Node.prototype, "previousElementSibling", {
+  configurable: true,
+  get() {
+    return NonDocumentChildNodeUtility.previousElementSibling(this);
+  }
+});
+Object.defineProperty(Runtime.Node.prototype, "nextElementSibling", {
+  configurable: true,
+  get() {
+    return NonDocumentChildNodeUtility.nextElementSibling(this);
+  }
+});
+Object.defineProperty(Runtime.Element.prototype, "previousElementSibling", {
+  configurable: true,
+  get() {
+    return NonDocumentChildNodeUtility.previousElementSibling(this);
+  }
+});
+Object.defineProperty(Runtime.Element.prototype, "nextElementSibling", {
+  configurable: true,
+  get() {
+    return NonDocumentChildNodeUtility.nextElementSibling(this);
+  }
+});
 
 export const CharacterDataUtility = {
   appendData(node: { appendData(data: string): void }, data: string) {

@@ -41,6 +41,7 @@ describe("runtime platform", () => {
 
     expect(target.insertAdjacentElement("beforebegin", before)).toBe(before);
     target.insertAdjacentText("afterbegin", "Start ");
+    target.insertAdjacentText("afterbegin", "");
     target.insertAdjacentHTML("beforeend", "<em>B</em> End");
     expect(target.insertAdjacentElement("afterend", after)).toBe(after);
     expect(target.toggleAttribute("hidden")).toBe(true);

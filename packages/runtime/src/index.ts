@@ -4128,7 +4128,11 @@ export class Element extends Node {
   }
 
   insertAdjacentText(position: string, data: string): void {
-    this.#insertAdjacentNode(position, this._document.createTextNode(String(data)));
+    const text = String(data);
+    if (text === "") {
+      return;
+    }
+    this.#insertAdjacentNode(position, this._document.createTextNode(text));
   }
 
   scroll(options?: ScrollToOptions): void;

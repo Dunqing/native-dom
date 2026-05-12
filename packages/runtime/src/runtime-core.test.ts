@@ -193,6 +193,7 @@ describe("runtime core", () => {
     element.setAttribute("data-kind", "primary");
 
     expect(element.matches(".selected")).toBe(true);
+    expect(element.matches(".item.selected")).toBe(true);
     expect(element.matches("div#panel.item[data-kind=primary]")).toBe(true);
     expect(element.matches(".missing")).toBe(false);
     expect(element.matches(".tem")).toBe(false);
