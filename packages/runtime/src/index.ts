@@ -1,7 +1,7 @@
 import { createRequire } from "node:module";
 import type { NativeDocument as NativeDocumentBinding } from "@native-dom/native-core";
 import { createDataset, DOMTokenList, type DOMStringMap } from "./attributes.js";
-import { isNodeListIndex, NativeNodeList } from "./collections.js";
+import { NativeNodeList } from "./collections.js";
 import {
   CSS,
   CSSMediaRule,
@@ -24,6 +24,21 @@ import {
   serializeNonNegativeNumber
 } from "./dom-utils.js";
 import { DOMException } from "./errors.js";
+import {
+  activateDetailsForClick,
+  activateFormControlForClick,
+  activateLabelControlForClick,
+  formDataEntryFor,
+  hasValidityState,
+  isBarredFromConstraintValidation,
+  isDisabledFormElement,
+  isFormAssociatedElement,
+  isLabelableElement,
+  radioGroupElementsFor,
+  submitFormToLocation,
+  syncAssociatedFormNamedProperties,
+  syncFormNamedProperties
+} from "./forms.js";
 import {
   ClipboardEvent,
   CustomEvent,
@@ -9402,280 +9417,6 @@ function toggleBooleanAttribute(element: Element, name: string, value: boolean):
   } else {
     element.removeAttribute(name);
   }
-}
-
-function radioGroupElementsFor(input: HTMLElement): HTMLElement[] {
-  const form = input.form;
-  const name = input.name;
-  const document = input.ownerDocument;
-  const candidates = form
-    ? [...(form.elements ?? [])]
-    : name
-      ? [...(document?.getElementsByName(name) ?? [])]
-      : [...(document?.querySelectorAll('input[type="radio"]') ?? [])];
-  return candidates.filter(
-    (element): element is HTMLElement =>
-      element instanceof HTMLElement &&
-      element.localName === "input" &&
-      element.type.toLowerCase() === "radio" &&
-      element.name === name &&
-      element.form === form
-  );
-}
-
-function activateLabelControlForClick(target: HTMLElement): void {
-  const label = target.localName === "label" ? target : target.closest("label");
-  if (!(label instanceof HTMLElement)) {
-    return;
-  }
-  const control = label.control;
-  if (!(control instanceof HTMLElement) || control === target || control.contains(target)) {
-    return;
-  }
-  control.click();
-}
-
-function activateDetailsForClick(target: HTMLElement): void {
-  const summary = target.localName === "summary" ? target : target.closest("summary");
-  if (!(summary instanceof HTMLElement)) {
-    return;
-  }
-  const details = summary.parentElement;
-  if (!(details instanceof HTMLElement) || details.localName !== "details") {
-    return;
-  }
-  details.open = !details.open;
-}
-
-function activateFormControlForClick(target: HTMLElement): void {
-  if (target.localName !== "button" && target.localName !== "input") {
-    return;
-  }
-  const type = target.type.toLowerCase();
-  if (type !== "submit" && type !== "image" && type !== "reset") {
-    return;
-  }
-  const form = target.form;
-  if (!(form instanceof HTMLElement)) {
-    return;
-  }
-  if (type === "reset") {
-    form.reset();
-    return;
-  }
-  form.requestSubmit(target);
-}
-
-function isLabelableElement(element: Element): element is HTMLElement {
-  if (!(element instanceof HTMLElement)) {
-    return false;
-  }
-  if (element.localName === "input" && element.type.toLowerCase() === "hidden") {
-    return false;
-  }
-  return ["button", "meter", "output", "progress", "select", "textarea", "input"].includes(
-    element.localName
-  );
-}
-
-function isDisabledFormElement(element: HTMLElement): boolean {
-  return element.hasAttribute("disabled");
-}
-
-function submitFormToLocation(form: HTMLElement, submitter: HTMLElement | null): void {
-  const method = (submitter?.formMethod || form.getAttribute("method") || "get").toLowerCase();
-  if (method !== "get") {
-    return;
-  }
-  const action =
-    submitter?.getAttribute("formaction") ||
-    form.getAttribute("action") ||
-    form.ownerDocument?.URL ||
-    "";
-  if (!action) {
-    return;
-  }
-  let url: URL;
-  try {
-    url = new URL(action, form.ownerDocument?.URL ?? "about:blank");
-  } catch {
-    return;
-  }
-  url.search = "";
-  for (const [name, value] of successfulFormEntries(form, submitter)) {
-    url.searchParams.append(name, value);
-  }
-  const window = form.ownerDocument?.defaultView;
-  if (window) {
-    window.location.href = url.href;
-  }
-}
-
-function successfulFormEntries(
-  form: HTMLElement,
-  submitter: HTMLElement | null
-): Array<[string, string]> {
-  const entries: Array<[string, string]> = [];
-  for (const control of form.elements ?? []) {
-    if (!isSuccessfulFormControl(control, submitter)) {
-      continue;
-    }
-    if (control.localName === "select") {
-      for (const option of control.selectedOptions ?? []) {
-        entries.push([control.name, option.value]);
-      }
-      continue;
-    }
-    entries.push([control.name, control.value]);
-  }
-  if (
-    submitter &&
-    submitter.form === form &&
-    submitter.name &&
-    ![...(form.elements ?? [])].includes(submitter) &&
-    isSubmitButton(submitter)
-  ) {
-    entries.push([submitter.name, submitter.value]);
-  }
-  return entries;
-}
-
-function isSuccessfulFormControl(control: HTMLElement, submitter: HTMLElement | null): boolean {
-  if (!control.name || isDisabledFormElement(control)) {
-    return false;
-  }
-  const type = control.type.toLowerCase();
-  if (control.localName === "button" || (control.localName === "input" && isSubmitButton(control))) {
-    return control === submitter && control.value !== "";
-  }
-  if (control.localName === "input" && ["button", "reset"].includes(type)) {
-    return false;
-  }
-  if (control.localName === "input" && ["checkbox", "radio"].includes(type)) {
-    return control.checked;
-  }
-  return true;
-}
-
-function isSubmitButton(element: HTMLElement): boolean {
-  if (element.localName === "button") {
-    return element.type === "submit";
-  }
-  return element.localName === "input" && ["submit", "image"].includes(element.type.toLowerCase());
-}
-
-function isBarredFromConstraintValidation(element: HTMLElement): boolean {
-  if (isDisabledFormElement(element) || element.readOnly) {
-    return true;
-  }
-  const type = element.type.toLowerCase();
-  return (
-    element.localName === "fieldset" ||
-    element.localName === "object" ||
-    element.localName === "output" ||
-    (element.localName === "input" && ["hidden", "reset", "button"].includes(type)) ||
-    (element.localName === "button" && ["reset", "button"].includes(type))
-  );
-}
-
-function hasValidityState(element: Element): element is HTMLElement {
-  return (
-    element instanceof HTMLElement &&
-    ["button", "fieldset", "input", "object", "output", "select", "textarea"].includes(
-      element.localName
-    )
-  );
-}
-
-function isFormAssociatedElement(element: Element): element is HTMLElement {
-  return (
-    element instanceof HTMLElement &&
-    ["button", "fieldset", "input", "object", "output", "select", "textarea"].includes(
-      element.localName
-    )
-  );
-}
-
-const formNamedProperties = new WeakMap<HTMLElement, Set<string>>();
-
-function syncAssociatedFormNamedProperties(element: HTMLElement): void {
-  const form = element.form;
-  if (form instanceof HTMLElement) {
-    syncFormNamedProperties(form);
-  }
-}
-
-function syncFormNamedProperties(form: HTMLElement, ids?: readonly NodeId[]): void {
-  if (form.localName !== "form") {
-    return;
-  }
-  const controls =
-    ids ?? form.ownerDocument?._native.formControlIds(form._nativeId as NodeId) ?? [];
-  const previousNames = formNamedProperties.get(form) ?? new Set<string>();
-  const nextNames = new Set<string>();
-  const document = form.ownerDocument;
-  if (!document) {
-    return;
-  }
-  for (const id of controls) {
-    const control = document._wrap(id);
-    if (!(control instanceof HTMLElement)) {
-      continue;
-    }
-    for (const name of [control.name, control.id]) {
-      if (
-        name &&
-        !isNodeListIndex(name, Number.MAX_SAFE_INTEGER) &&
-        (!(name in form) || previousNames.has(name))
-      ) {
-        nextNames.add(name);
-      }
-    }
-  }
-
-  for (const name of previousNames) {
-    if (!nextNames.has(name)) {
-      delete (form as unknown as Record<string, unknown>)[name];
-    }
-  }
-
-  for (const name of nextNames) {
-    if (previousNames.has(name)) {
-      continue;
-    }
-    Object.defineProperty(form, name, {
-      configurable: true,
-      enumerable: false,
-      get(this: HTMLElement): HTMLElement | HTMLElement[] | undefined {
-        return this.elements?.namedItem(name) ?? undefined;
-      }
-    });
-  }
-  formNamedProperties.set(form, nextNames);
-}
-
-function formDataEntryFor(element: HTMLElement): [string, string] | null {
-  if (!["input", "select", "textarea"].includes(element.localName)) {
-    return null;
-  }
-  if (isDisabledFormElement(element) || !element.name) {
-    return null;
-  }
-
-  if (element.localName === "input") {
-    const type = element.type.toLowerCase();
-    if (["button", "file", "image", "reset", "submit"].includes(type)) {
-      return null;
-    }
-    if ((type === "checkbox" || type === "radio") && !element.checked) {
-      return null;
-    }
-    if ((type === "checkbox" || type === "radio") && !element.hasAttribute("value")) {
-      return [element.name, "on"];
-    }
-  }
-
-  return [element.name, element.value];
 }
 
 export interface ShadowRootInit {
