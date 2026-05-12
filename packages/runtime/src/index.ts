@@ -637,6 +637,7 @@ export class Window extends EventTarget {
   readonly HTMLQuoteElement = HTMLQuoteElement;
   readonly HTMLScriptElement = HTMLScriptElement;
   readonly HTMLSelectElement = HTMLSelectElement;
+  readonly HTMLSlotElement = HTMLSlotElement;
   readonly HTMLSourceElement = HTMLSourceElement;
   readonly HTMLStyleElement = HTMLStyleElement;
   readonly HTMLSpanElement = HTMLElement;
@@ -3443,6 +3444,8 @@ function createHTMLElementWrapper(document: Document, id: NodeId, nodeName: stri
       return new HTMLScriptElement(document, id, nodeName);
     case "SELECT":
       return new HTMLSelectElement(document, id, nodeName);
+    case "SLOT":
+      return new HTMLSlotElement(document, id, nodeName);
     case "SOURCE":
       return new HTMLSourceElement(document, id, nodeName);
     case "STYLE":
@@ -6381,6 +6384,75 @@ export class HTMLDataListElement extends HTMLElement {
 }
 
 export class HTMLDialogElement extends HTMLElement {}
+
+const manuallyAssignedSlot = new WeakMap<Node, HTMLSlotElement>();
+
+export class HTMLSlotElement extends HTMLElement {
+  #manualAssignedNodes: Node[] = [];
+
+  get name(): string {
+    return this.getAttribute("name") ?? "";
+  }
+
+  set name(value: string) {
+    this.setAttribute("name", String(value));
+  }
+
+  assign(...nodes: Node[]): void {
+    for (const node of this.#manualAssignedNodes) {
+      if (manuallyAssignedSlot.get(node) === this) {
+        manuallyAssignedSlot.delete(node);
+      }
+    }
+    this.#manualAssignedNodes = nodes;
+    for (const node of nodes) {
+      manuallyAssignedSlot.set(node, this);
+    }
+  }
+
+  assignedNodes(options: { flatten?: boolean } = {}): Node[] {
+    const nodes = this.#manualAssignedNodes.length > 0 ? this.#manualNodes() : this.#namedNodes();
+    if (!options.flatten) {
+      return nodes;
+    }
+    return nodes.flatMap((node) =>
+      node instanceof HTMLSlotElement ? node.assignedNodes({ flatten: true }) : [node]
+    );
+  }
+
+  assignedElements(options: { flatten?: boolean } = {}): Element[] {
+    return this.assignedNodes(options).filter((node): node is Element => node instanceof Element);
+  }
+
+  #manualNodes(): Node[] {
+    const host = this.#host();
+    if (!host) {
+      return [];
+    }
+    return this.#manualAssignedNodes.filter(
+      (node) => node.parentNode === host && manuallyAssignedSlot.get(node) === this
+    );
+  }
+
+  #namedNodes(): Node[] {
+    const host = this.#host();
+    if (!host) {
+      return [];
+    }
+    const name = this.name;
+    return Array.from(host.childNodes).filter((node) => {
+      if (node instanceof Element) {
+        return (node.getAttribute("slot") ?? "") === name;
+      }
+      return name === "";
+    });
+  }
+
+  #host(): Element | null {
+    const root = this.getRootNode();
+    return root instanceof ShadowRoot ? root.host : null;
+  }
+}
 
 export class HTMLFieldSetElement extends HTMLElement {
   get disabled(): boolean {

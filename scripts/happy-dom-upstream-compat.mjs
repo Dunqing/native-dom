@@ -538,7 +538,7 @@ export const HTMLProgressElement = Runtime.HTMLElement;
 export const HTMLQuoteElement = Runtime.HTMLElement;
 export const HTMLScriptElement = Runtime.HTMLScriptElement;
 export const HTMLSelectElement = Runtime.HTMLSelectElement;
-export const HTMLSlotElement = Runtime.HTMLElement;
+export const HTMLSlotElement = Runtime.HTMLSlotElement;
 export const HTMLSourceElement = Runtime.HTMLSourceElement;
 export const HTMLSpanElement = Runtime.HTMLElement;
 export const HTMLStyleElement = Runtime.HTMLStyleElement;
@@ -861,8 +861,30 @@ export const SVGTransform = UnsupportedHappyDomExport;
 
 export const CustomElement = class CustomElement extends Runtime.HTMLElement {};
 export const AdoptedStyleSheetCustomElement = CustomElement;
-export const CustomElementWithNamedSlots = CustomElement;
-export const CustomElementWithSlot = CustomElement;
+export class CustomElementWithNamedSlots extends Runtime.HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+  }
+
+  connectedCallback() {
+    if (this.shadowRoot) {
+      this.shadowRoot.innerHTML = '<div><span><slot name="slot1"></slot></span><span><slot name="slot2"></slot></span><span><slot></slot></span></div>';
+    }
+  }
+}
+export class CustomElementWithSlot extends Runtime.HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+  }
+
+  connectedCallback() {
+    if (this.shadowRoot) {
+      this.shadowRoot.innerHTML = "<div><span><slot></slot></span></div>";
+    }
+  }
+}
 
 export const PackageVersion = { version: "native-dom-compat" };
 export const VirtualConsole = console.Console ?? UnsupportedHappyDomExport;
