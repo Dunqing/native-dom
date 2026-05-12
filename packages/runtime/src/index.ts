@@ -600,6 +600,7 @@ interface NormalizedWindowOptions {
 export interface HappyDOMDetachedWindowAPI {
   close(): void;
   setURL(url: string): void;
+  waitUntilComplete(): Promise<void>;
   settings: Record<string, unknown>;
   virtualConsolePrinter: Record<string, never>;
 }
@@ -986,6 +987,11 @@ function createHappyDOMApi(
     },
     setURL(url: string) {
       window.location.href = String(url);
+    },
+    waitUntilComplete() {
+      return new Promise<void>((resolve) => {
+        hostSetTimeout(resolve, 0);
+      });
     },
     settings: normalizeHappyDOMSettings(window, options),
     virtualConsolePrinter: {}
@@ -10735,6 +10741,10 @@ export class ShadowRoot extends DocumentFragment {
 
   set adoptedStyleSheets(value: CSSStyleSheet[]) {
     this.#adoptedStyleSheets = Array.isArray(value) ? [...value] : [];
+  }
+
+  get isConnected(): boolean {
+    return this.host.isConnected;
   }
 
   get activeElement(): Element | null {
