@@ -87,6 +87,23 @@ import {
   TRACK_SYMBOL
 } from "./internal-symbols.js";
 import {
+  assertIllegalConstructor,
+  clonePlainValue,
+  createAudioConstructor,
+  createImageConstructor,
+  defaultMediaCapabilities,
+  defaultMediaSettings,
+  defineSymbolValue,
+  isValidTrackKind,
+  mediaEvent,
+  mediaNumber,
+  mediaTimeRange,
+  mergePlainObject,
+  normalizeTrackKind,
+  numericProxyIndex,
+  symbolString
+} from "./media-helpers.js";
+import {
   disconnectMutationObserversForDocument,
   hasMutationObservers,
   MutationObserver,
@@ -6786,81 +6803,6 @@ export class HTMLImageElement extends HTMLElement {
   }
 }
 
-function createImageConstructor(
-  document: Document
-): new (width?: number, height?: number) => HTMLImageElement {
-  const ImageConstructor = function Image(width?: number, height?: number): HTMLImageElement {
-    const element = document.createElement("img") as HTMLImageElement;
-    Object.setPrototypeOf(element, ImageConstructor.prototype);
-    if (width !== undefined) {
-      element.width = width;
-    }
-    if (height !== undefined) {
-      element.height = height;
-    }
-    return element;
-  } as unknown as new (width?: number, height?: number) => HTMLImageElement;
-
-  Object.setPrototypeOf(ImageConstructor.prototype, HTMLImageElement.prototype);
-  Object.defineProperty(ImageConstructor.prototype, "constructor", {
-    configurable: true,
-    value: ImageConstructor,
-    writable: true
-  });
-  return ImageConstructor;
-}
-
-function createAudioConstructor(document: Document): new (src?: string) => HTMLAudioElement {
-  const AudioConstructor = function Audio(src?: string): HTMLAudioElement {
-    const element = document.createElement("audio") as HTMLAudioElement;
-    Object.setPrototypeOf(element, AudioConstructor.prototype);
-    if (src !== undefined) {
-      element.src = src;
-    }
-    return element;
-  } as unknown as new (src?: string) => HTMLAudioElement;
-
-  Object.setPrototypeOf(AudioConstructor.prototype, HTMLAudioElement.prototype);
-  Object.defineProperty(AudioConstructor.prototype, "constructor", {
-    configurable: true,
-    value: AudioConstructor,
-    writable: true
-  });
-  return AudioConstructor;
-}
-
-function assertIllegalConstructor(symbol: symbol | undefined): void {
-  if (symbol !== ILLEGAL_CONSTRUCTOR_SYMBOL) {
-    throw new TypeError("Illegal constructor");
-  }
-}
-
-function defineSymbolValue(target: object, symbol: symbol, value: unknown): void {
-  Object.defineProperty(target, symbol, {
-    configurable: true,
-    value,
-    writable: true
-  });
-}
-
-function mediaTimeRange(): TimeRanges {
-  return new TimeRanges(ILLEGAL_CONSTRUCTOR_SYMBOL);
-}
-
-function mediaNumber(value: unknown, property: string): number {
-  const number = Number(value);
-  if (!Number.isFinite(number)) {
-    throw new TypeError(
-      `Failed to set the '${property}' property on 'HTMLMediaElement': The provided double value is non-finite.`
-    );
-  }
-  return number;
-}
-
-function mediaEvent(type: string): Event {
-  return new Event(type, { bubbles: false, cancelable: false });
-}
-
 export class TimeRanges {
   constructor(symbol?: symbol) {
     assertIllegalConstructor(symbol);
@@ -7179,7 +7121,7 @@ export class HTMLMediaElement extends HTMLElement {
       );
     }
     const normalizedKind = String(kind);
-    if (!VALID_TRACK_KINDS.has(normalizedKind)) {
+    if (!isValidTrackKind(normalizedKind)) {
       throw new TypeError(
         `Failed to execute 'addTextTrack' on 'HTMLMediaElement': The provided value '${normalizedKind}' is not a valid enum value of type TextTrackKind.`
       );
@@ -7339,21 +7281,6 @@ export class HTMLSourceElement extends HTMLElement {
   }
 }
 
-const VALID_TRACK_KINDS = new Set([
-  "subtitles",
-  "captions",
-  "descriptions",
-  "chapters",
-  "metadata"
-]);
-
-function normalizeTrackKind(value: string | null): string {
-  if (value === null) {
-    return "subtitles";
-  }
-  return VALID_TRACK_KINDS.has(value) ? value : "metadata";
-}
-
 export class TextTrack extends EventTarget {
   readonly #trackElement: HTMLTrackElement | null;
   readonly #kind: string;
@@ -7443,19 +7370,6 @@ export class TextTrack extends EventTarget {
       defineSymbolValue(cue, TRACK_SYMBOL, null);
     }
   }
-}
-
-function symbolString(target: object, symbol: symbol): string | null {
-  const value = (target as Record<symbol, unknown>)[symbol];
-  return value === undefined ? null : String(value);
-}
-
-function numericProxyIndex(property: string | symbol): number | null {
-  if (typeof property !== "string" || property === "") {
-    return null;
-  }
-  const index = Number(property);
-  return Number.isInteger(index) && index >= 0 && String(index) === property ? index : null;
 }
 
 export class TextTrackList extends EventTarget {
@@ -7587,69 +7501,6 @@ export class VTTCue extends TextTrackCue {
     const fragment = document.createDocumentFragment();
     fragment.appendChild(document.createTextNode(this.text));
     return fragment;
-  }
-}
-
-function defaultMediaCapabilities(): Record<string, unknown> {
-  return {
-    aspectRatio: {
-      max: 300,
-      min: 0.006666666666666667
-    },
-    deviceId: "",
-    facingMode: [],
-    frameRate: {
-      max: 60,
-      min: 0
-    },
-    height: {
-      max: 150,
-      min: 1
-    },
-    resizeMode: ["none", "crop-and-scale"],
-    width: {
-      max: 300,
-      min: 1
-    }
-  };
-}
-
-function defaultMediaSettings(): Record<string, unknown> {
-  return {
-    deviceId: "",
-    frameRate: 60,
-    resizeMode: "none"
-  };
-}
-
-function clonePlainValue<T>(value: T): T {
-  if (Array.isArray(value)) {
-    return value.map((item) => clonePlainValue(item)) as T;
-  }
-  if (value && typeof value === "object") {
-    const output: Record<string, unknown> = {};
-    for (const [key, nested] of Object.entries(value)) {
-      output[key] = clonePlainValue(nested);
-    }
-    return output as T;
-  }
-  return value;
-}
-
-function mergePlainObject(target: Record<string, unknown>, source: Record<string, unknown>): void {
-  for (const [key, value] of Object.entries(source)) {
-    if (
-      value &&
-      typeof value === "object" &&
-      !Array.isArray(value) &&
-      target[key] &&
-      typeof target[key] === "object" &&
-      !Array.isArray(target[key])
-    ) {
-      mergePlainObject(target[key] as Record<string, unknown>, value as Record<string, unknown>);
-    } else {
-      target[key] = clonePlainValue(value);
-    }
   }
 }
 
