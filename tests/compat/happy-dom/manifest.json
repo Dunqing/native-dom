@@ -5,6 +5,23 @@
     "commit": "cd6f87ff6bcf9636294272e49c8265d12d8439ec"
   },
   "statusValues": ["pass", "expected-fail", "out-of-scope", "not-yet-run"],
+  "upstreamRunner": {
+    "name": "upstream-target-folders",
+    "status": "expected-fail",
+    "runner": "scripts/happy-dom-upstream-compat.mjs",
+    "report": "tests/compat/happy-dom/upstream-report.json",
+    "generatedWorkDir": "tmp/happy-dom-upstream-compat",
+    "targetAreas": [
+      "packages/happy-dom/test/nodes",
+      "packages/happy-dom/test/dom",
+      "packages/happy-dom/test/html-parser",
+      "packages/happy-dom/test/html-serializer",
+      "packages/happy-dom/test/query-selector",
+      "packages/happy-dom/test/event",
+      "packages/happy-dom/test/mutation-observer",
+      "packages/happy-dom/test/window"
+    ]
+  },
   "selectedTests": [
     {
       "name": "mvp-runtime-subset",
@@ -207,45 +224,51 @@
   "areas": [
     {
       "path": "packages/happy-dom/test/nodes",
-      "status": "not-yet-run",
-      "priority": "mvp"
+      "status": "expected-fail",
+      "priority": "mvp",
+      "reason": "Full upstream runner executes this folder; gaps are tracked in tests/compat/happy-dom/upstream-report.json."
     },
     {
       "path": "packages/happy-dom/test/dom",
-      "status": "not-yet-run",
-      "priority": "mvp"
+      "status": "expected-fail",
+      "priority": "mvp",
+      "reason": "Full upstream runner executes this folder; gaps are tracked in tests/compat/happy-dom/upstream-report.json."
     },
     {
       "path": "packages/happy-dom/test/html-parser",
-      "status": "not-yet-run",
-      "priority": "mvp"
+      "status": "expected-fail",
+      "priority": "mvp",
+      "reason": "Full upstream runner executes this folder; gaps are tracked in tests/compat/happy-dom/upstream-report.json."
     },
     {
       "path": "packages/happy-dom/test/html-serializer",
-      "status": "not-yet-run",
-      "priority": "mvp"
+      "status": "expected-fail",
+      "priority": "mvp",
+      "reason": "Full upstream runner executes this folder; gaps are tracked in tests/compat/happy-dom/upstream-report.json."
     },
     {
       "path": "packages/happy-dom/test/query-selector",
-      "status": "not-yet-run",
-      "priority": "mvp"
+      "status": "expected-fail",
+      "priority": "mvp",
+      "reason": "Full upstream runner executes this folder; gaps are tracked in tests/compat/happy-dom/upstream-report.json."
     },
     {
       "path": "packages/happy-dom/test/event",
       "status": "expected-fail",
       "priority": "post-mvp",
-      "reason": "Basic click bubbling selected subset passes; full event dispatch semantics remain post-MVP."
+      "reason": "Full upstream runner executes this folder; event dispatch gaps are tracked in tests/compat/happy-dom/upstream-report.json."
     },
     {
       "path": "packages/happy-dom/test/mutation-observer",
       "status": "expected-fail",
       "priority": "post-mvp",
-      "reason": "Basic childList/attributes/characterData selected subset passes; full observer edge cases remain post-MVP."
+      "reason": "Full upstream runner executes this folder; observer gaps are tracked in tests/compat/happy-dom/upstream-report.json."
     },
     {
       "path": "packages/happy-dom/test/window",
-      "status": "not-yet-run",
-      "priority": "mvp-basic"
+      "status": "expected-fail",
+      "priority": "mvp-basic",
+      "reason": "Full upstream runner executes this folder; gaps are tracked in tests/compat/happy-dom/upstream-report.json."
     },
     {
       "path": "packages/happy-dom/test/browser",

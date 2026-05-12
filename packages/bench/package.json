@@ -13,6 +13,7 @@
     "bench:real:extended": "tsx src/realworld.ts --extended",
     "bench:real:list": "tsx src/realworld.ts --list",
     "build:native:release": "vp run --filter @native-dom/native-core build:native",
+    "compat:happy-dom:upstream": "node ../../scripts/happy-dom-upstream-compat.mjs",
     "build": "vp pack src/index.ts",
     "test": "vp test run",
     "test:consumer": "tsx src/vitest-environment-consumer-smoke.ts",

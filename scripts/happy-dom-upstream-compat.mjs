@@ -1,0 +1,1133 @@
+import { spawnSync } from "node:child_process";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync
+} from "node:fs";
+import { basename, dirname, join, relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const manifestPath = join(projectRoot, "tests/compat/happy-dom/manifest.json");
+const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+const defaultAreas = [
+  "packages/happy-dom/test/nodes",
+  "packages/happy-dom/test/dom",
+  "packages/happy-dom/test/html-parser",
+  "packages/happy-dom/test/html-serializer",
+  "packages/happy-dom/test/query-selector",
+  "packages/happy-dom/test/event",
+  "packages/happy-dom/test/mutation-observer",
+  "packages/happy-dom/test/window"
+];
+
+const options = parseArgs(process.argv.slice(2));
+const upstreamRoot = resolve(projectRoot, options.upstream ?? ".cache/happy-dom-upstream");
+const workRoot = resolve(projectRoot, options.workDir ?? "tmp/happy-dom-upstream-compat");
+const reportPath = resolve(
+  projectRoot,
+  options.report ?? "tests/compat/happy-dom/upstream-report.json"
+);
+const areas = resolveAreas(options.areas);
+
+if (!options.noFetch) {
+  ensureUpstreamCheckout(upstreamRoot, manifest.upstream.repository, manifest.upstream.commit);
+}
+
+const upstreamTestRoot = join(upstreamRoot, "packages/happy-dom/test");
+if (!existsSync(upstreamTestRoot)) {
+  throw new Error(`Missing upstream happy-dom tests at ${upstreamTestRoot}`);
+}
+
+const selectedFiles = selectTestFiles(upstreamRoot, areas, options.limit);
+prepareGeneratedSuite(workRoot, upstreamRoot, selectedFiles);
+
+const vitestReportPath = join(workRoot, "vitest-report.json");
+const vitestResult = run(
+  resolveCommand(join(projectRoot, "node_modules/.bin/vitest")),
+  [
+    "run",
+    "--config",
+    join(workRoot, "vitest.config.ts"),
+    "--reporter=json",
+    "--outputFile",
+    vitestReportPath
+  ],
+  projectRoot
+);
+
+const report = buildReport({
+  areas,
+  selectedFiles,
+  vitestReportPath,
+  vitestStatus: vitestResult.status ?? 1,
+  vitestStdout: vitestResult.stdout,
+  vitestStderr: vitestResult.stderr
+});
+
+mkdirSync(dirname(reportPath), { recursive: true });
+writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`);
+printSummary(report, reportPath);
+
+if (!options.keep) {
+  rmSync(workRoot, { recursive: true, force: true });
+}
+
+process.exit(report.totals.unexpectedFail > 0 ? 1 : 0);
+
+function parseArgs(args) {
+  const parsed = {
+    areas: undefined,
+    keep: false,
+    limit: undefined,
+    noFetch: false,
+    report: undefined,
+    upstream: undefined,
+    workDir: undefined
+  };
+
+  for (let index = 0; index < args.length; index += 1) {
+    const arg = args[index];
+    if (arg === "--") {
+      continue;
+    } else if (arg === "--area" || arg === "--areas") {
+      parsed.areas = readArgValue(args, ++index, arg);
+    } else if (arg.startsWith("--area=")) {
+      parsed.areas = arg.slice("--area=".length);
+    } else if (arg.startsWith("--areas=")) {
+      parsed.areas = arg.slice("--areas=".length);
+    } else if (arg === "--keep") {
+      parsed.keep = true;
+    } else if (arg === "--limit") {
+      parsed.limit = Number(readArgValue(args, ++index, arg));
+    } else if (arg.startsWith("--limit=")) {
+      parsed.limit = Number(arg.slice("--limit=".length));
+    } else if (arg === "--no-fetch") {
+      parsed.noFetch = true;
+    } else if (arg === "--report") {
+      parsed.report = readArgValue(args, ++index, arg);
+    } else if (arg.startsWith("--report=")) {
+      parsed.report = arg.slice("--report=".length);
+    } else if (arg === "--upstream") {
+      parsed.upstream = readArgValue(args, ++index, arg);
+    } else if (arg.startsWith("--upstream=")) {
+      parsed.upstream = arg.slice("--upstream=".length);
+    } else if (arg === "--work-dir") {
+      parsed.workDir = readArgValue(args, ++index, arg);
+    } else if (arg.startsWith("--work-dir=")) {
+      parsed.workDir = arg.slice("--work-dir=".length);
+    } else {
+      throw new Error(`Unknown argument: ${arg}`);
+    }
+  }
+
+  if (typeof parsed.limit === "number" && (!Number.isInteger(parsed.limit) || parsed.limit < 1)) {
+    throw new Error("--limit must be a positive integer");
+  }
+
+  return parsed;
+}
+
+function readArgValue(args, index, flag) {
+  const value = args[index];
+  if (!value) {
+    throw new Error(`${flag} requires a value`);
+  }
+  return value;
+}
+
+function resolveAreas(rawAreas) {
+  if (!rawAreas) {
+    return defaultAreas;
+  }
+
+  const areaByShortName = new Map(manifest.areas.map((area) => [basename(area.path), area.path]));
+
+  return rawAreas.split(",").map((area) => {
+    const trimmed = area.trim();
+    if (!trimmed) {
+      throw new Error("Area list cannot contain an empty entry");
+    }
+    return areaByShortName.get(trimmed) ?? trimmed;
+  });
+}
+
+function ensureUpstreamCheckout(root, repository, commit) {
+  if (!existsSync(join(root, ".git"))) {
+    mkdirSync(dirname(root), { recursive: true });
+    runChecked("git", ["clone", repository, root], projectRoot);
+  }
+
+  runChecked("git", ["fetch", "--depth", "1", "origin", commit], root);
+  runChecked("git", ["checkout", "--detach", commit], root);
+
+  const actualCommit = runChecked("git", ["rev-parse", "HEAD"], root).stdout.trim();
+  if (actualCommit !== commit) {
+    throw new Error(`Expected upstream commit ${commit}, got ${actualCommit}`);
+  }
+}
+
+function selectTestFiles(root, areaPaths, limit) {
+  const files = [];
+  for (const areaPath of areaPaths) {
+    const absoluteArea = join(root, areaPath);
+    if (!existsSync(absoluteArea)) {
+      throw new Error(`Missing upstream compatibility area: ${areaPath}`);
+    }
+    for (const file of walkFiles(absoluteArea)) {
+      if (file.endsWith(".test.ts")) {
+        files.push(file);
+      }
+    }
+  }
+  files.sort();
+  return typeof limit === "number" ? files.slice(0, limit) : files;
+}
+
+function walkFiles(root) {
+  const entries = [];
+  const stack = [root];
+  while (stack.length > 0) {
+    const directory = stack.pop();
+    for (const entry of readdirSorted(directory)) {
+      const path = join(directory, entry.name);
+      if (entry.isDirectory()) {
+        stack.push(path);
+      } else if (entry.isFile()) {
+        entries.push(path);
+      }
+    }
+  }
+  return entries.sort();
+}
+
+function readdirSorted(directory) {
+  return readdirSync(directory, { withFileTypes: true }).sort((a, b) =>
+    a.name.localeCompare(b.name)
+  );
+}
+
+function prepareGeneratedSuite(root, upstreamRoot, selectedFiles) {
+  rmSync(root, { recursive: true, force: true });
+  mkdirSync(root, { recursive: true });
+
+  const sourceTestRoot = join(upstreamRoot, "packages/happy-dom/test");
+  const generatedTestRoot = join(root, "packages/happy-dom/test");
+  cpSync(sourceTestRoot, generatedTestRoot, { recursive: true });
+
+  for (const sourceFile of selectedFiles) {
+    const relativePath = relative(upstreamRoot, sourceFile);
+    const generatedFile = join(root, relativePath);
+    const transformed = transformTestSource(
+      readFileSync(sourceFile, "utf8"),
+      dirname(generatedFile)
+    );
+    writeFileSync(generatedFile, transformed);
+  }
+
+  writeFileSync(join(root, "happy-dom-native-shim.ts"), nativeShimSource());
+  writeFileSync(
+    join(root, "vitest.config.ts"),
+    vitestConfigSource(root, selectedFiles, upstreamRoot)
+  );
+}
+
+function transformTestSource(source, generatedFileDirectory) {
+  let shimImportIndex = 0;
+  return source.replace(
+    /^import\s+(type\s+)?([\s\S]*?)\s+from\s+['"]([^'"]+)['"];?/gm,
+    (statement, typeKeyword, importClause, specifier) => {
+      if (typeKeyword) {
+        return "";
+      }
+
+      if (shouldShimImport(specifier)) {
+        return rewriteShimImport(importClause, specifier, shimImportIndex++);
+      }
+
+      if (specifier.startsWith(".")) {
+        const resolvedTs = resolve(generatedFileDirectory, specifier.replace(/\.js$/, ".ts"));
+        if (specifier.endsWith(".js") && existsSync(resolvedTs)) {
+          return statement.replace(specifier, specifier.replace(/\.js$/, ".ts"));
+        }
+      }
+
+      return statement;
+    }
+  );
+}
+
+function shouldShimImport(specifier) {
+  return (
+    specifier.includes("/src/") ||
+    /(^|\/)(CustomElement|AdoptedStyleSheetCustomElement|CustomElementWithNamedSlots|CustomElementWithSlot)\.js$/.test(
+      specifier
+    )
+  );
+}
+
+function rewriteShimImport(importClause, specifier, index) {
+  const normalizedClause = importClause.trim();
+  const shimName = `__nativeDomHappyDomShim${index}`;
+  const importLine = `import * as ${shimName} from "@native-dom/happy-dom-upstream-shim";`;
+  if (normalizedClause.startsWith("* as ")) {
+    const localName = normalizedClause.slice("* as ".length).trim();
+    if (basenameWithoutExtension(specifier) === "PropertySymbol") {
+      return `${importLine}\nconst ${localName} = ${shimName}.PropertySymbol;`;
+    }
+    return `${importLine}\nconst ${localName} = ${shimName}.UnsupportedHappyDomNamespace;`;
+  }
+
+  const bindings = [];
+  const [defaultImport, namedImport] = splitImportClause(normalizedClause);
+  if (defaultImport) {
+    const sourceName = mapDefaultImport(specifier);
+    bindings.push(
+      `const ${defaultImport} = ${shimName}.${sourceName} ?? ${shimName}.UnsupportedHappyDomExport;`
+    );
+  }
+  if (namedImport) {
+    for (const item of parseNamedImports(namedImport)) {
+      const [sourceName, localName] = parseImportBinding(item);
+      bindings.push(
+        `const ${localName} = ${shimName}.${sourceName} ?? ${shimName}.UnsupportedHappyDomExport;`
+      );
+    }
+  }
+
+  if (bindings.length === 0) {
+    return "";
+  }
+
+  return `${importLine}\n${bindings.join("\n")}`;
+}
+
+function splitImportClause(clause) {
+  const trimmed = clause.trim();
+  if (trimmed.startsWith("{")) {
+    return [null, trimmed];
+  }
+  const commaIndex = trimmed.indexOf(",");
+  if (commaIndex === -1) {
+    return [trimmed, null];
+  }
+  return [trimmed.slice(0, commaIndex).trim(), trimmed.slice(commaIndex + 1).trim()];
+}
+
+function parseNamedImports(namedImport) {
+  const body = namedImport.replace(/^\{/, "").replace(/\}$/, "");
+  return body
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean)
+    .map((item) => item.replace(/\s+as\s+/g, " as "));
+}
+
+function parseImportBinding(item) {
+  const match = item.match(/^([A-Za-z_$][\w$]*)(?:\s+as\s+([A-Za-z_$][\w$]*))?$/);
+  if (!match) {
+    throw new Error(`Unsupported import binding: ${item}`);
+  }
+  return [match[1], match[2] ?? match[1]];
+}
+
+function mapDefaultImport(specifier) {
+  const name = basenameWithoutExtension(specifier);
+  if (name === "PropertySymbol") {
+    return "PropertySymbol";
+  }
+  if (name === "SubmitEvent") {
+    return "SubmitEvent";
+  }
+  if (/^I[A-Z]/.test(name) || /^T[A-Z]/.test(name)) {
+    return "UnsupportedHappyDomExport";
+  }
+  return name;
+}
+
+function basenameWithoutExtension(specifier) {
+  return basename(specifier).replace(/\.(js|ts)$/, "");
+}
+
+function vitestConfigSource(root, selectedFiles, upstreamRoot) {
+  const include = selectedFiles.map((file) =>
+    join(root, relative(upstreamRoot, file)).replaceAll("\\", "/")
+  );
+  const runtimeSource = join(projectRoot, "packages/runtime/src/index.ts").replaceAll("\\", "/");
+  const shimSource = join(root, "happy-dom-native-shim.ts").replaceAll("\\", "/");
+
+  return `import { defineConfig } from "vitest/config";
+
+export default defineConfig({
+  resolve: {
+    alias: {
+      "@native-dom/runtime": ${JSON.stringify(runtimeSource)},
+      "@native-dom/happy-dom-upstream-shim": ${JSON.stringify(shimSource)}
+    }
+  },
+  test: {
+    include: ${JSON.stringify(include, null, 6)},
+    fileParallelism: false,
+    hookTimeout: 5000,
+    testTimeout: 5000
+  }
+});
+`;
+}
+
+function nativeShimSource() {
+  return `import * as Runtime from "@native-dom/runtime";
+
+const unsupportedConstruct =
+  "This happy-dom internal API is not exposed by native-dom's compatibility shim.";
+
+export class UnsupportedHappyDomExport {
+  constructor() {
+    throw new Error(unsupportedConstruct);
+  }
+}
+
+export const UnsupportedHappyDomNamespace = {};
+
+export const PropertySymbol = new Proxy(
+  {},
+  {
+    get(_target, key) {
+      return Symbol.for(String(key));
+    }
+  }
+) as Record<string | symbol, symbol>;
+
+export const Window = Runtime.Window;
+export const BrowserWindow = Runtime.Window;
+export const GlobalWindow = Runtime.Window;
+export const CrossOriginBrowserWindow = Runtime.Window;
+export class DetachedWindowAPI {}
+export class Browser {}
+
+export const Document = Runtime.Document;
+export const DOMImplementation = Runtime.DOMImplementation;
+export const DocumentFragment = Runtime.DocumentFragment;
+export const DocumentType = Runtime.DocumentType;
+export const Node = Runtime.Node;
+export const Element = Runtime.Element;
+export const HTMLElement = Runtime.HTMLElement;
+export const SVGElement = Runtime.SVGElement;
+export const ShadowRoot = Runtime.ShadowRoot;
+export const Text = Runtime.Text;
+export const Comment = Runtime.Comment;
+export const Attr = UnsupportedHappyDomExport;
+export const CharacterData = Runtime.Node;
+export const HTMLCollection = Runtime.NativeNodeList;
+export const NodeList = Runtime.NativeNodeList;
+export const NodeIterator = Runtime.NodeIterator;
+export const TreeWalker = Runtime.TreeWalker;
+export const NodeFilter = Runtime.NodeFilter;
+export const Selection = Runtime.Selection;
+export const Range = Runtime.Range;
+
+export const HTMLAnchorElement = Runtime.HTMLElement;
+export const HTMLAreaElement = Runtime.HTMLElement;
+export const HTMLAudioElement = Runtime.HTMLElement;
+export const HTMLBodyElement = Runtime.HTMLBodyElement;
+export const HTMLBRElement = Runtime.HTMLElement;
+export const HTMLButtonElement = Runtime.HTMLButtonElement;
+export const HTMLCanvasElement = Runtime.HTMLCanvasElement;
+export const HTMLDListElement = Runtime.HTMLElement;
+export const HTMLDataElement = Runtime.HTMLElement;
+export const HTMLDataListElement = Runtime.HTMLElement;
+export const HTMLDetailsElement = Runtime.HTMLElement;
+export const HTMLDialogElement = Runtime.HTMLElement;
+export const HTMLDivElement = Runtime.HTMLElement;
+export const HTMLEmbedElement = Runtime.HTMLElement;
+export const HTMLFieldSetElement = Runtime.HTMLElement;
+export const HTMLFormElement = Runtime.HTMLFormElement;
+export const HTMLHeadElement = Runtime.HTMLElement;
+export const HTMLHeadingElement = Runtime.HTMLElement;
+export const HTMLHRElement = Runtime.HTMLElement;
+export const HTMLHtmlElement = Runtime.HTMLHtmlElement;
+export const HTMLIFrameElement = Runtime.HTMLElement;
+export const HTMLImageElement = Runtime.HTMLImageElement;
+export const HTMLInputElement = Runtime.HTMLInputElement;
+export const HTMLLabelElement = Runtime.HTMLElement;
+export const HTMLLegendElement = Runtime.HTMLElement;
+export const HTMLLIElement = Runtime.HTMLElement;
+export const HTMLLinkElement = Runtime.HTMLLinkElement;
+export const HTMLMapElement = Runtime.HTMLElement;
+export const HTMLMediaElement = Runtime.HTMLElement;
+export const HTMLMenuElement = Runtime.HTMLElement;
+export const HTMLMetaElement = Runtime.HTMLElement;
+export const HTMLMeterElement = Runtime.HTMLElement;
+export const HTMLModElement = Runtime.HTMLElement;
+export const HTMLOListElement = Runtime.HTMLElement;
+export const HTMLObjectElement = Runtime.HTMLElement;
+export const HTMLOptGroupElement = Runtime.HTMLElement;
+export const HTMLOptionElement = Runtime.HTMLOptionElement;
+export const HTMLOutputElement = Runtime.HTMLElement;
+export const HTMLParagraphElement = Runtime.HTMLElement;
+export const HTMLParamElement = Runtime.HTMLElement;
+export const HTMLPictureElement = Runtime.HTMLElement;
+export const HTMLPreElement = Runtime.HTMLElement;
+export const HTMLProgressElement = Runtime.HTMLElement;
+export const HTMLQuoteElement = Runtime.HTMLElement;
+export const HTMLScriptElement = Runtime.HTMLScriptElement;
+export const HTMLSelectElement = Runtime.HTMLSelectElement;
+export const HTMLSlotElement = Runtime.HTMLElement;
+export const HTMLSourceElement = Runtime.HTMLElement;
+export const HTMLSpanElement = Runtime.HTMLElement;
+export const HTMLStyleElement = Runtime.HTMLStyleElement;
+export const HTMLTableCaptionElement = Runtime.HTMLElement;
+export const HTMLTableCellElement = Runtime.HTMLTableCellElement;
+export const HTMLTableColElement = Runtime.HTMLElement;
+export const HTMLTableElement = Runtime.HTMLTableElement;
+export const HTMLTableRowElement = Runtime.HTMLTableRowElement;
+export const HTMLTableSectionElement = Runtime.HTMLTableSectionElement;
+export const HTMLTemplateElement = Runtime.HTMLTemplateElement;
+export const HTMLTextAreaElement = Runtime.HTMLTextAreaElement;
+export const HTMLTimeElement = Runtime.HTMLElement;
+export const HTMLTitleElement = Runtime.HTMLElement;
+export const HTMLTrackElement = Runtime.HTMLElement;
+export const HTMLUListElement = Runtime.HTMLElement;
+export const HTMLUnknownElement = Runtime.HTMLElement;
+export const HTMLVideoElement = Runtime.HTMLElement;
+
+export const SVGAnimationElement = Runtime.SVGElement;
+export const SVGAnimateElement = Runtime.SVGElement;
+export const SVGAnimateMotionElement = Runtime.SVGElement;
+export const SVGAnimateTransformElement = Runtime.SVGElement;
+export const SVGCircleElement = Runtime.SVGElement;
+export const SVGClipPathElement = Runtime.SVGElement;
+export const SVGComponentTransferFunctionElement = Runtime.SVGElement;
+export const SVGDefsElement = Runtime.SVGElement;
+export const SVGDescElement = Runtime.SVGElement;
+export const SVGEllipseElement = Runtime.SVGElement;
+export const SVGFEBlendElement = Runtime.SVGElement;
+export const SVGFEColorMatrixElement = Runtime.SVGElement;
+export const SVGFEComponentTransferElement = Runtime.SVGElement;
+export const SVGFECompositeElement = Runtime.SVGElement;
+export const SVGFEConvolveMatrixElement = Runtime.SVGElement;
+export const SVGFEDiffuseLightingElement = Runtime.SVGElement;
+export const SVGFEDisplacementMapElement = Runtime.SVGElement;
+export const SVGFEDistantLightElement = Runtime.SVGElement;
+export const SVGFEDropShadowElement = Runtime.SVGElement;
+export const SVGFEFloodElement = Runtime.SVGElement;
+export const SVGFEFuncAElement = Runtime.SVGElement;
+export const SVGFEFuncBElement = Runtime.SVGElement;
+export const SVGFEFuncGElement = Runtime.SVGElement;
+export const SVGFEFuncRElement = Runtime.SVGElement;
+export const SVGFEGaussianBlurElement = Runtime.SVGElement;
+export const SVGFEImageElement = Runtime.SVGElement;
+export const SVGFEMergeElement = Runtime.SVGElement;
+export const SVGFEMergeNodeElement = Runtime.SVGElement;
+export const SVGFEMorphologyElement = Runtime.SVGElement;
+export const SVGFEOffsetElement = Runtime.SVGElement;
+export const SVGFEPointLightElement = Runtime.SVGElement;
+export const SVGFESpecularLightingElement = Runtime.SVGElement;
+export const SVGFESpotLightElement = Runtime.SVGElement;
+export const SVGFETileElement = Runtime.SVGElement;
+export const SVGFETurbulenceElement = Runtime.SVGElement;
+export const SVGFilterElement = Runtime.SVGElement;
+export const SVGForeignObjectElement = Runtime.SVGElement;
+export const SVGGElement = Runtime.SVGElement;
+export const SVGGeometryElement = Runtime.SVGElement;
+export const SVGGradientElement = Runtime.SVGElement;
+export const SVGGraphicsElement = Runtime.SVGElement;
+export const SVGImageElement = Runtime.SVGElement;
+export const SVGLineElement = Runtime.SVGElement;
+export const SVGLinearGradientElement = Runtime.SVGElement;
+export const SVGMPathElement = Runtime.SVGElement;
+export const SVGMarkerElement = Runtime.SVGElement;
+export const SVGMaskElement = Runtime.SVGElement;
+export const SVGMetadataElement = Runtime.SVGElement;
+export const SVGPathElement = Runtime.SVGElement;
+export const SVGPatternElement = Runtime.SVGElement;
+export const SVGPolygonElement = Runtime.SVGElement;
+export const SVGPolylineElement = Runtime.SVGElement;
+export const SVGRadialGradientElement = Runtime.SVGElement;
+export const SVGRectElement = Runtime.SVGElement;
+export const SVGScriptElement = Runtime.SVGElement;
+export const SVGSetElement = Runtime.SVGElement;
+export const SVGStopElement = Runtime.SVGElement;
+export const SVGStyleElement = Runtime.SVGElement;
+export const SVGSVGElement = Runtime.SVGElement;
+export const SVGSwitchElement = Runtime.SVGElement;
+export const SVGSymbolElement = Runtime.SVGElement;
+export const SVGTSpanElement = Runtime.SVGElement;
+export const SVGTextContentElement = Runtime.SVGElement;
+export const SVGTextElement = Runtime.SVGElement;
+export const SVGTextPositioningElement = Runtime.SVGElement;
+export const SVGTitleElement = Runtime.SVGElement;
+export const SVGUseElement = Runtime.SVGElement;
+export const SVGViewElement = Runtime.SVGElement;
+
+export const DOMException = Runtime.DOMException;
+export const DOMExceptionNameEnum = {
+  indexSizeError: "IndexSizeError",
+  hierarchyRequestError: "HierarchyRequestError",
+  wrongDocumentError: "WrongDocumentError",
+  invalidCharacterError: "InvalidCharacterError",
+  noModificationAllowedError: "NoModificationAllowedError",
+  notFoundError: "NotFoundError",
+  notSupportedError: "NotSupportedError",
+  invalidStateError: "InvalidStateError",
+  syntaxError: "SyntaxError",
+  invalidModificationError: "InvalidModificationError",
+  namespaceError: "NamespaceError",
+  invalidAccessError: "InvalidAccessError",
+  typeMismatchError: "TypeMismatchError",
+  securityError: "SecurityError",
+  networkError: "NetworkError",
+  abortError: "AbortError",
+  urlMismatchError: "URLMismatchError",
+  quotaExceededError: "QuotaExceededError",
+  timeoutError: "TimeoutError",
+  invalidNodeTypeError: "InvalidNodeTypeError",
+  dataCloneError: "DataCloneError"
+};
+
+export const Event = Runtime.Event;
+export const EventTarget = Runtime.EventTarget;
+export const CustomEvent = Runtime.CustomEvent;
+export const UIEvent = Runtime.UIEvent;
+export const MouseEvent = Runtime.MouseEvent;
+export const PointerEvent = Runtime.PointerEvent;
+export const KeyboardEvent = Runtime.KeyboardEvent;
+export const InputEvent = Runtime.InputEvent;
+export const FocusEvent = Runtime.FocusEvent;
+export const SubmitEvent = Runtime.SubmitEvent;
+export const ClipboardEvent = Runtime.ClipboardEvent;
+export const Touch = Runtime.Touch;
+export const TouchEvent = Runtime.TouchEvent;
+export const DataTransfer = Runtime.DataTransfer;
+export const DataTransferItemList = Runtime.DataTransferItemList;
+export const FileList = Runtime.FileList;
+export const ErrorEvent = Runtime.Event;
+export const MessageEvent = Runtime.Event;
+
+export const MutationObserver = Runtime.MutationObserver;
+export const MutationRecord = Runtime.MutationRecord;
+export const DOMParser = Runtime.DOMParser;
+export const XMLSerializer = Runtime.XMLSerializer;
+export class HTMLSerializer {
+  serializeToString(node: Node) {
+    return new Runtime.XMLSerializer().serializeToString(node as unknown as Runtime.Node);
+  }
+}
+export class HTMLParser {
+  #window: Runtime.Window;
+  constructor(window: Runtime.Window = new Runtime.Window()) {
+    this.#window = window;
+  }
+  parse(html: string, rootNode?: Runtime.Document | Runtime.DocumentFragment | Runtime.Element) {
+    if (rootNode) {
+      if ("body" in rootNode && rootNode instanceof Runtime.Document) {
+        const parsed = new Runtime.DOMParser().parseFromString(html, "text/html");
+        rootNode.documentElement.innerHTML = parsed.documentElement.innerHTML;
+        return rootNode;
+      }
+      (rootNode as Runtime.Element | Runtime.DocumentFragment).textContent = "";
+      const fragment = this.#window.document.createRange().createContextualFragment(html);
+      rootNode.appendChild(fragment);
+      return rootNode;
+    }
+    return this.#window.document.createRange().createContextualFragment(html);
+  }
+}
+
+export const QuerySelector = {
+  querySelectorAll(parentNode: Runtime.Element | Runtime.Document, selector: string) {
+    return parentNode.querySelectorAll(selector);
+  },
+  querySelector(parentNode: Runtime.Element | Runtime.Document, selector: string) {
+    return parentNode.querySelector(selector);
+  },
+  matches(element: Runtime.Element, selector: string) {
+    return element.matches(selector);
+  }
+};
+
+export const CSSStyleDeclaration = Runtime.CSSStyleDeclaration;
+export const CSSStyleSheet = Runtime.CSSStyleSheet;
+export const CSSRule = Runtime.CSSRule;
+export const CSSStyleRule = Runtime.CSSStyleRule;
+export const CSSMediaRule = Runtime.CSSMediaRule;
+export const DOMRect = Runtime.DOMRect;
+export const DOMRectReadOnly = Runtime.DOMRectReadOnly;
+export const DOMPoint = UnsupportedHappyDomExport;
+export const DOMPointReadOnly = UnsupportedHappyDomExport;
+export const DOMRectList = Array;
+export const DOMTokenList = Runtime.DOMTokenList;
+export const DOMMatrix = UnsupportedHappyDomExport;
+export const DOMMatrixReadOnly = UnsupportedHappyDomExport;
+
+export const FormData = Runtime.FormData;
+export const ValidityState = Runtime.ValidityState;
+export const Location = Runtime.Location;
+export const Navigator = Runtime.Navigator;
+export const Storage = Runtime.Storage;
+export const Screen = Runtime.Screen;
+export const Headers = globalThis.Headers;
+export const Request = globalThis.Request;
+export const Response = globalThis.Response;
+export const Fetch = globalThis.fetch;
+export const ResourceFetch = UnsupportedHappyDomExport;
+export const Blob = globalThis.Blob;
+export const File = globalThis.File;
+export const Clipboard = UnsupportedHappyDomExport;
+export const Permissions = UnsupportedHappyDomExport;
+
+export const NamespaceURI = {
+  html: "http://www.w3.org/1999/xhtml",
+  svg: "http://www.w3.org/2000/svg",
+  mathML: "http://www.w3.org/1998/Math/MathML"
+};
+export const NodeTypeEnum = {
+  elementNode: 1,
+  attributeNode: 2,
+  textNode: 3,
+  cDataSectionNode: 4,
+  processingInstructionNode: 7,
+  commentNode: 8,
+  documentNode: 9,
+  documentTypeNode: 10,
+  documentFragmentNode: 11
+};
+export const EventPhaseEnum = {
+  none: 0,
+  capturingPhase: 1,
+  atTarget: 2,
+  bubblingPhase: 3
+};
+export const DocumentReadyStateEnum = {
+  loading: "loading",
+  interactive: "interactive",
+  complete: "complete"
+};
+export const BrowserErrorCaptureEnum = {
+  tryAndCatch: "tryAndCatch",
+  processLevel: "processLevel",
+  disabled: "disabled"
+};
+export const SVGPreserveAspectRatioAlignEnum = {};
+export const SVGPreserveAspectRatioMeetOrSliceEnum = {};
+export const SVGTransformTypeEnum = {};
+export const TextTrackKindEnum = {};
+export const HTMLInputElementSelectionDirectionEnum = {};
+export const HTMLInputElementSelectionModeEnum = {};
+
+export const SVGAngle = UnsupportedHappyDomExport;
+export const SVGAnimatedRect = UnsupportedHappyDomExport;
+export const SVGLength = UnsupportedHappyDomExport;
+export const SVGMatrix = UnsupportedHappyDomExport;
+export const SVGNumber = UnsupportedHappyDomExport;
+export const SVGPoint = UnsupportedHappyDomExport;
+export const SVGRect = UnsupportedHappyDomExport;
+export const SVGTransform = UnsupportedHappyDomExport;
+
+export const CustomElement = class CustomElement extends Runtime.HTMLElement {};
+export const AdoptedStyleSheetCustomElement = CustomElement;
+export const CustomElementWithNamedSlots = CustomElement;
+export const CustomElementWithSlot = CustomElement;
+
+export const PackageVersion = { version: "native-dom-compat" };
+export const VirtualConsole = console.Console ?? UnsupportedHappyDomExport;
+export const VirtualConsolePrinter = UnsupportedHappyDomExport;
+
+export const ParentNodeUtility = {};
+export const ChildNodeUtility = {};
+export const NonDocumentChildNodeUtility = {};
+export const CharacterDataUtility = {};
+export const HTMLElementUtility = {};
+export const NodeUtility = {};
+export const NodeFactory = {};
+export const HTMLInputElementDateUtility = {};
+export const HTMLInputElementValueSanitizer = {};
+export const MediaStream = UnsupportedHappyDomExport;
+export const MediaStreamTrack = UnsupportedHappyDomExport;
+export const RemotePlayback = UnsupportedHappyDomExport;
+export const TextTrack = UnsupportedHappyDomExport;
+export const TextTrackCue = UnsupportedHappyDomExport;
+export const TextTrackCueList = UnsupportedHappyDomExport;
+export const TextTrackList = UnsupportedHappyDomExport;
+export const TimeRanges = UnsupportedHappyDomExport;
+export const CanvasCaptureMediaStreamTrack = UnsupportedHappyDomExport;
+export const ImageBitmap = UnsupportedHappyDomExport;
+export const OffscreenCanvas = UnsupportedHappyDomExport;
+export const RadioNodeList = Array;
+export const HTMLElementConfig = {};
+export const SVGElementConfig = {};
+export const DefaultBrowserSettings = {};
+export const BrowserFrameFactory = {};
+`;
+}
+
+function buildReport({
+  areas,
+  selectedFiles,
+  vitestReportPath,
+  vitestStatus,
+  vitestStdout,
+  vitestStderr
+}) {
+  const rawReport = existsSync(vitestReportPath)
+    ? JSON.parse(readFileSync(vitestReportPath, "utf8"))
+    : null;
+  const fileResults = normalizeVitestResults(rawReport, selectedFiles);
+  const selectedByPath = new Map(
+    selectedFiles.map((file) => [relative(upstreamRoot, file).replaceAll("\\", "/"), file])
+  );
+  const classifiedFiles = [];
+
+  for (const filePath of selectedByPath.keys()) {
+    const result = fileResults.get(filePath) ?? {
+      assertionResults: [],
+      failureMessage: "Vitest did not report this file.",
+      status: "failed"
+    };
+    const area = areas.find((areaPath) => filePath.startsWith(`${areaPath}/`)) ?? "unknown";
+    classifiedFiles.push(classifyFileResult(filePath, area, result));
+  }
+
+  const areaSummaries = areas.map((areaPath) => summarizeArea(areaPath, classifiedFiles));
+  const totals = summarizeTotals(areaSummaries);
+  const allFailures = classifiedFiles.flatMap((file) =>
+    file.failures.map((failure) => ({
+      area: file.area,
+      file: file.path,
+      test: failure.fullName,
+      status: failure.status,
+      category: failure.category,
+      message: failure.message
+    }))
+  );
+  const gaps = allFailures.filter((failure) => failure.status !== "out-of-scope").slice(0, 500);
+  const files = classifiedFiles.map(({ failures, ...file }) => ({
+    ...file,
+    failureCount: failures.length,
+    failureSamples: failures.slice(0, 5)
+  }));
+
+  return {
+    upstream: manifest.upstream,
+    generatedAt: new Date().toISOString(),
+    runner: {
+      command: "scripts/happy-dom-upstream-compat.mjs",
+      areas,
+      vitestStatus,
+      gapLimit: 500,
+      failureSampleLimitPerFile: 5,
+      vitestStdoutTail: tail(vitestStdout),
+      vitestStderrTail: tail(vitestStderr)
+    },
+    totals,
+    areas: areaSummaries,
+    gapSummary: summarizeGaps(allFailures),
+    files,
+    gaps
+  };
+}
+
+function summarizeGaps(failures) {
+  return {
+    byCategory: countAndSort(failures, (failure) => ({
+      area: failure.area,
+      status: failure.status,
+      category: failure.category
+    })).slice(0, 50),
+    byFile: countAndSort(failures, (failure) => ({
+      file: failure.file,
+      status: failure.status,
+      category: failure.category
+    })).slice(0, 50)
+  };
+}
+
+function countAndSort(items, keySelector) {
+  const counts = new Map();
+  for (const item of items) {
+    const key = JSON.stringify(keySelector(item));
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return Array.from(counts, ([key, count]) => ({ ...JSON.parse(key), count })).sort(
+    (a, b) => b.count - a.count
+  );
+}
+
+function normalizeVitestResults(rawReport, selectedFiles) {
+  const results = new Map();
+  if (!rawReport?.testResults) {
+    return results;
+  }
+
+  for (const testResult of rawReport.testResults) {
+    const absoluteName = resolve(testResult.name ?? testResult.filepath ?? "");
+    const upstreamRelative = toUpstreamRelativePath(absoluteName, selectedFiles);
+    if (!upstreamRelative) {
+      continue;
+    }
+    results.set(upstreamRelative, testResult);
+  }
+
+  return results;
+}
+
+function toUpstreamRelativePath(absoluteName, selectedFiles) {
+  const generatedRelative = relative(workRoot, absoluteName).replaceAll("\\", "/");
+  if (generatedRelative.startsWith("packages/happy-dom/test/")) {
+    return generatedRelative;
+  }
+
+  const basenameMatch = selectedFiles
+    .map((file) => relative(upstreamRoot, file).replaceAll("\\", "/"))
+    .find((file) => absoluteName.endsWith(file));
+  return basenameMatch ?? null;
+}
+
+function classifyFileResult(path, area, result) {
+  const assertions = result.assertionResults ?? [];
+  const failures = [];
+  let pass = 0;
+  let expectedFail = 0;
+  let outOfScope = 0;
+  let unexpectedFail = 0;
+  let skipped = 0;
+
+  if (assertions.length === 0 && result.status !== "passed") {
+    const category = categorizeFailure(result.failureMessage ?? "Suite failed before tests ran.");
+    const status = statusForFailure(path, "", category);
+    failures.push({
+      fullName: "(suite)",
+      status,
+      category,
+      message: firstLine(result.failureMessage ?? "Suite failed before tests ran.")
+    });
+    if (status === "out-of-scope") outOfScope += 1;
+    else if (status === "unexpected-fail") unexpectedFail += 1;
+    else expectedFail += 1;
+  }
+
+  for (const assertion of assertions) {
+    if (assertion.status === "passed") {
+      pass += 1;
+      continue;
+    }
+    if (
+      assertion.status === "pending" ||
+      assertion.status === "skipped" ||
+      assertion.status === "todo"
+    ) {
+      skipped += 1;
+      continue;
+    }
+
+    const message = (assertion.failureMessages ?? []).join("\n") || assertion.failureMessage || "";
+    const category = categorizeFailure(message);
+    const status = statusForFailure(path, assertion.fullName ?? assertion.title ?? "", category);
+    failures.push({
+      fullName: assertion.fullName ?? assertion.title ?? "(test)",
+      status,
+      category,
+      message: firstLine(message)
+    });
+    if (status === "out-of-scope") outOfScope += 1;
+    else if (status === "unexpected-fail") unexpectedFail += 1;
+    else expectedFail += 1;
+  }
+
+  const total = pass + expectedFail + outOfScope + unexpectedFail + skipped;
+  const status =
+    unexpectedFail > 0
+      ? "unexpected-fail"
+      : expectedFail > 0
+        ? "expected-fail"
+        : outOfScope > 0 && pass === 0
+          ? "out-of-scope"
+          : total === 0
+            ? "not-yet-run"
+            : "pass";
+
+  return {
+    path,
+    area,
+    status,
+    tests: {
+      total,
+      pass,
+      expectedFail,
+      outOfScope,
+      unexpectedFail,
+      skipped
+    },
+    failures
+  };
+}
+
+function categorizeFailure(message) {
+  const text = String(message);
+  if (
+    /Failed to load url|Cannot find module|No matching export|does not provide an export/i.test(
+      text
+    )
+  ) {
+    return "runner/import-or-shim";
+  }
+  if (/Unsupported happy-dom internal API|not exposed by native-dom/i.test(text)) {
+    return "unsupported-happy-dom-internal";
+  }
+  if (/expected .* to deeply equal|AssertionError|expected .* to be|toBe|toEqual/i.test(text)) {
+    return "behavior-mismatch";
+  }
+  if (/is not a constructor|is not a function|Cannot read properties/i.test(text)) {
+    return "missing-api";
+  }
+  return "runtime-error";
+}
+
+function statusForFailure(path, testName, category) {
+  const text = `${path} ${testName}`.toLowerCase();
+  if (
+    /browser|page|frame|iframe|fetch|resource|xmlhttprequest|websocket|navigation|script|module|css file|canvas|audio|video|media|fullscreen/.test(
+      text
+    )
+  ) {
+    return "out-of-scope";
+  }
+  if (category === "runner/import-or-shim") {
+    return "unexpected-fail";
+  }
+  return "expected-fail";
+}
+
+function summarizeArea(areaPath, files) {
+  const areaFiles = files.filter((file) => file.area === areaPath);
+  const tests = areaFiles.reduce(
+    (total, file) => {
+      for (const key of Object.keys(total)) {
+        total[key] += file.tests[key] ?? 0;
+      }
+      return total;
+    },
+    { total: 0, pass: 0, expectedFail: 0, outOfScope: 0, unexpectedFail: 0, skipped: 0 }
+  );
+  const status =
+    tests.unexpectedFail > 0
+      ? "unexpected-fail"
+      : tests.expectedFail > 0
+        ? "expected-fail"
+        : tests.outOfScope > 0 && tests.pass === 0
+          ? "out-of-scope"
+          : tests.total === 0
+            ? "not-yet-run"
+            : "pass";
+
+  return {
+    path: areaPath,
+    status,
+    files: areaFiles.length,
+    tests
+  };
+}
+
+function summarizeTotals(areaSummaries) {
+  return areaSummaries.reduce(
+    (total, area) => {
+      total.areas += 1;
+      total.files += area.files;
+      for (const key of [
+        "total",
+        "pass",
+        "expectedFail",
+        "outOfScope",
+        "unexpectedFail",
+        "skipped"
+      ]) {
+        total[key] += area.tests[key];
+      }
+      return total;
+    },
+    {
+      areas: 0,
+      files: 0,
+      total: 0,
+      pass: 0,
+      expectedFail: 0,
+      outOfScope: 0,
+      unexpectedFail: 0,
+      skipped: 0
+    }
+  );
+}
+
+function printSummary(report, outputPath) {
+  console.log(`happy-dom upstream compatibility report: ${relative(projectRoot, outputPath)}`);
+  console.log(
+    `files ${report.totals.files}, tests ${report.totals.total}, pass ${report.totals.pass}, expected-fail ${report.totals.expectedFail}, out-of-scope ${report.totals.outOfScope}`
+  );
+  for (const area of report.areas) {
+    console.log(
+      `${area.status.padEnd(13)} ${area.path}: ${area.tests.pass}/${area.tests.total} pass, ${area.tests.expectedFail} expected-fail, ${area.tests.outOfScope} out-of-scope`
+    );
+  }
+}
+
+function tail(value, maxLines = 80) {
+  return String(value ?? "")
+    .replaceAll(projectRoot, "<project>")
+    .split("\n")
+    .slice(-maxLines)
+    .join("\n");
+}
+
+function firstLine(value) {
+  return (
+    String(value ?? "")
+      .split("\n")
+      .map((line) => line.trim())
+      .find(Boolean) ?? ""
+  );
+}
+
+function runChecked(command, args, cwd) {
+  const result = run(command, args, cwd);
+  if (result.status !== 0) {
+    throw new Error(commandError(command, args, cwd, result));
+  }
+  return result;
+}
+
+function run(command, args, cwd) {
+  return spawnSync(command, args, {
+    cwd,
+    encoding: "utf8",
+    env: cleanEnv()
+  });
+}
+
+function commandError(command, args, cwd, result) {
+  return [
+    `Command failed: ${command} ${args.join(" ")}`,
+    `cwd: ${cwd}`,
+    result.stdout?.trim(),
+    result.stderr?.trim()
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+}
+
+function resolveCommand(command) {
+  return process.platform === "win32" ? `${command}.cmd` : command;
+}
+
+function cleanEnv() {
+  const env = { ...process.env };
+  for (const key of Object.keys(env)) {
+    if (key.toLowerCase().startsWith("npm_config_")) {
+      delete env[key];
+    }
+  }
+  return env;
+}

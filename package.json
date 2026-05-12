@@ -8,6 +8,7 @@
     "build:cached": "vp run --cache --filter './packages/*' build",
     "check": "vp run --filter @native-dom/native-core build:native:debug && vp check --no-error-on-unmatched-pattern",
     "check:fix": "vp run --filter @native-dom/native-core build:native:debug && vp check --fix --no-error-on-unmatched-pattern",
+    "compat:happy-dom:upstream": "node scripts/happy-dom-upstream-compat.mjs",
     "fmt": "vp fmt --check . --no-error-on-unmatched-pattern",
     "fmt:fix": "vp fmt . --no-error-on-unmatched-pattern",
     "lint": "vp run --filter @native-dom/native-core build:native:debug && vp lint . --no-error-on-unmatched-pattern",

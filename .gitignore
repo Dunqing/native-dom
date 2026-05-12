@@ -4,6 +4,7 @@ dist/
 coverage/
 .turbo/
 .cache/
+tmp/
 *.log
 *.tgz
 *.node

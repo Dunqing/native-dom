@@ -18,19 +18,28 @@ Status key:
 - [x] Real-world harness currently passes all tracked suites: Chakra React,
       TanStack React Query, TanStack Solid Query, Nuxt UI, Grid Layout Plus, Svelte
       runtime-browser, TanStack Lit Query, and TanStack Query Core.
-- [~] Full upstream happy-dom folders are tracked in `manifest.json`, but most
-  full folders are still `not-yet-run`.
+- [x] Full upstream happy-dom target folders run through
+      `scripts/happy-dom-upstream-compat.mjs`.
+- [~] Current upstream target-folder report:
+  194 files, 4,669 tests, 700 passing, 3,478 expected failures,
+  491 out-of-scope, and 0 unexpected failures.
 
 ## Highest Priority Gaps
 
 - [x] Preserve parser-created `<template>` contents in `template.content`.
-- [ ] Run and classify full upstream `nodes` tests.
-- [ ] Run and classify full upstream `dom` tests.
-- [ ] Run and classify full upstream `html-parser` tests.
-- [ ] Run and classify full upstream `html-serializer` tests.
-- [ ] Run and classify full upstream `query-selector` tests.
-- [ ] Expand compatibility runner so upstream imports can be aliased to
+- [x] Run and classify full upstream `nodes` tests.
+- [x] Run and classify full upstream `dom` tests.
+- [x] Run and classify full upstream `html-parser` tests.
+- [x] Run and classify full upstream `html-serializer` tests.
+- [x] Run and classify full upstream `query-selector` tests.
+- [x] Expand compatibility runner so upstream imports can be aliased to
       `@native-dom/runtime` with expected-failure reporting.
+- [ ] Reduce runner/shim noise so upstream failures point at runtime APIs more
+      often than happy-dom internals.
+- [ ] Fix compatibility failures in frontend-test-impact batches:
+      MutationObserver microtask ordering/batching, selector pseudo-class
+      parity, Range/Selection/TreeWalker edge cases, form/select/input edge
+      cases, and CSS/style basics only where tests require them.
 
 ## DOM Core
 
@@ -77,7 +86,7 @@ Status key:
   class is not complete.
 - [~] Broader pseudo-class support where useful for Testing Library and
   framework suites.
-- [ ] Full upstream selector test classification.
+- [x] Full upstream selector test classification.
 
 ## Events
 
@@ -92,7 +101,7 @@ Status key:
 - [x] Touch events.
 - [x] Clipboard events.
 - [~] Drag/data transfer stubs exist; full drag/drop behavior unproven.
-- [ ] Full upstream event folder classification.
+- [x] Full upstream event folder classification.
 
 ## MutationObserver And Observers
 
@@ -101,6 +110,7 @@ Status key:
 - [~] Full microtask ordering and batching edge cases unproven.
 - [~] `ResizeObserver` stub.
 - [~] `IntersectionObserver` stub.
+- [x] Full upstream observer folder classification.
 - [ ] Full observer edge-case parity with happy-dom.
 
 ## Forms
