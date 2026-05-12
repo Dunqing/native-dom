@@ -54,7 +54,35 @@ export class CSSStyleDeclaration {
 
   constructor(cssText = "", element: Element | null = null) {
     this.#element = element;
-    this.cssText = cssText;
+    this.#setCssText(cssText, false);
+    return new Proxy(this, {
+      get(target, property): unknown {
+        if (typeof property === "string" && isStyleIndex(property, target.length)) {
+          return target.item(Number(property));
+        }
+        const value = Reflect.get(target, property, target);
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+      set(target, property, value): boolean {
+        return Reflect.set(target, property, value, target);
+      },
+      getOwnPropertyDescriptor(target, property): PropertyDescriptor | undefined {
+        if (typeof property === "string" && isStyleIndex(property, target.length)) {
+          return {
+            configurable: true,
+            enumerable: true,
+            value: target.item(Number(property))
+          };
+        }
+        return Reflect.getOwnPropertyDescriptor(target, property);
+      },
+      has(target, property): boolean {
+        return (
+          (typeof property === "string" && isStyleIndex(property, target.length)) ||
+          Reflect.has(target, property)
+        );
+      }
+    });
   }
 
   get cssText(): string {
@@ -64,6 +92,14 @@ export class CSSStyleDeclaration {
   }
 
   set cssText(value: string) {
+    this.#setCssText(value, true);
+  }
+
+  _setCssTextFromAttribute(value: string): void {
+    this.#setCssText(value, false);
+  }
+
+  #setCssText(value: string, sync: boolean): void {
     this.#properties.clear();
     this.#outlineNone = false;
     for (const declaration of value.split(";")) {
@@ -73,11 +109,13 @@ export class CSSStyleDeclaration {
       }
       this.#properties.set(normalizeStyleName(name), rest.join(":").trim());
     }
-    this.#sync();
+    if (sync) {
+      this.#sync();
+    }
   }
 
   get length(): number {
-    return this.#orderedProperties().length;
+    return this.#indexedProperties().length;
   }
 
   get display(): string {
@@ -239,6 +277,14 @@ export class CSSStyleDeclaration {
 
   set border(value: string) {
     this.setProperty("border", value);
+  }
+
+  get borderRadius(): string {
+    return this.getPropertyValue("border-radius");
+  }
+
+  set borderRadius(value: string) {
+    this.setProperty("border-radius", value);
   }
 
   get clip(): string {
@@ -450,7 +496,7 @@ export class CSSStyleDeclaration {
   }
 
   item(index: number): string {
-    return this.#orderedProperties()[index]?.[0] ?? "";
+    return this.#indexedProperties()[index]?.[0] ?? "";
   }
 
   getPropertyValue(name: string): string {
@@ -500,6 +546,21 @@ export class CSSStyleDeclaration {
       entries.push(["outline-color", "none"]);
       entries.push(["outline-style", "none"]);
       entries.push(["outline-width", "initial"]);
+    }
+    return entries;
+  }
+
+  #indexedProperties(): [string, string][] {
+    const entries: [string, string][] = [];
+    for (const [name, value] of this.#orderedProperties()) {
+      const expansion = shorthandIndexProperties.get(name);
+      if (expansion) {
+        for (const expandedName of expansion) {
+          entries.push([expandedName, value]);
+        }
+      } else {
+        entries.push([name, value]);
+      }
     }
     return entries;
   }
@@ -722,6 +783,27 @@ function normalizeStyleName(name: string): string {
     .trim()
     .replace(/[A-Z]/g, (character) => `-${character.toLowerCase()}`)
     .toLowerCase();
+}
+
+const shorthandIndexProperties = new Map<string, string[]>([
+  [
+    "border-radius",
+    [
+      "border-top-left-radius",
+      "border-top-right-radius",
+      "border-bottom-right-radius",
+      "border-bottom-left-radius"
+    ]
+  ],
+  ["padding", ["padding-top", "padding-right", "padding-bottom", "padding-left"]]
+]);
+
+function isStyleIndex(property: string, length: number): boolean {
+  if (!/^(0|[1-9]\d*)$/.test(property)) {
+    return false;
+  }
+  const index = Number(property);
+  return Number.isSafeInteger(index) && index >= 0 && index < length;
 }
 
 const numericLengthProperties = new Set([

@@ -3660,7 +3660,11 @@ export class Element extends Node {
   }
 
   set style(value: string | CSSStyleDeclaration) {
-    this.style.cssText = String(value);
+    const cssText = value == null ? "" : String(value);
+    this.style.cssText = cssText;
+    if (cssText === "") {
+      this.setAttribute("style", "");
+    }
   }
 
   get clientWidth(): number {
@@ -3747,11 +3751,13 @@ export class Element extends Node {
     if (!hasObservers && !hasCustomElements) {
       if (canDeferElementInit(this)) {
         setPendingElementAttribute(this, normalizedName, stringValue);
+        this.#syncStyleObjectFromAttribute(normalizedName, stringValue);
         this._document._bumpMutationVersion();
         return;
       }
       flushPendingElementInit(this);
       this._document._native.setAttribute(this._id, normalizedName, stringValue);
+      this.#syncStyleObjectFromAttribute(normalizedName, stringValue);
       this._document._bumpMutationVersion();
       if (shouldSyncWindowName && this.isConnected) {
         this._document._installWindowNamedProperty(stringValue);
@@ -3765,6 +3771,7 @@ export class Element extends Node {
     flushPendingElementInit(this);
     const oldValue = this.getAttribute(normalizedName);
     this._document._native.setAttribute(this._id, normalizedName, stringValue);
+    this.#syncStyleObjectFromAttribute(normalizedName, stringValue);
     this._document._bumpMutationVersion();
     if (shouldSyncWindowName && this.isConnected) {
       this._document._installWindowNamedProperty(stringValue);
@@ -3793,6 +3800,13 @@ export class Element extends Node {
     return pendingValue === undefined
       ? this._document._native.getAttribute(this._id, normalizedName)
       : pendingValue;
+  }
+
+  #syncStyleObjectFromAttribute(name: string, value: string | null): void {
+    const cssText = value ?? "";
+    if (name === "style" && this.#style && this.#style.cssText !== cssText) {
+      this.#style._setCssTextFromAttribute(cssText);
+    }
   }
 
   getAttributeNS(_namespaceURI: string | null, localName: string): string | null {
@@ -3922,6 +3936,7 @@ export class Element extends Node {
     if (!hasMutationObservers() && !this._document._hasCustomElementDefinitions()) {
       if (canDeferElementInit(this)) {
         setPendingElementAttribute(this, normalizedName, null);
+        this.#syncStyleObjectFromAttribute(normalizedName, null);
         this._document._bumpMutationVersion();
         if (shouldSyncFormNames) {
           syncAssociatedFormNamedProperties(this);
@@ -3930,6 +3945,7 @@ export class Element extends Node {
       }
       flushPendingElementInit(this);
       this._document._native.removeAttribute(this._id, normalizedName);
+      this.#syncStyleObjectFromAttribute(normalizedName, null);
       this._document._bumpMutationVersion();
       if (shouldSyncFormNames) {
         syncAssociatedFormNamedProperties(this);
@@ -3940,6 +3956,7 @@ export class Element extends Node {
     flushPendingElementInit(this);
     if (!hasMutationObservers()) {
       this._document._native.removeAttribute(this._id, normalizedName);
+      this.#syncStyleObjectFromAttribute(normalizedName, null);
       this._document._bumpMutationVersion();
       if (shouldSyncFormNames) {
         syncAssociatedFormNamedProperties(this);
@@ -3949,6 +3966,7 @@ export class Element extends Node {
     }
 
     this._document._native.removeAttribute(this._id, normalizedName);
+    this.#syncStyleObjectFromAttribute(normalizedName, null);
     this._document._bumpMutationVersion();
     if (shouldSyncFormNames) {
       syncAssociatedFormNamedProperties(this);

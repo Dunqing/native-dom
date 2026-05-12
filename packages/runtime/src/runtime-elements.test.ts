@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   Attr,
   CSSMediaRule,
+  CSSStyleDeclaration,
   CSSStyleRule,
   Comment,
   DocumentType,
@@ -589,6 +590,26 @@ describe("runtime elements", () => {
     element.style = "color: red; display: block;";
     expect(element.style.color).toBe("red");
     expect(element.getAttribute("style")).toBe("color: red; display: block;");
+    element.setAttribute("style", "border-radius: 2px; padding: 2px;");
+    const indexedStyle = element.style as CSSStyleDeclaration & Record<number, string>;
+    expect(indexedStyle.length).toBe(8);
+    expect(indexedStyle[0]).toBe("border-top-left-radius");
+    expect(indexedStyle[3]).toBe("border-bottom-left-radius");
+    expect(indexedStyle[4]).toBe("padding-top");
+    expect(indexedStyle.borderRadius).toBe("2px");
+    expect(indexedStyle.padding).toBe("2px");
+    expect(indexedStyle.cssText).toBe("border-radius: 2px; padding: 2px;");
+    element.setAttribute("style", "border-radius: 4px; padding: 4px;");
+    expect(indexedStyle.borderRadius).toBe("4px");
+    indexedStyle.borderRadius = "";
+    indexedStyle.backgroundColor = "green";
+    expect(indexedStyle.length).toBe(5);
+    expect(indexedStyle[0]).toBe("padding-top");
+    expect(indexedStyle[4]).toBe("background-color");
+    expect(element.getAttribute("style")).toBe("padding: 4px; background-color: green;");
+    element.style = null as unknown as string;
+    expect(element.style.cssText).toBe("");
+    expect(element.getAttribute("style")).toBe("");
     element.scroll(10, 15);
     expect(element.scrollLeft).toBe(10);
     expect(element.scrollTop).toBe(15);
