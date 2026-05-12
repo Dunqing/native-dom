@@ -57,9 +57,10 @@ describe("runtime core", () => {
       const stats = getRuntimeStats();
       expect(stats.nativeCalls.parseHtmlDocumentNative).toBe(1);
       expect(stats.nativeCalls.createElement).toBe(1);
-      expect(stats.nativeCalls.setAttribute).toBe(1);
-      expect(stats.nativeCalls.setTextContent).toBe(1);
-      expect(stats.nativeCalls.appendChild).toBe(1);
+      expect(stats.nativeCalls.setAttribute ?? 0).toBe(0);
+      expect(stats.nativeCalls.setTextContent ?? 0).toBe(0);
+      expect(stats.nativeCalls.appendChild ?? 0).toBe(0);
+      expect(stats.nativeCalls.appendChildWithElementInit).toBe(1);
       expect(stats.operations.createElement).toBe(1);
       expect(stats.operations.setAttribute).toBe(1);
       expect(stats.operations.textContentSet).toBe(1);
@@ -67,6 +68,28 @@ describe("runtime core", () => {
       expect(stats.operations.mutationBumps).toBe(3);
       expect(stats.wrappers.created).toBeGreaterThanOrEqual(3);
       expect(stats.wrappers.byKind.DIV).toBe(1);
+    } finally {
+      resetRuntimeStats(false);
+    }
+  });
+
+  it("materializes deferred detached element initialization on tree reads", () => {
+    resetRuntimeStats(true);
+    try {
+      const window = new Window();
+      const element = window.document.createElement("div");
+      element.className = "card";
+      element.textContent = "Hello";
+
+      expect(element.getAttribute("class")).toBe("card");
+      expect(element.textContent).toBe("Hello");
+      expect(element.firstChild).toBeInstanceOf(Text);
+      expect(element.innerHTML).toBe("Hello");
+
+      const stats = getRuntimeStats();
+      expect(stats.nativeCalls.setAttribute).toBe(1);
+      expect(stats.nativeCalls.setTextContent).toBe(1);
+      expect(stats.nativeCalls.appendChildWithElementInit ?? 0).toBe(0);
     } finally {
       resetRuntimeStats(false);
     }

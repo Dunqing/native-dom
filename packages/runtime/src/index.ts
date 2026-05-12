@@ -154,6 +154,14 @@ const HTML_NAMESPACE = "http://www.w3.org/1999/xhtml";
 const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
 const MATHML_NAMESPACE = "http://www.w3.org/1998/Math/MathML";
 
+interface PendingElementInit {
+  attributes: Map<string, string | null>;
+  hasTextContent: boolean;
+  textContent: string;
+}
+
+const pendingElementInits = new WeakMap<object, PendingElementInit>();
+
 export const NodeFilter = {
   FILTER_ACCEPT: 1,
   FILTER_REJECT: 2,
@@ -1047,6 +1055,10 @@ export class Node extends EventTarget {
     if (this.nodeType === 3 || this.nodeType === 8) {
       return this.nodeValue ?? "";
     }
+    const pendingInit = pendingElementInits.get(this);
+    if (pendingInit?.hasTextContent) {
+      return pendingInit.textContent;
+    }
     const mutationVersion = this._document._mutationVersion();
     if (this.#textContentCacheVersion === mutationVersion) {
       return this.#textContentCache;
@@ -1093,6 +1105,15 @@ export class Node extends EventTarget {
       return;
     }
 
+    if (canDeferElementInit(this)) {
+      setPendingElementTextContent(this as unknown as Element, nextValue);
+      this._document._bumpMutationVersion();
+      this.#textContentCache = nextValue;
+      this.#textContentCacheVersion = this._document._mutationVersion();
+      return;
+    }
+
+    flushPendingElementInit(this);
     this._document._native.setTextContent(this._id, nextValue);
     this._document._bumpMutationVersion();
   }
@@ -1116,11 +1137,13 @@ export class Node extends EventTarget {
   }
 
   get firstChild(): Node | null {
+    flushPendingElementInit(this);
     const id = this._document._native.firstChild(this._id);
     return id == null ? null : this._document._wrap(id);
   }
 
   get lastChild(): Node | null {
+    flushPendingElementInit(this);
     const id = this._document._native.lastChild(this._id);
     return id == null ? null : this._document._wrap(id);
   }
@@ -1146,10 +1169,15 @@ export class Node extends EventTarget {
   }
 
   get childNodes(): NativeNodeList<Node> {
+    flushPendingElementInit(this);
     return new NativeNodeList(this._document, this._document._native.childNodes(this._id));
   }
 
   hasChildNodes(): boolean {
+    const pendingInit = pendingElementInits.get(this);
+    if (pendingInit?.hasTextContent) {
+      return pendingInit.textContent !== "";
+    }
     return this.firstChild !== null;
   }
 
@@ -1157,6 +1185,7 @@ export class Node extends EventTarget {
     if (runtimeStats.enabled) {
       recordOperation("appendChild");
     }
+    flushPendingElementInit(this);
     child = this.#adoptForMutation(child);
     const hasObservers = hasActiveMutationObservers;
     if (child instanceof DocumentFragment) {
@@ -1173,10 +1202,14 @@ export class Node extends EventTarget {
     }
     const hasCustomElements = this._document._hasCustomElementDefinitions();
     if (!hasObservers && !hasCustomElements) {
-      this._document._native.appendChild(this._id, child._nativeId);
+      if (!appendPendingElementInit(this, child)) {
+        flushPendingElementInit(child);
+        this._document._native.appendChild(this._id, child._nativeId);
+      }
       this._document._bumpMutationVersion();
       return child;
     }
+    flushPendingElementInit(child);
     const oldParent = hasCustomElements ? child.parentNode : null;
     const wasConnected = hasCustomElements && child.isConnected;
     this._document._native.appendChild(this._id, child._nativeId);
@@ -1214,6 +1247,7 @@ export class Node extends EventTarget {
     if (runtimeStats.enabled) {
       recordOperation("insertBefore");
     }
+    flushPendingElementInit(this);
     child = this.#adoptForMutation(child);
     if (referenceNode) {
       this.#assertSameDocument(referenceNode);
@@ -1237,6 +1271,7 @@ export class Node extends EventTarget {
       return child;
     }
     const hasCustomElements = this._document._hasCustomElementDefinitions();
+    flushPendingElementInit(child);
     if (!hasObservers && !hasCustomElements) {
       this._document._native.insertBefore(
         this._id,
@@ -1274,6 +1309,8 @@ export class Node extends EventTarget {
     if (runtimeStats.enabled) {
       recordOperation("removeChild");
     }
+    flushPendingElementInit(this);
+    flushPendingElementInit(child);
     this.#assertSameDocument(child);
     const hasCustomElements = this._document._hasCustomElementDefinitions();
     const wasConnected = hasCustomElements && child.isConnected;
@@ -1311,11 +1348,14 @@ export class Node extends EventTarget {
     if (runtimeStats.enabled) {
       recordOperation("replaceChild");
     }
+    flushPendingElementInit(this);
+    flushPendingElementInit(oldChild);
     newChild = this.#adoptForMutation(newChild);
     this.#assertSameDocument(oldChild);
     if (newChild === oldChild) {
       return oldChild;
     }
+    flushPendingElementInit(newChild);
     if (newChild instanceof DocumentFragment) {
       this.insertBefore(newChild, oldChild);
       this.removeChild(oldChild);
@@ -1345,6 +1385,7 @@ export class Node extends EventTarget {
     if (runtimeStats.enabled) {
       recordOperation("replaceChildren");
     }
+    flushPendingElementInit(this);
     if (hasMutationObservers()) {
       while (this.firstChild) {
         this.removeChild(this.firstChild);
@@ -1561,6 +1602,107 @@ function nativeDocumentOrder(root: Node): { document: Document; ids: readonly No
     document,
     ids: document._native.documentOrderIds(root._nativeId)
   };
+}
+
+function pendingElementInitFor(element: Element): PendingElementInit {
+  let init = pendingElementInits.get(element);
+  if (!init) {
+    init = {
+      attributes: new Map(),
+      hasTextContent: false,
+      textContent: ""
+    };
+    pendingElementInits.set(element, init);
+  }
+  return init;
+}
+
+function canDeferElementInit(node: Node): boolean {
+  const document = node.ownerDocument;
+  return (
+    node instanceof Element &&
+    document !== null &&
+    !hasActiveMutationObservers &&
+    !document._hasCustomElementDefinitions() &&
+    document._native.parentNode(node._nativeId) === null
+  );
+}
+
+function setPendingElementTextContent(element: Element, value: string): void {
+  const init = pendingElementInitFor(element);
+  init.hasTextContent = true;
+  init.textContent = value;
+}
+
+function setPendingElementAttribute(element: Element, name: string, value: string | null): void {
+  pendingElementInitFor(element).attributes.set(name, value);
+}
+
+function pendingElementAttribute(element: Element, name: string): string | null | undefined {
+  const init = pendingElementInits.get(element);
+  return init?.attributes.has(name) ? (init.attributes.get(name) ?? null) : undefined;
+}
+
+function appendPendingElementInit(parent: Node, child: Node): boolean {
+  if (!(child instanceof Element)) {
+    return false;
+  }
+  const init = pendingElementInits.get(child);
+  if (!init) {
+    return false;
+  }
+
+  const attributeNames: string[] = [];
+  const attributeValues: string[] = [];
+  for (const [name, value] of init.attributes) {
+    if (value === null) {
+      return false;
+    }
+    attributeNames.push(name);
+    attributeValues.push(value);
+  }
+
+  const textContent = init.hasTextContent ? init.textContent : undefined;
+  const document = parent.ownerDocument;
+  if (!document) {
+    return false;
+  }
+  document._native.appendChildWithElementInit(
+    parent._nativeId,
+    child._nativeId,
+    attributeNames,
+    attributeValues,
+    textContent
+  );
+  pendingElementInits.delete(child);
+  return true;
+}
+
+function flushPendingElementInit(node: Node): void {
+  if (!(node instanceof Element)) {
+    return;
+  }
+  const init = pendingElementInits.get(node);
+  if (!init) {
+    return;
+  }
+  const document = node.ownerDocument;
+  if (!document) {
+    return;
+  }
+
+  for (const [name, value] of init.attributes) {
+    if (value === null) {
+      document._native.removeAttribute(node._nativeId, name);
+    } else {
+      document._native.setAttribute(node._nativeId, name, value);
+    }
+  }
+  if (init.hasTextContent) {
+    document._native.setTextContent(node._nativeId, init.textContent);
+  }
+  pendingElementInits.delete(node);
+  document._bumpMutationVersion();
 }
 
 export interface Attr {
@@ -2672,19 +2814,23 @@ export class Element extends Node {
   #style: CSSStyleDeclaration | null = null;
 
   get children(): NativeNodeList<Element> {
+    flushPendingElementInit(this);
     return new NativeNodeList(this._document, this._document._native.elementChildren(this._id));
   }
 
   get childElementCount(): number {
+    flushPendingElementInit(this);
     return this._document._native.childElementCount(this._id);
   }
 
   get firstElementChild(): Element | null {
+    flushPendingElementInit(this);
     const id = this._document._native.firstElementChild(this._id);
     return id == null ? null : (this._document._wrap(id) as Element);
   }
 
   get lastElementChild(): Element | null {
+    flushPendingElementInit(this);
     const id = this._document._native.lastElementChild(this._id);
     return id == null ? null : (this._document._wrap(id) as Element);
   }
@@ -2735,10 +2881,12 @@ export class Element extends Node {
   }
 
   get innerHTML(): string {
+    flushPendingElementInit(this);
     return this._document._native.serializeChildren(this._id);
   }
 
   set innerHTML(html: string) {
+    flushPendingElementInit(this);
     if (!hasMutationObservers()) {
       this._document._native.setInnerHtml(this._id, html);
       this._document._bumpMutationVersion();
@@ -2759,10 +2907,12 @@ export class Element extends Node {
   }
 
   get outerHTML(): string {
+    flushPendingElementInit(this);
     return this._document._native.serializeNode(this._id);
   }
 
   set outerHTML(html: string) {
+    flushPendingElementInit(this);
     const parentId = this._document._native.parentNode(this._id);
     if (parentId == null) {
       return;
@@ -2855,11 +3005,18 @@ export class Element extends Node {
     const hasObservers = hasMutationObservers();
     const hasCustomElements = this._document._hasCustomElementDefinitions();
     if (!hasObservers && !hasCustomElements) {
+      if (canDeferElementInit(this)) {
+        setPendingElementAttribute(this, normalizedName, stringValue);
+        this._document._bumpMutationVersion();
+        return;
+      }
+      flushPendingElementInit(this);
       this._document._native.setAttribute(this._id, normalizedName, stringValue);
       this._document._bumpMutationVersion();
       return;
     }
 
+    flushPendingElementInit(this);
     const oldValue = this.getAttribute(normalizedName);
     this._document._native.setAttribute(this._id, normalizedName, stringValue);
     this._document._bumpMutationVersion();
@@ -2879,7 +3036,11 @@ export class Element extends Node {
   }
 
   getAttribute(name: string): string | null {
-    return this._document._native.getAttribute(this._id, this.#normalizeAttributeName(name));
+    const normalizedName = this.#normalizeAttributeName(name);
+    const pendingValue = pendingElementAttribute(this, normalizedName);
+    return pendingValue === undefined
+      ? this._document._native.getAttribute(this._id, normalizedName)
+      : pendingValue;
   }
 
   getAttributeNode(name: string): Attr | null {
@@ -2903,7 +3064,18 @@ export class Element extends Node {
   }
 
   getAttributeNames(): string[] {
-    return this._document._native.attributeNames(this._id);
+    const names = this._document._native.attributeNames(this._id);
+    const pendingInit = pendingElementInits.get(this);
+    if (!pendingInit || pendingInit.attributes.size === 0) {
+      return names;
+    }
+    const nextNames = names.filter((name) => pendingInit.attributes.get(name) !== null);
+    for (const [name, value] of pendingInit.attributes) {
+      if (value !== null && !nextNames.includes(name)) {
+        nextNames.push(name);
+      }
+    }
+    return nextNames;
   }
 
   get attributes(): NamedNodeMap {
@@ -2918,6 +3090,7 @@ export class Element extends Node {
 
   matches(selector: string): boolean {
     try {
+      flushPendingElementInit(this);
       return this._document._matchesSelector(this._id, normalizeSelectorInput(selector));
     } catch {
       return false;
@@ -2935,6 +3108,19 @@ export class Element extends Node {
     if (oldValue === null) {
       return;
     }
+    if (!hasMutationObservers() && !this._document._hasCustomElementDefinitions()) {
+      if (canDeferElementInit(this)) {
+        setPendingElementAttribute(this, normalizedName, null);
+        this._document._bumpMutationVersion();
+        return;
+      }
+      flushPendingElementInit(this);
+      this._document._native.removeAttribute(this._id, normalizedName);
+      this._document._bumpMutationVersion();
+      notifyCustomElementAttributeChanged(this, normalizedName, oldValue, null);
+      return;
+    }
+    flushPendingElementInit(this);
     if (!hasMutationObservers()) {
       this._document._native.removeAttribute(this._id, normalizedName);
       this._document._bumpMutationVersion();
@@ -2973,11 +3159,13 @@ export class Element extends Node {
   }
 
   querySelector(selector: string): Element | null {
+    flushPendingElementInit(this);
     const id = this._document._querySelector(this._id, normalizeSelectorInput(selector));
     return id == null ? null : (this._document._wrap(id) as Element);
   }
 
   querySelectorAll(selector: string): NativeNodeList<Element> {
+    flushPendingElementInit(this);
     return new NativeNodeList(
       this._document,
       this._document._querySelectorAll(this._id, normalizeSelectorInput(selector))
@@ -2986,6 +3174,7 @@ export class Element extends Node {
 
   closest(selector: string): Element | null {
     try {
+      flushPendingElementInit(this);
       const id = this._document._closest(this._id, normalizeSelectorInput(selector));
       return id == null ? null : (this._document._wrap(id) as Element);
     } catch {
@@ -2998,6 +3187,7 @@ export class Element extends Node {
   }
 
   getElementsByClassName(classNames: string): NativeNodeList<Element> {
+    flushPendingElementInit(this);
     return new NativeNodeList(
       this._document,
       this._document._elementsByClassName(this._id, String(classNames))
@@ -3009,6 +3199,7 @@ export class Element extends Node {
   }
 
   insertAdjacentHTML(position: string, html: string): void {
+    flushPendingElementInit(this);
     if (!hasMutationObservers() && !this._document._hasCustomElementDefinitions()) {
       const normalized = position.toLowerCase();
       let moved = false;
