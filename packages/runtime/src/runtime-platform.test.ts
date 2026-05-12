@@ -101,6 +101,8 @@ describe("runtime platform", () => {
     expect(window.clearTimeout).toBeTypeOf("function");
     expect(window.document.URL).toBe("about:blank");
     expect(window.document.documentURI).toBe("about:blank");
+    expect(window.document.location).toBe(window.location);
+    expect(window.document.baseURI).toBe("about:blank");
     expect(window.document.characterSet).toBe("UTF-8");
     expect(window.document.contentType).toBe("text/html");
     expect(window.document.referrer).toBe("");
@@ -119,6 +121,12 @@ describe("runtime platform", () => {
 
     expect(window.document.title).toBe("Native DOM");
     expect(window.document.head.innerHTML).toBe("<title>Native DOM</title>");
+    window.happyDOM.setURL("https://example.test/base/page.html");
+    expect(window.document.baseURI).toBe("https://example.test/base/page.html");
+    const base = window.document.createElement("base");
+    base.setAttribute("href", "https://cdn.example.test/assets/");
+    window.document.head.appendChild(base);
+    expect(window.document.baseURI).toBe("https://cdn.example.test/assets/");
     window.document.head.innerHTML = "";
     const nestedTitle = window.document.createElement("title");
     const nestedSpan = window.document.createElement("span");

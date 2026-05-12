@@ -439,6 +439,16 @@ describe("runtime elements", () => {
     expect(input.value).toBe("NewValue");
     expect(input.selectionStart).toBe(8);
     expect(input.selectionDirection).toBe("none");
+    input.type = "invalid";
+    expect(input.type).toBe("text");
+    expect(input.getAttribute("type")).toBe("invalid");
+    input.type = "image";
+    input.height = 50;
+    input.width = 60;
+    expect(input.height).toBe(50);
+    expect(input.width).toBe(60);
+    expect(input.getAttribute("height")).toBe("50");
+    expect(input.getAttribute("width")).toBe("60");
 
     input.type = "email";
     input.multiple = true;
@@ -497,6 +507,12 @@ describe("runtime elements", () => {
     secondRadio.checked = true;
     expect(firstRadio.checked).toBe(false);
     expect(secondRadio.checked).toBe(true);
+
+    const datalist = window.document.createElement("datalist");
+    datalist.id = "choices";
+    window.document.body.appendChild(datalist);
+    input.setAttribute("list", "choices");
+    expect(input.list).toBe(datalist);
 
     textarea.textContent = "Hello";
     expect(textarea.selectionStart).toBe(5);

@@ -2243,6 +2243,18 @@ export class Document extends Node {
     return this.URL;
   }
 
+  get location(): Location {
+    return this.defaultView.location;
+  }
+
+  get baseURI(): string {
+    const base = this.querySelector("base[href]");
+    if (base) {
+      return resolveElementUrl(base, base.getAttribute("href") ?? "");
+    }
+    return this.location.href;
+  }
+
   get characterSet(): string {
     return this.head.querySelector("meta[charset]")?.getAttribute("charset") ?? "UTF-8";
   }
@@ -3527,6 +3539,7 @@ interface HTMLElementState {
   checked?: boolean | null;
   customValidityMessage?: string;
   files?: FileList;
+  height?: number;
   indeterminate?: boolean;
   selected?: boolean | null;
   selectedIndex?: number | null;
@@ -3535,6 +3548,7 @@ interface HTMLElementState {
   selectionStart?: number;
   selectionValueLength?: number;
   value?: string | null;
+  width?: number;
 }
 
 type SelectionDirection = "backward" | "forward" | "none";
@@ -5874,13 +5888,25 @@ export class HTMLInputElement extends HTMLElement {
       return null;
     }
     const root = this.getRootNode();
-    if (!(root instanceof Document || root instanceof DocumentFragment)) {
-      return null;
+    if (root instanceof Document || root instanceof DocumentFragment) {
+      const candidate = root.getElementById(id);
+      return candidate instanceof HTMLElement && candidate.localName === "datalist"
+        ? candidate
+        : null;
     }
-    const candidate = root.getElementById(id);
+    const candidate = this.ownerDocument?.getElementById(id);
     return candidate instanceof HTMLElement && candidate.localName === "datalist"
       ? candidate
       : null;
+  }
+
+  get type(): string {
+    const type = (this.getAttribute("type") ?? "text").toLowerCase();
+    return VALID_INPUT_TYPES.has(type) ? type : "text";
+  }
+
+  set type(value: string) {
+    this.setAttribute("type", String(value));
   }
 
   get allowdirs(): string {
@@ -5892,11 +5918,13 @@ export class HTMLInputElement extends HTMLElement {
   }
 
   get height(): number {
-    return parseNonNegativeInteger(this.getAttribute("height"), 0);
+    return htmlElementState.get(this)?.height ?? 0;
   }
 
   set height(value: number) {
-    this.setAttribute("height", String(Math.max(0, Number(value) || 0)));
+    const number = Number(value);
+    getHTMLElementState(this).height = Number.isFinite(number) ? Math.max(0, number) : 0;
+    this.setAttribute("height", String(value));
   }
 
   get pattern(): string {
@@ -5924,11 +5952,13 @@ export class HTMLInputElement extends HTMLElement {
   }
 
   get width(): number {
-    return parseNonNegativeInteger(this.getAttribute("width"), 0);
+    return htmlElementState.get(this)?.width ?? 0;
   }
 
   set width(value: number) {
-    this.setAttribute("width", String(Math.max(0, Number(value) || 0)));
+    const number = Number(value);
+    getHTMLElementState(this).width = Number.isFinite(number) ? Math.max(0, number) : 0;
+    this.setAttribute("width", String(value));
   }
 
   get value(): string {
@@ -5971,6 +6001,31 @@ export class HTMLInputElement extends HTMLElement {
     toggleBooleanAttribute(this, "required", value);
   }
 }
+
+const VALID_INPUT_TYPES = new Set([
+  "button",
+  "checkbox",
+  "color",
+  "date",
+  "datetime-local",
+  "email",
+  "file",
+  "hidden",
+  "image",
+  "month",
+  "number",
+  "password",
+  "radio",
+  "range",
+  "reset",
+  "search",
+  "submit",
+  "tel",
+  "text",
+  "time",
+  "url",
+  "week"
+]);
 
 export class HTMLOptionElement extends HTMLElement {
   get disabled(): boolean {
