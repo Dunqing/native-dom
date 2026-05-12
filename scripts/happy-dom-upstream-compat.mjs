@@ -484,13 +484,103 @@ export class HTMLCollection<T = Runtime.Element> extends Array<T> {
   item(index: number): T | null {
     return this.#items()[index] ?? null;
   }
+
+  forEach(callback: (value: T, index: number, list: this) => void, thisArg?: unknown) {
+    const items = this.#items();
+    const receiver =
+      thisArg ??
+      ((items[0] as Runtime.Node | undefined)?.ownerDocument?.defaultView as unknown) ??
+      globalThis.window;
+    items.forEach((value, index) => callback.call(receiver, value, index, this));
+  }
+
+  [Symbol.iterator](): ArrayIterator<T> {
+    return this.#items()[Symbol.iterator]();
+  }
 }
-export const NodeList = Runtime.NativeNodeList;
 export const NodeIterator = Runtime.NodeIterator;
 export const TreeWalker = Runtime.TreeWalker;
 export const NodeFilter = Runtime.NodeFilter;
 export const Selection = Runtime.Selection;
 export const Range = Runtime.Range;
+
+const shimNodeListInstances = new WeakSet<object>();
+export class NodeList<T = Runtime.Node> extends Array<T> {
+  readonly #items: () => T[];
+  #proxy: NodeList<T> | null = null;
+
+  constructor(symbol?: symbol, items: T[] | (() => T[]) = []) {
+    if (symbol !== PropertySymbol.illegalConstructor) {
+      throw new TypeError("Illegal constructor");
+    }
+    super();
+    this.#items = typeof items === "function" ? items : () => items;
+    const proxy = new Proxy(this, {
+      get(target, property, receiver) {
+        if (property === "length") {
+          return target.#items().length;
+        }
+        if (typeof property === "string" && /^\\d+$/.test(property)) {
+          return target.#items()[Number(property)];
+        }
+        const value = Reflect.get(target, property, target);
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+      getOwnPropertyDescriptor(target, property) {
+        if (typeof property === "string" && /^\\d+$/.test(property)) {
+          const item = target.#items()[Number(property)];
+          if (item !== undefined) {
+            return { configurable: true, enumerable: true, value: item };
+          }
+        }
+        return Reflect.getOwnPropertyDescriptor(target, property);
+      },
+      has(target, property) {
+        return (
+          (typeof property === "string" &&
+            /^\\d+$/.test(property) &&
+            Number(property) < target.#items().length) ||
+          Reflect.has(target, property)
+        );
+      },
+      ownKeys(target) {
+        return [
+          ...Array.from({ length: target.#items().length }, (_value, index) => String(index)),
+          ...Reflect.ownKeys(target)
+        ];
+      }
+    });
+    this.#proxy = proxy as NodeList<T>;
+    shimNodeListInstances.add(this);
+    shimNodeListInstances.add(proxy);
+    return proxy;
+  }
+
+  static [Symbol.hasInstance](instance: unknown) {
+    return (
+      (typeof instance === "object" && instance !== null && shimNodeListInstances.has(instance)) ||
+      instance instanceof Runtime.NativeNodeList
+    );
+  }
+
+  item(index: number): T | null {
+    return this.#items()[index] ?? null;
+  }
+
+  forEach(callback: (value: T, index: number, list: this) => void, thisArg?: unknown) {
+    const items = this.#items();
+    const receiver =
+      thisArg ??
+      ((items[0] as Runtime.Node | undefined)?.ownerDocument?.defaultView as unknown) ??
+      globalThis.window;
+    const list = this.#proxy ?? this;
+    items.forEach((value, index) => callback.call(receiver, value, index, list as this));
+  }
+
+  [Symbol.iterator](): ArrayIterator<T> {
+    return this.#items()[Symbol.iterator]();
+  }
+}
 
 export const HTMLAnchorElement = Runtime.HTMLAnchorElement;
 export const HTMLAreaElement = Runtime.HTMLElement;
@@ -733,6 +823,8 @@ const nativeNodeRemove = Runtime.Node.prototype.remove;
 const nativeNodeReplaceWith = Runtime.Node.prototype.replaceWith;
 const nativeNodeBefore = Runtime.Node.prototype.before;
 const nativeNodeAfter = Runtime.Node.prototype.after;
+const nativeHTMLElementBlur = Runtime.HTMLElement.prototype.blur;
+const nativeHTMLElementFocus = Runtime.HTMLElement.prototype.focus;
 const nativeNodePreviousElementSibling = Object.getOwnPropertyDescriptor(
   Runtime.Node.prototype,
   "previousElementSibling"
@@ -1041,6 +1133,21 @@ Runtime.Document.prototype.querySelectorAll = function querySelectorAll(selector
 Runtime.Document.prototype.querySelector = function querySelector(selector: string) {
   return QuerySelector.querySelector(this, selector);
 };
+Runtime.Document.prototype.getElementsByClassName = function getElementsByClassName(classNames: string) {
+  return ParentNodeUtility.getElementsByClassName(this, classNames);
+};
+Runtime.Document.prototype.getElementsByTagName = function getElementsByTagName(tagName: string) {
+  return ParentNodeUtility.getElementsByTagName(this, tagName);
+};
+Runtime.Document.prototype.getElementsByTagNameNS = function getElementsByTagNameNS(
+  namespaceURI: string | null,
+  localName: string
+) {
+  return ParentNodeUtility.getElementsByTagNameNS(this, namespaceURI, localName);
+};
+Runtime.Document.prototype.getElementById = function getElementById(id: string) {
+  return ParentNodeUtility.getElementById(this, id);
+};
 Runtime.Element.prototype.querySelectorAll = function querySelectorAll(selector: string) {
   return QuerySelector.querySelectorAll(this, selector);
 };
@@ -1114,16 +1221,32 @@ export const CharacterDataUtility = {
 };
 export const HTMLElementUtility = {
   blur(element: Runtime.Element) {
-    element.dispatchEvent(new Runtime.Event("blur"));
+    if (element instanceof Runtime.HTMLElement) {
+      nativeHTMLElementBlur.call(element);
+    } else {
+      element.dispatchEvent(new Runtime.Event("blur"));
+      element.dispatchEvent(new Runtime.Event("focusout", { bubbles: true }));
+    }
   },
   focus(element: Runtime.Element) {
-    element.dispatchEvent(new Runtime.Event("focus"));
+    if (element instanceof Runtime.HTMLElement) {
+      nativeHTMLElementFocus.call(element);
+    } else {
+      element.dispatchEvent(new Runtime.Event("focus"));
+      element.dispatchEvent(new Runtime.Event("focusin", { bubbles: true }));
+    }
   }
 };
 Runtime.SVGElement.prototype.blur = function blur() {
   return HTMLElementUtility.blur(this);
 };
 Runtime.SVGElement.prototype.focus = function focus() {
+  return HTMLElementUtility.focus(this);
+};
+Runtime.HTMLElement.prototype.blur = function blur() {
+  return HTMLElementUtility.blur(this);
+};
+Runtime.HTMLElement.prototype.focus = function focus() {
   return HTMLElementUtility.focus(this);
 };
 function shimNodePrefix(node: Runtime.Node): string | null {

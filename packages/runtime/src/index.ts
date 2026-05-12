@@ -1137,6 +1137,7 @@ export class Node extends EventTarget {
   protected readonly _document: Document;
   protected readonly _id: NodeId;
   #nodeName: string | null;
+  #childNodesList: NativeNodeList<Node> | null = null;
   #textContentCache = "";
   #textContentCacheVersion = -1;
 
@@ -1324,7 +1325,16 @@ export class Node extends EventTarget {
 
   get childNodes(): NativeNodeList<Node> {
     flushPendingElementInit(this);
-    return new NativeNodeList(this._document, this._document._native.childNodes(this._id));
+    this.#childNodesList ??= new NativeNodeList(
+      this._document,
+      () => {
+        flushPendingElementInit(this);
+        return this._document._native.childNodes(this._id);
+      },
+      undefined,
+      { namedItemMode: "none" }
+    );
+    return this.#childNodesList;
   }
 
   hasChildNodes(): boolean {
@@ -10515,7 +10525,7 @@ function nodeFilterMaskFor(node: Node): number {
   }
 }
 
-type NativeNodeListNamedItemMode = "first" | "radio";
+type NativeNodeListNamedItemMode = "none" | "first" | "radio";
 
 interface NativeNodeListOptions {
   namedItemMode?: NativeNodeListNamedItemMode;
@@ -10525,6 +10535,7 @@ export class NativeNodeList<T extends Node = Node> {
   readonly #document: Document;
   readonly #ids: readonly NodeId[] | (() => readonly NodeId[]);
   readonly #namedItemMode: NativeNodeListNamedItemMode;
+  #proxy: NativeNodeList<T> | null = null;
   #cachedIds: readonly NodeId[] | null = null;
   #cachedVersion = -1;
 
@@ -10541,12 +10552,16 @@ export class NativeNodeList<T extends Node = Node> {
       this.#cachedIds = initialIds;
       this.#cachedVersion = document._mutationVersion();
     }
-    return new Proxy(this, {
+    const proxy = new Proxy(this, {
       get(target, property): unknown {
         if (typeof property === "string" && isNodeListIndex(property, target.length)) {
           return target.item(Number(property));
         }
-        if (typeof property === "string" && !Reflect.has(target, property)) {
+        if (
+          target.#namedItemMode !== "none" &&
+          typeof property === "string" &&
+          !Reflect.has(target, property)
+        ) {
           const namedItem = target.namedItem(property);
           if (namedItem !== null) {
             return namedItem;
@@ -10578,6 +10593,8 @@ export class NativeNodeList<T extends Node = Node> {
         ];
       }
     });
+    this.#proxy = proxy as NativeNodeList<T>;
+    return proxy;
   }
 
   get length(): number {
@@ -10590,6 +10607,9 @@ export class NativeNodeList<T extends Node = Node> {
   }
 
   namedItem(name: string): T | T[] | null {
+    if (this.#namedItemMode === "none") {
+      return null;
+    }
     const matches: T[] = [];
     for (let index = 0; index < this.length; index += 1) {
       const item = this.item(index);
@@ -10609,11 +10629,16 @@ export class NativeNodeList<T extends Node = Node> {
     return createRadioNodeList(matches);
   }
 
-  forEach(callback: (value: T, index: number, list: NativeNodeList<T>) => void): void {
+  forEach(
+    callback: (value: T, index: number, list: NativeNodeList<T>) => void,
+    thisArg?: unknown
+  ): void {
+    const receiver = thisArg ?? this.#document.defaultView;
+    const list = this.#proxy ?? this;
     for (let index = 0; index < this.length; index++) {
       const value = this.item(index);
       if (value) {
-        callback(value, index, this);
+        callback.call(receiver, value, index, list);
       }
     }
   }
