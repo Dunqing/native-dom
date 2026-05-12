@@ -15,6 +15,8 @@ import {
   type CustomElementConstructor,
   type CustomElementDefinition
 } from "./custom-elements.js";
+import { cookieKey, parseDocumentCookie, type CookieEntry } from "./cookies.js";
+import { DOMImplementation, DOMParser, XMLSerializer } from "./document-io.js";
 import { DOMException } from "./errors.js";
 import {
   ClipboardEvent,
@@ -124,6 +126,8 @@ export {
   DataTransfer,
   DataTransferItemList,
   DOMException,
+  DOMImplementation,
+  DOMParser,
   DOMTokenList,
   DOMPoint,
   DOMPointReadOnly,
@@ -196,7 +200,8 @@ export {
   type DOMPointInit,
   type DOMRectInit,
   type DOMStringMap,
-  type RuntimeStatsSnapshot
+  type RuntimeStatsSnapshot,
+  XMLSerializer
 };
 
 export type { MutationObserverInit, MutationRecordType } from "./mutation.js";
@@ -2210,123 +2215,11 @@ function attrForElement(
   return attribute;
 }
 
-export class DOMImplementation {
-  readonly #document: Document | null;
-
-  constructor(document: Document | null = null) {
-    this.#document = document;
-  }
-
-  createHTMLDocument(_title = ""): Document {
-    return new Window().document;
-  }
-
-  createDocumentType(name: string, publicId = "", systemId = ""): DocumentType {
-    const document = this.#document ?? new Window().document;
-    return document._wrap(
-      document._native.createDocumentType(String(name), String(publicId), String(systemId))
-    ) as DocumentType;
-  }
-}
-
-export class DOMParser {
-  parseFromString(markup: string, _type: string): Document {
-    return new Window(String(markup)).document;
-  }
-}
-
-export class XMLSerializer {
-  serializeToString(node: Node): string {
-    if (node instanceof Document) {
-      return addRootHtmlNamespace(node.documentElement.outerHTML);
-    }
-    if (node instanceof Element) {
-      return addRootHtmlNamespace(node.outerHTML);
-    }
-    const document = node instanceof Document ? node : node.ownerDocument;
-    return document?._native.serializeNode(node._nativeId) ?? "";
-  }
-}
-
-function addRootHtmlNamespace(markup: string): string {
-  if (/^<[^\s>]+[\s>]/.test(markup) && !/^<[^\s>]+\s[^>]*\bxmlns=/.test(markup)) {
-    return markup.replace(/^<([^\s>]+)/, '<$1 xmlns="http://www.w3.org/1999/xhtml"');
-  }
-  return markup;
-}
-
-interface CookieEntry {
-  readonly hasValue: boolean;
-  readonly name: string;
-  readonly value: string;
-  readonly expired: boolean;
-}
-
 let customElementConstruction: {
   readonly document: Document;
   readonly id: NodeId;
   readonly nodeName: string;
 } | null = null;
-
-function parseDocumentCookie(cookieText: string, currentUrl: string): CookieEntry | null {
-  const [pair, ...attributes] = cookieText.split(";");
-  const trimmedPair = pair?.trim() ?? "";
-  if (!trimmedPair) {
-    return null;
-  }
-  let current: globalThis.URL;
-  try {
-    current = new globalThis.URL(currentUrl);
-  } catch {
-    current = new globalThis.URL("http://localhost/");
-  }
-  let expires: Date | null = null;
-  for (const attribute of attributes) {
-    const [rawName, ...rawValue] = attribute.split("=");
-    const name = rawName.trim().toLowerCase();
-    const value = rawValue.join("=").trim();
-    if (name === "domain") {
-      const domain = value.replace(/^\./, "").toLowerCase();
-      const hostname = current.hostname.toLowerCase();
-      if (!domain || (hostname !== domain && !hostname.endsWith(`.${domain}`))) {
-        return null;
-      }
-    } else if (name === "path") {
-      const path = value.startsWith("/") ? value : `/${value}`;
-      if (!current.pathname.startsWith(path)) {
-        return null;
-      }
-    } else if (name === "expires") {
-      const date = new Date(value);
-      if (!Number.isNaN(date.getTime())) {
-        expires = date;
-      }
-    }
-  }
-  const equalsIndex = trimmedPair.indexOf("=");
-  if (equalsIndex === -1) {
-    return {
-      expired: expires !== null && expires <= new Date(),
-      hasValue: false,
-      name: trimmedPair,
-      value: ""
-    };
-  }
-  const name = trimmedPair.slice(0, equalsIndex).trim();
-  if (!name) {
-    return null;
-  }
-  return {
-    expired: expires !== null && expires <= new Date(),
-    hasValue: true,
-    name,
-    value: trimmedPair.slice(equalsIndex + 1).trim()
-  };
-}
-
-function cookieKey(cookie: CookieEntry): string {
-  return `${cookie.name}\u0000${cookie.hasValue ? "value" : "flag"}`;
-}
 
 export class Document extends Node {
   readonly defaultView: Window;
