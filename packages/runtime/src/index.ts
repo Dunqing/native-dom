@@ -604,10 +604,12 @@ export class Window extends EventTarget {
   readonly HTMLDListElement = HTMLElement;
   readonly HTMLFormElement = HTMLFormElement;
   readonly HTMLEmbedElement = HTMLEmbedElement;
+  readonly HTMLFieldSetElement = HTMLFieldSetElement;
   readonly HTMLIFrameElement = HTMLElement;
   readonly HTMLImageElement = HTMLImageElement;
   readonly HTMLInputElement = HTMLInputElement;
   readonly HTMLLabelElement = HTMLElement;
+  readonly HTMLLegendElement = HTMLLegendElement;
   readonly HTMLLIElement = HTMLLIElement;
   readonly HTMLLinkElement = HTMLLinkElement;
   readonly HTMLMapElement = HTMLMapElement;
@@ -616,7 +618,9 @@ export class Window extends EventTarget {
   readonly HTMLMeterElement = HTMLMeterElement;
   readonly HTMLObjectElement = HTMLObjectElement;
   readonly HTMLOListElement = HTMLOListElement;
+  readonly HTMLOptGroupElement = HTMLOptGroupElement;
   readonly HTMLOptionElement = HTMLOptionElement;
+  readonly HTMLOutputElement = HTMLOutputElement;
   readonly HTMLProgressElement = HTMLProgressElement;
   readonly HTMLQuoteElement = HTMLQuoteElement;
   readonly HTMLScriptElement = HTMLScriptElement;
@@ -3342,6 +3346,8 @@ function createHTMLElementWrapper(document: Document, id: NodeId, nodeName: stri
       return new HTMLModElement(document, id, nodeName);
     case "EMBED":
       return new HTMLEmbedElement(document, id, nodeName);
+    case "FIELDSET":
+      return new HTMLFieldSetElement(document, id, nodeName);
     case "FORM":
       return new HTMLFormElement(document, id, nodeName);
     case "HTML":
@@ -3352,6 +3358,8 @@ function createHTMLElementWrapper(document: Document, id: NodeId, nodeName: stri
       return new HTMLImageElement(document, id, nodeName);
     case "INPUT":
       return new HTMLInputElement(document, id, nodeName);
+    case "LEGEND":
+      return new HTMLLegendElement(document, id, nodeName);
     case "LI":
       return new HTMLLIElement(document, id, nodeName);
     case "LINK":
@@ -3366,8 +3374,12 @@ function createHTMLElementWrapper(document: Document, id: NodeId, nodeName: stri
       return new HTMLObjectElement(document, id, nodeName);
     case "OL":
       return new HTMLOListElement(document, id, nodeName);
+    case "OPTGROUP":
+      return new HTMLOptGroupElement(document, id, nodeName);
     case "OPTION":
       return new HTMLOptionElement(document, id, nodeName);
+    case "OUTPUT":
+      return new HTMLOutputElement(document, id, nodeName);
     case "PROGRESS":
       return new HTMLProgressElement(document, id, nodeName);
     case "SCRIPT":
@@ -5987,6 +5999,31 @@ export class HTMLCanvasElement extends HTMLElement {
   }
 }
 
+export class HTMLFieldSetElement extends HTMLElement {
+  get disabled(): boolean {
+    return this.hasAttribute("disabled");
+  }
+
+  set disabled(value: boolean) {
+    toggleBooleanAttribute(this, "disabled", value);
+  }
+
+  get elements(): NativeNodeList<HTMLElement> {
+    flushPendingElementInit(this);
+    return new NativeNodeList(
+      this._document,
+      this._document._querySelectorAll(
+        this._id,
+        "button,fieldset,input,object,output,select,textarea"
+      )
+    ) as NativeNodeList<HTMLElement>;
+  }
+
+  get type(): string {
+    return "fieldset";
+  }
+}
+
 export class HTMLFormElement extends HTMLElement {
   get acceptCharset(): string {
     return this.getAttribute("acceptcharset") ?? "";
@@ -6058,6 +6095,16 @@ export class HTMLFormElement extends HTMLElement {
 
   set target(value: string) {
     this.setAttribute("target", String(value));
+  }
+}
+
+export class HTMLLegendElement extends HTMLElement {
+  get form(): HTMLElement | null {
+    const fieldset = this.parentElement;
+    if (!(fieldset instanceof HTMLElement) || fieldset.localName !== "fieldset") {
+      return null;
+    }
+    return fieldset.form;
   }
 }
 
@@ -7696,6 +7743,24 @@ const VALID_REFERRER_POLICIES = new Set([
   "unsafe-url"
 ]);
 
+export class HTMLOptGroupElement extends HTMLElement {
+  get disabled(): boolean {
+    return this.hasAttribute("disabled");
+  }
+
+  set disabled(value: boolean) {
+    toggleBooleanAttribute(this, "disabled", value);
+  }
+
+  get label(): string {
+    return this.getAttribute("label") ?? "";
+  }
+
+  set label(value: string) {
+    this.setAttribute("label", String(value));
+  }
+}
+
 export class HTMLOptionElement extends HTMLElement {
   get disabled(): boolean {
     return this.hasAttribute("disabled");
@@ -7703,6 +7768,20 @@ export class HTMLOptionElement extends HTMLElement {
 
   set disabled(value: boolean) {
     toggleBooleanAttribute(this, "disabled", value);
+  }
+}
+
+export class HTMLOutputElement extends HTMLElement {
+  get type(): string {
+    return "output";
+  }
+
+  get value(): string {
+    return this.textContent;
+  }
+
+  set value(value: string) {
+    this.textContent = String(value);
   }
 }
 
@@ -7960,7 +8039,9 @@ function isBarredFromConstraintValidation(element: HTMLElement): boolean {
   }
   const type = element.type.toLowerCase();
   return (
+    element.localName === "fieldset" ||
     element.localName === "object" ||
+    element.localName === "output" ||
     (element.localName === "input" && ["hidden", "reset", "button"].includes(type)) ||
     (element.localName === "button" && ["reset", "button"].includes(type))
   );
@@ -7969,7 +8050,9 @@ function isBarredFromConstraintValidation(element: HTMLElement): boolean {
 function hasValidityState(element: Element): element is HTMLElement {
   return (
     element instanceof HTMLElement &&
-    ["button", "input", "object", "select", "textarea"].includes(element.localName)
+    ["button", "fieldset", "input", "object", "output", "select", "textarea"].includes(
+      element.localName
+    )
   );
 }
 

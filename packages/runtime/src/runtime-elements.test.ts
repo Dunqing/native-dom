@@ -15,10 +15,12 @@ import {
   HTMLCanvasElement,
   HTMLDataElement,
   HTMLEmbedElement,
+  HTMLFieldSetElement,
   HTMLFormElement,
   HTMLElement,
   HTMLImageElement,
   HTMLInputElement,
+  HTMLLegendElement,
   HTMLLIElement,
   HTMLLinkElement,
   HTMLMapElement,
@@ -27,7 +29,9 @@ import {
   HTMLMeterElement,
   HTMLObjectElement,
   HTMLOListElement,
+  HTMLOptGroupElement,
   HTMLProgressElement,
+  HTMLOutputElement,
   HTMLQuoteElement,
   HTMLScriptElement,
   HTMLSelectElement,
@@ -658,6 +662,10 @@ describe("runtime elements", () => {
     const time = window.document.createElement("time") as HTMLTimeElement;
     const mod = window.document.createElement("ins") as HTMLModElement;
     const quote = window.document.createElement("blockquote") as HTMLQuoteElement;
+    const fieldset = window.document.createElement("fieldset") as HTMLFieldSetElement;
+    const legend = window.document.createElement("legend") as HTMLLegendElement;
+    const optgroup = window.document.createElement("optgroup") as HTMLOptGroupElement;
+    const output = window.document.createElement("output") as HTMLOutputElement;
     const map = window.document.createElement("map") as HTMLMapElement;
     const list = window.document.createElement("ol") as HTMLOListElement;
     const itemElement = window.document.createElement("li");
@@ -718,6 +726,35 @@ describe("runtime elements", () => {
     expect(mod.cite).toBe("https://www.somesite.com/path/changes");
     expect(mod.dateTime).toBe("2026-05-12");
     expect(quote.cite).toBe("https://www.somesite.com/path/quote");
+
+    const parentForm = window.document.createElement("form") as HTMLFormElement;
+    const input = window.document.createElement("input");
+    fieldset.append(legend, input, output);
+    parentForm.appendChild(fieldset);
+    window.document.body.appendChild(parentForm);
+    optgroup.disabled = true;
+    optgroup.label = "Group";
+    output.value = "42";
+    output.setCustomValidity("custom");
+    expect(fieldset).toBeInstanceOf(HTMLFieldSetElement);
+    expect(fieldset.elements.length).toBe(2);
+    expect(fieldset.elements.item(0)).toBe(input);
+    expect(fieldset.elements.item(1)).toBe(output);
+    expect(fieldset.type).toBe("fieldset");
+    expect(fieldset.willValidate).toBe(false);
+    expect(fieldset.validity).toBeInstanceOf(window.ValidityState);
+    expect(legend).toBeInstanceOf(HTMLLegendElement);
+    expect(legend.form).toBe(parentForm);
+    expect(optgroup).toBeInstanceOf(HTMLOptGroupElement);
+    expect(optgroup.disabled).toBe(true);
+    expect(optgroup.label).toBe("Group");
+    expect(output).toBeInstanceOf(HTMLOutputElement);
+    expect(output.type).toBe("output");
+    expect(output.value).toBe("42");
+    expect(output.textContent).toBe("42");
+    expect(output.validity).toBeInstanceOf(window.ValidityState);
+    expect(output.validity?.customError).toBe(true);
+    expect(output.willValidate).toBe(false);
 
     map.name = "main";
     map.innerHTML = "<div><area href='one'><area href='two'></div>";
