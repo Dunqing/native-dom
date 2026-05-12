@@ -14,6 +14,8 @@ import {
   HTMLButtonElement,
   HTMLCanvasElement,
   HTMLDataElement,
+  HTMLDataListElement,
+  HTMLDialogElement,
   HTMLEmbedElement,
   HTMLFieldSetElement,
   HTMLFormElement,
@@ -705,6 +707,7 @@ describe("runtime elements", () => {
     const object = window.document.createElement("object") as HTMLObjectElement;
     const meta = window.document.createElement("meta") as HTMLMetaElement;
     const data = window.document.createElement("data") as HTMLDataElement;
+    const datalist = window.document.createElement("datalist") as HTMLDataListElement;
     const time = window.document.createElement("time") as HTMLTimeElement;
     const mod = window.document.createElement("ins") as HTMLModElement;
     const quote = window.document.createElement("blockquote") as HTMLQuoteElement;
@@ -764,6 +767,7 @@ describe("runtime elements", () => {
     mod.dateTime = "2026-05-12";
     quote.cite = "quote";
     expect(data).toBeInstanceOf(HTMLDataElement);
+    expect(datalist).toBeInstanceOf(HTMLDataListElement);
     expect(time).toBeInstanceOf(HTMLTimeElement);
     expect(mod).toBeInstanceOf(HTMLModElement);
     expect(quote).toBeInstanceOf(HTMLQuoteElement);
@@ -775,7 +779,11 @@ describe("runtime elements", () => {
 
     const parentForm = window.document.createElement("form") as HTMLFormElement;
     const input = window.document.createElement("input");
+    input.name = "choice";
+    const duplicateInput = window.document.createElement("input");
+    duplicateInput.name = "choice";
     fieldset.append(legend, input, output);
+    fieldset.appendChild(duplicateInput);
     parentForm.appendChild(fieldset);
     window.document.body.appendChild(parentForm);
     optgroup.disabled = true;
@@ -783,9 +791,11 @@ describe("runtime elements", () => {
     output.value = "42";
     output.setCustomValidity("custom");
     expect(fieldset).toBeInstanceOf(HTMLFieldSetElement);
-    expect(fieldset.elements.length).toBe(2);
+    expect(fieldset.elements.length).toBe(3);
     expect(fieldset.elements.item(0)).toBe(input);
     expect(fieldset.elements.item(1)).toBe(output);
+    expect(fieldset.elements.item(2)).toBe(duplicateInput);
+    expect(fieldset.elements.namedItem("choice")).toBe(input);
     expect(fieldset.type).toBe("fieldset");
     expect(fieldset.willValidate).toBe(false);
     expect(fieldset.validity).toBeInstanceOf(window.ValidityState);
@@ -1088,11 +1098,15 @@ describe("runtime elements", () => {
     expect(details.open).toBe(true);
     expect(toggleCount).toBe(1);
 
-    const dialog = window.document.createElement("dialog");
+    const dialog = window.document.createElement("dialog") as HTMLDialogElement;
     let closeCount = 0;
     dialog.addEventListener("close", () => {
       closeCount++;
     });
+    expect(dialog).toBeInstanceOf(HTMLDialogElement);
+    dialog.close("closed-before-open");
+    expect(dialog.returnValue).toBe("closed-before-open");
+    expect(closeCount).toBe(0);
     dialog.showModal();
     dialog.close("ok");
     expect(dialog.open).toBe(false);
@@ -1140,6 +1154,27 @@ describe("runtime elements", () => {
     expect(() => select.add(inserted, window.document.createElement("option"))).toThrow(
       window.DOMException
     );
+  });
+
+  it("supports datalist options as a live named collection", () => {
+    const window = new Window();
+    const datalist = window.document.createElement("datalist") as HTMLDataListElement;
+    const first = window.document.createElement("option");
+    const second = window.document.createElement("option");
+    const third = window.document.createElement("option");
+
+    third.id = "third_id";
+    third.setAttribute("name", "third_name");
+    datalist.append(first, second, third);
+
+    expect(datalist.options).toBeInstanceOf(window.HTMLCollection);
+    expect(datalist.options.length).toBe(3);
+    expect(datalist.options.item(0)).toBe(first);
+    expect(datalist.options.namedItem("third_id")).toBe(third);
+    expect(datalist.options.namedItem("third_name")).toBe(third);
+    second.remove();
+    expect(datalist.options.length).toBe(2);
+    expect(datalist.options.item(1)).toBe(third);
   });
 
   it("supports focus and blur state with focus events", () => {

@@ -587,9 +587,9 @@ export class Window extends EventTarget {
   readonly HTMLElement = HTMLElement;
   readonly HTMLHtmlElement = HTMLHtmlElement;
   readonly HTMLBodyElement = HTMLBodyElement;
-  readonly HTMLDataListElement = HTMLElement;
+  readonly HTMLDataListElement = HTMLDataListElement;
   readonly HTMLDetailsElement = HTMLElement;
-  readonly HTMLDialogElement = HTMLElement;
+  readonly HTMLDialogElement = HTMLDialogElement;
   readonly HTMLDivElement = HTMLElement;
   readonly SVGElement = SVGElement;
   readonly MathMLElement = MathMLElement;
@@ -637,6 +637,7 @@ export class Window extends EventTarget {
   readonly HTMLTemplateElement = HTMLTemplateElement;
   readonly HTMLTextAreaElement = HTMLTextAreaElement;
   readonly HTMLTimeElement = HTMLTimeElement;
+  readonly HTMLTitleElement = HTMLTitleElement;
   readonly HTMLTrackElement = HTMLTrackElement;
   readonly HTMLCollection = NativeNodeList;
   readonly NodeList = NativeNodeList;
@@ -2632,11 +2633,7 @@ export class Document extends Node {
     if (!title) {
       return "";
     }
-    return [...title.childNodes]
-      .filter((node) => node.nodeType === Node.TEXT_NODE)
-      .map((node) => node.textContent)
-      .join("")
-      .trim();
+    return documentTitleTextContent(title).trim();
   }
 
   set title(value: string) {
@@ -3380,9 +3377,13 @@ function createHTMLElementWrapper(document: Document, id: NodeId, nodeName: stri
       return new HTMLTableColElement(document, id, nodeName);
     case "DATA":
       return new HTMLDataElement(document, id, nodeName);
+    case "DATALIST":
+      return new HTMLDataListElement(document, id, nodeName);
     case "DEL":
     case "INS":
       return new HTMLModElement(document, id, nodeName);
+    case "DIALOG":
+      return new HTMLDialogElement(document, id, nodeName);
     case "EMBED":
       return new HTMLEmbedElement(document, id, nodeName);
     case "FIELDSET":
@@ -3442,6 +3443,8 @@ function createHTMLElementWrapper(document: Document, id: NodeId, nodeName: stri
       return new HTMLTemplateElement(document, id, nodeName);
     case "TIME":
       return new HTMLTimeElement(document, id, nodeName);
+    case "TITLE":
+      return new HTMLTitleElement(document, id, nodeName);
     case "TRACK":
       return new HTMLTrackElement(document, id, nodeName);
     case "TR":
@@ -4266,6 +4269,100 @@ function fragmentFromHtml(document: Document, html: string): DocumentFragment {
   ) as DocumentFragment;
 }
 
+function documentTitleTextContent(title: Node): string {
+  const text = directTextNodeContent(title);
+  if (
+    title instanceof HTMLElement &&
+    !htmlElementState.get(title)?.titleRawTextContent &&
+    title.childNodes.length === 1 &&
+    /<\/?[A-Za-z]/.test(text)
+  ) {
+    return stripElementMarkupContent(text) ?? text;
+  }
+  return text;
+}
+
+function titleTextContent(title: Node): string {
+  return directTextNodeContent(title);
+}
+
+function directTextNodeContent(node: Node): string {
+  return [...node.childNodes]
+    .filter((child) => child.nodeType === Node.TEXT_NODE)
+    .map((child) => child.textContent)
+    .join("");
+}
+
+const RAW_TEXT_VOID_TAGS = new Set([
+  "area",
+  "base",
+  "br",
+  "col",
+  "embed",
+  "hr",
+  "img",
+  "input",
+  "link",
+  "meta",
+  "param",
+  "source",
+  "track",
+  "wbr"
+]);
+
+function stripElementMarkupContent(value: string): string | null {
+  let output = "";
+  let depth = 0;
+  let sawElementMarkup = false;
+  let index = 0;
+
+  while (index < value.length) {
+    if (value[index] !== "<") {
+      if (depth === 0) {
+        output += value[index];
+      }
+      index++;
+      continue;
+    }
+
+    const end = value.indexOf(">", index + 1);
+    if (end === -1) {
+      if (depth === 0) {
+        output += value[index];
+      }
+      index++;
+      continue;
+    }
+
+    const markup = value.slice(index, end + 1);
+    const closing = /^<\s*\/\s*([A-Za-z][\w:-]*)[^>]*>$/.exec(markup);
+    if (closing) {
+      sawElementMarkup = true;
+      depth = Math.max(0, depth - 1);
+      index = end + 1;
+      continue;
+    }
+
+    const opening = /^<\s*([A-Za-z][\w:-]*)\b[^>]*>$/.exec(markup);
+    if (opening) {
+      sawElementMarkup = true;
+      const tagName = opening[1].toLowerCase();
+      if (!/\/\s*>$/.test(markup) && !RAW_TEXT_VOID_TAGS.has(tagName)) {
+        depth++;
+      }
+      index = end + 1;
+      continue;
+    }
+
+    if (depth === 0) {
+      output += markup;
+    }
+    index = end + 1;
+  }
+
+  return sawElementMarkup ? output : null;
+}
+
 export class SVGElement extends Element {}
 
 export class MathMLElement extends Element {}
@@ -4285,6 +4382,7 @@ interface HTMLElementState {
   selectionStart?: number;
   selectionValueLength?: number;
   styleDisabled?: boolean;
+  titleRawTextContent?: boolean;
   value?: string | null;
   width?: number;
 }
@@ -4585,10 +4683,10 @@ export class HTMLElement extends Element {
   }
 
   close(returnValue?: string): void {
+    this.returnValue = returnValue === undefined ? "" : String(returnValue);
     if (!this.open) {
       return;
     }
-    this.returnValue = returnValue === undefined ? "" : String(returnValue);
     this.open = false;
     if (this.localName === "dialog") {
       this.dispatchEvent(new Event("close"));
@@ -5235,7 +5333,8 @@ export class HTMLElement extends Element {
     return new NativeNodeList(
       this._document,
       () => this._document._native.formControlIds(this._id),
-      ids
+      ids,
+      { namedItemMode: "radio" }
     );
   }
 
@@ -6084,6 +6183,17 @@ export class HTMLCanvasElement extends HTMLElement {
   }
 }
 
+export class HTMLDataListElement extends HTMLElement {
+  get options(): NativeNodeList<HTMLOptionElement> {
+    flushPendingElementInit(this);
+    return new NativeNodeList(this._document, () =>
+      this._document._native.optionElementIds(this._id)
+    ) as NativeNodeList<HTMLOptionElement>;
+  }
+}
+
+export class HTMLDialogElement extends HTMLElement {}
+
 export class HTMLFieldSetElement extends HTMLElement {
   get disabled(): boolean {
     return this.hasAttribute("disabled");
@@ -6199,7 +6309,7 @@ export class HTMLBodyElement extends HTMLElement {}
 
 export class HTMLBaseElement extends HTMLElement {
   get href(): string {
-    return resolveElementUrl(this, this.getAttribute("href") ?? (this.ownerDocument?.URL ?? ""));
+    return resolveElementUrl(this, this.getAttribute("href") ?? this.ownerDocument?.URL ?? "");
   }
 
   set href(value: string) {
@@ -6909,6 +7019,33 @@ export class HTMLTimeElement extends HTMLElement {
   }
 }
 
+export class HTMLTitleElement extends HTMLElement {
+  get text(): string {
+    return titleTextContent(this);
+  }
+
+  set text(value: string) {
+    this.textContent = String(value);
+  }
+
+  get textContent(): string {
+    return super.textContent;
+  }
+
+  set textContent(value: string) {
+    getHTMLElementState(this).titleRawTextContent = true;
+    super.textContent = String(value);
+  }
+
+  get innerHTML(): string {
+    return super.innerHTML;
+  }
+
+  set innerHTML(html: string) {
+    this.textContent = String(html);
+  }
+}
+
 export class HTMLModElement extends HTMLElement {
   get cite(): string {
     return resolveElementUrl(this, this.getAttribute("cite") ?? "");
@@ -6939,9 +7076,8 @@ export class HTMLQuoteElement extends HTMLElement {
 
 export class HTMLMapElement extends HTMLElement {
   get areas(): NativeNodeList<HTMLAreaElement> {
-    return new NativeNodeList(
-      this._document,
-      () => this._document._querySelectorAll(this._id, "area")
+    return new NativeNodeList(this._document, () =>
+      this._document._querySelectorAll(this._id, "area")
     ) as NativeNodeList<HTMLAreaElement>;
   }
 }
@@ -8850,19 +8986,28 @@ function nodeFilterMaskFor(node: Node): number {
   }
 }
 
+type NativeNodeListNamedItemMode = "first" | "radio";
+
+interface NativeNodeListOptions {
+  namedItemMode?: NativeNodeListNamedItemMode;
+}
+
 export class NativeNodeList<T extends Node = Node> {
   readonly #document: Document;
   readonly #ids: readonly NodeId[] | (() => readonly NodeId[]);
+  readonly #namedItemMode: NativeNodeListNamedItemMode;
   #cachedIds: readonly NodeId[] | null = null;
   #cachedVersion = -1;
 
   constructor(
     document: Document,
     ids: readonly NodeId[] | (() => readonly NodeId[]),
-    initialIds?: readonly NodeId[]
+    initialIds?: readonly NodeId[],
+    options?: NativeNodeListOptions
   ) {
     this.#document = document;
     this.#ids = ids;
+    this.#namedItemMode = options?.namedItemMode ?? "first";
     if (typeof ids === "function" && initialIds) {
       this.#cachedIds = initialIds;
       this.#cachedVersion = document._mutationVersion();
@@ -8929,7 +9074,10 @@ export class NativeNodeList<T extends Node = Node> {
     if (matches.length === 0) {
       return null;
     }
-    return matches.length === 1 ? matches[0] : createRadioNodeList(matches);
+    if (matches.length === 1 || this.#namedItemMode === "first") {
+      return matches[0];
+    }
+    return createRadioNodeList(matches);
   }
 
   forEach(callback: (value: T, index: number, list: NativeNodeList<T>) => void): void {

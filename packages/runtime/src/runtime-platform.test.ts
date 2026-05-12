@@ -22,6 +22,7 @@ import {
   HTMLTableRowElement,
   HTMLTableSectionElement,
   HTMLTemplateElement,
+  HTMLTitleElement,
   PopStateEvent,
   ShadowRoot,
   Text,
@@ -133,7 +134,14 @@ describe("runtime platform", () => {
     nestedSpan.textContent = "ignored";
     nestedTitle.append(" Hello ", nestedSpan, " world ");
     window.document.head.appendChild(nestedTitle);
+    expect(nestedTitle).toBeInstanceOf(HTMLTitleElement);
+    expect(nestedTitle.text).toBe(" Hello  world ");
     expect(window.document.title).toBe("Hello  world");
+    nestedTitle.innerHTML = "<span>ignored</span>Raw";
+    expect(nestedTitle.childNodes.length).toBe(1);
+    expect(nestedTitle.text).toBe("<span>ignored</span>Raw");
+    expect(window.document.title).toBe("<span>ignored</span>Raw");
+    expect(nestedTitle.innerHTML).toBe("&lt;span&gt;ignored&lt;/span&gt;Raw");
 
     window.document.write(
       '<html><head><meta charset="windows-1252"><title>Written</title></head><body><main>Body</main></body></html>'
