@@ -512,6 +512,17 @@ describe("runtime elements", () => {
     expect(anchor.href).toBe("https://www.somesite.com/test");
     expect(anchor.toString()).toBe("https://www.somesite.com/test");
     expect(anchor.origin).toBe("https://www.somesite.com");
+    expect(window.document.domain).toBe("www.somesite.com");
+    expect(window.document.queryCommandSupported("copy")).toBe(true);
+    expect(() => window.document.queryCommandSupported()).toThrow(TypeError);
+    expect(window.document.elementFromPoint(0, 0)).toBeNull();
+    expect(window.document.createTextNode(1).data).toBe("1");
+    expect(window.document.createComment(null).data).toBe("null");
+    expect(() => window.document.createTextNode()).toThrow(TypeError);
+    expect(() => window.document.createComment()).toThrow(TypeError);
+    const booleanElement = window.document.createElementNS(null, true as unknown as string);
+    expect((booleanElement as Element).localName).toBe("true");
+    expect(window.document.createElement("a").tabIndex).toBe(0);
     expect(anchor.relList[0]).toBe("noopener");
     anchor.protocol = "http";
     anchor.username = "user";

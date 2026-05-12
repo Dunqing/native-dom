@@ -2521,6 +2521,14 @@ export class Document extends Node {
     return this.URL;
   }
 
+  get domain(): string {
+    try {
+      return new globalThis.URL(this.URL).hostname;
+    } catch {
+      return "";
+    }
+  }
+
   get location(): Location {
     return this.defaultView.location;
   }
@@ -2714,18 +2722,24 @@ export class Document extends Node {
     if (runtimeStats.enabled) {
       recordOperation("createElementNS");
     }
-    const id = this._native.createElement(qualifiedName);
+    const name = String(qualifiedName);
+    const id = this._native.createElement(name);
     if (namespaceURI) {
       this.#namespaces.set(id, namespaceURI);
     }
-    return this._wrap(id, qualifiedName.toUpperCase()) as Element;
+    return this._wrap(id, name.toUpperCase()) as Element;
   }
 
-  createTextNode(value: string): Text {
+  createTextNode(value?: unknown): Text {
+    if (arguments.length === 0) {
+      throw new TypeError(
+        "Failed to execute 'createTextNode' on 'Document': 1 argument required, but only 0 present."
+      );
+    }
     if (runtimeStats.enabled) {
       recordOperation("createTextNode");
     }
-    const id = this._native.createTextNode(value);
+    const id = this._native.createTextNode(String(value));
     const node = new Text(this, id, "#text");
     this.#wrappers.set(id, node);
     if (runtimeStats.enabled) {
@@ -2734,11 +2748,16 @@ export class Document extends Node {
     return node;
   }
 
-  createComment(value: string): Comment {
+  createComment(value?: unknown): Comment {
+    if (arguments.length === 0) {
+      throw new TypeError(
+        "Failed to execute 'createComment' on 'Document': 1 argument required, but only 0 present."
+      );
+    }
     if (runtimeStats.enabled) {
       recordOperation("createComment");
     }
-    const id = this._native.createComment(value);
+    const id = this._native.createComment(String(value));
     const node = new Comment(this, id, "#comment");
     this.#wrappers.set(id, node);
     if (runtimeStats.enabled) {
@@ -2858,6 +2877,20 @@ export class Document extends Node {
       this,
       this._native.elementsByName(this.#documentNodeId, String(name))
     );
+  }
+
+  queryCommandSupported(command?: string): boolean {
+    if (arguments.length === 0) {
+      throw new TypeError(
+        "Failed to execute 'queryCommandSupported' on 'Document': 1 argument required, but only 0 present."
+      );
+    }
+    void command;
+    return true;
+  }
+
+  elementFromPoint(_x: number, _y: number): Element | null {
+    return null;
   }
 
   open(): Document {
@@ -5443,7 +5476,7 @@ function defaultTabIndexFor(element: HTMLElement): number {
     ["button", "input", "select", "textarea"].includes(element.localName) ||
     element.localName === "area" ||
     element.localName === "object" ||
-    (element.localName === "a" && element.hasAttribute("href"))
+    element.localName === "a"
   ) {
     return 0;
   }
