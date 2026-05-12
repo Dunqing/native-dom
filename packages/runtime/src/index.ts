@@ -86,6 +86,12 @@ import {
 import { History } from "./history.js";
 import { fragmentFromHtml } from "./html-fragment.js";
 import {
+  getHTMLElementState,
+  htmlElementState,
+  htmlElementToStringTag,
+  type SelectionDirection
+} from "./html-state.js";
+import {
   inputDateToValue,
   inputNumberToValue,
   inputValueAsDate,
@@ -4033,129 +4039,6 @@ export class SVGScriptElement extends SVGElement {
 installSVGElementAccessors(SVGElement.prototype);
 
 export class MathMLElement extends Element {}
-
-interface HTMLElementState {
-  checked?: boolean | null;
-  customValidityMessage?: string;
-  files?: FileList;
-  height?: number;
-  indeterminate?: boolean;
-  popoverTargetElement?: HTMLElement | null;
-  returnValue?: string;
-  selected?: boolean | null;
-  selectedIndex?: number | null;
-  selectionDirection?: SelectionDirection;
-  selectionEnd?: number;
-  selectionStart?: number;
-  selectionValueLength?: number;
-  styleDisabled?: boolean;
-  titleRawTextContent?: boolean;
-  value?: string | null;
-  width?: number;
-}
-
-type SelectionDirection = "backward" | "forward" | "none";
-
-const htmlElementState = new WeakMap<HTMLElement, HTMLElementState>();
-
-function getHTMLElementState(element: HTMLElement): HTMLElementState {
-  let state = htmlElementState.get(element);
-  if (!state) {
-    state = {};
-    htmlElementState.set(element, state);
-  }
-  return state;
-}
-
-function htmlElementToStringTag(localName: string): string | null {
-  const mapped = HTML_TO_STRING_TAGS.get(localName);
-  if (mapped) {
-    return mapped;
-  }
-  if (/^[a-z][a-z0-9]*$/.test(localName)) {
-    return `HTML${localName[0].toUpperCase()}${localName.slice(1)}Element`;
-  }
-  return null;
-}
-
-const HTML_TO_STRING_TAGS = new Map<string, string>([
-  ["a", "HTMLAnchorElement"],
-  ["area", "HTMLAreaElement"],
-  ["audio", "HTMLAudioElement"],
-  ["blockquote", "HTMLQuoteElement"],
-  ["body", "HTMLBodyElement"],
-  ["br", "HTMLBRElement"],
-  ["button", "HTMLButtonElement"],
-  ["canvas", "HTMLCanvasElement"],
-  ["caption", "HTMLTableCaptionElement"],
-  ["col", "HTMLTableColElement"],
-  ["colgroup", "HTMLTableColElement"],
-  ["data", "HTMLDataElement"],
-  ["datalist", "HTMLDataListElement"],
-  ["del", "HTMLModElement"],
-  ["details", "HTMLDetailsElement"],
-  ["dialog", "HTMLDialogElement"],
-  ["dir", "HTMLDirectoryElement"],
-  ["div", "HTMLDivElement"],
-  ["fieldset", "HTMLFieldSetElement"],
-  ["font", "HTMLFontElement"],
-  ["form", "HTMLFormElement"],
-  ["frame", "HTMLFrameElement"],
-  ["frameset", "HTMLFrameSetElement"],
-  ["h1", "HTMLHeadingElement"],
-  ["h2", "HTMLHeadingElement"],
-  ["h3", "HTMLHeadingElement"],
-  ["h4", "HTMLHeadingElement"],
-  ["h5", "HTMLHeadingElement"],
-  ["h6", "HTMLHeadingElement"],
-  ["head", "HTMLHeadElement"],
-  ["hr", "HTMLHRElement"],
-  ["html", "HTMLHtmlElement"],
-  ["iframe", "HTMLIFrameElement"],
-  ["img", "HTMLImageElement"],
-  ["input", "HTMLInputElement"],
-  ["ins", "HTMLModElement"],
-  ["label", "HTMLLabelElement"],
-  ["legend", "HTMLLegendElement"],
-  ["li", "HTMLLIElement"],
-  ["link", "HTMLLinkElement"],
-  ["map", "HTMLMapElement"],
-  ["marquee", "HTMLMarqueeElement"],
-  ["menu", "HTMLMenuElement"],
-  ["meta", "HTMLMetaElement"],
-  ["meter", "HTMLMeterElement"],
-  ["object", "HTMLObjectElement"],
-  ["ol", "HTMLOListElement"],
-  ["optgroup", "HTMLOptGroupElement"],
-  ["option", "HTMLOptionElement"],
-  ["output", "HTMLOutputElement"],
-  ["p", "HTMLParagraphElement"],
-  ["param", "HTMLParamElement"],
-  ["picture", "HTMLPictureElement"],
-  ["pre", "HTMLPreElement"],
-  ["progress", "HTMLProgressElement"],
-  ["q", "HTMLQuoteElement"],
-  ["script", "HTMLScriptElement"],
-  ["select", "HTMLSelectElement"],
-  ["slot", "HTMLSlotElement"],
-  ["source", "HTMLSourceElement"],
-  ["span", "HTMLSpanElement"],
-  ["style", "HTMLStyleElement"],
-  ["table", "HTMLTableElement"],
-  ["tbody", "HTMLTableSectionElement"],
-  ["td", "HTMLTableCellElement"],
-  ["template", "HTMLTemplateElement"],
-  ["textarea", "HTMLTextAreaElement"],
-  ["tfoot", "HTMLTableSectionElement"],
-  ["th", "HTMLTableCellElement"],
-  ["thead", "HTMLTableSectionElement"],
-  ["time", "HTMLTimeElement"],
-  ["title", "HTMLTitleElement"],
-  ["tr", "HTMLTableRowElement"],
-  ["track", "HTMLTrackElement"],
-  ["ul", "HTMLUListElement"],
-  ["video", "HTMLVideoElement"]
-]);
 
 function copyHTMLElementState(source: Node, clone: Node): void {
   if (!(source instanceof HTMLElement) || !(clone instanceof HTMLElement)) {
