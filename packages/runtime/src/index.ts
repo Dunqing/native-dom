@@ -663,6 +663,7 @@ export class Window extends EventTarget {
   readonly HTMLDialogElement = HTMLDialogElement;
   readonly HTMLDivElement = HTMLElement;
   readonly SVGElement = SVGElement;
+  readonly SVGStyleElement = SVGStyleElement;
   readonly SVGComponentTransferFunctionElement = SVGElement;
   readonly SVGAngle = SVGAngle;
   readonly SVGAnimatedAngle = SVGAnimatedAngle;
@@ -2940,6 +2941,8 @@ export class Document extends Node {
       .map((element) =>
         element instanceof HTMLStyleElement || element instanceof HTMLLinkElement
           ? element.sheet
+          : element instanceof SVGStyleElement
+          ? element.sheet
           : null
       )
       .filter((sheet): sheet is CSSStyleSheet => sheet !== null);
@@ -3716,7 +3719,7 @@ export class Document extends Node {
             : knownNodeName === "#document-fragment"
               ? new DocumentFragment(this, id, knownNodeName)
               : this.#namespaces.get(id) === SVG_NAMESPACE
-                ? new SVGElement(this, id, knownNodeName)
+                ? createSVGElementWrapper(this, id, knownNodeName)
                 : this.#namespaces.get(id) === MATHML_NAMESPACE
                   ? new MathMLElement(this, id, knownNodeName)
                   : createHTMLElementWrapper(this, id, knownNodeName);
@@ -3738,8 +3741,8 @@ export class Document extends Node {
             ? new DocumentType(this, id, nodeName)
             : nodeType === Node.DOCUMENT_FRAGMENT_NODE
               ? new DocumentFragment(this, id, nodeName)
-              : this.#namespaces.get(id) === SVG_NAMESPACE
-                ? new SVGElement(this, id, nodeName)
+                : this.#namespaces.get(id) === SVG_NAMESPACE
+                  ? createSVGElementWrapper(this, id, nodeName)
                 : this.#namespaces.get(id) === MATHML_NAMESPACE
                   ? new MathMLElement(this, id, nodeName)
                   : createHTMLElementWrapper(this, id, nodeName);
@@ -3969,6 +3972,10 @@ function constructCustomElement(
   } finally {
     customElementConstruction = previousConstruction;
   }
+}
+
+function createSVGElementWrapper(document: Document, id: NodeId, nodeName: string): SVGElement {
+  return nodeName === "style" ? new SVGStyleElement(document, id, nodeName) : new SVGElement(document, id, nodeName);
 }
 
 function asciiLowercase(value: unknown): string {
@@ -5398,6 +5405,61 @@ export class SVGElement extends Element {
   static SVG_TURBULENCE_TYPE_UNKNOWN = 0;
   static SVG_TURBULENCE_TYPE_FRACTALNOISE = 1;
   static SVG_TURBULENCE_TYPE_TURBULENCE = 2;
+}
+
+export class SVGStyleElement extends SVGElement {
+  #disabled = false;
+  #sheet: CSSStyleSheet | null = null;
+  #sheetText = "";
+
+  get [Symbol.toStringTag](): string {
+    return "SVGStyleElement";
+  }
+
+  get media(): string {
+    return this.getAttribute("media") ?? "all";
+  }
+
+  set media(value: string) {
+    this.setAttribute("media", String(value));
+  }
+
+  get type(): string {
+    return this.getAttribute("type") ?? "text/css";
+  }
+
+  set type(value: string) {
+    this.setAttribute("type", String(value));
+  }
+
+  get title(): string {
+    return this.getAttribute("title") ?? "";
+  }
+
+  set title(value: string) {
+    this.setAttribute("title", String(value));
+  }
+
+  get disabled(): boolean {
+    return this.#disabled;
+  }
+
+  set disabled(value: boolean) {
+    this.#disabled = Boolean(value);
+  }
+
+  get sheet(): CSSStyleSheet | null {
+    if (!this.isConnected) {
+      return null;
+    }
+    this.#sheet ??= new CSSStyleSheet();
+    const text = this.textContent;
+    if (text !== this.#sheetText) {
+      this.#sheet.replaceSync(text);
+      this.#sheetText = text;
+    }
+    return this.#sheet;
+  }
 }
 
 installSVGElementAccessors(SVGElement.prototype);
