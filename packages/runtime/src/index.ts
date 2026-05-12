@@ -1238,7 +1238,12 @@ export class Node extends EventTarget {
         for (const child of children) {
           flushPendingElementInit(child);
         }
-        if (this._document._native.appendChildren(this._id, children.map((node) => node._nativeId))) {
+        if (
+          this._document._native.appendChildren(
+            this._id,
+            children.map((node) => node._nativeId)
+          )
+        ) {
           this._document._bumpMutationVersion();
         }
         return;
@@ -1944,7 +1949,7 @@ export class MutationObserver {
 }
 
 function disconnectMutationObserversForDocument(document: Document): void {
-  for (const observer of [...mutationObservers]) {
+  for (const observer of mutationObservers) {
     observer._disconnectIfObservingDocument(document);
   }
 }
