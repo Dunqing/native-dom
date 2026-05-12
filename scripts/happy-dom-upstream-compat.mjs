@@ -716,8 +716,17 @@ export const SVGPreserveAspectRatioAlignEnum = {};
 export const SVGPreserveAspectRatioMeetOrSliceEnum = {};
 export const SVGTransformTypeEnum = {};
 export const TextTrackKindEnum = {};
-export const HTMLInputElementSelectionDirectionEnum = {};
-export const HTMLInputElementSelectionModeEnum = {};
+export const HTMLInputElementSelectionDirectionEnum = {
+  backward: "backward",
+  forward: "forward",
+  none: "none"
+};
+export const HTMLInputElementSelectionModeEnum = {
+  preserve: "preserve",
+  select: "select",
+  start: "start",
+  end: "end"
+};
 
 export const SVGAngle = UnsupportedHappyDomExport;
 export const SVGAnimatedRect = UnsupportedHappyDomExport;

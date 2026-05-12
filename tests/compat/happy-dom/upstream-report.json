@@ -4,7 +4,7 @@
     "license": "MIT",
     "commit": "cd6f87ff6bcf9636294272e49c8265d12d8439ec"
   },
-  "generatedAt": "2026-05-12T03:43:59.171Z",
+  "generatedAt": "2026-05-12T04:00:57.434Z",
   "runner": {
     "command": "scripts/happy-dom-upstream-compat.mjs",
     "areas": [
@@ -27,9 +27,9 @@
     "areas": 8,
     "files": 194,
     "total": 4669,
-    "pass": 1565,
-    "expectedFail": 2719,
-    "outOfScope": 385,
+    "pass": 1991,
+    "expectedFail": 2308,
+    "outOfScope": 370,
     "unexpectedFail": 0,
     "skipped": 0
   },
@@ -40,9 +40,9 @@
       "files": 167,
       "tests": {
         "total": 4020,
-        "pass": 1307,
-        "expectedFail": 2343,
-        "outOfScope": 370,
+        "pass": 1733,
+        "expectedFail": 1932,
+        "outOfScope": 355,
         "unexpectedFail": 0,
         "skipped": 0
       }
@@ -145,13 +145,13 @@
         "area": "packages/happy-dom/test/nodes",
         "status": "expected-fail",
         "category": "behavior-mismatch",
-        "count": 1445
+        "count": 1064
       },
       {
         "area": "packages/happy-dom/test/nodes",
         "status": "expected-fail",
         "category": "missing-api",
-        "count": 785
+        "count": 755
       },
       {
         "area": "packages/happy-dom/test/dom",
@@ -163,7 +163,7 @@
         "area": "packages/happy-dom/test/nodes",
         "status": "out-of-scope",
         "category": "behavior-mismatch",
-        "count": 165
+        "count": 150
       },
       {
         "area": "packages/happy-dom/test/nodes",
@@ -336,40 +336,34 @@
     ],
     "byFile": [
       {
-        "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
-        "status": "expected-fail",
-        "category": "behavior-mismatch",
-        "count": 231
-      },
-      {
         "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
         "status": "expected-fail",
         "category": "unsupported-happy-dom-internal",
         "count": 106
       },
       {
-        "file": "packages/happy-dom/test/nodes/html-element/HTMLElement.test.ts",
-        "status": "expected-fail",
-        "category": "behavior-mismatch",
-        "count": 101
-      },
-      {
-        "file": "packages/happy-dom/test/nodes/svg-element/SVGElement.test.ts",
-        "status": "expected-fail",
-        "category": "behavior-mismatch",
-        "count": 93
-      },
-      {
         "file": "packages/happy-dom/test/nodes/html-media-element/HTMLMediaElement.test.ts",
         "status": "out-of-scope",
         "category": "behavior-mismatch",
-        "count": 91
+        "count": 84
       },
       {
         "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
         "status": "expected-fail",
         "category": "unsupported-happy-dom-internal",
         "count": 83
+      },
+      {
+        "file": "packages/happy-dom/test/nodes/html-element/HTMLElement.test.ts",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 67
+      },
+      {
+        "file": "packages/happy-dom/test/nodes/svg-element/SVGElement.test.ts",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 60
       },
       {
         "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElementValueSanitizer.test.ts",
@@ -381,24 +375,24 @@
         "file": "packages/happy-dom/test/nodes/html-area-element/HTMLAreaElement.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
-        "count": 54
+        "count": 50
       },
       {
         "file": "packages/happy-dom/test/nodes/html-meter-element/HTMLMeterElement.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
-        "count": 54
-      },
-      {
-        "file": "packages/happy-dom/test/nodes/html-anchor-element/HTMLAnchorElement.test.ts",
-        "status": "expected-fail",
-        "category": "behavior-mismatch",
-        "count": 50
+        "count": 48
       },
       {
         "file": "packages/happy-dom/test/nodes/element/Element.test.ts",
         "status": "expected-fail",
         "category": "missing-api",
+        "count": 46
+      },
+      {
+        "file": "packages/happy-dom/test/nodes/html-anchor-element/HTMLAnchorElement.test.ts",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
         "count": 46
       },
       {
@@ -410,26 +404,20 @@
       {
         "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
         "status": "expected-fail",
-        "category": "missing-api",
-        "count": 35
-      },
-      {
-        "file": "packages/happy-dom/test/nodes/html-button-element/HTMLButtonElement.test.ts",
-        "status": "expected-fail",
         "category": "behavior-mismatch",
         "count": 34
-      },
-      {
-        "file": "packages/happy-dom/test/nodes/element/Element.test.ts",
-        "status": "expected-fail",
-        "category": "behavior-mismatch",
-        "count": 33
       },
       {
         "file": "packages/happy-dom/test/nodes/document/Document.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
         "count": 31
+      },
+      {
+        "file": "packages/happy-dom/test/nodes/element/Element.test.ts",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 30
       },
       {
         "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
@@ -444,16 +432,16 @@
         "count": 28
       },
       {
-        "file": "packages/happy-dom/test/nodes/html-text-area-element/HTMLTextAreaElement.test.ts",
-        "status": "expected-fail",
-        "category": "behavior-mismatch",
-        "count": 27
-      },
-      {
         "file": "packages/happy-dom/test/query-selector/QuerySelector.test.ts",
         "status": "expected-fail",
         "category": "runtime-error",
         "count": 27
+      },
+      {
+        "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
+        "status": "expected-fail",
+        "category": "missing-api",
+        "count": 26
       },
       {
         "file": "packages/happy-dom/test/nodes/html-media-element/HTMLMediaElement.test.ts",
@@ -465,12 +453,6 @@
         "file": "packages/happy-dom/test/nodes/document/Document.test.ts",
         "status": "expected-fail",
         "category": "missing-api",
-        "count": 24
-      },
-      {
-        "file": "packages/happy-dom/test/nodes/html-form-element/HTMLFormElement.test.ts",
-        "status": "expected-fail",
-        "category": "behavior-mismatch",
         "count": 24
       },
       {
@@ -492,12 +474,6 @@
         "count": 23
       },
       {
-        "file": "packages/happy-dom/test/nodes/html-iframe-element/HTMLIFrameElement.test.ts",
-        "status": "out-of-scope",
-        "category": "behavior-mismatch",
-        "count": 23
-      },
-      {
         "file": "packages/happy-dom/test/nodes/html-source-element/HTMLSourceElement.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
@@ -514,12 +490,6 @@
         "status": "expected-fail",
         "category": "missing-api",
         "count": 22
-      },
-      {
-        "file": "packages/happy-dom/test/nodes/html-select-element/HTMLSelectElement.test.ts",
-        "status": "expected-fail",
-        "category": "behavior-mismatch",
-        "count": 21
       },
       {
         "file": "packages/happy-dom/test/nodes/svg-fe-convolve-matrix-element/SVGFEConvolveMatrixElement.test.ts",
@@ -555,12 +525,6 @@
         "file": "packages/happy-dom/test/nodes/html-media-element/TextTrack.test.ts",
         "status": "out-of-scope",
         "category": "missing-api",
-        "count": 19
-      },
-      {
-        "file": "packages/happy-dom/test/nodes/html-progress-element/HTMLProgressElement.test.ts",
-        "status": "expected-fail",
-        "category": "behavior-mismatch",
         "count": 19
       },
       {
@@ -606,6 +570,18 @@
         "count": 17
       },
       {
+        "file": "packages/happy-dom/test/nodes/html-iframe-element/HTMLIFrameElement.test.ts",
+        "status": "out-of-scope",
+        "category": "behavior-mismatch",
+        "count": 17
+      },
+      {
+        "file": "packages/happy-dom/test/nodes/html-progress-element/HTMLProgressElement.test.ts",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 17
+      },
+      {
         "file": "packages/happy-dom/test/nodes/node/Node.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
@@ -618,7 +594,7 @@
         "count": 16
       },
       {
-        "file": "packages/happy-dom/test/nodes/html-object-element/HTMLObjectElement.test.ts",
+        "file": "packages/happy-dom/test/nodes/html-button-element/HTMLButtonElement.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
         "count": 16
@@ -634,6 +610,30 @@
         "status": "expected-fail",
         "category": "behavior-mismatch",
         "count": 16
+      },
+      {
+        "file": "packages/happy-dom/test/nodes/svg-fe-spot-light-element/SVGFESpotLightElement.test.ts",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 16
+      },
+      {
+        "file": "packages/happy-dom/test/html-serializer/HTMLSerializer.test.ts",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 15
+      },
+      {
+        "file": "packages/happy-dom/test/nodes/html-table-element/HTMLTableElement.test.ts",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 15
+      },
+      {
+        "file": "packages/happy-dom/test/nodes/parent-node/ParentNodeUtility.test.ts",
+        "status": "expected-fail",
+        "category": "missing-api",
+        "count": 15
       }
     ]
   },
@@ -1062,7 +1062,7 @@
           "fullName": "Event get timeStamp() Returns the value returned by performance.now() at the time it was created.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected 1778557426125 to be 12345 // Object.is equality"
+          "message": "AssertionError: expected 1778558445378 to be 12345 // Object.is equality"
         },
         {
           "fullName": "Event composedPath() Excludes Window from the composed path if the event type is \"load\".",
@@ -1672,13 +1672,13 @@
       "status": "expected-fail",
       "tests": {
         "total": 173,
-        "pass": 79,
-        "expectedFail": 92,
+        "pass": 82,
+        "expectedFail": 89,
         "outOfScope": 2,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 94,
+      "failureCount": 91,
       "failureSamples": [
         {
           "fullName": "Element get onfullscreenerror() Returns the event listener.",
@@ -1718,13 +1718,13 @@
       "status": "expected-fail",
       "tests": {
         "total": 8,
-        "pass": 3,
-        "expectedFail": 5,
+        "pass": 5,
+        "expectedFail": 3,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 5,
+      "failureCount": 3,
       "failureSamples": [
         {
           "fullName": "HTMLCollection constructor() Should throw an error if the \"illegalConstructor\" symbol is not sent to the constructor",
@@ -1737,18 +1737,6 @@
           "status": "expected-fail",
           "category": "behavior-mismatch",
           "message": "AssertionError: expected false to be true // Object.is equality"
-        },
-        {
-          "fullName": "HTMLCollection namedItem() Supports attributes only consisting of numbers.",
-          "status": "expected-fail",
-          "category": "missing-api",
-          "message": "TypeError: div.children.namedItem is not a function"
-        },
-        {
-          "fullName": "HTMLCollection namedItem() Supports attributes that has the same name as properties and methods of the HTMLCollection class.",
-          "status": "expected-fail",
-          "category": "missing-api",
-          "message": "TypeError: div.children.namedItem is not a function"
         },
         {
           "fullName": "HTMLCollection Array.from() Should support Array.from()",
@@ -1810,13 +1798,13 @@
       "status": "expected-fail",
       "tests": {
         "total": 63,
-        "pass": 2,
-        "expectedFail": 51,
+        "pass": 6,
+        "expectedFail": 47,
         "outOfScope": 10,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 61,
+      "failureCount": 57,
       "failureSamples": [
         {
           "fullName": "HTMLAnchorElement Object.prototype.toString Returns `[object HTMLAnchorElement]`",
@@ -1856,13 +1844,13 @@
       "status": "expected-fail",
       "tests": {
         "total": 64,
-        "pass": 1,
-        "expectedFail": 54,
+        "pass": 5,
+        "expectedFail": 50,
         "outOfScope": 9,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 63,
+      "failureCount": 59,
       "failureSamples": [
         {
           "fullName": "HTMLAreaElement Object.prototype.toString Returns `[object HTMLAreaElement]`",
@@ -2009,43 +1997,43 @@
       "status": "expected-fail",
       "tests": {
         "total": 58,
-        "pass": 22,
-        "expectedFail": 36,
+        "pass": 42,
+        "expectedFail": 16,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 36,
+      "failureCount": 16,
       "failureSamples": [
         {
-          "fullName": "HTMLButtonElement set value() Sets the attribute \"value\".",
+          "fullName": "HTMLButtonElement get type() Returns the attribute \"type\".",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected null to be 'VALUE' // Object.is equality"
-        },
-        {
-          "fullName": "HTMLButtonElement set name() Sets name as property in parent form elements.",
-          "status": "expected-fail",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected undefined to be HTMLButtonElement{ …(2) } // Object.is equality"
-        },
-        {
-          "fullName": "HTMLButtonElement set name() Sets name as property in parent element children.",
-          "status": "expected-fail",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected undefined to be HTMLButtonElement{ …(2) } // Object.is equality"
-        },
-        {
-          "fullName": "HTMLButtonElement get type() Defaults to \"submit\".",
-          "status": "expected-fail",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected '' to be 'submit' // Object.is equality"
+          "message": "AssertionError: expected 'submit' to be 'menu' // Object.is equality"
         },
         {
           "fullName": "HTMLButtonElement get type() Sanitizes the value before returning.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected 'MeNu' to be 'submit' // Object.is equality"
+          "message": "AssertionError: expected 'submit' to be 'menu' // Object.is equality"
+        },
+        {
+          "fullName": "HTMLButtonElement get popoverTargetElement() Returns null by default",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected undefined to be null // Object.is equality"
+        },
+        {
+          "fullName": "HTMLButtonElement set popoverTargetElement() Throws an error if the target element is not an instance of HTMLElement",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected function to throw an error, but it didn't"
+        },
+        {
+          "fullName": "HTMLButtonElement get popoverTargetAction() Returns \"toggle\" by default",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected undefined to be 'toggle' // Object.is equality"
         }
       ]
     },
@@ -2393,13 +2381,13 @@
       "status": "expected-fail",
       "tests": {
         "total": 174,
-        "pass": 67,
-        "expectedFail": 107,
+        "pass": 101,
+        "expectedFail": 73,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 107,
+      "failureCount": 73,
       "failureSamples": [
         {
           "fullName": "HTMLElement Object.prototype.toString Returns `[object HTMLDivElement]`",
@@ -2414,19 +2402,19 @@
           "message": "AssertionError: expected undefined to be type of 'function'"
         },
         {
-          "fullName": "HTMLElement get onerror() Returns the event listener.",
-          "status": "expected-fail",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected undefined to be type of 'function'"
-        },
-        {
-          "fullName": "HTMLElement get onscroll() Returns the event listener.",
-          "status": "expected-fail",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected undefined to be type of 'function'"
-        },
-        {
           "fullName": "HTMLElement get onselect() Returns the event listener.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected undefined to be type of 'function'"
+        },
+        {
+          "fullName": "HTMLElement get oncopy() Returns the event listener.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected undefined to be type of 'function'"
+        },
+        {
+          "fullName": "HTMLElement get oncut() Returns the event listener.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
           "message": "AssertionError: expected undefined to be type of 'function'"
@@ -2531,32 +2519,14 @@
       "status": "expected-fail",
       "tests": {
         "total": 10,
-        "pass": 6,
-        "expectedFail": 4,
+        "pass": 9,
+        "expectedFail": 1,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 4,
+      "failureCount": 1,
       "failureSamples": [
-        {
-          "fullName": "HTMLFieldSetElement get form() Returns form element by id if the form attribute is set when connecting node to DOM.",
-          "status": "expected-fail",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected HTMLFormElement{ …(2) } to be null // Object.is equality"
-        },
-        {
-          "fullName": "HTMLFieldSetElement set name() Sets name as property in parent form elements.",
-          "status": "expected-fail",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected undefined to be HTMLElement{ …(2) } // Object.is equality"
-        },
-        {
-          "fullName": "HTMLFieldSetElement set name() Sets name as property in parent element children.",
-          "status": "expected-fail",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected undefined to be HTMLElement{ …(2) } // Object.is equality"
-        },
         {
           "fullName": "HTMLFieldSetElement get elements() Returns elements.",
           "status": "expected-fail",
@@ -2571,43 +2541,43 @@
       "status": "expected-fail",
       "tests": {
         "total": 59,
-        "pass": 17,
-        "expectedFail": 40,
+        "pass": 34,
+        "expectedFail": 23,
         "outOfScope": 2,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 42,
+      "failureCount": 25,
       "failureSamples": [
         {
-          "fullName": "HTMLFormElement get target() Returns attribute value.",
+          "fullName": "HTMLFormElement get elements() Returns control elements.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected undefined to be '' // Object.is equality"
+          "message": "AssertionError: expected false to be true // Object.is equality"
         },
         {
-          "fullName": "HTMLFormElement set target() Sets attribute value.",
+          "fullName": "HTMLFormElement get elements() Returns control elements referenced by \"form\" attribute.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected null to be 'value' // Object.is equality"
+          "message": "AssertionError: expected 5 to be +0 // Object.is equality"
         },
         {
-          "fullName": "HTMLFormElement get encoding() Returns attribute value.",
-          "status": "expected-fail",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected undefined to be '' // Object.is equality"
+          "fullName": "HTMLFormElement submit() Fallbacks to set location URL when in the main frame of a detached Window.",
+          "status": "out-of-scope",
+          "category": "runtime-error",
+          "message": "Error: The property \"send\" is not defined on the object."
         },
         {
-          "fullName": "HTMLFormElement set encoding() Sets attribute value.",
+          "fullName": "HTMLFormElement submit() Submits form as query string when method is \"GET\".",
           "status": "expected-fail",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected null to be 'value' // Object.is equality"
+          "category": "runtime-error",
+          "message": "Error: The property \"send\" is not defined on the object."
         },
         {
-          "fullName": "HTMLFormElement get enctype() Returns attribute value.",
+          "fullName": "HTMLFormElement submit() Overwrites existing URL query string on form submit when method is \"GET\".",
           "status": "expected-fail",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected undefined to be '' // Object.is equality"
+          "category": "runtime-error",
+          "message": "Error: The property \"send\" is not defined on the object."
         }
       ]
     },
@@ -2677,31 +2647,19 @@
       "status": "pass",
       "tests": {
         "total": 43,
-        "pass": 4,
+        "pass": 10,
         "expectedFail": 0,
-        "outOfScope": 39,
+        "outOfScope": 33,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 39,
+      "failureCount": 33,
       "failureSamples": [
         {
           "fullName": "HTMLIFrameElement Object.prototype.toString Returns `[object HTMLIFrameElement]`",
           "status": "out-of-scope",
           "category": "behavior-mismatch",
           "message": "AssertionError: expected '[object HTMLElement]' to be '[object HTMLIFrameElement]' // Object.is equality"
-        },
-        {
-          "fullName": "HTMLIFrameElement get onload() Returns the event listener.",
-          "status": "out-of-scope",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected undefined to be type of 'function'"
-        },
-        {
-          "fullName": "HTMLIFrameElement get onerror() Returns the event listener.",
-          "status": "out-of-scope",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected undefined to be type of 'function'"
         },
         {
           "fullName": "HTMLIFrameElement get allow() Returns the \"allow\" attribute.",
@@ -2711,6 +2669,18 @@
         },
         {
           "fullName": "HTMLIFrameElement set allow() Sets the attribute \"allow\".",
+          "status": "out-of-scope",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected null to be 'value' // Object.is equality"
+        },
+        {
+          "fullName": "HTMLIFrameElement get height() Returns the \"height\" attribute.",
+          "status": "out-of-scope",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected undefined to be 'value' // Object.is equality"
+        },
+        {
+          "fullName": "HTMLIFrameElement set height() Sets the attribute \"height\".",
           "status": "out-of-scope",
           "category": "behavior-mismatch",
           "message": "AssertionError: expected null to be 'value' // Object.is equality"
@@ -2781,24 +2751,17 @@
     {
       "path": "packages/happy-dom/test/nodes/html-input-element/FileList.test.ts",
       "area": "packages/happy-dom/test/nodes",
-      "status": "expected-fail",
+      "status": "pass",
       "tests": {
         "total": 1,
-        "pass": 0,
-        "expectedFail": 1,
+        "pass": 1,
+        "expectedFail": 0,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 1,
-      "failureSamples": [
-        {
-          "fullName": "FileList item() Returns file at index.",
-          "status": "expected-fail",
-          "category": "missing-api",
-          "message": "TypeError: element.files.item is not a function"
-        }
-      ]
+      "failureCount": 0,
+      "failureSamples": []
     },
     {
       "path": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
@@ -2806,43 +2769,43 @@
       "status": "expected-fail",
       "tests": {
         "total": 348,
-        "pass": 82,
-        "expectedFail": 266,
+        "pass": 288,
+        "expectedFail": 60,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 266,
+      "failureCount": 60,
       "failureSamples": [
         {
-          "fullName": "HTMLInputElement get oninput() Returns the event listener.",
+          "fullName": "HTMLInputElement get list() Returns the associated datalist element.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected undefined to be type of 'function'"
+          "message": "AssertionError: expected null to be HTMLElement{ …(2) } // Object.is equality"
         },
         {
-          "fullName": "HTMLInputElement get oninvalid() Returns the event listener.",
+          "fullName": "HTMLInputElement set height() Sets attribute value.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected undefined to be type of 'function'"
+          "message": "AssertionError: expected 50 to be +0 // Object.is equality"
         },
         {
-          "fullName": "HTMLInputElement get onselectionchange() Returns the event listener.",
+          "fullName": "HTMLInputElement set width() Sets attribute value.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected undefined to be type of 'function'"
+          "message": "AssertionError: expected 50 to be +0 // Object.is equality"
         },
         {
-          "fullName": "HTMLInputElement get value() Returns the attribute \"value\" if type is \"text\".",
+          "fullName": "HTMLInputElement set checked() Unchecks other radio buttons with the same name in a form.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected undefined to be 5 // Object.is equality"
+          "message": "AssertionError: expected true to be false // Object.is equality"
         },
         {
-          "fullName": "HTMLInputElement get value() Returns the attribute \"value\" if type is \"search\".",
+          "fullName": "HTMLInputElement set checked() Unchecks other radio buttons with the same name outside of a form",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected undefined to be 5 // Object.is equality"
+          "message": "AssertionError: expected true to be false // Object.is equality"
         }
       ]
     },
@@ -3040,26 +3003,14 @@
       "status": "expected-fail",
       "tests": {
         "total": 40,
-        "pass": 22,
-        "expectedFail": 9,
+        "pass": 24,
+        "expectedFail": 7,
         "outOfScope": 9,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 18,
+      "failureCount": 16,
       "failureSamples": [
-        {
-          "fullName": "HTMLLinkElement get onerror() Returns the event listener.",
-          "status": "expected-fail",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected undefined to be type of 'function'"
-        },
-        {
-          "fullName": "HTMLLinkElement get onload() Returns the event listener.",
-          "status": "expected-fail",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected undefined to be type of 'function'"
-        },
         {
           "fullName": "HTMLLinkElement get hreflang() Returns the \"hreflang\" attribute.",
           "status": "expected-fail",
@@ -3077,6 +3028,18 @@
           "status": "expected-fail",
           "category": "behavior-mismatch",
           "message": "AssertionError: expected undefined to be an instance of DOMTokenList"
+        },
+        {
+          "fullName": "HTMLLinkElement set relList() Sets the attribute \"rel\".",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected null to be 'value1 value2' // Object.is equality"
+        },
+        {
+          "fullName": "HTMLLinkElement set href() Loads and evaluates an external CSS file when the attribute \"href\" and \"rel\" is set and the element is connected to DOM.",
+          "status": "out-of-scope",
+          "category": "runtime-error",
+          "message": "Error: The property \"fetch\" is not defined on the object."
         }
       ]
     },
@@ -3114,13 +3077,13 @@
       "status": "pass",
       "tests": {
         "total": 154,
-        "pass": 37,
+        "pass": 44,
         "expectedFail": 0,
-        "outOfScope": 117,
+        "outOfScope": 110,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 117,
+      "failureCount": 110,
       "failureSamples": [
         {
           "fullName": "HTMLMediaElement constructor() Should be an instanceof HTMLMediaElement for the tags <audio> and <video>",
@@ -3135,12 +3098,6 @@
           "message": "AssertionError: expected '[object HTMLElement]' to be '[object HTMLAudioElement]' // Object.is equality"
         },
         {
-          "fullName": "HTMLMediaElement get onabort() Returns the event listener.",
-          "status": "out-of-scope",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected undefined to be type of 'function'"
-        },
-        {
           "fullName": "HTMLMediaElement get oncanplay() Returns the event listener.",
           "status": "out-of-scope",
           "category": "behavior-mismatch",
@@ -3148,6 +3105,12 @@
         },
         {
           "fullName": "HTMLMediaElement get oncanplaythrough() Returns the event listener.",
+          "status": "out-of-scope",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected undefined to be type of 'function'"
+        },
+        {
+          "fullName": "HTMLMediaElement get ondurationchange() Returns the event listener.",
           "status": "out-of-scope",
           "category": "behavior-mismatch",
           "message": "AssertionError: expected undefined to be type of 'function'"
@@ -3623,13 +3586,13 @@
       "status": "expected-fail",
       "tests": {
         "total": 56,
-        "pass": 2,
-        "expectedFail": 54,
+        "pass": 8,
+        "expectedFail": 48,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 54,
+      "failureCount": 48,
       "failureSamples": [
         {
           "fullName": "HTMLMeterElement get high() Should return the default value \"1\" when no value has been set.",
@@ -3761,13 +3724,13 @@
       "status": "expected-fail",
       "tests": {
         "total": 29,
-        "pass": 13,
-        "expectedFail": 16,
+        "pass": 18,
+        "expectedFail": 11,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 16,
+      "failureCount": 11,
       "failureSamples": [
         {
           "fullName": "HTMLObjectElement contentDocument Should return null",
@@ -3853,31 +3816,19 @@
       "status": "expected-fail",
       "tests": {
         "total": 9,
-        "pass": 6,
-        "expectedFail": 3,
+        "pass": 8,
+        "expectedFail": 1,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 3,
+      "failureCount": 1,
       "failureSamples": [
-        {
-          "fullName": "HTMLOptionElement set value() Sets the attribute \"value\".",
-          "status": "expected-fail",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected null to be 'VALUE' // Object.is equality"
-        },
         {
           "fullName": "HTMLOptionElement get selected() Returns the selected state of the option.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
           "message": "AssertionError: expected false to be true // Object.is equality"
-        },
-        {
-          "fullName": "HTMLOptionElement set selected() Sets the selected state of the option.",
-          "status": "expected-fail",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected +0 to be 1 // Object.is equality"
         }
       ]
     },
@@ -3887,26 +3838,14 @@
       "status": "expected-fail",
       "tests": {
         "total": 9,
-        "pass": 1,
-        "expectedFail": 8,
+        "pass": 3,
+        "expectedFail": 6,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 8,
+      "failureCount": 6,
       "failureSamples": [
-        {
-          "fullName": "HTMLOptionsCollection get selectedIndex() Returns -1 if there are no options.",
-          "status": "expected-fail",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected undefined to be -1 // Object.is equality"
-        },
-        {
-          "fullName": "HTMLOptionsCollection get selectedIndex() Returns 0 by default.",
-          "status": "expected-fail",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected undefined to be +0 // Object.is equality"
-        },
         {
           "fullName": "HTMLOptionsCollection set selectedIndex() Updates option.selected",
           "status": "expected-fail",
@@ -3924,6 +3863,18 @@
           "status": "expected-fail",
           "category": "behavior-mismatch",
           "message": "AssertionError: expected error to be instance of DOMException"
+        },
+        {
+          "fullName": "HTMLOptionsCollection add() Adds item to defined index.",
+          "status": "expected-fail",
+          "category": "missing-api",
+          "message": "TypeError: select.options.add is not a function"
+        },
+        {
+          "fullName": "HTMLOptionsCollection remove() Removes item from collection.",
+          "status": "expected-fail",
+          "category": "missing-api",
+          "message": "TypeError: select.options.remove is not a function"
         }
       ]
     },
@@ -3933,20 +3884,14 @@
       "status": "expected-fail",
       "tests": {
         "total": 25,
-        "pass": 19,
-        "expectedFail": 6,
+        "pass": 20,
+        "expectedFail": 5,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 6,
+      "failureCount": 5,
       "failureSamples": [
-        {
-          "fullName": "HTMLOutputElement get form() Returns form element by id if the form attribute is set when connecting node to DOM.",
-          "status": "expected-fail",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected HTMLFormElement{ …(2) } to be null // Object.is equality"
-        },
         {
           "fullName": "HTMLOutputElement get type() Returns \"output\".",
           "status": "expected-fail",
@@ -3970,6 +3915,12 @@
           "status": "expected-fail",
           "category": "behavior-mismatch",
           "message": "AssertionError: expected undefined to be an instance of ValidityState"
+        },
+        {
+          "fullName": "HTMLOutputElement get willValidate() Always returns false.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected undefined to be false // Object.is equality"
         }
       ]
     },
@@ -4039,43 +3990,43 @@
       "status": "expected-fail",
       "tests": {
         "total": 21,
-        "pass": 2,
-        "expectedFail": 19,
+        "pass": 4,
+        "expectedFail": 17,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 19,
+      "failureCount": 17,
       "failureSamples": [
         {
           "fullName": "HTMLProgressElement get max() Should return the default value \"1\" when no value has been set.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected undefined to be 1 // Object.is equality"
+          "message": "AssertionError: expected '' to be 1 // Object.is equality"
         },
         {
           "fullName": "HTMLProgressElement get max() Should return the default value \"1\" when set value is invalid.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected undefined to be 1 // Object.is equality"
+          "message": "AssertionError: expected 'invalid' to be 1 // Object.is equality"
         },
         {
           "fullName": "HTMLProgressElement get max() Should return the default value \"1\" when the value is negative.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected undefined to be 1 // Object.is equality"
+          "message": "AssertionError: expected '-1' to be 1 // Object.is equality"
         },
         {
           "fullName": "HTMLProgressElement get max() Should return the value when it is valid.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected undefined to be 2 // Object.is equality"
+          "message": "AssertionError: expected '2' to be 2 // Object.is equality"
         },
         {
           "fullName": "HTMLProgressElement set max() Should set the value to the default value 1 when the provided value is negative.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected null to be '1' // Object.is equality"
+          "message": "AssertionError: expected '-1' to be '1' // Object.is equality"
         }
       ]
     },
@@ -4119,26 +4070,14 @@
       "status": "pass",
       "tests": {
         "total": 80,
-        "pass": 32,
+        "pass": 34,
         "expectedFail": 0,
-        "outOfScope": 48,
+        "outOfScope": 46,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 48,
+      "failureCount": 46,
       "failureSamples": [
-        {
-          "fullName": "HTMLScriptElement get onerror() Returns the event listener.",
-          "status": "out-of-scope",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected undefined to be type of 'function'"
-        },
-        {
-          "fullName": "HTMLScriptElement get onload() Returns the event listener.",
-          "status": "out-of-scope",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected undefined to be type of 'function'"
-        },
         {
           "fullName": "HTMLScriptElement get blocking() Returns a DOMTokenList object.",
           "status": "out-of-scope",
@@ -4156,54 +4095,35 @@
           "status": "out-of-scope",
           "category": "behavior-mismatch",
           "message": "AssertionError: expected undefined to be 'auto' // Object.is equality"
+        },
+        {
+          "fullName": "HTMLScriptElement set fetchPriority() Sets the attribute \"fetchpriority\".",
+          "status": "out-of-scope",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected null to be 'high' // Object.is equality"
+        },
+        {
+          "fullName": "HTMLScriptElement get referrerPolicy() Returns valid referrer policy value.",
+          "status": "out-of-scope",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected 'invalid' to be '' // Object.is equality"
         }
       ]
     },
     {
       "path": "packages/happy-dom/test/nodes/html-select-element/HTMLSelectElement.test.ts",
       "area": "packages/happy-dom/test/nodes",
-      "status": "expected-fail",
+      "status": "pass",
       "tests": {
         "total": 72,
-        "pass": 43,
-        "expectedFail": 29,
+        "pass": 72,
+        "expectedFail": 0,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 29,
-      "failureSamples": [
-        {
-          "fullName": "HTMLSelectElement get onchange() Returns the event listener.",
-          "status": "expected-fail",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected undefined to be type of 'function'"
-        },
-        {
-          "fullName": "HTMLSelectElement get oninput() Returns the event listener.",
-          "status": "expected-fail",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected undefined to be type of 'function'"
-        },
-        {
-          "fullName": "HTMLSelectElement get options() Reflects changes as options elements are added and removed from the DOM.",
-          "status": "expected-fail",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected '' to be 'option1' // Object.is equality"
-        },
-        {
-          "fullName": "HTMLSelectElement get value() Returns the value of the first option element in the list of options in tree order that has its selectedness set to true.",
-          "status": "expected-fail",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected '' to be 'option1' // Object.is equality"
-        },
-        {
-          "fullName": "HTMLSelectElement get value() Returns empty string if no option is selected.",
-          "status": "expected-fail",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected '' to be 'option1' // Object.is equality"
-        }
-      ]
+      "failureCount": 0,
+      "failureSamples": []
     },
     {
       "path": "packages/happy-dom/test/nodes/html-slot-element/HTMLSlotElement.test.ts",
@@ -4603,48 +4523,17 @@
     {
       "path": "packages/happy-dom/test/nodes/html-text-area-element/HTMLTextAreaElement.test.ts",
       "area": "packages/happy-dom/test/nodes",
-      "status": "expected-fail",
+      "status": "pass",
       "tests": {
         "total": 66,
-        "pass": 30,
-        "expectedFail": 36,
+        "pass": 66,
+        "expectedFail": 0,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 36,
-      "failureSamples": [
-        {
-          "fullName": "HTMLTextAreaElement get oninput() Returns the event listener.",
-          "status": "expected-fail",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected undefined to be type of 'function'"
-        },
-        {
-          "fullName": "HTMLTextAreaElement get onselectionchange() Returns the event listener.",
-          "status": "expected-fail",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected undefined to be type of 'function'"
-        },
-        {
-          "fullName": "HTMLTextAreaElement set value() Sets a value and selection range.",
-          "status": "expected-fail",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected undefined to be 10 // Object.is equality"
-        },
-        {
-          "fullName": "HTMLTextAreaElement get selectionStart() Returns the length of the attribute \"value\" if value has not been set using the property.",
-          "status": "expected-fail",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected undefined to be 10 // Object.is equality"
-        },
-        {
-          "fullName": "HTMLTextAreaElement set selectionStart() Sets the value to the length of the property \"value\" if it is out of range.",
-          "status": "expected-fail",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected 20 to be 10 // Object.is equality"
-        }
-      ]
+      "failureCount": 0,
+      "failureSamples": []
     },
     {
       "path": "packages/happy-dom/test/nodes/html-time-element/HTMLTimeElement.test.ts",
@@ -4815,19 +4704,25 @@
       "status": "expected-fail",
       "tests": {
         "total": 8,
-        "pass": 4,
-        "expectedFail": 4,
+        "pass": 3,
+        "expectedFail": 5,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 4,
+      "failureCount": 5,
       "failureSamples": [
         {
           "fullName": "NodeList constructor() Should throw an error if the \"illegalConstructor\" symbol is not sent to the constructor",
           "status": "expected-fail",
           "category": "behavior-mismatch",
           "message": "AssertionError: expected function to throw an error, but it didn't"
+        },
+        {
+          "fullName": "NodeList constructor() Should return undefined when accessing invalid index on childNodes",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected [ HTMLElement{ …(2) }, …(1) ] to be undefined // Object.is equality"
         },
         {
           "fullName": "NodeList Array.from() Should support Array.from()",
@@ -5240,20 +5135,14 @@
       "status": "expected-fail",
       "tests": {
         "total": 186,
-        "pass": 91,
-        "expectedFail": 95,
+        "pass": 124,
+        "expectedFail": 62,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 95,
+      "failureCount": 62,
       "failureSamples": [
-        {
-          "fullName": "SVGElement get onabort() Returns the event listener.",
-          "status": "expected-fail",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected undefined to be type of 'function'"
-        },
         {
           "fullName": "SVGElement get onanimationend() Returns the event listener.",
           "status": "expected-fail",
@@ -5273,7 +5162,13 @@
           "message": "AssertionError: expected undefined to be type of 'function'"
         },
         {
-          "fullName": "SVGElement get onblur() Returns the event listener.",
+          "fullName": "SVGElement get oncanplay() Returns the event listener.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected undefined to be type of 'function'"
+        },
+        {
+          "fullName": "SVGElement get oncanplaythrough() Returns the event listener.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
           "message": "AssertionError: expected undefined to be type of 'function'"
@@ -9668,7 +9563,7 @@
       "test": "Event get timeStamp() Returns the value returned by performance.now() at the time it was created.",
       "status": "expected-fail",
       "category": "behavior-mismatch",
-      "message": "AssertionError: expected 1778557426125 to be 12345 // Object.is equality"
+      "message": "AssertionError: expected 1778558445378 to be 12345 // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/event",
@@ -11329,30 +11224,6 @@
     {
       "area": "packages/happy-dom/test/nodes",
       "file": "packages/happy-dom/test/nodes/element/Element.test.ts",
-      "test": "Element appendChild() Removes child from previous parent.",
-      "status": "expected-fail",
-      "category": "behavior-mismatch",
-      "message": "AssertionError: expected false to be true // Object.is equality"
-    },
-    {
-      "area": "packages/happy-dom/test/nodes",
-      "file": "packages/happy-dom/test/nodes/element/Element.test.ts",
-      "test": "Element removeChild() Updates the children property when removing an element child.",
-      "status": "expected-fail",
-      "category": "behavior-mismatch",
-      "message": "AssertionError: expected false to be true // Object.is equality"
-    },
-    {
-      "area": "packages/happy-dom/test/nodes",
-      "file": "packages/happy-dom/test/nodes/element/Element.test.ts",
-      "test": "Element insertBefore() Removes child from previous parent node when moved.",
-      "status": "expected-fail",
-      "category": "behavior-mismatch",
-      "message": "AssertionError: expected false to be true // Object.is equality"
-    },
-    {
-      "area": "packages/happy-dom/test/nodes",
-      "file": "packages/happy-dom/test/nodes/element/Element.test.ts",
       "test": "Element get previousElementSibling() Returns previous element sibling..",
       "status": "expected-fail",
       "category": "runtime-error",
@@ -11781,6 +11652,30 @@
       "status": "expected-fail",
       "category": "behavior-mismatch",
       "message": "AssertionError: expected function to throw an error, but it didn't"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/element/HTMLCollection.test.ts",
+      "test": "HTMLCollection namedItem() Returns named items.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected false to be true // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/element/HTMLCollection.test.ts",
+      "test": "HTMLCollection Array.from() Should support Array.from()",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected [] to deeply equal [ HTMLElement{ …(2) }, …(2) ]"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/element/NamedNodeMap.test.ts",
+      "test": "NamedNodeMap get toString() Returns a string.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected '' to be '[object NamedNodeMap]' // Object.is equality"
     }
   ]
 }

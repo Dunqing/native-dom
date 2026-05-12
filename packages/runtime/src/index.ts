@@ -1359,7 +1359,9 @@ export class Node extends EventTarget {
   }
 
   cloneNode(deep = false): Node {
-    return this._document._wrap(this._document._native.cloneNode(this._id, deep));
+    const clone = this._document._wrap(this._document._native.cloneNode(this._id, deep));
+    copyHTMLElementState(this, clone);
+    return clone;
   }
 
   contains(other: Node | null): boolean {
@@ -3150,9 +3152,17 @@ export class MathMLElement extends Element {}
 interface HTMLElementState {
   checked?: boolean | null;
   customValidityMessage?: string;
+  files?: FileList;
   selected?: boolean | null;
+  selectedIndex?: number | null;
+  selectionDirection?: SelectionDirection;
+  selectionEnd?: number;
+  selectionStart?: number;
+  selectionValueLength?: number;
   value?: string | null;
 }
+
+type SelectionDirection = "backward" | "forward" | "none";
 
 const htmlElementState = new WeakMap<HTMLElement, HTMLElementState>();
 
@@ -3163,6 +3173,20 @@ function getHTMLElementState(element: HTMLElement): HTMLElementState {
     htmlElementState.set(element, state);
   }
   return state;
+}
+
+function copyHTMLElementState(source: Node, clone: Node): void {
+  if (!(source instanceof HTMLElement) || !(clone instanceof HTMLElement)) {
+    return;
+  }
+  const state = htmlElementState.get(source);
+  if (!state) {
+    return;
+  }
+  htmlElementState.set(clone, {
+    ...state,
+    files: state.files ? new FileList(...state.files) : undefined
+  });
 }
 
 export class HTMLElement extends Element {
@@ -3227,12 +3251,128 @@ export class HTMLElement extends Element {
     this.setAttribute("placeholder", String(value));
   }
 
+  get autocomplete(): string {
+    return this.getAttribute("autocomplete") ?? "";
+  }
+
+  set autocomplete(value: string) {
+    this.setAttribute("autocomplete", String(value));
+  }
+
+  get autofocus(): boolean {
+    return this.hasAttribute("autofocus");
+  }
+
+  set autofocus(value: boolean) {
+    this.#toggleBooleanAttribute("autofocus", value);
+  }
+
   get htmlFor(): string {
     return this.getAttribute("for") ?? "";
   }
 
   set htmlFor(value: string) {
     this.setAttribute("for", String(value));
+  }
+
+  get formAction(): string {
+    const value = this.getAttribute("formaction");
+    if (value === null) {
+      return this.ownerDocument?.URL ?? "";
+    }
+    const base = this.ownerDocument?.URL ?? "about:blank";
+    if (base.startsWith("about:")) {
+      return "";
+    }
+    try {
+      return new globalThis.URL(value, base).href;
+    } catch {
+      return value;
+    }
+  }
+
+  set formAction(value: string) {
+    this.setAttribute("formaction", String(value));
+  }
+
+  get formEnctype(): string {
+    return this.getAttribute("formenctype") ?? "";
+  }
+
+  set formEnctype(value: string) {
+    this.setAttribute("formenctype", String(value));
+  }
+
+  get formMethod(): string {
+    return this.getAttribute("formmethod") ?? "";
+  }
+
+  set formMethod(value: string) {
+    this.setAttribute("formmethod", String(value));
+  }
+
+  get formNoValidate(): boolean {
+    return this.hasAttribute("formnovalidate");
+  }
+
+  set formNoValidate(value: boolean) {
+    this.#toggleBooleanAttribute("formnovalidate", value);
+  }
+
+  get formTarget(): string {
+    return this.getAttribute("formtarget") ?? "";
+  }
+
+  set formTarget(value: string) {
+    this.setAttribute("formtarget", String(value));
+  }
+
+  get inputMode(): string {
+    return this.getAttribute("inputmode") ?? "";
+  }
+
+  set inputMode(value: string) {
+    this.setAttribute("inputmode", String(value));
+  }
+
+  get min(): string {
+    return this.getAttribute("min") ?? "";
+  }
+
+  set min(value: string) {
+    this.setAttribute("min", String(value));
+  }
+
+  get max(): string {
+    return this.getAttribute("max") ?? "";
+  }
+
+  set max(value: string) {
+    this.setAttribute("max", String(value));
+  }
+
+  get minLength(): number {
+    return parseReflectedInteger(this.getAttribute("minlength"), -1);
+  }
+
+  set minLength(value: number) {
+    this.setAttribute("minlength", String(normalizeReflectedInteger(value, 0)));
+  }
+
+  get maxLength(): number {
+    return parseReflectedInteger(this.getAttribute("maxlength"), -1);
+  }
+
+  set maxLength(value: number) {
+    this.setAttribute("maxlength", String(normalizeReflectedInteger(value, 0)));
+  }
+
+  get tabIndex(): number {
+    return parseReflectedInteger(this.getAttribute("tabindex"), 0);
+  }
+
+  set tabIndex(value: number) {
+    this.setAttribute("tabindex", String(normalizeReflectedInteger(value, 0)));
   }
 
   get value(): string {
@@ -3247,6 +3387,12 @@ export class HTMLElement extends Element {
       return htmlElementState.get(this)?.value ?? this.defaultValue;
     }
     if (this.localName === "input") {
+      if (this.type.toLowerCase() === "file") {
+        const file = getHTMLElementState(this).files?.[0];
+        const name =
+          typeof file === "object" && file !== null ? (file as { name?: unknown }).name : "";
+        return typeof name === "string" && name ? `/fake/path/${name}` : "";
+      }
       const stateValue = htmlElementState.get(this)?.value;
       if (stateValue !== undefined && stateValue !== null) {
         return stateValue;
@@ -3269,6 +3415,55 @@ export class HTMLElement extends Element {
       return;
     }
     const nextValue = value === null ? "" : String(value);
+    if (this.localName === "option") {
+      this.setAttribute("value", nextValue);
+      return;
+    }
+    if (this.localName === "input") {
+      const type = this.type.toLowerCase();
+      if (isAttributeBackedInputType(type)) {
+        this.setAttribute("value", nextValue);
+        return;
+      }
+      if (type === "file") {
+        if (nextValue !== "") {
+          throw new DOMException(
+            'Input elements of type "file" may only programmatically set the value to empty string.',
+            "InvalidStateError"
+          );
+        }
+        getHTMLElementState(this).files = new FileList();
+        return;
+      }
+      if (type === "email") {
+        getHTMLElementState(this).value = this.multiple
+          ? nextValue
+              .split(",")
+              .map((part) => part.trim())
+              .join(",")
+          : nextValue.trim();
+        setSelectionToEnd(this);
+        return;
+      }
+      if (type === "url") {
+        getHTMLElementState(this).value = nextValue.trim().replace(/[\r\n]/g, "");
+        setSelectionToEnd(this);
+        return;
+      }
+      if (isTextSelectionInputType(type)) {
+        getHTMLElementState(this).value = nextValue.replace(/[\r\n]/g, "");
+        setSelectionToEnd(this);
+        return;
+      }
+      if (type === "color") {
+        getHTMLElementState(this).value = /^#[\da-f]{6}$/i.test(nextValue) ? nextValue : "#000000";
+        return;
+      }
+      if (type === "range") {
+        getHTMLElementState(this).value = sanitizeRangeValue(this, nextValue);
+        return;
+      }
+    }
     if (
       this.localName === "input" &&
       this.type.toLowerCase() === "number" &&
@@ -3279,6 +3474,9 @@ export class HTMLElement extends Element {
       return;
     }
     getHTMLElementState(this).value = nextValue;
+    if (isTextSelectionElement(this)) {
+      setSelectionToEnd(this);
+    }
   }
 
   get defaultValue(): string {
@@ -3333,7 +3531,11 @@ export class HTMLElement extends Element {
   }
 
   set selected(value: boolean) {
-    getHTMLElementState(this).selected = value;
+    const selected = Boolean(value);
+    getHTMLElementState(this).selected = selected;
+    if (this.localName === "option") {
+      syncOwnerSelectAfterOptionSelected(this, selected);
+    }
   }
 
   get selectedIndex(): number {
@@ -3342,13 +3544,28 @@ export class HTMLElement extends Element {
       return -1;
     }
     const selectedIndex = options.findIndex((option) => option.selected);
-    return selectedIndex === -1 ? 0 : selectedIndex;
+    if (selectedIndex !== -1) {
+      return selectedIndex;
+    }
+    return htmlElementState.get(this)?.selectedIndex === -1 ? -1 : 0;
   }
 
   set selectedIndex(value: number) {
+    const selectedIndex = Number(value);
+    if (!Number.isFinite(selectedIndex)) {
+      return;
+    }
     const options = [...(this.options ?? [])];
+    if (selectedIndex < 0 || selectedIndex >= options.length) {
+      getHTMLElementState(this).selectedIndex = -1;
+      options.forEach((option) => {
+        option.selected = false;
+      });
+      return;
+    }
+    getHTMLElementState(this).selectedIndex = selectedIndex;
     options.forEach((option, index) => {
-      option.selected = index === value;
+      option.selected = index === selectedIndex;
     });
   }
 
@@ -3356,9 +3573,32 @@ export class HTMLElement extends Element {
     if (this.localName !== "select") {
       return undefined;
     }
+    const list = new NativeNodeList(
+      this._document,
+      optionElementsFor(this).map((option) => option._nativeId)
+    ) as NativeNodeList<HTMLElement> & { selectedIndex: number };
+    Object.defineProperty(list, "selectedIndex", {
+      configurable: true,
+      enumerable: false,
+      get: () => this.selectedIndex,
+      set: (value: number) => {
+        this.selectedIndex = value;
+      }
+    });
+    return list;
+  }
+
+  get selectedOptions(): NativeNodeList<HTMLElement> | undefined {
+    if (this.localName !== "select") {
+      return undefined;
+    }
+    const options = optionElementsFor(this);
+    const selected = this.multiple
+      ? options.filter((option) => option.selected)
+      : options.filter((option) => option.selected).slice(0, 1);
     return new NativeNodeList(
       this._document,
-      [...this.querySelectorAll("option")].map((option) => option._nativeId)
+      selected.map((option) => option._nativeId)
     );
   }
 
@@ -3370,12 +3610,183 @@ export class HTMLElement extends Element {
     this.textContent = String(value);
   }
 
+  get selectionStart(): number | null {
+    if (!isTextSelectionElement(this)) {
+      return null;
+    }
+    syncSelectionForCurrentValue(this);
+    return clampSelectionOffset(htmlElementState.get(this)?.selectionStart, this.value.length);
+  }
+
+  set selectionStart(value: number | null) {
+    if (!isTextSelectionElement(this)) {
+      return;
+    }
+    const state = getHTMLElementState(this);
+    const start = clampSelectionOffset(value, this.value.length);
+    const end = clampSelectionOffset(state.selectionEnd, this.value.length);
+    state.selectionStart = start;
+    state.selectionEnd = Math.max(start, end);
+    state.selectionValueLength = this.value.length;
+  }
+
+  get selectionEnd(): number | null {
+    if (!isTextSelectionElement(this)) {
+      return null;
+    }
+    syncSelectionForCurrentValue(this);
+    return clampSelectionOffset(htmlElementState.get(this)?.selectionEnd, this.value.length);
+  }
+
+  set selectionEnd(value: number | null) {
+    if (!isTextSelectionElement(this)) {
+      return;
+    }
+    const state = getHTMLElementState(this);
+    const end = clampSelectionOffset(value, this.value.length);
+    const start = clampSelectionOffset(state.selectionStart, this.value.length);
+    state.selectionEnd = end;
+    state.selectionStart = Math.min(start, end);
+    state.selectionValueLength = this.value.length;
+  }
+
+  get selectionDirection(): SelectionDirection | null {
+    return isTextSelectionElement(this)
+      ? (htmlElementState.get(this)?.selectionDirection ?? "none")
+      : null;
+  }
+
+  set selectionDirection(value: SelectionDirection | null) {
+    if (!isTextSelectionElement(this)) {
+      return;
+    }
+    getHTMLElementState(this).selectionDirection =
+      value === "backward" || value === "forward" ? value : "none";
+  }
+
+  select(): void {
+    if (!isTextSelectionElement(this)) {
+      return;
+    }
+    this.setSelectionRange(0, this.value.length, "none");
+  }
+
+  setSelectionRange(
+    start: number,
+    end: number,
+    direction: SelectionDirection | null = "none"
+  ): void {
+    if (!isTextSelectionElement(this)) {
+      return;
+    }
+    const state = getHTMLElementState(this);
+    state.selectionStart = clampSelectionOffset(start, this.value.length);
+    state.selectionEnd = clampSelectionOffset(end, this.value.length);
+    if (state.selectionEnd < state.selectionStart) {
+      state.selectionStart = state.selectionEnd;
+    }
+    state.selectionDirection =
+      direction === "backward" || direction === "forward" ? direction : "none";
+    state.selectionValueLength = this.value.length;
+    this.dispatchEvent(new Event("select", { bubbles: true }));
+  }
+
+  setRangeText(
+    replacement: string,
+    start: number = this.selectionStart ?? 0,
+    end: number = this.selectionEnd ?? 0,
+    selectionMode: "end" | "preserve" | "select" | "start" = "preserve"
+  ): void {
+    if (!isTextSelectionElement(this)) {
+      return;
+    }
+    const value = this.value;
+    const normalizedStart = clampSelectionOffset(start, value.length);
+    const normalizedEnd = clampSelectionOffset(end, value.length);
+    const rangeStart = Math.min(normalizedStart, normalizedEnd);
+    const rangeEnd = Math.max(normalizedStart, normalizedEnd);
+    const oldSelectionStart = this.selectionStart ?? value.length;
+    const oldSelectionEnd = this.selectionEnd ?? value.length;
+    const nextValue = `${value.slice(0, rangeStart)}${String(replacement)}${value.slice(rangeEnd)}`;
+    const replacementEnd = rangeStart + String(replacement).length;
+    const delta = nextValue.length - value.length;
+
+    this.value = nextValue;
+
+    switch (selectionMode) {
+      case "select":
+        this.setSelectionRange(rangeStart, nextValue.length, "none");
+        break;
+      case "start":
+        this.setSelectionRange(rangeStart, rangeStart, "none");
+        break;
+      case "end":
+        this.setSelectionRange(nextValue.length, nextValue.length, "none");
+        break;
+      default:
+        this.setSelectionRange(
+          oldSelectionStart > rangeEnd ? oldSelectionStart + delta : replacementEnd,
+          oldSelectionEnd > rangeEnd ? oldSelectionEnd + delta : replacementEnd,
+          "none"
+        );
+        break;
+    }
+  }
+
+  get valueAsDate(): Date | null {
+    if (this.localName !== "input") {
+      return null;
+    }
+    return inputValueAsDate(this.type.toLowerCase(), this.value);
+  }
+
+  set valueAsDate(value: Date | null) {
+    if (this.localName !== "input") {
+      return;
+    }
+    const type = this.type.toLowerCase();
+    const serialized = inputDateToValue(type, value);
+    if (serialized === undefined) {
+      throw new DOMException(
+        "Failed to set the 'valueAsDate' property on 'HTMLInputElement': This input element does not support Date values.",
+        "InvalidStateError"
+      );
+    }
+    this.value = serialized;
+  }
+
+  get valueAsNumber(): number {
+    if (this.localName !== "input") {
+      return Number.NaN;
+    }
+    return inputValueAsNumber(this.type.toLowerCase(), this.value, this);
+  }
+
+  set valueAsNumber(value: number) {
+    if (this.localName !== "input") {
+      return;
+    }
+    const number = Number(value);
+    const type = this.type.toLowerCase();
+    const serialized = inputNumberToValue(type, number, this);
+    if (serialized === null) {
+      throw new DOMException(
+        "Failed to set the 'valueAsNumber' property on 'HTMLInputElement': This input element does not support Number values.",
+        "InvalidStateError"
+      );
+    }
+    this.value = serialized;
+  }
+
   get form(): HTMLElement | null {
     if (!isFormAssociatedElement(this)) {
       return null;
     }
     const formId = this.getAttribute("form");
     if (formId) {
+      if (!this.isConnected) {
+        return null;
+      }
       const form = this._document.getElementById(formId);
       return form instanceof HTMLElement && form.localName === "form" ? form : null;
     }
@@ -3478,7 +3889,11 @@ export class HTMLElement extends Element {
     ) {
       return true;
     }
-    return this.validity?.valid ?? true;
+    const valid = this.validity?.valid ?? true;
+    if (!valid) {
+      this.dispatchEvent(new Event("invalid", { cancelable: true }));
+    }
+    return valid;
   }
 
   reportValidity(): boolean {
@@ -3630,6 +4045,318 @@ export class HTMLElement extends Element {
   }
 }
 
+function parseReflectedInteger(value: string | null, fallback: number): number {
+  if (value === null) {
+    return fallback;
+  }
+  const parsed = Number.parseInt(value, 10);
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+function normalizeReflectedInteger(value: unknown, fallback: number): number {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? Math.trunc(parsed) : fallback;
+}
+
+function isAttributeBackedInputType(type: string): boolean {
+  return ["button", "checkbox", "hidden", "image", "radio", "reset", "submit"].includes(type);
+}
+
+function isTextSelectionInputType(type: string): boolean {
+  return ["password", "search", "tel", "text", "url"].includes(type);
+}
+
+function isTextSelectionElement(element: HTMLElement): boolean {
+  if (element.localName === "textarea") {
+    return true;
+  }
+  return element.localName === "input" && isTextSelectionInputType(element.type.toLowerCase());
+}
+
+function clampSelectionOffset(value: unknown, length: number): number {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) {
+    return length;
+  }
+  return Math.max(0, Math.min(Math.trunc(parsed), length));
+}
+
+function setSelectionToEnd(element: HTMLElement): void {
+  const state = getHTMLElementState(element);
+  const length = element.value.length;
+  state.selectionStart = length;
+  state.selectionEnd = length;
+  state.selectionDirection = "none";
+  state.selectionValueLength = length;
+}
+
+function syncSelectionForCurrentValue(element: HTMLElement): void {
+  const state = getHTMLElementState(element);
+  const previousLength = state.selectionValueLength;
+  const length = element.value.length;
+  if (
+    previousLength !== undefined &&
+    previousLength !== length &&
+    state.selectionStart === previousLength &&
+    state.selectionEnd === previousLength &&
+    state.selectionDirection === "none"
+  ) {
+    state.selectionStart = length;
+    state.selectionEnd = length;
+    state.selectionValueLength = length;
+  }
+}
+
+function sanitizeRangeValue(element: HTMLElement, value: string): string {
+  const min = Number.parseFloat(element.min);
+  const max = Number.parseFloat(element.max);
+  const fallbackMin = Number.isFinite(min) ? min : 0;
+  const fallbackMax = Number.isFinite(max) ? max : 100;
+  const midpoint = fallbackMin + (fallbackMax - fallbackMin) / 2;
+  const parsed = Number.parseFloat(value);
+  const number = Number.isFinite(parsed) ? parsed : midpoint;
+  return String(Math.min(fallbackMax, Math.max(fallbackMin, number)));
+}
+
+function inputValueAsNumber(type: string, value: string, element: HTMLElement): number {
+  if (value === "" && type !== "range") {
+    return Number.NaN;
+  }
+  switch (type) {
+    case "number":
+    case "range": {
+      const number = Number(value || sanitizeRangeValue(element, ""));
+      return Number.isFinite(number) ? number : Number.NaN;
+    }
+    case "date":
+      return dateValueAsNumber(value);
+    case "datetime-local":
+      return dateTimeLocalValueAsNumber(value);
+    case "month":
+      return monthValueAsNumber(value);
+    case "time":
+      return timeValueAsNumber(value);
+    case "week":
+      return weekValueAsNumber(value);
+    default:
+      return Number.NaN;
+  }
+}
+
+function inputNumberToValue(type: string, value: number, element: HTMLElement): string | null {
+  const supported = ["date", "datetime-local", "month", "number", "range", "time", "week"];
+  if (!supported.includes(type)) {
+    return null;
+  }
+  if (!Number.isFinite(value)) {
+    return type === "range" ? sanitizeRangeValue(element, "") : "";
+  }
+  switch (type) {
+    case "date":
+      return new Date(value).toISOString().slice(0, 10);
+    case "datetime-local":
+      return new Date(value).toISOString().slice(0, 16);
+    case "month": {
+      const year = 1970 + Math.floor(value / 12);
+      const month = (value % 12) + 1;
+      return `${year}-${String(month).padStart(2, "0")}`;
+    }
+    case "time":
+      return numberToTimeValue(value);
+    case "week":
+      return numberToWeekValue(value);
+    default:
+      return String(value);
+  }
+}
+
+function inputValueAsDate(type: string, value: string): Date | null {
+  if (value === "") {
+    return null;
+  }
+  switch (type) {
+    case "date": {
+      const number = dateValueAsNumber(value);
+      return Number.isNaN(number) ? null : new Date(number);
+    }
+    case "month": {
+      const number = monthValueAsNumber(value);
+      if (Number.isNaN(number)) {
+        return null;
+      }
+      const year = 1970 + Math.floor(number / 12);
+      const month = (number % 12) + 1;
+      return new Date(Date.UTC(year, month - 1, 1));
+    }
+    case "time": {
+      const number = timeValueAsNumber(value);
+      return Number.isNaN(number) ? null : new Date(number);
+    }
+    case "week": {
+      const number = weekValueAsNumber(value);
+      return Number.isNaN(number) ? null : new Date(number);
+    }
+    default:
+      return null;
+  }
+}
+
+function inputDateToValue(type: string, value: Date | null): string | undefined {
+  if (!["date", "month", "time", "week"].includes(type)) {
+    return undefined;
+  }
+  if (value === null) {
+    return "";
+  }
+  if (typeof value !== "object") {
+    throw new TypeError(
+      "Failed to set the 'valueAsDate' property on 'HTMLInputElement': Failed to convert value to 'object'."
+    );
+  }
+  if (!(value instanceof Date)) {
+    throw new TypeError(
+      "Failed to set the 'valueAsDate' property on 'HTMLInputElement': The provided value is not a Date."
+    );
+  }
+  switch (type) {
+    case "date":
+      return value.toISOString().slice(0, 10);
+    case "month":
+      return value.toISOString().slice(0, 7);
+    case "time":
+      return numberToTimeValue(
+        value.getUTCHours() * 3_600_000 +
+          value.getUTCMinutes() * 60_000 +
+          value.getUTCSeconds() * 1000 +
+          value.getUTCMilliseconds()
+      );
+    case "week":
+      return numberToWeekValue(value.getTime());
+    default:
+      return undefined;
+  }
+}
+
+function dateValueAsNumber(value: string): number {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) {
+    return Number.NaN;
+  }
+  return Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+}
+
+function dateTimeLocalValueAsNumber(value: string): number {
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?$/.exec(
+    value
+  );
+  if (!match) {
+    return Number.NaN;
+  }
+  return Date.UTC(
+    Number(match[1]),
+    Number(match[2]) - 1,
+    Number(match[3]),
+    Number(match[4]),
+    Number(match[5]),
+    Number(match[6] ?? 0),
+    Number((match[7] ?? "").padEnd(3, "0"))
+  );
+}
+
+function monthValueAsNumber(value: string): number {
+  const match = /^(\d{4})-(\d{2})$/.exec(value);
+  if (!match) {
+    return Number.NaN;
+  }
+  return (Number(match[1]) - 1970) * 12 + Number(match[2]) - 1;
+}
+
+function timeValueAsNumber(value: string): number {
+  const match = /^(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?$/.exec(value);
+  if (!match) {
+    return Number.NaN;
+  }
+  return (
+    Number(match[1]) * 60 * 60 * 1000 +
+    Number(match[2]) * 60 * 1000 +
+    Number(match[3] ?? 0) * 1000 +
+    Number((match[4] ?? "").padEnd(3, "0"))
+  );
+}
+
+function weekValueAsNumber(value: string): number {
+  const match = /^(\d{4})-W(\d{2})$/.exec(value);
+  if (!match) {
+    return Number.NaN;
+  }
+  return isoWeekStart(Number(match[1]), Number(match[2])).getTime();
+}
+
+function numberToTimeValue(value: number): string {
+  const hours = Math.floor(value / 3_600_000);
+  const minutes = Math.floor((value % 3_600_000) / 60_000);
+  const seconds = Math.floor((value % 60_000) / 1000);
+  const milliseconds = Math.floor(value % 1000);
+  const base = `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
+  if (milliseconds > 0) {
+    return `${base}:${String(seconds).padStart(2, "0")}.${String(milliseconds).padStart(3, "0").replace(/0+$/, "")}`;
+  }
+  return seconds > 0 ? `${base}:${String(seconds).padStart(2, "0")}` : base;
+}
+
+function numberToWeekValue(value: number): string {
+  const date = new Date(value);
+  const thursday = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+  thursday.setUTCDate(thursday.getUTCDate() + 4 - (thursday.getUTCDay() || 7));
+  const yearStart = new Date(Date.UTC(thursday.getUTCFullYear(), 0, 1));
+  const week = Math.ceil(((thursday.getTime() - yearStart.getTime()) / 86_400_000 + 1) / 7);
+  return `${thursday.getUTCFullYear()}-W${String(week).padStart(2, "0")}`;
+}
+
+function isoWeekStart(year: number, week: number): Date {
+  const fourthOfJanuary = new Date(Date.UTC(year, 0, 4));
+  const day = fourthOfJanuary.getUTCDay() || 7;
+  const monday = new Date(fourthOfJanuary);
+  monday.setUTCDate(fourthOfJanuary.getUTCDate() - day + 1 + (week - 1) * 7);
+  return monday;
+}
+
+function syncOwnerSelectAfterOptionSelected(option: HTMLElement, selected: boolean): void {
+  const select = option.closest("select");
+  if (!(select instanceof HTMLElement)) {
+    return;
+  }
+  if (!selected) {
+    return;
+  }
+  const options = [...(select.options ?? [])];
+  const selectedIndex = options.indexOf(option);
+  getHTMLElementState(select).selectedIndex = selectedIndex;
+  if (!select.multiple) {
+    for (const sibling of options) {
+      if (sibling !== option) {
+        getHTMLElementState(sibling).selected = false;
+      }
+    }
+  }
+}
+
+function optionElementsFor(select: HTMLElement): HTMLElement[] {
+  const options: HTMLElement[] = [];
+  const visit = (node: Node): void => {
+    for (const child of node.childNodes) {
+      if (child instanceof HTMLElement) {
+        if (child.localName === "option") {
+          options.push(child);
+        }
+        visit(child);
+      }
+    }
+  };
+  visit(select);
+  return options;
+}
+
 export class HTMLButtonElement extends HTMLElement {
   get disabled(): boolean {
     return this.hasAttribute("disabled");
@@ -3637,6 +4364,23 @@ export class HTMLButtonElement extends HTMLElement {
 
   set disabled(value: boolean) {
     toggleBooleanAttribute(this, "disabled", value);
+  }
+
+  get type(): string {
+    const type = (this.getAttribute("type") ?? "submit").toLowerCase();
+    return ["button", "reset", "submit"].includes(type) ? type : "submit";
+  }
+
+  set type(value: string) {
+    this.setAttribute("type", String(value));
+  }
+
+  get value(): string {
+    return this.getAttribute("value") ?? "";
+  }
+
+  set value(value: string) {
+    this.setAttribute("value", String(value));
   }
 }
 
@@ -3666,7 +4410,79 @@ export class HTMLCanvasElement extends HTMLElement {
   }
 }
 
-export class HTMLFormElement extends HTMLElement {}
+export class HTMLFormElement extends HTMLElement {
+  get acceptCharset(): string {
+    return this.getAttribute("acceptcharset") ?? "";
+  }
+
+  set acceptCharset(value: string) {
+    this.setAttribute("acceptcharset", String(value));
+  }
+
+  get action(): string {
+    const value = this.getAttribute("action");
+    if (value === null) {
+      return this.ownerDocument?.URL ?? "";
+    }
+    const base = this.ownerDocument?.URL ?? "about:blank";
+    if (base.startsWith("about:")) {
+      return "";
+    }
+    try {
+      return new globalThis.URL(value, base).href;
+    } catch {
+      return value;
+    }
+  }
+
+  set action(value: string) {
+    this.setAttribute("action", String(value));
+  }
+
+  get encoding(): string {
+    return this.getAttribute("encoding") ?? "";
+  }
+
+  set encoding(value: string) {
+    this.setAttribute("encoding", String(value));
+  }
+
+  get enctype(): string {
+    return this.getAttribute("enctype") ?? "";
+  }
+
+  set enctype(value: string) {
+    this.setAttribute("enctype", String(value));
+  }
+
+  get length(): number {
+    return this.elements?.length ?? 0;
+  }
+
+  get method(): string {
+    return this.getAttribute("method") ?? "get";
+  }
+
+  set method(value: string) {
+    this.setAttribute("method", String(value));
+  }
+
+  get noValidate(): boolean {
+    return this.hasAttribute("novalidate");
+  }
+
+  set noValidate(value: boolean) {
+    toggleBooleanAttribute(this, "novalidate", value);
+  }
+
+  get target(): string {
+    return this.getAttribute("target") ?? "";
+  }
+
+  set target(value: string) {
+    this.setAttribute("target", String(value));
+  }
+}
 
 export class HTMLHtmlElement extends HTMLElement {}
 
@@ -4310,8 +5126,81 @@ export class HTMLInputElement extends HTMLElement {
     this.setAttribute("accept", String(value));
   }
 
-  get files(): readonly unknown[] {
-    return [];
+  get alt(): string {
+    return this.getAttribute("alt") ?? "";
+  }
+
+  set alt(value: string) {
+    this.setAttribute("alt", String(value));
+  }
+
+  get files(): FileList {
+    const state = getHTMLElementState(this);
+    state.files ??= new FileList();
+    return state.files;
+  }
+
+  get list(): HTMLElement | null {
+    const id = this.getAttribute("list");
+    if (!id) {
+      return null;
+    }
+    const root = this.getRootNode();
+    if (!(root instanceof Document || root instanceof DocumentFragment)) {
+      return null;
+    }
+    const candidate = root.getElementById(id);
+    return candidate instanceof HTMLElement && candidate.localName === "datalist"
+      ? candidate
+      : null;
+  }
+
+  get allowdirs(): string {
+    return this.getAttribute("allowdirs") ?? "";
+  }
+
+  set allowdirs(value: string) {
+    this.setAttribute("allowdirs", String(value));
+  }
+
+  get height(): number {
+    return parseNonNegativeInteger(this.getAttribute("height"), 0);
+  }
+
+  set height(value: number) {
+    this.setAttribute("height", String(Math.max(0, Number(value) || 0)));
+  }
+
+  get pattern(): string {
+    return this.getAttribute("pattern") ?? "";
+  }
+
+  set pattern(value: string) {
+    this.setAttribute("pattern", String(value));
+  }
+
+  get src(): string {
+    return this.getAttribute("src") ?? "";
+  }
+
+  set src(value: string) {
+    this.setAttribute("src", String(value));
+  }
+
+  get step(): string {
+    return this.getAttribute("step") ?? "";
+  }
+
+  set step(value: string) {
+    this.setAttribute("step", String(value));
+  }
+
+  get width(): number {
+    return parseNonNegativeInteger(this.getAttribute("width"), 0);
+  }
+
+  set width(value: number) {
+    this.setAttribute("width", String(Math.max(0, Number(value) || 0)));
   }
 
   get value(): string {
@@ -4366,6 +5255,31 @@ export class HTMLOptionElement extends HTMLElement {
 }
 
 export class HTMLSelectElement extends HTMLElement {
+  add(element: HTMLElement, before?: HTMLElement | number | null): void {
+    if (before === undefined || before === null) {
+      this.appendChild(element);
+      return;
+    }
+    const reference = typeof before === "number" ? (this.options?.item(before) ?? null) : before;
+    this.insertBefore(element, reference);
+  }
+
+  item(index: number): HTMLElement | null {
+    return this.options?.item(index) ?? null;
+  }
+
+  get length(): number {
+    return this.options?.length ?? 0;
+  }
+
+  remove(index?: number): void {
+    if (index === undefined) {
+      super.remove();
+      return;
+    }
+    this.options?.item(index)?.remove();
+  }
+
   get value(): string {
     return super.value;
   }
@@ -4434,6 +5348,14 @@ export class HTMLStyleElement extends HTMLElement {
 }
 
 export class HTMLTextAreaElement extends HTMLElement {
+  get cols(): string {
+    return this.getAttribute("cols") ?? "";
+  }
+
+  set cols(value: string) {
+    this.setAttribute("cols", String(value));
+  }
+
   get disabled(): boolean {
     return this.hasAttribute("disabled");
   }
@@ -4448,6 +5370,45 @@ export class HTMLTextAreaElement extends HTMLElement {
 
   set required(value: boolean) {
     toggleBooleanAttribute(this, "required", value);
+  }
+
+  get rows(): string {
+    return this.getAttribute("rows") ?? "";
+  }
+
+  set rows(value: string) {
+    this.setAttribute("rows", String(value));
+  }
+
+  get textContent(): string {
+    return super.textContent;
+  }
+
+  set textContent(value: string) {
+    super.textContent = String(value);
+    setSelectionToEnd(this);
+  }
+}
+
+installIndexedCollectionAccessors(HTMLSelectElement.prototype, function selectOptions() {
+  return this.options;
+});
+installIndexedCollectionAccessors(HTMLFormElement.prototype, function formElements() {
+  return this.elements;
+});
+
+function installIndexedCollectionAccessors(
+  prototype: HTMLElement,
+  collectionFor: (this: HTMLElement) => NativeNodeList<HTMLElement> | undefined
+): void {
+  for (let index = 0; index < 256; index += 1) {
+    Object.defineProperty(prototype, String(index), {
+      configurable: true,
+      enumerable: false,
+      get(this: HTMLElement): HTMLElement | null {
+        return collectionFor.call(this)?.item(index) ?? null;
+      }
+    });
   }
 }
 
@@ -4557,6 +5518,10 @@ export class Text extends Node {
 
   set data(value: string) {
     this.nodeValue = value;
+    const parent = this.parentElement;
+    if (parent instanceof HTMLTextAreaElement) {
+      setSelectionToEnd(parent);
+    }
   }
 }
 
@@ -4846,6 +5811,12 @@ export class NativeNodeList<T extends Node = Node> {
         if (typeof property === "string" && isNodeListIndex(property, target.length)) {
           return target.item(Number(property));
         }
+        if (typeof property === "string" && !Reflect.has(target, property)) {
+          const namedItem = target.namedItem(property);
+          if (namedItem !== null) {
+            return namedItem;
+          }
+        }
         const value = Reflect.get(target, property, target);
         return typeof value === "function" ? value.bind(target) : value;
       },
@@ -4881,6 +5852,23 @@ export class NativeNodeList<T extends Node = Node> {
   item(index: number): T | null {
     const id = this.#ids[index];
     return id == null ? null : (this.#document._wrap(id) as T);
+  }
+
+  namedItem(name: string): T | T[] | null {
+    const matches: T[] = [];
+    for (let index = 0; index < this.length; index += 1) {
+      const item = this.item(index);
+      if (
+        item instanceof Element &&
+        (item.id === name || (item instanceof HTMLElement && item.name === name))
+      ) {
+        matches.push(item);
+      }
+    }
+    if (matches.length === 0) {
+      return null;
+    }
+    return matches.length === 1 ? matches[0] : matches;
   }
 
   forEach(callback: (value: T, index: number, list: NativeNodeList<T>) => void): void {

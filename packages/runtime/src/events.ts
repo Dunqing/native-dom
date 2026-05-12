@@ -391,12 +391,61 @@ interface ListenerRecord {
 }
 
 const eventListenersKey = Symbol("NativeDOM.eventListeners");
+const eventHandlerAttributes = [
+  "abort",
+  "blur",
+  "change",
+  "click",
+  "dblclick",
+  "error",
+  "focus",
+  "focusin",
+  "focusout",
+  "input",
+  "invalid",
+  "keydown",
+  "keypress",
+  "keyup",
+  "load",
+  "mousedown",
+  "mouseenter",
+  "mouseleave",
+  "mousemove",
+  "mouseout",
+  "mouseover",
+  "mouseup",
+  "pointerdown",
+  "pointerenter",
+  "pointerleave",
+  "pointermove",
+  "pointerout",
+  "pointerover",
+  "pointerup",
+  "reset",
+  "resize",
+  "scroll",
+  "selectionchange",
+  "submit",
+  "touchcancel",
+  "touchend",
+  "touchmove",
+  "touchstart",
+  "wheel"
+] as const;
+const eventHandlers = new WeakMap<EventTarget, Map<string, EventHandler | null>>();
 
 type EventTargetWithListeners = EventTarget & {
   [eventListenersKey]?: Map<string, ListenerRecord[]>;
 };
 type EventTargetWithPath = EventTarget & {
   _eventPath?: () => EventTarget[];
+};
+type EventHandler = (event: Event) => unknown;
+type EventTargetWithAttributeHandler = EventTarget & {
+  document?: { defaultView?: unknown };
+  getAttribute?: (name: string) => string | null;
+  ownerDocument?: { defaultView?: unknown };
+  window?: unknown;
 };
 
 export class EventTarget {
@@ -563,6 +612,48 @@ function normalizeListenerOptions(
     capture: options.capture ?? false,
     once: options.once ?? false,
     passive: options.passive ?? false
+  };
+}
+
+for (const type of eventHandlerAttributes) {
+  Object.defineProperty(EventTarget.prototype, `on${type}`, {
+    configurable: true,
+    enumerable: true,
+    get(this: EventTarget): EventHandler | null {
+      const ownHandlers = eventHandlers.get(this);
+      if (ownHandlers?.has(type)) {
+        return ownHandlers.get(type) ?? null;
+      }
+      return attributeEventHandlerFor(this, type);
+    },
+    set(this: EventTarget, value: unknown): void {
+      let ownHandlers = eventHandlers.get(this);
+      if (!ownHandlers) {
+        ownHandlers = new Map();
+        eventHandlers.set(this, ownHandlers);
+      }
+      ownHandlers.set(type, typeof value === "function" ? (value as EventHandler) : null);
+    }
+  });
+}
+
+function attributeEventHandlerFor(target: EventTarget, type: string): EventHandler | null {
+  const withAttribute = target as EventTargetWithAttributeHandler;
+  const source = withAttribute.getAttribute?.(`on${type}`);
+  if (source === null || source === undefined) {
+    return null;
+  }
+
+  const document = withAttribute.ownerDocument ?? withAttribute.document ?? null;
+  const window = document?.defaultView ?? withAttribute.window ?? target;
+  const callback = globalThis.Function("event", "window", "document", String(source)) as (
+    event: Event,
+    window: unknown,
+    document: unknown
+  ) => unknown;
+
+  return function eventHandler(this: EventTarget, event: Event): unknown {
+    return callback.call(this, event, window, document);
   };
 }
 

@@ -13,12 +13,14 @@ import {
   HTMLInputElement,
   HTMLLinkElement,
   HTMLScriptElement,
+  HTMLSelectElement,
   HTMLStyleElement,
   HTMLTableCellElement,
   HTMLTableElement,
   HTMLTableRowElement,
   HTMLTableSectionElement,
   HTMLTemplateElement,
+  HTMLTextAreaElement,
   PopStateEvent,
   ShadowRoot,
   Text,
@@ -329,6 +331,130 @@ describe("runtime elements", () => {
     expect(button.hasAttribute("disabled")).toBe(true);
     button.disabled = false;
     expect(button.hasAttribute("disabled")).toBe(false);
+  });
+
+  it("supports event handler attributes and common form control reflection", () => {
+    const window = new Window({ settings: { enableJavaScriptEvaluation: true } });
+    const form = window.document.createElement("form") as HTMLFormElement;
+    const input = window.document.createElement("input") as HTMLInputElement;
+
+    form.target = "_blank";
+    form.encoding = "multipart/form-data";
+    form.enctype = "multipart/form-data";
+    form.acceptCharset = "utf-8";
+    form.autocomplete = "off";
+    form.method = "post";
+    form.noValidate = true;
+    form.action = "/submit";
+
+    expect(form.target).toBe("_blank");
+    expect(form.encoding).toBe("multipart/form-data");
+    expect(form.enctype).toBe("multipart/form-data");
+    expect(form.acceptCharset).toBe("utf-8");
+    expect(form.autocomplete).toBe("off");
+    expect(form.method).toBe("post");
+    expect(form.noValidate).toBe(true);
+    expect(form.getAttribute("novalidate")).toBe("");
+    expect(form.action).toBe("");
+
+    window.happyDOM.setURL("https://example.test/base/");
+    expect(form.action).toBe("https://example.test/submit");
+
+    const inputHandlers = input as unknown as {
+      onchange: ((event: Event) => unknown) | null;
+      oninput: ((event: Event) => unknown) | null;
+    };
+
+    input.setAttribute("oninput", "window.seenInput = event.type");
+    expect(inputHandlers.oninput).toBeTypeOf("function");
+    input.dispatchEvent(new window.Event("input"));
+    expect((window as unknown as { seenInput: string }).seenInput).toBe("input");
+
+    inputHandlers.onchange = () => {
+      (window as unknown as { changed: boolean }).changed = true;
+    };
+    input.dispatchEvent(new window.Event("change"));
+    expect(input.getAttribute("onchange")).toBeNull();
+    expect((window as unknown as { changed: boolean }).changed).toBe(true);
+  });
+
+  it("supports form control selection and sanitized values", () => {
+    const window = new Window();
+    const input = window.document.createElement("input") as HTMLInputElement;
+    const textarea = window.document.createElement("textarea") as HTMLTextAreaElement;
+
+    input.setAttribute("value", "VALUE");
+    expect(input.selectionStart).toBe(5);
+    expect(input.selectionEnd).toBe(5);
+    input.selectionStart = 2;
+    input.selectionEnd = 20;
+    expect(input.selectionStart).toBe(2);
+    expect(input.selectionEnd).toBe(5);
+    input.value = "\nNew\rValue\n";
+    expect(input.value).toBe("NewValue");
+    expect(input.selectionStart).toBe(8);
+    expect(input.selectionDirection).toBe("none");
+
+    input.type = "email";
+    input.multiple = true;
+    input.value = "  a@example.test , b@example.test  ";
+    expect(input.value).toBe("a@example.test,b@example.test");
+    input.type = "color";
+    input.value = "bad";
+    expect(input.value).toBe("#000000");
+    input.type = "range";
+    input.min = "20";
+    input.max = "60";
+    input.value = "bad";
+    expect(input.value).toBe("40");
+    input.type = "checkbox";
+    input.value = "checked-value";
+    expect(input.getAttribute("value")).toBe("checked-value");
+
+    textarea.textContent = "Hello";
+    expect(textarea.selectionStart).toBe(5);
+    textarea.value = "Hello world";
+    textarea.setSelectionRange(1, 4, "forward");
+    expect(textarea.selectionStart).toBe(1);
+    expect(textarea.selectionEnd).toBe(4);
+    expect(textarea.selectionDirection).toBe("forward");
+    textarea.select();
+    expect(textarea.selectionStart).toBe(0);
+    expect(textarea.selectionEnd).toBe(11);
+  });
+
+  it("supports select option value and selected collections", () => {
+    const window = new Window();
+    const select = window.document.createElement("select") as HTMLSelectElement;
+    const first = window.document.createElement("option");
+    const second = window.document.createElement("option");
+    const inserted = window.document.createElement("option");
+
+    first.value = "first";
+    first.text = "First";
+    second.text = "Second";
+    second.selected = true;
+    select.add(first);
+    select.add(second);
+
+    expect(select.length).toBe(2);
+    expect((select.options as unknown as { selectedIndex: number }).selectedIndex).toBe(1);
+    expect(select.selectedIndex).toBe(1);
+    expect(select.value).toBe("Second");
+    expect(select.selectedOptions?.item(0)).toBe(second);
+
+    select.value = "first";
+    expect(select.selectedIndex).toBe(0);
+    expect(second.selected).toBe(false);
+    select.selectedIndex = -1;
+    expect(select.value).toBe("");
+    expect(select.selectedIndex).toBe(-1);
+
+    inserted.value = "inserted";
+    select.add(inserted, 1);
+    expect(select.item(1)).toBe(inserted);
+    select.remove(1);
+    expect([...select.options!]).toEqual([first, second]);
   });
 
   it("supports focus and blur state with focus events", () => {

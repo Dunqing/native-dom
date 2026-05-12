@@ -21,8 +21,8 @@ Status key:
 - [x] Full upstream happy-dom target folders run through
       `scripts/happy-dom-upstream-compat.mjs`.
 - [~] Current upstream target-folder report:
-  194 files, 4,669 tests, 1,565 passing, 2,719 expected failures,
-  385 out-of-scope, and 0 unexpected failures.
+  194 files, 4,669 tests, 1,991 passing, 2,308 expected failures,
+  370 out-of-scope, and 0 unexpected failures.
 
 ## Highest Priority Gaps
 
@@ -44,9 +44,10 @@ Status key:
   type-position pseudos, `:checked`, `:disabled`, selector coercion, and
   `CSS.escape()` are covered; `:scope`, `:root`, `:has`, `:is`, `:where`,
   and advanced nth-child variants remain.
-- [ ] Fix remaining frontend-test-impact batches: Range/Selection/TreeWalker
-      edge cases, form/select/input edge cases, and CSS/style basics only where
-      tests require them.
+- [~] Fix remaining frontend-test-impact batches: upstream `HTMLSelectElement`
+  and `HTMLTextAreaElement` files now pass; input/form edge cases,
+  Range/Selection/TreeWalker edge cases, and CSS/style basics still need
+  more batches.
 
 ## DOM Core
 
@@ -127,9 +128,13 @@ Status key:
 - [x] Basic input, textarea, select, option, button, labels, and form ownership.
 - [x] `form.elements`, `FormData`, submit/reset events.
 - [x] Checkbox/radio `value` defaults to `"on"` when no value has been set.
+- [x] Upstream `HTMLSelectElement` and `HTMLTextAreaElement` compatibility files
+      pass.
+- [~] Input value sanitization, selection ranges, value-as-number/date, reflected
+  submitter attributes, and file-list basics are partially covered.
 - [x] Basic constraint validation: `validity`, `validationMessage`,
       `checkValidity`, `reportValidity`, `setCustomValidity`, `willValidate`.
-- [~] File input is stubbed.
+- [~] File input has a mutable `FileList` stub and fake-path value behavior.
 - [ ] Full input type behavior parity.
 - [ ] Advanced select/multiple/option edge cases.
 - [ ] Form-associated custom elements.
