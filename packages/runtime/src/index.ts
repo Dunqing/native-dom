@@ -6676,6 +6676,28 @@ function activeDocument(): Document {
   return candidate instanceof Document ? candidate : new Window().document;
 }
 
+function normalizeCharacterDataOffset(data: string, offset: number): number {
+  const normalized = Math.trunc(Number(offset));
+  if (!Number.isFinite(normalized) || normalized < 0 || normalized > data.length) {
+    throw new DOMException("The index is outside the allowed range.", "IndexSizeError");
+  }
+  return normalized;
+}
+
+function normalizeCharacterDataCount(count: number): number {
+  const normalized = Math.trunc(Number(count));
+  if (!Number.isFinite(normalized) || normalized < 0) {
+    throw new DOMException("The index is outside the allowed range.", "IndexSizeError");
+  }
+  return normalized;
+}
+
+function substringCharacterData(data: string, offset: number, count: number): string {
+  const start = normalizeCharacterDataOffset(data, offset);
+  const normalizedCount = normalizeCharacterDataCount(count);
+  return data.slice(start, start + normalizedCount);
+}
+
 export class Text extends Node {
   constructor(document: Document, id: NodeId, nodeName?: string | null);
   constructor(data?: string);
@@ -6697,11 +6719,63 @@ export class Text extends Node {
   }
 
   set data(value: string) {
-    this.nodeValue = value;
+    this.nodeValue = String(value);
     const parent = this.parentElement;
     if (parent instanceof HTMLTextAreaElement) {
       setSelectionToEnd(parent);
     }
+  }
+
+  get length(): number {
+    return this.data.length;
+  }
+
+  get wholeText(): string {
+    let text = this.data;
+    let previous = this.previousSibling;
+    while (previous?.nodeType === Node.TEXT_NODE) {
+      text = `${previous.textContent}${text}`;
+      previous = previous.previousSibling;
+    }
+    let next = this.nextSibling;
+    while (next?.nodeType === Node.TEXT_NODE) {
+      text += next.textContent;
+      next = next.nextSibling;
+    }
+    return text;
+  }
+
+  appendData(data: string): void {
+    this.data += String(data);
+  }
+
+  deleteData(offset: number, count: number): void {
+    this.replaceData(offset, count, "");
+  }
+
+  insertData(offset: number, data: string): void {
+    this.replaceData(offset, 0, String(data));
+  }
+
+  replaceData(offset: number, count: number, data: string): void {
+    const start = normalizeCharacterDataOffset(this.data, offset);
+    const normalizedCount = normalizeCharacterDataCount(count);
+    this.data = `${this.data.slice(0, start)}${String(data)}${this.data.slice(
+      start + normalizedCount
+    )}`;
+  }
+
+  substringData(offset: number, count: number): string {
+    return substringCharacterData(this.data, offset, count);
+  }
+
+  splitText(offset: number): Text {
+    const start = normalizeCharacterDataOffset(this.data, offset);
+    const nextData = this.data.slice(start);
+    this.data = this.data.slice(0, start);
+    const nextText = this._document.createTextNode(nextData);
+    this.parentNode?.insertBefore(nextText, this.nextSibling);
+    return nextText;
   }
 }
 
@@ -6726,7 +6800,35 @@ export class Comment extends Node {
   }
 
   set data(value: string) {
-    this.nodeValue = value;
+    this.nodeValue = String(value);
+  }
+
+  get length(): number {
+    return this.data.length;
+  }
+
+  appendData(data: string): void {
+    this.data += String(data);
+  }
+
+  deleteData(offset: number, count: number): void {
+    this.replaceData(offset, count, "");
+  }
+
+  insertData(offset: number, data: string): void {
+    this.replaceData(offset, 0, String(data));
+  }
+
+  replaceData(offset: number, count: number, data: string): void {
+    const start = normalizeCharacterDataOffset(this.data, offset);
+    const normalizedCount = normalizeCharacterDataCount(count);
+    this.data = `${this.data.slice(0, start)}${String(data)}${this.data.slice(
+      start + normalizedCount
+    )}`;
+  }
+
+  substringData(offset: number, count: number): string {
+    return substringCharacterData(this.data, offset, count);
   }
 }
 

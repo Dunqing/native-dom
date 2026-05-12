@@ -95,6 +95,33 @@ describe("runtime core", () => {
     }
   });
 
+  it("supports CharacterData and Text mutation helpers", () => {
+    const window = new Window();
+    const comment = window.document.createComment("test");
+
+    expect(comment.length).toBe(4);
+    comment.appendData(" data");
+    expect(comment.data).toBe("test data");
+    comment.deleteData(4, 1);
+    expect(comment.data).toBe("testdata");
+    comment.insertData(4, "-");
+    expect(comment.data).toBe("test-data");
+    comment.replaceData(5, 4, "value");
+    expect(comment.substringData(0, 4)).toBe("test");
+    expect(comment.data).toBe("test-value");
+
+    const first = window.document.createTextNode("Hello");
+    const second = window.document.createTextNode("World");
+    window.document.body.append(first, second);
+    expect(first.wholeText).toBe("HelloWorld");
+    const tail = first.splitText(2);
+    expect(first.data).toBe("He");
+    expect(tail.data).toBe("llo");
+    expect(first.nextSibling).toBe(tail);
+    expect(tail.wholeText).toBe("HelloWorld");
+    expect(() => first.splitText(10)).toThrow(window.DOMException);
+  });
+
   it("returns lazy node lists from querySelectorAll", () => {
     const window = new Window("<ul><li class='item'>A</li><li class='item'>B</li></ul>");
 
