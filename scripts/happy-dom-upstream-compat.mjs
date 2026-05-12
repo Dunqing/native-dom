@@ -416,6 +416,7 @@ const shimCloseableWindows = new WeakSet<Runtime.Window>();
 const shimOpenedWindows = new WeakSet<Runtime.Window>();
 const shimLinkSheets = new WeakMap<Runtime.HTMLLinkElement, Runtime.CSSStyleSheet>();
 const shimLoadingLinks = new WeakSet<Runtime.HTMLLinkElement>();
+const shimStartedScripts = new WeakSet<Runtime.HTMLScriptElement>();
 
 export class Browser {
   readonly contexts: ShimBrowserContext[];
@@ -1026,6 +1027,7 @@ Runtime.Node.prototype.appendChild = function appendChild<T extends Runtime.Node
 ): T {
   const result = shimNativeNodeAppendChild.call(this, child);
   shimMaybeLoadStylesheetLinksInSubtree(result);
+  shimMaybeRunScriptsInSubtree(result);
   return result;
 };
 
@@ -1083,6 +1085,66 @@ function shimMaybeLoadStylesheetLink(link: Runtime.HTMLLinkElement): void {
     .finally(() => {
       shimLoadingLinks.delete(link);
     });
+}
+
+function shimMaybeRunScriptsInSubtree(node: Runtime.Node): void {
+  if (node instanceof Runtime.HTMLScriptElement) {
+    shimMaybeRunScript(node);
+  }
+  if (node instanceof Runtime.Element || node instanceof Runtime.DocumentFragment) {
+    for (const script of node.querySelectorAll("script")) {
+      shimMaybeRunScript(script as Runtime.HTMLScriptElement);
+    }
+  }
+}
+
+function shimMaybeRunScript(script: Runtime.HTMLScriptElement): void {
+  if (shimStartedScripts.has(script) || !script.isConnected) {
+    return;
+  }
+  const type = String(script.type || "").trim().toLowerCase();
+  if (type && !["text/javascript", "application/javascript", "module"].includes(type)) {
+    return;
+  }
+  shimStartedScripts.add(script);
+  const window = script.ownerDocument?.defaultView;
+  if (!window) {
+    return;
+  }
+  if (script.src) {
+    const fetch = new ResourceFetch({ window });
+    void Promise.resolve(fetch.fetch(script.src))
+      .then((resource: { content?: string }) => {
+        shimExecuteScript(script, resource?.content ?? "");
+        script.dispatchEvent(new Runtime.Event("load"));
+      })
+      .catch((error: unknown) => {
+        window.happyDOM.virtualConsolePrinter._write(error instanceof Error ? error : String(error));
+        script.dispatchEvent(new Runtime.Event("error"));
+      });
+    return;
+  }
+  shimExecuteScript(script, script.textContent ?? "");
+  script.dispatchEvent(new Runtime.Event("load"));
+}
+
+function shimExecuteScript(script: Runtime.HTMLScriptElement, code: string): void {
+  const document = script.ownerDocument;
+  const window = document?.defaultView;
+  if (!document || !window) {
+    return;
+  }
+  document._setCurrentScript(script);
+  try {
+    globalThis.Function(
+      "window",
+      "document",
+      "globalThis",
+      "with (window) {\\n" + String(code) + "\\n}"
+    ).call(window, window, document, window);
+  } finally {
+    document._setCurrentScript(null);
+  }
 }
 
 export const Document = Runtime.Document;
@@ -1320,7 +1382,7 @@ export const HTMLTimeElement = Runtime.HTMLElement;
 export const HTMLTitleElement = Runtime.HTMLElement;
 export const HTMLTrackElement = Runtime.HTMLTrackElement;
 export const HTMLUListElement = Runtime.HTMLElement;
-export const HTMLUnknownElement = Runtime.HTMLElement;
+export const HTMLUnknownElement = Runtime.HTMLUnknownElement;
 export const HTMLVideoElement = Runtime.HTMLVideoElement;
 
 export const SVGAnimationElement = Runtime.SVGElement;
@@ -1716,8 +1778,9 @@ export class ResourceFetch {
     this.window = options.window ?? new Runtime.Window();
   }
 
-  fetch(_url: string | URL): Promise<{ content: string; virtualServerFile: null }> {
-    return Promise.resolve({ content: "", virtualServerFile: null });
+  async fetch(url: string | URL): Promise<{ content: string; virtualServerFile: null }> {
+    const response = await new Fetch({ url: String(url) }).send();
+    return { content: await response.text(), virtualServerFile: null };
   }
 
   fetchSync(_url: string | URL): { content: string; virtualServerFile: null } {

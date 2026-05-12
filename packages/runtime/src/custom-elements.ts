@@ -25,6 +25,7 @@ export interface CustomElementDefinition {
   readonly connectedCallback?: (this: HTMLElement) => void;
   readonly constructor: CustomElementConstructor;
   readonly disconnectedCallback?: (this: HTMLElement) => void;
+  readonly extends?: string;
   readonly name: string;
   readonly observedAttributes: readonly string[];
 }
@@ -35,7 +36,11 @@ export class CustomElementRegistry {
   readonly #whenDefined = new Map<string, { promise: Promise<void>; resolve: () => void }>();
   #version = 0;
 
-  define(name: string, constructor: CustomElementConstructor): void {
+  define(
+    name: string,
+    constructor: CustomElementConstructor,
+    options: { extends?: string } = {}
+  ): void {
     const normalizedName = validateCustomElementName(name);
     if (this.#definitions.has(normalizedName) || this.#constructorNames.has(constructor)) {
       throw new DOMException(
@@ -48,6 +53,7 @@ export class CustomElementRegistry {
       connectedCallback: constructor.prototype.connectedCallback,
       constructor,
       disconnectedCallback: constructor.prototype.disconnectedCallback,
+      extends: options.extends === undefined ? undefined : asciiLowercase(options.extends),
       name: normalizedName,
       observedAttributes: [...(constructor.observedAttributes ?? [])].map((attribute) =>
         String(attribute).toLowerCase()
@@ -60,7 +66,7 @@ export class CustomElementRegistry {
   }
 
   get(name: string): CustomElementConstructor | undefined {
-    return this.#definitions.get(String(name).toLowerCase())?.constructor;
+    return this.#definitions.get(asciiLowercase(name))?.constructor;
   }
 
   getName(constructor: CustomElementConstructor): string | null {
@@ -87,7 +93,7 @@ export class CustomElementRegistry {
   upgrade(_root: Node): void {}
 
   _definitionFor(name: string): CustomElementDefinition | undefined {
-    return this.#definitions.get(String(name).toLowerCase());
+    return this.#definitions.get(asciiLowercase(name));
   }
 
   _hasDefinitions(): boolean {
@@ -100,9 +106,13 @@ export class CustomElementRegistry {
 }
 
 function validateCustomElementName(name: string): string {
-  const normalizedName = String(name).toLowerCase();
-  if (!/^[a-z][.0-9_a-z-]*-[.0-9_a-z-]*$/.test(normalizedName)) {
+  const normalizedName = asciiLowercase(name);
+  if (!/^[a-z][.0-9_a-z\p{L}-]*-[.0-9_a-z\p{L}-]*$/u.test(normalizedName)) {
     throw new DOMException(`"${name}" is not a valid custom element name.`, "SyntaxError");
   }
   return normalizedName;
+}
+
+function asciiLowercase(value: unknown): string {
+  return String(value).replace(/[A-Z]/g, (character) => character.toLowerCase());
 }

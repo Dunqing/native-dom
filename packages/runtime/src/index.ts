@@ -655,6 +655,7 @@ export class Window extends EventTarget {
   readonly Node = Node;
   readonly Element = Element;
   readonly HTMLElement = HTMLElement;
+  readonly HTMLUnknownElement = HTMLUnknownElement;
   readonly HTMLHtmlElement = HTMLHtmlElement;
   readonly HTMLBodyElement = HTMLBodyElement;
   readonly HTMLDataListElement = HTMLDataListElement;
@@ -2802,6 +2803,8 @@ export class Document extends Node {
   #hasCustomElementDefinitions = false;
   #windowNamedProperties = new Set<string>();
   #hasWritten = false;
+  #currentScript: HTMLScriptElement | null = null;
+  #readyState: "interactive" | "complete" = "interactive";
 
   constructor(defaultView: Window, html = "") {
     if (runtimeStats.enabled) {
@@ -2824,6 +2827,13 @@ export class Document extends Node {
     if (runtimeStats.enabled) {
       recordWrapperCreated("#document");
     }
+    hostSetTimeout(() => {
+      if (this.#readyState === "complete") {
+        return;
+      }
+      this.#readyState = "complete";
+      super.dispatchEvent(new Event("readystatechange"));
+    }, 0);
   }
 
   get documentElement(): Element {
@@ -2896,7 +2906,7 @@ export class Document extends Node {
   }
 
   get readyState(): string {
-    return "interactive";
+    return this.#readyState;
   }
 
   get visibilityState(): string {
@@ -2926,9 +2936,12 @@ export class Document extends Node {
   }
 
   get styleSheets(): readonly CSSStyleSheet[] {
-    return [...this.querySelectorAll("style")]
-      .filter((element): element is HTMLStyleElement => element instanceof HTMLStyleElement)
-      .map((element) => element.sheet)
+    return [...this.querySelectorAll("style,link")]
+      .map((element) =>
+        element instanceof HTMLStyleElement || element instanceof HTMLLinkElement
+          ? element.sheet
+          : null
+      )
       .filter((sheet): sheet is CSSStyleSheet => sheet !== null);
   }
 
@@ -2958,7 +2971,7 @@ export class Document extends Node {
   }
 
   hasFocus(): boolean {
-    return true;
+    return this.documentElement.isConnected;
   }
 
   get title(): string {
@@ -2983,11 +2996,15 @@ export class Document extends Node {
   }
 
   get activeElement(): Element | null {
-    if (this.#activeElement?.isConnected) {
-      return this.#activeElement;
+    if (this.#activeElement && isConnectedForFocus(this.#activeElement)) {
+      return documentActiveElement(this.#activeElement);
     }
     this.#activeElement = null;
     return this.body;
+  }
+
+  get currentScript(): HTMLScriptElement | null {
+    return this.#currentScript;
   }
 
   get scrollingElement(): Element {
@@ -3019,36 +3036,26 @@ export class Document extends Node {
     return new Attr(String(qualifiedName), namespaceURI, null, this);
   }
 
-  createElement(localName: string): HTMLElement {
+  createElement(localName: string, options: { is?: string } = {}): HTMLElement {
     if (runtimeStats.enabled) {
       recordOperation("createElement");
     }
-    const normalizedName = String(localName).toLowerCase();
+    const normalizedName = asciiLowercase(localName);
     const id = this._native.createElement(normalizedName);
     const nodeName = normalizedName.toUpperCase();
-    const definition =
-      normalizedName.includes("-") && this._hasCustomElementDefinitions()
-        ? this.defaultView.customElements._definitionFor(normalizedName)
-        : undefined;
+    this.#localNames.set(id, normalizedName);
+    const definition = this.#customElementDefinitionForCreation(normalizedName, options);
     if (definition) {
-      const previousConstruction = customElementConstruction;
-      customElementConstruction = {
-        document: this,
-        id,
-        nodeName
-      };
-      try {
-        const element = new definition.constructor();
-        this._storeWrapper(id, element);
-        return element;
-      } finally {
-        customElementConstruction = previousConstruction;
-      }
+      return constructCustomElement(this, id, nodeName, definition);
     }
     return this._wrapCreatedHTMLElement(id, nodeName);
   }
 
-  createElementNS(namespaceURI: string | null, qualifiedName: string): Element {
+  createElementNS(
+    namespaceURI: string | null,
+    qualifiedName: string,
+    options: { is?: string } = {}
+  ): Element {
     if (runtimeStats.enabled) {
       recordOperation("createElementNS");
     }
@@ -3059,6 +3066,20 @@ export class Document extends Node {
       this.#namespaces.set(id, namespaceURI);
     }
     this.#localNames.set(id, name);
+    if (namespaceURI === HTML_NAMESPACE) {
+      const definition = this.#customElementDefinitionForCreation(asciiLowercase(name), options);
+      if (definition) {
+        return constructCustomElement(this, id, nodeName, definition);
+      }
+      if (name !== asciiLowercase(name)) {
+        const element = new HTMLUnknownElement(this, id, nodeName);
+        this.#wrappers.set(id, element);
+        if (runtimeStats.enabled) {
+          recordWrapperCreated(nodeName);
+        }
+        return element;
+      }
+    }
     return this._wrap(id, nodeName) as Element;
   }
 
@@ -3255,10 +3276,26 @@ export class Document extends Node {
   open(): Document {
     this._replaceWithHtml("");
     this.#hasWritten = false;
+    this.#readyState = "interactive";
     return this;
   }
 
   close(): void {}
+
+  dispatchEvent(event: Event): boolean {
+    if (event.type !== "load") {
+      return super.dispatchEvent(event);
+    }
+    Object.defineProperty(this, "_eventPath", {
+      configurable: true,
+      value: () => [this]
+    });
+    try {
+      return super.dispatchEvent(event);
+    } finally {
+      delete (this as unknown as { _eventPath?: unknown })._eventPath;
+    }
+  }
 
   write(...markup: string[]): void {
     const html = markup.map((part) => String(part)).join("");
@@ -3268,11 +3305,28 @@ export class Document extends Node {
       return;
     }
 
-    const parsed = new Window(html).document;
-    const nodes = [...parsed.head.childNodes, ...parsed.body.childNodes].map((node) =>
-      this.importNode(node, true)
-    );
-    this.body.append(...nodes);
+    this.body.appendChild(fragmentFromHtml(this, html));
+  }
+
+  cloneNode(deep = false): Document {
+    const clone = new Window("").document;
+    if (deep) {
+      clone._replaceWithHtml(this.documentElement.outerHTML);
+    } else {
+      Object.defineProperty(clone, "children", {
+        configurable: true,
+        value: new NativeNodeList<Element>(clone, [])
+      });
+    }
+    Object.defineProperty(clone, "defaultView", {
+      configurable: true,
+      value: null
+    });
+    Object.defineProperty(clone, Symbol.for("window"), {
+      configurable: true,
+      value: this.defaultView
+    });
+    return clone;
   }
 
   _setActiveElement(element: Element | null): void {
@@ -3281,6 +3335,10 @@ export class Document extends Node {
 
   _activeElementRaw(): Element | null {
     return this.#activeElement;
+  }
+
+  _setCurrentScript(script: HTMLScriptElement | null): void {
+    this.#currentScript = script;
   }
 
   _replaceWithHtml(html: string): void {
@@ -3296,6 +3354,7 @@ export class Document extends Node {
     this.#bodyId = this._native.body();
     this.#namespaces.clear();
     this.#localNames.clear();
+    this.#readyState = "interactive";
     this.#mutationVersion++;
     this.#queryAllCache.clear();
     this.#queryOneCache.clear();
@@ -3338,6 +3397,25 @@ export class Document extends Node {
       this.#hasCustomElementDefinitions = registry._hasDefinitions();
     }
     return this.#hasCustomElementDefinitions;
+  }
+
+  #customElementDefinitionForCreation(
+    localName: string,
+    options: { is?: string } | undefined
+  ): CustomElementDefinition | undefined {
+    if (!this._hasCustomElementDefinitions()) {
+      return undefined;
+    }
+    const registry = this.defaultView.customElements;
+    if (options?.is !== undefined) {
+      const definition = registry._definitionFor(options.is);
+      return definition?.extends === localName ? definition : undefined;
+    }
+    if (!localName.includes("-")) {
+      return undefined;
+    }
+    const definition = registry._definitionFor(localName);
+    return definition?.extends === undefined ? definition : undefined;
   }
 
   _installWindowNamedPropertiesForSubtree(node: Node): void {
@@ -3850,7 +3928,9 @@ function createHTMLElementWrapper(document: Document, id: NodeId, nodeName: stri
     case "VIDEO":
       return new HTMLVideoElement(document, id, nodeName);
     default:
-      return new HTMLElement(document, id, nodeName);
+      return isKnownHTMLElementName(nodeName) || nodeName.includes("-")
+        ? new HTMLElement(document, id, nodeName)
+        : new HTMLUnknownElement(document, id, nodeName);
   }
 }
 
@@ -3859,14 +3939,23 @@ function createCustomElementWrapper(
   id: NodeId,
   nodeName: string
 ): HTMLElement | null {
-  const localName = nodeName.toLowerCase();
+  const localName = asciiLowercase(nodeName);
   if (!localName.includes("-") || !document._hasCustomElementDefinitions()) {
     return null;
   }
   const definition = document.defaultView.customElements._definitionFor(localName);
-  if (!definition) {
+  if (!definition || definition.extends !== undefined) {
     return null;
   }
+  return constructCustomElement(document, id, nodeName, definition);
+}
+
+function constructCustomElement(
+  document: Document,
+  id: NodeId,
+  nodeName: string,
+  definition: CustomElementDefinition
+): HTMLElement {
   const previousConstruction = customElementConstruction;
   customElementConstruction = {
     document,
@@ -3874,11 +3963,136 @@ function createCustomElementWrapper(
     nodeName
   };
   try {
-    return new definition.constructor();
+    const element = new definition.constructor();
+    document._storeWrapper(id, element);
+    return element;
   } finally {
     customElementConstruction = previousConstruction;
   }
 }
+
+function asciiLowercase(value: unknown): string {
+  return String(value).replace(/[A-Z]/g, (character) => character.toLowerCase());
+}
+
+function isKnownHTMLElementName(nodeName: string): boolean {
+  return KNOWN_HTML_ELEMENT_NAMES.has(nodeName);
+}
+
+const KNOWN_HTML_ELEMENT_NAMES = new Set([
+  "A",
+  "ABBR",
+  "ADDRESS",
+  "AREA",
+  "ARTICLE",
+  "ASIDE",
+  "AUDIO",
+  "B",
+  "BASE",
+  "BDI",
+  "BDO",
+  "BLOCKQUOTE",
+  "BODY",
+  "BR",
+  "BUTTON",
+  "CANVAS",
+  "CAPTION",
+  "CITE",
+  "CODE",
+  "COL",
+  "COLGROUP",
+  "DATA",
+  "DATALIST",
+  "DD",
+  "DEL",
+  "DETAILS",
+  "DFN",
+  "DIALOG",
+  "DIV",
+  "DL",
+  "DT",
+  "EM",
+  "EMBED",
+  "FIELDSET",
+  "FIGCAPTION",
+  "FIGURE",
+  "FOOTER",
+  "FORM",
+  "H1",
+  "H2",
+  "H3",
+  "H4",
+  "H5",
+  "H6",
+  "HEAD",
+  "HEADER",
+  "HGROUP",
+  "HR",
+  "HTML",
+  "I",
+  "IFRAME",
+  "IMG",
+  "INPUT",
+  "INS",
+  "KBD",
+  "LABEL",
+  "LEGEND",
+  "LI",
+  "LINK",
+  "MAIN",
+  "MAP",
+  "MARK",
+  "MENU",
+  "META",
+  "METER",
+  "NAV",
+  "NOSCRIPT",
+  "OBJECT",
+  "OL",
+  "OPTGROUP",
+  "OPTION",
+  "OUTPUT",
+  "P",
+  "PICTURE",
+  "PRE",
+  "PROGRESS",
+  "Q",
+  "RP",
+  "RT",
+  "RUBY",
+  "S",
+  "SAMP",
+  "SCRIPT",
+  "SEARCH",
+  "SECTION",
+  "SELECT",
+  "SLOT",
+  "SMALL",
+  "SOURCE",
+  "SPAN",
+  "STRONG",
+  "STYLE",
+  "SUB",
+  "SUMMARY",
+  "SUP",
+  "TABLE",
+  "TBODY",
+  "TD",
+  "TEMPLATE",
+  "TEXTAREA",
+  "TFOOT",
+  "TH",
+  "THEAD",
+  "TIME",
+  "TITLE",
+  "TR",
+  "TRACK",
+  "U",
+  "UL",
+  "VAR",
+  "VIDEO",
+  "WBR"
+]);
 
 export class Element extends Node {
   #classList: DOMTokenList | null = null;
@@ -6580,7 +6794,17 @@ function isConnectedForFocus(element: Element): boolean {
     return true;
   }
   const root = element.getRootNode();
-  return root instanceof ShadowRoot && root.host.isConnected;
+  return root instanceof ShadowRoot && isConnectedForFocus(root.host);
+}
+
+function documentActiveElement(element: Element): Element {
+  let active = element;
+  let root = active.getRootNode();
+  while (root instanceof ShadowRoot) {
+    active = root.host;
+    root = active.getRootNode();
+  }
+  return active;
 }
 
 function parseReflectedInteger(value: string | null, fallback: number): number {
@@ -7411,6 +7635,8 @@ export class HTMLLegendElement extends HTMLElement {
 export class HTMLHtmlElement extends HTMLElement {}
 
 export class HTMLBodyElement extends HTMLElement {}
+
+export class HTMLUnknownElement extends HTMLElement {}
 
 export class HTMLBaseElement extends HTMLElement {
   get href(): string {
@@ -10964,8 +11190,18 @@ export class DocumentFragment extends Node {
 
   set innerHTML(html: string) {
     if (!hasMutationObservers()) {
+      const wasConnected = this.isConnected;
+      const previousChildren = wasConnected ? [...this.childNodes] : [];
       this._document._native.setInnerHtml(this._id, html);
       this._document._bumpMutationVersion();
+      for (const child of previousChildren) {
+        notifyCustomElementDisconnected(child);
+      }
+      if (wasConnected) {
+        for (const child of this.childNodes) {
+          notifyCustomElementConnected(child);
+        }
+      }
       return;
     }
     while (this.firstChild) {
