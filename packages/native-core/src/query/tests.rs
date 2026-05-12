@@ -326,6 +326,28 @@ fn matches_is_and_where_pseudo_functions() {
 }
 
 #[test]
+fn matches_has_pseudo_function_for_descendant_and_child_selectors() {
+    let store = parse_html_document(
+        "<main><section id=direct><button class=primary>Save</button></section><section id=nested><div><button class=primary>Edit</button></div></section><aside><span></span></aside></main>",
+    )
+    .unwrap();
+    let body = store.body();
+    let direct = query_selector(&store, body, "#direct").unwrap().unwrap();
+    let nested = query_selector(&store, body, "#nested").unwrap().unwrap();
+
+    assert_eq!(
+        query_selector(&store, body, "section:has(button.primary)").unwrap(),
+        Some(direct)
+    );
+    assert_eq!(
+        query_selector_all(&store, body, "section:has(> button)").unwrap(),
+        vec![direct]
+    );
+    assert!(matches_selector(&store, nested, ":has(button.primary)").unwrap());
+    assert!(!matches_selector(&store, nested, ":has(> button)").unwrap());
+}
+
+#[test]
 fn returns_results_in_tree_order() {
     let store =
         parse_html_document("<ul><li class=item>1</li><li><span class=item>2</span></li></ul>")

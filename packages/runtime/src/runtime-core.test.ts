@@ -135,6 +135,9 @@ describe("runtime core", () => {
       "first",
       "side"
     ]);
+    expect(window.document.querySelector("section:has(span)")?.nodeName).toBe("SECTION");
+    expect(window.document.querySelector("section:has(> p)")?.nodeName).toBe("SECTION");
+    expect(window.document.querySelector("aside:has(span)")).toBeNull();
   });
 
   it("supports compound selectors and common attribute operators", () => {

@@ -255,6 +255,12 @@ fn split_supported_suffixes(selector: &str) -> Result<(&str, SelectorSuffixes), 
                 .any_selectors
                 .extend(parse_simple_selector_group(inner, selector)?);
             index = next_index;
+        } else if selector[index..].starts_with(":has(") {
+            let (inner, next_index) = read_pseudo_function_argument(selector, index, ":has(")?;
+            suffixes
+                .pseudos
+                .push(PseudoClassSelector::Has(parse_has_selector(inner, selector)?));
+            index = next_index;
         } else if selector[index..].starts_with(":nth-child(") {
             let (inner, next_index) =
                 read_pseudo_function_argument(selector, index, ":nth-child(")?;
@@ -373,6 +379,18 @@ fn parse_simple_selector_group(
         .into_iter()
         .map(parse_simple_selector)
         .collect()
+}
+
+fn parse_has_selector(inner: &str, full_selector: &str) -> Result<ParsedSelector, SelectorError> {
+    let inner = inner.trim();
+    if inner.is_empty() || inner.starts_with('+') || inner.starts_with('~') {
+        return Err(SelectorError::Unsupported(full_selector.to_string()));
+    }
+    if inner.starts_with('>') {
+        return parse_selector_list(&format!(":scope {inner}"))
+            .map_err(|_| SelectorError::Unsupported(full_selector.to_string()));
+    }
+    parse_selector_list(inner).map_err(|_| SelectorError::Unsupported(full_selector.to_string()))
 }
 
 fn parse_nth_child_pattern(

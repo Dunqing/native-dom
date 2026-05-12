@@ -92,6 +92,7 @@ enum PseudoClassSelector {
     Disabled,
     FirstChild,
     FirstOfType,
+    Has(ParsedSelector),
     LastChild,
     LastOfType,
     NthChild(NthChildPattern),
@@ -554,6 +555,10 @@ fn matches_pseudo_class_selector(
         PseudoClassSelector::Disabled => element_has_attribute(store, id, "disabled"),
         PseudoClassSelector::FirstChild => element_sibling_position(store, id) == Some(1),
         PseudoClassSelector::FirstOfType => element_type_position(store, id) == Some(1),
+        PseudoClassSelector::Has(parsed) => query_selector_with_parsed(store, id, parsed)
+            .ok()
+            .flatten()
+            .is_some(),
         PseudoClassSelector::LastChild => is_last_element_child(store, id),
         PseudoClassSelector::LastOfType => is_last_element_of_type(store, id),
         PseudoClassSelector::NthChild(pattern) => {
