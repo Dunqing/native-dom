@@ -747,14 +747,36 @@ function attributeEventHandlerFor(target: EventTarget, type: string): EventHandl
 
   const document = withAttribute.ownerDocument ?? withAttribute.document ?? null;
   const window = document?.defaultView ?? withAttribute.window ?? target;
-  const callback = globalThis.Function("event", "window", "document", String(source)) as (
-    event: Event,
-    window: unknown,
-    document: unknown
+  const callback = globalThis.Function("scope", `with (scope) { ${String(source)}\n }`) as (
+    scope: Record<PropertyKey, unknown>
   ) => unknown;
 
   return function eventHandler(this: EventTarget, event: Event): unknown {
-    return callback.call(this, event, window, document);
+    const scope = new Proxy(Object.create(null) as Record<PropertyKey, unknown>, {
+      has() {
+        return true;
+      },
+      get(_target, property) {
+        if (property === Symbol.unscopables) {
+          return undefined;
+        }
+        if (property === "event") {
+          return event;
+        }
+        if (property === "window") {
+          return window;
+        }
+        if (property === "document") {
+          return document;
+        }
+        return (window as Record<PropertyKey, unknown>)[property];
+      },
+      set(_target, property, value) {
+        (window as Record<PropertyKey, unknown>)[property] = value;
+        return true;
+      }
+    });
+    return callback.call(this, scope);
   };
 }
 

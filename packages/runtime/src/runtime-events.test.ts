@@ -184,6 +184,21 @@ describe("runtime events", () => {
     expect(calls).toEqual(["2:12"]);
   });
 
+  it("evaluates attribute event handlers against the DOM window", () => {
+    const window = new Window();
+    const button = window.document.createElement("button");
+    const state = window as Window & { clicked?: boolean; skipped?: boolean };
+
+    button.setAttribute("onclick", "clicked = event.type === 'click'");
+    button.dispatchEvent(new window.Event("click"));
+    expect(state.clicked).toBe(true);
+
+    button.addEventListener("click", (event) => event.stopImmediatePropagation());
+    button.setAttribute("onclick", "skipped = true");
+    button.dispatchEvent(new window.Event("click"));
+    expect(state.skipped).toBeUndefined();
+  });
+
   it("supports common event constructors", () => {
     const window = new Window();
     const input = window.document.createElement("input");
