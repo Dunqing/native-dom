@@ -1640,10 +1640,13 @@ export class Node extends EventTarget {
     return this._document._native.contains(this._id, other._nativeId);
   }
 
-  getRootNode(): Node {
+  getRootNode(options: { composed?: boolean } = {}): Node {
     let current: Node = this;
     while (current.parentNode) {
       current = current.parentNode;
+    }
+    if (options.composed && current instanceof ShadowRoot && current.host.isConnected) {
+      return current.host.getRootNode(options);
     }
     return current;
   }
@@ -9616,9 +9619,9 @@ function notifyCustomElementReparented(
 
 function notifyCustomElementConnected(node: Node): void {
   if (node instanceof Element) {
-    const callback = (node as { connectedCallback?: () => void }).connectedCallback;
-    if (customElementDefinitionFor(node) && typeof callback === "function") {
-      callback.call(node);
+    const callback = customElementDefinitionFor(node)?.connectedCallback;
+    if (typeof callback === "function") {
+      callback.call(node as HTMLElement);
     }
   }
   for (const child of node.childNodes) {
@@ -9628,9 +9631,9 @@ function notifyCustomElementConnected(node: Node): void {
 
 function notifyCustomElementDisconnected(node: Node): void {
   if (node instanceof Element) {
-    const callback = (node as { disconnectedCallback?: () => void }).disconnectedCallback;
-    if (customElementDefinitionFor(node) && typeof callback === "function") {
-      callback.call(node);
+    const callback = customElementDefinitionFor(node)?.disconnectedCallback;
+    if (typeof callback === "function") {
+      callback.call(node as HTMLElement);
     }
   }
   for (const child of node.childNodes) {
@@ -9648,17 +9651,9 @@ function notifyCustomElementAttributeChanged(
   if (!definition?.observedAttributes.includes(name)) {
     return;
   }
-  const callback = (
-    element as {
-      attributeChangedCallback?: (
-        name: string,
-        oldValue: string | null,
-        newValue: string | null
-      ) => void;
-    }
-  ).attributeChangedCallback;
+  const callback = definition.attributeChangedCallback;
   if (typeof callback === "function") {
-    callback.call(element, name, oldValue, newValue);
+    callback.call(element as HTMLElement, name, oldValue, newValue);
   }
 }
 

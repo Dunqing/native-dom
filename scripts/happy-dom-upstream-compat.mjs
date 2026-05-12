@@ -1014,8 +1014,10 @@ export const NodeTypeEnum = {
 };
 export const EventPhaseEnum = {
   none: 0,
+  capturing: 1,
   capturingPhase: 1,
   atTarget: 2,
+  bubbling: 3,
   bubblingPhase: 3
 };
 export const DocumentReadyStateEnum = {
@@ -1325,7 +1327,11 @@ Object.defineProperty(Runtime.Element.prototype, "innerHTML", {
       .join("");
   },
   set(html: string) {
-    this.textContent = "";
+    if (nativeElementInnerHTMLDescriptor?.set) {
+      nativeElementInnerHTMLDescriptor.set.call(this, "");
+    } else {
+      this.textContent = "";
+    }
     new HTMLParser(this.ownerDocument?.defaultView ?? new Runtime.Window()).parse(String(html), this);
   }
 });

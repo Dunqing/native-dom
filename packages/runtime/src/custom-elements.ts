@@ -4,10 +4,27 @@ import type { HTMLElement, Node } from "./index.js";
 export type CustomElementConstructor = {
   new (): HTMLElement;
   observedAttributes?: readonly string[];
+  prototype: HTMLElement & {
+    attributeChangedCallback?: (
+      name: string,
+      oldValue: string | null,
+      newValue: string | null
+    ) => void;
+    connectedCallback?: () => void;
+    disconnectedCallback?: () => void;
+  };
 };
 
 export interface CustomElementDefinition {
+  readonly attributeChangedCallback?: (
+    this: HTMLElement,
+    name: string,
+    oldValue: string | null,
+    newValue: string | null
+  ) => void;
+  readonly connectedCallback?: (this: HTMLElement) => void;
   readonly constructor: CustomElementConstructor;
+  readonly disconnectedCallback?: (this: HTMLElement) => void;
   readonly name: string;
   readonly observedAttributes: readonly string[];
 }
@@ -27,7 +44,10 @@ export class CustomElementRegistry {
       );
     }
     const definition = {
+      attributeChangedCallback: constructor.prototype.attributeChangedCallback,
+      connectedCallback: constructor.prototype.connectedCallback,
       constructor,
+      disconnectedCallback: constructor.prototype.disconnectedCallback,
       name: normalizedName,
       observedAttributes: [...(constructor.observedAttributes ?? [])].map((attribute) =>
         String(attribute).toLowerCase()

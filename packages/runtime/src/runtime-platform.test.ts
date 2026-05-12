@@ -382,6 +382,35 @@ describe("runtime platform", () => {
     expect(calls).toEqual(["connected", "disconnected", "connected", "disconnected", "connected"]);
   });
 
+  it("uses lifecycle callbacks captured when a custom element is defined", () => {
+    const window = new Window();
+    const calls: string[] = [];
+
+    class StableCallbacksElement extends window.HTMLElement {
+      connectedCallback(): void {
+        calls.push("defined-connected");
+      }
+
+      disconnectedCallback(): void {
+        calls.push("defined-disconnected");
+      }
+    }
+
+    window.customElements.define("x-stable-callbacks", StableCallbacksElement);
+    const element = window.document.createElement("x-stable-callbacks");
+    (element as unknown as { connectedCallback: () => void }).connectedCallback = () => {
+      calls.push("instance-connected");
+    };
+    (element as unknown as { disconnectedCallback: () => void }).disconnectedCallback = () => {
+      calls.push("instance-disconnected");
+    };
+
+    window.document.body.appendChild(element);
+    element.remove();
+
+    expect(calls).toEqual(["defined-connected", "defined-disconnected"]);
+  });
+
   it("upgrades parsed custom elements when wrappers are created", () => {
     const window = new Window();
     const calls: string[] = [];
