@@ -7,6 +7,8 @@ import {
   DocumentFragment,
   Event,
   HTMLAnchorElement,
+  HTMLAreaElement,
+  HTMLBaseElement,
   HTMLButtonElement,
   HTMLCanvasElement,
   HTMLFormElement,
@@ -14,8 +16,11 @@ import {
   HTMLImageElement,
   HTMLInputElement,
   HTMLLinkElement,
+  HTMLMeterElement,
+  HTMLProgressElement,
   HTMLScriptElement,
   HTMLSelectElement,
+  HTMLSourceElement,
   HTMLStyleElement,
   HTMLTableCellElement,
   HTMLTableElement,
@@ -423,6 +428,114 @@ describe("runtime elements", () => {
     expect(window.document.forms.item(0)).toBe(form);
     expect(window.document.images.item(0)).toBe(image);
     expect(window.document.scripts.item(0)).toBe(script);
+  });
+
+  it("supports common reflected attributes on element, area, base, source, meter, and progress", () => {
+    const window = new Window({ url: "https://www.somesite.com/test.html" });
+    const element = window.document.createElement("div");
+    const area = window.document.createElement("area") as HTMLAreaElement;
+    const base = window.document.createElement("base") as HTMLBaseElement;
+    const source = window.document.createElement("source") as HTMLSourceElement;
+    const meterElement = window.document.createElement("meter");
+    const progressElement = window.document.createElement("progress");
+    const meter = meterElement as unknown as {
+      high: number;
+      low: number;
+      max: number;
+      min: number;
+      optimum: number;
+      value: number;
+      getAttribute(name: string): string | null;
+      setAttribute(name: string, value: string): void;
+    };
+    const progress = progressElement as unknown as {
+      max: number;
+      readonly position: number;
+      value: number;
+      getAttribute(name: string): string | null;
+      setAttribute(name: string, value: string): void;
+    };
+    const handlers = element as unknown as {
+      onanimationend: ((event: Event) => unknown) | null;
+      onauxclick: ((event: Event) => unknown) | null;
+    };
+
+    element.slot = "main";
+    expect(element.getAttribute("slot")).toBe("main");
+    element.setAttribute("slot", "sidebar");
+    expect(element.slot).toBe("sidebar");
+    element.setAttribute("onauxclick", "window.auxClicked = event.type");
+    expect(handlers.onauxclick).toBeTypeOf("function");
+    handlers.onauxclick?.(new window.Event("auxclick"));
+    expect((window as unknown as { auxClicked: string }).auxClicked).toBe("auxclick");
+    handlers.onanimationend = () => {
+      (window as unknown as { animationEnded: boolean }).animationEnded = true;
+    };
+    element.dispatchEvent(new window.Event("animationend"));
+    expect((window as unknown as { animationEnded: boolean }).animationEnded).toBe(true);
+
+    area.href = "test";
+    area.alt = "map target";
+    area.coords = "0,0,10,10";
+    area.shape = "rect";
+    area.rel = "noopener";
+    expect(area).toBeInstanceOf(HTMLAreaElement);
+    expect(Object.prototype.toString.call(area)).toBe("[object HTMLAreaElement]");
+    expect(area.href).toBe("https://www.somesite.com/test");
+    expect(area.toString()).toBe("https://www.somesite.com/test");
+    expect(area.relList[0]).toBe("noopener");
+    expect(area.alt).toBe("map target");
+    expect(area.coords).toBe("0,0,10,10");
+    expect(area.shape).toBe("rect");
+
+    expect(base).toBeInstanceOf(HTMLBaseElement);
+    expect(base.href).toBe("https://www.somesite.com/test.html");
+    base.href = "assets/";
+    base.target = "_blank";
+    expect(base.href).toBe("https://www.somesite.com/assets/");
+    expect(base.getAttribute("href")).toBe("assets/");
+    expect(base.target).toBe("_blank");
+
+    expect(source).toBeInstanceOf(HTMLSourceElement);
+    source.src = "video.mp4";
+    source.srcset = "small.jpg 1x, large.jpg 2x";
+    source.sizes = "100vw";
+    source.media = "(min-width: 40em)";
+    source.type = "video/mp4";
+    source.width = -10;
+    source.height = "80" as unknown as number;
+    expect(source.src).toBe("https://www.somesite.com/video.mp4");
+    expect(source.srcset).toBe("small.jpg 1x, large.jpg 2x");
+    expect(source.sizes).toBe("100vw");
+    expect(source.media).toBe("(min-width: 40em)");
+    expect(source.type).toBe("video/mp4");
+    expect(source.width).toBe(0);
+    expect(source.height).toBe(80);
+
+    expect(meterElement).toBeInstanceOf(HTMLMeterElement);
+    expect(meter.low).toBe(0);
+    expect(meter.high).toBe(1);
+    meter.value = "0.5" as unknown as number;
+    meter.max = 2;
+    expect(meter.value).toBe(0.5);
+    expect(meter.max).toBe(1);
+    expect(meter.getAttribute("value")).toBe("0.5");
+    expect(() => {
+      meter.min = "bad" as unknown as number;
+    }).toThrow(TypeError);
+
+    expect(progressElement).toBeInstanceOf(HTMLProgressElement);
+    expect(progress.max).toBe(1);
+    expect(progress.value).toBe(0);
+    expect(progress.position).toBe(-1);
+    progress.max = 10;
+    progress.value = 2;
+    expect(progress.max).toBe(10);
+    expect(progress.value).toBe(2);
+    expect(progress.position).toBe(0.2);
+    expect(() => {
+      progress.value = "bad" as unknown as number;
+    }).toThrow(TypeError);
   });
 
   it("supports form control selection and sanitized values", () => {

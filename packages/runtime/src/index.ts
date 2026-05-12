@@ -594,6 +594,8 @@ export class Window extends EventTarget {
   readonly DocumentFragment = DocumentFragment;
   readonly ShadowRoot = ShadowRoot;
   readonly HTMLAnchorElement = HTMLAnchorElement;
+  readonly HTMLAreaElement = HTMLAreaElement;
+  readonly HTMLBaseElement = HTMLBaseElement;
   readonly HTMLButtonElement = HTMLButtonElement;
   readonly HTMLCanvasElement = HTMLCanvasElement;
   readonly HTMLFormElement = HTMLFormElement;
@@ -602,9 +604,12 @@ export class Window extends EventTarget {
   readonly HTMLInputElement = HTMLInputElement;
   readonly HTMLLabelElement = HTMLElement;
   readonly HTMLLinkElement = HTMLLinkElement;
+  readonly HTMLMeterElement = HTMLMeterElement;
   readonly HTMLOptionElement = HTMLOptionElement;
+  readonly HTMLProgressElement = HTMLProgressElement;
   readonly HTMLScriptElement = HTMLScriptElement;
   readonly HTMLSelectElement = HTMLSelectElement;
+  readonly HTMLSourceElement = HTMLSourceElement;
   readonly HTMLStyleElement = HTMLStyleElement;
   readonly HTMLSpanElement = HTMLElement;
   readonly HTMLTableCellElement = HTMLTableCellElement;
@@ -2965,6 +2970,10 @@ function createHTMLElementWrapper(document: Document, id: NodeId, nodeName: stri
   switch (nodeName) {
     case "A":
       return new HTMLAnchorElement(document, id, nodeName);
+    case "AREA":
+      return new HTMLAreaElement(document, id, nodeName);
+    case "BASE":
+      return new HTMLBaseElement(document, id, nodeName);
     case "BUTTON":
       return new HTMLButtonElement(document, id, nodeName);
     case "CANVAS":
@@ -2981,12 +2990,18 @@ function createHTMLElementWrapper(document: Document, id: NodeId, nodeName: stri
       return new HTMLInputElement(document, id, nodeName);
     case "LINK":
       return new HTMLLinkElement(document, id, nodeName);
+    case "METER":
+      return new HTMLMeterElement(document, id, nodeName);
     case "OPTION":
       return new HTMLOptionElement(document, id, nodeName);
+    case "PROGRESS":
+      return new HTMLProgressElement(document, id, nodeName);
     case "SCRIPT":
       return new HTMLScriptElement(document, id, nodeName);
     case "SELECT":
       return new HTMLSelectElement(document, id, nodeName);
+    case "SOURCE":
+      return new HTMLSourceElement(document, id, nodeName);
     case "STYLE":
       return new HTMLStyleElement(document, id, nodeName);
     case "TABLE":
@@ -3138,6 +3153,14 @@ export class Element extends Node {
 
   set id(value: string) {
     this.setAttribute("id", value);
+  }
+
+  get slot(): string {
+    return this.getAttribute("slot") ?? "";
+  }
+
+  set slot(value: string) {
+    this.setAttribute("slot", String(value));
   }
 
   get className(): string {
@@ -3558,6 +3581,11 @@ function pixelValue(value: string): number {
 function parseNonNegativeInteger(value: string | null, fallback: number): number {
   const parsed = Number.parseInt(value ?? "", 10);
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
+}
+
+function serializeNonNegativeNumber(value: unknown, fallback = 0): string {
+  const number = Number(value);
+  return String(Number.isFinite(number) && number >= 0 ? number : fallback);
 }
 
 function resolveElementUrl(element: Element, value: string): string {
@@ -5365,6 +5393,24 @@ export class HTMLHtmlElement extends HTMLElement {}
 
 export class HTMLBodyElement extends HTMLElement {}
 
+export class HTMLBaseElement extends HTMLElement {
+  get href(): string {
+    return resolveElementUrl(this, this.getAttribute("href") ?? (this.ownerDocument?.URL ?? ""));
+  }
+
+  set href(value: string) {
+    this.setAttribute("href", String(value));
+  }
+
+  get target(): string {
+    return this.getAttribute("target") ?? "";
+  }
+
+  set target(value: string) {
+    this.setAttribute("target", String(value));
+  }
+}
+
 export class HTMLAnchorElement extends HTMLElement {
   #relList: DOMTokenList | null = null;
 
@@ -5565,6 +5611,36 @@ export class HTMLAnchorElement extends HTMLElement {
   }
 }
 
+export class HTMLAreaElement extends HTMLAnchorElement {
+  get [Symbol.toStringTag](): string {
+    return "HTMLAreaElement";
+  }
+
+  get alt(): string {
+    return this.getAttribute("alt") ?? "";
+  }
+
+  set alt(value: string) {
+    this.setAttribute("alt", String(value));
+  }
+
+  get coords(): string {
+    return this.getAttribute("coords") ?? "";
+  }
+
+  set coords(value: string) {
+    this.setAttribute("coords", String(value));
+  }
+
+  get shape(): string {
+    return this.getAttribute("shape") ?? "";
+  }
+
+  set shape(value: string) {
+    this.setAttribute("shape", String(value));
+  }
+}
+
 export class HTMLImageElement extends HTMLElement {
   get alt(): string {
     return this.getAttribute("alt") ?? "";
@@ -5718,6 +5794,64 @@ function createImageConstructor(
     writable: true
   });
   return ImageConstructor;
+}
+
+export class HTMLSourceElement extends HTMLElement {
+  get height(): number {
+    return parseNonNegativeInteger(this.getAttribute("height"), 0);
+  }
+
+  set height(value: number) {
+    this.setAttribute("height", serializeNonNegativeNumber(value));
+  }
+
+  get media(): string {
+    return this.getAttribute("media") ?? "";
+  }
+
+  set media(value: string) {
+    this.setAttribute("media", String(value));
+  }
+
+  get sizes(): string {
+    return this.getAttribute("sizes") ?? "";
+  }
+
+  set sizes(value: string) {
+    this.setAttribute("sizes", String(value));
+  }
+
+  get src(): string {
+    return resolveElementUrl(this, this.getAttribute("src") ?? "");
+  }
+
+  set src(value: string) {
+    this.setAttribute("src", String(value));
+  }
+
+  get srcset(): string {
+    return this.getAttribute("srcset") ?? "";
+  }
+
+  set srcset(value: string) {
+    this.setAttribute("srcset", String(value));
+  }
+
+  get type(): string {
+    return this.getAttribute("type") ?? "";
+  }
+
+  set type(value: string) {
+    this.setAttribute("type", String(value));
+  }
+
+  get width(): number {
+    return parseNonNegativeInteger(this.getAttribute("width"), 0);
+  }
+
+  set width(value: number) {
+    this.setAttribute("width", serializeNonNegativeNumber(value));
+  }
 }
 
 export class HTMLLinkElement extends HTMLElement {
@@ -6263,6 +6397,104 @@ export class HTMLTemplateElement extends HTMLElement {
     this.#content.replaceChildren(...nodes);
   }
 }
+
+export class HTMLMeterElement extends HTMLElement {}
+
+export class HTMLProgressElement extends HTMLElement {}
+
+type NumericElement = Element & {
+  getAttribute(name: string): string | null;
+  hasAttribute(name: string): boolean;
+  setAttribute(name: string, value: string): void;
+};
+
+const METER_ATTRIBUTE_DEFAULTS: Record<string, number> = {
+  high: 1,
+  low: 0,
+  max: 1,
+  min: 0,
+  optimum: 0.5,
+  value: 0
+};
+
+function finiteReflectedDouble(elementName: string, propertyName: string, value: unknown): number {
+  const number = Number(value);
+  if (!Number.isFinite(number)) {
+    throw new TypeError(
+      `Failed to set the '${propertyName}' property on '${elementName}': The provided double value is non-finite.`
+    );
+  }
+  return number;
+}
+
+function parseMeterAttribute(element: NumericElement, name: string): number {
+  const parsed = Number.parseFloat(element.getAttribute(name) ?? "");
+  if (!Number.isFinite(parsed)) {
+    return METER_ATTRIBUTE_DEFAULTS[name] ?? 0;
+  }
+  return Math.min(1, Math.max(0, parsed));
+}
+
+function parseProgressMax(element: NumericElement): number {
+  const parsed = Number.parseFloat(element.getAttribute("max") ?? "");
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 1;
+}
+
+function parseProgressValue(element: NumericElement): number {
+  const parsed = Number.parseFloat(element.getAttribute("value") ?? "");
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
+}
+
+const meterDescriptors: PropertyDescriptorMap = {};
+for (const property of Object.keys(METER_ATTRIBUTE_DEFAULTS)) {
+  meterDescriptors[property] = {
+    configurable: true,
+    enumerable: true,
+    get(this: NumericElement): number {
+      return parseMeterAttribute(this, property);
+    },
+    set(this: NumericElement, value: unknown): void {
+      const number = finiteReflectedDouble("HTMLMeterElement", property, value);
+      this.setAttribute(property, String(Math.min(1, Math.max(0, number))));
+    }
+  };
+}
+Object.defineProperties(HTMLMeterElement.prototype, meterDescriptors);
+
+Object.defineProperties(HTMLProgressElement.prototype, {
+  max: {
+    configurable: true,
+    enumerable: true,
+    get(this: NumericElement): number {
+      return parseProgressMax(this);
+    },
+    set(this: NumericElement, value: unknown): void {
+      const number = finiteReflectedDouble("HTMLProgressElement", "max", value);
+      this.setAttribute("max", String(number >= 0 ? number : 1));
+    }
+  },
+  position: {
+    configurable: true,
+    enumerable: true,
+    get(this: NumericElement): number {
+      if (!this.hasAttribute("value")) {
+        return -1;
+      }
+      return parseProgressValue(this) / parseProgressMax(this);
+    }
+  },
+  value: {
+    configurable: true,
+    enumerable: true,
+    get(this: NumericElement): number {
+      return parseProgressValue(this);
+    },
+    set(this: NumericElement, value: unknown): void {
+      const number = finiteReflectedDouble("HTMLProgressElement", "value", value);
+      this.setAttribute("value", String(number >= 0 ? number : 0));
+    }
+  }
+});
 
 export class HTMLInputElement extends HTMLElement {
   get accept(): string {
