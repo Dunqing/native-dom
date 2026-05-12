@@ -1026,7 +1026,50 @@ export const SVGStringList = Runtime.SVGStringList;
 export const SVGTransform = Runtime.SVGTransform;
 export const SVGTransformList = Runtime.SVGTransformList;
 
-export const CustomElement = class CustomElement extends Runtime.HTMLElement {};
+export class CustomElement extends Runtime.HTMLElement {
+  static observedAttributesCallCount = 0;
+  static shadowRootMode = "open";
+  static serializable = false;
+  changedAttributes: Array<{ name: string; oldValue: string | null; newValue: string | null }> = [];
+  isDisconnected = false;
+  internalShadowRoot: Runtime.ShadowRoot;
+
+  constructor() {
+    super();
+    this.internalShadowRoot = this.attachShadow({
+      mode: CustomElement.shadowRootMode as ShadowRootMode,
+      serializable: CustomElement.serializable
+    });
+    this.ownerDocument.createElement("div");
+  }
+
+  static get observedAttributes() {
+    this.observedAttributesCallCount++;
+    return ["key1", "key2"];
+  }
+
+  attributeChangedCallback(name: string, oldValue: string | null, newValue: string | null) {
+    this.changedAttributes.push({ name, oldValue, newValue });
+  }
+
+  connectedCallback() {
+    this.internalShadowRoot.innerHTML =
+      '<style>:host { display: block; font: 14px "Lucida Grande", Helvetica, Arial, sans-serif; } span { color: pink; } .propKey { color: yellow; }</style>' +
+      '<div><span class="propKey">key1 is "' +
+      this.getAttribute("key1") +
+      '" and key2 is "' +
+      this.getAttribute("key2") +
+      '".</span><span class="children">' +
+      Array.from(this.childNodes)
+        .map((child) => "#" + child.nodeType + ((child as Runtime.Element).tagName || "") + child.textContent)
+        .join(", ") +
+      '</span><span><slot></slot></span></div>';
+  }
+
+  disconnectedCallback() {
+    this.isDisconnected = true;
+  }
+}
 export const AdoptedStyleSheetCustomElement = CustomElement;
 export class CustomElementWithNamedSlots extends Runtime.HTMLElement {
   constructor() {
