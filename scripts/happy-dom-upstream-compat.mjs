@@ -653,6 +653,14 @@ function shimInstallBrowserWindow(
   closeable: boolean
 ): void {
   shimBrowserFrameByWindow.set(window, frame);
+  Object.defineProperty(window, "parent", {
+    configurable: true,
+    value: frame.parentFrame?.window ?? window
+  });
+  Object.defineProperty(window, "top", {
+    configurable: true,
+    value: frame.page.mainFrame.window
+  });
   if (closeable) {
     shimCloseableWindows.add(window);
   }

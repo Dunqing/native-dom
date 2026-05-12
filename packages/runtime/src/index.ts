@@ -605,6 +605,7 @@ export interface HappyDOMDetachedWindowAPI {
   virtualConsolePrinter: {
     readAsString(): string;
     _write(value: unknown): void;
+    _clear(): void;
   };
 }
 
@@ -1004,6 +1005,9 @@ function createHappyDOMApi(
       },
       _write(value: unknown) {
         virtualConsoleMessages.push(formatVirtualConsoleValue(value));
+      },
+      _clear() {
+        virtualConsoleMessages.length = 0;
       }
     }
   };
@@ -4194,6 +4198,9 @@ export class Element extends Node {
       isFormAssociatedElement(this) &&
       (normalizedName === "id" || normalizedName === "name");
     const stringValue = String(value);
+    if (this instanceof HTMLElement && this.localName === "iframe" && normalizedName === "sandbox") {
+      reportInvalidIframeSandboxFlags(this, stringValue);
+    }
     const shouldSyncWindowName = normalizedName === "id" && stringValue !== "";
     const hasObservers = hasMutationObservers();
     const hasCustomElements = this._document._hasCustomElementDefinitions();
@@ -6591,6 +6598,7 @@ function isValidContentEditableValue(value: string): boolean {
 function defaultTabIndexFor(element: HTMLElement): number {
   if (
     ["button", "input", "select", "textarea"].includes(element.localName) ||
+    element.localName === "iframe" ||
     element.localName === "area" ||
     element.localName === "audio" ||
     element.localName === "object" ||
@@ -6600,6 +6608,38 @@ function defaultTabIndexFor(element: HTMLElement): number {
     return 0;
   }
   return -1;
+}
+
+const validIframeSandboxFlags = new Set([
+  "allow-downloads",
+  "allow-forms",
+  "allow-modals",
+  "allow-orientation-lock",
+  "allow-pointer-lock",
+  "allow-popups",
+  "allow-popups-to-escape-sandbox",
+  "allow-presentation",
+  "allow-same-origin",
+  "allow-scripts",
+  "allow-storage-access-by-user-activation",
+  "allow-top-navigation",
+  "allow-top-navigation-by-user-activation",
+  "allow-top-navigation-to-custom-protocols"
+]);
+
+function reportInvalidIframeSandboxFlags(element: HTMLElement, value: string): void {
+  const invalid = Array.from(new Set(value.split(/\s+/).filter(Boolean))).filter(
+    (flag) => !validIframeSandboxFlags.has(flag)
+  );
+  if (invalid.length === 0) {
+    return;
+  }
+  const quoted = invalid.map((flag) => `'${flag}'`).join(", ");
+  const description =
+    invalid.length === 1 ? `${quoted} is an invalid sandbox flag.` : `${quoted} are invalid sandbox flags.`;
+  const printer = element.ownerDocument?.defaultView.happyDOM.virtualConsolePrinter;
+  printer?._clear();
+  printer?._write(`Error while parsing the 'sandbox' attribute: ${description}\n`);
 }
 
 function isInertElement(element: Element): boolean {
