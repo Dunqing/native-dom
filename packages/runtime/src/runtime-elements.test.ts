@@ -314,6 +314,10 @@ describe("runtime elements", () => {
     ).toBeTypeOf("function");
 
     expect(agree.checked).toBe(true);
+    agree.type = "checkbox";
+    expect(agree.value).toBe("on");
+    agree.value = "custom";
+    expect(agree.value).toBe("custom");
     agree.checked = false;
     expect(agree.checked).toBe(false);
     expect(agree.defaultChecked).toBe(true);

@@ -4,7 +4,7 @@
     "license": "MIT",
     "commit": "cd6f87ff6bcf9636294272e49c8265d12d8439ec"
   },
-  "generatedAt": "2026-05-12T03:40:01.816Z",
+  "generatedAt": "2026-05-12T03:43:59.171Z",
   "runner": {
     "command": "scripts/happy-dom-upstream-compat.mjs",
     "areas": [
@@ -27,8 +27,8 @@
     "areas": 8,
     "files": 194,
     "total": 4669,
-    "pass": 1563,
-    "expectedFail": 2721,
+    "pass": 1565,
+    "expectedFail": 2719,
     "outOfScope": 385,
     "unexpectedFail": 0,
     "skipped": 0
@@ -40,8 +40,8 @@
       "files": 167,
       "tests": {
         "total": 4020,
-        "pass": 1305,
-        "expectedFail": 2345,
+        "pass": 1307,
+        "expectedFail": 2343,
         "outOfScope": 370,
         "unexpectedFail": 0,
         "skipped": 0
@@ -145,7 +145,7 @@
         "area": "packages/happy-dom/test/nodes",
         "status": "expected-fail",
         "category": "behavior-mismatch",
-        "count": 1447
+        "count": 1445
       },
       {
         "area": "packages/happy-dom/test/nodes",
@@ -339,7 +339,7 @@
         "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
-        "count": 233
+        "count": 231
       },
       {
         "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
@@ -1062,7 +1062,7 @@
           "fullName": "Event get timeStamp() Returns the value returned by performance.now() at the time it was created.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected 1778557190070 to be 12345 // Object.is equality"
+          "message": "AssertionError: expected 1778557426125 to be 12345 // Object.is equality"
         },
         {
           "fullName": "Event composedPath() Excludes Window from the composed path if the event type is \"load\".",
@@ -2806,13 +2806,13 @@
       "status": "expected-fail",
       "tests": {
         "total": 348,
-        "pass": 80,
-        "expectedFail": 268,
+        "pass": 82,
+        "expectedFail": 266,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 268,
+      "failureCount": 266,
       "failureSamples": [
         {
           "fullName": "HTMLInputElement get oninput() Returns the event listener.",
@@ -2833,16 +2833,16 @@
           "message": "AssertionError: expected undefined to be type of 'function'"
         },
         {
-          "fullName": "HTMLInputElement get value() Returns \"on\" if the attribute \"value\" has not been set and type is \"checkbox\".",
+          "fullName": "HTMLInputElement get value() Returns the attribute \"value\" if type is \"text\".",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected '' to be 'on' // Object.is equality"
+          "message": "AssertionError: expected undefined to be 5 // Object.is equality"
         },
         {
-          "fullName": "HTMLInputElement get value() Returns \"on\" if the attribute \"value\" has not been set and type is \"radio\".",
+          "fullName": "HTMLInputElement get value() Returns the attribute \"value\" if type is \"search\".",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected '' to be 'on' // Object.is equality"
+          "message": "AssertionError: expected undefined to be 5 // Object.is equality"
         }
       ]
     },
@@ -9668,7 +9668,7 @@
       "test": "Event get timeStamp() Returns the value returned by performance.now() at the time it was created.",
       "status": "expected-fail",
       "category": "behavior-mismatch",
-      "message": "AssertionError: expected 1778557190070 to be 12345 // Object.is equality"
+      "message": "AssertionError: expected 1778557426125 to be 12345 // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/event",

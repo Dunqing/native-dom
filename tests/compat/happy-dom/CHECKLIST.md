@@ -21,7 +21,7 @@ Status key:
 - [x] Full upstream happy-dom target folders run through
       `scripts/happy-dom-upstream-compat.mjs`.
 - [~] Current upstream target-folder report:
-  194 files, 4,669 tests, 1,563 passing, 2,721 expected failures,
+  194 files, 4,669 tests, 1,565 passing, 2,719 expected failures,
   385 out-of-scope, and 0 unexpected failures.
 
 ## Highest Priority Gaps
@@ -126,6 +126,7 @@ Status key:
 
 - [x] Basic input, textarea, select, option, button, labels, and form ownership.
 - [x] `form.elements`, `FormData`, submit/reset events.
+- [x] Checkbox/radio `value` defaults to `"on"` when no value has been set.
 - [x] Basic constraint validation: `validity`, `validationMessage`,
       `checkValidity`, `reportValidity`, `setCustomValidity`, `willValidate`.
 - [~] File input is stubbed.

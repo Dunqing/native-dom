@@ -3246,6 +3246,16 @@ export class HTMLElement extends Element {
     if (this.localName === "textarea") {
       return htmlElementState.get(this)?.value ?? this.defaultValue;
     }
+    if (this.localName === "input") {
+      const stateValue = htmlElementState.get(this)?.value;
+      if (stateValue !== undefined && stateValue !== null) {
+        return stateValue;
+      }
+      const type = this.type.toLowerCase();
+      if ((type === "checkbox" || type === "radio") && !this.hasAttribute("value")) {
+        return "on";
+      }
+    }
     return htmlElementState.get(this)?.value ?? this.defaultValue;
   }
 
