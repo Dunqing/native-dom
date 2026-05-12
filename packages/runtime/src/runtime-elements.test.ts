@@ -11,13 +11,22 @@ import {
   HTMLBaseElement,
   HTMLButtonElement,
   HTMLCanvasElement,
+  HTMLDataElement,
+  HTMLEmbedElement,
   HTMLFormElement,
   HTMLElement,
   HTMLImageElement,
   HTMLInputElement,
+  HTMLLIElement,
   HTMLLinkElement,
+  HTMLMapElement,
+  HTMLMetaElement,
+  HTMLModElement,
   HTMLMeterElement,
+  HTMLObjectElement,
+  HTMLOListElement,
   HTMLProgressElement,
+  HTMLQuoteElement,
   HTMLScriptElement,
   HTMLSelectElement,
   HTMLSourceElement,
@@ -28,6 +37,7 @@ import {
   HTMLTableSectionElement,
   HTMLTemplateElement,
   HTMLTextAreaElement,
+  HTMLTimeElement,
   PopStateEvent,
   ShadowRoot,
   SubmitEvent,
@@ -554,6 +564,99 @@ describe("runtime elements", () => {
     expect(() => {
       progress.value = "bad" as unknown as number;
     }).toThrow(TypeError);
+  });
+
+  it("supports reflected attributes on secondary HTML element wrappers", () => {
+    const window = new Window({ url: "https://www.somesite.com/path/" });
+    const embed = window.document.createElement("embed") as HTMLEmbedElement;
+    const object = window.document.createElement("object") as HTMLObjectElement;
+    const meta = window.document.createElement("meta") as HTMLMetaElement;
+    const data = window.document.createElement("data") as HTMLDataElement;
+    const time = window.document.createElement("time") as HTMLTimeElement;
+    const mod = window.document.createElement("ins") as HTMLModElement;
+    const quote = window.document.createElement("blockquote") as HTMLQuoteElement;
+    const map = window.document.createElement("map") as HTMLMapElement;
+    const list = window.document.createElement("ol") as HTMLOListElement;
+    const itemElement = window.document.createElement("li");
+    const item = itemElement as unknown as {
+      value: number;
+      getAttribute(name: string): string | null;
+    };
+
+    embed.src = "asset.swf";
+    embed.height = "120";
+    embed.width = "240";
+    embed.type = "application/x-test";
+    expect(embed).toBeInstanceOf(HTMLEmbedElement);
+    expect(embed.src).toBe("https://www.somesite.com/path/asset.swf");
+    expect(embed.height).toBe("120");
+    expect(embed.width).toBe("240");
+    expect(embed.type).toBe("application/x-test");
+
+    object.data = "object.bin";
+    object.name = "preview";
+    object.height = "300";
+    object.width = "400";
+    object.type = "application/octet-stream";
+    expect(object).toBeInstanceOf(HTMLObjectElement);
+    expect(object.contentDocument).toBeNull();
+    expect(object.contentWindow).toBeNull();
+    expect(object.data).toBe("https://www.somesite.com/path/object.bin");
+    expect(object.validity).toBeInstanceOf(window.ValidityState);
+    expect(object.validity?.valid).toBe(true);
+    expect(object.willValidate).toBe(false);
+    expect(object.checkValidity()).toBe(true);
+    expect(object.tabIndex).toBe(0);
+    object.setCustomValidity("ignored");
+    expect(object.validationMessage).toBe("ignored");
+
+    meta.content = "width=device-width";
+    meta.httpEquiv = "refresh";
+    meta.name = "viewport";
+    meta.scheme = "test";
+    expect(meta).toBeInstanceOf(HTMLMetaElement);
+    expect(Object.prototype.toString.call(meta)).toBe("[object HTMLMetaElement]");
+    expect(meta.getAttribute("http-equiv")).toBe("refresh");
+    expect(meta.content).toBe("width=device-width");
+    expect(meta.name).toBe("viewport");
+    expect(meta.scheme).toBe("test");
+
+    data.value = "42";
+    time.dateTime = "1969-07-20";
+    mod.cite = "changes";
+    mod.dateTime = "2026-05-12";
+    quote.cite = "quote";
+    expect(data).toBeInstanceOf(HTMLDataElement);
+    expect(time).toBeInstanceOf(HTMLTimeElement);
+    expect(mod).toBeInstanceOf(HTMLModElement);
+    expect(quote).toBeInstanceOf(HTMLQuoteElement);
+    expect(data.value).toBe("42");
+    expect(time.dateTime).toBe("1969-07-20");
+    expect(mod.cite).toBe("https://www.somesite.com/path/changes");
+    expect(mod.dateTime).toBe("2026-05-12");
+    expect(quote.cite).toBe("https://www.somesite.com/path/quote");
+
+    map.name = "main";
+    map.innerHTML = "<div><area href='one'><area href='two'></div>";
+    const areas = map.areas;
+    expect(map).toBeInstanceOf(HTMLMapElement);
+    expect(map.name).toBe("main");
+    expect(areas.length).toBe(2);
+    areas.item(0)?.remove();
+    expect(areas.length).toBe(1);
+
+    list.reversed = true;
+    list.start = "5" as unknown as number;
+    list.type = "a";
+    item.value = -2;
+    expect(list).toBeInstanceOf(HTMLOListElement);
+    expect(itemElement).toBeInstanceOf(HTMLLIElement);
+    expect(list.reversed).toBe(true);
+    expect(list.start).toBe(5);
+    expect(list.type).toBe("a");
+    expect(item.value).toBe(-2);
+    item.value = "bad" as unknown as number;
+    expect(item.getAttribute("value")).toBe("0");
   });
 
   it("supports form control selection and sanitized values", () => {

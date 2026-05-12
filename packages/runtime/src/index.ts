@@ -598,15 +598,25 @@ export class Window extends EventTarget {
   readonly HTMLBaseElement = HTMLBaseElement;
   readonly HTMLButtonElement = HTMLButtonElement;
   readonly HTMLCanvasElement = HTMLCanvasElement;
+  readonly HTMLDataElement = HTMLDataElement;
+  readonly HTMLDListElement = HTMLElement;
   readonly HTMLFormElement = HTMLFormElement;
+  readonly HTMLEmbedElement = HTMLEmbedElement;
   readonly HTMLIFrameElement = HTMLElement;
   readonly HTMLImageElement = HTMLImageElement;
   readonly HTMLInputElement = HTMLInputElement;
   readonly HTMLLabelElement = HTMLElement;
+  readonly HTMLLIElement = HTMLLIElement;
   readonly HTMLLinkElement = HTMLLinkElement;
+  readonly HTMLMapElement = HTMLMapElement;
+  readonly HTMLMetaElement = HTMLMetaElement;
+  readonly HTMLModElement = HTMLModElement;
   readonly HTMLMeterElement = HTMLMeterElement;
+  readonly HTMLObjectElement = HTMLObjectElement;
+  readonly HTMLOListElement = HTMLOListElement;
   readonly HTMLOptionElement = HTMLOptionElement;
   readonly HTMLProgressElement = HTMLProgressElement;
+  readonly HTMLQuoteElement = HTMLQuoteElement;
   readonly HTMLScriptElement = HTMLScriptElement;
   readonly HTMLSelectElement = HTMLSelectElement;
   readonly HTMLSourceElement = HTMLSourceElement;
@@ -618,6 +628,7 @@ export class Window extends EventTarget {
   readonly HTMLTableSectionElement = HTMLTableSectionElement;
   readonly HTMLTemplateElement = HTMLTemplateElement;
   readonly HTMLTextAreaElement = HTMLTextAreaElement;
+  readonly HTMLTimeElement = HTMLTimeElement;
   readonly HTMLCollection = NativeNodeList;
   readonly NodeList = NativeNodeList;
   readonly Document = Document;
@@ -2974,10 +2985,20 @@ function createHTMLElementWrapper(document: Document, id: NodeId, nodeName: stri
       return new HTMLAreaElement(document, id, nodeName);
     case "BASE":
       return new HTMLBaseElement(document, id, nodeName);
+    case "BLOCKQUOTE":
+    case "Q":
+      return new HTMLQuoteElement(document, id, nodeName);
     case "BUTTON":
       return new HTMLButtonElement(document, id, nodeName);
     case "CANVAS":
       return new HTMLCanvasElement(document, id, nodeName);
+    case "DATA":
+      return new HTMLDataElement(document, id, nodeName);
+    case "DEL":
+    case "INS":
+      return new HTMLModElement(document, id, nodeName);
+    case "EMBED":
+      return new HTMLEmbedElement(document, id, nodeName);
     case "FORM":
       return new HTMLFormElement(document, id, nodeName);
     case "HTML":
@@ -2988,10 +3009,20 @@ function createHTMLElementWrapper(document: Document, id: NodeId, nodeName: stri
       return new HTMLImageElement(document, id, nodeName);
     case "INPUT":
       return new HTMLInputElement(document, id, nodeName);
+    case "LI":
+      return new HTMLLIElement(document, id, nodeName);
     case "LINK":
       return new HTMLLinkElement(document, id, nodeName);
+    case "MAP":
+      return new HTMLMapElement(document, id, nodeName);
+    case "META":
+      return new HTMLMetaElement(document, id, nodeName);
     case "METER":
       return new HTMLMeterElement(document, id, nodeName);
+    case "OBJECT":
+      return new HTMLObjectElement(document, id, nodeName);
+    case "OL":
+      return new HTMLOListElement(document, id, nodeName);
     case "OPTION":
       return new HTMLOptionElement(document, id, nodeName);
     case "PROGRESS":
@@ -3015,6 +3046,8 @@ function createHTMLElementWrapper(document: Document, id: NodeId, nodeName: stri
       return new HTMLTableCellElement(document, id, nodeName);
     case "TEMPLATE":
       return new HTMLTemplateElement(document, id, nodeName);
+    case "TIME":
+      return new HTMLTimeElement(document, id, nodeName);
     case "TR":
       return new HTMLTableRowElement(document, id, nodeName);
     case "TEXTAREA":
@@ -4983,6 +5016,7 @@ function defaultTabIndexFor(element: HTMLElement): number {
   if (
     ["button", "input", "select", "textarea"].includes(element.localName) ||
     element.localName === "area" ||
+    element.localName === "object" ||
     (element.localName === "a" && element.hasAttribute("href"))
   ) {
     return 0;
@@ -6082,6 +6116,196 @@ export class HTMLSourceElement extends HTMLElement {
   }
 }
 
+export class HTMLEmbedElement extends HTMLElement {
+  get height(): string {
+    return this.getAttribute("height") ?? "";
+  }
+
+  set height(value: string) {
+    this.setAttribute("height", String(value));
+  }
+
+  get src(): string {
+    return resolveElementUrl(this, this.getAttribute("src") ?? "");
+  }
+
+  set src(value: string) {
+    this.setAttribute("src", String(value));
+  }
+
+  get type(): string {
+    return this.getAttribute("type") ?? "";
+  }
+
+  set type(value: string) {
+    this.setAttribute("type", String(value));
+  }
+
+  get width(): string {
+    return this.getAttribute("width") ?? "";
+  }
+
+  set width(value: string) {
+    this.setAttribute("width", String(value));
+  }
+}
+
+export class HTMLObjectElement extends HTMLElement {
+  get contentDocument(): null {
+    return null;
+  }
+
+  get contentWindow(): null {
+    return null;
+  }
+
+  get data(): string {
+    return resolveElementUrl(this, this.getAttribute("data") ?? "");
+  }
+
+  set data(value: string) {
+    this.setAttribute("data", String(value));
+  }
+
+  get height(): string {
+    return this.getAttribute("height") ?? "";
+  }
+
+  set height(value: string) {
+    this.setAttribute("height", String(value));
+  }
+
+  get type(): string {
+    return this.getAttribute("type") ?? "";
+  }
+
+  set type(value: string) {
+    this.setAttribute("type", String(value));
+  }
+
+  get width(): string {
+    return this.getAttribute("width") ?? "";
+  }
+
+  set width(value: string) {
+    this.setAttribute("width", String(value));
+  }
+}
+
+export class HTMLMetaElement extends HTMLElement {
+  get content(): string {
+    return this.getAttribute("content") ?? "";
+  }
+
+  set content(value: string) {
+    this.setAttribute("content", String(value));
+  }
+
+  get httpEquiv(): string {
+    return this.getAttribute("http-equiv") ?? "";
+  }
+
+  set httpEquiv(value: string) {
+    this.setAttribute("http-equiv", String(value));
+  }
+
+  get scheme(): string {
+    return this.getAttribute("scheme") ?? "";
+  }
+
+  set scheme(value: string) {
+    this.setAttribute("scheme", String(value));
+  }
+}
+
+export class HTMLDataElement extends HTMLElement {
+  get value(): string {
+    return this.getAttribute("value") ?? "";
+  }
+
+  set value(value: string) {
+    this.setAttribute("value", String(value));
+  }
+}
+
+export class HTMLTimeElement extends HTMLElement {
+  get dateTime(): string {
+    return this.getAttribute("datetime") ?? "";
+  }
+
+  set dateTime(value: string) {
+    this.setAttribute("datetime", String(value));
+  }
+}
+
+export class HTMLModElement extends HTMLElement {
+  get cite(): string {
+    return resolveElementUrl(this, this.getAttribute("cite") ?? "");
+  }
+
+  set cite(value: string) {
+    this.setAttribute("cite", String(value));
+  }
+
+  get dateTime(): string {
+    return this.getAttribute("datetime") ?? "";
+  }
+
+  set dateTime(value: string) {
+    this.setAttribute("datetime", String(value));
+  }
+}
+
+export class HTMLQuoteElement extends HTMLElement {
+  get cite(): string {
+    return resolveElementUrl(this, this.getAttribute("cite") ?? "");
+  }
+
+  set cite(value: string) {
+    this.setAttribute("cite", String(value));
+  }
+}
+
+export class HTMLMapElement extends HTMLElement {
+  get areas(): NativeNodeList<HTMLAreaElement> {
+    return new NativeNodeList(
+      this._document,
+      () => this._document._querySelectorAll(this._id, "area")
+    ) as NativeNodeList<HTMLAreaElement>;
+  }
+}
+
+export class HTMLOListElement extends HTMLElement {
+  get reversed(): boolean {
+    return this.hasAttribute("reversed");
+  }
+
+  set reversed(value: boolean) {
+    toggleBooleanAttribute(this, "reversed", value);
+  }
+
+  get start(): number {
+    return parseReflectedInteger(this.getAttribute("start"), 1);
+  }
+
+  set start(value: number) {
+    this.setAttribute("start", String(normalizeReflectedInteger(value, 0)));
+  }
+}
+
+export class HTMLLIElement extends HTMLElement {}
+
+Object.defineProperty(HTMLLIElement.prototype, "value", {
+  configurable: true,
+  enumerable: true,
+  get(this: HTMLElement): number {
+    return parseReflectedInteger(this.getAttribute("value"), 0);
+  },
+  set(this: HTMLElement, value: unknown): void {
+    this.setAttribute("value", String(normalizeReflectedInteger(value, 0)));
+  }
+});
+
 export class HTMLLinkElement extends HTMLElement {
   #disabled: boolean | undefined;
   #relList: DOMTokenList | null = null;
@@ -7176,6 +7400,7 @@ function isBarredFromConstraintValidation(element: HTMLElement): boolean {
   }
   const type = element.type.toLowerCase();
   return (
+    element.localName === "object" ||
     (element.localName === "input" && ["hidden", "reset", "button"].includes(type)) ||
     (element.localName === "button" && ["reset", "button"].includes(type))
   );
@@ -7184,7 +7409,7 @@ function isBarredFromConstraintValidation(element: HTMLElement): boolean {
 function hasValidityState(element: Element): element is HTMLElement {
   return (
     element instanceof HTMLElement &&
-    ["button", "input", "select", "textarea"].includes(element.localName)
+    ["button", "input", "object", "select", "textarea"].includes(element.localName)
   );
 }
 
