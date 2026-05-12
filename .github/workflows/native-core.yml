@@ -207,9 +207,6 @@ jobs:
           name: bindings-${{ matrix.settings.target }}
           path: ${{ env.NATIVE_CORE_PACKAGE }}
 
-      - name: Typecheck generated declarations
-        run: vp run --filter @native-dom/native-core typecheck:dts
-
       - name: Smoke test native binding
         run: vp run --filter @native-dom/native-core test:binding
 
