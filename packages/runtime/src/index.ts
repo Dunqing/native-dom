@@ -2671,6 +2671,7 @@ export class Document extends Node {
   #bodyId: NodeId;
   #mutationVersion = 0;
   #namespaces = new Map<NodeId, string>();
+  #localNames = new Map<NodeId, string>();
   #cookies = new Map<string, CookieEntry>();
   #queryAllCache = new Map<string, { readonly version: number; readonly ids: readonly NodeId[] }>();
   #lastQueryAllRootId: NodeId | null = null;
@@ -2955,11 +2956,13 @@ export class Document extends Node {
       recordOperation("createElementNS");
     }
     const name = String(qualifiedName);
+    const nodeName = namespaceURI === HTML_NAMESPACE ? name.toUpperCase() : name;
     const id = this._native.createElement(name);
     if (namespaceURI) {
       this.#namespaces.set(id, namespaceURI);
     }
-    return this._wrap(id, name.toUpperCase()) as Element;
+    this.#localNames.set(id, name);
+    return this._wrap(id, nodeName) as Element;
   }
 
   createTextNode(value?: unknown): Text {
@@ -3195,6 +3198,7 @@ export class Document extends Node {
     this.#headId = this._native.head();
     this.#bodyId = this._native.body();
     this.#namespaces.clear();
+    this.#localNames.clear();
     this.#mutationVersion++;
     this.#queryAllCache.clear();
     this.#queryOneCache.clear();
@@ -3344,6 +3348,10 @@ export class Document extends Node {
 
   _namespaceFor(id: NodeId): string {
     return this.#namespaces.get(id) ?? HTML_NAMESPACE;
+  }
+
+  _localNameFor(id: NodeId, nodeName: string): string {
+    return this.#localNames.get(id) ?? nodeName.toLowerCase();
   }
 
   _querySelectorAll(rootId: NodeId, selector: string): readonly NodeId[] {
@@ -3772,7 +3780,7 @@ export class Element extends Node {
   }
 
   get localName(): string {
-    this.#localName ??= this.nodeName.toLowerCase();
+    this.#localName ??= this._document._localNameFor(this._id, this.nodeName);
     return this.#localName;
   }
 
