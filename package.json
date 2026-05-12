@@ -31,7 +31,6 @@
     "@voidzero-dev/vite-plus-test": "catalog:",
     "bumpp": "catalog:",
     "tsx": "catalog:",
-    "typescript": "catalog:",
     "vite-plus": "catalog:",
     "vitest": "catalog:"
   }
