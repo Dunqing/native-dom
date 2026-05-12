@@ -27,6 +27,34 @@ impl DocumentStore {
         Ok(nodes)
     }
 
+    pub fn document_order_by_filter(
+        &self,
+        root: NodeId,
+        what_to_show: u32,
+    ) -> Result<Vec<NodeId>, StoreError> {
+        self.node(root)?;
+        let mut nodes = vec![root];
+        let mut stack = Vec::new();
+        let mut child = self.node(root)?.last_child;
+        while let Some(child_id) = child {
+            stack.push(child_id);
+            child = self.node(child_id)?.previous_sibling;
+        }
+
+        while let Some(id) = stack.pop() {
+            let node = self.node(id)?;
+            if node_filter_mask(&node.kind) & what_to_show != 0 {
+                nodes.push(id);
+            }
+            let mut child = node.last_child;
+            while let Some(child_id) = child {
+                stack.push(child_id);
+                child = self.node(child_id)?.previous_sibling;
+            }
+        }
+        Ok(nodes)
+    }
+
     pub fn root_node(&self, node_id: NodeId) -> Result<NodeId, StoreError> {
         self.node(node_id)?;
         let mut root = node_id;
@@ -185,5 +213,16 @@ impl DocumentStore {
             child = next_child;
         }
         Ok(None)
+    }
+}
+
+fn node_filter_mask(kind: &NodeKind) -> u32 {
+    match kind {
+        NodeKind::Element(_) => 0x1,
+        NodeKind::Text(_) => 0x4,
+        NodeKind::Comment(_) => 0x80,
+        NodeKind::Document => 0x100,
+        NodeKind::DocumentType(_) => 0x200,
+        NodeKind::DocumentFragment => 0x400,
     }
 }

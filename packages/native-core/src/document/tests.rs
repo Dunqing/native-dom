@@ -118,6 +118,30 @@ fn returns_nodes_in_document_order_from_root() {
 }
 
 #[test]
+fn returns_filter_scoped_nodes_in_document_order() {
+    let mut store = DocumentStore::new();
+    let main = store.create_element("main");
+    let first = store.create_element("p");
+    let text = store.create_text("A");
+    let comment = store.create_comment("note");
+    let second = store.create_element("span");
+    store.append_child(store.body(), main).unwrap();
+    store.append_child(main, first).unwrap();
+    store.append_child(first, text).unwrap();
+    store.append_child(main, comment).unwrap();
+    store.append_child(main, second).unwrap();
+
+    assert_eq!(
+        store.document_order_by_filter(main, 0x1).unwrap(),
+        vec![main, first, second]
+    );
+    assert_eq!(
+        store.document_order_by_filter(main, 0x4 | 0x80).unwrap(),
+        vec![main, text, comment]
+    );
+}
+
+#[test]
 fn appends_document_fragment_children_in_one_move() {
     let mut store = DocumentStore::new();
     let fragment = store.create_document_fragment();

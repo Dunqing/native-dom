@@ -1637,14 +1637,20 @@ Object.defineProperties(Node.prototype, {
   }
 });
 
-function nativeDocumentOrder(root: Node): { document: Document; ids: readonly NodeId[] } {
+function nativeDocumentOrder(
+  root: Node,
+  whatToShow: number = NodeFilter.SHOW_ALL
+): { document: Document; ids: readonly NodeId[] } {
   const document = root.ownerDocument;
   if (!document) {
     throw new Error("Node has no owner document");
   }
   return {
     document,
-    ids: document._native.documentOrderIds(root._nativeId)
+    ids:
+      whatToShow === NodeFilter.SHOW_ALL
+        ? document._native.documentOrderIds(root._nativeId)
+        : document._native.documentOrderIdsByFilter(root._nativeId, whatToShow >>> 0)
   };
 }
 
@@ -5915,7 +5921,7 @@ export class TreeWalker {
     this.currentNode = root;
     this.whatToShow = whatToShow;
     this.filter = filter;
-    const order = nativeDocumentOrder(root);
+    const order = nativeDocumentOrder(root, whatToShow);
     this.#document = order.document;
     this.#nodeIds = order.ids;
   }
@@ -5973,7 +5979,7 @@ export class NodeIterator {
     this.root = root;
     this.whatToShow = whatToShow;
     this.filter = filter;
-    const order = nativeDocumentOrder(root);
+    const order = nativeDocumentOrder(root, whatToShow);
     this.#document = order.document;
     this.#nodeIds = order.ids;
   }

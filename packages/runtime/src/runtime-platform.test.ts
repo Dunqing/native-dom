@@ -567,14 +567,20 @@ describe("runtime platform", () => {
   });
 
   it("supports tree walking and scroll stubs", () => {
-    const window = new Window("<main><p>A</p><!--note--><span>B</span></main>");
-    const main = window.document.querySelector("main") as HTMLElement;
-    const walker = window.document.createTreeWalker(main, window.NodeFilter.SHOW_ELEMENT);
+    resetRuntimeStats(true);
+    try {
+      const window = new Window("<main><p>A</p><!--note--><span>B</span></main>");
+      const main = window.document.querySelector("main") as HTMLElement;
+      const walker = window.document.createTreeWalker(main, window.NodeFilter.SHOW_ELEMENT);
 
-    expect(walker.nextNode()).toBe(main.firstChild);
-    expect(walker.nextNode()).toBe(main.lastChild);
-    expect(walker.nextNode()).toBeNull();
-    expect(main.scrollIntoView()).toBeUndefined();
+      expect(walker.nextNode()).toBe(main.firstChild);
+      expect(walker.nextNode()).toBe(main.lastChild);
+      expect(walker.nextNode()).toBeNull();
+      expect(main.scrollIntoView()).toBeUndefined();
+      expect(getRuntimeStats().nativeCalls.documentOrderIdsByFilter).toBe(1);
+    } finally {
+      resetRuntimeStats(false);
+    }
   });
 
   it("supports NodeIterator basics", () => {
