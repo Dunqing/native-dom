@@ -21,8 +21,8 @@ Status key:
 - [x] Full upstream happy-dom target folders run through
       `scripts/happy-dom-upstream-compat.mjs`.
 - [~] Current upstream target-folder report:
-  194 files, 4,669 tests, 1,525 passing, 2,757 expected failures,
-  387 out-of-scope, and 0 unexpected failures.
+  194 files, 4,669 tests, 1,539 passing, 2,745 expected failures,
+  385 out-of-scope, and 0 unexpected failures.
 
 ## Highest Priority Gaps
 
@@ -38,10 +38,11 @@ Status key:
       often than happy-dom internals.
 - [x] Accept happy-dom-style `new Window({ ...options })` constructor inputs so
       upstream failures do not collapse into parser string-conversion errors.
-- [ ] Fix compatibility failures in frontend-test-impact batches:
-      MutationObserver microtask ordering/batching, selector pseudo-class
-      parity, Range/Selection/TreeWalker edge cases, form/select/input edge
-      cases, and CSS/style basics only where tests require them.
+- [x] Fix MutationObserver microtask ordering/batching against the upstream
+      `mutation-observer` folder.
+- [ ] Fix remaining frontend-test-impact batches: selector pseudo-class parity,
+      Range/Selection/TreeWalker edge cases, form/select/input edge cases, and
+      CSS/style basics only where tests require them.
 
 ## DOM Core
 
@@ -109,7 +110,9 @@ Status key:
 
 - [x] Basic `MutationObserver` childList, attributes, characterData records.
 - [x] Option normalization and sibling metadata basics.
-- [~] Full microtask ordering and batching edge cases unproven.
+- [x] Full upstream happy-dom `mutation-observer` folder passes.
+- [x] Full microtask ordering and batching edge cases covered by upstream
+      `mutation-observer` tests.
 - [~] `ResizeObserver` stub.
 - [~] `IntersectionObserver` stub.
 - [x] Full upstream observer folder classification.

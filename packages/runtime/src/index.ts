@@ -472,6 +472,11 @@ export interface WindowOptions {
   innerHeight?: number;
   innerWidth?: number;
   settings?: {
+    [key: string]: unknown;
+    device?: {
+      mediaType?: string;
+      prefersColorScheme?: string;
+    };
     navigator?: {
       userAgent?: string;
     };
@@ -489,8 +494,16 @@ interface NormalizedWindowOptions {
   height: number;
   html: string;
   navigatorUserAgent?: string;
+  settings?: WindowOptions["settings"];
   url: string;
   width: number;
+}
+
+export interface HappyDOMDetachedWindowAPI {
+  close(): void;
+  setURL(url: string): void;
+  settings: Record<string, unknown>;
+  virtualConsolePrinter: Record<string, never>;
 }
 
 export class Window extends EventTarget {
@@ -508,6 +521,7 @@ export class Window extends EventTarget {
   readonly parent = this;
   readonly location: Location;
   readonly history: History;
+  readonly happyDOM: HappyDOMDetachedWindowAPI;
   readonly Image: new (width?: number, height?: number) => HTMLImageElement;
   readonly console: typeof globalThis.console;
   readonly navigator: Navigator;
@@ -627,6 +641,7 @@ export class Window extends EventTarget {
     this.history = new History(this.location, this);
     this.Request = createRequestConstructor(this.location);
     this.document = new Document(this, options.html);
+    this.happyDOM = createHappyDOMApi(this, options);
     this.Image = createImageConstructor(this.document);
   }
 
@@ -719,6 +734,7 @@ export class Window extends EventTarget {
 
   close(): void {
     this.#closed = true;
+    disconnectMutationObserversForDocument(this.document);
     for (const handle of this.#timeouts) {
       hostClearTimeout(handle);
     }
@@ -757,6 +773,7 @@ function normalizeWindowOptions(
       height,
       html: "",
       navigatorUserAgent: htmlOrOptions.settings?.navigator?.userAgent,
+      settings: htmlOrOptions.settings,
       url: htmlOrOptions.url ?? url,
       width
     };
@@ -766,6 +783,7 @@ function normalizeWindowOptions(
     console: globalThis.console,
     height: 768,
     html: htmlOrOptions ?? "",
+    settings: undefined,
     url,
     width: 1024
   };
@@ -781,6 +799,59 @@ function numberOption(value: unknown, fallback: number): number {
   }
   const number = Number(value);
   return Number.isFinite(number) ? number : fallback;
+}
+
+function createHappyDOMApi(
+  window: Window,
+  options: NormalizedWindowOptions
+): HappyDOMDetachedWindowAPI {
+  return {
+    close() {
+      window.close();
+    },
+    setURL(url: string) {
+      window.location.href = String(url);
+    },
+    settings: normalizeHappyDOMSettings(window, options),
+    virtualConsolePrinter: {}
+  };
+}
+
+function normalizeHappyDOMSettings(
+  window: Window,
+  options: NormalizedWindowOptions
+): Record<string, unknown> {
+  const settings = options.settings ?? {};
+  const device = isRecord(settings.device) ? settings.device : {};
+  const navigator = isRecord(settings.navigator) ? settings.navigator : {};
+  return {
+    disableCSSFileLoading: false,
+    disableErrorCapturing: false,
+    disableIframePageLoading: false,
+    disableJavaScriptEvaluation: false,
+    disableJavaScriptFileLoading: false,
+    enableFileSystemHttpRequests: false,
+    enableJavaScriptEvaluation: false,
+    errorCapture: "tryAndCatch",
+    ...settings,
+    device: {
+      mediaType: "screen",
+      prefersColorScheme: "light",
+      ...device
+    },
+    navigator: {
+      userAgent: window.navigator.userAgent,
+      ...navigator
+    },
+    viewport: {
+      height: options.height,
+      width: options.width
+    }
+  };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function createRequestConstructor(location: Location): typeof globalThis.Request {
@@ -1525,6 +1596,7 @@ export class MutationRecord {
   readonly addedNodes: readonly Node[];
   readonly removedNodes: readonly Node[];
   readonly attributeName: string | null;
+  readonly attributeNamespace: string | null;
   readonly oldValue: string | null;
   readonly previousSibling: Node | null;
   readonly nextSibling: Node | null;
@@ -1535,6 +1607,7 @@ export class MutationRecord {
     addedNodes: readonly Node[];
     removedNodes: readonly Node[];
     attributeName: string | null;
+    attributeNamespace?: string | null;
     oldValue: string | null;
     previousSibling?: Node | null;
     nextSibling?: Node | null;
@@ -1544,6 +1617,7 @@ export class MutationRecord {
     this.addedNodes = init.addedNodes;
     this.removedNodes = init.removedNodes;
     this.attributeName = init.attributeName;
+    this.attributeNamespace = init.attributeNamespace ?? null;
     this.oldValue = init.oldValue;
     this.previousSibling = init.previousSibling ?? null;
     this.nextSibling = init.nextSibling ?? null;
@@ -1647,6 +1721,21 @@ export class MutationObserver {
       }
     }
     return null;
+  }
+
+  _disconnectIfObservingDocument(document: Document): void {
+    for (const target of this.#observed.keys()) {
+      if (target === document || target.ownerDocument === document) {
+        this.disconnect();
+        return;
+      }
+    }
+  }
+}
+
+function disconnectMutationObserversForDocument(document: Document): void {
+  for (const observer of [...mutationObservers]) {
+    observer._disconnectIfObservingDocument(document);
   }
 }
 

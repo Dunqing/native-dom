@@ -19,6 +19,7 @@ import {
   HTMLTableRowElement,
   HTMLTableSectionElement,
   HTMLTemplateElement,
+  type MutationRecord as NativeMutationRecord,
   PopStateEvent,
   ShadowRoot,
   Text,
@@ -92,6 +93,38 @@ describe("runtime observers", () => {
       "childList:SECTION:::0:1"
     ]);
     observer.disconnect();
+  });
+
+  it("includes attributeNamespace on mutation records", async () => {
+    const window = new Window();
+    const target = window.document.createElement("div");
+    const records: NativeMutationRecord[] = [];
+    const observer = new window.MutationObserver((batch) => {
+      records.push(...batch);
+    });
+
+    observer.observe(target, { attributes: true });
+    target.setAttribute("data-state", "ready");
+    await Promise.resolve();
+
+    expect(records[0]?.attributeNamespace).toBeNull();
+  });
+
+  it("disconnects document mutation observers when the window closes", async () => {
+    const window = new Window();
+    const target = window.document.createElement("div");
+    const records: NativeMutationRecord[] = [];
+    const observer = new window.MutationObserver((batch) => records.push(...batch));
+
+    window.document.body.appendChild(target);
+    observer.observe(target, { attributes: true });
+    target.setAttribute("data-before", "1");
+    window.happyDOM.close();
+    target.setAttribute("data-after", "2");
+
+    expect(observer.takeRecords()).toEqual([]);
+    await Promise.resolve();
+    expect(records).toEqual([]);
   });
 
   it("normalizes mutation observer options", async () => {

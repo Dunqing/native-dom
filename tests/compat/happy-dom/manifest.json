@@ -260,9 +260,9 @@
     },
     {
       "path": "packages/happy-dom/test/mutation-observer",
-      "status": "expected-fail",
+      "status": "pass",
       "priority": "post-mvp",
-      "reason": "Full upstream runner executes this folder; observer gaps are tracked in tests/compat/happy-dom/upstream-report.json."
+      "reason": "Full upstream mutation-observer folder passes through the upstream compatibility runner."
     },
     {
       "path": "packages/happy-dom/test/window",

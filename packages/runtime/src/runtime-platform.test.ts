@@ -130,7 +130,15 @@ describe("runtime platform", () => {
     expect(window.screen.height).toBe(600);
     expect(window.console).toBe(customConsole);
     expect(window.navigator.userAgent).toBe("CustomAgent/1.0");
+    expect(window.happyDOM.settings.navigator).toEqual({ userAgent: "CustomAgent/1.0" });
+    expect(window.happyDOM.settings.device).toEqual({
+      mediaType: "screen",
+      prefersColorScheme: "light"
+    });
+    expect(window.happyDOM.settings.enableJavaScriptEvaluation).toBe(false);
     expect(window.location.href).toBe("https://example.test/base/page.html");
+    window.happyDOM.setURL("https://example.test/next");
+    expect(window.location.href).toBe("https://example.test/next");
     expect(request.url).toBe("https://example.test/base/child?x=1");
     expect(viewportWindow.innerWidth).toBe(320);
     expect(viewportWindow.innerHeight).toBe(480);
