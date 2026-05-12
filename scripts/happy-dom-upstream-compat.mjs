@@ -874,6 +874,10 @@ export class HTMLParser {
         rootNode.documentElement.innerHTML = parsed.documentElement.innerHTML;
         return rootNode;
       }
+      if (rootNode instanceof Runtime.Element && nativeElementInnerHTMLDescriptor?.set) {
+        nativeElementInnerHTMLDescriptor.set.call(rootNode, String(html));
+        return rootNode;
+      }
       (rootNode as Runtime.Element | Runtime.DocumentFragment).textContent = "";
       const fragment = this.#window.document.createRange().createContextualFragment(html);
       rootNode.appendChild(fragment);
@@ -887,6 +891,10 @@ const nativeDocumentQuerySelectorAll = Runtime.Document.prototype.querySelectorA
 const nativeDocumentQuerySelector = Runtime.Document.prototype.querySelector;
 const nativeElementQuerySelectorAll = Runtime.Element.prototype.querySelectorAll;
 const nativeElementQuerySelector = Runtime.Element.prototype.querySelector;
+const nativeElementInnerHTMLDescriptor = Object.getOwnPropertyDescriptor(
+  Runtime.Element.prototype,
+  "innerHTML"
+);
 const nativeDocumentFragmentQuerySelectorAll = Runtime.DocumentFragment.prototype.querySelectorAll;
 const nativeDocumentFragmentQuerySelector = Runtime.DocumentFragment.prototype.querySelector;
 const nativeElementMatches = Runtime.Element.prototype.matches;
