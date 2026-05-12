@@ -4906,7 +4906,28 @@ export class HTMLElement extends Element {
   }
 
   get selected(): boolean {
-    return htmlElementState.get(this)?.selected ?? this.hasAttribute("selected");
+    const explicit = optionExplicitSelected(this);
+    if (explicit) {
+      return true;
+    }
+    if (htmlElementState.get(this)?.selected === false) {
+      return false;
+    }
+    if (this.localName !== "option") {
+      return false;
+    }
+    const select = this.closest("select");
+    if (!(select instanceof HTMLElement) || select.multiple) {
+      return false;
+    }
+    const options = optionElementsFor(select);
+    if (options.some((option) => optionExplicitSelected(option))) {
+      return false;
+    }
+    if (htmlElementState.get(select)?.selectedIndex === -1) {
+      return false;
+    }
+    return options[0] === this;
   }
 
   set selected(value: boolean) {
@@ -4922,7 +4943,7 @@ export class HTMLElement extends Element {
     if (options.length === 0) {
       return -1;
     }
-    const selectedIndex = options.findIndex((option) => option.selected);
+    const selectedIndex = options.findIndex((option) => optionExplicitSelected(option));
     if (selectedIndex !== -1) {
       return selectedIndex;
     }
@@ -4963,6 +4984,20 @@ export class HTMLElement extends Element {
       get: () => this.selectedIndex,
       set: (value: number) => {
         this.selectedIndex = value;
+      }
+    });
+    Object.defineProperty(list, "add", {
+      configurable: true,
+      enumerable: false,
+      value: (element: HTMLElement, before?: HTMLElement | number | null) => {
+        (this as unknown as HTMLSelectElement).add(element, before);
+      }
+    });
+    Object.defineProperty(list, "remove", {
+      configurable: true,
+      enumerable: false,
+      value: (index: number) => {
+        (this as unknown as HTMLSelectElement).remove(index);
       }
     });
     return list;
@@ -5990,6 +6025,10 @@ function optionElementsFor(select: HTMLElement): HTMLElement[] {
   return document._native
     .optionElementIds(select._nativeId)
     .map((id) => document._wrap(id) as HTMLElement);
+}
+
+function optionExplicitSelected(option: HTMLElement): boolean {
+  return htmlElementState.get(option)?.selected ?? option.hasAttribute("selected");
 }
 
 export class HTMLButtonElement extends HTMLElement {
@@ -7967,6 +8006,12 @@ export class HTMLSelectElement extends HTMLElement {
       return;
     }
     const reference = typeof before === "number" ? (this.options?.item(before) ?? null) : before;
+    if (reference && ![...(this.options ?? [])].includes(reference)) {
+      throw new DOMException(
+        "The element before which to insert is not a child of this select.",
+        "NotFoundError"
+      );
+    }
     this.insertBefore(element, reference);
   }
 

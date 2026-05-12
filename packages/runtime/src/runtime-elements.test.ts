@@ -1110,11 +1110,13 @@ describe("runtime elements", () => {
     first.value = "first";
     first.text = "First";
     second.text = "Second";
-    second.selected = true;
     select.add(first);
     select.add(second);
 
     expect(select.length).toBe(2);
+    expect(first.selected).toBe(true);
+    expect(second.selected).toBe(false);
+    second.selected = true;
     expect((select.options as unknown as { selectedIndex: number }).selectedIndex).toBe(1);
     expect(select.selectedIndex).toBe(1);
     expect(select.value).toBe("Second");
@@ -1128,10 +1130,16 @@ describe("runtime elements", () => {
     expect(select.selectedIndex).toBe(-1);
 
     inserted.value = "inserted";
-    select.add(inserted, 1);
+    (select.options as unknown as { add(element: HTMLElement, before?: number): void }).add(
+      inserted,
+      1
+    );
     expect(select.item(1)).toBe(inserted);
-    select.remove(1);
+    (select.options as unknown as { remove(index: number): void }).remove(1);
     expect([...select.options!]).toEqual([first, second]);
+    expect(() => select.add(inserted, window.document.createElement("option"))).toThrow(
+      window.DOMException
+    );
   });
 
   it("supports focus and blur state with focus events", () => {
