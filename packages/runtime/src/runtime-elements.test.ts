@@ -5,6 +5,7 @@ import {
   Comment,
   DocumentType,
   DocumentFragment,
+  Event,
   HTMLAnchorElement,
   HTMLButtonElement,
   HTMLCanvasElement,
@@ -524,6 +525,104 @@ describe("runtime elements", () => {
     textarea.select();
     expect(textarea.selectionStart).toBe(0);
     expect(textarea.selectionEnd).toBe(11);
+  });
+
+  it("supports common reflected element affordances and activation defaults", async () => {
+    const window = new Window();
+    const div = window.document.createElement("div");
+    const input = window.document.createElement("input") as HTMLInputElement;
+    const button = window.document.createElement("button") as HTMLButtonElement;
+    const image = window.document.createElement("img") as HTMLImageElement;
+    const link = window.document.createElement("link") as HTMLLinkElement;
+    const script = window.document.createElement("script") as HTMLScriptElement;
+
+    div.setAttribute("oncopy", "window.copied = event.type");
+    (div as unknown as { oncopy: ((event: Event) => void) | null }).oncopy?.(
+      new window.Event("copy")
+    );
+    expect((window as unknown as { copied: string }).copied).toBe("copy");
+    expect(Object.prototype.toString.call(div)).toBe("[object HTMLDivElement]");
+    div.inert = true;
+    expect(div.getAttribute("inert")).toBe("");
+    div.popover = "auto";
+    expect(div.popover).toBe("auto");
+    div.popover = null;
+    expect(div.getAttribute("popover")).toBeNull();
+
+    input.size = 42;
+    expect(input.size).toBe(42);
+    expect(input.getAttribute("size")).toBe("42");
+    input.popoverTargetElement = div;
+    input.popoverTargetAction = "show";
+    expect(input.popoverTargetElement).toBe(div);
+    expect(input.popoverTargetAction).toBe("show");
+    expect(() => {
+      input.popoverTargetElement = "bad" as unknown as HTMLElement;
+    }).toThrow(TypeError);
+
+    button.type = "menu";
+    expect(button.type).toBe("menu");
+    button.type = "MeNu";
+    expect(button.type).toBe("submit");
+
+    image.useMap = "test-map";
+    image.isMap = true;
+    image.loading = "invalid";
+    expect(image.useMap).toBe("test-map");
+    expect(image.isMap).toBe(true);
+    expect(image.loading).toBe("auto");
+    expect(image.x).toBe(0);
+    expect(image.y).toBe(0);
+    await expect(image.decode()).resolves.toBeUndefined();
+
+    link.rel = "stylesheet preload";
+    expect(link.relList).toBeInstanceOf(window.DOMTokenList);
+    expect(link.relList.supports("stylesheet")).toBe(true);
+    link.hreflang = "en";
+    expect(link.getAttribute("hreflang")).toBe("en");
+
+    script.blocking = "render";
+    script.fetchPriority = "high";
+    script.referrerPolicy = "invalid";
+    expect(script.blocking.value).toBe("render");
+    expect(script.fetchPriority).toBe("high");
+    expect(script.referrerPolicy).toBe("");
+
+    const label = window.document.createElement("label");
+    const checkbox = window.document.createElement("input") as HTMLInputElement;
+    const labelText = window.document.createElement("span");
+    let changeCount = 0;
+    checkbox.type = "checkbox";
+    checkbox.addEventListener("change", () => {
+      changeCount++;
+    });
+    label.append(checkbox, labelText);
+    labelText.click();
+    expect(checkbox.checked).toBe(true);
+    expect(changeCount).toBe(1);
+    expect(label.form).toBeNull();
+
+    const details = window.document.createElement("details");
+    const summary = window.document.createElement("summary");
+    let toggleCount = 0;
+    details.addEventListener("toggle", () => {
+      toggleCount++;
+    });
+    details.appendChild(summary);
+    summary.click();
+    expect(details.open).toBe(true);
+    expect(toggleCount).toBe(1);
+
+    const dialog = window.document.createElement("dialog");
+    let closeCount = 0;
+    dialog.addEventListener("close", () => {
+      closeCount++;
+    });
+    dialog.showModal();
+    dialog.close("ok");
+    expect(dialog.open).toBe(false);
+    expect(dialog.returnValue).toBe("ok");
+    expect(closeCount).toBe(1);
   });
 
   it("supports select option value and selected collections", () => {

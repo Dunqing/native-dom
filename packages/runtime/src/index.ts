@@ -585,6 +585,10 @@ export class Window extends EventTarget {
   readonly HTMLElement = HTMLElement;
   readonly HTMLHtmlElement = HTMLHtmlElement;
   readonly HTMLBodyElement = HTMLBodyElement;
+  readonly HTMLDataListElement = HTMLElement;
+  readonly HTMLDetailsElement = HTMLElement;
+  readonly HTMLDialogElement = HTMLElement;
+  readonly HTMLDivElement = HTMLElement;
   readonly SVGElement = SVGElement;
   readonly MathMLElement = MathMLElement;
   readonly DocumentFragment = DocumentFragment;
@@ -596,11 +600,13 @@ export class Window extends EventTarget {
   readonly HTMLIFrameElement = HTMLElement;
   readonly HTMLImageElement = HTMLImageElement;
   readonly HTMLInputElement = HTMLInputElement;
+  readonly HTMLLabelElement = HTMLElement;
   readonly HTMLLinkElement = HTMLLinkElement;
   readonly HTMLOptionElement = HTMLOptionElement;
   readonly HTMLScriptElement = HTMLScriptElement;
   readonly HTMLSelectElement = HTMLSelectElement;
   readonly HTMLStyleElement = HTMLStyleElement;
+  readonly HTMLSpanElement = HTMLElement;
   readonly HTMLTableCellElement = HTMLTableCellElement;
   readonly HTMLTableElement = HTMLTableElement;
   readonly HTMLTableRowElement = HTMLTableRowElement;
@@ -654,6 +660,7 @@ export class Window extends EventTarget {
   readonly MediaQueryList = MediaQueryList;
   readonly MediaQueryListEvent = MediaQueryListEvent;
   readonly NamedNodeMap = NamedNodeMap;
+  readonly DOMTokenList = DOMTokenList;
   readonly XMLSerializer = XMLSerializer;
   readonly CSSStyleDeclaration = CSSStyleDeclaration;
   readonly CSS = CSS;
@@ -3238,6 +3245,22 @@ export class Element extends Node {
       : pendingValue;
   }
 
+  getAttributeNS(_namespaceURI: string | null, localName: string): string | null {
+    return this.getAttribute(localName);
+  }
+
+  setAttributeNS(_namespaceURI: string | null, qualifiedName: string, value: string): void {
+    this.setAttribute(qualifiedName, value);
+  }
+
+  removeAttributeNS(_namespaceURI: string | null, localName: string): void {
+    this.removeAttribute(localName);
+  }
+
+  hasAttributeNS(_namespaceURI: string | null, localName: string): boolean {
+    return this.hasAttribute(localName);
+  }
+
   getAttributeNode(name: string): Attr | null {
     const normalizedName = this.#normalizeAttributeName(name);
     const value = this.getAttribute(normalizedName);
@@ -3541,6 +3564,8 @@ interface HTMLElementState {
   files?: FileList;
   height?: number;
   indeterminate?: boolean;
+  popoverTargetElement?: HTMLElement | null;
+  returnValue?: string;
   selected?: boolean | null;
   selectedIndex?: number | null;
   selectionDirection?: SelectionDirection;
@@ -3563,6 +3588,94 @@ function getHTMLElementState(element: HTMLElement): HTMLElementState {
   }
   return state;
 }
+
+function htmlElementToStringTag(localName: string): string | null {
+  const mapped = HTML_TO_STRING_TAGS.get(localName);
+  if (mapped) {
+    return mapped;
+  }
+  if (/^[a-z][a-z0-9]*$/.test(localName)) {
+    return `HTML${localName[0].toUpperCase()}${localName.slice(1)}Element`;
+  }
+  return null;
+}
+
+const HTML_TO_STRING_TAGS = new Map<string, string>([
+  ["a", "HTMLAnchorElement"],
+  ["area", "HTMLAreaElement"],
+  ["blockquote", "HTMLQuoteElement"],
+  ["body", "HTMLBodyElement"],
+  ["br", "HTMLBRElement"],
+  ["button", "HTMLButtonElement"],
+  ["canvas", "HTMLCanvasElement"],
+  ["caption", "HTMLTableCaptionElement"],
+  ["col", "HTMLTableColElement"],
+  ["colgroup", "HTMLTableColElement"],
+  ["data", "HTMLDataElement"],
+  ["datalist", "HTMLDataListElement"],
+  ["del", "HTMLModElement"],
+  ["details", "HTMLDetailsElement"],
+  ["dialog", "HTMLDialogElement"],
+  ["dir", "HTMLDirectoryElement"],
+  ["div", "HTMLDivElement"],
+  ["fieldset", "HTMLFieldSetElement"],
+  ["font", "HTMLFontElement"],
+  ["form", "HTMLFormElement"],
+  ["frame", "HTMLFrameElement"],
+  ["frameset", "HTMLFrameSetElement"],
+  ["h1", "HTMLHeadingElement"],
+  ["h2", "HTMLHeadingElement"],
+  ["h3", "HTMLHeadingElement"],
+  ["h4", "HTMLHeadingElement"],
+  ["h5", "HTMLHeadingElement"],
+  ["h6", "HTMLHeadingElement"],
+  ["head", "HTMLHeadElement"],
+  ["hr", "HTMLHRElement"],
+  ["html", "HTMLHtmlElement"],
+  ["iframe", "HTMLIFrameElement"],
+  ["img", "HTMLImageElement"],
+  ["input", "HTMLInputElement"],
+  ["ins", "HTMLModElement"],
+  ["label", "HTMLLabelElement"],
+  ["legend", "HTMLLegendElement"],
+  ["li", "HTMLLIElement"],
+  ["link", "HTMLLinkElement"],
+  ["map", "HTMLMapElement"],
+  ["marquee", "HTMLMarqueeElement"],
+  ["menu", "HTMLMenuElement"],
+  ["meta", "HTMLMetaElement"],
+  ["meter", "HTMLMeterElement"],
+  ["object", "HTMLObjectElement"],
+  ["ol", "HTMLOListElement"],
+  ["optgroup", "HTMLOptGroupElement"],
+  ["option", "HTMLOptionElement"],
+  ["output", "HTMLOutputElement"],
+  ["p", "HTMLParagraphElement"],
+  ["param", "HTMLParamElement"],
+  ["picture", "HTMLPictureElement"],
+  ["pre", "HTMLPreElement"],
+  ["progress", "HTMLProgressElement"],
+  ["q", "HTMLQuoteElement"],
+  ["script", "HTMLScriptElement"],
+  ["select", "HTMLSelectElement"],
+  ["slot", "HTMLSlotElement"],
+  ["source", "HTMLSourceElement"],
+  ["span", "HTMLSpanElement"],
+  ["style", "HTMLStyleElement"],
+  ["table", "HTMLTableElement"],
+  ["tbody", "HTMLTableSectionElement"],
+  ["td", "HTMLTableCellElement"],
+  ["template", "HTMLTemplateElement"],
+  ["textarea", "HTMLTextAreaElement"],
+  ["tfoot", "HTMLTableSectionElement"],
+  ["th", "HTMLTableCellElement"],
+  ["thead", "HTMLTableSectionElement"],
+  ["time", "HTMLTimeElement"],
+  ["title", "HTMLTitleElement"],
+  ["tr", "HTMLTableRowElement"],
+  ["track", "HTMLTrackElement"],
+  ["ul", "HTMLUListElement"]
+]);
 
 function copyHTMLElementState(source: Node, clone: Node): void {
   if (!(source instanceof HTMLElement) || !(clone instanceof HTMLElement)) {
@@ -3596,6 +3709,10 @@ export class HTMLElement extends Element {
     super(active, active._native.createElement("div"), "DIV");
   }
 
+  get [Symbol.toStringTag](): string {
+    return htmlElementToStringTag(this.localName) ?? this.constructor.name;
+  }
+
   get innerText(): string {
     return this.textContent;
   }
@@ -3613,6 +3730,110 @@ export class HTMLElement extends Element {
       this.setAttribute("hidden", "");
     } else {
       this.removeAttribute("hidden");
+    }
+  }
+
+  get inert(): boolean {
+    return this.hasAttribute("inert");
+  }
+
+  set inert(value: boolean) {
+    this.#toggleBooleanAttribute("inert", value);
+  }
+
+  get lang(): string {
+    return this.getAttribute("lang") ?? "";
+  }
+
+  set lang(value: string) {
+    this.setAttribute("lang", String(value));
+  }
+
+  get title(): string {
+    return this.getAttribute("title") ?? "";
+  }
+
+  set title(value: string) {
+    this.setAttribute("title", String(value));
+  }
+
+  get popover(): string | null {
+    const value = this.getAttribute("popover");
+    if (value === null) {
+      return null;
+    }
+    if (value === "" || value === "auto") {
+      return "auto";
+    }
+    return value === "manual" ? "manual" : "manual";
+  }
+
+  set popover(value: string | null) {
+    if (value === null) {
+      this.removeAttribute("popover");
+      return;
+    }
+    this.setAttribute("popover", String(value));
+  }
+
+  get popoverTargetElement(): HTMLElement | null {
+    return htmlElementState.get(this)?.popoverTargetElement ?? null;
+  }
+
+  set popoverTargetElement(value: HTMLElement | null) {
+    if (value !== null && !(value instanceof HTMLElement)) {
+      throw new TypeError(
+        "Failed to set the 'popoverTargetElement' property on 'HTMLInputElement': Failed to convert value to 'Element'."
+      );
+    }
+    getHTMLElementState(this).popoverTargetElement = value;
+  }
+
+  get popoverTargetAction(): string {
+    const value = this.getAttribute("popovertargetaction");
+    return value === "hide" || value === "show" || value === "toggle" ? value : "toggle";
+  }
+
+  set popoverTargetAction(value: string) {
+    this.setAttribute("popovertargetaction", String(value));
+  }
+
+  get open(): boolean {
+    return this.hasAttribute("open");
+  }
+
+  set open(value: boolean) {
+    const wasOpen = this.open;
+    this.#toggleBooleanAttribute("open", value);
+    if (this.localName === "details" && wasOpen !== this.open) {
+      this.dispatchEvent(new Event("toggle"));
+    }
+  }
+
+  get returnValue(): string {
+    return htmlElementState.get(this)?.returnValue ?? "";
+  }
+
+  set returnValue(value: string) {
+    getHTMLElementState(this).returnValue = String(value);
+  }
+
+  show(): void {
+    this.open = true;
+  }
+
+  showModal(): void {
+    this.open = true;
+  }
+
+  close(returnValue?: string): void {
+    if (!this.open) {
+      return;
+    }
+    this.returnValue = returnValue === undefined ? "" : String(returnValue);
+    this.open = false;
+    if (this.localName === "dialog") {
+      this.dispatchEvent(new Event("close"));
     }
   }
 
@@ -4180,6 +4401,14 @@ export class HTMLElement extends Element {
   }
 
   get form(): HTMLElement | null {
+    if (this.localName === "label") {
+      const controlForm = this.control?.form ?? null;
+      if (controlForm) {
+        return controlForm;
+      }
+      const form = this.closest("form");
+      return form instanceof HTMLElement ? form : null;
+    }
     if (!isFormAssociatedElement(this)) {
       return null;
     }
@@ -4284,7 +4513,12 @@ export class HTMLElement extends Element {
       this.localName !== "input" ||
       !["checkbox", "radio"].includes(this.type.toLowerCase())
     ) {
-      return super.dispatchEvent(event);
+      const result = super.dispatchEvent(event);
+      if (result && event.type === "click") {
+        activateLabelControlForClick(this);
+        activateDetailsForClick(this);
+      }
+      return result;
     }
 
     const type = this.type.toLowerCase();
@@ -4311,11 +4545,17 @@ export class HTMLElement extends Element {
       }
       this.indeterminate = previousIndeterminate;
     }
+    if (result && this.checked !== previousChecked) {
+      super.dispatchEvent(new Event("input", { bubbles: true }));
+      super.dispatchEvent(new Event("change", { bubbles: true }));
+    }
     return result;
   }
 
   click(): void {
-    this.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+    this.dispatchEvent(
+      new PointerEvent("click", { bubbles: true, cancelable: true, composed: true })
+    );
   }
 
   submit(): void {
@@ -4909,8 +5149,8 @@ export class HTMLButtonElement extends HTMLElement {
   }
 
   get type(): string {
-    const type = (this.getAttribute("type") ?? "submit").toLowerCase();
-    return ["button", "reset", "submit"].includes(type) ? type : "submit";
+    const type = this.getAttribute("type") ?? "submit";
+    return ["button", "menu", "reset", "submit"].includes(type) ? type : "submit";
   }
 
   set type(value: string) {
@@ -5267,6 +5507,22 @@ export class HTMLImageElement extends HTMLElement {
     this.setAttribute("sizes", String(value));
   }
 
+  get useMap(): string {
+    return this.getAttribute("useMap") ?? "";
+  }
+
+  set useMap(value: string) {
+    this.setAttribute("useMap", String(value));
+  }
+
+  get isMap(): boolean {
+    return this.hasAttribute("isMap");
+  }
+
+  set isMap(value: boolean) {
+    toggleBooleanAttribute(this, "isMap", value);
+  }
+
   get width(): number {
     return parseNonNegativeInteger(this.getAttribute("width"), 0);
   }
@@ -5296,7 +5552,8 @@ export class HTMLImageElement extends HTMLElement {
   }
 
   get loading(): string {
-    return this.getAttribute("loading") ?? "auto";
+    const value = this.getAttribute("loading");
+    return value === "eager" || value === "lazy" ? value : "auto";
   }
 
   set loading(value: string) {
@@ -5330,6 +5587,18 @@ export class HTMLImageElement extends HTMLElement {
   set referrerPolicy(value: string) {
     this.setAttribute("referrerpolicy", String(value));
   }
+
+  get x(): number {
+    return 0;
+  }
+
+  get y(): number {
+    return 0;
+  }
+
+  decode(): Promise<void> {
+    return Promise.resolve();
+  }
 }
 
 function createImageConstructor(
@@ -5358,6 +5627,7 @@ function createImageConstructor(
 
 export class HTMLLinkElement extends HTMLElement {
   #disabled: boolean | undefined;
+  #relList: DOMTokenList | null = null;
 
   get href(): string {
     return resolveElementUrl(this, this.getAttribute("href") ?? "");
@@ -5367,11 +5637,28 @@ export class HTMLLinkElement extends HTMLElement {
     this.setAttribute("href", String(value));
   }
 
+  get hreflang(): string {
+    return this.getAttribute("hreflang") ?? "";
+  }
+
+  set hreflang(value: string) {
+    this.setAttribute("hreflang", String(value));
+  }
+
   get rel(): string {
     return this.getAttribute("rel") ?? "";
   }
 
   set rel(value: string) {
+    this.setAttribute("rel", String(value));
+  }
+
+  get relList(): DOMTokenList {
+    this.#relList ??= new DOMTokenList(this, "rel", ["stylesheet", "modulepreload", "preload"]);
+    return this.#relList;
+  }
+
+  set relList(value: string | DOMTokenList) {
     this.setAttribute("rel", String(value));
   }
 
@@ -5429,6 +5716,8 @@ export class HTMLLinkElement extends HTMLElement {
 }
 
 export class HTMLScriptElement extends HTMLElement {
+  #blocking: DOMTokenList | null = null;
+
   get src(): string {
     return resolveElementUrl(this, this.getAttribute("src") ?? "");
   }
@@ -5485,6 +5774,26 @@ export class HTMLScriptElement extends HTMLElement {
     toggleBooleanAttribute(this, "nomodule", value);
   }
 
+  get blocking(): DOMTokenList {
+    this.#blocking ??= new DOMTokenList(this, "blocking");
+    return this.#blocking;
+  }
+
+  set blocking(value: string | DOMTokenList) {
+    this.setAttribute("blocking", String(value));
+  }
+
+  get fetchPriority(): string {
+    const value = this.getAttribute("fetchpriority");
+    return value === "high" || value === "low" || value === "normal" || value === "auto"
+      ? value
+      : "auto";
+  }
+
+  set fetchPriority(value: string) {
+    this.setAttribute("fetchpriority", String(value));
+  }
+
   get crossOrigin(): string {
     return this.getAttribute("crossorigin") ?? "";
   }
@@ -5502,7 +5811,8 @@ export class HTMLScriptElement extends HTMLElement {
   }
 
   get referrerPolicy(): string {
-    return this.getAttribute("referrerpolicy") ?? "";
+    const value = this.getAttribute("referrerpolicy");
+    return value && VALID_REFERRER_POLICIES.has(value) ? value : "";
   }
 
   set referrerPolicy(value: string) {
@@ -5935,6 +6245,15 @@ export class HTMLInputElement extends HTMLElement {
     this.setAttribute("pattern", String(value));
   }
 
+  get size(): number {
+    return parseNonNegativeInteger(this.getAttribute("size"), 20);
+  }
+
+  set size(value: number) {
+    const number = Number(value);
+    this.setAttribute("size", String(Number.isFinite(number) && number >= 0 ? number : 20));
+  }
+
   get src(): string {
     return this.getAttribute("src") ?? "";
   }
@@ -6025,6 +6344,17 @@ const VALID_INPUT_TYPES = new Set([
   "time",
   "url",
   "week"
+]);
+
+const VALID_REFERRER_POLICIES = new Set([
+  "no-referrer",
+  "no-referrer-when-downgrade",
+  "same-origin",
+  "origin",
+  "strict-origin",
+  "origin-when-cross-origin",
+  "strict-origin-when-cross-origin",
+  "unsafe-url"
 ]);
 
 export class HTMLOptionElement extends HTMLElement {
@@ -6220,6 +6550,30 @@ function radioGroupElementsFor(input: HTMLElement): HTMLElement[] {
       element.name === name &&
       element.form === form
   );
+}
+
+function activateLabelControlForClick(target: HTMLElement): void {
+  const label = target.localName === "label" ? target : target.closest("label");
+  if (!(label instanceof HTMLElement)) {
+    return;
+  }
+  const control = label.control;
+  if (!(control instanceof HTMLElement) || control === target || control.contains(target)) {
+    return;
+  }
+  control.click();
+}
+
+function activateDetailsForClick(target: HTMLElement): void {
+  const summary = target.localName === "summary" ? target : target.closest("summary");
+  if (!(summary instanceof HTMLElement)) {
+    return;
+  }
+  const details = summary.parentElement;
+  if (!(details instanceof HTMLElement) || details.localName !== "details") {
+    return;
+  }
+  details.open = !details.open;
 }
 
 function isValidNumberValue(value: string): boolean {

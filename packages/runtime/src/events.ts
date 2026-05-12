@@ -393,14 +393,23 @@ interface ListenerRecord {
 const eventListenersKey = Symbol("NativeDOM.eventListeners");
 const eventHandlerAttributes = [
   "abort",
+  "beforecopy",
+  "beforecut",
+  "beforepaste",
   "blur",
+  "cancel",
   "change",
   "click",
+  "close",
+  "copy",
+  "cut",
   "dblclick",
   "error",
   "focus",
   "focusin",
   "focusout",
+  "fullscreenchange",
+  "fullscreenerror",
   "input",
   "invalid",
   "keydown",
@@ -424,12 +433,14 @@ const eventHandlerAttributes = [
   "reset",
   "resize",
   "scroll",
+  "select",
   "selectionchange",
   "submit",
   "touchcancel",
   "touchend",
   "touchmove",
   "touchstart",
+  "toggle",
   "wheel"
 ] as const;
 const eventHandlers = new WeakMap<EventTarget, Map<string, EventHandler | null>>();
