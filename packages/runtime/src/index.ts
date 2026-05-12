@@ -622,7 +622,9 @@ export class Window extends EventTarget {
   readonly HTMLSourceElement = HTMLSourceElement;
   readonly HTMLStyleElement = HTMLStyleElement;
   readonly HTMLSpanElement = HTMLElement;
+  readonly HTMLTableCaptionElement = HTMLTableCaptionElement;
   readonly HTMLTableCellElement = HTMLTableCellElement;
+  readonly HTMLTableColElement = HTMLTableColElement;
   readonly HTMLTableElement = HTMLTableElement;
   readonly HTMLTableRowElement = HTMLTableRowElement;
   readonly HTMLTableSectionElement = HTMLTableSectionElement;
@@ -2992,6 +2994,11 @@ function createHTMLElementWrapper(document: Document, id: NodeId, nodeName: stri
       return new HTMLButtonElement(document, id, nodeName);
     case "CANVAS":
       return new HTMLCanvasElement(document, id, nodeName);
+    case "CAPTION":
+      return new HTMLTableCaptionElement(document, id, nodeName);
+    case "COL":
+    case "COLGROUP":
+      return new HTMLTableColElement(document, id, nodeName);
     case "DATA":
       return new HTMLDataElement(document, id, nodeName);
     case "DEL":
@@ -6509,17 +6516,41 @@ export class HTMLScriptElement extends HTMLElement {
   }
 }
 
+export class HTMLTableCaptionElement extends HTMLElement {}
+
+export class HTMLTableColElement extends HTMLElement {}
+
 export class HTMLTableElement extends HTMLElement {
-  get caption(): HTMLElement | null {
-    return this.#directChild("caption");
+  get caption(): HTMLTableCaptionElement | null {
+    return this.querySelector("caption") as HTMLTableCaptionElement | null;
+  }
+
+  set caption(value: HTMLTableCaptionElement | null) {
+    if (value !== null && !(value instanceof HTMLTableCaptionElement)) {
+      throw new TypeError(
+        "Failed to set the 'caption' property on 'HTMLTableElement': Failed to convert value to 'HTMLTableCaptionElement'."
+      );
+    }
+    this.caption?.remove();
+    if (value) {
+      this.insertBefore(value, this.firstChild);
+    }
   }
 
   get tHead(): HTMLTableSectionElement | null {
-    return this.#directChild("thead") as HTMLTableSectionElement | null;
+    return this.querySelector("thead") as HTMLTableSectionElement | null;
+  }
+
+  set tHead(value: HTMLTableSectionElement | null) {
+    this.#setSection("tHead", "thead", value, ["caption", "colgroup"]);
   }
 
   get tFoot(): HTMLTableSectionElement | null {
-    return this.#directChild("tfoot") as HTMLTableSectionElement | null;
+    return this.querySelector("tfoot") as HTMLTableSectionElement | null;
+  }
+
+  set tFoot(value: HTMLTableSectionElement | null) {
+    this.#setSection("tFoot", "tfoot", value, ["caption", "colgroup", "thead"]);
   }
 
   get tBodies(): NativeNodeList<HTMLTableSectionElement> {
@@ -6542,10 +6573,13 @@ export class HTMLTableElement extends HTMLElement {
   }
 
   createTHead(): HTMLTableSectionElement {
-    return (
-      this.tHead ??
-      this.appendChild(this._document.createElement("thead") as HTMLTableSectionElement)
-    );
+    const existing = this.tHead;
+    if (existing) {
+      return existing;
+    }
+    const section = this._document.createElement("thead") as HTMLTableSectionElement;
+    this.tHead = section;
+    return section;
   }
 
   deleteTHead(): void {
@@ -6553,10 +6587,13 @@ export class HTMLTableElement extends HTMLElement {
   }
 
   createTFoot(): HTMLTableSectionElement {
-    return (
-      this.tFoot ??
-      this.appendChild(this._document.createElement("tfoot") as HTMLTableSectionElement)
-    );
+    const existing = this.tFoot;
+    if (existing) {
+      return existing;
+    }
+    const section = this._document.createElement("tfoot") as HTMLTableSectionElement;
+    this.tFoot = section;
+    return section;
   }
 
   deleteTFoot(): void {
@@ -6564,12 +6601,39 @@ export class HTMLTableElement extends HTMLElement {
   }
 
   createTBody(): HTMLTableSectionElement {
-    return this.appendChild(this._document.createElement("tbody") as HTMLTableSectionElement);
+    const body = this._document.createElement("tbody") as HTMLTableSectionElement;
+    const bodies = [...this.tBodies];
+    const lastBody = bodies[bodies.length - 1];
+    if (lastBody?.nextSibling) {
+      this.insertBefore(body, lastBody.nextSibling);
+    } else {
+      this.appendChild(body);
+    }
+    return body;
+  }
+
+  createCaption(): HTMLTableCaptionElement {
+    const existing = this.caption;
+    if (existing) {
+      return existing;
+    }
+    const caption = this._document.createElement("caption") as HTMLTableCaptionElement;
+    this.caption = caption;
+    return caption;
+  }
+
+  deleteCaption(): void {
+    this.caption?.remove();
   }
 
   insertRow(index = -1): HTMLTableRowElement {
     const rows = [...this.rows];
-    const normalizedIndex = normalizeTableIndex(index, rows.length, true);
+    const normalizedIndex = normalizeTableIndex(index, rows.length, true, {
+      context: "HTMLTableElement",
+      collection: "rows",
+      deleteCollection: "rows in the table",
+      method: "insertRow"
+    });
     const row = this._document.createElement("tr") as HTMLTableRowElement;
     if (normalizedIndex === rows.length) {
       const bodies = [...this.tBodies];
@@ -6582,18 +6646,45 @@ export class HTMLTableElement extends HTMLElement {
   }
 
   deleteRow(index: number): void {
+    if (arguments.length === 0) {
+      throw new TypeError(
+        "Failed to execute 'deleteRow' on 'HTMLTableElement': 1 argument required, but only 0 present."
+      );
+    }
     const rows = [...this.rows];
-    const normalizedIndex = normalizeTableIndex(index, rows.length, false);
+    const normalizedIndex = normalizeTableIndex(index, rows.length, false, {
+      context: "HTMLTableElement",
+      collection: "rows",
+      deleteCollection: "rows in the table",
+      method: "deleteRow"
+    });
     rows[normalizedIndex]?.remove();
   }
 
-  #directChild(localName: string): HTMLElement | null {
-    return (
+  #setSection(
+    property: "tFoot" | "tHead",
+    localName: "tfoot" | "thead",
+    value: HTMLTableSectionElement | null,
+    skipLocalNames: readonly string[]
+  ): void {
+    if (
+      value !== null &&
+      (!(value instanceof HTMLTableSectionElement) || value.localName !== localName)
+    ) {
+      throw new TypeError(
+        `Failed to set the '${property}' property on 'HTMLTableElement': Failed to convert value to 'HTMLTableSectionElement'.`
+      );
+    }
+    const current = localName === "thead" ? this.tHead : this.tFoot;
+    current?.remove();
+    if (!value) {
+      return;
+    }
+    const reference =
       [...this.children].find(
-        (element): element is HTMLElement =>
-          element instanceof HTMLElement && element.localName === localName
-      ) ?? null
-    );
+        (child) => child instanceof HTMLElement && !skipLocalNames.includes(child.localName)
+      ) ?? null;
+    this.insertBefore(value, reference);
   }
 }
 
@@ -6609,7 +6700,12 @@ export class HTMLTableSectionElement extends HTMLElement {
 
   insertRow(index = -1): HTMLTableRowElement {
     const rows = [...this.rows];
-    const normalizedIndex = normalizeTableIndex(index, rows.length, true);
+    const normalizedIndex = normalizeTableIndex(index, rows.length, true, {
+      context: "HTMLTableSectionElement",
+      collection: "rows",
+      deleteCollection: "rows in the table",
+      method: "insertRow"
+    });
     const row = this._document.createElement("tr") as HTMLTableRowElement;
     if (normalizedIndex === rows.length) {
       this.appendChild(row);
@@ -6620,8 +6716,18 @@ export class HTMLTableSectionElement extends HTMLElement {
   }
 
   deleteRow(index: number): void {
+    if (arguments.length === 0) {
+      throw new TypeError(
+        "Failed to execute 'deleteRow' on 'HTMLTableSectionElement': 1 argument required, but only 0 present."
+      );
+    }
     const rows = [...this.rows];
-    const normalizedIndex = normalizeTableIndex(index, rows.length, false);
+    const normalizedIndex = normalizeTableIndex(index, rows.length, false, {
+      context: "HTMLTableSectionElement",
+      collection: "rows",
+      deleteCollection: "rows in the table",
+      method: "deleteRow"
+    });
     rows[normalizedIndex]?.remove();
   }
 }
@@ -6651,7 +6757,12 @@ export class HTMLTableRowElement extends HTMLElement {
 
   insertCell(index = -1): HTMLTableCellElement {
     const cells = [...this.cells];
-    const normalizedIndex = normalizeTableIndex(index, cells.length, true);
+    const normalizedIndex = normalizeTableIndex(index, cells.length, true, {
+      context: "HTMLTableRowElement",
+      collection: "cells",
+      deleteCollection: "cells in the row",
+      method: "insertCell"
+    });
     const cell = this._document.createElement("td") as HTMLTableCellElement;
     if (normalizedIndex === cells.length) {
       this.appendChild(cell);
@@ -6663,12 +6774,25 @@ export class HTMLTableRowElement extends HTMLElement {
 
   deleteCell(index: number): void {
     const cells = [...this.cells];
-    const normalizedIndex = normalizeTableIndex(index, cells.length, false);
+    const normalizedIndex = normalizeTableIndex(index, cells.length, false, {
+      context: "HTMLTableRowElement",
+      collection: "cells",
+      deleteCollection: "cells in the row",
+      method: "deleteCell"
+    });
     cells[normalizedIndex]?.remove();
   }
 }
 
 export class HTMLTableCellElement extends HTMLElement {
+  get abbr(): string {
+    return this.getAttribute("abbr") ?? "";
+  }
+
+  set abbr(value: string) {
+    this.setAttribute("abbr", String(value));
+  }
+
   get cellIndex(): number {
     const parent = this.parentElement;
     if (parent instanceof HTMLTableRowElement) {
@@ -6692,6 +6816,22 @@ export class HTMLTableCellElement extends HTMLElement {
   set rowSpan(value: number) {
     this.setAttribute("rowspan", String(Math.max(1, Number(value) || 1)));
   }
+
+  get headers(): string {
+    return this.getAttribute("headers") ?? "";
+  }
+
+  set headers(value: string) {
+    this.setAttribute("headers", String(value));
+  }
+
+  get scope(): string {
+    return this.getAttribute("scope") ?? "";
+  }
+
+  set scope(value: string) {
+    this.setAttribute("scope", String(value));
+  }
 }
 
 function collectionFromElements<T extends Element>(
@@ -6704,22 +6844,39 @@ function collectionFromElements<T extends Element>(
   );
 }
 
-function normalizeTableIndex(index: number, length: number, allowAppend: boolean): number {
-  const normalizedIndex = Number(index);
-  if (!Number.isInteger(normalizedIndex)) {
-    throw new DOMException("The index is outside the allowed range.", "IndexSizeError");
+function normalizeTableIndex(
+  index: number,
+  length: number,
+  allowAppend: boolean,
+  options: {
+    collection: string;
+    context: string;
+    deleteCollection: string;
+    method: string;
   }
-  if (normalizedIndex === -1) {
+): number {
+  const normalizedIndex = Number(index);
+  if (!Number.isFinite(normalizedIndex)) {
     return allowAppend ? length : length - 1;
   }
-  if (
-    normalizedIndex < 0 ||
-    normalizedIndex > length ||
-    (!allowAppend && normalizedIndex === length)
-  ) {
-    throw new DOMException("The index is outside the allowed range.", "IndexSizeError");
+  const integerIndex = Math.trunc(normalizedIndex);
+  if (integerIndex === -1) {
+    return allowAppend ? length : length - 1;
   }
-  return normalizedIndex;
+  if (integerIndex < -1) {
+    throw new DOMException(
+      `Failed to execute '${options.method}' on '${options.context}': The index provided (${integerIndex}) is less than -1.`,
+      "IndexSizeError"
+    );
+  }
+  if (integerIndex > length || (!allowAppend && integerIndex === length)) {
+    const collection = allowAppend ? options.collection : options.deleteCollection;
+    throw new DOMException(
+      `Failed to execute '${options.method}' on '${options.context}': The index provided (${integerIndex}) is greater than the number of ${collection} (${length}).`,
+      "IndexSizeError"
+    );
+  }
+  return integerIndex;
 }
 
 function customElementDefinitionFor(element: Element): CustomElementDefinition | undefined {
