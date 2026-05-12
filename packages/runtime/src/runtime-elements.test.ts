@@ -246,6 +246,45 @@ describe("runtime elements", () => {
     expect(element.getAttributeNS("urn:third", "key")).toBe("namespaced");
   });
 
+  it("keeps namespaced Attr node casing and named lookups namespace-aware", () => {
+    const window = new Window();
+    const document = window.document;
+    const element = document.createElement("div");
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    const htmlNamespaced = document.createAttributeNS("http://www.w3.org/2000/svg", "KEY1");
+    const htmlPlain = document.createAttribute("KEY2");
+    const svgNamespaced = document.createAttributeNS("http://www.w3.org/2000/svg", "KEY1");
+    const svgPlain = document.createAttribute("KEY2");
+
+    htmlNamespaced.value = "one";
+    htmlPlain.value = "two";
+    svgNamespaced.value = "one";
+    svgPlain.value = "two";
+    element.setAttributeNode(htmlNamespaced);
+    element.setAttributeNode(htmlPlain);
+    svg.setAttributeNode(svgNamespaced);
+    svg.setAttributeNode(svgPlain);
+
+    expect(element.getAttributeNames()).toEqual(["KEY1", "key2"]);
+    expect(element.getAttributeNode("key1")).toBeNull();
+    expect(element.getAttributeNode("KEY2")).toBe(htmlPlain);
+    expect((element.attributes as NamedNodeMap & Record<string, Attr | undefined>)["KEY1"]).toBe(
+      undefined
+    );
+    expect((element.attributes as NamedNodeMap & Record<string, Attr | undefined>)["KeY2"]).toBe(
+      htmlPlain
+    );
+    expect(svg.getAttributeNames()).toEqual(["KEY1", "key2"]);
+    expect(svg.getAttributeNode("KEY1")).toBe(svgNamespaced);
+    expect(svg.getAttributeNode("KEY2")).toBeNull();
+    expect((svg.attributes as NamedNodeMap & Record<string, Attr | undefined>)["KEY1"]).toBe(
+      svgNamespaced
+    );
+    expect((svg.attributes as NamedNodeMap & Record<string, Attr | undefined>)["KeY2"]).toBe(
+      undefined
+    );
+  });
+
   it("infers common XML namespaces for SVG attributes", () => {
     const window = new Window();
     const svg = window.document.createElementNS("http://www.w3.org/2000/svg", "svg");

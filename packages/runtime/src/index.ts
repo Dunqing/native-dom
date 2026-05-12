@@ -2101,6 +2101,25 @@ export class NamedNodeMap extends Array<Attr> {
       this.push(attribute);
       this.#defineNamedProperty(attribute);
     }
+    return new Proxy(this, {
+      get(target, property, receiver) {
+        if (
+          typeof property === "string" &&
+          !(property in target) &&
+          !/^(?:0|[1-9]\d*)$/.test(property)
+        ) {
+          return target.getNamedItem(property) ?? undefined;
+        }
+        const value = Reflect.get(target, property, receiver);
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+      has(target, property) {
+        return (
+          (typeof property === "string" && target.getNamedItem(property) !== null) ||
+          Reflect.has(target, property)
+        );
+      }
+    });
   }
 
   get [Symbol.toStringTag](): string {
@@ -2116,16 +2135,18 @@ export class NamedNodeMap extends Array<Attr> {
   }
 
   getNamedItem(name: string): Attr | null {
-    const normalizedName = String(name).toLowerCase();
+    const normalizedName = this.#normalizeName(String(name));
     return this.find((attribute) => attribute.name === normalizedName) ?? null;
   }
 
-  getNamedItemNS(_namespace: string | null, localName: string): Attr | null {
-    const normalizedName = String(localName).toLowerCase();
+  getNamedItemNS(namespaceURI: string | null, localName: string): Attr | null {
+    const normalizedNamespace = normalizeAttributeNamespace(namespaceURI);
+    const normalizedName =
+      normalizedNamespace === null ? this.#normalizeName(String(localName)) : String(localName);
     return (
       this.find(
         (attribute) =>
-          attribute.localName === normalizedName && attribute.namespaceURI === _namespace
+          attribute.localName === normalizedName && attribute.namespaceURI === normalizedNamespace
       ) ?? null
     );
   }
@@ -2173,7 +2194,14 @@ export class NamedNodeMap extends Array<Attr> {
     return this.#ownerElement.setAttributeNode(attribute);
   }
 
+  #normalizeName(name: string): string {
+    return this.#ownerElement?.namespaceURI === HTML_NAMESPACE ? name.toLowerCase() : name;
+  }
+
   #defineNamedProperty(attribute: Attr): void {
+    if (this.getNamedItem(attribute.name) !== attribute) {
+      return;
+    }
     if (attribute.name in this) {
       return;
     }
@@ -4142,6 +4170,15 @@ export class Element extends Node {
       setStoredAttributeNode(this, normalizedName, null, previousNullNamespaceValue);
     }
     setStoredAttributeNode(this, normalizedName, normalizedNamespace, String(value));
+    if (normalizedNamespace !== null) {
+      flushPendingElementInit(this);
+      this._document._native.setAttribute(this._id, normalizedName, String(value));
+      if (shouldPreserveNullNamespaceAttribute && previousNullNamespaceValue !== null) {
+        this._document._native.setAttribute(this._id, normalizedName, previousNullNamespaceValue);
+      }
+      this._document._bumpMutationVersion();
+      return;
+    }
     suppressedAttributeNodeSync.add(this);
     try {
       this.setAttribute(normalizedName, value);
@@ -4254,8 +4291,14 @@ export class Element extends Node {
     if (!storedAttributes || storedAttributes.size === 0) {
       return nextNames;
     }
-    const storedNames = new Set([...storedAttributes.values()].map((attribute) => attribute.name));
-    const nativeNames = nextNames.filter((name) => !storedNames.has(name));
+    const hiddenNativeNames = new Set<string>();
+    for (const attribute of storedAttributes.values()) {
+      hiddenNativeNames.add(attribute.name);
+      if (this.namespaceURI === HTML_NAMESPACE) {
+        hiddenNativeNames.add(attribute.name.toLowerCase());
+      }
+    }
+    const nativeNames = nextNames.filter((name) => !hiddenNativeNames.has(name));
     for (const attribute of storedAttributes.values()) {
       nativeNames.push(attribute.name);
     }
