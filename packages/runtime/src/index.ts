@@ -164,6 +164,14 @@ type TimerHandle = ReturnType<typeof globalThis.setTimeout>;
 const HTML_NAMESPACE = "http://www.w3.org/1999/xhtml";
 const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
 const MATHML_NAMESPACE = "http://www.w3.org/1998/Math/MathML";
+const ILLEGAL_CONSTRUCTOR_SYMBOL = Symbol.for("illegalConstructor");
+const ID_SYMBOL = Symbol.for("id");
+const KIND_SYMBOL = Symbol.for("kind");
+const LABEL_SYMBOL = Symbol.for("label");
+const LANGUAGE_SYMBOL = Symbol.for("language");
+const TRACK_SYMBOL = Symbol.for("track");
+const CAPABILITIES_SYMBOL = Symbol.for("capabilities");
+const SETTINGS_SYMBOL = Symbol.for("settings");
 
 interface PendingElementInit {
   attributes: Map<string, string | null>;
@@ -558,6 +566,7 @@ export class Window extends EventTarget {
   readonly history: History;
   readonly happyDOM: HappyDOMDetachedWindowAPI;
   readonly Image: new (width?: number, height?: number) => HTMLImageElement;
+  readonly Audio: new (src?: string) => HTMLAudioElement;
   readonly console: typeof globalThis.console;
   readonly navigator: Navigator;
   readonly screen: Screen;
@@ -607,6 +616,9 @@ export class Window extends EventTarget {
   readonly HTMLFieldSetElement = HTMLFieldSetElement;
   readonly HTMLIFrameElement = HTMLElement;
   readonly HTMLImageElement = HTMLImageElement;
+  readonly HTMLMediaElement = HTMLMediaElement;
+  readonly HTMLAudioElement = HTMLAudioElement;
+  readonly HTMLVideoElement = HTMLVideoElement;
   readonly HTMLInputElement = HTMLInputElement;
   readonly HTMLLabelElement = HTMLElement;
   readonly HTMLLegendElement = HTMLLegendElement;
@@ -664,7 +676,15 @@ export class Window extends EventTarget {
   readonly ClipboardEvent = ClipboardEvent;
   readonly Touch = Touch;
   readonly TouchEvent = TouchEvent;
+  readonly MediaStream = MediaStream;
+  readonly MediaStreamTrack = MediaStreamTrack;
+  readonly RemotePlayback = RemotePlayback;
+  readonly TimeRanges = TimeRanges;
   readonly TextTrack = TextTrack;
+  readonly TextTrackCue = TextTrackCue;
+  readonly TextTrackCueList = TextTrackCueList;
+  readonly TextTrackList = TextTrackList;
+  readonly VTTCue = VTTCue;
   readonly ResizeObserver = ResizeObserver;
   readonly IntersectionObserver = IntersectionObserver;
   readonly IntersectionObserverEntry = IntersectionObserverEntry;
@@ -715,6 +735,7 @@ export class Window extends EventTarget {
     this.document = new Document(this, options.html);
     this.happyDOM = createHappyDOMApi(this, options);
     this.Image = createImageConstructor(this.document);
+    this.Audio = createAudioConstructor(this.document);
     this.document._installWindowNamedPropertiesForSubtree(this.document);
   }
 
@@ -3351,6 +3372,8 @@ function createHTMLElementWrapper(document: Document, id: NodeId, nodeName: stri
       return new HTMLAnchorElement(document, id, nodeName);
     case "AREA":
       return new HTMLAreaElement(document, id, nodeName);
+    case "AUDIO":
+      return new HTMLAudioElement(document, id, nodeName);
     case "BASE":
       return new HTMLBaseElement(document, id, nodeName);
     case "BLOCKQUOTE":
@@ -3441,6 +3464,8 @@ function createHTMLElementWrapper(document: Document, id: NodeId, nodeName: stri
       return new HTMLTableRowElement(document, id, nodeName);
     case "TEXTAREA":
       return new HTMLTextAreaElement(document, id, nodeName);
+    case "VIDEO":
+      return new HTMLVideoElement(document, id, nodeName);
     default:
       return new HTMLElement(document, id, nodeName);
   }
@@ -4504,6 +4529,7 @@ function htmlElementToStringTag(localName: string): string | null {
 const HTML_TO_STRING_TAGS = new Map<string, string>([
   ["a", "HTMLAnchorElement"],
   ["area", "HTMLAreaElement"],
+  ["audio", "HTMLAudioElement"],
   ["blockquote", "HTMLQuoteElement"],
   ["body", "HTMLBodyElement"],
   ["br", "HTMLBRElement"],
@@ -4575,7 +4601,8 @@ const HTML_TO_STRING_TAGS = new Map<string, string>([
   ["title", "HTMLTitleElement"],
   ["tr", "HTMLTableRowElement"],
   ["track", "HTMLTrackElement"],
-  ["ul", "HTMLUListElement"]
+  ["ul", "HTMLUListElement"],
+  ["video", "HTMLVideoElement"]
 ]);
 
 function copyHTMLElementState(source: Node, clone: Node): void {
@@ -5746,8 +5773,10 @@ function defaultTabIndexFor(element: HTMLElement): number {
   if (
     ["button", "input", "select", "textarea"].includes(element.localName) ||
     element.localName === "area" ||
+    element.localName === "audio" ||
     element.localName === "object" ||
-    element.localName === "a"
+    element.localName === "a" ||
+    element.localName === "video"
   ) {
     return 0;
   }
@@ -6838,6 +6867,477 @@ function createImageConstructor(
   return ImageConstructor;
 }
 
+function createAudioConstructor(document: Document): new (src?: string) => HTMLAudioElement {
+  const AudioConstructor = function Audio(src?: string): HTMLAudioElement {
+    const element = document.createElement("audio") as HTMLAudioElement;
+    Object.setPrototypeOf(element, AudioConstructor.prototype);
+    if (src !== undefined) {
+      element.src = src;
+    }
+    return element;
+  } as unknown as new (src?: string) => HTMLAudioElement;
+
+  Object.setPrototypeOf(AudioConstructor.prototype, HTMLAudioElement.prototype);
+  Object.defineProperty(AudioConstructor.prototype, "constructor", {
+    configurable: true,
+    value: AudioConstructor,
+    writable: true
+  });
+  return AudioConstructor;
+}
+
+function assertIllegalConstructor(symbol: symbol | undefined): void {
+  if (symbol !== ILLEGAL_CONSTRUCTOR_SYMBOL) {
+    throw new TypeError("Illegal constructor");
+  }
+}
+
+function defineSymbolValue(target: object, symbol: symbol, value: unknown): void {
+  Object.defineProperty(target, symbol, {
+    configurable: true,
+    value,
+    writable: true
+  });
+}
+
+function mediaTimeRange(): TimeRanges {
+  return new TimeRanges(ILLEGAL_CONSTRUCTOR_SYMBOL);
+}
+
+function mediaNumber(value: unknown, property: string): number {
+  const number = Number(value);
+  if (!Number.isFinite(number)) {
+    throw new TypeError(
+      `Failed to set the '${property}' property on 'HTMLMediaElement': The provided double value is non-finite.`
+    );
+  }
+  return number;
+}
+
+function mediaEvent(type: string): Event {
+  return new Event(type, { bubbles: false, cancelable: false });
+}
+
+export class TimeRanges {
+  constructor(symbol?: symbol) {
+    assertIllegalConstructor(symbol);
+  }
+
+  get length(): number {
+    return 0;
+  }
+
+  get [Symbol.toStringTag](): string {
+    return "TimeRanges";
+  }
+
+  start(_index: number): number {
+    return 0;
+  }
+
+  end(_index: number): number {
+    return 0;
+  }
+
+  toString(): string {
+    return "[object TimeRanges]";
+  }
+
+  toLocaleString(): string {
+    return "[object TimeRanges]";
+  }
+}
+
+export class RemotePlayback extends EventTarget {
+  get state(): string {
+    return "disconnected";
+  }
+
+  watchAvailability(): Promise<void> {
+    return Promise.resolve();
+  }
+
+  cancelWatchAvailability(): void {}
+
+  prompt(): Promise<void> {
+    return Promise.resolve();
+  }
+}
+
+export class HTMLMediaElement extends HTMLElement {
+  static readonly NETWORK_EMPTY = 0;
+  static readonly NETWORK_IDLE = 1;
+  static readonly NETWORK_LOADING = 2;
+  static readonly NETWORK_NO_SOURCE = 3;
+  static readonly HAVE_NOTHING = 0;
+  static readonly HAVE_METADATA = 1;
+  static readonly HAVE_CURRENT_DATA = 2;
+  static readonly HAVE_FUTURE_DATA = 3;
+  static readonly HAVE_ENOUGH_DATA = 4;
+
+  readonly NETWORK_EMPTY = HTMLMediaElement.NETWORK_EMPTY;
+  readonly NETWORK_IDLE = HTMLMediaElement.NETWORK_IDLE;
+  readonly NETWORK_LOADING = HTMLMediaElement.NETWORK_LOADING;
+  readonly NETWORK_NO_SOURCE = HTMLMediaElement.NETWORK_NO_SOURCE;
+  readonly HAVE_NOTHING = HTMLMediaElement.HAVE_NOTHING;
+  readonly HAVE_METADATA = HTMLMediaElement.HAVE_METADATA;
+  readonly HAVE_CURRENT_DATA = HTMLMediaElement.HAVE_CURRENT_DATA;
+  readonly HAVE_FUTURE_DATA = HTMLMediaElement.HAVE_FUTURE_DATA;
+  readonly HAVE_ENOUGH_DATA = HTMLMediaElement.HAVE_ENOUGH_DATA;
+
+  #controlsList: DOMTokenList | null = null;
+  #currentTime = 0;
+  #defaultMutedPreserve = false;
+  #defaultPlaybackRate = 1;
+  #mediaKeys: unknown = null;
+  #muted: boolean | null = null;
+  #paused = true;
+  #playbackRate = 1;
+  #preservesPitch = true;
+  #remote: RemotePlayback | null = null;
+  #sinkId = "";
+  #srcObject: MediaStream | null = null;
+  #textTracks: TextTrack[] = [];
+  #volume = 1;
+
+  get buffered(): TimeRanges {
+    return mediaTimeRange();
+  }
+
+  get duration(): number {
+    return NaN;
+  }
+
+  get error(): null {
+    return null;
+  }
+
+  get ended(): boolean {
+    return false;
+  }
+
+  get networkState(): number {
+    return HTMLMediaElement.NETWORK_EMPTY;
+  }
+
+  get readyState(): number {
+    return HTMLMediaElement.HAVE_NOTHING;
+  }
+
+  get remote(): RemotePlayback {
+    this.#remote ??= new RemotePlayback();
+    return this.#remote;
+  }
+
+  get seeking(): boolean {
+    return false;
+  }
+
+  get seekable(): TimeRanges {
+    return mediaTimeRange();
+  }
+
+  get played(): TimeRanges {
+    return mediaTimeRange();
+  }
+
+  get sinkId(): string {
+    return this.#sinkId;
+  }
+
+  get autoplay(): boolean {
+    return this.hasAttribute("autoplay");
+  }
+
+  set autoplay(value: boolean) {
+    toggleBooleanAttribute(this, "autoplay", value);
+  }
+
+  get controls(): boolean {
+    return this.hasAttribute("controls");
+  }
+
+  set controls(value: boolean) {
+    toggleBooleanAttribute(this, "controls", value);
+  }
+
+  get loop(): boolean {
+    return this.hasAttribute("loop");
+  }
+
+  set loop(value: boolean) {
+    toggleBooleanAttribute(this, "loop", value);
+  }
+
+  get preload(): string {
+    return this.getAttribute("preload") ?? "";
+  }
+
+  set preload(value: string) {
+    this.setAttribute("preload", String(value));
+  }
+
+  get src(): string {
+    return resolveElementUrl(this, this.getAttribute("src") ?? "");
+  }
+
+  set src(value: string) {
+    const serialized = String(value);
+    this.setAttribute("src", serialized);
+    if (serialized) {
+      this.dispatchEvent(mediaEvent("canplay"));
+    }
+  }
+
+  get controlsList(): DOMTokenList {
+    this.#controlsList ??= new DOMTokenList(this, "controlslist");
+    return this.#controlsList;
+  }
+
+  set controlsList(value: string | DOMTokenList) {
+    this.setAttribute("controlslist", String(value));
+  }
+
+  get mediaKeys(): unknown {
+    return this.#mediaKeys;
+  }
+
+  get muted(): boolean {
+    return this.#muted ?? this.hasAttribute("muted");
+  }
+
+  set muted(value: boolean) {
+    this.#muted = Boolean(value);
+    if (this.#muted) {
+      this.setAttribute("muted", "");
+    } else if (!this.#defaultMutedPreserve) {
+      this.removeAttribute("muted");
+    }
+  }
+
+  get defaultMuted(): boolean {
+    return this.hasAttribute("muted");
+  }
+
+  set defaultMuted(value: boolean) {
+    this.#defaultMutedPreserve = Boolean(value);
+    toggleBooleanAttribute(this, "muted", this.#defaultMutedPreserve);
+  }
+
+  get disableRemotePlayback(): boolean {
+    return this.hasAttribute("disableremoteplayback");
+  }
+
+  set disableRemotePlayback(value: boolean) {
+    toggleBooleanAttribute(this, "disableremoteplayback", value);
+  }
+
+  get srcObject(): MediaStream | null {
+    return this.#srcObject;
+  }
+
+  set srcObject(value: MediaStream | null) {
+    if (value !== null && !(value instanceof MediaStream)) {
+      throw new TypeError(
+        "Failed to set the 'srcObject' property on 'HTMLMediaElement': The provided value is not of type 'MediaStream'."
+      );
+    }
+    this.#srcObject = value;
+  }
+
+  get textTracks(): TextTrackList {
+    const elementTracks = Array.from(this.querySelectorAll("track"), (track) =>
+      track instanceof HTMLTrackElement ? track.track : null
+    );
+    return new TextTrackList(
+      ILLEGAL_CONSTRUCTOR_SYMBOL,
+      [...this.#textTracks, ...elementTracks.filter((track): track is TextTrack => track !== null)]
+    );
+  }
+
+  get currentSrc(): string {
+    if (this.src) {
+      return this.src;
+    }
+    const source = this.querySelector("source");
+    return source instanceof HTMLSourceElement ? source.src : "";
+  }
+
+  get volume(): number {
+    return this.#volume;
+  }
+
+  set volume(value: number) {
+    const volume = mediaNumber(value, "volume");
+    if (volume < 0 || volume > 1) {
+      throw new DOMException(
+        `Failed to set the 'volume' property on 'HTMLMediaElement': The volume provided (${volume}) is outside the range [0, 1].`,
+        "IndexSizeError"
+      );
+    }
+    this.#volume = volume;
+  }
+
+  get crossOrigin(): string | null {
+    if (!this.hasAttribute("crossorigin")) {
+      return null;
+    }
+    return this.getAttribute("crossorigin") === "use-credentials" ? "use-credentials" : "anonymous";
+  }
+
+  set crossOrigin(value: string | null) {
+    if (value === null) {
+      this.removeAttribute("crossorigin");
+    } else {
+      this.setAttribute("crossorigin", String(value));
+    }
+  }
+
+  get currentTime(): number {
+    return this.#currentTime;
+  }
+
+  set currentTime(value: number) {
+    this.#currentTime = mediaNumber(value, "currentTime");
+  }
+
+  get playbackRate(): number {
+    return this.#playbackRate;
+  }
+
+  set playbackRate(value: number) {
+    this.#playbackRate = mediaNumber(value, "playbackRate");
+  }
+
+  get defaultPlaybackRate(): number {
+    return this.#defaultPlaybackRate;
+  }
+
+  set defaultPlaybackRate(value: number) {
+    this.#defaultPlaybackRate = mediaNumber(value, "defaultPlaybackRate");
+  }
+
+  get preservesPitch(): boolean {
+    return this.#preservesPitch;
+  }
+
+  set preservesPitch(value: boolean) {
+    this.#preservesPitch = Boolean(value);
+  }
+
+  get paused(): boolean {
+    return this.#paused;
+  }
+
+  addTextTrack(kind?: string, label = "", language = ""): TextTrack {
+    if (arguments.length === 0) {
+      throw new TypeError(
+        "Failed to execute 'addTextTrack' on 'HTMLMediaElement': 1 argument required, but only 0 present."
+      );
+    }
+    const normalizedKind = String(kind);
+    if (!VALID_TRACK_KINDS.has(normalizedKind)) {
+      throw new TypeError(
+        `Failed to execute 'addTextTrack' on 'HTMLMediaElement': The provided value '${normalizedKind}' is not a valid enum value of type TextTrackKind.`
+      );
+    }
+    const track = new TextTrack(ILLEGAL_CONSTRUCTOR_SYMBOL);
+    defineSymbolValue(track, KIND_SYMBOL, normalizedKind);
+    defineSymbolValue(track, LABEL_SYMBOL, String(label));
+    defineSymbolValue(track, LANGUAGE_SYMBOL, String(language));
+    this.#textTracks.push(track);
+    return track;
+  }
+
+  pause(): void {
+    if (this.#paused) {
+      return;
+    }
+    this.#paused = true;
+    this.dispatchEvent(mediaEvent("pause"));
+  }
+
+  play(): Promise<void> {
+    if (!this.#paused) {
+      return Promise.resolve();
+    }
+    this.#paused = false;
+    this.dispatchEvent(mediaEvent("play"));
+    this.dispatchEvent(mediaEvent("playing"));
+    return Promise.resolve();
+  }
+
+  canPlayType(_type: string): string {
+    return "";
+  }
+
+  fastSeek(time: number): void {
+    this.currentTime = time;
+  }
+
+  load(): void {
+    this.dispatchEvent(mediaEvent("emptied"));
+  }
+
+  setMediaKeys(mediaKeys: unknown): Promise<void> {
+    this.#mediaKeys = mediaKeys;
+    return Promise.resolve();
+  }
+
+  setSinkId(sinkId: string): Promise<void> {
+    this.#sinkId = String(sinkId);
+    return Promise.resolve();
+  }
+
+  captureStream(): MediaStream {
+    return new MediaStream();
+  }
+}
+
+export class HTMLAudioElement extends HTMLMediaElement {}
+
+export class HTMLVideoElement extends HTMLMediaElement {
+  get height(): number {
+    return parseNonNegativeInteger(this.getAttribute("height"), 0);
+  }
+
+  set height(value: number) {
+    this.setAttribute("height", serializeNonNegativeNumber(value));
+  }
+
+  get width(): number {
+    return parseNonNegativeInteger(this.getAttribute("width"), 0);
+  }
+
+  set width(value: number) {
+    this.setAttribute("width", serializeNonNegativeNumber(value));
+  }
+
+  get videoHeight(): number {
+    return 0;
+  }
+
+  get videoWidth(): number {
+    return 0;
+  }
+
+  get poster(): string {
+    return resolveElementUrl(this, this.getAttribute("poster") ?? "");
+  }
+
+  set poster(value: string) {
+    this.setAttribute("poster", String(value));
+  }
+
+  get playsInline(): boolean {
+    return this.hasAttribute("playsinline");
+  }
+
+  set playsInline(value: boolean) {
+    toggleBooleanAttribute(this, "playsinline", value);
+  }
+}
+
 export class HTMLSourceElement extends HTMLElement {
   get height(): number {
     return parseNonNegativeInteger(this.getAttribute("height"), 0);
@@ -6917,13 +7417,23 @@ export class TextTrack extends EventTarget {
   readonly #label: string;
   readonly #language: string;
   #mode: string | null = null;
-  readonly cues = null;
-  readonly activeCues = null;
+  readonly #cues: TextTrackCue[] = [];
 
-  constructor(kindOrElement: HTMLTrackElement | string = "subtitles", label = "", language = "") {
+  constructor(kindOrElement?: HTMLTrackElement | string | symbol, label = "", language = "") {
     super();
+    if (kindOrElement === undefined) {
+      throw new TypeError("Illegal constructor");
+    }
     if (kindOrElement instanceof HTMLTrackElement) {
       this.#trackElement = kindOrElement;
+      this.#kind = "subtitles";
+      this.#label = "";
+      this.#language = "";
+      return;
+    }
+    if (typeof kindOrElement === "symbol") {
+      assertIllegalConstructor(kindOrElement);
+      this.#trackElement = null;
       this.#kind = "subtitles";
       this.#label = "";
       this.#language = "";
@@ -6936,19 +7446,19 @@ export class TextTrack extends EventTarget {
   }
 
   get kind(): string {
-    return this.#trackElement?.kind ?? this.#kind;
+    return this.#trackElement?.kind ?? normalizeTrackKind(symbolString(this, KIND_SYMBOL) ?? this.#kind);
   }
 
   get label(): string {
-    return this.#trackElement?.label ?? this.#label;
+    return this.#trackElement?.label ?? symbolString(this, LABEL_SYMBOL) ?? this.#label;
   }
 
   get language(): string {
-    return this.#trackElement?.srclang ?? this.#language;
+    return this.#trackElement?.srclang ?? symbolString(this, LANGUAGE_SYMBOL) ?? this.#language;
   }
 
   get id(): string {
-    return this.#trackElement?.id ?? "";
+    return this.#trackElement?.id ?? symbolString(this, ID_SYMBOL) ?? "";
   }
 
   get mode(): string {
@@ -6960,6 +7470,354 @@ export class TextTrack extends EventTarget {
     if (mode === "disabled" || mode === "hidden" || mode === "showing") {
       this.#mode = mode;
     }
+  }
+
+  get cues(): TextTrackCueList | null {
+    return this.mode === "showing"
+      ? new TextTrackCueList(ILLEGAL_CONSTRUCTOR_SYMBOL, this.#cues)
+      : null;
+  }
+
+  get activeCues(): TextTrackCueList | null {
+    return this.mode === "showing"
+      ? new TextTrackCueList(ILLEGAL_CONSTRUCTOR_SYMBOL, this.#cues)
+      : null;
+  }
+
+  addCue(cue: TextTrackCue): void {
+    if (!this.#cues.includes(cue)) {
+      this.#cues.push(cue);
+    }
+    defineSymbolValue(cue, TRACK_SYMBOL, this);
+  }
+
+  removeCue(cue: TextTrackCue): void {
+    const index = this.#cues.indexOf(cue);
+    if (index !== -1) {
+      this.#cues.splice(index, 1);
+    }
+    if (cue.track === this) {
+      defineSymbolValue(cue, TRACK_SYMBOL, null);
+    }
+  }
+}
+
+function symbolString(target: object, symbol: symbol): string | null {
+  const value = (target as Record<symbol, unknown>)[symbol];
+  return value === undefined ? null : String(value);
+}
+
+function numericProxyIndex(property: string | symbol): number | null {
+  if (typeof property !== "string" || property === "") {
+    return null;
+  }
+  const index = Number(property);
+  return Number.isInteger(index) && index >= 0 && String(index) === property ? index : null;
+}
+
+export class TextTrackList extends EventTarget {
+  [index: number]: TextTrack | undefined;
+  readonly #items: TextTrack[];
+
+  constructor(symbol?: symbol, items: TextTrack[] = []) {
+    super();
+    assertIllegalConstructor(symbol);
+    this.#items = items;
+    return new Proxy(this, {
+      get(target, property, receiver) {
+        const index = numericProxyIndex(property);
+        if (index !== null) {
+          return target.#items[index];
+        }
+        const value = Reflect.get(target, property, target);
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+      has(target, property) {
+        const index = numericProxyIndex(property);
+        return index !== null ? index < target.#items.length : Reflect.has(target, property);
+      },
+      ownKeys(target) {
+        return [...target.#items.map((_, index) => String(index)), ...Reflect.ownKeys(target)];
+      },
+      getOwnPropertyDescriptor(target, property) {
+        const index = numericProxyIndex(property);
+        if (index !== null && index < target.#items.length) {
+          return {
+            configurable: true,
+            enumerable: true,
+            value: target.#items[index]
+          };
+        }
+        return Reflect.getOwnPropertyDescriptor(target, property);
+      }
+    });
+  }
+
+  get length(): number {
+    return this.#items.length;
+  }
+
+  get [Symbol.toStringTag](): string {
+    return "TextTrackList";
+  }
+
+  getTrackById(id: string): TextTrack | null {
+    return this.#items.find((track) => track.id === String(id)) ?? null;
+  }
+
+  [Symbol.iterator](): IterableIterator<TextTrack> {
+    return this.#items[Symbol.iterator]();
+  }
+
+  toString(): string {
+    return "[object TextTrackList]";
+  }
+
+  toLocaleString(): string {
+    return "[object TextTrackList]";
+  }
+}
+
+export class TextTrackCue extends EventTarget {
+  id = "";
+  startTime = 0;
+  endTime = 0;
+  pauseOnExit = false;
+
+  constructor(symbol?: symbol) {
+    super();
+    assertIllegalConstructor(symbol);
+  }
+
+  get track(): unknown {
+    const track = (this as Record<symbol, unknown>)[TRACK_SYMBOL];
+    return track ?? null;
+  }
+}
+
+export class TextTrackCueList extends Array<TextTrackCue> {
+  static get [Symbol.species](): ArrayConstructor {
+    return Array;
+  }
+
+  constructor(symbol?: symbol, items: TextTrackCue[] = []) {
+    assertIllegalConstructor(symbol);
+    super(...items);
+  }
+
+  getCueById(id: string): TextTrackCue | null {
+    return this.find((cue) => cue.id === String(id)) ?? null;
+  }
+}
+
+export class VTTCue extends TextTrackCue {
+  region = null;
+  vertical = "";
+  snapToLines = true;
+  line = 0;
+  lineAlign = "";
+  position: number | "auto" = "auto";
+  positionAlign = "auto";
+  size = 100;
+  align = "";
+  text: string;
+
+  constructor(startTime?: number, endTime?: number, text?: string) {
+    if (arguments.length < 3) {
+      throw new TypeError(
+        `Failed to construct 'VTTCue': 3 arguments required, but only ${arguments.length} present.`
+      );
+    }
+    const start = Number(startTime);
+    const end = Number(endTime);
+    if (!Number.isFinite(start) || !Number.isFinite(end)) {
+      throw new TypeError("Failed to construct 'VTTCue': The provided double value is non-finite.");
+    }
+    super(ILLEGAL_CONSTRUCTOR_SYMBOL);
+    this.startTime = start;
+    this.endTime = end;
+    this.text = String(text);
+  }
+
+  getCueAsHTML(): DocumentFragment {
+    const document = new Window().document;
+    const fragment = document.createDocumentFragment();
+    fragment.appendChild(document.createTextNode(this.text));
+    return fragment;
+  }
+}
+
+function defaultMediaCapabilities(): Record<string, unknown> {
+  return {
+    aspectRatio: {
+      max: 300,
+      min: 0.006666666666666667
+    },
+    deviceId: "",
+    facingMode: [],
+    frameRate: {
+      max: 60,
+      min: 0
+    },
+    height: {
+      max: 150,
+      min: 1
+    },
+    resizeMode: ["none", "crop-and-scale"],
+    width: {
+      max: 300,
+      min: 1
+    }
+  };
+}
+
+function defaultMediaSettings(): Record<string, unknown> {
+  return {
+    deviceId: "",
+    frameRate: 60,
+    resizeMode: "none"
+  };
+}
+
+function clonePlainValue<T>(value: T): T {
+  if (Array.isArray(value)) {
+    return value.map((item) => clonePlainValue(item)) as T;
+  }
+  if (value && typeof value === "object") {
+    const output: Record<string, unknown> = {};
+    for (const [key, nested] of Object.entries(value)) {
+      output[key] = clonePlainValue(nested);
+    }
+    return output as T;
+  }
+  return value;
+}
+
+function mergePlainObject(target: Record<string, unknown>, source: Record<string, unknown>): void {
+  for (const [key, value] of Object.entries(source)) {
+    if (
+      value &&
+      typeof value === "object" &&
+      !Array.isArray(value) &&
+      target[key] &&
+      typeof target[key] === "object" &&
+      !Array.isArray(target[key])
+    ) {
+      mergePlainObject(target[key] as Record<string, unknown>, value as Record<string, unknown>);
+    } else {
+      target[key] = clonePlainValue(value);
+    }
+  }
+}
+
+let mediaStreamTrackId = 0;
+
+export class MediaStreamTrack extends EventTarget {
+  readonly id = `native-dom-track-${++mediaStreamTrackId}`;
+  label = "";
+  muted = false;
+  enabled = true;
+  #constraints: Record<string, unknown> = {};
+  #readyState = "live";
+
+  constructor(symbol?: symbol) {
+    super();
+    assertIllegalConstructor(symbol);
+    defineSymbolValue(this, KIND_SYMBOL, "");
+    defineSymbolValue(this, CAPABILITIES_SYMBOL, defaultMediaCapabilities());
+    defineSymbolValue(this, SETTINGS_SYMBOL, defaultMediaSettings());
+  }
+
+  get kind(): string {
+    return symbolString(this, KIND_SYMBOL) ?? "";
+  }
+
+  get readyState(): string {
+    return this.#readyState;
+  }
+
+  applyConstraints(constraints: Record<string, unknown> = {}): Promise<void> {
+    mergePlainObject(this.#constraints, constraints);
+    return Promise.resolve();
+  }
+
+  getConstraints(): Record<string, unknown> {
+    return this.#constraints;
+  }
+
+  getCapabilities(): Record<string, unknown> {
+    return (this as unknown as Record<symbol, Record<string, unknown>>)[CAPABILITIES_SYMBOL];
+  }
+
+  getSettings(): Record<string, unknown> {
+    return (this as unknown as Record<symbol, Record<string, unknown>>)[SETTINGS_SYMBOL];
+  }
+
+  clone(): MediaStreamTrack {
+    const clone = new MediaStreamTrack(ILLEGAL_CONSTRUCTOR_SYMBOL);
+    defineSymbolValue(clone, KIND_SYMBOL, this.kind);
+    defineSymbolValue(clone, CAPABILITIES_SYMBOL, clonePlainValue(this.getCapabilities()));
+    defineSymbolValue(clone, SETTINGS_SYMBOL, clonePlainValue(this.getSettings()));
+    clone.#constraints = clonePlainValue(this.#constraints);
+    clone.label = this.label;
+    clone.muted = this.muted;
+    clone.enabled = this.enabled;
+    clone.#readyState = this.#readyState;
+    return clone;
+  }
+
+  stop(): void {
+    this.#readyState = "ended";
+  }
+}
+
+export class MediaStream extends EventTarget {
+  readonly #tracks: MediaStreamTrack[] = [];
+
+  constructor(streamOrTracks?: MediaStream | MediaStreamTrack[]) {
+    super();
+    const tracks =
+      streamOrTracks instanceof MediaStream
+        ? streamOrTracks.getTracks()
+        : Array.isArray(streamOrTracks)
+          ? streamOrTracks
+          : [];
+    for (const track of tracks) {
+      this.addTrack(track);
+    }
+  }
+
+  addTrack(track: MediaStreamTrack): void {
+    if (track instanceof MediaStreamTrack && !this.#tracks.includes(track)) {
+      this.#tracks.push(track);
+    }
+  }
+
+  removeTrack(track: MediaStreamTrack): void {
+    const index = this.#tracks.indexOf(track);
+    if (index !== -1) {
+      this.#tracks.splice(index, 1);
+    }
+  }
+
+  getTracks(): MediaStreamTrack[] {
+    return [...this.#tracks];
+  }
+
+  getAudioTracks(): MediaStreamTrack[] {
+    return this.#tracks.filter((track) => track.kind === "audio");
+  }
+
+  getVideoTracks(): MediaStreamTrack[] {
+    return this.#tracks.filter((track) => track.kind === "video");
+  }
+
+  getTrackById(id: string): MediaStreamTrack | null {
+    return this.#tracks.find((track) => track.id === String(id)) ?? null;
+  }
+
+  clone(): MediaStream {
+    return new MediaStream(this);
   }
 }
 

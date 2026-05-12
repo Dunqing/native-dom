@@ -28,6 +28,8 @@ import {
   HTMLLIElement,
   HTMLLinkElement,
   HTMLMapElement,
+  HTMLAudioElement,
+  HTMLMediaElement,
   HTMLMetaElement,
   HTMLModElement,
   HTMLMeterElement,
@@ -51,10 +53,14 @@ import {
   HTMLTextAreaElement,
   HTMLTimeElement,
   HTMLTrackElement,
+  HTMLVideoElement,
+  MediaStream,
+  MediaStreamTrack,
   PopStateEvent,
   ShadowRoot,
   SubmitEvent,
   Text,
+  TimeRanges,
   Window,
   getRuntimeStats,
   resetRuntimeStats
@@ -560,7 +566,7 @@ describe("runtime elements", () => {
     expect(window.document.scripts.item(0)).toBe(script);
   });
 
-  it("supports common reflected attributes on element, area, base, source, meter, and progress", () => {
+  it("supports common reflected attributes on element, area, base, source, meter, and progress", async () => {
     const window = new Window({ url: "https://www.somesite.com/test.html" });
     const element = window.document.createElement("div");
     const area = window.document.createElement("area") as HTMLAreaElement;
@@ -710,6 +716,40 @@ describe("runtime elements", () => {
     expect(track.track.mode).toBe("showing");
     track.track.mode = "hidden";
     expect(track.track.mode).toBe("hidden");
+
+    const audio = window.document.createElement("audio") as HTMLAudioElement;
+    const video = window.document.createElement("video") as HTMLVideoElement;
+    expect(audio).toBeInstanceOf(HTMLMediaElement);
+    expect(audio).toBeInstanceOf(HTMLAudioElement);
+    expect(video).toBeInstanceOf(HTMLMediaElement);
+    expect(video).toBeInstanceOf(HTMLVideoElement);
+    expect(new window.Audio("sound.mp3").src).toBe("https://www.somesite.com/sound.mp3");
+    expect((window as unknown as { Video?: unknown }).Video).toBeUndefined();
+    expect(audio.buffered).toBeInstanceOf(TimeRanges);
+    expect(audio.buffered.length).toBe(0);
+    expect(audio.remote.state).toBe("disconnected");
+    await expect(audio.setSinkId("main")).resolves.toBeUndefined();
+    expect(audio.sinkId).toBe("main");
+    audio.controlsList = "nodownload noplaybackrate";
+    expect(audio.controlsList[0]).toBe("nodownload");
+    expect(audio.controlsList[1]).toBe("noplaybackrate");
+    let canPlayEvent: Event | null = null;
+    audio.addEventListener("canplay", (event) => {
+      canPlayEvent = event;
+    });
+    audio.src = "movie.mp4";
+    expect((canPlayEvent as unknown as Event).bubbles).toBe(false);
+    expect(audio.currentSrc).toBe("https://www.somesite.com/movie.mp4");
+    const addedTrack = audio.addTextTrack("captions", "English", "en");
+    audio.appendChild(track.cloneNode(false));
+    expect(audio.textTracks.length).toBe(2);
+    expect(audio.textTracks[0]).toBe(addedTrack);
+    expect(audio.captureStream()).toBeInstanceOf(MediaStream);
+    const streamTrack = new window.MediaStreamTrack(Symbol.for("illegalConstructor"));
+    expect(streamTrack).toBeInstanceOf(MediaStreamTrack);
+    (streamTrack as unknown as Record<symbol, string>)[Symbol.for("kind")] = "video";
+    const stream = new window.MediaStream([streamTrack]);
+    expect(stream.getVideoTracks()).toEqual([streamTrack]);
 
     expect(meterElement).toBeInstanceOf(HTMLMeterElement);
     expect(meter.low).toBe(0);
