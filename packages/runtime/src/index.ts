@@ -3351,6 +3351,9 @@ export class Document extends Node {
       if (name) {
         this._installWindowNamedProperty(name);
       }
+      if (this._native.nodeName(id) === "FORM") {
+        syncFormNamedProperties(this._wrap(id) as HTMLElement);
+      }
     }
   }
 
@@ -5620,13 +5623,10 @@ export class HTMLElement extends Element {
       return this.ownerDocument?.URL ?? "";
     }
     const base = this.ownerDocument?.URL ?? "about:blank";
-    if (base.startsWith("about:")) {
-      return "";
-    }
     try {
       return new globalThis.URL(value, base).href;
     } catch {
-      return value;
+      return base.startsWith("about:") ? "" : value;
     }
   }
 
@@ -6234,6 +6234,7 @@ export class HTMLElement extends Element {
     }
     return new ValidityState({
       customError: (htmlElementState.get(this)?.customValidityMessage ?? "") !== "",
+      patternMismatch: this.#isPatternMismatch(),
       rangeOverflow: this.#isRangeOverflow(),
       rangeUnderflow: this.#isRangeUnderflow(),
       tooLong: this.#isTooLong(),
@@ -6461,6 +6462,21 @@ export class HTMLElement extends Element {
       return !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.value);
     }
     return false;
+  }
+
+  #isPatternMismatch(): boolean {
+    if (this.localName !== "input" || this.value === "") {
+      return false;
+    }
+    const pattern = this.getAttribute("pattern");
+    if (!pattern) {
+      return false;
+    }
+    try {
+      return !new RegExp(`^(?:${pattern})$`, "u").test(this.value);
+    } catch {
+      return false;
+    }
   }
 
   #isRangeUnderflow(): boolean {
@@ -7281,13 +7297,10 @@ export class HTMLFormElement extends HTMLElement {
       return this.ownerDocument?.URL ?? "";
     }
     const base = this.ownerDocument?.URL ?? "about:blank";
-    if (base.startsWith("about:")) {
-      return "";
-    }
     try {
       return new globalThis.URL(value, base).href;
     } catch {
-      return value;
+      return base.startsWith("about:") ? "" : value;
     }
   }
 

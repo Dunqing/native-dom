@@ -1,6 +1,6 @@
 export class ValidityState {
   readonly badInput: boolean;
-  readonly patternMismatch = false;
+  readonly patternMismatch: boolean;
   readonly rangeOverflow: boolean;
   readonly rangeUnderflow: boolean;
   readonly stepMismatch = false;
@@ -15,6 +15,7 @@ export class ValidityState {
     init: {
       badInput?: boolean;
       customError?: boolean;
+      patternMismatch?: boolean;
       rangeOverflow?: boolean;
       rangeUnderflow?: boolean;
       tooLong?: boolean;
@@ -25,6 +26,7 @@ export class ValidityState {
   ) {
     this.badInput = init.badInput ?? false;
     this.customError = init.customError ?? false;
+    this.patternMismatch = init.patternMismatch ?? false;
     this.rangeOverflow = init.rangeOverflow ?? false;
     this.rangeUnderflow = init.rangeUnderflow ?? false;
     this.tooLong = init.tooLong ?? false;
@@ -34,6 +36,7 @@ export class ValidityState {
     this.valid =
       !this.badInput &&
       !this.customError &&
+      !this.patternMismatch &&
       !this.rangeOverflow &&
       !this.rangeUnderflow &&
       !this.tooLong &&

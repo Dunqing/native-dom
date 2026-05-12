@@ -407,7 +407,457 @@ export const BrowserWindow = Runtime.Window;
 export const GlobalWindow = Runtime.Window;
 export const CrossOriginBrowserWindow = Runtime.Window;
 export class DetachedWindowAPI {}
-export class Browser {}
+
+const shimBrowserFrameByWindow = new WeakMap<Runtime.Window, ShimBrowserFrame>();
+const shimIframeFrames = new WeakMap<Runtime.HTMLIFrameElement, ShimBrowserFrame>();
+const shimScheduledIframeLoads = new WeakSet<Runtime.HTMLIFrameElement>();
+
+export class Browser {
+  readonly contexts: ShimBrowserContext[];
+  readonly console: unknown;
+  readonly settings: Record<string, unknown>;
+
+  constructor(options: { console?: unknown; settings?: Record<string, unknown> } = {}) {
+    this.console = options.console ?? null;
+    this.settings = options.settings ?? {};
+    this.contexts = [new ShimBrowserContext(this)];
+  }
+
+  get closed(): boolean {
+    return this.contexts.length === 0;
+  }
+
+  get defaultContext(): ShimBrowserContext {
+    if (this.contexts.length === 0) {
+      throw new Error("No default context. The browser has been closed.");
+    }
+    return this.contexts[0];
+  }
+
+  newPage(): ShimBrowserPage {
+    return this.defaultContext.newPage();
+  }
+
+  async close(): Promise<void> {
+    for (const context of this.contexts.splice(0)) {
+      await context.close();
+    }
+  }
+
+  async waitUntilComplete(): Promise<void> {
+    await Promise.all(this.contexts.map((context) => context.waitUntilComplete()));
+  }
+
+  abort(): Promise<void> {
+    return this.close();
+  }
+}
+
+class ShimBrowserContext {
+  readonly browser: Browser;
+  readonly pages: ShimBrowserPage[] = [];
+
+  constructor(browser: Browser) {
+    this.browser = browser;
+  }
+
+  newPage(): ShimBrowserPage {
+    const page = new ShimBrowserPage(this);
+    this.pages.push(page);
+    return page;
+  }
+
+  async close(): Promise<void> {
+    for (const page of this.pages.splice(0)) {
+      await page.close();
+    }
+  }
+
+  async waitUntilComplete(): Promise<void> {
+    await Promise.all(this.pages.map((page) => page.waitUntilComplete()));
+  }
+}
+
+class ShimBrowserPage {
+  readonly context: ShimBrowserContext;
+  readonly mainFrame: ShimBrowserFrame;
+  readonly viewport = { width: 1024, height: 768, devicePixelRatio: 1 };
+  readonly virtualConsolePrinter = {
+    readAsString: () => "",
+    _write: (_value: unknown) => {}
+  };
+  closed = false;
+
+  constructor(context: ShimBrowserContext) {
+    this.context = context;
+    this.mainFrame = new ShimBrowserFrame(this, null);
+  }
+
+  get frames(): ShimBrowserFrame[] {
+    const frames: ShimBrowserFrame[] = [];
+    const visit = (frame: ShimBrowserFrame) => {
+      frames.push(frame);
+      for (const child of frame.childFrames) {
+        visit(child);
+      }
+    };
+    visit(this.mainFrame);
+    return frames;
+  }
+
+  get url(): string {
+    return this.mainFrame.url;
+  }
+
+  set url(value: string) {
+    this.mainFrame.url = String(value);
+  }
+
+  get content(): string {
+    return this.mainFrame.content;
+  }
+
+  set content(value: string) {
+    this.mainFrame.content = String(value);
+  }
+
+  async close(): Promise<void> {
+    this.closed = true;
+    this.mainFrame.window.close();
+  }
+
+  waitForNavigation(): Promise<void> {
+    return this.mainFrame.waitForNavigation();
+  }
+
+  waitUntilComplete(): Promise<void> {
+    return this.mainFrame.waitUntilComplete();
+  }
+
+  abort(): Promise<void> {
+    return Promise.resolve();
+  }
+}
+
+class ShimBrowserFrame {
+  readonly page: ShimBrowserPage;
+  readonly parentFrame: ShimBrowserFrame | null;
+  readonly childFrames: ShimBrowserFrame[] = [];
+  readonly listeners: Array<() => void> = [];
+  window: Runtime.Window;
+  private pendingNavigation: Promise<void> | null = null;
+  private hasCompletedNavigation = false;
+
+  constructor(page: ShimBrowserPage, parentFrame: ShimBrowserFrame | null, url = "about:blank") {
+    this.page = page;
+    this.parentFrame = parentFrame;
+    if (parentFrame) {
+      parentFrame.childFrames.push(this);
+    }
+    this.window = new Runtime.Window("", url);
+    shimBrowserFrameByWindow.set(this.window, this);
+  }
+
+  get document(): Runtime.Document {
+    return this.window.document;
+  }
+
+  get url(): string {
+    return this.window.location.href;
+  }
+
+  set url(value: string) {
+    this.window.location.href = String(value);
+  }
+
+  get content(): string {
+    return this.window.document.documentElement.outerHTML;
+  }
+
+  set content(value: string) {
+    this.window.document.open();
+    this.window.document.write(String(value));
+    this.window.document.close();
+  }
+
+  waitForNavigation(): Promise<void> {
+    if (this.pendingNavigation) {
+      return this.pendingNavigation;
+    }
+    if (this.hasCompletedNavigation) {
+      this.hasCompletedNavigation = false;
+      return Promise.resolve();
+    }
+    return new Promise((resolve) => this.listeners.push(resolve));
+  }
+
+  waitUntilComplete(): Promise<void> {
+    return this.pendingNavigation ?? Promise.resolve();
+  }
+
+  navigate(url: string, init: Record<string, unknown> = {}): Promise<void> {
+    const targetUrl = shimResolveUrl(String(url), this.url);
+    this.window = new Runtime.Window("", targetUrl);
+    shimBrowserFrameByWindow.set(this.window, this);
+    const fetch = new Fetch({
+      browserFrame: this,
+      window: this.window,
+      url: targetUrl,
+      init
+    });
+    this.pendingNavigation = Promise.resolve()
+      .then(() => fetch.send())
+      .then(async (response: any) => {
+        if (response?.url) {
+          this.window.location.href = String(response.url);
+        }
+        const text = typeof response?.text === "function" ? await response.text() : "";
+        this.content = String(text);
+      })
+      .finally(() => {
+        this.pendingNavigation = null;
+        const listeners = this.listeners.splice(0);
+        if (listeners.length === 0) {
+          this.hasCompletedNavigation = true;
+        } else {
+          for (const listener of listeners) {
+            listener();
+          }
+        }
+      });
+    return this.pendingNavigation;
+  }
+}
+
+function shimResolveUrl(url: string, base: string): string {
+  try {
+    return new globalThis.URL(url, base).href;
+  } catch {
+    return url;
+  }
+}
+
+function shimFrameForDocument(document: Runtime.Document | null | undefined): ShimBrowserFrame | null {
+  return document?.defaultView ? shimBrowserFrameByWindow.get(document.defaultView) ?? null : null;
+}
+
+function shimSuccessfulFormData(
+  form: Runtime.HTMLElement,
+  submitter: Runtime.HTMLElement | null
+): Runtime.FormData {
+  const formData = new Runtime.FormData();
+  for (const control of form.elements ?? []) {
+    if (!shimIsSuccessfulFormControl(control, submitter)) {
+      continue;
+    }
+    if (control.localName === "select") {
+      for (const option of control.selectedOptions ?? []) {
+        formData.append(control.name, option.value);
+      }
+    } else {
+      formData.append(control.name, control.value);
+    }
+  }
+  if (
+    submitter &&
+    submitter.form === form &&
+    submitter.name &&
+    !Array.from(form.elements ?? []).includes(submitter) &&
+    shimIsSubmitButton(submitter)
+  ) {
+    formData.append(submitter.name, submitter.value);
+  }
+  return formData;
+}
+
+function shimIsSuccessfulFormControl(
+  control: Runtime.HTMLElement,
+  submitter: Runtime.HTMLElement | null
+): boolean {
+  if (!control.name || control.hasAttribute("disabled")) {
+    return false;
+  }
+  const type = String(control.type ?? "").toLowerCase();
+  if (control.localName === "button" || (control.localName === "input" && shimIsSubmitButton(control))) {
+    return control === submitter && control.value !== "";
+  }
+  if (control.localName === "input" && (type === "button" || type === "reset")) {
+    return false;
+  }
+  if (control.localName === "input" && (type === "checkbox" || type === "radio")) {
+    return Boolean(control.checked);
+  }
+  return true;
+}
+
+function shimIsSubmitButton(element: Runtime.HTMLElement): boolean {
+  if (element.localName === "button") {
+    return element.type === "submit";
+  }
+  return element.localName === "input" && ["submit", "image"].includes(String(element.type).toLowerCase());
+}
+
+function shimNavigateForm(
+  form: Runtime.HTMLElement,
+  submitter: Runtime.HTMLElement | null
+): boolean {
+  const frame = shimFrameForDocument(form.ownerDocument);
+  if (!frame) {
+    return false;
+  }
+  const method = String(submitter?.formMethod || form.method || "get").toLowerCase();
+  if (method === "dialog") {
+    const dialog = form.closest("dialog") as Runtime.HTMLElement | null;
+    dialog?.close(submitter?.value ?? "");
+    return true;
+  }
+  const usesSubmitterAction = Boolean(submitter?.hasAttribute?.("formaction"));
+  const action = usesSubmitterAction ? submitter?.formAction || form.action : form.action;
+  if (!action) {
+    form.ownerDocument!.location.hash = "#blocked";
+    return true;
+  }
+  const formData = shimSuccessfulFormData(form, submitter);
+  let targetFrame: ShimBrowserFrame;
+  switch (String(submitter?.formTarget || form.target || "_self")) {
+    case "_top":
+      targetFrame = frame.page.mainFrame;
+      break;
+    case "_parent":
+      targetFrame = frame.parentFrame ?? frame;
+      break;
+    case "_blank":
+      targetFrame = frame.page.context.newPage().mainFrame;
+      break;
+    case "_self":
+    default:
+      targetFrame = frame;
+      break;
+  }
+  if (method === "get") {
+    const url = new globalThis.URL(action);
+    url.search = "";
+    for (const [key, value] of formData) {
+      if (typeof value === "string") {
+        url.searchParams.append(key, value);
+      }
+    }
+    void targetFrame.navigate(url.href, {
+      method: "GET",
+      referrer: "about:client",
+      referrerPolicy: "origin"
+    });
+    return true;
+  }
+  void targetFrame.navigate(action, {
+    method: method.toUpperCase(),
+    referrer: "about:client",
+    referrerPolicy: "origin",
+    body: formData
+  });
+  return true;
+}
+
+const shimNativeFormSubmit = Runtime.HTMLFormElement.prototype.submit;
+const shimNativeFormRequestSubmit = Runtime.HTMLFormElement.prototype.requestSubmit;
+Runtime.HTMLFormElement.prototype.submit = function submit(this: Runtime.HTMLElement): void {
+  if (shimNavigateForm(this, null)) {
+    return;
+  }
+  return shimNativeFormSubmit.call(this);
+};
+Runtime.HTMLFormElement.prototype.requestSubmit = function requestSubmit(
+  this: Runtime.HTMLElement,
+  submitter: Runtime.HTMLElement | null = null
+): void {
+  if (!shimFrameForDocument(this.ownerDocument)) {
+    return shimNativeFormRequestSubmit.call(this, submitter);
+  }
+  const effectiveSubmitter = submitter ?? this;
+  const skipsValidation = this.hasAttribute("novalidate") || Boolean(submitter?.formNoValidate);
+  if (!skipsValidation && !this.checkValidity()) {
+    return;
+  }
+  const event = new Runtime.SubmitEvent("submit", {
+    bubbles: true,
+    cancelable: true,
+    submitter: effectiveSubmitter
+  });
+  if (!this.dispatchEvent(event)) {
+    return;
+  }
+  shimNavigateForm(this, submitter);
+};
+
+const shimNativeDocumentWrite = Runtime.Document.prototype.write;
+Runtime.Document.prototype.write = function write(
+  this: Runtime.Document,
+  ...markup: string[]
+): void {
+  shimNativeDocumentWrite.call(this, ...markup);
+  if (shimFrameForDocument(this)) {
+    shimScheduleDocumentIframes(this);
+  }
+};
+
+function shimScheduleDocumentIframes(document: Runtime.Document): void {
+  for (const iframe of document.querySelectorAll("iframe")) {
+    shimScheduleIframeLoad(iframe as Runtime.HTMLIFrameElement);
+  }
+}
+
+function shimScheduleIframeLoad(iframe: Runtime.HTMLIFrameElement): void {
+  if (shimScheduledIframeLoads.has(iframe)) {
+    return;
+  }
+  shimScheduledIframeLoads.add(iframe);
+  setTimeout(() => {
+    const frame = shimEnsureIframeFrame(iframe);
+    if (!frame) {
+      return;
+    }
+    const done = () => iframe.dispatchEvent(new Runtime.Event("load"));
+    if (iframe.srcdoc) {
+      frame.content = iframe.srcdoc;
+      done();
+      return;
+    }
+    if (iframe.src) {
+      frame.navigate(iframe.src).then(done, done);
+      return;
+    }
+    done();
+  }, 0);
+}
+
+function shimEnsureIframeFrame(iframe: Runtime.HTMLIFrameElement): ShimBrowserFrame | null {
+  if (!iframe.isConnected) {
+    return null;
+  }
+  const parentFrame = shimFrameForDocument(iframe.ownerDocument);
+  if (!parentFrame) {
+    return null;
+  }
+  const existing = shimIframeFrames.get(iframe);
+  const url = iframe.src || "about:blank";
+  if (existing && existing.url === url) {
+    return existing;
+  }
+  const frame = new ShimBrowserFrame(parentFrame.page, parentFrame, url);
+  shimIframeFrames.set(iframe, frame);
+  return frame;
+}
+
+const shimNativeIFrameContentWindow = Object.getOwnPropertyDescriptor(
+  Runtime.HTMLIFrameElement.prototype,
+  "contentWindow"
+)?.get;
+Object.defineProperty(Runtime.HTMLIFrameElement.prototype, "contentWindow", {
+  configurable: true,
+  get(this: Runtime.HTMLIFrameElement) {
+    return shimEnsureIframeFrame(this)?.window ?? shimNativeIFrameContentWindow?.call(this) ?? null;
+  }
+});
 
 export const Document = Runtime.Document;
 export const DOMImplementation = Runtime.DOMImplementation;
@@ -991,7 +1441,48 @@ export const Screen = Runtime.Screen;
 export const Headers = globalThis.Headers;
 export const Request = globalThis.Request;
 export const Response = globalThis.Response;
-export const Fetch = globalThis.fetch;
+class ShimFetchRequest {
+  readonly url: string;
+  readonly method: string;
+  readonly referrer = "about:client";
+  readonly referrerPolicy: string;
+  readonly headers: Headers;
+  private readonly formDataBody: Runtime.FormData | null;
+
+  constructor(url: string, init: Record<string, unknown> = {}) {
+    this.url = String(url);
+    this.method = String(init.method ?? "GET").toUpperCase();
+    this.referrerPolicy = String(init.referrerPolicy ?? "");
+    this.headers = new globalThis.Headers(init.headers as HeadersInit | undefined);
+    this.formDataBody = init.body instanceof Runtime.FormData ? init.body : null;
+    if (this.formDataBody && !this.headers.has("Content-Type")) {
+      this.headers.set(
+        "Content-Type",
+        "multipart/form-data; boundary=----HappyDOMFormDataBoundary"
+      );
+    }
+  }
+
+  formData(): Promise<Runtime.FormData> {
+    return Promise.resolve(this.formDataBody ?? new Runtime.FormData());
+  }
+}
+
+export class Fetch {
+  readonly request: ShimFetchRequest;
+
+  constructor(options: { url?: string; init?: Record<string, unknown> } = {}) {
+    this.request = new ShimFetchRequest(options.url ?? "about:blank", options.init ?? {});
+  }
+
+  send(): Promise<Response> {
+    return Promise.resolve(
+      new globalThis.Response("", {
+        status: 200
+      })
+    );
+  }
+}
 export const ResourceFetch = UnsupportedHappyDomExport;
 export const Blob = globalThis.Blob;
 export const File = globalThis.File;

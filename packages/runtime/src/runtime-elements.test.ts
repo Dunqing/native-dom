@@ -1538,12 +1538,25 @@ describe("runtime elements", () => {
     expect(detached.reportValidity()).toBe(false);
   });
 
+  it("installs parsed form named properties before elements is read", () => {
+    const window = new Window(
+      '<form><input name="field" value="value"><input type="submit" name="button1"></form>'
+    );
+    const form = window.document.querySelector("form") as HTMLFormElement;
+    const field = window.document.querySelector('input[name="field"]') as HTMLInputElement;
+    const button = window.document.querySelector('input[name="button1"]') as HTMLInputElement;
+
+    expect((form as unknown as Record<string, HTMLElement>).field).toBe(field);
+    expect((form as unknown as Record<string, HTMLElement>).button1).toBe(button);
+  });
+
   it("uses native collectors for form, select, and label relationships", () => {
     resetRuntimeStats(true);
     try {
       const window = new Window(
         '<form id="profile"><label for="name">Name</label><input id="name"><select id="role"><option>Dev</option></select></form><input id="external" form="profile">'
       );
+      resetRuntimeStats(true);
       const form = window.document.getElementById("profile") as HTMLElement;
       const select = window.document.getElementById("role") as HTMLElement;
       const label = window.document.querySelector("label") as HTMLElement;
@@ -1630,19 +1643,22 @@ describe("runtime elements", () => {
 
     const typed = window.document.createElement("form");
     typed.innerHTML =
-      '<input id="email" type="email" required><input id="age" type="number" min="18" max="100" required><input id="username" minlength="3" maxlength="5">';
+      '<input id="email" type="email" required><input id="age" type="number" min="18" max="100" required><input id="username" minlength="3" maxlength="5"><input id="code" pattern="^[A-Z]{2}$">';
     window.document.body.appendChild(typed);
     const email = window.document.getElementById("email") as HTMLInputElement;
     const age = window.document.getElementById("age") as HTMLInputElement;
     const username = window.document.getElementById("username") as HTMLInputElement;
+    const code = window.document.getElementById("code") as HTMLInputElement;
 
     email.value = undefined as unknown as string;
     age.value = undefined as unknown as string;
     username.value = "ab";
+    code.value = "x";
     expect(email.validity?.typeMismatch).toBe(true);
     expect(age.value).toBe("");
     expect(age.validity?.valueMissing).toBe(true);
     expect(username.validity?.tooShort).toBe(true);
+    expect(code.validity?.patternMismatch).toBe(true);
     age.value = "101";
     expect(age.validity?.rangeOverflow).toBe(true);
     age.value = "17";
@@ -1650,6 +1666,7 @@ describe("runtime elements", () => {
     email.value = "test@example.com";
     age.value = "25";
     username.value = "valid";
+    code.value = "AB";
     expect(typed.reportValidity()).toBe(true);
   });
 
