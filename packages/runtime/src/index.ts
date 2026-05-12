@@ -2355,7 +2355,15 @@ export class Document extends Node {
   }
 
   get activeElement(): Element | null {
-    return this.#activeElement ?? this.body;
+    if (this.#activeElement?.isConnected) {
+      return this.#activeElement;
+    }
+    this.#activeElement = null;
+    return this.body;
+  }
+
+  get scrollingElement(): Element {
+    return this.documentElement;
   }
 
   querySelector(selector: string): Element | null {
@@ -3519,6 +3527,7 @@ interface HTMLElementState {
   checked?: boolean | null;
   customValidityMessage?: string;
   files?: FileList;
+  indeterminate?: boolean;
   selected?: boolean | null;
   selectedIndex?: number | null;
   selectionDirection?: SelectionDirection;
@@ -3860,7 +3869,15 @@ export class HTMLElement extends Element {
   }
 
   set checked(value: boolean) {
-    getHTMLElementState(this).checked = value;
+    const checked = Boolean(value);
+    getHTMLElementState(this).checked = checked;
+    if (checked && this.localName === "input" && this.type.toLowerCase() === "radio") {
+      for (const radio of radioGroupElementsFor(this)) {
+        if (radio !== this) {
+          getHTMLElementState(radio).checked = false;
+        }
+      }
+    }
   }
 
   get defaultChecked(): boolean {
@@ -3869,6 +3886,14 @@ export class HTMLElement extends Element {
 
   set defaultChecked(value: boolean) {
     this.#toggleBooleanAttribute("checked", value);
+  }
+
+  get indeterminate(): boolean {
+    return htmlElementState.get(this)?.indeterminate ?? false;
+  }
+
+  set indeterminate(value: boolean) {
+    getHTMLElementState(this).indeterminate = Boolean(value);
   }
 
   get readOnly(): boolean {
@@ -4239,6 +4264,42 @@ export class HTMLElement extends Element {
     return this.checkValidity();
   }
 
+  dispatchEvent(event: Event): boolean {
+    if (
+      event.type !== "click" ||
+      this.localName !== "input" ||
+      !["checkbox", "radio"].includes(this.type.toLowerCase())
+    ) {
+      return super.dispatchEvent(event);
+    }
+
+    const type = this.type.toLowerCase();
+    const group =
+      type === "radio"
+        ? radioGroupElementsFor(this).map((radio) => [radio, radio.checked] as const)
+        : [];
+    const previousChecked = this.checked;
+    const previousIndeterminate = this.indeterminate;
+    if (type === "checkbox") {
+      this.checked = !this.checked;
+    } else {
+      this.checked = true;
+    }
+    this.indeterminate = false;
+    const result = super.dispatchEvent(event);
+    if (!result) {
+      if (type === "radio") {
+        for (const [radio, checked] of group) {
+          getHTMLElementState(radio).checked = checked;
+        }
+      } else {
+        getHTMLElementState(this).checked = previousChecked;
+      }
+      this.indeterminate = previousIndeterminate;
+    }
+    return result;
+  }
+
   click(): void {
     this.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
   }
@@ -4271,6 +4332,9 @@ export class HTMLElement extends Element {
   }
 
   focus(): void {
+    if (isDisabledFormElement(this)) {
+      return;
+    }
     if (this._document.activeElement === this) {
       return;
     }
@@ -6082,6 +6146,25 @@ function toggleBooleanAttribute(element: Element, name: string, value: boolean):
   } else {
     element.removeAttribute(name);
   }
+}
+
+function radioGroupElementsFor(input: HTMLElement): HTMLElement[] {
+  const form = input.form;
+  const name = input.name;
+  const document = input.ownerDocument;
+  const candidates = form
+    ? [...(form.elements ?? [])]
+    : name
+      ? [...(document?.getElementsByName(name) ?? [])]
+      : [...(document?.querySelectorAll('input[type="radio"]') ?? [])];
+  return candidates.filter(
+    (element): element is HTMLElement =>
+      element instanceof HTMLElement &&
+      element.localName === "input" &&
+      element.type.toLowerCase() === "radio" &&
+      element.name === name &&
+      element.form === form
+  );
 }
 
 function isValidNumberValue(value: string): boolean {

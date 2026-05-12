@@ -105,6 +105,7 @@ describe("runtime platform", () => {
     expect(window.document.contentType).toBe("text/html");
     expect(window.document.referrer).toBe("");
     expect(window.document.children.item(0)).toBe(window.document.documentElement);
+    expect(window.document.scrollingElement).toBe(window.document.documentElement);
     expect(window.document.readyState).toBe("interactive");
     expect(window.document.visibilityState).toBe("visible");
     expect(window.document.hidden).toBe(false);

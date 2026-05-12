@@ -480,6 +480,23 @@ describe("runtime elements", () => {
     input.type = "checkbox";
     input.value = "checked-value";
     expect(input.getAttribute("value")).toBe("checked-value");
+    input.checked = false;
+    input.indeterminate = true;
+    input.dispatchEvent(new window.MouseEvent("click", { bubbles: true, cancelable: true }));
+    expect(input.checked).toBe(true);
+    expect(input.indeterminate).toBe(false);
+
+    const firstRadio = window.document.createElement("input") as HTMLInputElement;
+    const secondRadio = window.document.createElement("input") as HTMLInputElement;
+    firstRadio.type = "radio";
+    secondRadio.type = "radio";
+    firstRadio.name = "choice";
+    secondRadio.name = "choice";
+    window.document.body.append(firstRadio, secondRadio);
+    firstRadio.checked = true;
+    secondRadio.checked = true;
+    expect(firstRadio.checked).toBe(false);
+    expect(secondRadio.checked).toBe(true);
 
     textarea.textContent = "Hello";
     expect(textarea.selectionStart).toBe(5);
@@ -529,7 +546,7 @@ describe("runtime elements", () => {
 
   it("supports focus and blur state with focus events", () => {
     const window = new Window();
-    const input = window.document.createElement("input");
+    const input = window.document.createElement("input") as HTMLInputElement;
     const calls: string[] = [];
 
     (input as unknown as { onchange: (event: Event) => void }).onchange = (event) => {
@@ -556,12 +573,21 @@ describe("runtime elements", () => {
     input.blur();
     input.dispatchEvent(new window.Event("change", { bubbles: true }));
     expect(window.document.activeElement).toBe(window.document.body);
+    input.disabled = true;
+    input.focus();
+    expect(window.document.activeElement).toBe(window.document.body);
+    input.disabled = false;
+    input.focus();
+    input.remove();
+    expect(window.document.activeElement).toBe(window.document.body);
     expect(calls).toEqual([
       "focus:false:true",
       "focusin:true:true",
       "blur:false:false",
       "focusout:true:false",
-      "change:property"
+      "change:property",
+      "focus:false:true",
+      "focusin:true:true"
     ]);
   });
 
