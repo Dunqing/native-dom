@@ -664,6 +664,7 @@ export class Window extends EventTarget {
   readonly HTMLDivElement = HTMLElement;
   readonly SVGElement = SVGElement;
   readonly SVGStyleElement = SVGStyleElement;
+  readonly SVGScriptElement = SVGScriptElement;
   readonly SVGComponentTransferFunctionElement = SVGElement;
   readonly SVGAngle = SVGAngle;
   readonly SVGAnimatedAngle = SVGAnimatedAngle;
@@ -775,6 +776,7 @@ export class Window extends EventTarget {
   readonly MediaStream = MediaStream;
   readonly MediaStreamTrack = MediaStreamTrack;
   readonly CanvasCaptureMediaStreamTrack = CanvasCaptureMediaStreamTrack;
+  readonly ImageBitmap = ImageBitmap;
   readonly OffscreenCanvas = OffscreenCanvas;
   readonly RemotePlayback = RemotePlayback;
   readonly TimeRanges = TimeRanges;
@@ -3975,7 +3977,13 @@ function constructCustomElement(
 }
 
 function createSVGElementWrapper(document: Document, id: NodeId, nodeName: string): SVGElement {
-  return nodeName === "style" ? new SVGStyleElement(document, id, nodeName) : new SVGElement(document, id, nodeName);
+  if (nodeName === "style") {
+    return new SVGStyleElement(document, id, nodeName);
+  }
+  if (nodeName === "script") {
+    return new SVGScriptElement(document, id, nodeName);
+  }
+  return new SVGElement(document, id, nodeName);
 }
 
 function asciiLowercase(value: unknown): string {
@@ -5459,6 +5467,20 @@ export class SVGStyleElement extends SVGElement {
       this.#sheetText = text;
     }
     return this.#sheet;
+  }
+}
+
+export class SVGScriptElement extends SVGElement {
+  get [Symbol.toStringTag](): string {
+    return "SVGScriptElement";
+  }
+
+  get type(): string {
+    return this.getAttribute("type") ?? "";
+  }
+
+  set type(value: string) {
+    this.setAttribute("type", String(value));
   }
 }
 
@@ -7489,7 +7511,7 @@ export class HTMLCanvasElement extends HTMLElement {
   }
 
   captureStream(frameRate = 60): MediaStream {
-    return new MediaStream([new CanvasCaptureMediaStreamTrack(this.width, this.height, frameRate)]);
+    return new MediaStream([new CanvasCaptureMediaStreamTrack(ILLEGAL_CONSTRUCTOR_SYMBOL, this, frameRate)]);
   }
 
   transferControlToOffscreen(): OffscreenCanvas {
@@ -7506,6 +7528,23 @@ export class OffscreenCanvas {
   getContext(_contextId: string, ..._arguments_: unknown[]): null {
     return null;
   }
+
+  convertToBlob(_options: { type?: string; quality?: number } = {}): Promise<Blob> {
+    return Promise.resolve(new Blob([]));
+  }
+
+  transferToImageBitmap(): ImageBitmap {
+    return new ImageBitmap(this.width, this.height);
+  }
+}
+
+export class ImageBitmap {
+  constructor(
+    public readonly width: number,
+    public readonly height: number
+  ) {}
+
+  close(): void {}
 }
 
 export class HTMLDataListElement extends HTMLElement {
@@ -9087,8 +9126,27 @@ const CANVAS_CAPTURE_DEVICE_ID =
   "S3F/aBCdEfGHIjKlMnOpQRStUvWxYz1234567890+1AbC2DEf2GHi3jK34le+ab12C3+1aBCdEf==";
 
 export class CanvasCaptureMediaStreamTrack extends MediaStreamTrack {
-  constructor(width = 300, height = 150, frameRate = 60) {
-    super(ILLEGAL_CONSTRUCTOR_SYMBOL);
+  readonly #canvas: HTMLCanvasElement | null;
+
+  constructor(
+    symbolOrWidth?: symbol | number,
+    canvasOrHeight?: HTMLCanvasElement | number,
+    frameRate = 60
+  ) {
+    if (typeof symbolOrWidth === "symbol") {
+      super(symbolOrWidth);
+      this.#canvas = canvasOrHeight instanceof HTMLCanvasElement ? canvasOrHeight : null;
+    } else {
+      super(ILLEGAL_CONSTRUCTOR_SYMBOL);
+      if (symbolOrWidth === undefined) {
+        throw new TypeError("Illegal constructor");
+      }
+      this.#canvas = null;
+    }
+    const width =
+      this.#canvas?.width ?? (typeof symbolOrWidth === "number" ? Number(symbolOrWidth) : 300);
+    const height =
+      this.#canvas?.height ?? (typeof canvasOrHeight === "number" ? Number(canvasOrHeight) : 150);
     defineSymbolValue(this, KIND_SYMBOL, "video");
     defineSymbolValue(this, CAPABILITIES_SYMBOL, {
       aspectRatio: {
@@ -9116,6 +9174,26 @@ export class CanvasCaptureMediaStreamTrack extends MediaStreamTrack {
       frameRate: Number(frameRate),
       resizeMode: "none"
     });
+  }
+
+  get canvas(): HTMLCanvasElement | null {
+    return this.#canvas;
+  }
+
+  requestFrame(): void {}
+
+  clone(): CanvasCaptureMediaStreamTrack {
+    const clone = new CanvasCaptureMediaStreamTrack(
+      ILLEGAL_CONSTRUCTOR_SYMBOL,
+      this.#canvas ?? undefined
+    );
+    clone.label = this.label;
+    clone.muted = this.muted;
+    clone.enabled = this.enabled;
+    if (this.readyState === "ended") {
+      clone.stop();
+    }
+    return clone;
   }
 }
 
