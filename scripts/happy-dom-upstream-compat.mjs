@@ -2114,7 +2114,9 @@ function serializeHTMLElement(
   const rawText = element.localName === "script" || element.localName === "style";
   const shadowRoot = serializableShadowRootFor(element, options);
   const shadowHTML = shadowRoot ? serializeShadowRootTemplate(shadowRoot, options) : "";
-  const children = Array.from(element.childNodes)
+  const childNodes =
+    element instanceof Runtime.HTMLTemplateElement ? element.content.childNodes : element.childNodes;
+  const children = Array.from(childNodes)
     .map((child) =>
       rawText && child.nodeType === Runtime.Node.TEXT_NODE
         ? (child.nodeValue ?? "")
