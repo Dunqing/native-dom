@@ -6,6 +6,7 @@ import {
   Comment,
   DocumentType,
   DocumentFragment,
+  Element,
   Event,
   HTMLAnchorElement,
   HTMLAreaElement,
@@ -167,6 +168,49 @@ describe("runtime elements", () => {
     expect(clone.ownerElement).toBeNull();
     expect(clone.name).toBe("data-kind");
     expect(clone.value).toBe("dialog");
+  });
+
+  it("exposes connected id elements as window named properties", () => {
+    const window = new Window("<main id='app'></main>");
+    const namedWindow = window as Window & Record<string, unknown>;
+    const app = window.document.getElementById("app");
+
+    expect(namedWindow.app).toBe(app);
+    expect(window.opener).toBeNull();
+
+    const panel = window.document.createElement("section");
+    panel.id = "panel";
+    expect(namedWindow.panel).toBeUndefined();
+
+    window.document.body.appendChild(panel);
+    expect(namedWindow.panel).toBe(panel);
+
+    panel.remove();
+    expect(namedWindow.panel).toBeUndefined();
+
+    const first = window.document.createElement("div");
+    const second = window.document.createElement("span");
+    first.id = "shared";
+    second.id = "shared";
+    window.document.body.append(first, second);
+
+    const shared = namedWindow.shared as {
+      item(index: number): Element | null;
+      length: number;
+    };
+    expect(shared).toBeInstanceOf(window.HTMLCollection);
+    expect(shared.length).toBe(2);
+    expect(shared.item(0)).toBe(first);
+    expect(shared.item(1)).toBe(second);
+
+    first.id = "renamed";
+    expect(namedWindow.shared).toBe(second);
+    expect(namedWindow.renamed).toBe(first);
+
+    const opener = window.document.createElement("div");
+    opener.id = "opener";
+    window.document.body.appendChild(opener);
+    expect(window.opener).toBeNull();
   });
 
   it("supports inline style and getComputedStyle basics", () => {

@@ -553,6 +553,7 @@ export class Window extends EventTarget {
   readonly self = this;
   readonly top = this;
   readonly parent = this;
+  readonly opener: Window | null = null;
   readonly location: Location;
   readonly history: History;
   readonly happyDOM: HappyDOMDetachedWindowAPI;
@@ -707,6 +708,7 @@ export class Window extends EventTarget {
     this.document = new Document(this, options.html);
     this.happyDOM = createHappyDOMApi(this, options);
     this.Image = createImageConstructor(this.document);
+    this.document._installWindowNamedPropertiesForSubtree(this.document);
   }
 
   setTimeout(handler: TimerHandler, timeout?: number, ...arguments_: unknown[]): TimerHandle {
@@ -1230,6 +1232,9 @@ export class Node extends EventTarget {
     const hasObservers = hasActiveMutationObservers;
     if (child instanceof DocumentFragment) {
       if (!hasObservers) {
+        if (this.isConnected) {
+          this._document._installWindowNamedPropertiesForSubtree(child);
+        }
         if (this._document._native.appendDocumentFragment(this._id, child._nativeId)) {
           this._document._bumpMutationVersion();
         }
@@ -1247,6 +1252,7 @@ export class Node extends EventTarget {
         this._document._native.appendChild(this._id, child._nativeId);
       }
       this._document._bumpMutationVersion();
+      this.#installWindowNamedPropertiesForInsertedNode(child);
       return child;
     }
     flushPendingElementInit(child);
@@ -1254,6 +1260,7 @@ export class Node extends EventTarget {
     const wasConnected = hasCustomElements && child.isConnected;
     this._document._native.appendChild(this._id, child._nativeId);
     this._document._bumpMutationVersion();
+    this.#installWindowNamedPropertiesForInsertedNode(child);
     if (hasCustomElements) {
       notifyCustomElementReparented(child, oldParent, wasConnected);
     }
@@ -1285,6 +1292,9 @@ export class Node extends EventTarget {
           )
         ) {
           this._document._bumpMutationVersion();
+          for (const child of children) {
+            this.#installWindowNamedPropertiesForInsertedNode(child);
+          }
         }
         return;
       }
@@ -1313,6 +1323,9 @@ export class Node extends EventTarget {
     const hasObservers = hasActiveMutationObservers;
     if (child instanceof DocumentFragment) {
       if (!hasObservers) {
+        if (this.isConnected) {
+          this._document._installWindowNamedPropertiesForSubtree(child);
+        }
         const moved = this._document._native.insertDocumentFragment(
           this._id,
           child._nativeId,
@@ -1337,6 +1350,7 @@ export class Node extends EventTarget {
         referenceNode?._nativeId ?? null
       );
       this._document._bumpMutationVersion();
+      this.#installWindowNamedPropertiesForInsertedNode(child);
       return child;
     }
     const oldParent = hasCustomElements ? child.parentNode : null;
@@ -1347,6 +1361,7 @@ export class Node extends EventTarget {
       referenceNode?._nativeId ?? null
     );
     this._document._bumpMutationVersion();
+    this.#installWindowNamedPropertiesForInsertedNode(child);
     if (hasCustomElements) {
       notifyCustomElementReparented(child, oldParent, wasConnected);
     }
@@ -1426,6 +1441,7 @@ export class Node extends EventTarget {
       const newWasConnected = hasCustomElements && newChild.isConnected;
       this._document._native.replaceChild(this._id, newChild._nativeId, oldChild._nativeId);
       this._document._bumpMutationVersion();
+      this.#installWindowNamedPropertiesForInsertedNode(newChild);
       if (hasCustomElements && oldWasConnected) {
         notifyCustomElementDisconnected(oldChild);
       }
@@ -1459,6 +1475,9 @@ export class Node extends EventTarget {
           )
         ) {
           this._document._bumpMutationVersion();
+          for (const child of children) {
+            this.#installWindowNamedPropertiesForInsertedNode(child);
+          }
         }
         return;
       }
@@ -1663,6 +1682,12 @@ export class Node extends EventTarget {
       children.push(child);
     }
     return children;
+  }
+
+  #installWindowNamedPropertiesForInsertedNode(node: Node): void {
+    if (this.isConnected) {
+      this._document._installWindowNamedPropertiesForSubtree(node);
+    }
   }
 }
 
@@ -2435,6 +2460,7 @@ export class Document extends Node {
   #lastClosestResult: NodeId | null = null;
   #customElementRegistryVersion = -1;
   #hasCustomElementDefinitions = false;
+  #windowNamedProperties = new Set<string>();
   #hasWritten = false;
 
   constructor(defaultView: Window, html = "") {
@@ -2879,6 +2905,8 @@ export class Document extends Node {
     this.#lastMatchesId = null;
     this.#lastClosestId = null;
     (this as unknown as { _id: NodeId })._id = this.#documentNodeId;
+    this.#resetWindowNamedProperties();
+    this._installWindowNamedPropertiesForSubtree(this);
   }
 
   _mutationVersion(): number {
@@ -2907,6 +2935,86 @@ export class Document extends Node {
       this.#hasCustomElementDefinitions = registry._hasDefinitions();
     }
     return this.#hasCustomElementDefinitions;
+  }
+
+  _installWindowNamedPropertiesForSubtree(node: Node): void {
+    let ids: readonly NodeId[];
+    try {
+      ids = this._native.documentOrderIds(node._nativeId);
+    } catch {
+      return;
+    }
+    for (const id of ids) {
+      if (this._native.nodeType(id) !== Node.ELEMENT_NODE) {
+        continue;
+      }
+      const name = this._native.getAttribute(id, "id");
+      if (name) {
+        this._installWindowNamedProperty(name);
+      }
+    }
+  }
+
+  _installWindowNamedProperty(name: string): void {
+    const property = String(name);
+    if (!property || this.#windowNamedProperties.has(property)) {
+      return;
+    }
+
+    const windowObject = this.defaultView as unknown as Record<PropertyKey, unknown>;
+    if (property in windowObject) {
+      return;
+    }
+
+    Object.defineProperty(windowObject, property, {
+      configurable: true,
+      enumerable: false,
+      get: () => this.#windowNamedElementValue(property),
+      set: (value: unknown) => {
+        this.#windowNamedProperties.delete(property);
+        Object.defineProperty(windowObject, property, {
+          configurable: true,
+          enumerable: true,
+          writable: true,
+          value
+        });
+      }
+    });
+    this.#windowNamedProperties.add(property);
+  }
+
+  #resetWindowNamedProperties(): void {
+    const windowObject = this.defaultView as unknown as Record<PropertyKey, unknown>;
+    for (const property of this.#windowNamedProperties) {
+      delete windowObject[property];
+    }
+    this.#windowNamedProperties.clear();
+  }
+
+  #windowNamedElementValue(name: string): Element | NativeNodeList<Element> | undefined {
+    const ids = this.#elementIdsByIdValue(name);
+    if (ids.length === 0) {
+      return undefined;
+    }
+    if (ids.length === 1) {
+      return this._wrap(ids[0]) as Element;
+    }
+    return new NativeNodeList(this, () => this.#elementIdsByIdValue(name), ids);
+  }
+
+  #elementIdsByIdValue(name: string): readonly NodeId[] {
+    const indexed = this._native.elementsById(name);
+    if (indexed.length === 0) {
+      return [];
+    }
+    if (indexed.length === 1) {
+      return this._native.isConnected(indexed[0]) ? indexed : [];
+    }
+
+    const candidates = new Set(indexed);
+    return this._native
+      .documentOrderIds(this.#documentNodeId)
+      .filter((id) => candidates.has(id) && this._native.nodeType(id) === Node.ELEMENT_NODE);
   }
 
   _bumpMutationVersion(): void {
@@ -3378,12 +3486,18 @@ export class Element extends Node {
     if (!hasMutationObservers()) {
       this._document._native.setInnerHtml(this._id, html);
       this._document._bumpMutationVersion();
+      if (this.isConnected) {
+        this._document._installWindowNamedPropertiesForSubtree(this);
+      }
       return;
     }
 
     const removedNodes = [...this.childNodes];
     this._document._native.setInnerHtml(this._id, html);
     this._document._bumpMutationVersion();
+    if (this.isConnected) {
+      this._document._installWindowNamedPropertiesForSubtree(this);
+    }
     notifyMutation({
       type: "childList",
       target: this,
@@ -3408,6 +3522,10 @@ export class Element extends Node {
     if (!hasMutationObservers() && !this._document._hasCustomElementDefinitions()) {
       if (this._document._native.replaceWithHtmlFragment(this._id, html, "div")) {
         this._document._bumpMutationVersion();
+        const parent = this._document._wrap(parentId);
+        if (parent.isConnected) {
+          this._document._installWindowNamedPropertiesForSubtree(parent);
+        }
       }
       return;
     }
@@ -3554,6 +3672,7 @@ export class Element extends Node {
       isFormAssociatedElement(this) &&
       (normalizedName === "id" || normalizedName === "name");
     const stringValue = String(value);
+    const shouldSyncWindowName = normalizedName === "id" && stringValue !== "";
     const hasObservers = hasMutationObservers();
     const hasCustomElements = this._document._hasCustomElementDefinitions();
     if (!hasObservers && !hasCustomElements) {
@@ -3565,6 +3684,9 @@ export class Element extends Node {
       flushPendingElementInit(this);
       this._document._native.setAttribute(this._id, normalizedName, stringValue);
       this._document._bumpMutationVersion();
+      if (shouldSyncWindowName && this.isConnected) {
+        this._document._installWindowNamedProperty(stringValue);
+      }
       if (shouldSyncFormNames) {
         syncAssociatedFormNamedProperties(this);
       }
@@ -3575,6 +3697,9 @@ export class Element extends Node {
     const oldValue = this.getAttribute(normalizedName);
     this._document._native.setAttribute(this._id, normalizedName, stringValue);
     this._document._bumpMutationVersion();
+    if (shouldSyncWindowName && this.isConnected) {
+      this._document._installWindowNamedProperty(stringValue);
+    }
     if (shouldSyncFormNames) {
       syncAssociatedFormNamedProperties(this);
     }
@@ -3836,11 +3961,13 @@ export class Element extends Node {
     if (!hasMutationObservers() && !this._document._hasCustomElementDefinitions()) {
       const normalized = position.toLowerCase();
       let moved = false;
+      let installRootId: NodeId | null = null;
       switch (normalized) {
         case "beforebegin": {
           const parentId = this._document._native.parentNode(this._id);
           if (parentId != null) {
             moved = this._document._native.insertHtmlFragment(parentId, this._id, html, "div");
+            installRootId = parentId;
           }
           break;
         }
@@ -3851,9 +3978,11 @@ export class Element extends Node {
             html,
             "div"
           );
+          installRootId = this._id;
           break;
         case "beforeend":
           moved = this._document._native.insertHtmlFragment(this._id, null, html, "div");
+          installRootId = this._id;
           break;
         case "afterend": {
           const parentId = this._document._native.parentNode(this._id);
@@ -3864,6 +3993,7 @@ export class Element extends Node {
               html,
               "div"
             );
+            installRootId = parentId;
           }
           break;
         }
@@ -3875,6 +4005,12 @@ export class Element extends Node {
       }
       if (moved) {
         this._document._bumpMutationVersion();
+        if (installRootId != null) {
+          const installRoot = this._document._wrap(installRootId);
+          if (installRoot.isConnected) {
+            this._document._installWindowNamedPropertiesForSubtree(installRoot);
+          }
+        }
       }
       return;
     }
