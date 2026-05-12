@@ -586,7 +586,7 @@ class ShimBrowserFrame {
   }
 
   set url(value: string) {
-    this.currentUrl = String(value);
+    this.currentUrl = shimNormalizeFrameUrl(value);
     try {
       this.window.location.href = this.currentUrl;
     } catch {
@@ -663,6 +663,15 @@ function shimResolveUrl(url: string, base: string): string {
     return new globalThis.URL(url, base).href;
   } catch {
     return url;
+  }
+}
+
+function shimNormalizeFrameUrl(url: unknown): string {
+  const value = String(url);
+  try {
+    return new globalThis.URL(value).href;
+  } catch {
+    return value;
   }
 }
 
@@ -762,7 +771,7 @@ function shimNavigateForm(
   const usesSubmitterAction = Boolean(submitter?.hasAttribute?.("formaction"));
   const action = usesSubmitterAction ? submitter?.formAction || form.action : form.action;
   if (!action) {
-    form.ownerDocument!.location.hash = "#blocked";
+    frame.url = (frame.url.split("#", 1)[0] || "about:blank") + "#blocked";
     return true;
   }
   const formData = shimSuccessfulFormData(form, submitter);
