@@ -1401,6 +1401,7 @@ export class Node extends EventTarget {
     }
     flushPendingElementInit(this);
     child = this.#adoptForMutation(child);
+    const slotSnapshot = slotChangeSnapshotForHost(this, child);
     const hasObservers = hasActiveMutationObservers;
     const hasCustomElements = this._document._hasCustomElementDefinitions();
     if (child instanceof DocumentFragment) {
@@ -1411,6 +1412,7 @@ export class Node extends EventTarget {
         if (this._document._native.appendDocumentFragment(this._id, child._nativeId)) {
           this._document._bumpMutationVersion();
         }
+        notifySlotChanges(slotSnapshot);
         return child;
       }
       while (child.firstChild) {
@@ -1425,6 +1427,8 @@ export class Node extends EventTarget {
       }
       this._document._bumpMutationVersion();
       this.#installWindowNamedPropertiesForInsertedNode(child);
+      notifySlotChanges(slotSnapshot);
+      notifyConnectedSlotChanges(child);
       return child;
     }
     flushPendingElementInit(child);
@@ -1446,6 +1450,8 @@ export class Node extends EventTarget {
         oldValue: null
       });
     }
+    notifySlotChanges(slotSnapshot);
+    notifyConnectedSlotChanges(child);
     return child;
   }
 
@@ -1574,6 +1580,7 @@ export class Node extends EventTarget {
     flushPendingElementInit(this);
     flushPendingElementInit(child);
     this.#assertSameDocument(child);
+    const slotSnapshot = slotChangeSnapshotForHost(this, child);
     const hasCustomElements = this._document._hasCustomElementDefinitions();
     const wasConnected = hasCustomElements && child.isConnected;
     const hasObservers = hasMutationObservers();
@@ -1583,6 +1590,7 @@ export class Node extends EventTarget {
       if (hasCustomElements && wasConnected) {
         notifyCustomElementDisconnected(child);
       }
+      notifySlotChanges(slotSnapshot);
       return child;
     }
 
@@ -1603,6 +1611,7 @@ export class Node extends EventTarget {
       previousSibling,
       nextSibling
     });
+    notifySlotChanges(slotSnapshot);
     return child;
   }
 
@@ -4430,6 +4439,12 @@ export class Element extends Node {
     if (this instanceof HTMLElement && this.localName === "iframe" && normalizedName === "sandbox") {
       reportInvalidIframeSandboxFlags(this, stringValue);
     }
+    const slotSnapshot =
+      normalizedName === "slot"
+        ? slotChangeSnapshotForSlottable(this)
+        : this instanceof HTMLSlotElement && normalizedName === "name"
+          ? slotChangeSnapshotForSlot(this)
+          : null;
     const shouldSyncWindowName = normalizedName === "id" && stringValue !== "";
     const hasObservers = hasMutationObservers();
     const hasCustomElements = this._document._hasCustomElementDefinitions();
@@ -4444,6 +4459,7 @@ export class Element extends Node {
         setPendingElementAttribute(this, normalizedName, stringValue);
         this.#syncStyleObjectFromAttribute(normalizedName, stringValue);
         this._document._bumpMutationVersion();
+        notifySlotChanges(slotSnapshot);
         return;
       }
       flushPendingElementInit(this);
@@ -4456,6 +4472,7 @@ export class Element extends Node {
       if (shouldSyncFormNames) {
         syncAssociatedFormNamedProperties(this);
       }
+      notifySlotChanges(slotSnapshot);
       return;
     }
 
@@ -4483,6 +4500,7 @@ export class Element extends Node {
         oldValue
       });
     }
+    notifySlotChanges(slotSnapshot);
   }
 
   getAttribute(name: string): string | null {
@@ -4710,6 +4728,12 @@ export class Element extends Node {
     if (oldValue === null) {
       return;
     }
+    const slotSnapshot =
+      normalizedName === "slot"
+        ? slotChangeSnapshotForSlottable(this)
+        : this instanceof HTMLSlotElement && normalizedName === "name"
+          ? slotChangeSnapshotForSlot(this)
+          : null;
     if (!suppressedAttributeNodeSync.has(this)) {
       detachStoredAttributeNodesByName(this, normalizedName);
     }
@@ -4721,6 +4745,7 @@ export class Element extends Node {
         if (shouldSyncFormNames) {
           syncAssociatedFormNamedProperties(this);
         }
+        notifySlotChanges(slotSnapshot);
         return;
       }
       flushPendingElementInit(this);
@@ -4731,6 +4756,7 @@ export class Element extends Node {
         syncAssociatedFormNamedProperties(this);
       }
       notifyCustomElementAttributeChanged(this, normalizedName, oldValue, null);
+      notifySlotChanges(slotSnapshot);
       return;
     }
     flushPendingElementInit(this);
@@ -4742,6 +4768,7 @@ export class Element extends Node {
         syncAssociatedFormNamedProperties(this);
       }
       notifyCustomElementAttributeChanged(this, normalizedName, oldValue, null);
+      notifySlotChanges(slotSnapshot);
       return;
     }
 
@@ -4760,6 +4787,7 @@ export class Element extends Node {
       attributeName: normalizedName,
       oldValue
     });
+    notifySlotChanges(slotSnapshot);
   }
 
   toggleAttribute(name: string, force?: boolean): boolean {
@@ -7560,6 +7588,78 @@ export class HTMLDialogElement extends HTMLElement {}
 
 const manuallyAssignedSlot = new WeakMap<Node, HTMLSlotElement>();
 
+type SlotChangeSnapshot = Map<HTMLSlotElement, Node[]>;
+
+function slotChangeSnapshotForHost(host: Node, changedNode?: Node): SlotChangeSnapshot | null {
+  if (changedNode instanceof Comment || !(host instanceof Element) || !host.isConnected) {
+    return null;
+  }
+  const shadowRoot = (host as unknown as Record<symbol, unknown>)[elementShadowRootSymbol];
+  if (!(shadowRoot instanceof ShadowRoot)) {
+    return null;
+  }
+  return slotSnapshot(shadowRoot);
+}
+
+function slotChangeSnapshotForSlottable(node: Node): SlotChangeSnapshot | null {
+  return node.parentNode ? slotChangeSnapshotForHost(node.parentNode, node) : null;
+}
+
+function slotChangeSnapshotForSlot(slot: HTMLSlotElement): SlotChangeSnapshot | null {
+  const root = slot.getRootNode();
+  if (!(root instanceof ShadowRoot) || !root.host.isConnected) {
+    return null;
+  }
+  return new Map([[slot, slot.assignedNodes()]]);
+}
+
+function slotSnapshot(root: ShadowRoot): SlotChangeSnapshot {
+  const snapshot: SlotChangeSnapshot = new Map();
+  for (const slot of root.querySelectorAll("slot")) {
+    if (slot instanceof HTMLSlotElement) {
+      snapshot.set(slot, slot.assignedNodes());
+    }
+  }
+  return snapshot;
+}
+
+function notifySlotChanges(snapshot: SlotChangeSnapshot | null): void {
+  if (!snapshot) {
+    return;
+  }
+  for (const [slot, before] of snapshot) {
+    if (!sameNodeList(before, slot.assignedNodes())) {
+      dispatchSlotChange(slot);
+    }
+  }
+}
+
+function notifyConnectedSlotChanges(node: Node): void {
+  if (!(node instanceof Element) || !node.isConnected) {
+    return;
+  }
+  const shadowRoot = (node as unknown as Record<symbol, unknown>)[elementShadowRootSymbol];
+  if (!(shadowRoot instanceof ShadowRoot)) {
+    return;
+  }
+  for (const slot of shadowRoot.querySelectorAll("slot")) {
+    if (
+      slot instanceof HTMLSlotElement &&
+      slot.assignedNodes().some((assigned) => !(assigned instanceof Comment))
+    ) {
+      dispatchSlotChange(slot);
+    }
+  }
+}
+
+function sameNodeList(left: Node[], right: Node[]): boolean {
+  return left.length === right.length && left.every((node, index) => node === right[index]);
+}
+
+function dispatchSlotChange(slot: HTMLSlotElement): void {
+  slot.dispatchEvent(new Event("slotchange", { bubbles: true }));
+}
+
 export class HTMLSlotElement extends HTMLElement {
   #manualAssignedNodes: Node[] = [];
 
@@ -7610,6 +7710,10 @@ export class HTMLSlotElement extends HTMLElement {
   #namedNodes(): Node[] {
     const host = this.#host();
     if (!host) {
+      return [];
+    }
+    const root = this.getRootNode();
+    if (root instanceof ShadowRoot && root.slotAssignment === "manual") {
       return [];
     }
     const name = this.name;
