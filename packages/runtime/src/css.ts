@@ -50,10 +50,16 @@ export class CSSStyleDeclaration {
 
   readonly #properties = new Map<string, string>();
   readonly #element: Element | null;
+  readonly #computedResolver: (() => CSSStyleDeclaration) | null;
   #outlineNone = false;
 
-  constructor(cssText = "", element: Element | null = null) {
+  constructor(
+    cssText = "",
+    element: Element | null = null,
+    computedResolver: (() => CSSStyleDeclaration) | null = null
+  ) {
     this.#element = element;
+    this.#computedResolver = computedResolver;
     this.#setCssText(cssText, false);
     return new Proxy(this, {
       get(target, property): unknown {
@@ -86,6 +92,9 @@ export class CSSStyleDeclaration {
   }
 
   get cssText(): string {
+    if (this.#computedResolver) {
+      return this.#computedResolver().cssText;
+    }
     return this.#orderedProperties()
       .map(([name, value]) => `${name}: ${value};`)
       .join(" ");
@@ -115,6 +124,9 @@ export class CSSStyleDeclaration {
   }
 
   get length(): number {
+    if (this.#computedResolver) {
+      return this.#computedResolver().length;
+    }
     return this.#indexedProperties().length;
   }
 
@@ -496,10 +508,16 @@ export class CSSStyleDeclaration {
   }
 
   item(index: number): string {
+    if (this.#computedResolver) {
+      return this.#computedResolver().item(index);
+    }
     return this.#indexedProperties()[index]?.[0] ?? "";
   }
 
   getPropertyValue(name: string): string {
+    if (this.#computedResolver) {
+      return this.#computedResolver().getPropertyValue(name);
+    }
     const normalized = normalizeStyleName(name);
     if (this.#outlineNone) {
       if (normalized === "outline-color" || normalized === "outline-style") {

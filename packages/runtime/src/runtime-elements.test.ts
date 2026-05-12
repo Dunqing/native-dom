@@ -337,6 +337,13 @@ describe("runtime elements", () => {
     expect(style.sheet?.cssRules.map((rule) => rule.cssText)).toEqual([
       "section { visibility: hidden; }"
     ]);
+    style.textContent = "html { background-color: blue; }";
+    const documentElementStyle = window.getComputedStyle(window.document.documentElement);
+    expect(documentElementStyle.backgroundColor).toBe("blue");
+    const textNode = style.firstChild as Text;
+    textNode.data = "html { background-color: green; }";
+    expect(style.sheet?.cssRules[0].cssText).toBe("html { background-color: green; }");
+    expect(documentElementStyle.backgroundColor).toBe("green");
     style.remove();
     expect(window.document.styleSheets).toEqual([]);
     expect(style.sheet).toBeNull();

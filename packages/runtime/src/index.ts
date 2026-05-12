@@ -766,17 +766,7 @@ export class Window extends EventTarget {
   }
 
   getComputedStyle(element: Element, _pseudoElement?: string): CSSStyleDeclaration {
-    const style = new CSSStyleDeclaration(element.getAttribute("style") ?? "");
-    if (element.hasAttribute("hidden")) {
-      style.display = "none";
-    }
-    if (!style.display) {
-      style.display = defaultDisplayFor(element.localName);
-    }
-    if (!style.visibility) {
-      style.visibility = inheritedVisibility(element);
-    }
-    return style;
+    return new CSSStyleDeclaration("", null, () => computedStyleFor(element));
   }
 
   requestAnimationFrame(callback: (time: number) => void): number {
@@ -4261,11 +4251,76 @@ function elementDisplay(element: Element): string {
   if (element.hasAttribute("hidden")) {
     return "none";
   }
-  return inlineStyleFor(element).display;
+  return computedStyleFor(element).display;
 }
 
 function inlineStyleFor(element: Element): CSSStyleDeclaration {
   return new CSSStyleDeclaration(element.getAttribute("style") ?? "");
+}
+
+function computedStyleFor(element: Element): CSSStyleDeclaration {
+  const style = new CSSStyleDeclaration();
+  for (const sheet of element.ownerDocument?.styleSheets ?? []) {
+    applyStyleSheetRules(style, sheet, element);
+  }
+  const inlineStyle = element.getAttribute("style");
+  if (inlineStyle) {
+    appendCssText(style, inlineStyle);
+  }
+  if (element.hasAttribute("hidden")) {
+    style.display = "none";
+  }
+  if (!style.display) {
+    style.display = defaultDisplayFor(element.localName);
+  }
+  if (!style.visibility) {
+    style.visibility = inheritedVisibility(element);
+  }
+  return style;
+}
+
+function applyStyleSheetRules(
+  target: CSSStyleDeclaration,
+  sheet: CSSStyleSheet,
+  element: Element
+): void {
+  for (const rule of sheet.cssRules) {
+    if (rule instanceof CSSStyleRule) {
+      try {
+        if (element.matches(rule.selectorText)) {
+          appendCssText(target, rule.style.cssText);
+        }
+      } catch {
+        continue;
+      }
+    } else if (rule instanceof CSSMediaRule) {
+      applyStyleRules(target, rule.cssRules, element);
+    }
+  }
+}
+
+function applyStyleRules(
+  target: CSSStyleDeclaration,
+  rules: readonly CSSRule[],
+  element: Element
+): void {
+  for (const rule of rules) {
+    if (rule instanceof CSSStyleRule) {
+      try {
+        if (element.matches(rule.selectorText)) {
+          appendCssText(target, rule.style.cssText);
+        }
+      } catch {
+        continue;
+      }
+    } else if (rule instanceof CSSMediaRule) {
+      applyStyleRules(target, rule.cssRules, element);
+    }
+  }
+}
+
+function appendCssText(target: CSSStyleDeclaration, cssText: string): void {
+  target.cssText = [target.cssText, cssText].filter(Boolean).join(" ");
 }
 
 function pixelValue(value: string): number {
