@@ -827,6 +827,8 @@ describe("runtime elements", () => {
     element.role = "button";
     expect(element.getAttribute("role")).toBe("button");
     expect(element.role).toBe("button");
+    element.role = undefined as unknown as string;
+    expect(element.getAttribute("role")).toBeNull();
     element.classList = "primary selected";
     expect(element.className).toBe("primary selected");
     element.style = "color: red; display: block;";

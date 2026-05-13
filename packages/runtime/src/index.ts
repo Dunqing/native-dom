@@ -3980,7 +3980,7 @@ export class Element extends Node {
   }
 
   set role(value: string | null) {
-    if (value === null) {
+    if (value == null) {
       this.removeAttribute("role");
       return;
     }
