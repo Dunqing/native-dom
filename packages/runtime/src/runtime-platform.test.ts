@@ -263,6 +263,12 @@ describe("runtime platform", () => {
     expect(window.innerHeight).toBe(600);
     expect(window.outerWidth).toBe(800);
     expect(window.outerHeight).toBe(600);
+    expect(window.screenLeft).toBe(0);
+    expect(window.screenX).toBe(0);
+    expect(window.screenTop).toBe(0);
+    expect(window.screenY).toBe(0);
+    expect(window.resizeTo(100, 200)).toBeUndefined();
+    expect(window.innerWidth).toBe(800);
     expect(window.screen.width).toBe(800);
     expect(window.screen.height).toBe(600);
     expect(window.console).toBe(customConsole);

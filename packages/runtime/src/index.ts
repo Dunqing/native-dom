@@ -1141,6 +1141,10 @@ export class Window extends EventTarget {
   outerHeight: number;
   readonly queueMicrotask = hostQueueMicrotask;
   devicePixelRatio = 1;
+  screenLeft = 0;
+  screenX = 0;
+  screenTop = 0;
+  screenY = 0;
   readonly Attr = Attr;
   readonly FormData = FormData;
   readonly Storage = Storage;
@@ -1468,6 +1472,10 @@ export class Window extends EventTarget {
   scrollBy(first?: number | ScrollToOptions, second?: number): void {
     applyElementScroll(this.document.documentElement, "scrollBy", first, second, true, "Window");
   }
+
+  resizeTo(_width: number, _height: number): void {}
+
+  resizeBy(_width: number, _height: number): void {}
 
   getSelection(): Selection {
     return this.#selection;

@@ -474,6 +474,7 @@ const shimCrossOriginFrames = new WeakSet<ShimBrowserFrame>();
 const shimClosedWindows = new WeakSet<Runtime.Window>();
 const shimCloseableWindows = new WeakSet<Runtime.Window>();
 const shimOpenedWindows = new WeakSet<Runtime.Window>();
+const shimPopupWindows = new WeakSet<Runtime.Window>();
 const shimLinkSheets = new WeakMap<Runtime.HTMLLinkElement, Runtime.CSSStyleSheet>();
 const shimLoadingLinks = new WeakSet<Runtime.HTMLLinkElement>();
 const shimStartedScripts = new WeakSet<Runtime.HTMLScriptElement>();
@@ -548,6 +549,87 @@ function shimDefaultUserAgent(): string {
 
 function shimPlatform(): string {
   return "X11; " + process.platform.charAt(0).toUpperCase() + process.platform.slice(1) + " " + process.arch;
+}
+
+function shimParseWindowFeatures(features: unknown): {
+  noopener: boolean;
+  popup: boolean;
+  width?: number;
+  height?: number;
+  top?: number;
+  left?: number;
+} {
+  const parsed = {
+    noopener: false,
+    popup: false
+  } as {
+    noopener: boolean;
+    popup: boolean;
+    width?: number;
+    height?: number;
+    top?: number;
+    left?: number;
+  };
+  for (const part of String(features ?? "").split(",")) {
+    const [rawName, rawValue = "yes"] = part.split("=");
+    const name = rawName.trim().toLowerCase();
+    const value = rawValue.trim().toLowerCase();
+    if (!name) {
+      continue;
+    }
+    if (name === "noopener") {
+      parsed.noopener = value !== "no" && value !== "0" && value !== "false";
+      continue;
+    }
+    if (name === "popup") {
+      parsed.popup = value !== "no" && value !== "0" && value !== "false";
+      continue;
+    }
+    if (name === "width" || name === "height" || name === "top" || name === "left") {
+      const number = Number(value);
+      if (Number.isFinite(number)) {
+        parsed[name] = number;
+      }
+    }
+  }
+  return parsed;
+}
+
+function shimConfigureOpenedWindow(
+  window: Runtime.Window,
+  opener: Runtime.Window,
+  target: string,
+  features: ReturnType<typeof shimParseWindowFeatures>
+): void {
+  if (target && target !== "_blank") {
+    window.name = target;
+  }
+  if (!features.noopener) {
+    Object.defineProperty(window, "opener", {
+      configurable: true,
+      value: opener
+    });
+  }
+  if (!features.popup) {
+    return;
+  }
+  shimPopupWindows.add(window);
+  if (features.width !== undefined) {
+    window.innerWidth = features.width;
+    window.outerWidth = features.width;
+  }
+  if (features.height !== undefined) {
+    window.innerHeight = features.height;
+    window.outerHeight = features.height;
+  }
+  if (features.left !== undefined) {
+    window.screenLeft = features.left;
+    window.screenX = features.left;
+  }
+  if (features.top !== undefined) {
+    window.screenTop = features.top;
+    window.screenY = features.top;
+  }
 }
 
 class ShimBrowserContext {
@@ -1257,16 +1339,20 @@ Object.defineProperty(Runtime.Window.prototype, "open", {
   configurable: true,
   value(this: Runtime.Window, url = "", target = "_blank", features = "") {
     const frame = shimBrowserFrameByWindow.get(this);
+    const parsedFeatures = shimParseWindowFeatures(features);
     const resolvedUrl = url ? shimResolveUrl(String(url), this.location.href) : "about:blank";
-    const normalizedTarget = target === "" || target === undefined ? "_self" : String(target);
+    const normalizedTarget = target === "" || target === undefined ? "_blank" : String(target);
     if (frame) {
       if (normalizedTarget === "_self") {
         void frame.navigate(resolvedUrl);
         return frame.window;
       }
       const page = frame.page.context.newPage(true);
-      void page.mainFrame.navigate(resolvedUrl);
-      return page.mainFrame.window;
+      shimConfigureOpenedWindow(page.mainFrame.window, this, normalizedTarget, parsedFeatures);
+      if (url) {
+        void page.mainFrame.navigate(resolvedUrl);
+      }
+      return parsedFeatures.noopener ? null : page.mainFrame.window;
     }
     if (
       normalizedTarget === "_self" ||
@@ -1295,10 +1381,45 @@ Object.defineProperty(Runtime.Window.prototype, "open", {
     });
     shimCloseableWindows.add(childWindow);
     shimOpenedWindows.add(childWindow);
+    shimConfigureOpenedWindow(childWindow, this, normalizedTarget, parsedFeatures);
     if (url) {
       void shimFetchIntoWindow(childWindow, resolvedUrl, { hideHappyDOM: true });
     }
-    return childWindow;
+    return parsedFeatures.noopener ? null : childWindow;
+  }
+});
+
+Object.defineProperty(Runtime.Window.prototype, "resizeTo", {
+  configurable: true,
+  value(this: Runtime.Window, width: number, height: number): void {
+    if (!shimPopupWindows.has(this)) {
+      return;
+    }
+    const nextWidth = Number(width);
+    const nextHeight = Number(height);
+    if (Number.isFinite(nextWidth)) {
+      this.innerWidth = nextWidth;
+      this.outerWidth = nextWidth;
+    }
+    if (Number.isFinite(nextHeight)) {
+      this.innerHeight = nextHeight;
+      this.outerHeight = nextHeight;
+    }
+  }
+});
+
+Object.defineProperty(Runtime.Window.prototype, "resizeBy", {
+  configurable: true,
+  value(this: Runtime.Window, width: number, height: number): void {
+    if (!shimPopupWindows.has(this)) {
+      return;
+    }
+    const deltaWidth = Number(width);
+    const deltaHeight = Number(height);
+    this.resizeTo(
+      this.innerWidth + (Number.isFinite(deltaWidth) ? deltaWidth : 0),
+      this.innerHeight + (Number.isFinite(deltaHeight) ? deltaHeight : 0)
+    );
   }
 });
 
