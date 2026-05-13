@@ -21,7 +21,7 @@
 - **Depends on**: Stage 2
 - **Parallel**: no
 - **Success criteria**: Runtime tests pass and real-world comparison/profiling shows no regression on the touched suite.
-- **Status**: Not Started
+- **Status**: Complete
 
 ### Stage 4: Practical API Gap
 - **Goal**: Implement the next high-use missing browser-test API that is not covered well enough today.

@@ -4,9 +4,15 @@ import {
   CSSScopeRule,
   CSSStyleDeclaration,
   CSSStyleRule,
-  CSSStyleSheet
+  CSSStyleSheet,
+  cssMutationVersion
 } from "./css.js";
 import { Element, SVGElement, type HTMLElement, type Node } from "./index.js";
+
+const computedStyleCache = new WeakMap<
+  Element,
+  { cssVersion: number; documentVersion: number; style: CSSStyleDeclaration }
+>();
 
 export function inheritedVisibility(element: Element): string {
   let current: Element | null = element;
@@ -139,6 +145,19 @@ function inlineStyleFor(element: Element): CSSStyleDeclaration {
 }
 
 export function computedStyleFor(element: Element): CSSStyleDeclaration {
+  const documentVersion = element.ownerDocument?._mutationVersion() ?? -1;
+  const cssVersion = cssMutationVersion();
+  const cached = computedStyleCache.get(element);
+  if (cached?.documentVersion === documentVersion && cached.cssVersion === cssVersion) {
+    return cached.style;
+  }
+
+  const style = computeStyleFor(element);
+  computedStyleCache.set(element, { cssVersion, documentVersion, style });
+  return style;
+}
+
+function computeStyleFor(element: Element): CSSStyleDeclaration {
   const style = new CSSStyleDeclaration();
   const declarations = new Map<string, CascadedDeclaration>();
   seedInheritedDeclarations(declarations, element);

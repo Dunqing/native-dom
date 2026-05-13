@@ -5,6 +5,16 @@ export const CSS = {
   escape: cssEscape
 };
 
+let cssMutationVersionCounter = 0;
+
+export function cssMutationVersion(): number {
+  return cssMutationVersionCounter;
+}
+
+function bumpCssMutationVersion(): void {
+  cssMutationVersionCounter++;
+}
+
 function cssEscape(value: unknown): string {
   const string = String(value);
   let result = "";
@@ -756,6 +766,7 @@ export class CSSStyleSheet {
       throw new DOMException(`Failed to parse the rule '${String(ruleText)}'.`, "SyntaxError");
     }
     this.cssRules.splice(normalizedIndex, 0, rules[0]);
+    bumpCssMutationVersion();
     return normalizedIndex;
   }
 
@@ -767,6 +778,7 @@ export class CSSStyleSheet {
       normalizedIndex < this.cssRules.length
     ) {
       this.cssRules.splice(normalizedIndex, 1);
+      bumpCssMutationVersion();
     }
   }
 
@@ -776,6 +788,7 @@ export class CSSStyleSheet {
       this.cssRules.length,
       ...parseCssRules(String(cssText), this, { tolerant: true })
     );
+    bumpCssMutationVersion();
   }
 }
 

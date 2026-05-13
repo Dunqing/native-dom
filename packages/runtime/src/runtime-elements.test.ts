@@ -544,6 +544,25 @@ describe("runtime elements", () => {
     expect(window.getComputedStyle(button).backgroundColor).toBe("blue");
   });
 
+  it("invalidates cached computed styles after DOM and stylesheet mutations", () => {
+    const window = new Window();
+    const element = window.document.createElement("button");
+    element.className = "primary";
+    window.document.body.appendChild(element);
+    const sheet = new window.CSSStyleSheet();
+    window.document.adoptedStyleSheets = [sheet];
+
+    sheet.replaceSync(".primary { color: red; }");
+    const style = window.getComputedStyle(element);
+    expect(style.color).toBe("red");
+
+    sheet.replaceSync(".primary { color: blue; }");
+    expect(style.color).toBe("blue");
+
+    element.setAttribute("hidden", "");
+    expect(style.display).toBe("none");
+  });
+
   it("ignores unsupported stylesheet rules while keeping valid rules", () => {
     const window = new Window();
     const sheet = new window.CSSStyleSheet();
