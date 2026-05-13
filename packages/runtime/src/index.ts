@@ -26,7 +26,7 @@ import {
   substringCharacterData
 } from "./character-data-utils.js";
 import { copyCloneState } from "./clone-state.js";
-import { NativeNodeList } from "./collections.js";
+import { NativeNodeList, RadioNodeList } from "./collections.js";
 import {
   CSS,
   CSSMediaRule,
@@ -332,6 +332,7 @@ export {
   PointerEvent,
   PopStateEvent,
   Range,
+  RadioNodeList,
   RemotePlayback,
   resetRuntimeStats,
   ResizeObserver,
@@ -572,6 +573,7 @@ export class Window extends EventTarget {
   readonly HTMLTrackElement = HTMLTrackElement;
   readonly HTMLCollection = NativeNodeList;
   readonly NodeList = NativeNodeList;
+  readonly RadioNodeList = RadioNodeList;
   readonly Document = Document;
   readonly Text = Text;
   readonly Comment = Comment;

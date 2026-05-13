@@ -58,6 +58,7 @@ import {
   MediaStreamTrack,
   NamedNodeMap,
   PopStateEvent,
+  RadioNodeList,
   ShadowRoot,
   SubmitEvent,
   Text,
@@ -1492,9 +1493,19 @@ describe("runtime elements", () => {
     choiceTwo.value = "two";
     choiceTwo.checked = true;
     form.append(choiceOne, choiceTwo);
-    const choices = elements.namedItem("choice") as HTMLInputElement[] & { value: string };
+    const choices = elements.namedItem("choice") as RadioNodeList<HTMLInputElement>;
     expect(Array.isArray(choices)).toBe(true);
+    expect(choices).toBeInstanceOf(RadioNodeList);
+    expect(choices).toBeInstanceOf(window.RadioNodeList);
+    expect(Object.prototype.toString.call(choices)).toBe("[object RadioNodeList]");
     expect(choices.value).toBe("two");
+    choices.value = "one";
+    expect(choiceOne.checked).toBe(true);
+    expect(choices.item(0)).toBe(choiceOne);
+    expect("choice" in elements).toBe(true);
+    expect(Object.getOwnPropertyDescriptor(elements, "choice")?.value).toBeInstanceOf(
+      RadioNodeList
+    );
     expect(form.length).toBe(7);
     expect(elements.length).toBe(7);
     expect((form as unknown as Record<string, HTMLInputElement[]>).choice).toHaveLength(2);

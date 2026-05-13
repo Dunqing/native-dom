@@ -53,17 +53,36 @@ export class NativeNodeList<T extends Node = Node> {
             value: target.item(Number(property))
           };
         }
+        if (
+          target.#namedItemMode !== "none" &&
+          typeof property === "string" &&
+          !Reflect.has(target, property)
+        ) {
+          const namedItem = target.namedItem(property);
+          if (namedItem !== null) {
+            return {
+              configurable: true,
+              enumerable: false,
+              value: namedItem
+            };
+          }
+        }
         return Reflect.getOwnPropertyDescriptor(target, property);
       },
       has(target, property): boolean {
         return (
           (typeof property === "string" && isNodeListIndex(property, target.length)) ||
+          (typeof property === "string" &&
+            target.#namedItemMode !== "none" &&
+            !Reflect.has(target, property) &&
+            target.namedItem(property) !== null) ||
           Reflect.has(target, property)
         );
       },
       ownKeys(target): ArrayLike<string | symbol> {
         return [
           ...Array.from({ length: target.length }, (_value, index) => String(index)),
+          ...target.#namedKeys(),
           ...Reflect.ownKeys(target)
         ];
       }
@@ -101,7 +120,7 @@ export class NativeNodeList<T extends Node = Node> {
     if (matches.length === 1 || this.#namedItemMode === "first") {
       return matches[0];
     }
-    return createRadioNodeList(matches);
+    return new RadioNodeList(matches);
   }
 
   forEach(
@@ -139,29 +158,63 @@ export class NativeNodeList<T extends Node = Node> {
     }
     return this.#cachedIds ?? [];
   }
-}
 
-function createRadioNodeList<T extends Node>(items: T[]): T[] {
-  Object.defineProperty(items, "value", {
-    configurable: true,
-    enumerable: false,
-    get(): string {
-      const checked = items.find(
-        (item): item is T & HTMLElement => item instanceof HTMLElement && item.checked
-      );
-      const selected = checked ?? (items[0] instanceof HTMLElement ? items[0] : null);
-      return selected?.value ?? "";
-    },
-    set(value: string): void {
-      for (const item of items) {
-        if (item instanceof HTMLElement && item.value === String(value)) {
-          item.checked = true;
-          return;
+  #namedKeys(): string[] {
+    if (this.#namedItemMode === "none") {
+      return [];
+    }
+    const keys = new Set<string>();
+    for (let index = 0; index < this.length; index += 1) {
+      const item = this.item(index);
+      if (!(item instanceof Element)) {
+        continue;
+      }
+      for (const key of [
+        item.id,
+        item instanceof HTMLElement ? item.name : item.getAttribute("name")
+      ]) {
+        if (key && !Reflect.has(this, key) && !isNodeListIndex(key, this.length)) {
+          keys.add(key);
         }
       }
     }
-  });
-  return items;
+    return [...keys];
+  }
+}
+
+export class RadioNodeList<T extends Node = Node> extends Array<T> {
+  static get [Symbol.species](): ArrayConstructor {
+    return Array;
+  }
+
+  constructor(items: T[] = []) {
+    super(...items);
+  }
+
+  get [Symbol.toStringTag](): string {
+    return "RadioNodeList";
+  }
+
+  get value(): string {
+    const checked = this.find(
+      (item): item is T & HTMLElement => item instanceof HTMLElement && item.checked
+    );
+    const selected = checked ?? (this[0] instanceof HTMLElement ? this[0] : null);
+    return selected?.value ?? "";
+  }
+
+  set value(value: string) {
+    for (const item of this) {
+      if (item instanceof HTMLElement && item.value === String(value)) {
+        item.checked = true;
+        return;
+      }
+    }
+  }
+
+  item(index: number): T | null {
+    return this[index] ?? null;
+  }
 }
 
 export function isNodeListIndex(property: string, length: number): boolean {

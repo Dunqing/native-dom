@@ -148,7 +148,9 @@ Status key:
       `checkValidity`, `reportValidity`, `setCustomValidity`, `willValidate`.
 - [~] File input has a mutable `FileList` stub and fake-path value behavior.
 - [ ] Full input type behavior parity.
-- [ ] Live `form.elements` / named item collection parity.
+- [~] Live `form.elements` exposes `RadioNodeList` for duplicate named controls
+      and named-property descriptors; full collection parity still needs upstream
+      cleanup.
 - [ ] Advanced select/multiple/option edge cases.
 - [ ] Form-associated custom elements.
 

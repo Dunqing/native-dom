@@ -44,6 +44,7 @@ import {
   NodeFilter,
   PopStateEvent,
   Range,
+  RadioNodeList,
   ResizeObserver,
   Screen,
   ScreenOrientation,
@@ -130,6 +131,7 @@ export const nativeDomGlobalNames = [
   "MathMLElement",
   "HTMLCollection",
   "NodeList",
+  "RadioNodeList",
   "DocumentFragment",
   "HTMLButtonElement",
   "HTMLCanvasElement",
@@ -218,6 +220,7 @@ export function register(): Window {
   installGlobal("MathMLElement", MathMLElement);
   installGlobal("HTMLCollection", window.HTMLCollection);
   installGlobal("NodeList", window.NodeList);
+  installGlobal("RadioNodeList", RadioNodeList);
   installGlobal("DocumentFragment", DocumentFragment);
   installGlobal("HTMLButtonElement", HTMLButtonElement);
   installGlobal("HTMLCanvasElement", HTMLCanvasElement);
