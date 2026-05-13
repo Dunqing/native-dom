@@ -240,6 +240,14 @@ fn split_supported_suffixes(selector: &str) -> Result<(&str, SelectorSuffixes), 
                 .not_selectors
                 .extend(parse_simple_selector_group(inner, selector)?);
             index = next_index;
+        } else if selector[index..].starts_with('[') {
+            let end = find_attribute_selector_end(selector, index + 1)
+                .ok_or_else(|| SelectorError::Unsupported(selector.to_string()))?;
+            suffixes.attributes.push(parse_attribute_selector(
+                &selector[index + 1..end],
+                selector,
+            )?);
+            index = end + 1;
         } else if selector[index..].starts_with(":is(") {
             let (inner, next_index) = read_pseudo_function_argument(selector, index, ":is(")?;
             suffixes
@@ -508,6 +516,7 @@ fn apply_selector_suffixes(selector: SimpleSelector, suffixes: SelectorSuffixes)
     }
     match selector {
         SimpleSelector::Compound(mut selector) => {
+            selector.attributes.extend(suffixes.attributes);
             selector.not_selectors.extend(suffixes.not_selectors);
             selector.pseudos.extend(suffixes.pseudos);
             selector.any_selectors.extend(suffixes.any_selectors);
@@ -517,7 +526,7 @@ fn apply_selector_suffixes(selector: SimpleSelector, suffixes: SelectorSuffixes)
             tag: None,
             id: None,
             classes: Vec::new(),
-            attributes: Vec::new(),
+            attributes: suffixes.attributes,
             pseudos: suffixes.pseudos,
             not_selectors: suffixes.not_selectors,
             any_selectors: suffixes.any_selectors,
@@ -526,7 +535,7 @@ fn apply_selector_suffixes(selector: SimpleSelector, suffixes: SelectorSuffixes)
             tag: None,
             id: Some(id),
             classes: Vec::new(),
-            attributes: Vec::new(),
+            attributes: suffixes.attributes,
             pseudos: suffixes.pseudos,
             not_selectors: suffixes.not_selectors,
             any_selectors: suffixes.any_selectors,
@@ -535,7 +544,7 @@ fn apply_selector_suffixes(selector: SimpleSelector, suffixes: SelectorSuffixes)
             tag: None,
             id: None,
             classes: vec![class_name],
-            attributes: Vec::new(),
+            attributes: suffixes.attributes,
             pseudos: suffixes.pseudos,
             not_selectors: suffixes.not_selectors,
             any_selectors: suffixes.any_selectors,
@@ -544,7 +553,7 @@ fn apply_selector_suffixes(selector: SimpleSelector, suffixes: SelectorSuffixes)
             tag: Some(tag),
             id: None,
             classes: Vec::new(),
-            attributes: Vec::new(),
+            attributes: suffixes.attributes,
             pseudos: suffixes.pseudos,
             not_selectors: suffixes.not_selectors,
             any_selectors: suffixes.any_selectors,
@@ -553,7 +562,11 @@ fn apply_selector_suffixes(selector: SimpleSelector, suffixes: SelectorSuffixes)
             tag: None,
             id: None,
             classes: Vec::new(),
-            attributes: vec![AttributeSelector::Exists(name)],
+            attributes: {
+                let mut attributes = vec![AttributeSelector::Exists(name)];
+                attributes.extend(suffixes.attributes);
+                attributes
+            },
             pseudos: suffixes.pseudos,
             not_selectors: suffixes.not_selectors,
             any_selectors: suffixes.any_selectors,
@@ -562,7 +575,11 @@ fn apply_selector_suffixes(selector: SimpleSelector, suffixes: SelectorSuffixes)
             tag: None,
             id: None,
             classes: Vec::new(),
-            attributes: vec![AttributeSelector::Equals { name, value }],
+            attributes: {
+                let mut attributes = vec![AttributeSelector::Equals { name, value }];
+                attributes.extend(suffixes.attributes);
+                attributes
+            },
             pseudos: suffixes.pseudos,
             not_selectors: suffixes.not_selectors,
             any_selectors: suffixes.any_selectors,
@@ -572,7 +589,11 @@ fn apply_selector_suffixes(selector: SimpleSelector, suffixes: SelectorSuffixes)
                 tag: None,
                 id: None,
                 classes: Vec::new(),
-                attributes: vec![AttributeSelector::Includes { name, value }],
+                attributes: {
+                    let mut attributes = vec![AttributeSelector::Includes { name, value }];
+                    attributes.extend(suffixes.attributes);
+                    attributes
+                },
                 pseudos: suffixes.pseudos,
                 not_selectors: suffixes.not_selectors,
                 any_selectors: suffixes.any_selectors,
@@ -583,7 +604,7 @@ fn apply_selector_suffixes(selector: SimpleSelector, suffixes: SelectorSuffixes)
                 tag: Some(tag),
                 id: None,
                 classes: vec![class_name],
-                attributes: Vec::new(),
+                attributes: suffixes.attributes,
                 pseudos: suffixes.pseudos,
                 not_selectors: suffixes.not_selectors,
                 any_selectors: suffixes.any_selectors,
@@ -593,7 +614,11 @@ fn apply_selector_suffixes(selector: SimpleSelector, suffixes: SelectorSuffixes)
             tag: Some(tag),
             id: None,
             classes: Vec::new(),
-            attributes: vec![AttributeSelector::Exists(name)],
+            attributes: {
+                let mut attributes = vec![AttributeSelector::Exists(name)];
+                attributes.extend(suffixes.attributes);
+                attributes
+            },
             pseudos: suffixes.pseudos,
             not_selectors: suffixes.not_selectors,
             any_selectors: suffixes.any_selectors,
@@ -603,7 +628,11 @@ fn apply_selector_suffixes(selector: SimpleSelector, suffixes: SelectorSuffixes)
                 tag: Some(tag),
                 id: None,
                 classes: Vec::new(),
-                attributes: vec![AttributeSelector::Equals { name, value }],
+                attributes: {
+                    let mut attributes = vec![AttributeSelector::Equals { name, value }];
+                    attributes.extend(suffixes.attributes);
+                    attributes
+                },
                 pseudos: suffixes.pseudos,
                 not_selectors: suffixes.not_selectors,
                 any_selectors: suffixes.any_selectors,
@@ -614,7 +643,11 @@ fn apply_selector_suffixes(selector: SimpleSelector, suffixes: SelectorSuffixes)
                 tag: Some(tag),
                 id: None,
                 classes: Vec::new(),
-                attributes: vec![AttributeSelector::Includes { name, value }],
+                attributes: {
+                    let mut attributes = vec![AttributeSelector::Includes { name, value }];
+                    attributes.extend(suffixes.attributes);
+                    attributes
+                },
                 pseudos: suffixes.pseudos,
                 not_selectors: suffixes.not_selectors,
                 any_selectors: suffixes.any_selectors,

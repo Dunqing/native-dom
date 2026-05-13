@@ -135,6 +135,14 @@ fn matches_dash_attribute_and_multiple_not_selectors() {
         Some(plain)
     );
     assert_eq!(
+        query_selector(&store, body, "input:not([list])[type=\"checkbox\"]").unwrap(),
+        Some(query_selector(&store, body, "#typed").unwrap().unwrap())
+    );
+    assert_eq!(
+        query_selector(&store, body, "input:not([list])[type=\"search\"]").unwrap(),
+        None
+    );
+    assert_eq!(
         query_selector(&store, body, ".foo:not(.bar, .other)").unwrap(),
         Some(first_foo)
     );

@@ -140,6 +140,7 @@ impl NthChildPattern {
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 struct SelectorSuffixes {
+    attributes: Vec<AttributeSelector>,
     not_selectors: Vec<SimpleSelector>,
     pseudos: Vec<PseudoClassSelector>,
     any_selectors: Vec<SimpleSelector>,
@@ -147,7 +148,10 @@ struct SelectorSuffixes {
 
 impl SelectorSuffixes {
     fn is_empty(&self) -> bool {
-        self.not_selectors.is_empty() && self.pseudos.is_empty() && self.any_selectors.is_empty()
+        self.attributes.is_empty()
+            && self.not_selectors.is_empty()
+            && self.pseudos.is_empty()
+            && self.any_selectors.is_empty()
     }
 }
 
