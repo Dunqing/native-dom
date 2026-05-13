@@ -318,6 +318,43 @@ describe("runtime events", () => {
     expect(window.happyDOM.virtualConsolePrinter.readAsString()).toContain("Error: sync");
   });
 
+  it("reports timer and microtask callback errors to window error events", async () => {
+    const window = new Window();
+    const errors: unknown[] = [];
+
+    window.addEventListener("error", (event) => {
+      errors.push((event as typeof event & { error?: unknown }).error);
+    });
+    window.setTimeout(() => {
+      throw new window.Error("timer");
+    });
+    window.queueMicrotask(async () => {
+      await Promise.resolve();
+      throw new window.Error("microtask");
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(errors.map((error) => (error as Error).message).sort()).toEqual([
+      "microtask",
+      "timer"
+    ]);
+    expect(window.happyDOM.virtualConsolePrinter.readAsString()).toContain("Error: timer");
+  });
+
+  it("does not run queued microtasks after the window closes", async () => {
+    const window = new Window();
+    let called = false;
+
+    window.queueMicrotask(() => {
+      called = true;
+    });
+    window.close();
+    await Promise.resolve();
+
+    expect(called).toBe(false);
+  });
+
   it("supports common event constructors", () => {
     const window = new Window();
     const input = window.document.createElement("input");

@@ -961,6 +961,10 @@ function isThenable(value: unknown): value is PromiseLike<unknown> {
   );
 }
 
+function errorEventMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
 function throwInvalidBase64(message: string): never {
   throw new DOMException(message, "InvalidCharacterError");
 }
@@ -1118,6 +1122,14 @@ export class Window extends EventTarget {
   readonly fetch = globalThis.fetch.bind(globalThis);
   readonly Object = globalThis.Object;
   readonly Function = globalThis.Function;
+  readonly Error = globalThis.Error;
+  readonly EvalError = globalThis.EvalError;
+  readonly RangeError = globalThis.RangeError;
+  readonly ReferenceError = globalThis.ReferenceError;
+  readonly SyntaxError = globalThis.SyntaxError;
+  readonly TypeError = globalThis.TypeError;
+  readonly URIError = globalThis.URIError;
+  readonly AggregateError = globalThis.AggregateError;
   readonly Array = globalThis.Array;
   readonly ArrayBuffer = globalThis.ArrayBuffer;
   readonly Buffer = globalThis.Buffer;
@@ -1139,7 +1151,6 @@ export class Window extends EventTarget {
   innerHeight: number;
   outerWidth: number;
   outerHeight: number;
-  readonly queueMicrotask = hostQueueMicrotask;
   devicePixelRatio = 1;
   screenLeft = 0;
   screenX = 0;
@@ -1371,11 +1382,7 @@ export class Window extends EventTarget {
       if (this.#closed) {
         return;
       }
-      if (typeof handler === "function") {
-        handler(...arguments_);
-      } else {
-        globalThis.Function(String(handler))();
-      }
+      this.#runTimerHandler(handler, arguments_);
     }, timeout);
     this.#timeouts.add(handle);
     return handle;
@@ -1394,11 +1401,7 @@ export class Window extends EventTarget {
       if (this.#closed) {
         return;
       }
-      if (typeof handler === "function") {
-        handler(...arguments_);
-      } else {
-        globalThis.Function(String(handler))();
-      }
+      this.#runTimerHandler(handler, arguments_);
     }, timeout);
     this.#intervals.add(handle);
     return handle;
@@ -1416,11 +1419,23 @@ export class Window extends EventTarget {
     return new CSSStyleDeclaration("", null, () => computedStyleFor(element));
   }
 
+  queueMicrotask(callback: VoidFunction): void {
+    hostQueueMicrotask(() => {
+      if (this.#closed) {
+        return;
+      }
+      this.#runTimerHandler(callback, []);
+    });
+  }
+
   requestAnimationFrame(callback: (time: number) => void): number {
     const id = ++this.#animationFrameHandle;
     const handle = hostSetTimeout(() => {
       this.#animationFrames.delete(id);
-      callback(Date.now());
+      if (this.#closed) {
+        return;
+      }
+      this.#runTimerHandler(callback, [this.performance.now()]);
     }, 16);
     this.#animationFrames.set(id, handle);
     return id;
@@ -1529,15 +1544,56 @@ export class Window extends EventTarget {
     );
   }
 
-  _trackAsyncTask(value: unknown): void {
+  #reportAsyncError(error: unknown): void {
+    const errorEvent = new Event("error") as Event & {
+      error?: unknown;
+      message?: string;
+    };
+    Object.defineProperties(errorEvent, {
+      error: {
+        configurable: true,
+        enumerable: true,
+        value: error
+      },
+      message: {
+        configurable: true,
+        enumerable: true,
+        value: errorEventMessage(error)
+      }
+    });
+    this.happyDOM.virtualConsolePrinter._write(error);
+    this.dispatchEvent(errorEvent);
+  }
+
+  #runTimerHandler(handler: TimerHandler, arguments_: unknown[]): void {
+    let result: unknown;
+    try {
+      result =
+        typeof handler === "function"
+          ? handler(...arguments_)
+          : globalThis.Function(String(handler)).call(this);
+    } catch (error) {
+      this.#reportAsyncError(error);
+      return;
+    }
+    this.#trackAsyncTask(result, (error) => this.#reportAsyncError(error));
+  }
+
+  #trackAsyncTask(value: unknown, onError?: (error: unknown) => void): void {
     if (!isThenable(value)) {
       return;
     }
-    const task = Promise.resolve(value).catch(() => {});
+    const task = Promise.resolve(value).catch((error) => {
+      onError?.(error);
+    });
     this.#asyncTasks.add(task);
     void task.finally(() => {
       this.#asyncTasks.delete(task);
     });
+  }
+
+  _trackAsyncTask(value: unknown): void {
+    this.#trackAsyncTask(value);
   }
 
   #closeWindow(): void {

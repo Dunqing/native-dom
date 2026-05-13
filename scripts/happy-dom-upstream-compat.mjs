@@ -538,6 +538,10 @@ function shimBrowserSettings(settings: Record<string, unknown> | undefined): Rec
     typeof settings?.navigation === "object" && settings.navigation !== null
       ? (settings.navigation as Record<string, unknown>)
       : {};
+  const timer =
+    typeof settings?.timer === "object" && settings.timer !== null
+      ? (settings.timer as Record<string, unknown>)
+      : {};
   return {
     ...settings,
     navigator: {
@@ -549,6 +553,10 @@ function shimBrowserSettings(settings: Record<string, unknown> | undefined): Rec
       disableChildPageNavigation: false,
       disableFallbackToSetURL: false,
       ...navigation
+    },
+    timer: {
+      preventTimerLoops: false,
+      ...timer
     }
   };
 }
@@ -855,6 +863,11 @@ class ShimBrowserFrame {
       );
     }
     return this.window.happyDOM.waitUntilComplete();
+  }
+
+  abort(): Promise<void> {
+    this.window.close();
+    return Promise.resolve();
   }
 
   navigate(url: string, init: Record<string, unknown> = {}): Promise<void> {
