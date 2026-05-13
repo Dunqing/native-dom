@@ -1426,6 +1426,27 @@ Object.defineProperty(Runtime.Window.prototype, "resizeBy", {
 Object.defineProperty(Runtime.Window.prototype, "postMessage", {
   configurable: true,
   value(this: Runtime.Window, message: unknown, _targetOrigin = "*"): void {
+    const targetOrigin = String(_targetOrigin);
+    const frame = shimBrowserFrameByWindow.get(this);
+    const recipientOrigin = frame ? new globalThis.URL(frame.url).origin : this.location.origin;
+    if (targetOrigin !== "*" && targetOrigin !== recipientOrigin) {
+      throw new Runtime.DOMException(
+        "Failed to execute 'postMessage' on 'Window': The target origin provided ('" +
+          targetOrigin +
+          "') does not match the recipient window's origin ('" +
+          recipientOrigin +
+          "').",
+        "SecurityError"
+      );
+    }
+    try {
+      structuredClone(message);
+    } catch {
+      throw new Runtime.DOMException(
+        "Failed to execute 'postMessage' on 'Window': The provided message cannot be serialized.",
+        "InvalidStateError"
+      );
+    }
     const source = this.parent && this.parent !== this ? this.parent : null;
     const event = new Runtime.Event("message") as Runtime.Event & {
       data?: unknown;
@@ -3624,7 +3645,11 @@ export const SVGElementConfig = {};
 const defaultSettingsWindow = new Runtime.Window();
 export const DefaultBrowserSettings = defaultSettingsWindow.happyDOM.settings;
 defaultSettingsWindow.close();
-export const BrowserFrameFactory = {};
+export const BrowserFrameFactory = {
+  createChildFrame(parentFrame: ShimBrowserFrame): ShimBrowserFrame {
+    return new ShimBrowserFrame(parentFrame.page, parentFrame, "about:blank");
+  }
+};
 `;
 }
 
