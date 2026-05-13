@@ -53,7 +53,9 @@ import {
   HTMLElement,
   HTMLEmbedElement,
   SVGElement,
+  SVGPathElement,
   SVGScriptElement,
+  SVGSVGElement,
   SVGStyleElement,
   type Document,
   type NodeId
@@ -200,10 +202,17 @@ export function createSVGElementWrapper(
   id: NodeId,
   nodeName: string
 ): SVGElement {
-  if (nodeName === "style") {
+  const localName = asciiLowercase(nodeName);
+  if (localName === "svg") {
+    return new SVGSVGElement(document, id, nodeName);
+  }
+  if (localName === "path") {
+    return new SVGPathElement(document, id, nodeName);
+  }
+  if (localName === "style") {
     return new SVGStyleElement(document, id, nodeName);
   }
-  if (nodeName === "script") {
+  if (localName === "script") {
     return new SVGScriptElement(document, id, nodeName);
   }
   return new SVGElement(document, id, nodeName);

@@ -646,6 +646,8 @@ export class Window extends EventTarget {
   readonly HTMLDialogElement = HTMLDialogElement;
   readonly HTMLDivElement = HTMLElement;
   readonly SVGElement = SVGElement;
+  readonly SVGSVGElement = SVGSVGElement;
+  readonly SVGPathElement = SVGPathElement;
   readonly SVGStyleElement = SVGStyleElement;
   readonly SVGScriptElement = SVGScriptElement;
   readonly SVGComponentTransferFunctionElement = SVGElement;
@@ -2015,6 +2017,7 @@ export class Document extends Node {
     const normalizedName = asciiLowercase(localName);
     const id = this._native.createElement(normalizedName);
     const nodeName = normalizedName.toUpperCase();
+    this.#namespaces.set(id, HTML_NAMESPACE);
     this.#localNames.set(id, normalizedName);
     const definition = this.#customElementDefinitionForCreation(normalizedName, options);
     if (definition) {
@@ -2503,11 +2506,40 @@ export class Document extends Node {
   }
 
   _namespaceFor(id: NodeId): string {
-    return this.#namespaces.get(id) ?? HTML_NAMESPACE;
+    const namespace = this.#namespaces.get(id);
+    if (namespace) {
+      return namespace;
+    }
+    return this.#inferNamespaceFor(id, this._native.nodeName(id));
   }
 
   _localNameFor(id: NodeId, nodeName: string): string {
     return this.#localNames.get(id) ?? nodeName.toLowerCase();
+  }
+
+  #inferNamespaceFor(id: NodeId, nodeName: string): string {
+    const localName = nodeName.toLowerCase();
+    if (localName === "svg") {
+      this.#namespaces.set(id, SVG_NAMESPACE);
+      return SVG_NAMESPACE;
+    }
+    if (localName === "math") {
+      this.#namespaces.set(id, MATHML_NAMESPACE);
+      return MATHML_NAMESPACE;
+    }
+    const parentId = this._native.parentNode(id);
+    if (parentId != null) {
+      const parentNamespace = this._namespaceFor(parentId);
+      if (parentNamespace === SVG_NAMESPACE && localName !== "foreignobject") {
+        this.#namespaces.set(id, SVG_NAMESPACE);
+        return SVG_NAMESPACE;
+      }
+      if (parentNamespace === MATHML_NAMESPACE) {
+        this.#namespaces.set(id, MATHML_NAMESPACE);
+        return MATHML_NAMESPACE;
+      }
+    }
+    return HTML_NAMESPACE;
   }
 
   _querySelectorAll(rootId: NodeId, selector: string): readonly NodeId[] {
@@ -2759,9 +2791,9 @@ export class Document extends Node {
             ? new Comment(this, id, knownNodeName)
             : knownNodeName === "#document-fragment"
               ? new DocumentFragment(this, id, knownNodeName)
-              : this.#namespaces.get(id) === SVG_NAMESPACE
+              : this._namespaceFor(id) === SVG_NAMESPACE
                 ? createSVGElementWrapper(this, id, knownNodeName)
-                : this.#namespaces.get(id) === MATHML_NAMESPACE
+                : this._namespaceFor(id) === MATHML_NAMESPACE
                   ? new MathMLElement(this, id, knownNodeName)
                   : createHTMLElementWrapper(this, id, knownNodeName);
       this.#wrappers.set(id, wrapper);
@@ -2782,9 +2814,9 @@ export class Document extends Node {
             ? new DocumentType(this, id, nodeName)
             : nodeType === Node.DOCUMENT_FRAGMENT_NODE
               ? new DocumentFragment(this, id, nodeName)
-                : this.#namespaces.get(id) === SVG_NAMESPACE
+                : this._namespaceFor(id) === SVG_NAMESPACE
                   ? createSVGElementWrapper(this, id, nodeName)
-                : this.#namespaces.get(id) === MATHML_NAMESPACE
+                : this._namespaceFor(id) === MATHML_NAMESPACE
                   ? new MathMLElement(this, id, nodeName)
                   : createHTMLElementWrapper(this, id, nodeName);
     this.#wrappers.set(id, wrapper);
@@ -3737,6 +3769,10 @@ export class SVGElement extends Element {
   static SVG_TURBULENCE_TYPE_FRACTALNOISE = 1;
   static SVG_TURBULENCE_TYPE_TURBULENCE = 2;
 }
+
+export class SVGSVGElement extends SVGElement {}
+
+export class SVGPathElement extends SVGElement {}
 
 export class SVGStyleElement extends SVGElement {
   #disabled = false;

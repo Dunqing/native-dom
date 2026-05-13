@@ -56,6 +56,8 @@ import {
   Storage,
   SubmitEvent,
   SVGElement,
+  SVGPathElement,
+  SVGSVGElement,
   Text,
   TreeWalker,
   UIEvent,
@@ -136,6 +138,8 @@ export const nativeDomGlobalNames = [
   "HTMLHtmlElement",
   "HTMLBodyElement",
   "SVGElement",
+  "SVGSVGElement",
+  "SVGPathElement",
   "MathMLElement",
   "HTMLCollection",
   "NodeList",
@@ -229,6 +233,8 @@ export function register(): Window {
   installGlobal("HTMLHtmlElement", HTMLHtmlElement);
   installGlobal("HTMLBodyElement", HTMLBodyElement);
   installGlobal("SVGElement", SVGElement);
+  installGlobal("SVGSVGElement", SVGSVGElement);
+  installGlobal("SVGPathElement", SVGPathElement);
   installGlobal("MathMLElement", MathMLElement);
   installGlobal("HTMLCollection", window.HTMLCollection);
   installGlobal("NodeList", window.NodeList);

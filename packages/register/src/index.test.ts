@@ -11,6 +11,8 @@ describe("register", () => {
     expect(globalThis.document).toBe(window.document);
     expect(globalThis.HTMLElement).toBe(window.HTMLElement);
     expect(globalThis.SVGElement).toBe(window.SVGElement);
+    expect(globalThis.SVGSVGElement).toBe(window.SVGSVGElement);
+    expect(globalThis.SVGPathElement).toBe(window.SVGPathElement);
     expect(globalThis.document.body).not.toBeInstanceOf(globalThis.SVGElement);
     expect(globalThis.DocumentFragment).toBe(window.DocumentFragment);
     expect(globalThis.Event).toBe(window.Event);
