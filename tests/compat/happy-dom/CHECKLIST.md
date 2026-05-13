@@ -21,7 +21,7 @@ Status key:
 - [x] Full upstream happy-dom target folders run through
       `scripts/happy-dom-upstream-compat.mjs`.
 - [~] Last all-target upstream report:
-  194 files, 5,087 tests, 4,625 passing, 38 expected failures,
+  194 files, 5,087 tests, 4,626 passing, 37 expected failures,
   424 out-of-scope, and 0 unexpected failures.
 - [x] Upstream `nodes` folder is green:
       167 files, 4,020 tests, 4,016 passing, 0 expected failures,
@@ -32,11 +32,11 @@ Status key:
       8 files, 259 tests, 259 passing, 0 expected failures, and 0 out-of-scope.
 - [x] Upstream `mutation-observer` folder now passes completely:
       1 file, 14 tests, 14 passing, 0 expected failures, and 0 out-of-scope.
-- [~] Upstream `window` folder now has non-browser basics running:
-      4 files, 449 tests, 34 passing, 1 expected failure, and 414
+- [x] Upstream `window` folder now has non-browser basics running:
+      4 files, 449 tests, 35 passing, 0 expected failures, and 414
       out-of-scope browser/page tests.
 - [x] Runtime refactor checkpoint: `packages/runtime/src/index.ts` is down to
-      8,278 lines after splitting helper/state modules, with
+      8,329 lines after splitting helper/state modules, with
       `pnpm --filter @native-dom/runtime typecheck`,
       `pnpm --filter @native-dom/runtime test`, and upstream `nodes`
       compatibility still passing.
@@ -205,9 +205,10 @@ Status key:
 - [ ] `XMLHttpRequest`.
 - [x] `URL.createObjectURL`/blob URL lifecycle.
 - [x] Basic `FileReader` constructor/read scheduling.
-- [~] Detached `window.happyDOM` helpers cover settings, virtual console,
-      viewport/window sizing, URL changes, and abort/cancel aliases; full
-      `waitUntilComplete()` async task accounting still needs work.
+- [x] Detached `window.happyDOM` helpers cover settings, virtual console,
+      viewport/window sizing, URL changes, abort/cancel aliases, and
+      `waitUntilComplete()` async task accounting for tracked timer and
+      promise-backed custom element work.
 - [~] Basic `document.cookie` jar behavior.
 - [o] happy-dom `Browser`/page abstraction.
 - [o] Real navigation/security model.

@@ -4,7 +4,7 @@
     "license": "MIT",
     "commit": "cd6f87ff6bcf9636294272e49c8265d12d8439ec"
   },
-  "generatedAt": "2026-05-13T04:12:25.428Z",
+  "generatedAt": "2026-05-13T04:21:35.582Z",
   "runner": {
     "command": "scripts/happy-dom-upstream-compat.mjs",
     "areas": [
@@ -27,8 +27,8 @@
     "areas": 8,
     "files": 194,
     "total": 5087,
-    "pass": 4625,
-    "expectedFail": 38,
+    "pass": 4626,
+    "expectedFail": 37,
     "outOfScope": 424,
     "unexpectedFail": 0,
     "skipped": 0
@@ -127,12 +127,12 @@
     },
     {
       "path": "packages/happy-dom/test/window",
-      "status": "expected-fail",
+      "status": "pass",
       "files": 4,
       "tests": {
         "total": 449,
-        "pass": 34,
-        "expectedFail": 1,
+        "pass": 35,
+        "expectedFail": 0,
         "outOfScope": 414,
         "unexpectedFail": 0,
         "skipped": 0
@@ -192,12 +192,6 @@
       {
         "area": "packages/happy-dom/test/query-selector",
         "status": "out-of-scope",
-        "category": "behavior-mismatch",
-        "count": 1
-      },
-      {
-        "area": "packages/happy-dom/test/window",
-        "status": "expected-fail",
         "category": "behavior-mismatch",
         "count": 1
       }
@@ -284,12 +278,6 @@
       {
         "file": "packages/happy-dom/test/query-selector/QuerySelector.test.ts",
         "status": "out-of-scope",
-        "category": "behavior-mismatch",
-        "count": 1
-      },
-      {
-        "file": "packages/happy-dom/test/window/DetachedWindowAPI.test.ts",
-        "status": "expected-fail",
         "category": "behavior-mismatch",
         "count": 1
       },
@@ -3347,24 +3335,17 @@
     {
       "path": "packages/happy-dom/test/window/DetachedWindowAPI.test.ts",
       "area": "packages/happy-dom/test/window",
-      "status": "expected-fail",
+      "status": "pass",
       "tests": {
         "total": 17,
-        "pass": 16,
-        "expectedFail": 1,
+        "pass": 17,
+        "expectedFail": 0,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 1,
-      "failureSamples": [
-        {
-          "fullName": "DetachedWindowAPI waitUntilComplete() Resolves the Promise when all async tasks has been completed.",
-          "status": "expected-fail",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected 4 to be 8 // Object.is equality"
-        }
-      ]
+      "failureCount": 0,
+      "failureSamples": []
     },
     {
       "path": "packages/happy-dom/test/window/GlobalWindow.test.ts",
@@ -3731,14 +3712,6 @@
       "status": "expected-fail",
       "category": "behavior-mismatch",
       "message": "AssertionError: expected a thrown error to be Error: Failed to execute 'matches' on 'HT…"
-    },
-    {
-      "area": "packages/happy-dom/test/window",
-      "file": "packages/happy-dom/test/window/DetachedWindowAPI.test.ts",
-      "test": "DetachedWindowAPI waitUntilComplete() Resolves the Promise when all async tasks has been completed.",
-      "status": "expected-fail",
-      "category": "behavior-mismatch",
-      "message": "AssertionError: expected 4 to be 8 // Object.is equality"
     }
   ]
 }
