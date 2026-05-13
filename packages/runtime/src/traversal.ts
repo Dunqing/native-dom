@@ -143,7 +143,7 @@ function nativeDocumentOrder(
   root: Node,
   whatToShow: number = NodeFilter.SHOW_ALL
 ): { document: Document; ids: readonly NodeId[] } {
-  const document = root.ownerDocument;
+  const document = root.nodeType === 9 ? (root as Document) : root.ownerDocument;
   if (!document) {
     throw new Error("Node has no owner document");
   }

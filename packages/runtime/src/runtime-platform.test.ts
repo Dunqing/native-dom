@@ -876,8 +876,13 @@ describe("runtime platform", () => {
       expect(walker.nextNode()).toBe(main.firstChild);
       expect(walker.nextNode()).toBe(main.lastChild);
       expect(walker.nextNode()).toBeNull();
+      const documentWalker = window.document.createTreeWalker(
+        window.document,
+        window.NodeFilter.SHOW_ELEMENT | window.NodeFilter.SHOW_COMMENT
+      );
+      expect(documentWalker.nextNode()).toBe(window.document.documentElement);
       expect(main.scrollIntoView()).toBeUndefined();
-      expect(getRuntimeStats().nativeCalls.documentOrderIdsByFilter).toBe(1);
+      expect(getRuntimeStats().nativeCalls.documentOrderIdsByFilter).toBe(2);
     } finally {
       resetRuntimeStats(false);
     }

@@ -172,7 +172,12 @@ export function notifyCustomElementConnected(node: Node): void {
       customElementDefinitionFor(node)?.connectedCallback ??
       (node as HTMLElement & { connectedCallback?: () => unknown }).connectedCallback;
     if (typeof callback === "function") {
-      node.ownerDocument?.defaultView._trackAsyncTask(callback.call(node as HTMLElement));
+      const result = callback.call(node as HTMLElement);
+      const window = node.ownerDocument?.defaultView;
+      const trackAsyncTask = window?._trackAsyncTask;
+      if (typeof trackAsyncTask === "function") {
+        trackAsyncTask.call(window, result);
+      }
     }
   }
   for (const child of node.childNodes) {
