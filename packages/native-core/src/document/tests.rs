@@ -367,6 +367,26 @@ fn finds_scoped_element_by_id_in_tree_order() {
 }
 
 #[test]
+fn returns_ancestor_path_from_node_to_root() {
+    let mut store = DocumentStore::new();
+    let main = store.create_element("main");
+    let button = store.create_element("button");
+    store.append_child(store.body(), main).unwrap();
+    store.append_child(main, button).unwrap();
+
+    assert_eq!(
+        store.ancestor_path(button).unwrap(),
+        vec![
+            button,
+            main,
+            store.body(),
+            store.document_element(),
+            store.document_node()
+        ]
+    );
+}
+
+#[test]
 fn returns_attribute_names_in_storage_order() {
     let mut store = DocumentStore::new();
     let element = store.create_element("article");

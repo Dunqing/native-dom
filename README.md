@@ -175,20 +175,20 @@ pnpm --filter @native-dom/bench bench:real
 pnpm --filter @native-dom/bench bench:real:extended
 ```
 
-The checked-in benchmark history is in [`benchmarks/history/microbench.jsonl`](benchmarks/history/microbench.jsonl). The current snapshot below is from the post-compatibility optimization run on Node `v24.15.0`, `darwin/arm64`, 100 iterations, 20 mutation iterations, and 75 React table rows. Times are milliseconds for the whole benchmark case; lower is better.
+The checked-in benchmark history is in [`benchmarks/history/microbench.jsonl`](benchmarks/history/microbench.jsonl). The current snapshot below is from the Rust-backed event-path and candidate-scan optimization run on Node `v24.15.0`, `darwin/arm64`, 100 iterations, 20 mutation iterations, and 75 React table rows. Times are milliseconds for the whole benchmark case; lower is better.
 
 | Case                                              | native-dom | happy-dom |  jsdom | native vs happy-dom |
 | ------------------------------------------------- | ---------: | --------: | -----: | ------------------: |
-| Parse + serialize body                            |      86.05 |    403.84 | 587.67 |                4.7x |
-| `querySelectorAll(".item")`, warm                 |       1.62 |      4.45 |  12.30 |                2.7x |
-| `querySelectorAll(".item")`, after class mutation |       3.15 |     28.59 |  16.86 |                9.1x |
-| `getElementsByClassName()` mixed tokens           |       2.22 |      4.76 |  15.77 |                2.1x |
-| Append 250 `li` nodes                             |      15.59 |     28.49 |  62.28 |                1.8x |
-| `insertAdjacentHTML()` 250 rows                   |      29.48 |     72.02 | 141.92 |                2.4x |
-| `innerHTML` set                                   |      69.88 |    379.84 | 343.20 |                5.4x |
-| `textContent` read after mutation                 |       1.66 |      6.32 |  10.78 |                3.8x |
-| Delegated click dispatch                          |      11.99 |      8.65 |  13.70 |                0.7x |
-| React table render                                |      70.91 |     86.32 |  91.82 |                1.2x |
+| Parse + serialize body                            |      68.97 |    394.86 | 567.92 |                5.7x |
+| `querySelectorAll(".item")`, warm                 |       1.46 |      4.37 |  12.15 |                3.0x |
+| `querySelectorAll(".item")`, after class mutation |       2.92 |     28.46 |  16.41 |                9.7x |
+| `getElementsByClassName()` mixed tokens           |       1.75 |      7.01 |  13.50 |                4.0x |
+| Append 250 `li` nodes                             |      13.75 |     28.69 |  62.80 |                2.1x |
+| `insertAdjacentHTML()` 250 rows                   |      25.65 |     72.56 | 139.95 |                2.8x |
+| `innerHTML` set                                   |      58.13 |    386.94 | 353.64 |                6.7x |
+| `textContent` read after mutation                 |       1.52 |      8.04 |   8.17 |                5.3x |
+| Delegated click dispatch                          |       7.71 |      9.14 |  13.56 |                1.2x |
+| React table render                                |      69.59 |     88.26 |  89.31 |                1.3x |
 
 Benchmark notes:
 

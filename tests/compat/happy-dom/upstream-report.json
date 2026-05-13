@@ -4,7 +4,7 @@
     "license": "MIT",
     "commit": "cd6f87ff6bcf9636294272e49c8265d12d8439ec"
   },
-  "generatedAt": "2026-05-13T14:00:55.207Z",
+  "generatedAt": "2026-05-13T14:25:17.212Z",
   "runner": {
     "command": "scripts/happy-dom-upstream-compat.mjs",
     "areas": [
@@ -20,7 +20,7 @@
     "vitestStatus": 1,
     "gapLimit": 500,
     "failureSampleLimitPerFile": 5,
-    "vitestStdoutTail": "JSON report written to <project>/tmp/happy-dom-upstream-perf/vitest-report.json\n",
+    "vitestStdoutTail": "JSON report written to <project>/tmp/happy-dom-upstream-rustify3/vitest-report.json\n",
     "vitestStderrTail": ""
   },
   "totals": {

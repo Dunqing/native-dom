@@ -27,6 +27,17 @@ impl DocumentStore {
         Ok(nodes)
     }
 
+    pub fn ancestor_path(&self, node_id: NodeId) -> Result<Vec<NodeId>, StoreError> {
+        let mut path = Vec::new();
+        let mut current = Some(node_id);
+        while let Some(id) = current {
+            let node = self.node(id)?;
+            path.push(id);
+            current = node.parent;
+        }
+        Ok(path)
+    }
+
     pub fn document_order_by_filter(
         &self,
         root: NodeId,
@@ -63,6 +74,34 @@ impl DocumentStore {
             let node = self.node(id)?;
             if let NodeKind::Element(element) = &node.kind {
                 if element.local_name.contains('-') {
+                    nodes.push(id);
+                }
+            }
+            let mut child = node.last_child;
+            while let Some(child_id) = child {
+                stack.push(child_id);
+                child = self.node(child_id)?.previous_sibling;
+            }
+        }
+        Ok(nodes)
+    }
+
+    pub fn window_named_property_candidates(
+        &self,
+        root: NodeId,
+    ) -> Result<Vec<NodeId>, StoreError> {
+        self.node(root)?;
+        let mut nodes = Vec::new();
+        let mut stack = vec![root];
+        while let Some(id) = stack.pop() {
+            let node = self.node(id)?;
+            if let NodeKind::Element(element) = &node.kind {
+                if element
+                    .attributes
+                    .get("id")
+                    .is_some_and(|value| !value.is_empty())
+                    || element.local_name == "form"
+                {
                     nodes.push(id);
                 }
             }

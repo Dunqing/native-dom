@@ -180,6 +180,14 @@ impl NativeDocument {
     }
 
     #[napi]
+    pub fn ancestor_path_ids(&self, node_id: i64) -> Result<Vec<i64>> {
+        self.store
+            .ancestor_path(decode_node_id(node_id)?)
+            .map(|nodes| nodes.into_iter().map(encode_node_id).collect())
+            .map_err(to_napi_error)
+    }
+
+    #[napi]
     pub fn document_order_ids_by_filter(
         &self,
         root_id: i64,
@@ -195,6 +203,14 @@ impl NativeDocument {
     pub fn custom_element_candidate_ids(&self, root_id: i64) -> Result<Vec<i64>> {
         self.store
             .custom_element_candidates(decode_node_id(root_id)?)
+            .map(|nodes| nodes.into_iter().map(encode_node_id).collect())
+            .map_err(to_napi_error)
+    }
+
+    #[napi]
+    pub fn window_named_property_candidate_ids(&self, root_id: i64) -> Result<Vec<i64>> {
+        self.store
+            .window_named_property_candidates(decode_node_id(root_id)?)
             .map(|nodes| nodes.into_iter().map(encode_node_id).collect())
             .map_err(to_napi_error)
     }

@@ -50,6 +50,10 @@ import {
   notifyCustomElementReparented,
   queueCustomElementUpgradesInSubtree
 } from "./custom-element-lifecycle.js";
+import {
+  customElementSubtreeMayHaveCandidates,
+  markCustomElementCandidateSubtree
+} from "./custom-element-candidates.js";
 import { cookieKey, parseDocumentCookie, type CookieEntry } from "./cookies.js";
 import { DOMImplementation, DOMParser, XMLSerializer } from "./document-io.js";
 import {
@@ -1882,6 +1886,7 @@ export class Node extends EventTarget {
     }
     flushPendingElementInit(this);
     child = this.#adoptForMutation(child);
+    const childMayHaveCustomElementCandidates = customElementSubtreeMayHaveCandidates(child);
     const slotSnapshot = slotChangeSnapshotForHost(this, child);
     const hasObservers = hasMutationObservers();
     const hasCustomElements = this._document._hasCustomElementDefinitions();
@@ -1902,6 +1907,10 @@ export class Node extends EventTarget {
         }
         if (moved) {
           this._document._bumpMutationVersion();
+          if (childMayHaveCustomElementCandidates) {
+            markCustomElementCandidateSubtree(this);
+            queueCustomElementUpgradesInSubtree(this);
+          }
           runConnectedScripts(scripts);
         }
         notifySlotChanges(slotSnapshot);
@@ -1927,10 +1936,12 @@ export class Node extends EventTarget {
       this.#installWindowNamedPropertiesForInsertedNode(child);
       notifySlotChanges(slotSnapshot);
       notifyConnectedSlotChanges(child);
+      if (childMayHaveCustomElementCandidates) {
+        markCustomElementCandidateSubtree(this);
+      }
       if (
-        !appendedPendingInit ||
-        !(child instanceof HTMLElement) ||
-        child.localName.includes("-")
+        childMayHaveCustomElementCandidates ||
+        (!appendedPendingInit && (!(child instanceof HTMLElement) || child.localName.includes("-")))
       ) {
         queueCustomElementUpgradesInSubtree(child);
       }
@@ -1948,6 +1959,9 @@ export class Node extends EventTarget {
     this.#installWindowNamedPropertiesForInsertedNode(child);
     if (hasCustomElements) {
       notifyCustomElementReparented(child, oldParent, wasConnected);
+    }
+    if (childMayHaveCustomElementCandidates) {
+      markCustomElementCandidateSubtree(this);
     }
     if (hasObservers) {
       notifyMutation({
@@ -2214,6 +2228,9 @@ export class Node extends EventTarget {
     flushPendingElementInit(this);
     const clone = this._document._wrap(this._document._native.cloneNode(this._id, deep));
     copyCloneState(this, clone, Boolean(deep));
+    if (deep && customElementSubtreeMayHaveCandidates(this)) {
+      markCustomElementCandidateSubtree(clone);
+    }
     return clone;
   }
 
@@ -2361,12 +2378,25 @@ export class Node extends EventTarget {
   _eventPath(event?: Event): EventTarget[] {
     const canUseCache = !event?.composed;
     const mutationVersion = this._document._mutationVersion();
-    if (
-      canUseCache &&
-      this.#eventPathCacheVersion === mutationVersion &&
-      this.#eventPathCache
-    ) {
+    if (canUseCache && this.#eventPathCacheVersion === mutationVersion && this.#eventPathCache) {
       return this.#eventPathCache;
+    }
+    if (canUseCache) {
+      try {
+        const ids = this._document._native.ancestorPathIds(this._id);
+        const path = ids.map((id, index) =>
+          index === 0 ? this : this._document._wrap(id)
+        ) as EventTarget[];
+        const last = path[path.length - 1];
+        if (!(last instanceof ShadowRoot)) {
+          path.push(this._document.defaultView);
+        }
+        this.#eventPathCache = path;
+        this.#eventPathCacheVersion = mutationVersion;
+        return path;
+      } catch {
+        // Fall back to the JS walk for detached or otherwise unusual native states.
+      }
     }
     const path: EventTarget[] = [this];
     let current: Node = this;
@@ -2542,6 +2572,7 @@ export class Document extends Node {
     this.#documentElementId = native.documentElement();
     this.#headId = native.head();
     this.#bodyId = native.body();
+    this.#cacheHtmlDocumentNamespaces();
     this.implementation = new DOMImplementation(this);
     Object.defineProperty(this, "_document", {
       configurable: false,
@@ -2790,15 +2821,21 @@ export class Document extends Node {
     this.#localNames.set(id, normalizedName);
     const definition = this.#customElementDefinitionForCreation(normalizedName, options);
     if (definition) {
-      return storeElementIsValue(
+      const element = storeElementIsValue(
         constructCustomElement(this, id, nodeName, definition),
         options.is
       ) as HTMLElement;
+      markCustomElementCandidateSubtree(element);
+      return element;
     }
-    return storeElementIsValue(
+    const element = storeElementIsValue(
       this._wrapCreatedHTMLElement(id, nodeName),
       options.is
     ) as HTMLElement;
+    if (normalizedName.includes("-")) {
+      markCustomElementCandidateSubtree(element);
+    }
+    return element;
   }
 
   createElementNS(
@@ -2819,7 +2856,9 @@ export class Document extends Node {
     if (namespaceURI === HTML_NAMESPACE) {
       const definition = this.#customElementDefinitionForCreation(asciiLowercase(name), options);
       if (definition) {
-        return constructCustomElement(this, id, nodeName, definition);
+        const element = constructCustomElement(this, id, nodeName, definition);
+        markCustomElementCandidateSubtree(element);
+        return element;
       }
       if (name !== asciiLowercase(name)) {
         const element = new HTMLUnknownElement(this, id, nodeName);
@@ -2827,10 +2866,17 @@ export class Document extends Node {
         if (runtimeStats.enabled) {
           recordWrapperCreated(nodeName);
         }
+        if (name.includes("-")) {
+          markCustomElementCandidateSubtree(element);
+        }
         return element;
       }
     }
-    return this._wrap(id, nodeName) as Element;
+    const element = this._wrap(id, nodeName) as Element;
+    if (name.includes("-")) {
+      markCustomElementCandidateSubtree(element);
+    }
+    return element;
   }
 
   createTextNode(value?: unknown): Text {
@@ -3104,6 +3150,7 @@ export class Document extends Node {
     this.#headId = this._native.head();
     this.#bodyId = this._native.body();
     this.#namespaces.clear();
+    this.#cacheHtmlDocumentNamespaces();
     this.#localNames.clear();
     this.#readyState = "interactive";
     this.#mutationVersion++;
@@ -3215,14 +3262,11 @@ export class Document extends Node {
   _installWindowNamedPropertiesForSubtree(node: Node): void {
     let ids: readonly NodeId[];
     try {
-      ids = this._native.documentOrderIds(node._nativeId);
+      ids = this._native.windowNamedPropertyCandidateIds(node._nativeId);
     } catch {
       return;
     }
     for (const id of ids) {
-      if (this._native.nodeType(id) !== Node.ELEMENT_NODE) {
-        continue;
-      }
       const name = this._native.getAttribute(id, "id");
       if (name) {
         this._installWindowNamedProperty(name);
@@ -3367,7 +3411,16 @@ export class Document extends Node {
         return MATHML_NAMESPACE;
       }
     }
+    if (parentId != null) {
+      this.#namespaces.set(id, HTML_NAMESPACE);
+    }
     return HTML_NAMESPACE;
+  }
+
+  #cacheHtmlDocumentNamespaces(): void {
+    this.#namespaces.set(this.#documentElementId, HTML_NAMESPACE);
+    this.#namespaces.set(this.#headId, HTML_NAMESPACE);
+    this.#namespaces.set(this.#bodyId, HTML_NAMESPACE);
   }
 
   #selectorQuery(rootId: NodeId, selector: string): { rootId: NodeId; selector: string } {
@@ -4769,6 +4822,9 @@ installSVGElementAccessors(SVGElement.prototype);
 export class MathMLElement extends Element {}
 
 export class HTMLElement extends Element {
+  #formOwnerCacheVersion = -1;
+  #formOwnerCache: HTMLElement | null = null;
+
   constructor(document?: Document, id?: NodeId, nodeName: string | null = null) {
     if (document && id !== undefined) {
       super(document, id, nodeName);
@@ -5575,16 +5631,27 @@ export class HTMLElement extends Element {
     if (!isFormAssociatedElement(this)) {
       return null;
     }
+    const mutationVersion = this._document._mutationVersion();
+    if (this.#formOwnerCacheVersion === mutationVersion) {
+      return this.#formOwnerCache;
+    }
     const formId = this.getAttribute("form");
+    let form: HTMLElement | null;
     if (formId) {
       if (!this.isConnected) {
+        this.#formOwnerCache = null;
+        this.#formOwnerCacheVersion = mutationVersion;
         return null;
       }
-      const form = this._document.getElementById(formId);
-      return form instanceof HTMLElement && form.localName === "form" ? form : null;
+      const candidate = this._document.getElementById(formId);
+      form = candidate instanceof HTMLElement && candidate.localName === "form" ? candidate : null;
+    } else {
+      const candidate = this.closest("form");
+      form = candidate instanceof HTMLElement ? candidate : null;
     }
-    const form = this.closest("form");
-    return form instanceof HTMLElement ? form : null;
+    this.#formOwnerCache = form;
+    this.#formOwnerCacheVersion = mutationVersion;
+    return form;
   }
 
   get elements(): NativeNodeList<HTMLElement> | undefined {
@@ -5904,6 +5971,9 @@ export class HTMLElement extends Element {
 }
 
 export class HTMLButtonElement extends HTMLElement {
+  #typeCacheVersion = -1;
+  #typeCache = "submit";
+
   get disabled(): boolean {
     return this.hasAttribute("disabled");
   }
@@ -5913,8 +5983,14 @@ export class HTMLButtonElement extends HTMLElement {
   }
 
   get type(): string {
+    const mutationVersion = this._document._mutationVersion();
+    if (this.#typeCacheVersion === mutationVersion) {
+      return this.#typeCache;
+    }
     const type = this.getAttribute("type") ?? "submit";
-    return ["button", "menu", "reset", "submit"].includes(type) ? type : "submit";
+    this.#typeCache = ["button", "menu", "reset", "submit"].includes(type) ? type : "submit";
+    this.#typeCacheVersion = mutationVersion;
+    return this.#typeCache;
   }
 
   set type(value: string) {

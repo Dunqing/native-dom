@@ -1,7 +1,15 @@
 import { attrOwnerElementSymbol, elementAttributeNodes } from "./attribute-nodes.js";
 import { copyHTMLElementState } from "./clone-state.js";
 import type { CustomElementDefinition } from "./custom-elements.js";
-import { DocumentFragment, Element, HTMLElement, Node, type Document, type NodeId } from "./index.js";
+import {
+  DocumentFragment,
+  Element,
+  HTMLElement,
+  Node,
+  type Document,
+  type NodeId
+} from "./index.js";
+import { customElementSubtreeMayHaveCandidates } from "./custom-element-candidates.js";
 
 interface CustomElementConstruction {
   readonly document: Document;
@@ -47,6 +55,9 @@ const pendingCustomElementUpgrades = new WeakMap<HTMLElement, () => void>();
 
 export function queueCustomElementUpgradesInSubtree(node: Node): void {
   if (!(node instanceof Element) && !(node instanceof DocumentFragment)) {
+    return;
+  }
+  if (!customElementSubtreeMayHaveCandidates(node)) {
     return;
   }
   const candidateIds = node.ownerDocument?._native.customElementCandidateIds(node._nativeId) ?? [];
