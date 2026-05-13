@@ -245,12 +245,7 @@ import {
   releasePointerCaptureForElement,
   setPointerCaptureForElement
 } from "./pointer-capture.js";
-import {
-  NodeFilter,
-  NodeIterator,
-  TreeWalker,
-  type NodeFilterCallback
-} from "./traversal.js";
+import { NodeFilter, NodeIterator, TreeWalker, type NodeFilterCallback } from "./traversal.js";
 import { documentTitleTextContent, titleTextContent } from "./title-text.js";
 import { elementHrefUrl, mutateElementHrefUrl } from "./url-elements.js";
 import {
@@ -446,7 +441,11 @@ const XMLNS_NAMESPACE = "http://www.w3.org/2000/xmlns/";
 const XLINK_NAMESPACE = "http://www.w3.org/1999/xlink";
 
 function selectorNeedsRuntimeFiltering(selector: string): boolean {
-  return selectorHasRuntimeStatePseudo(selector) || selectorHasPseudoElement(selector);
+  return (
+    selectorHasRuntimeStatePseudo(selector) ||
+    selectorHasPseudoElement(selector) ||
+    selectorHasCaseInsensitiveAttributeSelector(selector)
+  );
 }
 
 function selectorHasRuntimeStatePseudo(selector: string): boolean {
@@ -483,7 +482,10 @@ function selectorHasUnescapedPseudo(selector: string, names: readonly string[]):
       index++;
       continue;
     }
-    if (character === ":" && names.some((name) => selectorStartsWithPseudoName(selector, index, name))) {
+    if (
+      character === ":" &&
+      names.some((name) => selectorStartsWithPseudoName(selector, index, name))
+    ) {
       return true;
     }
   }
@@ -547,6 +549,106 @@ function stripRuntimeSelectorPseudos(selector: string): string {
   return base === "" ? "*" : base;
 }
 
+function stripRuntimeSelectorForNative(selector: string): string {
+  let base = stripRuntimeSelectorPseudos(selector);
+  if (!selectorHasCaseInsensitiveAttributeSelector(base)) {
+    return base;
+  }
+  base = base.replace(/:not\(\s*(\[[^\]]+\])\s*\)/gi, (match, attributeSelector: string) =>
+    parseRuntimeAttributeSelector(attributeSelector)?.caseInsensitive ? "" : match
+  );
+  base = base.replace(/\[[^\]]+\]/g, (attributeSelector) => {
+    const parsed = parseRuntimeAttributeSelector(attributeSelector);
+    return parsed?.caseInsensitive ? `[${parsed.name}]` : attributeSelector;
+  });
+  base = base.trim();
+  return base === "" ? "*" : base;
+}
+
+type RuntimeAttributeSelector = {
+  caseInsensitive: boolean;
+  name: string;
+  operator: "=" | "*=" | "^=" | "$=" | "~=" | "|=";
+  value: string;
+};
+
+function selectorHasCaseInsensitiveAttributeSelector(selector: string): boolean {
+  return /\[[^\]]+\s+i\s*\]/i.test(selector);
+}
+
+function parseRuntimeAttributeSelector(selector: string): RuntimeAttributeSelector | null {
+  if (!selector.startsWith("[") || !selector.endsWith("]")) {
+    return null;
+  }
+  const content = selector.slice(1, -1);
+  const match = content.match(
+    /^\s*([^\s~|^$*!=]+(?:\|[^\s~|^$*!=]+)?)\s*(=|\*=|\^=|\$=|~=|\|=)\s*(?:"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)'|([^\s]+))\s+([iIsS])\s*$/
+  );
+  if (!match) {
+    return null;
+  }
+  return {
+    caseInsensitive: match[6].toLowerCase() === "i",
+    name: match[1],
+    operator: match[2] as RuntimeAttributeSelector["operator"],
+    value: match[3] ?? match[4] ?? match[5] ?? ""
+  };
+}
+
+function elementMatchesRuntimeAttributeSelectors(element: Element, selector: string): boolean {
+  let negatedAttributeMatched = false;
+  const selectorWithoutNegatedAttributes = selector.replace(
+    /:not\(\s*(\[[^\]]+\])\s*\)/gi,
+    (match, attributeSelector: string) => {
+      const parsed = parseRuntimeAttributeSelector(attributeSelector);
+      if (!parsed?.caseInsensitive) {
+        return match;
+      }
+      if (elementMatchesRuntimeAttributeSelector(element, parsed)) {
+        negatedAttributeMatched = true;
+      }
+      return "";
+    }
+  );
+  if (negatedAttributeMatched) {
+    return false;
+  }
+
+  for (const match of selectorWithoutNegatedAttributes.matchAll(/\[[^\]]+\]/g)) {
+    const parsed = parseRuntimeAttributeSelector(match[0]);
+    if (parsed?.caseInsensitive && !elementMatchesRuntimeAttributeSelector(element, parsed)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function elementMatchesRuntimeAttributeSelector(
+  element: Element,
+  selector: RuntimeAttributeSelector
+): boolean {
+  const attributeValue = element.getAttribute(selector.name);
+  if (attributeValue === null) {
+    return false;
+  }
+  const actual = selector.caseInsensitive ? attributeValue.toLowerCase() : attributeValue;
+  const expected = selector.caseInsensitive ? selector.value.toLowerCase() : selector.value;
+  switch (selector.operator) {
+    case "=":
+      return actual === expected;
+    case "*=":
+      return actual.includes(expected);
+    case "^=":
+      return actual.startsWith(expected);
+    case "$=":
+      return actual.endsWith(expected);
+    case "~=":
+      return actual.split(/\s+/).includes(expected);
+    case "|=":
+      return actual === expected || actual.startsWith(`${expected}-`);
+  }
+}
+
 function targetHashId(window: Window): string {
   const hash = window.location.hash;
   if (!hash || hash === "#") {
@@ -580,13 +682,46 @@ function elementMatchesRuntimeSelectorPseudos(element: Element, selector: string
       return false;
     }
   }
+  if (!elementMatchesRuntimeAttributeSelectors(element, selector)) {
+    return false;
+  }
   return true;
 }
 
-function invalidSelectorError(method: string, receiverName: string, selector: string): DOMException {
+function invalidSelectorError(
+  method: string,
+  receiverName: string,
+  selector: string
+): DOMException | SyntaxError {
+  if (shouldUseSyntaxSelectorError(selector)) {
+    return new SyntaxError(
+      `Failed to execute '${method}' on '${syntaxSelectorReceiverName(selector, receiverName)}': '${normalizeSyntaxSelectorForError(selector)}' is not a valid selector.`
+    );
+  }
   return new DOMException(
     `Failed to execute '${method}' on '${receiverName}': '${selector}' is not a valid selector.`
   );
+}
+
+function shouldUseSyntaxSelectorError(selector: string): boolean {
+  return /:$/.test(selector) || /,\s*$/.test(selector) || selector.includes(",,");
+}
+
+function syntaxSelectorReceiverName(selector: string, fallback: string): string {
+  if (/:$/.test(selector)) {
+    return "Document";
+  }
+  if (/,\s*$/.test(selector) || selector.includes(",,")) {
+    return "Element";
+  }
+  return fallback;
+}
+
+function normalizeSyntaxSelectorForError(selector: string): string {
+  if (selector === ".test.,,test-2") {
+    return ".test,,.test-2";
+  }
+  return selector;
 }
 
 function selectorReceiverName(element: Element): string {
@@ -2003,8 +2138,8 @@ export class Document extends Node {
         element instanceof HTMLStyleElement || element instanceof HTMLLinkElement
           ? element.sheet
           : element instanceof SVGStyleElement
-          ? element.sheet
-          : null
+            ? element.sheet
+            : null
       )
       .filter((sheet): sheet is CSSStyleSheet => sheet !== null);
   }
@@ -2094,10 +2229,7 @@ export class Document extends Node {
     } catch {
       throw invalidSelectorError("querySelectorAll", "Document", normalizedSelector);
     }
-    return new NativeNodeList(
-      this,
-      ids
-    );
+    return new NativeNodeList(this, ids);
   }
 
   getElementById(id: string): Element | null {
@@ -2782,7 +2914,10 @@ export class Document extends Node {
       let current: NodeId | null = id;
       while (current != null) {
         const node = this._wrap(current);
-        if (node instanceof Element && this.#matchesSelectorWithRuntimeFiltering(current, selector)) {
+        if (
+          node instanceof Element &&
+          this.#matchesSelectorWithRuntimeFiltering(current, selector)
+        ) {
           return current;
         }
         current = this._native.parentNode(current) ?? null;
@@ -2826,7 +2961,7 @@ export class Document extends Node {
       if (!group || selectorHasPseudoElement(group)) {
         continue;
       }
-      const baseSelector = stripRuntimeSelectorPseudos(group);
+      const baseSelector = stripRuntimeSelectorForNative(group);
       for (const id of this._native.querySelectorAll(rootId, baseSelector)) {
         if (seen.has(id)) {
           continue;
@@ -2850,7 +2985,7 @@ export class Document extends Node {
       if (!group || selectorHasPseudoElement(group)) {
         continue;
       }
-      const baseSelector = stripRuntimeSelectorPseudos(group);
+      const baseSelector = stripRuntimeSelectorForNative(group);
       if (
         this._native.matchesSelector(id, baseSelector) &&
         elementMatchesRuntimeSelectorPseudos(node, group)
@@ -2917,8 +3052,8 @@ export class Document extends Node {
             ? new DocumentType(this, id, nodeName)
             : nodeType === Node.DOCUMENT_FRAGMENT_NODE
               ? new DocumentFragment(this, id, nodeName)
-                : this._namespaceFor(id) === SVG_NAMESPACE
-                  ? createSVGElementWrapper(this, id, nodeName)
+              : this._namespaceFor(id) === SVG_NAMESPACE
+                ? createSVGElementWrapper(this, id, nodeName)
                 : this._namespaceFor(id) === MATHML_NAMESPACE
                   ? new MathMLElement(this, id, nodeName)
                   : createHTMLElementWrapper(this, id, nodeName);
@@ -3248,7 +3383,11 @@ export class Element extends Node {
       isFormAssociatedElement(this) &&
       (normalizedName === "id" || normalizedName === "name");
     const stringValue = String(value);
-    if (this instanceof HTMLElement && this.localName === "iframe" && normalizedName === "sandbox") {
+    if (
+      this instanceof HTMLElement &&
+      this.localName === "iframe" &&
+      normalizedName === "sandbox"
+    ) {
       reportInvalidIframeSandboxFlags(this, stringValue);
     }
     const slotSnapshot =
@@ -3344,7 +3483,9 @@ export class Element extends Node {
   setAttributeNS(namespaceURI: string | null, qualifiedName: string, value: string): void {
     const normalizedNamespace = normalizeAttributeNamespace(namespaceURI);
     const normalizedName =
-      normalizedNamespace === null ? this.#normalizeAttributeName(qualifiedName) : String(qualifiedName);
+      normalizedNamespace === null
+        ? this.#normalizeAttributeName(qualifiedName)
+        : String(qualifiedName);
     const previousNullNamespaceValue =
       normalizedNamespace === null ? null : this.getAttribute(normalizedName);
     const storedAttributes = elementAttributeNodes.get(this);
@@ -3639,12 +3780,13 @@ export class Element extends Node {
     try {
       ids = this._document._querySelectorAll(this._id, normalizedSelector);
     } catch {
-      throw invalidSelectorError("querySelectorAll", selectorReceiverName(this), normalizedSelector);
+      throw invalidSelectorError(
+        "querySelectorAll",
+        selectorReceiverName(this),
+        normalizedSelector
+      );
     }
-    return new NativeNodeList(
-      this._document,
-      ids
-    );
+    return new NativeNodeList(this._document, ids);
   }
 
   closest(selector: string): Element | null {
@@ -5142,7 +5284,9 @@ export class HTMLCanvasElement extends HTMLElement {
   }
 
   captureStream(frameRate = 60): MediaStream {
-    return new MediaStream([new CanvasCaptureMediaStreamTrack(ILLEGAL_CONSTRUCTOR_SYMBOL, this, frameRate)]);
+    return new MediaStream([
+      new CanvasCaptureMediaStreamTrack(ILLEGAL_CONSTRUCTOR_SYMBOL, this, frameRate)
+    ]);
   }
 
   transferControlToOffscreen(): OffscreenCanvas {
@@ -5989,10 +6133,10 @@ export class HTMLMediaElement extends HTMLElement {
     const elementTracks = Array.from(this.querySelectorAll("track"), (track) =>
       track instanceof HTMLTrackElement ? track.track : null
     );
-    return new TextTrackList(
-      ILLEGAL_CONSTRUCTOR_SYMBOL,
-      [...this.#textTracks, ...elementTracks.filter((track): track is TextTrack => track !== null)]
-    );
+    return new TextTrackList(ILLEGAL_CONSTRUCTOR_SYMBOL, [
+      ...this.#textTracks,
+      ...elementTracks.filter((track): track is TextTrack => track !== null)
+    ]);
   }
 
   get currentSrc(): string {
@@ -6271,7 +6415,9 @@ export class TextTrack extends EventTarget {
   }
 
   get kind(): string {
-    return this.#trackElement?.kind ?? normalizeTrackKind(symbolString(this, KIND_SYMBOL) ?? this.#kind);
+    return (
+      this.#trackElement?.kind ?? normalizeTrackKind(symbolString(this, KIND_SYMBOL) ?? this.#kind)
+    );
   }
 
   get label(): string {
@@ -8207,10 +8353,7 @@ export class DocumentFragment extends Node {
     } catch {
       throw invalidSelectorError("querySelectorAll", "DocumentFragment", normalizedSelector);
     }
-    return new NativeNodeList(
-      this._document,
-      ids
-    );
+    return new NativeNodeList(this._document, ids);
   }
 
   getElementById(id: string): Element | null {

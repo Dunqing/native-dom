@@ -198,9 +198,28 @@ describe("runtime core", () => {
     expect(window.document.querySelector("a[href$='/page']")?.id).toBe("target");
     expect(window.document.querySelector("a[title*=details]")?.id).toBe("target");
     expect(window.document.querySelector("a[href*='example.test']")?.id).toBe("target");
+    expect(window.document.querySelector("a[href*='EXAMPLE.TEST' i]")?.id).toBe("target");
     expect(
       [...window.document.querySelectorAll("a.item[href*=local]")].map((node) => node.id)
     ).toEqual(["other"]);
+  });
+
+  it("filters case-insensitive attribute selectors inside not()", () => {
+    const window = new Window(
+      `<main><a id="unsafe" href="JAVASCRIPT:alert(1)"></a><a id="safe" href="https://example.test"></a></main>`
+    );
+
+    expect(
+      [...window.document.querySelectorAll('a[href]:not([href *= "javascript:" i])')].map(
+        (node) => node.id
+      )
+    ).toEqual(["safe"]);
+    expect(window.document.getElementById("unsafe")?.matches('[href *= "javascript:" i]')).toBe(
+      true
+    );
+    expect(
+      window.document.getElementById("unsafe")?.matches(':not([href *= "javascript:" i])')
+    ).toBe(false);
   });
 
   it("matches simple selectors on detached elements", () => {
