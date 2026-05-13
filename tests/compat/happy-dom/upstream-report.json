@@ -4,7 +4,7 @@
     "license": "MIT",
     "commit": "cd6f87ff6bcf9636294272e49c8265d12d8439ec"
   },
-  "generatedAt": "2026-05-13T11:01:01.710Z",
+  "generatedAt": "2026-05-13T12:05:13.739Z",
   "runner": {
     "command": "scripts/happy-dom-upstream-compat.mjs",
     "areas": [
@@ -20,16 +20,16 @@
     "vitestStatus": 1,
     "gapLimit": 500,
     "failureSampleLimitPerFile": 5,
-    "vitestStdoutTail": "JSON report written to <project>/tmp/happy-dom-upstream-compat/vitest-report.json\n",
+    "vitestStdoutTail": "JSON report written to <project>/tmp/happy-dom-upstream-final3/vitest-report.json\n",
     "vitestStderrTail": ""
   },
   "totals": {
     "areas": 8,
     "files": 194,
     "total": 5087,
-    "pass": 5025,
+    "pass": 5087,
     "expectedFail": 0,
-    "outOfScope": 62,
+    "outOfScope": 0,
     "unexpectedFail": 0,
     "skipped": 0
   },
@@ -131,55 +131,17 @@
       "files": 4,
       "tests": {
         "total": 449,
-        "pass": 387,
+        "pass": 449,
         "expectedFail": 0,
-        "outOfScope": 62,
+        "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       }
     }
   ],
   "gapSummary": {
-    "byCategory": [
-      {
-        "area": "packages/happy-dom/test/window",
-        "status": "out-of-scope",
-        "category": "behavior-mismatch",
-        "count": 38
-      },
-      {
-        "area": "packages/happy-dom/test/window",
-        "status": "out-of-scope",
-        "category": "runtime-error",
-        "count": 21
-      },
-      {
-        "area": "packages/happy-dom/test/window",
-        "status": "out-of-scope",
-        "category": "missing-api",
-        "count": 3
-      }
-    ],
-    "byFile": [
-      {
-        "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
-        "status": "out-of-scope",
-        "category": "behavior-mismatch",
-        "count": 38
-      },
-      {
-        "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
-        "status": "out-of-scope",
-        "category": "runtime-error",
-        "count": 21
-      },
-      {
-        "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
-        "status": "out-of-scope",
-        "category": "missing-api",
-        "count": 3
-      }
-    ]
+    "byCategory": [],
+    "byFile": []
   },
   "files": [
     {
@@ -3038,45 +3000,14 @@
       "status": "pass",
       "tests": {
         "total": 408,
-        "pass": 346,
+        "pass": 408,
         "expectedFail": 0,
-        "outOfScope": 62,
+        "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 62,
-      "failureSamples": [
-        {
-          "fullName": "BrowserWindow get happyDOM() Returns \"undefined\" for an attached browser.",
-          "status": "out-of-scope",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected { abort: [AsyncFunction abort], …(11) } to be undefined"
-        },
-        {
-          "fullName": "BrowserWindow get Object() Is not the same as {}.constructor when inside the VM.",
-          "status": "out-of-scope",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected [Function Object] not to be [Function Object] // Object.is equality"
-        },
-        {
-          "fullName": "BrowserWindow get Object() Is the same as {}.constructor when using eval().",
-          "status": "out-of-scope",
-          "category": "runtime-error",
-          "message": "ReferenceError: window is not defined"
-        },
-        {
-          "fullName": "BrowserWindow get Function() Is not the same as (() => {}).constructor when inside the VM.",
-          "status": "out-of-scope",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected [Function Function] not to be [Function Function] // Object.is equality"
-        },
-        {
-          "fullName": "BrowserWindow get Function() Is the same as (() => {}).constructor when using eval().",
-          "status": "out-of-scope",
-          "category": "runtime-error",
-          "message": "ReferenceError: window is not defined"
-        }
-      ]
+      "failureCount": 0,
+      "failureSamples": []
     },
     {
       "path": "packages/happy-dom/test/window/DetachedWindowAPI.test.ts",

@@ -1124,9 +1124,19 @@ class ShimBrowserFrame {
     return this.pendingNavigation !== null;
   }
 
-  navigate(url: string, init: Record<string, unknown> = {}): Promise<void> {
+  navigate(url: string, init: Record<string, unknown> = {}, replaceWindow = true): Promise<void> {
     const targetUrl = shimResolveUrl(String(url), this.url);
-    this.url = targetUrl;
+    if (replaceWindow) {
+      const closeable = shimCloseableWindows.has(this.window);
+      this.currentUrl = targetUrl;
+      this.window = new Runtime.Window({
+        url: targetUrl,
+        settings: this.page.context.browser.settings
+      });
+      shimInstallBrowserWindow(this.window, this, closeable);
+    } else {
+      this.url = targetUrl;
+    }
     const fetch = new Fetch({
       browserFrame: this,
       window: this.window,
@@ -1818,7 +1828,7 @@ Object.defineProperty(Runtime.Window.prototype, "open", {
       if (shimIsJavaScriptUrl(url)) {
         shimScheduleJavaScriptUrl(page.mainFrame.window, String(url));
       } else if (url) {
-        void page.mainFrame.navigate(resolvedUrl);
+        void page.mainFrame.navigate(resolvedUrl, {}, false);
       }
       if (!parsedFeatures.noopener && url && shimIsCrossOriginUrl(this, resolvedUrl)) {
         return shimCreateCrossOriginWindowProxy(page);
@@ -2579,11 +2589,33 @@ function shimSyntheticModuleDirectory(window: Runtime.Window): string {
 }
 
 const shimNativeGetComputedStyle = Runtime.Window.prototype.getComputedStyle;
+function shimIsConnectedForComputedStyle(element: Runtime.Element): boolean {
+  if (element.isConnected) {
+    return true;
+  }
+  const root = element.getRootNode();
+  return root instanceof Runtime.ShadowRoot && root.host.isConnected;
+}
+
 Runtime.Window.prototype.getComputedStyle = function getComputedStyle(
   this: Runtime.Window,
   element: Runtime.Element,
   pseudoElement?: string
 ): Runtime.CSSStyleDeclaration {
+  const frame = shimBrowserFrameByWindow.get(this);
+  (this as unknown as Record<symbol, unknown>)[
+    Symbol.for("native-dom.disableComputedStyleRendering")
+  ] = Boolean(
+    frame?.page.context.browser.settings.disableComputedStyleRendering ||
+      shimHappyDOM(this).settings.disableComputedStyleRendering
+  );
+  const resolveStyle = () =>
+    shimIsConnectedForComputedStyle(element)
+      ? shimNativeGetComputedStyle.call(this, element, pseudoElement)
+      : new Runtime.CSSStyleDeclaration();
+  if (!shimIsConnectedForComputedStyle(element)) {
+    return new Runtime.CSSStyleDeclaration("", null, resolveStyle);
+  }
   const style = shimNativeGetComputedStyle.call(this, element, pseudoElement);
   const root = element.getRootNode();
   if (
@@ -3541,7 +3573,43 @@ export class CustomElement extends Runtime.HTMLElement {
     this.isDisconnected = true;
   }
 }
-export const AdoptedStyleSheetCustomElement = CustomElement;
+export class AdoptedStyleSheetCustomElement extends Runtime.HTMLElement {
+  static observedAttributesCallCount = 0;
+  static shadowRootMode: "open" | "closed" = "open";
+  changedAttributes: Array<{ name: string; oldValue: string | null; newValue: string | null }> = [];
+  internalShadowRoot: Runtime.ShadowRoot;
+
+  constructor() {
+    super();
+    this.internalShadowRoot = this.attachShadow({
+      mode: AdoptedStyleSheetCustomElement.shadowRootMode
+    });
+    const styleSheet = new this.ownerDocument.defaultView.CSSStyleSheet();
+    styleSheet.replaceSync(
+      ':host { display: block; font: 14px "Lucida Grande", Helvetica, Arial, sans-serif; } span { color: pink; } .propKey { color: yellow; }'
+    );
+    this.internalShadowRoot.adoptedStyleSheets = [styleSheet];
+    this.ownerDocument.createElement("div");
+  }
+
+  static get observedAttributes() {
+    this.observedAttributesCallCount++;
+    return ["key1", "key2"];
+  }
+
+  attributeChangedCallback(name: string, oldValue: string | null, newValue: string | null) {
+    this.changedAttributes.push({ name, oldValue, newValue });
+  }
+
+  connectedCallback() {
+    this.internalShadowRoot.innerHTML =
+      '<div><span class="propKey">key1 is "' +
+      this.getAttribute("key1") +
+      '" and key2 is "' +
+      this.getAttribute("key2") +
+      '".</span><span class="children"></span><span><slot></slot></span></div>';
+  }
+}
 export class CustomElementWithNamedSlots extends Runtime.HTMLElement {
   constructor() {
     super();

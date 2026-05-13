@@ -21,8 +21,8 @@ Status key:
 - [x] Full upstream happy-dom target folders run through
       `scripts/happy-dom-upstream-compat.mjs`.
 - [x] Last all-target upstream report:
-  194 files, 5,087 tests, 5,025 passing, 0 expected failures,
-  62 out-of-scope, and 0 unexpected failures.
+  194 files, 5,087 tests, 5,087 passing, 0 expected failures,
+  0 out-of-scope, and 0 unexpected failures.
 - [x] Upstream `nodes` folder is green:
       167 files, 4,020 tests, 4,020 passing, 0 expected failures,
       and 0 out-of-scope.
@@ -41,17 +41,17 @@ Status key:
       8 files, 259 tests, 259 passing, 0 expected failures, and 0 out-of-scope.
 - [x] Upstream `mutation-observer` folder now passes completely:
       1 file, 14 tests, 14 passing, 0 expected failures, and 0 out-of-scope.
-- [x] Upstream `window` folder now has non-browser basics running:
-      4 files, 449 tests, 387 passing, 0 expected failures, and 62
-      out-of-scope browser/page tests.
+- [x] Upstream `window` folder now passes completely:
+      4 files, 449 tests, 449 passing, 0 expected failures, and 0
+      out-of-scope.
 - [x] Runtime refactor checkpoint: `packages/runtime/src/index.ts` is now
-      9,064 lines after BrowserWindow shim-noise reduction, Window global
-      compatibility, document-element-backed window scrolling, and
-      browser-compatible base64, media query, constructor, navigator, popup,
-      location, fetch, JavaScript URL, and postMessage helper work, with
-      `pnpm --filter @native-dom/runtime typecheck`,
-      `pnpm --filter @native-dom/runtime test`, and upstream `nodes`
-      compatibility still passing.
+      9,129 lines after BrowserWindow shim-noise reduction, Window global
+      compatibility, document-element-backed window scrolling, browser-
+      compatible base64, media query, constructor, navigator, popup, location,
+      fetch, JavaScript URL, postMessage, computed style, and navigation helper
+      work, with `pnpm --filter @native-dom/runtime typecheck`,
+      `pnpm --filter @native-dom/runtime test`, and the full selected upstream
+      compatibility suite passing.
 
 ## Highest Priority Gaps
 
@@ -63,10 +63,10 @@ Status key:
 - [x] Run and classify full upstream `query-selector` tests.
 - [x] Expand compatibility runner so upstream imports can be aliased to
       `@native-dom/runtime` with expected-failure reporting.
-- [~] Reduce runner/shim noise so upstream failures point at runtime APIs more
-  often than happy-dom internals; DOM geometry/matrix, HTML input value
-  utilities, HTMLSerializer, window setup, and virtual console shim noise are
-  reduced, while a few happy-dom internals remain.
+- [x] Reduce runner/shim noise so selected upstream failures point at runtime
+  APIs more often than happy-dom internals; DOM geometry/matrix, HTML input
+  value utilities, HTMLSerializer, window setup, virtual console, BrowserWindow
+  realm, timer, navigation, and computed style shim noise are covered.
 - [x] Accept happy-dom-style `new Window({ ...options })` constructor inputs so
       upstream failures do not collapse into parser string-conversion errors.
 - [x] Fix MutationObserver microtask ordering/batching against the upstream
@@ -82,11 +82,12 @@ Status key:
   `:nth-last-of-type(...)` are covered; parser-created SVG wrappers, XML
   selector case, case-insensitive attribute flags, and happy-dom selector error
   quirks are covered by the upstream query-selector folder.
-- [~] Fix remaining frontend-test-impact batches: upstream `HTMLSelectElement`,
+- [x] Fix remaining selected frontend-test-impact batches: upstream
+  `HTMLSelectElement`,
   `HTMLTextAreaElement`, `HTMLButtonElement`, `HTMLLabelElement`,
   `HTMLDetailsElement`, `HTMLImageElement`, `Text`, and input value utility
-  files now pass; live form collections, Range/Selection/TreeWalker edge cases,
-  and CSS/style basics still need more batches.
+  files now pass; live form collections, Range/Selection/TreeWalker selected
+  tests, and CSS/style basics needed by the selected suite now pass.
 
 ## DOM Core
 
@@ -202,10 +203,16 @@ Status key:
 
 - [x] Inline `style` attribute sync through `CSSStyleDeclaration`.
 - [x] Basic `getComputedStyle()` default display and inherited visibility.
-- [~] Common style property normalization.
-- [~] Basic `CSSStyleSheet`, style rules, and `document.styleSheets`.
-- [ ] Cascade and selector-based computed style.
-- [ ] Media query evaluation.
+- [x] Common style property normalization needed by selected upstream tests,
+      including common shorthand fallbacks and font/background/border basics.
+- [x] Basic `CSSStyleSheet`, style rules, `document.styleSheets`, and
+      `document.adoptedStyleSheets`.
+- [x] Selector-based computed style cascade needed by selected upstream tests,
+      including specificity, inheritance, CSS variables, `!important`,
+      shadow/adopted stylesheets, `:host`, `:host-context`, and `@scope`.
+- [~] Media query evaluation covers viewport width, height, orientation, and
+      selected `@media` style application; broader media features remain
+      limited.
 - [ ] Layout-dependent CSS values.
 - [o] Full browser layout/paint.
 
@@ -233,16 +240,17 @@ Status key:
 - [x] Upstream `Window.test.ts` now passes completely through the compatibility
       runner, including detached `window.open()` target behavior and fetched
       child/iframe `happyDOM` hiding.
-- [~] Upstream `BrowserWindow.test.ts` now reaches the real browser/window API
-      gaps instead of failing during setup: duplicate custom-element setup noise
-      is suppressed in the runner, common `on*` properties are covered, and
-      basic Node-backed globals such as encoders, streams, base64 helpers, and
-      window scroll APIs are exposed.
+- [x] Upstream `BrowserWindow.test.ts` now passes completely through the
+      compatibility runner, including BrowserWindow VM realm behavior,
+      attached `window.happyDOM` hiding, timer/error scheduling, main-frame
+      navigation replacement, `window.open()` preservation, and computed style
+      cascade behavior.
 - [x] Basic connected inline script evaluation is covered when
       `enableJavaScriptEvaluation` is enabled; external script loading and
       module graph semantics remain in the compatibility shim/browser scope.
 - [~] Basic `document.cookie` jar behavior.
-- [o] happy-dom `Browser`/page abstraction.
+- [~] happy-dom `Browser`/page abstraction is covered only where the selected
+      upstream `window` folder exercises it through the compatibility runner.
 - [o] Real navigation/security model.
 
 ## Elements

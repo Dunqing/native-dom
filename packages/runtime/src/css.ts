@@ -162,6 +162,38 @@ export class CSSStyleDeclaration {
     this.setProperty("color", value);
   }
 
+  get cursor(): string {
+    return this.getPropertyValue("cursor");
+  }
+
+  set cursor(value: string) {
+    this.setProperty("cursor", value);
+  }
+
+  get direction(): string {
+    return this.getPropertyValue("direction");
+  }
+
+  set direction(value: string) {
+    this.setProperty("direction", value);
+  }
+
+  get font(): string {
+    return this.getPropertyValue("font");
+  }
+
+  set font(value: string) {
+    this.setProperty("font", value);
+  }
+
+  get fontSize(): string {
+    return this.getPropertyValue("font-size");
+  }
+
+  set fontSize(value: string) {
+    this.setProperty("font-size", value);
+  }
+
   get visibility(): string {
     return this.getPropertyValue("visibility");
   }
@@ -289,6 +321,14 @@ export class CSSStyleDeclaration {
 
   set border(value: string) {
     this.setProperty("border", value);
+  }
+
+  get borderColor(): string {
+    return this.getPropertyValue("border-color");
+  }
+
+  set borderColor(value: string) {
+    this.setProperty("border-color", value);
   }
 
   get borderRadius(): string {
@@ -527,6 +567,23 @@ export class CSSStyleDeclaration {
         return "initial";
       }
     }
+    if (normalized === "border-radius" && !this.#properties.has("border-radius")) {
+      const topLeft = this.#properties.get("border-top-left-radius") ?? "";
+      if (
+        topLeft &&
+        topLeft === this.#properties.get("border-top-right-radius") &&
+        topLeft === this.#properties.get("border-bottom-right-radius") &&
+        topLeft === this.#properties.get("border-bottom-left-radius")
+      ) {
+        return topLeft;
+      }
+    }
+    if (normalized === "background-color" && !this.#properties.has("background-color")) {
+      const background = this.#properties.get("background") ?? "";
+      if (/^rgb\(/i.test(background)) {
+        return background;
+      }
+    }
     return this.#properties.get(normalized) ?? "";
   }
 
@@ -598,6 +655,7 @@ export class CSSStyleDeclaration {
 export class CSSRule {
   static readonly STYLE_RULE = 1;
   static readonly MEDIA_RULE = 4;
+  static readonly SCOPE_RULE = 20;
 
   readonly type: number;
   parentRule: CSSRule | null = null;
@@ -650,6 +708,25 @@ export class CSSMediaRule extends CSSRule {
   get cssText(): string {
     const inner = this.cssRules.map((rule) => `  ${rule.cssText}`).join("\n");
     return `@media ${this.conditionText} {\n${inner}\n}`;
+  }
+}
+
+export class CSSScopeRule extends CSSRule {
+  readonly conditionText: string;
+  readonly cssRules: CSSRule[] = [];
+
+  constructor(conditionText: string, rules: CSSRule[] = []) {
+    super(CSSRule.SCOPE_RULE);
+    this.conditionText = conditionText.trim();
+    for (const rule of rules) {
+      rule.parentRule = this;
+      this.cssRules.push(rule);
+    }
+  }
+
+  get cssText(): string {
+    const inner = this.cssRules.map((rule) => `  ${rule.cssText}`).join("\n");
+    return `@scope ${this.conditionText} {\n${inner}\n}`;
   }
 }
 
@@ -746,6 +823,15 @@ function createCssRule(
       child.parentStyleSheet = sheet;
     }
     return mediaRule;
+  }
+  if (prelude.toLowerCase().startsWith("@scope")) {
+    const scopeRule = new CSSScopeRule(prelude.slice(6).trim(), parseCssRules(block, sheet));
+    scopeRule.parentStyleSheet = sheet;
+    for (const child of scopeRule.cssRules) {
+      child.parentRule = scopeRule;
+      child.parentStyleSheet = sheet;
+    }
+    return scopeRule;
   }
   if (prelude.startsWith("@") || !block.includes(":")) {
     throw new DOMException(`Failed to parse the rule '${sourceText}'.`, "SyntaxError");

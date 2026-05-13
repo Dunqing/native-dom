@@ -2434,6 +2434,7 @@ export class Document extends Node {
   #namespaces = new Map<NodeId, string>();
   #localNames = new Map<NodeId, string>();
   #cookies = new Map<string, CookieEntry>();
+  #adoptedStyleSheets: CSSStyleSheet[] = [];
   #queryAllCache = new Map<string, { readonly version: number; readonly ids: readonly NodeId[] }>();
   #lastQueryAllRootId: NodeId | null = null;
   #lastQueryAllSelector = "";
@@ -2609,6 +2610,14 @@ export class Document extends Node {
             : null
       )
       .filter((sheet): sheet is CSSStyleSheet => sheet !== null);
+  }
+
+  get adoptedStyleSheets(): CSSStyleSheet[] {
+    return this.#adoptedStyleSheets;
+  }
+
+  set adoptedStyleSheets(value: CSSStyleSheet[]) {
+    this.#adoptedStyleSheets = Array.isArray(value) ? [...value] : [];
   }
 
   get links(): NativeNodeList<Element> {
