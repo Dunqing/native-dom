@@ -1,3 +1,5 @@
+import { ILLEGAL_CONSTRUCTOR_SYMBOL } from "./internal-symbols.js";
+
 export class ValidityState {
   readonly badInput: boolean;
   readonly patternMismatch: boolean;
@@ -143,5 +145,22 @@ export class DOMRectReadOnly {
 export class DOMRect extends DOMRectReadOnly {
   static fromRect(rect: DOMRectInit = {}): DOMRect {
     return new DOMRect(rect.x ?? 0, rect.y ?? 0, rect.width ?? 0, rect.height ?? 0);
+  }
+}
+
+export class DOMRectList extends Array<DOMRect> {
+  static get [Symbol.species](): ArrayConstructor {
+    return Array;
+  }
+
+  constructor(symbol?: symbol, items: DOMRect[] = []) {
+    if (symbol !== ILLEGAL_CONSTRUCTOR_SYMBOL) {
+      throw new TypeError("Illegal constructor");
+    }
+    super(...items);
+  }
+
+  item(index: number): DOMRect | null {
+    return this[index] ?? null;
   }
 }

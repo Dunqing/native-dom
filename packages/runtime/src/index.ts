@@ -103,6 +103,7 @@ import {
   DOMPoint,
   DOMPointReadOnly,
   DOMRect,
+  DOMRectList,
   DOMRectReadOnly,
   ValidityState,
   type DOMPointInit,
@@ -308,6 +309,7 @@ export {
   DOMPoint,
   DOMPointReadOnly,
   DOMRect,
+  DOMRectList,
   DOMRectReadOnly,
   Event,
   EventTarget,
@@ -583,6 +585,7 @@ export class Window extends EventTarget {
   readonly DOMParser = DOMParser;
   readonly DocumentType = DocumentType;
   readonly DOMRect = DOMRect;
+  readonly DOMRectList = DOMRectList;
   readonly DOMRectReadOnly = DOMRectReadOnly;
   readonly DOMPoint = DOMPoint;
   readonly DOMPointReadOnly = DOMPointReadOnly;
@@ -2845,11 +2848,11 @@ export class Element extends Node {
     return new DOMRect(box.left, box.top, box.width, box.height);
   }
 
-  getClientRects(): DOMRect[] {
+  getClientRects(): DOMRectList {
     if (this.ownerDocument && this.isConnected && elementDisplay(this) !== "none") {
-      return [this.getBoundingClientRect()];
+      return new DOMRectList(ILLEGAL_CONSTRUCTOR_SYMBOL, [this.getBoundingClientRect()]);
     }
-    return [];
+    return new DOMRectList(ILLEGAL_CONSTRUCTOR_SYMBOL);
   }
 
   setAttribute(name: string, value: string): void {

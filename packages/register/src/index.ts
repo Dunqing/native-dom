@@ -10,6 +10,7 @@ import {
   DOMException,
   DOMParser,
   DOMRect,
+  DOMRectList,
   DOMRectReadOnly,
   Element,
   Event,
@@ -87,6 +88,7 @@ export const nativeDomGlobalNames = [
   "Selection",
   "DOMException",
   "DOMRect",
+  "DOMRectList",
   "DOMRectReadOnly",
   "MutationObserver",
   "CSSStyleDeclaration",
@@ -177,6 +179,7 @@ export function register(): Window {
   installGlobal("Selection", Selection);
   installGlobal("DOMException", DOMException);
   installGlobal("DOMRect", DOMRect);
+  installGlobal("DOMRectList", DOMRectList);
   installGlobal("DOMRectReadOnly", DOMRectReadOnly);
   installGlobal("MutationObserver", MutationObserver);
   installGlobal("CSSStyleDeclaration", CSSStyleDeclaration);

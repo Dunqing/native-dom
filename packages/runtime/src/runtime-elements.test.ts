@@ -478,7 +478,10 @@ describe("runtime elements", () => {
     expect(element.offsetWidth).toBe(123);
     expect(element.offsetHeight).toBe(45);
     expect(element.clientWidth).toBe(123);
-    expect(element.getClientRects()).toHaveLength(1);
+    const rects = element.getClientRects();
+    expect(rects).toBeInstanceOf(window.DOMRectList);
+    expect(rects).toHaveLength(1);
+    expect(rects.item(0)).toBeInstanceOf(window.DOMRect);
     expect(element.getBoundingClientRect().toJSON()).toEqual({
       x: 7,
       y: 11,

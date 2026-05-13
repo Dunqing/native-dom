@@ -17,6 +17,7 @@ describe("register", () => {
     expect(globalThis.MutationObserver).toBe(window.MutationObserver);
     expect(globalThis.CustomEvent).toBe(window.CustomEvent);
     expect(globalThis.DataTransfer).toBe(window.DataTransfer);
+    expect(globalThis.DataTransferItem).toBe(window.DataTransferItem);
     expect(globalThis.DataTransferItemList).toBe(window.DataTransferItemList);
     expect(globalThis.FileList).toBe(window.FileList);
     expect(globalThis.UIEvent).toBe(window.UIEvent);
@@ -31,6 +32,7 @@ describe("register", () => {
     expect(globalThis.Selection).toBe(window.Selection);
     expect(globalThis.DOMException).toBe(window.DOMException);
     expect(globalThis.DOMRect).toBe(window.DOMRect);
+    expect(globalThis.DOMRectList).toBe(window.DOMRectList);
     expect(globalThis.DOMRectReadOnly).toBe(window.DOMRectReadOnly);
     expect(globalThis.CSSStyleDeclaration).toBe(window.CSSStyleDeclaration);
     expect(globalThis.getComputedStyle(globalThis.document.body).display).toBe("block");

@@ -8,6 +8,7 @@ import {
   DOMPoint,
   DOMPointReadOnly,
   DOMRect,
+  DOMRectList,
   HTMLButtonElement,
   HTMLCanvasElement,
   HTMLFormElement,
@@ -61,6 +62,7 @@ describe("runtime platform", () => {
     const point = new DOMPoint(1, 2, 3, 4);
     const defaultPoint = DOMPointReadOnly.fromPoint({ x: 5 });
     const rect = new DOMRect(null as unknown as number, null as unknown as number, 3, 4);
+    const rectList = new DOMRectList(Symbol.for("illegalConstructor"), [rect]);
 
     expect(point).toBeInstanceOf(DOMPointReadOnly);
     expect(point.toJSON()).toEqual({ x: 1, y: 2, z: 3, w: 4 });
@@ -79,8 +81,14 @@ describe("runtime platform", () => {
     });
     rect.width = 7;
     expect(rect.right).toBe(7);
+    expect(rectList).toBeInstanceOf(Array);
+    expect(rectList).toBeInstanceOf(DOMRectList);
+    expect(rectList.item(0)).toBe(rect);
+    expect(rectList.item(1)).toBeNull();
+    expect(() => new DOMRectList()).toThrow(TypeError);
     expect(window.DOMPoint).toBe(DOMPoint);
     expect(window.DOMPointReadOnly).toBe(DOMPointReadOnly);
+    expect(window.DOMRectList).toBe(DOMRectList);
   });
 
   it("supports basic window and document metadata", () => {

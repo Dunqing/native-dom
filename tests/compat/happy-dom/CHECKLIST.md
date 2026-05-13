@@ -29,6 +29,8 @@ Status key:
 - [~] Upstream `event` folder is down to 3 expected failures:
       73 of 76 tests pass, with remaining gaps in shadow composed paths and
       `setDragImage()`.
+- [~] Upstream `dom` folder is at 71 of 259 tests passing after exposing
+      `DOMRectList`; most remaining failures are DOMMatrix-related.
 - [x] Runtime refactor checkpoint: `packages/runtime/src/index.ts` is down to
       7,906 lines after splitting helper/state modules, with
       `pnpm --filter @native-dom/runtime typecheck`,
@@ -46,8 +48,8 @@ Status key:
 - [x] Expand compatibility runner so upstream imports can be aliased to
       `@native-dom/runtime` with expected-failure reporting.
 - [~] Reduce runner/shim noise so upstream failures point at runtime APIs more
-  often than happy-dom internals; DOMPoint/DOMPointReadOnly, HTML input
-  value utilities, and HTMLSerializer shim noise are reduced, while
+  often than happy-dom internals; DOMPoint/DOMPointReadOnly, DOMRectList,
+  HTML input value utilities, and HTMLSerializer shim noise are reduced, while
   DOMMatrix and a few happy-dom internals remain.
 - [x] Accept happy-dom-style `new Window({ ...options })` constructor inputs so
       upstream failures do not collapse into parser string-conversion errors.
