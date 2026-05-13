@@ -26,6 +26,9 @@ Status key:
 - [x] Upstream `nodes` folder now passes completely:
       167 files, 4,020 tests, 4,020 passing, 0 expected failures,
       and 0 out-of-scope.
+- [~] Upstream `event` folder is down to 3 expected failures:
+      73 of 76 tests pass, with remaining gaps in shadow composed paths and
+      `setDragImage()`.
 - [x] Runtime refactor checkpoint: `packages/runtime/src/index.ts` is down to
       7,906 lines after splitting helper/state modules, with
       `pnpm --filter @native-dom/runtime typecheck`,
@@ -115,12 +118,15 @@ Status key:
       `stopImmediatePropagation`.
 - [x] `Event`, `CustomEvent`, `UIEvent`, `MouseEvent`, `KeyboardEvent`,
       `InputEvent`, `FocusEvent`, `SubmitEvent`, `PopStateEvent`.
+- [x] Legacy event state basics: `cancelBubble`, `initEvent()` flag reset,
+      `attachEvent`/`detachEvent`, and base `EventTarget` `on*` filtering.
 - [~] `composedPath()` basics pass without Shadow DOM.
 - [ ] Shadow DOM composed event retargeting.
 - [x] Pointer events.
 - [x] Touch events.
 - [x] Clipboard events.
-- [~] Drag/data transfer stubs exist; full drag/drop behavior unproven.
+- [~] Drag/data transfer string/file item behavior passes; `setDragImage()` and
+      full drag/drop behavior remain placeholders.
 - [x] Full upstream event folder classification.
 
 ## MutationObserver And Observers

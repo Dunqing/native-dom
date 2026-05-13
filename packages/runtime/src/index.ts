@@ -218,6 +218,7 @@ import {
 import { collectionFromElements, normalizeTableIndex } from "./table-helpers.js";
 import {
   DataTransfer,
+  DataTransferItem,
   DataTransferItemList,
   FileList,
   Location,
@@ -298,6 +299,7 @@ export {
   CustomEvent,
   CustomElementRegistry,
   DataTransfer,
+  DataTransferItem,
   DataTransferItemList,
   DOMException,
   DOMImplementation,
@@ -615,6 +617,7 @@ export class Window extends EventTarget {
   readonly IntersectionObserverEntry = IntersectionObserverEntry;
   readonly Selection = Selection;
   readonly DataTransfer = DataTransfer;
+  readonly DataTransferItem = DataTransferItem;
   readonly DataTransferItemList = DataTransferItemList;
   readonly FileList = FileList;
   readonly MutationObserver = MutationObserver;

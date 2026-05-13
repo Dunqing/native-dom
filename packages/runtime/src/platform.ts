@@ -226,37 +226,112 @@ export class DataTransfer {
   dropEffect = "none";
   effectAllowed = "all";
   readonly items = new DataTransferItemList();
-  readonly #data = new Map<string, string>();
 
   get files(): FileList {
-    return new FileList(...this.items);
+    return new FileList(
+      ...this.items
+        .map((item) => item.getAsFile())
+        .filter((file): file is File => file instanceof globalThis.File)
+    );
   }
 
   get types(): string[] {
-    return [...this.#data.keys()];
+    const types = new Set<string>();
+    for (const item of this.items) {
+      if (item.kind === "string") {
+        types.add(item.type);
+      }
+    }
+    return [...types];
   }
 
   clearData(format?: string): void {
     if (format === undefined) {
-      this.#data.clear();
+      for (let index = this.items.length - 1; index >= 0; index -= 1) {
+        if (this.items[index].kind === "string") {
+          this.items.remove(index);
+        }
+      }
       return;
     }
-    this.#data.delete(String(format));
+    const normalized = normalizeDataTransferFormat(format);
+    for (let index = this.items.length - 1; index >= 0; index -= 1) {
+      const item = this.items[index];
+      if (item.kind === "string" && item.type === normalized) {
+        this.items.remove(index);
+      }
+    }
   }
 
   getData(format: string): string {
-    return this.#data.get(String(format)) ?? "";
+    const normalized = normalizeDataTransferFormat(format);
+    const item = this.items.find((entry) => entry.kind === "string" && entry.type === normalized);
+    return item?._stringData ?? "";
   }
 
   setData(format: string, data: string): void {
-    this.#data.set(String(format), String(data));
+    const normalized = normalizeDataTransferFormat(format);
+    const existing = this.items.findIndex(
+      (item) => item.kind === "string" && item.type === normalized
+    );
+    const item = new DataTransferItem(String(data), normalized);
+    if (existing === -1) {
+      this.items.push(item);
+    } else {
+      this.items.splice(existing, 1, item);
+    }
   }
 
   setDragImage(_image: Element, _x: number, _y: number): void {}
 }
 
-export class DataTransferItemList extends Array<unknown> {
-  add(item: unknown): unknown {
+export class DataTransferItem {
+  readonly kind: "file" | "string";
+  readonly type: string;
+  readonly #data: File | string;
+
+  constructor(data: File | string, type?: string) {
+    if (data instanceof globalThis.File) {
+      this.kind = "file";
+      this.type = data.type;
+      this.#data = data;
+      return;
+    }
+    this.kind = "string";
+    this.type = normalizeDataTransferFormat(type ?? "");
+    this.#data = String(data);
+  }
+
+  get _stringData(): string | null {
+    return this.kind === "string" ? (this.#data as string) : null;
+  }
+
+  getAsFile(): File | null {
+    return this.kind === "file" ? (this.#data as File) : null;
+  }
+
+  getAsString(callback: ((data: string) => void) | null): void {
+    if (this.kind === "string" && typeof callback === "function") {
+      callback(this.#data as string);
+    }
+  }
+}
+
+export class DataTransferItemList extends Array<DataTransferItem> {
+  add(data: File): DataTransferItem;
+  add(data: string, type: string): DataTransferItem;
+  add(data: File | string, type?: string): DataTransferItem {
+    if (data instanceof globalThis.File) {
+      const item = new DataTransferItem(data);
+      this.push(item);
+      return item;
+    }
+    if (typeof type !== "string") {
+      throw new TypeError(
+        "Failed to execute 'add' on 'DataTransferItemList': parameter 1 is not of type 'File'."
+      );
+    }
+    const item = new DataTransferItem(String(data), type);
     this.push(item);
     return item;
   }
@@ -274,4 +349,15 @@ export class FileList extends Array<unknown> {
   item(index: number): unknown | null {
     return this[index] ?? null;
   }
+}
+
+function normalizeDataTransferFormat(format: string): string {
+  const normalized = String(format).toLowerCase();
+  if (normalized === "text") {
+    return "text/plain";
+  }
+  if (normalized === "url") {
+    return "text/uri-list";
+  }
+  return normalized;
 }

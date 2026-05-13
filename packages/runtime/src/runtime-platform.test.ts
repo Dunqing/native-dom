@@ -165,13 +165,14 @@ describe("runtime platform", () => {
     expect(window.getSelection()).toBe(window.document.getSelection());
     expect(window.getSelection().rangeCount).toBe(0);
     const dataTransfer = new window.DataTransfer();
+    const file = new window.File(["file"], "file.txt", { type: "text/plain" });
     dataTransfer.setData("text/plain", "hello");
-    dataTransfer.items.add("file");
+    dataTransfer.items.add(file);
     expect(dataTransfer.getData("text/plain")).toBe("hello");
-    expect(dataTransfer.items.length).toBe(1);
-    expect(dataTransfer.files).toEqual(["file"]);
+    expect(dataTransfer.items.length).toBe(2);
+    expect(dataTransfer.files).toEqual([file]);
     expect(dataTransfer.files).toBeInstanceOf(window.FileList);
-    expect(dataTransfer.files.item(0)).toBe("file");
+    expect(dataTransfer.files.item(0)).toBe(file);
   });
 
   it("accepts happy-dom style window options", () => {

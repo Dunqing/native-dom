@@ -5,6 +5,7 @@ import {
   Comment,
   DocumentType,
   DocumentFragment,
+  Event as NativeEvent,
   HTMLButtonElement,
   HTMLCanvasElement,
   HTMLFormElement,
@@ -118,6 +119,52 @@ describe("runtime events", () => {
       "button-object:2:true",
       "parent-bubble:3:true"
     ]);
+  });
+
+  it("supports legacy event state, listener snapshots, and attachEvent aliases", () => {
+    const window = new Window();
+    const target = new window.EventTarget();
+    const event = new window.Event("click", { bubbles: true, cancelable: true });
+    const eventState = event as unknown as Record<symbol, boolean>;
+    const calls: string[] = [];
+    const listenerOne = (received: NativeEvent): void => {
+      calls.push(`one:${received.cancelBubble}`);
+      target.removeEventListener("click", listenerTwo);
+      received.stopPropagation();
+    };
+    const listenerTwo = (received: NativeEvent): void => {
+      calls.push(`two:${received.cancelBubble}`);
+    };
+    const legacy = (): void => {
+      calls.push("legacy");
+    };
+
+    expect(event.cancelBubble).toBe(false);
+    event.stopImmediatePropagation();
+    expect(event.cancelBubble).toBe(true);
+    expect(eventState[Symbol.for("immediatePropagationStopped")]).toBe(true);
+    event.initEvent("click", true, true);
+    expect(event.cancelBubble).toBe(false);
+    expect(eventState[Symbol.for("propagationStopped")]).toBe(false);
+
+    target.addEventListener("click", listenerOne);
+    target.addEventListener("click", listenerTwo);
+    target.attachEvent("onclick", legacy);
+    expect(target.dispatchEvent(event)).toBe(true);
+    expect(eventState[Symbol.for("dispatching")]).toBe(false);
+    expect(calls).toEqual(["one:false", "two:true", "legacy"]);
+
+    target.detachEvent("onclick", legacy);
+    target.dispatchEvent(new window.Event("click"));
+    expect(calls).toEqual(["one:false", "two:true", "legacy", "one:false"]);
+
+    (target as unknown as { onclick: () => void }).onclick = () => calls.push("property");
+    target.dispatchEvent(new window.Event("click"));
+    expect(calls).toEqual(["one:false", "two:true", "legacy", "one:false", "one:false"]);
+
+    (target as unknown as Record<symbol, () => void>)[Symbol.for("destroy")]();
+    target.dispatchEvent(new window.Event("click"));
+    expect(calls).toEqual(["one:false", "two:true", "legacy", "one:false", "one:false"]);
   });
 
   it("creates legacy events", () => {
@@ -269,7 +316,10 @@ describe("runtime events", () => {
     expect(keyboard.which).toBe(0);
     expect(keyboard.getModifierState("Control")).toBe(true);
     expect(keyboard.getModifierState("Shift")).toBe(true);
+    expect(keyboard.getModifierState("control")).toBe(true);
+    expect(keyboard.getModifierState("AltGraph")).toBe(false);
     expect(keyboard.getModifierState("Alt")).toBe(false);
+    expect(() => (keyboard.getModifierState as () => boolean)()).toThrow(TypeError);
     expect(inputEvent.data).toBe("x");
     expect(inputEvent.inputType).toBe("insertText");
     expect(inputEvent.dataTransfer).toBeNull();
@@ -300,6 +350,9 @@ describe("runtime events", () => {
     });
 
     dataTransfer.setData("text/plain", "hello");
+    dataTransfer.setData("text", "plain");
+    dataTransfer.setData("url", "https://example.test/");
+    dataTransfer.items.add(new window.File(["file"], "a.txt", { type: "text/plain" }));
     const clipboard = new window.ClipboardEvent("copy", {
       bubbles: true,
       clipboardData: dataTransfer
@@ -318,7 +371,13 @@ describe("runtime events", () => {
     expect(pointer.isPrimary).toBe(true);
     expect(pointer.clientX).toBe(11);
     expect(clipboard).toBeInstanceOf(window.Event);
-    expect(clipboard.clipboardData?.getData("text/plain")).toBe("hello");
+    expect(clipboard.clipboardData?.getData("text/plain")).toBe("plain");
+    expect(clipboard.clipboardData?.getData("TEXT")).toBe("plain");
+    expect(clipboard.clipboardData?.getData("URL")).toBe("https://example.test/");
+    expect(clipboard.clipboardData?.types).toEqual(["text/plain", "text/uri-list"]);
+    expect(clipboard.clipboardData?.files).toHaveLength(1);
+    expect(clipboard.clipboardData?.items[0].getAsFile()).toBeNull();
+    expect(clipboard.clipboardData?.items[0].kind).toBe("string");
     expect(new window.ClipboardEvent("copy").clipboardData).toBeNull();
   });
 

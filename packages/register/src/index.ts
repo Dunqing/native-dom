@@ -3,6 +3,7 @@ import {
   CSSStyleDeclaration,
   CustomEvent,
   DataTransfer,
+  DataTransferItem,
   DataTransferItemList,
   Document,
   DocumentFragment,
@@ -71,6 +72,7 @@ export const nativeDomGlobalNames = [
   "EventTarget",
   "CustomEvent",
   "DataTransfer",
+  "DataTransferItem",
   "DataTransferItemList",
   "FileList",
   "UIEvent",
@@ -160,6 +162,7 @@ export function register(): Window {
   installGlobal("EventTarget", EventTarget);
   installGlobal("CustomEvent", CustomEvent);
   installGlobal("DataTransfer", DataTransfer);
+  installGlobal("DataTransferItem", DataTransferItem);
   installGlobal("DataTransferItemList", DataTransferItemList);
   installGlobal("FileList", FileList);
   installGlobal("UIEvent", UIEvent);

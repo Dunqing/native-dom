@@ -39,6 +39,11 @@ export type {
 export type EventListenerCallback = ((event: Event) => void) | { handleEvent(event: Event): void };
 export type EventListenerOptions = boolean | AddEventListenerOptions;
 
+const eventDispatchingSymbol = Symbol.for("dispatching");
+const eventPropagationStoppedSymbol = Symbol.for("propagationStopped");
+const eventImmediatePropagationStoppedSymbol = Symbol.for("immediatePropagationStopped");
+const eventTargetDestroySymbol = Symbol.for("destroy");
+
 export class Event {
   static readonly NONE = 0;
   static readonly CAPTURING_PHASE = 1;
@@ -54,7 +59,7 @@ export class Event {
   readonly bubbles: boolean;
   readonly cancelable: boolean;
   readonly composed: boolean;
-  readonly timeStamp = Date.now();
+  readonly timeStamp = globalThis.performance?.now?.() ?? Date.now();
   target: EventTarget | null = null;
   currentTarget: EventTarget | null = null;
   eventPhase = 0;
@@ -69,6 +74,17 @@ export class Event {
     this.bubbles = init.bubbles ?? false;
     this.cancelable = init.cancelable ?? false;
     this.composed = init.composed ?? false;
+    this.#syncHappyDomStateSymbols(false);
+  }
+
+  get cancelBubble(): boolean {
+    return this.#stopped;
+  }
+
+  set cancelBubble(value: boolean) {
+    if (value) {
+      this.stopPropagation();
+    }
   }
 
   initEvent(type: string, bubbles = false, cancelable = false): void {
@@ -76,15 +92,20 @@ export class Event {
     defineReadonlyValue(this, "bubbles", Boolean(bubbles));
     defineReadonlyValue(this, "cancelable", Boolean(cancelable));
     this.defaultPrevented = false;
+    this.#stopped = false;
+    this.#immediateStopped = false;
+    this.#syncHappyDomStateSymbols();
   }
 
   stopPropagation(): void {
     this.#stopped = true;
+    this.#syncHappyDomStateSymbols();
   }
 
   stopImmediatePropagation(): void {
     this.#stopped = true;
     this.#immediateStopped = true;
+    this.#syncHappyDomStateSymbols();
   }
 
   preventDefault(): void {
@@ -94,7 +115,11 @@ export class Event {
   }
 
   composedPath(): EventTarget[] {
-    return [...this.#path];
+    const path = [...this.#path];
+    if (this.type === "load" && isWindowLike(path[path.length - 1])) {
+      path.pop();
+    }
+    return path;
   }
 
   get _propagationStopped(): boolean {
@@ -119,6 +144,7 @@ export class Event {
     this.#path = path;
     this.#stopped = false;
     this.#immediateStopped = false;
+    this.#syncHappyDomStateSymbols(true);
   }
 
   _setCurrentTarget(target: EventTarget | null): void {
@@ -142,6 +168,15 @@ export class Event {
     this._setCurrentTarget(null);
     this.eventPhase = Event.NONE;
     this.#passiveListener = false;
+    this.#syncHappyDomStateSymbols(false);
+  }
+
+  #syncHappyDomStateSymbols(dispatching?: boolean): void {
+    defineSymbolValue(this, eventPropagationStoppedSymbol, this.#stopped);
+    defineSymbolValue(this, eventImmediatePropagationStoppedSymbol, this.#immediateStopped);
+    if (dispatching !== undefined) {
+      defineSymbolValue(this, eventDispatchingSymbol, dispatching);
+    }
   }
 }
 
@@ -170,6 +205,23 @@ function defineReadonlyValue(target: object, property: string, value: unknown): 
     enumerable: true,
     value
   });
+}
+
+function defineSymbolValue(target: object, property: symbol, value: boolean): void {
+  Object.defineProperty(target, property, {
+    configurable: true,
+    enumerable: false,
+    value,
+    writable: true
+  });
+}
+
+function isWindowLike(value: unknown): boolean {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    (value as { window?: unknown }).window === value
+  );
 }
 
 export class PopStateEvent extends Event {
@@ -275,14 +327,20 @@ export class KeyboardEvent extends UIEvent {
   }
 
   getModifierState(keyArg: string): boolean {
-    switch (keyArg) {
-      case "Alt":
+    if (arguments.length === 0) {
+      throw new TypeError(
+        "Failed to execute 'getModifierState' on 'KeyboardEvent': 1 argument required, but only 0 present."
+      );
+    }
+    switch (String(keyArg).toLowerCase()) {
+      case "alt":
+      case "altgraph":
         return this.altKey;
-      case "Control":
+      case "control":
         return this.ctrlKey;
-      case "Meta":
+      case "meta":
         return this.metaKey;
-      case "Shift":
+      case "shift":
         return this.shiftKey;
       default:
         return false;
@@ -607,7 +665,9 @@ export class EventTarget {
 
   dispatchEvent(event: Event): boolean {
     if (!(event instanceof Event)) {
-      throw new TypeError("dispatchEvent() argument must be an Event");
+      throw new TypeError(
+        "Failed to execute 'dispatchEvent' on 'EventTarget': parameter 1 is not of type 'Event'."
+      );
     }
 
     const pathProvider = this as EventTargetWithPath;
@@ -682,13 +742,31 @@ export class EventTarget {
         }
       }
     }
-    if (!capture && !event._immediatePropagationStopped) {
+    if (!capture && !event._immediatePropagationStopped && this.constructor !== EventTarget) {
       const handler = (this as Record<string, unknown>)[`on${event.type}`];
       if (typeof handler === "function") {
         handler.call(this, event);
       }
     }
   }
+
+  attachEvent(type: string, listener: EventListenerCallback | null): void {
+    this.addEventListener(normalizeLegacyEventType(type), listener);
+  }
+
+  detachEvent(type: string, listener: EventListenerCallback | null): void {
+    this.removeEventListener(normalizeLegacyEventType(type), listener);
+  }
+
+  [eventTargetDestroySymbol](): void {
+    eventListenersFor(this, false)?.clear();
+    eventHandlers.delete(this);
+  }
+}
+
+function normalizeLegacyEventType(type: string): string {
+  const normalized = String(type);
+  return normalized.startsWith("on") ? normalized.slice(2) : normalized;
 }
 
 function isPromiseLike(value: unknown): value is PromiseLike<unknown> & {
