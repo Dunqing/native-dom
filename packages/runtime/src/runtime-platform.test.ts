@@ -791,6 +791,9 @@ describe("runtime platform", () => {
   it("supports media queries and owned timers", async () => {
     const window = new Window();
     const mediaQuery = window.matchMedia("(min-width: 1px)");
+    const narrowQuery = window.matchMedia("(max-width: 1px)");
+    const landscapeQuery = window.matchMedia("(orientation: landscape)");
+    const printQuery = window.matchMedia("print and (min-width: 1px)");
     const changes: string[] = [];
     let fired = false;
 
@@ -802,7 +805,10 @@ describe("runtime platform", () => {
     window.close();
     await new Promise((resolve) => globalThis.setTimeout(resolve, 5));
 
-    expect(mediaQuery.matches).toBe(false);
+    expect(mediaQuery.matches).toBe(true);
+    expect(narrowQuery.matches).toBe(false);
+    expect(landscapeQuery.matches).toBe(true);
+    expect(printQuery.matches).toBe(false);
     expect(changes).toEqual(["change"]);
     expect(fired).toBe(false);
   });

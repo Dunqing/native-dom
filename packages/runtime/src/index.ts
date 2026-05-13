@@ -998,6 +998,64 @@ function windowBtoa(data: unknown): string {
   return globalThis.Buffer.from(value, "latin1").toString("base64");
 }
 
+function evaluateMediaQuery(query: string, window: Window): boolean {
+  return query.split(",").some((part) => evaluateMediaQueryPart(part, window));
+}
+
+function evaluateMediaQueryPart(query: string, window: Window): boolean {
+  let normalized = query.trim().toLowerCase();
+  if (!normalized) {
+    return false;
+  }
+  if (normalized.startsWith("not ")) {
+    return !evaluateMediaQueryPart(normalized.slice(4), window);
+  }
+  const mediaType = normalized.match(/^(only\s+)?([a-z-]+)(\s+and\s+)?/);
+  if (mediaType && !mediaType[0].startsWith("(")) {
+    if (mediaType[2] !== "screen" && mediaType[2] !== "all") {
+      return false;
+    }
+    normalized = normalized.slice(mediaType[0].length);
+  }
+  if (!normalized) {
+    return true;
+  }
+  const conditions = [...normalized.matchAll(/\(([^)]+)\)/g)].map((match) => match[1]);
+  if (conditions.length === 0) {
+    return false;
+  }
+  return conditions.every((condition) => evaluateMediaCondition(condition.trim(), window));
+}
+
+function evaluateMediaCondition(condition: string, window: Window): boolean {
+  const [rawFeature, rawValue = ""] = condition.split(":");
+  const feature = rawFeature.trim();
+  const value = rawValue.trim();
+  switch (feature) {
+    case "min-width":
+      return window.innerWidth >= parseCssPixels(value);
+    case "max-width":
+      return window.innerWidth <= parseCssPixels(value);
+    case "width":
+      return window.innerWidth === parseCssPixels(value);
+    case "min-height":
+      return window.innerHeight >= parseCssPixels(value);
+    case "max-height":
+      return window.innerHeight <= parseCssPixels(value);
+    case "height":
+      return window.innerHeight === parseCssPixels(value);
+    case "orientation":
+      return value === (window.innerWidth >= window.innerHeight ? "landscape" : "portrait");
+    default:
+      return false;
+  }
+}
+
+function parseCssPixels(value: string): number {
+  const match = value.match(/^(-?(?:\d+|\d*\.\d+))px$/);
+  return match ? Number(match[1]) : Number.NaN;
+}
+
 function createDocumentFragmentConstructor(window: Window): typeof DocumentFragment {
   return class WindowDocumentFragment extends DocumentFragment {
     static [Symbol.hasInstance](value: unknown): boolean {
@@ -1360,7 +1418,8 @@ export class Window extends EventTarget {
   }
 
   matchMedia(query: string): MediaQueryList {
-    return new MediaQueryList(String(query), false);
+    const media = String(query);
+    return new MediaQueryList(media, evaluateMediaQuery(media, this));
   }
 
   get scrollX(): number {
