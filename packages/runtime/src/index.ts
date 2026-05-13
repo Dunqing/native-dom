@@ -1082,7 +1082,9 @@ function createDocumentFragmentConstructor(window: Window): typeof DocumentFragm
     }
 
     constructor() {
-      super(window.document, window.document._native.createDocumentFragment());
+      const id = window.document._native.createDocumentFragment();
+      super(window.document, id);
+      window.document._storeWrapper(id, this);
     }
   } as typeof DocumentFragment;
 }
@@ -9117,7 +9119,9 @@ export class DocumentFragment extends Node {
       return;
     }
     const active = activeDocument();
-    super(active, active._native.createDocumentFragment(), "#document-fragment");
+    const fragmentId = active._native.createDocumentFragment();
+    super(active, fragmentId, "#document-fragment");
+    active._storeWrapper(fragmentId, this);
   }
 
   get children(): NativeNodeList<Element> {

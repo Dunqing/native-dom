@@ -523,6 +523,23 @@ describe("runtime core", () => {
     expect(window.document.body.contains(section)).toBe(false);
   });
 
+  it("keeps manually constructed document fragment parent identity stable", () => {
+    const window = new Window();
+    const fragment = new window.DocumentFragment();
+    const first = window.document.createTextNode("");
+    const second = window.document.createTextNode("");
+
+    fragment.appendChild(first);
+    fragment.appendChild(second);
+
+    expect(first.parentNode).toBe(fragment);
+    expect(second.parentNode).toBe(fragment);
+    expect(() =>
+      fragment.insertBefore(window.document.createTextNode("next"), second)
+    ).not.toThrow();
+    expect(fragment.childNodes.length).toBe(3);
+  });
+
   it("stores template markup in a document fragment", () => {
     const window = new Window();
     const template = window.document.createElement("template") as HTMLTemplateElement;
