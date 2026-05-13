@@ -2208,7 +2208,13 @@ export const MessageEvent = Runtime.Event;
 export const MutationObserver = Runtime.MutationObserver;
 export const MutationRecord = Runtime.MutationRecord;
 export const DOMParser = Runtime.DOMParser;
-export const XMLSerializer = Runtime.XMLSerializer;
+export class XMLSerializer {
+  serializeToString(node: Node): string {
+    return normalizeSerializedSvgNames(
+      new Runtime.XMLSerializer().serializeToString(node as unknown as Runtime.Node)
+    );
+  }
+}
 export class HTMLSerializer {
   constructor(options = {}) {
     this.options = options;
@@ -2240,6 +2246,7 @@ function serializeHTMLElement(
   element: Runtime.Element,
   options: Record<string, unknown> = {}
 ): string {
+  const tagName = serializedHTMLTagName(element);
   const attributes = serializedHTMLAttributes(element);
   const rawText = element.localName === "script" || element.localName === "style";
   const shadowRoot = serializableShadowRootFor(element, options);
@@ -2260,11 +2267,11 @@ function serializeHTMLElement(
         : serializeHTMLNode(child, options)
     )
     .join("");
-  const openTag = "<" + element.localName + attributes + ">";
+  const openTag = "<" + tagName + attributes + ">";
   if (htmlVoidElements.has(element.localName)) {
     return openTag;
   }
-  return openTag + shadowHTML + children + "</" + element.localName + ">";
+  return openTag + shadowHTML + children + "</" + tagName + ">";
 }
 
 const htmlVoidElements = new Set([
@@ -2293,6 +2300,20 @@ function serializedHTMLAttributes(element: Runtime.Element): string {
     return attributes + " is=\\"" + escapeHTMLAttribute(isValue) + "\\"";
   }
   return attributes;
+}
+
+function serializedHTMLTagName(element: Runtime.Element): string {
+  if (
+    element.namespaceURI === "http://www.w3.org/2000/svg" &&
+    element.localName.toLowerCase() === "clippath"
+  ) {
+    return "clipPath";
+  }
+  return element.localName;
+}
+
+function normalizeSerializedSvgNames(markup: string): string {
+  return markup.replaceAll("<clippath", "<clipPath").replaceAll("</clippath", "</clipPath");
 }
 
 function serializableShadowRootFor(
@@ -2354,20 +2375,63 @@ export class HTMLParser {
   parse(html: string, rootNode?: Runtime.Document | Runtime.DocumentFragment | Runtime.Element) {
     if (rootNode) {
       if ("body" in rootNode && rootNode instanceof Runtime.Document) {
-        const parsed = new Runtime.DOMParser().parseFromString(html, "text/html");
-        rootNode.documentElement.innerHTML = parsed.documentElement.innerHTML;
+        (rootNode as unknown as { _replaceWithHtml: (html: string) => void })._replaceWithHtml(
+          String(html)
+        );
+        shimNormalizeNamespacedAttributes(rootNode);
         return rootNode;
       }
       if (rootNode instanceof Runtime.Element && nativeElementInnerHTMLDescriptor?.set) {
         nativeElementInnerHTMLDescriptor.set.call(rootNode, String(html));
+        shimNormalizeNamespacedAttributes(rootNode);
         return rootNode;
       }
       (rootNode as Runtime.Element | Runtime.DocumentFragment).textContent = "";
       const fragment = this.#window.document.createRange().createContextualFragment(html);
       rootNode.appendChild(fragment);
+      shimNormalizeNamespacedAttributes(rootNode);
       return rootNode;
     }
-    return this.#window.document.createRange().createContextualFragment(html);
+    const fragment = this.#window.document.createRange().createContextualFragment(html);
+    shimNormalizeNamespacedAttributes(fragment);
+    return fragment;
+  }
+}
+
+function shimNormalizeNamespacedAttributes(root: Runtime.Node): void {
+  const elements =
+    root instanceof Runtime.Element
+      ? [root, ...Array.from(root.querySelectorAll("*"))]
+      : root instanceof Runtime.Document || root instanceof Runtime.DocumentFragment
+        ? Array.from(root.querySelectorAll("*"))
+        : [];
+  for (const element of elements) {
+    for (const name of element.getAttributeNames()) {
+      const value = element.getAttribute(name);
+      if (value === null) {
+        continue;
+      }
+      if (name === "xmlns") {
+        element.removeAttribute(name);
+        element.setAttributeNS("http://www.w3.org/2000/xmlns/", name, value);
+      } else if (name === "xlink" && value === "http://www.w3.org/1999/xlink") {
+        element.removeAttribute(name);
+        element.setAttributeNS("http://www.w3.org/2000/xmlns/", "xmlns:xlink", value);
+      } else if (name === "xmlns:xlink") {
+        element.removeAttribute(name);
+        element.setAttributeNS("http://www.w3.org/2000/xmlns/", name, value);
+      } else if (
+        name === "href" &&
+        element.localName === "use" &&
+        element.closest("svg")?.getAttribute("xmlns:xlink")
+      ) {
+        element.removeAttribute(name);
+        element.setAttributeNS("http://www.w3.org/1999/xlink", "xlink:href", value);
+      } else if (name.startsWith("xlink:")) {
+        element.removeAttribute(name);
+        element.setAttributeNS("http://www.w3.org/1999/xlink", name, value);
+      }
+    }
   }
 }
 
