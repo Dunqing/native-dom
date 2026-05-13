@@ -7909,7 +7909,7 @@ export class HTMLTemplateElement extends HTMLElement {
   }
 
   set innerHTML(html: string) {
-    this.#content.innerHTML = html;
+    this.#content._setInnerHTMLWithContext(html, "template");
   }
 
   getInnerHTML(_options?: { includeShadowRoots?: boolean }): string {
@@ -8599,10 +8599,14 @@ export class DocumentFragment extends Node {
   }
 
   set innerHTML(html: string) {
+    this._setInnerHTMLWithContext(html, "div");
+  }
+
+  _setInnerHTMLWithContext(html: string, contextName: string): void {
     if (!hasMutationObservers()) {
       const wasConnected = this.isConnected;
       const previousChildren = wasConnected ? [...this.childNodes] : [];
-      this._document._native.setInnerHtml(this._id, html);
+      this._document._native.setInnerHtmlWithContext(this._id, html, contextName);
       this._document._bumpMutationVersion();
       for (const child of previousChildren) {
         notifyCustomElementDisconnected(child);
@@ -8617,7 +8621,11 @@ export class DocumentFragment extends Node {
     while (this.firstChild) {
       this.removeChild(this.firstChild);
     }
-    this.appendChild(fragmentFromHtml(this._document, html));
+    this.appendChild(
+      this._document._wrap(
+        this._document._native.createHtmlFragment(String(html), contextName)
+      ) as DocumentFragment
+    );
   }
 
   querySelector(selector: string): Element | null {

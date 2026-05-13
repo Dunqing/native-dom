@@ -525,6 +525,21 @@ impl NativeDocument {
     }
 
     #[napi]
+    pub fn set_inner_html_with_context(
+        &mut self,
+        node_id: i64,
+        html: String,
+        context_name: String,
+    ) -> Result<()> {
+        let node_id = decode_node_id(node_id)?;
+        match &self.store.node(node_id).map_err(to_napi_error)?.kind {
+            NodeKind::Element(_) | NodeKind::Document | NodeKind::DocumentFragment => {}
+            _ => return Err(to_napi_error(StoreError::InvalidParent(node_id))),
+        }
+        set_html_fragment(&mut self.store, node_id, &html, &context_name).map_err(to_napi_error)
+    }
+
+    #[napi]
     pub fn insert_html_fragment(
         &mut self,
         parent_id: i64,
