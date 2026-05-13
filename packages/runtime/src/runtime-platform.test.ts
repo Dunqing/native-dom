@@ -31,7 +31,8 @@ import {
   Text,
   Window,
   getRuntimeStats,
-  resetRuntimeStats
+  resetRuntimeStats,
+  type ShadowRootInit
 } from "./index.js";
 
 describe("runtime platform", () => {
@@ -457,7 +458,10 @@ describe("runtime platform", () => {
 
     expect(host.shadowRoot).toBeNull();
 
-    const root = host.attachShadow({ mode: "open", delegatesFocus: true });
+    const root = host.attachShadow({
+      mode: "open",
+      delegateFocus: true
+    } as ShadowRootInit & { delegateFocus: true });
 
     expect(root).toBeInstanceOf(ShadowRoot);
     expect(root).toBeInstanceOf(window.ShadowRoot);

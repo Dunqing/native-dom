@@ -8189,7 +8189,7 @@ export class ShadowRoot extends DocumentFragment {
     this.host = host;
     this.mode = init.mode;
     this.clonable = Boolean(options.clonable);
-    this.delegatesFocus = Boolean(init.delegatesFocus ?? options.delegateFocus);
+    this.delegatesFocus = Boolean(options.delegateFocus);
     this.serializable = Boolean(options.serializable);
     this.slotAssignment = options.slotAssignment === "manual" ? "manual" : "named";
   }
@@ -8258,11 +8258,12 @@ export class ShadowRoot extends DocumentFragment {
       {
         mode: this.mode,
         clonable: this.clonable,
-        delegatesFocus: this.delegatesFocus,
+        delegateFocus: this.delegatesFocus,
         serializable: this.serializable,
         slotAssignment: this.slotAssignment
       } as ShadowRootInit & {
         clonable?: boolean;
+        delegateFocus?: boolean;
         serializable?: boolean;
         slotAssignment?: "manual" | "named";
       }
