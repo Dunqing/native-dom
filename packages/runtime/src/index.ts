@@ -3774,6 +3774,7 @@ export class Element extends Node {
       );
     const shouldPreserveNullNamespaceAttribute =
       normalizedNamespace !== null &&
+      normalizedNamespace !== XMLNS_NAMESPACE &&
       previousNullNamespaceValue !== null &&
       (storedAttributeNode(this, null, normalizedName) !== null ||
         !hasStoredNonNullNamespaceAttribute);
@@ -3905,18 +3906,36 @@ export class Element extends Node {
     if (!storedAttributes || storedAttributes.size === 0) {
       return nextNames;
     }
-    const hiddenNativeNames = new Set<string>();
+    const storedByName = new Map<string, Attr[]>();
     for (const attribute of storedAttributes.values()) {
-      hiddenNativeNames.add(attribute.name);
-      if (this.namespaceURI === HTML_NAMESPACE) {
-        hiddenNativeNames.add(attribute.name.toLowerCase());
+      const names = storedByName.get(attribute.name);
+      if (names) {
+        names.push(attribute);
+      } else {
+        storedByName.set(attribute.name, [attribute]);
       }
     }
-    const nativeNames = nextNames.filter((name) => !hiddenNativeNames.has(name));
-    for (const attribute of storedAttributes.values()) {
-      nativeNames.push(attribute.name);
+    const orderedNames: string[] = [];
+    const emittedStoredAttributes = new Set<Attr>();
+    for (const name of nextNames) {
+      const stored =
+        storedByName.get(name) ??
+        (this.namespaceURI === HTML_NAMESPACE ? storedByName.get(name.toLowerCase()) : undefined);
+      if (!stored) {
+        orderedNames.push(name);
+        continue;
+      }
+      for (const attribute of stored) {
+        orderedNames.push(attribute.name);
+        emittedStoredAttributes.add(attribute);
+      }
     }
-    return nativeNames;
+    for (const attribute of storedAttributes.values()) {
+      if (!emittedStoredAttributes.has(attribute)) {
+        orderedNames.push(attribute.name);
+      }
+    }
+    return orderedNames;
   }
 
   get attributes(): NamedNodeMap {

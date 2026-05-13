@@ -152,12 +152,11 @@ export class NamedNodeMap extends Array<Attr> {
     }
     return new Proxy(this, {
       get(target, property, receiver) {
-        if (
-          typeof property === "string" &&
-          !(property in target) &&
-          !/^(?:0|[1-9]\d*)$/.test(property)
-        ) {
-          return target.getNamedItem(property) ?? undefined;
+        if (typeof property === "string" && !/^(?:0|[1-9]\d*)$/.test(property)) {
+          const attribute = target.getNamedItem(property);
+          if (attribute) {
+            return attribute;
+          }
         }
         const value = Reflect.get(target, property, receiver);
         return typeof value === "function" ? value.bind(target) : value;

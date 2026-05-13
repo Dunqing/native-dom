@@ -1,5 +1,8 @@
 import { Document, DocumentType, Element, Window, type Node } from "./index.js";
 
+const HTML_NAMESPACE = "http://www.w3.org/1999/xhtml";
+const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
+
 export class DOMImplementation {
   readonly #document: Document | null;
 
@@ -32,24 +35,81 @@ export class DOMParser {
 
 export class XMLSerializer {
   serializeToString(node: Node): string {
-    if (node instanceof Document) {
-      return Array.from(node.childNodes)
-        .map((child) => this.serializeToString(child))
-        .join("");
-    }
-    if (node instanceof Element) {
-      return addRootHtmlNamespace(node.outerHTML);
-    }
-    const document = node instanceof Document ? node : node.ownerDocument;
-    return document?._native.serializeNode(node._nativeId) ?? "";
+    return serializeXmlNode(node, null, true);
   }
 }
 
-function addRootHtmlNamespace(markup: string): string {
-  if (/^<[^\s>]+[\s>]/.test(markup) && !/^<[^\s>]+\s[^>]*\bxmlns=/.test(markup)) {
-    return markup.replace(/^<([^\s>]+)/, '<$1 xmlns="http://www.w3.org/1999/xhtml"');
+function serializeXmlNode(
+  node: Node,
+  inheritedDefaultNamespace: string | null,
+  isRoot: boolean
+): string {
+  if (node instanceof Document) {
+    return Array.from(node.childNodes)
+      .map((child) => serializeXmlNode(child, null, true))
+      .join("");
   }
-  return markup;
+  if (node instanceof Element) {
+    return serializeXmlElement(node, inheritedDefaultNamespace, isRoot);
+  }
+  if (node.nodeType === 11) {
+    return Array.from(node.childNodes)
+      .map((child) => serializeXmlNode(child, null, true))
+      .join("");
+  }
+  if (node.nodeType === 3) {
+    return escapeXmlText(node.nodeValue ?? "");
+  }
+  const document = node.ownerDocument;
+  return document?._native.serializeNode(node._nativeId) ?? "";
+}
+
+function serializeXmlElement(
+  element: Element,
+  inheritedDefaultNamespace: string | null,
+  isRoot: boolean
+): string {
+  const namespace = element.namespaceURI || null;
+  const tagName = serializedXmlTagName(element);
+  const attributes: string[] = [];
+  const shouldDeclareNamespace =
+    namespace !== null && (isRoot || namespace !== inheritedDefaultNamespace);
+  if (shouldDeclareNamespace) {
+    attributes.push(` xmlns="${escapeXmlAttribute(namespace)}"`);
+  }
+  for (const attribute of Array.from(element.attributes)) {
+    if (attribute.name === "xmlns") {
+      continue;
+    }
+    attributes.push(` ${attribute.name}="${escapeXmlAttribute(attribute.value ?? "")}"`);
+  }
+
+  const children = Array.from(element.childNodes)
+    .map((child) => serializeXmlNode(child, namespace, false))
+    .join("");
+  if (namespace !== HTML_NAMESPACE && children === "") {
+    return `<${tagName}${attributes.join("")}/>`;
+  }
+  return `<${tagName}${attributes.join("")}>${children}</${tagName}>`;
+}
+
+function serializedXmlTagName(element: Element): string {
+  if (element.namespaceURI === SVG_NAMESPACE && element.localName.toLowerCase() === "clippath") {
+    return "clipPath";
+  }
+  return element.localName;
+}
+
+function escapeXmlText(value: string): string {
+  return String(value)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll("\u00a0", "&nbsp;");
+}
+
+function escapeXmlAttribute(value: string): string {
+  return escapeXmlText(value).replaceAll('"', "&quot;");
 }
 
 function isXmlContentType(contentType: string): boolean {

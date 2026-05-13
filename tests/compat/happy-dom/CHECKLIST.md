@@ -20,14 +20,14 @@ Status key:
       runtime-browser, TanStack Lit Query, and TanStack Query Core.
 - [x] Full upstream happy-dom target folders run through
       `scripts/happy-dom-upstream-compat.mjs`.
-- [~] Last all-target upstream report:
-  194 files, 5,087 tests, 4,665 passing, 3 expected failures,
+- [x] Last all-target upstream report:
+  194 files, 5,087 tests, 4,668 passing, 0 expected failures,
   419 out-of-scope, and 0 unexpected failures.
 - [x] Upstream `nodes` folder is green:
       167 files, 4,020 tests, 4,016 passing, 0 expected failures,
       and 4 out-of-scope.
-- [~] Upstream `html-parser` folder is partially green:
-      2 files, 94 tests, 90 passing, 3 expected failures, and 1
+- [x] Upstream `html-parser` folder is green for in-scope tests:
+      2 files, 94 tests, 93 passing, 0 expected failures, and 1
       out-of-scope.
 - [x] Upstream `html-serializer` folder now passes completely:
       1 file, 18 tests, 18 passing, 0 expected failures, and 0
@@ -45,7 +45,7 @@ Status key:
       4 files, 449 tests, 35 passing, 0 expected failures, and 414
       out-of-scope browser/page tests.
 - [x] Runtime refactor checkpoint: `packages/runtime/src/index.ts` is now
-      8,774 lines after template fragment compatibility work, with
+      8,793 lines after SVG/XML serializer compatibility work, with
       `pnpm --filter @native-dom/runtime typecheck`,
       `pnpm --filter @native-dom/runtime test`, and upstream `nodes`
       compatibility still passing.
@@ -114,10 +114,11 @@ Status key:
 - [x] Parser-created `<template>` content.
 - [x] Doctype node preservation and document type API.
 - [x] Full upstream `html-serializer` folder passes.
-- [~] Upstream `html-parser` is down to 3 expected failures; remaining gaps
-      are SVG namespace/XMLSerializer edge cases.
-- [ ] Processing instruction parity, if needed by upstream tests.
-- [ ] XML/SVG/MathML parsing and serialization edge cases.
+- [x] Upstream `html-parser` in-scope tests pass; the remaining out-of-scope
+      case is script/style raw-text parsing.
+- [x] Processing instruction comments in HTML parser mode.
+- [~] Broader XML/SVG/MathML parsing and serialization edge cases beyond the
+      selected upstream folder.
 - [ ] Full malformed HTML edge-case parity with happy-dom.
 
 ## Selectors

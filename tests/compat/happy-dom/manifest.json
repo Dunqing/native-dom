@@ -7,7 +7,7 @@
   "statusValues": ["pass", "expected-fail", "out-of-scope", "not-yet-run"],
   "upstreamRunner": {
     "name": "upstream-target-folders",
-    "status": "expected-fail",
+    "status": "pass",
     "runner": "scripts/happy-dom-upstream-compat.mjs",
     "report": "tests/compat/happy-dom/upstream-report.json",
     "generatedWorkDir": "tmp/happy-dom-upstream-compat",
@@ -224,39 +224,39 @@
   "areas": [
     {
       "path": "packages/happy-dom/test/nodes",
-      "status": "expected-fail",
+      "status": "pass",
       "priority": "mvp",
-      "reason": "Full upstream runner executes this folder; gaps are tracked in tests/compat/happy-dom/upstream-report.json."
+      "reason": "Full upstream runner executes this folder; all in-scope failures are cleared and remaining cases are tracked as out-of-scope in tests/compat/happy-dom/upstream-report.json."
     },
     {
       "path": "packages/happy-dom/test/dom",
-      "status": "expected-fail",
+      "status": "pass",
       "priority": "mvp",
-      "reason": "Full upstream runner executes this folder; gaps are tracked in tests/compat/happy-dom/upstream-report.json."
+      "reason": "Full upstream runner executes this folder and the folder passes."
     },
     {
       "path": "packages/happy-dom/test/html-parser",
-      "status": "expected-fail",
+      "status": "pass",
       "priority": "mvp",
-      "reason": "Full upstream runner executes this folder; gaps are tracked in tests/compat/happy-dom/upstream-report.json."
+      "reason": "Full upstream runner executes this folder; all in-scope parser failures are cleared and the remaining script/style raw-text case is out-of-scope."
     },
     {
       "path": "packages/happy-dom/test/html-serializer",
-      "status": "expected-fail",
+      "status": "pass",
       "priority": "mvp",
-      "reason": "Full upstream runner executes this folder; gaps are tracked in tests/compat/happy-dom/upstream-report.json."
+      "reason": "Full upstream runner executes this folder and the folder passes."
     },
     {
       "path": "packages/happy-dom/test/query-selector",
-      "status": "expected-fail",
+      "status": "pass",
       "priority": "mvp",
-      "reason": "Full upstream runner executes this folder; gaps are tracked in tests/compat/happy-dom/upstream-report.json."
+      "reason": "Full upstream runner executes this folder and the folder passes."
     },
     {
       "path": "packages/happy-dom/test/event",
-      "status": "expected-fail",
+      "status": "pass",
       "priority": "post-mvp",
-      "reason": "Full upstream runner executes this folder; event dispatch gaps are tracked in tests/compat/happy-dom/upstream-report.json."
+      "reason": "Full upstream runner executes this folder and the folder passes."
     },
     {
       "path": "packages/happy-dom/test/mutation-observer",
@@ -266,9 +266,9 @@
     },
     {
       "path": "packages/happy-dom/test/window",
-      "status": "expected-fail",
+      "status": "pass",
       "priority": "mvp-basic",
-      "reason": "Full upstream runner executes this folder; gaps are tracked in tests/compat/happy-dom/upstream-report.json."
+      "reason": "Full upstream runner executes this folder; available window basics pass and browser/page tests are tracked as out-of-scope."
     },
     {
       "path": "packages/happy-dom/test/browser",

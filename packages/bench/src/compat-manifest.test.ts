@@ -37,7 +37,7 @@ describe("happy-dom compatibility manifest", () => {
         name: "upstream-target-folders",
         runner: "scripts/happy-dom-upstream-compat.mjs",
         report: "tests/compat/happy-dom/upstream-report.json",
-        status: "expected-fail"
+        status: "pass"
       })
     );
     expect(upstreamReport.upstream.commit).toBe(manifest.upstream.commit);

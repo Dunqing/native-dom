@@ -165,7 +165,7 @@ describe("runtime elements", () => {
     const element = window.document.createElement("div");
 
     element.innerHTML =
-      '<div>The <strong>quick</strong> brown fox</div><script>ignored()</script><style>span { text-transform: uppercase; display: block; }</style><span>jumped over the lazy dog</span><svg>Hidden</svg>';
+      "<div>The <strong>quick</strong> brown fox</div><script>ignored()</script><style>span { text-transform: uppercase; display: block; }</style><span>jumped over the lazy dog</span><svg>Hidden</svg>";
     expect(element.innerText).toBe(
       "The quick brown foxignored()span { text-transform: uppercase; display: block; }jumped over the lazy dogHidden"
     );
@@ -300,6 +300,47 @@ describe("runtime elements", () => {
       "http://www.w3.org/1999/xlink"
     );
     expect(svg.getAttributeNS("http://www.w3.org/1999/xlink", "href")).toBe("#a");
+  });
+
+  it("keeps native attribute order after namespaced Attr wrappers are materialized", () => {
+    const window = new Window();
+    const svg = window.document
+      .createRange()
+      .createContextualFragment(
+        '<svg viewBox="0 0 10 10" stroke="red" fill="grey" xmlns="http://www.w3.org/2000/svg"></svg>'
+      ).firstElementChild as Element;
+    const xmlns = svg.getAttribute("xmlns") as string;
+
+    svg.removeAttribute("xmlns");
+    svg.setAttributeNS("http://www.w3.org/2000/xmlns/", "xmlns", xmlns);
+    Array.from(svg.attributes);
+
+    expect(svg.getAttributeNames()).toEqual(["viewBox", "stroke", "fill", "xmlns"]);
+    expect(Array.from(svg.attributes).map((attribute) => attribute.name)).toEqual([
+      "viewBox",
+      "stroke",
+      "fill",
+      "xmlns"
+    ]);
+    expect((svg.attributes as NamedNodeMap & Record<string, Attr | undefined>).fill?.name).toBe(
+      "fill"
+    );
+
+    const svgWithUnknownNamespace = window.document
+      .createRange()
+      .createContextualFragment(
+        '<svg xmlns="http://www.w3.org/2000/svg" xmlns:unknown="http://test.com"></svg>'
+      ).firstElementChild as Element;
+    svgWithUnknownNamespace.setAttributeNS(
+      "http://www.w3.org/2000/xmlns/",
+      "xmlns",
+      svgWithUnknownNamespace.getAttribute("xmlns") as string
+    );
+
+    expect(svgWithUnknownNamespace.getAttributeNames()).toEqual(["xmlns", "xmlns:unknown"]);
+    expect(
+      Array.from(svgWithUnknownNamespace.attributes).map((attribute) => attribute.name)
+    ).toEqual(["xmlns", "xmlns:unknown"]);
   });
 
   it("exposes connected id elements as window named properties", () => {
