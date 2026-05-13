@@ -2243,7 +2243,9 @@ export class HTMLSerializer {
 function serializeHTMLNode(node: Runtime.Node, options: Record<string, unknown> = {}): string {
   switch (node.nodeType) {
     case Runtime.Node.DOCUMENT_NODE:
-      return (node as Runtime.Document).documentElement.outerHTML;
+      return Array.from((node as Runtime.Document).childNodes)
+        .map((child) => serializeHTMLNode(child, options))
+        .join("");
     case Runtime.Node.DOCUMENT_FRAGMENT_NODE:
       return Array.from(node.childNodes).map((child) => serializeHTMLNode(child, options)).join("");
     case Runtime.Node.ELEMENT_NODE:

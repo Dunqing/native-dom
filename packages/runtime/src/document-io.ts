@@ -33,7 +33,9 @@ export class DOMParser {
 export class XMLSerializer {
   serializeToString(node: Node): string {
     if (node instanceof Document) {
-      return addRootHtmlNamespace(node.documentElement.outerHTML);
+      return Array.from(node.childNodes)
+        .map((child) => this.serializeToString(child))
+        .join("");
     }
     if (node instanceof Element) {
       return addRootHtmlNamespace(node.outerHTML);

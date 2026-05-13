@@ -44,6 +44,13 @@ describe("runtime observers", () => {
     expect(serializer.serializeToString(element)).toBe(
       '<div xmlns="http://www.w3.org/1999/xhtml"><span>B</span></div>'
     );
+    expect(
+      serializer.serializeToString(
+        new window.DOMParser().parseFromString("<!doctype html><?xml?><main></main>", "text/html")
+      )
+    ).toBe(
+      '<!DOCTYPE html><!--?xml?--><html xmlns="http://www.w3.org/1999/xhtml"><head></head><body><main></main></body></html>'
+    );
     expect(serializer.serializeToString(window.document.createTextNode("x<y"))).toBe("x&lt;y");
     expect(serializer.serializeToString(window.document.createComment("ok"))).toBe("<!--ok-->");
   });
