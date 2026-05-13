@@ -18,6 +18,10 @@ Status key:
 - [x] Real-world harness currently passes all tracked suites: Chakra React,
       TanStack React Query, TanStack Solid Query, Nuxt UI, Grid Layout Plus, Svelte
       runtime-browser, TanStack Lit Query, and TanStack Query Core.
+- [x] Last extended real-world report on 2026-05-13:
+      Chakra React 2.96s, TanStack React Query 5.34s, TanStack Solid Query
+      1.74s, Nuxt UI 11.92s, Grid Layout Plus 1.52s, Svelte runtime-browser
+      4.30s, TanStack Lit Query 1.59s, and TanStack Query Core 2.93s.
 - [x] Full upstream happy-dom target folders run through
       `scripts/happy-dom-upstream-compat.mjs`.
 - [x] Last all-target upstream report:
@@ -45,7 +49,7 @@ Status key:
       4 files, 449 tests, 449 passing, 0 expected failures, and 0
       out-of-scope.
 - [x] Runtime refactor checkpoint: `packages/runtime/src/index.ts` is now
-      9,129 lines after BrowserWindow shim-noise reduction, Window global
+      9,322 lines after BrowserWindow shim-noise reduction, Window global
       compatibility, document-element-backed window scrolling, browser-
       compatible base64, media query, constructor, navigator, popup, location,
       fetch, JavaScript URL, postMessage, computed style, and navigation helper
@@ -105,7 +109,8 @@ Status key:
   target document; true cross-store object identity is not yet preserved.
 - [~] `NodeIterator` basics exist; full mutation edge cases and upstream folder
   parity are unproven.
-- [~] `TreeWalker` basics exist; full happy-dom parity unproven.
+- [~] `TreeWalker` basics exist, including `Document` roots for Lit-style
+  template walking; full happy-dom parity unproven.
 - [~] `Range` basics pass; full range mutation/extraction edge cases unproven.
 - [~] `Selection` basics exist; full selection API parity unproven.
 
@@ -210,6 +215,10 @@ Status key:
 - [x] Selector-based computed style cascade needed by selected upstream tests,
       including specificity, inheritance, CSS variables, `!important`,
       shadow/adopted stylesheets, `:host`, `:host-context`, and `@scope`.
+- [x] Computed style selector matching now skips pseudo-elements and impossible
+      rightmost compounds before calling full `matches()`, which keeps
+      accessibility-heavy Nuxt UI tests from spending seconds on irrelevant
+      stylesheet selectors.
 - [~] Media query evaluation covers viewport width, height, orientation, and
   selected `@media` style application; broader media features remain
   limited.
@@ -288,7 +297,7 @@ Status key:
 - [x] Broader real-world suites across React, Vue, Solid, Svelte, and non-UI
       packages.
 - [x] Full tracked real-world catalog passes with native-dom as of
-      2026-05-11: 22 Chakra files, 22 TanStack React Query files, 13 TanStack
+      2026-05-13: 22 Chakra files, 22 TanStack React Query files, 13 TanStack
       Solid Query files, 117 Nuxt UI files, 2 Grid Layout Plus files, 1 Svelte
       runtime-browser file, 9 TanStack Lit Query files, and TanStack Query Core.
 - [x] Vitest environment supports the current Vitest API and a legacy
