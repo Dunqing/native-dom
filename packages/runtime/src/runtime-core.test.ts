@@ -237,6 +237,15 @@ describe("runtime core", () => {
     expect(document.querySelectorAll('[Name="jane"]')).toHaveLength(0);
   });
 
+  it("tracks customized built-in is values for serializers", () => {
+    const window = new Window();
+    const element = window.document.createElement("div", { is: "custom-element" });
+
+    expect((element as unknown as Record<symbol, unknown>)[Symbol.for("isValue")]).toBe(
+      "custom-element"
+    );
+  });
+
   it("matches simple selectors on detached elements", () => {
     const window = new Window();
     const element = window.document.createElement("div");

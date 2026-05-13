@@ -439,6 +439,7 @@ const MATHML_NAMESPACE = "http://www.w3.org/1998/Math/MathML";
 const XML_NAMESPACE = "http://www.w3.org/XML/1998/namespace";
 const XMLNS_NAMESPACE = "http://www.w3.org/2000/xmlns/";
 const XLINK_NAMESPACE = "http://www.w3.org/1999/xlink";
+const elementIsValueSymbol = Symbol.for("isValue");
 
 function selectorNeedsRuntimeFiltering(selector: string): boolean {
   return (
@@ -835,6 +836,16 @@ function decodeXmlEntities(value: string): string {
         return entity;
     }
   });
+}
+
+function storeElementIsValue(element: Element, value: unknown): Element {
+  if (value !== undefined) {
+    Object.defineProperty(element, elementIsValueSymbol, {
+      configurable: true,
+      value: String(value)
+    });
+  }
+  return element;
 }
 
 function targetHashId(window: Window): string {
@@ -2463,9 +2474,15 @@ export class Document extends Node {
     this.#localNames.set(id, normalizedName);
     const definition = this.#customElementDefinitionForCreation(normalizedName, options);
     if (definition) {
-      return constructCustomElement(this, id, nodeName, definition);
+      return storeElementIsValue(
+        constructCustomElement(this, id, nodeName, definition),
+        options.is
+      ) as HTMLElement;
     }
-    return this._wrapCreatedHTMLElement(id, nodeName);
+    return storeElementIsValue(
+      this._wrapCreatedHTMLElement(id, nodeName),
+      options.is
+    ) as HTMLElement;
   }
 
   createElementNS(

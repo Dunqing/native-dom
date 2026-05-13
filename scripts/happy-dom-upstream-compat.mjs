@@ -239,27 +239,29 @@ function prepareGeneratedSuite(root, upstreamRoot, selectedFiles) {
 
 function transformTestSource(source, generatedFileDirectory) {
   let shimImportIndex = 0;
-  return source.replace(/^import\s+['"][^'"]+['"];?/gm, "").replace(
-    /^import\s+(type\s+)?([\s\S]*?)\s+from\s+['"]([^'"]+)['"];?/gm,
-    (statement, typeKeyword, importClause, specifier) => {
-      if (typeKeyword) {
-        return "";
-      }
-
-      if (shouldShimImport(specifier)) {
-        return rewriteShimImport(importClause, specifier, shimImportIndex++);
-      }
-
-      if (specifier.startsWith(".")) {
-        const resolvedTs = resolve(generatedFileDirectory, specifier.replace(/\.js$/, ".ts"));
-        if (specifier.endsWith(".js") && existsSync(resolvedTs)) {
-          return statement.replace(specifier, specifier.replace(/\.js$/, ".ts"));
+  return source
+    .replace(/^import\s+['"][^'"]+['"];?/gm, "")
+    .replace(
+      /^import\s+(type\s+)?([\s\S]*?)\s+from\s+['"]([^'"]+)['"];?/gm,
+      (statement, typeKeyword, importClause, specifier) => {
+        if (typeKeyword) {
+          return "";
         }
-      }
 
-      return statement;
-    }
-  );
+        if (shouldShimImport(specifier)) {
+          return rewriteShimImport(importClause, specifier, shimImportIndex++);
+        }
+
+        if (specifier.startsWith(".")) {
+          const resolvedTs = resolve(generatedFileDirectory, specifier.replace(/\.js$/, ".ts"));
+          if (specifier.endsWith(".js") && existsSync(resolvedTs)) {
+            return statement.replace(specifier, specifier.replace(/\.js$/, ".ts"));
+          }
+        }
+
+        return statement;
+      }
+    );
 }
 
 function shouldShimImport(specifier) {
@@ -2238,15 +2240,16 @@ function serializeHTMLElement(
   element: Runtime.Element,
   options: Record<string, unknown> = {}
 ): string {
-  const attributes = element
-    .getAttributeNames()
-    .map((name) => {
-      const attribute = element.getAttributeNode(name);
-      return " " + name + "=\\"" + escapeHTMLAttribute(attribute?.value ?? element.getAttribute(name) ?? "") + "\\"";
-    })
-    .join("");
+  const attributes = serializedHTMLAttributes(element);
   const rawText = element.localName === "script" || element.localName === "style";
   const shadowRoot = serializableShadowRootFor(element, options);
+  if (
+    shadowRoot &&
+    shadowRoot.childNodes.length === 0 &&
+    typeof (element as unknown as { connectedCallback?: unknown }).connectedCallback === "function"
+  ) {
+    (element as unknown as { connectedCallback: () => void }).connectedCallback();
+  }
   const shadowHTML = shadowRoot ? serializeShadowRootTemplate(shadowRoot, options) : "";
   const childNodes =
     element instanceof Runtime.HTMLTemplateElement ? element.content.childNodes : element.childNodes;
@@ -2257,18 +2260,56 @@ function serializeHTMLElement(
         : serializeHTMLNode(child, options)
     )
     .join("");
-  return "<" + element.localName + attributes + ">" + shadowHTML + children + "</" + element.localName + ">";
+  const openTag = "<" + element.localName + attributes + ">";
+  if (htmlVoidElements.has(element.localName)) {
+    return openTag;
+  }
+  return openTag + shadowHTML + children + "</" + element.localName + ">";
+}
+
+const htmlVoidElements = new Set([
+  "area",
+  "base",
+  "br",
+  "col",
+  "embed",
+  "hr",
+  "img",
+  "input",
+  "link",
+  "meta",
+  "param",
+  "source",
+  "track",
+  "wbr"
+]);
+
+function serializedHTMLAttributes(element: Runtime.Element): string {
+  const attributes = Array.from(element.attributes)
+    .map((attribute) => " " + attribute.name + "=\\"" + escapeHTMLAttribute(attribute.value) + "\\"")
+    .join("");
+  const isValue = (element as unknown as Record<symbol, unknown>)[PropertySymbol.isValue];
+  if (typeof isValue === "string" && !element.hasAttribute("is")) {
+    return attributes + " is=\\"" + escapeHTMLAttribute(isValue) + "\\"";
+  }
+  return attributes;
 }
 
 function serializableShadowRootFor(
   element: Runtime.Element,
   options: Record<string, unknown>
 ): Runtime.ShadowRoot | null {
+  if (
+    Array.isArray(options.excludeShadowRootTags) &&
+    options.excludeShadowRootTags.includes(element.localName)
+  ) {
+    return null;
+  }
   const shadowRoot = (element as unknown as Record<symbol, unknown>)[PropertySymbol.shadowRoot];
   if (!(shadowRoot instanceof Runtime.ShadowRoot)) {
     return null;
   }
-  if (options.includeShadowRoots) {
+  if ((options.includeShadowRoots || options.allShadowRoots) && shadowRoot.mode === "open") {
     return shadowRoot;
   }
   if (options.serializableShadowRoots && shadowRoot.serializable) {
@@ -2300,9 +2341,7 @@ function serializeShadowRootTemplate(
 function escapeHTMLAttribute(value: string): string {
   return String(value)
     .replaceAll("&", "&amp;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;");
+    .replaceAll('"', "&quot;");
 }
 
 export class HTMLParser {
@@ -2634,6 +2673,9 @@ export class CustomElement extends Runtime.HTMLElement {
   }
 
   connectedCallback() {
+    const children = Array.from(this.childNodes)
+      .map((child, index) => "#" + (index + 1) + child.nodeName + (child.textContent ?? ""))
+      .join("");
     this.internalShadowRoot.innerHTML =
       "\\n            <style>\\n" +
       "                :host {\\n" +
@@ -2655,7 +2697,9 @@ export class CustomElement extends Runtime.HTMLElement {
       this.getAttribute("key2") +
       '".\\n' +
       "                </span>\\n" +
-      '                <span class="children"></span>\\n' +
+      '                <span class="children">' +
+      children +
+      "</span>\\n" +
       "                <span><slot></slot></span>\\n" +
       "            </div>\\n" +
       "        ";
