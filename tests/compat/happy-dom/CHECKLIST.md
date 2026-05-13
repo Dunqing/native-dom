@@ -21,7 +21,7 @@ Status key:
 - [x] Full upstream happy-dom target folders run through
       `scripts/happy-dom-upstream-compat.mjs`.
 - [~] Last all-target upstream report:
-  194 files, 4,669 tests, 4,584 passing, 75 expected failures,
+  194 files, 4,669 tests, 4,589 passing, 70 expected failures,
   10 out-of-scope, and 0 unexpected failures.
 - [x] Upstream `nodes` folder now passes completely:
       167 files, 4,020 tests, 4,020 passing, 0 expected failures,
@@ -63,9 +63,10 @@ Status key:
   covered; `:scope`, `:root`, `:is`, and `:where` have basic native support;
   runtime-filtered `:checked`, `:focus`, `:focus-visible`, `:target`, and
   no-match pseudo-elements are covered; relative `:has(+...)` and `:has(~...)`
-  are covered; XML selector case,
-  SVG selector wrappers, exact selector error objects, and advanced nth-child
-  variants remain.
+  are covered; `:nth-child(... of selector)`, `:nth-last-child(...)`, and
+  `:nth-last-of-type(...)` are covered; XML selector case, SVG selector
+  wrappers, exact selector error objects, and mixed-order compound selectors
+  remain.
 - [~] Fix remaining frontend-test-impact batches: upstream `HTMLSelectElement`,
   `HTMLTextAreaElement`, `HTMLButtonElement`, `HTMLLabelElement`,
   `HTMLDetailsElement`, `HTMLImageElement`, `Text`, and input value utility
@@ -114,6 +115,8 @@ Status key:
       substring.
 - [x] Common framework-generated selector pseudos: `:not(...)`,
       `:nth-child()`, `:first-child`, and `:last-child`.
+- [x] Advanced nth variants: `:nth-child(... of selector)`,
+      `:nth-last-child(...)`, and `:nth-last-of-type(...)`.
 - [x] Grouped and chained `:not(...)` support for simple selectors.
 - [~] Unsupported pseudo selectors are rejected; happy-dom parity by pseudo
   class is not complete.

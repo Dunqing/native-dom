@@ -261,7 +261,16 @@ fn split_supported_suffixes(selector: &str) -> Result<(&str, SelectorSuffixes), 
                 read_pseudo_function_argument(selector, index, ":nth-child(")?;
             suffixes
                 .pseudos
-                .push(PseudoClassSelector::NthChild(parse_nth_child_pattern(
+                .push(PseudoClassSelector::NthChild(parse_nth_child_selector(
+                    inner, selector,
+                )?));
+            index = next_index;
+        } else if selector[index..].starts_with(":nth-last-child(") {
+            let (inner, next_index) =
+                read_pseudo_function_argument(selector, index, ":nth-last-child(")?;
+            suffixes
+                .pseudos
+                .push(PseudoClassSelector::NthLastChild(parse_nth_child_selector(
                     inner, selector,
                 )?));
             index = next_index;
@@ -271,6 +280,15 @@ fn split_supported_suffixes(selector: &str) -> Result<(&str, SelectorSuffixes), 
             suffixes
                 .pseudos
                 .push(PseudoClassSelector::NthOfType(parse_nth_child_pattern(
+                    inner, selector,
+                )?));
+            index = next_index;
+        } else if selector[index..].starts_with(":nth-last-of-type(") {
+            let (inner, next_index) =
+                read_pseudo_function_argument(selector, index, ":nth-last-of-type(")?;
+            suffixes
+                .pseudos
+                .push(PseudoClassSelector::NthLastOfType(parse_nth_child_pattern(
                     inner, selector,
                 )?));
             index = next_index;
@@ -404,6 +422,42 @@ fn parse_has_selector(
     parse_selector_list(inner)
         .map(PseudoClassSelector::Has)
         .map_err(|_| SelectorError::Unsupported(full_selector.to_string()))
+}
+
+fn parse_nth_child_selector(
+    value: &str,
+    full_selector: &str,
+) -> Result<NthChildSelector, SelectorError> {
+    let (pattern, of_selector) = split_nth_child_of_selector(value);
+    Ok(NthChildSelector {
+        pattern: parse_nth_child_pattern(pattern, full_selector)?,
+        of_selector: of_selector
+            .map(parse_simple_selector)
+            .transpose()
+            .map_err(|_| SelectorError::Unsupported(full_selector.to_string()))?
+            .map(Box::new),
+    })
+}
+
+fn split_nth_child_of_selector(value: &str) -> (&str, Option<&str>) {
+    let lower = value.to_ascii_lowercase();
+    let bytes = lower.as_bytes();
+    let mut index = 0;
+    while let Some(relative) = lower[index..].find("of") {
+        let of_index = index + relative;
+        let before = of_index.checked_sub(1).and_then(|i| bytes.get(i)).copied();
+        let after = bytes.get(of_index + 2).copied();
+        if before.is_some_and(|byte| byte.is_ascii_whitespace())
+            && after.is_some_and(|byte| byte.is_ascii_whitespace())
+        {
+            return (
+                value[..of_index].trim(),
+                Some(value[of_index + 2..].trim()).filter(|selector| !selector.is_empty()),
+            );
+        }
+        index = of_index + 2;
+    }
+    (value, None)
 }
 
 fn parse_nth_child_pattern(

@@ -100,7 +100,9 @@ enum PseudoClassSelector {
     },
     LastChild,
     LastOfType,
-    NthChild(NthChildPattern),
+    NthChild(NthChildSelector),
+    NthLastChild(NthChildSelector),
+    NthLastOfType(NthChildPattern),
     NthOfType(NthChildPattern),
     OnlyChild,
     OnlyOfType,
@@ -112,6 +114,12 @@ enum PseudoClassSelector {
 struct NthChildPattern {
     step: i32,
     offset: i32,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+struct NthChildSelector {
+    pattern: NthChildPattern,
+    of_selector: Option<Box<SimpleSelector>>,
 }
 
 impl NthChildPattern {
@@ -582,9 +590,19 @@ fn matches_pseudo_class_selector(
         } => matches_relative_has_selector(store, id, *combinator, selector, scope),
         PseudoClassSelector::LastChild => is_last_element_child(store, id),
         PseudoClassSelector::LastOfType => is_last_element_of_type(store, id),
-        PseudoClassSelector::NthChild(pattern) => {
-            element_sibling_position(store, id).is_some_and(|position| pattern.matches(position))
+        PseudoClassSelector::NthChild(selector) => {
+            element_sibling_position_matching(store, id, selector.of_selector.as_deref(), scope)
+                .is_some_and(|position| selector.pattern.matches(position))
         }
+        PseudoClassSelector::NthLastChild(selector) => element_sibling_reverse_position_matching(
+            store,
+            id,
+            selector.of_selector.as_deref(),
+            scope,
+        )
+        .is_some_and(|position| selector.pattern.matches(position)),
+        PseudoClassSelector::NthLastOfType(pattern) => element_type_reverse_position(store, id)
+            .is_some_and(|position| pattern.matches(position)),
         PseudoClassSelector::NthOfType(pattern) => {
             element_type_position(store, id).is_some_and(|position| pattern.matches(position))
         }
@@ -653,18 +671,55 @@ fn element_has_attribute(store: &DocumentStore, id: NodeId, attribute: &str) -> 
 }
 
 fn element_sibling_position(store: &DocumentStore, id: NodeId) -> Option<usize> {
+    element_sibling_position_matching(store, id, None, None)
+}
+
+fn element_sibling_position_matching(
+    store: &DocumentStore,
+    id: NodeId,
+    selector: Option<&SimpleSelector>,
+    scope: Option<NodeId>,
+) -> Option<usize> {
     let parent = store.node(id).ok()?.parent?;
     let mut current = store.node(parent).ok()?.first_child;
     let mut position = 0;
     while let Some(current_id) = current {
         let node = store.node(current_id).ok()?;
-        if matches!(node.kind, NodeKind::Element(_)) {
+        if matches!(node.kind, NodeKind::Element(_))
+            && selector
+                .is_none_or(|selector| matches_simple_selector(store, current_id, selector, scope))
+        {
             position += 1;
             if current_id == id {
                 return Some(position);
             }
         }
         current = node.next_sibling;
+    }
+    None
+}
+
+fn element_sibling_reverse_position_matching(
+    store: &DocumentStore,
+    id: NodeId,
+    selector: Option<&SimpleSelector>,
+    scope: Option<NodeId>,
+) -> Option<usize> {
+    let parent = store.node(id).ok()?.parent?;
+    let mut current = store.node(parent).ok()?.last_child;
+    let mut position = 0;
+    while let Some(current_id) = current {
+        let node = store.node(current_id).ok()?;
+        if matches!(node.kind, NodeKind::Element(_))
+            && selector
+                .is_none_or(|selector| matches_simple_selector(store, current_id, selector, scope))
+        {
+            position += 1;
+            if current_id == id {
+                return Some(position);
+            }
+        }
+        current = node.previous_sibling;
     }
     None
 }
@@ -685,6 +740,26 @@ fn element_type_position(store: &DocumentStore, id: NodeId) -> Option<usize> {
             }
         }
         current = node.next_sibling;
+    }
+    None
+}
+
+fn element_type_reverse_position(store: &DocumentStore, id: NodeId) -> Option<usize> {
+    let tag_name = element_local_name(store, id)?;
+    let parent = store.node(id).ok()?.parent?;
+    let mut current = store.node(parent).ok()?.last_child;
+    let mut position = 0;
+    while let Some(current_id) = current {
+        let node = store.node(current_id).ok()?;
+        if let NodeKind::Element(element) = &node.kind {
+            if element.local_name == tag_name {
+                position += 1;
+                if current_id == id {
+                    return Some(position);
+                }
+            }
+        }
+        current = node.previous_sibling;
     }
     None
 }

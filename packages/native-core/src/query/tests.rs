@@ -308,6 +308,26 @@ fn matches_child_position_pseudo_classes() {
         query_selector(&store, body, "span:nth-of-type(1)").unwrap(),
         Some(four)
     );
+    assert_eq!(
+        query_selector(&store, body, ":nth-child(n+1 of span)").unwrap(),
+        Some(four)
+    );
+    assert_eq!(
+        query_selector(&store, body, ":nth-child(2n+1 of li)").unwrap(),
+        Some(one)
+    );
+    assert_eq!(
+        query_selector(&store, body, ":nth-last-child(n+1 of span)").unwrap(),
+        Some(four)
+    );
+    assert_eq!(
+        query_selector(&store, body, "li:nth-last-child(2n)").unwrap(),
+        Some(three)
+    );
+    assert_eq!(
+        query_selector(&store, body, "li:nth-last-of-type(2n)").unwrap(),
+        Some(two)
+    );
     assert_eq!(query_selector(&store, body, ":checked").unwrap(), Some(one));
     assert_eq!(
         query_selector(&store, body, ":disabled").unwrap(),
