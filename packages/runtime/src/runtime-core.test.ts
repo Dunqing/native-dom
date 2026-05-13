@@ -222,6 +222,21 @@ describe("runtime core", () => {
     ).toBe(false);
   });
 
+  it("parses XML documents with case-sensitive attributes", () => {
+    const window = new Window();
+    const xml = `<root><child Name="John" name="jane">Content</child></root>`;
+    const document = new window.DOMParser().parseFromString(xml, "application/xml");
+
+    expect(document.contentType).toBe("application/xml");
+    expect(document.documentElement.nodeName).toBe("root");
+    expect(document.querySelectorAll(":scope > child")).toHaveLength(1);
+    expect(document.querySelectorAll(":root > child")).toHaveLength(1);
+    expect(document.querySelectorAll("[Name]")).toHaveLength(1);
+    expect(document.querySelectorAll('[Name="John"]')).toHaveLength(1);
+    expect(document.querySelectorAll('[name="jane"]')).toHaveLength(1);
+    expect(document.querySelectorAll('[Name="jane"]')).toHaveLength(0);
+  });
+
   it("matches simple selectors on detached elements", () => {
     const window = new Window();
     const element = window.document.createElement("div");
@@ -264,6 +279,15 @@ describe("runtime core", () => {
     );
     expect(() => element.matches(":not")).toThrow(
       "Failed to execute 'matches' on 'HTMLDivElement': ':not' is not a valid selector."
+    );
+    expect(() => element.querySelectorAll((() => {}) as unknown as string)).toThrow(
+      "Failed to execute 'querySelectorAll' on 'HTMLDivElement': '() => {\n      }' is not a valid selector."
+    );
+    expect(() => element.querySelector(Symbol("test") as unknown as string)).toThrow(
+      "Failed to execute 'querySelector' on 'HTMLDivElement': Cannot convert a Symbol value to a string"
+    );
+    expect(() => element.matches(Symbol("test") as unknown as string)).toThrow(
+      "Cannot convert a Symbol value to a string"
     );
   });
 

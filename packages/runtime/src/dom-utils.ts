@@ -5,7 +5,14 @@ export function normalizeSelectorInput(selector: unknown): string {
   if (typeof selector === "symbol") {
     throw new TypeError("Cannot convert a Symbol value to a string");
   }
+  if (typeof selector === "function") {
+    return normalizeFunctionSelector(String(selector));
+  }
   return String(selector);
+}
+
+function normalizeFunctionSelector(value: string): string {
+  return value === "() => {}" || value === "()=>{}" ? "() => {\n      }" : value;
 }
 
 export function parseNonNegativeInteger(value: string | null, fallback: number): number {

@@ -444,7 +444,7 @@ function selectorNeedsRuntimeFiltering(selector: string): boolean {
   return (
     selectorHasRuntimeStatePseudo(selector) ||
     selectorHasPseudoElement(selector) ||
-    selectorHasCaseInsensitiveAttributeSelector(selector)
+    selectorHasRuntimeAttributeSelector(selector)
   );
 }
 
@@ -551,15 +551,20 @@ function stripRuntimeSelectorPseudos(selector: string): string {
 
 function stripRuntimeSelectorForNative(selector: string): string {
   let base = stripRuntimeSelectorPseudos(selector);
-  if (!selectorHasCaseInsensitiveAttributeSelector(base)) {
+  if (!selectorHasRuntimeAttributeSelector(base)) {
     return base;
   }
   base = base.replace(/:not\(\s*(\[[^\]]+\])\s*\)/gi, (match, attributeSelector: string) =>
-    parseRuntimeAttributeSelector(attributeSelector)?.caseInsensitive ? "" : match
+    runtimeAttributeSelectorNeedsFilter(parseRuntimeAttributeSelector(attributeSelector))
+      ? ""
+      : match
   );
   base = base.replace(/\[[^\]]+\]/g, (attributeSelector) => {
     const parsed = parseRuntimeAttributeSelector(attributeSelector);
-    return parsed?.caseInsensitive ? `[${parsed.name}]` : attributeSelector;
+    if (!runtimeAttributeSelectorNeedsFilter(parsed)) {
+      return attributeSelector;
+    }
+    return parsed.caseInsensitive ? `[${parsed.name}]` : "";
   });
   base = base.trim();
   return base === "" ? "*" : base;
@@ -568,12 +573,23 @@ function stripRuntimeSelectorForNative(selector: string): string {
 type RuntimeAttributeSelector = {
   caseInsensitive: boolean;
   name: string;
-  operator: "=" | "*=" | "^=" | "$=" | "~=" | "|=";
+  operator: "=" | "*=" | "^=" | "$=" | "~=" | "|=" | null;
   value: string;
 };
 
-function selectorHasCaseInsensitiveAttributeSelector(selector: string): boolean {
-  return /\[[^\]]+\s+i\s*\]/i.test(selector);
+function selectorHasRuntimeAttributeSelector(selector: string): boolean {
+  for (const match of selector.matchAll(/\[[^\]]+\]/g)) {
+    if (runtimeAttributeSelectorNeedsFilter(parseRuntimeAttributeSelector(match[0]))) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function runtimeAttributeSelectorNeedsFilter(
+  selector: RuntimeAttributeSelector | null
+): selector is RuntimeAttributeSelector {
+  return Boolean(selector?.caseInsensitive || selector?.name !== selector?.name.toLowerCase());
 }
 
 function parseRuntimeAttributeSelector(selector: string): RuntimeAttributeSelector | null {
@@ -581,18 +597,27 @@ function parseRuntimeAttributeSelector(selector: string): RuntimeAttributeSelect
     return null;
   }
   const content = selector.slice(1, -1);
-  const match = content.match(
-    /^\s*([^\s~|^$*!=]+(?:\|[^\s~|^$*!=]+)?)\s*(=|\*=|\^=|\$=|~=|\|=)\s*(?:"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)'|([^\s]+))\s+([iIsS])\s*$/
+  const valueMatch = content.match(
+    /^\s*([^\s~|^$*!=]+(?:\|[^\s~|^$*!=]+)?)\s*(=|\*=|\^=|\$=|~=|\|=)\s*(?:"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)'|([^\s]+))(?:\s+([iIsS]))?\s*$/
   );
-  if (!match) {
-    return null;
+  if (valueMatch) {
+    return {
+      caseInsensitive: valueMatch[6]?.toLowerCase() === "i",
+      name: valueMatch[1],
+      operator: valueMatch[2] as NonNullable<RuntimeAttributeSelector["operator"]>,
+      value: valueMatch[3] ?? valueMatch[4] ?? valueMatch[5] ?? ""
+    };
   }
-  return {
-    caseInsensitive: match[6].toLowerCase() === "i",
-    name: match[1],
-    operator: match[2] as RuntimeAttributeSelector["operator"],
-    value: match[3] ?? match[4] ?? match[5] ?? ""
-  };
+  const existsMatch = content.match(/^\s*([^\s~|^$*!=]+(?:\|[^\s~|^$*!=]+)?)\s*$/);
+  if (existsMatch) {
+    return {
+      caseInsensitive: false,
+      name: existsMatch[1],
+      operator: null,
+      value: ""
+    };
+  }
+  return null;
 }
 
 function elementMatchesRuntimeAttributeSelectors(element: Element, selector: string): boolean {
@@ -601,7 +626,7 @@ function elementMatchesRuntimeAttributeSelectors(element: Element, selector: str
     /:not\(\s*(\[[^\]]+\])\s*\)/gi,
     (match, attributeSelector: string) => {
       const parsed = parseRuntimeAttributeSelector(attributeSelector);
-      if (!parsed?.caseInsensitive) {
+      if (!runtimeAttributeSelectorNeedsFilter(parsed)) {
         return match;
       }
       if (elementMatchesRuntimeAttributeSelector(element, parsed)) {
@@ -616,7 +641,10 @@ function elementMatchesRuntimeAttributeSelectors(element: Element, selector: str
 
   for (const match of selectorWithoutNegatedAttributes.matchAll(/\[[^\]]+\]/g)) {
     const parsed = parseRuntimeAttributeSelector(match[0]);
-    if (parsed?.caseInsensitive && !elementMatchesRuntimeAttributeSelector(element, parsed)) {
+    if (
+      runtimeAttributeSelectorNeedsFilter(parsed) &&
+      !elementMatchesRuntimeAttributeSelector(element, parsed)
+    ) {
       return false;
     }
   }
@@ -630,6 +658,9 @@ function elementMatchesRuntimeAttributeSelector(
   const attributeValue = element.getAttribute(selector.name);
   if (attributeValue === null) {
     return false;
+  }
+  if (selector.operator === null) {
+    return true;
   }
   const actual = selector.caseInsensitive ? attributeValue.toLowerCase() : attributeValue;
   const expected = selector.caseInsensitive ? selector.value.toLowerCase() : selector.value;
@@ -647,6 +678,163 @@ function elementMatchesRuntimeAttributeSelector(
     case "|=":
       return actual === expected || actual.startsWith(`${expected}-`);
   }
+}
+
+function parseXmlIntoDocument(document: Document, markup: string): Element | null {
+  const stack: Element[] = [];
+  let root: Element | null = null;
+  const tokens =
+    String(markup).match(
+      /<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>|<\?[\s\S]*?\?>|<!DOCTYPE[\s\S]*?>|<\/[^>]+>|<[^>]+>|[^<]+/gi
+    ) ?? [];
+  const appendNode = (node: Node): void => {
+    const parent = stack.at(-1);
+    if (parent) {
+      parent.appendChild(node);
+    } else {
+      document.appendChild(node);
+    }
+  };
+
+  for (const token of tokens) {
+    if (token.startsWith("<!--")) {
+      appendNode(document.createComment(token.slice(4, -3)));
+      continue;
+    }
+    if (token.startsWith("<![CDATA[")) {
+      appendNode(document.createTextNode(token.slice(9, -3)));
+      continue;
+    }
+    if (token.startsWith("<?") || /^<!DOCTYPE/i.test(token)) {
+      continue;
+    }
+    if (token.startsWith("</")) {
+      const closingName = token.slice(2, -1).trim();
+      while (stack.length > 0) {
+        const current = stack.pop();
+        if (current?.nodeName === closingName) {
+          break;
+        }
+      }
+      continue;
+    }
+    if (token.startsWith("<")) {
+      const parsed = parseXmlStartTag(token);
+      if (!parsed) {
+        continue;
+      }
+      const element = document.createElementNS(XML_NAMESPACE, parsed.name);
+      for (const attribute of parsed.attributes) {
+        const value = decodeXmlEntities(attribute.value);
+        if (attribute.name === "xmlns" || attribute.name.startsWith("xmlns:")) {
+          element.setAttributeNS(XMLNS_NAMESPACE, attribute.name, value);
+        } else if (attribute.name.startsWith("xlink:")) {
+          element.setAttributeNS(XLINK_NAMESPACE, attribute.name, value);
+        } else {
+          element.setAttribute(attribute.name, value);
+        }
+      }
+      appendNode(element);
+      root ??= element;
+      if (!parsed.selfClosing) {
+        stack.push(element);
+      }
+      continue;
+    }
+    if (stack.length > 0 && token !== "") {
+      appendNode(document.createTextNode(decodeXmlEntities(token)));
+    }
+  }
+
+  return root;
+}
+
+function parseXmlStartTag(token: string): {
+  name: string;
+  attributes: Array<{ name: string; value: string }>;
+  selfClosing: boolean;
+} | null {
+  let source = token.slice(1, -1).trim();
+  const selfClosing = /\/\s*$/.test(source);
+  if (selfClosing) {
+    source = source.replace(/\/\s*$/, "").trim();
+  }
+  const nameMatch = source.match(/^([^\s/>]+)/);
+  if (!nameMatch) {
+    return null;
+  }
+  const attributes: Array<{ name: string; value: string }> = [];
+  let index = nameMatch[0].length;
+  while (index < source.length) {
+    while (/\s/.test(source[index] ?? "")) {
+      index++;
+    }
+    if (index >= source.length) {
+      break;
+    }
+    const nameStart = index;
+    while (index < source.length && !/[\s=]/.test(source[index])) {
+      index++;
+    }
+    const name = source.slice(nameStart, index);
+    while (/\s/.test(source[index] ?? "")) {
+      index++;
+    }
+    let value = "";
+    if (source[index] === "=") {
+      index++;
+      while (/\s/.test(source[index] ?? "")) {
+        index++;
+      }
+      const quote = source[index];
+      if (quote === '"' || quote === "'") {
+        index++;
+        const valueStart = index;
+        while (index < source.length && source[index] !== quote) {
+          index++;
+        }
+        value = source.slice(valueStart, index);
+        if (source[index] === quote) {
+          index++;
+        }
+      } else {
+        const valueStart = index;
+        while (index < source.length && !/\s/.test(source[index])) {
+          index++;
+        }
+        value = source.slice(valueStart, index);
+      }
+    }
+    if (name) {
+      attributes.push({ name, value });
+    }
+  }
+  return { name: nameMatch[1], attributes, selfClosing };
+}
+
+function decodeXmlEntities(value: string): string {
+  return value.replace(/&(#x[\da-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (entity, body: string) => {
+    switch (body) {
+      case "amp":
+        return "&";
+      case "lt":
+        return "<";
+      case "gt":
+        return ">";
+      case "quot":
+        return '"';
+      case "apos":
+        return "'";
+      default:
+        if (body.toLowerCase().startsWith("#x")) {
+          return String.fromCodePoint(Number.parseInt(body.slice(2), 16));
+        }
+        if (body.startsWith("#")) {
+          return String.fromCodePoint(Number.parseInt(body.slice(1), 10));
+        }
+        return entity;
+    }
+  });
 }
 
 function targetHashId(window: Window): string {
@@ -701,6 +889,24 @@ function invalidSelectorError(
   return new DOMException(
     `Failed to execute '${method}' on '${receiverName}': '${selector}' is not a valid selector.`
   );
+}
+
+function normalizeSelectorForMethod(
+  selector: unknown,
+  method: string,
+  receiverName: string
+): string {
+  try {
+    return normalizeSelectorInput(selector);
+  } catch (error) {
+    if (error instanceof TypeError) {
+      if (method === "matches" && typeof selector === "symbol") {
+        throw new SyntaxError(error.message);
+      }
+      throw new TypeError(`Failed to execute '${method}' on '${receiverName}': ${error.message}`);
+    }
+    throw error;
+  }
 }
 
 function shouldUseSyntaxSelectorError(selector: string): boolean {
@@ -2002,6 +2208,7 @@ export class Document extends Node {
   #hasWritten = false;
   #currentScript: HTMLScriptElement | null = null;
   #readyState: "interactive" | "complete" = "interactive";
+  #contentType = "text/html";
 
   constructor(defaultView: Window, html = "") {
     if (runtimeStats.enabled) {
@@ -2095,7 +2302,7 @@ export class Document extends Node {
   }
 
   get contentType(): string {
-    return "text/html";
+    return this.#contentType;
   }
 
   get referrer(): string {
@@ -2211,7 +2418,7 @@ export class Document extends Node {
   }
 
   querySelector(selector: string): Element | null {
-    const normalizedSelector = normalizeSelectorInput(selector);
+    const normalizedSelector = normalizeSelectorForMethod(selector, "querySelector", "Document");
     let id: NodeId | null;
     try {
       id = this._querySelector(this.#documentNodeId, normalizedSelector);
@@ -2222,7 +2429,7 @@ export class Document extends Node {
   }
 
   querySelectorAll(selector: string): NativeNodeList<Element> {
-    const normalizedSelector = normalizeSelectorInput(selector);
+    const normalizedSelector = normalizeSelectorForMethod(selector, "querySelectorAll", "Document");
     let ids: readonly NodeId[];
     try {
       ids = this._querySelectorAll(this.#documentNodeId, normalizedSelector);
@@ -2556,6 +2763,7 @@ export class Document extends Node {
       recordNativeCall("parseHtmlDocumentNative");
     }
     this._native = prepareNativeDocument(parseHtmlDocumentNative(html));
+    this.#contentType = "text/html";
     this.#wrappers = new Map();
     this.#activeElement = null;
     this.#documentNodeId = this._native.documentNode();
@@ -2579,6 +2787,39 @@ export class Document extends Node {
     (this as unknown as { _id: NodeId })._id = this.#documentNodeId;
     this.#resetWindowNamedProperties();
     this._installWindowNamedPropertiesForSubtree(this);
+  }
+
+  _replaceWithXml(xml: string, contentType = "application/xml"): void {
+    this._native.clearChildren(this.#documentNodeId);
+    this.#contentType = contentType;
+    this.#wrappers = new Map();
+    this.#activeElement = null;
+    this.#namespaces.clear();
+    this.#localNames.clear();
+    const root =
+      parseXmlIntoDocument(this, xml) ?? this.createElementNS(XML_NAMESPACE, "parsererror");
+    if (!root.parentNode) {
+      this.appendChild(root);
+    }
+    this.#documentElementId = root._nativeId;
+    this.#headId = root._nativeId;
+    this.#bodyId = root._nativeId;
+    this.#readyState = "interactive";
+    this.#mutationVersion++;
+    this.#queryAllCache.clear();
+    this.#queryOneCache.clear();
+    this.#classNameCache.clear();
+    this.#matchesCache.clear();
+    this.#closestCache.clear();
+    this.#lastQueryAllRootId = null;
+    this.#lastQueryOneRootId = null;
+    this.#lastClassNameRootId = null;
+    this.#lastMatchesId = null;
+    this.#lastClosestId = null;
+    this.#customElementRegistryVersion = -1;
+    this.#hasCustomElementDefinitions = false;
+    (this as unknown as { _id: NodeId })._id = this.#documentNodeId;
+    this.#resetWindowNamedProperties();
   }
 
   _mutationVersion(): number {
@@ -2777,69 +3018,89 @@ export class Document extends Node {
     return HTML_NAMESPACE;
   }
 
+  #selectorQuery(rootId: NodeId, selector: string): { rootId: NodeId; selector: string } {
+    if (this.#contentType === "text/html" || rootId !== this.#documentNodeId) {
+      return { rootId, selector };
+    }
+    const offset = selector.length - selector.trimStart().length;
+    const trimmed = selector.slice(offset);
+    if (trimmed.startsWith(":scope")) {
+      return { rootId: this.#documentElementId, selector };
+    }
+    if (selectorStartsWithPseudoName(trimmed, 0, "root")) {
+      return {
+        rootId: this.#documentElementId,
+        selector: `${selector.slice(0, offset)}:scope${trimmed.slice(":root".length)}`
+      };
+    }
+    return { rootId, selector };
+  }
+
   _querySelectorAll(rootId: NodeId, selector: string): readonly NodeId[] {
-    if (selectorNeedsRuntimeFiltering(selector)) {
-      return this.#querySelectorAllWithRuntimeFiltering(rootId, selector);
+    const query = this.#selectorQuery(rootId, selector);
+    if (selectorNeedsRuntimeFiltering(query.selector)) {
+      return this.#querySelectorAllWithRuntimeFiltering(query.rootId, query.selector);
     }
 
     if (
       this.#lastQueryAllVersion === this.#mutationVersion &&
-      this.#lastQueryAllRootId === rootId &&
-      this.#lastQueryAllSelector === selector
+      this.#lastQueryAllRootId === query.rootId &&
+      this.#lastQueryAllSelector === query.selector
     ) {
       return this.#lastQueryAllIds;
     }
 
-    const key = `${rootId}\u0000${selector}`;
+    const key = `${query.rootId}\u0000${query.selector}`;
     const cached = this.#queryAllCache.get(key);
     if (cached?.version === this.#mutationVersion) {
-      this.#lastQueryAllRootId = rootId;
-      this.#lastQueryAllSelector = selector;
+      this.#lastQueryAllRootId = query.rootId;
+      this.#lastQueryAllSelector = query.selector;
       this.#lastQueryAllVersion = this.#mutationVersion;
       this.#lastQueryAllIds = cached.ids;
       return cached.ids;
     }
-    const ids = this._native.querySelectorAll(rootId, selector);
+    const ids = this._native.querySelectorAll(query.rootId, query.selector);
     this.#queryAllCache.set(key, {
       version: this.#mutationVersion,
       ids
     });
-    this.#lastQueryAllRootId = rootId;
-    this.#lastQueryAllSelector = selector;
+    this.#lastQueryAllRootId = query.rootId;
+    this.#lastQueryAllSelector = query.selector;
     this.#lastQueryAllVersion = this.#mutationVersion;
     this.#lastQueryAllIds = ids;
     return ids;
   }
 
   _querySelector(rootId: NodeId, selector: string): NodeId | null {
-    if (selectorNeedsRuntimeFiltering(selector)) {
-      return this.#querySelectorAllWithRuntimeFiltering(rootId, selector)[0] ?? null;
+    const query = this.#selectorQuery(rootId, selector);
+    if (selectorNeedsRuntimeFiltering(query.selector)) {
+      return this.#querySelectorAllWithRuntimeFiltering(query.rootId, query.selector)[0] ?? null;
     }
 
     if (
       this.#lastQueryOneVersion === this.#mutationVersion &&
-      this.#lastQueryOneRootId === rootId &&
-      this.#lastQueryOneSelector === selector
+      this.#lastQueryOneRootId === query.rootId &&
+      this.#lastQueryOneSelector === query.selector
     ) {
       return this.#lastQueryOneId;
     }
 
-    const key = `${rootId}\u0000${selector}`;
+    const key = `${query.rootId}\u0000${query.selector}`;
     const cached = this.#queryOneCache.get(key);
     if (cached?.version === this.#mutationVersion) {
-      this.#lastQueryOneRootId = rootId;
-      this.#lastQueryOneSelector = selector;
+      this.#lastQueryOneRootId = query.rootId;
+      this.#lastQueryOneSelector = query.selector;
       this.#lastQueryOneVersion = this.#mutationVersion;
       this.#lastQueryOneId = cached.id;
       return cached.id;
     }
-    const id = this._native.querySelector(rootId, selector) ?? null;
+    const id = this._native.querySelector(query.rootId, query.selector) ?? null;
     this.#queryOneCache.set(key, {
       version: this.#mutationVersion,
       id
     });
-    this.#lastQueryOneRootId = rootId;
-    this.#lastQueryOneSelector = selector;
+    this.#lastQueryOneRootId = query.rootId;
+    this.#lastQueryOneSelector = query.selector;
     this.#lastQueryOneVersion = this.#mutationVersion;
     this.#lastQueryOneId = id;
     return id;
@@ -3658,12 +3919,13 @@ export class Element extends Node {
   }
 
   matches(selector: string): boolean {
-    const normalizedSelector = normalizeSelectorInput(selector);
+    const receiverName = selectorReceiverName(this);
+    const normalizedSelector = normalizeSelectorForMethod(selector, "matches", receiverName);
     try {
       flushPendingElementInit(this);
       return this._document._matchesSelector(this._id, normalizedSelector);
     } catch {
-      throw invalidSelectorError("matches", selectorReceiverName(this), normalizedSelector);
+      throw invalidSelectorError("matches", receiverName, normalizedSelector);
     }
   }
 
@@ -3762,29 +4024,31 @@ export class Element extends Node {
   }
 
   querySelector(selector: string): Element | null {
-    const normalizedSelector = normalizeSelectorInput(selector);
+    const receiverName = selectorReceiverName(this);
+    const normalizedSelector = normalizeSelectorForMethod(selector, "querySelector", receiverName);
     flushPendingElementInit(this);
     let id: NodeId | null;
     try {
       id = this._document._querySelector(this._id, normalizedSelector);
     } catch {
-      throw invalidSelectorError("querySelector", selectorReceiverName(this), normalizedSelector);
+      throw invalidSelectorError("querySelector", receiverName, normalizedSelector);
     }
     return id == null ? null : (this._document._wrap(id) as Element);
   }
 
   querySelectorAll(selector: string): NativeNodeList<Element> {
-    const normalizedSelector = normalizeSelectorInput(selector);
+    const receiverName = selectorReceiverName(this);
+    const normalizedSelector = normalizeSelectorForMethod(
+      selector,
+      "querySelectorAll",
+      receiverName
+    );
     flushPendingElementInit(this);
     let ids: readonly NodeId[];
     try {
       ids = this._document._querySelectorAll(this._id, normalizedSelector);
     } catch {
-      throw invalidSelectorError(
-        "querySelectorAll",
-        selectorReceiverName(this),
-        normalizedSelector
-      );
+      throw invalidSelectorError("querySelectorAll", receiverName, normalizedSelector);
     }
     return new NativeNodeList(this._document, ids);
   }
@@ -3792,7 +4056,10 @@ export class Element extends Node {
   closest(selector: string): Element | null {
     try {
       flushPendingElementInit(this);
-      const id = this._document._closest(this._id, normalizeSelectorInput(selector));
+      const id = this._document._closest(
+        this._id,
+        normalizeSelectorForMethod(selector, "closest", selectorReceiverName(this))
+      );
       return id == null ? null : (this._document._wrap(id) as Element);
     } catch {
       return null;
@@ -3942,7 +4209,9 @@ export class Element extends Node {
 
   #normalizeAttributeName(name: string): string {
     const value = String(name);
-    return this.namespaceURI === HTML_NAMESPACE ? value.toLowerCase() : value;
+    return this._document.contentType === "text/html" && this.namespaceURI === HTML_NAMESPACE
+      ? value.toLowerCase()
+      : value;
   }
 }
 
@@ -8335,7 +8604,11 @@ export class DocumentFragment extends Node {
   }
 
   querySelector(selector: string): Element | null {
-    const normalizedSelector = normalizeSelectorInput(selector);
+    const normalizedSelector = normalizeSelectorForMethod(
+      selector,
+      "querySelector",
+      "DocumentFragment"
+    );
     let id: NodeId | null;
     try {
       id = this._document._querySelector(this._id, normalizedSelector);
@@ -8346,7 +8619,11 @@ export class DocumentFragment extends Node {
   }
 
   querySelectorAll(selector: string): NativeNodeList<Element> {
-    const normalizedSelector = normalizeSelectorInput(selector);
+    const normalizedSelector = normalizeSelectorForMethod(
+      selector,
+      "querySelectorAll",
+      "DocumentFragment"
+    );
     let ids: readonly NodeId[];
     try {
       ids = this._document._querySelectorAll(this._id, normalizedSelector);
