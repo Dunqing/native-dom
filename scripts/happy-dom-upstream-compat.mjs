@@ -477,6 +477,8 @@ const shimOpenedWindows = new WeakSet<Runtime.Window>();
 const shimPopupWindows = new WeakSet<Runtime.Window>();
 const shimLinkSheets = new WeakMap<Runtime.HTMLLinkElement, Runtime.CSSStyleSheet>();
 const shimLoadingLinks = new WeakSet<Runtime.HTMLLinkElement>();
+const shimLoadingScripts = new WeakSet<Runtime.HTMLScriptElement>();
+const shimScheduledWindowLoads = new WeakSet<Runtime.Window>();
 const shimStartedScripts = new WeakSet<Runtime.HTMLScriptElement>();
 const shimImportMapWindows = new WeakSet<Runtime.Window>();
 const shimPreloadedResources = new WeakMap<Runtime.Window, Map<string, { as: string; content: string }>>();
@@ -668,6 +670,35 @@ function shimConfigureOpenedWindow(
   }
 }
 
+function shimIsCrossOriginUrl(source: Runtime.Window, targetUrl: string): boolean {
+  try {
+    return new globalThis.URL(targetUrl, source.location.href).origin !== source.location.origin;
+  } catch {
+    return false;
+  }
+}
+
+function shimCreateCrossOriginWindowProxy(page: ShimBrowserPage): Runtime.Window {
+  const target = page.mainFrame.window;
+  return new Proxy(target, {
+    get(targetWindow, property) {
+      if (property === "close") {
+        return () => {
+          void page.close();
+        };
+      }
+      if (property === "closed") {
+        return page.closed || targetWindow.closed;
+      }
+      const value = Reflect.get(targetWindow, property, targetWindow);
+      return typeof value === "function" ? value.bind(targetWindow) : value;
+    },
+    set(targetWindow, property, value) {
+      return Reflect.set(targetWindow, property, value, targetWindow);
+    }
+  });
+}
+
 function shimIsJavaScriptUrl(url: unknown): boolean {
   return String(url ?? "")
     .trim()
@@ -763,6 +794,51 @@ function shimRunWindowCallback(
   }
 }
 
+function shimWindowHasPendingLoadWork(window: Runtime.Window): boolean {
+  const frame = shimBrowserFrameByWindow.get(window);
+  if (frame?.isLoading()) {
+    return true;
+  }
+  for (const link of window.document.querySelectorAll("link")) {
+    if (shimLoadingLinks.has(link as Runtime.HTMLLinkElement)) {
+      return true;
+    }
+  }
+  for (const script of window.document.querySelectorAll("script")) {
+    if (shimLoadingScripts.has(script as Runtime.HTMLScriptElement)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function shimDispatchWindowLoad(window: Runtime.Window): void {
+  const event = new Runtime.Event("load") as Runtime.Event & { target: Runtime.Document };
+  Object.defineProperty(event, "target", {
+    configurable: true,
+    enumerable: true,
+    get: () => window.document,
+    set: () => {}
+  });
+  window.dispatchEvent(event);
+}
+
+function shimScheduleWindowLoad(window: Runtime.Window): void {
+  if (shimScheduledWindowLoads.has(window)) {
+    return;
+  }
+  shimScheduledWindowLoads.add(window);
+  const dispatchWhenReady = () => {
+    if (shimWindowHasPendingLoadWork(window)) {
+      setTimeout(dispatchWhenReady, 0);
+      return;
+    }
+    shimScheduledWindowLoads.delete(window);
+    shimDispatchWindowLoad(window);
+  };
+  setTimeout(dispatchWhenReady, 0);
+}
+
 function shimExecuteWindowCode(window: Runtime.Window, code: string, url: string): void {
   try {
     globalThis.Function(
@@ -814,9 +890,12 @@ class ShimBrowserPage {
   readonly context: ShimBrowserContext;
   readonly mainFrame: ShimBrowserFrame;
   readonly viewport = { width: 1024, height: 768, devicePixelRatio: 1 };
+  readonly virtualConsoleMessages: string[] = [];
   readonly virtualConsolePrinter = {
-    readAsString: () => "",
-    _write: (_value: unknown) => {}
+    readAsString: () => this.virtualConsoleMessages.join(""),
+    _write: (value: unknown) => {
+      this.virtualConsoleMessages.push(String(value) + "\\n");
+    }
   };
   closed = false;
 
@@ -872,6 +951,10 @@ class ShimBrowserPage {
 
   async close(): Promise<void> {
     this.closed = true;
+    const index = this.context.pages.indexOf(this);
+    if (index !== -1) {
+      this.context.pages.splice(index, 1);
+    }
     shimCloseableWindows.add(this.mainFrame.window);
     this.mainFrame.window.close();
   }
@@ -972,29 +1055,34 @@ class ShimBrowserFrame {
     return Promise.resolve();
   }
 
+  isLoading(): boolean {
+    return this.pendingNavigation !== null;
+  }
+
   navigate(url: string, init: Record<string, unknown> = {}): Promise<void> {
     const targetUrl = shimResolveUrl(String(url), this.url);
-    const closeable = shimCloseableWindows.has(this.window);
-    this.currentUrl = targetUrl;
-    this.window = new Runtime.Window({
-      url: targetUrl,
-      settings: this.page.context.browser.settings
-    });
-    shimInstallBrowserWindow(this.window, this, closeable);
+    this.url = targetUrl;
     const fetch = new Fetch({
       browserFrame: this,
       window: this.window,
       url: targetUrl,
       init
     });
-    this.pendingNavigation = Promise.resolve()
-      .then(() => fetch.send())
+    this.pendingNavigation = Promise.resolve(fetch.send())
       .then(async (response: any) => {
         if (response?.url) {
           this.url = String(response.url);
         }
         const text = typeof response?.text === "function" ? await response.text() : "";
         this.content = String(text);
+        shimMaybeRunDocumentWrittenScripts(this.window.document);
+        shimScheduleWindowLoad(this.window);
+      })
+      .catch((error: unknown) => {
+        this.page.virtualConsolePrinter._write(error instanceof Error ? error : String(error));
+        this.window.happyDOM.virtualConsolePrinter._write(
+          error instanceof Error ? error : String(error)
+        );
       })
       .finally(() => {
         this.pendingNavigation = null;
@@ -1585,6 +1673,19 @@ Object.defineProperty(Runtime.HTMLIFrameElement.prototype, "contentDocument", {
 });
 
 const shimNativeWindowClose = Runtime.Window.prototype.close;
+const shimNativeWindowAddEventListener = Runtime.Window.prototype.addEventListener;
+Runtime.Window.prototype.addEventListener = function addEventListener(
+  this: Runtime.Window,
+  type: string,
+  listener: EventListenerOrEventListenerObject | null,
+  options?: boolean | AddEventListenerOptions
+): void {
+  shimNativeWindowAddEventListener.call(this, type, listener, options);
+  if (String(type) === "load") {
+    shimScheduleWindowLoad(this);
+  }
+};
+
 Object.defineProperty(Runtime.Window.prototype, "closed", {
   configurable: true,
   get(this: Runtime.Window) {
@@ -1617,6 +1718,9 @@ Object.defineProperty(Runtime.Window.prototype, "open", {
         shimScheduleJavaScriptUrl(page.mainFrame.window, String(url));
       } else if (url) {
         void page.mainFrame.navigate(resolvedUrl);
+      }
+      if (!parsedFeatures.noopener && url && shimIsCrossOriginUrl(this, resolvedUrl)) {
+        return shimCreateCrossOriginWindowProxy(page);
       }
       return parsedFeatures.noopener ? null : page.mainFrame.window;
     }
@@ -1748,7 +1852,7 @@ function shimFetchIntoWindow(
       if (options.hideHappyDOM) {
         shimHideHappyDOM(window);
       }
-      setTimeout(() => window.dispatchEvent(new Runtime.Event("load")), 0);
+      shimScheduleWindowLoad(window);
     });
 }
 
@@ -2036,6 +2140,7 @@ function shimMaybeRunScript(script: Runtime.HTMLScriptElement): void {
     }
     if (script.async || script.defer || type === "module") {
       const fetch = new ResourceFetch({ window });
+      shimLoadingScripts.add(script);
       void Promise.resolve(fetch.fetch(script.src))
         .then((resource: { content?: string }) => {
           shimExecuteScript(script, resource?.content ?? "", script.src);
@@ -2046,6 +2151,9 @@ function shimMaybeRunScript(script: Runtime.HTMLScriptElement): void {
             error instanceof Error ? error : String(error)
           );
           script.dispatchEvent(new Runtime.Event("error"));
+        })
+        .finally(() => {
+          shimLoadingScripts.delete(script);
         });
       return;
     }
