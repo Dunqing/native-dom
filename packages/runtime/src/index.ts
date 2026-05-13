@@ -194,8 +194,11 @@ import {
   syncOwnerSelectAfterOptionSelected
 } from "./select-options.js";
 import {
+  clearManualSlotAssignment,
+  manualSlotForNode,
   notifyConnectedSlotChanges,
   notifySlotChanges,
+  setManualSlotAssignment,
   slotChangeSnapshotForHost,
   slotChangeSnapshotForSlot,
   slotChangeSnapshotForSlottable
@@ -4774,8 +4777,6 @@ export class HTMLDataListElement extends HTMLElement {
 
 export class HTMLDialogElement extends HTMLElement {}
 
-const manuallyAssignedSlot = new WeakMap<Node, HTMLSlotElement>();
-
 export class HTMLSlotElement extends HTMLElement {
   #manualAssignedNodes: Node[] = [];
 
@@ -4789,13 +4790,11 @@ export class HTMLSlotElement extends HTMLElement {
 
   assign(...nodes: Node[]): void {
     for (const node of this.#manualAssignedNodes) {
-      if (manuallyAssignedSlot.get(node) === this) {
-        manuallyAssignedSlot.delete(node);
-      }
+      clearManualSlotAssignment(node, this);
     }
     this.#manualAssignedNodes = nodes;
     for (const node of nodes) {
-      manuallyAssignedSlot.set(node, this);
+      setManualSlotAssignment(node, this);
     }
   }
 
@@ -4819,7 +4818,7 @@ export class HTMLSlotElement extends HTMLElement {
       return [];
     }
     return this.#manualAssignedNodes.filter(
-      (node) => node.parentNode === host && manuallyAssignedSlot.get(node) === this
+      (node) => node.parentNode === host && manualSlotForNode(node) === this
     );
   }
 

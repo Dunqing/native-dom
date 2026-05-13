@@ -2,8 +2,23 @@ import { Event } from "./events.js";
 import { Comment, Element, HTMLSlotElement, ShadowRoot, type Node } from "./index.js";
 
 const elementShadowRootSymbol = Symbol.for("shadowRoot");
+const manuallyAssignedSlot = new WeakMap<Node, HTMLSlotElement>();
 
 export type SlotChangeSnapshot = Map<HTMLSlotElement, Node[]>;
+
+export function clearManualSlotAssignment(node: Node, slot: HTMLSlotElement): void {
+  if (manuallyAssignedSlot.get(node) === slot) {
+    manuallyAssignedSlot.delete(node);
+  }
+}
+
+export function setManualSlotAssignment(node: Node, slot: HTMLSlotElement): void {
+  manuallyAssignedSlot.set(node, slot);
+}
+
+export function manualSlotForNode(node: Node): HTMLSlotElement | undefined {
+  return manuallyAssignedSlot.get(node);
+}
 
 export function slotChangeSnapshotForHost(
   host: Node,
