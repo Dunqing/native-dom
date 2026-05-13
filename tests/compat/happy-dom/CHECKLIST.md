@@ -26,6 +26,11 @@ Status key:
 - [x] Upstream `nodes` folder now passes completely:
       167 files, 4,020 tests, 4,020 passing, 0 expected failures,
       and 0 out-of-scope.
+- [x] Runtime refactor checkpoint: `packages/runtime/src/index.ts` is down to
+      7,906 lines after splitting helper/state modules, with
+      `pnpm --filter @native-dom/runtime typecheck`,
+      `pnpm --filter @native-dom/runtime test`, and upstream `nodes`
+      compatibility still passing.
 
 ## Highest Priority Gaps
 
@@ -220,6 +225,22 @@ Status key:
       repeated `innerHTML`, selector paths, append paths, `textContent`, delegated
       events, and is roughly tied on React table render.
 - [x] Track benchmark history in a stable artifact to catch regressions.
+
+## Runtime Maintainability
+
+- [x] Split runtime support code out of `packages/runtime/src/index.ts` into
+      focused helper modules for attributes, character data, clone state,
+      custom element lifecycle, document node import/adoption, element names and
+      symbols, form data, forms, HTML constants/helpers/interaction/state,
+      media helpers/primitives, pending element init, pointer capture,
+      rendering, select options, slot assignment/change tracking, table helpers,
+      title text, URL element helpers, window options, and wrapper factories.
+- [x] Kept each refactor-only slice behavior-preserving with runtime typecheck,
+      runtime unit tests, and upstream happy-dom `nodes` compatibility checks.
+- [~] Remaining maintainability work is the large class boundary split:
+      `Window`, `Node`, `Document`, `Element`, `HTMLElement`, concrete
+      `HTML*Element` groups, `DocumentFragment`, and `ShadowRoot` still live in
+      `packages/runtime/src/index.ts`.
 
 ## Release And Packaging
 
