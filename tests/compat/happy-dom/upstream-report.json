@@ -4,7 +4,7 @@
     "license": "MIT",
     "commit": "cd6f87ff6bcf9636294272e49c8265d12d8439ec"
   },
-  "generatedAt": "2026-05-13T07:33:34.265Z",
+  "generatedAt": "2026-05-13T07:37:45.701Z",
   "runner": {
     "command": "scripts/happy-dom-upstream-compat.mjs",
     "areas": [
@@ -27,8 +27,8 @@
     "areas": 8,
     "files": 194,
     "total": 5087,
-    "pass": 4655,
-    "expectedFail": 9,
+    "pass": 4656,
+    "expectedFail": 8,
     "outOfScope": 423,
     "unexpectedFail": 0,
     "skipped": 0
@@ -66,8 +66,8 @@
       "files": 2,
       "tests": {
         "total": 94,
-        "pass": 80,
-        "expectedFail": 9,
+        "pass": 81,
+        "expectedFail": 8,
         "outOfScope": 5,
         "unexpectedFail": 0,
         "skipped": 0
@@ -151,7 +151,7 @@
         "area": "packages/happy-dom/test/html-parser",
         "status": "expected-fail",
         "category": "behavior-mismatch",
-        "count": 9
+        "count": 8
       },
       {
         "area": "packages/happy-dom/test/html-parser",
@@ -183,7 +183,7 @@
         "file": "packages/happy-dom/test/html-parser/HTMLParser.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
-        "count": 7
+        "count": 6
       },
       {
         "file": "packages/happy-dom/test/html-parser/HTMLParser.test.ts",
@@ -525,13 +525,13 @@
       "status": "expected-fail",
       "tests": {
         "total": 78,
-        "pass": 66,
-        "expectedFail": 7,
+        "pass": 67,
+        "expectedFail": 6,
         "outOfScope": 5,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 12,
+      "failureCount": 11,
       "failureSamples": [
         {
           "fullName": "HTMLParser parse() Parses an entire HTML page.",
@@ -3327,14 +3327,6 @@
       "status": "expected-fail",
       "category": "behavior-mismatch",
       "message": "AssertionError: expected '\\n\\t\\t\\t\\t<div>\\n\\t\\t\\t\\t\\t<svg viewB…' to be '\\n\\t\\t\\t\\t<div xmlns=\"http://www.w3.o…' // Object.is equality"
-    },
-    {
-      "area": "packages/happy-dom/test/html-parser",
-      "file": "packages/happy-dom/test/html-parser/HTMLParser.test.ts",
-      "test": "HTMLParser parse() Parses malformed attributes.",
-      "status": "expected-fail",
-      "category": "behavior-mismatch",
-      "message": "AssertionError: expected 2 to be 1 // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/html-parser",

@@ -28,6 +28,22 @@ fn preserves_attributes_and_nested_text() {
 }
 
 #[test]
+fn drops_quote_only_malformed_attributes() {
+    let store = parse_html_fragment(
+        r#"<span key1="value1""></span><span key1 key2 key3="value3"''" " "></span>"#,
+        "div",
+    )
+    .unwrap();
+    let children = store.children(store.document_node()).unwrap();
+
+    assert_eq!(store.attribute_names(children[0]).unwrap(), vec!["key1"]);
+    assert_eq!(
+        store.attribute_names(children[1]).unwrap(),
+        vec!["key1", "key2", "key3"]
+    );
+}
+
+#[test]
 fn parses_fragments_without_document_wrappers() {
     let store = parse_html_fragment("<span>Hi</span><!--ok-->", "div").unwrap();
 

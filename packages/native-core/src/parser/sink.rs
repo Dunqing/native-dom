@@ -226,6 +226,10 @@ fn grow_bools_to_node(values: &mut Vec<bool>, node: NodeId) {
     }
 }
 
+fn is_parser_attribute_name_supported(name: &str) -> bool {
+    !name.contains(['"', '\''])
+}
+
 impl TreeSink for HtmlSink {
     type ElemName<'a> = Ref<'a, QualName>;
     type Handle = NodeId;
@@ -264,6 +268,7 @@ impl TreeSink for HtmlSink {
             name.local.to_string(),
             attrs
                 .iter()
+                .filter(|attr| is_parser_attribute_name_supported(attr.name.local.as_ref()))
                 .map(|attr| (attr.name.local.to_string(), attr.value.to_string())),
         );
         self.set_element_name(element, name);
@@ -365,6 +370,9 @@ impl TreeSink for HtmlSink {
             return;
         }
         for attr in attrs {
+            if !is_parser_attribute_name_supported(attr.name.local.as_ref()) {
+                continue;
+            }
             let name = attr.name.local.to_string();
             let value = attr.value.to_string();
             let exists = {
