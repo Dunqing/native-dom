@@ -21,8 +21,8 @@ Status key:
 - [x] Full upstream happy-dom target folders run through
       `scripts/happy-dom-upstream-compat.mjs`.
 - [x] Last all-target upstream report:
-  194 files, 5,087 tests, 5,000 passing, 0 expected failures,
-  87 out-of-scope, and 0 unexpected failures.
+  194 files, 5,087 tests, 5,004 passing, 0 expected failures,
+  83 out-of-scope, and 0 unexpected failures.
 - [x] Upstream `nodes` folder is green:
       167 files, 4,020 tests, 4,020 passing, 0 expected failures,
       and 0 out-of-scope.
@@ -42,11 +42,12 @@ Status key:
 - [x] Upstream `mutation-observer` folder now passes completely:
       1 file, 14 tests, 14 passing, 0 expected failures, and 0 out-of-scope.
 - [x] Upstream `window` folder now has non-browser basics running:
-      4 files, 449 tests, 362 passing, 0 expected failures, and 87
+      4 files, 449 tests, 366 passing, 0 expected failures, and 83
       out-of-scope browser/page tests.
 - [x] Runtime refactor checkpoint: `packages/runtime/src/index.ts` is now
-      8,942 lines after BrowserWindow shim-noise reduction, Window global
-      compatibility, and document-element-backed window scrolling work, with
+      8,984 lines after BrowserWindow shim-noise reduction, Window global
+      compatibility, document-element-backed window scrolling, and
+      browser-compatible base64 helper work, with
       `pnpm --filter @native-dom/runtime typecheck`,
       `pnpm --filter @native-dom/runtime test`, and upstream `nodes`
       compatibility still passing.

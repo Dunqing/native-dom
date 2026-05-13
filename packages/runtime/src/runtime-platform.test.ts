@@ -225,6 +225,21 @@ describe("runtime platform", () => {
     expect(window.scrollY).toBe(120);
   });
 
+  it("uses browser-compatible base64 helpers", () => {
+    const window = new Window();
+
+    expect(window.btoa("hello my native dom!")).toBe("aGVsbG8gbXkgbmF0aXZlIGRvbSE=");
+    expect(window.atob("aGVsbG8gbXkgbmF0aXZlIGRvbSE=")).toBe("hello my native dom!");
+    expect(window.atob(" YQ==\n")).toBe("a");
+    expect(() => window.atob("\u0100")).toThrow(window.DOMException);
+    expect(() => window.atob("\x11GVsbG8=")).toThrow(
+      "Failed to execute 'atob' on 'Window': The string to be decoded is not correctly encoded."
+    );
+    expect(() => window.btoa("\u0100")).toThrow(
+      "Failed to execute 'btoa' on 'Window': The string to be encoded contains characters outside of the Latin1 range."
+    );
+  });
+
   it("accepts happy-dom style window options", () => {
     const customConsole = globalThis.console;
     const window = new Window({

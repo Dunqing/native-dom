@@ -956,6 +956,48 @@ function isThenable(value: unknown): value is PromiseLike<unknown> {
   );
 }
 
+function throwInvalidBase64(message: string): never {
+  throw new DOMException(message, "InvalidCharacterError");
+}
+
+function windowAtob(data: unknown): string {
+  const value = String(data);
+  for (let index = 0; index < value.length; index++) {
+    if (value.charCodeAt(index) > 0xff) {
+      throwInvalidBase64(
+        "Failed to execute 'atob' on 'Window': The string to be decoded contains characters outside of the Latin1 range."
+      );
+    }
+  }
+  const normalized = value.replace(/[\t\n\f\r ]/g, "");
+  const padding = normalized.match(/=+$/)?.[0].length ?? 0;
+  const unpadded = padding > 0 ? normalized.slice(0, -padding) : normalized;
+  if (
+    normalized.length % 4 === 1 ||
+    padding > 2 ||
+    unpadded.includes("=") ||
+    !/^[A-Za-z0-9+/]*$/.test(unpadded) ||
+    (padding > 0 && normalized.length % 4 !== 0)
+  ) {
+    throwInvalidBase64(
+      "Failed to execute 'atob' on 'Window': The string to be decoded is not correctly encoded."
+    );
+  }
+  return globalThis.Buffer.from(normalized, "base64").toString("latin1");
+}
+
+function windowBtoa(data: unknown): string {
+  const value = String(data);
+  for (let index = 0; index < value.length; index++) {
+    if (value.charCodeAt(index) > 0xff) {
+      throwInvalidBase64(
+        "Failed to execute 'btoa' on 'Window': The string to be encoded contains characters outside of the Latin1 range."
+      );
+    }
+  }
+  return globalThis.Buffer.from(value, "latin1").toString("base64");
+}
+
 function createDocumentFragmentConstructor(window: Window): typeof DocumentFragment {
   return class WindowDocumentFragment extends DocumentFragment {
     static [Symbol.hasInstance](value: unknown): boolean {
@@ -1020,8 +1062,8 @@ export class Window extends EventTarget {
   readonly WritableStream = globalThis.WritableStream;
   readonly ReadableStream = globalThis.ReadableStream;
   readonly TransformStream = globalThis.TransformStream;
-  readonly atob = globalThis.atob.bind(globalThis);
-  readonly btoa = globalThis.btoa.bind(globalThis);
+  readonly atob = windowAtob;
+  readonly btoa = windowBtoa;
   readonly eval = globalThis.eval;
   readonly customElements = new CustomElementRegistry();
   innerWidth: number;
