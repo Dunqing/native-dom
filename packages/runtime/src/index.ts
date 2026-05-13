@@ -441,6 +441,145 @@ const MATHML_NAMESPACE = "http://www.w3.org/1998/Math/MathML";
 const XML_NAMESPACE = "http://www.w3.org/XML/1998/namespace";
 const XMLNS_NAMESPACE = "http://www.w3.org/2000/xmlns/";
 const XLINK_NAMESPACE = "http://www.w3.org/1999/xlink";
+
+function selectorNeedsRuntimeFiltering(selector: string): boolean {
+  return selectorHasRuntimeStatePseudo(selector) || selectorHasPseudoElement(selector);
+}
+
+function selectorHasRuntimeStatePseudo(selector: string): boolean {
+  return selectorHasUnescapedPseudo(selector, ["checked", "focus-visible", "focus", "target"]);
+}
+
+function selectorHasPseudoElement(selector: string): boolean {
+  for (let index = 0; index < selector.length; index++) {
+    const character = selector[index];
+    if (character === "\\") {
+      index++;
+      continue;
+    }
+    if (character !== ":") {
+      continue;
+    }
+    if (selector[index + 1] === ":") {
+      return true;
+    }
+    if (
+      selectorStartsWithPseudoName(selector, index, "before") ||
+      selectorStartsWithPseudoName(selector, index, "after")
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function selectorHasUnescapedPseudo(selector: string, names: readonly string[]): boolean {
+  for (let index = 0; index < selector.length; index++) {
+    const character = selector[index];
+    if (character === "\\") {
+      index++;
+      continue;
+    }
+    if (character === ":" && names.some((name) => selectorStartsWithPseudoName(selector, index, name))) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function selectorStartsWithPseudoName(selector: string, colonIndex: number, name: string): boolean {
+  if (!selector.startsWith(`:${name}`, colonIndex)) {
+    return false;
+  }
+  const next = selector[colonIndex + name.length + 1];
+  return next === undefined || !/[-\w]/.test(next);
+}
+
+function splitSelectorGroupsForRuntimeFilter(selector: string): string[] {
+  const groups: string[] = [];
+  let start = 0;
+  let bracketDepth = 0;
+  let parenDepth = 0;
+  let quote: string | null = null;
+  for (let index = 0; index < selector.length; index++) {
+    const character = selector[index];
+    if (character === "\\") {
+      index++;
+      continue;
+    }
+    if (quote) {
+      if (character === quote) {
+        quote = null;
+      }
+      continue;
+    }
+    if (character === '"' || character === "'") {
+      quote = character;
+      continue;
+    }
+    if (character === "[") {
+      bracketDepth++;
+    } else if (character === "]") {
+      bracketDepth--;
+    } else if (character === "(" && bracketDepth === 0) {
+      parenDepth++;
+    } else if (character === ")" && bracketDepth === 0) {
+      parenDepth--;
+    } else if (character === "," && bracketDepth === 0 && parenDepth === 0) {
+      groups.push(selector.slice(start, index).trim());
+      start = index + 1;
+    }
+  }
+  groups.push(selector.slice(start).trim());
+  return groups;
+}
+
+function stripRuntimeSelectorPseudos(selector: string): string {
+  const base = selector
+    .replaceAll(":focus-visible", "")
+    .replaceAll(":focus", "")
+    .replaceAll(":checked", "")
+    .replaceAll(":target", "")
+    .trim();
+  return base === "" ? "*" : base;
+}
+
+function targetHashId(window: Window): string {
+  const hash = window.location.hash;
+  if (!hash || hash === "#") {
+    return "";
+  }
+  const raw = hash.slice(1);
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
+}
+
+function elementMatchesRuntimeSelectorPseudos(element: Element, selector: string): boolean {
+  if (
+    (selector.includes(":focus") || selector.includes(":focus-visible")) &&
+    element.ownerDocument?.activeElement !== element
+  ) {
+    return false;
+  }
+  if (selector.includes(":checked")) {
+    const checkedElement = element as Element & { checked?: unknown; selected?: unknown };
+    if (!Boolean(checkedElement.checked ?? checkedElement.selected)) {
+      return false;
+    }
+  }
+  if (selector.includes(":target")) {
+    const document = element.ownerDocument;
+    const expectedId = document ? targetHashId(document.defaultView) : "";
+    if (!expectedId || element.id !== expectedId || !element.isConnected) {
+      return false;
+    }
+  }
+  return true;
+}
+
 export class Window extends EventTarget {
   #animationFrameHandle = 0;
   readonly #animationFrames = new Map<number, TimerHandle>();
@@ -2347,6 +2486,10 @@ export class Document extends Node {
   }
 
   _querySelectorAll(rootId: NodeId, selector: string): readonly NodeId[] {
+    if (selectorNeedsRuntimeFiltering(selector)) {
+      return this.#querySelectorAllWithRuntimeFiltering(rootId, selector);
+    }
+
     if (
       this.#lastQueryAllVersion === this.#mutationVersion &&
       this.#lastQueryAllRootId === rootId &&
@@ -2377,6 +2520,10 @@ export class Document extends Node {
   }
 
   _querySelector(rootId: NodeId, selector: string): NodeId | null {
+    if (selectorNeedsRuntimeFiltering(selector)) {
+      return this.#querySelectorAllWithRuntimeFiltering(rootId, selector)[0] ?? null;
+    }
+
     if (
       this.#lastQueryOneVersion === this.#mutationVersion &&
       this.#lastQueryOneRootId === rootId &&
@@ -2437,6 +2584,10 @@ export class Document extends Node {
   }
 
   _matchesSelector(id: NodeId, selector: string): boolean {
+    if (selectorNeedsRuntimeFiltering(selector)) {
+      return this.#matchesSelectorWithRuntimeFiltering(id, selector);
+    }
+
     if (
       this.#lastMatchesVersion === this.#mutationVersion &&
       this.#lastMatchesId === id &&
@@ -2467,6 +2618,18 @@ export class Document extends Node {
   }
 
   _closest(id: NodeId, selector: string): NodeId | null {
+    if (selectorNeedsRuntimeFiltering(selector)) {
+      let current: NodeId | null = id;
+      while (current != null) {
+        const node = this._wrap(current);
+        if (node instanceof Element && this.#matchesSelectorWithRuntimeFiltering(current, selector)) {
+          return current;
+        }
+        current = this._native.parentNode(current) ?? null;
+      }
+      return null;
+    }
+
     if (
       this.#lastClosestVersion === this.#mutationVersion &&
       this.#lastClosestId === id &&
@@ -2494,6 +2657,48 @@ export class Document extends Node {
     this.#lastClosestVersion = this.#mutationVersion;
     this.#lastClosestResult = result;
     return result;
+  }
+
+  #querySelectorAllWithRuntimeFiltering(rootId: NodeId, selector: string): readonly NodeId[] {
+    const ids: NodeId[] = [];
+    const seen = new Set<NodeId>();
+    for (const group of splitSelectorGroupsForRuntimeFilter(selector)) {
+      if (!group || selectorHasPseudoElement(group)) {
+        continue;
+      }
+      const baseSelector = stripRuntimeSelectorPseudos(group);
+      for (const id of this._native.querySelectorAll(rootId, baseSelector)) {
+        if (seen.has(id)) {
+          continue;
+        }
+        const node = this._wrap(id);
+        if (node instanceof Element && elementMatchesRuntimeSelectorPseudos(node, group)) {
+          seen.add(id);
+          ids.push(id);
+        }
+      }
+    }
+    return ids;
+  }
+
+  #matchesSelectorWithRuntimeFiltering(id: NodeId, selector: string): boolean {
+    const node = this._wrap(id);
+    if (!(node instanceof Element)) {
+      return false;
+    }
+    for (const group of splitSelectorGroupsForRuntimeFilter(selector)) {
+      if (!group || selectorHasPseudoElement(group)) {
+        continue;
+      }
+      const baseSelector = stripRuntimeSelectorPseudos(group);
+      if (
+        this._native.matchesSelector(id, baseSelector) &&
+        elementMatchesRuntimeSelectorPseudos(node, group)
+      ) {
+        return true;
+      }
+    }
+    return false;
   }
 
   _wrapCreatedHTMLElement(id: NodeId, nodeName: string): HTMLElement {

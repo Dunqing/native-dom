@@ -233,6 +233,42 @@ describe("runtime core", () => {
     expect(container.querySelectorAll(`.${window.CSS.escape("before:after")}`).length).toBe(1);
   });
 
+  it("filters selectors that depend on runtime element state", () => {
+    const window = new Window();
+    const container = window.document.createElement("section");
+
+    container.innerHTML = `
+      <input type="radio" name="op" value="one" checked>
+      <input type="radio" name="op" value="two">
+      <h2 id="target"></h2>
+      <span class="focusable" tabindex="0"></span>
+    `;
+    window.document.body.appendChild(container);
+
+    const firstRadio = container.children.item(0) as HTMLInputElement;
+    const secondRadio = container.children.item(1) as HTMLInputElement;
+    const heading = container.children.item(2) as HTMLElement;
+    const focusable = container.children.item(3) as HTMLElement;
+
+    expect(container.querySelector('input[name="op"]:checked')).toBe(firstRadio);
+    secondRadio.checked = true;
+    expect(container.querySelector('input[name="op"]:checked')).toBe(secondRadio);
+
+    expect(window.document.querySelector(":focus")).toBe(window.document.body);
+    focusable.focus();
+    expect(window.document.querySelector(":focus-visible")).toBe(focusable);
+    expect(focusable.matches("span:focus")).toBe(true);
+
+    window.location.hash = "#target";
+    expect(container.querySelector(":target")).toBe(heading);
+    expect(container.querySelector("h2:target")).toBe(heading);
+    window.location.hash = "#missing";
+    expect(container.querySelector(":target")).toBeNull();
+
+    expect(container.querySelector("span::before")).toBeNull();
+    expect(container.querySelectorAll("::-webkit-inner-spin-button")).toHaveLength(0);
+  });
+
   it("replaces document body content through body.innerHTML", () => {
     const window = new Window();
     const body = window.document.body;
