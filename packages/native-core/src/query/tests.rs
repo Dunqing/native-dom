@@ -79,7 +79,7 @@ fn matches_selector_and_closest_reuse_parsed_selector_chains() {
 #[test]
 fn matches_escaped_identifier_selectors() {
     let store = parse_html_document(
-            "<main><button id='v-0:1' class='size:4'>Save</button><label for='v-0:1'>Save</label></main>",
+            "<main><button id='v-0:1' class='size:4' data-key='0abc' q:shadowroot>Save</button><label for='v-0:1'>Save</label></main>",
         )
         .unwrap();
     let body = store.body();
@@ -88,6 +88,14 @@ fn matches_escaped_identifier_selectors() {
     assert_eq!(store.node_name(button).unwrap(), "BUTTON");
     assert_eq!(
         query_selector(&store, body, ".size\\:4").unwrap(),
+        Some(button)
+    );
+    assert_eq!(
+        query_selector(&store, body, "[data-key=\"\\30 abc\"]").unwrap(),
+        Some(button)
+    );
+    assert_eq!(
+        query_selector(&store, body, "[q\\:shadowroot]").unwrap(),
         Some(button)
     );
     assert_eq!(
@@ -108,6 +116,44 @@ fn matches_escaped_identifier_selectors() {
         )
         .unwrap(),
         None
+    );
+}
+
+#[test]
+fn matches_dash_attribute_and_multiple_not_selectors() {
+    let store = parse_html_document(
+        "<main><input id=plain><input id=typed type=checkbox><input id=list list=items><div class='foo'></div><div class='foo bar'></div><div class='foo other'></div><span attr1='value1-extra' attr3='bracket[]bracket'></span></main>",
+    )
+    .unwrap();
+    let body = store.body();
+    let plain = query_selector(&store, body, "#plain").unwrap().unwrap();
+    let first_foo = query_selector(&store, body, ".foo").unwrap().unwrap();
+    let span = query_selector(&store, body, "span").unwrap().unwrap();
+
+    assert_eq!(
+        query_selector(&store, body, "input:not([type]):not([list])").unwrap(),
+        Some(plain)
+    );
+    assert_eq!(
+        query_selector(&store, body, ".foo:not(.bar, .other)").unwrap(),
+        Some(first_foo)
+    );
+    assert_eq!(
+        query_selector(&store, body, "[attr1|=\"value1\"]").unwrap(),
+        Some(span)
+    );
+    assert_eq!(
+        query_selector(&store, body, "[class|=\"foo\"]").unwrap(),
+        Some(first_foo)
+    );
+    assert_eq!(
+        query_selector(
+            &store,
+            body,
+            "span[attr1=\"value1-extra\"][attr3=\"bracket[]bracket\"]"
+        )
+        .unwrap(),
+        Some(span)
     );
 }
 

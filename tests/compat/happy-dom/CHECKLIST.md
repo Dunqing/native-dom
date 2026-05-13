@@ -21,7 +21,7 @@ Status key:
 - [x] Full upstream happy-dom target folders run through
       `scripts/happy-dom-upstream-compat.mjs`.
 - [~] Last all-target upstream report:
-  194 files, 4,669 tests, 4,563 passing, 96 expected failures,
+  194 files, 4,669 tests, 4,572 passing, 87 expected failures,
   10 out-of-scope, and 0 unexpected failures.
 - [x] Upstream `nodes` folder now passes completely:
       167 files, 4,020 tests, 4,020 passing, 0 expected failures,
@@ -58,8 +58,11 @@ Status key:
       `mutation-observer` folder.
 - [~] Improve selector pseudo-class parity: bare child-position pseudos,
   type-position pseudos, `:checked`, `:disabled`, selector coercion, and
-  `CSS.escape()` are covered; `:scope`, `:root`, `:is`, and `:where` have
-  basic native support; `:has` and advanced nth-child variants remain.
+  `CSS.escape()` are covered; escaped attribute names, CSS hex escapes,
+  `[attr|=value]`, grouped/chained `:not()`, and bracketed attribute values are
+  covered; `:scope`, `:root`, `:is`, and `:where` have basic native support;
+  relative `:has`, stateful pseudos, XML selector case, and advanced
+  nth-child variants remain.
 - [~] Fix remaining frontend-test-impact batches: upstream `HTMLSelectElement`,
   `HTMLTextAreaElement`, `HTMLButtonElement`, `HTMLLabelElement`,
   `HTMLDetailsElement`, `HTMLImageElement`, `Text`, and input value utility
@@ -104,9 +107,11 @@ Status key:
 - [x] Selector groups, descendants, child combinator, adjacent/general sibling
       combinators.
 - [x] Compound tag/id/class/attribute selectors.
-- [x] Attribute operators: exact, includes, prefix, suffix, substring.
+- [x] Attribute operators: exact, includes, dash-match, prefix, suffix,
+      substring.
 - [x] Common framework-generated selector pseudos: `:not(...)`,
       `:nth-child()`, `:first-child`, and `:last-child`.
+- [x] Grouped and chained `:not(...)` support for simple selectors.
 - [~] Unsupported pseudo selectors are rejected; happy-dom parity by pseudo
   class is not complete.
 - [~] Broader pseudo-class support where useful for Testing Library and

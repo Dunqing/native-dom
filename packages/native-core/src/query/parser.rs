@@ -177,7 +177,8 @@ fn parse_simple_selector(selector: &str) -> Result<SimpleSelector, SelectorError
             AttributeSelector::Includes { name, value } => {
                 SimpleSelector::TagAttrIncludes { tag, name, value }
             }
-            selector @ (AttributeSelector::Prefix { .. }
+            selector @ (AttributeSelector::DashMatch { .. }
+            | AttributeSelector::Prefix { .. }
             | AttributeSelector::Suffix { .. }
             | AttributeSelector::Substring { .. }) => SimpleSelector::Compound(CompoundSelector {
                 tag: Some(tag),
@@ -185,7 +186,7 @@ fn parse_simple_selector(selector: &str) -> Result<SimpleSelector, SelectorError
                 classes: Vec::new(),
                 attributes: vec![selector],
                 pseudos: Vec::new(),
-                not_selector: None,
+                not_selectors: Vec::new(),
                 any_selectors: Vec::new(),
             }),
         };
@@ -235,13 +236,9 @@ fn split_supported_suffixes(selector: &str) -> Result<(&str, SelectorSuffixes), 
     while index < selector.len() {
         if selector[index..].starts_with(":not(") {
             let (inner, next_index) = read_pseudo_function_argument(selector, index, ":not(")?;
-            if inner.is_empty() || contains_unbracketed(inner, |character| character == ',') {
-                return Err(SelectorError::Unsupported(selector.to_string()));
-            }
-            if suffixes.not_selector.is_some() {
-                return Err(SelectorError::Unsupported(selector.to_string()));
-            }
-            suffixes.not_selector = Some(Box::new(parse_simple_selector(inner)?));
+            suffixes
+                .not_selectors
+                .extend(parse_simple_selector_group(inner, selector)?);
             index = next_index;
         } else if selector[index..].starts_with(":is(") {
             let (inner, next_index) = read_pseudo_function_argument(selector, index, ":is(")?;
@@ -259,7 +256,9 @@ fn split_supported_suffixes(selector: &str) -> Result<(&str, SelectorSuffixes), 
             let (inner, next_index) = read_pseudo_function_argument(selector, index, ":has(")?;
             suffixes
                 .pseudos
-                .push(PseudoClassSelector::Has(parse_has_selector(inner, selector)?));
+                .push(PseudoClassSelector::Has(parse_has_selector(
+                    inner, selector,
+                )?));
             index = next_index;
         } else if selector[index..].starts_with(":nth-child(") {
             let (inner, next_index) =
@@ -441,9 +440,7 @@ fn apply_selector_suffixes(selector: SimpleSelector, suffixes: SelectorSuffixes)
     }
     match selector {
         SimpleSelector::Compound(mut selector) => {
-            if suffixes.not_selector.is_some() {
-                selector.not_selector = suffixes.not_selector;
-            }
+            selector.not_selectors.extend(suffixes.not_selectors);
             selector.pseudos.extend(suffixes.pseudos);
             selector.any_selectors.extend(suffixes.any_selectors);
             SimpleSelector::Compound(selector)
@@ -454,7 +451,7 @@ fn apply_selector_suffixes(selector: SimpleSelector, suffixes: SelectorSuffixes)
             classes: Vec::new(),
             attributes: Vec::new(),
             pseudos: suffixes.pseudos,
-            not_selector: suffixes.not_selector,
+            not_selectors: suffixes.not_selectors,
             any_selectors: suffixes.any_selectors,
         }),
         SimpleSelector::Id(id) => SimpleSelector::Compound(CompoundSelector {
@@ -463,7 +460,7 @@ fn apply_selector_suffixes(selector: SimpleSelector, suffixes: SelectorSuffixes)
             classes: Vec::new(),
             attributes: Vec::new(),
             pseudos: suffixes.pseudos,
-            not_selector: suffixes.not_selector,
+            not_selectors: suffixes.not_selectors,
             any_selectors: suffixes.any_selectors,
         }),
         SimpleSelector::Class(class_name) => SimpleSelector::Compound(CompoundSelector {
@@ -472,7 +469,7 @@ fn apply_selector_suffixes(selector: SimpleSelector, suffixes: SelectorSuffixes)
             classes: vec![class_name],
             attributes: Vec::new(),
             pseudos: suffixes.pseudos,
-            not_selector: suffixes.not_selector,
+            not_selectors: suffixes.not_selectors,
             any_selectors: suffixes.any_selectors,
         }),
         SimpleSelector::Tag(tag) => SimpleSelector::Compound(CompoundSelector {
@@ -481,7 +478,7 @@ fn apply_selector_suffixes(selector: SimpleSelector, suffixes: SelectorSuffixes)
             classes: Vec::new(),
             attributes: Vec::new(),
             pseudos: suffixes.pseudos,
-            not_selector: suffixes.not_selector,
+            not_selectors: suffixes.not_selectors,
             any_selectors: suffixes.any_selectors,
         }),
         SimpleSelector::AttrExists(name) => SimpleSelector::Compound(CompoundSelector {
@@ -490,7 +487,7 @@ fn apply_selector_suffixes(selector: SimpleSelector, suffixes: SelectorSuffixes)
             classes: Vec::new(),
             attributes: vec![AttributeSelector::Exists(name)],
             pseudos: suffixes.pseudos,
-            not_selector: suffixes.not_selector,
+            not_selectors: suffixes.not_selectors,
             any_selectors: suffixes.any_selectors,
         }),
         SimpleSelector::AttrEquals { name, value } => SimpleSelector::Compound(CompoundSelector {
@@ -499,7 +496,7 @@ fn apply_selector_suffixes(selector: SimpleSelector, suffixes: SelectorSuffixes)
             classes: Vec::new(),
             attributes: vec![AttributeSelector::Equals { name, value }],
             pseudos: suffixes.pseudos,
-            not_selector: suffixes.not_selector,
+            not_selectors: suffixes.not_selectors,
             any_selectors: suffixes.any_selectors,
         }),
         SimpleSelector::AttrIncludes { name, value } => {
@@ -509,7 +506,7 @@ fn apply_selector_suffixes(selector: SimpleSelector, suffixes: SelectorSuffixes)
                 classes: Vec::new(),
                 attributes: vec![AttributeSelector::Includes { name, value }],
                 pseudos: suffixes.pseudos,
-                not_selector: suffixes.not_selector,
+                not_selectors: suffixes.not_selectors,
                 any_selectors: suffixes.any_selectors,
             })
         }
@@ -520,7 +517,7 @@ fn apply_selector_suffixes(selector: SimpleSelector, suffixes: SelectorSuffixes)
                 classes: vec![class_name],
                 attributes: Vec::new(),
                 pseudos: suffixes.pseudos,
-                not_selector: suffixes.not_selector,
+                not_selectors: suffixes.not_selectors,
                 any_selectors: suffixes.any_selectors,
             })
         }
@@ -530,7 +527,7 @@ fn apply_selector_suffixes(selector: SimpleSelector, suffixes: SelectorSuffixes)
             classes: Vec::new(),
             attributes: vec![AttributeSelector::Exists(name)],
             pseudos: suffixes.pseudos,
-            not_selector: suffixes.not_selector,
+            not_selectors: suffixes.not_selectors,
             any_selectors: suffixes.any_selectors,
         }),
         SimpleSelector::TagAttrEquals { tag, name, value } => {
@@ -540,7 +537,7 @@ fn apply_selector_suffixes(selector: SimpleSelector, suffixes: SelectorSuffixes)
                 classes: Vec::new(),
                 attributes: vec![AttributeSelector::Equals { name, value }],
                 pseudos: suffixes.pseudos,
-                not_selector: suffixes.not_selector,
+                not_selectors: suffixes.not_selectors,
                 any_selectors: suffixes.any_selectors,
             })
         }
@@ -551,7 +548,7 @@ fn apply_selector_suffixes(selector: SimpleSelector, suffixes: SelectorSuffixes)
                 classes: Vec::new(),
                 attributes: vec![AttributeSelector::Includes { name, value }],
                 pseudos: suffixes.pseudos,
-                not_selector: suffixes.not_selector,
+                not_selectors: suffixes.not_selectors,
                 any_selectors: suffixes.any_selectors,
             })
         }
@@ -592,9 +589,7 @@ fn parse_compound_selector(selector: &str) -> Result<SimpleSelector, SelectorErr
                 index = next_index;
             }
             '[' => {
-                let end = selector[index + character.len_utf8()..]
-                    .find(']')
-                    .map(|relative| index + character.len_utf8() + relative)
+                let end = find_attribute_selector_end(selector, index + character.len_utf8())
                     .ok_or_else(|| SelectorError::Unsupported(selector.to_string()))?;
                 attributes.push(parse_attribute_selector(
                     &selector[index + character.len_utf8()..end],
@@ -616,14 +611,36 @@ fn parse_compound_selector(selector: &str) -> Result<SimpleSelector, SelectorErr
         classes,
         attributes,
         pseudos: Vec::new(),
-        not_selector: None,
+        not_selectors: Vec::new(),
         any_selectors: Vec::new(),
     }))
 }
 
+fn find_attribute_selector_end(selector: &str, start: usize) -> Option<usize> {
+    let mut index = start;
+    let mut quote = None;
+    while index < selector.len() {
+        let character = selector[index..].chars().next()?;
+        if character == '\\' {
+            index += character.len_utf8();
+            if index < selector.len() {
+                index += selector[index..].chars().next()?.len_utf8();
+            }
+            continue;
+        }
+        match (quote, character) {
+            (Some(current_quote), c) if c == current_quote => quote = None,
+            (None, '"' | '\'') => quote = Some(character),
+            (None, ']') => return Some(index),
+            _ => {}
+        }
+        index += character.len_utf8();
+    }
+    None
+}
+
 fn read_name(selector: &str, index: usize) -> Option<(String, usize)> {
     let mut end = index;
-    let mut name = String::new();
     while end < selector.len() {
         let character = selector[end..].chars().next().unwrap();
         if character == '\\' {
@@ -631,31 +648,73 @@ fn read_name(selector: &str, index: usize) -> Option<(String, usize)> {
             if end >= selector.len() {
                 return None;
             }
-            let escaped = selector[end..].chars().next().unwrap();
-            name.push(escaped);
-            end += escaped.len_utf8();
+            if selector[end..].chars().next().unwrap().is_ascii_hexdigit() {
+                let mut digits = 0;
+                while digits < 6
+                    && end < selector.len()
+                    && selector[end..].chars().next().unwrap().is_ascii_hexdigit()
+                {
+                    end += selector[end..].chars().next().unwrap().len_utf8();
+                    digits += 1;
+                }
+                if end < selector.len()
+                    && selector[end..]
+                        .chars()
+                        .next()
+                        .unwrap()
+                        .is_ascii_whitespace()
+                {
+                    end += selector[end..].chars().next().unwrap().len_utf8();
+                }
+            } else {
+                end += selector[end..].chars().next().unwrap().len_utf8();
+            }
             continue;
         }
         if matches!(character, '#' | '.' | '[' | ']') {
             break;
         }
-        name.push(character);
         end += character.len_utf8();
     }
-    (!name.is_empty()).then_some((name, end))
+    let raw = &selector[index..end];
+    (!raw.is_empty() && is_valid_identifier(raw)).then_some((unescape_identifier(raw), end))
 }
 
 fn parse_identifier(value: &str, full_selector: &str) -> Result<String, SelectorError> {
     non_empty(value, full_selector)?;
+    if !is_valid_identifier(value) {
+        return Err(SelectorError::Unsupported(full_selector.to_string()));
+    }
     Ok(unescape_identifier(value))
 }
 
 fn unescape_identifier(value: &str) -> String {
     let mut result = String::new();
-    let mut characters = value.chars();
-    while let Some(character) = characters.next() {
+    let mut characters = value.char_indices().peekable();
+    while let Some((_, character)) = characters.next() {
         if character == '\\' {
-            if let Some(escaped) = characters.next() {
+            let mut hex = String::new();
+            while hex.len() < 6 {
+                let Some((_, next)) = characters.peek().copied() else {
+                    break;
+                };
+                if !next.is_ascii_hexdigit() {
+                    break;
+                }
+                hex.push(next);
+                characters.next();
+            }
+            if !hex.is_empty() {
+                if let Ok(codepoint) = u32::from_str_radix(&hex, 16) {
+                    result.push(char::from_u32(codepoint).unwrap_or('\u{fffd}'));
+                }
+                if characters
+                    .peek()
+                    .is_some_and(|(_, next)| next.is_ascii_whitespace())
+                {
+                    characters.next();
+                }
+            } else if let Some((_, escaped)) = characters.next() {
                 result.push(escaped);
             }
         } else {
@@ -663,6 +722,87 @@ fn unescape_identifier(value: &str) -> String {
         }
     }
     result
+}
+
+fn is_valid_identifier(value: &str) -> bool {
+    let mut index = 0;
+    let Some(first) = consume_identifier_character(value, &mut index) else {
+        return false;
+    };
+    if !first.escaped
+        && (first.character.is_ascii_digit() || !is_identifier_character(first.character))
+    {
+        return false;
+    }
+    while index < value.len() {
+        let Some(character) = consume_identifier_character(value, &mut index) else {
+            return false;
+        };
+        if !character.escaped && !is_identifier_character(character.character) {
+            return false;
+        }
+    }
+    true
+}
+
+fn is_identifier_character(character: char) -> bool {
+    character == '-' || character == '_' || character.is_alphanumeric() || !character.is_ascii()
+}
+
+#[derive(Clone, Copy)]
+struct IdentifierCharacter {
+    character: char,
+    escaped: bool,
+}
+
+fn consume_identifier_character(value: &str, index: &mut usize) -> Option<IdentifierCharacter> {
+    let character = value[*index..].chars().next()?;
+    if character != '\\' {
+        *index += character.len_utf8();
+        return Some(IdentifierCharacter {
+            character,
+            escaped: false,
+        });
+    }
+
+    *index += character.len_utf8();
+    if *index >= value.len() {
+        return None;
+    }
+    let next = value[*index..].chars().next()?;
+    if next.is_ascii_hexdigit() {
+        let mut digits = 0;
+        let mut hex = String::new();
+        while digits < 6 && *index < value.len() {
+            let digit = value[*index..].chars().next()?;
+            if !digit.is_ascii_hexdigit() {
+                break;
+            }
+            hex.push(digit);
+            *index += digit.len_utf8();
+            digits += 1;
+        }
+        if *index < value.len() {
+            let maybe_space = value[*index..].chars().next()?;
+            if maybe_space.is_ascii_whitespace() {
+                *index += maybe_space.len_utf8();
+            }
+        }
+        let character = u32::from_str_radix(&hex, 16)
+            .ok()
+            .and_then(char::from_u32)
+            .unwrap_or('\u{fffd}');
+        return Some(IdentifierCharacter {
+            character,
+            escaped: true,
+        });
+    }
+
+    *index += next.len_utf8();
+    Some(IdentifierCharacter {
+        character: next,
+        escaped: true,
+    })
 }
 
 fn parse_attribute_selector(
@@ -692,12 +832,20 @@ fn parse_attribute_selector(
             AttributeSelector::Includes { name, value }
         });
     }
+    if let Some((name, value)) = attr.split_once("|=") {
+        return attr_with_value(name, value, full_selector, |name, value| {
+            AttributeSelector::DashMatch { name, value }
+        });
+    }
     if let Some((name, value)) = attr.split_once('=') {
         return attr_with_value(name, value, full_selector, |name, value| {
             AttributeSelector::Equals { name, value }
         });
     }
-    Ok(AttributeSelector::Exists(attr.to_ascii_lowercase()))
+    Ok(AttributeSelector::Exists(normalize_attribute_name(
+        attr,
+        full_selector,
+    )?))
 }
 
 fn attr_with_value(
@@ -709,9 +857,14 @@ fn attr_with_value(
     let name = name.trim();
     non_empty(name, full_selector)?;
     Ok(build(
-        name.to_ascii_lowercase(),
+        normalize_attribute_name(name, full_selector)?,
         parse_attribute_value(value, full_selector)?,
     ))
+}
+
+fn normalize_attribute_name(name: &str, full_selector: &str) -> Result<String, SelectorError> {
+    non_empty(name, full_selector)?;
+    Ok(unescape_identifier(name).to_ascii_lowercase())
 }
 
 fn parse_attribute_value(value: &str, full_selector: &str) -> Result<String, SelectorError> {
@@ -744,13 +897,24 @@ fn attribute_to_simple_selector(
         AttributeSelector::Exists(name) => SimpleSelector::AttrExists(name),
         AttributeSelector::Equals { name, value } => SimpleSelector::AttrEquals { name, value },
         AttributeSelector::Includes { name, value } => SimpleSelector::AttrIncludes { name, value },
+        AttributeSelector::DashMatch { name, value } => {
+            SimpleSelector::Compound(CompoundSelector {
+                tag: None,
+                id: None,
+                classes: Vec::new(),
+                attributes: vec![AttributeSelector::DashMatch { name, value }],
+                pseudos: Vec::new(),
+                not_selectors: Vec::new(),
+                any_selectors: Vec::new(),
+            })
+        }
         AttributeSelector::Prefix { name, value } => SimpleSelector::Compound(CompoundSelector {
             tag: None,
             id: None,
             classes: Vec::new(),
             attributes: vec![AttributeSelector::Prefix { name, value }],
             pseudos: Vec::new(),
-            not_selector: None,
+            not_selectors: Vec::new(),
             any_selectors: Vec::new(),
         }),
         AttributeSelector::Suffix { name, value } => SimpleSelector::Compound(CompoundSelector {
@@ -759,7 +923,7 @@ fn attribute_to_simple_selector(
             classes: Vec::new(),
             attributes: vec![AttributeSelector::Suffix { name, value }],
             pseudos: Vec::new(),
-            not_selector: None,
+            not_selectors: Vec::new(),
             any_selectors: Vec::new(),
         }),
         AttributeSelector::Substring { name, value } => {
@@ -769,7 +933,7 @@ fn attribute_to_simple_selector(
                 classes: Vec::new(),
                 attributes: vec![AttributeSelector::Substring { name, value }],
                 pseudos: Vec::new(),
-                not_selector: None,
+                not_selectors: Vec::new(),
                 any_selectors: Vec::new(),
             })
         }

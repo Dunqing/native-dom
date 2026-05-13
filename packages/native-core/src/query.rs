@@ -72,7 +72,7 @@ struct CompoundSelector {
     classes: Vec<String>,
     attributes: Vec<AttributeSelector>,
     pseudos: Vec<PseudoClassSelector>,
-    not_selector: Option<Box<SimpleSelector>>,
+    not_selectors: Vec<SimpleSelector>,
     any_selectors: Vec<SimpleSelector>,
 }
 
@@ -81,6 +81,7 @@ enum AttributeSelector {
     Exists(String),
     Equals { name: String, value: String },
     Includes { name: String, value: String },
+    DashMatch { name: String, value: String },
     Prefix { name: String, value: String },
     Suffix { name: String, value: String },
     Substring { name: String, value: String },
@@ -127,14 +128,14 @@ impl NthChildPattern {
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 struct SelectorSuffixes {
-    not_selector: Option<Box<SimpleSelector>>,
+    not_selectors: Vec<SimpleSelector>,
     pseudos: Vec<PseudoClassSelector>,
     any_selectors: Vec<SimpleSelector>,
 }
 
 impl SelectorSuffixes {
     fn is_empty(&self) -> bool {
-        self.not_selector.is_none() && self.pseudos.is_empty() && self.any_selectors.is_empty()
+        self.not_selectors.is_empty() && self.pseudos.is_empty() && self.any_selectors.is_empty()
     }
 }
 
@@ -515,9 +516,9 @@ fn matches_simple_selector(
                     .iter()
                     .all(|selector| matches_pseudo_class_selector(store, id, selector, scope))
                 && selector
-                    .not_selector
-                    .as_ref()
-                    .is_none_or(|selector| !matches_simple_selector(store, id, selector, scope))
+                    .not_selectors
+                    .iter()
+                    .all(|selector| !matches_simple_selector(store, id, selector, scope))
                 && (selector.any_selectors.is_empty()
                     || selector
                         .any_selectors
@@ -587,10 +588,11 @@ fn matches_scope_only_selector(selector: &SimpleSelector) -> bool {
             classes,
             attributes,
             pseudos,
-            not_selector: None,
+            not_selectors,
             any_selectors,
         }) if classes.is_empty()
             && attributes.is_empty()
+            && not_selectors.is_empty()
             && any_selectors.is_empty()
             && matches!(pseudos.as_slice(), [PseudoClassSelector::Scope])
     )
@@ -703,6 +705,23 @@ fn matches_attribute_selector(attributes: &AttributeList, selector: &AttributeSe
                 && attributes
                     .get(name)
                     .is_some_and(|attr| attr.split_ascii_whitespace().any(|token| token == value))
+        }
+        AttributeSelector::DashMatch { name, value } => {
+            !value.is_empty()
+                && attributes.get(name).is_some_and(|attr| {
+                    if name == "class" {
+                        return attr.split_ascii_whitespace().any(|token| {
+                            token == value
+                                || token
+                                    .strip_prefix(value)
+                                    .is_some_and(|suffix| suffix.starts_with('-'))
+                        });
+                    }
+                    attr == value
+                        || attr
+                            .strip_prefix(value)
+                            .is_some_and(|suffix| suffix.starts_with('-'))
+                })
         }
         AttributeSelector::Prefix { name, value } => attributes
             .get(name)
