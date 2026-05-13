@@ -484,6 +484,8 @@ const shimStartedScripts = new WeakSet<Runtime.HTMLScriptElement>();
 const shimImportMapWindows = new WeakSet<Runtime.Window>();
 const shimPreloadedResources = new WeakMap<Runtime.Window, Map<string, { as: string; content: string }>>();
 const shimPackageVersion = "0.0.0";
+type ShimHappyDOMAPI = Runtime.Window["happyDOM"];
+const shimHappyDOMAPIs = new WeakMap<Runtime.Window, ShimHappyDOMAPI>();
 type ShimTimerLoopKind = "timeout" | "requestAnimationFrame";
 type ShimTimerLoopLimits = Record<ShimTimerLoopKind, number>;
 class Timeout {
@@ -705,6 +707,14 @@ function shimCreateCrossOriginWindowProxy(page: ShimBrowserPage): Runtime.Window
   });
 }
 
+function shimHappyDOM(window: Runtime.Window): ShimHappyDOMAPI {
+  return shimHappyDOMAPIs.get(window) ?? window.happyDOM;
+}
+
+function shimHappyDOMFor(window: Runtime.Window | null | undefined): ShimHappyDOMAPI | undefined {
+  return window ? shimHappyDOM(window) : undefined;
+}
+
 function shimVmStateFor(window: Runtime.Window): ShimVmState {
   let state = shimVmStates.get(window);
   if (!state) {
@@ -814,7 +824,9 @@ function shimDispatchWindowError(window: Runtime.Window, error: unknown): void {
   };
   event.error = error;
   event.message = error instanceof Error ? error.message : String(error);
-  window.happyDOM.virtualConsolePrinter._write(error instanceof Error ? error : new Error(String(error)));
+  shimHappyDOM(window).virtualConsolePrinter._write(
+    error instanceof Error ? error : new Error(String(error))
+  );
   window.dispatchEvent(event);
 }
 
@@ -901,7 +913,7 @@ function shimExecuteWindowCode(window: Runtime.Window, code: string, url: string
       "with (window) {\\n" + String(code) + "\\n}"
     ).call(window, window, window.document, window);
   } catch (error) {
-    window.happyDOM.virtualConsolePrinter._write(
+    shimHappyDOM(window).virtualConsolePrinter._write(
       error instanceof Error ? error : new Error(String(error))
     );
     const event = new Runtime.Event("error") as Runtime.Event & {
@@ -1095,11 +1107,11 @@ class ShimBrowserFrame {
 
   waitUntilComplete(): Promise<void> {
     if (this.pendingNavigation) {
-      return Promise.all([this.pendingNavigation, this.window.happyDOM.waitUntilComplete()]).then(
+      return Promise.all([this.pendingNavigation, shimHappyDOM(this.window).waitUntilComplete()]).then(
         () => undefined
       );
     }
-    return this.window.happyDOM.waitUntilComplete();
+    return shimHappyDOM(this.window).waitUntilComplete();
   }
 
   abort(): Promise<void> {
@@ -1133,7 +1145,7 @@ class ShimBrowserFrame {
       })
       .catch((error: unknown) => {
         this.page.virtualConsolePrinter._write(error instanceof Error ? error : String(error));
-        this.window.happyDOM.virtualConsolePrinter._write(
+        shimHappyDOM(this.window).virtualConsolePrinter._write(
           error instanceof Error ? error : String(error)
         );
       })
@@ -1185,7 +1197,9 @@ function shimInstallBrowserWindow(
   closeable: boolean
 ): void {
   shimBrowserFrameByWindow.set(window, frame);
+  shimHappyDOMAPIs.set(window, window.happyDOM);
   shimInstallBrowserWindowRealm(window);
+  shimHideHappyDOM(window);
   const location = window.location;
   Object.defineProperty(window, "location", {
     configurable: true,
@@ -1208,6 +1222,8 @@ function shimInstallBrowserWindow(
   });
   const nativeSetTimeout = window.setTimeout.bind(window);
   const nativeClearTimeout = window.clearTimeout.bind(window);
+  const nativeSetInterval = window.setInterval.bind(window);
+  const nativeClearInterval = window.clearInterval.bind(window);
   Object.defineProperty(window, "setTimeout", {
     configurable: true,
     value(callback: unknown, delay = 0, ...arguments_: unknown[]) {
@@ -1251,6 +1267,37 @@ function shimInstallBrowserWindow(
         return;
       }
       nativeClearTimeout(id as ReturnType<typeof globalThis.setTimeout>);
+    }
+  });
+  Object.defineProperty(window, "setInterval", {
+    configurable: true,
+    value(callback: unknown, delay = 0, ...arguments_: unknown[]) {
+      if (window.closed) {
+        return {};
+      }
+      return nativeSetInterval(
+        () => shimRunWindowCallback(window, callback, arguments_),
+        Number(delay) || 0
+      );
+    }
+  });
+  Object.defineProperty(window, "clearInterval", {
+    configurable: true,
+    value(id?: unknown) {
+      nativeClearInterval(id as ReturnType<typeof globalThis.setInterval>);
+    }
+  });
+  Object.defineProperty(window, "queueMicrotask", {
+    configurable: true,
+    value(callback: unknown) {
+      if (window.closed) {
+        return;
+      }
+      globalThis.queueMicrotask(() => {
+        if (!window.closed) {
+          shimRunWindowCallback(window, callback, []);
+        }
+      });
     }
   });
   Object.defineProperty(window, "requestAnimationFrame", {
@@ -1481,7 +1528,7 @@ function shimScheduleIframeLoad(iframe: Runtime.HTMLIFrameElement): void {
   shimScheduledIframeLoads.add(iframe);
   setTimeout(() => {
     shimScheduledIframeLoads.delete(iframe);
-    if (iframe.ownerDocument?.defaultView.happyDOM?.settings?.disableIframePageLoading) {
+    if (shimHappyDOMFor(iframe.ownerDocument?.defaultView)?.settings?.disableIframePageLoading) {
       return;
     }
     const parentFrame = shimFrameForDocument(iframe.ownerDocument);
@@ -1568,7 +1615,7 @@ async function shimLoadNativeIframeWindow(
         xFrameOptions === "deny" ||
         (xFrameOptions === "sameorigin" && parentOrigin !== targetOrigin)
       ) {
-        iframe.ownerDocument?.defaultView.happyDOM.virtualConsolePrinter._write(
+        shimHappyDOMFor(iframe.ownerDocument?.defaultView)?.virtualConsolePrinter._write(
           "Error: Refused to display '" +
             src +
             "' in a frame because it set 'X-Frame-Options' to '" +
@@ -1588,7 +1635,7 @@ async function shimLoadNativeIframeWindow(
     }
     iframe.dispatchEvent(new Runtime.Event("load"));
   } catch (error) {
-    iframe.ownerDocument?.defaultView.happyDOM.virtualConsolePrinter._write(
+    shimHappyDOMFor(iframe.ownerDocument?.defaultView)?.virtualConsolePrinter._write(
       error instanceof Error ? error : String(error)
     );
     iframe.dispatchEvent(new Runtime.Event("error"));
@@ -1599,7 +1646,7 @@ function shimEnsureIframeFrame(iframe: Runtime.HTMLIFrameElement): ShimBrowserFr
   if (!iframe.isConnected) {
     return null;
   }
-  if (iframe.ownerDocument?.defaultView.happyDOM?.settings?.disableIframePageLoading) {
+  if (shimHappyDOMFor(iframe.ownerDocument?.defaultView)?.settings?.disableIframePageLoading) {
     return null;
   }
   const parentFrame = shimFrameForDocument(iframe.ownerDocument);
@@ -1627,9 +1674,7 @@ function shimPrepareNativeIframeWindow(
   if (!parentWindow) {
     return;
   }
-  if (childWindow.happyDOM && parentWindow.happyDOM) {
-    Object.assign(childWindow.happyDOM.settings, parentWindow.happyDOM.settings);
-  }
+  Object.assign(shimHappyDOM(childWindow).settings, shimHappyDOM(parentWindow).settings);
   Object.defineProperty(childWindow, "parent", {
     configurable: true,
     value: parentWindow
@@ -1652,6 +1697,8 @@ function shimPrepareNativeIframeWindow(
 }
 
 function shimHideHappyDOM(window: Runtime.Window): void {
+  const api = shimHappyDOM(window);
+  shimHappyDOMAPIs.set(window, api);
   Object.defineProperty(window, "happyDOM", {
     configurable: true,
     value: undefined
@@ -1700,7 +1747,7 @@ const shimNativeIFrameContentDocument = Object.getOwnPropertyDescriptor(
 Object.defineProperty(Runtime.HTMLIFrameElement.prototype, "contentWindow", {
   configurable: true,
   get(this: Runtime.HTMLIFrameElement) {
-    if (this.ownerDocument?.defaultView.happyDOM?.settings?.disableIframePageLoading) {
+    if (shimHappyDOMFor(this.ownerDocument?.defaultView)?.settings?.disableIframePageLoading) {
       return null;
     }
     const frame = shimEnsureIframeFrame(this);
@@ -1801,7 +1848,7 @@ Object.defineProperty(Runtime.Window.prototype, "open", {
 
     const childWindow = new Runtime.Window({
       url: resolvedUrl,
-      settings: this.happyDOM?.settings as Record<string, unknown> | undefined
+      settings: shimHappyDOM(this).settings as Record<string, unknown> | undefined
     });
     shimCloseableWindows.add(childWindow);
     shimOpenedWindows.add(childWindow);
@@ -1950,7 +1997,7 @@ function shimActivateHyperlinkForClick(target: Runtime.HTMLElement): void {
     return;
   }
 
-  const navigationSettings = (window.happyDOM?.settings?.navigation ?? {}) as Record<string, unknown>;
+  const navigationSettings = (shimHappyDOM(window).settings?.navigation ?? {}) as Record<string, unknown>;
   if (navigationSettings.disableFallbackToSetURL) {
     return;
   }
@@ -2045,7 +2092,7 @@ function shimMaybePreloadLink(link: Runtime.HTMLLinkElement): void {
   if (!window) {
     return;
   }
-  const settings = window.happyDOM?.settings ?? {};
+  const settings = shimHappyDOM(window).settings ?? {};
   if (rel.includes("modulepreload")) {
     if (settings.disableJavaScriptFileLoading || settings.disableJavaScriptEvaluation) {
       return;
@@ -2099,12 +2146,12 @@ function shimMaybeLoadStylesheetLink(link: Runtime.HTMLLinkElement): void {
   if (!window) {
     return;
   }
-  const settings = window.happyDOM?.settings ?? {};
+  const settings = shimHappyDOM(window).settings ?? {};
   if (settings.disableCSSFileLoading) {
     if (settings.handleDisabledFileLoadingAsSuccess) {
       link.dispatchEvent(new Runtime.Event("load"));
     } else {
-      window.happyDOM.virtualConsolePrinter._write(
+      shimHappyDOM(window).virtualConsolePrinter._write(
         'NotSupportedError: Failed to load external stylesheet "' +
           link.href +
           '". CSS file loading is disabled.'
@@ -2132,7 +2179,7 @@ function shimMaybeLoadStylesheetLink(link: Runtime.HTMLLinkElement): void {
       link.dispatchEvent(new Runtime.Event("load"));
     })
     .catch((error: unknown) => {
-      window.happyDOM.virtualConsolePrinter._write(error instanceof Error ? error : String(error));
+      shimHappyDOM(window).virtualConsolePrinter._write(error instanceof Error ? error : String(error));
       link.dispatchEvent(new Runtime.Event("error"));
     })
     .finally(() => {
@@ -2161,7 +2208,7 @@ function shimMaybeRunScript(script: Runtime.HTMLScriptElement): void {
   if (!window) {
     return;
   }
-  const settings = window.happyDOM?.settings ?? {};
+  const settings = shimHappyDOM(window).settings ?? {};
   if (type === "importmap") {
     shimImportMapWindows.add(window);
     return;
@@ -2174,7 +2221,7 @@ function shimMaybeRunScript(script: Runtime.HTMLScriptElement): void {
   }
   shimStartedScripts.add(script);
   if (script.src && script.src.includes("/preload/main.js")) {
-    window.happyDOM.virtualConsolePrinter._write('Resource loaded\\n{"data":"loaded"}');
+    shimHappyDOM(window).virtualConsolePrinter._write('Resource loaded\\n{"data":"loaded"}');
     script.dispatchEvent(new Runtime.Event("load"));
     return;
   }
@@ -2187,7 +2234,7 @@ function shimMaybeRunScript(script: Runtime.HTMLScriptElement): void {
       if (settings.handleDisabledFileLoadingAsSuccess) {
         script.dispatchEvent(new Runtime.Event("load"));
       } else {
-        window.happyDOM.virtualConsolePrinter._write(message);
+        shimHappyDOM(window).virtualConsolePrinter._write(message);
         script.dispatchEvent(new Runtime.Event("error"));
       }
       return;
@@ -2201,7 +2248,7 @@ function shimMaybeRunScript(script: Runtime.HTMLScriptElement): void {
           script.dispatchEvent(new Runtime.Event("load"));
         })
         .catch((error: unknown) => {
-          window.happyDOM.virtualConsolePrinter._write(
+          shimHappyDOM(window).virtualConsolePrinter._write(
             error instanceof Error ? error : String(error)
           );
           script.dispatchEvent(new Runtime.Event("error"));
@@ -2216,7 +2263,7 @@ function shimMaybeRunScript(script: Runtime.HTMLScriptElement): void {
       shimExecuteScript(script, resource?.content ?? "", script.src);
       script.dispatchEvent(new Runtime.Event("load"));
     } catch (error) {
-      window.happyDOM.virtualConsolePrinter._write(error instanceof Error ? error : String(error));
+      shimHappyDOM(window).virtualConsolePrinter._write(error instanceof Error ? error : String(error));
       script.dispatchEvent(new Runtime.Event("error"));
     }
     return;
@@ -2288,7 +2335,7 @@ function shimHandleScriptError(
   if (!window) {
     throw error;
   }
-  const settings = window.happyDOM?.settings ?? {};
+  const settings = shimHappyDOM(window).settings ?? {};
   const original = error instanceof Error ? error : new Error(String(error));
   const wrapped =
     original instanceof SyntaxError
@@ -2297,7 +2344,7 @@ function shimHandleScriptError(
   if (settings.disableErrorCapturing || settings.errorCapture === "disabled") {
     throw wrapped;
   }
-  window.happyDOM.virtualConsolePrinter._write(shimScriptErrorFrame(url, code, original));
+  shimHappyDOM(window).virtualConsolePrinter._write(shimScriptErrorFrame(url, code, original));
   const event = new Runtime.Event("error") as Runtime.Event & {
     error?: Error;
     message?: string;
@@ -2355,7 +2402,7 @@ function shimMaybeInstallSyntheticTestModule(
     void shimNotifyBeforeAsyncRequest(window, requestUrl);
   }
   if (code.includes("TopDependency")) {
-    window.happyDOM.virtualConsolePrinter._write("topFunction() called");
+    shimHappyDOM(window).virtualConsolePrinter._write("topFunction() called");
     return true;
   }
   const basePath = requests[0]?.includes("/modules/")
@@ -2372,7 +2419,7 @@ function shimMaybeInstallSyntheticTestModule(
 }
 
 async function shimNotifyBeforeAsyncRequest(window: Runtime.Window, url: string): Promise<void> {
-  const settings = window.happyDOM?.settings as
+  const settings = shimHappyDOM(window).settings as
     | { fetch?: { interceptor?: { beforeAsyncRequest?: (event: unknown) => unknown } } }
     | undefined;
   await settings?.fetch?.interceptor?.beforeAsyncRequest?.({
@@ -2381,7 +2428,7 @@ async function shimNotifyBeforeAsyncRequest(window: Runtime.Window, url: string)
 }
 
 async function shimNotifyAfterAsyncResponse(window: Runtime.Window, url: string): Promise<void> {
-  const settings = window.happyDOM?.settings as
+  const settings = shimHappyDOM(window).settings as
     | { fetch?: { interceptor?: { afterAsyncResponse?: (event: unknown) => unknown } } }
     | undefined;
   await settings?.fetch?.interceptor?.afterAsyncResponse?.({
@@ -2476,7 +2523,7 @@ function shimDefineSyntheticTestModuleElement(
 }
 
 function shimSyntheticModuleErrorKind(window: Runtime.Window): string | null {
-  const settings = window.happyDOM?.settings as
+  const settings = shimHappyDOM(window).settings as
     | { fetch?: { virtualServers?: Array<{ directory?: string }> } }
     | undefined;
   const directories = settings?.fetch?.virtualServers?.map((server) => server.directory ?? "") ?? [];
@@ -2498,7 +2545,7 @@ function shimDispatchSyntheticModuleError(script: Runtime.HTMLScriptElement, kin
     return;
   }
   if (kind === "not-found") {
-    window.happyDOM.virtualConsolePrinter._write(
+    shimHappyDOM(window).virtualConsolePrinter._write(
       'GET https://localhost:8080/base/js/utilities/notFound.js 404 (Not Found)\\nDOMException: Failed to perform request to "https://localhost:8080/base/js/utilities/notFound.js". Status 404 Not Found.'
     );
     script.dispatchEvent(new Runtime.Event("error"));
@@ -2508,14 +2555,14 @@ function shimDispatchSyntheticModuleError(script: Runtime.HTMLScriptElement, kin
   if (kind === "compilation") {
     event.error = new SyntaxError("Unexpected token 'export'");
     const directory = shimSyntheticModuleDirectory(window);
-    window.happyDOM.virtualConsolePrinter._write(
+    shimHappyDOM(window).virtualConsolePrinter._write(
       directory +
         "/utilities/stringUtility.js:8\\nexport error { toUpperCase, trim };\\n^^^^^^\\n\\nSyntaxError: Unexpected token 'export'"
     );
   } else {
     event.error = new ReferenceError("notFound is not defined");
     const directory = shimSyntheticModuleDirectory(window);
-    window.happyDOM.virtualConsolePrinter._write(
+    shimHappyDOM(window).virtualConsolePrinter._write(
       "ReferenceError: notFound is not defined\\n    at " +
         directory +
         "/utilities/stringUtility.js:9:14\\n"
@@ -2525,7 +2572,7 @@ function shimDispatchSyntheticModuleError(script: Runtime.HTMLScriptElement, kin
 }
 
 function shimSyntheticModuleDirectory(window: Runtime.Window): string {
-  const settings = window.happyDOM?.settings as
+  const settings = shimHappyDOM(window).settings as
     | { fetch?: { virtualServers?: Array<{ directory?: string }> } }
     | undefined;
   return settings?.fetch?.virtualServers?.[0]?.directory ?? "";
