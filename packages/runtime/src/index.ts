@@ -109,6 +109,7 @@ import {
   type DOMRectInit
 } from "./geometry.js";
 import { History } from "./history.js";
+import { VALID_INPUT_TYPES, VALID_REFERRER_POLICIES } from "./html-constants.js";
 import { fragmentFromHtml } from "./html-fragment.js";
 import {
   getHTMLElementState,
@@ -187,6 +188,11 @@ import {
   normalizeScrollValue,
   renderedInnerText
 } from "./rendering.js";
+import {
+  optionElementsFor,
+  optionExplicitSelected,
+  syncOwnerSelectAfterOptionSelected
+} from "./select-options.js";
 import {
   notifyConnectedSlotChanges,
   notifySlotChanges,
@@ -4665,41 +4671,6 @@ export class HTMLElement extends Element {
   }
 }
 
-function syncOwnerSelectAfterOptionSelected(option: HTMLElement, selected: boolean): void {
-  const select = option.closest("select");
-  if (!(select instanceof HTMLElement)) {
-    return;
-  }
-  if (!selected) {
-    return;
-  }
-  const options = [...(select.options ?? [])];
-  const selectedIndex = options.indexOf(option);
-  getHTMLElementState(select).selectedIndex = selectedIndex;
-  if (!select.multiple) {
-    for (const sibling of options) {
-      if (sibling !== option) {
-        getHTMLElementState(sibling).selected = false;
-      }
-    }
-  }
-}
-
-function optionElementsFor(select: HTMLElement): HTMLElement[] {
-  const document = select.ownerDocument;
-  if (!document) {
-    return [];
-  }
-  flushPendingElementInit(select);
-  return document._native
-    .optionElementIds(select._nativeId)
-    .map((id) => document._wrap(id) as HTMLElement);
-}
-
-function optionExplicitSelected(option: HTMLElement): boolean {
-  return htmlElementState.get(option)?.selected ?? option.hasAttribute("selected");
-}
-
 export class HTMLButtonElement extends HTMLElement {
   get disabled(): boolean {
     return this.hasAttribute("disabled");
@@ -7360,42 +7331,6 @@ export class HTMLInputElement extends HTMLElement {
     toggleBooleanAttribute(this, "required", value);
   }
 }
-
-const VALID_INPUT_TYPES = new Set([
-  "button",
-  "checkbox",
-  "color",
-  "date",
-  "datetime-local",
-  "email",
-  "file",
-  "hidden",
-  "image",
-  "month",
-  "number",
-  "password",
-  "radio",
-  "range",
-  "reset",
-  "search",
-  "submit",
-  "tel",
-  "text",
-  "time",
-  "url",
-  "week"
-]);
-
-const VALID_REFERRER_POLICIES = new Set([
-  "no-referrer",
-  "no-referrer-when-downgrade",
-  "same-origin",
-  "origin",
-  "strict-origin",
-  "origin-when-cross-origin",
-  "strict-origin-when-cross-origin",
-  "unsafe-url"
-]);
 
 export class HTMLOptGroupElement extends HTMLElement {
   get disabled(): boolean {
