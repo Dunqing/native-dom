@@ -94,6 +94,10 @@ enum PseudoClassSelector {
     FirstChild,
     FirstOfType,
     Has(ParsedSelector),
+    HasRelative {
+        combinator: Combinator,
+        selector: Box<SimpleSelector>,
+    },
     LastChild,
     LastOfType,
     NthChild(NthChildPattern),
@@ -450,6 +454,18 @@ fn previous_element_sibling(store: &DocumentStore, id: NodeId) -> Option<NodeId>
     None
 }
 
+fn next_element_sibling(store: &DocumentStore, id: NodeId) -> Option<NodeId> {
+    let mut current = store.node(id).ok()?.next_sibling;
+    while let Some(sibling) = current {
+        let node = store.node(sibling).ok()?;
+        if matches!(node.kind, NodeKind::Element(_)) {
+            return Some(sibling);
+        }
+        current = node.next_sibling;
+    }
+    None
+}
+
 fn matches_simple_selector(
     store: &DocumentStore,
     id: NodeId,
@@ -560,6 +576,10 @@ fn matches_pseudo_class_selector(
             .ok()
             .flatten()
             .is_some(),
+        PseudoClassSelector::HasRelative {
+            combinator,
+            selector,
+        } => matches_relative_has_selector(store, id, *combinator, selector, scope),
         PseudoClassSelector::LastChild => is_last_element_child(store, id),
         PseudoClassSelector::LastOfType => is_last_element_of_type(store, id),
         PseudoClassSelector::NthChild(pattern) => {
@@ -576,6 +596,30 @@ fn matches_pseudo_class_selector(
         }
         PseudoClassSelector::Root => id == store.document_element(),
         PseudoClassSelector::Scope => Some(id) == scope,
+    }
+}
+
+fn matches_relative_has_selector(
+    store: &DocumentStore,
+    id: NodeId,
+    combinator: Combinator,
+    selector: &SimpleSelector,
+    scope: Option<NodeId>,
+) -> bool {
+    match combinator {
+        Combinator::AdjacentSibling => next_element_sibling(store, id)
+            .is_some_and(|sibling| matches_simple_selector(store, sibling, selector, scope)),
+        Combinator::GeneralSibling => {
+            let mut current = next_element_sibling(store, id);
+            while let Some(sibling) = current {
+                if matches_simple_selector(store, sibling, selector, scope) {
+                    return true;
+                }
+                current = next_element_sibling(store, sibling);
+            }
+            false
+        }
+        Combinator::Child | Combinator::Descendant => false,
     }
 }
 

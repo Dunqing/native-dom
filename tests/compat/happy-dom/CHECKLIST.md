@@ -21,7 +21,7 @@ Status key:
 - [x] Full upstream happy-dom target folders run through
       `scripts/happy-dom-upstream-compat.mjs`.
 - [~] Last all-target upstream report:
-  194 files, 4,669 tests, 4,581 passing, 78 expected failures,
+  194 files, 4,669 tests, 4,584 passing, 75 expected failures,
   10 out-of-scope, and 0 unexpected failures.
 - [x] Upstream `nodes` folder now passes completely:
       167 files, 4,020 tests, 4,020 passing, 0 expected failures,
@@ -62,7 +62,8 @@ Status key:
   `[attr|=value]`, grouped/chained `:not()`, and bracketed attribute values are
   covered; `:scope`, `:root`, `:is`, and `:where` have basic native support;
   runtime-filtered `:checked`, `:focus`, `:focus-visible`, `:target`, and
-  no-match pseudo-elements are covered; relative `:has`, XML selector case,
+  no-match pseudo-elements are covered; relative `:has(+...)` and `:has(~...)`
+  are covered; XML selector case,
   SVG selector wrappers, exact selector error objects, and advanced nth-child
   variants remain.
 - [~] Fix remaining frontend-test-impact batches: upstream `HTMLSelectElement`,

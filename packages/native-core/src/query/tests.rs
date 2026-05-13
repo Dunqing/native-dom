@@ -374,12 +374,16 @@ fn matches_is_and_where_pseudo_functions() {
 #[test]
 fn matches_has_pseudo_function_for_descendant_and_child_selectors() {
     let store = parse_html_document(
-        "<main><section id=direct><button class=primary>Save</button></section><section id=nested><div><button class=primary>Edit</button></div></section><aside><span></span></aside></main>",
+        "<main><section id=direct><button class=primary>Save</button></section><section id=nested><div><button class=primary>Edit</button></div></section><span id=before-video></span><video></video><h1 id=heading></h1><h2></h2><aside><span></span></aside></main>",
     )
     .unwrap();
     let body = store.body();
     let direct = query_selector(&store, body, "#direct").unwrap().unwrap();
     let nested = query_selector(&store, body, "#nested").unwrap().unwrap();
+    let before_video = query_selector(&store, body, "#before-video")
+        .unwrap()
+        .unwrap();
+    let heading = query_selector(&store, body, "#heading").unwrap().unwrap();
 
     assert_eq!(
         query_selector(&store, body, "section:has(button.primary)").unwrap(),
@@ -391,6 +395,15 @@ fn matches_has_pseudo_function_for_descendant_and_child_selectors() {
     );
     assert!(matches_selector(&store, nested, ":has(button.primary)").unwrap());
     assert!(!matches_selector(&store, nested, ":has(> button)").unwrap());
+    assert_eq!(
+        query_selector(&store, body, "span:has(+ video)").unwrap(),
+        Some(before_video)
+    );
+    assert_eq!(
+        query_selector(&store, body, "h1:has(+h2)").unwrap(),
+        Some(heading)
+    );
+    assert!(matches_selector(&store, heading, ":has(+h2)").unwrap());
 }
 
 #[test]

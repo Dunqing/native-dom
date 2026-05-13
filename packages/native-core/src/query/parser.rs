@@ -254,11 +254,7 @@ fn split_supported_suffixes(selector: &str) -> Result<(&str, SelectorSuffixes), 
             index = next_index;
         } else if selector[index..].starts_with(":has(") {
             let (inner, next_index) = read_pseudo_function_argument(selector, index, ":has(")?;
-            suffixes
-                .pseudos
-                .push(PseudoClassSelector::Has(parse_has_selector(
-                    inner, selector,
-                )?));
+            suffixes.pseudos.push(parse_has_selector(inner, selector)?);
             index = next_index;
         } else if selector[index..].starts_with(":nth-child(") {
             let (inner, next_index) =
@@ -380,16 +376,34 @@ fn parse_simple_selector_group(
         .collect()
 }
 
-fn parse_has_selector(inner: &str, full_selector: &str) -> Result<ParsedSelector, SelectorError> {
+fn parse_has_selector(
+    inner: &str,
+    full_selector: &str,
+) -> Result<PseudoClassSelector, SelectorError> {
     let inner = inner.trim();
-    if inner.is_empty() || inner.starts_with('+') || inner.starts_with('~') {
+    if inner.is_empty() {
         return Err(SelectorError::Unsupported(full_selector.to_string()));
+    }
+    if let Some(relative_selector) = inner.strip_prefix('+') {
+        return Ok(PseudoClassSelector::HasRelative {
+            combinator: Combinator::AdjacentSibling,
+            selector: Box::new(parse_simple_selector(relative_selector.trim())?),
+        });
+    }
+    if let Some(relative_selector) = inner.strip_prefix('~') {
+        return Ok(PseudoClassSelector::HasRelative {
+            combinator: Combinator::GeneralSibling,
+            selector: Box::new(parse_simple_selector(relative_selector.trim())?),
+        });
     }
     if inner.starts_with('>') {
         return parse_selector_list(&format!(":scope {inner}"))
+            .map(PseudoClassSelector::Has)
             .map_err(|_| SelectorError::Unsupported(full_selector.to_string()));
     }
-    parse_selector_list(inner).map_err(|_| SelectorError::Unsupported(full_selector.to_string()))
+    parse_selector_list(inner)
+        .map(PseudoClassSelector::Has)
+        .map_err(|_| SelectorError::Unsupported(full_selector.to_string()))
 }
 
 fn parse_nth_child_pattern(
