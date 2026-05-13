@@ -906,6 +906,15 @@ function shimInstallBrowserWindow(
       frame.url = location.href;
     }
   });
+  Object.defineProperty(window, "fetch", {
+    configurable: true,
+    value(input: string | URL, init: Record<string, unknown> = {}) {
+      return new Fetch({
+        url: shimResolveUrl(String(input), location.href),
+        init
+      }).send();
+    }
+  });
   Object.defineProperty(window, "parent", {
     configurable: true,
     value: frame.parentFrame?.window ?? window
