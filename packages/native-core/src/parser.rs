@@ -22,6 +22,7 @@ pub fn parse_html_fragment(html: &str, context_name: &str) -> Result<DocumentSto
         return Err(error);
     }
     unwrap_fragment_document_element(&mut store, document)?;
+    normalize_malformed_table_content(&mut store, document)?;
     store.refresh_document_pointers();
     Ok(store)
 }
@@ -37,7 +38,9 @@ pub fn create_html_fragment(
     target = output.store;
     let result = match output.error {
         Some(error) => Err(error),
-        None => unwrap_fragment_document_element(&mut target, fragment).map(|()| fragment),
+        None => unwrap_fragment_document_element(&mut target, fragment)
+            .and_then(|()| normalize_malformed_table_content(&mut target, fragment))
+            .map(|()| fragment),
     };
     target.refresh_document_pointers();
     *store = target;
@@ -60,7 +63,8 @@ pub fn set_html_fragment(
     let mut target = output.store;
     let result = match output.error {
         Some(error) => Err(error),
-        None => unwrap_fragment_document_element(&mut target, parent),
+        None => unwrap_fragment_document_element(&mut target, parent)
+            .and_then(|()| normalize_malformed_table_content(&mut target, parent)),
     };
     target.refresh_document_pointers();
     *store = target;
@@ -86,6 +90,7 @@ pub fn insert_html_fragment(
     let result = match output.error {
         Some(error) => Err(error),
         None => unwrap_fragment_document_element(&mut target, fragment)
+            .and_then(|()| normalize_malformed_table_content(&mut target, fragment))
             .and_then(|()| target.insert_document_fragment(parent, fragment, reference)),
     };
     target.refresh_document_pointers();
@@ -134,6 +139,8 @@ fn finish_parse_output(output: ParseOutput) -> Result<DocumentStore, StoreError>
     if let Some(error) = output.error {
         return Err(error);
     }
+    let document = store.document_node();
+    normalize_malformed_table_content(&mut store, document)?;
     store.refresh_document_pointers();
     Ok(store)
 }
@@ -157,6 +164,80 @@ fn unwrap_fragment_document_element(
     }
 
     store.remove_child(parent, wrapper)?;
+    Ok(())
+}
+
+fn normalize_malformed_table_content(
+    store: &mut DocumentStore,
+    root: NodeId,
+) -> Result<(), StoreError> {
+    let mut nodes = Vec::new();
+    collect_descendants(store, root, &mut nodes)?;
+    for node in nodes {
+        if store.is_element_named(node, "p") {
+            move_table_and_following_siblings_after_element(store, node)?;
+        } else if store.is_element_named(node, "caption") {
+            move_direct_table_children_after_element(store, node)?;
+        }
+    }
+    Ok(())
+}
+
+fn collect_descendants(
+    store: &DocumentStore,
+    root: NodeId,
+    nodes: &mut Vec<NodeId>,
+) -> Result<(), StoreError> {
+    let mut child = store.node(root)?.first_child;
+    while let Some(child_id) = child {
+        child = store.node(child_id)?.next_sibling;
+        nodes.push(child_id);
+        collect_descendants(store, child_id, nodes)?;
+    }
+    Ok(())
+}
+
+fn move_table_and_following_siblings_after_element(
+    store: &mut DocumentStore,
+    element: NodeId,
+) -> Result<(), StoreError> {
+    let Some(parent) = store.node(element)?.parent else {
+        return Ok(());
+    };
+
+    let mut child = store.node(element)?.first_child;
+    while let Some(child_id) = child {
+        let next = store.node(child_id)?.next_sibling;
+        if store.is_element_named(child_id, "table") {
+            let reference = store.node(element)?.next_sibling;
+            let mut moving = Some(child_id);
+            while let Some(moving_id) = moving {
+                moving = store.node(moving_id)?.next_sibling;
+                store.insert_before(parent, moving_id, reference)?;
+            }
+            return Ok(());
+        }
+        child = next;
+    }
+    Ok(())
+}
+
+fn move_direct_table_children_after_element(
+    store: &mut DocumentStore,
+    element: NodeId,
+) -> Result<(), StoreError> {
+    let Some(parent) = store.node(element)?.parent else {
+        return Ok(());
+    };
+
+    let mut child = store.node(element)?.first_child;
+    while let Some(child_id) = child {
+        child = store.node(child_id)?.next_sibling;
+        if store.is_element_named(child_id, "table") {
+            let reference = store.node(element)?.next_sibling;
+            store.insert_before(parent, child_id, reference)?;
+        }
+    }
     Ok(())
 }
 

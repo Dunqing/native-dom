@@ -44,6 +44,29 @@ fn drops_quote_only_malformed_attributes() {
 }
 
 #[test]
+fn moves_tables_out_of_malformed_paragraphs() {
+    let store = parse_html_document("<p>text<table><tr><td>cell</td></tr></table>").unwrap();
+
+    assert_eq!(
+        serialize_children(&store, store.body()).unwrap(),
+        "<p>text</p><table><tbody><tr><td>cell</td></tr></tbody></table>"
+    );
+}
+
+#[test]
+fn moves_direct_table_children_out_of_captions() {
+    let store = parse_html_document(
+        "<table><caption><table><tr><td>Nested table</td></tr></table></caption><tbody></tbody></table>",
+    )
+    .unwrap();
+    let body = store.body();
+    let caption = query_selector(&store, body, "caption").unwrap().unwrap();
+    let nested_table = query_selector(&store, caption, "table").unwrap();
+
+    assert!(nested_table.is_none());
+}
+
+#[test]
 fn parses_fragments_without_document_wrappers() {
     let store = parse_html_fragment("<span>Hi</span><!--ok-->", "div").unwrap();
 
