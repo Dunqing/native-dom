@@ -335,10 +335,7 @@ describe("runtime events", () => {
 
     await new Promise((resolve) => setTimeout(resolve, 20));
 
-    expect(errors.map((error) => (error as Error).message).sort()).toEqual([
-      "microtask",
-      "timer"
-    ]);
+    expect(errors.map((error) => (error as Error).message).sort()).toEqual(["microtask", "timer"]);
     expect(window.happyDOM.virtualConsolePrinter.readAsString()).toContain("Error: timer");
   });
 

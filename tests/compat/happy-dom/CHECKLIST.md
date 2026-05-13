@@ -21,8 +21,8 @@ Status key:
 - [x] Full upstream happy-dom target folders run through
       `scripts/happy-dom-upstream-compat.mjs`.
 - [x] Last all-target upstream report:
-  194 files, 5,087 tests, 5,087 passing, 0 expected failures,
-  0 out-of-scope, and 0 unexpected failures.
+      194 files, 5,087 tests, 5,087 passing, 0 expected failures,
+      0 out-of-scope, and 0 unexpected failures.
 - [x] Upstream `nodes` folder is green:
       167 files, 4,020 tests, 4,020 passing, 0 expected failures,
       and 0 out-of-scope.
@@ -64,30 +64,30 @@ Status key:
 - [x] Expand compatibility runner so upstream imports can be aliased to
       `@native-dom/runtime` with expected-failure reporting.
 - [x] Reduce runner/shim noise so selected upstream failures point at runtime
-  APIs more often than happy-dom internals; DOM geometry/matrix, HTML input
-  value utilities, HTMLSerializer, window setup, virtual console, BrowserWindow
-  realm, timer, navigation, and computed style shim noise are covered.
+      APIs more often than happy-dom internals; DOM geometry/matrix, HTML input
+      value utilities, HTMLSerializer, window setup, virtual console, BrowserWindow
+      realm, timer, navigation, and computed style shim noise are covered.
 - [x] Accept happy-dom-style `new Window({ ...options })` constructor inputs so
       upstream failures do not collapse into parser string-conversion errors.
 - [x] Fix MutationObserver microtask ordering/batching against the upstream
       `mutation-observer` folder.
 - [x] Improve selector pseudo-class parity: bare child-position pseudos,
-  type-position pseudos, `:checked`, `:disabled`, selector coercion, and
-  `CSS.escape()` are covered; escaped attribute names, CSS hex escapes,
-  `[attr|=value]`, grouped/chained `:not()`, and bracketed attribute values are
-  covered; `:scope`, `:root`, `:is`, and `:where` have basic native support;
-  runtime-filtered `:checked`, `:focus`, `:focus-visible`, `:target`, and
-  no-match pseudo-elements are covered; relative `:has(+...)` and `:has(~...)`
-  are covered; `:nth-child(... of selector)`, `:nth-last-child(...)`, and
-  `:nth-last-of-type(...)` are covered; parser-created SVG wrappers, XML
-  selector case, case-insensitive attribute flags, and happy-dom selector error
-  quirks are covered by the upstream query-selector folder.
+      type-position pseudos, `:checked`, `:disabled`, selector coercion, and
+      `CSS.escape()` are covered; escaped attribute names, CSS hex escapes,
+      `[attr|=value]`, grouped/chained `:not()`, and bracketed attribute values are
+      covered; `:scope`, `:root`, `:is`, and `:where` have basic native support;
+      runtime-filtered `:checked`, `:focus`, `:focus-visible`, `:target`, and
+      no-match pseudo-elements are covered; relative `:has(+...)` and `:has(~...)`
+      are covered; `:nth-child(... of selector)`, `:nth-last-child(...)`, and
+      `:nth-last-of-type(...)` are covered; parser-created SVG wrappers, XML
+      selector case, case-insensitive attribute flags, and happy-dom selector error
+      quirks are covered by the upstream query-selector folder.
 - [x] Fix remaining selected frontend-test-impact batches: upstream
-  `HTMLSelectElement`,
-  `HTMLTextAreaElement`, `HTMLButtonElement`, `HTMLLabelElement`,
-  `HTMLDetailsElement`, `HTMLImageElement`, `Text`, and input value utility
-  files now pass; live form collections, Range/Selection/TreeWalker selected
-  tests, and CSS/style basics needed by the selected suite now pass.
+      `HTMLSelectElement`,
+      `HTMLTextAreaElement`, `HTMLButtonElement`, `HTMLLabelElement`,
+      `HTMLDetailsElement`, `HTMLImageElement`, `Text`, and input value utility
+      files now pass; live form collections, Range/Selection/TreeWalker selected
+      tests, and CSS/style basics needed by the selected suite now pass.
 
 ## DOM Core
 
@@ -121,7 +121,7 @@ Status key:
 - [x] Full upstream `html-parser` folder passes.
 - [x] Processing instruction comments in HTML parser mode.
 - [~] Broader XML/SVG/MathML parsing and serialization edge cases beyond the
-      selected upstream folder.
+  selected upstream folder.
 - [ ] Full malformed HTML edge-case parity with happy-dom.
 
 ## Selectors
@@ -159,13 +159,13 @@ Status key:
       `attachEvent`/`detachEvent`, and base `EventTarget` `on*` filtering.
 - [x] `composedPath()` covers light DOM and Shadow DOM host-crossing behavior.
 - [~] Full Shadow DOM event retargeting beyond the upstream event folder remains
-      part of the broader Shadow DOM gap.
+  part of the broader Shadow DOM gap.
 - [x] Pointer events.
 - [x] Touch events.
 - [x] Clipboard events.
 - [~] Drag/data transfer string/file item behavior and happy-dom-compatible
-      `setDragImage()` placeholder behavior pass; full drag/drop behavior
-      remains a placeholder.
+  `setDragImage()` placeholder behavior pass; full drag/drop behavior
+  remains a placeholder.
 - [x] Full upstream happy-dom `event` folder passes.
 
 ## MutationObserver And Observers
@@ -194,8 +194,8 @@ Status key:
 - [~] File input has a mutable `FileList` stub and fake-path value behavior.
 - [ ] Full input type behavior parity.
 - [~] Live `form.elements` exposes `RadioNodeList` for duplicate named controls
-      and named-property descriptors; full collection parity still needs upstream
-      cleanup.
+  and named-property descriptors; full collection parity still needs upstream
+  cleanup.
 - [ ] Advanced select/multiple/option edge cases.
 - [ ] Form-associated custom elements.
 
@@ -211,8 +211,8 @@ Status key:
       including specificity, inheritance, CSS variables, `!important`,
       shadow/adopted stylesheets, `:host`, `:host-context`, and `@scope`.
 - [~] Media query evaluation covers viewport width, height, orientation, and
-      selected `@media` style application; broader media features remain
-      limited.
+  selected `@media` style application; broader media features remain
+  limited.
 - [ ] Layout-dependent CSS values.
 - [o] Full browser layout/paint.
 
@@ -222,8 +222,8 @@ Status key:
       `screen`, storage, timers, animation frames.
 - [x] `history` basics exist.
 - [~] `matchMedia`/media query list basics exist; viewport width, height, and
-      orientation queries are evaluated, while broader media features are
-      still limited.
+  orientation queries are evaluated, while broader media features are
+  still limited.
 - [~] `localStorage` and `sessionStorage` are in-memory only.
 - [~] Basic host-backed `fetch`/Fetch API globals.
 - [x] `window.scroll()`, `scrollTo()`, and `scrollBy()` delegate to the document
@@ -250,7 +250,7 @@ Status key:
       module graph semantics remain in the compatibility shim/browser scope.
 - [~] Basic `document.cookie` jar behavior.
 - [~] happy-dom `Browser`/page abstraction is covered only where the selected
-      upstream `window` folder exercises it through the compatibility runner.
+  upstream `window` folder exercises it through the compatibility runner.
 - [o] Real navigation/security model.
 
 ## Elements
@@ -261,7 +261,7 @@ Status key:
 - [x] Upstream `HTMLDetailsElement` and `HTMLImageElement` compatibility files
       pass.
 - [~] `HTMLCanvasElement` has happy-dom-compatible stub APIs; drawing contexts
-      still return `null`.
+  still return `null`.
 - [x] Upstream `HTMLIFrameElement` compatibility file passes.
 - [~] Basic table element APIs.
 - [~] Basic image element APIs.
@@ -313,9 +313,9 @@ Status key:
 - [x] Kept each refactor-only slice behavior-preserving with runtime typecheck,
       runtime unit tests, and upstream happy-dom `nodes` compatibility checks.
 - [~] Remaining maintainability work is the large class boundary split:
-      `Window`, `Node`, `Document`, `Element`, `HTMLElement`, concrete
-      `HTML*Element` groups, `DocumentFragment`, and `ShadowRoot` still live in
-      `packages/runtime/src/index.ts`.
+  `Window`, `Node`, `Document`, `Element`, `HTMLElement`, concrete
+  `HTML*Element` groups, `DocumentFragment`, and `ShadowRoot` still live in
+  `packages/runtime/src/index.ts`.
 
 ## Release And Packaging
 

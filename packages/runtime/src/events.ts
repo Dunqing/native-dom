@@ -218,9 +218,7 @@ function defineSymbolValue(target: object, property: symbol, value: boolean): vo
 
 function isWindowLike(value: unknown): boolean {
   return (
-    typeof value === "object" &&
-    value !== null &&
-    (value as { window?: unknown }).window === value
+    typeof value === "object" && value !== null && (value as { window?: unknown }).window === value
   );
 }
 

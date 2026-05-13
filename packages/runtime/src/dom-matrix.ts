@@ -380,23 +380,56 @@ export class DOMMatrixReadOnly {
 
   protected _multiplySelf(matrixLike: Partial<DOMMatrixJSON>): this {
     const matrix = normalizeMatrixLike(matrixLike);
-    const m11 = this.m11 * matrix.m11 + this.m21 * matrix.m12 + this.m31 * matrix.m13 + this.m41 * matrix.m14;
-    const m21 = this.m11 * matrix.m21 + this.m21 * matrix.m22 + this.m31 * matrix.m23 + this.m41 * matrix.m24;
-    const m31 = this.m11 * matrix.m31 + this.m21 * matrix.m32 + this.m31 * matrix.m33 + this.m41 * matrix.m34;
-    const m41 = this.m11 * matrix.m41 + this.m21 * matrix.m42 + this.m31 * matrix.m43 + this.m41 * matrix.m44;
-    const m12 = this.m12 * matrix.m11 + this.m22 * matrix.m12 + this.m32 * matrix.m13 + this.m42 * matrix.m14;
-    const m22 = this.m12 * matrix.m21 + this.m22 * matrix.m22 + this.m32 * matrix.m23 + this.m42 * matrix.m24;
-    const m32 = this.m12 * matrix.m31 + this.m22 * matrix.m32 + this.m32 * matrix.m33 + this.m42 * matrix.m34;
-    const m42 = this.m12 * matrix.m41 + this.m22 * matrix.m42 + this.m32 * matrix.m43 + this.m42 * matrix.m44;
-    const m13 = this.m13 * matrix.m11 + this.m23 * matrix.m12 + this.m33 * matrix.m13 + this.m43 * matrix.m14;
-    const m23 = this.m13 * matrix.m21 + this.m23 * matrix.m22 + this.m33 * matrix.m23 + this.m43 * matrix.m24;
-    const m33 = this.m13 * matrix.m31 + this.m23 * matrix.m32 + this.m33 * matrix.m33 + this.m43 * matrix.m34;
-    const m43 = this.m13 * matrix.m41 + this.m23 * matrix.m42 + this.m33 * matrix.m43 + this.m43 * matrix.m44;
-    const m14 = this.m14 * matrix.m11 + this.m24 * matrix.m12 + this.m34 * matrix.m13 + this.m44 * matrix.m14;
-    const m24 = this.m14 * matrix.m21 + this.m24 * matrix.m22 + this.m34 * matrix.m23 + this.m44 * matrix.m24;
-    const m34 = this.m14 * matrix.m31 + this.m24 * matrix.m32 + this.m34 * matrix.m33 + this.m44 * matrix.m34;
-    const m44 = this.m14 * matrix.m41 + this.m24 * matrix.m42 + this.m34 * matrix.m43 + this.m44 * matrix.m44;
-    this._setValues({ m11, m12, m13, m14, m21, m22, m23, m24, m31, m32, m33, m34, m41, m42, m43, m44 });
+    const m11 =
+      this.m11 * matrix.m11 + this.m21 * matrix.m12 + this.m31 * matrix.m13 + this.m41 * matrix.m14;
+    const m21 =
+      this.m11 * matrix.m21 + this.m21 * matrix.m22 + this.m31 * matrix.m23 + this.m41 * matrix.m24;
+    const m31 =
+      this.m11 * matrix.m31 + this.m21 * matrix.m32 + this.m31 * matrix.m33 + this.m41 * matrix.m34;
+    const m41 =
+      this.m11 * matrix.m41 + this.m21 * matrix.m42 + this.m31 * matrix.m43 + this.m41 * matrix.m44;
+    const m12 =
+      this.m12 * matrix.m11 + this.m22 * matrix.m12 + this.m32 * matrix.m13 + this.m42 * matrix.m14;
+    const m22 =
+      this.m12 * matrix.m21 + this.m22 * matrix.m22 + this.m32 * matrix.m23 + this.m42 * matrix.m24;
+    const m32 =
+      this.m12 * matrix.m31 + this.m22 * matrix.m32 + this.m32 * matrix.m33 + this.m42 * matrix.m34;
+    const m42 =
+      this.m12 * matrix.m41 + this.m22 * matrix.m42 + this.m32 * matrix.m43 + this.m42 * matrix.m44;
+    const m13 =
+      this.m13 * matrix.m11 + this.m23 * matrix.m12 + this.m33 * matrix.m13 + this.m43 * matrix.m14;
+    const m23 =
+      this.m13 * matrix.m21 + this.m23 * matrix.m22 + this.m33 * matrix.m23 + this.m43 * matrix.m24;
+    const m33 =
+      this.m13 * matrix.m31 + this.m23 * matrix.m32 + this.m33 * matrix.m33 + this.m43 * matrix.m34;
+    const m43 =
+      this.m13 * matrix.m41 + this.m23 * matrix.m42 + this.m33 * matrix.m43 + this.m43 * matrix.m44;
+    const m14 =
+      this.m14 * matrix.m11 + this.m24 * matrix.m12 + this.m34 * matrix.m13 + this.m44 * matrix.m14;
+    const m24 =
+      this.m14 * matrix.m21 + this.m24 * matrix.m22 + this.m34 * matrix.m23 + this.m44 * matrix.m24;
+    const m34 =
+      this.m14 * matrix.m31 + this.m24 * matrix.m32 + this.m34 * matrix.m33 + this.m44 * matrix.m34;
+    const m44 =
+      this.m14 * matrix.m41 + this.m24 * matrix.m42 + this.m34 * matrix.m43 + this.m44 * matrix.m44;
+    this._setValues({
+      m11,
+      m12,
+      m13,
+      m14,
+      m21,
+      m22,
+      m23,
+      m24,
+      m31,
+      m32,
+      m33,
+      m34,
+      m41,
+      m42,
+      m43,
+      m44
+    });
     return this;
   }
 
@@ -418,7 +451,9 @@ export class DOMMatrixReadOnly {
       this._translateSelf(originX, originY, originZ);
     }
     if (scaleX !== 1 || scaleY !== 1 || scaleZ !== 1) {
-      this._multiplySelf(matrixFromArray([scaleX, 0, 0, 0, 0, scaleY, 0, 0, 0, 0, scaleZ, 0, 0, 0, 0, 1]));
+      this._multiplySelf(
+        matrixFromArray([scaleX, 0, 0, 0, 0, scaleY, 0, 0, 0, 0, scaleZ, 0, 0, 0, 0, 1])
+      );
     }
     if (originX !== 0 || originY !== 0 || originZ !== 0) {
       this._translateSelf(-originX, -originY, -originZ);
@@ -460,7 +495,9 @@ export class DOMMatrixReadOnly {
     const m31 = round(2 * (x * z * sq + y * sc));
     const m32 = round(2 * (y * z * sq - x * sc));
     const m33 = round(1 - 2 * (x * x + y * y) * sq);
-    return this._multiplySelf(matrixFromArray([m11, m21, m31, 0, m12, m22, m32, 0, m13, m23, m33, 0, 0, 0, 0, 1]));
+    return this._multiplySelf(
+      matrixFromArray([m11, m21, m31, 0, m12, m22, m32, 0, m13, m23, m33, 0, 0, 0, 0, 1])
+    );
   }
 
   protected _rotateSelf(x = 0, y?: number, z?: number): this {
@@ -526,13 +563,15 @@ export class DOMMatrixReadOnly {
       const [x, y, z, a] = parameters;
       switch (name) {
         case "perspective":
-          if (isUsableNumber(x) && x !== 0 && y === undefined && z === undefined) matrix._set("m34", -1 / x);
+          if (isUsableNumber(x) && x !== 0 && y === undefined && z === undefined)
+            matrix._set("m34", -1 / x);
           break;
         case "translate":
           if (isUsableNumber(x) && z === undefined) matrix._translateSelf(x, y || 0, 0);
           break;
         case "translate3d":
-          if (isUsableNumber(x) && isUsableNumber(y) && isUsableNumber(z)) matrix._translateSelf(x, y, z);
+          if (isUsableNumber(x) && isUsableNumber(y) && isUsableNumber(z))
+            matrix._translateSelf(x, y, z);
           break;
         case "translateX":
           if (isUsableNumber(x) && y === undefined && z === undefined) matrix._translateSelf(x);
@@ -541,11 +580,13 @@ export class DOMMatrixReadOnly {
           if (isUsableNumber(x) && y === undefined && z === undefined) matrix._translateSelf(0, x);
           break;
         case "translateZ":
-          if (isUsableNumber(x) && y === undefined && z === undefined) matrix._translateSelf(0, 0, x);
+          if (isUsableNumber(x) && y === undefined && z === undefined)
+            matrix._translateSelf(0, 0, x);
           break;
         case "matrix":
         case "matrix3d":
-          if (parameters.length === 6 || parameters.length === 16) matrix._setMatrixValue(matrixFromArray(parameters));
+          if (parameters.length === 6 || parameters.length === 16)
+            matrix._setMatrixValue(matrixFromArray(parameters));
           break;
         case "rotate":
         case "rotateZ":
@@ -558,13 +599,16 @@ export class DOMMatrixReadOnly {
           if (isUsableNumber(x) && y === undefined && z === undefined) matrix._rotateSelf(0, x, 0);
           break;
         case "rotate3d":
-          if (isUsableNumber(x) && isUsableNumber(y) && isUsableNumber(z) && isUsableNumber(a)) matrix._rotateAxisAngleSelf(x, y, z, a);
+          if (isUsableNumber(x) && isUsableNumber(y) && isUsableNumber(z) && isUsableNumber(a))
+            matrix._rotateAxisAngleSelf(x, y, z, a);
           break;
         case "scale":
-          if (isUsableNumber(x) && x !== 1 && z === undefined) matrix._scaleSelf(x, isUsableNumber(y) ? y : x);
+          if (isUsableNumber(x) && x !== 1 && z === undefined)
+            matrix._scaleSelf(x, isUsableNumber(y) ? y : x);
           break;
         case "scale3d":
-          if (isUsableNumber(x) && isUsableNumber(y) && isUsableNumber(z)) matrix._scaleSelf(x, y, z);
+          if (isUsableNumber(x) && isUsableNumber(y) && isUsableNumber(z))
+            matrix._scaleSelf(x, y, z);
           break;
         case "scaleX":
           if (isUsableNumber(x) && y === undefined && z === undefined) matrix._scaleSelf(x, 1, 1);
@@ -586,7 +630,9 @@ export class DOMMatrixReadOnly {
           if (isUsableNumber(x) && y === undefined) matrix._skewYSelf(x);
           break;
         default:
-          throw new TypeError(`Failed to execute 'setMatrixValue' on '${this.name}': Unknown transform function '${name}'.`);
+          throw new TypeError(
+            `Failed to execute 'setMatrixValue' on '${this.name}': Unknown transform function '${name}'.`
+          );
       }
     }
     return matrix;
@@ -603,7 +649,9 @@ export class DOMMatrixReadOnly {
       case "%":
       case "vmin":
       case "vmax":
-        throw new SyntaxError(`Failed to construct '${this.name}': Lengths must be absolute, not relative`);
+        throw new SyntaxError(
+          `Failed to construct '${this.name}': Lengths must be absolute, not relative`
+        );
       case "rad":
         return value * (180 / Math.PI);
       case "turn":
@@ -800,7 +848,14 @@ export class DOMMatrix extends DOMMatrixReadOnly {
     return this._translateSelf(x, y, z);
   }
 
-  scaleSelf(scaleX?: number, scaleY?: number, scaleZ = 1, originX = 0, originY = 0, originZ = 0): DOMMatrix {
+  scaleSelf(
+    scaleX?: number,
+    scaleY?: number,
+    scaleZ = 1,
+    originX = 0,
+    originY = 0,
+    originZ = 0
+  ): DOMMatrix {
     return this._scaleSelf(scaleX, scaleY, scaleZ, originX, originY, originZ);
   }
 
@@ -847,13 +902,17 @@ export class DOMMatrix extends DOMMatrixReadOnly {
 
 function matrixFromArray(array: ArrayLike<number>): MatrixValues {
   if (array.length === 16) {
-    return Object.fromEntries(matrixKeys.map((key, index) => [key, Number(array[index])])) as MatrixValues;
+    return Object.fromEntries(
+      matrixKeys.map((key, index) => [key, Number(array[index])])
+    ) as MatrixValues;
   }
   if (array.length === 6) {
     const [m11, m12, m21, m22, m41, m42] = Array.from(array, Number);
     return { ...identityValues, m11, m12, m21, m22, m41, m42 };
   }
-  throw new TypeError(`Failed to construct 'DOMMatrix': '${String(array)}' is not a compatible array.`);
+  throw new TypeError(
+    `Failed to construct 'DOMMatrix': '${String(array)}' is not a compatible array.`
+  );
 }
 
 function normalizeMatrixLike(matrixLike: Partial<DOMMatrixJSON>): MatrixValues {
@@ -882,26 +941,122 @@ function isUsableNumber(value: number | undefined): value is number {
 
 function invertMatrix(values: MatrixValues): MatrixValues {
   const { m11, m12, m13, m14, m21, m22, m23, m24, m31, m32, m33, m34, m41, m42, m43, m44 } = values;
-  const inv11 = m22 * m33 * m44 - m22 * m34 * m43 - m32 * m23 * m44 + m32 * m24 * m43 + m42 * m23 * m34 - m42 * m24 * m33;
-  const inv12 = -m12 * m33 * m44 + m12 * m34 * m43 + m32 * m13 * m44 - m32 * m14 * m43 - m42 * m13 * m34 + m42 * m14 * m33;
-  const inv13 = m12 * m23 * m44 - m12 * m24 * m43 - m22 * m13 * m44 + m22 * m14 * m43 + m42 * m13 * m24 - m42 * m14 * m23;
-  const inv14 = -m12 * m23 * m34 + m12 * m24 * m33 + m22 * m13 * m34 - m22 * m14 * m33 - m32 * m13 * m24 + m32 * m14 * m23;
+  const inv11 =
+    m22 * m33 * m44 -
+    m22 * m34 * m43 -
+    m32 * m23 * m44 +
+    m32 * m24 * m43 +
+    m42 * m23 * m34 -
+    m42 * m24 * m33;
+  const inv12 =
+    -m12 * m33 * m44 +
+    m12 * m34 * m43 +
+    m32 * m13 * m44 -
+    m32 * m14 * m43 -
+    m42 * m13 * m34 +
+    m42 * m14 * m33;
+  const inv13 =
+    m12 * m23 * m44 -
+    m12 * m24 * m43 -
+    m22 * m13 * m44 +
+    m22 * m14 * m43 +
+    m42 * m13 * m24 -
+    m42 * m14 * m23;
+  const inv14 =
+    -m12 * m23 * m34 +
+    m12 * m24 * m33 +
+    m22 * m13 * m34 -
+    m22 * m14 * m33 -
+    m32 * m13 * m24 +
+    m32 * m14 * m23;
   const det = m11 * inv11 + m21 * inv12 + m31 * inv13 + m41 * inv14;
   if (det === 0) {
     return Object.fromEntries(matrixKeys.map((key) => [key, Number.NaN])) as MatrixValues;
   }
-  const inv21 = -m21 * m33 * m44 + m21 * m34 * m43 + m31 * m23 * m44 - m31 * m24 * m43 - m41 * m23 * m34 + m41 * m24 * m33;
-  const inv22 = m11 * m33 * m44 - m11 * m34 * m43 - m31 * m13 * m44 + m31 * m14 * m43 + m41 * m13 * m34 - m41 * m14 * m33;
-  const inv23 = -m11 * m23 * m44 + m11 * m24 * m43 + m21 * m13 * m44 - m21 * m14 * m43 - m41 * m13 * m24 + m41 * m14 * m23;
-  const inv24 = m11 * m23 * m34 - m11 * m24 * m33 - m21 * m13 * m34 + m21 * m14 * m33 + m31 * m13 * m24 - m31 * m14 * m23;
-  const inv31 = m21 * m32 * m44 - m21 * m34 * m42 - m31 * m22 * m44 + m31 * m24 * m42 + m41 * m22 * m34 - m41 * m24 * m32;
-  const inv32 = -m11 * m32 * m44 + m11 * m34 * m42 + m31 * m12 * m44 - m31 * m14 * m42 - m41 * m12 * m34 + m41 * m14 * m32;
-  const inv33 = m11 * m22 * m44 - m11 * m24 * m42 - m21 * m12 * m44 + m21 * m14 * m42 + m41 * m12 * m24 - m41 * m14 * m22;
-  const inv34 = -m11 * m22 * m34 + m11 * m24 * m32 + m21 * m12 * m34 - m21 * m14 * m32 - m31 * m12 * m24 + m31 * m14 * m22;
-  const inv41 = -m21 * m32 * m43 + m21 * m33 * m42 + m31 * m22 * m43 - m31 * m23 * m42 - m41 * m22 * m33 + m41 * m23 * m32;
-  const inv42 = m11 * m32 * m43 - m11 * m33 * m42 - m31 * m12 * m43 + m31 * m13 * m42 + m41 * m12 * m33 - m41 * m13 * m32;
-  const inv43 = -m11 * m22 * m43 + m11 * m23 * m42 + m21 * m12 * m43 - m21 * m13 * m42 - m41 * m12 * m23 + m41 * m13 * m22;
-  const inv44 = m11 * m22 * m33 - m11 * m23 * m32 - m21 * m12 * m33 + m21 * m13 * m32 + m31 * m12 * m23 - m31 * m13 * m22;
+  const inv21 =
+    -m21 * m33 * m44 +
+    m21 * m34 * m43 +
+    m31 * m23 * m44 -
+    m31 * m24 * m43 -
+    m41 * m23 * m34 +
+    m41 * m24 * m33;
+  const inv22 =
+    m11 * m33 * m44 -
+    m11 * m34 * m43 -
+    m31 * m13 * m44 +
+    m31 * m14 * m43 +
+    m41 * m13 * m34 -
+    m41 * m14 * m33;
+  const inv23 =
+    -m11 * m23 * m44 +
+    m11 * m24 * m43 +
+    m21 * m13 * m44 -
+    m21 * m14 * m43 -
+    m41 * m13 * m24 +
+    m41 * m14 * m23;
+  const inv24 =
+    m11 * m23 * m34 -
+    m11 * m24 * m33 -
+    m21 * m13 * m34 +
+    m21 * m14 * m33 +
+    m31 * m13 * m24 -
+    m31 * m14 * m23;
+  const inv31 =
+    m21 * m32 * m44 -
+    m21 * m34 * m42 -
+    m31 * m22 * m44 +
+    m31 * m24 * m42 +
+    m41 * m22 * m34 -
+    m41 * m24 * m32;
+  const inv32 =
+    -m11 * m32 * m44 +
+    m11 * m34 * m42 +
+    m31 * m12 * m44 -
+    m31 * m14 * m42 -
+    m41 * m12 * m34 +
+    m41 * m14 * m32;
+  const inv33 =
+    m11 * m22 * m44 -
+    m11 * m24 * m42 -
+    m21 * m12 * m44 +
+    m21 * m14 * m42 +
+    m41 * m12 * m24 -
+    m41 * m14 * m22;
+  const inv34 =
+    -m11 * m22 * m34 +
+    m11 * m24 * m32 +
+    m21 * m12 * m34 -
+    m21 * m14 * m32 -
+    m31 * m12 * m24 +
+    m31 * m14 * m22;
+  const inv41 =
+    -m21 * m32 * m43 +
+    m21 * m33 * m42 +
+    m31 * m22 * m43 -
+    m31 * m23 * m42 -
+    m41 * m22 * m33 +
+    m41 * m23 * m32;
+  const inv42 =
+    m11 * m32 * m43 -
+    m11 * m33 * m42 -
+    m31 * m12 * m43 +
+    m31 * m13 * m42 +
+    m41 * m12 * m33 -
+    m41 * m13 * m32;
+  const inv43 =
+    -m11 * m22 * m43 +
+    m11 * m23 * m42 +
+    m21 * m12 * m43 -
+    m21 * m13 * m42 -
+    m41 * m12 * m23 +
+    m41 * m13 * m22;
+  const inv44 =
+    m11 * m22 * m33 -
+    m11 * m23 * m32 -
+    m21 * m12 * m33 +
+    m21 * m13 * m32 +
+    m31 * m12 * m23 -
+    m31 * m13 * m22;
   return {
     m11: inv11 / det || 0,
     m12: inv12 / det || 0,

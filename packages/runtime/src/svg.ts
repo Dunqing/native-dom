@@ -10,7 +10,10 @@ type AttributeHost = {
   setAttribute(name: string, value: string): void;
   localName?: string;
   parentElement?: AttributeHost | null;
-  ownerDocument?: { defaultView?: Record<string, unknown>; querySelectorAll(selector: string): unknown };
+  ownerDocument?: {
+    defaultView?: Record<string, unknown>;
+    querySelectorAll(selector: string): unknown;
+  };
   querySelector?(selector: string): unknown;
   querySelectorAll?(selector: string): unknown;
 };
@@ -111,7 +114,11 @@ export class SVGLength {
   #readOnly = false;
   #value = "";
 
-  constructor(symbol: symbol = ILLEGAL_CONSTRUCTOR_SYMBOL, _window?: unknown, options?: AttributeAccess) {
+  constructor(
+    symbol: symbol = ILLEGAL_CONSTRUCTOR_SYMBOL,
+    _window?: unknown,
+    options?: AttributeAccess
+  ) {
     assertIllegalConstructor(symbol);
     this.#getAttribute = options?.getAttribute ?? null;
     this.#setAttribute = options?.setAttribute ?? null;
@@ -193,7 +200,11 @@ export class SVGAnimatedLength {
   #baseVal: SVGLength | null = null;
   #animVal: SVGLength | null = null;
 
-  constructor(symbol: symbol = ILLEGAL_CONSTRUCTOR_SYMBOL, _window?: unknown, options?: AttributeAccess) {
+  constructor(
+    symbol: symbol = ILLEGAL_CONSTRUCTOR_SYMBOL,
+    _window?: unknown,
+    options?: AttributeAccess
+  ) {
     assertIllegalConstructor(symbol);
     this.#access = options ?? { getAttribute: () => null };
   }
@@ -258,7 +269,8 @@ class ReflectedLengthList extends Array<SVGLength> {
       this.push(
         new SVGLength(ILLEGAL_CONSTRUCTOR_SYMBOL, null, {
           readOnly: this.#readOnly,
-          getAttribute: () => (this.#access.getAttribute() ?? "").trim().split(/\s+/).filter(Boolean)[index] ?? "",
+          getAttribute: () =>
+            (this.#access.getAttribute() ?? "").trim().split(/\s+/).filter(Boolean)[index] ?? "",
           setAttribute: (value) => {
             const values = (this.#access.getAttribute() ?? "").trim().split(/\s+/).filter(Boolean);
             values[index] = value;
@@ -277,7 +289,11 @@ export class SVGAnimatedLengthList {
   readonly baseVal: ReflectedLengthList;
   readonly animVal: ReflectedLengthList;
 
-  constructor(symbol: symbol = ILLEGAL_CONSTRUCTOR_SYMBOL, _window?: unknown, options?: AttributeAccess) {
+  constructor(
+    symbol: symbol = ILLEGAL_CONSTRUCTOR_SYMBOL,
+    _window?: unknown,
+    options?: AttributeAccess
+  ) {
     assertIllegalConstructor(symbol);
     const accessOptions = options ?? { getAttribute: () => null };
     this.baseVal = new ReflectedLengthList(accessOptions);
@@ -288,7 +304,11 @@ export class SVGAnimatedLengthList {
 export class SVGAnimatedString {
   #access: AttributeAccess;
 
-  constructor(symbol: symbol = ILLEGAL_CONSTRUCTOR_SYMBOL, _window?: unknown, options?: AttributeAccess) {
+  constructor(
+    symbol: symbol = ILLEGAL_CONSTRUCTOR_SYMBOL,
+    _window?: unknown,
+    options?: AttributeAccess
+  ) {
     assertIllegalConstructor(symbol);
     this.#access = options ?? { getAttribute: () => null };
   }
@@ -311,13 +331,20 @@ export class SVGAnimatedString {
 export class SVGAnimatedNumber {
   #access: AttributeAccess;
 
-  constructor(symbol: symbol = ILLEGAL_CONSTRUCTOR_SYMBOL, _window?: unknown, options?: AttributeAccess) {
+  constructor(
+    symbol: symbol = ILLEGAL_CONSTRUCTOR_SYMBOL,
+    _window?: unknown,
+    options?: AttributeAccess
+  ) {
     assertIllegalConstructor(symbol);
     this.#access = options ?? { getAttribute: () => null };
   }
 
   get baseVal(): number {
-    return numberValue(this.#access.getAttribute() ?? "", numberValue(this.#access.defaultValue ?? 0));
+    return numberValue(
+      this.#access.getAttribute() ?? "",
+      numberValue(this.#access.defaultValue ?? 0)
+    );
   }
 
   set baseVal(value: number) {
@@ -340,7 +367,11 @@ export class SVGAnimatedNumber {
 export class SVGAnimatedInteger {
   #access: AttributeAccess;
 
-  constructor(symbol: symbol = ILLEGAL_CONSTRUCTOR_SYMBOL, _window?: unknown, options?: AttributeAccess) {
+  constructor(
+    symbol: symbol = ILLEGAL_CONSTRUCTOR_SYMBOL,
+    _window?: unknown,
+    options?: AttributeAccess
+  ) {
     assertIllegalConstructor(symbol);
     this.#access = options ?? { getAttribute: () => null };
   }
@@ -370,7 +401,11 @@ export class SVGAnimatedInteger {
 export class SVGAnimatedBoolean {
   #access: AttributeAccess;
 
-  constructor(symbol: symbol = ILLEGAL_CONSTRUCTOR_SYMBOL, _window?: unknown, options?: AttributeAccess) {
+  constructor(
+    symbol: symbol = ILLEGAL_CONSTRUCTOR_SYMBOL,
+    _window?: unknown,
+    options?: AttributeAccess
+  ) {
     assertIllegalConstructor(symbol);
     this.#access = options ?? { getAttribute: () => null };
   }
@@ -454,7 +489,9 @@ export class SVGNumber {
 
   set value(value: number) {
     if (this.#readOnly) {
-      throw new TypeError("Failed to set the 'value' property on 'SVGNumber': The object is read-only.");
+      throw new TypeError(
+        "Failed to set the 'value' property on 'SVGNumber': The object is read-only."
+      );
     }
     this.#value = numberValue(value);
     this.#onChange?.();
@@ -523,7 +560,10 @@ class ReflectedNumberList extends Array<SVGNumber> {
       return;
     }
     this.splice(0, this.length);
-    for (const part of raw.trim().split(/[\s,]+/).filter(Boolean)) {
+    for (const part of raw
+      .trim()
+      .split(/[\s,]+/)
+      .filter(Boolean)) {
       this.push(this.#trackedNumber(numberValue(part)));
     }
     this.#lastValue = raw;
@@ -558,7 +598,11 @@ export class SVGAnimatedNumberList {
   #baseVal: ReflectedNumberList | null = null;
   #animVal: ReflectedNumberList | null = null;
 
-  constructor(symbol: symbol = ILLEGAL_CONSTRUCTOR_SYMBOL, _window?: unknown, options?: AttributeAccess) {
+  constructor(
+    symbol: symbol = ILLEGAL_CONSTRUCTOR_SYMBOL,
+    _window?: unknown,
+    options?: AttributeAccess
+  ) {
     assertIllegalConstructor(symbol);
     this.#access = options ?? { getAttribute: () => null };
   }
@@ -582,7 +626,11 @@ export class SVGStringList extends Array<string> {
   #access: AttributeAccess;
   #lastValue: string | null = null;
 
-  constructor(symbol: symbol = ILLEGAL_CONSTRUCTOR_SYMBOL, _window?: unknown, options?: AttributeAccess) {
+  constructor(
+    symbol: symbol = ILLEGAL_CONSTRUCTOR_SYMBOL,
+    _window?: unknown,
+    options?: AttributeAccess
+  ) {
     assertIllegalConstructor(symbol);
     super();
     this.#access = options ?? { getAttribute: () => null };
@@ -685,7 +733,9 @@ export class SVGPoint {
 
   #assertWritable(property: string): void {
     if (this.#readOnly) {
-      throw new TypeError(`Failed to set the '${property}' property on 'SVGPoint': The object is read-only.`);
+      throw new TypeError(
+        `Failed to set the '${property}' property on 'SVGPoint': The object is read-only.`
+      );
     }
   }
 }
@@ -757,7 +807,11 @@ export class SVGPointList extends Array<SVGPoint> {
       return;
     }
     this.splice(0, this.length);
-    const values = raw.trim().split(/[\s,]+/).filter(Boolean).map(Number);
+    const values = raw
+      .trim()
+      .split(/[\s,]+/)
+      .filter(Boolean)
+      .map(Number);
     for (let index = 0; index < values.length; index += 2) {
       this.push(this.#trackedPoint(values[index] ?? 0, values[index + 1] ?? 0));
     }
@@ -774,14 +828,18 @@ export class SVGPointList extends Array<SVGPoint> {
   }
 
   #write(): void {
-    const value = this.map((point) => `${formatNumber(point.x)} ${formatNumber(point.y)}`).join(" ");
+    const value = this.map((point) => `${formatNumber(point.x)} ${formatNumber(point.y)}`).join(
+      " "
+    );
     this.#lastValue = value;
     this.#access.setAttribute?.(value);
   }
 
   #assertWritable(method: string): void {
     if (this.#readOnly) {
-      throw new TypeError(`Failed to execute '${method}' on 'SVGPointList': The object is read-only.`);
+      throw new TypeError(
+        `Failed to execute '${method}' on 'SVGPointList': The object is read-only.`
+      );
     }
   }
 }
@@ -835,7 +893,11 @@ export class SVGRect {
 
   #read(): number[] {
     const raw = this.#access?.getAttribute() ?? "";
-    const values = raw.trim().split(/[\s,]+/).filter(Boolean).map((value) => numberValue(value));
+    const values = raw
+      .trim()
+      .split(/[\s,]+/)
+      .filter(Boolean)
+      .map((value) => numberValue(value));
     if (values.length >= 4) {
       this.#values = values.slice(0, 4);
     }
@@ -844,7 +906,9 @@ export class SVGRect {
 
   #set(index: number, value: number, name: string): void {
     if (this.#readOnly) {
-      throw new TypeError(`Failed to set the '${name}' property on 'SVGRect': The object is read-only.`);
+      throw new TypeError(
+        `Failed to set the '${name}' property on 'SVGRect': The object is read-only.`
+      );
     }
     const values = [...this.#read()];
     values[index] = numberValue(value);
@@ -858,7 +922,11 @@ export class SVGAnimatedRect {
   #baseVal: SVGRect | null = null;
   #animVal: SVGRect | null = null;
 
-  constructor(symbol: symbol = ILLEGAL_CONSTRUCTOR_SYMBOL, _window?: unknown, options?: AttributeAccess) {
+  constructor(
+    symbol: symbol = ILLEGAL_CONSTRUCTOR_SYMBOL,
+    _window?: unknown,
+    options?: AttributeAccess
+  ) {
     assertIllegalConstructor(symbol);
     this.#access = options ?? { getAttribute: () => null };
   }
@@ -918,7 +986,9 @@ export class SVGAngle {
 
   newValueSpecifiedUnits(unitType: number, value: number): void {
     if (this.#readOnly) {
-      throw new TypeError("Failed to execute 'newValueSpecifiedUnits' on 'SVGAngle': The object is read-only.");
+      throw new TypeError(
+        "Failed to execute 'newValueSpecifiedUnits' on 'SVGAngle': The object is read-only."
+      );
     }
     const suffix =
       unitType === SVGAngle.SVG_ANGLETYPE_DEG
@@ -938,7 +1008,11 @@ export class SVGAnimatedAngle {
   #baseVal: SVGAngle | null = null;
   #animVal: SVGAngle | null = null;
 
-  constructor(symbol: symbol = ILLEGAL_CONSTRUCTOR_SYMBOL, _window?: unknown, options?: AttributeAccess) {
+  constructor(
+    symbol: symbol = ILLEGAL_CONSTRUCTOR_SYMBOL,
+    _window?: unknown,
+    options?: AttributeAccess
+  ) {
     assertIllegalConstructor(symbol);
     this.#access = options ?? { getAttribute: () => null };
   }
@@ -1040,7 +1114,11 @@ export class SVGTransformList extends Array<SVGTransform> {
     this.splice(0, this.length);
     for (const match of raw.matchAll(/(matrix|translate|scale)\(([^)]*)\)/g)) {
       const transform = new SVGTransform(ILLEGAL_CONSTRUCTOR_SYMBOL);
-      const values = match[2].trim().split(/[\s,]+/).filter(Boolean).map(numberValue);
+      const values = match[2]
+        .trim()
+        .split(/[\s,]+/)
+        .filter(Boolean)
+        .map(numberValue);
       if (match[1] === "matrix") {
         transform.type = 1;
         transform.matrix.a = values[0] ?? 1;
@@ -1089,7 +1167,11 @@ export class SVGAnimatedTransformList {
   readonly baseVal: SVGTransformList;
   readonly animVal: SVGTransformList;
 
-  constructor(symbol: symbol = ILLEGAL_CONSTRUCTOR_SYMBOL, _window?: unknown, options?: AttributeAccess) {
+  constructor(
+    symbol: symbol = ILLEGAL_CONSTRUCTOR_SYMBOL,
+    _window?: unknown,
+    options?: AttributeAccess
+  ) {
     assertIllegalConstructor(symbol);
     this.baseVal = new SVGTransformList(options ?? null);
     this.animVal = new SVGTransformList(options ?? null, true);
@@ -1166,7 +1248,11 @@ export class SVGAnimatedPreserveAspectRatio {
   #baseVal: SVGPreserveAspectRatio | null = null;
   #animVal: SVGPreserveAspectRatio | null = null;
 
-  constructor(symbol: symbol = ILLEGAL_CONSTRUCTOR_SYMBOL, _window?: unknown, options?: AttributeAccess) {
+  constructor(
+    symbol: symbol = ILLEGAL_CONSTRUCTOR_SYMBOL,
+    _window?: unknown,
+    options?: AttributeAccess
+  ) {
     assertIllegalConstructor(symbol);
     this.#access = options ?? { getAttribute: () => null };
   }
@@ -1207,13 +1293,22 @@ export const SVGPreserveAspectRatioMeetOrSliceEnum = {
 };
 
 const enumValues: Record<string, { values: Array<string | null>; defaultValue: string }> = {
-  clipPathUnits: { values: ["userSpaceOnUse", "objectBoundingBox"], defaultValue: "userSpaceOnUse" },
+  clipPathUnits: {
+    values: ["userSpaceOnUse", "objectBoundingBox"],
+    defaultValue: "userSpaceOnUse"
+  },
   edgeMode: { values: ["duplicate", "wrap", "none"], defaultValue: "duplicate" },
   filterUnits: { values: ["userSpaceOnUse", "objectBoundingBox"], defaultValue: "userSpaceOnUse" },
-  gradientUnits: { values: ["userSpaceOnUse", "objectBoundingBox"], defaultValue: "objectBoundingBox" },
+  gradientUnits: {
+    values: ["userSpaceOnUse", "objectBoundingBox"],
+    defaultValue: "objectBoundingBox"
+  },
   lengthAdjust: { values: ["spacing", "spacingAndGlyphs"], defaultValue: "spacing" },
   markerUnits: { values: ["userSpaceOnUse", "strokeWidth"], defaultValue: "strokeWidth" },
-  maskContentUnits: { values: ["userSpaceOnUse", "objectBoundingBox"], defaultValue: "userSpaceOnUse" },
+  maskContentUnits: {
+    values: ["userSpaceOnUse", "objectBoundingBox"],
+    defaultValue: "userSpaceOnUse"
+  },
   maskUnits: { values: ["userSpaceOnUse", "objectBoundingBox"], defaultValue: "userSpaceOnUse" },
   mode: {
     values: [
@@ -1242,15 +1337,24 @@ const enumValues: Record<string, { values: Array<string | null>; defaultValue: s
     values: ["userSpaceOnUse", "objectBoundingBox"],
     defaultValue: "userSpaceOnUse"
   },
-  patternUnits: { values: ["userSpaceOnUse", "objectBoundingBox"], defaultValue: "objectBoundingBox" },
-  primitiveUnits: { values: ["userSpaceOnUse", "objectBoundingBox"], defaultValue: "userSpaceOnUse" },
+  patternUnits: {
+    values: ["userSpaceOnUse", "objectBoundingBox"],
+    defaultValue: "objectBoundingBox"
+  },
+  primitiveUnits: {
+    values: ["userSpaceOnUse", "objectBoundingBox"],
+    defaultValue: "userSpaceOnUse"
+  },
   spreadMethod: { values: ["pad", "reflect", "repeat"], defaultValue: "pad" },
   stitchTiles: { values: ["stitch", "noStitch"], defaultValue: "stitch" },
   xChannelSelector: { values: ["r", "g", "b", "a"], defaultValue: "r" },
   yChannelSelector: { values: ["r", "g", "b", "a"], defaultValue: "r" }
 };
 
-function enumOptions(host: AttributeHost, property: string): AttributeAccess & {
+function enumOptions(
+  host: AttributeHost,
+  property: string
+): AttributeAccess & {
   values: Array<string | null>;
   defaultValue: string;
 } {
@@ -1289,7 +1393,10 @@ function enumOptions(host: AttributeHost, property: string): AttributeAccess & {
   if (property === "orientType") {
     return { ...access(host, "orient"), values: ["auto", null], defaultValue: "auto" };
   }
-  return { ...access(host, property), ...(enumValues[property] ?? { values: [], defaultValue: "" }) };
+  return {
+    ...access(host, property),
+    ...(enumValues[property] ?? { values: [], defaultValue: "" })
+  };
 }
 
 const lengthProperties = new Set([
@@ -1422,45 +1529,82 @@ export function installSVGElementAccessors(prototype: object): void {
   defineGetter(prototype, "decoding", (host) => host.getAttribute("decoding") ?? "sync");
   defineGetter(prototype, "preserveAlpha", (host) => animatedBoolean(host, "preserveAlpha"));
   defineGetter(prototype, "orientAngle", (host) =>
-    cached(host, "svg:orientAngle", () =>
-      new SVGAnimatedAngle(ILLEGAL_CONSTRUCTOR_SYMBOL, null, access(host, "orient"))
+    cached(
+      host,
+      "svg:orientAngle",
+      () => new SVGAnimatedAngle(ILLEGAL_CONSTRUCTOR_SYMBOL, null, access(host, "orient"))
     )
   );
   defineGetter(prototype, "preserveAspectRatio", (host) =>
-    cached(host, "svg:preserveAspectRatio", () =>
-      new SVGAnimatedPreserveAspectRatio(ILLEGAL_CONSTRUCTOR_SYMBOL, null, access(host, "preserveAspectRatio"))
+    cached(
+      host,
+      "svg:preserveAspectRatio",
+      () =>
+        new SVGAnimatedPreserveAspectRatio(
+          ILLEGAL_CONSTRUCTOR_SYMBOL,
+          null,
+          access(host, "preserveAspectRatio")
+        )
     )
   );
   defineGetter(prototype, "viewBox", (host) =>
-    cached(host, "svg:viewBox", () => new SVGAnimatedRect(ILLEGAL_CONSTRUCTOR_SYMBOL, null, access(host, "viewBox")))
+    cached(
+      host,
+      "svg:viewBox",
+      () => new SVGAnimatedRect(ILLEGAL_CONSTRUCTOR_SYMBOL, null, access(host, "viewBox"))
+    )
   );
   defineGetter(prototype, "currentTranslate", (host) =>
     cached(host, "svg:currentTranslate", () => new SVGPoint(ILLEGAL_CONSTRUCTOR_SYMBOL))
   );
   defineGetter(prototype, "points", (host) =>
-    cached(host, "svg:points", () => new SVGPointList(ILLEGAL_CONSTRUCTOR_SYMBOL, null, access(host, "points")))
+    cached(
+      host,
+      "svg:points",
+      () => new SVGPointList(ILLEGAL_CONSTRUCTOR_SYMBOL, null, access(host, "points"))
+    )
   );
   defineGetter(prototype, "animatedPoints", (host) =>
-    cached(host, "svg:animatedPoints", () =>
-      new SVGPointList(ILLEGAL_CONSTRUCTOR_SYMBOL, null, {
-        ...access(host, "points"),
-        readOnly: true
-      })
+    cached(
+      host,
+      "svg:animatedPoints",
+      () =>
+        new SVGPointList(ILLEGAL_CONSTRUCTOR_SYMBOL, null, {
+          ...access(host, "points"),
+          readOnly: true
+        })
     )
   );
   defineGetter(prototype, "transform", (host) =>
-    cached(host, "svg:transform", () =>
-      new SVGAnimatedTransformList(ILLEGAL_CONSTRUCTOR_SYMBOL, null, access(host, "transform"))
+    cached(
+      host,
+      "svg:transform",
+      () =>
+        new SVGAnimatedTransformList(ILLEGAL_CONSTRUCTOR_SYMBOL, null, access(host, "transform"))
     )
   );
   defineGetter(prototype, "gradientTransform", (host) =>
-    cached(host, "svg:gradientTransform", () =>
-      new SVGAnimatedTransformList(ILLEGAL_CONSTRUCTOR_SYMBOL, null, access(host, "gradientTransform"))
+    cached(
+      host,
+      "svg:gradientTransform",
+      () =>
+        new SVGAnimatedTransformList(
+          ILLEGAL_CONSTRUCTOR_SYMBOL,
+          null,
+          access(host, "gradientTransform")
+        )
     )
   );
   defineGetter(prototype, "patternTransform", (host) =>
-    cached(host, "svg:patternTransform", () =>
-      new SVGAnimatedTransformList(ILLEGAL_CONSTRUCTOR_SYMBOL, null, access(host, "patternTransform"))
+    cached(
+      host,
+      "svg:patternTransform",
+      () =>
+        new SVGAnimatedTransformList(
+          ILLEGAL_CONSTRUCTOR_SYMBOL,
+          null,
+          access(host, "patternTransform")
+        )
     )
   );
   defineCurrentScale(prototype);
@@ -1487,69 +1631,92 @@ function defineGetter(
 }
 
 function animatedLength(host: AttributeHost, property: string): SVGAnimatedLength {
-  return cached(host, `svg:length:${property}`, () =>
-    new SVGAnimatedLength(ILLEGAL_CONSTRUCTOR_SYMBOL, null, access(host, property))
+  return cached(
+    host,
+    `svg:length:${property}`,
+    () => new SVGAnimatedLength(ILLEGAL_CONSTRUCTOR_SYMBOL, null, access(host, property))
   );
 }
 
-function animatedString(host: AttributeHost, property: string, attribute: string): SVGAnimatedString {
-  return cached(host, `svg:string:${property}`, () =>
-    new SVGAnimatedString(ILLEGAL_CONSTRUCTOR_SYMBOL, null, access(host, attribute))
+function animatedString(
+  host: AttributeHost,
+  property: string,
+  attribute: string
+): SVGAnimatedString {
+  return cached(
+    host,
+    `svg:string:${property}`,
+    () => new SVGAnimatedString(ILLEGAL_CONSTRUCTOR_SYMBOL, null, access(host, attribute))
   );
 }
 
 function animatedNumber(host: AttributeHost, property: string): SVGAnimatedNumber {
-  return cached(host, `svg:number:${property}`, () =>
-    new SVGAnimatedNumber(ILLEGAL_CONSTRUCTOR_SYMBOL, null, {
-      ...access(host, property),
-      defaultValue:
-        property === "amplitude" ||
-        property === "exponent" ||
-        property === "slope" ||
-        property === "specularConstant" ||
-        property === "specularExponent" ||
-        property === "surfaceScale"
-          ? 1
-          : property === "stdDeviationX" || property === "stdDeviationY"
-            ? 2
-            : 0
-    })
+  return cached(
+    host,
+    `svg:number:${property}`,
+    () =>
+      new SVGAnimatedNumber(ILLEGAL_CONSTRUCTOR_SYMBOL, null, {
+        ...access(host, property),
+        defaultValue:
+          property === "amplitude" ||
+          property === "exponent" ||
+          property === "slope" ||
+          property === "specularConstant" ||
+          property === "specularExponent" ||
+          property === "surfaceScale"
+            ? 1
+            : property === "stdDeviationX" || property === "stdDeviationY"
+              ? 2
+              : 0
+      })
   );
 }
 
 function animatedLengthList(host: AttributeHost, property: string): SVGAnimatedLengthList {
-  return cached(host, `svg:length-list:${property}`, () =>
-    new SVGAnimatedLengthList(ILLEGAL_CONSTRUCTOR_SYMBOL, null, access(host, property))
+  return cached(
+    host,
+    `svg:length-list:${property}`,
+    () => new SVGAnimatedLengthList(ILLEGAL_CONSTRUCTOR_SYMBOL, null, access(host, property))
   );
 }
 
 function animatedBoolean(host: AttributeHost, property: string): SVGAnimatedBoolean {
-  return cached(host, `svg:boolean:${property}`, () =>
-    new SVGAnimatedBoolean(ILLEGAL_CONSTRUCTOR_SYMBOL, null, access(host, property))
+  return cached(
+    host,
+    `svg:boolean:${property}`,
+    () => new SVGAnimatedBoolean(ILLEGAL_CONSTRUCTOR_SYMBOL, null, access(host, property))
   );
 }
 
 function animatedInteger(host: AttributeHost, property: string): SVGAnimatedInteger {
-  return cached(host, `svg:integer:${property}`, () =>
-    new SVGAnimatedInteger(ILLEGAL_CONSTRUCTOR_SYMBOL, null, access(host, property))
+  return cached(
+    host,
+    `svg:integer:${property}`,
+    () => new SVGAnimatedInteger(ILLEGAL_CONSTRUCTOR_SYMBOL, null, access(host, property))
   );
 }
 
 function animatedNumberList(host: AttributeHost, property: string): SVGAnimatedNumberList {
-  return cached(host, `svg:number-list:${property}`, () =>
-    new SVGAnimatedNumberList(ILLEGAL_CONSTRUCTOR_SYMBOL, null, access(host, property))
+  return cached(
+    host,
+    `svg:number-list:${property}`,
+    () => new SVGAnimatedNumberList(ILLEGAL_CONSTRUCTOR_SYMBOL, null, access(host, property))
   );
 }
 
 function svgStringList(host: AttributeHost, property: string): SVGStringList {
-  return cached(host, `svg:string-list:${property}`, () =>
-    new SVGStringList(ILLEGAL_CONSTRUCTOR_SYMBOL, null, access(host, property))
+  return cached(
+    host,
+    `svg:string-list:${property}`,
+    () => new SVGStringList(ILLEGAL_CONSTRUCTOR_SYMBOL, null, access(host, property))
   );
 }
 
 function animatedEnumeration(host: AttributeHost, property: string): SVGAnimatedEnumeration {
-  return cached(host, `svg:enum:${property}`, () =>
-    new SVGAnimatedEnumeration(ILLEGAL_CONSTRUCTOR_SYMBOL, null, enumOptions(host, property))
+  return cached(
+    host,
+    `svg:enum:${property}`,
+    () => new SVGAnimatedEnumeration(ILLEGAL_CONSTRUCTOR_SYMBOL, null, enumOptions(host, property))
   );
 }
 
@@ -1665,8 +1832,14 @@ function defineSVGMethods(prototype: object): void {
       (this as unknown as AttributeHost).setAttribute("orient", "auto");
     },
     setStdDeviation(x: number, y: number) {
-      (this as unknown as AttributeHost).setAttribute("stdDeviationX", formatNumber(numberValue(x)));
-      (this as unknown as AttributeHost).setAttribute("stdDeviationY", formatNumber(numberValue(y)));
+      (this as unknown as AttributeHost).setAttribute(
+        "stdDeviationX",
+        formatNumber(numberValue(x))
+      );
+      (this as unknown as AttributeHost).setAttribute(
+        "stdDeviationY",
+        formatNumber(numberValue(y))
+      );
     },
     getNumberOfChars() {
       return 0;
@@ -1772,7 +1945,11 @@ function defineSVGMethods(prototype: object): void {
     enumerable: true,
     get() {
       const value = (this as unknown as AttributeHost).getAttribute("decoding");
-      return value === "sync" || value === "async" || value === "auto" ? value : (value ? "auto" : "sync");
+      return value === "sync" || value === "async" || value === "auto"
+        ? value
+        : value
+          ? "auto"
+          : "sync";
     },
     set(value: string) {
       (this as unknown as AttributeHost).setAttribute("decoding", String(value));

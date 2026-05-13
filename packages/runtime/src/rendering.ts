@@ -251,7 +251,8 @@ function styleSheetsFor(element: Element): CSSStyleSheet[] {
         querySelectorAll?: (selector: string) => Iterable<Element>;
       })
     | null;
-  const sheets: CSSStyleSheet[] = root && root !== document ? [] : [...(document?.styleSheets ?? [])];
+  const sheets: CSSStyleSheet[] =
+    root && root !== document ? [] : [...(document?.styleSheets ?? [])];
   const documentAdopted = (document as unknown as { adoptedStyleSheets?: CSSStyleSheet[] } | null)
     ?.adoptedStyleSheets;
   if (documentAdopted && (!root || root === document)) {
@@ -292,7 +293,10 @@ function styleSheetForElement(element: Element): CSSStyleSheet | null {
   );
 }
 
-function seedInheritedDeclarations(target: Map<string, CascadedDeclaration>, element: Element): void {
+function seedInheritedDeclarations(
+  target: Map<string, CascadedDeclaration>,
+  element: Element
+): void {
   const root = element.getRootNode() as { host?: Element } | null;
   const parent = element.parentElement ?? root?.host ?? null;
   if (!parent || !isConnectedForStyle(parent)) {
@@ -317,7 +321,10 @@ function seedInheritedDeclarations(target: Map<string, CascadedDeclaration>, ele
 const inheritedComputedProperties = ["color", "direction", "font", "font-size", "visibility"];
 
 function isConnectedForStyle(element: Element): boolean {
-  return element.isConnected || Boolean((element.getRootNode() as { host?: Element } | null)?.host?.isConnected);
+  return (
+    element.isConnected ||
+    Boolean((element.getRootNode() as { host?: Element } | null)?.host?.isConnected)
+  );
 }
 
 function seedImportantInheritedDeclarations(
@@ -373,7 +380,8 @@ function applyScopeRules(
     const selector = child.selectorText.trim();
     const matchesScope = selector === ":scope" && element === scope;
     const limited = Boolean(limitSelector && element.matches(limitSelector));
-    const matchesDescendant = !matchesScope && !limited && element.matches(normalizeComputedSelector(selector));
+    const matchesDescendant =
+      !matchesScope && !limited && element.matches(normalizeComputedSelector(selector));
     if (matchesScope || matchesDescendant) {
       order = applyRuleDeclarations(target, child.style, selectorSpecificity(selector), order);
     }
@@ -593,9 +601,9 @@ function normalizeComputedStyleValues(style: CSSStyleDeclaration, element: Eleme
   }
   const disableRendering = Boolean(
     element.ownerDocument?.defaultView?.happyDOM?.settings.disableComputedStyleRendering ||
-      (element.ownerDocument?.defaultView as unknown as Record<symbol, unknown> | undefined)?.[
-        Symbol.for("native-dom.disableComputedStyleRendering")
-      ]
+    (element.ownerDocument?.defaultView as unknown as Record<symbol, unknown> | undefined)?.[
+      Symbol.for("native-dom.disableComputedStyleRendering")
+    ]
   );
   for (let index = 0; index < style.length; index++) {
     const property = style.item(index);
@@ -667,14 +675,19 @@ function convertCssMeasurements(
   element: Element,
   style: CSSStyleDeclaration
 ): string {
-  return value.replace(/(-?\d*\.?\d+)(rem|em|vw|vh|vmin|vmax|cm|mm|in|pt|pc|q)\b/gi, (_match, raw, unit) => {
-    const pixels = cssLengthToPixels(`${raw}${unit}`, element, pixelValue(style.fontSize) || 16);
-    return `${trimPixelValue(pixels)}px`;
-  });
+  return value.replace(
+    /(-?\d*\.?\d+)(rem|em|vw|vh|vmin|vmax|cm|mm|in|pt|pc|q)\b/gi,
+    (_match, raw, unit) => {
+      const pixels = cssLengthToPixels(`${raw}${unit}`, element, pixelValue(style.fontSize) || 16);
+      return `${trimPixelValue(pixels)}px`;
+    }
+  );
 }
 
 function cssLengthToPixels(value: string, element: Element, emSize: number): number {
-  const match = value.trim().match(/^(-?\d*\.?\d+)(rem|em|vw|vh|vmin|vmax|cm|mm|in|pt|pc|q|px|%)$/i);
+  const match = value
+    .trim()
+    .match(/^(-?\d*\.?\d+)(rem|em|vw|vh|vmin|vmax|cm|mm|in|pt|pc|q|px|%)$/i);
   if (!match) {
     return Number.NaN;
   }
@@ -733,7 +746,10 @@ function trimPixelValue(value: number): string {
 
 function normalizeComputedValue(name: string, value: string): string {
   if (name === "font") {
-    return value.replace(/\s*\/\s*/g, " / ").replace(/,\s*/g, ", ").replace(/"([A-Za-z]+)"/g, "$1");
+    return value
+      .replace(/\s*\/\s*/g, " / ")
+      .replace(/,\s*/g, ", ")
+      .replace(/"([A-Za-z]+)"/g, "$1");
   }
   return value;
 }

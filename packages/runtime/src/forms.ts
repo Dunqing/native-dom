@@ -143,7 +143,10 @@ function isSuccessfulFormControl(control: HTMLElement, submitter: HTMLElement | 
     return false;
   }
   const type = control.type.toLowerCase();
-  if (control.localName === "button" || (control.localName === "input" && isSubmitButton(control))) {
+  if (
+    control.localName === "button" ||
+    (control.localName === "input" && isSubmitButton(control))
+  ) {
     return control === submitter && control.value !== "";
   }
   if (control.localName === "input" && ["button", "reset"].includes(type)) {

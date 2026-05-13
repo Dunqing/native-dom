@@ -223,10 +223,7 @@ function applyWindowSize(
   }
 }
 
-function syncViewportSetting(
-  settings: Record<string, unknown>,
-  window: HappyDOMWindowLike
-): void {
+function syncViewportSetting(settings: Record<string, unknown>, window: HappyDOMWindowLike): void {
   settings.viewport = {
     height: window.innerHeight,
     width: window.innerWidth
