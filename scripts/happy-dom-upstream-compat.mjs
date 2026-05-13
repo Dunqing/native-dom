@@ -481,6 +481,24 @@ const shimStartedScripts = new WeakSet<Runtime.HTMLScriptElement>();
 const shimImportMapWindows = new WeakSet<Runtime.Window>();
 const shimPreloadedResources = new WeakMap<Runtime.Window, Map<string, { as: string; content: string }>>();
 const shimPackageVersion = "0.0.0";
+type ShimTimerLoopKind = "timeout" | "requestAnimationFrame";
+type ShimTimerLoopLimits = Record<ShimTimerLoopKind, number>;
+class Timeout {
+  canceled = false;
+  readonly callback: () => void;
+
+  constructor(callback: () => void) {
+    this.callback = callback;
+  }
+}
+type ShimTimerState = {
+  timerLoopStacks: string[];
+  timerLoopLimits: ShimTimerLoopLimits[];
+  zeroDelayTimeouts: Timeout[] | null;
+  zeroDelayHandle: ReturnType<typeof globalThis.setTimeout> | null;
+  animationFrameTasks: Map<ReturnType<typeof globalThis.setImmediate>, () => void>;
+};
+const shimTimerStates = new WeakMap<Runtime.Window, ShimTimerState>();
 const insecureJavaScriptWarning =
   '\\nWarning! Happy DOM has JavaScript evaluation enabled and is running in an insecure environment.' +
   '\\n\\nA VM Context is not an isolated environment, and if you run untrusted code you are at risk of RCE (Remote Code Execution) attacks. The attacker can escape the VM and run code at process level.' +
@@ -660,6 +678,89 @@ function shimIsJavaScriptUrl(url: unknown): boolean {
 function shimScheduleJavaScriptUrl(window: Runtime.Window, url: string): void {
   const code = url.replace(/^javascript:/i, "");
   window.setTimeout(() => shimExecuteWindowCode(window, code, url), 0);
+}
+
+function shimTimerStateFor(window: Runtime.Window): ShimTimerState {
+  let state = shimTimerStates.get(window);
+  if (!state) {
+    state = {
+      timerLoopStacks: [],
+      timerLoopLimits: [],
+      zeroDelayTimeouts: null,
+      zeroDelayHandle: null,
+      animationFrameTasks: new Map()
+    };
+    shimTimerStates.set(window, state);
+  }
+  return state;
+}
+
+function shimShouldPreventTimerLoop(
+  window: Runtime.Window,
+  frame: ShimBrowserFrame,
+  kind: ShimTimerLoopKind
+): boolean {
+  const preventTimerLoops = (
+    frame.page.context.browser.settings.timer as
+      | { preventTimerLoops?: boolean | Partial<ShimTimerLoopLimits> }
+      | undefined
+  )?.preventTimerLoops;
+  if (!preventTimerLoops) {
+    return false;
+  }
+  const stack = new Error().stack ?? "";
+  const state = shimTimerStateFor(window);
+  const index = state.timerLoopStacks.indexOf(stack);
+  if (index === -1) {
+    state.timerLoopStacks.push(stack);
+    state.timerLoopLimits.push({ timeout: 0, requestAnimationFrame: 0 });
+    return false;
+  }
+  const limits = state.timerLoopLimits[index];
+  limits[kind]++;
+  const configuredLimit =
+    preventTimerLoops === true ? 1 : Number(preventTimerLoops[kind] ?? 1);
+  return limits[kind] >= configuredLimit;
+}
+
+function shimDispatchWindowError(window: Runtime.Window, error: unknown): void {
+  const event = new Runtime.Event("error") as Runtime.Event & {
+    error?: unknown;
+    message?: string;
+  };
+  event.error = error;
+  event.message = error instanceof Error ? error.message : String(error);
+  window.happyDOM.virtualConsolePrinter._write(error instanceof Error ? error : new Error(String(error)));
+  window.dispatchEvent(event);
+}
+
+function shimTrackAsyncTask(window: Runtime.Window, value: unknown): void {
+  (window as unknown as { _trackAsyncTask?: (value: unknown) => void })._trackAsyncTask?.(value);
+}
+
+function shimRunWindowCallback(
+  window: Runtime.Window,
+  callback: unknown,
+  arguments_: unknown[]
+): void {
+  let result: unknown;
+  try {
+    result =
+      typeof callback === "function"
+        ? callback(...arguments_)
+        : globalThis.Function(String(callback)).call(window);
+  } catch (error) {
+    shimDispatchWindowError(window, error);
+    return;
+  }
+  if (
+    typeof result === "object" &&
+    result !== null &&
+    typeof (result as { then?: unknown }).then === "function"
+  ) {
+    const task = Promise.resolve(result).catch((error) => shimDispatchWindowError(window, error));
+    shimTrackAsyncTask(window, task);
+  }
 }
 
 function shimExecuteWindowCode(window: Runtime.Window, code: string, url: string): void {
@@ -866,6 +967,7 @@ class ShimBrowserFrame {
   }
 
   abort(): Promise<void> {
+    shimCloseableWindows.add(this.window);
     this.window.close();
     return Promise.resolve();
   }
@@ -960,6 +1062,91 @@ function shimInstallBrowserWindow(
         url: shimResolveUrl(String(input), location.href),
         init
       }).send();
+    }
+  });
+  const nativeSetTimeout = window.setTimeout.bind(window);
+  const nativeClearTimeout = window.clearTimeout.bind(window);
+  Object.defineProperty(window, "setTimeout", {
+    configurable: true,
+    value(callback: unknown, delay = 0, ...arguments_: unknown[]) {
+      if (window.closed || shimShouldPreventTimerLoop(window, frame, "timeout")) {
+        return {};
+      }
+      const timeoutDelay = Number(delay) || 0;
+      const run = () => shimRunWindowCallback(window, callback, arguments_);
+      if (!timeoutDelay) {
+        const state = shimTimerStateFor(window);
+        if (!state.zeroDelayTimeouts) {
+          state.zeroDelayTimeouts = [];
+          state.zeroDelayHandle = nativeSetTimeout(() => {
+            const timeouts = state.zeroDelayTimeouts ?? [];
+            state.zeroDelayTimeouts = null;
+            state.zeroDelayHandle = null;
+            for (const timeout of timeouts) {
+              if (!timeout.canceled) {
+                timeout.callback();
+              }
+            }
+          }, 0);
+        }
+        const timeout = new Timeout(run);
+        state.zeroDelayTimeouts.push(timeout);
+        return timeout;
+      }
+      return nativeSetTimeout(run, timeoutDelay);
+    }
+  });
+  Object.defineProperty(window, "clearTimeout", {
+    configurable: true,
+    value(id?: unknown) {
+      if (id instanceof Timeout) {
+        id.canceled = true;
+        const state = shimTimerStateFor(window);
+        const index = state.zeroDelayTimeouts?.indexOf(id) ?? -1;
+        if (index !== -1) {
+          state.zeroDelayTimeouts?.splice(index, 1);
+        }
+        return;
+      }
+      nativeClearTimeout(id as ReturnType<typeof globalThis.setTimeout>);
+    }
+  });
+  Object.defineProperty(window, "requestAnimationFrame", {
+    configurable: true,
+    value(callback: (time: number) => void) {
+      if (window.closed || shimShouldPreventTimerLoop(window, frame, "requestAnimationFrame")) {
+        return {};
+      }
+      const state = shimTimerStateFor(window);
+      let resolveTask: () => void = () => {};
+      const task = new Promise<void>((resolve) => {
+        resolveTask = resolve;
+      });
+      const id = globalThis.setImmediate(() => {
+        state.animationFrameTasks.delete(id);
+        resolveTask();
+        if (!window.closed) {
+          shimRunWindowCallback(window, callback, [window.performance.now()]);
+        }
+      });
+      state.animationFrameTasks.set(id, resolveTask);
+      shimTrackAsyncTask(window, task);
+      return id;
+    }
+  });
+  Object.defineProperty(window, "cancelAnimationFrame", {
+    configurable: true,
+    value(id?: unknown) {
+      if (!id || (id as { constructor?: { name?: string } }).constructor?.name !== "Immediate") {
+        return;
+      }
+      globalThis.clearImmediate(id as ReturnType<typeof globalThis.setImmediate>);
+      const state = shimTimerStateFor(window);
+      const resolveTask = state.animationFrameTasks.get(id as ReturnType<typeof globalThis.setImmediate>);
+      if (resolveTask) {
+        state.animationFrameTasks.delete(id as ReturnType<typeof globalThis.setImmediate>);
+        resolveTask();
+      }
     }
   });
   Object.defineProperty(window, "parent", {
