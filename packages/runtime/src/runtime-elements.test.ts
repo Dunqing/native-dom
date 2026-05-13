@@ -521,6 +521,28 @@ describe("runtime elements", () => {
     expect(style.sheet).toBeNull();
   });
 
+  it("ignores unsupported stylesheet rules while keeping valid rules", () => {
+    const window = new Window();
+    const sheet = new window.CSSStyleSheet();
+
+    expect(() =>
+      sheet.replaceSync(`
+        .card { color: red; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        [data-vaul-handle-hitarea]: { width: 100%; }
+        @media screen { .card { display: block; } @keyframes slide { to { opacity: 1; } } }
+      `)
+    ).not.toThrow();
+
+    expect(sheet.cssRules.map((rule) => rule.cssText)).toEqual([
+      ".card { color: red; }",
+      "@media screen {\n  .card { display: block; }\n}"
+    ]);
+    expect(() => sheet.insertRule("@keyframes fadeIn { to { opacity: 1; } }")).toThrow(
+      window.DOMException
+    );
+  });
+
   it("supports geometry stubs from inline styles", () => {
     const window = new Window();
     const element = window.document.createElement("div");

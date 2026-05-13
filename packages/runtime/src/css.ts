@@ -771,11 +771,23 @@ export class CSSStyleSheet {
   }
 
   replaceSync(cssText: string): void {
-    this.cssRules.splice(0, this.cssRules.length, ...parseCssRules(String(cssText), this));
+    this.cssRules.splice(
+      0,
+      this.cssRules.length,
+      ...parseCssRules(String(cssText), this, { tolerant: true })
+    );
   }
 }
 
-function parseCssRules(cssText: string, sheet: CSSStyleSheet): CSSRule[] {
+interface CssParseOptions {
+  tolerant?: boolean;
+}
+
+function parseCssRules(
+  cssText: string,
+  sheet: CSSStyleSheet,
+  options: CssParseOptions = {}
+): CSSRule[] {
   const rules: CSSRule[] = [];
   const source = stripCssComments(cssText);
   let cursor = 0;
@@ -789,17 +801,25 @@ function parseCssRules(cssText: string, sheet: CSSStyleSheet): CSSRule[] {
 
     const openBrace = source.indexOf("{", cursor);
     if (openBrace === -1) {
+      if (options.tolerant) {
+        break;
+      }
       throw new DOMException(`Failed to parse the rule '${cssText}'.`, "SyntaxError");
     }
     const closeBrace = findMatchingCssBrace(source, openBrace);
     if (closeBrace === -1) {
+      if (options.tolerant) {
+        break;
+      }
       throw new DOMException(`Failed to parse the rule '${cssText}'.`, "SyntaxError");
     }
 
     const prelude = source.slice(cursor, openBrace).trim();
     const block = source.slice(openBrace + 1, closeBrace).trim();
-    const rule = createCssRule(prelude, block, sheet, cssText);
-    rules.push(rule);
+    const rule = createCssRule(prelude, block, sheet, cssText, options);
+    if (rule) {
+      rules.push(rule);
+    }
     cursor = closeBrace + 1;
   }
   return rules;
@@ -809,13 +829,17 @@ function createCssRule(
   prelude: string,
   block: string,
   sheet: CSSStyleSheet,
-  sourceText: string
-): CSSRule {
+  sourceText: string,
+  options: CssParseOptions
+): CSSRule | null {
   if (!prelude) {
+    if (options.tolerant) {
+      return null;
+    }
     throw new DOMException(`Failed to parse the rule '${sourceText}'.`, "SyntaxError");
   }
   if (prelude.toLowerCase().startsWith("@media ")) {
-    const mediaRule = new CSSMediaRule(prelude.slice(7), parseCssRules(block, sheet));
+    const mediaRule = new CSSMediaRule(prelude.slice(7), parseCssRules(block, sheet, options));
     mediaRule.parentStyleSheet = sheet;
     for (const child of mediaRule.cssRules) {
       child.parentRule = mediaRule;
@@ -824,7 +848,10 @@ function createCssRule(
     return mediaRule;
   }
   if (prelude.toLowerCase().startsWith("@scope")) {
-    const scopeRule = new CSSScopeRule(prelude.slice(6).trim(), parseCssRules(block, sheet));
+    const scopeRule = new CSSScopeRule(
+      prelude.slice(6).trim(),
+      parseCssRules(block, sheet, options)
+    );
     scopeRule.parentStyleSheet = sheet;
     for (const child of scopeRule.cssRules) {
       child.parentRule = scopeRule;
@@ -832,7 +859,10 @@ function createCssRule(
     }
     return scopeRule;
   }
-  if (prelude.startsWith("@") || !block.includes(":")) {
+  if (prelude.startsWith("@") || prelude.endsWith(":") || !block.includes(":")) {
+    if (options.tolerant) {
+      return null;
+    }
     throw new DOMException(`Failed to parse the rule '${sourceText}'.`, "SyntaxError");
   }
   const rule = new CSSStyleRule(prelude, block);
