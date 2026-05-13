@@ -2372,8 +2372,15 @@ export const QuerySelector = {
     }
     return nativeElementQuerySelector.call(parentNode, selector);
   },
-  matches(element: Runtime.Element, selector: string) {
-    return nativeElementMatches.call(element, selector);
+  matches(element: Runtime.Element, selector: string, options?: { ignoreErrors?: boolean }) {
+    try {
+      return nativeElementMatches.call(element, selector);
+    } catch (error) {
+      if (options?.ignoreErrors) {
+        return null;
+      }
+      throw error;
+    }
   }
 };
 

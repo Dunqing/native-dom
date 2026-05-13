@@ -21,7 +21,7 @@ Status key:
 - [x] Full upstream happy-dom target folders run through
       `scripts/happy-dom-upstream-compat.mjs`.
 - [~] Last all-target upstream report:
-  194 files, 4,669 tests, 4,590 passing, 69 expected failures,
+  194 files, 4,669 tests, 4,594 passing, 65 expected failures,
   10 out-of-scope, and 0 unexpected failures.
 - [x] Upstream `nodes` folder now passes completely:
       167 files, 4,020 tests, 4,020 passing, 0 expected failures,
@@ -65,7 +65,7 @@ Status key:
   no-match pseudo-elements are covered; relative `:has(+...)` and `:has(~...)`
   are covered; `:nth-child(... of selector)`, `:nth-last-child(...)`, and
   `:nth-last-of-type(...)` are covered; XML selector case, SVG selector
-  wrappers and exact selector error objects remain.
+  wrappers, and a few exact happy-dom selector error class quirks remain.
 - [~] Fix remaining frontend-test-impact batches: upstream `HTMLSelectElement`,
   `HTMLTextAreaElement`, `HTMLButtonElement`, `HTMLLabelElement`,
   `HTMLDetailsElement`, `HTMLImageElement`, `Text`, and input value utility

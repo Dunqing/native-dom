@@ -982,13 +982,15 @@ fn parse_attribute_value(value: &str, full_selector: &str) -> Result<String, Sel
         return Ok(unescape_identifier(value));
     };
 
-    if value.len() < quote.len_utf8() * 2 || !value.ends_with(quote) {
+    let Some(end_quote) = value.rfind(quote).filter(|end| *end > 0) else {
+        return Err(SelectorError::Unsupported(full_selector.to_string()));
+    };
+    let flag = value[end_quote + quote.len_utf8()..].trim();
+    if !flag.is_empty() && !matches!(flag.to_ascii_lowercase().as_str(), "i" | "s") {
         return Err(SelectorError::Unsupported(full_selector.to_string()));
     }
 
-    Ok(unescape_identifier(
-        &value[quote.len_utf8()..value.len() - quote.len_utf8()],
-    ))
+    Ok(unescape_identifier(&value[quote.len_utf8()..end_quote]))
 }
 
 fn attribute_to_simple_selector(

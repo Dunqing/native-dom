@@ -580,6 +580,18 @@ function elementMatchesRuntimeSelectorPseudos(element: Element, selector: string
   return true;
 }
 
+function invalidSelectorError(method: string, receiverName: string, selector: string): DOMException {
+  return new DOMException(
+    `Failed to execute '${method}' on '${receiverName}': '${selector}' is not a valid selector.`
+  );
+}
+
+function selectorReceiverName(element: Element): string {
+  return element instanceof HTMLElement
+    ? (htmlElementToStringTag(element.localName) ?? element.constructor.name)
+    : element.constructor.name;
+}
+
 export class Window extends EventTarget {
   #animationFrameHandle = 0;
   readonly #animationFrames = new Map<number, TimerHandle>();
@@ -1959,14 +1971,27 @@ export class Document extends Node {
   }
 
   querySelector(selector: string): Element | null {
-    const id = this._querySelector(this.#documentNodeId, normalizeSelectorInput(selector));
+    const normalizedSelector = normalizeSelectorInput(selector);
+    let id: NodeId | null;
+    try {
+      id = this._querySelector(this.#documentNodeId, normalizedSelector);
+    } catch {
+      throw invalidSelectorError("querySelector", "Document", normalizedSelector);
+    }
     return id == null ? null : (this._wrap(id) as Element);
   }
 
   querySelectorAll(selector: string): NativeNodeList<Element> {
+    const normalizedSelector = normalizeSelectorInput(selector);
+    let ids: readonly NodeId[];
+    try {
+      ids = this._querySelectorAll(this.#documentNodeId, normalizedSelector);
+    } catch {
+      throw invalidSelectorError("querySelectorAll", "Document", normalizedSelector);
+    }
     return new NativeNodeList(
       this,
-      this._querySelectorAll(this.#documentNodeId, normalizeSelectorInput(selector))
+      ids
     );
   }
 
@@ -3357,11 +3382,12 @@ export class Element extends Node {
   }
 
   matches(selector: string): boolean {
+    const normalizedSelector = normalizeSelectorInput(selector);
     try {
       flushPendingElementInit(this);
-      return this._document._matchesSelector(this._id, normalizeSelectorInput(selector));
+      return this._document._matchesSelector(this._id, normalizedSelector);
     } catch {
-      return false;
+      throw invalidSelectorError("matches", selectorReceiverName(this), normalizedSelector);
     }
   }
 
@@ -3460,16 +3486,29 @@ export class Element extends Node {
   }
 
   querySelector(selector: string): Element | null {
+    const normalizedSelector = normalizeSelectorInput(selector);
     flushPendingElementInit(this);
-    const id = this._document._querySelector(this._id, normalizeSelectorInput(selector));
+    let id: NodeId | null;
+    try {
+      id = this._document._querySelector(this._id, normalizedSelector);
+    } catch {
+      throw invalidSelectorError("querySelector", selectorReceiverName(this), normalizedSelector);
+    }
     return id == null ? null : (this._document._wrap(id) as Element);
   }
 
   querySelectorAll(selector: string): NativeNodeList<Element> {
+    const normalizedSelector = normalizeSelectorInput(selector);
     flushPendingElementInit(this);
+    let ids: readonly NodeId[];
+    try {
+      ids = this._document._querySelectorAll(this._id, normalizedSelector);
+    } catch {
+      throw invalidSelectorError("querySelectorAll", selectorReceiverName(this), normalizedSelector);
+    }
     return new NativeNodeList(
       this._document,
-      this._document._querySelectorAll(this._id, normalizeSelectorInput(selector))
+      ids
     );
   }
 
@@ -8011,14 +8050,27 @@ export class DocumentFragment extends Node {
   }
 
   querySelector(selector: string): Element | null {
-    const id = this._document._querySelector(this._id, normalizeSelectorInput(selector));
+    const normalizedSelector = normalizeSelectorInput(selector);
+    let id: NodeId | null;
+    try {
+      id = this._document._querySelector(this._id, normalizedSelector);
+    } catch {
+      throw invalidSelectorError("querySelector", "DocumentFragment", normalizedSelector);
+    }
     return id == null ? null : (this._document._wrap(id) as Element);
   }
 
   querySelectorAll(selector: string): NativeNodeList<Element> {
+    const normalizedSelector = normalizeSelectorInput(selector);
+    let ids: readonly NodeId[];
+    try {
+      ids = this._document._querySelectorAll(this._id, normalizedSelector);
+    } catch {
+      throw invalidSelectorError("querySelectorAll", "DocumentFragment", normalizedSelector);
+    }
     return new NativeNodeList(
       this._document,
-      this._document._querySelectorAll(this._id, normalizeSelectorInput(selector))
+      ids
     );
   }
 

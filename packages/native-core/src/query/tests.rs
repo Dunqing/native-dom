@@ -122,7 +122,7 @@ fn matches_escaped_identifier_selectors() {
 #[test]
 fn matches_dash_attribute_and_multiple_not_selectors() {
     let store = parse_html_document(
-        "<main><input id=plain><input id=typed type=checkbox><input id=list list=items><div class='foo'></div><div class='foo bar'></div><div class='foo other'></div><span attr1='value1-extra' attr3='bracket[]bracket'></span></main>",
+        "<main><input id=plain><input id=typed type=checkbox><input id=list list=items><a href='javascript:void(0)'></a><div class='foo'></div><div class='foo bar'></div><div class='foo other'></div><span attr1='value1-extra' attr3='bracket[]bracket'></span></main>",
     )
     .unwrap();
     let body = store.body();
@@ -140,6 +140,10 @@ fn matches_dash_attribute_and_multiple_not_selectors() {
     );
     assert_eq!(
         query_selector(&store, body, "input:not([list])[type=\"search\"]").unwrap(),
+        None
+    );
+    assert_eq!(
+        query_selector(&store, body, "a[href]:not([href *= \"javascript:\" i])").unwrap(),
         None
     );
     assert_eq!(

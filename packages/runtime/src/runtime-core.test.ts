@@ -233,6 +233,21 @@ describe("runtime core", () => {
     expect(container.querySelectorAll(`.${window.CSS.escape("before:after")}`).length).toBe(1);
   });
 
+  it("throws browser-style errors for invalid selectors", () => {
+    const window = new Window();
+    const element = window.document.createElement("div");
+
+    expect(() => element.querySelector("1")).toThrow(
+      "Failed to execute 'querySelector' on 'HTMLDivElement': '1' is not a valid selector."
+    );
+    expect(() => element.querySelectorAll("[1")).toThrow(
+      "Failed to execute 'querySelectorAll' on 'HTMLDivElement': '[1' is not a valid selector."
+    );
+    expect(() => element.matches(":not")).toThrow(
+      "Failed to execute 'matches' on 'HTMLDivElement': ':not' is not a valid selector."
+    );
+  });
+
   it("filters selectors that depend on runtime element state", () => {
     const window = new Window();
     const container = window.document.createElement("section");
