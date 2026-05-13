@@ -642,6 +642,40 @@ function shimConfigureOpenedWindow(
   }
 }
 
+function shimIsJavaScriptUrl(url: unknown): boolean {
+  return String(url ?? "")
+    .trim()
+    .toLowerCase()
+    .startsWith("javascript:");
+}
+
+function shimScheduleJavaScriptUrl(window: Runtime.Window, url: string): void {
+  const code = url.replace(/^javascript:/i, "");
+  window.setTimeout(() => shimExecuteWindowCode(window, code, url), 0);
+}
+
+function shimExecuteWindowCode(window: Runtime.Window, code: string, url: string): void {
+  try {
+    globalThis.Function(
+      "window",
+      "document",
+      "globalThis",
+      "with (window) {\\n" + String(code) + "\\n}"
+    ).call(window, window, window.document, window);
+  } catch (error) {
+    window.happyDOM.virtualConsolePrinter._write(
+      error instanceof Error ? error : new Error(String(error))
+    );
+    const event = new Runtime.Event("error") as Runtime.Event & {
+      error?: unknown;
+      message?: string;
+    };
+    event.error = error;
+    event.message = error instanceof Error ? error.message : String(error);
+    window.dispatchEvent(event);
+  }
+}
+
 class ShimBrowserContext {
   readonly browser: Browser;
   readonly pages: ShimBrowserPage[] = [];
@@ -1379,7 +1413,9 @@ Object.defineProperty(Runtime.Window.prototype, "open", {
       }
       const page = frame.page.context.newPage(true);
       shimConfigureOpenedWindow(page.mainFrame.window, this, normalizedTarget, parsedFeatures);
-      if (url) {
+      if (shimIsJavaScriptUrl(url)) {
+        shimScheduleJavaScriptUrl(page.mainFrame.window, String(url));
+      } else if (url) {
         void page.mainFrame.navigate(resolvedUrl);
       }
       return parsedFeatures.noopener ? null : page.mainFrame.window;
@@ -1412,7 +1448,9 @@ Object.defineProperty(Runtime.Window.prototype, "open", {
     shimCloseableWindows.add(childWindow);
     shimOpenedWindows.add(childWindow);
     shimConfigureOpenedWindow(childWindow, this, normalizedTarget, parsedFeatures);
-    if (url) {
+    if (shimIsJavaScriptUrl(url)) {
+      shimScheduleJavaScriptUrl(childWindow, String(url));
+    } else if (url) {
       void shimFetchIntoWindow(childWindow, resolvedUrl, { hideHappyDOM: true });
     }
     return parsedFeatures.noopener ? null : childWindow;
