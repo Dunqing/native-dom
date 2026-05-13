@@ -83,6 +83,13 @@ export const environment: Environment = {
 
     const createWindowStart = mark(profile);
     const window = new Window("", "http://localhost:3000");
+    if (isMatchMediaDisabled()) {
+      Object.defineProperty(window, "matchMedia", {
+        configurable: true,
+        writable: true,
+        value: undefined
+      });
+    }
     profileRecord(profile, "createWindowMs", createWindowStart);
 
     const captureHostStart = mark(profile);
@@ -210,6 +217,13 @@ function isProfileEnabled(): boolean {
   return (
     typeof process !== "undefined" &&
     /^(1|true|yes)$/i.test(process.env.NATIVE_DOM_VITEST_PROFILE ?? "")
+  );
+}
+
+function isMatchMediaDisabled(): boolean {
+  return (
+    typeof process !== "undefined" &&
+    /^(1|true|yes)$/i.test(process.env.NATIVE_DOM_VITEST_DISABLE_MATCH_MEDIA ?? "")
   );
 }
 

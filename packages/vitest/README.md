@@ -35,6 +35,12 @@ NATIVE_DOM_VITEST_PROFILE=1 pnpm exec vitest run
 
 The benchmark harness parses these records to track environment overhead in real-world suites.
 
+## Compatibility Switches
+
+Set `NATIVE_DOM_VITEST_DISABLE_MATCH_MEDIA=1` when a suite installs its own
+`matchMedia` mock only if the API is missing. This keeps those suites on their
+existing mock path while still using native-dom for the rest of the environment.
+
 ## Legacy Entry
 
 `src/legacy.ts` exports the same environment with `transformMode: "web"` for older Vitest suites that still depend on the legacy environment shape.
