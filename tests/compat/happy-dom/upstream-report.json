@@ -4,7 +4,7 @@
     "license": "MIT",
     "commit": "cd6f87ff6bcf9636294272e49c8265d12d8439ec"
   },
-  "generatedAt": "2026-05-13T08:01:02.674Z",
+  "generatedAt": "2026-05-13T09:24:05.574Z",
   "runner": {
     "command": "scripts/happy-dom-upstream-compat.mjs",
     "areas": [
@@ -27,9 +27,9 @@
     "areas": 8,
     "files": 194,
     "total": 5087,
-    "pass": 4673,
+    "pass": 4674,
     "expectedFail": 0,
-    "outOfScope": 414,
+    "outOfScope": 413,
     "unexpectedFail": 0,
     "skipped": 0
   },
@@ -131,9 +131,9 @@
       "files": 4,
       "tests": {
         "total": 449,
-        "pass": 35,
+        "pass": 36,
         "expectedFail": 0,
-        "outOfScope": 414,
+        "outOfScope": 413,
         "unexpectedFail": 0,
         "skipped": 0
       }
@@ -151,7 +151,7 @@
         "area": "packages/happy-dom/test/window",
         "status": "out-of-scope",
         "category": "behavior-mismatch",
-        "count": 3
+        "count": 2
       }
     ],
     "byFile": [
@@ -172,12 +172,6 @@
         "status": "out-of-scope",
         "category": "behavior-mismatch",
         "count": 2
-      },
-      {
-        "file": "packages/happy-dom/test/window/GlobalWindow.test.ts",
-        "status": "out-of-scope",
-        "category": "behavior-mismatch",
-        "count": 1
       }
     ]
   },
@@ -3099,21 +3093,14 @@
       "status": "pass",
       "tests": {
         "total": 12,
-        "pass": 11,
+        "pass": 12,
         "expectedFail": 0,
-        "outOfScope": 1,
+        "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 1,
-      "failureSamples": [
-        {
-          "fullName": "GlobalWindow [PropertySymbol.evaluateScript]() Evaluates code from script elements",
-          "status": "out-of-scope",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected undefined to be 2 // Object.is equality"
-        }
-      ]
+      "failureCount": 0,
+      "failureSamples": []
     },
     {
       "path": "packages/happy-dom/test/window/Window.test.ts",

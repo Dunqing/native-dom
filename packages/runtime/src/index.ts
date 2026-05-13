@@ -429,6 +429,7 @@ const hostClearTimeout = globalThis.clearTimeout.bind(globalThis);
 const hostSetInterval = globalThis.setInterval.bind(globalThis);
 const hostClearInterval = globalThis.clearInterval.bind(globalThis);
 const hostQueueMicrotask = globalThis.queueMicrotask.bind(globalThis);
+const evaluateScriptSymbol = Symbol.for("evaluateScript");
 
 export type NodeId = number;
 type NodeInput = Node | string;
@@ -1380,7 +1381,7 @@ export class Window extends EventTarget {
     this.close();
   }
 
-  [Symbol.for("evaluateScript")](code: string): unknown {
+  [evaluateScriptSymbol](code: string): unknown {
     return this.eval(String(code));
   }
 }
@@ -1651,11 +1652,16 @@ export class Node extends EventTarget {
     const hasCustomElements = this._document._hasCustomElementDefinitions();
     if (child instanceof DocumentFragment) {
       if (!hasObservers && !hasCustomElements) {
+        const scripts =
+          this.isConnected && scriptEvaluationEnabledForNode(this)
+            ? scriptElementsInSubtree(child)
+            : [];
         if (this.isConnected) {
           this._document._installWindowNamedPropertiesForSubtree(child);
         }
         if (this._document._native.appendDocumentFragment(this._id, child._nativeId)) {
           this._document._bumpMutationVersion();
+          runConnectedScripts(scripts);
         }
         notifySlotChanges(slotSnapshot);
         return child;
@@ -1766,6 +1772,10 @@ export class Node extends EventTarget {
     const hasCustomElements = this._document._hasCustomElementDefinitions();
     if (child instanceof DocumentFragment) {
       if (!hasObservers && !hasCustomElements) {
+        const scripts =
+          this.isConnected && scriptEvaluationEnabledForNode(this)
+            ? scriptElementsInSubtree(child)
+            : [];
         if (this.isConnected) {
           this._document._installWindowNamedPropertiesForSubtree(child);
         }
@@ -1776,6 +1786,7 @@ export class Node extends EventTarget {
         );
         if (moved) {
           this._document._bumpMutationVersion();
+          runConnectedScripts(scripts);
         }
         return child;
       }
@@ -2150,6 +2161,7 @@ export class Node extends EventTarget {
   #installWindowNamedPropertiesForInsertedNode(node: Node): void {
     if (this.isConnected) {
       this._document._installWindowNamedPropertiesForSubtree(node);
+      runConnectedScriptsInSubtree(node);
     }
   }
 }
@@ -7578,6 +7590,84 @@ export class HTMLScriptElement extends HTMLElement {
 
   set text(value: string) {
     this.textContent = String(value);
+  }
+}
+
+const evaluatedScriptElements = new WeakSet<HTMLScriptElement>();
+
+function runConnectedScriptsInSubtree(node: Node): void {
+  if (!node.isConnected || !scriptEvaluationEnabledForNode(node)) {
+    return;
+  }
+  runConnectedScripts(scriptElementsInSubtree(node));
+}
+
+function scriptElementsInSubtree(node: Node): HTMLScriptElement[] {
+  const scripts: HTMLScriptElement[] = [];
+  if (node instanceof HTMLScriptElement) {
+    scripts.push(node);
+  }
+  if (node instanceof Element || node instanceof Document || node instanceof DocumentFragment) {
+    for (const script of node.querySelectorAll("script")) {
+      scripts.push(script as HTMLScriptElement);
+    }
+  }
+  return scripts;
+}
+
+function runConnectedScripts(scripts: readonly HTMLScriptElement[]): void {
+  if (scripts.length === 0) {
+    return;
+  }
+  for (const script of scripts) {
+    runConnectedScript(script);
+  }
+}
+
+function scriptEvaluationEnabledForNode(node: Node): boolean {
+  const document = node instanceof Document ? node : node.ownerDocument;
+  if (!document) {
+    return false;
+  }
+  const settings = document.defaultView.happyDOM.settings;
+  return Boolean(settings.enableJavaScriptEvaluation) && !settings.disableJavaScriptEvaluation;
+}
+
+function runConnectedScript(script: HTMLScriptElement): void {
+  if (evaluatedScriptElements.has(script) || !script.isConnected) {
+    return;
+  }
+  const window = script.ownerDocument?.defaultView;
+  if (!window) {
+    return;
+  }
+  const settings = window.happyDOM.settings;
+  if (settings.disableJavaScriptEvaluation || !settings.enableJavaScriptEvaluation) {
+    return;
+  }
+  const type = script.type.trim().toLowerCase();
+  if (
+    type &&
+    type !== "text/javascript" &&
+    type !== "application/javascript" &&
+    type !== "text/ecmascript" &&
+    type !== "application/ecmascript"
+  ) {
+    return;
+  }
+  if (script.src || !script.textContent) {
+    return;
+  }
+
+  evaluatedScriptElements.add(script);
+  script.ownerDocument._setCurrentScript(script);
+  try {
+    window[evaluateScriptSymbol](script.textContent);
+    script.dispatchEvent(new Event("load"));
+  } catch {
+    script.dispatchEvent(new Event("error"));
+  } finally {
+    script.ownerDocument._setCurrentScript(null);
   }
 }
 

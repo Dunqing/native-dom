@@ -689,6 +689,37 @@ describe("runtime elements", () => {
     expect((window as unknown as { changed: boolean }).changed).toBe(true);
   });
 
+  it("evaluates connected inline scripts when JavaScript evaluation is enabled", () => {
+    const key = "__nativeDomInlineScriptResult";
+    const window = new Window({ settings: { enableJavaScriptEvaluation: true } });
+    const disabledWindow = new Window();
+    const script = window.document.createElement("script");
+    const disabledScript = disabledWindow.document.createElement("script");
+
+    try {
+      script.textContent = `globalThis.${key} = (globalThis.${key} ?? 0) + 1`;
+      window.document.body.appendChild(script);
+      expect((globalThis as unknown as Record<string, number>)[key]).toBe(1);
+
+      script.remove();
+      window.document.body.appendChild(script);
+      expect((globalThis as unknown as Record<string, number>)[key]).toBe(1);
+
+      const fragment = window.document.createDocumentFragment();
+      const fragmentScript = window.document.createElement("script");
+      fragmentScript.textContent = `globalThis.${key} += 1`;
+      fragment.appendChild(fragmentScript);
+      window.document.body.appendChild(fragment);
+      expect((globalThis as unknown as Record<string, number>)[key]).toBe(2);
+
+      disabledScript.textContent = `globalThis.${key} = 99`;
+      disabledWindow.document.body.appendChild(disabledScript);
+      expect((globalThis as unknown as Record<string, number>)[key]).toBe(2);
+    } finally {
+      delete (globalThis as unknown as Record<string, number>)[key];
+    }
+  });
+
   it("supports document collections and anchor URL reflection", () => {
     const window = new Window({ url: "https://www.somesite.com/test.html" });
     const anchor = window.document.createElement("a") as HTMLAnchorElement;
