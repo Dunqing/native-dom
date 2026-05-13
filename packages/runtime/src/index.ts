@@ -233,12 +233,18 @@ import {
   setPendingElementTextContent
 } from "./pending-element-init.js";
 import {
+  hasPointerCaptureForElement,
+  releasePointerCaptureForElement,
+  setPointerCaptureForElement
+} from "./pointer-capture.js";
+import {
   NodeFilter,
   NodeIterator,
   TreeWalker,
   type NodeFilterCallback
 } from "./traversal.js";
 import { documentTitleTextContent, titleTextContent } from "./title-text.js";
+import { elementHrefUrl, mutateElementHrefUrl } from "./url-elements.js";
 import {
   createHappyDOMApi,
   createRequestConstructor,
@@ -3348,20 +3354,15 @@ export class Element extends Node {
   }
 
   setPointerCapture(pointerId: number): void {
-    let captured = pointerCaptureIds.get(this);
-    if (!captured) {
-      captured = new Set();
-      pointerCaptureIds.set(this, captured);
-    }
-    captured.add(Number(pointerId));
+    setPointerCaptureForElement(this, pointerId);
   }
 
   hasPointerCapture(pointerId: number): boolean {
-    return pointerCaptureIds.get(this)?.has(Number(pointerId)) ?? false;
+    return hasPointerCaptureForElement(this, pointerId);
   }
 
   releasePointerCapture(pointerId: number): void {
-    pointerCaptureIds.get(this)?.delete(Number(pointerId));
+    releasePointerCaptureForElement(this, pointerId);
   }
 
   toString(): string {
@@ -3391,8 +3392,6 @@ export class Element extends Node {
     return this.namespaceURI === HTML_NAMESPACE ? value.toLowerCase() : value;
   }
 }
-
-const pointerCaptureIds = new WeakMap<Element, Set<number>>();
 
 export class SVGElement extends Element {
   static SVG_CHANNEL_UNKNOWN = 0;
@@ -5059,122 +5058,101 @@ export class HTMLAnchorElement extends HTMLElement {
   }
 
   get origin(): string {
-    return this.#url()?.origin ?? "";
+    return elementHrefUrl(this)?.origin ?? "";
   }
 
   get protocol(): string {
-    return this.#url()?.protocol ?? ":";
+    return elementHrefUrl(this)?.protocol ?? ":";
   }
 
   set protocol(value: string) {
-    this.#mutateUrl((url) => {
+    mutateElementHrefUrl(this, (url) => {
       url.protocol = String(value);
     });
   }
 
   get username(): string {
-    return this.#url()?.username ?? "";
+    return elementHrefUrl(this)?.username ?? "";
   }
 
   set username(value: string) {
-    this.#mutateUrl((url) => {
+    mutateElementHrefUrl(this, (url) => {
       url.username = String(value);
     });
   }
 
   get password(): string {
-    return this.#url()?.password ?? "";
+    return elementHrefUrl(this)?.password ?? "";
   }
 
   set password(value: string) {
-    this.#mutateUrl((url) => {
+    mutateElementHrefUrl(this, (url) => {
       url.password = String(value);
     });
   }
 
   get host(): string {
-    return this.#url()?.host ?? "";
+    return elementHrefUrl(this)?.host ?? "";
   }
 
   set host(value: string) {
-    this.#mutateUrl((url) => {
+    mutateElementHrefUrl(this, (url) => {
       url.host = String(value);
     });
   }
 
   get hostname(): string {
-    return this.#url()?.hostname ?? "";
+    return elementHrefUrl(this)?.hostname ?? "";
   }
 
   set hostname(value: string) {
-    this.#mutateUrl((url) => {
+    mutateElementHrefUrl(this, (url) => {
       url.hostname = String(value);
     });
   }
 
   get port(): string {
-    return this.#url()?.port ?? "";
+    return elementHrefUrl(this)?.port ?? "";
   }
 
   set port(value: string) {
-    this.#mutateUrl((url) => {
+    mutateElementHrefUrl(this, (url) => {
       url.port = String(value);
     });
   }
 
   get pathname(): string {
-    return this.#url()?.pathname ?? "";
+    return elementHrefUrl(this)?.pathname ?? "";
   }
 
   set pathname(value: string) {
-    this.#mutateUrl((url) => {
+    mutateElementHrefUrl(this, (url) => {
       url.pathname = String(value);
     });
   }
 
   get search(): string {
-    return this.#url()?.search ?? "";
+    return elementHrefUrl(this)?.search ?? "";
   }
 
   set search(value: string) {
-    this.#mutateUrl((url) => {
+    mutateElementHrefUrl(this, (url) => {
       url.search = String(value);
     });
   }
 
   get hash(): string {
-    return this.#url()?.hash ?? "";
+    return elementHrefUrl(this)?.hash ?? "";
   }
 
   set hash(value: string) {
-    this.#mutateUrl((url) => {
+    mutateElementHrefUrl(this, (url) => {
       url.hash = String(value);
     });
   }
 
   toString(): string {
     return this.href;
-  }
-
-  #url(): globalThis.URL | null {
-    const href = this.getAttribute("href");
-    if (!href) {
-      return null;
-    }
-    try {
-      return new globalThis.URL(href, this.ownerDocument?.URL ?? "about:blank");
-    } catch {
-      return null;
-    }
-  }
-
-  #mutateUrl(mutator: (url: globalThis.URL) => void): void {
-    const url = this.#url();
-    if (!url) {
-      return;
-    }
-    mutator(url);
-    this.href = url.href;
   }
 }
 
