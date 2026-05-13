@@ -64,6 +64,7 @@ export class Range {
 
   constructor(document: Document) {
     this.#document = document;
+    (this as unknown as Record<symbol, Document>)[Symbol.for("ownerDocument")] = document;
     this.startContainer = document;
     this.endContainer = document;
   }

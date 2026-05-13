@@ -80,6 +80,7 @@ import {
   syncFormNamedProperties
 } from "./forms.js";
 import { FormData } from "./form-data.js";
+import { createFileReaderConstructor, FileReader } from "./file-reader.js";
 import {
   ClipboardEvent,
   CustomEvent,
@@ -254,6 +255,7 @@ import { documentTitleTextContent, titleTextContent } from "./title-text.js";
 import { elementHrefUrl, mutateElementHrefUrl } from "./url-elements.js";
 import {
   createHappyDOMApi,
+  createVirtualConsole,
   createRequestConstructor,
   normalizeWindowOptions,
   type HappyDOMDetachedWindowAPI,
@@ -393,6 +395,7 @@ export {
 };
 
 export { inputDateIsoWeek, inputIsoWeekDate } from "./input-values.js";
+export { FileReader } from "./file-reader.js";
 export type { FormDataEntryValue } from "./form-data.js";
 export type { MutationObserverInit, MutationRecordType } from "./mutation.js";
 export type { NodeFilterCallback } from "./traversal.js";
@@ -592,6 +595,18 @@ function selectorReceiverName(element: Element): string {
     : element.constructor.name;
 }
 
+function createDocumentFragmentConstructor(window: Window): typeof DocumentFragment {
+  return class WindowDocumentFragment extends DocumentFragment {
+    static [Symbol.hasInstance](value: unknown): boolean {
+      return value instanceof DocumentFragment && value.ownerDocument === window.document;
+    }
+
+    constructor() {
+      super(window.document, window.document._native.createDocumentFragment());
+    }
+  } as typeof DocumentFragment;
+}
+
 export class Window extends EventTarget {
   #animationFrameHandle = 0;
   readonly #animationFrames = new Map<number, TimerHandle>();
@@ -620,18 +635,27 @@ export class Window extends EventTarget {
   readonly URLSearchParams = globalThis.URLSearchParams;
   readonly Blob = globalThis.Blob;
   readonly File = globalThis.File;
+  readonly FileReader: typeof FileReader;
   readonly Headers = globalThis.Headers;
   readonly Request: typeof globalThis.Request;
   readonly Response = globalThis.Response;
   readonly AbortController = globalThis.AbortController;
   readonly fetch = globalThis.fetch.bind(globalThis);
+  readonly Object = globalThis.Object;
+  readonly Function = globalThis.Function;
+  readonly Array = globalThis.Array;
+  readonly eval = globalThis.eval;
   readonly customElements = new CustomElementRegistry();
-  readonly innerWidth: number;
-  readonly innerHeight: number;
-  readonly outerWidth: number;
-  readonly outerHeight: number;
+  innerWidth: number;
+  innerHeight: number;
+  outerWidth: number;
+  outerHeight: number;
   readonly queueMicrotask = hostQueueMicrotask;
-  readonly devicePixelRatio = 1;
+  devicePixelRatio = 1;
+  readonly scrollX = 0;
+  readonly pageXOffset = 0;
+  readonly scrollY = 0;
+  readonly pageYOffset = 0;
   readonly Attr = Attr;
   readonly FormData = FormData;
   readonly Storage = Storage;
@@ -682,7 +706,7 @@ export class Window extends EventTarget {
     SVG_UNIT_TYPE_OBJECTBOUNDINGBOX: 2
   };
   readonly MathMLElement = MathMLElement;
-  readonly DocumentFragment = DocumentFragment;
+  readonly DocumentFragment: typeof DocumentFragment;
   readonly ShadowRoot = ShadowRoot;
   readonly HTMLAnchorElement = HTMLAnchorElement;
   readonly HTMLAreaElement = HTMLAreaElement;
@@ -810,7 +834,6 @@ export class Window extends EventTarget {
   constructor(htmlOrOptions: string | WindowOptions = "", url = "about:blank") {
     super();
     const options = normalizeWindowOptions(htmlOrOptions, url);
-    this.console = options.console;
     this.innerWidth = options.width;
     this.innerHeight = options.height;
     this.outerWidth = options.width;
@@ -821,7 +844,17 @@ export class Window extends EventTarget {
     this.history = new History(this.location, this);
     this.Request = createRequestConstructor(this.location);
     this.document = new Document(this, options.html);
-    this.happyDOM = createHappyDOMApi(this, options, () => this.#closeWindow());
+    this.FileReader = createFileReaderConstructor(this);
+    this.DocumentFragment = createDocumentFragmentConstructor(this);
+    this.happyDOM = createHappyDOMApi(
+      this,
+      options,
+      () => this.#closeWindow(),
+      () => this.#waitUntilComplete()
+    );
+    this.console = options.consoleProvided
+      ? options.console
+      : createVirtualConsole(this.happyDOM.virtualConsolePrinter);
     this.Image = createImageConstructor(this.document);
     this.Audio = createAudioConstructor(this.document);
     this.document._installWindowNamedPropertiesForSubtree(this.document);
@@ -908,6 +941,22 @@ export class Window extends EventTarget {
     this.#closeWindow();
   }
 
+  async #waitUntilComplete(): Promise<void> {
+    for (let iteration = 0; iteration < 100; iteration++) {
+      await new Promise<void>((resolve) => {
+        hostSetTimeout(resolve, this.#pendingAsyncTaskCount() === 0 ? 0 : 10);
+      });
+      await Promise.resolve();
+      if (this.#pendingAsyncTaskCount() === 0) {
+        return;
+      }
+    }
+  }
+
+  #pendingAsyncTaskCount(): number {
+    return this.#timeouts.size + this.#intervals.size + this.#animationFrames.size;
+  }
+
   #closeWindow(): void {
     this.#closed = true;
     disconnectMutationObserversForDocument(this.document);
@@ -927,6 +976,10 @@ export class Window extends EventTarget {
 
   cancelAsync(): void {
     this.close();
+  }
+
+  [Symbol.for("evaluateScript")](code: string): unknown {
+    return this.eval(String(code));
   }
 }
 

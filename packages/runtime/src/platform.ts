@@ -4,7 +4,8 @@ export class Location {
   #href: string;
 
   constructor(href = "about:blank") {
-    this.#href = href;
+    this.#href = "about:blank";
+    this.href = href;
   }
 
   get href(): string {

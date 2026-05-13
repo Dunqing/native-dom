@@ -6,7 +6,6 @@ import {
   DataTransferItem,
   DataTransferItemList,
   Document,
-  DocumentFragment,
   DOMException,
   DOMMatrix,
   DOMMatrixReadOnly,
@@ -79,6 +78,7 @@ export const nativeDomGlobalNames = [
   "DataTransfer",
   "DataTransferItem",
   "DataTransferItemList",
+  "FileReader",
   "FileList",
   "UIEvent",
   "KeyboardEvent",
@@ -174,6 +174,7 @@ export function register(): Window {
   installGlobal("DataTransfer", DataTransfer);
   installGlobal("DataTransferItem", DataTransferItem);
   installGlobal("DataTransferItemList", DataTransferItemList);
+  installGlobal("FileReader", window.FileReader);
   installGlobal("FileList", FileList);
   installGlobal("UIEvent", UIEvent);
   installGlobal("KeyboardEvent", KeyboardEvent);
@@ -239,7 +240,7 @@ export function register(): Window {
   installGlobal("HTMLCollection", window.HTMLCollection);
   installGlobal("NodeList", window.NodeList);
   installGlobal("RadioNodeList", RadioNodeList);
-  installGlobal("DocumentFragment", DocumentFragment);
+  installGlobal("DocumentFragment", window.DocumentFragment);
   installGlobal("HTMLButtonElement", HTMLButtonElement);
   installGlobal("HTMLCanvasElement", HTMLCanvasElement);
   installGlobal("HTMLFormElement", HTMLFormElement);

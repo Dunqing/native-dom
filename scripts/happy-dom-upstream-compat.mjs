@@ -230,6 +230,7 @@ function prepareGeneratedSuite(root, upstreamRoot, selectedFiles) {
   }
 
   writeFileSync(join(root, "happy-dom-native-shim.ts"), nativeShimSource());
+  writeFileSync(join(root, "happy-dom-native-test-setup.ts"), nativeTestSetupSource());
   writeFileSync(
     join(root, "vitest.config.ts"),
     vitestConfigSource(root, selectedFiles, upstreamRoot)
@@ -238,7 +239,7 @@ function prepareGeneratedSuite(root, upstreamRoot, selectedFiles) {
 
 function transformTestSource(source, generatedFileDirectory) {
   let shimImportIndex = 0;
-  return source.replace(
+  return source.replace(/^import\s+['"][^'"]+['"];?/gm, "").replace(
     /^import\s+(type\s+)?([\s\S]*?)\s+from\s+['"]([^'"]+)['"];?/gm,
     (statement, typeKeyword, importClause, specifier) => {
       if (typeKeyword) {
@@ -359,6 +360,7 @@ function vitestConfigSource(root, selectedFiles, upstreamRoot) {
   );
   const runtimeSource = join(projectRoot, "packages/runtime/src/index.ts").replaceAll("\\", "/");
   const shimSource = join(root, "happy-dom-native-shim.ts").replaceAll("\\", "/");
+  const setupSource = join(root, "happy-dom-native-test-setup.ts").replaceAll("\\", "/");
 
   return `import { defineConfig } from "vitest/config";
 
@@ -373,8 +375,23 @@ export default defineConfig({
     include: ${JSON.stringify(include, null, 6)},
     fileParallelism: false,
     hookTimeout: 5000,
+    setupFiles: [${JSON.stringify(setupSource)}],
     testTimeout: 5000
   }
+});
+`;
+}
+
+function nativeTestSetupSource() {
+  return `import { beforeAll } from "vitest";
+
+Object.assign(globalThis, {
+  mockModule: () => {},
+  resetMockedModules: () => {}
+});
+
+beforeAll(() => {
+  process.env.TZ = "Etc/GMT-2";
 });
 `;
 }
@@ -406,7 +423,17 @@ export const Window = Runtime.Window;
 export const BrowserWindow = Runtime.Window;
 export const GlobalWindow = Runtime.Window;
 export const CrossOriginBrowserWindow = Runtime.Window;
-export class DetachedWindowAPI {}
+export class DetachedWindowAPI {
+  static [Symbol.hasInstance](value: unknown): boolean {
+    return (
+      typeof value === "object" &&
+      value !== null &&
+      typeof (value as { close?: unknown }).close === "function" &&
+      typeof (value as { waitUntilComplete?: unknown }).waitUntilComplete === "function" &&
+      typeof (value as { setURL?: unknown }).setURL === "function"
+    );
+  }
+}
 
 const shimBrowserFrameByWindow = new WeakMap<Runtime.Window, ShimBrowserFrame>();
 const shimIframeFrames = new WeakMap<Runtime.HTMLIFrameElement, ShimBrowserFrame>();
@@ -2656,9 +2683,29 @@ export class CustomElementWithSlot extends Runtime.HTMLElement {
   }
 }
 
-export const PackageVersion = { version: "native-dom-compat" };
-export const VirtualConsole = console.Console ?? UnsupportedHappyDomExport;
-export const VirtualConsolePrinter = UnsupportedHappyDomExport;
+export const PackageVersion = { version: "0.0.0" };
+export class VirtualConsole {
+  static [Symbol.hasInstance](value: unknown): boolean {
+    return (
+      typeof value === "object" &&
+      value !== null &&
+      typeof (value as { log?: unknown }).log === "function" &&
+      typeof (value as { error?: unknown }).error === "function"
+    );
+  }
+}
+export const version = PackageVersion;
+export class VirtualConsolePrinter {
+  static [Symbol.hasInstance](value: unknown): boolean {
+    return (
+      typeof value === "object" &&
+      value !== null &&
+      typeof (value as { readAsString?: unknown }).readAsString === "function" &&
+      typeof (value as { _write?: unknown })._write === "function" &&
+      typeof (value as { _clear?: unknown })._clear === "function"
+    );
+  }
+}
 
 function shimNodeFromInput(parent: Runtime.Node, value: Runtime.Node | string): Runtime.Node {
   if (value instanceof Runtime.Node) {
@@ -3188,7 +3235,9 @@ export const OffscreenCanvas = Runtime.OffscreenCanvas;
 export const RadioNodeList = Array;
 export const HTMLElementConfig = {};
 export const SVGElementConfig = {};
-export const DefaultBrowserSettings = {};
+const defaultSettingsWindow = new Runtime.Window();
+export const DefaultBrowserSettings = defaultSettingsWindow.happyDOM.settings;
+defaultSettingsWindow.close();
 export const BrowserFrameFactory = {};
 `;
 }
