@@ -4,7 +4,7 @@
     "license": "MIT",
     "commit": "cd6f87ff6bcf9636294272e49c8265d12d8439ec"
   },
-  "generatedAt": "2026-05-13T09:53:15.046Z",
+  "generatedAt": "2026-05-13T10:04:58.046Z",
   "runner": {
     "command": "scripts/happy-dom-upstream-compat.mjs",
     "areas": [
@@ -27,9 +27,9 @@
     "areas": 8,
     "files": 194,
     "total": 5087,
-    "pass": 4984,
+    "pass": 5000,
     "expectedFail": 0,
-    "outOfScope": 103,
+    "outOfScope": 87,
     "unexpectedFail": 0,
     "skipped": 0
   },
@@ -131,9 +131,9 @@
       "files": 4,
       "tests": {
         "total": 449,
-        "pass": 346,
+        "pass": 362,
         "expectedFail": 0,
-        "outOfScope": 103,
+        "outOfScope": 87,
         "unexpectedFail": 0,
         "skipped": 0
       }
@@ -145,7 +145,7 @@
         "area": "packages/happy-dom/test/window",
         "status": "out-of-scope",
         "category": "behavior-mismatch",
-        "count": 59
+        "count": 56
       },
       {
         "area": "packages/happy-dom/test/window",
@@ -157,7 +157,7 @@
         "area": "packages/happy-dom/test/window",
         "status": "out-of-scope",
         "category": "missing-api",
-        "count": 21
+        "count": 8
       },
       {
         "area": "packages/happy-dom/test/window",
@@ -171,7 +171,7 @@
         "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
         "status": "out-of-scope",
         "category": "behavior-mismatch",
-        "count": 59
+        "count": 56
       },
       {
         "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
@@ -183,7 +183,7 @@
         "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
         "status": "out-of-scope",
         "category": "missing-api",
-        "count": 21
+        "count": 8
       },
       {
         "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
@@ -3050,13 +3050,13 @@
       "status": "pass",
       "tests": {
         "total": 408,
-        "pass": 305,
+        "pass": 321,
         "expectedFail": 0,
-        "outOfScope": 103,
+        "outOfScope": 87,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 103,
+      "failureCount": 87,
       "failureSamples": [
         {
           "fullName": "BrowserWindow get happyDOM() Returns \"undefined\" for an attached browser.",

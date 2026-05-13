@@ -700,7 +700,12 @@ class ShimBrowserFrame {
   }
 
   waitUntilComplete(): Promise<void> {
-    return this.pendingNavigation ?? Promise.resolve();
+    if (this.pendingNavigation) {
+      return Promise.all([this.pendingNavigation, this.window.happyDOM.waitUntilComplete()]).then(
+        () => undefined
+      );
+    }
+    return this.window.happyDOM.waitUntilComplete();
   }
 
   navigate(url: string, init: Record<string, unknown> = {}): Promise<void> {

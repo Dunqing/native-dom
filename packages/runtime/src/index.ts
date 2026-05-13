@@ -1030,10 +1030,6 @@ export class Window extends EventTarget {
   outerHeight: number;
   readonly queueMicrotask = hostQueueMicrotask;
   devicePixelRatio = 1;
-  readonly scrollX = 0;
-  readonly pageXOffset = 0;
-  readonly scrollY = 0;
-  readonly pageYOffset = 0;
   readonly Attr = Attr;
   readonly FormData = FormData;
   readonly Storage = Storage;
@@ -1235,6 +1231,20 @@ export class Window extends EventTarget {
       : createVirtualConsole(this.happyDOM.virtualConsolePrinter);
     this.Image = createImageConstructor(this.document);
     this.Audio = createAudioConstructor(this.document);
+    Object.defineProperties(this, {
+      pageXOffset: { configurable: true, enumerable: true, get: () => this.scrollX },
+      pageYOffset: { configurable: true, enumerable: true, get: () => this.scrollY },
+      scrollX: {
+        configurable: true,
+        enumerable: true,
+        get: () => this.document.documentElement.scrollLeft
+      },
+      scrollY: {
+        configurable: true,
+        enumerable: true,
+        get: () => this.document.documentElement.scrollTop
+      }
+    });
     this.document._installWindowNamedPropertiesForSubtree(this.document);
   }
 
@@ -1309,6 +1319,40 @@ export class Window extends EventTarget {
 
   matchMedia(query: string): MediaQueryList {
     return new MediaQueryList(String(query), false);
+  }
+
+  get scrollX(): number {
+    return this.document.documentElement.scrollLeft;
+  }
+
+  get pageXOffset(): number {
+    return this.scrollX;
+  }
+
+  get scrollY(): number {
+    return this.document.documentElement.scrollTop;
+  }
+
+  get pageYOffset(): number {
+    return this.scrollY;
+  }
+
+  scroll(options?: ScrollToOptions): void;
+  scroll(x: number, y: number): void;
+  scroll(first?: number | ScrollToOptions, second?: number): void {
+    applyElementScroll(this.document.documentElement, "scroll", first, second, false, "Window");
+  }
+
+  scrollTo(options?: ScrollToOptions): void;
+  scrollTo(x: number, y: number): void;
+  scrollTo(first?: number | ScrollToOptions, second?: number): void {
+    applyElementScroll(this.document.documentElement, "scrollTo", first, second, false, "Window");
+  }
+
+  scrollBy(options?: ScrollToOptions): void;
+  scrollBy(x: number, y: number): void;
+  scrollBy(first?: number | ScrollToOptions, second?: number): void {
+    applyElementScroll(this.document.documentElement, "scrollBy", first, second, true, "Window");
   }
 
   getSelection(): Selection {

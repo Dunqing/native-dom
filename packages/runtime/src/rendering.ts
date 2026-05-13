@@ -58,9 +58,10 @@ export function applyElementScroll(
   functionName: "scroll" | "scrollBy" | "scrollTo",
   first: number | ScrollToOptions | undefined,
   second: number | undefined,
-  relative: boolean
+  relative: boolean,
+  receiverName = "Element"
 ): void {
-  const options = parseScrollArguments(functionName, first, second);
+  const options = parseScrollArguments(functionName, first, second, receiverName);
   const commit = () => {
     if (options.left !== undefined) {
       element.scrollLeft = relative
@@ -83,7 +84,8 @@ export function applyElementScroll(
 function parseScrollArguments(
   functionName: "scroll" | "scrollBy" | "scrollTo",
   first: number | ScrollToOptions | undefined,
-  second: number | undefined
+  second: number | undefined,
+  receiverName: string
 ): { behavior?: ScrollBehavior; left?: number; top?: number } {
   if (first === undefined) {
     return {};
@@ -97,7 +99,7 @@ function parseScrollArguments(
   }
   if (second === undefined) {
     throw new TypeError(
-      `Failed to execute '${functionName}' on 'Element': The provided value is not of type 'ScrollToOptions'.`
+      `Failed to execute '${functionName}' on '${receiverName}': The provided value is not of type 'ScrollToOptions'.`
     );
   }
   return {

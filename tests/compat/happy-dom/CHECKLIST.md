@@ -21,8 +21,8 @@ Status key:
 - [x] Full upstream happy-dom target folders run through
       `scripts/happy-dom-upstream-compat.mjs`.
 - [x] Last all-target upstream report:
-  194 files, 5,087 tests, 4,984 passing, 0 expected failures,
-  103 out-of-scope, and 0 unexpected failures.
+  194 files, 5,087 tests, 5,000 passing, 0 expected failures,
+  87 out-of-scope, and 0 unexpected failures.
 - [x] Upstream `nodes` folder is green:
       167 files, 4,020 tests, 4,020 passing, 0 expected failures,
       and 0 out-of-scope.
@@ -42,11 +42,11 @@ Status key:
 - [x] Upstream `mutation-observer` folder now passes completely:
       1 file, 14 tests, 14 passing, 0 expected failures, and 0 out-of-scope.
 - [x] Upstream `window` folder now has non-browser basics running:
-      4 files, 449 tests, 346 passing, 0 expected failures, and 103
+      4 files, 449 tests, 362 passing, 0 expected failures, and 87
       out-of-scope browser/page tests.
 - [x] Runtime refactor checkpoint: `packages/runtime/src/index.ts` is now
-      8,898 lines after BrowserWindow shim-noise reduction and Window global
-      compatibility work, with
+      8,942 lines after BrowserWindow shim-noise reduction, Window global
+      compatibility, and document-element-backed window scrolling work, with
       `pnpm --filter @native-dom/runtime typecheck`,
       `pnpm --filter @native-dom/runtime test`, and upstream `nodes`
       compatibility still passing.
@@ -215,6 +215,9 @@ Status key:
 - [~] `matchMedia`/media query list basics exist; real evaluation is limited.
 - [~] `localStorage` and `sessionStorage` are in-memory only.
 - [~] Basic host-backed `fetch`/Fetch API globals.
+- [x] `window.scroll()`, `scrollTo()`, and `scrollBy()` delegate to the document
+      element and expose live `scrollX`, `scrollY`, `pageXOffset`, and
+      `pageYOffset` offsets.
 - [ ] `WebSocket`.
 - [ ] `XMLHttpRequest`.
 - [x] `URL.createObjectURL`/blob URL lifecycle.
@@ -229,8 +232,8 @@ Status key:
 - [~] Upstream `BrowserWindow.test.ts` now reaches the real browser/window API
       gaps instead of failing during setup: duplicate custom-element setup noise
       is suppressed in the runner, common `on*` properties are covered, and
-      basic Node-backed globals such as encoders, streams, and base64 helpers
-      are exposed.
+      basic Node-backed globals such as encoders, streams, base64 helpers, and
+      window scroll APIs are exposed.
 - [x] Basic connected inline script evaluation is covered when
       `enableJavaScriptEvaluation` is enabled; external script loading and
       module graph semantics remain in the compatibility shim/browser scope.
