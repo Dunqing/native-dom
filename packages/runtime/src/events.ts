@@ -597,7 +597,7 @@ type EventTargetWithListeners = EventTarget & {
   [eventListenersKey]?: Map<string, ListenerRecord[]>;
 };
 type EventTargetWithPath = EventTarget & {
-  _eventPath?: () => EventTarget[];
+  _eventPath?: (event: Event) => EventTarget[];
 };
 type EventHandler = (event: Event) => unknown;
 type EventTargetWithAttributeHandler = EventTarget & {
@@ -671,7 +671,8 @@ export class EventTarget {
     }
 
     const pathProvider = this as EventTargetWithPath;
-    const path = typeof pathProvider._eventPath === "function" ? pathProvider._eventPath() : [this];
+    const path =
+      typeof pathProvider._eventPath === "function" ? pathProvider._eventPath(event) : [this];
     event._startDispatch(this, path);
 
     if (path.length > 1) {

@@ -1474,12 +1474,22 @@ export class Node extends EventTarget {
     parent.removeChild(this);
   }
 
-  _eventPath(): EventTarget[] {
+  _eventPath(event?: Event): EventTarget[] {
     const path: EventTarget[] = [this];
-    let current: Node | null = this.parentNode;
-    while (current) {
-      path.push(current);
-      current = current.parentNode;
+    let current: Node = this;
+    while (true) {
+      let next = current.parentNode;
+      if (!next && current instanceof ShadowRoot) {
+        if (!event?.composed) {
+          return path;
+        }
+        next = current.host;
+      }
+      if (!next) {
+        break;
+      }
+      path.push(next);
+      current = next;
     }
     path.push(this._document.defaultView);
     return path;

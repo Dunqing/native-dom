@@ -167,6 +167,54 @@ describe("runtime events", () => {
     expect(calls).toEqual(["one:false", "two:true", "legacy", "one:false", "one:false"]);
   });
 
+  it("builds composed paths through shadow roots only for composed events", () => {
+    const window = new Window();
+    const parent = window.document.createElement("article");
+    const host = window.document.createElement("section");
+    const root = host.attachShadow({ mode: "open" });
+    const wrapper = window.document.createElement("div");
+    const leaf = window.document.createElement("span");
+    const seen: string[][] = [];
+
+    wrapper.appendChild(leaf);
+    root.appendChild(wrapper);
+    parent.appendChild(host);
+    window.document.body.appendChild(parent);
+
+    parent.addEventListener("click", (event) => {
+      seen.push(
+        event
+          .composedPath()
+          .map((target) => (target instanceof window.Node ? target.nodeName : "window"))
+      );
+    });
+    root.addEventListener("focus", (event) => {
+      seen.push(
+        event
+          .composedPath()
+          .map((target) => (target instanceof window.Node ? target.nodeName : "window"))
+      );
+    });
+
+    leaf.dispatchEvent(new window.Event("click", { bubbles: true, composed: true }));
+    leaf.dispatchEvent(new window.Event("focus", { bubbles: true }));
+
+    expect(seen).toEqual([
+      [
+        "SPAN",
+        "DIV",
+        "#document-fragment",
+        "SECTION",
+        "ARTICLE",
+        "BODY",
+        "HTML",
+        "#document",
+        "window"
+      ],
+      ["SPAN", "DIV", "#document-fragment"]
+    ]);
+  });
+
   it("creates legacy events", () => {
     const window = new Window();
     const event = window.document.createEvent("Event");
@@ -331,6 +379,7 @@ describe("runtime events", () => {
 
   it("supports pointer and clipboard events", () => {
     const window = new Window();
+    const button = window.document.createElement("button");
     const dataTransfer = new window.DataTransfer();
     const pointer = new window.PointerEvent("pointerdown", {
       button: 1,
@@ -378,6 +427,7 @@ describe("runtime events", () => {
     expect(clipboard.clipboardData?.files).toHaveLength(1);
     expect(clipboard.clipboardData?.items[0].getAsFile()).toBeNull();
     expect(clipboard.clipboardData?.items[0].kind).toBe("string");
+    expect(() => dataTransfer.setDragImage(button, 0, 0)).toThrow("Not implemented.");
     expect(new window.ClipboardEvent("copy").clipboardData).toBeNull();
   });
 

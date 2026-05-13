@@ -282,7 +282,9 @@ export class DataTransfer {
     }
   }
 
-  setDragImage(_image: Element, _x: number, _y: number): void {}
+  setDragImage(_image: Element, _x: number, _y: number): void {
+    throw new Error("Not implemented.");
+  }
 }
 
 export class DataTransferItem {
