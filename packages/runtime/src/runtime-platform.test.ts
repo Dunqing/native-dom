@@ -223,6 +223,10 @@ describe("runtime platform", () => {
     expect(window.name).toBe("");
     window.name = "test-window";
     expect(window.name).toBe("test-window");
+    expect(window.ArrayBuffer).toBe(globalThis.ArrayBuffer);
+    expect(window.TextEncoder).toBe(globalThis.TextEncoder);
+    expect(window.ReadableStream).toBe(globalThis.ReadableStream);
+    expect(window.atob(window.btoa("native-dom"))).toBe("native-dom");
     expect(window.navigator.userAgent).toBe("CustomAgent/1.0");
     expect(window.happyDOM.settings.navigator).toEqual({ userAgent: "CustomAgent/1.0" });
     expect(window.happyDOM.settings.device).toEqual({

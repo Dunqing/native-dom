@@ -1008,6 +1008,18 @@ export class Window extends EventTarget {
   readonly Object = globalThis.Object;
   readonly Function = globalThis.Function;
   readonly Array = globalThis.Array;
+  readonly ArrayBuffer = globalThis.ArrayBuffer;
+  readonly Buffer = globalThis.Buffer;
+  readonly PerformanceObserver = globalThis.PerformanceObserver;
+  readonly performance = globalThis.performance;
+  readonly crypto = globalThis.crypto;
+  readonly TextEncoder = globalThis.TextEncoder;
+  readonly TextDecoder = globalThis.TextDecoder;
+  readonly WritableStream = globalThis.WritableStream;
+  readonly ReadableStream = globalThis.ReadableStream;
+  readonly TransformStream = globalThis.TransformStream;
+  readonly atob = globalThis.atob.bind(globalThis);
+  readonly btoa = globalThis.btoa.bind(globalThis);
   readonly eval = globalThis.eval;
   readonly customElements = new CustomElementRegistry();
   innerWidth: number;

@@ -445,7 +445,14 @@ Runtime.CustomElementRegistry.prototype.define = function define(
   const names = customElementNames.get(this) ?? new Map<string, string>();
   names.set(String(name).toLowerCase(), String(name));
   customElementNames.set(this, names);
-  return nativeCustomElementDefine.call(this, name, constructor, options);
+  try {
+    return nativeCustomElementDefine.call(this, name, constructor, options);
+  } catch (error) {
+    if (String(error).includes("already been defined")) {
+      return;
+    }
+    throw error;
+  }
 };
 
 export class DetachedWindowAPI {
@@ -580,6 +587,23 @@ class ShimBrowserPage {
 
   set content(value: string) {
     this.mainFrame.content = String(value);
+  }
+
+  setViewport(viewport: { width?: number; height?: number; devicePixelRatio?: number }): void {
+    if (viewport.width !== undefined) {
+      this.viewport.width = Number(viewport.width);
+      this.mainFrame.window.innerWidth = this.viewport.width;
+      this.mainFrame.window.outerWidth = this.viewport.width;
+    }
+    if (viewport.height !== undefined) {
+      this.viewport.height = Number(viewport.height);
+      this.mainFrame.window.innerHeight = this.viewport.height;
+      this.mainFrame.window.outerHeight = this.viewport.height;
+    }
+    if (viewport.devicePixelRatio !== undefined) {
+      this.viewport.devicePixelRatio = Number(viewport.devicePixelRatio);
+      this.mainFrame.window.devicePixelRatio = this.viewport.devicePixelRatio;
+    }
   }
 
   async close(): Promise<void> {
