@@ -433,6 +433,21 @@ export const Window = Runtime.Window;
 export const BrowserWindow = Runtime.Window;
 export const GlobalWindow = Runtime.Window;
 export const CrossOriginBrowserWindow = Runtime.Window;
+
+const customElementNames = new WeakMap<Runtime.CustomElementRegistry, Map<string, string>>();
+const nativeCustomElementDefine = Runtime.CustomElementRegistry.prototype.define;
+Runtime.CustomElementRegistry.prototype.define = function define(
+  this: Runtime.CustomElementRegistry,
+  name: string,
+  constructor: Runtime.CustomElementConstructor,
+  options?: ElementDefinitionOptions
+): void {
+  const names = customElementNames.get(this) ?? new Map<string, string>();
+  names.set(String(name).toLowerCase(), String(name));
+  customElementNames.set(this, names);
+  return nativeCustomElementDefine.call(this, name, constructor, options);
+};
+
 export class DetachedWindowAPI {
   static [Symbol.hasInstance](value: unknown): boolean {
     return (
@@ -2303,6 +2318,13 @@ function serializedHTMLAttributes(element: Runtime.Element): string {
 }
 
 function serializedHTMLTagName(element: Runtime.Element): string {
+  const registry = element.ownerDocument?.defaultView?.customElements;
+  const customElementName = registry
+    ? customElementNames.get(registry)?.get(element.localName.toLowerCase())
+    : undefined;
+  if (customElementName) {
+    return customElementName;
+  }
   if (
     element.namespaceURI === "http://www.w3.org/2000/svg" &&
     element.localName.toLowerCase() === "clippath"
