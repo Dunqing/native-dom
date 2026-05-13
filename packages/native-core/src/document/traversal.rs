@@ -55,6 +55,26 @@ impl DocumentStore {
         Ok(nodes)
     }
 
+    pub fn custom_element_candidates(&self, root: NodeId) -> Result<Vec<NodeId>, StoreError> {
+        self.node(root)?;
+        let mut nodes = Vec::new();
+        let mut stack = vec![root];
+        while let Some(id) = stack.pop() {
+            let node = self.node(id)?;
+            if let NodeKind::Element(element) = &node.kind {
+                if element.local_name.contains('-') {
+                    nodes.push(id);
+                }
+            }
+            let mut child = node.last_child;
+            while let Some(child_id) = child {
+                stack.push(child_id);
+                child = self.node(child_id)?.previous_sibling;
+            }
+        }
+        Ok(nodes)
+    }
+
     pub fn root_node(&self, node_id: NodeId) -> Result<NodeId, StoreError> {
         self.node(node_id)?;
         let mut root = node_id;
@@ -209,7 +229,11 @@ impl DocumentStore {
             return Err(StoreError::InvalidNode(form));
         }
 
-        let form_id = form_element.attributes.get("id").cloned().unwrap_or_default();
+        let form_id = form_element
+            .attributes
+            .get("id")
+            .cloned()
+            .unwrap_or_default();
         let mut result = Vec::new();
         self.collect_descendant_elements_matching(form, &mut result, &mut |_, element| {
             is_form_associated_element(element)
@@ -221,11 +245,18 @@ impl DocumentStore {
 
         if !form_id.is_empty() {
             let mut external = Vec::new();
-            self.collect_descendant_elements_matching(self.document_node, &mut external, &mut |id, element| {
-                is_form_associated_element(element)
-                    && element.attributes.get("form").is_some_and(|value| value == &form_id)
-                    && !result.contains(&id)
-            })?;
+            self.collect_descendant_elements_matching(
+                self.document_node,
+                &mut external,
+                &mut |id, element| {
+                    is_form_associated_element(element)
+                        && element
+                            .attributes
+                            .get("form")
+                            .is_some_and(|value| value == &form_id)
+                        && !result.contains(&id)
+                },
+            )?;
             result.extend(external);
         }
 
@@ -257,16 +288,28 @@ impl DocumentStore {
 
         let control_id = control_element.attributes.get("id").cloned();
         let mut result = Vec::new();
-        self.collect_descendant_elements_matching(self.document_node, &mut result, &mut |id, element| {
-            if element.local_name != "label" {
-                return false;
-            }
-            if let Some(for_id) = element.attributes.get("for").filter(|value| !value.is_empty()) {
-                return control_id.as_ref() == Some(for_id)
-                    && self.element_by_id(self.document_node, for_id).ok().flatten() == Some(control);
-            }
-            self.first_labelable_descendant(id).ok().flatten() == Some(control)
-        })?;
+        self.collect_descendant_elements_matching(
+            self.document_node,
+            &mut result,
+            &mut |id, element| {
+                if element.local_name != "label" {
+                    return false;
+                }
+                if let Some(for_id) = element
+                    .attributes
+                    .get("for")
+                    .filter(|value| !value.is_empty())
+                {
+                    return control_id.as_ref() == Some(for_id)
+                        && self
+                            .element_by_id(self.document_node, for_id)
+                            .ok()
+                            .flatten()
+                            == Some(control);
+                }
+                self.first_labelable_descendant(id).ok().flatten() == Some(control)
+            },
+        )?;
         Ok(result)
     }
 

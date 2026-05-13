@@ -449,6 +449,10 @@ interface ListenerRecord {
 }
 
 const eventListenersKey = Symbol("NativeDOM.eventListeners");
+const attributeEventHandlerCache = new WeakMap<
+  EventTarget,
+  Map<string, { handler: EventHandler | null; version: number }>
+>();
 const eventHandlerAttributes = [
   "abort",
   "afterprint",
@@ -883,8 +887,17 @@ for (const type of eventHandlerAttributes) {
 
 function attributeEventHandlerFor(target: EventTarget, type: string): EventHandler | null {
   const withAttribute = target as EventTargetWithAttributeHandler;
+  const version = mutationVersionForAttributeEventTarget(withAttribute);
+  let cachedHandlers = attributeEventHandlerCache.get(target);
+  const cached = cachedHandlers?.get(type);
+  if (cached?.version === version) {
+    return cached.handler;
+  }
   const source = withAttribute.getAttribute?.(`on${type}`);
   if (source === null || source === undefined) {
+    cachedHandlers ??= new Map();
+    cachedHandlers.set(type, { handler: null, version });
+    attributeEventHandlerCache.set(target, cachedHandlers);
     return null;
   }
 
@@ -894,7 +907,7 @@ function attributeEventHandlerFor(target: EventTarget, type: string): EventHandl
     scope: Record<PropertyKey, unknown>
   ) => unknown;
 
-  return function eventHandler(this: EventTarget, event: Event): unknown {
+  const handler = function eventHandler(this: EventTarget, event: Event): unknown {
     const scope = new Proxy(Object.create(null) as Record<PropertyKey, unknown>, {
       has() {
         return true;
@@ -921,6 +934,16 @@ function attributeEventHandlerFor(target: EventTarget, type: string): EventHandl
     });
     return callback.call(this, scope);
   };
+  cachedHandlers ??= new Map();
+  cachedHandlers.set(type, { handler, version });
+  attributeEventHandlerCache.set(target, cachedHandlers);
+  return handler;
+}
+
+function mutationVersionForAttributeEventTarget(target: EventTargetWithAttributeHandler): number {
+  const document = target.ownerDocument ?? target.document ?? null;
+  const version = (document as { _mutationVersion?: () => number } | null)?._mutationVersion;
+  return typeof version === "function" ? version.call(document) : -1;
 }
 
 export class MediaQueryListEvent extends Event {

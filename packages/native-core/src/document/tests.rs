@@ -45,7 +45,9 @@ fn appends_children_in_one_native_operation() {
 
     store.append_child(store.body(), list).unwrap();
     store.append_child(store.body(), third).unwrap();
-    assert!(store.append_children(list, &[first, second, third]).unwrap());
+    assert!(store
+        .append_children(list, &[first, second, third])
+        .unwrap());
 
     assert_eq!(store.children(store.body()).unwrap(), vec![list]);
     assert_eq!(store.children(list).unwrap(), vec![first, second, third]);
@@ -173,7 +175,10 @@ fn collects_form_select_and_label_related_ids() {
         vec![input, select, external]
     );
     assert_eq!(store.label_control_id(label).unwrap(), Some(input));
-    assert_eq!(store.label_control_id(implicit_label).unwrap(), Some(button));
+    assert_eq!(
+        store.label_control_id(implicit_label).unwrap(),
+        Some(button)
+    );
     assert_eq!(store.label_ids_for_control(input).unwrap(), vec![label]);
     assert_eq!(
         store.label_ids_for_control(button).unwrap(),

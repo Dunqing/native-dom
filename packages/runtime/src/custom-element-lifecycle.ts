@@ -1,7 +1,7 @@
 import { attrOwnerElementSymbol, elementAttributeNodes } from "./attribute-nodes.js";
 import { copyHTMLElementState } from "./clone-state.js";
 import type { CustomElementDefinition } from "./custom-elements.js";
-import { Element, HTMLElement, Node, type Document, type NodeId } from "./index.js";
+import { DocumentFragment, Element, HTMLElement, Node, type Document, type NodeId } from "./index.js";
 
 interface CustomElementConstruction {
   readonly document: Document;
@@ -46,14 +46,17 @@ function customElementDefinitionFor(element: Element): CustomElementDefinition |
 const pendingCustomElementUpgrades = new WeakMap<HTMLElement, () => void>();
 
 export function queueCustomElementUpgradesInSubtree(node: Node): void {
-  queueCustomElementUpgrade(node);
-  for (const child of node.childNodes) {
-    queueCustomElementUpgradesInSubtree(child);
+  if (!(node instanceof Element) && !(node instanceof DocumentFragment)) {
+    return;
+  }
+  const candidateIds = node.ownerDocument?._native.customElementCandidateIds(node._nativeId) ?? [];
+  for (const id of candidateIds) {
+    queueCustomElementUpgrade(node.ownerDocument!._wrap(id));
   }
 }
 
 function queueCustomElementUpgrade(node: Node): void {
-  if (!(node instanceof HTMLElement) || !node.isConnected || !node.localName.includes("-")) {
+  if (!(node instanceof HTMLElement) || !node.localName.includes("-") || !node.isConnected) {
     return;
   }
   const registry = node.ownerDocument?.defaultView.customElements;

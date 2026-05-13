@@ -22,14 +22,18 @@ function pendingElementInitFor(element: Element): PendingElementInit {
   return init;
 }
 
-export function canDeferElementInit(node: Node): boolean {
+export function canDeferElementInit(
+  node: Node,
+  hasObservers = hasMutationObservers(),
+  hasCustomElements = node.ownerDocument?._hasCustomElementDefinitions() ?? false
+): boolean {
   const document = node.ownerDocument;
   return (
     node instanceof Element &&
     document !== null &&
-    !hasMutationObservers() &&
-    !document._hasCustomElementDefinitions() &&
-    document._native.parentNode(node._nativeId) === null
+    !hasObservers &&
+    !hasCustomElements &&
+    (pendingElementInits.has(node) || document._native.parentNode(node._nativeId) === null)
   );
 }
 

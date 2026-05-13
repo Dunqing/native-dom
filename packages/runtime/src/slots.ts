@@ -24,11 +24,14 @@ export function slotChangeSnapshotForHost(
   host: Node,
   changedNode?: Node
 ): SlotChangeSnapshot | null {
-  if (changedNode instanceof Comment || !(host instanceof Element) || !host.isConnected) {
+  if (changedNode instanceof Comment || !(host instanceof Element)) {
     return null;
   }
   const shadowRoot = (host as unknown as Record<symbol, unknown>)[elementShadowRootSymbol];
   if (!(shadowRoot instanceof ShadowRoot)) {
+    return null;
+  }
+  if (!host.isConnected) {
     return null;
   }
   return slotSnapshot(shadowRoot);
@@ -68,11 +71,14 @@ export function notifySlotChanges(snapshot: SlotChangeSnapshot | null): void {
 }
 
 export function notifyConnectedSlotChanges(node: Node): void {
-  if (!(node instanceof Element) || !node.isConnected) {
+  if (!(node instanceof Element)) {
     return;
   }
   const shadowRoot = (node as unknown as Record<symbol, unknown>)[elementShadowRootSymbol];
   if (!(shadowRoot instanceof ShadowRoot)) {
+    return;
+  }
+  if (!node.isConnected) {
     return;
   }
   for (const slot of shadowRoot.querySelectorAll("slot")) {
