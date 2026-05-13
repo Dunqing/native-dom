@@ -407,7 +407,8 @@ beforeAll(() => {
 }
 
 function nativeShimSource() {
-  return `import * as Runtime from "@native-dom/runtime";
+  return `import vm from "node:vm";
+import * as Runtime from "@native-dom/runtime";
 
 const unsupportedConstruct =
   "This happy-dom internal API is not exposed by native-dom's compatibility shim.";
@@ -501,6 +502,11 @@ type ShimTimerState = {
   animationFrameTasks: Map<ReturnType<typeof globalThis.setImmediate>, () => void>;
 };
 const shimTimerStates = new WeakMap<Runtime.Window, ShimTimerState>();
+type ShimVmState = {
+  context: vm.Context;
+  sandbox: Record<string, unknown>;
+};
+const shimVmStates = new WeakMap<Runtime.Window, ShimVmState>();
 const insecureJavaScriptWarning =
   '\\nWarning! Happy DOM has JavaScript evaluation enabled and is running in an insecure environment.' +
   '\\n\\nA VM Context is not an isolated environment, and if you run untrusted code you are at risk of RCE (Remote Code Execution) attacks. The attacker can escape the VM and run code at process level.' +
@@ -695,6 +701,53 @@ function shimCreateCrossOriginWindowProxy(page: ShimBrowserPage): Runtime.Window
     },
     set(targetWindow, property, value) {
       return Reflect.set(targetWindow, property, value, targetWindow);
+    }
+  });
+}
+
+function shimVmStateFor(window: Runtime.Window): ShimVmState {
+  let state = shimVmStates.get(window);
+  if (!state) {
+    const sandbox: Record<string, unknown> = {
+      window,
+      document: window.document
+    };
+    sandbox.globalThis = sandbox;
+    state = {
+      sandbox,
+      context: vm.createContext(sandbox)
+    };
+    shimVmStates.set(window, state);
+  }
+  state.sandbox.window = window;
+  state.sandbox.document = window.document;
+  return state;
+}
+
+function shimCopyVmGlobalsToWindow(window: Runtime.Window, state: ShimVmState): void {
+  for (const [key, value] of Object.entries(state.sandbox)) {
+    if (key === "window" || key === "document" || key === "globalThis") {
+      continue;
+    }
+    (window as unknown as Record<string, unknown>)[key] = value;
+  }
+}
+
+function shimInstallBrowserWindowRealm(window: Runtime.Window): void {
+  const state = shimVmStateFor(window);
+  for (const name of ["Object", "Function", "Array"] as const) {
+    Object.defineProperty(window, name, {
+      configurable: true,
+      value: vm.runInContext(name, state.context)
+    });
+  }
+  Object.defineProperty(window, "eval", {
+    configurable: true,
+    value(code: unknown) {
+      const state = shimVmStateFor(window);
+      const result = vm.runInContext(String(code), state.context);
+      shimCopyVmGlobalsToWindow(window, state);
+      return result;
     }
   });
 }
@@ -1132,6 +1185,7 @@ function shimInstallBrowserWindow(
   closeable: boolean
 ): void {
   shimBrowserFrameByWindow.set(window, frame);
+  shimInstallBrowserWindowRealm(window);
   const location = window.location;
   Object.defineProperty(window, "location", {
     configurable: true,
