@@ -21,7 +21,7 @@ Status key:
 - [x] Full upstream happy-dom target folders run through
       `scripts/happy-dom-upstream-compat.mjs`.
 - [~] Last all-target upstream report:
-  194 files, 4,669 tests, 4,562 passing, 97 expected failures,
+  194 files, 4,669 tests, 4,563 passing, 96 expected failures,
   10 out-of-scope, and 0 unexpected failures.
 - [x] Upstream `nodes` folder now passes completely:
       167 files, 4,020 tests, 4,020 passing, 0 expected failures,
@@ -30,6 +30,8 @@ Status key:
       9 files, 76 tests, 76 passing, 0 expected failures, and 0 out-of-scope.
 - [x] Upstream `dom` folder now passes completely:
       8 files, 259 tests, 259 passing, 0 expected failures, and 0 out-of-scope.
+- [x] Upstream `mutation-observer` folder now passes completely:
+      1 file, 14 tests, 14 passing, 0 expected failures, and 0 out-of-scope.
 - [x] Runtime refactor checkpoint: `packages/runtime/src/index.ts` is down to
       7,906 lines after splitting helper/state modules, with
       `pnpm --filter @native-dom/runtime typecheck`,
@@ -136,10 +138,9 @@ Status key:
 
 - [x] Basic `MutationObserver` childList, attributes, characterData records.
 - [x] Option normalization and sibling metadata basics.
-- [~] Upstream happy-dom `mutation-observer` is 13/14 in the all-target run;
-      disconnect-on-window-close cleanup remains.
-- [~] Full microtask ordering and batching edge cases are covered; close-time
-      cleanup still needs parity.
+- [x] Upstream happy-dom `mutation-observer` folder passes completely.
+- [x] Full microtask ordering, batching, and close-time cleanup are covered by
+      the selected upstream folder.
 - [~] `ResizeObserver` stub.
 - [~] `IntersectionObserver` stub.
 - [x] Full upstream observer folder classification.

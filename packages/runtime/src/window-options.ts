@@ -98,12 +98,13 @@ function numberOption(value: unknown, fallback: number): number {
 
 export function createHappyDOMApi(
   window: HappyDOMWindowLike,
-  options: NormalizedWindowOptions
+  options: NormalizedWindowOptions,
+  closeWindow: () => void = () => window.close()
 ): HappyDOMDetachedWindowAPI {
   const virtualConsoleMessages: string[] = [];
   return {
     close() {
-      window.close();
+      closeWindow();
     },
     setURL(url: string) {
       window.location.href = String(url);

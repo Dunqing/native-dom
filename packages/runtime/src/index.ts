@@ -668,7 +668,7 @@ export class Window extends EventTarget {
     this.history = new History(this.location, this);
     this.Request = createRequestConstructor(this.location);
     this.document = new Document(this, options.html);
-    this.happyDOM = createHappyDOMApi(this, options);
+    this.happyDOM = createHappyDOMApi(this, options, () => this.#closeWindow());
     this.Image = createImageConstructor(this.document);
     this.Audio = createAudioConstructor(this.document);
     this.document._installWindowNamedPropertiesForSubtree(this.document);
@@ -752,6 +752,10 @@ export class Window extends EventTarget {
   }
 
   close(): void {
+    this.#closeWindow();
+  }
+
+  #closeWindow(): void {
     this.#closed = true;
     disconnectMutationObserversForDocument(this.document);
     for (const handle of this.#timeouts) {

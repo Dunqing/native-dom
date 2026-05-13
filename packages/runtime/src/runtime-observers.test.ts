@@ -127,6 +127,29 @@ describe("runtime observers", () => {
     expect(records).toEqual([]);
   });
 
+  it("keeps happyDOM.close bound to the native close implementation", async () => {
+    const nativeClose = Window.prototype.close;
+    const window = new Window();
+    const target = window.document.createElement("div");
+    const records: NativeMutationRecord[] = [];
+    const observer = new window.MutationObserver((batch) => records.push(...batch));
+
+    window.document.body.appendChild(target);
+    observer.observe(target, { attributes: true });
+
+    try {
+      Window.prototype.close = () => {};
+      target.setAttribute("data-before", "1");
+      window.happyDOM.close();
+      target.setAttribute("data-after", "2");
+
+      await Promise.resolve();
+      expect(records).toEqual([]);
+    } finally {
+      Window.prototype.close = nativeClose;
+    }
+  });
+
   it("normalizes mutation observer options", async () => {
     const window = new Window();
     const target = window.document.createElement("div");
