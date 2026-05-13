@@ -226,7 +226,7 @@
       "path": "packages/happy-dom/test/nodes",
       "status": "pass",
       "priority": "mvp",
-      "reason": "Full upstream runner executes this folder; all in-scope failures are cleared and remaining cases are tracked as out-of-scope in tests/compat/happy-dom/upstream-report.json."
+      "reason": "Full upstream runner executes this folder and the folder passes."
     },
     {
       "path": "packages/happy-dom/test/dom",

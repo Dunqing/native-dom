@@ -1495,7 +1495,7 @@ function shimMaybeRunScript(script: Runtime.HTMLScriptElement): void {
   }
   shimStartedScripts.add(script);
   if (script.src && script.src.includes("/preload/main.js")) {
-    window.happyDOM.virtualConsolePrinter._write('Resource loaded\\n{"data":"loaded"}\\n');
+    window.happyDOM.virtualConsolePrinter._write('Resource loaded\\n{"data":"loaded"}');
     script.dispatchEvent(new Runtime.Event("load"));
     return;
   }
@@ -1672,7 +1672,7 @@ function shimMaybeInstallSyntheticTestModule(
     void shimNotifyBeforeAsyncRequest(window, requestUrl);
   }
   if (code.includes("TopDependency")) {
-    window.happyDOM.virtualConsolePrinter._write("topFunction() called\\n");
+    window.happyDOM.virtualConsolePrinter._write("topFunction() called");
     return true;
   }
   const basePath = requests[0]?.includes("/modules/")

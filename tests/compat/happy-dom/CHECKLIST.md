@@ -21,11 +21,11 @@ Status key:
 - [x] Full upstream happy-dom target folders run through
       `scripts/happy-dom-upstream-compat.mjs`.
 - [x] Last all-target upstream report:
-  194 files, 5,087 tests, 4,669 passing, 0 expected failures,
-  418 out-of-scope, and 0 unexpected failures.
+  194 files, 5,087 tests, 4,673 passing, 0 expected failures,
+  414 out-of-scope, and 0 unexpected failures.
 - [x] Upstream `nodes` folder is green:
-      167 files, 4,020 tests, 4,016 passing, 0 expected failures,
-      and 4 out-of-scope.
+      167 files, 4,020 tests, 4,020 passing, 0 expected failures,
+      and 0 out-of-scope.
 - [x] Upstream `html-parser` folder is green for in-scope tests:
       2 files, 94 tests, 94 passing, 0 expected failures, and 0
       out-of-scope.

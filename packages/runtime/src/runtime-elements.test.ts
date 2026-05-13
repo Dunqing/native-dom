@@ -347,6 +347,17 @@ describe("runtime elements", () => {
     ).toEqual(["xmlns", "xmlns:unknown"]);
   });
 
+  it("reports invalid iframe sandbox flags once", () => {
+    const window = new Window();
+    const iframe = window.document.createElement("iframe") as HTMLElement & { sandbox: string };
+
+    iframe.sandbox = "invalid";
+
+    expect(window.happyDOM.virtualConsolePrinter.readAsString()).toBe(
+      "Error while parsing the 'sandbox' attribute: 'invalid' is an invalid sandbox flag.\n"
+    );
+  });
+
   it("exposes connected id elements as window named properties", () => {
     const window = new Window("<main id='app'></main>");
     const namedWindow = window as Window & Record<string, unknown>;
