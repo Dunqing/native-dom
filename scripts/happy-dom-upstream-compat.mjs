@@ -534,11 +534,21 @@ function shimBrowserSettings(settings: Record<string, unknown> | undefined): Rec
     typeof settings?.navigator === "object" && settings.navigator !== null
       ? (settings.navigator as Record<string, unknown>)
       : {};
+  const navigation =
+    typeof settings?.navigation === "object" && settings.navigation !== null
+      ? (settings.navigation as Record<string, unknown>)
+      : {};
   return {
     ...settings,
     navigator: {
       userAgent: shimDefaultUserAgent(),
       ...navigator
+    },
+    navigation: {
+      disableMainFrameNavigation: false,
+      disableChildPageNavigation: false,
+      disableFallbackToSetURL: false,
+      ...navigation
     }
   };
 }
@@ -885,6 +895,17 @@ function shimInstallBrowserWindow(
   closeable: boolean
 ): void {
   shimBrowserFrameByWindow.set(window, frame);
+  const location = window.location;
+  Object.defineProperty(window, "location", {
+    configurable: true,
+    get() {
+      return location;
+    },
+    set(value: unknown) {
+      location.href = String(value);
+      frame.url = location.href;
+    }
+  });
   Object.defineProperty(window, "parent", {
     configurable: true,
     value: frame.parentFrame?.window ?? window
