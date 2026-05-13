@@ -365,6 +365,65 @@ describe("runtime platform", () => {
     expect(new window.AbortController().signal.aborted).toBe(false);
   });
 
+  it("supports basic XMLHttpRequest requests", async () => {
+    const window = new Window();
+    const xhr = new window.XMLHttpRequest();
+    const events: string[] = [];
+
+    xhr.onreadystatechange = () => {
+      events.push(`state:${xhr.readyState}`);
+    };
+    xhr.addEventListener("load", () => {
+      events.push("load");
+    });
+    xhr.open("GET", "data:application/json,%7B%22ok%22%3Atrue%7D");
+    xhr.responseType = "json";
+    const done = new Promise<void>((resolve) => {
+      xhr.onloadend = () => resolve();
+    });
+    xhr.send();
+    await done;
+
+    expect(xhr.status).toBe(200);
+    expect(xhr.readyState).toBe(window.XMLHttpRequest.DONE);
+    expect(xhr.response).toEqual({ ok: true });
+    expect(xhr.responseText).toBe('{"ok":true}');
+    expect(xhr.getResponseHeader("content-type")).toBe("application/json");
+    expect(xhr.getAllResponseHeaders()).toContain("content-type: application/json");
+    expect(events).toContain("state:1");
+    expect(events).toContain("state:4");
+    expect(events).toContain("load");
+  });
+
+  it("supports aborting XMLHttpRequest", async () => {
+    const window = new Window("", "https://example.test/");
+    let rejectFetch!: (error: Error) => void;
+    Object.defineProperty(window, "fetch", {
+      configurable: true,
+      value: () =>
+        new Promise<Response>((_resolve, reject) => {
+          rejectFetch = reject;
+        })
+    });
+    const xhr = new window.XMLHttpRequest();
+    const events: string[] = [];
+    xhr.onabort = () => {
+      events.push("abort");
+    };
+    const done = new Promise<void>((resolve) => {
+      xhr.onloadend = () => resolve();
+    });
+
+    xhr.open("GET", "/slow");
+    xhr.send();
+    xhr.abort();
+    rejectFetch(new Error("aborted"));
+    await done;
+
+    expect(xhr.readyState).toBe(window.XMLHttpRequest.DONE);
+    expect(events).toEqual(["abort"]);
+  });
+
   it("supports basic document cookies", () => {
     const window = new Window();
 
