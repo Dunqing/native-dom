@@ -238,7 +238,7 @@
       "path": "packages/happy-dom/test/html-parser",
       "status": "pass",
       "priority": "mvp",
-      "reason": "Full upstream runner executes this folder; all in-scope parser failures are cleared and the remaining script/style raw-text case is out-of-scope."
+      "reason": "Full upstream runner executes this folder and the folder passes."
     },
     {
       "path": "packages/happy-dom/test/html-serializer",

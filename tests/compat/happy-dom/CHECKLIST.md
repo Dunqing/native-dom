@@ -21,13 +21,13 @@ Status key:
 - [x] Full upstream happy-dom target folders run through
       `scripts/happy-dom-upstream-compat.mjs`.
 - [x] Last all-target upstream report:
-  194 files, 5,087 tests, 4,668 passing, 0 expected failures,
-  419 out-of-scope, and 0 unexpected failures.
+  194 files, 5,087 tests, 4,669 passing, 0 expected failures,
+  418 out-of-scope, and 0 unexpected failures.
 - [x] Upstream `nodes` folder is green:
       167 files, 4,020 tests, 4,016 passing, 0 expected failures,
       and 4 out-of-scope.
 - [x] Upstream `html-parser` folder is green for in-scope tests:
-      2 files, 94 tests, 93 passing, 0 expected failures, and 1
+      2 files, 94 tests, 94 passing, 0 expected failures, and 0
       out-of-scope.
 - [x] Upstream `html-serializer` folder now passes completely:
       1 file, 18 tests, 18 passing, 0 expected failures, and 0
@@ -114,8 +114,7 @@ Status key:
 - [x] Parser-created `<template>` content.
 - [x] Doctype node preservation and document type API.
 - [x] Full upstream `html-serializer` folder passes.
-- [x] Upstream `html-parser` in-scope tests pass; the remaining out-of-scope
-      case is script/style raw-text parsing.
+- [x] Full upstream `html-parser` folder passes.
 - [x] Processing instruction comments in HTML parser mode.
 - [~] Broader XML/SVG/MathML parsing and serialization edge cases beyond the
       selected upstream folder.

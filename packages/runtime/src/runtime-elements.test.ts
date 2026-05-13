@@ -172,6 +172,10 @@ describe("runtime elements", () => {
 
     window.document.body.appendChild(element);
     expect(element.innerText).toBe("The quick brown fox\nJUMPED OVER THE LAZY DOG");
+    expect((element.querySelector("script") as HTMLElement).innerText).toBe("ignored()");
+    expect((element.querySelector("style") as HTMLElement).innerText).toBe(
+      "span { text-transform: uppercase; display: block; }"
+    );
   });
 
   it("supports Attr nodes and NamedNodeMap mutations", () => {

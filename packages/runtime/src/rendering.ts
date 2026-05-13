@@ -200,6 +200,9 @@ export function renderedInnerText(element: HTMLElement): string {
   if (!element.isConnected) {
     return element.textContent;
   }
+  if (element.localName === "script" || element.localName === "style") {
+    return element.textContent;
+  }
   const parts: string[] = [];
   collectRenderedInnerText(element, "", parts, true);
   return parts.join("").replace(/^\n+|\n+$/g, "");
