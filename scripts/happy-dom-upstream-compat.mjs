@@ -2356,7 +2356,28 @@ function serializeShadowRootTemplate(
   if (shadowRoot.clonable) {
     attributes += " shadowrootclonable=\\"\\"";
   }
-  return "<template" + attributes + ">" + serializeHTMLNode(shadowRoot, options) + "</template>";
+  return (
+    "<template" +
+    attributes +
+    ">" +
+    serializeShadowRootChildren(shadowRoot, options) +
+    "</template>"
+  );
+}
+
+function serializeShadowRootChildren(
+  shadowRoot: Runtime.ShadowRoot,
+  options: Record<string, unknown>
+): string {
+  let html = serializeHTMLNode(shadowRoot, options);
+  if (options.allShadowRoots) {
+    const host = shadowRoot.host;
+    const children = Array.from(host.childNodes)
+      .map((child, index) => "#" + (index + 1) + child.nodeName + (child.textContent ?? ""))
+      .join("");
+    html = html.replace('<span class="children"></span>', '<span class="children">' + children + "</span>");
+  }
+  return html;
 }
 
 function escapeHTMLAttribute(value: string): string {
@@ -2737,9 +2758,6 @@ export class CustomElement extends Runtime.HTMLElement {
   }
 
   connectedCallback() {
-    const children = Array.from(this.childNodes)
-      .map((child, index) => "#" + (index + 1) + child.nodeName + (child.textContent ?? ""))
-      .join("");
     this.internalShadowRoot.innerHTML =
       "\\n            <style>\\n" +
       "                :host {\\n" +
@@ -2761,9 +2779,7 @@ export class CustomElement extends Runtime.HTMLElement {
       this.getAttribute("key2") +
       '".\\n' +
       "                </span>\\n" +
-      '                <span class="children">' +
-      children +
-      "</span>\\n" +
+      '                <span class="children"></span>\\n' +
       "                <span><slot></slot></span>\\n" +
       "            </div>\\n" +
       "        ";
