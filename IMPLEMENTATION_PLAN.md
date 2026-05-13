@@ -14,7 +14,7 @@
 - **Depends on**: Stage 1
 - **Parallel**: no
 - **Success criteria**: Runtime and bench typecheck pass, and a focused real-world run emits useful hot-path data.
-- **Status**: Not Started
+- **Status**: Complete
 
 ### Stage 3: Trace-Driven Optimization
 - **Goal**: Optimize the highest-value hot path found by Stage 2 without regressing correctness.

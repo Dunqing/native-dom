@@ -1,6 +1,12 @@
 import type { Environment } from "vitest/runtime";
 import { populateGlobal } from "vitest/runtime";
-import { EventTarget, Window } from "@native-dom/runtime";
+import {
+  EventTarget,
+  Window,
+  getRuntimeStats,
+  resetRuntimeStats,
+  setRuntimeStatsEnabled
+} from "@native-dom/runtime";
 
 const hostCompatKeys = [
   "AbortController",
@@ -80,6 +86,10 @@ export const environment: Environment = {
   setup(global) {
     const profile = startProfile();
     const setupStart = mark(profile);
+    const runtimeStatsEnabled = isRuntimeStatsEnabled();
+    if (runtimeStatsEnabled) {
+      resetRuntimeStats(true);
+    }
 
     const createWindowStart = mark(profile);
     const window = new Window("", "http://localhost:3000");
@@ -134,6 +144,10 @@ export const environment: Environment = {
         const teardownProfile = startProfile();
         const teardownStart = mark(teardownProfile);
         window.close();
+        if (runtimeStatsEnabled) {
+          emitRuntimeStats();
+          setRuntimeStatsEnabled(false);
+        }
         for (const key of keys) {
           Reflect.deleteProperty(global, key);
         }
@@ -225,6 +239,17 @@ function isMatchMediaDisabled(): boolean {
     typeof process !== "undefined" &&
     /^(1|true|yes)$/i.test(process.env.NATIVE_DOM_VITEST_DISABLE_MATCH_MEDIA ?? "")
   );
+}
+
+function isRuntimeStatsEnabled(): boolean {
+  return (
+    typeof process !== "undefined" &&
+    /^(1|true|yes)$/i.test(process.env.NATIVE_DOM_RUNTIME_STATS ?? "")
+  );
+}
+
+function emitRuntimeStats(): void {
+  process.stderr.write(`[native-dom:runtime-profile] ${JSON.stringify(getRuntimeStats())}\n`);
 }
 
 function now(): number {
