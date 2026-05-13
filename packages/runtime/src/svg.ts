@@ -1,3 +1,4 @@
+import { DOMMatrix } from "./dom-matrix.js";
 import { DOMRect } from "./geometry.js";
 
 const ILLEGAL_CONSTRUCTOR_SYMBOL = Symbol.for("illegalConstructor");
@@ -1722,10 +1723,10 @@ function defineSVGMethods(prototype: object): void {
       return new DOMRect();
     },
     getCTM() {
-      return new SVGMatrix(ILLEGAL_CONSTRUCTOR_SYMBOL);
+      return new DOMMatrix();
     },
     getScreenCTM() {
-      return new SVGMatrix(ILLEGAL_CONSTRUCTOR_SYMBOL);
+      return new DOMMatrix();
     },
     deselectAll() {},
     decode() {

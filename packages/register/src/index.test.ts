@@ -31,6 +31,8 @@ describe("register", () => {
     expect(globalThis.IntersectionObserverEntry).toBe(window.IntersectionObserverEntry);
     expect(globalThis.Selection).toBe(window.Selection);
     expect(globalThis.DOMException).toBe(window.DOMException);
+    expect(globalThis.DOMMatrix).toBe(window.DOMMatrix);
+    expect(globalThis.DOMMatrixReadOnly).toBe(window.DOMMatrixReadOnly);
     expect(globalThis.DOMRect).toBe(window.DOMRect);
     expect(globalThis.DOMRectList).toBe(window.DOMRectList);
     expect(globalThis.DOMRectReadOnly).toBe(window.DOMRectReadOnly);

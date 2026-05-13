@@ -21,15 +21,15 @@ Status key:
 - [x] Full upstream happy-dom target folders run through
       `scripts/happy-dom-upstream-compat.mjs`.
 - [~] Last all-target upstream report:
-  194 files, 4,669 tests, 2,374 passing, 1,940 expected failures,
-  355 out-of-scope, and 0 unexpected failures.
+  194 files, 4,669 tests, 4,562 passing, 97 expected failures,
+  10 out-of-scope, and 0 unexpected failures.
 - [x] Upstream `nodes` folder now passes completely:
       167 files, 4,020 tests, 4,020 passing, 0 expected failures,
       and 0 out-of-scope.
 - [x] Upstream `event` folder now passes completely:
       9 files, 76 tests, 76 passing, 0 expected failures, and 0 out-of-scope.
-- [~] Upstream `dom` folder is at 71 of 259 tests passing after exposing
-      `DOMRectList`; most remaining failures are DOMMatrix-related.
+- [x] Upstream `dom` folder now passes completely:
+      8 files, 259 tests, 259 passing, 0 expected failures, and 0 out-of-scope.
 - [x] Runtime refactor checkpoint: `packages/runtime/src/index.ts` is down to
       7,906 lines after splitting helper/state modules, with
       `pnpm --filter @native-dom/runtime typecheck`,
@@ -47,9 +47,9 @@ Status key:
 - [x] Expand compatibility runner so upstream imports can be aliased to
       `@native-dom/runtime` with expected-failure reporting.
 - [~] Reduce runner/shim noise so upstream failures point at runtime APIs more
-  often than happy-dom internals; DOMPoint/DOMPointReadOnly, DOMRectList,
-  HTML input value utilities, and HTMLSerializer shim noise are reduced, while
-  DOMMatrix and a few happy-dom internals remain.
+  often than happy-dom internals; DOM geometry/matrix, HTML input value
+  utilities, and HTMLSerializer shim noise are reduced, while a few happy-dom
+  internals remain.
 - [x] Accept happy-dom-style `new Window({ ...options })` constructor inputs so
       upstream failures do not collapse into parser string-conversion errors.
 - [x] Fix MutationObserver microtask ordering/batching against the upstream
@@ -136,9 +136,10 @@ Status key:
 
 - [x] Basic `MutationObserver` childList, attributes, characterData records.
 - [x] Option normalization and sibling metadata basics.
-- [x] Full upstream happy-dom `mutation-observer` folder passes.
-- [x] Full microtask ordering and batching edge cases covered by upstream
-      `mutation-observer` tests.
+- [~] Upstream happy-dom `mutation-observer` is 13/14 in the all-target run;
+      disconnect-on-window-close cleanup remains.
+- [~] Full microtask ordering and batching edge cases are covered; close-time
+      cleanup still needs parity.
 - [~] `ResizeObserver` stub.
 - [~] `IntersectionObserver` stub.
 - [x] Full upstream observer folder classification.

@@ -8,6 +8,8 @@ import {
   Document,
   DocumentFragment,
   DOMException,
+  DOMMatrix,
+  DOMMatrixReadOnly,
   DOMParser,
   DOMRect,
   DOMRectList,
@@ -87,6 +89,8 @@ export const nativeDomGlobalNames = [
   "IntersectionObserverEntry",
   "Selection",
   "DOMException",
+  "DOMMatrix",
+  "DOMMatrixReadOnly",
   "DOMRect",
   "DOMRectList",
   "DOMRectReadOnly",
@@ -178,6 +182,8 @@ export function register(): Window {
   installGlobal("IntersectionObserverEntry", IntersectionObserverEntry);
   installGlobal("Selection", Selection);
   installGlobal("DOMException", DOMException);
+  installGlobal("DOMMatrix", DOMMatrix);
+  installGlobal("DOMMatrixReadOnly", DOMMatrixReadOnly);
   installGlobal("DOMRect", DOMRect);
   installGlobal("DOMRectList", DOMRectList);
   installGlobal("DOMRectReadOnly", DOMRectReadOnly);

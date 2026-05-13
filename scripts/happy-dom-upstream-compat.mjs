@@ -2388,8 +2388,8 @@ export const DOMRectList = Runtime.DOMRectList;
 export const DOMPoint = Runtime.DOMPoint;
 export const DOMPointReadOnly = Runtime.DOMPointReadOnly;
 export const DOMTokenList = Runtime.DOMTokenList;
-export const DOMMatrix = Runtime.SVGMatrix;
-export const DOMMatrixReadOnly = Runtime.SVGMatrix;
+export const DOMMatrix = Runtime.DOMMatrix;
+export const DOMMatrixReadOnly = Runtime.DOMMatrixReadOnly;
 
 export const FormData = Runtime.FormData;
 export const ValidityState = Runtime.ValidityState;

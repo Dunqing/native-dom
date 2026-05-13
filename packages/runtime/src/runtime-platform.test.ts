@@ -5,6 +5,8 @@ import {
   Comment,
   DocumentType,
   DocumentFragment,
+  DOMMatrix,
+  DOMMatrixReadOnly,
   DOMPoint,
   DOMPointReadOnly,
   DOMRect,
@@ -61,6 +63,8 @@ describe("runtime platform", () => {
     const window = new Window();
     const point = new DOMPoint(1, 2, 3, 4);
     const defaultPoint = DOMPointReadOnly.fromPoint({ x: 5 });
+    const matrix = new DOMMatrixReadOnly("matrix(1, 2, 3, 4, 5, 6)");
+    const mutableMatrix = new DOMMatrix(matrix);
     const rect = new DOMRect(null as unknown as number, null as unknown as number, 3, 4);
     const rectList = new DOMRectList(Symbol.for("illegalConstructor"), [rect]);
 
@@ -69,6 +73,11 @@ describe("runtime platform", () => {
     point.x = 10;
     expect(point.x).toBe(10);
     expect(defaultPoint.toJSON()).toEqual({ x: 5, y: 0, z: 0, w: 1 });
+    expect(matrix.transformPoint({ x: 10, y: 20 })).toEqual(new DOMPoint(75, 106, 0, 1));
+    expect(matrix.translate(10, 20).toString()).toBe("matrix(1, 2, 3, 4, 75, 106)");
+    mutableMatrix.a = 10;
+    expect(mutableMatrix.m11).toBe(10);
+    expect(mutableMatrix.multiplySelf(new DOMMatrix([1, 0, 0, 1, 1, 2]))).toBe(mutableMatrix);
     expect(rect.toJSON()).toEqual({
       x: 0,
       y: 0,
@@ -88,6 +97,8 @@ describe("runtime platform", () => {
     expect(() => new DOMRectList()).toThrow(TypeError);
     expect(window.DOMPoint).toBe(DOMPoint);
     expect(window.DOMPointReadOnly).toBe(DOMPointReadOnly);
+    expect(window.DOMMatrix).toBe(DOMMatrix);
+    expect(window.DOMMatrixReadOnly).toBe(DOMMatrixReadOnly);
     expect(window.DOMRectList).toBe(DOMRectList);
   });
 

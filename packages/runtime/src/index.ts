@@ -109,6 +109,7 @@ import {
   type DOMPointInit,
   type DOMRectInit
 } from "./geometry.js";
+import { DOMMatrix, DOMMatrixReadOnly, type DOMMatrixInit } from "./dom-matrix.js";
 import { History } from "./history.js";
 import { VALID_INPUT_TYPES, VALID_REFERRER_POLICIES } from "./html-constants.js";
 import { fragmentFromHtml } from "./html-fragment.js";
@@ -306,6 +307,8 @@ export {
   DOMImplementation,
   DOMParser,
   DOMTokenList,
+  DOMMatrix,
+  DOMMatrixReadOnly,
   DOMPoint,
   DOMPointReadOnly,
   DOMRect,
@@ -382,6 +385,7 @@ export {
   type CustomElementConstructor,
   type CustomElementDefinition,
   type DOMPointInit,
+  type DOMMatrixInit,
   type DOMRectInit,
   type DOMStringMap,
   type RuntimeStatsSnapshot,
@@ -508,8 +512,8 @@ export class Window extends EventTarget {
   readonly SVGAnimatedString = SVGAnimatedString;
   readonly SVGAnimatedTransformList = SVGAnimatedTransformList;
   readonly SVGLength = SVGLength;
-  readonly DOMMatrix = SVGMatrix;
-  readonly DOMMatrixReadOnly = SVGMatrix;
+  readonly DOMMatrix = DOMMatrix;
+  readonly DOMMatrixReadOnly = DOMMatrixReadOnly;
   readonly SVGMatrix = SVGMatrix;
   readonly SVGNumber = SVGNumber;
   readonly SVGPoint = SVGPoint;
