@@ -4,7 +4,7 @@
     "license": "MIT",
     "commit": "cd6f87ff6bcf9636294272e49c8265d12d8439ec"
   },
-  "generatedAt": "2026-05-13T04:44:28.458Z",
+  "generatedAt": "2026-05-13T04:47:53.212Z",
   "runner": {
     "command": "scripts/happy-dom-upstream-compat.mjs",
     "areas": [
@@ -27,8 +27,8 @@
     "areas": 8,
     "files": 194,
     "total": 5087,
-    "pass": 4653,
-    "expectedFail": 11,
+    "pass": 4654,
+    "expectedFail": 10,
     "outOfScope": 423,
     "unexpectedFail": 0,
     "skipped": 0
@@ -66,8 +66,8 @@
       "files": 2,
       "tests": {
         "total": 94,
-        "pass": 78,
-        "expectedFail": 11,
+        "pass": 79,
+        "expectedFail": 10,
         "outOfScope": 5,
         "unexpectedFail": 0,
         "skipped": 0
@@ -151,7 +151,7 @@
         "area": "packages/happy-dom/test/html-parser",
         "status": "expected-fail",
         "category": "behavior-mismatch",
-        "count": 11
+        "count": 10
       },
       {
         "area": "packages/happy-dom/test/html-parser",
@@ -183,7 +183,7 @@
         "file": "packages/happy-dom/test/html-parser/HTMLParser.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
-        "count": 9
+        "count": 8
       },
       {
         "file": "packages/happy-dom/test/html-parser/HTMLParser.test.ts",
@@ -525,13 +525,13 @@
       "status": "expected-fail",
       "tests": {
         "total": 78,
-        "pass": 64,
-        "expectedFail": 9,
+        "pass": 65,
+        "expectedFail": 8,
         "outOfScope": 5,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 14,
+      "failureCount": 13,
       "failureSamples": [
         {
           "fullName": "HTMLParser parse() Parses an entire HTML page.",
@@ -3335,14 +3335,6 @@
       "status": "expected-fail",
       "category": "behavior-mismatch",
       "message": "AssertionError: expected 2 to be 1 // Object.is equality"
-    },
-    {
-      "area": "packages/happy-dom/test/html-parser",
-      "file": "packages/happy-dom/test/html-parser/HTMLParser.test.ts",
-      "test": "HTMLParser parse() Handles parsing custom elements registered with non-ASCII characters.",
-      "status": "expected-fail",
-      "category": "behavior-mismatch",
-      "message": "AssertionError: expected '<div><a-öakey1=\"value1\"key2=\"value2\">…' to be '<div><a-Öakey1=\"value1\"key2=\"value2\">…' // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/html-parser",
