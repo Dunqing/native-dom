@@ -595,6 +595,14 @@ function selectorReceiverName(element: Element): string {
     : element.constructor.name;
 }
 
+function isThenable(value: unknown): value is PromiseLike<unknown> {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    typeof (value as { then?: unknown }).then === "function"
+  );
+}
+
 function createDocumentFragmentConstructor(window: Window): typeof DocumentFragment {
   return class WindowDocumentFragment extends DocumentFragment {
     static [Symbol.hasInstance](value: unknown): boolean {
@@ -612,6 +620,8 @@ export class Window extends EventTarget {
   readonly #animationFrames = new Map<number, TimerHandle>();
   readonly #timeouts = new Set<TimerHandle>();
   readonly #intervals = new Set<TimerHandle>();
+  readonly #asyncTasks = new Set<Promise<unknown>>();
+  #waitUntilCompletePromise: Promise<void> | null = null;
   #closed = false;
   readonly #selection = new Selection();
   readonly document: Document;
@@ -942,19 +952,58 @@ export class Window extends EventTarget {
   }
 
   async #waitUntilComplete(): Promise<void> {
-    for (let iteration = 0; iteration < 100; iteration++) {
+    this.#waitUntilCompletePromise ??= this.#drainAsyncTasks().finally(() => {
+      this.#waitUntilCompletePromise = null;
+    });
+    return this.#waitUntilCompletePromise;
+  }
+
+  async #drainAsyncTasks(): Promise<void> {
+    let idleTurns = 0;
+    for (let iteration = 0; iteration < 200; iteration++) {
       await new Promise<void>((resolve) => {
         hostSetTimeout(resolve, this.#pendingAsyncTaskCount() === 0 ? 0 : 10);
       });
+      if (this.#closed) {
+        return;
+      }
+      await new Promise<void>((resolve) => {
+        if (typeof globalThis.setImmediate === "function") {
+          globalThis.setImmediate(resolve);
+        } else {
+          hostSetTimeout(resolve, 0);
+        }
+      });
       await Promise.resolve();
       if (this.#pendingAsyncTaskCount() === 0) {
-        return;
+        idleTurns++;
+        if (idleTurns >= 100) {
+          return;
+        }
+      } else {
+        idleTurns = 0;
       }
     }
   }
 
   #pendingAsyncTaskCount(): number {
-    return this.#timeouts.size + this.#intervals.size + this.#animationFrames.size;
+    return (
+      this.#timeouts.size +
+      this.#intervals.size +
+      this.#animationFrames.size +
+      this.#asyncTasks.size
+    );
+  }
+
+  _trackAsyncTask(value: unknown): void {
+    if (!isThenable(value)) {
+      return;
+    }
+    const task = Promise.resolve(value).catch(() => {});
+    this.#asyncTasks.add(task);
+    void task.finally(() => {
+      this.#asyncTasks.delete(task);
+    });
   }
 
   #closeWindow(): void {
@@ -972,6 +1021,7 @@ export class Window extends EventTarget {
       hostClearTimeout(handle);
     }
     this.#animationFrames.clear();
+    this.#asyncTasks.clear();
   }
 
   cancelAsync(): void {

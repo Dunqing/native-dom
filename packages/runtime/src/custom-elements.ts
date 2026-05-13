@@ -10,7 +10,7 @@ export type CustomElementConstructor = {
       oldValue: string | null,
       newValue: string | null
     ) => void;
-    connectedCallback?: () => void;
+    connectedCallback?: () => unknown;
     disconnectedCallback?: () => void;
   };
 };
@@ -22,7 +22,7 @@ export interface CustomElementDefinition {
     oldValue: string | null,
     newValue: string | null
   ) => void;
-  readonly connectedCallback?: (this: HTMLElement) => void;
+  readonly connectedCallback?: (this: HTMLElement) => unknown;
   readonly constructor: CustomElementConstructor;
   readonly disconnectedCallback?: (this: HTMLElement) => void;
   readonly extends?: string;

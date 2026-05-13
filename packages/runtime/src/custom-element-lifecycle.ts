@@ -154,9 +154,11 @@ export function notifyCustomElementReparented(
 
 export function notifyCustomElementConnected(node: Node): void {
   if (node instanceof Element) {
-    const callback = customElementDefinitionFor(node)?.connectedCallback;
+    const callback =
+      customElementDefinitionFor(node)?.connectedCallback ??
+      (node as HTMLElement & { connectedCallback?: () => unknown }).connectedCallback;
     if (typeof callback === "function") {
-      callback.call(node as HTMLElement);
+      node.ownerDocument?.defaultView._trackAsyncTask(callback.call(node as HTMLElement));
     }
   }
   for (const child of node.childNodes) {
@@ -166,7 +168,9 @@ export function notifyCustomElementConnected(node: Node): void {
 
 export function notifyCustomElementDisconnected(node: Node): void {
   if (node instanceof Element) {
-    const callback = customElementDefinitionFor(node)?.disconnectedCallback;
+    const callback =
+      customElementDefinitionFor(node)?.disconnectedCallback ??
+      (node as HTMLElement & { disconnectedCallback?: () => void }).disconnectedCallback;
     if (typeof callback === "function") {
       callback.call(node as HTMLElement);
     }

@@ -390,6 +390,14 @@ Object.assign(globalThis, {
   resetMockedModules: () => {}
 });
 
+globalThis.fetch = (() =>
+  Promise.resolve(
+    new Response('{ "test": "test" }', {
+      headers: { "content-type": "application/json" },
+      status: 200
+    })
+  )) as typeof fetch;
+
 beforeAll(() => {
   process.env.TZ = "Etc/GMT-2";
 });
