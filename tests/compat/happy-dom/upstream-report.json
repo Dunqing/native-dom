@@ -4,7 +4,7 @@
     "license": "MIT",
     "commit": "cd6f87ff6bcf9636294272e49c8265d12d8439ec"
   },
-  "generatedAt": "2026-05-13T04:21:35.582Z",
+  "generatedAt": "2026-05-13T04:44:28.458Z",
   "runner": {
     "command": "scripts/happy-dom-upstream-compat.mjs",
     "areas": [
@@ -27,9 +27,9 @@
     "areas": 8,
     "files": 194,
     "total": 5087,
-    "pass": 4626,
-    "expectedFail": 37,
-    "outOfScope": 424,
+    "pass": 4653,
+    "expectedFail": 11,
+    "outOfScope": 423,
     "unexpectedFail": 0,
     "skipped": 0
   },
@@ -66,8 +66,8 @@
       "files": 2,
       "tests": {
         "total": 94,
-        "pass": 67,
-        "expectedFail": 22,
+        "pass": 78,
+        "expectedFail": 11,
         "outOfScope": 5,
         "unexpectedFail": 0,
         "skipped": 0
@@ -75,12 +75,12 @@
     },
     {
       "path": "packages/happy-dom/test/html-serializer",
-      "status": "expected-fail",
+      "status": "pass",
       "files": 1,
       "tests": {
         "total": 18,
-        "pass": 11,
-        "expectedFail": 7,
+        "pass": 18,
+        "expectedFail": 0,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
@@ -88,13 +88,13 @@
     },
     {
       "path": "packages/happy-dom/test/query-selector",
-      "status": "expected-fail",
+      "status": "pass",
       "files": 2,
       "tests": {
         "total": 157,
-        "pass": 148,
-        "expectedFail": 8,
-        "outOfScope": 1,
+        "pass": 157,
+        "expectedFail": 0,
+        "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       }
@@ -151,25 +151,13 @@
         "area": "packages/happy-dom/test/html-parser",
         "status": "expected-fail",
         "category": "behavior-mismatch",
-        "count": 22
-      },
-      {
-        "area": "packages/happy-dom/test/query-selector",
-        "status": "expected-fail",
-        "category": "behavior-mismatch",
-        "count": 8
-      },
-      {
-        "area": "packages/happy-dom/test/html-serializer",
-        "status": "expected-fail",
-        "category": "behavior-mismatch",
-        "count": 7
+        "count": 11
       },
       {
         "area": "packages/happy-dom/test/html-parser",
         "status": "out-of-scope",
         "category": "behavior-mismatch",
-        "count": 4
+        "count": 5
       },
       {
         "area": "packages/happy-dom/test/nodes",
@@ -182,18 +170,6 @@
         "status": "out-of-scope",
         "category": "behavior-mismatch",
         "count": 3
-      },
-      {
-        "area": "packages/happy-dom/test/html-parser",
-        "status": "out-of-scope",
-        "category": "missing-api",
-        "count": 1
-      },
-      {
-        "area": "packages/happy-dom/test/query-selector",
-        "status": "out-of-scope",
-        "category": "behavior-mismatch",
-        "count": 1
       }
     ],
     "byFile": [
@@ -207,25 +183,13 @@
         "file": "packages/happy-dom/test/html-parser/HTMLParser.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
-        "count": 20
-      },
-      {
-        "file": "packages/happy-dom/test/html-serializer/HTMLSerializer.test.ts",
-        "status": "expected-fail",
-        "category": "behavior-mismatch",
-        "count": 7
-      },
-      {
-        "file": "packages/happy-dom/test/query-selector/QuerySelector.test.ts",
-        "status": "expected-fail",
-        "category": "behavior-mismatch",
-        "count": 6
+        "count": 9
       },
       {
         "file": "packages/happy-dom/test/html-parser/HTMLParser.test.ts",
         "status": "out-of-scope",
         "category": "behavior-mismatch",
-        "count": 4
+        "count": 5
       },
       {
         "file": "packages/happy-dom/test/window/Window.test.ts",
@@ -246,22 +210,10 @@
         "count": 2
       },
       {
-        "file": "packages/happy-dom/test/query-selector/QuerySelector.attributeCase.test.ts",
-        "status": "expected-fail",
-        "category": "behavior-mismatch",
-        "count": 2
-      },
-      {
         "file": "packages/happy-dom/test/window/Window.test.ts",
         "status": "out-of-scope",
         "category": "behavior-mismatch",
         "count": 2
-      },
-      {
-        "file": "packages/happy-dom/test/html-parser/HTMLParser.test.ts",
-        "status": "out-of-scope",
-        "category": "missing-api",
-        "count": 1
       },
       {
         "file": "packages/happy-dom/test/nodes/html-iframe-element/HTMLIFrameElement.test.ts",
@@ -271,12 +223,6 @@
       },
       {
         "file": "packages/happy-dom/test/nodes/html-script-element/HTMLScriptElement.test.ts",
-        "status": "out-of-scope",
-        "category": "behavior-mismatch",
-        "count": 1
-      },
-      {
-        "file": "packages/happy-dom/test/query-selector/QuerySelector.test.ts",
         "status": "out-of-scope",
         "category": "behavior-mismatch",
         "count": 1
@@ -579,31 +525,31 @@
       "status": "expected-fail",
       "tests": {
         "total": 78,
-        "pass": 53,
-        "expectedFail": 20,
+        "pass": 64,
+        "expectedFail": 9,
         "outOfScope": 5,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 25,
+      "failureCount": 14,
       "failureSamples": [
         {
           "fullName": "HTMLParser parse() Parses an entire HTML page.",
           "status": "out-of-scope",
-          "category": "missing-api",
-          "message": "TypeError: Cannot read properties of undefined (reading 'ownerDocument')"
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected '<html><head>\\n\\t\\t\\t<title>Title</tit…' to be '<!DOCTYPE html><html><head>\\n\\t\\t\\t<t…' // Object.is equality"
         },
         {
           "fullName": "HTMLParser parse() Parses a page with document type set to \"HTML 4.01\".",
           "status": "out-of-scope",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected '' to be 'html' // Object.is equality"
+          "message": "AssertionError: expected '<html><head>\\n\\t\\t\\t<title>Title</tit…' to be '<!DOCTYPE html PUBLIC \"-//W3C//DTD HT…' // Object.is equality"
         },
         {
           "fullName": "HTMLParser parse() Parses a page with document type set to \"MathML 1.01\".",
           "status": "out-of-scope",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected '' to be 'math' // Object.is equality"
+          "message": "AssertionError: expected '<html><head>\\n        <title>Title</t…' to be '<!DOCTYPE math SYSTEM \"http://www.w3.…' // Object.is equality"
         },
         {
           "fullName": "HTMLParser parse() Does not parse the content of script and style elements.",
@@ -615,55 +561,24 @@
           "fullName": "HTMLParser parse() Parses an SVG with \"xmlns\" set to SVG.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected '\\n\\t\\t\\t\\t<div>\\n\\t\\t\\t\\t\\t<svg viewB…' to be '\\n\\t\\t\\t\\t<div>\\n\\t\\t\\t\\t\\t<svg viewB…' // Object.is equality"
+          "message": "AssertionError: expected '\\n\\t\\t\\t\\t<div>\\n\\t\\t\\t\\t\\t<svg viewB…' to be '\\n\\t\\t\\t\\t<div xmlns=\"http://www.w3.o…' // Object.is equality"
         }
       ]
     },
     {
       "path": "packages/happy-dom/test/html-serializer/HTMLSerializer.test.ts",
       "area": "packages/happy-dom/test/html-serializer",
-      "status": "expected-fail",
+      "status": "pass",
       "tests": {
         "total": 18,
-        "pass": 11,
-        "expectedFail": 7,
+        "pass": 18,
+        "expectedFail": 0,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 7,
-      "failureSamples": [
-        {
-          "fullName": "HTMLSerializer serializeToString() Serializes void elements elements like img correctly.",
-          "status": "expected-fail",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected '<div><img src=\"https://localhost/img.…' to be '<div><img src=\"https://localhost/img.…' // Object.is equality"
-        },
-        {
-          "fullName": "HTMLSerializer serializeToString() Includes shadow roots of custom elements when \"allShadowRoots\" is set as an option.",
-          "status": "expected-fail",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected '<div><custom-elementkey1=\"value1\"key2…' to be '<div><custom-elementkey1=\"value1\"key2…' // Object.is equality"
-        },
-        {
-          "fullName": "HTMLSerializer serializeToString() Excludes shadow roots of custom elements when \"excludeShadowRootTags\" is set as an option.",
-          "status": "expected-fail",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected '<div><custom-elementkey1=\"value1\"key2…' to be '<div><custom-elementkey1=\"value1\"key2…' // Object.is equality"
-        },
-        {
-          "fullName": "HTMLSerializer serializeToString() Renders the code from the documentation for server-side rendering as expected.",
-          "status": "expected-fail",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected '<my-custom-element><templateshadowroo…' to be '<my-custom-element><templateshadowroo…' // Object.is equality"
-        },
-        {
-          "fullName": "HTMLSerializer serializeToString() Does not escape unicode attributes.",
-          "status": "expected-fail",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected '<div attr1=\"Hello \\u2068John\\u2069\" a…' to be '<div attr1=\"Hello \\u2068John\\u2069\" a…' // Object.is equality"
-        }
-      ]
+      "failureCount": 0,
+      "failureSamples": []
     },
     {
       "path": "packages/happy-dom/test/mutation-observer/MutationObserver.test.ts",
@@ -3215,76 +3130,32 @@
     {
       "path": "packages/happy-dom/test/query-selector/QuerySelector.attributeCase.test.ts",
       "area": "packages/happy-dom/test/query-selector",
-      "status": "expected-fail",
+      "status": "pass",
       "tests": {
         "total": 3,
-        "pass": 1,
-        "expectedFail": 2,
+        "pass": 3,
+        "expectedFail": 0,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 2,
-      "failureSamples": [
-        {
-          "fullName": "QuerySelector - Attribute Case Sensitivity Issue #1912: CSS attribute selector with capital letters Should match attribute selectors case-sensitively for XML documents.",
-          "status": "expected-fail",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected 1 to be +0 // Object.is equality"
-        },
-        {
-          "fullName": "QuerySelector - Attribute Case Sensitivity Issue #1912: CSS attribute selector with capital letters Should match both Name and name attributes separately in XML documents.",
-          "status": "expected-fail",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected +0 to be 1 // Object.is equality"
-        }
-      ]
+      "failureCount": 0,
+      "failureSamples": []
     },
     {
       "path": "packages/happy-dom/test/query-selector/QuerySelector.test.ts",
       "area": "packages/happy-dom/test/query-selector",
-      "status": "expected-fail",
+      "status": "pass",
       "tests": {
         "total": 154,
-        "pass": 147,
-        "expectedFail": 6,
-        "outOfScope": 1,
+        "pass": 154,
+        "expectedFail": 0,
+        "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 7,
-      "failureSamples": [
-        {
-          "fullName": "QuerySelector querySelectorAll() Throws an error for invalid selectors.",
-          "status": "expected-fail",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected a thrown error to be Error: Failed to execute 'querySelectorAl…"
-        },
-        {
-          "fullName": "QuerySelector querySelectorAll() Returns all elements with class name \"before:after\".",
-          "status": "expected-fail",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected a thrown error to be SyntaxError: Failed to execute 'querySele…"
-        },
-        {
-          "fullName": "QuerySelector querySelectorAll() Returns all elements matching \"a[href]:not([href *= \"javascript:\" i])\".",
-          "status": "out-of-scope",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected 2 to be 1 // Object.is equality"
-        },
-        {
-          "fullName": "QuerySelector querySelectorAll() Should throw error when ending with \",\"",
-          "status": "expected-fail",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected a thrown error to be SyntaxError: Failed to execute 'querySele…"
-        },
-        {
-          "fullName": "QuerySelector querySelectorAll() Returns all elements for pseudo selector \":scope > child\" in XML document",
-          "status": "expected-fail",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected +0 to be 1 // Object.is equality"
-        }
-      ]
+      "failureCount": 0,
+      "failureSamples": []
     },
     {
       "path": "packages/happy-dom/test/window/BrowserWindow.test.ts",
@@ -3439,7 +3310,7 @@
       "test": "HTMLParser parse() Parses an SVG with \"xmlns\" set to SVG.",
       "status": "expected-fail",
       "category": "behavior-mismatch",
-      "message": "AssertionError: expected '\\n\\t\\t\\t\\t<div>\\n\\t\\t\\t\\t\\t<svg viewB…' to be '\\n\\t\\t\\t\\t<div>\\n\\t\\t\\t\\t\\t<svg viewB…' // Object.is equality"
+      "message": "AssertionError: expected '\\n\\t\\t\\t\\t<div>\\n\\t\\t\\t\\t\\t<svg viewB…' to be '\\n\\t\\t\\t\\t<div xmlns=\"http://www.w3.o…' // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/html-parser",
@@ -3447,7 +3318,7 @@
       "test": "HTMLParser parse() Parses an SVG with \"xmlns\" set to HTML.",
       "status": "expected-fail",
       "category": "behavior-mismatch",
-      "message": "AssertionError: expected '\\n\\t\\t\\t\\t<div>\\n\\t\\t\\t\\t\\t<svg viewB…' to be '\\n\\t\\t\\t\\t<div>\\n\\t\\t\\t\\t\\t<svg viewB…' // Object.is equality"
+      "message": "AssertionError: expected 'xmlns' to be 'viewBox' // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/html-parser",
@@ -3455,15 +3326,7 @@
       "test": "HTMLParser parse() Parses a malformed SVG with \"xmlns\" set to HTML.",
       "status": "expected-fail",
       "category": "behavior-mismatch",
-      "message": "AssertionError: expected '\\n\\t\\t\\t\\t<div>\\n\\t\\t\\t\\t\\t<svg viewB…' to be '\\n\\t\\t\\t\\t<div>\\n\\t\\t\\t\\t\\t<svg viewB…' // Object.is equality"
-    },
-    {
-      "area": "packages/happy-dom/test/html-parser",
-      "file": "packages/happy-dom/test/html-parser/HTMLParser.test.ts",
-      "test": "HTMLParser parse() Parses XML with \"xmlns:xlink\" defined as attribute.",
-      "status": "expected-fail",
-      "category": "behavior-mismatch",
-      "message": "AssertionError: expected undefined to be 'http://www.w3.org/2000/xmlns/' // Object.is equality"
+      "message": "AssertionError: expected '\\n\\t\\t\\t\\t<div>\\n\\t\\t\\t\\t\\t<svg viewB…' to be '\\n\\t\\t\\t\\t<div xmlns=\"http://www.w3.o…' // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/html-parser",
@@ -3476,34 +3339,10 @@
     {
       "area": "packages/happy-dom/test/html-parser",
       "file": "packages/happy-dom/test/html-parser/HTMLParser.test.ts",
-      "test": "HTMLParser parse() Handles complex style attributes",
-      "status": "expected-fail",
-      "category": "behavior-mismatch",
-      "message": "AssertionError: expected '<divclass=\"container\"><divclass=\"slid…' to be '<divclass=\"container\"><divclass=\"slid…' // Object.is equality"
-    },
-    {
-      "area": "packages/happy-dom/test/html-parser",
-      "file": "packages/happy-dom/test/html-parser/HTMLParser.test.ts",
       "test": "HTMLParser parse() Handles parsing custom elements registered with non-ASCII characters.",
       "status": "expected-fail",
       "category": "behavior-mismatch",
       "message": "AssertionError: expected '<div><a-öakey1=\"value1\"key2=\"value2\">…' to be '<div><a-Öakey1=\"value1\"key2=\"value2\">…' // Object.is equality"
-    },
-    {
-      "area": "packages/happy-dom/test/html-parser",
-      "file": "packages/happy-dom/test/html-parser/HTMLParser.test.ts",
-      "test": "HTMLParser parse() Handles multiple <!DOCTYPE>.",
-      "status": "expected-fail",
-      "category": "behavior-mismatch",
-      "message": "AssertionError: expected null to be HTMLHtmlElement{ …(2) } // Object.is equality"
-    },
-    {
-      "area": "packages/happy-dom/test/html-parser",
-      "file": "packages/happy-dom/test/html-parser/HTMLParser.test.ts",
-      "test": "HTMLParser parse() Handles multiple <html> tag names",
-      "status": "expected-fail",
-      "category": "behavior-mismatch",
-      "message": "AssertionError: expected '<html><head></head>\\n                …' to be '<html style=\"color: red\"><head></head…' // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/html-parser",
@@ -3532,186 +3371,10 @@
     {
       "area": "packages/happy-dom/test/html-parser",
       "file": "packages/happy-dom/test/html-parser/HTMLParser.test.ts",
-      "test": "HTMLParser parse() Handles table elements",
-      "status": "expected-fail",
-      "category": "behavior-mismatch",
-      "message": "AssertionError: expected '\\n                <table>\\n          …' to be '\\n                <table>\\n          …' // Object.is equality"
-    },
-    {
-      "area": "packages/happy-dom/test/html-parser",
-      "file": "packages/happy-dom/test/html-parser/HTMLParser.test.ts",
-      "test": "HTMLParser parse() Handles malformed table elements",
-      "status": "expected-fail",
-      "category": "behavior-mismatch",
-      "message": "AssertionError: expected '\\n                <div class=\"test\" d…' to be '\\n                <div class=\"test\" d…' // Object.is equality"
-    },
-    {
-      "area": "packages/happy-dom/test/html-parser",
-      "file": "packages/happy-dom/test/html-parser/HTMLParser.test.ts",
-      "test": "HTMLParser parse() Handles HTML used for TreeWalker test",
-      "status": "expected-fail",
-      "category": "behavior-mismatch",
-      "message": "AssertionError: expected +0 to be 5 // Object.is equality"
-    },
-    {
-      "area": "packages/happy-dom/test/html-parser",
-      "file": "packages/happy-dom/test/html-parser/HTMLParser.test.ts",
-      "test": "HTMLParser parse() Handles HTML entities correctly for #1498",
-      "status": "expected-fail",
-      "category": "behavior-mismatch",
-      "message": "AssertionError: expected '<html><head></head><body>Test&gt;</bo…' to be '<html test=\"1\"><head></head><body>Tes…' // Object.is equality"
-    },
-    {
-      "area": "packages/happy-dom/test/html-parser",
-      "file": "packages/happy-dom/test/html-parser/HTMLParser.test.ts",
-      "test": "HTMLParser parse() Handles HTML for table tags in #1126",
-      "status": "expected-fail",
-      "category": "behavior-mismatch",
-      "message": "AssertionError: expected '\\n                <div class=\"test\" d…' to be '\\n                <div class=\"test\" d…' // Object.is equality"
-    },
-    {
-      "area": "packages/happy-dom/test/html-parser",
-      "file": "packages/happy-dom/test/html-parser/HTMLParser.test.ts",
-      "test": "HTMLParser parse() Handles comment with HTML for #1630",
-      "status": "expected-fail",
-      "category": "behavior-mismatch",
-      "message": "AssertionError: expected '<html><head>\\n                <meta c…' to be '<html lang=\"en\"><head>\\n             …' // Object.is equality"
-    },
-    {
-      "area": "packages/happy-dom/test/html-parser",
-      "file": "packages/happy-dom/test/html-parser/HTMLParser.test.ts",
-      "test": "HTMLParser parse() Handles document without doctype",
-      "status": "expected-fail",
-      "category": "behavior-mismatch",
-      "message": "AssertionError: expected '<html><head>\\n                       …' to be '<html lang=\"en\"><head>\\n             …' // Object.is equality"
-    },
-    {
-      "area": "packages/happy-dom/test/html-parser",
-      "file": "packages/happy-dom/test/html-parser/HTMLParser.test.ts",
       "test": "HTMLParser parse() Ignores rules for tables when inside a <template> element",
       "status": "expected-fail",
       "category": "behavior-mismatch",
       "message": "AssertionError: expected '\\n                \\n                 …' to be '\\n                <tr>\\n             …' // Object.is equality"
-    },
-    {
-      "area": "packages/happy-dom/test/html-serializer",
-      "file": "packages/happy-dom/test/html-serializer/HTMLSerializer.test.ts",
-      "test": "HTMLSerializer serializeToString() Serializes void elements elements like img correctly.",
-      "status": "expected-fail",
-      "category": "behavior-mismatch",
-      "message": "AssertionError: expected '<div><img src=\"https://localhost/img.…' to be '<div><img src=\"https://localhost/img.…' // Object.is equality"
-    },
-    {
-      "area": "packages/happy-dom/test/html-serializer",
-      "file": "packages/happy-dom/test/html-serializer/HTMLSerializer.test.ts",
-      "test": "HTMLSerializer serializeToString() Includes shadow roots of custom elements when \"allShadowRoots\" is set as an option.",
-      "status": "expected-fail",
-      "category": "behavior-mismatch",
-      "message": "AssertionError: expected '<div><custom-elementkey1=\"value1\"key2…' to be '<div><custom-elementkey1=\"value1\"key2…' // Object.is equality"
-    },
-    {
-      "area": "packages/happy-dom/test/html-serializer",
-      "file": "packages/happy-dom/test/html-serializer/HTMLSerializer.test.ts",
-      "test": "HTMLSerializer serializeToString() Excludes shadow roots of custom elements when \"excludeShadowRootTags\" is set as an option.",
-      "status": "expected-fail",
-      "category": "behavior-mismatch",
-      "message": "AssertionError: expected '<div><custom-elementkey1=\"value1\"key2…' to be '<div><custom-elementkey1=\"value1\"key2…' // Object.is equality"
-    },
-    {
-      "area": "packages/happy-dom/test/html-serializer",
-      "file": "packages/happy-dom/test/html-serializer/HTMLSerializer.test.ts",
-      "test": "HTMLSerializer serializeToString() Renders the code from the documentation for server-side rendering as expected.",
-      "status": "expected-fail",
-      "category": "behavior-mismatch",
-      "message": "AssertionError: expected '<my-custom-element><templateshadowroo…' to be '<my-custom-element><templateshadowroo…' // Object.is equality"
-    },
-    {
-      "area": "packages/happy-dom/test/html-serializer",
-      "file": "packages/happy-dom/test/html-serializer/HTMLSerializer.test.ts",
-      "test": "HTMLSerializer serializeToString() Does not escape unicode attributes.",
-      "status": "expected-fail",
-      "category": "behavior-mismatch",
-      "message": "AssertionError: expected '<div attr1=\"Hello \\u2068John\\u2069\" a…' to be '<div attr1=\"Hello \\u2068John\\u2069\" a…' // Object.is equality"
-    },
-    {
-      "area": "packages/happy-dom/test/html-serializer",
-      "file": "packages/happy-dom/test/html-serializer/HTMLSerializer.test.ts",
-      "test": "HTMLSerializer serializeToString() Serializes the is value.",
-      "status": "expected-fail",
-      "category": "behavior-mismatch",
-      "message": "AssertionError: expected '<div></div>' to be '<div is=\"custom-element\"></div>' // Object.is equality"
-    },
-    {
-      "area": "packages/happy-dom/test/html-serializer",
-      "file": "packages/happy-dom/test/html-serializer/HTMLSerializer.test.ts",
-      "test": "HTMLSerializer serializeToString() Serializes attributes with different namespace and the same key.",
-      "status": "expected-fail",
-      "category": "behavior-mismatch",
-      "message": "AssertionError: expected '<div key=\"value2\" key=\"value2\" key=\"v…' to be '<div key=\"value2\" key=\"value3\" key=\"v…' // Object.is equality"
-    },
-    {
-      "area": "packages/happy-dom/test/query-selector",
-      "file": "packages/happy-dom/test/query-selector/QuerySelector.attributeCase.test.ts",
-      "test": "QuerySelector - Attribute Case Sensitivity Issue #1912: CSS attribute selector with capital letters Should match attribute selectors case-sensitively for XML documents.",
-      "status": "expected-fail",
-      "category": "behavior-mismatch",
-      "message": "AssertionError: expected 1 to be +0 // Object.is equality"
-    },
-    {
-      "area": "packages/happy-dom/test/query-selector",
-      "file": "packages/happy-dom/test/query-selector/QuerySelector.attributeCase.test.ts",
-      "test": "QuerySelector - Attribute Case Sensitivity Issue #1912: CSS attribute selector with capital letters Should match both Name and name attributes separately in XML documents.",
-      "status": "expected-fail",
-      "category": "behavior-mismatch",
-      "message": "AssertionError: expected +0 to be 1 // Object.is equality"
-    },
-    {
-      "area": "packages/happy-dom/test/query-selector",
-      "file": "packages/happy-dom/test/query-selector/QuerySelector.test.ts",
-      "test": "QuerySelector querySelectorAll() Throws an error for invalid selectors.",
-      "status": "expected-fail",
-      "category": "behavior-mismatch",
-      "message": "AssertionError: expected a thrown error to be Error: Failed to execute 'querySelectorAl…"
-    },
-    {
-      "area": "packages/happy-dom/test/query-selector",
-      "file": "packages/happy-dom/test/query-selector/QuerySelector.test.ts",
-      "test": "QuerySelector querySelectorAll() Returns all elements with class name \"before:after\".",
-      "status": "expected-fail",
-      "category": "behavior-mismatch",
-      "message": "AssertionError: expected a thrown error to be SyntaxError: Failed to execute 'querySele…"
-    },
-    {
-      "area": "packages/happy-dom/test/query-selector",
-      "file": "packages/happy-dom/test/query-selector/QuerySelector.test.ts",
-      "test": "QuerySelector querySelectorAll() Should throw error when ending with \",\"",
-      "status": "expected-fail",
-      "category": "behavior-mismatch",
-      "message": "AssertionError: expected a thrown error to be SyntaxError: Failed to execute 'querySele…"
-    },
-    {
-      "area": "packages/happy-dom/test/query-selector",
-      "file": "packages/happy-dom/test/query-selector/QuerySelector.test.ts",
-      "test": "QuerySelector querySelectorAll() Returns all elements for pseudo selector \":scope > child\" in XML document",
-      "status": "expected-fail",
-      "category": "behavior-mismatch",
-      "message": "AssertionError: expected +0 to be 1 // Object.is equality"
-    },
-    {
-      "area": "packages/happy-dom/test/query-selector",
-      "file": "packages/happy-dom/test/query-selector/QuerySelector.test.ts",
-      "test": "QuerySelector querySelector() Throws an error for invalid selectors.",
-      "status": "expected-fail",
-      "category": "behavior-mismatch",
-      "message": "AssertionError: expected a thrown error to be Error: Failed to execute 'querySelector' …"
-    },
-    {
-      "area": "packages/happy-dom/test/query-selector",
-      "file": "packages/happy-dom/test/query-selector/QuerySelector.test.ts",
-      "test": "QuerySelector matches() Throws an error for invalid selectors.",
-      "status": "expected-fail",
-      "category": "behavior-mismatch",
-      "message": "AssertionError: expected a thrown error to be Error: Failed to execute 'matches' on 'HT…"
     }
   ]
 }

@@ -21,11 +21,20 @@ Status key:
 - [x] Full upstream happy-dom target folders run through
       `scripts/happy-dom-upstream-compat.mjs`.
 - [~] Last all-target upstream report:
-  194 files, 5,087 tests, 4,626 passing, 37 expected failures,
-  424 out-of-scope, and 0 unexpected failures.
+  194 files, 5,087 tests, 4,653 passing, 11 expected failures,
+  423 out-of-scope, and 0 unexpected failures.
 - [x] Upstream `nodes` folder is green:
       167 files, 4,020 tests, 4,016 passing, 0 expected failures,
       and 4 out-of-scope.
+- [~] Upstream `html-parser` folder is partially green:
+      2 files, 94 tests, 78 passing, 11 expected failures, and 5
+      out-of-scope.
+- [x] Upstream `html-serializer` folder now passes completely:
+      1 file, 18 tests, 18 passing, 0 expected failures, and 0
+      out-of-scope.
+- [x] Upstream `query-selector` folder now passes completely:
+      2 files, 157 tests, 157 passing, 0 expected failures, and 0
+      out-of-scope.
 - [x] Upstream `event` folder now passes completely:
       9 files, 76 tests, 76 passing, 0 expected failures, and 0 out-of-scope.
 - [x] Upstream `dom` folder now passes completely:
@@ -35,8 +44,8 @@ Status key:
 - [x] Upstream `window` folder now has non-browser basics running:
       4 files, 449 tests, 35 passing, 0 expected failures, and 414
       out-of-scope browser/page tests.
-- [x] Runtime refactor checkpoint: `packages/runtime/src/index.ts` is down to
-      8,329 lines after splitting helper/state modules, with
+- [x] Runtime refactor checkpoint: `packages/runtime/src/index.ts` is now
+      8,766 lines after XML/query compatibility work, with
       `pnpm --filter @native-dom/runtime typecheck`,
       `pnpm --filter @native-dom/runtime test`, and upstream `nodes`
       compatibility still passing.
@@ -59,7 +68,7 @@ Status key:
       upstream failures do not collapse into parser string-conversion errors.
 - [x] Fix MutationObserver microtask ordering/batching against the upstream
       `mutation-observer` folder.
-- [~] Improve selector pseudo-class parity: bare child-position pseudos,
+- [x] Improve selector pseudo-class parity: bare child-position pseudos,
   type-position pseudos, `:checked`, `:disabled`, selector coercion, and
   `CSS.escape()` are covered; escaped attribute names, CSS hex escapes,
   `[attr|=value]`, grouped/chained `:not()`, and bracketed attribute values are
@@ -67,8 +76,9 @@ Status key:
   runtime-filtered `:checked`, `:focus`, `:focus-visible`, `:target`, and
   no-match pseudo-elements are covered; relative `:has(+...)` and `:has(~...)`
   are covered; `:nth-child(... of selector)`, `:nth-last-child(...)`, and
-  `:nth-last-of-type(...)` are covered; parser-created SVG wrappers work; XML
-  selector case and a few exact happy-dom selector error class quirks remain.
+  `:nth-last-of-type(...)` are covered; parser-created SVG wrappers, XML
+  selector case, case-insensitive attribute flags, and happy-dom selector error
+  quirks are covered by the upstream query-selector folder.
 - [~] Fix remaining frontend-test-impact batches: upstream `HTMLSelectElement`,
   `HTMLTextAreaElement`, `HTMLButtonElement`, `HTMLLabelElement`,
   `HTMLDetailsElement`, `HTMLImageElement`, `Text`, and input value utility
@@ -103,6 +113,12 @@ Status key:
 - [x] Native direct `html5ever` sink writes into `DocumentStore`.
 - [x] Parser-created `<template>` content.
 - [x] Doctype node preservation and document type API.
+- [x] Full upstream `html-serializer` folder passes.
+- [~] Upstream `html-parser` is down to 11 expected failures; remaining gaps
+      are malformed `<p>/<table>` handling, SVG/XML serialization edge cases,
+      malformed attributes, non-ASCII custom-element tag casing, document/body
+      placement quirks, namespaced XML processing-instruction serialization,
+      and table parsing inside templates.
 - [ ] Processing instruction parity, if needed by upstream tests.
 - [ ] XML/SVG/MathML parsing and serialization edge cases.
 - [ ] Full malformed HTML edge-case parity with happy-dom.
