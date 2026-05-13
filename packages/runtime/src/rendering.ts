@@ -496,6 +496,12 @@ function matchingSelectorSpecificity(element: Element, selectorText: string): nu
     if (!normalized) {
       continue;
     }
+    if (
+      selectorTargetsPseudoElement(normalized) ||
+      !rightmostCompoundCouldMatch(element, normalized)
+    ) {
+      continue;
+    }
     try {
       if (element.matches(normalized)) {
         const specificity = selectorSpecificity(selector);
@@ -506,6 +512,69 @@ function matchingSelectorSpecificity(element: Element, selectorText: string): nu
     }
   }
   return best;
+}
+
+function selectorTargetsPseudoElement(selector: string): boolean {
+  return /(^|[^:])::[\w-]+|(^|[^:]):(?:after|before|first-letter|first-line)\b/i.test(selector);
+}
+
+function rightmostCompoundCouldMatch(element: Element, selector: string): boolean {
+  const compound = rightmostCompoundSelector(selector);
+  if (!compound || compound === "*") {
+    return true;
+  }
+  const filtered = compound.replace(/:(?:has|is|not|where)\([^()]*\)/g, "");
+  const typeMatch = filtered.match(/^([a-zA-Z][\w-]*|\*)/);
+  if (typeMatch && typeMatch[1] !== "*" && typeMatch[1].toLowerCase() !== element.localName) {
+    return false;
+  }
+  for (const idMatch of filtered.matchAll(/#(-?(?:[\w-]|\\.)+)/g)) {
+    const id = idMatch[1];
+    if (!id.includes("\\") && element.id !== id) {
+      return false;
+    }
+  }
+  for (const classMatch of filtered.matchAll(/\.(-?(?:[\w-]|\\.)+)/g)) {
+    const className = classMatch[1];
+    if (!className.includes("\\") && !element.classList.contains(className)) {
+      return false;
+    }
+  }
+  for (const attrMatch of filtered.matchAll(/\[\s*([^\s~|^$*=\]]+)/g)) {
+    const attributeName = attrMatch[1];
+    if (
+      !attributeName.includes("\\") &&
+      !attributeName.includes("|") &&
+      !element.hasAttribute(attributeName)
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function rightmostCompoundSelector(selector: string): string {
+  let bracketDepth = 0;
+  let parenDepth = 0;
+  for (let index = selector.length - 1; index >= 0; index--) {
+    const char = selector[index];
+    if (char === "]") {
+      bracketDepth++;
+    } else if (char === "[") {
+      bracketDepth--;
+    } else if (char === ")") {
+      parenDepth++;
+    } else if (char === "(") {
+      parenDepth--;
+    } else if (
+      bracketDepth === 0 &&
+      parenDepth === 0 &&
+      (char === ">" || char === "+" || char === "~" || /\s/.test(char))
+    ) {
+      return selector.slice(index + 1).trim();
+    }
+  }
+  return selector.trim();
 }
 
 function shadowSelectorMatches(element: Element, selector: string): boolean {

@@ -521,6 +521,29 @@ describe("runtime elements", () => {
     expect(style.sheet).toBeNull();
   });
 
+  it("applies stylesheet rules with fast selector prefiltering", () => {
+    const window = new Window();
+    const style = window.document.createElement("style");
+    const parent = window.document.createElement("section");
+    const button = window.document.createElement("button");
+    button.className = "primary";
+    parent.appendChild(button);
+    window.document.body.appendChild(parent);
+
+    style.textContent = `
+      [data-missing] { color: red; }
+      button::before { color: red; }
+      button.primary { color: green; }
+      [data-panel] .primary { background-color: blue; }
+    `;
+    window.document.head.appendChild(style);
+
+    expect(window.getComputedStyle(button).color).toBe("green");
+    expect(window.getComputedStyle(button).backgroundColor).toBe("");
+    parent.setAttribute("data-panel", "");
+    expect(window.getComputedStyle(button).backgroundColor).toBe("blue");
+  });
+
   it("ignores unsupported stylesheet rules while keeping valid rules", () => {
     const window = new Window();
     const sheet = new window.CSSStyleSheet();
