@@ -423,6 +423,7 @@ export type {
 
 const require = createRequire(import.meta.url);
 const nativeCore = require("@native-dom/native-core") as typeof import("@native-dom/native-core");
+const nodeStream = require("node:stream") as typeof import("node:stream");
 const { parseHtmlDocumentNative } = nativeCore;
 const hostSetTimeout = globalThis.setTimeout.bind(globalThis);
 const hostClearTimeout = globalThis.clearTimeout.bind(globalThis);
@@ -1056,6 +1057,12 @@ function parseCssPixels(value: string): number {
   return match ? Number(match[1]) : Number.NaN;
 }
 
+class PerformanceObserverEntryList {
+  constructor() {
+    throw new TypeError("Illegal constructor");
+  }
+}
+
 function createDocumentFragmentConstructor(window: Window): typeof DocumentFragment {
   return class WindowDocumentFragment extends DocumentFragment {
     static [Symbol.hasInstance](value: unknown): boolean {
@@ -1112,14 +1119,14 @@ export class Window extends EventTarget {
   readonly Buffer = globalThis.Buffer;
   readonly PerformanceObserver = globalThis.PerformanceObserver;
   readonly PerformanceEntry = globalThis.PerformanceEntry;
-  readonly PerformanceObserverEntryList = globalThis.PerformanceObserverEntryList;
+  readonly PerformanceObserverEntryList = PerformanceObserverEntryList;
   readonly performance = globalThis.performance;
   readonly crypto = globalThis.crypto;
   readonly TextEncoder = globalThis.TextEncoder;
   readonly TextDecoder = globalThis.TextDecoder;
-  readonly WritableStream = globalThis.WritableStream;
+  readonly WritableStream = nodeStream.Writable;
   readonly ReadableStream = globalThis.ReadableStream;
-  readonly TransformStream = globalThis.TransformStream;
+  readonly TransformStream = nodeStream.Transform;
   readonly atob = windowAtob;
   readonly btoa = windowBtoa;
   readonly eval = globalThis.eval;

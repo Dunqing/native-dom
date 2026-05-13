@@ -4,7 +4,7 @@
     "license": "MIT",
     "commit": "cd6f87ff6bcf9636294272e49c8265d12d8439ec"
   },
-  "generatedAt": "2026-05-13T10:16:37.367Z",
+  "generatedAt": "2026-05-13T10:20:51.787Z",
   "runner": {
     "command": "scripts/happy-dom-upstream-compat.mjs",
     "areas": [
@@ -27,9 +27,9 @@
     "areas": 8,
     "files": 194,
     "total": 5087,
-    "pass": 5005,
+    "pass": 5008,
     "expectedFail": 0,
-    "outOfScope": 82,
+    "outOfScope": 79,
     "unexpectedFail": 0,
     "skipped": 0
   },
@@ -131,9 +131,9 @@
       "files": 4,
       "tests": {
         "total": 449,
-        "pass": 367,
+        "pass": 370,
         "expectedFail": 0,
-        "outOfScope": 82,
+        "outOfScope": 79,
         "unexpectedFail": 0,
         "skipped": 0
       }
@@ -145,7 +145,7 @@
         "area": "packages/happy-dom/test/window",
         "status": "out-of-scope",
         "category": "behavior-mismatch",
-        "count": 51
+        "count": 48
       },
       {
         "area": "packages/happy-dom/test/window",
@@ -171,7 +171,7 @@
         "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
         "status": "out-of-scope",
         "category": "behavior-mismatch",
-        "count": 51
+        "count": 48
       },
       {
         "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
@@ -3050,13 +3050,13 @@
       "status": "pass",
       "tests": {
         "total": 408,
-        "pass": 326,
+        "pass": 329,
         "expectedFail": 0,
-        "outOfScope": 82,
+        "outOfScope": 79,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 82,
+      "failureCount": 79,
       "failureSamples": [
         {
           "fullName": "BrowserWindow get happyDOM() Returns \"undefined\" for an attached browser.",

@@ -1,3 +1,4 @@
+import { Transform, Writable } from "node:stream";
 import { describe, expect, it } from "vite-plus/test";
 import {
   CSSMediaRule,
@@ -271,6 +272,14 @@ describe("runtime platform", () => {
     expect(window.ArrayBuffer).toBe(globalThis.ArrayBuffer);
     expect(window.TextEncoder).toBe(globalThis.TextEncoder);
     expect(window.ReadableStream).toBe(globalThis.ReadableStream);
+    expect(window.WritableStream).toBe(Writable);
+    expect(window.TransformStream).toBe(Transform);
+    expect(window.PerformanceObserver).toBe(globalThis.PerformanceObserver);
+    expect(window.PerformanceEntry).toBe(globalThis.PerformanceEntry);
+    expect(window.PerformanceObserverEntryList.name).toBe("PerformanceObserverEntryList");
+    expect(() => new window.PerformanceObserverEntryList()).toThrow(
+      new TypeError("Illegal constructor")
+    );
     expect(window.atob(window.btoa("native-dom"))).toBe("native-dom");
     expect(window.navigator.userAgent).toBe("CustomAgent/1.0");
     expect(window.happyDOM.settings.navigator).toEqual({ userAgent: "CustomAgent/1.0" });
