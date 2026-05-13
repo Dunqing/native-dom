@@ -7,7 +7,7 @@
 - **Depends on**: none
 - **Parallel**: no
 - **Success criteria**: Bench typecheck passes and at least one comparison suite reports both environments.
-- **Status**: Not Started
+- **Status**: Complete
 
 ### Stage 2: Real-World Hot-Path Profiling
 - **Goal**: Add runtime/harness profiling output that identifies hot DOM paths in green real-world suites.
