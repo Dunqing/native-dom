@@ -984,6 +984,7 @@ export class Window extends EventTarget {
   readonly top = this;
   readonly parent = this;
   readonly opener: Window | null = null;
+  name = "";
   readonly location: Location;
   readonly history: History;
   readonly happyDOM: HappyDOMDetachedWindowAPI;
@@ -7629,8 +7630,8 @@ function scriptEvaluationEnabledForNode(node: Node): boolean {
   if (!document) {
     return false;
   }
-  const settings = document.defaultView.happyDOM.settings;
-  return Boolean(settings.enableJavaScriptEvaluation) && !settings.disableJavaScriptEvaluation;
+  const settings = document.defaultView.happyDOM?.settings;
+  return Boolean(settings?.enableJavaScriptEvaluation) && !settings.disableJavaScriptEvaluation;
 }
 
 function runConnectedScript(script: HTMLScriptElement): void {
@@ -7641,8 +7642,8 @@ function runConnectedScript(script: HTMLScriptElement): void {
   if (!window) {
     return;
   }
-  const settings = window.happyDOM.settings;
-  if (settings.disableJavaScriptEvaluation || !settings.enableJavaScriptEvaluation) {
+  const settings = window.happyDOM?.settings;
+  if (!settings?.enableJavaScriptEvaluation || settings.disableJavaScriptEvaluation) {
     return;
   }
   const type = script.type.trim().toLowerCase();

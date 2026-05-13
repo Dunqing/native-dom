@@ -1027,6 +1027,7 @@ async function shimLoadNativeIframeWindow(
       childWindow.document.write(String(text));
       childWindow.document.close();
       shimMaybeRunDocumentWrittenScripts(childWindow.document);
+      shimHideHappyDOM(childWindow);
     }
     iframe.dispatchEvent(new Runtime.Event("load"));
   } catch (error) {
@@ -1069,7 +1070,9 @@ function shimPrepareNativeIframeWindow(
   if (!parentWindow) {
     return;
   }
-  Object.assign(childWindow.happyDOM.settings, parentWindow.happyDOM.settings);
+  if (childWindow.happyDOM && parentWindow.happyDOM) {
+    Object.assign(childWindow.happyDOM.settings, parentWindow.happyDOM.settings);
+  }
   Object.defineProperty(childWindow, "parent", {
     configurable: true,
     value: parentWindow
@@ -1086,6 +1089,16 @@ function shimPrepareNativeIframeWindow(
     }
   }
   shimMaybeRunDocumentWrittenScripts(childWindow.document);
+  if (iframe.getAttribute("src") && !iframe.src.startsWith("javascript:")) {
+    shimHideHappyDOM(childWindow);
+  }
+}
+
+function shimHideHappyDOM(window: Runtime.Window): void {
+  Object.defineProperty(window, "happyDOM", {
+    configurable: true,
+    value: undefined
+  });
 }
 
 const shimNativeIFrameSetAttribute = Runtime.HTMLIFrameElement.prototype.setAttribute;
@@ -1176,14 +1189,35 @@ Object.defineProperty(Runtime.Window.prototype, "open", {
   value(this: Runtime.Window, url = "", target = "_blank", features = "") {
     const frame = shimBrowserFrameByWindow.get(this);
     const resolvedUrl = url ? shimResolveUrl(String(url), this.location.href) : "about:blank";
+    const normalizedTarget = target === "" || target === undefined ? "_self" : String(target);
     if (frame) {
-      if (target === "_self" || target === "" || target === undefined) {
+      if (normalizedTarget === "_self") {
         void frame.navigate(resolvedUrl);
         return frame.window;
       }
       const page = frame.page.context.newPage(true);
       void page.mainFrame.navigate(resolvedUrl);
       return page.mainFrame.window;
+    }
+    if (
+      normalizedTarget === "_self" ||
+      normalizedTarget === "_top" ||
+      normalizedTarget === "_parent"
+    ) {
+      const targetWindow =
+        normalizedTarget === "_top" && this.top && this.top !== this
+          ? this.top
+          : normalizedTarget === "_parent" && this.parent && this.parent !== this
+            ? this.parent
+            : this;
+      targetWindow.location.href = resolvedUrl;
+      if (targetWindow === this) {
+        return null;
+      }
+      if (url) {
+        void shimFetchIntoWindow(targetWindow, resolvedUrl, { hideHappyDOM: true });
+      }
+      return targetWindow;
     }
 
     const childWindow = new Runtime.Window({
@@ -1193,7 +1227,7 @@ Object.defineProperty(Runtime.Window.prototype, "open", {
     shimCloseableWindows.add(childWindow);
     shimOpenedWindows.add(childWindow);
     if (url) {
-      void shimFetchIntoWindow(childWindow, resolvedUrl);
+      void shimFetchIntoWindow(childWindow, resolvedUrl, { hideHappyDOM: true });
     }
     return childWindow;
   }
@@ -1217,7 +1251,11 @@ Object.defineProperty(Runtime.Window.prototype, "postMessage", {
   }
 });
 
-function shimFetchIntoWindow(window: Runtime.Window, url: string): Promise<void> {
+function shimFetchIntoWindow(
+  window: Runtime.Window,
+  url: string,
+  options: { hideHappyDOM?: boolean } = {}
+): Promise<void> {
   const fetch = new Fetch({ url, init: { method: "GET" } });
   return Promise.resolve(fetch.send())
     .then(async (response: any) => {
@@ -1228,6 +1266,10 @@ function shimFetchIntoWindow(window: Runtime.Window, url: string): Promise<void>
       window.document.open();
       window.document.write(String(text));
       window.document.close();
+      if (options.hideHappyDOM) {
+        shimHideHappyDOM(window);
+      }
+      setTimeout(() => window.dispatchEvent(new Runtime.Event("load")), 0);
     });
 }
 

@@ -220,6 +220,9 @@ describe("runtime platform", () => {
     expect(window.screen.width).toBe(800);
     expect(window.screen.height).toBe(600);
     expect(window.console).toBe(customConsole);
+    expect(window.name).toBe("");
+    window.name = "test-window";
+    expect(window.name).toBe("test-window");
     expect(window.navigator.userAgent).toBe("CustomAgent/1.0");
     expect(window.happyDOM.settings.navigator).toEqual({ userAgent: "CustomAgent/1.0" });
     expect(window.happyDOM.settings.device).toEqual({
