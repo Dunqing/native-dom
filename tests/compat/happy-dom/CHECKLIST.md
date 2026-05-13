@@ -19,9 +19,9 @@ Status key:
       TanStack React Query, TanStack Solid Query, Nuxt UI, Grid Layout Plus, Svelte
       runtime-browser, TanStack Lit Query, and TanStack Query Core.
 - [x] Last extended real-world report on 2026-05-13:
-      Chakra React 2.96s, TanStack React Query 5.34s, TanStack Solid Query
-      1.74s, Nuxt UI 11.92s, Grid Layout Plus 1.52s, Svelte runtime-browser
-      4.30s, TanStack Lit Query 1.59s, and TanStack Query Core 2.93s.
+      Chakra React 2.97s, TanStack React Query 5.58s, TanStack Solid Query
+      1.72s, Nuxt UI 10.08s, Grid Layout Plus 1.37s, Svelte runtime-browser
+      4.31s, TanStack Lit Query 1.61s, and TanStack Query Core 2.99s.
 - [x] Full upstream happy-dom target folders run through
       `scripts/happy-dom-upstream-compat.mjs`.
 - [x] Last all-target upstream report:
@@ -219,6 +219,9 @@ Status key:
       rightmost compounds before calling full `matches()`, which keeps
       accessibility-heavy Nuxt UI tests from spending seconds on irrelevant
       stylesheet selectors.
+- [x] Computed style resolution is cached by document/CSS mutation version, so
+      repeated `getComputedStyle()` property reads do not re-run ancestor and
+      selector walks in stable DOM states.
 - [~] Media query evaluation covers viewport width, height, orientation, and
   selected `@media` style application; broader media features remain
   limited.
@@ -304,6 +307,9 @@ Status key:
       2026-05-13: 22 Chakra files, 22 TanStack React Query files, 13 TanStack
       Solid Query files, 117 Nuxt UI files, 2 Grid Layout Plus files, 1 Svelte
       runtime-browser file, 9 TanStack Lit Query files, and TanStack Query Core.
+- [x] Real-world harness can compare native-dom and happy-dom with
+      `--compare`/`--dom=native-dom,happy-dom`, and can emit native runtime
+      hot-path profiles with `--runtime-profile`.
 - [x] Vitest environment supports the current Vitest API and a legacy
       `transformMode` entry for Vitest 2 real-world suites.
 - [x] Microbenchmarks against happy-dom and jsdom; benchmark scripts rebuild the
