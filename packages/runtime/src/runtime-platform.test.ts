@@ -280,6 +280,13 @@ describe("runtime platform", () => {
     expect(() => new window.PerformanceObserverEntryList()).toThrow(
       new TypeError("Illegal constructor")
     );
+    expect(window.navigator.appCodeName).toBe("Mozilla");
+    expect(window.navigator.appName).toBe("Netscape");
+    expect(window.navigator.appVersion).toBe("CustomAgent/1.0");
+    expect(window.navigator.credentials).toBeNull();
+    expect(window.navigator.permissions).toBeInstanceOf(window.Permissions);
+    expect(window.navigator.clipboard).toBeInstanceOf(window.Clipboard);
+    expect(window.navigator.webdriver).toBe(true);
     expect(window.atob(window.btoa("native-dom"))).toBe("native-dom");
     expect(window.navigator.userAgent).toBe("CustomAgent/1.0");
     expect(window.happyDOM.settings.navigator).toEqual({ userAgent: "CustomAgent/1.0" });

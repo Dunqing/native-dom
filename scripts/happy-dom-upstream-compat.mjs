@@ -479,6 +479,7 @@ const shimLoadingLinks = new WeakSet<Runtime.HTMLLinkElement>();
 const shimStartedScripts = new WeakSet<Runtime.HTMLScriptElement>();
 const shimImportMapWindows = new WeakSet<Runtime.Window>();
 const shimPreloadedResources = new WeakMap<Runtime.Window, Map<string, { as: string; content: string }>>();
+const shimPackageVersion = "0.0.0";
 const insecureJavaScriptWarning =
   '\\nWarning! Happy DOM has JavaScript evaluation enabled and is running in an insecure environment.' +
   '\\n\\nA VM Context is not an isolated environment, and if you run untrusted code you are at risk of RCE (Remote Code Execution) attacks. The attacker can escape the VM and run code at process level.' +
@@ -493,7 +494,7 @@ export class Browser {
 
   constructor(options: { console?: unknown; settings?: Record<string, unknown> } = {}) {
     this.console = options.console ?? null;
-    this.settings = options.settings ?? {};
+    this.settings = shimBrowserSettings(options.settings);
     this.contexts = [new ShimBrowserContext(this)];
   }
 
@@ -525,6 +526,28 @@ export class Browser {
   abort(): Promise<void> {
     return this.close();
   }
+}
+
+function shimBrowserSettings(settings: Record<string, unknown> | undefined): Record<string, unknown> {
+  const navigator =
+    typeof settings?.navigator === "object" && settings.navigator !== null
+      ? (settings.navigator as Record<string, unknown>)
+      : {};
+  return {
+    ...settings,
+    navigator: {
+      userAgent: shimDefaultUserAgent(),
+      ...navigator
+    }
+  };
+}
+
+function shimDefaultUserAgent(): string {
+  return "Mozilla/5.0 (" + shimPlatform() + ") AppleWebKit/537.36 (KHTML, like Gecko) HappyDOM/" + shimPackageVersion;
+}
+
+function shimPlatform(): string {
+  return "X11; " + process.platform.charAt(0).toUpperCase() + process.platform.slice(1) + " " + process.arch;
 }
 
 class ShimBrowserContext {
@@ -2671,6 +2694,8 @@ export const FormData = Runtime.FormData;
 export const ValidityState = Runtime.ValidityState;
 export const Location = Runtime.Location;
 export const Navigator = Runtime.Navigator;
+export const Permissions = Runtime.Permissions;
+export const Clipboard = Runtime.Clipboard;
 export const Storage = Runtime.Storage;
 export const Screen = Runtime.Screen;
 export const Headers = globalThis.Headers;
@@ -2747,8 +2772,6 @@ export class ResourceFetch {
 }
 export const Blob = globalThis.Blob;
 export const File = globalThis.File;
-export const Clipboard = UnsupportedHappyDomExport;
-export const Permissions = UnsupportedHappyDomExport;
 
 export const NamespaceURI = {
   html: "http://www.w3.org/1999/xhtml",
@@ -2925,7 +2948,7 @@ export class CustomElementWithSlot extends Runtime.HTMLElement {
   }
 }
 
-export const PackageVersion = { version: "0.0.0" };
+export const PackageVersion = { version: shimPackageVersion };
 export class VirtualConsole {
   static [Symbol.hasInstance](value: unknown): boolean {
     return (

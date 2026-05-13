@@ -162,14 +162,54 @@ function locationFallbackBase(href: string): string {
   return "http://localhost/";
 }
 
+export class Permissions {
+  constructor(_window?: unknown) {}
+}
+
+export class Clipboard {
+  constructor(_window?: unknown) {}
+}
+
+function navigatorAppVersion(userAgent: string): string {
+  return userAgent.startsWith("Mozilla/") ? userAgent.slice("Mozilla/".length) : userAgent;
+}
+
+function navigatorPlatform(userAgent: string): string {
+  return userAgent.match(/^Mozilla\/5\.0 \(([^)]+)\)/)?.[1] ?? "X11; Darwin arm64";
+}
+
 export class Navigator {
+  readonly appCodeName = "Mozilla";
+  readonly appName = "Netscape";
+  readonly appVersion: string;
   readonly userAgent: string;
   readonly cookieEnabled = true;
+  readonly credentials = null;
+  readonly doNotTrack = "unspecified";
+  readonly geolocation = null;
+  readonly hardwareConcurrency = 8;
+  readonly language = "en-US";
+  readonly languages = ["en-US", "en"];
+  readonly locks = null;
+  readonly maxTouchPoints = 0;
+  readonly mimeTypes = { length: 0 };
+  readonly onLine = true;
+  readonly permissions = new Permissions();
+  readonly clipboard = new Clipboard();
+  readonly platform: string;
+  readonly plugins = { length: 0 };
+  readonly product = "Gecko";
+  readonly productSub = "20100101";
+  readonly vendor = "";
+  readonly vendorSub = "";
+  readonly webdriver = true;
 
   constructor(init: { userAgent?: string } = {}) {
     this.userAgent =
       init.userAgent ??
       "Mozilla/5.0 (X11; Darwin arm64) AppleWebKit/537.36 (KHTML, like Gecko) NativeDOM/0.0.0";
+    this.appVersion = navigatorAppVersion(this.userAgent);
+    this.platform = navigatorPlatform(this.userAgent);
   }
 }
 

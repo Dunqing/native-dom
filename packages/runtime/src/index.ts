@@ -220,12 +220,14 @@ import {
 } from "./stats.js";
 import { collectionFromElements, normalizeTableIndex } from "./table-helpers.js";
 import {
+  Clipboard,
   DataTransfer,
   DataTransferItem,
   DataTransferItemList,
   FileList,
   Location,
   Navigator,
+  Permissions,
   Screen,
   ScreenOrientation,
   Storage,
@@ -295,6 +297,7 @@ export {
   CSSStyleDeclaration,
   CSSStyleRule,
   CSSStyleSheet,
+  Clipboard,
   CustomEvent,
   CustomElementRegistry,
   DataTransfer,
@@ -333,6 +336,7 @@ export {
   NativeNodeList,
   NodeFilter,
   NodeIterator,
+  Permissions,
   PointerEvent,
   PopStateEvent,
   Range,
@@ -1295,6 +1299,8 @@ export class Window extends EventTarget {
   readonly Location = Location;
   readonly History = History;
   readonly Navigator = Navigator;
+  readonly Permissions = Permissions;
+  readonly Clipboard = Clipboard;
   readonly Screen = Screen;
   readonly ScreenOrientation = ScreenOrientation;
   readonly MediaQueryList = MediaQueryList;
