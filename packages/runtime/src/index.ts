@@ -170,6 +170,7 @@ import {
   numericProxyIndex,
   symbolString
 } from "./media-helpers.js";
+import { RemotePlayback, TimeRanges } from "./media-primitives.js";
 import {
   disconnectMutationObserversForDocument,
   hasMutationObservers,
@@ -331,6 +332,7 @@ export {
   PointerEvent,
   PopStateEvent,
   Range,
+  RemotePlayback,
   resetRuntimeStats,
   ResizeObserver,
   Screen,
@@ -365,6 +367,7 @@ export {
   SVGTransform,
   SVGTransformList,
   SubmitEvent,
+  TimeRanges,
   Touch,
   TouchEvent,
   TreeWalker,
@@ -5388,52 +5391,6 @@ export class HTMLImageElement extends HTMLElement {
   }
 
   decode(): Promise<void> {
-    return Promise.resolve();
-  }
-}
-
-export class TimeRanges {
-  constructor(symbol?: symbol) {
-    assertIllegalConstructor(symbol);
-  }
-
-  get length(): number {
-    return 0;
-  }
-
-  get [Symbol.toStringTag](): string {
-    return "TimeRanges";
-  }
-
-  start(_index: number): number {
-    return 0;
-  }
-
-  end(_index: number): number {
-    return 0;
-  }
-
-  toString(): string {
-    return "[object TimeRanges]";
-  }
-
-  toLocaleString(): string {
-    return "[object TimeRanges]";
-  }
-}
-
-export class RemotePlayback extends EventTarget {
-  get state(): string {
-    return "disconnected";
-  }
-
-  watchAvailability(): Promise<void> {
-    return Promise.resolve();
-  }
-
-  cancelWatchAvailability(): void {}
-
-  prompt(): Promise<void> {
     return Promise.resolve();
   }
 }

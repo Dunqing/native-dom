@@ -1,6 +1,7 @@
 import { Event } from "./events.js";
 import { ILLEGAL_CONSTRUCTOR_SYMBOL } from "./internal-symbols.js";
-import { HTMLAudioElement, HTMLImageElement, TimeRanges, type Document } from "./index.js";
+import { HTMLAudioElement, HTMLImageElement, type Document } from "./index.js";
+import { createTimeRanges, type TimeRanges } from "./media-primitives.js";
 
 export function createImageConstructor(
   document: Document
@@ -60,7 +61,7 @@ export function defineSymbolValue(target: object, symbol: symbol, value: unknown
 }
 
 export function mediaTimeRange(): TimeRanges {
-  return new TimeRanges(ILLEGAL_CONSTRUCTOR_SYMBOL);
+  return createTimeRanges();
 }
 
 export function mediaNumber(value: unknown, property: string): number {
