@@ -1011,6 +1011,8 @@ export class Window extends EventTarget {
   readonly ArrayBuffer = globalThis.ArrayBuffer;
   readonly Buffer = globalThis.Buffer;
   readonly PerformanceObserver = globalThis.PerformanceObserver;
+  readonly PerformanceEntry = globalThis.PerformanceEntry;
+  readonly PerformanceObserverEntryList = globalThis.PerformanceObserverEntryList;
   readonly performance = globalThis.performance;
   readonly crypto = globalThis.crypto;
   readonly TextEncoder = globalThis.TextEncoder;

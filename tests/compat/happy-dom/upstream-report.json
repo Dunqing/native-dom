@@ -4,7 +4,7 @@
     "license": "MIT",
     "commit": "cd6f87ff6bcf9636294272e49c8265d12d8439ec"
   },
-  "generatedAt": "2026-05-13T09:47:19.329Z",
+  "generatedAt": "2026-05-13T09:53:15.046Z",
   "runner": {
     "command": "scripts/happy-dom-upstream-compat.mjs",
     "areas": [
@@ -27,9 +27,9 @@
     "areas": 8,
     "files": 194,
     "total": 5087,
-    "pass": 4983,
+    "pass": 4984,
     "expectedFail": 0,
-    "outOfScope": 104,
+    "outOfScope": 103,
     "unexpectedFail": 0,
     "skipped": 0
   },
@@ -131,9 +131,9 @@
       "files": 4,
       "tests": {
         "total": 449,
-        "pass": 345,
+        "pass": 346,
         "expectedFail": 0,
-        "outOfScope": 104,
+        "outOfScope": 103,
         "unexpectedFail": 0,
         "skipped": 0
       }
@@ -145,7 +145,7 @@
         "area": "packages/happy-dom/test/window",
         "status": "out-of-scope",
         "category": "behavior-mismatch",
-        "count": 60
+        "count": 59
       },
       {
         "area": "packages/happy-dom/test/window",
@@ -171,7 +171,7 @@
         "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
         "status": "out-of-scope",
         "category": "behavior-mismatch",
-        "count": 60
+        "count": 59
       },
       {
         "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
@@ -3050,20 +3050,14 @@
       "status": "pass",
       "tests": {
         "total": 408,
-        "pass": 304,
+        "pass": 305,
         "expectedFail": 0,
-        "outOfScope": 104,
+        "outOfScope": 103,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 104,
+      "failureCount": 103,
       "failureSamples": [
-        {
-          "fullName": "BrowserWindow constructor() Outputs a warning if \"enableJavaScriptEvaluation\" is enabled in an environment with code generation enabled.",
-          "status": "out-of-scope",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected [] to deeply equal [ Array(1) ]"
-        },
         {
           "fullName": "BrowserWindow get happyDOM() Returns \"undefined\" for an attached browser.",
           "status": "out-of-scope",
@@ -3087,6 +3081,12 @@
           "status": "out-of-scope",
           "category": "behavior-mismatch",
           "message": "AssertionError: expected [Function Function] not to be [Function Function] // Object.is equality"
+        },
+        {
+          "fullName": "BrowserWindow get Function() Is the same as (() => {}).constructor when using eval().",
+          "status": "out-of-scope",
+          "category": "runtime-error",
+          "message": "ReferenceError: window is not defined"
         }
       ]
     },

@@ -479,6 +479,12 @@ const shimLoadingLinks = new WeakSet<Runtime.HTMLLinkElement>();
 const shimStartedScripts = new WeakSet<Runtime.HTMLScriptElement>();
 const shimImportMapWindows = new WeakSet<Runtime.Window>();
 const shimPreloadedResources = new WeakMap<Runtime.Window, Map<string, { as: string; content: string }>>();
+const insecureJavaScriptWarning =
+  '\\nWarning! Happy DOM has JavaScript evaluation enabled and is running in an insecure environment.' +
+  '\\n\\nA VM Context is not an isolated environment, and if you run untrusted code you are at risk of RCE (Remote Code Execution) attacks. The attacker can escape the VM and run code at process level.' +
+  '\\n\\nIt is recommended to disable code generation and freeze all builtins at process level by running node with the flags "--disallow-code-generation-from-strings" and "--frozen-intrinsics".' +
+  ' You can suppress this warning by setting "suppressInsecureJavaScriptEnvironmentWarning" to "true" at your own risk.' +
+  '\\n\\nFor more information, see https://github.com/capricorn86/happy-dom/wiki/JavaScript-Evaluation-Warning\\n\\n';
 
 export class Browser {
   readonly contexts: ShimBrowserContext[];
@@ -652,6 +658,7 @@ class ShimBrowserFrame {
       settings: page.context.browser.settings
     });
     shimInstallBrowserWindow(this.window, this, closeable);
+    shimWarnForInsecureJavaScriptEvaluation(page.context.browser.settings);
   }
 
   get document(): Runtime.Document {
@@ -732,6 +739,16 @@ class ShimBrowserFrame {
         }
       });
     return this.pendingNavigation;
+  }
+}
+
+function shimWarnForInsecureJavaScriptEvaluation(settings: Record<string, unknown>): void {
+  if (
+    settings.enableJavaScriptEvaluation &&
+    !settings.suppressCodeGenerationFromStringsWarning &&
+    !settings.suppressInsecureJavaScriptEnvironmentWarning
+  ) {
+    globalThis.console.warn(insecureJavaScriptWarning);
   }
 }
 
