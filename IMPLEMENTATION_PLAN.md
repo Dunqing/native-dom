@@ -32,4 +32,4 @@
 - **Depends on**: Stage 3
 - **Parallel**: no
 - **Success criteria**: Release checks that are feasible locally pass, or any blockers are recorded with exact commands and errors.
-- **Status**: Not Started
+- **Status**: Complete

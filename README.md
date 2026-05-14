@@ -236,9 +236,18 @@ pnpm release:packages
 - `@native-dom/runtime`
 - `@native-dom/register`
 - `@native-dom/vitest`
+- `vitest-environment-native-dom`
 - `@native-dom/jest-environment`
 
 It intentionally does not release `@native-dom/bench`.
+
+Before cutting the JS package tag, run the same local gate used by `bumpp`:
+
+```sh
+pnpm release:packages:check
+```
+
+That command runs static checks, typechecks, tests, builds, Vite+ pack checks, the local consumer smoke, and npm pack dry runs for every published JS package. To cut the next JS package release, run `pnpm release:packages`, choose the next version in the prompt, and let `bumpp` create and push the `release: packages v<version>` commit plus `packages-v<version>` tag. GitHub Actions then publishes the JS packages through npm trusted publishing. The native core is released separately with `pnpm release:native-core` because the platform binaries have to be built in the GitHub Actions matrix.
 
 The `Native Core` GitHub Actions workflow has two modes:
 
