@@ -80,24 +80,22 @@ pnpm --filter @native-dom/native-core artifacts
 
 ## Release
 
-Native core releases are controlled by `bumpp` from the repository root:
+Native core uses the repository's unified release stream. Normal releases are
+cut from the repository root with:
 
 ```sh
-pnpm release:native-core
+pnpm release
 ```
 
-The command prompts for the next version, updates `packages/native-core/package.json` and `packages/native-core/Cargo.toml`, runs `napi version --npm-dir npm` to sync generated platform package versions, runs `cargo check -p native_dom_native_core` to refresh `Cargo.lock`, commits as `release: native-core v<version>`, creates the `native-core-v<version>` tag, and pushes the commit and tag.
+The command prompts for the next version, updates native-core and JS package metadata together, runs `napi version --npm-dir npm` to sync generated platform package versions, runs `cargo check -p native_dom_native_core` to refresh `Cargo.lock`, commits as `release: native-dom v<version>`, and creates both `native-core-v<version>` and `packages-v<version>` tags on the same commit.
 
-Run the normal checks before releasing:
+Run the normal release gate before releasing:
 
 ```sh
-pnpm -w typecheck
-pnpm -w test
-pnpm -w build
-pnpm --filter @native-dom/native-core pack --dry-run
+pnpm release:unified:check
 ```
 
-The `Native Core` GitHub Actions workflow runs a single-platform check on pull requests and `main`. The full target matrix runs only for `native-core-v<version>` tags or manual workflow dispatch, then runs smoke checks on representative platforms and Node versions, moves artifacts into the generated platform packages, and publishes `@native-dom/native-core` plus the optional platform packages to npm.
+The `release:native-core` script remains available for recovery-only native releases. The `Native Core` GitHub Actions workflow runs a single-platform check on pull requests and `main`. The full target matrix runs only for `native-core-v<version>` tags or manual workflow dispatch, then runs smoke checks on representative platforms and Node versions, moves artifacts into the generated platform packages, and publishes `@native-dom/native-core` plus the optional platform packages to npm.
 
 Publishing uses npm trusted publishing with GitHub Actions OIDC. The publish job uses the GitHub-hosted `native-core.yml` workflow, `id-token: write`, Node 24, and npm `^11.5.1`; it does not require an npm automation token.
 

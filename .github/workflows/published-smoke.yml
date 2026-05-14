@@ -7,6 +7,10 @@ on:
         description: "Published native-dom version to install from npm"
         required: false
         default: "latest"
+      native-core-version:
+        description: "Published @native-dom/native-core version to install from npm"
+        required: false
+        default: "latest"
 
 permissions:
   contents: read
@@ -25,4 +29,4 @@ jobs:
           cache: false
 
       - name: Smoke published packages
-        run: node scripts/smoke-published.mjs --version "${{ inputs.version }}"
+        run: node scripts/smoke-published.mjs --version "${{ inputs.version }}" --native-core-version "${{ inputs['native-core-version'] }}"

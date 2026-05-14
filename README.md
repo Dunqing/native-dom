@@ -53,7 +53,7 @@ The workspace uses [Vite+](https://github.com/voidzero-dev/vite-plus) as the Jav
 - `vp pack` builds the JS packages, generates declaration files, and runs a no-write packaging check before npm pack dry runs.
 - `pnpm -w staged` runs the configured Vite+ staged fixer for files already staged in git.
 - `pnpm -w test:consumer` packs the local Vitest environment packages, installs them into a temporary project, and verifies `environment: "native-dom"` without a bridge file.
-- `pnpm -w test:published -- --version 0.0.5` installs the published JS npm packages plus the latest published native core into an isolated temp project and checks the runtime, register, Vitest, and Jest entrypoints. Pass `--native-core-version <version>` when validating a specific native-core release.
+- `pnpm -w test:published -- --version <version> --native-core-version <version>` installs the published npm packages into an isolated temp project and checks the runtime, register, Vitest, and Jest entrypoints.
 
 External dependency versions are centralized with pnpm catalogs in `pnpm-workspace.yaml`; package manifests should reference shared versions with `catalog:` instead of hard-coding duplicate ranges.
 
@@ -222,17 +222,20 @@ This keeps APIs with lots of callbacks and JavaScript object semantics in TypeSc
 
 `@native-dom/native-core` is packaged with `napi-rs`. The root native package loads platform-specific optional packages generated under `packages/native-core/npm/*`.
 
-Release versions are controlled with `bumpp`:
+Published packages use a unified version stream. The normal release command is:
 
 ```sh
-pnpm release:native-core
-pnpm release:packages
+pnpm release
 ```
 
-`release:native-core` updates the native package metadata, runs the native version sync, commits as `release: native-core v<version>`, creates a `native-core-v<version>` tag, and pushes the commit and tag.
+That wrapper uses `bumpp` to update all published package manifests plus `packages/native-core/Cargo.toml`, runs the native version sync, runs the release checks, commits as `release: native-dom v<version>`, and creates two tags on the same commit:
 
-`release:packages` updates the JS-facing packages together:
+- `native-core-v<version>`
+- `packages-v<version>`
 
+The versioned packages are:
+
+- `@native-dom/native-core`
 - `@native-dom/runtime`
 - `@native-dom/register`
 - `@native-dom/vitest`
@@ -241,24 +244,24 @@ pnpm release:packages
 
 It intentionally does not release `@native-dom/bench`.
 
-Before cutting the JS package tag, run the same local gate used by `bumpp`:
+Before cutting a release, run the same local gate used by `bumpp`:
 
 ```sh
-pnpm release:packages:check
+pnpm release:unified:check
 ```
 
-That command runs static checks, typechecks, tests, builds, Vite+ pack checks, the local consumer smoke, and npm pack dry runs for every published JS package. To cut the next JS package release, run `pnpm release:packages`, choose the next version in the prompt, and let `bumpp` create and push the `release: packages v<version>` commit plus `packages-v<version>` tag. GitHub Actions then publishes the JS packages through npm trusted publishing. The native core is released separately with `pnpm release:native-core` because the platform binaries have to be built in the GitHub Actions matrix.
+That command runs native-core version sync, static checks, typechecks, tests, builds, Vite+ pack checks, the local consumer smoke, npm pack dry runs for every published JS package, and a native-core pack dry run. To cut the next release, run `pnpm release`, choose the next version in the prompt, and let the wrapper push both release tags.
 
 The `Native Core` GitHub Actions workflow has two modes:
 
 - Pull requests and `main`: run a lightweight native check.
 - `native-core-v<version>` tags or manual dispatch: build and smoke-test macOS, Windows, Linux glibc, and Linux musl artifacts.
 
-The `JS Packages` workflow checks and packs the JS-facing packages on relevant changes. `packages-v<version>` tags publish those packages in dependency order: runtime, register, Vitest environment, then Jest environment.
+The `JS Packages` workflow checks and packs the JS-facing packages on relevant changes. `packages-v<version>` tags wait for `@native-dom/native-core@<version>` to be visible on npm, then publish the JS packages in dependency order: runtime, register, Vitest environment, then Jest environment.
 
-After publishing, the workflow runs the published-package smoke test against the exact tag version. The same check is also available from the `Published Smoke` workflow in GitHub Actions for manual npm-registry validation.
+After publishing, the workflow waits for npm registry propagation and runs the published-package smoke test against the exact tag version. The same check is also available from the `Published Smoke` workflow in GitHub Actions for manual npm-registry validation.
 
-The full native matrix only runs for release validation because Node native binaries are OS, CPU, and libc specific. Publishing uses npm trusted publishing with GitHub OIDC. The npm trusted publisher setup commands for native-core are documented in [`packages/native-core/README.md`](packages/native-core/README.md). JS package trusted publishing is configured against `.github/workflows/packages.yml`.
+The separate `release:native-core` and `release:packages` scripts remain for recovery work, but normal releases should use `pnpm release` so the published package versions stay aligned. The full native matrix only runs for release validation because Node native binaries are OS, CPU, and libc specific. Publishing uses npm trusted publishing with GitHub OIDC. The npm trusted publisher setup commands for native-core are documented in [`packages/native-core/README.md`](packages/native-core/README.md). JS package trusted publishing is configured against `.github/workflows/packages.yml`.
 
 ## CI
 

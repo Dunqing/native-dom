@@ -147,6 +147,7 @@ jobs:
           const fs = require("node:fs");
           const version = process.argv[2];
           const packages = [
+            "packages/native-core/package.json",
             "packages/runtime/package.json",
             "packages/register/package.json",
             "packages/vitest/package.json",
@@ -161,6 +162,20 @@ jobs:
             }
           }
           NODE
+
+      - name: Wait for native-core npm release
+        run: |
+          version="${GITHUB_REF_NAME#packages-v}"
+          for attempt in {1..120}; do
+            if npm view "@native-dom/native-core@${version}" version >/dev/null 2>&1; then
+              echo "@native-dom/native-core@${version} is available on npm"
+              exit 0
+            fi
+            echo "Waiting for @native-dom/native-core@${version} on npm (${attempt}/120)..."
+            sleep 30
+          done
+          echo "@native-dom/native-core@${version} was not visible on npm in time" >&2
+          exit 1
 
       - name: Build packages
         run: |
@@ -210,10 +225,36 @@ jobs:
           publish_package "vitest-environment-native-dom" "vitest-environment-native-dom-${version}.tgz"
           publish_package "@native-dom/jest-environment" "native-dom-jest-environment-${version}.tgz"
 
+      - name: Wait for JS package npm propagation
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#packages-v}"
+          packages=(
+            "@native-dom/runtime"
+            "@native-dom/register"
+            "@native-dom/vitest"
+            "vitest-environment-native-dom"
+            "@native-dom/jest-environment"
+          )
+          for name in "${packages[@]}"; do
+            for attempt in {1..60}; do
+              if npm view "${name}@${version}" version >/dev/null 2>&1; then
+                echo "${name}@${version} is available on npm"
+                break
+              fi
+              if [ "${attempt}" = 60 ]; then
+                echo "${name}@${version} was not visible on npm in time" >&2
+                exit 1
+              fi
+              echo "Waiting for ${name}@${version} on npm (${attempt}/60)..."
+              sleep 10
+            done
+          done
+
       - name: Smoke published packages
         run: |
           version="${GITHUB_REF_NAME#packages-v}"
-          node scripts/smoke-published.mjs --version "${version}"
+          node scripts/smoke-published.mjs --version "${version}" --native-core-version "${version}"
 
       - name: Create GitHub release
         env:

@@ -62,7 +62,9 @@ function parseArgs(args) {
 
   for (let index = 0; index < args.length; index += 1) {
     const arg = args[index];
-    if (arg === "--keep") {
+    if (arg === "--") {
+      continue;
+    } else if (arg === "--keep") {
       parsed.keep = true;
     } else if (arg === "--version") {
       const value = args[++index];
