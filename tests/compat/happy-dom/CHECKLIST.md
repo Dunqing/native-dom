@@ -29,7 +29,7 @@ Status key:
       `expected-fail`, `out-of-scope`, or `not-yet-run` status. The default
       upstream runner remains limited to the green target folders until each
       additional area has a classified report.
-- [x] Last all-target upstream report:
+- [x] Last default target-folder upstream report:
       194 files, 5,087 tests, 5,087 passing, 0 expected failures,
       0 out-of-scope, and 0 unexpected failures.
 - [x] Upstream `nodes` folder is green:
@@ -53,14 +53,13 @@ Status key:
 - [x] Upstream `window` folder now passes completely:
       4 files, 449 tests, 449 passing, 0 expected failures, and 0
       out-of-scope.
-- [x] Runtime refactor checkpoint: `packages/runtime/src/index.ts` is now
-      9,322 lines after BrowserWindow shim-noise reduction, Window global
-      compatibility, document-element-backed window scrolling, browser-
-      compatible base64, media query, constructor, navigator, popup, location,
-      fetch, JavaScript URL, postMessage, computed style, and navigation helper
-      work, with `pnpm --filter @native-dom/runtime typecheck`,
-      `pnpm --filter @native-dom/runtime test`, and the full selected upstream
-      compatibility suite passing.
+- [x] Runtime refactor checkpoint: `packages/runtime/src/index.ts` has been
+      reduced from its earlier monolith after BrowserWindow shim-noise
+      reduction, Window global compatibility, document-element-backed window
+      scrolling, browser-compatible base64, media query, constructor, navigator,
+      popup, location, fetch, JavaScript URL, postMessage, computed style, and
+      navigation helper work, with runtime typecheck, runtime tests, and the
+      full selected upstream compatibility suite passing.
 
 ## Highest Priority Gaps
 
@@ -199,7 +198,8 @@ Status key:
       the selected upstream folder.
 - [~] `ResizeObserver` stub.
 - [~] `IntersectionObserver` stub.
-- [x] Full upstream observer folder classification.
+- [x] Full upstream `mutation-observer` folder classification.
+- [ ] Standalone upstream `intersection-observer` folder classification.
 - [ ] Full observer edge-case parity with happy-dom.
 
 ## Forms
@@ -333,8 +333,8 @@ Status key:
       native-core release binary before running so debug NAPI builds do not skew
       comparisons.
 - [x] Current release microbench is faster than happy-dom on parse/serialize,
-      repeated `innerHTML`, selector paths, append paths, `textContent`, delegated
-      events, and is roughly tied on React table render.
+      repeated `innerHTML`, selector paths, append paths, `textContent`,
+      delegated events, and React table render.
 - [x] Track benchmark history in a stable artifact to catch regressions.
 - [x] Real-world performance budgets exist for Nuxt UI, Grid Layout Plus, and
       TanStack React Query through `pnpm bench:real:guard`.
@@ -362,6 +362,11 @@ Status key:
 - [x] Package dry-run validation in CI.
 - [x] First real tagged release through `native-core-v*`: `native-core-v0.0.5`
       published successfully.
+- [x] First JS package tagged release after the native-core dependency update:
+      `packages-v0.0.7` published successfully.
+- [x] Unified future release flow exists through `pnpm release`, creating
+      matching `native-core-v<version>` and `packages-v<version>` tags from one
+      release commit.
 - [~] Published-package smoke passes for `@native-dom/native-core@0.0.5` with
   JS packages `0.0.7` on local macOS and GitHub Actions Linux; published
   optional dependency install verification across every target platform is
