@@ -360,6 +360,9 @@ Status key:
 - [x] napi-rs platform package skeletons for macOS, Windows, and Linux targets.
 - [x] GitHub Actions workflow for native-core build/smoke/publish.
 - [x] Package dry-run validation in CI.
-- [ ] First real tagged release through `native-core-v*`.
-- [ ] Verify optional dependency install from published packages on all target
-      platforms.
+- [x] First real tagged release through `native-core-v*`: `native-core-v0.0.5`
+      published successfully.
+- [~] Published-package smoke passes for `@native-dom/native-core@0.0.5` with
+  JS packages `0.0.7` on local macOS and GitHub Actions Linux; published
+  optional dependency install verification across every target platform is
+  still incomplete.
