@@ -177,6 +177,15 @@ pnpm --filter @native-dom/bench bench:real:extended
 
 The real-world commands rebuild the native debug binding plus the runtime and Vitest environment packages before running. Use `bench:real:raw` only when iterating on the harness itself and you intentionally want to skip rebuilding package artifacts.
 
+Guard real-world performance against the checked-in budgets:
+
+```sh
+pnpm --filter @native-dom/bench bench:real:raw -- --suite=nuxt-ui,grid-layout-plus-vue,tanstack-react-query --compare --runs=3 --warmup=1 --json > /tmp/native-dom-realworld.json
+pnpm bench:real:guard -- --report /tmp/native-dom-realworld.json
+```
+
+The budgets live in [`benchmarks/realworld-baselines.json`](benchmarks/realworld-baselines.json). The guard accepts the mixed stdout produced by the harness, extracts the final JSON report, and checks native wall-clock medians plus any configured happy-dom ratio budget.
+
 The checked-in benchmark history is in [`benchmarks/history/microbench.jsonl`](benchmarks/history/microbench.jsonl). The current snapshot below is from the Rust-backed event-path and candidate-scan optimization run on Node `v24.15.0`, `darwin/arm64`, 100 iterations, 20 mutation iterations, and 75 React table rows. Times are milliseconds for the whole benchmark case; lower is better.
 
 | Case                                              | native-dom | happy-dom |  jsdom | native vs happy-dom |
