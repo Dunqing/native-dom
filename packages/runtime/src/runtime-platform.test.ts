@@ -376,6 +376,10 @@ describe("runtime platform", () => {
     xhr.addEventListener("load", () => {
       events.push("load");
     });
+    xhr.addEventListener("progress", (event) => {
+      expect(event).toBeInstanceOf(window.ProgressEvent);
+      events.push(`progress:${(event as unknown as ProgressEvent).loaded}`);
+    });
     xhr.open("GET", "data:application/json,%7B%22ok%22%3Atrue%7D");
     xhr.responseType = "json";
     const done = new Promise<void>((resolve) => {
@@ -387,12 +391,46 @@ describe("runtime platform", () => {
     expect(xhr.status).toBe(200);
     expect(xhr.readyState).toBe(window.XMLHttpRequest.DONE);
     expect(xhr.response).toEqual({ ok: true });
-    expect(xhr.responseText).toBe('{"ok":true}');
+    expect(() => xhr.responseText).toThrow(/responseText/);
+    expect(() => xhr.responseXML).toThrow(/responseXML/);
     expect(xhr.getResponseHeader("content-type")).toBe("application/json");
     expect(xhr.getAllResponseHeaders()).toContain("content-type: application/json");
     expect(events).toContain("state:1");
     expect(events).toContain("state:4");
+    expect(events).toContain("progress:11");
     expect(events).toContain("load");
+  });
+
+  it("supports XMLHttpRequest document responses and JSON parse failures", async () => {
+    const window = new Window();
+    const documentXhr = new window.XMLHttpRequest();
+    const documentDone = new Promise<void>((resolve) => {
+      documentXhr.onloadend = () => resolve();
+    });
+
+    documentXhr.open("GET", "data:text/xml,%3Cmain%3Eok%3C%2Fmain%3E");
+    documentXhr.responseType = "document";
+    documentXhr.send();
+    await documentDone;
+
+    expect(documentXhr.response).toBe(documentXhr.responseXML);
+    expect(documentXhr.responseXML?.documentElement.localName).toBe("main");
+    expect(() => documentXhr.responseText).toThrow(/responseText/);
+
+    const jsonXhr = new window.XMLHttpRequest();
+    const events: string[] = [];
+    const jsonDone = new Promise<void>((resolve) => {
+      jsonXhr.onload = () => events.push("load");
+      jsonXhr.onerror = () => events.push("error");
+      jsonXhr.onloadend = () => resolve();
+    });
+    jsonXhr.open("GET", "data:application/json,not-json");
+    jsonXhr.responseType = "json";
+    jsonXhr.send();
+    await jsonDone;
+
+    expect(jsonXhr.response).toBeNull();
+    expect(events).toEqual(["load"]);
   });
 
   it("supports aborting XMLHttpRequest", async () => {

@@ -12,6 +12,7 @@ import type {
   MouseEventInit,
   PointerEventInit,
   PopStateEventInit,
+  ProgressEventInit,
   SubmitEventInit,
   TouchEventInit,
   TouchInit,
@@ -30,6 +31,7 @@ export type {
   MouseEventInit,
   PointerEventInit,
   PopStateEventInit,
+  ProgressEventInit,
   SubmitEventInit,
   TouchEventInit,
   TouchInit,
@@ -367,6 +369,19 @@ export class FocusEvent extends UIEvent {
   constructor(type: string, init: FocusEventInit = {}) {
     super(type, init);
     this.relatedTarget = init.relatedTarget ?? null;
+  }
+}
+
+export class ProgressEvent extends Event {
+  readonly lengthComputable: boolean;
+  readonly loaded: number;
+  readonly total: number;
+
+  constructor(type: string, init: ProgressEventInit = {}) {
+    super(type, init);
+    this.lengthComputable = init.lengthComputable ?? false;
+    this.loaded = init.loaded ?? 0;
+    this.total = init.total ?? 0;
   }
 }
 

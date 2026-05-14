@@ -98,6 +98,7 @@ import {
   MouseEvent,
   PointerEvent,
   PopStateEvent,
+  ProgressEvent,
   SubmitEvent,
   Touch,
   TouchEvent,
@@ -344,6 +345,7 @@ export {
   Permissions,
   PointerEvent,
   PopStateEvent,
+  ProgressEvent,
   Range,
   RadioNodeList,
   RemotePlayback,
@@ -419,6 +421,7 @@ export type {
   MouseEventInit,
   PointerEventInit,
   PopStateEventInit,
+  ProgressEventInit,
   SubmitEventInit,
   TouchEventInit,
   TouchInit,
@@ -1288,6 +1291,7 @@ export class Window extends EventTarget {
   readonly KeyboardEvent = KeyboardEvent;
   readonly InputEvent = InputEvent;
   readonly FocusEvent = FocusEvent;
+  readonly ProgressEvent = ProgressEvent;
   readonly SubmitEvent = SubmitEvent;
   readonly PopStateEvent = PopStateEvent;
   readonly ClipboardEvent = ClipboardEvent;

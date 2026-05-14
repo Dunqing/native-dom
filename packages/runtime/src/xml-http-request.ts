@@ -1,8 +1,15 @@
-import { Event, EventTarget } from "./events.js";
+import { Event, EventTarget, ProgressEvent } from "./events.js";
 import type { Document, Window } from "./index.js";
 
 type XMLHttpRequestBody = BodyInit | Document | null;
-type XMLHttpRequestResponseType = "" | "arraybuffer" | "blob" | "document" | "json" | "text";
+type XMLHttpRequestResponseType =
+  | ""
+  | "arraybuffer"
+  | "blob"
+  | "document"
+  | "json"
+  | "text"
+  | (string & {});
 type TimerHandle = ReturnType<typeof globalThis.setTimeout>;
 
 type XMLHttpRequestWindow = Pick<
@@ -35,9 +42,6 @@ export class XMLHttpRequest extends EventTarget {
   ontimeout: ((event: Event) => void) | null = null;
 
   readyState = XMLHttpRequest.UNSENT;
-  response: ArrayBuffer | Blob | Document | Record<string, unknown> | string | null = null;
-  responseText = "";
-  responseType: XMLHttpRequestResponseType = "";
   responseURL = "";
   status = 0;
   statusText = "";
@@ -51,6 +55,11 @@ export class XMLHttpRequest extends EventTarget {
   #async = true;
   #requestHeaders = new Headers();
   #responseHeaders: Headers | null = null;
+  #response: ArrayBuffer | Blob | Document | Record<string, unknown> | string | null = null;
+  #responseText = "";
+  #responseXML: Document | null = null;
+  #responseType: XMLHttpRequestResponseType = "";
+  #overrideMimeType: string | null = null;
   #controller: AbortController | null = null;
   #sendFlag = false;
   #aborted = false;
@@ -80,6 +89,44 @@ export class XMLHttpRequest extends EventTarget {
     this.#setReadyState(XMLHttpRequest.OPENED);
   }
 
+  get response(): ArrayBuffer | Blob | Document | Record<string, unknown> | string | null {
+    return this.#response;
+  }
+
+  get responseText(): string {
+    if (this.#responseType !== "" && this.#responseType !== "text") {
+      throw new DOMException(
+        "The responseText property is only available when responseType is '' or 'text'.",
+        "InvalidStateError"
+      );
+    }
+    return this.#responseText;
+  }
+
+  get responseType(): XMLHttpRequestResponseType {
+    return this.#responseType;
+  }
+
+  set responseType(value: XMLHttpRequestResponseType) {
+    if (this.#sendFlag && this.readyState !== XMLHttpRequest.DONE) {
+      throw new DOMException(
+        "The responseType property cannot be set while the request is loading.",
+        "InvalidStateError"
+      );
+    }
+    this.#responseType = String(value) as XMLHttpRequestResponseType;
+  }
+
+  get responseXML(): Document | null {
+    if (this.#responseType !== "" && this.#responseType !== "document") {
+      throw new DOMException(
+        "The responseXML property is only available when responseType is '' or 'document'.",
+        "InvalidStateError"
+      );
+    }
+    return this.#responseXML;
+  }
+
   setRequestHeader(name: string, value: string): void {
     if (this.readyState !== XMLHttpRequest.OPENED || this.#sendFlag) {
       throw new DOMException("XMLHttpRequest must be opened before setting request headers.");
@@ -101,7 +148,15 @@ export class XMLHttpRequest extends EventTarget {
     return [...this.#responseHeaders].map(([name, value]) => `${name}: ${value}\r\n`).join("");
   }
 
-  overrideMimeType(_mimeType: string): void {}
+  overrideMimeType(mimeType: string): void {
+    if (this.readyState === XMLHttpRequest.LOADING || this.readyState === XMLHttpRequest.DONE) {
+      throw new DOMException(
+        "overrideMimeType() cannot be called after loading has started.",
+        "InvalidStateError"
+      );
+    }
+    this.#overrideMimeType = String(mimeType);
+  }
 
   send(body: XMLHttpRequestBody = null): void {
     if (this.readyState !== XMLHttpRequest.OPENED || this.#sendFlag) {
@@ -176,33 +231,41 @@ export class XMLHttpRequest extends EventTarget {
   async #readResponse(response: Response): Promise<void> {
     switch (this.responseType) {
       case "arraybuffer":
-        this.response = await response.arrayBuffer();
-        this.responseText = "";
+        this.#response = await response.arrayBuffer();
+        this.#responseText = "";
         break;
       case "blob":
-        this.response = await response.blob();
-        this.responseText = "";
+        this.#response = await response.blob();
+        this.#responseText = "";
         break;
       case "document": {
         const text = await response.text();
-        this.responseText = text;
-        this.response = new this.#window.DOMParser().parseFromString(text, "text/html");
+        this.#responseText = text;
+        this.#responseXML = new this.#window.DOMParser().parseFromString(
+          text,
+          this.#responseMimeType(response)
+        );
+        this.#response = this.#responseXML;
         break;
       }
       case "json": {
         const text = await response.text();
-        this.responseText = text;
-        this.response = text ? JSON.parse(text) : null;
+        this.#responseText = text;
+        try {
+          this.#response = text ? JSON.parse(text) : null;
+        } catch {
+          this.#response = null;
+        }
         break;
       }
       case "":
       case "text":
       default:
-        this.responseText = await response.text();
-        this.response = this.responseText;
+        this.#responseText = await response.text();
+        this.#response = this.#responseText;
         break;
     }
-    this.#dispatch("progress");
+    this.#dispatchProgress("progress", response, this.#loadedBytes());
   }
 
   #startTimeout(): void {
@@ -231,8 +294,9 @@ export class XMLHttpRequest extends EventTarget {
   }
 
   #resetResponse(): void {
-    this.response = null;
-    this.responseText = "";
+    this.#response = null;
+    this.#responseText = "";
+    this.#responseXML = null;
     this.responseURL = "";
     this.status = 0;
     this.statusText = "";
@@ -245,6 +309,38 @@ export class XMLHttpRequest extends EventTarget {
 
   #dispatch(type: string): void {
     this.dispatchEvent(new Event(type));
+  }
+
+  #dispatchProgress(type: string, response: Response, loaded: number): void {
+    const total = Number(response.headers.get("content-length") ?? 0);
+    this.dispatchEvent(
+      new ProgressEvent(type, {
+        lengthComputable: total > 0,
+        loaded,
+        total: total > 0 ? total : 0
+      })
+    );
+  }
+
+  #responseMimeType(response: Response): string {
+    const mimeType = (this.#overrideMimeType ?? response.headers.get("content-type") ?? "")
+      .split(";")[0]
+      .trim()
+      .toLowerCase();
+    return mimeType.includes("xml") ? "application/xml" : "text/html";
+  }
+
+  #loadedBytes(): number {
+    if (typeof this.#responseText === "string" && this.#responseText !== "") {
+      return this.#responseText.length;
+    }
+    if (this.#response instanceof ArrayBuffer) {
+      return this.#response.byteLength;
+    }
+    if (this.#response instanceof this.#window.Blob) {
+      return this.#response.size;
+    }
+    return 0;
   }
 }
 

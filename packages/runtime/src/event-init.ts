@@ -77,6 +77,12 @@ export interface FocusEventInit extends UIEventInit {
   relatedTarget?: EventTarget | null;
 }
 
+export interface ProgressEventInit extends EventInit {
+  lengthComputable?: boolean;
+  loaded?: number;
+  total?: number;
+}
+
 export interface SubmitEventInit extends EventInit {
   submitter?: HTMLElement | null;
 }

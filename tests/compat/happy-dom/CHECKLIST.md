@@ -244,9 +244,9 @@ Status key:
 - [ ] `WebSocket`.
 - [~] `XMLHttpRequest` has a fetch-backed basic implementation covering
   `open()`, request headers, `send()`, response headers, text/json/blob/
-  arraybuffer/document response types, abort, timeout, and load/error
-  events; upload progress and full sync-request/browser-network parity are
-  still out of scope.
+  arraybuffer/document response types, `ProgressEvent` progress dispatch,
+  `responseXML`, abort, timeout, and load/error events; upload progress and
+  full sync-request/browser-network parity are still out of scope.
 - [x] `URL.createObjectURL`/blob URL lifecycle.
 - [x] Basic `FileReader` constructor/read scheduling.
 - [x] Detached `window.happyDOM` helpers cover settings, virtual console,
