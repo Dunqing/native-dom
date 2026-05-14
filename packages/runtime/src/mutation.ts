@@ -48,6 +48,7 @@ export class MutationRecord {
 }
 
 type MutationCallback = (records: MutationRecord[], observer: MutationObserver) => void;
+type MutationAncestryMatcher = (target: Node) => boolean;
 
 const mutationObservers = new Set<MutationObserver>();
 let hasActiveMutationObservers = false;
@@ -93,8 +94,8 @@ export class MutationObserver {
     return records;
   }
 
-  _enqueue(record: MutationRecord): void {
-    const matched = this.#matchingOptions(record);
+  _enqueue(record: MutationRecord, ancestryMatcher?: MutationAncestryMatcher): void {
+    const matched = this.#matchingOptions(record, ancestryMatcher);
     if (!matched) {
       return;
     }
@@ -122,9 +123,15 @@ export class MutationObserver {
     }
   }
 
-  #matchingOptions(record: MutationRecord): MutationObserverInit | null {
+  #matchingOptions(
+    record: MutationRecord,
+    ancestryMatcher?: MutationAncestryMatcher
+  ): MutationObserverInit | null {
     for (const [target, options] of this.#observed) {
-      if (record.target !== target && !(options.subtree && target.contains(record.target))) {
+      if (
+        record.target !== target &&
+        !(options.subtree && (ancestryMatcher?.(target) ?? target.contains(record.target)))
+      ) {
         continue;
       }
       if (record.type === "childList" && options.childList) {
@@ -217,7 +224,44 @@ export function notifyMutation(record: {
     return;
   }
   const mutationRecord = new MutationRecord(record);
+  const ancestryMatcher = createMutationAncestryMatcher(record.target);
   for (const observer of mutationObservers) {
-    observer._enqueue(mutationRecord);
+    observer._enqueue(mutationRecord, ancestryMatcher);
   }
+}
+
+function createMutationAncestryMatcher(target: Node): MutationAncestryMatcher {
+  let ancestorIds: Set<number> | null = null;
+  let canUseNativePath = true;
+
+  return (candidate: Node) => {
+    if (candidate === target) {
+      return true;
+    }
+    if (!canUseNativePath) {
+      return candidate.contains(target);
+    }
+    if (!ancestorIds) {
+      const document = nativeDocumentForMutationTarget(target);
+      if (!document) {
+        canUseNativePath = false;
+        return candidate.contains(target);
+      }
+      try {
+        ancestorIds = new Set(document._native.ancestorPathIds(target._nativeId));
+      } catch {
+        canUseNativePath = false;
+        return candidate.contains(target);
+      }
+    }
+    return ancestorIds.has(candidate._nativeId);
+  };
+}
+
+function nativeDocumentForMutationTarget(target: Node): Document | null {
+  return target.ownerDocument ?? (hasNativeDocument(target) ? target : null);
+}
+
+function hasNativeDocument(target: Node): target is Document {
+  return "_native" in target;
 }

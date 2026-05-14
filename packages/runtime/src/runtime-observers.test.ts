@@ -118,6 +118,30 @@ describe("runtime observers", () => {
     expect(records[0]?.attributeNamespace).toBeNull();
   });
 
+  it("matches subtree observers through one native ancestor path lookup per mutation", () => {
+    resetRuntimeStats(true);
+    try {
+      const window = new Window("<main><section><span></span></section></main>");
+      const main = window.document.querySelector("main") as HTMLElement;
+      const section = window.document.querySelector("section") as HTMLElement;
+      const span = window.document.querySelector("span") as HTMLElement;
+      const observer = new window.MutationObserver(() => {});
+
+      observer.observe(main, { childList: true, subtree: true });
+      observer.observe(section, { childList: true, subtree: true });
+
+      resetRuntimeStats(true);
+      span.appendChild(window.document.createTextNode("value"));
+
+      const stats = getRuntimeStats();
+      expect(stats.nativeCalls.contains ?? 0).toBe(0);
+      expect(stats.nativeCalls.ancestorPathIds).toBe(1);
+      observer.disconnect();
+    } finally {
+      resetRuntimeStats(false);
+    }
+  });
+
   it("disconnects document mutation observers when the window closes", async () => {
     const window = new Window();
     const target = window.document.createElement("div");
