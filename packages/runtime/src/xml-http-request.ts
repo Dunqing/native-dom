@@ -52,7 +52,6 @@ export class XMLHttpRequest extends EventTarget {
   readonly #window: XMLHttpRequestWindow;
   #method = "GET";
   #url = "";
-  #async = true;
   #requestHeaders = new Headers();
   #responseHeaders: Headers | null = null;
   #response: ArrayBuffer | Blob | Document | Record<string, unknown> | string | null = null;
@@ -79,7 +78,6 @@ export class XMLHttpRequest extends EventTarget {
     this.#clearTimeout();
     this.#method = String(method || "GET").toUpperCase();
     this.#url = new URL(String(url), this.#window.location.href).href;
-    this.#async = async !== false;
     this.#requestHeaders = new Headers();
     this.#responseHeaders = null;
     this.#sendFlag = false;

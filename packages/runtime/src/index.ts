@@ -885,7 +885,7 @@ function elementMatchesRuntimeSelectorPseudos(element: Element, selector: string
   }
   if (selector.includes(":checked")) {
     const checkedElement = element as Element & { checked?: unknown; selected?: unknown };
-    if (!Boolean(checkedElement.checked ?? checkedElement.selected)) {
+    if (!(checkedElement.checked ?? checkedElement.selected)) {
       return false;
     }
   }
@@ -936,14 +936,14 @@ function normalizeSelectorForMethod(
 }
 
 function shouldUseSyntaxSelectorError(selector: string): boolean {
-  return /:$/.test(selector) || /,\s*$/.test(selector) || selector.includes(",,");
+  return selector.endsWith(":") || selector.trimEnd().endsWith(",") || selector.includes(",,");
 }
 
 function syntaxSelectorReceiverName(selector: string, fallback: string): string {
-  if (/:$/.test(selector)) {
+  if (selector.endsWith(":")) {
     return "Document";
   }
-  if (/,\s*$/.test(selector) || selector.includes(",,")) {
+  if (selector.trimEnd().endsWith(",") || selector.includes(",,")) {
     return "Element";
   }
   return fallback;
