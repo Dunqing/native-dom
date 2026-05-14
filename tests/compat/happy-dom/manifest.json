@@ -268,43 +268,205 @@
       "path": "packages/happy-dom/test/window",
       "status": "pass",
       "priority": "mvp-basic",
-      "reason": "Full upstream runner executes this folder; available window basics pass and browser/page tests are tracked as out-of-scope."
+      "reason": "Full upstream runner executes this folder; browser/page abstractions are tracked separately."
     },
     {
       "path": "packages/happy-dom/test/browser",
       "status": "out-of-scope",
       "priority": "deferred",
-      "reason": "Browser/Page abstractions are intentionally deferred."
+      "reason": "Browser, BrowserContext, BrowserPage, and BrowserFrame abstractions are not part of the Node test-environment MVP."
+    },
+    {
+      "path": "packages/happy-dom/test/clipboard",
+      "status": "not-yet-run",
+      "priority": "post-mvp",
+      "reason": "ClipboardEvent exists, but the upstream clipboard folder is not part of the default runner yet."
+    },
+    {
+      "path": "packages/happy-dom/test/console",
+      "status": "not-yet-run",
+      "priority": "post-mvp",
+      "reason": "Virtual console behavior is shimmed for selected tests, but the full upstream console folder is not classified."
+    },
+    {
+      "path": "packages/happy-dom/test/cookie",
+      "status": "not-yet-run",
+      "priority": "post-mvp",
+      "reason": "Document cookie basics exist, but full cookie jar edge cases are not classified."
     },
     {
       "path": "packages/happy-dom/test/fetch",
-      "status": "out-of-scope",
+      "status": "expected-fail",
       "priority": "deferred",
-      "reason": "Network/resource loading is not part of the MVP."
+      "reason": "Fetch API globals exist, but upstream virtual-server/resource-loading behavior is expected to fail until classified."
     },
     {
       "path": "packages/happy-dom/test/css",
-      "status": "out-of-scope",
+      "status": "not-yet-run",
       "priority": "deferred",
-      "reason": "Inline style basics are covered by the selected subset; advanced CSS/CSSOM is intentionally deferred."
+      "reason": "Inline style and selected stylesheet behavior are covered elsewhere; full CSS parser/CSSOM folders are not classified."
+    },
+    {
+      "path": "packages/happy-dom/test/dom-implementation",
+      "status": "not-yet-run",
+      "priority": "post-mvp",
+      "reason": "DOMImplementation basics exist through the selected suite, but the standalone upstream folder is not classified."
+    },
+    {
+      "path": "packages/happy-dom/test/dom-parser",
+      "status": "not-yet-run",
+      "priority": "post-mvp",
+      "reason": "DOMParser basics pass through selected coverage; full parser folder parity is unclassified."
+    },
+    {
+      "path": "packages/happy-dom/test/file",
+      "status": "not-yet-run",
+      "priority": "post-mvp",
+      "reason": "Blob/File basics exist; full upstream File API coverage is not classified."
+    },
+    {
+      "path": "packages/happy-dom/test/form-data",
+      "status": "not-yet-run",
+      "priority": "post-mvp",
+      "reason": "FormData basics are covered by selected tests; full standalone folder parity is not classified."
     },
     {
       "path": "packages/happy-dom/test/history",
+      "status": "not-yet-run",
+      "priority": "deferred",
+      "reason": "History basics exist, but navigation/history edge cases are not part of the default runner."
+    },
+    {
+      "path": "packages/happy-dom/test/intersection-observer",
+      "status": "not-yet-run",
+      "priority": "deferred",
+      "reason": "IntersectionObserver is currently a stub and needs classification before being made a compatibility target."
+    },
+    {
+      "path": "packages/happy-dom/test/javascript",
+      "status": "expected-fail",
+      "priority": "deferred",
+      "reason": "Inline JavaScript evaluation basics exist, but script/module loading semantics are expected to fail until scoped."
+    },
+    {
+      "path": "packages/happy-dom/test/location",
+      "status": "not-yet-run",
+      "priority": "post-mvp",
+      "reason": "Location basics are covered through window tests; the standalone folder is not classified."
+    },
+    {
+      "path": "packages/happy-dom/test/match-media",
+      "status": "not-yet-run",
+      "priority": "post-mvp",
+      "reason": "Viewport width/height/orientation queries exist; broader media query behavior is not classified."
+    },
+    {
+      "path": "packages/happy-dom/test/module",
       "status": "out-of-scope",
       "priority": "deferred",
-      "reason": "Navigation and history are intentionally deferred."
+      "reason": "External module graph loading is outside the Node test-environment MVP."
+    },
+    {
+      "path": "packages/happy-dom/test/navigator",
+      "status": "not-yet-run",
+      "priority": "post-mvp",
+      "reason": "Navigator basics exist, but the standalone upstream folder is not classified."
+    },
+    {
+      "path": "packages/happy-dom/test/nodes/shadow-root",
+      "status": "pass",
+      "priority": "post-mvp",
+      "reason": "Covered by the green upstream nodes folder."
+    },
+    {
+      "path": "packages/happy-dom/test/permissions",
+      "status": "out-of-scope",
+      "priority": "deferred",
+      "reason": "Browser permission model is outside the Node test-environment MVP."
+    },
+    {
+      "path": "packages/happy-dom/test/range",
+      "status": "not-yet-run",
+      "priority": "post-mvp",
+      "reason": "Range basics pass through selected coverage; standalone mutation/extraction parity is unclassified."
+    },
+    {
+      "path": "packages/happy-dom/test/screen",
+      "status": "not-yet-run",
+      "priority": "post-mvp",
+      "reason": "Screen basics exist through window setup; the standalone folder is not classified."
+    },
+    {
+      "path": "packages/happy-dom/test/selection",
+      "status": "not-yet-run",
+      "priority": "post-mvp",
+      "reason": "Selection basics exist; full upstream selection behavior is not classified."
+    },
+    {
+      "path": "packages/happy-dom/test/storage",
+      "status": "not-yet-run",
+      "priority": "post-mvp",
+      "reason": "In-memory storage exists; quota, origin, and edge-case parity are not classified."
+    },
+    {
+      "path": "packages/happy-dom/test/svg",
+      "status": "not-yet-run",
+      "priority": "post-mvp",
+      "reason": "SVG element wrappers are covered through the nodes folder; standalone SVG parsing/API parity is not classified."
+    },
+    {
+      "path": "packages/happy-dom/test/tree-walker",
+      "status": "not-yet-run",
+      "priority": "post-mvp",
+      "reason": "TreeWalker basics exist; mutation and filter edge cases are not classified."
+    },
+    {
+      "path": "packages/happy-dom/test/url",
+      "status": "not-yet-run",
+      "priority": "post-mvp",
+      "reason": "URL and URLSearchParams are available; standalone happy-dom URL folder parity is not classified."
+    },
+    {
+      "path": "packages/happy-dom/test/utilities",
+      "status": "not-yet-run",
+      "priority": "deferred",
+      "reason": "Internal happy-dom utilities are not a primary public API target, but remain tracked for parity decisions."
+    },
+    {
+      "path": "packages/happy-dom/test/validity-state",
+      "status": "not-yet-run",
+      "priority": "post-mvp",
+      "reason": "Constraint validation basics exist; standalone ValidityState parity is not classified."
     },
     {
       "path": "packages/happy-dom/test/custom-element",
-      "status": "expected-fail",
+      "status": "not-yet-run",
       "priority": "post-mvp",
-      "reason": "Custom elements are planned after the native read-path MVP."
+      "reason": "Basic custom elements are covered by selected tests; full registry and constructor semantics need a classified run."
     },
     {
-      "path": "packages/happy-dom/test/shadow-root",
+      "path": "packages/happy-dom/test/web-socket",
+      "status": "out-of-scope",
+      "priority": "deferred",
+      "reason": "WebSocket is outside the Node DOM test-environment MVP."
+    },
+    {
+      "path": "packages/happy-dom/test/xml-http-request",
       "status": "expected-fail",
+      "priority": "deferred",
+      "reason": "Basic XMLHttpRequest exists; full network, upload progress, and sync-request parity are expected to fail until scoped."
+    },
+    {
+      "path": "packages/happy-dom/test/xml-parser",
+      "status": "not-yet-run",
       "priority": "post-mvp",
-      "reason": "Shadow DOM is planned after custom elements."
+      "reason": "XML parser behavior is partially implemented through DOMParser; standalone upstream parity is not classified."
+    },
+    {
+      "path": "packages/happy-dom/test/xml-serializer",
+      "status": "not-yet-run",
+      "priority": "post-mvp",
+      "reason": "XMLSerializer basics exist; standalone upstream parity is not classified."
     }
   ]
 }

@@ -24,7 +24,7 @@
 - **Depends on**: Stage 2
 - **Parallel**: no
 - **Success criteria**: Manifest/checklist document the expanded areas and out-of-scope decisions clearly.
-- **Status**: Not Started
+- **Status**: Complete
 
 ### Stage 4: Release Readiness
 

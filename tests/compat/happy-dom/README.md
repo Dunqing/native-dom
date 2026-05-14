@@ -28,12 +28,18 @@ Useful focused runs:
 pnpm compat:happy-dom:upstream -- --areas nodes
 pnpm compat:happy-dom:upstream -- --areas query-selector,event --keep
 pnpm compat:happy-dom:upstream -- --areas html-parser --limit 5 --report tmp/parser-smoke.json
+pnpm compat:happy-dom:upstream -- --areas range,selection,tree-walker --report tmp/dom-traversal.json
 ```
 
 The report is a compatibility manifest, not a strict CI gate. It records area
 and file totals, aggregate `gapSummary` buckets, capped per-file failure
 samples, and the first 500 in-scope gap samples. Any `unexpected-fail` means
 the runner itself found an unclassified breakage.
+
+The default area list intentionally stays on folders that are already green.
+Additional upstream folders are still tracked in `manifest.json` as
+`not-yet-run`, `expected-fail`, or `out-of-scope` so new compatibility work can
+be pulled into the runner one classified area at a time.
 
 Use `CHECKLIST.md` for the working gap list and implementation priorities.
 

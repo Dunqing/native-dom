@@ -24,6 +24,11 @@ Status key:
       4.31s, TanStack Lit Query 1.61s, and TanStack Query Core 2.99s.
 - [x] Full upstream happy-dom target folders run through
       `scripts/happy-dom-upstream-compat.mjs`.
+- [x] Non-default upstream folders are now tracked in
+      `tests/compat/happy-dom/manifest.json` with explicit `pass`,
+      `expected-fail`, `out-of-scope`, or `not-yet-run` status. The default
+      upstream runner remains limited to the green target folders until each
+      additional area has a classified report.
 - [x] Last all-target upstream report:
       194 files, 5,087 tests, 5,087 passing, 0 expected failures,
       0 out-of-scope, and 0 unexpected failures.
@@ -92,6 +97,18 @@ Status key:
       `HTMLDetailsElement`, `HTMLImageElement`, `Text`, and input value utility
       files now pass; live form collections, Range/Selection/TreeWalker selected
       tests, and CSS/style basics needed by the selected suite now pass.
+- [ ] Run and classify the standalone upstream `range`, `selection`, and
+      `tree-walker` folders.
+- [ ] Run and classify the standalone upstream `css`, `match-media`, and
+      `validity-state` folders.
+- [ ] Run and classify the standalone upstream `custom-element` folder, then
+      split failures into constructor/registry/lifecycle/shadow-DOM buckets.
+- [ ] Run and classify the standalone upstream `fetch`, `xml-http-request`,
+      `cookie`, `storage`, and `location` folders for test-environment-safe
+      behavior.
+- [o] Keep upstream `browser`, `module`, `permissions`, and `web-socket`
+  folders outside the default MVP gate unless the project scope expands to
+  a browser/page abstraction.
 
 ## DOM Core
 
@@ -241,7 +258,7 @@ Status key:
 - [x] `window.scroll()`, `scrollTo()`, and `scrollBy()` delegate to the document
       element and expose live `scrollX`, `scrollY`, `pageXOffset`, and
       `pageYOffset` offsets.
-- [ ] `WebSocket`.
+- [o] `WebSocket`.
 - [~] `XMLHttpRequest` has a fetch-backed basic implementation covering
   `open()`, request headers, `send()`, response headers, text/json/blob/
   arraybuffer/document response types, `ProgressEvent` progress dispatch,
@@ -319,6 +336,8 @@ Status key:
       repeated `innerHTML`, selector paths, append paths, `textContent`, delegated
       events, and is roughly tied on React table render.
 - [x] Track benchmark history in a stable artifact to catch regressions.
+- [x] Real-world performance budgets exist for Nuxt UI, Grid Layout Plus, and
+      TanStack React Query through `pnpm bench:real:guard`.
 
 ## Runtime Maintainability
 
