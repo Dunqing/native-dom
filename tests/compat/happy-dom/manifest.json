@@ -338,7 +338,7 @@
       "path": "packages/happy-dom/test/history",
       "status": "expected-fail",
       "priority": "deferred",
-      "reason": "Standalone history folder is classified: 3/19 pass, 15 expected-fail, 1 out-of-scope. Full BrowserFrame/navigation history internals remain deferred."
+      "reason": "Standalone history folder is classified: 7/19 pass, 11 expected-fail, 1 out-of-scope. Full BrowserFrame/navigation history internals remain deferred."
     },
     {
       "path": "packages/happy-dom/test/intersection-observer",

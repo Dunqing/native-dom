@@ -84,7 +84,7 @@ Status key:
       `tests/compat/happy-dom/manifest.json` now has an explicit classified
       status; no tracked folder remains `not-yet-run`.
 - [~] Remaining classified expected-fail folders: console 0/48,
-  dom-implementation 0/1, history 3/19, SVG 198/468, utilities 0/12,
+  dom-implementation 0/1, history 7/19, SVG 198/468, utilities 0/12,
   xml-parser 0/44, xml-serializer 13/19, cookie 0/15, CSS 4/247,
   JavaScript deferred, location 0/25, and custom-element 0/27.
 - [x] Upstream `clipboard` folder now passes completely:
@@ -364,7 +364,7 @@ Status key:
 - [~] Basic `document.cookie` jar behavior; the standalone upstream `cookie`
   folder is classified at 0/15 pass, with all failures currently in the
   happy-dom internal cookie shim bucket.
-- [~] History standalone folder is classified at 3/19 passing; full
+- [~] History standalone folder is classified at 7/19 passing; full
   BrowserFrame/navigation history internals remain deferred.
 - [~] Location basics pass through `window`; the standalone upstream `location`
   folder is classified at 0/25 pass, with failures currently in the

@@ -3356,6 +3356,10 @@ export const DOMMatrixReadOnly = Runtime.DOMMatrixReadOnly;
 export const FormData = Runtime.FormData;
 export const ValidityState = Runtime.ValidityState;
 export const Location = Runtime.Location;
+export const HistoryScrollRestorationEnum = {
+  auto: "auto",
+  manual: "manual"
+};
 export const Navigator = Runtime.Navigator;
 export const Permissions = Runtime.Permissions;
 export const Clipboard = Runtime.Clipboard;
