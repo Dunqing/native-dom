@@ -28,7 +28,8 @@ const defaultAreas = [
   "packages/happy-dom/test/tree-walker",
   "packages/happy-dom/test/validity-state",
   "packages/happy-dom/test/console",
-  "packages/happy-dom/test/dom-implementation"
+  "packages/happy-dom/test/dom-implementation",
+  "packages/happy-dom/test/cookie"
 ];
 
 const options = parseArgs(process.argv.slice(2));
@@ -3372,6 +3373,7 @@ export const DOMMatrixReadOnly = Runtime.DOMMatrixReadOnly;
 export const FormData = Runtime.FormData;
 export const ValidityState = Runtime.ValidityState;
 export const Location = Runtime.Location;
+export const URL = Runtime.URL ?? globalThis.URL;
 export const HistoryScrollRestorationEnum = {
   auto: "auto",
   manual: "manual"
@@ -3391,6 +3393,163 @@ export const ScreenDetails = Runtime.ScreenDetails;
 export const Headers = globalThis.Headers;
 export const Request = globalThis.Request;
 export const Response = globalThis.Response;
+
+export const CookieSameSiteEnum = {
+  strict: "Strict",
+  lax: "Lax",
+  none: "None"
+} as const;
+
+const defaultCookie = {
+  key: null as string | null,
+  originURL: null as URL | null,
+  value: null as string | null,
+  domain: "",
+  path: "",
+  expires: null as Date | null,
+  httpOnly: false,
+  secure: false,
+  sameSite: CookieSameSiteEnum.lax
+};
+
+export class CookieStringUtility {
+  static stringToCookie(originURL: URL, cookieString: string) {
+    const parts = String(cookieString).split(";");
+    const firstPart = parts.shift();
+    if (!firstPart) {
+      return null;
+    }
+    const index = firstPart.indexOf("=");
+    const key = index !== -1 ? firstPart.slice(0, index).trim() : firstPart.trim();
+    const value = index !== -1 ? firstPart.slice(index + 1).trim() : null;
+    const cookie = {
+      ...defaultCookie,
+      key,
+      originURL,
+      value
+    };
+    if (!cookie.key) {
+      return null;
+    }
+    for (const part of parts) {
+      const index = part.indexOf("=");
+      const name = (index !== -1 ? part.slice(0, index).trim() : part.trim()).toLowerCase();
+      const value = index !== -1 ? part.slice(index + 1).trim() : "";
+      switch (name) {
+        case "expires":
+          cookie.expires = new Date(value);
+          break;
+        case "max-age":
+          cookie.expires = new Date(Number.parseInt(value, 10) * 1000 + Date.now());
+          break;
+        case "domain":
+          cookie.domain = value;
+          break;
+        case "path":
+          cookie.path = value[0] === "/" ? value : \`/\${value}\`;
+          break;
+        case "httponly":
+          cookie.httpOnly = true;
+          break;
+        case "secure":
+          cookie.secure = true;
+          break;
+        case "samesite":
+          switch (value.toLowerCase()) {
+            case "strict":
+              cookie.sameSite = CookieSameSiteEnum.strict;
+              break;
+            case "lax":
+              cookie.sameSite = CookieSameSiteEnum.lax;
+              break;
+            case "none":
+              cookie.sameSite = CookieSameSiteEnum.none;
+              break;
+          }
+          break;
+      }
+    }
+    const lowerKey = cookie.key.toLowerCase();
+    if (lowerKey.startsWith("__secure-") && !cookie.secure) {
+      return null;
+    }
+    if (
+      lowerKey.startsWith("__host-") &&
+      (!cookie.secure || cookie.path !== "/" || cookie.domain)
+    ) {
+      return null;
+    }
+    return cookie;
+  }
+
+  static cookiesToString(cookies: Array<typeof defaultCookie>): string {
+    return cookies
+      .map((cookie) => (cookie.value !== null ? \`\${cookie.key}=\${cookie.value}\` : cookie.key))
+      .join("; ");
+  }
+}
+
+export class CookieURLUtility {
+  static cookieMatchesURL(cookie: typeof defaultCookie, url: URL): boolean {
+    const isLocalhost =
+      url.hostname === "localhost" || Boolean(url.hostname?.endsWith(".localhost"));
+    return Boolean(
+      (!cookie.secure || url.protocol === "https:" || isLocalhost) &&
+        (!cookie.domain || url.hostname?.endsWith(cookie.domain)) &&
+        (!cookie.path || url.pathname?.startsWith(cookie.path)) &&
+        ((cookie.sameSite === CookieSameSiteEnum.none && cookie.secure) ||
+          cookie.originURL?.hostname === url.hostname)
+    );
+  }
+}
+
+function cookieHasExpired(cookie: typeof defaultCookie): boolean | null {
+  return cookie.expires && cookie.expires.getTime() < Date.now();
+}
+
+export class CookieContainer {
+  #cookies: Array<typeof defaultCookie> = [];
+
+  addCookies(cookies: Array<Partial<typeof defaultCookie> | null>): void {
+    const indexMap = new Map<string, number>();
+    const getKey = (cookie: typeof defaultCookie): string =>
+      \`\${cookie.key}-\${cookie.originURL?.hostname}-\${cookie.path}-\${typeof cookie.value}\`;
+    for (let index = 0; index < this.#cookies.length; index++) {
+      indexMap.set(getKey(this.#cookies[index]), index);
+    }
+    for (const cookie of cookies) {
+      const newCookie = { ...defaultCookie, ...cookie };
+      if (newCookie.key && newCookie.originURL) {
+        const index = indexMap.get(getKey(newCookie));
+        if (index !== undefined) {
+          this.#cookies.splice(index, 1);
+        }
+        if (!cookieHasExpired(newCookie)) {
+          indexMap.set(getKey(newCookie), this.#cookies.length);
+          this.#cookies.push(newCookie);
+        }
+      }
+    }
+  }
+
+  getCookies(url: URL | null = null, httpOnly = false): Array<typeof defaultCookie> {
+    const cookies = [];
+    for (const cookie of this.#cookies) {
+      if (
+        !cookieHasExpired(cookie) &&
+        (!httpOnly || !cookie.httpOnly) &&
+        (!url || CookieURLUtility.cookieMatchesURL(cookie, url))
+      ) {
+        cookies.push(cookie);
+      }
+    }
+    return cookies;
+  }
+
+  clearCookies(): void {
+    this.#cookies = [];
+  }
+}
 class ShimFetchRequest {
   readonly url: string;
   readonly method: string;

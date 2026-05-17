@@ -30,7 +30,7 @@ Status key:
       upstream runner remains limited to the green target folders until each
       additional area has a classified report.
 - [x] Last default target-folder upstream report:
-      202 files, 5,302 tests, 5,302 passing, 0 expected failures,
+      204 files, 5,317 tests, 5,317 passing, 0 expected failures,
       0 out-of-scope, and 0 unexpected failures.
 - [x] Upstream `nodes` folder is green:
       167 files, 4,020 tests, 4,020 passing, 0 expected failures,
@@ -63,11 +63,11 @@ Status key:
       1 file, 23 tests, 23 passing, 0 expected failures, and 0 out-of-scope.
 - [x] Upstream `storage` folder now passes completely:
       1 file, 14 tests, 14 passing, 0 expected failures, and 0 out-of-scope.
-- [x] Upstream `fetch`, `xml-http-request`, `cookie`, and `location` folders
+- [x] Upstream `fetch`, `xml-http-request`, and `location` folders
       are classified for test-environment-safe behavior: fetch is 55/341 pass
       with 286 out-of-scope, XMLHttpRequest is 4/55 pass with 51
-      out-of-scope, cookie is 0/15 expected-fail, and location is 0/25 pass
-      with 21 expected-fail and 4 out-of-scope.
+      out-of-scope, and location is 0/25 pass with 21 expected-fail and 4
+      out-of-scope.
 - [x] Upstream `file`, `screen`, and `intersection-observer` folders now pass
       completely; upstream `navigator` is classified at 24/26 passing with 2
       out-of-scope tests and 0 expected failures.
@@ -84,14 +84,16 @@ Status key:
       `tests/compat/happy-dom/manifest.json` now has an explicit classified
       status; no tracked folder remains `not-yet-run`.
 - [~] Remaining classified expected-fail folders: history 7/19, SVG 198/468,
-  utilities 0/12, xml-parser 0/44, xml-serializer 13/19, cookie 0/15,
-  CSS 4/247, JavaScript deferred, location 0/25, and custom-element 0/27.
+  utilities 0/12, xml-parser 0/44, xml-serializer 13/19, CSS 4/247,
+  JavaScript deferred, location 0/25, and custom-element 0/27.
 - [x] Upstream `clipboard` folder now passes completely:
       1 file, 8 tests, 8 passing, 0 expected failures, and 0 out-of-scope.
 - [x] Upstream `console` folder now passes completely:
       2 files, 48 tests, 48 passing, 0 expected failures, and 0 out-of-scope.
 - [x] Upstream `dom-implementation` folder now passes completely:
       1 file, 3 tests, 3 passing, 0 expected failures, and 0 out-of-scope.
+- [x] Upstream `cookie` folder now passes completely:
+      2 files, 15 tests, 15 passing, 0 expected failures, and 0 out-of-scope.
 - [x] Runtime refactor checkpoint: `packages/runtime/src/index.ts` has been
       reduced from its earlier monolith after BrowserWindow shim-noise
       reduction, Window global compatibility, document-element-backed window
@@ -365,9 +367,9 @@ Status key:
 - [x] Basic connected inline script evaluation is covered when
       `enableJavaScriptEvaluation` is enabled; external script loading and
       module graph semantics remain in the compatibility shim/browser scope.
-- [~] Basic `document.cookie` jar behavior; the standalone upstream `cookie`
-  folder is classified at 0/15 pass, with all failures currently in the
-  happy-dom internal cookie shim bucket.
+- [x] Standalone upstream `cookie` folder passes, including happy-dom internal
+      cookie container, string utility, URL matching, secure prefix, host prefix,
+      expiry, and httpOnly filtering behavior.
 - [~] History standalone folder is classified at 7/19 passing; full
   BrowserFrame/navigation history internals remain deferred.
 - [~] Location basics pass through `window`; the standalone upstream `location`
