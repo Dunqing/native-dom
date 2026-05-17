@@ -22,7 +22,8 @@ const defaultAreas = [
   "packages/happy-dom/test/query-selector",
   "packages/happy-dom/test/event",
   "packages/happy-dom/test/mutation-observer",
-  "packages/happy-dom/test/window"
+  "packages/happy-dom/test/window",
+  "packages/happy-dom/test/tree-walker"
 ];
 
 const options = parseArgs(process.argv.slice(2));

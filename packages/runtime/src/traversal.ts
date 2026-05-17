@@ -6,7 +6,7 @@ export const NodeFilter = {
   FILTER_ACCEPT: 1,
   FILTER_REJECT: 2,
   FILTER_SKIP: 3,
-  SHOW_ALL: 0xffffffff,
+  SHOW_ALL: -1,
   SHOW_ELEMENT: 0x1,
   SHOW_ATTRIBUTE: 0x2,
   SHOW_TEXT: 0x4,
@@ -22,63 +22,238 @@ export const NodeFilter = {
 } as const;
 
 export class TreeWalker {
-  currentNode: Node;
   readonly root: Node;
   readonly whatToShow: number;
   readonly filter: NodeFilterCallback | null;
-  readonly #document: Document;
-  readonly #nodeIds: readonly NodeId[];
-  #index = 0;
+  #currentNode: Node;
 
   constructor(
     root: Node,
     whatToShow: number = NodeFilter.SHOW_ALL,
     filter: NodeFilterCallback | null = null
   ) {
+    if (!isNode(root)) {
+      throw new TypeError("Parameter 1 was not of type Node.");
+    }
     this.root = root;
-    this.currentNode = root;
+    this.#currentNode = root;
     this.whatToShow = whatToShow;
     this.filter = filter;
-    const order = nativeDocumentOrder(root, whatToShow);
-    this.#document = order.document;
-    this.#nodeIds = order.ids;
+  }
+
+  get currentNode(): Node {
+    return this.#currentNode;
+  }
+
+  set currentNode(node: Node) {
+    if (!isNode(node)) {
+      throw new TypeError(
+        "Failed to set the 'currentNode' property on 'TreeWalker': Failed to convert value to 'Node'."
+      );
+    }
+    this.#currentNode = node;
   }
 
   nextNode(): Node | null {
-    for (let index = this.#index + 1; index < this.#nodeIds.length; index++) {
-      const node = this.#document._wrap(this.#nodeIds[index]);
-      if (this.#accepts(node)) {
-        this.#index = index;
-        this.currentNode = node;
+    let node: Node | null = this.#currentNode;
+    let result: number = NodeFilter.FILTER_ACCEPT;
+
+    while (node) {
+      while (result !== NodeFilter.FILTER_REJECT && node.firstChild) {
+        node = node.firstChild;
+        result = this.#filterNode(node);
+        if (result === NodeFilter.FILTER_ACCEPT) {
+          this.#currentNode = node;
+          return node;
+        }
+      }
+
+      while (node) {
+        if (node === this.root) {
+          return null;
+        }
+        if (node.nextSibling) {
+          node = node.nextSibling;
+          break;
+        }
+        node = node.parentNode;
+      }
+
+      if (!node) {
+        return null;
+      }
+
+      result = this.#filterNode(node);
+      if (result === NodeFilter.FILTER_ACCEPT) {
+        this.#currentNode = node;
         return node;
       }
     }
+
     return null;
   }
 
   previousNode(): Node | null {
-    for (let index = this.#index - 1; index >= 0; index--) {
-      const node = this.#document._wrap(this.#nodeIds[index]);
-      if (this.#accepts(node)) {
-        this.#index = index;
-        this.currentNode = node;
+    let node: Node | null = this.#currentNode;
+
+    while (node && node !== this.root) {
+      let sibling = node.previousSibling;
+      while (sibling) {
+        let candidate = sibling;
+        let result = this.#filterNode(candidate);
+        while (result !== NodeFilter.FILTER_REJECT && candidate.lastChild) {
+          candidate = candidate.lastChild;
+          result = this.#filterNode(candidate);
+        }
+        if (result === NodeFilter.FILTER_ACCEPT) {
+          this.#currentNode = candidate;
+          return candidate;
+        }
+        sibling = candidate.previousSibling;
+      }
+
+      if (!node.parentNode || node.parentNode === this.root) {
+        return null;
+      }
+
+      node = node.parentNode;
+      if (this.#filterNode(node) === NodeFilter.FILTER_ACCEPT) {
+        this.#currentNode = node;
+        return node;
+      }
+    }
+
+    return null;
+  }
+
+  parentNode(): Node | null {
+    let node: Node | null = this.#currentNode;
+    while (node && node !== this.root) {
+      node = node.parentNode;
+      if (node && this.#filterNode(node) === NodeFilter.FILTER_ACCEPT) {
+        this.#currentNode = node;
         return node;
       }
     }
     return null;
   }
 
-  #accepts(node: Node): boolean {
-    if (!(this.whatToShow & nodeFilterMaskFor(node))) {
-      return false;
+  firstChild(): Node | null {
+    return this.#traverseChildren("first");
+  }
+
+  lastChild(): Node | null {
+    return this.#traverseChildren("last");
+  }
+
+  nextSibling(): Node | null {
+    return this.#traverseSiblings("next");
+  }
+
+  previousSibling(): Node | null {
+    return this.#traverseSiblings("previous");
+  }
+
+  #filterNode(node: Node): number {
+    const mask = nodeFilterMaskFor(node);
+    if (mask && (this.whatToShow & mask) === 0) {
+      return NodeFilter.FILTER_SKIP;
     }
     if (!this.filter) {
-      return true;
+      return NodeFilter.FILTER_ACCEPT;
     }
-    const result =
-      typeof this.filter === "function" ? this.filter(node) : this.filter.acceptNode(node);
-    return result === NodeFilter.FILTER_ACCEPT;
+    return typeof this.filter === "function" ? this.filter(node) : this.filter.acceptNode(node);
   }
+
+  #traverseChildren(type: "first" | "last"): Node | null {
+    const start = this.#currentNode;
+    let node = type === "first" ? start.firstChild : start.lastChild;
+
+    while (node) {
+      const result = this.#filterNode(node);
+      if (result === NodeFilter.FILTER_ACCEPT) {
+        this.#currentNode = node;
+        return node;
+      }
+
+      if (result === NodeFilter.FILTER_SKIP) {
+        const child = type === "first" ? node.firstChild : node.lastChild;
+        if (child) {
+          node = child;
+          continue;
+        }
+      }
+
+      while (node) {
+        const sibling = type === "first" ? node.nextSibling : node.previousSibling;
+        if (sibling) {
+          node = sibling;
+          break;
+        }
+        const parent: Node | null = node.parentNode;
+        if (!parent || parent === this.root || parent === start) {
+          return null;
+        }
+        node = parent;
+      }
+    }
+
+    return null;
+  }
+
+  #traverseSiblings(type: "next" | "previous"): Node | null {
+    let node: Node | null = this.#currentNode;
+    if (node === this.root) {
+      return null;
+    }
+
+    while (node) {
+      let sibling = type === "next" ? node.nextSibling : node.previousSibling;
+      while (sibling) {
+        const candidate = sibling;
+        const result = this.#filterNode(candidate);
+        if (result === NodeFilter.FILTER_ACCEPT) {
+          this.#currentNode = candidate;
+          return candidate;
+        }
+
+        sibling = type === "next" ? candidate.firstChild : candidate.lastChild;
+        if (result === NodeFilter.FILTER_REJECT || !sibling) {
+          sibling = type === "next" ? candidate.nextSibling : candidate.previousSibling;
+        }
+      }
+
+      node = node.parentNode;
+      if (!node || node === this.root) {
+        return null;
+      }
+      if (this.#filterNode(node) === NodeFilter.FILTER_ACCEPT) {
+        return null;
+      }
+    }
+
+    return null;
+  }
+}
+
+function acceptsNode(node: Node, whatToShow: number, filter: NodeFilterCallback | null): boolean {
+  if (!(whatToShow & nodeFilterMaskFor(node))) {
+    return false;
+  }
+  if (!filter) {
+    return true;
+  }
+  const result = typeof filter === "function" ? filter(node) : filter.acceptNode(node);
+  return result === NodeFilter.FILTER_ACCEPT;
+}
+
+function isNode(value: unknown): value is Node {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    typeof (value as Node).nodeType === "number" &&
+    typeof (value as Node)._nativeId !== "undefined"
+  );
 }
 
 export class NodeIterator {
@@ -105,7 +280,7 @@ export class NodeIterator {
   nextNode(): Node | null {
     for (let index = this.#index + 1; index < this.#nodeIds.length; index++) {
       const node = this.#document._wrap(this.#nodeIds[index]);
-      if (this.#accepts(node)) {
+      if (acceptsNode(node, this.whatToShow, this.filter)) {
         this.#index = index;
         return node;
       }
@@ -116,7 +291,7 @@ export class NodeIterator {
   previousNode(): Node | null {
     for (let index = this.#index - 1; index >= 0; index--) {
       const node = this.#document._wrap(this.#nodeIds[index]);
-      if (this.#accepts(node)) {
+      if (acceptsNode(node, this.whatToShow, this.filter)) {
         this.#index = index;
         return node;
       }
@@ -125,18 +300,6 @@ export class NodeIterator {
   }
 
   detach(): void {}
-
-  #accepts(node: Node): boolean {
-    if (!(this.whatToShow & nodeFilterMaskFor(node))) {
-      return false;
-    }
-    if (!this.filter) {
-      return true;
-    }
-    const result =
-      typeof this.filter === "function" ? this.filter(node) : this.filter.acceptNode(node);
-    return result === NodeFilter.FILTER_ACCEPT;
-  }
 }
 
 function nativeDocumentOrder(

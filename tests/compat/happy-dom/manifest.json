@@ -19,7 +19,8 @@
       "packages/happy-dom/test/query-selector",
       "packages/happy-dom/test/event",
       "packages/happy-dom/test/mutation-observer",
-      "packages/happy-dom/test/window"
+      "packages/happy-dom/test/window",
+      "packages/happy-dom/test/tree-walker"
     ]
   },
   "selectedTests": [
@@ -386,9 +387,9 @@
     },
     {
       "path": "packages/happy-dom/test/range",
-      "status": "not-yet-run",
+      "status": "expected-fail",
       "priority": "post-mvp",
-      "reason": "Range basics pass through selected coverage; standalone mutation/extraction parity is unclassified."
+      "reason": "Standalone range folder is classified: 17/34 pass. Mutation, extraction, boundary comparison, and geometry helpers still need parity."
     },
     {
       "path": "packages/happy-dom/test/screen",
@@ -398,9 +399,9 @@
     },
     {
       "path": "packages/happy-dom/test/selection",
-      "status": "not-yet-run",
+      "status": "expected-fail",
       "priority": "post-mvp",
-      "reason": "Selection basics exist; full upstream selection behavior is not classified."
+      "reason": "Standalone selection folder is classified: 10/82 pass. Directional selection APIs, selectionchange dispatch, and deletion/range helpers still need parity."
     },
     {
       "path": "packages/happy-dom/test/storage",
@@ -416,9 +417,9 @@
     },
     {
       "path": "packages/happy-dom/test/tree-walker",
-      "status": "not-yet-run",
+      "status": "pass",
       "priority": "post-mvp",
-      "reason": "TreeWalker basics exist; mutation and filter edge cases are not classified."
+      "reason": "Standalone tree-walker folder passes completely."
     },
     {
       "path": "packages/happy-dom/test/url",

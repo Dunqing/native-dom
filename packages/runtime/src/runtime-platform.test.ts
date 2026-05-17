@@ -31,8 +31,6 @@ import {
   ShadowRoot,
   Text,
   Window,
-  getRuntimeStats,
-  resetRuntimeStats,
   type ShadowRootInit
 } from "./index.js";
 
@@ -964,25 +962,30 @@ describe("runtime platform", () => {
   });
 
   it("supports tree walking and scroll stubs", () => {
-    resetRuntimeStats(true);
-    try {
-      const window = new Window("<main><p>A</p><!--note--><span>B</span></main>");
-      const main = window.document.querySelector("main") as HTMLElement;
-      const walker = window.document.createTreeWalker(main, window.NodeFilter.SHOW_ELEMENT);
+    const window = new Window("<main><p>A</p><!--note--><span>B</span></main>");
+    const main = window.document.querySelector("main") as HTMLElement;
+    const walker = window.document.createTreeWalker(main, window.NodeFilter.SHOW_ELEMENT);
 
-      expect(walker.nextNode()).toBe(main.firstChild);
-      expect(walker.nextNode()).toBe(main.lastChild);
-      expect(walker.nextNode()).toBeNull();
-      const documentWalker = window.document.createTreeWalker(
-        window.document,
-        window.NodeFilter.SHOW_ELEMENT | window.NodeFilter.SHOW_COMMENT
-      );
-      expect(documentWalker.nextNode()).toBe(window.document.documentElement);
-      expect(main.scrollIntoView()).toBeUndefined();
-      expect(getRuntimeStats().nativeCalls.documentOrderIdsByFilter).toBe(2);
-    } finally {
-      resetRuntimeStats(false);
-    }
+    expect(walker.whatToShow).toBe(window.NodeFilter.SHOW_ELEMENT);
+    expect(walker.nextNode()).toBe(main.firstChild);
+    expect(walker.nextNode()).toBe(main.lastChild);
+    expect(walker.nextNode()).toBeNull();
+
+    const defaultWalker = window.document.createTreeWalker(main);
+    expect(defaultWalker.whatToShow).toBe(-1);
+
+    const rejectingWalker = window.document.createTreeWalker(main, window.NodeFilter.SHOW_ALL, {
+      acceptNode: (node) =>
+        node.nodeName === "P" ? window.NodeFilter.FILTER_REJECT : window.NodeFilter.FILTER_ACCEPT
+    });
+    expect(rejectingWalker.nextNode()).toBe(main.childNodes.item(1));
+
+    const documentWalker = window.document.createTreeWalker(
+      window.document,
+      window.NodeFilter.SHOW_ELEMENT | window.NodeFilter.SHOW_COMMENT
+    );
+    expect(documentWalker.nextNode()).toBe(window.document.documentElement);
+    expect(main.scrollIntoView()).toBeUndefined();
   });
 
   it("supports NodeIterator basics", () => {
