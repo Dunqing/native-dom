@@ -80,6 +80,13 @@ Status key:
 - [~] Upstream `xml-serializer` folder is classified at 13/19 passing, with
   5 expected failures and 1 out-of-scope test left in happy-dom internal
   parser/serializer shim coverage.
+- [x] Every upstream folder tracked in
+      `tests/compat/happy-dom/manifest.json` now has an explicit classified
+      status; no tracked folder remains `not-yet-run`.
+- [~] Remaining classified expected-fail folders: clipboard 0/8, console 0/48,
+  dom-implementation 0/1, history 3/19, SVG 198/468, utilities 0/12,
+  xml-parser 0/44, xml-serializer 13/19, cookie 0/15, CSS 4/247,
+  JavaScript deferred, location 0/25, and custom-element 0/27.
 - [x] Runtime refactor checkpoint: `packages/runtime/src/index.ts` has been
       reduced from its earlier monolith after BrowserWindow shim-noise
       reduction, Window global compatibility, document-element-backed window
@@ -185,6 +192,9 @@ Status key:
 - [~] Standalone upstream `xml-serializer` folder is classified but not green:
   13/19 pass, with remaining failures in happy-dom internal parser/
   serializer shim coverage.
+- [~] Standalone upstream `xml-parser` folder is classified at 0/44 passing;
+  those tests target happy-dom internal `XMLParser`, while public DOMParser
+  XML behavior is tracked through `dom-parser`.
 - [ ] Full malformed HTML edge-case parity with happy-dom.
 
 ## Selectors
@@ -311,6 +321,8 @@ Status key:
 - [~] Basic host-backed `fetch`/Fetch API globals; the standalone upstream
   `fetch` folder is classified at 55/341 pass with the remaining 286 tests
   out of scope for virtual-server/resource-loading/browser-network behavior.
+- [~] Clipboard and virtual console standalone folders are classified but
+  deferred: clipboard 0/8 and console 0/48.
 - [x] Standalone upstream `screen` folder passes, including `Screen` as an
       `EventTarget`, `ScreenDetails`, `ScreenDetailed`, and `getScreenDetails()`.
 - [x] Standalone upstream `navigator` folder is classified at 24/26 passing
@@ -348,6 +360,8 @@ Status key:
 - [~] Basic `document.cookie` jar behavior; the standalone upstream `cookie`
   folder is classified at 0/15 pass, with all failures currently in the
   happy-dom internal cookie shim bucket.
+- [~] History standalone folder is classified at 3/19 passing; full
+  BrowserFrame/navigation history internals remain deferred.
 - [~] Location basics pass through `window`; the standalone upstream `location`
   folder is classified at 0/25 pass, with failures currently in the
   happy-dom internal Location shim bucket or out of scope.
@@ -369,6 +383,9 @@ Status key:
 - [~] Basic image element APIs.
 - [x] Basic script/link/style element behavior covered by upstream nodes tests.
 - [x] Full upstream `nodes` per-element compatibility passes.
+- [~] Standalone upstream `svg` folder is classified at 198/468 passing;
+  remaining gaps are mostly SVG length/angle/list/matrix/transform geometry
+  APIs.
 
 ## Custom Elements And Shadow DOM
 
