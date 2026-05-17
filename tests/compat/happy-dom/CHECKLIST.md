@@ -30,7 +30,7 @@ Status key:
       upstream runner remains limited to the green target folders until each
       additional area has a classified report.
 - [x] Last default target-folder upstream report:
-      206 files, 5,361 tests, 5,361 passing, 0 expected failures,
+      207 files, 5,373 tests, 5,373 passing, 0 expected failures,
       0 out-of-scope, and 0 unexpected failures.
 - [x] Upstream `nodes` folder is green:
       167 files, 4,020 tests, 4,020 passing, 0 expected failures,
@@ -82,8 +82,7 @@ Status key:
       `tests/compat/happy-dom/manifest.json` now has an explicit classified
       status; no tracked folder remains `not-yet-run`.
 - [~] Remaining classified expected-fail folders: history 7/19, SVG 198/468,
-  utilities 0/12, xml-parser 0/44, CSS 4/247, JavaScript deferred, and
-  custom-element 0/27.
+  xml-parser 0/44, CSS 4/247, JavaScript deferred, and custom-element 0/27.
 - [x] Upstream `clipboard` folder now passes completely:
       1 file, 8 tests, 8 passing, 0 expected failures, and 0 out-of-scope.
 - [x] Upstream `console` folder now passes completely:
@@ -94,6 +93,8 @@ Status key:
       2 files, 15 tests, 15 passing, 0 expected failures, and 0 out-of-scope.
 - [x] Upstream `location` folder now passes completely:
       1 file, 25 tests, 25 passing, 0 expected failures, and 0 out-of-scope.
+- [x] Upstream `utilities` folder now passes completely:
+      1 file, 12 tests, 12 passing, 0 expected failures, and 0 out-of-scope.
 - [x] Runtime refactor checkpoint: `packages/runtime/src/index.ts` has been
       reduced from its earlier monolith after BrowserWindow shim-noise
       reduction, Window global compatibility, document-element-backed window

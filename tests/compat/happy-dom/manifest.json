@@ -28,7 +28,8 @@
       "packages/happy-dom/test/dom-implementation",
       "packages/happy-dom/test/cookie",
       "packages/happy-dom/test/location",
-      "packages/happy-dom/test/xml-serializer"
+      "packages/happy-dom/test/xml-serializer",
+      "packages/happy-dom/test/utilities"
     ]
   },
   "selectedTests": [
@@ -437,9 +438,9 @@
     },
     {
       "path": "packages/happy-dom/test/utilities",
-      "status": "expected-fail",
+      "status": "pass",
       "priority": "deferred",
-      "reason": "Standalone utilities folder is classified: 0/12 pass, 12 expected-fail. These tests target happy-dom internal utility modules rather than native-dom public APIs."
+      "reason": "Standalone utilities folder passes completely: 1 file, 12 tests, 12 passing, 0 expected failures, and 0 out-of-scope."
     },
     {
       "path": "packages/happy-dom/test/validity-state",

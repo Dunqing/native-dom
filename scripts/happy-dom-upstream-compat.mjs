@@ -31,7 +31,8 @@ const defaultAreas = [
   "packages/happy-dom/test/dom-implementation",
   "packages/happy-dom/test/cookie",
   "packages/happy-dom/test/location",
-  "packages/happy-dom/test/xml-serializer"
+  "packages/happy-dom/test/xml-serializer",
+  "packages/happy-dom/test/utilities"
 ];
 
 const options = parseArgs(process.argv.slice(2));
@@ -3858,6 +3859,15 @@ export const NamespaceURI = {
   xmlns: "http://www.w3.org/2000/xmlns/",
   xlink: "http://www.w3.org/1999/xlink"
 };
+export class StringUtility {
+  static asciiLowerCase(value: string): string {
+    return String(value).replace(/[A-Z]/g, (character) => character.toLowerCase());
+  }
+
+  static asciiUpperCase(value: string): string {
+    return String(value).replace(/[a-z]/g, (character) => character.toUpperCase());
+  }
+}
 export const NodeTypeEnum = {
   elementNode: 1,
   attributeNode: 2,
