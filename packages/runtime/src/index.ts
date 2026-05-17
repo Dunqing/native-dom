@@ -266,6 +266,12 @@ import { NodeFilter, NodeIterator, TreeWalker, type NodeFilterCallback } from ".
 import { documentTitleTextContent, titleTextContent } from "./title-text.js";
 import { elementHrefUrl, mutateElementHrefUrl } from "./url-elements.js";
 import {
+  VirtualConsole,
+  VirtualConsoleLogLevelEnum,
+  VirtualConsoleLogTypeEnum,
+  VirtualConsolePrinter
+} from "./virtual-console.js";
+import {
   createHappyDOMApi,
   createVirtualConsole,
   createRequestConstructor,
@@ -406,6 +412,10 @@ export {
   UIEvent,
   ValidityState,
   URL,
+  VirtualConsole,
+  VirtualConsoleLogLevelEnum,
+  VirtualConsoleLogTypeEnum,
+  VirtualConsolePrinter,
   type CustomElementConstructor,
   type CustomElementDefinition,
   type DOMPointInit,

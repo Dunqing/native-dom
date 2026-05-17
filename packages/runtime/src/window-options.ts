@@ -1,3 +1,5 @@
+import { VirtualConsole, VirtualConsolePrinter } from "./virtual-console.js";
+
 export interface WindowOptions {
   console?: typeof globalThis.console;
   height?: number;
@@ -44,11 +46,7 @@ export interface HappyDOMDetachedWindowAPI {
   whenAsyncComplete(): Promise<void>;
   waitUntilComplete(): Promise<void>;
   settings: Record<string, unknown>;
-  virtualConsolePrinter: {
-    readAsString(): string;
-    _write(value: unknown): void;
-    _clear(): void;
-  };
+  virtualConsolePrinter: VirtualConsolePrinter;
 }
 
 interface HappyDOMWindowLike {
@@ -120,8 +118,7 @@ export function createHappyDOMApi(
       globalThis.setTimeout(resolve, 0);
     })
 ): HappyDOMDetachedWindowAPI {
-  const virtualConsoleMessages: string[] = [];
-  const virtualConsolePrinter = new NativeVirtualConsolePrinter(virtualConsoleMessages);
+  const virtualConsolePrinter = new VirtualConsolePrinter();
   const settings = normalizeHappyDOMSettings(window, options);
   return {
     async abort() {
@@ -172,39 +169,7 @@ export function createHappyDOMApi(
 export function createVirtualConsole(
   virtualConsolePrinter: HappyDOMDetachedWindowAPI["virtualConsolePrinter"]
 ): typeof globalThis.console {
-  const virtualConsole = Object.create(globalThis.console) as typeof globalThis.console;
-  const methods = ["debug", "error", "info", "log", "trace", "warn"] as const;
-  for (const method of methods) {
-    Object.defineProperty(virtualConsole, method, {
-      configurable: true,
-      enumerable: true,
-      value: (...args: unknown[]) => {
-        virtualConsolePrinter._write(args);
-      },
-      writable: true
-    });
-  }
-  return virtualConsole;
-}
-
-class NativeVirtualConsolePrinter {
-  readonly #messages: string[];
-
-  constructor(messages: string[]) {
-    this.#messages = messages;
-  }
-
-  readAsString(): string {
-    return this.#messages.join("");
-  }
-
-  _write(value: unknown): void {
-    this.#messages.push(`${formatVirtualConsoleValue(value)}\n`);
-  }
-
-  _clear(): void {
-    this.#messages.length = 0;
-  }
+  return new VirtualConsole(virtualConsolePrinter) as unknown as typeof globalThis.console;
 }
 
 function applyWindowSize(
@@ -228,30 +193,6 @@ function syncViewportSetting(settings: Record<string, unknown>, window: HappyDOM
     height: window.innerHeight,
     width: window.innerWidth
   };
-}
-
-function formatVirtualConsoleValue(value: unknown): string {
-  if (Array.isArray(value)) {
-    return value.map(formatVirtualConsoleArgument).join(" ");
-  }
-  return formatVirtualConsoleArgument(value);
-}
-
-function formatVirtualConsoleArgument(value: unknown): string {
-  if (value instanceof Error) {
-    return value.stack ?? `${value.name}: ${value.message}`;
-  }
-  if (typeof value === "string") {
-    return value;
-  }
-  if (typeof value === "object" && value !== null) {
-    try {
-      return JSON.stringify(value);
-    } catch {
-      return String(value);
-    }
-  }
-  return String(value);
 }
 
 function normalizeHappyDOMSettings(

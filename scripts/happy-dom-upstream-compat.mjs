@@ -26,7 +26,8 @@ const defaultAreas = [
   "packages/happy-dom/test/range",
   "packages/happy-dom/test/selection",
   "packages/happy-dom/test/tree-walker",
-  "packages/happy-dom/test/validity-state"
+  "packages/happy-dom/test/validity-state",
+  "packages/happy-dom/test/console"
 ];
 
 const options = parseArgs(process.argv.slice(2));
@@ -3364,6 +3365,10 @@ export const Navigator = Runtime.Navigator;
 export const Permissions = Runtime.Permissions;
 export const Clipboard = Runtime.Clipboard;
 export const ClipboardItem = Runtime.ClipboardItem;
+export const VirtualConsole = Runtime.VirtualConsole;
+export const VirtualConsolePrinter = Runtime.VirtualConsolePrinter;
+export const VirtualConsoleLogLevelEnum = Runtime.VirtualConsoleLogLevelEnum;
+export const VirtualConsoleLogTypeEnum = Runtime.VirtualConsoleLogTypeEnum;
 export const Storage = Runtime.Storage;
 export const Screen = Runtime.Screen;
 export const ScreenDetailed = Runtime.ScreenDetailed;
@@ -3693,28 +3698,7 @@ export class CustomElementWithSlot extends Runtime.HTMLElement {
 }
 
 export const PackageVersion = { version: shimPackageVersion };
-export class VirtualConsole {
-  static [Symbol.hasInstance](value: unknown): boolean {
-    return (
-      typeof value === "object" &&
-      value !== null &&
-      typeof (value as { log?: unknown }).log === "function" &&
-      typeof (value as { error?: unknown }).error === "function"
-    );
-  }
-}
 export const version = PackageVersion;
-export class VirtualConsolePrinter {
-  static [Symbol.hasInstance](value: unknown): boolean {
-    return (
-      typeof value === "object" &&
-      value !== null &&
-      typeof (value as { readAsString?: unknown }).readAsString === "function" &&
-      typeof (value as { _write?: unknown })._write === "function" &&
-      typeof (value as { _clear?: unknown })._clear === "function"
-    );
-  }
-}
 
 function shimNodeFromInput(parent: Runtime.Node, value: Runtime.Node | string): Runtime.Node {
   if (value instanceof Runtime.Node) {

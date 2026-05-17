@@ -23,7 +23,8 @@
       "packages/happy-dom/test/range",
       "packages/happy-dom/test/selection",
       "packages/happy-dom/test/tree-walker",
-      "packages/happy-dom/test/validity-state"
+      "packages/happy-dom/test/validity-state",
+      "packages/happy-dom/test/console"
     ]
   },
   "selectedTests": [
@@ -288,9 +289,9 @@
     },
     {
       "path": "packages/happy-dom/test/console",
-      "status": "expected-fail",
+      "status": "pass",
       "priority": "post-mvp",
-      "reason": "Standalone console folder is classified: 0/48 pass, 48 expected-fail. Full happy-dom VirtualConsole/VirtualConsolePrinter parity is deferred."
+      "reason": "Standalone console folder passes completely: 2 files, 48 tests, 48 passing, 0 expected failures, and 0 out-of-scope."
     },
     {
       "path": "packages/happy-dom/test/cookie",
