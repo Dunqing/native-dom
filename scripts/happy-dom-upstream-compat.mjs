@@ -29,7 +29,8 @@ const defaultAreas = [
   "packages/happy-dom/test/validity-state",
   "packages/happy-dom/test/console",
   "packages/happy-dom/test/dom-implementation",
-  "packages/happy-dom/test/cookie"
+  "packages/happy-dom/test/cookie",
+  "packages/happy-dom/test/location"
 ];
 
 const options = parseArgs(process.argv.slice(2));
@@ -1191,6 +1192,180 @@ class ShimBrowserFrame {
       });
     return this.pendingNavigation;
   }
+}
+
+export class BrowserFrame {
+  readonly page: ShimBrowserPage;
+  readonly window: Runtime.Window;
+  private currentUrl: string;
+
+  constructor(page: ShimBrowserPage) {
+    this.page = page;
+    this.window = page.mainFrame.window;
+    this.currentUrl = page.mainFrame.url;
+  }
+
+  get url(): string {
+    return this.currentUrl;
+  }
+
+  set url(value: string) {
+    this.currentUrl = shimResolveUrl(String(value), this.currentUrl);
+    this.window.location.href = this.currentUrl;
+  }
+
+  goto(url: string, _options?: Record<string, unknown>): Promise<unknown | null> {
+    this.url = String(url);
+    return Promise.resolve(null);
+  }
+}
+
+export class Location {
+  readonly #browserFrame: BrowserFrame;
+  #href: string;
+
+  static [Symbol.hasInstance](value: unknown): boolean {
+    return value instanceof Runtime.Location || this.prototype.isPrototypeOf(value);
+  }
+
+  constructor(browserFrame: BrowserFrame, href = "about:blank") {
+    this.#browserFrame = browserFrame;
+    this.#href = String(href);
+  }
+
+  get hash(): string {
+    return this.#url().hash;
+  }
+
+  set hash(value: string) {
+    const oldURL = this.href;
+    const url = this.#url();
+    url.hash = String(value);
+    this.#href = url.href;
+    const newURL = this.href;
+    setTimeout(() => {
+      const event = new Runtime.Event("hashchange") as Runtime.Event & {
+        oldURL?: string;
+        newURL?: string;
+      };
+      event.oldURL = oldURL;
+      event.newURL = newURL;
+      this.#browserFrame.window.dispatchEvent(event);
+    }, 0);
+  }
+
+  get host(): string {
+    return this.#url().host;
+  }
+
+  set host(value: string) {
+    const url = this.#url();
+    url.host = String(value);
+    this.#navigate(url.href);
+  }
+
+  get hostname(): string {
+    return this.#url().hostname;
+  }
+
+  set hostname(value: string) {
+    const url = this.#url();
+    url.hostname = String(value);
+    this.#navigate(url.href);
+  }
+
+  get href(): string {
+    return this.#href;
+  }
+
+  set href(value: string) {
+    this.#navigate(String(value));
+  }
+
+  get origin(): string {
+    return this.#url().origin;
+  }
+
+  get pathname(): string {
+    return this.#url().pathname;
+  }
+
+  set pathname(value: string) {
+    const url = this.#url();
+    url.pathname = String(value);
+    this.#navigate(url.href);
+  }
+
+  get port(): string {
+    return this.#url().port;
+  }
+
+  set port(value: string) {
+    const url = this.#url();
+    url.port = String(value);
+    this.#navigate(url.href);
+  }
+
+  get protocol(): string {
+    return this.#url().protocol;
+  }
+
+  set protocol(value: string) {
+    const url = this.#url();
+    url.protocol = String(value);
+    this.#navigate(url.href);
+  }
+
+  get search(): string {
+    return this.#url().search;
+  }
+
+  set search(value: string) {
+    const url = this.#url();
+    url.search = String(value);
+    this.#navigate(url.href);
+  }
+
+  replace(url: string | URL): void {
+    this.#navigate(String(url));
+  }
+
+  assign(url: string | URL): void {
+    this.#navigate(String(url));
+  }
+
+  reload(): void {
+    this.#navigate(this.href);
+  }
+
+  toString(): string {
+    return this.href;
+  }
+
+  #navigate(url: string): void {
+    this.#href = shimResolveUrl(url, this.#href);
+    Promise.resolve(this.#browserFrame.goto(this.#href)).catch((error: unknown) => {
+      this.#browserFrame.page.virtualConsolePrinter._write(
+        error instanceof Error ? error.stack ?? String(error) : String(error)
+      );
+    });
+  }
+
+  #url(): URL {
+    return new URL(this.#href, locationFallbackBase(this.#href));
+  }
+}
+
+function locationFallbackBase(href: string): string {
+  try {
+    const current = new URL(href);
+    if (current.protocol !== "about:" && current.protocol !== "data:") {
+      return current.href;
+    }
+  } catch {
+    // Fall back below.
+  }
+  return "http://localhost/";
 }
 
 function shimWarnForInsecureJavaScriptEvaluation(settings: Record<string, unknown>): void {
@@ -3372,7 +3547,6 @@ export const DOMMatrixReadOnly = Runtime.DOMMatrixReadOnly;
 
 export const FormData = Runtime.FormData;
 export const ValidityState = Runtime.ValidityState;
-export const Location = Runtime.Location;
 export const URL = Runtime.URL ?? globalThis.URL;
 export const HistoryScrollRestorationEnum = {
   auto: "auto",

@@ -26,7 +26,8 @@
       "packages/happy-dom/test/validity-state",
       "packages/happy-dom/test/console",
       "packages/happy-dom/test/dom-implementation",
-      "packages/happy-dom/test/cookie"
+      "packages/happy-dom/test/cookie",
+      "packages/happy-dom/test/location"
     ]
   },
   "selectedTests": [
@@ -357,9 +358,9 @@
     },
     {
       "path": "packages/happy-dom/test/location",
-      "status": "expected-fail",
+      "status": "pass",
       "priority": "post-mvp",
-      "reason": "Standalone location folder is classified: 0/25 pass, 21 expected-fail, 4 out-of-scope. Failures are compatibility-runner shim gaps around happy-dom internal Location APIs."
+      "reason": "Standalone location folder passes completely: 1 file, 25 tests, 25 passing, 0 expected failures, and 0 out-of-scope."
     },
     {
       "path": "packages/happy-dom/test/match-media",

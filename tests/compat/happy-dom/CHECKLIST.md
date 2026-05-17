@@ -30,7 +30,7 @@ Status key:
       upstream runner remains limited to the green target folders until each
       additional area has a classified report.
 - [x] Last default target-folder upstream report:
-      204 files, 5,317 tests, 5,317 passing, 0 expected failures,
+      205 files, 5,342 tests, 5,342 passing, 0 expected failures,
       0 out-of-scope, and 0 unexpected failures.
 - [x] Upstream `nodes` folder is green:
       167 files, 4,020 tests, 4,020 passing, 0 expected failures,
@@ -63,10 +63,9 @@ Status key:
       1 file, 23 tests, 23 passing, 0 expected failures, and 0 out-of-scope.
 - [x] Upstream `storage` folder now passes completely:
       1 file, 14 tests, 14 passing, 0 expected failures, and 0 out-of-scope.
-- [x] Upstream `fetch`, `xml-http-request`, and `location` folders
+- [x] Upstream `fetch` and `xml-http-request` folders
       are classified for test-environment-safe behavior: fetch is 55/341 pass
-      with 286 out-of-scope, XMLHttpRequest is 4/55 pass with 51
-      out-of-scope, and location is 0/25 pass with 21 expected-fail and 4
+      with 286 out-of-scope, and XMLHttpRequest is 4/55 pass with 51
       out-of-scope.
 - [x] Upstream `file`, `screen`, and `intersection-observer` folders now pass
       completely; upstream `navigator` is classified at 24/26 passing with 2
@@ -85,7 +84,7 @@ Status key:
       status; no tracked folder remains `not-yet-run`.
 - [~] Remaining classified expected-fail folders: history 7/19, SVG 198/468,
   utilities 0/12, xml-parser 0/44, xml-serializer 13/19, CSS 4/247,
-  JavaScript deferred, location 0/25, and custom-element 0/27.
+  JavaScript deferred, and custom-element 0/27.
 - [x] Upstream `clipboard` folder now passes completely:
       1 file, 8 tests, 8 passing, 0 expected failures, and 0 out-of-scope.
 - [x] Upstream `console` folder now passes completely:
@@ -94,6 +93,8 @@ Status key:
       1 file, 3 tests, 3 passing, 0 expected failures, and 0 out-of-scope.
 - [x] Upstream `cookie` folder now passes completely:
       2 files, 15 tests, 15 passing, 0 expected failures, and 0 out-of-scope.
+- [x] Upstream `location` folder now passes completely:
+      1 file, 25 tests, 25 passing, 0 expected failures, and 0 out-of-scope.
 - [x] Runtime refactor checkpoint: `packages/runtime/src/index.ts` has been
       reduced from its earlier monolith after BrowserWindow shim-noise
       reduction, Window global compatibility, document-element-backed window
@@ -372,9 +373,9 @@ Status key:
       expiry, and httpOnly filtering behavior.
 - [~] History standalone folder is classified at 7/19 passing; full
   BrowserFrame/navigation history internals remain deferred.
-- [~] Location basics pass through `window`; the standalone upstream `location`
-  folder is classified at 0/25 pass, with failures currently in the
-  happy-dom internal Location shim bucket or out of scope.
+- [x] Standalone upstream `location` folder passes, including hash changes,
+      frame-backed navigation setters, `assign()`, `replace()`, `reload()`, URL
+      object assignment, and rejected navigation reporting.
 - [~] happy-dom `Browser`/page abstraction is covered only where the selected
   upstream `window` folder exercises it through the compatibility runner.
 - [o] Real navigation/security model.
