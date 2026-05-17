@@ -1,4 +1,5 @@
 import { isNodeListIndex } from "./collections.js";
+import { File } from "./file.js";
 import { URL } from "./platform.js";
 import { Element, HTMLElement, type NodeId } from "./index.js";
 
@@ -255,7 +256,7 @@ export function syncFormNamedProperties(form: HTMLElement, ids?: readonly NodeId
   formNamedProperties.set(form, nextNames);
 }
 
-export function formDataEntryFor(element: HTMLElement): [string, string] | null {
+export function formDataEntryFor(element: HTMLElement): [string, string | File] | null {
   if (!["input", "select", "textarea"].includes(element.localName)) {
     return null;
   }
@@ -265,8 +266,12 @@ export function formDataEntryFor(element: HTMLElement): [string, string] | null 
 
   if (element.localName === "input") {
     const type = element.type.toLowerCase();
-    if (["button", "file", "image", "reset", "submit"].includes(type)) {
+    if (["button", "image", "reset", "submit"].includes(type)) {
       return null;
+    }
+    if (type === "file") {
+      const file = (element as { files?: ArrayLike<unknown> }).files?.[0];
+      return [element.name, file instanceof File ? file : new File([], "")];
     }
     if ((type === "checkbox" || type === "radio") && !element.checked) {
       return null;

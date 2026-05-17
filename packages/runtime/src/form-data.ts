@@ -1,12 +1,13 @@
 import { formDataEntryFor } from "./forms.js";
+import { Blob, File } from "./file.js";
 import { HTMLElement } from "./index.js";
 
-export type FormDataEntryValue = string;
+export type FormDataEntryValue = File | string;
 
 export class FormData {
   readonly #entries: Array<[string, FormDataEntryValue]> = [];
 
-  constructor(form?: HTMLElement) {
+  constructor(form?: HTMLElement, submitter?: HTMLElement | null) {
     if (!form) {
       return;
     }
@@ -19,10 +20,14 @@ export class FormData {
         this.#entries.push(entry);
       }
     }
+    const submitterEntry = formDataSubmitterEntry(form, submitter ?? null);
+    if (submitterEntry) {
+      this.#entries.push(submitterEntry);
+    }
   }
 
-  append(name: string, value: FormDataEntryValue): void {
-    this.#entries.push([String(name), String(value)]);
+  append(name: string, value: Blob | FormDataEntryValue, filename?: string): void {
+    this.#entries.push([String(name), normalizeFormDataValue(value, filename, "append")]);
   }
 
   delete(name: string): void {
@@ -48,14 +53,15 @@ export class FormData {
     return this.#entries.some(([entryName]) => entryName === String(name));
   }
 
-  set(name: string, value: FormDataEntryValue): void {
+  set(name: string, value: Blob | FormDataEntryValue, filename?: string): void {
     const normalizedName = String(name);
+    const normalizedValue = normalizeFormDataValue(value, filename, "set");
     const firstIndex = this.#entries.findIndex(([entryName]) => entryName === normalizedName);
     if (firstIndex === -1) {
-      this.append(normalizedName, value);
+      this.#entries.push([normalizedName, normalizedValue]);
       return;
     }
-    this.#entries[firstIndex] = [normalizedName, String(value)];
+    this.#entries[firstIndex] = [normalizedName, normalizedValue];
     for (let index = this.#entries.length - 1; index > firstIndex; index--) {
       if (this.#entries[index][0] === normalizedName) {
         this.#entries.splice(index, 1);
@@ -87,4 +93,39 @@ export class FormData {
   [Symbol.iterator](): IterableIterator<[string, FormDataEntryValue]> {
     return this.entries();
   }
+}
+
+function normalizeFormDataValue(
+  value: Blob | FormDataEntryValue,
+  filename: string | undefined,
+  method: "append" | "set"
+): FormDataEntryValue {
+  if (value instanceof Blob) {
+    if (value instanceof File && filename === undefined) {
+      return value;
+    }
+    return new File([value], filename ?? "blob", { type: value.type });
+  }
+  if (filename !== undefined) {
+    throw new TypeError(
+      `Failed to execute "${method}" on "FormData": parameter 2 is not of type "Blob".`
+    );
+  }
+  return String(value);
+}
+
+function formDataSubmitterEntry(
+  form: HTMLElement,
+  submitter: HTMLElement | null
+): [string, string] | null {
+  if (!submitter || submitter.form !== form || !submitter.name || submitter.value === "") {
+    return null;
+  }
+  if (submitter.localName === "button" && submitter.type === "submit") {
+    return [submitter.name, submitter.value];
+  }
+  if (submitter.localName === "input" && ["submit", "image"].includes(submitter.type)) {
+    return [submitter.name, submitter.value];
+  }
+  return null;
 }

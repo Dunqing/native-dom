@@ -1787,6 +1787,24 @@ describe("runtime elements", () => {
     expect(formData.get("bio")).toBe("Updated");
     expect(formData.has("role")).toBe(false);
 
+    const file = new window.File(["file"], "profile.txt", { type: "text/plain" });
+    const fileInput = window.document.createElement("input");
+    fileInput.type = "file";
+    fileInput.name = "avatar";
+    (fileInput as unknown as { files: Array<typeof file> }).files.push(file);
+    form.appendChild(fileInput);
+    expect(new window.FormData(form).get("avatar")).toBe(file);
+    expect(
+      new window.FormData(form, form.elements?.namedItem("button") as HTMLElement).get("button")
+    ).toBe("save");
+
+    const blobData = new window.FormData();
+    blobData.append("blob", new window.Blob(["data"]));
+    expect(blobData.get("blob")).toEqual(new window.File(["data"], "blob"));
+    expect(() => blobData.append("bad", "value", "bad.txt")).toThrow(
+      'Failed to execute "append" on "FormData": parameter 2 is not of type "Blob".'
+    );
+
     name.value = "";
     expect(name.willValidate).toBe(true);
     expect(name.validity?.valid).toBe(false);

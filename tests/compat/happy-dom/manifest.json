@@ -330,9 +330,9 @@
     },
     {
       "path": "packages/happy-dom/test/form-data",
-      "status": "not-yet-run",
+      "status": "pass",
       "priority": "post-mvp",
-      "reason": "FormData basics are covered by selected tests; full standalone folder parity is not classified."
+      "reason": "Standalone form-data folder passes completely: 1 file, 17 tests, 17 passing, 0 expected failures, and 0 out-of-scope."
     },
     {
       "path": "packages/happy-dom/test/history",

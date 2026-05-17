@@ -71,6 +71,8 @@ Status key:
 - [x] Upstream `file`, `screen`, and `intersection-observer` folders now pass
       completely; upstream `navigator` is classified at 24/26 passing with 2
       out-of-scope tests and 0 expected failures.
+- [x] Upstream `form-data` folder now passes completely:
+      1 file, 17 tests, 17 passing, 0 expected failures, and 0 out-of-scope.
 - [x] Runtime refactor checkpoint: `packages/runtime/src/index.ts` has been
       reduced from its earlier monolith after BrowserWindow shim-noise
       reduction, Window global compatibility, document-element-backed window
@@ -235,6 +237,8 @@ Status key:
 
 - [x] Basic input, textarea, select, option, button, labels, and form ownership.
 - [x] `form.elements`, `FormData`, submit/reset events.
+- [x] Standalone upstream `form-data` folder passes, including file inputs,
+      Blob/File append behavior, and explicit submitters.
 - [x] Checkbox/radio `value` defaults to `"on"` when no value has been set.
 - [x] Upstream `HTMLSelectElement`, `HTMLTextAreaElement`, `HTMLButtonElement`,
       and `HTMLLabelElement` compatibility files pass.
