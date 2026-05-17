@@ -1,4 +1,8 @@
 import type { Element } from "./index.js";
+import { EventTarget, type Event } from "./events.js";
+import { File as NativeDOMFile } from "./file.js";
+
+type PlatformFile = NativeDOMFile | InstanceType<typeof globalThis.File>;
 
 export class Location {
   #href: string;
@@ -203,13 +207,30 @@ export class Navigator {
   readonly vendor = "";
   readonly vendorSub = "";
   readonly webdriver = true;
+  readonly #sendBeacon: (url: string, data?: BodyInit | null) => boolean;
 
-  constructor(init: { userAgent?: string } = {}) {
+  constructor(
+    init: { userAgent?: string; sendBeacon?: (url: string, data?: BodyInit | null) => boolean } = {}
+  ) {
     this.userAgent =
       init.userAgent ??
       "Mozilla/5.0 (X11; Darwin arm64) AppleWebKit/537.36 (KHTML, like Gecko) NativeDOM/0.0.0";
     this.appVersion = navigatorAppVersion(this.userAgent);
     this.platform = navigatorPlatform(this.userAgent);
+    this.#sendBeacon =
+      init.sendBeacon ??
+      ((url, data) => {
+        void globalThis.fetch(String(url), {
+          body: data ?? undefined,
+          keepalive: true,
+          method: "POST"
+        });
+        return true;
+      });
+  }
+
+  sendBeacon(url: string, data?: BodyInit | null): boolean {
+    return this.#sendBeacon(String(url), data ?? null);
   }
 }
 
@@ -218,7 +239,7 @@ export class ScreenOrientation {
   readonly type = "landscape-primary";
 }
 
-export class Screen {
+export class Screen extends EventTarget {
   readonly width: number;
   readonly height: number;
   readonly availWidth: number;
@@ -226,12 +247,40 @@ export class Screen {
   readonly colorDepth = 24;
   readonly pixelDepth = 24;
   readonly orientation = new ScreenOrientation();
+  onchange: ((event: Event) => void) | null = null;
 
   constructor(width = 1024, height = 768) {
+    super();
     this.width = width;
     this.height = height;
     this.availWidth = width;
     this.availHeight = height;
+  }
+}
+
+export class ScreenDetailed extends Screen {
+  readonly availLeft = 0;
+  readonly availTop = 0;
+  readonly isPrimary = true;
+  readonly isInternal = true;
+  readonly devicePixelRatio: number;
+  readonly label = "";
+
+  constructor(width = 1024, height = 768, devicePixelRatio = 1) {
+    super(width, height);
+    this.devicePixelRatio = devicePixelRatio;
+  }
+}
+
+export class ScreenDetails extends EventTarget {
+  readonly currentScreen: ScreenDetailed;
+  readonly screens: readonly ScreenDetailed[];
+  onchange: ((event: Event) => void) | null = null;
+
+  constructor(width = 1024, height = 768, devicePixelRatio = 1) {
+    super();
+    this.currentScreen = new ScreenDetailed(width, height, devicePixelRatio);
+    this.screens = [this.currentScreen];
   }
 }
 
@@ -356,7 +405,10 @@ export class DataTransfer {
     return new FileList(
       ...this.items
         .map((item) => item.getAsFile())
-        .filter((file): file is File => file instanceof globalThis.File)
+        .filter(
+          (file): file is PlatformFile =>
+            file instanceof NativeDOMFile || file instanceof globalThis.File
+        )
     );
   }
 
@@ -415,10 +467,10 @@ export class DataTransfer {
 export class DataTransferItem {
   readonly kind: "file" | "string";
   readonly type: string;
-  readonly #data: File | string;
+  readonly #data: PlatformFile | string;
 
-  constructor(data: File | string, type?: string) {
-    if (data instanceof globalThis.File) {
+  constructor(data: PlatformFile | string, type?: string) {
+    if (data instanceof NativeDOMFile || data instanceof globalThis.File) {
       this.kind = "file";
       this.type = data.type;
       this.#data = data;
@@ -433,8 +485,8 @@ export class DataTransferItem {
     return this.kind === "string" ? (this.#data as string) : null;
   }
 
-  getAsFile(): File | null {
-    return this.kind === "file" ? (this.#data as File) : null;
+  getAsFile(): PlatformFile | null {
+    return this.kind === "file" ? (this.#data as PlatformFile) : null;
   }
 
   getAsString(callback: ((data: string) => void) | null): void {
@@ -445,10 +497,10 @@ export class DataTransferItem {
 }
 
 export class DataTransferItemList extends Array<DataTransferItem> {
-  add(data: File): DataTransferItem;
+  add(data: PlatformFile): DataTransferItem;
   add(data: string, type: string): DataTransferItem;
-  add(data: File | string, type?: string): DataTransferItem {
-    if (data instanceof globalThis.File) {
+  add(data: PlatformFile | string, type?: string): DataTransferItem {
+    if (data instanceof NativeDOMFile || data instanceof globalThis.File) {
       const item = new DataTransferItem(data);
       this.push(item);
       return item;

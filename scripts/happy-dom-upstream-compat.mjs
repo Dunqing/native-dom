@@ -3353,12 +3353,15 @@ export const Permissions = Runtime.Permissions;
 export const Clipboard = Runtime.Clipboard;
 export const Storage = Runtime.Storage;
 export const Screen = Runtime.Screen;
+export const ScreenDetailed = Runtime.ScreenDetailed;
+export const ScreenDetails = Runtime.ScreenDetails;
 export const Headers = globalThis.Headers;
 export const Request = globalThis.Request;
 export const Response = globalThis.Response;
 class ShimFetchRequest {
   readonly url: string;
   readonly method: string;
+  readonly body: ReadableStream<Uint8Array> | null;
   readonly referrer = "about:client";
   readonly referrerPolicy: string;
   readonly headers: Headers;
@@ -3367,6 +3370,7 @@ class ShimFetchRequest {
   constructor(url: string, init: Record<string, unknown> = {}) {
     this.url = String(url);
     this.method = String(init.method ?? "GET").toUpperCase();
+    this.body = shimFetchBodyToStream(init.body);
     this.referrerPolicy = String(init.referrerPolicy ?? "");
     this.headers = new globalThis.Headers(init.headers as HeadersInit | undefined);
     this.formDataBody = init.body instanceof Runtime.FormData ? init.body : null;
@@ -3381,6 +3385,26 @@ class ShimFetchRequest {
   formData(): Promise<Runtime.FormData> {
     return Promise.resolve(this.formDataBody ?? new Runtime.FormData());
   }
+}
+
+function shimFetchBodyToStream(body: unknown): ReadableStream<Uint8Array> | null {
+  if (body === undefined || body === null) {
+    return null;
+  }
+  const bytes =
+    typeof body === "string"
+      ? new TextEncoder().encode(body)
+      : body instanceof Uint8Array
+        ? body
+        : body instanceof ArrayBuffer
+          ? new Uint8Array(body)
+          : new TextEncoder().encode(String(body));
+  return new ReadableStream({
+    start(controller) {
+      controller.enqueue(bytes);
+      controller.close();
+    }
+  });
 }
 
 export class Fetch {
@@ -3398,6 +3422,22 @@ export class Fetch {
     );
   }
 }
+
+Runtime.Navigator.prototype.sendBeacon = function sendBeacon(
+  this: Runtime.Navigator,
+  url: string,
+  data?: BodyInit | null
+): boolean {
+  void new Fetch({
+    init: {
+      body: data ?? undefined,
+      method: "POST"
+    },
+    url: String(url)
+  }).send();
+  return true;
+};
+
 export class ResourceFetch {
   readonly window: Runtime.Window;
 
@@ -3425,8 +3465,8 @@ export class ResourceFetch {
     return { content: "", virtualServerFile: null };
   }
 }
-export const Blob = globalThis.Blob;
-export const File = globalThis.File;
+export const Blob = Runtime.Blob;
+export const File = Runtime.File;
 
 export const NamespaceURI = {
   html: "http://www.w3.org/1999/xhtml",

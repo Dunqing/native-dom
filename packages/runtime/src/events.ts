@@ -1,4 +1,4 @@
-import { DataTransfer } from "./platform.js";
+import type { DataTransfer } from "./platform.js";
 import type { HTMLElement, Window } from "./index.js";
 import type {
   AddEventListenerOptions,

@@ -12,6 +12,7 @@ import {
   DOMPointReadOnly,
   DOMRect,
   DOMRectList,
+  EventTarget,
   HTMLButtonElement,
   HTMLCanvasElement,
   HTMLFormElement,
@@ -28,6 +29,8 @@ import {
   HTMLTemplateElement,
   HTMLTitleElement,
   PopStateEvent,
+  ScreenDetailed,
+  ScreenDetails,
   ShadowRoot,
   Text,
   Window,
@@ -116,7 +119,9 @@ describe("runtime platform", () => {
     expect(window.location.host).toBe("");
     expect(window.location.pathname).toBe("blank");
     expect(window.navigator.userAgent).toContain("NativeDOM");
+    expect(window.screen).toBeInstanceOf(EventTarget);
     expect(window.screen.orientation.type).toBe("landscape-primary");
+    expect(window.screen.onchange).toBeNull();
     expect(window.innerWidth).toBe(1024);
     expect(window.setTimeout).toBeTypeOf("function");
     expect(window.clearTimeout).toBeTypeOf("function");
@@ -183,6 +188,8 @@ describe("runtime platform", () => {
     expect(created.title).toBe("");
     expect(window.getSelection()).toBe(window.document.getSelection());
     expect(window.getSelection().rangeCount).toBe(0);
+    expect(window.ScreenDetails).toBe(ScreenDetails);
+    expect(window.ScreenDetailed).toBe(ScreenDetailed);
     const dataTransfer = new window.DataTransfer();
     const file = new window.File(["file"], "file.txt", { type: "text/plain" });
     dataTransfer.setData("text/plain", "hello");
@@ -192,6 +199,59 @@ describe("runtime platform", () => {
     expect(dataTransfer.files).toEqual([file]);
     expect(dataTransfer.files).toBeInstanceOf(window.FileList);
     expect(dataTransfer.files.item(0)).toBe(file);
+  });
+
+  it("supports screen details and navigator beacons", async () => {
+    const window = new Window();
+    const fetchCalls: Array<[string, RequestInit | undefined]> = [];
+    (window as unknown as { fetch: typeof window.fetch }).fetch = (
+      input: string | URL | globalThis.Request,
+      init?: RequestInit
+    ) => {
+      fetchCalls.push([String(input), init]);
+      return Promise.resolve(new Response(null));
+    };
+
+    const details = await window.getScreenDetails();
+    expect(details).toBeInstanceOf(ScreenDetails);
+    expect(details).toBeInstanceOf(EventTarget);
+    expect(details.currentScreen).toBeInstanceOf(ScreenDetailed);
+    expect(details.currentScreen.width).toBe(1024);
+    expect(details.currentScreen.devicePixelRatio).toBe(1);
+    expect(details.currentScreen.availLeft).toBe(0);
+    expect(details.screens).toEqual([details.currentScreen]);
+
+    expect(window.navigator.sendBeacon("https://example.test/beacon", "payload")).toBe(true);
+    expect(fetchCalls).toEqual([
+      [
+        "https://example.test/beacon",
+        {
+          body: "payload",
+          keepalive: true,
+          method: "POST"
+        }
+      ]
+    ]);
+  });
+
+  it("supports FileReader data URL, binary string, and Blob validation", async () => {
+    const window = new Window();
+    const dataReader = new window.FileReader();
+    const binaryReader = new window.FileReader();
+    const blob = new window.Blob(["TEST"], { type: "text/plain;charset=utf-8" });
+
+    dataReader.readAsDataURL(blob);
+    binaryReader.readAsBinaryString(blob);
+    await window.happyDOM.waitUntilComplete();
+
+    expect(dataReader.result).toBe("data:text/plain;charset=utf-8;base64,VEVTVA==");
+    expect(binaryReader.result).toBe("TEST");
+    expect(() => dataReader.readAsText("invalid" as unknown as Blob)).toThrow(
+      "Failed to execute 'readAsText' on 'FileReader': parameter 1 is not of type 'Blob'."
+    );
+    expect(() => dataReader.readAsArrayBuffer("invalid" as unknown as Blob)).toThrow(
+      "Failed to execute 'readAsArrayBuffer' on 'FileReader': parameter 1 is not of type 'Blob'."
+    );
   });
 
   it("supports window scroll APIs through the document element", async () => {

@@ -116,6 +116,7 @@ import {
   type DOMRectInit
 } from "./geometry.js";
 import { DOMMatrix, DOMMatrixReadOnly, type DOMMatrixInit } from "./dom-matrix.js";
+import { Blob, File } from "./file.js";
 import { History } from "./history.js";
 import { VALID_INPUT_TYPES, VALID_REFERRER_POLICIES } from "./html-constants.js";
 import { fragmentFromHtml } from "./html-fragment.js";
@@ -234,6 +235,8 @@ import {
   Navigator,
   Permissions,
   Screen,
+  ScreenDetailed,
+  ScreenDetails,
   ScreenOrientation,
   Storage,
   URL
@@ -322,6 +325,8 @@ export {
   DOMRectReadOnly,
   Event,
   EventTarget,
+  Blob,
+  File,
   FileList,
   FocusEvent,
   FormData,
@@ -352,6 +357,8 @@ export {
   resetRuntimeStats,
   ResizeObserver,
   Screen,
+  ScreenDetailed,
+  ScreenDetails,
   ScreenOrientation,
   Selection,
   sanitizeInputValue,
@@ -1123,8 +1130,8 @@ export class Window extends EventTarget {
   readonly sessionStorage = new Storage();
   readonly URL = URL;
   readonly URLSearchParams = globalThis.URLSearchParams;
-  readonly Blob = globalThis.Blob;
-  readonly File = globalThis.File;
+  readonly Blob = Blob;
+  readonly File = File;
   readonly FileReader: typeof FileReader;
   readonly XMLHttpRequest: typeof XMLHttpRequest;
   readonly Headers = globalThis.Headers;
@@ -1330,6 +1337,8 @@ export class Window extends EventTarget {
   readonly Permissions = Permissions;
   readonly Clipboard = Clipboard;
   readonly Screen = Screen;
+  readonly ScreenDetailed = ScreenDetailed;
+  readonly ScreenDetails = ScreenDetails;
   readonly ScreenOrientation = ScreenOrientation;
   readonly MediaQueryList = MediaQueryList;
   readonly MediaQueryListEvent = MediaQueryListEvent;
@@ -1353,7 +1362,17 @@ export class Window extends EventTarget {
     this.innerHeight = options.height;
     this.outerWidth = options.width;
     this.outerHeight = options.height;
-    this.navigator = new Navigator({ userAgent: options.navigatorUserAgent });
+    this.navigator = new Navigator({
+      sendBeacon: (beaconUrl, data) => {
+        void this.fetch(beaconUrl, {
+          body: data ?? undefined,
+          keepalive: true,
+          method: "POST"
+        });
+        return true;
+      },
+      userAgent: options.navigatorUserAgent
+    });
     this.screen = new Screen(options.width, options.height);
     this.location = new Location(options.url);
     this.history = new History(this.location, this);
@@ -1506,6 +1525,12 @@ export class Window extends EventTarget {
   resizeTo(_width: number, _height: number): void {}
 
   resizeBy(_width: number, _height: number): void {}
+
+  getScreenDetails(): Promise<ScreenDetails> {
+    return Promise.resolve(
+      new ScreenDetails(this.screen.width, this.screen.height, this.devicePixelRatio)
+    );
+  }
 
   getSelection(): Selection {
     return this.#selection;

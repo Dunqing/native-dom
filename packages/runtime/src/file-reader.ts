@@ -39,11 +39,26 @@ export class FileReader extends EventTarget {
   }
 
   readAsText(blob: Blob): void {
+    assertBlob(blob, "readAsText");
     this.#read(blob, (source) => source.text());
   }
 
   readAsArrayBuffer(blob: Blob): void {
+    assertBlob(blob, "readAsArrayBuffer");
     this.#read(blob, (source) => source.arrayBuffer());
+  }
+
+  readAsDataURL(blob: Blob): void {
+    assertBlob(blob, "readAsDataURL");
+    this.#read(blob, async (source) => {
+      const bytes = Buffer.from(await source.arrayBuffer());
+      return `data:${source.type || ""};base64,${bytes.toString("base64")}`;
+    });
+  }
+
+  readAsBinaryString(blob: Blob): void {
+    assertBlob(blob, "readAsBinaryString");
+    this.#read(blob, async (source) => Buffer.from(await source.arrayBuffer()).toString("binary"));
   }
 
   #read(blob: Blob, read: (source: Blob) => Promise<ArrayBuffer | string>): void {
@@ -79,6 +94,14 @@ export class FileReader extends EventTarget {
       return;
     }
     globalThis.setTimeout(callback, timeout);
+  }
+}
+
+function assertBlob(value: unknown, method: string): asserts value is Blob {
+  if (!(value instanceof Blob)) {
+    throw new TypeError(
+      `Failed to execute '${method}' on 'FileReader': parameter 1 is not of type 'Blob'.`
+    );
   }
 }
 

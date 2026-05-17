@@ -68,6 +68,9 @@ Status key:
       with 286 out-of-scope, XMLHttpRequest is 4/55 pass with 51
       out-of-scope, cookie is 0/15 expected-fail, and location is 0/25 pass
       with 21 expected-fail and 4 out-of-scope.
+- [x] Upstream `file`, `screen`, and `intersection-observer` folders now pass
+      completely; upstream `navigator` is classified at 24/26 passing with 2
+      out-of-scope tests and 0 expected failures.
 - [x] Runtime refactor checkpoint: `packages/runtime/src/index.ts` has been
       reduced from its earlier monolith after BrowserWindow shim-noise
       reduction, Window global compatibility, document-element-backed window
@@ -222,9 +225,10 @@ Status key:
 - [x] Full microtask ordering, batching, and close-time cleanup are covered by
       the selected upstream folder.
 - [~] `ResizeObserver` stub.
-- [~] `IntersectionObserver` stub.
+- [x] `IntersectionObserver` stub passes the standalone upstream
+      `intersection-observer` folder.
 - [x] Full upstream `mutation-observer` folder classification.
-- [ ] Standalone upstream `intersection-observer` folder classification.
+- [x] Standalone upstream `intersection-observer` folder classification.
 - [ ] Full observer edge-case parity with happy-dom.
 
 ## Forms
@@ -240,7 +244,8 @@ Status key:
       `checkValidity`, `reportValidity`, `setCustomValidity`, `willValidate`.
 - [x] Standalone upstream `validity-state` folder passes, including `badInput`,
       `stepMismatch`, URL type mismatch, and number/range min/max behavior.
-- [~] File input has a mutable `FileList` stub and fake-path value behavior.
+- [~] File input has a mutable `FileList` stub and fake-path value behavior;
+  standalone upstream `file` now passes completely.
 - [ ] Full input type behavior parity.
 - [~] Live `form.elements` exposes `RadioNodeList` for duplicate named controls
   and named-property descriptors; full collection parity still needs upstream
@@ -290,6 +295,10 @@ Status key:
 - [~] Basic host-backed `fetch`/Fetch API globals; the standalone upstream
   `fetch` folder is classified at 55/341 pass with the remaining 286 tests
   out of scope for virtual-server/resource-loading/browser-network behavior.
+- [x] Standalone upstream `screen` folder passes, including `Screen` as an
+      `EventTarget`, `ScreenDetails`, `ScreenDetailed`, and `getScreenDetails()`.
+- [x] Standalone upstream `navigator` folder is classified at 24/26 passing
+      with 2 out-of-scope tests, including public `sendBeacon()` coverage.
 - [x] `window.scroll()`, `scrollTo()`, and `scrollBy()` delegate to the document
       element and expose live `scrollX`, `scrollY`, `pageXOffset`, and
       `pageYOffset` offsets.

@@ -1,4 +1,5 @@
 import { Event, EventTarget, ProgressEvent } from "./events.js";
+import { Blob } from "./file.js";
 import type { Document, Window } from "./index.js";
 
 type XMLHttpRequestBody = BodyInit | Document | null;
@@ -233,7 +234,9 @@ export class XMLHttpRequest extends EventTarget {
         this.#responseText = "";
         break;
       case "blob":
-        this.#response = await response.blob();
+        this.#response = new this.#window.Blob([await response.arrayBuffer()], {
+          type: response.headers.get("content-type") ?? ""
+        });
         this.#responseText = "";
         break;
       case "document": {
@@ -357,7 +360,7 @@ function bodyAllowedForMethod(method: string): boolean {
 function fallbackWindow(): XMLHttpRequestWindow {
   return {
     AbortController: globalThis.AbortController,
-    Blob: globalThis.Blob,
+    Blob,
     DOMParser: undefined as never,
     Request: globalThis.Request,
     clearTimeout: globalThis.clearTimeout,
