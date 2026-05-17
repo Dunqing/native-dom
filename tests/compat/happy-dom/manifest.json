@@ -24,7 +24,8 @@
       "packages/happy-dom/test/selection",
       "packages/happy-dom/test/tree-walker",
       "packages/happy-dom/test/validity-state",
-      "packages/happy-dom/test/console"
+      "packages/happy-dom/test/console",
+      "packages/happy-dom/test/dom-implementation"
     ]
   },
   "selectedTests": [
@@ -313,9 +314,9 @@
     },
     {
       "path": "packages/happy-dom/test/dom-implementation",
-      "status": "expected-fail",
+      "status": "pass",
       "priority": "post-mvp",
-      "reason": "Standalone dom-implementation folder is classified: 0/1 pass, 1 expected-fail. The pinned upstream fixture currently fails before tests run because it contains duplicate Window imports; createDocument parity remains deferred."
+      "reason": "Standalone dom-implementation folder passes completely: 1 file, 3 tests, 3 passing, 0 expected failures, and 0 out-of-scope."
     },
     {
       "path": "packages/happy-dom/test/dom-parser",

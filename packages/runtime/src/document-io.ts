@@ -28,8 +28,16 @@ export class DOMImplementation {
     this.#document = document;
   }
 
+  createDocument(
+    _namespaceURI = "",
+    _qualifiedName = "",
+    _docType: DocumentType | null = null
+  ): Document {
+    return createDetachedDocument();
+  }
+
   createHTMLDocument(_title = ""): Document {
-    return new Window().document;
+    return createDetachedDocument();
   }
 
   createDocumentType(name: string, publicId = "", systemId = ""): DocumentType {
@@ -38,6 +46,15 @@ export class DOMImplementation {
       document._native.createDocumentType(String(name), String(publicId), String(systemId))
     ) as DocumentType;
   }
+}
+
+function createDetachedDocument(): Document {
+  const document = new Window().document;
+  Object.defineProperty(document, "defaultView", {
+    configurable: true,
+    value: null
+  });
+  return document;
 }
 
 export class DOMParser {

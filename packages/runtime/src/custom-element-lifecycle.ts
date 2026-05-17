@@ -45,7 +45,7 @@ export function constructCustomElement(
 }
 
 function customElementDefinitionFor(element: Element): CustomElementDefinition | undefined {
-  const registry = element.ownerDocument?.defaultView.customElements;
+  const registry = element.ownerDocument?._associatedWindow.customElements;
   return typeof registry?._definitionFor === "function"
     ? registry._definitionFor(element.localName)
     : undefined;
@@ -70,7 +70,7 @@ function queueCustomElementUpgrade(node: Node): void {
   if (!(node instanceof HTMLElement) || !node.localName.includes("-") || !node.isConnected) {
     return;
   }
-  const registry = node.ownerDocument?.defaultView.customElements;
+  const registry = node.ownerDocument?._associatedWindow.customElements;
   if (
     typeof registry?._definitionFor !== "function" ||
     typeof registry?._enqueueUpgrade !== "function"
@@ -109,7 +109,7 @@ function cancelCustomElementUpgrade(node: Node): void {
     return;
   }
   pendingCustomElementUpgrades.delete(node);
-  const registry = node.ownerDocument?.defaultView.customElements;
+  const registry = node.ownerDocument?._associatedWindow.customElements;
   if (typeof registry?._cancelUpgrade === "function") {
     registry._cancelUpgrade(node.localName, callback);
   }
@@ -173,7 +173,7 @@ export function notifyCustomElementConnected(node: Node): void {
       (node as HTMLElement & { connectedCallback?: () => unknown }).connectedCallback;
     if (typeof callback === "function") {
       const result = callback.call(node as HTMLElement);
-      const window = node.ownerDocument?.defaultView;
+      const window = node.ownerDocument?._associatedWindow;
       const trackAsyncTask = window?._trackAsyncTask;
       if (typeof trackAsyncTask === "function") {
         trackAsyncTask.call(window, result);

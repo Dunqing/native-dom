@@ -30,7 +30,7 @@ Status key:
       upstream runner remains limited to the green target folders until each
       additional area has a classified report.
 - [x] Last default target-folder upstream report:
-      201 files, 5,299 tests, 5,299 passing, 0 expected failures,
+      202 files, 5,302 tests, 5,302 passing, 0 expected failures,
       0 out-of-scope, and 0 unexpected failures.
 - [x] Upstream `nodes` folder is green:
       167 files, 4,020 tests, 4,020 passing, 0 expected failures,
@@ -83,14 +83,15 @@ Status key:
 - [x] Every upstream folder tracked in
       `tests/compat/happy-dom/manifest.json` now has an explicit classified
       status; no tracked folder remains `not-yet-run`.
-- [~] Remaining classified expected-fail folders: dom-implementation 0/1,
-  history 7/19, SVG 198/468, utilities 0/12, xml-parser 0/44,
-  xml-serializer 13/19, cookie 0/15, CSS 4/247,
-  JavaScript deferred, location 0/25, and custom-element 0/27.
+- [~] Remaining classified expected-fail folders: history 7/19, SVG 198/468,
+  utilities 0/12, xml-parser 0/44, xml-serializer 13/19, cookie 0/15,
+  CSS 4/247, JavaScript deferred, location 0/25, and custom-element 0/27.
 - [x] Upstream `clipboard` folder now passes completely:
       1 file, 8 tests, 8 passing, 0 expected failures, and 0 out-of-scope.
 - [x] Upstream `console` folder now passes completely:
       2 files, 48 tests, 48 passing, 0 expected failures, and 0 out-of-scope.
+- [x] Upstream `dom-implementation` folder now passes completely:
+      1 file, 3 tests, 3 passing, 0 expected failures, and 0 out-of-scope.
 - [x] Runtime refactor checkpoint: `packages/runtime/src/index.ts` has been
       reduced from its earlier monolith after BrowserWindow shim-noise
       reduction, Window global compatibility, document-element-backed window

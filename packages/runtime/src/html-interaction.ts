@@ -128,7 +128,7 @@ export function reportInvalidIframeSandboxFlags(element: HTMLElement, value: str
     invalid.length === 1
       ? `${quoted} is an invalid sandbox flag.`
       : `${quoted} are invalid sandbox flags.`;
-  const printer = element.ownerDocument?.defaultView.happyDOM.virtualConsolePrinter;
+  const printer = element.ownerDocument?._associatedWindow.happyDOM.virtualConsolePrinter;
   printer?._clear();
   printer?._write(`Error while parsing the 'sandbox' attribute: ${description}`);
 }

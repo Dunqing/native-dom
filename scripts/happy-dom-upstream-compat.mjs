@@ -27,7 +27,8 @@ const defaultAreas = [
   "packages/happy-dom/test/selection",
   "packages/happy-dom/test/tree-walker",
   "packages/happy-dom/test/validity-state",
-  "packages/happy-dom/test/console"
+  "packages/happy-dom/test/console",
+  "packages/happy-dom/test/dom-implementation"
 ];
 
 const options = parseArgs(process.argv.slice(2));
@@ -244,6 +245,7 @@ function prepareGeneratedSuite(root, upstreamRoot, selectedFiles) {
 
 function transformTestSource(source, generatedFileDirectory) {
   let shimImportIndex = 0;
+  const shimBindings = new Set();
   return source
     .replace(/^import\s+['"][^'"]+['"];?/gm, "")
     .replace(
@@ -254,7 +256,7 @@ function transformTestSource(source, generatedFileDirectory) {
         }
 
         if (shouldShimImport(specifier)) {
-          return rewriteShimImport(importClause, specifier, shimImportIndex++);
+          return rewriteShimImport(importClause, specifier, shimImportIndex++, shimBindings);
         }
 
         if (specifier.startsWith(".")) {
@@ -278,12 +280,16 @@ function shouldShimImport(specifier) {
   );
 }
 
-function rewriteShimImport(importClause, specifier, index) {
+function rewriteShimImport(importClause, specifier, index, seenBindings) {
   const normalizedClause = importClause.trim();
   const shimName = `__nativeDomHappyDomShim${index}`;
   const importLine = `import * as ${shimName} from "@native-dom/happy-dom-upstream-shim";`;
   if (normalizedClause.startsWith("* as ")) {
     const localName = normalizedClause.slice("* as ".length).trim();
+    if (seenBindings.has(localName)) {
+      return "";
+    }
+    seenBindings.add(localName);
     if (basenameWithoutExtension(specifier) === "PropertySymbol") {
       return `${importLine}\nconst ${localName} = ${shimName}.PropertySymbol;`;
     }
@@ -294,13 +300,20 @@ function rewriteShimImport(importClause, specifier, index) {
   const [defaultImport, namedImport] = splitImportClause(normalizedClause);
   if (defaultImport) {
     const sourceName = mapDefaultImport(specifier);
-    bindings.push(
-      `const ${defaultImport} = ${shimName}.${sourceName} ?? ${shimName}.UnsupportedHappyDomExport;`
-    );
+    if (!seenBindings.has(defaultImport)) {
+      seenBindings.add(defaultImport);
+      bindings.push(
+        `const ${defaultImport} = ${shimName}.${sourceName} ?? ${shimName}.UnsupportedHappyDomExport;`
+      );
+    }
   }
   if (namedImport) {
     for (const item of parseNamedImports(namedImport)) {
       const [sourceName, localName] = parseImportBinding(item);
+      if (seenBindings.has(localName)) {
+        continue;
+      }
+      seenBindings.add(localName);
       bindings.push(
         `const ${localName} = ${shimName}.${sourceName} ?? ${shimName}.UnsupportedHappyDomExport;`
       );
@@ -2636,6 +2649,8 @@ Runtime.Window.prototype.getComputedStyle = function getComputedStyle(
 };
 
 export const Document = Runtime.Document;
+export const HTMLDocument = Runtime.HTMLDocument;
+export const XMLDocument = Runtime.XMLDocument;
 export const DOMImplementation = Runtime.DOMImplementation;
 export const DocumentFragment = Runtime.DocumentFragment;
 export const DocumentType = Runtime.DocumentType;

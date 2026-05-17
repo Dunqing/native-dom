@@ -15,6 +15,7 @@ import {
   EventTarget,
   HTMLButtonElement,
   HTMLCanvasElement,
+  HTMLDocument,
   HTMLFormElement,
   HTMLElement,
   HTMLImageElement,
@@ -182,10 +183,14 @@ describe("runtime platform", () => {
     expect(window.document.body.innerHTML).toBe("<p>Reset</p>");
 
     const created = window.document.implementation.createHTMLDocument("Ignored");
+    const createdXml = window.document.implementation.createDocument();
 
-    expect(created.defaultView).not.toBe(window);
+    expect(created).toBeInstanceOf(HTMLDocument);
+    expect(created.defaultView).toBe(null);
     expect(created.documentElement.outerHTML).toBe("<html><head></head><body></body></html>");
     expect(created.title).toBe("");
+    expect(createdXml).toBeInstanceOf(HTMLDocument);
+    expect(createdXml.defaultView).toBe(null);
     expect(window.getSelection()).toBe(window.document.getSelection());
     expect(window.getSelection().rangeCount).toBe(0);
     expect(window.ScreenDetails).toBe(ScreenDetails);

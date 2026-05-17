@@ -190,7 +190,7 @@ function createCustomElementWrapper(
     return null;
   }
   const definition: CustomElementDefinition | undefined =
-    document.defaultView.customElements._definitionFor(localName);
+    document._associatedWindow.customElements._definitionFor(localName);
   if (!definition || definition.extends !== undefined) {
     return null;
   }

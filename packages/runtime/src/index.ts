@@ -958,7 +958,7 @@ function elementMatchesRuntimeSelectorPseudos(element: Element, selector: string
   }
   if (selector.includes(":target")) {
     const document = element.ownerDocument;
-    const expectedId = document ? targetHashId(document.defaultView) : "";
+    const expectedId = document ? targetHashId(document._associatedWindow) : "";
     if (!expectedId || element.id !== expectedId || !element.isConnected) {
       return false;
     }
@@ -1339,6 +1339,8 @@ export class Window extends EventTarget {
   readonly NodeList = NativeNodeList;
   readonly RadioNodeList = RadioNodeList;
   readonly Document = Document;
+  readonly HTMLDocument = Document;
+  readonly XMLDocument = Document;
   readonly Text = Text;
   readonly Comment = Comment;
   readonly ProcessingInstruction = ProcessingInstruction;
@@ -2488,7 +2490,7 @@ export class Node extends EventTarget {
         ) as EventTarget[];
         const last = path[path.length - 1];
         if (!(last instanceof ShadowRoot)) {
-          path.push(this._document.defaultView);
+          path.push(this._document._associatedWindow);
         }
         this.#eventPathCache = path;
         this.#eventPathCacheVersion = mutationVersion;
@@ -2513,7 +2515,7 @@ export class Node extends EventTarget {
       path.push(next);
       current = next;
     }
-    path.push(this._document.defaultView);
+    path.push(this._document._associatedWindow);
     if (canUseCache) {
       this.#eventPathCache = path;
       this.#eventPathCacheVersion = mutationVersion;
@@ -2601,6 +2603,7 @@ Object.defineProperties(Node.prototype, {
 
 export class Document extends Node {
   readonly defaultView: Window;
+  readonly _associatedWindow: Window;
   readonly implementation: DOMImplementation;
   _native: NativeDocumentBinding;
   #wrappers = new Map<NodeId, Node>();
@@ -2666,6 +2669,7 @@ export class Document extends Node {
     const documentNodeId = native.documentNode();
     super(undefined as unknown as Document, documentNodeId, "#document");
     this.defaultView = defaultView;
+    this._associatedWindow = defaultView;
     this._native = native;
     this.#documentNodeId = documentNodeId;
     this.#documentElementId = native.documentElement();
@@ -2711,7 +2715,7 @@ export class Document extends Node {
   }
 
   get URL(): string {
-    return this.defaultView.location.href;
+    return this._associatedWindow.location.href;
   }
 
   get documentURI(): string {
@@ -2727,7 +2731,7 @@ export class Document extends Node {
   }
 
   get location(): Location {
-    return this.defaultView.location;
+    return this._associatedWindow.location;
   }
 
   get baseURI(): string {
@@ -2777,7 +2781,7 @@ export class Document extends Node {
   }
 
   set cookie(value: string) {
-    const cookie = parseDocumentCookie(String(value), this.defaultView.location.href);
+    const cookie = parseDocumentCookie(String(value), this._associatedWindow.location.href);
     if (!cookie) {
       return;
     }
@@ -3099,7 +3103,7 @@ export class Document extends Node {
   }
 
   getSelection(): Selection {
-    return this.defaultView.getSelection();
+    return this._associatedWindow.getSelection();
   }
 
   createTreeWalker(
@@ -3321,7 +3325,7 @@ export class Document extends Node {
     if (runtimeStats.enabled) {
       recordOperation("customElementCheckCalls");
     }
-    const registry = this.defaultView.customElements;
+    const registry = this._associatedWindow.customElements;
     if (
       typeof registry?._version !== "function" ||
       typeof registry?._hasDefinitions !== "function"
@@ -3346,7 +3350,7 @@ export class Document extends Node {
     if (!this._hasCustomElementDefinitions()) {
       return undefined;
     }
-    const registry = this.defaultView.customElements;
+    const registry = this._associatedWindow.customElements;
     if (options?.is !== undefined) {
       const definition = registry._definitionFor(options.is);
       return definition?.extends === localName ? definition : undefined;
@@ -3397,7 +3401,7 @@ export class Document extends Node {
       return;
     }
 
-    const windowObject = this.defaultView as unknown as Record<PropertyKey, unknown>;
+    const windowObject = this._associatedWindow as unknown as Record<PropertyKey, unknown>;
     if (property in windowObject) {
       return;
     }
@@ -3420,7 +3424,7 @@ export class Document extends Node {
   }
 
   #resetWindowNamedProperties(): void {
-    const windowObject = this.defaultView as unknown as Record<PropertyKey, unknown>;
+    const windowObject = this._associatedWindow as unknown as Record<PropertyKey, unknown>;
     for (const property of this.#windowNamedProperties) {
       delete windowObject[property];
     }
@@ -3861,6 +3865,9 @@ export class Document extends Node {
     return wrapper;
   }
 }
+
+export const HTMLDocument = Document;
+export const XMLDocument = Document;
 
 export class Element extends Node {
   #classList: DOMTokenList | null = null;
@@ -8219,7 +8226,7 @@ function scriptEvaluationEnabledForNode(node: Node): boolean {
   if (!document) {
     return false;
   }
-  const settings = document.defaultView.happyDOM?.settings;
+  const settings = document._associatedWindow.happyDOM?.settings;
   return Boolean(settings?.enableJavaScriptEvaluation) && !settings.disableJavaScriptEvaluation;
 }
 
@@ -8227,7 +8234,7 @@ function runConnectedScript(script: HTMLScriptElement): void {
   if (evaluatedScriptElements.has(script) || !script.isConnected) {
     return;
   }
-  const window = script.ownerDocument?.defaultView;
+  const window = script.ownerDocument?._associatedWindow;
   if (!window) {
     return;
   }
