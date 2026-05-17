@@ -2,6 +2,24 @@ import { Document, DocumentType, Element, Window, type Node } from "./index.js";
 
 const HTML_NAMESPACE = "http://www.w3.org/1999/xhtml";
 const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
+const XML_NAMESPACE = "http://www.w3.org/XML/1998/namespace";
+const processingInstructionDataSymbol = Symbol.for("nativeDom.processingInstructionData");
+const HTML_VOID_ELEMENTS = new Set([
+  "area",
+  "base",
+  "br",
+  "col",
+  "embed",
+  "hr",
+  "img",
+  "input",
+  "link",
+  "meta",
+  "param",
+  "source",
+  "track",
+  "wbr"
+]);
 
 export class DOMImplementation {
   readonly #document: Document | null;
@@ -23,14 +41,30 @@ export class DOMImplementation {
 }
 
 export class DOMParser {
+  readonly #window: Window | null;
+
+  constructor(window: Window | null = null) {
+    this.#window = window;
+  }
+
   parseFromString(markup: string, type: string): Document {
     const contentType = String(type);
-    const document = new Window(String(markup)).document;
+    const document = this.#window
+      ? new Document(this.#window, String(markup))
+      : new Window(String(markup)).document;
     if (isXmlContentType(contentType)) {
       document._replaceWithXml(String(markup), contentType);
     }
     return document;
   }
+}
+
+export function createDOMParserConstructor(window: Window): typeof DOMParser {
+  return class WindowDOMParser extends DOMParser {
+    constructor() {
+      super(window);
+    }
+  } as typeof DOMParser;
 }
 
 export class XMLSerializer {
@@ -60,6 +94,14 @@ function serializeXmlNode(
   if (node.nodeType === 3) {
     return escapeXmlText(node.nodeValue ?? "");
   }
+  if (node.nodeType === 8) {
+    const processingInstruction = (node as unknown as Record<symbol, unknown>)[
+      processingInstructionDataSymbol
+    ];
+    if (typeof processingInstruction === "string") {
+      return `<?${processingInstruction}?>`;
+    }
+  }
   const document = node.ownerDocument;
   return document?._native.serializeNode(node._nativeId) ?? "";
 }
@@ -69,7 +111,8 @@ function serializeXmlElement(
   inheritedDefaultNamespace: string | null,
   isRoot: boolean
 ): string {
-  const namespace = element.namespaceURI || null;
+  const rawNamespace = element.namespaceURI || null;
+  const namespace = rawNamespace === XML_NAMESPACE ? null : rawNamespace;
   const tagName = serializedXmlTagName(element);
   const attributes: string[] = [];
   const shouldDeclareNamespace =
@@ -84,9 +127,22 @@ function serializeXmlElement(
     attributes.push(` ${attribute.name}="${escapeXmlAttribute(attribute.value ?? "")}"`);
   }
 
-  const children = Array.from(element.childNodes)
+  const templateContent = (element as unknown as { content?: { childNodes: Iterable<Node> } })
+    .content;
+  const childSource: Iterable<Node> =
+    namespace === HTML_NAMESPACE && element.localName === "template" && templateContent
+      ? templateContent.childNodes
+      : element.childNodes;
+  const children = Array.from(childSource)
     .map((child) => serializeXmlNode(child, namespace, false))
     .join("");
+  if (
+    namespace === HTML_NAMESPACE &&
+    children === "" &&
+    HTML_VOID_ELEMENTS.has(element.localName)
+  ) {
+    return `<${tagName}${attributes.join("")} />`;
+  }
   if (namespace !== HTML_NAMESPACE && children === "") {
     return `<${tagName}${attributes.join("")}/>`;
   }

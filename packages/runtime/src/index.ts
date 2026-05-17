@@ -55,7 +55,12 @@ import {
   markCustomElementCandidateSubtree
 } from "./custom-element-candidates.js";
 import { cookieKey, parseDocumentCookie, type CookieEntry } from "./cookies.js";
-import { DOMImplementation, DOMParser, XMLSerializer } from "./document-io.js";
+import {
+  createDOMParserConstructor,
+  DOMImplementation,
+  DOMParser,
+  XMLSerializer
+} from "./document-io.js";
 import {
   normalizeSelectorInput,
   parseNonNegativeInteger,
@@ -462,6 +467,7 @@ const XML_NAMESPACE = "http://www.w3.org/XML/1998/namespace";
 const XMLNS_NAMESPACE = "http://www.w3.org/2000/xmlns/";
 const XLINK_NAMESPACE = "http://www.w3.org/1999/xlink";
 const elementIsValueSymbol = Symbol.for("isValue");
+const processingInstructionDataSymbol = Symbol.for("nativeDom.processingInstructionData");
 
 function selectorNeedsRuntimeFiltering(selector: string): boolean {
   return (
@@ -728,7 +734,24 @@ function parseXmlIntoDocument(document: Document, markup: string): Element | nul
       appendNode(document.createTextNode(token.slice(9, -3)));
       continue;
     }
-    if (token.startsWith("<?") || /^<!DOCTYPE/i.test(token)) {
+    if (token.startsWith("<?")) {
+      const instruction = document.createComment(token.slice(2, -2).trim());
+      (instruction as unknown as Record<symbol, string>)[processingInstructionDataSymbol] =
+        instruction.textContent;
+      appendNode(instruction);
+      continue;
+    }
+    if (/^<!DOCTYPE/i.test(token)) {
+      const doctype = parseXmlDoctype(token);
+      if (doctype) {
+        appendNode(
+          document.implementation.createDocumentType(
+            doctype.name,
+            doctype.publicId,
+            doctype.systemId
+          )
+        );
+      }
       continue;
     }
     if (token.startsWith("</")) {
@@ -746,7 +769,14 @@ function parseXmlIntoDocument(document: Document, markup: string): Element | nul
       if (!parsed) {
         continue;
       }
-      const element = document.createElementNS(XML_NAMESPACE, parsed.name);
+      const defaultNamespace = parsed.attributes.find((attribute) => attribute.name === "xmlns");
+      const parentNamespace = stack.at(-1)?.namespaceURI;
+      const namespace = defaultNamespace
+        ? decodeXmlEntities(defaultNamespace.value)
+        : parentNamespace === SVG_NAMESPACE || parentNamespace === MATHML_NAMESPACE
+          ? parentNamespace
+          : XML_NAMESPACE;
+      const element = document.createElementNS(namespace, parsed.name);
       for (const attribute of parsed.attributes) {
         const value = decodeXmlEntities(attribute.value);
         if (attribute.name === "xmlns" || attribute.name.startsWith("xmlns:")) {
@@ -770,6 +800,22 @@ function parseXmlIntoDocument(document: Document, markup: string): Element | nul
   }
 
   return root;
+}
+
+function parseXmlDoctype(
+  token: string
+): { name: string; publicId: string; systemId: string } | null {
+  const match = token.match(
+    /^<!DOCTYPE\s+([^\s>]+)(?:\s+PUBLIC\s+"([^"]*)"\s+"([^"]*)"|\s+SYSTEM\s+"([^"]*)")?\s*>$/i
+  );
+  if (!match) {
+    return null;
+  }
+  return {
+    name: match[1],
+    publicId: match[2] ?? "",
+    systemId: match[3] ?? match[4] ?? ""
+  };
 }
 
 function parseXmlStartTag(token: string): {
@@ -1282,7 +1328,7 @@ export class Window extends EventTarget {
   readonly Text = Text;
   readonly Comment = Comment;
   readonly ProcessingInstruction = ProcessingInstruction;
-  readonly DOMParser = DOMParser;
+  readonly DOMParser: typeof DOMParser;
   readonly DocumentType = DocumentType;
   readonly DOMRect = DOMRect;
   readonly DOMRectList = DOMRectList;
@@ -1381,6 +1427,7 @@ export class Window extends EventTarget {
     this.#selection = new Selection(this.document);
     this.FileReader = createFileReaderConstructor(this);
     this.XMLHttpRequest = createXMLHttpRequestConstructor(this);
+    this.DOMParser = createDOMParserConstructor(this);
     this.DocumentFragment = createDocumentFragmentConstructor(this);
     this.happyDOM = createHappyDOMApi(
       this,

@@ -318,9 +318,9 @@
     },
     {
       "path": "packages/happy-dom/test/dom-parser",
-      "status": "not-yet-run",
+      "status": "pass",
       "priority": "post-mvp",
-      "reason": "DOMParser basics pass through selected coverage; full parser folder parity is unclassified."
+      "reason": "Standalone dom-parser folder passes completely: 1 file, 10 tests, 10 passing, 0 expected failures, and 0 out-of-scope."
     },
     {
       "path": "packages/happy-dom/test/file",
@@ -468,9 +468,9 @@
     },
     {
       "path": "packages/happy-dom/test/xml-serializer",
-      "status": "not-yet-run",
+      "status": "expected-fail",
       "priority": "post-mvp",
-      "reason": "XMLSerializer basics exist; standalone upstream parity is not classified."
+      "reason": "Standalone xml-serializer folder is classified: 13/19 pass, 5 expected-fail, 1 out-of-scope. Remaining failures are compatibility-runner shim gaps around happy-dom internal HTMLParser/XMLParser/PropertySymbol APIs."
     }
   ]
 }

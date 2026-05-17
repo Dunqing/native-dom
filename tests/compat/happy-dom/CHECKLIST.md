@@ -75,6 +75,11 @@ Status key:
       1 file, 17 tests, 17 passing, 0 expected failures, and 0 out-of-scope.
 - [x] Upstream `url` folder now passes completely:
       1 file, 3 tests, 3 passing, 0 expected failures, and 0 out-of-scope.
+- [x] Upstream `dom-parser` folder now passes completely:
+      1 file, 10 tests, 10 passing, 0 expected failures, and 0 out-of-scope.
+- [~] Upstream `xml-serializer` folder is classified at 13/19 passing, with
+  5 expected failures and 1 out-of-scope test left in happy-dom internal
+  parser/serializer shim coverage.
 - [x] Runtime refactor checkpoint: `packages/runtime/src/index.ts` has been
       reduced from its earlier monolith after BrowserWindow shim-noise
       reduction, Window global compatibility, document-element-backed window
@@ -167,6 +172,8 @@ Status key:
 - [x] Common HTML document and fragment parsing.
 - [x] `innerHTML`, `outerHTML`, `textContent`, `DOMParser`, `XMLSerializer`
       basics.
+- [x] Standalone upstream `dom-parser` folder passes, including SVG parsing,
+      XML default-view behavior, and XML declaration/doctype serialization.
 - [x] Native direct `html5ever` sink writes into `DocumentStore`.
 - [x] Parser-created `<template>` content.
 - [x] Doctype node preservation and document type API.
@@ -175,6 +182,9 @@ Status key:
 - [x] Processing instruction comments in HTML parser mode.
 - [~] Broader XML/SVG/MathML parsing and serialization edge cases beyond the
   selected upstream folder.
+- [~] Standalone upstream `xml-serializer` folder is classified but not green:
+  13/19 pass, with remaining failures in happy-dom internal parser/
+  serializer shim coverage.
 - [ ] Full malformed HTML edge-case parity with happy-dom.
 
 ## Selectors

@@ -3018,6 +3018,14 @@ function serializeHTMLNode(node: Runtime.Node, options: Record<string, unknown> 
       return serializeHTMLElement(node as Runtime.Element, options);
     case Runtime.Node.TEXT_NODE:
     case Runtime.Node.COMMENT_NODE:
+      if (
+        typeof (node as unknown as Record<symbol, unknown>)[
+          Symbol.for("nativeDom.processingInstructionData")
+        ] === "string"
+      ) {
+        return "";
+      }
+      return new Runtime.XMLSerializer().serializeToString(node);
     case Runtime.Node.DOCUMENT_TYPE_NODE:
       return new Runtime.XMLSerializer().serializeToString(node);
     default:
