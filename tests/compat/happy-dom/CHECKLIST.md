@@ -73,6 +73,8 @@ Status key:
       out-of-scope tests and 0 expected failures.
 - [x] Upstream `form-data` folder now passes completely:
       1 file, 17 tests, 17 passing, 0 expected failures, and 0 out-of-scope.
+- [x] Upstream `url` folder now passes completely:
+      1 file, 3 tests, 3 passing, 0 expected failures, and 0 out-of-scope.
 - [x] Runtime refactor checkpoint: `packages/runtime/src/index.ts` has been
       reduced from its earlier monolith after BrowserWindow shim-noise
       reduction, Window global compatibility, document-element-backed window
@@ -315,6 +317,8 @@ Status key:
   standalone upstream folder is classified at 4/55 pass with 51 out-of-scope
   tests.
 - [x] `URL.createObjectURL`/blob URL lifecycle.
+- [x] Standalone upstream `url` folder passes, including window-context invalid
+      URL errors and object URL creation.
 - [x] Basic `FileReader` constructor/read scheduling.
 - [x] Detached `window.happyDOM` helpers cover settings, virtual console,
       viewport/window sizing, URL changes, abort/cancel aliases, and

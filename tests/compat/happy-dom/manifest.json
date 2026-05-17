@@ -426,9 +426,9 @@
     },
     {
       "path": "packages/happy-dom/test/url",
-      "status": "not-yet-run",
+      "status": "pass",
       "priority": "post-mvp",
-      "reason": "URL and URLSearchParams are available; standalone happy-dom URL folder parity is not classified."
+      "reason": "Standalone URL folder passes completely: 1 file, 3 tests, 3 passing, 0 expected failures, and 0 out-of-scope."
     },
     {
       "path": "packages/happy-dom/test/utilities",

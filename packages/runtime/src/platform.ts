@@ -130,6 +130,14 @@ const objectUrlRegistry = new Map<string, Blob>();
 let objectUrlCounter = 0;
 
 export class URL extends globalThis.URL {
+  constructor(url: string | globalThis.URL, base?: string | globalThis.URL) {
+    try {
+      super(url, base);
+    } catch {
+      throw new TypeError("Invalid URL");
+    }
+  }
+
   static createObjectURL(object: Blob): string {
     const createObjectURL = globalThis.URL.createObjectURL;
     if (typeof createObjectURL === "function") {
