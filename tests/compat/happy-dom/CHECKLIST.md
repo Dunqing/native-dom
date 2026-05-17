@@ -111,8 +111,11 @@ Status key:
       classified at 4/247 passing with 196 expected failures and 47
       out-of-scope tests, and `match-media` is classified out-of-scope because
       the upstream folder targets happy-dom internals.
-- [ ] Run and classify the standalone upstream `custom-element` folder, then
-      split failures into constructor/registry/lifecycle/shadow-DOM buckets.
+- [x] Run and classify the standalone upstream `custom-element` folder: 0/27
+      pass currently, with all failures in the runner/shim bucket for
+      happy-dom internal `CustomElementRegistry`/`PropertySymbol` APIs. Public
+      registry, constructor, lifecycle, and Shadow DOM behavior remain tracked
+      below.
 - [ ] Run and classify the standalone upstream `fetch`, `xml-http-request`,
       `cookie`, `storage`, and `location` folders for test-environment-safe
       behavior.
@@ -329,6 +332,8 @@ Status key:
 - [~] Custom element constructor behavior for `document.createElement()`.
 - [x] Basic lifecycle callbacks, including reparenting between connected and
       detached parents.
+- [~] Standalone upstream `custom-element` folder is classified, but the
+  current failures are all happy-dom internal registry-symbol shim gaps.
 - [ ] Customized built-in elements.
 - [~] Basic `attachShadow`.
 - [~] Basic `ShadowRoot`.

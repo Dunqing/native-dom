@@ -444,9 +444,9 @@
     },
     {
       "path": "packages/happy-dom/test/custom-element",
-      "status": "not-yet-run",
+      "status": "expected-fail",
       "priority": "post-mvp",
-      "reason": "Basic custom elements are covered by selected tests; full registry and constructor semantics need a classified run."
+      "reason": "Standalone custom-element folder is classified: 0/27 pass. Current failures are all compatibility-runner shim gaps around happy-dom internal registry symbols/classes, not yet public API failures."
     },
     {
       "path": "packages/happy-dom/test/web-socket",
