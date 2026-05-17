@@ -22,7 +22,8 @@
       "packages/happy-dom/test/window",
       "packages/happy-dom/test/range",
       "packages/happy-dom/test/selection",
-      "packages/happy-dom/test/tree-walker"
+      "packages/happy-dom/test/tree-walker",
+      "packages/happy-dom/test/validity-state"
     ]
   },
   "selectedTests": [
@@ -305,9 +306,9 @@
     },
     {
       "path": "packages/happy-dom/test/css",
-      "status": "not-yet-run",
+      "status": "expected-fail",
       "priority": "deferred",
-      "reason": "Inline style and selected stylesheet behavior are covered elsewhere; full CSS parser/CSSOM folders are not classified."
+      "reason": "Standalone CSS folder is classified: 4/247 pass, 196 expected-fail, 47 out-of-scope. Full CSS parser/CSSOM parity is deferred."
     },
     {
       "path": "packages/happy-dom/test/dom-implementation",
@@ -359,9 +360,9 @@
     },
     {
       "path": "packages/happy-dom/test/match-media",
-      "status": "not-yet-run",
+      "status": "out-of-scope",
       "priority": "post-mvp",
-      "reason": "Viewport width/height/orientation queries exist; broader media query behavior is not classified."
+      "reason": "Standalone match-media folder is classified as out-of-scope for now because the upstream tests target happy-dom internals; viewport width/height/orientation queries remain covered in runtime tests."
     },
     {
       "path": "packages/happy-dom/test/module",
@@ -437,9 +438,9 @@
     },
     {
       "path": "packages/happy-dom/test/validity-state",
-      "status": "not-yet-run",
+      "status": "pass",
       "priority": "post-mvp",
-      "reason": "Constraint validation basics exist; standalone ValidityState parity is not classified."
+      "reason": "Standalone ValidityState folder passes completely."
     },
     {
       "path": "packages/happy-dom/test/custom-element",

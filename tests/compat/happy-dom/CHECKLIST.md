@@ -30,7 +30,7 @@ Status key:
       upstream runner remains limited to the green target folders until each
       additional area has a classified report.
 - [x] Last default target-folder upstream report:
-      198 files, 5,228 tests, 5,228 passing, 0 expected failures,
+      199 files, 5,251 tests, 5,251 passing, 0 expected failures,
       0 out-of-scope, and 0 unexpected failures.
 - [x] Upstream `nodes` folder is green:
       167 files, 4,020 tests, 4,020 passing, 0 expected failures,
@@ -59,6 +59,8 @@ Status key:
       1 file, 82 tests, 82 passing, 0 expected failures, and 0 out-of-scope.
 - [x] Upstream `tree-walker` folder now passes completely:
       2 files, 25 tests, 25 passing, 0 expected failures, and 0 out-of-scope.
+- [x] Upstream `validity-state` folder now passes completely:
+      1 file, 23 tests, 23 passing, 0 expected failures, and 0 out-of-scope.
 - [x] Runtime refactor checkpoint: `packages/runtime/src/index.ts` has been
       reduced from its earlier monolith after BrowserWindow shim-noise
       reduction, Window global compatibility, document-element-backed window
@@ -104,8 +106,11 @@ Status key:
       tests, and CSS/style basics needed by the selected suite now pass.
 - [x] Run and classify the standalone upstream `range`, `selection`, and
       `tree-walker` folders; all three now pass completely.
-- [ ] Run and classify the standalone upstream `css`, `match-media`, and
-      `validity-state` folders.
+- [x] Run and classify the standalone upstream `css`, `match-media`, and
+      `validity-state` folders: `validity-state` now passes completely, CSS is
+      classified at 4/247 passing with 196 expected failures and 47
+      out-of-scope tests, and `match-media` is classified out-of-scope because
+      the upstream folder targets happy-dom internals.
 - [ ] Run and classify the standalone upstream `custom-element` folder, then
       split failures into constructor/registry/lifecycle/shadow-DOM buckets.
 - [ ] Run and classify the standalone upstream `fetch`, `xml-http-request`,
@@ -223,6 +228,8 @@ Status key:
   submitter attributes, and file-list basics are partially covered.
 - [x] Basic constraint validation: `validity`, `validationMessage`,
       `checkValidity`, `reportValidity`, `setCustomValidity`, `willValidate`.
+- [x] Standalone upstream `validity-state` folder passes, including `badInput`,
+      `stepMismatch`, URL type mismatch, and number/range min/max behavior.
 - [~] File input has a mutable `FileList` stub and fake-path value behavior.
 - [ ] Full input type behavior parity.
 - [~] Live `form.elements` exposes `RadioNodeList` for duplicate named controls
@@ -252,6 +259,8 @@ Status key:
 - [~] Media query evaluation covers viewport width, height, orientation, and
   selected `@media` style application; broader media features remain
   limited.
+- [~] Standalone upstream CSS folder is classified but remains deferred:
+  4/247 passing, 196 expected failures, and 47 out-of-scope tests.
 - [ ] Layout-dependent CSS values.
 - [o] Full browser layout/paint.
 
@@ -263,6 +272,9 @@ Status key:
 - [~] `matchMedia`/media query list basics exist; viewport width, height, and
   orientation queries are evaluated, while broader media features are
   still limited.
+- [o] Standalone upstream `match-media` folder is classified out-of-scope for
+  now because it targets happy-dom internals rather than public
+  `window.matchMedia()` behavior.
 - [~] `localStorage` and `sessionStorage` are in-memory only.
 - [~] Basic host-backed `fetch`/Fetch API globals.
 - [x] `window.scroll()`, `scrollTo()`, and `scrollBy()` delegate to the document

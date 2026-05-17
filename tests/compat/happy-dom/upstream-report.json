@@ -4,7 +4,7 @@
     "license": "MIT",
     "commit": "cd6f87ff6bcf9636294272e49c8265d12d8439ec"
   },
-  "generatedAt": "2026-05-17T14:22:12.236Z",
+  "generatedAt": "2026-05-17T14:25:23.490Z",
   "runner": {
     "command": "scripts/happy-dom-upstream-compat.mjs",
     "areas": [
@@ -18,7 +18,8 @@
       "packages/happy-dom/test/window",
       "packages/happy-dom/test/range",
       "packages/happy-dom/test/selection",
-      "packages/happy-dom/test/tree-walker"
+      "packages/happy-dom/test/tree-walker",
+      "packages/happy-dom/test/validity-state"
     ],
     "vitestStatus": 1,
     "gapLimit": 500,
@@ -27,10 +28,10 @@
     "vitestStderrTail": ""
   },
   "totals": {
-    "areas": 11,
-    "files": 198,
-    "total": 5228,
-    "pass": 5228,
+    "areas": 12,
+    "files": 199,
+    "total": 5251,
+    "pass": 5251,
     "expectedFail": 0,
     "outOfScope": 0,
     "unexpectedFail": 0,
@@ -174,6 +175,19 @@
       "tests": {
         "total": 25,
         "pass": 25,
+        "expectedFail": 0,
+        "outOfScope": 0,
+        "unexpectedFail": 0,
+        "skipped": 0
+      }
+    },
+    {
+      "path": "packages/happy-dom/test/validity-state",
+      "status": "pass",
+      "files": 1,
+      "tests": {
+        "total": 23,
+        "pass": 23,
         "expectedFail": 0,
         "outOfScope": 0,
         "unexpectedFail": 0,
@@ -3088,6 +3102,21 @@
       "tests": {
         "total": 19,
         "pass": 19,
+        "expectedFail": 0,
+        "outOfScope": 0,
+        "unexpectedFail": 0,
+        "skipped": 0
+      },
+      "failureCount": 0,
+      "failureSamples": []
+    },
+    {
+      "path": "packages/happy-dom/test/validity-state/ValidityState.test.ts",
+      "area": "packages/happy-dom/test/validity-state",
+      "status": "pass",
+      "tests": {
+        "total": 23,
+        "pass": 23,
         "expectedFail": 0,
         "outOfScope": 0,
         "unexpectedFail": 0,

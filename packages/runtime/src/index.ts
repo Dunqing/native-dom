@@ -5702,10 +5702,12 @@ export class HTMLElement extends Element {
       return undefined;
     }
     return new ValidityState({
+      badInput: this.#isBadInput(),
       customError: (htmlElementState.get(this)?.customValidityMessage ?? "") !== "",
       patternMismatch: this.#isPatternMismatch(),
       rangeOverflow: this.#isRangeOverflow(),
       rangeUnderflow: this.#isRangeUnderflow(),
+      stepMismatch: this.#isStepMismatch(),
       tooLong: this.#isTooLong(),
       tooShort: this.#isTooShort(),
       typeMismatch: this.#isTypeMismatch(),
@@ -5927,8 +5929,17 @@ export class HTMLElement extends Element {
     if (this.localName !== "input" || this.value === "") {
       return false;
     }
-    if (this.type.toLowerCase() === "email") {
+    const type = this.type.toLowerCase();
+    if (type === "email") {
       return !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.value);
+    }
+    if (type === "url") {
+      try {
+        new URL(this.value);
+        return false;
+      } catch {
+        return true;
+      }
     }
     return false;
   }
@@ -5949,19 +5960,64 @@ export class HTMLElement extends Element {
   }
 
   #isRangeUnderflow(): boolean {
-    if (this.localName !== "input" || this.type.toLowerCase() !== "number" || this.value === "") {
+    if (!this.#isNumericValidationInput()) {
+      return false;
+    }
+    const value = Number(this.value);
+    if (!Number.isFinite(value)) {
       return false;
     }
     const min = Number.parseFloat(this.getAttribute("min") ?? "");
-    return Number.isFinite(min) && Number.parseFloat(this.value) < min;
+    return Number.isFinite(min) && value < min;
   }
 
   #isRangeOverflow(): boolean {
-    if (this.localName !== "input" || this.type.toLowerCase() !== "number" || this.value === "") {
+    if (!this.#isNumericValidationInput()) {
+      return false;
+    }
+    const value = Number(this.value);
+    if (!Number.isFinite(value)) {
       return false;
     }
     const max = Number.parseFloat(this.getAttribute("max") ?? "");
-    return Number.isFinite(max) && Number.parseFloat(this.value) > max;
+    return Number.isFinite(max) && value > max;
+  }
+
+  #isBadInput(): boolean {
+    if (!this.#isNumericValidationInput()) {
+      return false;
+    }
+    return this.value !== "" && !Number.isFinite(Number(this.value));
+  }
+
+  #isStepMismatch(): boolean {
+    if (!this.#isNumericValidationInput()) {
+      return false;
+    }
+    const value = Number(this.value);
+    if (!Number.isFinite(value)) {
+      return false;
+    }
+    const stepValue = this.getAttribute("step");
+    if (!stepValue || stepValue.toLowerCase() === "any") {
+      return false;
+    }
+    const step = Number.parseFloat(stepValue);
+    if (!Number.isFinite(step) || step <= 0) {
+      return false;
+    }
+    const min = Number.parseFloat(this.getAttribute("min") ?? "");
+    const base = Number.isFinite(min) ? min : 0;
+    const remainder = Math.abs((value - base) % step);
+    return remainder > Number.EPSILON && Math.abs(remainder - step) > Number.EPSILON;
+  }
+
+  #isNumericValidationInput(): boolean {
+    return (
+      this.localName === "input" &&
+      (this.type.toLowerCase() === "number" || this.type.toLowerCase() === "range") &&
+      this.value !== ""
+    );
   }
 
   #isTooShort(): boolean {
