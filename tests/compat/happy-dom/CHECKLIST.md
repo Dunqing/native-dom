@@ -30,7 +30,7 @@ Status key:
       upstream runner remains limited to the green target folders until each
       additional area has a classified report.
 - [x] Last default target-folder upstream report:
-      196 files, 5,112 tests, 5,112 passing, 0 expected failures,
+      197 files, 5,146 tests, 5,146 passing, 0 expected failures,
       0 out-of-scope, and 0 unexpected failures.
 - [x] Upstream `nodes` folder is green:
       167 files, 4,020 tests, 4,020 passing, 0 expected failures,
@@ -53,6 +53,8 @@ Status key:
 - [x] Upstream `window` folder now passes completely:
       4 files, 449 tests, 449 passing, 0 expected failures, and 0
       out-of-scope.
+- [x] Upstream `range` folder now passes completely:
+      1 file, 34 tests, 34 passing, 0 expected failures, and 0 out-of-scope.
 - [x] Upstream `tree-walker` folder now passes completely:
       2 files, 25 tests, 25 passing, 0 expected failures, and 0 out-of-scope.
 - [x] Runtime refactor checkpoint: `packages/runtime/src/index.ts` has been
@@ -99,9 +101,8 @@ Status key:
       files now pass; live form collections, Range/Selection/TreeWalker selected
       tests, and CSS/style basics needed by the selected suite now pass.
 - [x] Run and classify the standalone upstream `range`, `selection`, and
-      `tree-walker` folders: `tree-walker` now passes completely, while
-      `range` is classified at 17/34 passing and `selection` is classified at
-      10/82 passing.
+      `tree-walker` folders: `range` and `tree-walker` now pass completely,
+      while `selection` is classified at 11/82 passing.
 - [ ] Run and classify the standalone upstream `css`, `match-media`, and
       `validity-state` folders.
 - [ ] Run and classify the standalone upstream `custom-element` folder, then
@@ -131,7 +132,9 @@ Status key:
   parity are unproven.
 - [x] `TreeWalker` basics, filter pruning, parent/child/sibling traversal, and
       `Document` roots pass the standalone upstream `tree-walker` folder.
-- [~] `Range` basics pass; full range mutation/extraction edge cases unproven.
+- [x] `Range` boundary comparison, multi-node clone/delete/extract, insertion,
+      point checks, and geometry stubs pass the standalone upstream `range`
+      folder.
 - [~] `Selection` basics exist; directional selection APIs, `selectionchange`,
   and full selection API parity remain incomplete.
 
