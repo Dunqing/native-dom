@@ -3359,6 +3359,7 @@ export const Location = Runtime.Location;
 export const Navigator = Runtime.Navigator;
 export const Permissions = Runtime.Permissions;
 export const Clipboard = Runtime.Clipboard;
+export const ClipboardItem = Runtime.ClipboardItem;
 export const Storage = Runtime.Storage;
 export const Screen = Runtime.Screen;
 export const ScreenDetailed = Runtime.ScreenDetailed;

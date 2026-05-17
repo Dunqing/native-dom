@@ -232,6 +232,7 @@ import {
 import { collectionFromElements, normalizeTableIndex } from "./table-helpers.js";
 import {
   Clipboard,
+  ClipboardItem,
   DataTransfer,
   DataTransferItem,
   DataTransferItemList,
@@ -239,6 +240,7 @@ import {
   Location,
   Navigator,
   Permissions,
+  PermissionStatus,
   Screen,
   ScreenDetailed,
   ScreenDetails,
@@ -312,6 +314,7 @@ export {
   CSSStyleRule,
   CSSStyleSheet,
   Clipboard,
+  ClipboardItem,
   CustomEvent,
   CustomElementRegistry,
   DataTransfer,
@@ -353,6 +356,7 @@ export {
   NodeFilter,
   NodeIterator,
   Permissions,
+  PermissionStatus,
   PointerEvent,
   PopStateEvent,
   ProgressEvent,
@@ -1381,7 +1385,9 @@ export class Window extends EventTarget {
   readonly History = History;
   readonly Navigator = Navigator;
   readonly Permissions = Permissions;
+  readonly PermissionStatus = PermissionStatus;
   readonly Clipboard = Clipboard;
+  readonly ClipboardItem = ClipboardItem;
   readonly Screen = Screen;
   readonly ScreenDetailed = ScreenDetailed;
   readonly ScreenDetails = ScreenDetails;

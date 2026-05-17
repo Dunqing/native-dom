@@ -83,10 +83,12 @@ Status key:
 - [x] Every upstream folder tracked in
       `tests/compat/happy-dom/manifest.json` now has an explicit classified
       status; no tracked folder remains `not-yet-run`.
-- [~] Remaining classified expected-fail folders: clipboard 0/8, console 0/48,
+- [~] Remaining classified expected-fail folders: console 0/48,
   dom-implementation 0/1, history 3/19, SVG 198/468, utilities 0/12,
   xml-parser 0/44, xml-serializer 13/19, cookie 0/15, CSS 4/247,
   JavaScript deferred, location 0/25, and custom-element 0/27.
+- [x] Upstream `clipboard` folder now passes completely:
+      1 file, 8 tests, 8 passing, 0 expected failures, and 0 out-of-scope.
 - [x] Runtime refactor checkpoint: `packages/runtime/src/index.ts` has been
       reduced from its earlier monolith after BrowserWindow shim-noise
       reduction, Window global compatibility, document-element-backed window
@@ -321,8 +323,10 @@ Status key:
 - [~] Basic host-backed `fetch`/Fetch API globals; the standalone upstream
   `fetch` folder is classified at 55/341 pass with the remaining 286 tests
   out of scope for virtual-server/resource-loading/browser-network behavior.
-- [~] Clipboard and virtual console standalone folders are classified but
-  deferred: clipboard 0/8 and console 0/48.
+- [x] Standalone upstream `clipboard` folder passes, including `ClipboardItem`,
+      read/write text, and permission-denied behavior.
+- [~] Virtual console standalone folder is classified but deferred: console
+  0/48.
 - [x] Standalone upstream `screen` folder passes, including `Screen` as an
       `EventTarget`, `ScreenDetails`, `ScreenDetailed`, and `getScreenDetails()`.
 - [x] Standalone upstream `navigator` folder is classified at 24/26 passing

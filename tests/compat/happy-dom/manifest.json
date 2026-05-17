@@ -282,9 +282,9 @@
     },
     {
       "path": "packages/happy-dom/test/clipboard",
-      "status": "expected-fail",
+      "status": "pass",
       "priority": "post-mvp",
-      "reason": "Standalone clipboard folder is classified: 0/8 pass, 8 expected-fail. Clipboard read/write and permission-query behavior remain deferred."
+      "reason": "Standalone clipboard folder passes completely: 1 file, 8 tests, 8 passing, 0 expected failures, and 0 out-of-scope."
     },
     {
       "path": "packages/happy-dom/test/console",

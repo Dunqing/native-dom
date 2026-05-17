@@ -234,6 +234,26 @@ describe("runtime platform", () => {
     ]);
   });
 
+  it("supports clipboard items and permission denial", async () => {
+    const window = new Window();
+    const item = new window.ClipboardItem({
+      "text/html": new window.Blob(["<b>ignored</b>"], { type: "text/html" }),
+      "text/plain": "plain"
+    });
+
+    await window.navigator.clipboard.write([item]);
+
+    expect(await window.navigator.clipboard.read()).toEqual([item]);
+    expect(await window.navigator.clipboard.readText()).toBe("plain");
+    expect(await (await item.getType("text/plain")).text()).toBe("plain");
+
+    const permission = await window.navigator.permissions.query({ name: "clipboard-read" });
+    permission.state = "denied";
+    await expect(window.navigator.clipboard.readText()).rejects.toThrow(
+      "Failed to execute 'readText' on 'Clipboard': The request is not allowed"
+    );
+  });
+
   it("supports FileReader data URL, binary string, and Blob validation", async () => {
     const window = new Window();
     const dataReader = new window.FileReader();

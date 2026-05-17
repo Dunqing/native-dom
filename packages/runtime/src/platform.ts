@@ -1,6 +1,6 @@
 import type { Element } from "./index.js";
 import { EventTarget, type Event } from "./events.js";
-import { File as NativeDOMFile } from "./file.js";
+import { Blob, File as NativeDOMFile } from "./file.js";
 
 type PlatformFile = NativeDOMFile | InstanceType<typeof globalThis.File>;
 
@@ -174,12 +174,103 @@ function locationFallbackBase(href: string): string {
   return "http://localhost/";
 }
 
+export class PermissionStatus extends EventTarget {
+  name: string;
+  state: PermissionState = "granted";
+  onchange: ((event: Event) => void) | null = null;
+
+  constructor(name: string) {
+    super();
+    this.name = name;
+  }
+}
+
 export class Permissions {
+  readonly #statuses = new Map<string, PermissionStatus>();
+
   constructor(_window?: unknown) {}
+
+  query(descriptor: { name?: string }): Promise<PermissionStatus> {
+    const name = String(descriptor?.name ?? "");
+    let status = this.#statuses.get(name);
+    if (!status) {
+      status = new PermissionStatus(name);
+      this.#statuses.set(name, status);
+    }
+    return Promise.resolve(status);
+  }
+}
+
+type ClipboardItemData = Blob | Promise<Blob | string> | string;
+
+export class ClipboardItem {
+  readonly #items = new Map<string, ClipboardItemData>();
+
+  constructor(items: Record<string, ClipboardItemData>) {
+    for (const [type, value] of Object.entries(items)) {
+      this.#items.set(type, value);
+    }
+  }
+
+  get types(): string[] {
+    return [...this.#items.keys()];
+  }
+
+  async getType(type: string): Promise<Blob> {
+    const mimeType = String(type);
+    if (!this.#items.has(mimeType)) {
+      throw new DOMException("The type was not found", "NotFoundError");
+    }
+    const value = await this.#items.get(mimeType);
+    return value instanceof Blob ? value : new Blob([String(value)], { type: mimeType });
+  }
 }
 
 export class Clipboard {
-  constructor(_window?: unknown) {}
+  readonly #permissions: Permissions;
+  #items: ClipboardItem[] = [];
+
+  constructor(_windowOrPermissions?: unknown) {
+    this.#permissions =
+      _windowOrPermissions instanceof Permissions ? _windowOrPermissions : new Permissions();
+  }
+
+  async read(): Promise<ClipboardItem[]> {
+    await this.#assertAllowed("clipboard-read", "read");
+    return this.#items;
+  }
+
+  async readText(): Promise<string> {
+    await this.#assertAllowed("clipboard-read", "readText");
+    const parts: string[] = [];
+    for (const item of this.#items) {
+      if (!item.types.includes("text/plain")) {
+        continue;
+      }
+      parts.push(await (await item.getType("text/plain")).text());
+    }
+    return parts.join("");
+  }
+
+  async write(items: ClipboardItem[]): Promise<void> {
+    await this.#assertAllowed("clipboard-write", "write");
+    this.#items = Array.from(items);
+  }
+
+  async writeText(text: string): Promise<void> {
+    await this.#assertAllowed("clipboard-write", "writeText");
+    this.#items = [new ClipboardItem({ "text/plain": String(text) })];
+  }
+
+  async #assertAllowed(permissionName: string, method: string): Promise<void> {
+    const status = await this.#permissions.query({ name: permissionName });
+    if (status.state === "denied") {
+      throw new DOMException(
+        `Failed to execute '${method}' on 'Clipboard': The request is not allowed`,
+        "NotAllowedError"
+      );
+    }
+  }
 }
 
 function navigatorAppVersion(userAgent: string): string {
@@ -206,8 +297,8 @@ export class Navigator {
   readonly maxTouchPoints = 0;
   readonly mimeTypes = { length: 0 };
   readonly onLine = true;
-  readonly permissions = new Permissions();
-  readonly clipboard = new Clipboard();
+  readonly permissions: Permissions;
+  readonly clipboard: Clipboard;
   readonly platform: string;
   readonly plugins = { length: 0 };
   readonly product = "Gecko";
@@ -225,6 +316,8 @@ export class Navigator {
       "Mozilla/5.0 (X11; Darwin arm64) AppleWebKit/537.36 (KHTML, like Gecko) NativeDOM/0.0.0";
     this.appVersion = navigatorAppVersion(this.userAgent);
     this.platform = navigatorPlatform(this.userAgent);
+    this.permissions = new Permissions();
+    this.clipboard = new Clipboard(this.permissions);
     this.#sendBeacon =
       init.sendBeacon ??
       ((url, data) => {
