@@ -1,4 +1,5 @@
 import { DOMException } from "./errors.js";
+import { Event } from "./events.js";
 import { DOMRect, DOMRectList } from "./geometry.js";
 import { fragmentFromHtml } from "./html-fragment.js";
 import { ILLEGAL_CONSTRUCTOR_SYMBOL } from "./internal-symbols.js";
@@ -9,44 +10,293 @@ const PROCESSING_INSTRUCTION_NODE = 7;
 const COMMENT_NODE = 8;
 const DOCUMENT_TYPE_NODE = 10;
 const DOCUMENT_FRAGMENT_NODE = 11;
+const SELECTION_DIRECTION_BACKWARDS = -1;
+const SELECTION_DIRECTION_DIRECTIONLESS = 0;
+const SELECTION_DIRECTION_FORWARDS = 1;
+const ownerDocumentSymbol = Symbol.for("ownerDocument");
 
 export class Selection {
-  #ranges: Range[] = [];
+  readonly #ownerDocument: Document;
+  #range: Range | null = null;
+  #direction = SELECTION_DIRECTION_DIRECTIONLESS;
+
+  constructor(ownerDocument: Document) {
+    this.#ownerDocument = ownerDocument;
+  }
 
   get rangeCount(): number {
-    return this.#ranges.length;
+    return this.#range ? 1 : 0;
   }
 
   get anchorNode(): Node | null {
-    return this.#ranges[0]?.startContainer ?? null;
+    if (!this.#range) {
+      return null;
+    }
+    return this.#direction === SELECTION_DIRECTION_FORWARDS
+      ? this.#range.startContainer
+      : this.#range.endContainer;
+  }
+
+  get anchorOffset(): number {
+    if (!this.#range) {
+      return 0;
+    }
+    return this.#direction === SELECTION_DIRECTION_FORWARDS
+      ? this.#range.startOffset
+      : this.#range.endOffset;
+  }
+
+  get baseNode(): Node | null {
+    return this.anchorNode;
+  }
+
+  get baseOffset(): number {
+    return this.anchorOffset;
   }
 
   get focusNode(): Node | null {
-    return this.#ranges[0]?.endContainer ?? null;
+    if (!this.#range) {
+      return null;
+    }
+    return this.#direction === SELECTION_DIRECTION_FORWARDS
+      ? this.#range.endContainer
+      : this.#range.startContainer;
+  }
+
+  get focusOffset(): number {
+    if (!this.#range) {
+      return 0;
+    }
+    return this.#direction === SELECTION_DIRECTION_FORWARDS
+      ? this.#range.endOffset
+      : this.#range.startOffset;
+  }
+
+  get extentNode(): Node | null {
+    return this.focusNode;
+  }
+
+  get extentOffset(): number {
+    return this.focusOffset;
   }
 
   get isCollapsed(): boolean {
-    return this.rangeCount === 0 || this.#ranges.every((range) => range.collapsed);
+    return !this.#range || this.#range.collapsed;
+  }
+
+  get type(): string {
+    if (!this.#range) {
+      return "None";
+    }
+    return this.#range.collapsed ? "Caret" : "Range";
   }
 
   addRange(range: Range): void {
-    this.#ranges = [range];
+    if (!this.#range && rangeOwnerDocument(range) === this.#ownerDocument) {
+      this.#associateRange(range);
+    }
+  }
+
+  removeRange(range: Range): void {
+    if (this.#range !== range) {
+      throw new DOMException("Invalid range.", "NotFoundError");
+    }
+    this.#associateRange(null);
   }
 
   removeAllRanges(): void {
-    this.#ranges = [];
+    this.#associateRange(null);
+  }
+
+  empty(): void {
+    this.removeAllRanges();
   }
 
   getRangeAt(index: number): Range {
-    const range = this.#ranges[index];
-    if (!range) {
-      throw new DOMException("Selection range index is out of bounds", "IndexSizeError");
+    if (!this.#range || index !== 0) {
+      throw new DOMException("Invalid range index.", "IndexSizeError");
     }
-    return range;
+    return this.#range;
+  }
+
+  collapse(node: Node | null, offset = 0): void {
+    if (node === null) {
+      this.removeAllRanges();
+      return;
+    }
+    if (node.nodeType === DOCUMENT_TYPE_NODE) {
+      throw new DOMException(
+        "DocumentType Node can't be used as boundary point.",
+        "InvalidNodeTypeError"
+      );
+    }
+    if (offset > nodeLength(node)) {
+      throw new DOMException("Invalid range index.", "IndexSizeError");
+    }
+    if (!belongsToDocument(node, this.#ownerDocument)) {
+      return;
+    }
+
+    const range = new Range(this.#ownerDocument);
+    range.startContainer = node;
+    range.startOffset = offset;
+    range.endContainer = node;
+    range.endOffset = offset;
+    this.#associateRange(range);
+  }
+
+  setPosition(node: Node | null, offset = 0): void {
+    this.collapse(node, offset);
+  }
+
+  collapseToEnd(): void {
+    if (!this.#range) {
+      throw new DOMException("There is no selection to collapse.", "InvalidStateError");
+    }
+    const range = new Range(this.#ownerDocument);
+    range.startContainer = this.#range.endContainer;
+    range.startOffset = this.#range.endOffset;
+    range.endContainer = this.#range.endContainer;
+    range.endOffset = this.#range.endOffset;
+    this.#associateRange(range);
+  }
+
+  collapseToStart(): void {
+    if (!this.#range) {
+      throw new DOMException("There is no selection to collapse.", "InvalidStateError");
+    }
+    const range = new Range(this.#ownerDocument);
+    range.startContainer = this.#range.startContainer;
+    range.startOffset = this.#range.startOffset;
+    range.endContainer = this.#range.startContainer;
+    range.endOffset = this.#range.startOffset;
+    this.#associateRange(range);
+  }
+
+  containsNode(node: Node, allowPartialContainment = false): boolean {
+    if (!this.#range || !belongsToDocument(node, this.#ownerDocument)) {
+      return false;
+    }
+
+    const startIsBeforeNode =
+      compareBoundaryPointsPosition(
+        { node: this.#range.startContainer, offset: this.#range.startOffset },
+        { node, offset: 0 }
+      ) === -1;
+    const endIsAfterNode =
+      compareBoundaryPointsPosition(
+        { node: this.#range.endContainer, offset: this.#range.endOffset },
+        { node, offset: nodeLength(node) }
+      ) === 1;
+
+    return allowPartialContainment
+      ? startIsBeforeNode || endIsAfterNode
+      : startIsBeforeNode && endIsAfterNode;
+  }
+
+  deleteFromDocument(): void {
+    this.#range?.deleteContents();
+  }
+
+  extend(node: Node, offset = 0): void {
+    if (!belongsToDocument(node, this.#ownerDocument)) {
+      return;
+    }
+    if (!this.#range) {
+      throw new DOMException("There is no selection to extend.", "InvalidStateError");
+    }
+    validateBoundaryPoint(node, offset);
+
+    const anchor = { node: this.anchorNode!, offset: this.anchorOffset };
+    const focus = { node, offset };
+    const range = new Range(this.#ownerDocument);
+
+    if (compareBoundaryPointsPosition(anchor, focus) <= 0) {
+      range.startContainer = anchor.node;
+      range.startOffset = anchor.offset;
+      range.endContainer = focus.node;
+      range.endOffset = focus.offset;
+    } else {
+      range.startContainer = focus.node;
+      range.startOffset = focus.offset;
+      range.endContainer = anchor.node;
+      range.endOffset = anchor.offset;
+    }
+
+    this.#associateRange(range);
+    this.#direction =
+      compareBoundaryPointsPosition(focus, anchor) === -1
+        ? SELECTION_DIRECTION_BACKWARDS
+        : SELECTION_DIRECTION_FORWARDS;
+  }
+
+  selectAllChildren(node: Node): void {
+    if (node.nodeType === DOCUMENT_TYPE_NODE) {
+      throw new DOMException(
+        "DocumentType Node can't be used as boundary point.",
+        "InvalidNodeTypeError"
+      );
+    }
+    if (!belongsToDocument(node, this.#ownerDocument)) {
+      return;
+    }
+
+    const range = new Range(this.#ownerDocument);
+    range.startContainer = node;
+    range.startOffset = 0;
+    range.endContainer = node;
+    range.endOffset = node.childNodes.length;
+    this.#associateRange(range);
+  }
+
+  setBaseAndExtent(
+    anchorNode: Node,
+    anchorOffset: number,
+    focusNode: Node,
+    focusOffset: number
+  ): void {
+    if (anchorOffset > nodeLength(anchorNode) || focusOffset > nodeLength(focusNode)) {
+      throw new DOMException("Invalid anchor or focus offset.", "IndexSizeError");
+    }
+    if (
+      !belongsToDocument(anchorNode, this.#ownerDocument) ||
+      !belongsToDocument(focusNode, this.#ownerDocument)
+    ) {
+      return;
+    }
+
+    const anchor = { node: anchorNode, offset: anchorOffset };
+    const focus = { node: focusNode, offset: focusOffset };
+    const range = new Range(this.#ownerDocument);
+    if (compareBoundaryPointsPosition(anchor, focus) === -1) {
+      range.startContainer = anchor.node;
+      range.startOffset = anchor.offset;
+      range.endContainer = focus.node;
+      range.endOffset = focus.offset;
+    } else {
+      range.startContainer = focus.node;
+      range.startOffset = focus.offset;
+      range.endContainer = anchor.node;
+      range.endOffset = anchor.offset;
+    }
+    this.#associateRange(range);
+    this.#direction =
+      compareBoundaryPointsPosition(focus, anchor) === -1
+        ? SELECTION_DIRECTION_BACKWARDS
+        : SELECTION_DIRECTION_FORWARDS;
   }
 
   toString(): string {
-    return this.#ranges.map((range) => String(range)).join("");
+    return this.#range ? this.#range.toString() : "";
+  }
+
+  #associateRange(range: Range | null): void {
+    const oldRange = this.#range;
+    this.#range = range;
+    this.#direction = range ? SELECTION_DIRECTION_FORWARDS : SELECTION_DIRECTION_DIRECTIONLESS;
+    if (oldRange !== this.#range) {
+      this.#ownerDocument.dispatchEvent(new Event("selectionchange"));
+    }
   }
 }
 
@@ -553,6 +803,14 @@ function nodeLength(node: Node): number {
 
 function nodeIndex(node: Node): number {
   return node.parentNode ? [...node.parentNode.childNodes].indexOf(node) : -1;
+}
+
+function rangeOwnerDocument(range: Range): Document | undefined {
+  return (range as unknown as Record<symbol, Document | undefined>)[ownerDocumentSymbol];
+}
+
+function belongsToDocument(node: Node, document: Document): boolean {
+  return node === document || node.ownerDocument === document;
 }
 
 function isCharacterData(node: Node): boolean {

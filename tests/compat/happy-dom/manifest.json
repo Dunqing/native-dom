@@ -21,6 +21,7 @@
       "packages/happy-dom/test/mutation-observer",
       "packages/happy-dom/test/window",
       "packages/happy-dom/test/range",
+      "packages/happy-dom/test/selection",
       "packages/happy-dom/test/tree-walker"
     ]
   },
@@ -400,9 +401,9 @@
     },
     {
       "path": "packages/happy-dom/test/selection",
-      "status": "expected-fail",
+      "status": "pass",
       "priority": "post-mvp",
-      "reason": "Standalone selection folder is classified: 11/82 pass. Directional selection APIs, selectionchange dispatch, and deletion helpers still need parity."
+      "reason": "Standalone selection folder passes completely."
     },
     {
       "path": "packages/happy-dom/test/storage",

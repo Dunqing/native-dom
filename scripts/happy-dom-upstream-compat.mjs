@@ -24,6 +24,7 @@ const defaultAreas = [
   "packages/happy-dom/test/mutation-observer",
   "packages/happy-dom/test/window",
   "packages/happy-dom/test/range",
+  "packages/happy-dom/test/selection",
   "packages/happy-dom/test/tree-walker"
 ];
 

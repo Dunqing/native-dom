@@ -1102,7 +1102,7 @@ export class Window extends EventTarget {
   readonly #asyncTasks = new Set<Promise<unknown>>();
   #waitUntilCompletePromise: Promise<void> | null = null;
   #closed = false;
-  readonly #selection = new Selection();
+  readonly #selection: Selection;
   readonly document: Document;
   readonly Window = Window;
   readonly window = this;
@@ -1359,6 +1359,7 @@ export class Window extends EventTarget {
     this.history = new History(this.location, this);
     this.Request = createRequestConstructor(this.location);
     this.document = new Document(this, options.html);
+    this.#selection = new Selection(this.document);
     this.FileReader = createFileReaderConstructor(this);
     this.XMLHttpRequest = createXMLHttpRequestConstructor(this);
     this.DocumentFragment = createDocumentFragmentConstructor(this);
