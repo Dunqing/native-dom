@@ -235,32 +235,116 @@ export class Screen {
   }
 }
 
+const storageData = new WeakMap<Storage, Record<string, string>>();
+
 export class Storage {
-  readonly #entries = new Map<string, string>();
+  constructor() {
+    const data: Record<string, string> = Object.create(null);
+    storageData.set(this, data);
+
+    const proxy = new Proxy(this, {
+      get(target, property, receiver) {
+        if (property in target || typeof property === "symbol") {
+          return Reflect.get(target, property, receiver);
+        }
+        return data[String(property)];
+      },
+      set(target, property, value, receiver): boolean {
+        if (property in target || typeof property === "symbol") {
+          if (Reflect.getOwnPropertyDescriptor(target, property)?.writable) {
+            return Reflect.set(target, property, value, receiver);
+          }
+          return true;
+        }
+        data[String(property)] = String(value);
+        return true;
+      },
+      deleteProperty(target, property): boolean {
+        if (property in data) {
+          delete data[String(property)];
+          return true;
+        }
+        return Reflect.deleteProperty(target, property);
+      },
+      defineProperty(target, property, descriptor): boolean {
+        if (property in target || typeof property === "symbol") {
+          return Reflect.defineProperty(target, property, descriptor);
+        }
+        if ("value" in descriptor) {
+          data[String(property)] = String(descriptor.value);
+          return true;
+        }
+        return false;
+      },
+      getOwnPropertyDescriptor(target, property): PropertyDescriptor | undefined {
+        const targetDescriptor = Reflect.getOwnPropertyDescriptor(target, property);
+        if (targetDescriptor) {
+          return targetDescriptor;
+        }
+        if (property in target || typeof property === "symbol") {
+          return undefined;
+        }
+        const value = data[String(property)];
+        if (value === undefined) {
+          return undefined;
+        }
+        return {
+          value,
+          writable: true,
+          enumerable: true,
+          configurable: true
+        };
+      },
+      has(target, property): boolean {
+        return property in target || property in data;
+      },
+      ownKeys(target): ArrayLike<string | symbol> {
+        const fixedTargetKeys = Reflect.ownKeys(target).filter((key) => {
+          const descriptor = Reflect.getOwnPropertyDescriptor(target, key);
+          return descriptor && !descriptor.configurable;
+        });
+        return [...fixedTargetKeys, ...Object.keys(data)];
+      }
+    });
+
+    storageData.set(proxy, data);
+    return proxy;
+  }
 
   get length(): number {
-    return this.#entries.size;
+    return Object.keys(storageEntries(this)).length;
   }
 
   key(index: number): string | null {
-    return [...this.#entries.keys()][index] ?? null;
+    return Object.keys(storageEntries(this))[index] ?? null;
   }
 
   getItem(key: string): string | null {
-    return this.#entries.get(String(key)) ?? null;
+    return storageEntries(this)[String(key)] ?? null;
   }
 
   setItem(key: string, value: string): void {
-    this.#entries.set(String(key), String(value));
+    storageEntries(this)[String(key)] = String(value);
   }
 
   removeItem(key: string): void {
-    this.#entries.delete(String(key));
+    delete storageEntries(this)[String(key)];
   }
 
   clear(): void {
-    this.#entries.clear();
+    const data = storageEntries(this);
+    for (const key of Object.keys(data)) {
+      delete data[key];
+    }
   }
+}
+
+function storageEntries(storage: Storage): Record<string, string> {
+  const data = storageData.get(storage);
+  if (!data) {
+    throw new TypeError("Illegal invocation");
+  }
+  return data;
 }
 
 export class DataTransfer {

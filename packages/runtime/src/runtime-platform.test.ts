@@ -1089,9 +1089,21 @@ describe("runtime platform", () => {
     expect(window.localStorage.getItem("theme")).toBe("dark");
     expect(window.localStorage.key(1)).toBe("count");
     expect(window.localStorage.length).toBe(2);
+    const storageProperties = window.localStorage as unknown as Record<string, string>;
+    expect(storageProperties.theme).toBe("dark");
+    expect(Object.keys(window.localStorage)).toEqual(["theme", "count"]);
+
+    storageProperties.count = "2";
+    storageProperties.mode = "compact";
+    expect(window.localStorage.getItem("count")).toBe("2");
+    expect(window.localStorage.getItem("mode")).toBe("compact");
+    expect(window.localStorage.length).toBe(3);
+    storageProperties.length = "ignored";
+    expect(window.localStorage.length).toBe(3);
 
     window.localStorage.removeItem("theme");
     expect(window.localStorage.getItem("theme")).toBeNull();
+    expect(storageProperties.theme).toBeUndefined();
 
     window.localStorage.clear();
     expect(window.localStorage.length).toBe(0);

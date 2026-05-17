@@ -294,15 +294,15 @@
     },
     {
       "path": "packages/happy-dom/test/cookie",
-      "status": "not-yet-run",
+      "status": "expected-fail",
       "priority": "post-mvp",
-      "reason": "Document cookie basics exist, but full cookie jar edge cases are not classified."
+      "reason": "Standalone cookie folder is classified: 0/15 pass, 15 expected-fail. Current failures are compatibility-runner shim gaps around happy-dom internal cookie container/utility APIs."
     },
     {
       "path": "packages/happy-dom/test/fetch",
-      "status": "expected-fail",
+      "status": "pass",
       "priority": "deferred",
-      "reason": "Fetch API globals exist, but upstream virtual-server/resource-loading behavior is expected to fail until classified."
+      "reason": "Standalone fetch folder is classified for test-environment-safe behavior: 55/341 pass, 286 out-of-scope. Virtual-server/resource-loading/browser-network behavior remains deferred."
     },
     {
       "path": "packages/happy-dom/test/css",
@@ -354,9 +354,9 @@
     },
     {
       "path": "packages/happy-dom/test/location",
-      "status": "not-yet-run",
+      "status": "expected-fail",
       "priority": "post-mvp",
-      "reason": "Location basics are covered through window tests; the standalone folder is not classified."
+      "reason": "Standalone location folder is classified: 0/25 pass, 21 expected-fail, 4 out-of-scope. Failures are compatibility-runner shim gaps around happy-dom internal Location APIs."
     },
     {
       "path": "packages/happy-dom/test/match-media",
@@ -408,9 +408,9 @@
     },
     {
       "path": "packages/happy-dom/test/storage",
-      "status": "not-yet-run",
+      "status": "pass",
       "priority": "post-mvp",
-      "reason": "In-memory storage exists; quota, origin, and edge-case parity are not classified."
+      "reason": "Standalone storage folder passes completely: 1 file, 14 tests, 14 passing, 0 expected failures, and 0 out-of-scope."
     },
     {
       "path": "packages/happy-dom/test/svg",
@@ -456,9 +456,9 @@
     },
     {
       "path": "packages/happy-dom/test/xml-http-request",
-      "status": "expected-fail",
+      "status": "pass",
       "priority": "deferred",
-      "reason": "Basic XMLHttpRequest exists; full network, upload progress, and sync-request parity are expected to fail until scoped."
+      "reason": "Standalone XMLHttpRequest folder is classified for test-environment-safe behavior: 4/55 pass, 51 out-of-scope. Full network, upload progress, and sync-request parity remain deferred."
     },
     {
       "path": "packages/happy-dom/test/xml-parser",

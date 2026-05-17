@@ -61,6 +61,13 @@ Status key:
       2 files, 25 tests, 25 passing, 0 expected failures, and 0 out-of-scope.
 - [x] Upstream `validity-state` folder now passes completely:
       1 file, 23 tests, 23 passing, 0 expected failures, and 0 out-of-scope.
+- [x] Upstream `storage` folder now passes completely:
+      1 file, 14 tests, 14 passing, 0 expected failures, and 0 out-of-scope.
+- [x] Upstream `fetch`, `xml-http-request`, `cookie`, and `location` folders
+      are classified for test-environment-safe behavior: fetch is 55/341 pass
+      with 286 out-of-scope, XMLHttpRequest is 4/55 pass with 51
+      out-of-scope, cookie is 0/15 expected-fail, and location is 0/25 pass
+      with 21 expected-fail and 4 out-of-scope.
 - [x] Runtime refactor checkpoint: `packages/runtime/src/index.ts` has been
       reduced from its earlier monolith after BrowserWindow shim-noise
       reduction, Window global compatibility, document-element-backed window
@@ -116,7 +123,7 @@ Status key:
       happy-dom internal `CustomElementRegistry`/`PropertySymbol` APIs. Public
       registry, constructor, lifecycle, and Shadow DOM behavior remain tracked
       below.
-- [ ] Run and classify the standalone upstream `fetch`, `xml-http-request`,
+- [x] Run and classify the standalone upstream `fetch`, `xml-http-request`,
       `cookie`, `storage`, and `location` folders for test-environment-safe
       behavior.
 - [o] Keep upstream `browser`, `module`, `permissions`, and `web-socket`
@@ -278,8 +285,11 @@ Status key:
 - [o] Standalone upstream `match-media` folder is classified out-of-scope for
   now because it targets happy-dom internals rather than public
   `window.matchMedia()` behavior.
-- [~] `localStorage` and `sessionStorage` are in-memory only.
-- [~] Basic host-backed `fetch`/Fetch API globals.
+- [x] `localStorage` and `sessionStorage` are in-memory, proxy-backed, and pass
+      the standalone upstream `storage` folder.
+- [~] Basic host-backed `fetch`/Fetch API globals; the standalone upstream
+  `fetch` folder is classified at 55/341 pass with the remaining 286 tests
+  out of scope for virtual-server/resource-loading/browser-network behavior.
 - [x] `window.scroll()`, `scrollTo()`, and `scrollBy()` delegate to the document
       element and expose live `scrollX`, `scrollY`, `pageXOffset`, and
       `pageYOffset` offsets.
@@ -288,7 +298,9 @@ Status key:
   `open()`, request headers, `send()`, response headers, text/json/blob/
   arraybuffer/document response types, `ProgressEvent` progress dispatch,
   `responseXML`, abort, timeout, and load/error events; upload progress and
-  full sync-request/browser-network parity are still out of scope.
+  full sync-request/browser-network parity are still out of scope. The
+  standalone upstream folder is classified at 4/55 pass with 51 out-of-scope
+  tests.
 - [x] `URL.createObjectURL`/blob URL lifecycle.
 - [x] Basic `FileReader` constructor/read scheduling.
 - [x] Detached `window.happyDOM` helpers cover settings, virtual console,
@@ -306,7 +318,12 @@ Status key:
 - [x] Basic connected inline script evaluation is covered when
       `enableJavaScriptEvaluation` is enabled; external script loading and
       module graph semantics remain in the compatibility shim/browser scope.
-- [~] Basic `document.cookie` jar behavior.
+- [~] Basic `document.cookie` jar behavior; the standalone upstream `cookie`
+  folder is classified at 0/15 pass, with all failures currently in the
+  happy-dom internal cookie shim bucket.
+- [~] Location basics pass through `window`; the standalone upstream `location`
+  folder is classified at 0/25 pass, with failures currently in the
+  happy-dom internal Location shim bucket or out of scope.
 - [~] happy-dom `Browser`/page abstraction is covered only where the selected
   upstream `window` folder exercises it through the compatibility runner.
 - [o] Real navigation/security model.
