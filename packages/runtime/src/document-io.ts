@@ -129,7 +129,9 @@ function serializeXmlElement(
   isRoot: boolean
 ): string {
   const rawNamespace = element.namespaceURI || null;
-  const namespace = rawNamespace === XML_NAMESPACE ? null : rawNamespace;
+  const normalizedNamespace = rawNamespace === XML_NAMESPACE ? null : rawNamespace;
+  const declaredDefaultNamespace = element.getAttribute("xmlns");
+  const namespace = normalizedNamespace ?? declaredDefaultNamespace ?? inheritedDefaultNamespace;
   const tagName = serializedXmlTagName(element);
   const attributes: string[] = [];
   const shouldDeclareNamespace =
@@ -151,7 +153,13 @@ function serializeXmlElement(
       ? templateContent.childNodes
       : element.childNodes;
   const children = Array.from(childSource)
-    .map((child) => serializeXmlNode(child, namespace, false))
+    .map((child) =>
+      namespace === HTML_NAMESPACE &&
+      (element.localName === "script" || element.localName === "style") &&
+      child.nodeType === 3
+        ? (child.nodeValue ?? "")
+        : serializeXmlNode(child, namespace, false)
+    )
     .join("");
   if (
     namespace === HTML_NAMESPACE &&

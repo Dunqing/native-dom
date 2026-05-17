@@ -30,7 +30,7 @@ Status key:
       upstream runner remains limited to the green target folders until each
       additional area has a classified report.
 - [x] Last default target-folder upstream report:
-      205 files, 5,342 tests, 5,342 passing, 0 expected failures,
+      206 files, 5,361 tests, 5,361 passing, 0 expected failures,
       0 out-of-scope, and 0 unexpected failures.
 - [x] Upstream `nodes` folder is green:
       167 files, 4,020 tests, 4,020 passing, 0 expected failures,
@@ -76,15 +76,14 @@ Status key:
       1 file, 3 tests, 3 passing, 0 expected failures, and 0 out-of-scope.
 - [x] Upstream `dom-parser` folder now passes completely:
       1 file, 10 tests, 10 passing, 0 expected failures, and 0 out-of-scope.
-- [~] Upstream `xml-serializer` folder is classified at 13/19 passing, with
-  5 expected failures and 1 out-of-scope test left in happy-dom internal
-  parser/serializer shim coverage.
+- [x] Upstream `xml-serializer` folder now passes completely:
+      1 file, 19 tests, 19 passing, 0 expected failures, and 0 out-of-scope.
 - [x] Every upstream folder tracked in
       `tests/compat/happy-dom/manifest.json` now has an explicit classified
       status; no tracked folder remains `not-yet-run`.
 - [~] Remaining classified expected-fail folders: history 7/19, SVG 198/468,
-  utilities 0/12, xml-parser 0/44, xml-serializer 13/19, CSS 4/247,
-  JavaScript deferred, and custom-element 0/27.
+  utilities 0/12, xml-parser 0/44, CSS 4/247, JavaScript deferred, and
+  custom-element 0/27.
 - [x] Upstream `clipboard` folder now passes completely:
       1 file, 8 tests, 8 passing, 0 expected failures, and 0 out-of-scope.
 - [x] Upstream `console` folder now passes completely:
@@ -197,9 +196,9 @@ Status key:
 - [x] Processing instruction comments in HTML parser mode.
 - [~] Broader XML/SVG/MathML parsing and serialization edge cases beyond the
   selected upstream folder.
-- [~] Standalone upstream `xml-serializer` folder is classified but not green:
-  13/19 pass, with remaining failures in happy-dom internal parser/
-  serializer shim coverage.
+- [x] Standalone upstream `xml-serializer` folder passes, including HTML void
+      element XML serialization, inherited XML default namespaces, templates,
+      custom processing instructions, and raw script/style text.
 - [~] Standalone upstream `xml-parser` folder is classified at 0/44 passing;
   those tests target happy-dom internal `XMLParser`, while public DOMParser
   XML behavior is tracked through `dom-parser`.

@@ -30,7 +30,8 @@ const defaultAreas = [
   "packages/happy-dom/test/console",
   "packages/happy-dom/test/dom-implementation",
   "packages/happy-dom/test/cookie",
-  "packages/happy-dom/test/location"
+  "packages/happy-dom/test/location",
+  "packages/happy-dom/test/xml-serializer"
 ];
 
 const options = parseArgs(process.argv.slice(2));
@@ -3406,6 +3407,21 @@ export class HTMLParser {
     const fragment = this.#window.document.createRange().createContextualFragment(html);
     shimNormalizeNamespacedAttributes(fragment);
     return fragment;
+  }
+}
+
+export class XMLParser {
+  #window: Runtime.Window;
+
+  constructor(window: Runtime.Window = new Runtime.Window()) {
+    this.#window = window;
+  }
+
+  parse(xml: string): Runtime.Document {
+    const parser = new this.#window.DOMParser();
+    const document = parser.parseFromString(String(xml), "application/xml");
+    shimNormalizeNamespacedAttributes(document);
+    return document;
   }
 }
 
