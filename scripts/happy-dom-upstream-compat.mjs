@@ -4912,7 +4912,7 @@ Runtime.CSSStyleSheet.prototype.replaceSync = function replaceSync(
 
 const shimStyleElements = new WeakMap<Runtime.CSSStyleDeclaration, Runtime.Element>();
 
-export class CSSStyleDeclaration extends Runtime.CSSStyleDeclaration {
+export class CSSStyleDeclaration {
   constructor(
     illegalConstructorSymbol?: symbol,
     _window?: Runtime.Window,
@@ -4921,15 +4921,129 @@ export class CSSStyleDeclaration extends Runtime.CSSStyleDeclaration {
     if (illegalConstructorSymbol !== PropertySymbol.illegalConstructor) {
       throw new TypeError("Illegal constructor");
     }
-    super("");
-    if (options?.element) {
-      shimStyleElements.set(options.element.style, options.element);
-      return options.element.style as unknown as CSSStyleDeclaration;
-    }
+    return new ShimCssStyleDeclaration(options?.element ?? null) as unknown as CSSStyleDeclaration;
   }
 
   static [Symbol.hasInstance](instance: unknown): boolean {
-    return instance instanceof Runtime.CSSStyleDeclaration;
+    return instance instanceof Runtime.CSSStyleDeclaration || instance instanceof ShimCssStyleDeclaration;
+  }
+}
+
+class ShimCssStyleDeclaration {
+  readonly #element: Runtime.Element | null;
+  #cssText = "";
+
+  constructor(element: Runtime.Element | null) {
+    this.#element = element;
+    return new Proxy(this, {
+      get(target, property, receiver) {
+        if (typeof property === "string" && /^\\d+$/.test(property)) {
+          const item = target.item(Number(property));
+          return item === "" ? undefined : item;
+        }
+        if (typeof property === "string" && !(property in target)) {
+          return target.getPropertyValue(normalizeShimPropertyName(property));
+        }
+        const value = Reflect.get(target, property, target);
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+      set(target, property, value) {
+        if (typeof property === "string" && !(property in target)) {
+          target.setProperty(normalizeShimPropertyName(property), value as string);
+          return true;
+        }
+        return Reflect.set(target, property, value, target);
+      },
+      getOwnPropertyDescriptor(target, property) {
+        if (typeof property === "string" && /^\\d+$/.test(property)) {
+          const item = target.item(Number(property));
+          if (item !== "") {
+            return { configurable: true, enumerable: true, value: item };
+          }
+        }
+        return Reflect.getOwnPropertyDescriptor(target, property);
+      },
+      has(target, property) {
+        return (
+          (typeof property === "string" &&
+            /^\\d+$/.test(property) &&
+            target.item(Number(property)) !== "") ||
+          Reflect.has(target, property)
+        );
+      }
+    });
+  }
+
+  get length(): number {
+    return this.#manager().size();
+  }
+
+  get cssText(): string {
+    return this.#manager().toString();
+  }
+
+  set cssText(cssText: string) {
+    const manager = createShimCssManager(String(cssText));
+    this.#sync(manager.toString(), true);
+  }
+
+  item(index: number): string {
+    return this.#manager().item(index);
+  }
+
+  getPropertyValue(name: string): string {
+    return this.#manager().get(normalizeShimPropertyName(name))?.value ?? "";
+  }
+
+  getPropertyPriority(name: string): string {
+    return this.#manager().get(normalizeShimPropertyName(name))?.priority ?? "";
+  }
+
+  setProperty(name: string, value: string | number | null, priority?: string): void {
+    if (priority !== undefined && priority !== "" && priority !== "important") {
+      return;
+    }
+    const normalizedName = normalizeShimPropertyName(name);
+    if (
+      typeof value === "number" &&
+      value !== 0 &&
+      shimUnitlessZeroLengthProperties.has(normalizedName)
+    ) {
+      return;
+    }
+    const manager = this.#manager();
+    if (value == null || String(value).trim() === "") {
+      manager.remove(normalizedName);
+    } else {
+      manager.set(
+        normalizedName,
+        normalizeShimDeclarationValue(normalizedName, String(value)),
+        priority === "important"
+      );
+    }
+    this.#sync(manager.toString(), false);
+  }
+
+  removeProperty(name: string): void {
+    const manager = this.#manager();
+    manager.remove(normalizeShimPropertyName(name));
+    this.#sync(manager.toString(), false);
+  }
+
+  #manager(): ShimCssPropertyManager {
+    return createShimCssManager(this.#element?.getAttribute("style") ?? this.#cssText);
+  }
+
+  #sync(cssText: string, keepEmptyAttribute: boolean): void {
+    this.#cssText = cssText;
+    if (!this.#element) {
+      return;
+    }
+    if (cssText || keepEmptyAttribute) {
+      this.#element.setAttribute("style", cssText);
+    } else {
+      this.#element.removeAttribute("style");
+    }
   }
 }
 
@@ -6097,6 +6211,805 @@ function splitShimDeclarations(cssText: string): string[] {
   return declarations;
 }
 
+type ShimCssProperty = { value: string; priority: string };
+
+const shimBorderWidthProperties = [
+  "border-top-width",
+  "border-right-width",
+  "border-bottom-width",
+  "border-left-width"
+];
+const shimBorderStyleProperties = [
+  "border-top-style",
+  "border-right-style",
+  "border-bottom-style",
+  "border-left-style"
+];
+const shimBorderColorProperties = [
+  "border-top-color",
+  "border-right-color",
+  "border-bottom-color",
+  "border-left-color"
+];
+const shimBorderImageProperties = [
+  "border-image-source",
+  "border-image-slice",
+  "border-image-width",
+  "border-image-outset",
+  "border-image-repeat"
+];
+const shimBorderRadiusProperties = [
+  "border-top-left-radius",
+  "border-top-right-radius",
+  "border-bottom-right-radius",
+  "border-bottom-left-radius"
+];
+const shimPaddingProperties = ["padding-top", "padding-right", "padding-bottom", "padding-left"];
+const shimMarginProperties = ["margin-top", "margin-right", "margin-bottom", "margin-left"];
+const shimOutlineProperties = ["outline-width", "outline-style", "outline-color"];
+const shimFlexProperties = ["flex-grow", "flex-shrink", "flex-basis"];
+const shimBackgroundProperties = [
+  "background-color",
+  "background-image",
+  "background-repeat",
+  "background-attachment",
+  "background-position-x",
+  "background-position-y",
+  "background-size",
+  "background-origin",
+  "background-clip"
+];
+const shimFontProperties = [
+  "font-style",
+  "font-variant",
+  "font-weight",
+  "font-stretch",
+  "font-size",
+  "line-height",
+  "font-family"
+];
+
+const shimExpansionProperties = new Map<string, string[]>([
+  ["border", [...shimBorderWidthProperties, ...shimBorderStyleProperties, ...shimBorderColorProperties, ...shimBorderImageProperties]],
+  ["border-top", ["border-top-width", "border-top-style", "border-top-color"]],
+  ["border-right", ["border-right-width", "border-right-style", "border-right-color"]],
+  ["border-bottom", ["border-bottom-width", "border-bottom-style", "border-bottom-color"]],
+  ["border-left", ["border-left-width", "border-left-style", "border-left-color"]],
+  ["border-width", shimBorderWidthProperties],
+  ["border-style", shimBorderStyleProperties],
+  ["border-color", shimBorderColorProperties],
+  ["border-image", shimBorderImageProperties],
+  ["border-radius", shimBorderRadiusProperties],
+  ["outline", shimOutlineProperties],
+  ["padding", shimPaddingProperties],
+  ["margin", shimMarginProperties],
+  ["flex", shimFlexProperties],
+  ["background", shimBackgroundProperties],
+  ["background-position", ["background-position-x", "background-position-y"]],
+  ["font", shimFontProperties]
+]);
+
+class ShimCssPropertyManager {
+  readonly properties = new Map<string, ShimCssProperty>();
+  readonly definedNames: string[] = [];
+
+  set(name: string, value: string, important: boolean): void {
+    const normalizedName = normalizeShimPropertyName(name);
+    const normalizedValue = normalizeShimDeclarationValue(normalizedName, value);
+    const priority = important ? "important" : "";
+    const expanded = expandShimCssProperty(normalizedName, normalizedValue, priority);
+    if (!expanded) {
+      return;
+    }
+    const definedIndex = this.definedNames.indexOf(normalizedName);
+    this.remove(normalizedName);
+    if (definedIndex === -1) {
+      this.#remember(normalizedName);
+    } else {
+      this.definedNames.splice(Math.min(definedIndex, this.definedNames.length), 0, normalizedName);
+    }
+    for (const [property, propertyValue] of expanded) {
+      this.properties.set(property, propertyValue);
+    }
+  }
+
+  remove(name: string): void {
+    const normalizedName = normalizeShimPropertyName(name);
+    this.properties.delete(normalizedName);
+    for (const property of shimExpansionProperties.get(normalizedName) ?? []) {
+      this.properties.delete(property);
+    }
+    const index = this.definedNames.indexOf(normalizedName);
+    if (index !== -1) {
+      this.definedNames.splice(index, 1);
+    }
+  }
+
+  get(name: string): ShimCssProperty | null {
+    const normalizedName = normalizeShimPropertyName(name);
+    return this.properties.get(normalizedName) ?? getShimCssShorthand(this, normalizedName);
+  }
+
+  size(): number {
+    return this.properties.size;
+  }
+
+  item(index: number): string {
+    return Array.from(this.properties.keys())[Number(index)] ?? "";
+  }
+
+  toString(): string {
+    const result: string[] = [];
+    const consumed = new Set<string>();
+    const emit = (name: string, property: ShimCssProperty | null): void => {
+      const expansion = shimExpansionProperties.get(name);
+      if (
+        !property ||
+        consumed.has(name) ||
+        expansion?.some((child) => consumed.has(child))
+      ) {
+        return;
+      }
+      result.push(
+        name + ": " + property.value + (property.priority === "important" ? " !important" : "") + ";"
+      );
+      consumed.add(name);
+      for (const child of expansion ?? []) {
+        consumed.add(child);
+      }
+    };
+    for (const name of this.definedNames) {
+      if (
+        /^border-(top|right|bottom|left)$/.test(name) &&
+        this.get("border-width") &&
+        this.get("border-style") &&
+        this.get("border-color")
+      ) {
+        continue;
+      }
+      emit(name, this.get(name));
+    }
+    emit("border-width", this.get("border-width"));
+    emit("border-style", this.get("border-style"));
+    emit("border-color", this.get("border-color"));
+    emit("border-image", this.get("border-image"));
+    for (const [name, property] of this.properties) {
+      emit(name, property);
+    }
+    return result.join(" ");
+  }
+
+  #remember(name: string): void {
+    if (!this.definedNames.includes(name)) {
+      this.definedNames.push(name);
+    }
+  }
+}
+
+function createShimCssManager(cssText: string): ShimCssPropertyManager {
+  const manager = new ShimCssPropertyManager();
+  for (const declaration of splitShimDeclarations(cssText)) {
+    const colonIndex = declaration.indexOf(":");
+    if (colonIndex === -1) {
+      continue;
+    }
+    const name = normalizeShimPropertyName(declaration.slice(0, colonIndex));
+    const parsed = parseShimDeclarationPriority(declaration.slice(colonIndex + 1));
+    const current = manager.get(name);
+    if (current?.priority === "important" && parsed.priority !== "important") {
+      continue;
+    }
+    manager.set(name, parsed.value, parsed.priority === "important");
+  }
+  return manager;
+}
+
+function expandShimCssProperty(
+  name: string,
+  value: string,
+  priority: string
+): Array<[string, ShimCssProperty]> | null {
+  if (isShimCssVariableValue(value)) {
+    return [[name, { value, priority }]];
+  }
+  if (isShimCssGlobalValue(value)) {
+    const expanded = shimExpansionProperties.get(name);
+    return (expanded ?? [name]).map((property) => [property, { value, priority }]);
+  }
+  switch (name) {
+    case "border":
+      return expandShimBorder(value, priority);
+    case "border-top":
+    case "border-right":
+    case "border-bottom":
+    case "border-left":
+      return expandShimBorderSide(name, value, priority);
+    case "border-width":
+      return expandShimBox(shimBorderWidthProperties, value, priority);
+    case "border-style":
+      return expandShimBox(shimBorderStyleProperties, value, priority);
+    case "border-color":
+      return expandShimBox(shimBorderColorProperties, normalizeShimColorList(value), priority);
+    case "border-radius":
+      return expandShimBox(shimBorderRadiusProperties, value, priority);
+    case "border-image":
+      return expandShimBorderImage(value, priority);
+    case "outline":
+      return expandShimOutline(value, priority);
+    case "padding":
+      if (/\\bauto\\b/i.test(value)) {
+        return [];
+      }
+      return expandShimBox(shimPaddingProperties, value, priority);
+    case "margin":
+      return expandShimBox(shimMarginProperties, value, priority);
+    case "flex":
+      return expandShimFlex(value, priority);
+    case "background-position":
+      return expandShimBackgroundPosition(value, priority);
+    case "background":
+      return expandShimBackground(value, priority);
+    case "font":
+      return expandShimFont(value, priority);
+    default:
+      return [[name, { value: normalizeShimDeclarationValue(name, value), priority }]];
+  }
+}
+
+function getShimCssShorthand(
+  manager: ShimCssPropertyManager,
+  name: string
+): ShimCssProperty | null {
+  switch (name) {
+    case "border":
+      return getShimBorder(manager);
+    case "border-top":
+      return getShimJoined(manager, ["border-top-width", "border-top-style", "border-top-color"]);
+    case "border-right":
+      return getShimJoined(manager, ["border-right-width", "border-right-style", "border-right-color"]);
+    case "border-bottom":
+      return getShimJoined(manager, ["border-bottom-width", "border-bottom-style", "border-bottom-color"]);
+    case "border-left":
+      return getShimJoined(manager, ["border-left-width", "border-left-style", "border-left-color"]);
+    case "border-width":
+      return getShimBox(manager, shimBorderWidthProperties);
+    case "border-style":
+      return getShimBox(manager, shimBorderStyleProperties);
+    case "border-color":
+      return getShimBox(manager, shimBorderColorProperties);
+    case "border-radius":
+      return getShimBox(manager, shimBorderRadiusProperties);
+    case "border-image":
+      return getShimBorderImage(manager);
+    case "outline":
+      return getShimJoined(manager, shimOutlineProperties);
+    case "padding":
+      return getShimBox(manager, shimPaddingProperties);
+    case "margin":
+      return getShimBox(manager, shimMarginProperties);
+    case "flex":
+      return getShimJoined(manager, shimFlexProperties);
+    case "background-position":
+      return getShimBackgroundPosition(manager);
+    case "background":
+      return getShimBackground(manager);
+    case "font":
+      return getShimFont(manager);
+    default:
+      return null;
+  }
+}
+
+function isShimCssGlobalValue(value: string): boolean {
+  return /^(inherit|initial|revert|unset)$/i.test(value.trim());
+}
+
+function isShimCssVariableValue(value: string): boolean {
+  return /^var\\(/i.test(value.trim());
+}
+
+function splitShimCssWhitespace(value: string): string[] {
+  const parts: string[] = [];
+  let depth = 0;
+  let quote: string | null = null;
+  let start = 0;
+  const source = value.trim();
+  for (let index = 0; index < source.length; index++) {
+    const character = source[index];
+    if (quote) {
+      if (character === "\\\\") {
+        index++;
+      } else if (character === quote) {
+        quote = null;
+      }
+      continue;
+    }
+    if (character === '"' || character === "'") {
+      quote = character;
+      continue;
+    }
+    if (character === "(") {
+      depth++;
+      continue;
+    }
+    if (character === ")") {
+      depth = Math.max(0, depth - 1);
+      continue;
+    }
+    if (/\\s/.test(character) && depth === 0) {
+      if (start !== index) {
+        parts.push(source.slice(start, index));
+      }
+      while (/\\s/.test(source[index + 1] ?? "")) {
+        index++;
+      }
+      start = index + 1;
+    }
+  }
+  if (start < source.length) {
+    parts.push(source.slice(start));
+  }
+  return parts;
+}
+
+function expandShimBox(
+  names: string[],
+  value: string,
+  priority: string
+): Array<[string, ShimCssProperty]> {
+  const parts = splitShimCssWhitespace(value);
+  const values =
+    parts.length === 1
+      ? [parts[0], parts[0], parts[0], parts[0]]
+      : parts.length === 2
+        ? [parts[0], parts[1], parts[0], parts[1]]
+        : parts.length === 3
+          ? [parts[0], parts[1], parts[2], parts[1]]
+          : [parts[0], parts[1], parts[2], parts[3]];
+  return names.map((name, index) => [
+    name,
+    { value: normalizeShimDeclarationValue(name, values[index] ?? ""), priority }
+  ]);
+}
+
+function expandShimBorder(value: string, priority: string): Array<[string, ShimCssProperty]> | null {
+  const border = parseShimBorder(value);
+  if (!border) {
+    const parts = splitShimCssWhitespace(value);
+    const style = parts.find((part) =>
+      /^(none|hidden|dotted|dashed|solid|double|groove|ridge|inset|outset)$/i.test(part)
+    );
+    const color = parts.find((part) => part !== style);
+    if (style && color) {
+      return [["border", { value: style + " " + color, priority }]];
+    }
+    return [["border", { value: normalizeShimDeclarationValue("border", value), priority }]];
+  }
+  return [
+    ...shimBorderWidthProperties.map((name) => [name, { value: border.width, priority }] as [string, ShimCssProperty]),
+    ...shimBorderStyleProperties.map((name) => [name, { value: border.style, priority }] as [string, ShimCssProperty]),
+    ...shimBorderColorProperties.map((name) => [name, { value: border.color, priority }] as [string, ShimCssProperty]),
+    ["border-image-source", { value: "initial", priority }],
+    ["border-image-slice", { value: "initial", priority }],
+    ["border-image-width", { value: "initial", priority }],
+    ["border-image-outset", { value: "initial", priority }],
+    ["border-image-repeat", { value: "initial", priority }]
+  ];
+}
+
+function expandShimBorderSide(
+  side: string,
+  value: string,
+  priority: string
+): Array<[string, ShimCssProperty]> {
+  const border = parseShimBorder(value);
+  if (!border) {
+    return [[side, { value: normalizeShimDeclarationValue(side, value), priority }]];
+  }
+  const prefix = side + "-";
+  return [
+    [prefix + "width", { value: border.width, priority }],
+    [prefix + "style", { value: border.style, priority }],
+    [prefix + "color", { value: border.color, priority }]
+  ];
+}
+
+function expandShimBorderImage(
+  value: string,
+  priority: string
+): Array<[string, ShimCssProperty]> {
+  const parts = value.split(/\\s+\\/\\s+/);
+  const beforeSlash = parts[0] ?? "";
+  const sourceAndSlice = splitShimCssWhitespace(beforeSlash);
+  const sourceParts: string[] = [];
+  const sliceParts: string[] = [];
+  for (const part of sourceAndSlice) {
+    if (sourceParts.length === 0 && (/^(url|.*gradient)\\(/i.test(part) || part === "none")) {
+      sourceParts.push(part);
+    } else {
+      sliceParts.push(part);
+    }
+  }
+  const source = normalizeShimDeclarationValue("border-image-source", sourceParts.join(" ") || "none");
+  const slice = sliceParts.join(" ") || "100%";
+  const width = (parts[1] ?? "1").trim().split(/\\s+/)[0] || "1";
+  const outset = (parts[2] ?? "0").trim().split(/\\s+/)[0] || "0";
+  const repeat =
+    (parts[3] ?? parts[2]?.trim().split(/\\s+/)[1] ?? parts[1]?.trim().split(/\\s+/)[1] ?? "stretch")
+      .trim() || "stretch";
+  return [
+    ["border-image-source", { value: source, priority }],
+    ["border-image-slice", { value: slice, priority }],
+    ["border-image-width", { value: width, priority }],
+    ["border-image-outset", { value: outset, priority }],
+    ["border-image-repeat", { value: repeat, priority }]
+  ];
+}
+
+function expandShimOutline(value: string, priority: string): Array<[string, ShimCssProperty]> {
+  const border = parseShimBorder(value);
+  if (!border) {
+    return [["outline", { value: normalizeShimDeclarationValue("outline", value), priority }]];
+  }
+  return [
+    ["outline-width", { value: border.width, priority }],
+    ["outline-style", { value: border.style, priority }],
+    ["outline-color", { value: border.color, priority }]
+  ];
+}
+
+function expandShimFlex(value: string, priority: string): Array<[string, ShimCssProperty]> {
+  const normalized = value.trim();
+  if (normalized === "none") {
+    return shimFlex("0", "0", "auto", priority);
+  }
+  if (normalized === "auto") {
+    return shimFlex("1", "1", "auto", priority);
+  }
+  const parts = splitShimCssWhitespace(normalized);
+  if (parts.length === 1 && /^\\d/.test(parts[0])) {
+    return shimFlex(parts[0], "1", "0%", priority);
+  }
+  if (parts.length === 1) {
+    return shimFlex("1", "1", parts[0], priority);
+  }
+  if (parts.length === 2) {
+    return shimFlex(parts[0], parts[1], "0%", priority);
+  }
+  return shimFlex(parts[0], parts[1], parts.slice(2).join(" "), priority);
+}
+
+function shimFlex(grow: string, shrink: string, basis: string, priority: string): Array<[string, ShimCssProperty]> {
+  return [
+    ["flex-grow", { value: grow, priority }],
+    ["flex-shrink", { value: shrink, priority }],
+    ["flex-basis", { value: basis, priority }]
+  ];
+}
+
+function expandShimBackgroundPosition(
+  value: string,
+  priority: string
+): Array<[string, ShimCssProperty]> {
+  const layers = splitTopLevelCssList(value) ?? [value];
+  const xValues: string[] = [];
+  const yValues: string[] = [];
+  for (const layer of layers) {
+    const [x, y] = normalizeShimBackgroundPositionLayer(layer.trim());
+    xValues.push(x);
+    yValues.push(y);
+  }
+  return [
+    ["background-position-x", { value: xValues.join(", "), priority }],
+    ["background-position-y", { value: yValues.join(", "), priority }]
+  ];
+}
+
+function normalizeShimBackgroundPositionLayer(value: string): [string, string] {
+  const parts = splitShimCssWhitespace(value).map((part) =>
+    part === "0" ? "0px" : part
+  );
+  if (parts.length === 1) {
+    if (parts[0] === "top" || parts[0] === "bottom") {
+      return ["center", parts[0]];
+    }
+    if (parts[0] === "left" || parts[0] === "right") {
+      return [parts[0], "center"];
+    }
+    return [parts[0], parts[0] === "center" ? "center" : "center"];
+  }
+  if (
+    parts.length === 2 &&
+    (parts[0] === "top" || parts[0] === "bottom") &&
+    (parts[1] === "left" || parts[1] === "right" || parts[1] === "center")
+  ) {
+    return [parts[1], parts[0]];
+  }
+  if (parts.length === 4) {
+    const horizontalIndex = parts.findIndex((part) => part === "left" || part === "right");
+    const verticalIndex = parts.findIndex((part) => part === "top" || part === "bottom");
+    if (horizontalIndex !== -1 && verticalIndex !== -1) {
+      const x = parts[horizontalIndex] + (parts[horizontalIndex + 1] ? " " + parts[horizontalIndex + 1] : "");
+      const y = parts[verticalIndex] + (parts[verticalIndex + 1] ? " " + parts[verticalIndex + 1] : "");
+      return [x, y];
+    }
+  }
+  if (parts.length === 3) {
+    const horizontalIndex = parts.findIndex((part) => part === "left" || part === "right");
+    const verticalIndex = parts.findIndex((part) => part === "top" || part === "bottom");
+    if (horizontalIndex !== -1 && verticalIndex !== -1) {
+      const x = parts[horizontalIndex] + (parts[horizontalIndex + 1] && horizontalIndex + 1 !== verticalIndex ? " " + parts[horizontalIndex + 1] : "");
+      const y = parts[verticalIndex] + (parts[verticalIndex + 1] && verticalIndex + 1 !== horizontalIndex ? " " + parts[verticalIndex + 1] : "");
+      return [x, y];
+    }
+  }
+  return [parts[0] ?? "center", parts[1] ?? "center"];
+}
+
+function expandShimBackground(value: string, priority: string): Array<[string, ShimCssProperty]> {
+  const gradient = CSSStyleDeclarationValueParser.getGradient(value);
+  if (gradient) {
+    return [["background", { value: gradient, priority }]];
+  }
+  const parts: string[] = [];
+  for (const part of splitShimCssWhitespace(value)) {
+    if (!/^(url|.*gradient)\\(/i.test(part) && part.includes("/")) {
+      const slashIndex = part.indexOf("/");
+      if (slashIndex > 0) {
+        parts.push(part.slice(0, slashIndex));
+      }
+      parts.push("/");
+      if (slashIndex + 1 < part.length) {
+        parts.push(part.slice(slashIndex + 1));
+      }
+    } else {
+      parts.push(part);
+    }
+  }
+  const image = parts.find((part) => /^(url|.*gradient)\\(/i.test(part));
+  const repeat = parts.find((part) => /^(repeat|repeat-x|repeat-y|no-repeat)$/i.test(part));
+  const attachment = parts.find((part) => /^(scroll|fixed|local)$/i.test(part));
+  const boxes = parts.filter((part) => /^(border-box|content-box|padding-box)$/i.test(part));
+  const slash = parts.indexOf("/");
+  const size = slash !== -1 ? parts[slash + 1] : "initial";
+  const color = parts.find((part) =>
+    /^(?:#[\\da-f]+|rgba?\\([^)]+\\)|hsla?\\([^)]+\\)|[a-z]+)$/i.test(part) &&
+    !/^(center|top|right|bottom|left|repeat|repeat-x|repeat-y|no-repeat|scroll|fixed|local|border-box|content-box|padding-box)$/i.test(part)
+  );
+  const positionParts = parts.filter((part, index) =>
+    index !== slash &&
+    index !== slash + 1 &&
+    part !== image &&
+    part !== repeat &&
+    part !== attachment &&
+    part !== color &&
+    !/^(border-box|content-box|padding-box)$/i.test(part)
+  );
+  const [positionX, positionY] =
+    positionParts.length === 0
+      ? ["initial", "initial"]
+      : normalizeShimBackgroundPositionLayer(positionParts.join(" "));
+  return [
+    ["background-color", { value: color ?? "initial", priority }],
+    ["background-image", { value: image ? normalizeShimDeclarationValue("background-image", image) : "initial", priority }],
+    ["background-repeat", { value: repeat ?? "initial", priority }],
+    ["background-attachment", { value: attachment ?? "initial", priority }],
+    ["background-position-x", { value: positionX, priority }],
+    ["background-position-y", { value: positionY, priority }],
+    ["background-size", { value: size, priority }],
+    ["background-origin", { value: boxes[0] ?? "initial", priority }],
+    ["background-clip", { value: boxes[1] ?? boxes[0] ?? "initial", priority }]
+  ];
+}
+
+function expandShimFont(value: string, priority: string): Array<[string, ShimCssProperty]> {
+  const normalized = value.trim();
+  const systemFonts = new Set(["caption", "icon", "menu", "message-box", "small-caption", "status-bar"]);
+  if (systemFonts.has(normalized)) {
+    return [["font", { value: normalized, priority }]];
+  }
+  const parts = splitShimCssWhitespace(normalized);
+  const sizeIndex = parts.findIndex((part) => /(?:^\\d|px$|em$|rem$|%$|\\/)/.test(part));
+  if (sizeIndex === -1) {
+    return [];
+  }
+  const before = parts.slice(0, sizeIndex);
+  const sizeAndLine = parts[sizeIndex];
+  const slashIndex = sizeAndLine.indexOf("/");
+  const size = slashIndex === -1 ? sizeAndLine : sizeAndLine.slice(0, slashIndex);
+  const lineHeight = slashIndex === -1 ? "normal" : sizeAndLine.slice(slashIndex + 1);
+  const family = normalizeShimDeclarationValue("font-family", parts.slice(sizeIndex + 1).join(" "));
+  if (!family) {
+    return [];
+  }
+  return [
+    ["font-style", { value: before.includes("italic") ? "italic" : "normal", priority }],
+    ["font-variant", { value: before.includes("small-caps") ? "small-caps" : "normal", priority }],
+    ["font-weight", { value: before.includes("bold") ? "bold" : "normal", priority }],
+    ["font-stretch", { value: "normal", priority }],
+    ["font-size", { value: size, priority }],
+    ["line-height", { value: lineHeight, priority }],
+    ["font-family", { value: family, priority }]
+  ];
+}
+
+function getShimJoined(manager: ShimCssPropertyManager, names: string[]): ShimCssProperty | null {
+  const values = names.map((name) => manager.properties.get(name));
+  if (values.some((value) => !value)) {
+    return null;
+  }
+  const raw = values.map((value) => value?.value ?? "");
+  if (raw.every((value) => value === raw[0])) {
+    return {
+      value: raw[0],
+      priority: values.find((value) => value?.priority === "important")?.priority ?? ""
+    };
+  }
+  return {
+    value: raw.join(" "),
+    priority: values.find((value) => value?.priority === "important")?.priority ?? ""
+  };
+}
+
+function getShimBox(manager: ShimCssPropertyManager, names: string[]): ShimCssProperty | null {
+  const values = names.map((name) => manager.properties.get(name));
+  if (values.some((value) => !value)) {
+    return null;
+  }
+  const raw = values.map((value) => value?.value ?? "");
+  const compact =
+    raw[0] === raw[1] && raw[0] === raw[2] && raw[0] === raw[3]
+      ? raw[0]
+      : raw[1] === raw[3]
+        ? raw[0] === raw[2]
+          ? raw[0] + " " + raw[1]
+          : raw[0] + " " + raw[1] + " " + raw[2]
+        : raw.join(" ");
+  return {
+    value: compact,
+    priority: values.find((value) => value?.priority === "important")?.priority ?? ""
+  };
+}
+
+function getShimBorder(manager: ShimCssPropertyManager): ShimCssProperty | null {
+  const top = getShimJoined(manager, ["border-top-width", "border-top-style", "border-top-color"]);
+  const right = getShimJoined(manager, ["border-right-width", "border-right-style", "border-right-color"]);
+  const bottom = getShimJoined(manager, ["border-bottom-width", "border-bottom-style", "border-bottom-color"]);
+  const left = getShimJoined(manager, ["border-left-width", "border-left-style", "border-left-color"]);
+  if (!top || !right || !bottom || !left) {
+    return null;
+  }
+  if (top.value === right.value && top.value === bottom.value && top.value === left.value) {
+    return top;
+  }
+  return null;
+}
+
+function getShimBorderImage(manager: ShimCssPropertyManager): ShimCssProperty | null {
+  const source = manager.properties.get("border-image-source");
+  const slice = manager.properties.get("border-image-slice");
+  const width = manager.properties.get("border-image-width");
+  const outset = manager.properties.get("border-image-outset");
+  const repeat = manager.properties.get("border-image-repeat");
+  if (!source || !slice || !width || !outset || !repeat) {
+    return null;
+  }
+  if (
+    source.value === slice.value &&
+    source.value === width.value &&
+    source.value === outset.value &&
+    source.value === repeat.value
+  ) {
+    return source;
+  }
+  return {
+    value: source.value + " " + slice.value + " / " + width.value + " / " + outset.value + " " + repeat.value,
+    priority: source.priority || slice.priority || width.priority || outset.priority || repeat.priority
+  };
+}
+
+function getShimBackground(manager: ShimCssPropertyManager): ShimCssProperty | null {
+  const direct = manager.properties.get("background");
+  if (direct) {
+    return direct;
+  }
+  const color = manager.properties.get("background-color");
+  const image = manager.properties.get("background-image");
+  const repeat = manager.properties.get("background-repeat");
+  const attachment = manager.properties.get("background-attachment");
+  const x = manager.properties.get("background-position-x");
+  const y = manager.properties.get("background-position-y");
+  const size = manager.properties.get("background-size");
+  if (!color || !image || !repeat || !attachment || !x || !y || !size) {
+    return null;
+  }
+  if (shimBackgroundProperties.every((name) => manager.properties.get(name)?.value === color.value)) {
+    return color;
+  }
+  const parts = [];
+  if (image.value !== "initial") {
+    parts.push(image.value);
+  }
+  if (x.value !== "initial" && y.value !== "initial") {
+    parts.push(x.value + " " + y.value + (size.value !== "initial" ? " / " + size.value : ""));
+  }
+  if (repeat.value !== "initial") {
+    parts.push(repeat.value);
+  }
+  if (attachment.value !== "initial") {
+    parts.push(attachment.value);
+  }
+  const origin = manager.properties.get("background-origin")?.value ?? "initial";
+  const clip = manager.properties.get("background-clip")?.value ?? "initial";
+  if (origin !== "initial" || clip !== "initial") {
+    parts.push(origin);
+    parts.push(clip);
+  }
+  if (color.value !== "initial") {
+    parts.push(color.value);
+  }
+  return { value: parts.join(" "), priority: color.priority };
+}
+
+function getShimBackgroundPosition(manager: ShimCssPropertyManager): ShimCssProperty | null {
+  const x = manager.properties.get("background-position-x");
+  const y = manager.properties.get("background-position-y");
+  if (!x || !y) {
+    return null;
+  }
+  if (x.value === y.value && isShimCssGlobalValue(x.value)) {
+    return x;
+  }
+  const xLayers = x.value.split(/,\\s*/);
+  const yLayers = y.value.split(/,\\s*/);
+  if (xLayers.length > 1 || yLayers.length > 1) {
+    return {
+      value: xLayers.map((xLayer, index) => xLayer + " " + (yLayers[index] ?? yLayers[0] ?? "center")).join(", "),
+      priority: x.priority || y.priority
+    };
+  }
+  return {
+    value: x.value + " " + y.value,
+    priority: x.priority || y.priority
+  };
+}
+
+function getShimFont(manager: ShimCssPropertyManager): ShimCssProperty | null {
+  const direct = manager.properties.get("font");
+  if (direct) {
+    return direct;
+  }
+  const values = shimFontProperties.map((name) => manager.properties.get(name));
+  if (values.some((value) => !value)) {
+    return null;
+  }
+  if (values.every((value) => value?.value === values[0]?.value)) {
+    return values[0] ?? null;
+  }
+  const style = manager.properties.get("font-style")?.value;
+  const variant = manager.properties.get("font-variant")?.value;
+  const weight = manager.properties.get("font-weight")?.value;
+  const size = manager.properties.get("font-size")?.value;
+  const lineHeight = manager.properties.get("line-height")?.value;
+  const family = manager.properties.get("font-family")?.value;
+  const prefix = [style, variant, weight].filter((value) => value && value !== "normal").join(" ");
+  return {
+    value:
+      (prefix ? prefix + " " : "") +
+      size +
+      (lineHeight && lineHeight !== "normal" ? " / " + lineHeight : "") +
+      " " +
+      family,
+    priority: values.find((value) => value?.priority === "important")?.priority ?? ""
+  };
+}
+
+function normalizeShimColorList(value: string): string {
+  return (splitTopLevelCssList(value) ?? [value])
+    .map((part) => normalizeShimDeclarationValue("color", part))
+    .join(" ");
+}
+
 function normalizeShimDeclarationValue(name: string, value: string): string {
   let normalized = value.trim().replace(/\\s+/g, " ");
   const normalizedName = normalizeShimPropertyName(name);
@@ -6122,6 +7035,9 @@ function normalizeShimDeclarationValue(name: string, value: string): string {
     normalized = CSSStyleDeclarationValueParser.getGradient(normalized) ?? normalized;
   }
   if (normalizedName === "background-color") {
+    normalized = normalized.replace(/,\\s*/g, ", ");
+  }
+  if (normalizedName === "color" || normalizedName.endsWith("-color")) {
     normalized = normalized.replace(/,\\s*/g, ", ");
   }
   if (shimUnitlessZeroLengthProperties.has(normalizedName) && normalized === "0") {
@@ -6153,10 +7069,12 @@ function normalizeShimDeclarationValue(name: string, value: string): string {
       })
       .join(", ");
   }
-  normalized = normalized.replace(
-    /(-?\\d+\\.\\d{6})\\d+([a-z%]+)/gi,
-    (_match, number, unit) => String(Number(number).toFixed(6)).replace(/0+$/, "").replace(/\\.$/, "") + unit
-  );
+  if (normalizedName !== "background") {
+    normalized = normalized.replace(
+      /(-?\\d+\\.\\d{6})\\d+([a-z%]+)/gi,
+      (_match, number, unit) => String(Number(number).toFixed(6)).replace(/0+$/, "").replace(/\\.$/, "") + unit
+    );
+  }
   return normalized;
 }
 
@@ -6185,8 +7103,8 @@ function shimStyleText(style: Runtime.CSSStyleDeclaration): string {
 }
 
 function parseShimBorder(value: string): { width: string; style: string; color: string } | null {
-  const parts = value.trim().split(/\\s+/);
-  const width = parts.find((part) => /^\\d/.test(part));
+  const parts = splitShimCssWhitespace(value);
+  const width = parts.find((part) => /^\\d/.test(part) || /^(thin|medium|thick)$/i.test(part));
   const style = parts.find((part) =>
     /^(none|hidden|dotted|dashed|solid|double|groove|ridge|inset|outset)$/i.test(part)
   );

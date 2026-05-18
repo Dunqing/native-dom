@@ -81,8 +81,8 @@ Status key:
 - [x] Every upstream folder tracked in
       `tests/compat/happy-dom/manifest.json` now has an explicit classified
       status; no tracked folder remains `not-yet-run`.
-- [~] Remaining classified expected-fail folders: SVG 198/468,
-  CSS 416/445, and JavaScript deferred.
+- [~] Remaining classified expected-fail folders: SVG 198/468 and
+  JavaScript deferred.
 - [x] Upstream `clipboard` folder now passes completely:
       1 file, 8 tests, 8 passing, 0 expected failures, and 0 out-of-scope.
 - [x] Upstream `console` folder now passes completely:
@@ -143,13 +143,11 @@ Status key:
 - [x] Run and classify the standalone upstream `range`, `selection`, and
       `tree-walker` folders; all three now pass completely.
 - [x] Run and classify the standalone upstream `css`, `match-media`, and
-      `validity-state` folders: `validity-state` now passes completely, CSS is
-      classified at 416/445 passing with 29 expected failures and 0
-      out-of-scope tests, with CSS/CSSUnitValue, CSSStyleSheet,
-      CSSStyleDeclaration construction, common longhand accessors, and selected
-      value normalization, computed-style internals, Typed OM map basics, and
-      value parser basics plus common CSS rule APIs, MediaList, keyframes, and
-      CSS parser basics passing.
+      `validity-state` folders: `validity-state` and CSS now pass completely.
+      CSS covers 20 files and 445 tests, including CSS/CSSUnitValue,
+      CSSStyleSheet, CSSStyleDeclaration shorthand/property-order behavior,
+      computed-style internals, Typed OM map basics, value parser basics, common
+      CSS rule APIs, MediaList, keyframes, and CSS parser basics.
       `match-media` is classified out-of-scope because the upstream folder
       targets happy-dom internals.
 - [x] Run and classify the standalone upstream `custom-element` folder:
@@ -311,8 +309,9 @@ Status key:
 - [~] Media query evaluation covers viewport width, height, orientation, and
   selected `@media` style application; broader media features remain
   limited.
-- [~] Standalone upstream CSS folder is classified but remains deferred:
-  416/445 passing, 29 expected failures, and 0 out-of-scope tests.
+- [x] Standalone upstream CSS folder now passes completely:
+      20 files, 445 tests, 445 passing, 0 expected failures, and 0
+      out-of-scope.
 - [ ] Layout-dependent CSS values.
 - [o] Full browser layout/paint.
 
