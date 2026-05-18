@@ -33,7 +33,8 @@ const defaultAreas = [
   "packages/happy-dom/test/location",
   "packages/happy-dom/test/xml-serializer",
   "packages/happy-dom/test/utilities",
-  "packages/happy-dom/test/history"
+  "packages/happy-dom/test/history",
+  "packages/happy-dom/test/custom-element"
 ];
 
 const options = parseArgs(process.argv.slice(2));
@@ -459,6 +460,10 @@ export const GlobalWindow = Runtime.Window;
 export const CrossOriginBrowserWindow = Runtime.Window;
 
 const customElementNames = new WeakMap<Runtime.CustomElementRegistry, Map<string, string>>();
+const shimCustomElementConstruction = new WeakMap<
+  Runtime.CustomElementConstructor,
+  { name: string; window: Runtime.Window }
+>();
 const nativeCustomElementDefine = Runtime.CustomElementRegistry.prototype.define;
 Runtime.CustomElementRegistry.prototype.define = function define(
   this: Runtime.CustomElementRegistry,
@@ -478,6 +483,117 @@ Runtime.CustomElementRegistry.prototype.define = function define(
     throw error;
   }
 };
+
+const invalidCustomElementNames = new Set(["font-face"]);
+
+function isValidShimCustomElementName(name: string): boolean {
+  return (
+    !invalidCustomElementNames.has(name) &&
+    /^[a-z][.0-9_a-z\\p{L}-]*-[.0-9_a-z\\p{L}-]*$/u.test(name) &&
+    !/[A-Z]/.test(name)
+  );
+}
+
+function customElementDefineError(window: Runtime.Window, message: string): Runtime.DOMException {
+  return new window.DOMException(
+    "Failed to execute 'define' on 'CustomElementRegistry': " + message
+  );
+}
+
+export class CustomElementRegistry {
+  readonly #constructorNames = new Map<Runtime.CustomElementConstructor, string>();
+  readonly #whenDefined = new Map<string, { promise: Promise<void>; resolve: () => void }>();
+  readonly #window: Runtime.Window;
+  readonly [PropertySymbol.registry] = new Map<string, Record<string, unknown>>();
+
+  constructor(window: Runtime.Window = new Runtime.Window()) {
+    this.#window = window;
+  }
+
+  define(
+    name: string,
+    constructor: Runtime.CustomElementConstructor,
+    options: { extends?: string } = {}
+  ): void {
+    const localName = String(name);
+    if (!isValidShimCustomElementName(localName)) {
+      throw customElementDefineError(
+        this.#window,
+        '"' + localName + '" is not a valid custom element name'
+      );
+    }
+    if (this[PropertySymbol.registry].has(localName)) {
+      throw customElementDefineError(
+        this.#window,
+        'the name "' + localName + '" has already been used with this registry'
+      );
+    }
+    if (this.#constructorNames.has(constructor)) {
+      throw customElementDefineError(
+        this.#window,
+        "this constructor has already been used with this registry"
+      );
+    }
+
+    shimCustomElementConstruction.set(constructor, {
+      name: localName,
+      window: this.#window
+    });
+    const observedAttributes = new Set(
+      [...(constructor.observedAttributes ?? [])].map((attribute) => String(attribute))
+    );
+    const lifecycleCallbacks = {
+      attributeChangedCallback: constructor.prototype.attributeChangedCallback,
+      connectedCallback: constructor.prototype.connectedCallback,
+      disconnectedCallback: constructor.prototype.disconnectedCallback
+    };
+    this[PropertySymbol.registry].set(localName, {
+      constructor,
+      elementClass: constructor,
+      extends: options.extends,
+      lifecycleCallbacks,
+      localName,
+      name: localName,
+      observedAttributes
+    });
+    this.#constructorNames.set(constructor, localName);
+    this.#whenDefined.get(localName)?.resolve();
+  }
+
+  get(name: string): Runtime.CustomElementConstructor | undefined {
+    return this[PropertySymbol.registry].get(String(name))?.constructor as
+      | Runtime.CustomElementConstructor
+      | undefined;
+  }
+
+  getName(constructor: Runtime.CustomElementConstructor): string | null {
+    return this.#constructorNames.get(constructor) ?? null;
+  }
+
+  whenDefined(name: string): Promise<void> {
+    const localName = String(name);
+    if (!isValidShimCustomElementName(localName)) {
+      return Promise.reject(
+        customElementDefineError(this.#window, '"' + localName + '" is not a valid custom element name')
+      );
+    }
+    if (this[PropertySymbol.registry].has(localName)) {
+      return Promise.resolve();
+    }
+    let pending = this.#whenDefined.get(localName);
+    if (!pending) {
+      let resolve!: () => void;
+      const promise = new Promise<void>((resolver) => {
+        resolve = resolver;
+      });
+      pending = { promise, resolve };
+      this.#whenDefined.set(localName, pending);
+    }
+    return pending.promise;
+  }
+
+  upgrade(_root: Runtime.Node): void {}
+}
 
 export class DetachedWindowAPI {
   static [Symbol.hasInstance](value: unknown): boolean {
@@ -4222,7 +4338,18 @@ export class CustomElement extends Runtime.HTMLElement {
   internalShadowRoot: Runtime.ShadowRoot;
 
   constructor() {
-    super();
+    const construction = shimCustomElementConstruction.get(new.target);
+    if (construction) {
+      const element = construction.window.document.createElement(construction.name);
+      super(
+        construction.window.document,
+        element._nativeId,
+        construction.name.toUpperCase()
+      );
+      construction.window.document._storeWrapper(element._nativeId, this);
+    } else {
+      super();
+    }
     this.internalShadowRoot = this.attachShadow({
       mode: CustomElement.shadowRootMode as ShadowRootMode,
       serializable: CustomElement.serializable

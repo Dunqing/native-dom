@@ -30,7 +30,8 @@
       "packages/happy-dom/test/location",
       "packages/happy-dom/test/xml-serializer",
       "packages/happy-dom/test/utilities",
-      "packages/happy-dom/test/history"
+      "packages/happy-dom/test/history",
+      "packages/happy-dom/test/custom-element"
     ]
   },
   "selectedTests": [
@@ -451,9 +452,9 @@
     },
     {
       "path": "packages/happy-dom/test/custom-element",
-      "status": "expected-fail",
+      "status": "pass",
       "priority": "post-mvp",
-      "reason": "Standalone custom-element folder is classified: 0/27 pass. Current failures are all compatibility-runner shim gaps around happy-dom internal registry symbols/classes, not yet public API failures."
+      "reason": "Standalone custom-element folder passes completely: 1 file, 27 tests, 27 passing, 0 expected failures, and 0 out-of-scope."
     },
     {
       "path": "packages/happy-dom/test/web-socket",

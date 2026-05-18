@@ -4,7 +4,7 @@
     "license": "MIT",
     "commit": "cd6f87ff6bcf9636294272e49c8265d12d8439ec"
   },
-  "generatedAt": "2026-05-18T00:52:05.641Z",
+  "generatedAt": "2026-05-18T00:56:31.616Z",
   "runner": {
     "command": "scripts/happy-dom-upstream-compat.mjs",
     "areas": [
@@ -26,7 +26,8 @@
       "packages/happy-dom/test/location",
       "packages/happy-dom/test/xml-serializer",
       "packages/happy-dom/test/utilities",
-      "packages/happy-dom/test/history"
+      "packages/happy-dom/test/history",
+      "packages/happy-dom/test/custom-element"
     ],
     "vitestStatus": 1,
     "gapLimit": 500,
@@ -35,10 +36,10 @@
     "vitestStderrTail": ""
   },
   "totals": {
-    "areas": 19,
-    "files": 209,
-    "total": 5392,
-    "pass": 5392,
+    "areas": 20,
+    "files": 210,
+    "total": 5419,
+    "pass": 5419,
     "expectedFail": 0,
     "outOfScope": 0,
     "unexpectedFail": 0,
@@ -291,6 +292,19 @@
         "unexpectedFail": 0,
         "skipped": 0
       }
+    },
+    {
+      "path": "packages/happy-dom/test/custom-element",
+      "status": "pass",
+      "files": 1,
+      "tests": {
+        "total": 27,
+        "pass": 27,
+        "expectedFail": 0,
+        "outOfScope": 0,
+        "unexpectedFail": 0,
+        "skipped": 0
+      }
     }
   ],
   "gapSummary": {
@@ -350,6 +364,21 @@
       "tests": {
         "total": 8,
         "pass": 8,
+        "expectedFail": 0,
+        "outOfScope": 0,
+        "unexpectedFail": 0,
+        "skipped": 0
+      },
+      "failureCount": 0,
+      "failureSamples": []
+    },
+    {
+      "path": "packages/happy-dom/test/custom-element/CustomElementRegistry.test.ts",
+      "area": "packages/happy-dom/test/custom-element",
+      "status": "pass",
+      "tests": {
+        "total": 27,
+        "pass": 27,
         "expectedFail": 0,
         "outOfScope": 0,
         "unexpectedFail": 0,

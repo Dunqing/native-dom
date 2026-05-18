@@ -30,7 +30,7 @@ Status key:
       upstream runner remains limited to the green target folders until each
       additional area has a classified report.
 - [x] Last default target-folder upstream report:
-      209 files, 5,392 tests, 5,392 passing, 0 expected failures,
+      210 files, 5,419 tests, 5,419 passing, 0 expected failures,
       0 out-of-scope, and 0 unexpected failures.
 - [x] Upstream `nodes` folder is green:
       167 files, 4,020 tests, 4,020 passing, 0 expected failures,
@@ -82,7 +82,7 @@ Status key:
       `tests/compat/happy-dom/manifest.json` now has an explicit classified
       status; no tracked folder remains `not-yet-run`.
 - [~] Remaining classified expected-fail folders: SVG 198/468,
-  xml-parser 0/44, CSS 4/247, JavaScript deferred, and custom-element 0/27.
+  xml-parser 0/44, CSS 4/247, and JavaScript deferred.
 - [x] Upstream `clipboard` folder now passes completely:
       1 file, 8 tests, 8 passing, 0 expected failures, and 0 out-of-scope.
 - [x] Upstream `console` folder now passes completely:
@@ -147,11 +147,8 @@ Status key:
       classified at 4/247 passing with 196 expected failures and 47
       out-of-scope tests, and `match-media` is classified out-of-scope because
       the upstream folder targets happy-dom internals.
-- [x] Run and classify the standalone upstream `custom-element` folder: 0/27
-      pass currently, with all failures in the runner/shim bucket for
-      happy-dom internal `CustomElementRegistry`/`PropertySymbol` APIs. Public
-      registry, constructor, lifecycle, and Shadow DOM behavior remain tracked
-      below.
+- [x] Run and classify the standalone upstream `custom-element` folder:
+      1 file, 27 tests, 27 passing, 0 expected failures, and 0 out-of-scope.
 - [x] Run and classify the standalone upstream `fetch`, `xml-http-request`,
       `cookie`, `storage`, and `location` folders for test-environment-safe
       behavior.
@@ -403,12 +400,11 @@ Status key:
 
 ## Custom Elements And Shadow DOM
 
-- [~] Basic `customElements` registry.
-- [~] Custom element constructor behavior for `document.createElement()`.
+- [x] Basic `customElements` registry.
+- [x] Custom element constructor behavior for `document.createElement()`.
 - [x] Basic lifecycle callbacks, including reparenting between connected and
       detached parents.
-- [~] Standalone upstream `custom-element` folder is classified, but the
-  current failures are all happy-dom internal registry-symbol shim gaps.
+- [x] Standalone upstream `custom-element` folder passes completely.
 - [ ] Customized built-in elements.
 - [~] Basic `attachShadow`.
 - [~] Basic `ShadowRoot`.
