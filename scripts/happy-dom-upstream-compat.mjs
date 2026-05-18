@@ -5390,8 +5390,96 @@ export class CSSSupportsRule extends CSSGroupingRule {
   }
 }
 
+export class MediaList {
+  readonly #cssRule: CSSConditionRule;
+
+  constructor(illegalConstructorSymbol?: symbol, cssRule?: CSSConditionRule) {
+    if (illegalConstructorSymbol !== PropertySymbol.illegalConstructor || !cssRule) {
+      throw new TypeError("Illegal constructor");
+    }
+    this.#cssRule = cssRule;
+    return new Proxy(this, {
+      get(target, property, receiver) {
+        if (typeof property === "string" && /^\\d+$/.test(property)) {
+          return target.#items()[Number(property)];
+        }
+        const value = Reflect.get(target, property, target);
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+      set(target, property, value) {
+        return Reflect.set(target, property, value, target);
+      },
+      getOwnPropertyDescriptor(target, property) {
+        if (typeof property === "string" && /^\\d+$/.test(property)) {
+          const item = target.#items()[Number(property)];
+          if (item !== undefined) {
+            return { configurable: true, enumerable: true, value: item };
+          }
+        }
+        return Reflect.getOwnPropertyDescriptor(target, property);
+      },
+      has(target, property) {
+        return (
+          (typeof property === "string" &&
+            /^\\d+$/.test(property) &&
+            Number(property) < target.#items().length) ||
+          Reflect.has(target, property)
+        );
+      },
+      ownKeys(target) {
+        return [
+          ...Array.from({ length: target.#items().length }, (_value, index) => String(index)),
+          ...Reflect.ownKeys(target)
+        ];
+      }
+    });
+  }
+
+  get length(): number {
+    return this.#items().length;
+  }
+
+  get mediaText(): string {
+    return normalizeShimMediaText(this.#cssRule.conditionText);
+  }
+
+  set mediaText(value: string | null) {
+    (this.#cssRule as unknown as Record<symbol, string>)[PropertySymbol.conditionText] =
+      value === null ? "" : normalizeShimMediaText(String(value));
+  }
+
+  item(index: number): string | null {
+    return this.#items()[Number(index)] ?? null;
+  }
+
+  appendMedium(medium: string): void {
+    const items = this.#items();
+    if (!items.includes(medium)) {
+      items.push(medium);
+      this.mediaText = items.join(", ");
+    }
+  }
+
+  deleteMedium(medium: string): void {
+    const items = this.#items().filter((item) => item !== medium);
+    this.mediaText = items.join(", ");
+  }
+
+  #items(): string[] {
+    const mediaText = normalizeShimMediaText(this.#cssRule.conditionText);
+    return mediaText ? mediaText.split(/,\\s*/) : [];
+  }
+}
+
+function normalizeShimMediaText(value: string): string {
+  return String(value)
+    .split(/\\s*,\\s*/)
+    .filter((item) => item !== "")
+    .join(", ");
+}
+
 export class CSSMediaRule extends CSSGroupingRule {
-  readonly media: string[] & { mediaText: string };
+  readonly media: MediaList;
 
   constructor(
     illegalConstructorSymbol?: symbol,
@@ -5401,7 +5489,7 @@ export class CSSMediaRule extends CSSGroupingRule {
   ) {
     super(illegalConstructorSymbol, window, parser, CSSRuleTypeEnum.mediaRule);
     (this as unknown as Record<symbol, string>)[PropertySymbol.conditionText] = conditionText;
-    this.media = Object.assign(conditionText ? [conditionText] : [], { mediaText: conditionText });
+    this.media = new MediaList(PropertySymbol.illegalConstructor, this);
   }
 
   get cssText(): string {
