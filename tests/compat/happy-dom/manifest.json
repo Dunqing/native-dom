@@ -31,7 +31,8 @@
       "packages/happy-dom/test/xml-serializer",
       "packages/happy-dom/test/utilities",
       "packages/happy-dom/test/history",
-      "packages/happy-dom/test/custom-element"
+      "packages/happy-dom/test/custom-element",
+      "packages/happy-dom/test/xml-parser"
     ]
   },
   "selectedTests": [
@@ -470,9 +471,9 @@
     },
     {
       "path": "packages/happy-dom/test/xml-parser",
-      "status": "expected-fail",
+      "status": "pass",
       "priority": "post-mvp",
-      "reason": "Standalone xml-parser folder is classified: 0/44 pass, 43 expected-fail, 1 out-of-scope. Tests target happy-dom internal XMLParser rather than the public DOMParser API."
+      "reason": "Standalone xml-parser folder passes completely: 1 file, 44 tests, 44 passing, 0 expected failures, and 0 out-of-scope."
     },
     {
       "path": "packages/happy-dom/test/xml-serializer",

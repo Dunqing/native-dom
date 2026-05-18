@@ -30,7 +30,7 @@ Status key:
       upstream runner remains limited to the green target folders until each
       additional area has a classified report.
 - [x] Last default target-folder upstream report:
-      210 files, 5,419 tests, 5,419 passing, 0 expected failures,
+      211 files, 5,463 tests, 5,463 passing, 0 expected failures,
       0 out-of-scope, and 0 unexpected failures.
 - [x] Upstream `nodes` folder is green:
       167 files, 4,020 tests, 4,020 passing, 0 expected failures,
@@ -82,7 +82,7 @@ Status key:
       `tests/compat/happy-dom/manifest.json` now has an explicit classified
       status; no tracked folder remains `not-yet-run`.
 - [~] Remaining classified expected-fail folders: SVG 198/468,
-  xml-parser 0/44, CSS 4/247, and JavaScript deferred.
+  CSS 4/247, and JavaScript deferred.
 - [x] Upstream `clipboard` folder now passes completely:
       1 file, 8 tests, 8 passing, 0 expected failures, and 0 out-of-scope.
 - [x] Upstream `console` folder now passes completely:
@@ -199,9 +199,8 @@ Status key:
 - [x] Standalone upstream `xml-serializer` folder passes, including HTML void
       element XML serialization, inherited XML default namespaces, templates,
       custom processing instructions, and raw script/style text.
-- [~] Standalone upstream `xml-parser` folder is classified at 0/44 passing;
-  those tests target happy-dom internal `XMLParser`, while public DOMParser
-  XML behavior is tracked through `dom-parser`.
+- [x] Standalone upstream `xml-parser` folder now passes completely:
+      1 file, 44 tests, 44 passing, 0 expected failures, and 0 out-of-scope.
 - [ ] Full malformed HTML edge-case parity with happy-dom.
 
 ## Selectors

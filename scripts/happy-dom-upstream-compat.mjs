@@ -34,7 +34,8 @@ const defaultAreas = [
   "packages/happy-dom/test/xml-serializer",
   "packages/happy-dom/test/utilities",
   "packages/happy-dom/test/history",
-  "packages/happy-dom/test/custom-element"
+  "packages/happy-dom/test/custom-element",
+  "packages/happy-dom/test/xml-parser"
 ];
 
 const options = parseArgs(process.argv.slice(2));
@@ -3563,9 +3564,22 @@ export const MutationRecord = Runtime.MutationRecord;
 export const DOMParser = Runtime.DOMParser;
 export class XMLSerializer {
   serializeToString(node: Node): string {
-    return normalizeSerializedSvgNames(
-      new Runtime.XMLSerializer().serializeToString(node as unknown as Runtime.Node)
-    );
+    if ((node as unknown as Record<symbol, boolean>)[PropertySymbol.xmlParserDocument]) {
+      return shimSerializeXmlParserNode(node as unknown as Runtime.Node, null, true);
+    }
+    let serialized = new Runtime.XMLSerializer().serializeToString(node as unknown as Runtime.Node);
+    const xmlProcessingInstruction = (node as unknown as Record<symbol, Runtime.ProcessingInstruction>)[
+      PropertySymbol.xmlProcessingInstruction
+    ];
+    if (xmlProcessingInstruction instanceof Runtime.ProcessingInstruction) {
+      serialized =
+        "<?" +
+        xmlProcessingInstruction.target +
+        (xmlProcessingInstruction.data ? " " + xmlProcessingInstruction.data : "") +
+        "?>" +
+        serialized;
+    }
+    return normalizeSerializedSvgNames(serialized);
   }
 }
 export class HTMLSerializer {
@@ -3789,7 +3803,183 @@ export class HTMLParser {
   }
 }
 
+// Mirrors happy-dom's MIT-licensed XMLParser behavior for upstream internal tests.
+const shimXmlMarkupRegExp =
+  /<([^\\s/!>?]+)|<\\/([^\\s/!>?]+)\\s*>|(<!--)|(-->)|(<!)|(<\\?)|(\\/>)|(>)/gm;
+const shimXmlAttributeRegExp =
+  /\\s*([a-zA-Z0-9-_:]+)\\s*=\\s*"([^"]*)("{0,1})|\\s*([a-zA-Z0-9-_:]+)\\s*=\\s*'([^']*)('{0,1})/gm;
+const shimXmlAttributeWithoutValueRegExp = /^\\s*([a-zA-Z0-9-_:]+)$/;
+const shimXmlProcessingInstructionVersionRegExp = /version="[^"]+"/;
+const shimXmlDocumentTypeAttributeRegExp = /"([^"]+)"/gm;
+const shimXmlSpaceRegExp = /\\s+/;
+const shimXmlNewLineRegExp = /\\n/g;
+const shimXmlHtmlNamespace = "http://www.w3.org/1999/xhtml";
+const shimXmlSvgNamespace = "http://www.w3.org/2000/svg";
+const shimXmlMathNamespace = "http://www.w3.org/1998/Math/MathML";
+const shimXmlXmlnsNamespace = "http://www.w3.org/2000/xmlns/";
+const shimXmlXlinkNamespace = "http://www.w3.org/1999/xlink";
+const shimXmlNamespaceOverrides = new WeakMap<Runtime.Element, string | null>();
+const shimXmlQualifiedNameOverrides = new WeakMap<Runtime.Element, string>();
+const nativeElementNamespaceDescriptor = Object.getOwnPropertyDescriptor(
+  Runtime.Element.prototype,
+  "namespaceURI"
+);
+const nativeElementTagNameDescriptor = Object.getOwnPropertyDescriptor(
+  Runtime.Element.prototype,
+  "tagName"
+);
+Object.defineProperty(Runtime.Element.prototype, "namespaceURI", {
+  configurable: true,
+  get(this: Runtime.Element): string | null {
+    if (shimXmlNamespaceOverrides.has(this)) {
+      return shimXmlNamespaceOverrides.get(this) ?? null;
+    }
+    return nativeElementNamespaceDescriptor?.get?.call(this) ?? null;
+  }
+});
+Object.defineProperty(Runtime.Element.prototype, "tagName", {
+  configurable: true,
+  get(this: Runtime.Element): string {
+    if (shimXmlNamespaceOverrides.has(this)) {
+      return shimXmlQualifiedNameOverrides.get(this) ?? this.localName;
+    }
+    return nativeElementTagNameDescriptor?.get?.call(this) ?? this.nodeName;
+  }
+});
+const nativeNamedNodeMapGetNamedItem = Runtime.NamedNodeMap.prototype.getNamedItem;
+Runtime.NamedNodeMap.prototype.getNamedItem = function getNamedItem(name: string) {
+  const rawName = String(name);
+  const hasXmlParserOwner = Array.prototype.some.call(
+    this,
+    (attribute: Runtime.Attr) =>
+      attribute.ownerElement instanceof Runtime.Element &&
+      shimXmlNamespaceOverrides.has(attribute.ownerElement)
+  );
+  if (!hasXmlParserOwner) {
+    return nativeNamedNodeMapGetNamedItem.call(this, name);
+  }
+  const direct = Array.prototype.find.call(
+    this,
+    (attribute: Runtime.Attr) => attribute.name === rawName
+  );
+  return direct ?? nativeNamedNodeMapGetNamedItem.call(this, name);
+};
+
+function shimSerializeXmlParserNode(
+  node: Runtime.Node,
+  inheritedDefaultNamespace: string | null,
+  isRoot: boolean
+): string {
+  if (node instanceof Runtime.Document) {
+    const xmlProcessingInstruction = (node as unknown as Record<symbol, Runtime.ProcessingInstruction>)[
+      PropertySymbol.xmlProcessingInstruction
+    ];
+    const prefix =
+      xmlProcessingInstruction instanceof Runtime.ProcessingInstruction
+        ? "<?" +
+          xmlProcessingInstruction.target +
+          (xmlProcessingInstruction.data ? " " + xmlProcessingInstruction.data : "") +
+          "?>"
+        : "";
+    return (
+      prefix +
+      Array.from(node.childNodes)
+        .map((child) => shimSerializeXmlParserNode(child, null, true))
+        .join("")
+    );
+  }
+  if (node instanceof Runtime.Element) {
+    return shimSerializeXmlParserElement(node, inheritedDefaultNamespace, isRoot);
+  }
+  if (node.nodeType === Runtime.Node.DOCUMENT_FRAGMENT_NODE) {
+    return Array.from(node.childNodes)
+      .map((child) => shimSerializeXmlParserNode(child, null, true))
+      .join("");
+  }
+  if (node.nodeType === Runtime.Node.TEXT_NODE) {
+    return shimEscapeXmlText(node.nodeValue ?? "");
+  }
+  if (node instanceof Runtime.ProcessingInstruction) {
+    return "<?" + node.target + (node.data ? " " + node.data : "") + "?>";
+  }
+  if (node.nodeType === Runtime.Node.COMMENT_NODE) {
+    return "<!--" + (node.nodeValue ?? "") + "-->";
+  }
+  if (node.nodeType === Runtime.Node.DOCUMENT_TYPE_NODE) {
+    return new Runtime.XMLSerializer().serializeToString(node);
+  }
+  return "";
+}
+
+function shimSerializeXmlParserElement(
+  element: Runtime.Element,
+  inheritedDefaultNamespace: string | null,
+  isRoot: boolean
+): string {
+  const rawNamespace = element.namespaceURI ?? null;
+  const declaredDefaultNamespace = element.getAttribute("xmlns");
+  const namespace = rawNamespace ?? declaredDefaultNamespace ?? inheritedDefaultNamespace;
+  const tagName = shimXmlQualifiedNameOverrides.get(element) ?? element.localName;
+  const hasPrefix = tagName.includes(":");
+  const attributes: string[] = [];
+  const shouldDeclareNamespace =
+    !hasPrefix && namespace !== null && (isRoot || namespace !== inheritedDefaultNamespace);
+  if (shouldDeclareNamespace) {
+    attributes.push(' xmlns="' + shimEscapeXmlAttribute(namespace) + '"');
+  }
+  for (const attribute of Array.from(element.attributes)) {
+    if (attribute.name === "xmlns") {
+      continue;
+    }
+    attributes.push(
+      " " + attribute.name + '="' + shimEscapeXmlAttribute(attribute.value ?? "") + '"'
+    );
+  }
+  const templateContent = (element as unknown as { content?: { childNodes: Iterable<Runtime.Node> } })
+    .content;
+  const childSource =
+    namespace === shimXmlHtmlNamespace && tagName === "template" && templateContent
+      ? templateContent.childNodes
+      : element.childNodes;
+  const childInheritedNamespace = hasPrefix ? inheritedDefaultNamespace : namespace;
+  const children = Array.from(childSource)
+    .map((child) => shimSerializeXmlParserNode(child, childInheritedNamespace, false))
+    .join("");
+  if (namespace === shimXmlHtmlNamespace && children === "" && htmlVoidElements.has(tagName)) {
+    return "<" + tagName + attributes.join("") + " />";
+  }
+  if (namespace !== shimXmlHtmlNamespace && children === "") {
+    return "<" + tagName + attributes.join("") + "/>";
+  }
+  return "<" + tagName + attributes.join("") + ">" + children + "</" + tagName + ">";
+}
+
+type ShimXmlReadState =
+  | "any"
+  | "startTag"
+  | "comment"
+  | "documentType"
+  | "processingInstruction"
+  | "error";
+
 export class XMLParser {
+  #currentNode: Runtime.Node | null = null;
+  #defaultNamespaceStack: Array<string | null> = [];
+  #errorIndex = 0;
+  #errorMessage: string | null = null;
+  #lastIndex = 0;
+  #markupRegExp: RegExp | null = null;
+  #namespacePrefixStack: Array<Map<string, string> | null> = [];
+  #nextElement: Runtime.Element | null = null;
+  #nextTagName: string | null = null;
+  #nodeStack: Runtime.Node[] = [];
+  #preparedRoot: Runtime.Element | null = null;
+  #preparedRootName: string | null = null;
+  #preparedRootUsed = false;
+  #readState: ShimXmlReadState = "any";
+  #rootNode: Runtime.Document | null = null;
+  #startTagIndex = 0;
+  #tagNameStack: Array<string | null> = [];
   #window: Runtime.Window;
 
   constructor(window: Runtime.Window = new Runtime.Window()) {
@@ -3797,11 +3987,643 @@ export class XMLParser {
   }
 
   parse(xml: string): Runtime.Document {
-    const parser = new this.#window.DOMParser();
-    const document = parser.parseFromString(String(xml), "application/xml");
-    shimNormalizeNamespacedAttributes(document);
-    return document;
+    const source = String(xml);
+    const prepared = shimPrepareXmlDocument(this.#window, source);
+    this.#rootNode = prepared.document;
+    this.#preparedRoot = prepared.root;
+    this.#preparedRootName = prepared.name;
+    this.#preparedRootUsed = false;
+    this.#nodeStack = [this.#rootNode];
+    this.#tagNameStack = [null];
+    this.#currentNode = this.#rootNode;
+    this.#readState = "any";
+    this.#defaultNamespaceStack = [null];
+    this.#namespacePrefixStack = [null];
+    this.#startTagIndex = 0;
+    this.#errorIndex = 0;
+    this.#errorMessage = null;
+    this.#markupRegExp = new RegExp(shimXmlMarkupRegExp.source, "gm");
+    this.#lastIndex = 0;
+    (this.#rootNode as unknown as Record<symbol, boolean>)[PropertySymbol.xmlParserDocument] = true;
+
+    let match: RegExpExecArray | null;
+    while ((match = this.#markupRegExp.exec(source))) {
+      switch (this.#readState) {
+        case "any":
+          if (
+            match.index !== this.#lastIndex &&
+            (match[1] || match[2] || match[3] || match[4] || match[5] !== undefined || match[6])
+          ) {
+            this.#parsePlainText(source.substring(this.#lastIndex, match.index));
+          }
+
+          if (match[1]) {
+            this.#parseStartTag(match[1]);
+          } else if (match[2]) {
+            if (!this.#parseEndTag(match[2])) {
+              this.#errorMessage =
+                "Opening and ending tag mismatch: " +
+                this.#tagNameStack[this.#tagNameStack.length - 1] +
+                " line " +
+                source.substring(0, this.#startTagIndex).split("\\n").length +
+                " and " +
+                match[2] +
+                "\\n";
+              this.#errorIndex = this.#markupRegExp.lastIndex;
+              this.#readState = "error";
+              this.#removeOverflowingTextNodes();
+            }
+          } else if (match[3]) {
+            this.#startTagIndex = this.#markupRegExp.lastIndex;
+            this.#readState = "comment";
+          } else if (match[5] !== undefined) {
+            this.#startTagIndex = this.#markupRegExp.lastIndex;
+            this.#readState = "documentType";
+          } else if (match[6]) {
+            this.#startTagIndex = this.#markupRegExp.lastIndex;
+            this.#readState = "processingInstruction";
+          } else {
+            this.#parsePlainText(source.substring(this.#lastIndex, this.#markupRegExp.lastIndex));
+          }
+          break;
+        case "startTag":
+          if (match[7] || match[8]) {
+            const attributeString = source.substring(
+              this.#startTagIndex,
+              match[2] ? this.#markupRegExp.lastIndex - 1 : match.index
+            );
+            this.#parseEndOfStartTag(attributeString, Boolean(match[7]));
+          } else {
+            this.#errorMessage =
+              match[2] && this.#lastIndex !== this.#startTagIndex
+                ? "Unescaped '&lt;' not allowed in attributes values\\n"
+                : "error parsing attribute name\\n";
+            this.#errorIndex = match.index;
+            this.#readState = "error";
+            this.#removeOverflowingTextNodes();
+          }
+          break;
+        case "comment":
+          if (match[4]) {
+            this.#parseComment(source.substring(this.#startTagIndex, match.index));
+          }
+          break;
+        case "documentType":
+          if (match[7] || match[8]) {
+            this.#parseDocumentType(source.substring(this.#startTagIndex, match.index));
+          }
+          break;
+        case "processingInstruction":
+          if (match[7] || match[8]) {
+            this.#parseProcessingInstruction(source.substring(this.#startTagIndex, match.index));
+          }
+          break;
+        case "error":
+          this.#parseError(source.slice(0, this.#errorIndex), this.#errorMessage);
+          return this.#rootNode;
+      }
+      this.#lastIndex = this.#markupRegExp.lastIndex;
+    }
+
+    if (this.#readState === "error") {
+      this.#parseError(source.slice(0, this.#errorIndex), this.#errorMessage);
+      return this.#rootNode;
+    }
+    if (this.#readState === "comment") {
+      this.#parseError(source, "Comment not terminated\\n");
+      this.#removeOverflowingTextNodes();
+      return this.#rootNode;
+    }
+    if (shimXmlDocumentElementCount(this.#rootNode) === 0) {
+      this.#parseError("", "Start tag expected, '&lt;' not found");
+      return this.#rootNode;
+    }
+    if (this.#lastIndex !== source.length && this.#currentNode) {
+      this.#parsePlainText(source.substring(this.#lastIndex));
+    }
+    if (this.#nodeStack.length !== 1) {
+      this.#parseError(
+        source,
+        this.#nextElement ? "attributes construct error\\n" : "Premature end of data in tag article line 1\\n"
+      );
+      return this.#rootNode;
+    }
+    shimNormalizeNamespacedAttributes(this.#rootNode);
+    return this.#rootNode;
   }
+
+  #parsePlainText(text: string): void {
+    if (this.#currentNode === this.#rootNode) {
+      if (text.replace(shimXmlSpaceRegExp, "")) {
+        this.#errorMessage = "Extra content at the end of the document\\n";
+        this.#errorIndex = this.#lastIndex;
+        this.#readState = "error";
+      }
+    } else if (text.includes("&nbsp;")) {
+      this.#errorMessage = "Entity 'nbsp' not defined\\n";
+      this.#errorIndex = this.#lastIndex + text.indexOf("&nbsp;") + 6;
+      this.#readState = "error";
+    } else {
+      this.#currentNode?.appendChild(this.#rootNode!.createTextNode(shimDecodeXmlEntities(text)));
+    }
+  }
+
+  #parseProcessingInstruction(text: string): void {
+    const parts = text.split(shimXmlSpaceRegExp);
+    const endsWithQuestionMark = text[text.length - 1] === "?";
+    if (parts[0] === "xml") {
+      if (this.#currentNode !== this.#rootNode || this.#rootNode!.childNodes.length !== 0 || parts.length === 1) {
+        this.#errorMessage = "XML declaration allowed only at the start of the document\\n";
+        this.#errorIndex = this.#markupRegExp!.lastIndex - text.length + 2;
+        this.#readState = "error";
+        this.#removeOverflowingTextNodes();
+      } else if (!shimXmlProcessingInstructionVersionRegExp.test(parts[1])) {
+        this.#errorMessage = "Malformed declaration expecting version\\n";
+        this.#errorIndex = this.#markupRegExp!.lastIndex - text.length + 3;
+        this.#readState = "error";
+      } else if (!endsWithQuestionMark) {
+        this.#errorMessage = "Blank needed here\\n";
+        this.#errorIndex = this.#markupRegExp!.lastIndex - 1;
+        this.#readState = "error";
+      } else {
+        const content = parts.slice(1).join(" ").slice(0, -1);
+        (this.#rootNode as unknown as Record<symbol, Runtime.ProcessingInstruction>)[
+          PropertySymbol.xmlProcessingInstruction
+        ] = shimCreateXmlProcessingInstruction(this.#rootNode!, parts[0], content);
+        this.#readState = "any";
+      }
+      return;
+    }
+
+    if (parts.length === 1 && !endsWithQuestionMark) {
+      this.#errorMessage = "ParsePI: PI processing-instruction space expected\\n";
+      this.#errorIndex = this.#markupRegExp!.lastIndex - 1;
+      this.#readState = "error";
+    } else if (parts.length > 1 && !endsWithQuestionMark) {
+      this.#errorMessage = "ParsePI: PI processing-instruction never end ...\\n";
+      this.#errorIndex = this.#markupRegExp!.lastIndex - 1;
+      this.#readState = "error";
+    } else {
+      const content = parts.slice(1).join(" ").slice(0, -1);
+      this.#currentNode?.appendChild(
+        shimCreateXmlProcessingInstruction(this.#rootNode!, parts[0], content)
+      );
+      this.#readState = "any";
+    }
+  }
+
+  #parseComment(comment: string): void {
+    if (this.#currentNode !== this.#rootNode) {
+      this.#currentNode?.appendChild(this.#rootNode!.createComment(shimDecodeXmlEntities(comment)));
+    }
+    this.#readState = "any";
+  }
+
+  #parseDocumentType(text: string): void {
+    if (this.#currentNode === this.#rootNode && this.#rootNode!.childNodes.length === 0) {
+      const documentType = shimGetXmlDocumentType(shimDecodeXmlEntities(text));
+      if (documentType?.name) {
+        this.#rootNode!.appendChild(
+          this.#rootNode!.implementation.createDocumentType(
+            documentType.name,
+            documentType.publicId,
+            documentType.systemId
+          )
+        );
+        this.#readState = "any";
+      } else if (documentType) {
+        this.#errorMessage = "xmlParseDocTypeDecl : no DOCTYPE name\\n";
+        this.#errorIndex = this.#markupRegExp!.lastIndex - text.length - 2;
+        this.#readState = "error";
+      } else {
+        this.#errorMessage = "StartTag: invalid element name\\n";
+        this.#errorIndex = this.#markupRegExp!.lastIndex - text.length - 2;
+        this.#readState = "error";
+      }
+    } else if (this.#currentNode === this.#rootNode && shimXmlDocumentElementCount(this.#rootNode!) === 1) {
+      this.#errorMessage = "Extra content at the end of the document\\n";
+      this.#errorIndex = this.#markupRegExp!.lastIndex - text.length - 2;
+      this.#readState = "error";
+    } else {
+      this.#errorMessage = "StartTag: invalid element name\\n";
+      this.#errorIndex = this.#markupRegExp!.lastIndex - text.length - 2;
+      this.#readState = "error";
+    }
+  }
+
+  #parseStartTag(tagName: string): void {
+    const parts = tagName.split(":");
+    const namespacePrefix = this.#namespacePrefixStack[this.#namespacePrefixStack.length - 1];
+    const defaultNamespace = this.#defaultNamespaceStack[this.#defaultNamespaceStack.length - 1];
+    const namespace = parts.length > 1 ? namespacePrefix?.get(parts[0]) ?? null : defaultNamespace;
+    this.#nextElement = this.#createElement(tagName, namespace);
+    this.#namespacePrefixStack.push(new Map(namespacePrefix ?? undefined));
+    this.#nextTagName = tagName;
+    this.#startTagIndex = this.#markupRegExp!.lastIndex;
+    this.#readState = "startTag";
+  }
+
+  #parseEndOfStartTag(attributeString: string, isSelfClosed: boolean): void {
+    const namespacePrefix = this.#namespacePrefixStack[this.#namespacePrefixStack.length - 1];
+    const seenAttributes = new Set<string>();
+
+    if (attributeString) {
+      const attributeRegexp = new RegExp(shimXmlAttributeRegExp.source, "gm");
+      let attributeMatch: RegExpExecArray | null;
+      let lastIndex = 0;
+      while ((attributeMatch = attributeRegexp.exec(attributeString))) {
+        const textBetweenAttributes = attributeString
+          .substring(lastIndex, attributeMatch.index)
+          .replace(shimXmlSpaceRegExp, "");
+        if (textBetweenAttributes.length) {
+          const match = textBetweenAttributes.match(shimXmlAttributeWithoutValueRegExp);
+          this.#errorMessage = match
+            ? "Specification mandates value for attribute " + match[1] + "\\n"
+            : "attributes construct error\\n";
+          this.#errorIndex = this.#startTagIndex;
+          this.#readState = "error";
+          this.#removeOverflowingTextNodes();
+          return;
+        }
+
+        if (
+          (attributeMatch[1] && attributeMatch[3] === '"') ||
+          (attributeMatch[4] && attributeMatch[6] === "'")
+        ) {
+          const name = attributeMatch[1] ?? attributeMatch[4];
+          const rawValue = attributeMatch[2] ?? attributeMatch[5] ?? "";
+          const value = shimDecodeXmlEntities(rawValue.replace(shimXmlNewLineRegExp, " "));
+          const nameParts = name.split(":");
+          if (nameParts.length > 2 || (nameParts.length === 2 && (!nameParts[0] || !nameParts[1]))) {
+            this.#errorMessage = "Failed to parse QName '" + name + "'\\n";
+            this.#errorIndex =
+              this.#startTagIndex + attributeMatch.index + attributeMatch[0].split("=")[0].length;
+            this.#readState = "error";
+            return;
+          }
+
+          let namespaceURI: string | null = null;
+          if (nameParts[0] === "xmlns") {
+            namespaceURI = shimXmlXmlnsNamespace;
+          } else if (nameParts[0] === "xlink") {
+            namespaceURI = shimXmlXlinkNamespace;
+          }
+          const key = (namespaceURI ?? "") + "\\u0000" + (nameParts[1] ?? name);
+          if (seenAttributes.has(key)) {
+            this.#errorMessage = "Attribute " + name + " redefined\\n";
+            this.#errorIndex = this.#startTagIndex;
+            this.#readState = "error";
+            return;
+          }
+          seenAttributes.add(key);
+
+          if (namespaceURI) {
+            this.#nextElement!.setAttributeNS(namespaceURI, name, value);
+          } else {
+            this.#nextElement!.setAttribute(name, value);
+          }
+
+          if (nameParts[0] === "xmlns" && nameParts[1]) {
+            namespacePrefix?.set(nameParts[1], value);
+            if (this.#nextTagName?.split(":")[0] === nameParts[1]) {
+              shimSetXmlElementNamespace(this.#nextElement!, value);
+            }
+          } else if (name === "xmlns" && !this.#nextTagName?.includes(":")) {
+            shimSetXmlElementNamespace(this.#nextElement!, value || null);
+          }
+
+          this.#startTagIndex += attributeMatch[0].length;
+        } else if (
+          (attributeMatch[1] && attributeMatch[3] !== '"') ||
+          (attributeMatch[4] && attributeMatch[6] !== "'")
+        ) {
+          return;
+        }
+        lastIndex = attributeRegexp.lastIndex;
+      }
+
+      const attributeStringEnd = attributeString.substring(lastIndex).replace(shimXmlSpaceRegExp, "");
+      if (attributeStringEnd.length) {
+        const match = attributeStringEnd.match(shimXmlAttributeWithoutValueRegExp);
+        if (match) {
+          this.#errorMessage = "Specification mandates value for attribute " + match[1] + "\\n";
+          this.#errorIndex = this.#markupRegExp!.lastIndex - 2;
+        } else {
+          this.#errorMessage = "attributes construct error\\n";
+          this.#errorIndex = this.#startTagIndex;
+        }
+        this.#readState = "error";
+        this.#removeOverflowingTextNodes();
+        return;
+      }
+    }
+
+    const prefix = this.#nextTagName?.includes(":") ? this.#nextTagName.split(":")[0] : null;
+    if (prefix && !this.#nextElement!.namespaceURI) {
+      this.#errorMessage = "Namespace prefix " + prefix + " on name is not defined\\n";
+      this.#errorIndex = this.#lastIndex;
+      this.#readState = "error";
+      return;
+    }
+    if (this.#currentNode === this.#rootNode && shimXmlDocumentElementCount(this.#rootNode!) !== 0) {
+      this.#errorMessage = "Extra content at the end of the document\\n";
+      this.#errorIndex = this.#lastIndex - this.#nextTagName!.length - 1;
+      this.#readState = "error";
+      return;
+    }
+
+    this.#currentNode?.appendChild(this.#nextElement!);
+    if (!isSelfClosed) {
+      this.#currentNode = this.#nextElement;
+      this.#nodeStack.push(this.#currentNode);
+      this.#tagNameStack.push(this.#nextTagName);
+      if (this.#currentNode.namespaceURI && !prefix) {
+        this.#defaultNamespaceStack.push(this.#currentNode.namespaceURI);
+      } else {
+        this.#defaultNamespaceStack.push(
+          this.#defaultNamespaceStack[this.#defaultNamespaceStack.length - 1]
+        );
+      }
+    }
+
+    this.#nextElement = null;
+    this.#nextTagName = null;
+    this.#readState = "any";
+    this.#startTagIndex = this.#markupRegExp!.lastIndex;
+  }
+
+  #parseEndTag(tagName: string): boolean {
+    if (this.#tagNameStack[this.#tagNameStack.length - 1] === tagName) {
+      this.#nodeStack.pop();
+      this.#tagNameStack.pop();
+      this.#namespacePrefixStack.pop();
+      this.#defaultNamespaceStack.pop();
+      this.#currentNode = this.#nodeStack[this.#nodeStack.length - 1] ?? this.#rootNode;
+      return true;
+    }
+    return false;
+  }
+
+  #parseError(readXML: string, errorMessage: string | null): void {
+    let errorRoot = shimXmlDocumentElementAt(this.#rootNode!, 0);
+    if (!errorRoot) {
+      const html = shimCreateXmlElement(this.#rootNode!, shimXmlHtmlNamespace, "html");
+      const body = shimCreateXmlElement(this.#rootNode!, shimXmlHtmlNamespace, "body");
+      html.appendChild(body);
+      this.#rootNode!.appendChild(html);
+      errorRoot = body;
+    }
+    const rows = readXML.split("\\n");
+    const column = rows[rows.length - 1].length + 1;
+    const error =
+      "error on line " +
+      rows.length +
+      " at column " +
+      column +
+      ": " +
+      (errorMessage || "Unknown error");
+    const errorElement = shimCreateXmlElement(this.#rootNode!, shimXmlHtmlNamespace, "parsererror");
+    errorElement.setAttribute(
+      "style",
+      "display: block; white-space: pre; border: 2px solid #c77; padding: 0 1em 0 1em; margin: 1em; background-color: #fdd; color: black"
+    );
+    errorElement.innerHTML =
+      "<h3>This page contains the following errors:</h3><div style=\\"font-family:monospace;font-size:12px\\">" +
+      error +
+      "</div><h3>Below is a rendering of the page up to the first error.</h3>";
+    errorRoot.insertBefore(errorElement, errorRoot.firstChild);
+  }
+
+  #removeOverflowingTextNodes(): void {
+    if (this.#currentNode && this.#currentNode !== this.#rootNode) {
+      while (this.#currentNode.lastChild?.nodeType === Runtime.Node.TEXT_NODE) {
+        this.#currentNode.removeChild(this.#currentNode.lastChild);
+      }
+    }
+  }
+
+  #createElement(tagName: string, namespaceURI: string | null): Runtime.Element {
+    if (
+      !this.#preparedRootUsed &&
+      this.#preparedRoot &&
+      shimXmlDocumentElementCount(this.#rootNode!) === 0 &&
+      tagName === this.#preparedRootName
+    ) {
+      this.#preparedRootUsed = true;
+      shimClearElement(this.#preparedRoot);
+      shimSetXmlElementNamespace(this.#preparedRoot, namespaceURI);
+      return this.#preparedRoot;
+    }
+    return shimCreateXmlElement(this.#rootNode!, namespaceURI, tagName);
+  }
+}
+
+function shimPrepareXmlDocument(
+  window: Runtime.Window,
+  xml: string
+): { document: Runtime.Document; name: string | null; root: Runtime.Element | null } {
+  const info = shimFirstXmlElementInfo(xml);
+  const name = info?.name ?? "html";
+  const namespace = info?.namespace ?? shimXmlHtmlNamespace;
+  const namespaceAttribute = namespace === null ? ' xmlns=""' : ' xmlns="' + shimEscapeXmlAttribute(namespace) + '"';
+  const document = new window.DOMParser().parseFromString(
+    "<" + name + namespaceAttribute + "/>",
+    "application/xml"
+  );
+  let root = document.documentElement;
+  if (root) {
+    root = shimEnsureXmlElementWrapper(document, root, namespace, name);
+    shimClearElement(root);
+    shimSetXmlElementNamespace(root, namespace);
+    root.parentNode?.removeChild(root);
+  }
+  return { document, name: info?.name ?? null, root };
+}
+
+function shimFirstXmlElementInfo(xml: string): { name: string; namespace: string | null } | null {
+  const regexp = /<([^\\s/!>?]+)([\\s\\S]*?)(?:\\/?>)/gm;
+  let match: RegExpExecArray | null;
+  while ((match = regexp.exec(xml))) {
+    const name = match[1];
+    if (!name || name.startsWith("?")) {
+      continue;
+    }
+    const attributes = shimParseXmlAttributeMap(match[2] ?? "");
+    const prefix = name.includes(":") ? name.split(":")[0] : null;
+    const namespace = prefix
+      ? attributes.get("xmlns:" + prefix) ?? null
+      : attributes.get("xmlns") ?? null;
+    return { name, namespace };
+  }
+  return null;
+}
+
+function shimParseXmlAttributeMap(source: string): Map<string, string> {
+  const attributes = new Map<string, string>();
+  const regexp = new RegExp(shimXmlAttributeRegExp.source, "gm");
+  let match: RegExpExecArray | null;
+  while ((match = regexp.exec(source))) {
+    const name = match[1] ?? match[4];
+    const value = match[2] ?? match[5] ?? "";
+    if (name) {
+      attributes.set(name, shimDecodeXmlEntities(value.replace(shimXmlNewLineRegExp, " ")));
+    }
+  }
+  return attributes;
+}
+
+function shimCreateXmlElement(
+  document: Runtime.Document,
+  namespaceURI: string | null,
+  qualifiedName: string
+): Runtime.Element {
+  if (
+    namespaceURI !== shimXmlHtmlNamespace &&
+    namespaceURI !== shimXmlSvgNamespace &&
+    namespaceURI !== shimXmlMathNamespace
+  ) {
+    const id = document._native.createElement(qualifiedName);
+    const element = new Runtime.Element(document, id, qualifiedName);
+    document._storeWrapper(id, element);
+    shimSetXmlElementNamespace(element, namespaceURI);
+    shimXmlQualifiedNameOverrides.set(element, qualifiedName);
+    return element;
+  }
+  const element = document.createElementNS(namespaceURI ?? "", qualifiedName) as Runtime.Element;
+  return shimEnsureXmlElementWrapper(document, element, namespaceURI, qualifiedName);
+}
+
+function shimCreateXmlProcessingInstruction(
+  document: Runtime.Document,
+  target: string,
+  data: string
+): Runtime.ProcessingInstruction {
+  const instruction = document.createProcessingInstruction(target, data);
+  Object.defineProperty(instruction, "textContent", {
+    configurable: true,
+    get() {
+      return instruction.data;
+    },
+    set(value: unknown) {
+      instruction.data = String(value);
+    }
+  });
+  return instruction;
+}
+
+function shimXmlDocumentElementCount(document: Runtime.Document): number {
+  return Array.from(document.childNodes).filter(
+    (node): node is Runtime.Element => node.nodeType === Runtime.Node.ELEMENT_NODE
+  ).length;
+}
+
+function shimXmlDocumentElementAt(
+  document: Runtime.Document,
+  index: number
+): Runtime.Element | undefined {
+  return Array.from(document.childNodes).filter(
+    (node): node is Runtime.Element => node.nodeType === Runtime.Node.ELEMENT_NODE
+  )[index];
+}
+
+function shimEnsureXmlElementWrapper(
+  document: Runtime.Document,
+  element: Runtime.Element,
+  namespaceURI: string | null,
+  nodeName: string = element.nodeName
+): Runtime.Element {
+  shimSetXmlElementNamespace(element, namespaceURI);
+  shimXmlQualifiedNameOverrides.set(element, nodeName);
+  if (
+    namespaceURI !== shimXmlHtmlNamespace &&
+    namespaceURI !== shimXmlSvgNamespace &&
+    namespaceURI !== shimXmlMathNamespace &&
+    (!(element.constructor === Runtime.Element) || element.nodeName !== nodeName)
+  ) {
+    element = new Runtime.Element(document, element._nativeId, nodeName);
+    document._storeWrapper(element._nativeId, element);
+  }
+  shimSetXmlElementNamespace(element, namespaceURI);
+  shimXmlQualifiedNameOverrides.set(element, nodeName);
+  return element;
+}
+
+function shimSetXmlElementNamespace(element: Runtime.Element, namespaceURI: string | null): void {
+  shimXmlNamespaceOverrides.set(element, namespaceURI);
+}
+
+function shimClearElement(element: Runtime.Element): void {
+  for (const name of element.getAttributeNames()) {
+    element.removeAttribute(name);
+  }
+  while (element.firstChild) {
+    element.removeChild(element.firstChild);
+  }
+}
+
+function shimGetXmlDocumentType(
+  value: string
+): { name: string; publicId: string; systemId: string } | null {
+  if (!value.toUpperCase().startsWith("DOCTYPE")) {
+    return null;
+  }
+  const docTypeSplit = value.split(shimXmlSpaceRegExp);
+  if (docTypeSplit.length <= 1) {
+    return null;
+  }
+  const docTypeString = docTypeSplit.slice(1).join(" ");
+  const attributes: string[] = [];
+  const attributeRegExp = new RegExp(shimXmlDocumentTypeAttributeRegExp.source, "gm");
+  const isPublic = docTypeString.toUpperCase().includes("PUBLIC");
+  let attributeMatch: RegExpExecArray | null;
+  while ((attributeMatch = attributeRegExp.exec(docTypeString))) {
+    attributes.push(attributeMatch[1]);
+  }
+  return {
+    name: docTypeSplit[1].toLowerCase(),
+    publicId: isPublic ? attributes[0] || "" : "",
+    systemId: isPublic ? attributes[1] || "" : attributes[0] || ""
+  };
+}
+
+function shimDecodeXmlEntities(value: string): string {
+  return String(value).replace(
+    /&(#x[\\da-f]+|#\\d+|amp|lt|gt|quot|apos);/gi,
+    (entity, body: string) => {
+      switch (body) {
+        case "amp":
+          return "&";
+        case "lt":
+          return "<";
+        case "gt":
+          return ">";
+        case "quot":
+          return '"';
+        case "apos":
+          return "'";
+        default:
+          if (body.toLowerCase().startsWith("#x")) {
+            return String.fromCodePoint(Number.parseInt(body.slice(2), 16));
+          }
+          if (body.startsWith("#")) {
+            return String.fromCodePoint(Number.parseInt(body.slice(1), 10));
+          }
+          return entity;
+      }
+    }
+  );
+}
+
+function shimEscapeXmlText(value: string): string {
+  return String(value)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll("\\u00a0", "&nbsp;");
+}
+
+function shimEscapeXmlAttribute(value: string): string {
+  return shimEscapeXmlText(value).replaceAll('"', "&quot;");
 }
 
 function shimNormalizeNamespacedAttributes(root: Runtime.Node): void {

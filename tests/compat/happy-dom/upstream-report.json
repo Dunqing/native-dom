@@ -4,7 +4,7 @@
     "license": "MIT",
     "commit": "cd6f87ff6bcf9636294272e49c8265d12d8439ec"
   },
-  "generatedAt": "2026-05-18T00:56:31.616Z",
+  "generatedAt": "2026-05-18T01:18:13.449Z",
   "runner": {
     "command": "scripts/happy-dom-upstream-compat.mjs",
     "areas": [
@@ -27,7 +27,8 @@
       "packages/happy-dom/test/xml-serializer",
       "packages/happy-dom/test/utilities",
       "packages/happy-dom/test/history",
-      "packages/happy-dom/test/custom-element"
+      "packages/happy-dom/test/custom-element",
+      "packages/happy-dom/test/xml-parser"
     ],
     "vitestStatus": 1,
     "gapLimit": 500,
@@ -36,10 +37,10 @@
     "vitestStderrTail": ""
   },
   "totals": {
-    "areas": 20,
-    "files": 210,
-    "total": 5419,
-    "pass": 5419,
+    "areas": 21,
+    "files": 211,
+    "total": 5463,
+    "pass": 5463,
     "expectedFail": 0,
     "outOfScope": 0,
     "unexpectedFail": 0,
@@ -300,6 +301,19 @@
       "tests": {
         "total": 27,
         "pass": 27,
+        "expectedFail": 0,
+        "outOfScope": 0,
+        "unexpectedFail": 0,
+        "skipped": 0
+      }
+    },
+    {
+      "path": "packages/happy-dom/test/xml-parser",
+      "status": "pass",
+      "files": 1,
+      "tests": {
+        "total": 44,
+        "pass": 44,
         "expectedFail": 0,
         "outOfScope": 0,
         "unexpectedFail": 0,
@@ -3439,6 +3453,21 @@
       "tests": {
         "total": 12,
         "pass": 12,
+        "expectedFail": 0,
+        "outOfScope": 0,
+        "unexpectedFail": 0,
+        "skipped": 0
+      },
+      "failureCount": 0,
+      "failureSamples": []
+    },
+    {
+      "path": "packages/happy-dom/test/xml-parser/XMLParser.test.ts",
+      "area": "packages/happy-dom/test/xml-parser",
+      "status": "pass",
+      "tests": {
+        "total": 44,
+        "pass": 44,
         "expectedFail": 0,
         "outOfScope": 0,
         "unexpectedFail": 0,
