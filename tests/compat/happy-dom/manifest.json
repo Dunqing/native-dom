@@ -369,9 +369,9 @@
     },
     {
       "path": "packages/happy-dom/test/match-media",
-      "status": "out-of-scope",
+      "status": "pass",
       "priority": "post-mvp",
-      "reason": "Standalone match-media folder is classified as out-of-scope for now because the upstream tests target happy-dom internals; viewport width/height/orientation queries remain covered in runtime tests."
+      "reason": "Standalone match-media folder passes completely: 1 file, 28 tests, 28 passing, 0 expected failures, and 0 out-of-scope."
     },
     {
       "path": "packages/happy-dom/test/module",

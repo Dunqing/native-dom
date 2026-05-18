@@ -29,6 +29,7 @@ import {
   HTMLTableSectionElement,
   HTMLTemplateElement,
   HTMLTitleElement,
+  type MediaQueryListEvent,
   PopStateEvent,
   ScreenDetailed,
   ScreenDetails,
@@ -1013,6 +1014,26 @@ describe("runtime platform", () => {
     expect(printQuery.matches).toBe(false);
     expect(changes).toEqual(["change"]);
     expect(fired).toBe(false);
+  });
+
+  it("updates media query lists on Happy DOM viewport changes", () => {
+    const window = new Window({ width: 1024, height: 768 });
+    const query = window.matchMedia("(min-width: 1025px)");
+    const printWindow = new Window({
+      settings: { device: { mediaType: "print", prefersColorScheme: "dark" } }
+    });
+    let changed: MediaQueryListEvent | null = null;
+
+    query.addEventListener("change", (event) => {
+      changed = event as MediaQueryListEvent;
+    });
+    window.happyDOM.setInnerWidth(1025);
+    const changedEvent = changed as MediaQueryListEvent | null;
+
+    expect(query.media).toBe("(min-width: 1025px)");
+    expect(query.matches).toBe(true);
+    expect(changedEvent?.matches).toBe(true);
+    expect(printWindow.matchMedia("print and (prefers-color-scheme: dark)").matches).toBe(true);
   });
 
   it("constructs text, comments, and fragments from the active document", () => {

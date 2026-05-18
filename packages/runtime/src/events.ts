@@ -972,13 +972,35 @@ export class MediaQueryListEvent extends Event {
 
 export class MediaQueryList extends EventTarget {
   onchange: ((event: MediaQueryListEvent) => void) | null = null;
-  readonly media: string;
-  readonly matches: boolean;
+  #media = "";
+  #matches = false;
+  readonly #evaluate?: () => boolean;
+  readonly #resizeListener?: EventListenerCallback;
 
-  constructor(media: string, matches = false) {
+  constructor(
+    media: string | { media: string; window: Window },
+    matches: boolean | (() => boolean) = false,
+    window?: Window
+  ) {
     super();
-    this.media = media;
-    this.matches = matches;
+    if (typeof media === "object" && media.window) {
+      return media.window.matchMedia(String(media.media)) as this;
+    }
+    this.#media = String(media);
+    this.#evaluate = typeof matches === "function" ? matches : undefined;
+    this.#matches = this.#currentMatches(matches);
+    if (window) {
+      this.#resizeListener = () => this.#handleResize();
+      window.addEventListener("resize", this.#resizeListener);
+    }
+  }
+
+  get media(): string {
+    return this.#media;
+  }
+
+  get matches(): boolean {
+    return this.#evaluate ? this.#evaluate() : this.#matches;
   }
 
   addListener(listener: EventListenerCallback | null): void {
@@ -995,5 +1017,26 @@ export class MediaQueryList extends EventTarget {
       this.onchange.call(this, event as MediaQueryListEvent);
     }
     return result;
+  }
+
+  #currentMatches(fallback: boolean | (() => boolean) = this.#matches): boolean {
+    if (this.#evaluate) {
+      return this.#evaluate();
+    }
+    return typeof fallback === "function" ? fallback() : Boolean(fallback);
+  }
+
+  #handleResize(): void {
+    const nextMatches = this.#currentMatches();
+    if (nextMatches === this.#matches) {
+      return;
+    }
+    this.#matches = nextMatches;
+    this.dispatchEvent(
+      new MediaQueryListEvent("change", {
+        matches: nextMatches,
+        media: this.media
+      })
+    );
   }
 }

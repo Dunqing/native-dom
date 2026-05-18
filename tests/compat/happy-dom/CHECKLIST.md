@@ -307,9 +307,9 @@ Status key:
 - [x] Computed style resolution is cached by document/CSS mutation version, so
       repeated `getComputedStyle()` property reads do not re-run ancestor and
       selector walks in stable DOM states.
-- [~] Media query evaluation covers viewport width, height, orientation, and
-  selected `@media` style application; broader media features remain
-  limited.
+- [x] Media query evaluation covers viewport width, height, orientation,
+      selected device preferences, range syntax, aspect-ratio queries, and
+      selected `@media` style application.
 - [x] Standalone upstream CSS folder now passes completely:
       20 files, 445 tests, 445 passing, 0 expected failures, and 0
       out-of-scope.
@@ -321,12 +321,10 @@ Status key:
 - [x] Basic `window`, `self`, `top`, `parent`, `location`, `navigator`,
       `screen`, storage, timers, animation frames.
 - [x] `history` basics exist.
-- [~] `matchMedia`/media query list basics exist; viewport width, height, and
-  orientation queries are evaluated, while broader media features are
-  still limited.
-- [o] Standalone upstream `match-media` folder is classified out-of-scope for
-  now because it targets happy-dom internals rather than public
-  `window.matchMedia()` behavior.
+- [x] `matchMedia`/media query list basics, viewport/device media features,
+      normalized media text, and viewport-change events.
+- [x] Standalone upstream `match-media` folder passes completely:
+      1 file, 28 tests, 28 passing, 0 expected failures, and 0 out-of-scope.
 - [x] `localStorage` and `sessionStorage` are in-memory, proxy-backed, and pass
       the standalone upstream `storage` folder.
 - [~] Basic host-backed `fetch`/Fetch API globals; the standalone upstream

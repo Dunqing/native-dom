@@ -52,6 +52,8 @@ export interface HappyDOMDetachedWindowAPI {
 interface HappyDOMWindowLike {
   close(): void;
   devicePixelRatio: number;
+  dispatchEvent?(event: unknown): boolean;
+  Event?: new (type: string) => unknown;
   innerHeight: number;
   innerWidth: number;
   location: { href: string };
@@ -133,10 +135,12 @@ export function createHappyDOMApi(
     setInnerHeight(height: number) {
       applyWindowSize(window, { height });
       syncViewportSetting(settings, window);
+      dispatchResize(window);
     },
     setInnerWidth(width: number) {
       applyWindowSize(window, { width });
       syncViewportSetting(settings, window);
+      dispatchResize(window);
     },
     setURL(url: string) {
       window.location.href = String(url);
@@ -150,10 +154,12 @@ export function createHappyDOMApi(
         }
       }
       syncViewportSetting(settings, window);
+      dispatchResize(window);
     },
     setWindowSize(size: { height?: number; width?: number }) {
       applyWindowSize(window, size);
       syncViewportSetting(settings, window);
+      dispatchResize(window);
     },
     whenAsyncComplete() {
       return this.waitUntilComplete();
@@ -193,6 +199,13 @@ function syncViewportSetting(settings: Record<string, unknown>, window: HappyDOM
     height: window.innerHeight,
     width: window.innerWidth
   };
+}
+
+function dispatchResize(window: HappyDOMWindowLike): void {
+  if (typeof window.dispatchEvent !== "function" || typeof window.Event !== "function") {
+    return;
+  }
+  window.dispatchEvent(new window.Event("resize"));
 }
 
 function normalizeHappyDOMSettings(
