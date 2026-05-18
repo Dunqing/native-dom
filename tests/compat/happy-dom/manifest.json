@@ -425,7 +425,7 @@
       "path": "packages/happy-dom/test/svg",
       "status": "expected-fail",
       "priority": "post-mvp",
-      "reason": "Standalone SVG folder is classified: 297/468 pass, 171 expected-fail. SVG length and angle unit conversion now pass; remaining gaps are mostly SVG list/matrix/transform geometry APIs."
+      "reason": "Standalone SVG folder is classified: 362/468 pass, 106 expected-fail. SVG length/number/string/point list constructors and mutations now pass; remaining gaps are mostly SVG matrix/transform geometry APIs."
     },
     {
       "path": "packages/happy-dom/test/tree-walker",

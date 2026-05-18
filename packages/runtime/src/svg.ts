@@ -252,6 +252,23 @@ export class SVGLength {
     this.#set(`${formatNumber(lengthFromPx(this.value, suffix))}${suffix}`);
   }
 
+  _attach(onChange: () => void, readOnly = false): void {
+    this.#getAttribute = null;
+    this.#setAttribute = onChange;
+    this.#readOnly = readOnly;
+  }
+
+  _detach(): void {
+    this.#getAttribute = null;
+    this.#setAttribute = null;
+    this.#readOnly = false;
+  }
+
+  _setRawValue(value: string): void {
+    this.#value = value;
+    (this as unknown as Record<symbol, string>)[Symbol.for("attributeValue")] = value;
+  }
+
   #set(value: string): void {
     this.#value = value;
     (this as unknown as Record<symbol, string>)[Symbol.for("attributeValue")] = value;
@@ -302,7 +319,7 @@ export class SVGAnimatedLength {
   set animVal(_value: SVGLength) {}
 }
 
-class ReflectedLengthList extends Array<SVGLength> {
+export class SVGLengthList extends Array<SVGLength> {
   static get [Symbol.species](): ArrayConstructor {
     return Array;
   }
@@ -311,13 +328,22 @@ class ReflectedLengthList extends Array<SVGLength> {
   readonly #readOnly: boolean;
   #lastValue: string | null = null;
 
-  constructor(accessOptions: AttributeAccess, readOnly = false) {
+  constructor(
+    symbol: symbol = ILLEGAL_CONSTRUCTOR_SYMBOL,
+    _window?: unknown,
+    options?: AttributeAccess & { readOnly?: boolean }
+  ) {
+    assertIllegalConstructor(symbol);
     super();
-    this.#access = accessOptions;
-    this.#readOnly = readOnly;
+    this.#access = options ?? { getAttribute: () => null };
+    this.#readOnly = options?.readOnly ?? false;
     return new Proxy(this, {
       get(target, property, _receiver) {
-        if (property === "length" || (typeof property === "string" && /^\d+$/.test(property))) {
+        if (
+          property === "length" ||
+          property === Symbol.iterator ||
+          (typeof property === "string" && /^\d+$/.test(property))
+        ) {
           target.#syncFromAttribute();
         }
         const value = Reflect.get(target, property, target);
@@ -331,37 +357,119 @@ class ReflectedLengthList extends Array<SVGLength> {
     return this.length;
   }
 
+  item(index: number): SVGLength | null {
+    return this.getItem(index);
+  }
+
+  getItem(index: number): SVGLength | null {
+    this.#syncFromAttribute();
+    return this[Number(index)] ?? null;
+  }
+
+  appendItem(length: SVGLength): SVGLength {
+    this.#assertWritable("appendItem");
+    this.#syncFromAttribute();
+    this.push(length);
+    this.#attachItem(length);
+    this.#write();
+    return length;
+  }
+
+  clear(): void {
+    this.#assertWritable("clear");
+    for (const item of this) {
+      item._detach();
+    }
+    this.splice(0, this.length);
+    this.#write();
+  }
+
+  initialize(length: SVGLength): SVGLength {
+    this.#assertWritable("initialize");
+    this.#syncFromAttribute();
+    for (const item of this) {
+      item._detach();
+    }
+    this.splice(0, this.length, length);
+    this.#attachItem(length);
+    this.#write();
+    return length;
+  }
+
+  insertItemBefore(length: SVGLength, index: number): SVGLength {
+    this.#assertWritable("insertItemBefore");
+    this.#syncFromAttribute();
+    const normalizedIndex = Math.max(0, Math.min(Number(index), this.length));
+    this.splice(normalizedIndex, 0, length);
+    this.#attachItem(length);
+    this.#write();
+    return length;
+  }
+
+  replaceItem(length: SVGLength, index: number): SVGLength | null {
+    this.#assertWritable("replaceItem");
+    this.#syncFromAttribute();
+    const old = this[Number(index)] ?? null;
+    old?._detach();
+    this.splice(Number(index), 1, length);
+    this.#attachItem(length);
+    this.#write();
+    return old;
+  }
+
+  removeItem(index: number): SVGLength | null {
+    this.#assertWritable("removeItem");
+    this.#syncFromAttribute();
+    const [item] = this.splice(Number(index), 1);
+    item?._detach();
+    this.#write();
+    return item ?? null;
+  }
+
   #syncFromAttribute(): void {
     const raw = this.#access.getAttribute() ?? "";
     if (raw === this.#lastValue) {
       return;
     }
+    for (const item of this) {
+      item._detach();
+    }
     this.splice(0, this.length);
-    const parts = raw.trim().split(/\s+/).filter(Boolean);
-    for (const _part of parts) {
-      const index = this.length;
-      this.push(
-        new SVGLength(ILLEGAL_CONSTRUCTOR_SYMBOL, null, {
-          readOnly: this.#readOnly,
-          getAttribute: () =>
-            (this.#access.getAttribute() ?? "").trim().split(/\s+/).filter(Boolean)[index] ?? "",
-          setAttribute: (value) => {
-            const values = (this.#access.getAttribute() ?? "").trim().split(/\s+/).filter(Boolean);
-            values[index] = value;
-            const next = values.join(" ");
-            this.#lastValue = next;
-            this.#access.setAttribute?.(next);
-          }
-        })
-      );
+    const parts = raw
+      .trim()
+      .split(/[\s,]+/)
+      .filter(Boolean);
+    for (const part of parts) {
+      const length = new SVGLength(ILLEGAL_CONSTRUCTOR_SYMBOL);
+      length._setRawValue(part);
+      this.push(length);
+      this.#attachItem(length);
     }
     this.#lastValue = raw;
+  }
+
+  #attachItem(length: SVGLength): void {
+    length._attach(() => this.#write(), this.#readOnly);
+  }
+
+  #write(): void {
+    const value = Array.from(this, (length) => length.valueAsString).join(" ");
+    this.#lastValue = value;
+    this.#access.setAttribute?.(value);
+  }
+
+  #assertWritable(method: string): void {
+    if (this.#readOnly) {
+      throw new TypeError(
+        `Failed to execute '${method}' on 'SVGLengthList': The object is read-only.`
+      );
+    }
   }
 }
 
 export class SVGAnimatedLengthList {
-  readonly baseVal: ReflectedLengthList;
-  readonly animVal: ReflectedLengthList;
+  readonly baseVal: SVGLengthList;
+  readonly animVal: SVGLengthList;
 
   constructor(
     symbol: symbol = ILLEGAL_CONSTRUCTOR_SYMBOL,
@@ -370,8 +478,11 @@ export class SVGAnimatedLengthList {
   ) {
     assertIllegalConstructor(symbol);
     const accessOptions = options ?? { getAttribute: () => null };
-    this.baseVal = new ReflectedLengthList(accessOptions);
-    this.animVal = new ReflectedLengthList(accessOptions, true);
+    this.baseVal = new SVGLengthList(ILLEGAL_CONSTRUCTOR_SYMBOL, null, accessOptions);
+    this.animVal = new SVGLengthList(ILLEGAL_CONSTRUCTOR_SYMBOL, null, {
+      ...accessOptions,
+      readOnly: true
+    });
   }
 }
 
@@ -574,9 +685,19 @@ export class SVGNumber {
   _set(value: number): void {
     this.#value = value;
   }
+
+  _attach(onChange: () => void, readOnly = false): void {
+    this.#onChange = onChange;
+    this.#readOnly = readOnly;
+  }
+
+  _detach(): void {
+    this.#onChange = null;
+    this.#readOnly = false;
+  }
 }
 
-class ReflectedNumberList extends Array<SVGNumber> {
+export class SVGNumberList extends Array<SVGNumber> {
   static get [Symbol.species](): ArrayConstructor {
     return Array;
   }
@@ -585,13 +706,22 @@ class ReflectedNumberList extends Array<SVGNumber> {
   #readOnly: boolean;
   #lastValue: string | null = null;
 
-  constructor(accessOptions: AttributeAccess, readOnly = false) {
+  constructor(
+    symbol: symbol = ILLEGAL_CONSTRUCTOR_SYMBOL,
+    _window?: unknown,
+    options?: AttributeAccess & { readOnly?: boolean }
+  ) {
+    assertIllegalConstructor(symbol);
     super();
-    this.#access = accessOptions;
-    this.#readOnly = readOnly;
+    this.#access = options ?? { getAttribute: () => null };
+    this.#readOnly = options?.readOnly ?? false;
     return new Proxy(this, {
-      get(target, property, receiver) {
-        if (property === "length" || (typeof property === "string" && /^\d+$/.test(property))) {
+      get(target, property, _receiver) {
+        if (
+          property === "length" ||
+          property === Symbol.iterator ||
+          (typeof property === "string" && /^\d+$/.test(property))
+        ) {
           target.#syncFromAttribute();
         }
         const value = Reflect.get(target, property, target);
@@ -609,29 +739,78 @@ class ReflectedNumberList extends Array<SVGNumber> {
     return this.getItem(index);
   }
 
-  getItem(index: number): SVGNumber {
+  getItem(index: number): SVGNumber | null {
     this.#syncFromAttribute();
-    return this[index] ?? new SVGNumber(ILLEGAL_CONSTRUCTOR_SYMBOL);
+    return this[Number(index)] ?? null;
   }
 
   appendItem(number: SVGNumber): SVGNumber {
     this.#assertWritable("appendItem");
     this.#syncFromAttribute();
-    this.push(this.#trackedNumber(number.value));
+    this.push(number);
+    this.#attachItem(number);
     this.#write();
     return number;
   }
 
   clear(): void {
     this.#assertWritable("clear");
+    for (const item of this) {
+      item._detach();
+    }
     this.splice(0, this.length);
     this.#write();
+  }
+
+  initialize(number: SVGNumber): SVGNumber {
+    this.#assertWritable("initialize");
+    this.#syncFromAttribute();
+    for (const item of this) {
+      item._detach();
+    }
+    this.splice(0, this.length, number);
+    this.#attachItem(number);
+    this.#write();
+    return number;
+  }
+
+  insertItemBefore(number: SVGNumber, index: number): SVGNumber {
+    this.#assertWritable("insertItemBefore");
+    this.#syncFromAttribute();
+    const normalizedIndex = Math.max(0, Math.min(Number(index), this.length));
+    this.splice(normalizedIndex, 0, number);
+    this.#attachItem(number);
+    this.#write();
+    return number;
+  }
+
+  replaceItem(number: SVGNumber, index: number): SVGNumber | null {
+    this.#assertWritable("replaceItem");
+    this.#syncFromAttribute();
+    const old = this[Number(index)] ?? null;
+    old?._detach();
+    this.splice(Number(index), 1, number);
+    this.#attachItem(number);
+    this.#write();
+    return old;
+  }
+
+  removeItem(index: number): SVGNumber | null {
+    this.#assertWritable("removeItem");
+    this.#syncFromAttribute();
+    const [number] = this.splice(Number(index), 1);
+    number?._detach();
+    this.#write();
+    return number ?? null;
   }
 
   #syncFromAttribute(): void {
     const raw = this.#access.getAttribute() ?? "";
     if (raw === this.#lastValue) {
       return;
+    }
+    for (const item of this) {
+      item._detach();
     }
     this.splice(0, this.length);
     for (const part of raw
@@ -644,12 +823,14 @@ class ReflectedNumberList extends Array<SVGNumber> {
   }
 
   #trackedNumber(value: number): SVGNumber {
-    const number = new SVGNumber(ILLEGAL_CONSTRUCTOR_SYMBOL, null, {
-      readOnly: this.#readOnly,
-      onChange: () => this.#write()
-    });
+    const number = new SVGNumber(ILLEGAL_CONSTRUCTOR_SYMBOL);
     number._set(value);
+    this.#attachItem(number);
     return number;
+  }
+
+  #attachItem(number: SVGNumber): void {
+    number._attach(() => this.#write(), this.#readOnly);
   }
 
   #write(): void {
@@ -669,8 +850,8 @@ class ReflectedNumberList extends Array<SVGNumber> {
 
 export class SVGAnimatedNumberList {
   #access: AttributeAccess;
-  #baseVal: ReflectedNumberList | null = null;
-  #animVal: ReflectedNumberList | null = null;
+  #baseVal: SVGNumberList | null = null;
+  #animVal: SVGNumberList | null = null;
 
   constructor(
     symbol: symbol = ILLEGAL_CONSTRUCTOR_SYMBOL,
@@ -681,13 +862,16 @@ export class SVGAnimatedNumberList {
     this.#access = options ?? { getAttribute: () => null };
   }
 
-  get baseVal(): ReflectedNumberList {
-    this.#baseVal ??= new ReflectedNumberList(this.#access);
+  get baseVal(): SVGNumberList {
+    this.#baseVal ??= new SVGNumberList(ILLEGAL_CONSTRUCTOR_SYMBOL, null, this.#access);
     return this.#baseVal;
   }
 
-  get animVal(): ReflectedNumberList {
-    this.#animVal ??= new ReflectedNumberList(this.#access, true);
+  get animVal(): SVGNumberList {
+    this.#animVal ??= new SVGNumberList(ILLEGAL_CONSTRUCTOR_SYMBOL, null, {
+      ...this.#access,
+      readOnly: true
+    });
     return this.#animVal;
   }
 }
@@ -698,19 +882,25 @@ export class SVGStringList extends Array<string> {
   }
 
   #access: AttributeAccess;
+  #readOnly: boolean;
   #lastValue: string | null = null;
 
   constructor(
     symbol: symbol = ILLEGAL_CONSTRUCTOR_SYMBOL,
     _window?: unknown,
-    options?: AttributeAccess
+    options?: AttributeAccess & { readOnly?: boolean }
   ) {
     assertIllegalConstructor(symbol);
     super();
     this.#access = options ?? { getAttribute: () => null };
+    this.#readOnly = options?.readOnly ?? false;
     return new Proxy(this, {
-      get(target, property, receiver) {
-        if (property === "length" || (typeof property === "string" && /^\d+$/.test(property))) {
+      get(target, property, _receiver) {
+        if (
+          property === "length" ||
+          property === Symbol.iterator ||
+          (typeof property === "string" && /^\d+$/.test(property))
+        ) {
           target.#syncFromAttribute();
         }
         const value = Reflect.get(target, property, target);
@@ -724,26 +914,55 @@ export class SVGStringList extends Array<string> {
     return this.length;
   }
 
-  getItem(index: number): string {
+  getItem(index: number): string | null {
     this.#syncFromAttribute();
-    return this[index] ?? "";
+    return this[Number(index)] ?? null;
   }
 
   appendItem(value: string): string {
+    this.#assertWritable("appendItem");
     this.#syncFromAttribute();
     this.push(String(value));
     this.#write();
     return String(value);
   }
 
-  removeItem(index: number): string {
+  initialize(value: string): string {
+    this.#assertWritable("initialize");
     this.#syncFromAttribute();
-    const [value] = this.splice(index, 1);
+    this.splice(0, this.length, String(value));
+    this.#write();
+    return String(value);
+  }
+
+  insertItemBefore(value: string, index: number): string {
+    this.#assertWritable("insertItemBefore");
+    this.#syncFromAttribute();
+    const normalizedIndex = Math.max(0, Math.min(Number(index), this.length));
+    this.splice(normalizedIndex, 0, String(value));
+    this.#write();
+    return String(value);
+  }
+
+  replaceItem(value: string, index: number): string | null {
+    this.#assertWritable("replaceItem");
+    this.#syncFromAttribute();
+    const old = this[Number(index)] ?? null;
+    this.splice(Number(index), 1, String(value));
+    this.#write();
+    return old;
+  }
+
+  removeItem(index: number): string {
+    this.#assertWritable("removeItem");
+    this.#syncFromAttribute();
+    const [value] = this.splice(Number(index), 1);
     this.#write();
     return value ?? "";
   }
 
   clear(): void {
+    this.#assertWritable("clear");
     this.splice(0, this.length);
     this.#write();
   }
@@ -761,6 +980,14 @@ export class SVGStringList extends Array<string> {
     const value = this.join(" ");
     this.#lastValue = value;
     this.#access.setAttribute?.(value);
+  }
+
+  #assertWritable(method: string): void {
+    if (this.#readOnly) {
+      throw new TypeError(
+        `Failed to execute '${method}' on 'SVGStringList': The object is read-only.`
+      );
+    }
   }
 }
 
@@ -805,6 +1032,16 @@ export class SVGPoint {
     this.#y = y;
   }
 
+  _attach(onChange: () => void, readOnly = false): void {
+    this.#onChange = onChange;
+    this.#readOnly = readOnly;
+  }
+
+  _detach(): void {
+    this.#onChange = null;
+    this.#readOnly = false;
+  }
+
   #assertWritable(property: string): void {
     if (this.#readOnly) {
       throw new TypeError(
@@ -834,7 +1071,11 @@ export class SVGPointList extends Array<SVGPoint> {
     this.#readOnly = options?.readOnly ?? false;
     return new Proxy(this, {
       get(target, property, _receiver) {
-        if (property === "length" || (typeof property === "string" && /^\d+$/.test(property))) {
+        if (
+          property === "length" ||
+          property === Symbol.iterator ||
+          (typeof property === "string" && /^\d+$/.test(property))
+        ) {
           target.#syncFromAttribute();
         }
         const value = Reflect.get(target, property, target);
@@ -848,29 +1089,67 @@ export class SVGPointList extends Array<SVGPoint> {
     return this.length;
   }
 
-  getItem(index: number): SVGPoint {
+  getItem(index: number): SVGPoint | null {
     this.#syncFromAttribute();
-    return this[index] ?? new SVGPoint(ILLEGAL_CONSTRUCTOR_SYMBOL);
+    return this[Number(index)] ?? null;
   }
 
   appendItem(point: SVGPoint): SVGPoint {
     this.#assertWritable("appendItem");
     this.#syncFromAttribute();
-    this.push(this.#trackedPoint(point.x, point.y));
+    this.push(point);
+    this.#attachItem(point);
     this.#write();
     return point;
   }
 
-  removeItem(index: number): SVGPoint {
+  initialize(point: SVGPoint): SVGPoint {
+    this.#assertWritable("initialize");
+    this.#syncFromAttribute();
+    for (const item of this) {
+      item._detach();
+    }
+    this.splice(0, this.length, point);
+    this.#attachItem(point);
+    this.#write();
+    return point;
+  }
+
+  insertItemBefore(point: SVGPoint, index: number): SVGPoint {
+    this.#assertWritable("insertItemBefore");
+    this.#syncFromAttribute();
+    const normalizedIndex = Math.max(0, Math.min(Number(index), this.length));
+    this.splice(normalizedIndex, 0, point);
+    this.#attachItem(point);
+    this.#write();
+    return point;
+  }
+
+  replaceItem(point: SVGPoint, index: number): SVGPoint | null {
+    this.#assertWritable("replaceItem");
+    this.#syncFromAttribute();
+    const old = this[Number(index)] ?? null;
+    old?._detach();
+    this.splice(Number(index), 1, point);
+    this.#attachItem(point);
+    this.#write();
+    return old;
+  }
+
+  removeItem(index: number): SVGPoint | null {
     this.#assertWritable("removeItem");
     this.#syncFromAttribute();
-    const [point] = this.splice(index, 1);
+    const [point] = this.splice(Number(index), 1);
+    point?._detach();
     this.#write();
-    return point ?? new SVGPoint(ILLEGAL_CONSTRUCTOR_SYMBOL);
+    return point ?? null;
   }
 
   clear(): void {
     this.#assertWritable("clear");
+    for (const item of this) {
+      item._detach();
+    }
     this.splice(0, this.length);
     this.#write();
   }
@@ -879,6 +1158,9 @@ export class SVGPointList extends Array<SVGPoint> {
     const raw = this.#access.getAttribute() ?? "";
     if (raw === this.#lastValue) {
       return;
+    }
+    for (const item of this) {
+      item._detach();
     }
     this.splice(0, this.length);
     const values = raw
@@ -893,12 +1175,14 @@ export class SVGPointList extends Array<SVGPoint> {
   }
 
   #trackedPoint(x: number, y: number): SVGPoint {
-    const point = new SVGPoint(ILLEGAL_CONSTRUCTOR_SYMBOL, null, {
-      readOnly: this.#readOnly,
-      onChange: () => this.#write()
-    });
+    const point = new SVGPoint(ILLEGAL_CONSTRUCTOR_SYMBOL);
     point._set(x, y);
+    this.#attachItem(point);
     return point;
+  }
+
+  #attachItem(point: SVGPoint): void {
+    point._attach(() => this.#write(), this.#readOnly);
   }
 
   #write(): void {
