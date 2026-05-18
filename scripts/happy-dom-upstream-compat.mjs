@@ -5253,7 +5253,8 @@ export class CSSStyleRule extends CSSRule {
     cssText = ""
   ) {
     super(illegalConstructorSymbol, window, parser, CSSRuleTypeEnum.styleRule);
-    this.style = new Runtime.CSSStyleDeclaration(normalizeShimDeclarationText(cssText));
+    this.style = new Runtime.CSSStyleDeclaration();
+    applyShimDeclarations(this.style, cssText);
     this.style.parentRule = this as unknown as Runtime.CSSRule;
     this.styleMap = new StylePropertyMap(PropertySymbol.illegalConstructor, this.style);
     (this as unknown as Record<symbol, string>)[PropertySymbol.selectorText] = selectorText;
@@ -5388,6 +5389,11 @@ export class CSSSupportsRule extends CSSGroupingRule {
   constructor(illegalConstructorSymbol?: symbol, window?: Runtime.Window, parser?: CSSParser) {
     super(illegalConstructorSymbol, window, parser, CSSRuleTypeEnum.supportsRule);
   }
+
+  get cssText(): string {
+    const inner = this.cssRuleText();
+    return "@supports " + this.conditionText + " {\\n" + inner + (inner ? "\\n" : "") + "}";
+  }
 }
 
 export class MediaList {
@@ -5494,6 +5500,9 @@ export class CSSMediaRule extends CSSGroupingRule {
 
   get cssText(): string {
     const inner = this.cssRuleText();
+    if (!inner) {
+      return "@media " + this.conditionText + " {  }";
+    }
     return "@media " + this.conditionText + " {\\n" + inner + (inner ? "\\n" : "") + "}";
   }
 }
@@ -5506,14 +5515,101 @@ export class CSSFontFaceRule extends CSSRule {
   }
 
   get style(): Runtime.CSSStyleDeclaration {
-    this.#style.cssText = normalizeShimDeclarationText(
+    this.#style.cssText = "";
+    applyShimDeclarations(
+      this.#style,
       ((this as unknown as Record<symbol, string>)[PropertySymbol.cssText] ?? "") as string
     );
+    this.#style.parentRule = this as unknown as Runtime.CSSRule;
     return this.#style;
   }
 
   get cssText(): string {
     return "@font-face { " + this.style.cssText + " }";
+  }
+}
+
+const shimKeyframesKeyword = Symbol.for("native-dom.keyframesKeyword");
+
+export class CSSKeyframeRule extends CSSRule {
+  readonly #style = new Runtime.CSSStyleDeclaration();
+
+  constructor(illegalConstructorSymbol?: symbol, window?: Runtime.Window, parser?: CSSParser) {
+    super(illegalConstructorSymbol, window, parser, CSSRuleTypeEnum.keyframeRule);
+  }
+
+  get keyText(): string {
+    return ((this as unknown as Record<symbol, string>)[PropertySymbol.keyText] ?? "") as string;
+  }
+
+  get style(): Runtime.CSSStyleDeclaration {
+    this.#style.cssText = "";
+    applyShimDeclarations(
+      this.#style,
+      ((this as unknown as Record<symbol, string>)[PropertySymbol.cssText] ?? "") as string
+    );
+    this.#style.parentRule = this as unknown as Runtime.CSSRule;
+    return this.#style;
+  }
+
+  get cssText(): string {
+    return this.keyText + " { " + this.style.cssText + " }";
+  }
+}
+
+export class CSSKeyframesRule extends CSSRule {
+  readonly cssRules: CSSKeyframeRule[] = [];
+
+  constructor(illegalConstructorSymbol?: symbol, window?: Runtime.Window, parser?: CSSParser) {
+    super(illegalConstructorSymbol, window, parser, CSSRuleTypeEnum.keyframesRule);
+    (this as unknown as Record<symbol, string>)[shimKeyframesKeyword] = "@keyframes";
+  }
+
+  get name(): string {
+    return ((this as unknown as Record<symbol, string>)[PropertySymbol.name] ?? "") as string;
+  }
+
+  get length(): number {
+    return this.cssRules.length;
+  }
+
+  appendRule(rule?: string): void {
+    if (arguments.length === 0) {
+      throw new TypeError(
+        "Failed to execute 'appendRule' on 'CSSKeyframesRule': 1 argument required, but only 0 present."
+      );
+    }
+    const keyframe = parseSingleShimKeyframeRule(String(rule), this.parentStyleSheet);
+    if (!keyframe) {
+      throw new Runtime.DOMException("Invalid or unexpected token", "SyntaxError");
+    }
+    (keyframe as unknown as Record<symbol, CSSRule>)[PropertySymbol.parentRule] = this;
+    this.cssRules.push(keyframe);
+  }
+
+  deleteRule(key?: string): void {
+    if (arguments.length === 0) {
+      throw new TypeError(
+        "Failed to execute 'deleteRule' on 'CSSKeyframesRule': 1 argument required, but only 0 present."
+      );
+    }
+    const normalizedKey = normalizeShimKeyframeKey(String(key));
+    const index = this.cssRules.findIndex((rule) => rule.keyText === normalizedKey);
+    if (index !== -1) {
+      this.cssRules.splice(index, 1);
+    }
+  }
+
+  findRule(key: string): CSSKeyframeRule | null {
+    const normalizedKey = normalizeShimKeyframeKey(String(key));
+    return this.cssRules.find((rule) => rule.keyText === normalizedKey) ?? null;
+  }
+
+  get cssText(): string {
+    const keyword = ((this as unknown as Record<symbol, string>)[shimKeyframesKeyword] ??
+      "@keyframes") as string;
+    const inner = this.cssRules.map((rule) => "  " + rule.cssText).join("\\n");
+    return keyword + " " + this.name + " { \\n" + inner + (inner ? "\\n" : "") + "}";
   }
 }
 
@@ -5554,10 +5650,53 @@ function parseShimCssRules(
         (child as unknown as Record<symbol, CSSRule>)[PropertySymbol.parentRule] = rule;
         (rule as CSSMediaRule).cssRules.push(child);
       }
+    } else if (prelude.toLowerCase().startsWith("@container ")) {
+      rule = new CSSContainerRule(PropertySymbol.illegalConstructor, undefined, parser);
+      (rule as unknown as Record<symbol, string>)[PropertySymbol.conditionText] = prelude
+        .slice(10)
+        .trim();
+      for (const child of parseShimCssRules(block, styleSheet)) {
+        (child as unknown as Record<symbol, CSSRule>)[PropertySymbol.parentRule] = rule;
+        (rule as CSSContainerRule).cssRules.push(child);
+      }
+    } else if (prelude.toLowerCase().startsWith("@supports ")) {
+      rule = new CSSSupportsRule(PropertySymbol.illegalConstructor, undefined, parser);
+      (rule as unknown as Record<symbol, string>)[PropertySymbol.conditionText] = prelude
+        .slice(9)
+        .trim();
+      for (const child of parseShimCssRules(block, styleSheet)) {
+        (child as unknown as Record<symbol, CSSRule>)[PropertySymbol.parentRule] = rule;
+        (rule as CSSSupportsRule).cssRules.push(child);
+      }
+    } else if (prelude.toLowerCase().startsWith("@scope")) {
+      rule = new CSSScopeRule(PropertySymbol.illegalConstructor, undefined, parser);
+      const scope = parseShimScopePrelude(prelude.slice(6).trim());
+      (rule as unknown as Record<symbol, string>)[PropertySymbol.start] = scope.start;
+      (rule as unknown as Record<symbol, string>)[PropertySymbol.end] = scope.end;
+      for (const child of parseShimCssRules(block, styleSheet)) {
+        (child as unknown as Record<symbol, CSSRule>)[PropertySymbol.parentRule] = rule;
+        (rule as CSSScopeRule).cssRules.push(child);
+      }
+    } else if (
+      prelude.toLowerCase().startsWith("@keyframes ") ||
+      prelude.toLowerCase().startsWith("@-webkit-keyframes ")
+    ) {
+      rule = new CSSKeyframesRule(PropertySymbol.illegalConstructor, undefined, parser);
+      const keyword = prelude.toLowerCase().startsWith("@-webkit-keyframes ")
+        ? "@-webkit-keyframes"
+        : "@keyframes";
+      (rule as unknown as Record<symbol, string>)[shimKeyframesKeyword] = keyword;
+      (rule as unknown as Record<symbol, string>)[PropertySymbol.name] = prelude
+        .slice(keyword.length)
+        .trim();
+      for (const child of parseShimKeyframeRules(block, styleSheet)) {
+        (child as unknown as Record<symbol, CSSRule>)[PropertySymbol.parentRule] = rule;
+        (rule as CSSKeyframesRule).cssRules.push(child);
+      }
     } else if (prelude.toLowerCase().startsWith("@font-face")) {
       rule = new CSSFontFaceRule(PropertySymbol.illegalConstructor, undefined, parser);
       (rule as unknown as Record<symbol, string>)[PropertySymbol.cssText] = block;
-    } else if (prelude && !prelude.startsWith("@")) {
+    } else if (prelude && !prelude.startsWith("@") && !prelude.startsWith(";")) {
       rule = new CSSStyleRule(PropertySymbol.illegalConstructor, undefined, parser, prelude, block);
     }
     if (rule) {
@@ -5580,6 +5719,80 @@ function parseSingleShimStyleRule(
     (rule): rule is CSSStyleRule => rule instanceof CSSStyleRule
   );
   return rules.length === 1 ? rules[0] : null;
+}
+
+function parseShimKeyframeRules(
+  cssText: string,
+  styleSheet: Runtime.CSSStyleSheet | null
+): CSSKeyframeRule[] {
+  const rules: CSSKeyframeRule[] = [];
+  const source = cssText.replace(/\\/\\*[\\s\\S]*?\\*\\//g, "");
+  let cursor = 0;
+  while (cursor < source.length) {
+    while (/\\s/.test(source[cursor] ?? "")) {
+      cursor++;
+    }
+    if (cursor >= source.length) {
+      break;
+    }
+    const openBrace = source.indexOf("{", cursor);
+    if (openBrace === -1) {
+      break;
+    }
+    const closeBrace = findShimMatchingBrace(source, openBrace);
+    if (closeBrace === -1) {
+      break;
+    }
+    const keyText = normalizeShimKeyframeKey(source.slice(cursor, openBrace).trim());
+    const block = source.slice(openBrace + 1, closeBrace).trim();
+    if (isShimKeyframeKey(keyText)) {
+      const parser = new CSSParser(styleSheet ?? new Runtime.CSSStyleSheet());
+      const rule = new CSSKeyframeRule(PropertySymbol.illegalConstructor, undefined, parser);
+      (rule as unknown as Record<symbol, string>)[PropertySymbol.keyText] = keyText;
+      (rule as unknown as Record<symbol, string>)[PropertySymbol.cssText] = block;
+      if (styleSheet) {
+        (rule as unknown as Record<symbol, Runtime.CSSStyleSheet>)[PropertySymbol.parentStyleSheet] =
+          styleSheet;
+      }
+      rules.push(rule);
+    }
+    cursor = closeBrace + 1;
+  }
+  return rules;
+}
+
+function parseSingleShimKeyframeRule(
+  ruleText: string,
+  styleSheet: Runtime.CSSStyleSheet | null
+): CSSKeyframeRule | null {
+  const rules = parseShimKeyframeRules(ruleText, styleSheet);
+  return rules.length === 1 ? rules[0] : null;
+}
+
+function normalizeShimKeyframeKey(key: string): string {
+  const normalized = key.trim().toLowerCase();
+  if (normalized === "from") {
+    return "0%";
+  }
+  if (normalized === "to") {
+    return "100%";
+  }
+  return key.trim();
+}
+
+function isShimKeyframeKey(key: string): boolean {
+  return /^(?:0|100|\\d{1,2}(?:\\.\\d+)?)%$/.test(key);
+}
+
+function parseShimScopePrelude(prelude: string): { start: string; end: string } {
+  if (!prelude) {
+    return { start: "", end: "" };
+  }
+  const match = prelude.match(/^\\((.*)\\)(?:\\s+to\\s+\\((.*)\\))?$/);
+  return {
+    start: match?.[1]?.trim() ?? "",
+    end: match?.[2]?.trim() ?? ""
+  };
 }
 
 function findShimMatchingBrace(source: string, openBrace: number): number {
@@ -5613,6 +5826,70 @@ function findShimMatchingBrace(source: string, openBrace: number): number {
 
 function normalizeShimDeclarationText(cssText: string): string {
   return String(cssText).replace(/:\\s*["']([^"']+)["']/g, ": $1");
+}
+
+function applyShimDeclarations(style: Runtime.CSSStyleDeclaration, cssText: string): void {
+  for (const declaration of splitShimDeclarations(normalizeShimDeclarationText(cssText))) {
+    const colonIndex = declaration.indexOf(":");
+    if (colonIndex === -1) {
+      continue;
+    }
+    const name = declaration.slice(0, colonIndex).trim();
+    const value = normalizeShimDeclarationValue(name, declaration.slice(colonIndex + 1));
+    if (name && value) {
+      style.setProperty(name, value);
+    }
+  }
+}
+
+function splitShimDeclarations(cssText: string): string[] {
+  const declarations: string[] = [];
+  let depth = 0;
+  let quote: string | null = null;
+  let start = 0;
+  for (let index = 0; index < cssText.length; index++) {
+    const character = cssText[index];
+    if (quote) {
+      if (character === "\\\\") {
+        index++;
+      } else if (character === quote) {
+        quote = null;
+      }
+      continue;
+    }
+    if (character === '"' || character === "'") {
+      quote = character;
+      continue;
+    }
+    if (character === "(") {
+      depth++;
+      continue;
+    }
+    if (character === ")") {
+      depth = Math.max(0, depth - 1);
+      continue;
+    }
+    if (character === ";" && depth === 0) {
+      declarations.push(cssText.slice(start, index));
+      start = index + 1;
+    }
+  }
+  declarations.push(cssText.slice(start));
+  return declarations;
+}
+
+function normalizeShimDeclarationValue(name: string, value: string): string {
+  let normalized = value.trim().replace(/\\s+/g, " ");
+  if (name.trim().toLowerCase() === "background-image") {
+    normalized = (splitTopLevelCssList(normalized) ?? [normalized])
+      .map((part) =>
+        part
+          .trim()
+          .replace(/url\\((?!["'])([^)]+)\\)/g, (_match, url) => "url(\\"" + String(url).trim() + "\\")")
+      )
+      .join(", ");
+  }
+  return normalized;
 }
 
 function shimStyleText(style: Runtime.CSSStyleDeclaration): string {

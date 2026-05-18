@@ -317,7 +317,7 @@
       "path": "packages/happy-dom/test/css",
       "status": "expected-fail",
       "priority": "deferred",
-      "reason": "Standalone CSS folder is classified: 336/445 pass, 81 expected-fail, 28 out-of-scope. CSS/CSSUnitValue, CSSStyleSheet, CSSStyleDeclaration construction, Typed OM map basics, value parser basics, common CSS rule APIs, and MediaList pass; full CSS parser/CSSOM parity is deferred."
+      "reason": "Standalone CSS folder is classified: 373/445 pass, 72 expected-fail, 0 out-of-scope. CSS/CSSUnitValue, CSSStyleSheet, CSSStyleDeclaration construction, Typed OM map basics, value parser basics, common CSS rule APIs, MediaList, keyframes, and CSS parser basics pass; full CSSStyleDeclaration shorthand parity is deferred."
     },
     {
       "path": "packages/happy-dom/test/dom-implementation",
