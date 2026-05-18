@@ -4910,6 +4910,8 @@ Runtime.CSSStyleSheet.prototype.replaceSync = function replaceSync(
   nativeCssStyleSheetReplaceSync.call(this, String(text));
 };
 
+const shimStyleElements = new WeakMap<Runtime.CSSStyleDeclaration, Runtime.Element>();
+
 export class CSSStyleDeclaration extends Runtime.CSSStyleDeclaration {
   constructor(
     illegalConstructorSymbol?: symbol,
@@ -4921,6 +4923,7 @@ export class CSSStyleDeclaration extends Runtime.CSSStyleDeclaration {
     }
     super("");
     if (options?.element) {
+      shimStyleElements.set(options.element.style, options.element);
       return options.element.style as unknown as CSSStyleDeclaration;
     }
   }
@@ -4928,6 +4931,59 @@ export class CSSStyleDeclaration extends Runtime.CSSStyleDeclaration {
   static [Symbol.hasInstance](instance: unknown): boolean {
     return instance instanceof Runtime.CSSStyleDeclaration;
   }
+}
+
+const nativeCssDeclarationGetPropertyValue = Runtime.CSSStyleDeclaration.prototype.getPropertyValue;
+const nativeCssDeclarationSetProperty = Runtime.CSSStyleDeclaration.prototype.setProperty;
+
+Runtime.CSSStyleDeclaration.prototype.getPropertyValue = function getPropertyValue(
+  this: Runtime.CSSStyleDeclaration,
+  name: string
+): string {
+  const normalizedName = normalizeShimPropertyName(name);
+  const parsed = readShimDeclaration(this, normalizedName);
+  const value = parsed?.value ?? nativeCssDeclarationGetPropertyValue.call(this, normalizedName);
+  return normalizeShimDeclarationValue(normalizedName, value);
+};
+
+Runtime.CSSStyleDeclaration.prototype.setProperty = function setProperty(
+  this: Runtime.CSSStyleDeclaration,
+  name: string,
+  value: string | number | null,
+  priority?: string
+): void {
+  const normalizedName = normalizeShimPropertyName(name);
+  if (
+    typeof value === "number" &&
+    value !== 0 &&
+    shimUnitlessZeroLengthProperties.has(normalizedName)
+  ) {
+    return;
+  }
+  nativeCssDeclarationSetProperty.call(
+    this,
+    normalizedName,
+    normalizeShimDeclarationValue(normalizedName, value == null ? "" : String(value))
+  );
+  if (priority && priority.toLowerCase() === "important") {
+    const current = nativeCssDeclarationGetPropertyValue.call(this, normalizedName);
+    nativeCssDeclarationSetProperty.call(this, normalizedName, current + " !important");
+  }
+};
+
+Runtime.CSSStyleDeclaration.prototype.getPropertyPriority = function getPropertyPriority(
+  this: Runtime.CSSStyleDeclaration,
+  name: string
+): string {
+  return readShimDeclaration(this, normalizeShimPropertyName(name))?.priority ?? "";
+};
+
+function normalizeShimPropertyName(name: string): string {
+  const property = String(name).trim();
+  if (property === "cssFloat") {
+    return "css-float";
+  }
+  return camelToKebab(property);
 }
 
 export class CSSKeywordValue {
@@ -5173,6 +5229,7 @@ const shimStyleProperties = [
   "fontWeight",
   "letterSpacing",
   "lineHeight",
+  "float",
   "marginBottom",
   "marginLeft",
   "marginRight",
@@ -5204,7 +5261,7 @@ for (const property of shimStyleProperties) {
 
 function camelToKebab(value: string): string {
   if (value === "cssFloat") {
-    return "float";
+    return "css-float";
   }
   return value.replace(/[A-Z]/g, (character) => "-" + character.toLowerCase());
 }
@@ -5864,6 +5921,45 @@ function normalizeShimDeclarationText(cssText: string): string {
   return String(cssText).replace(/:\\s*["']([^"']+)["']/g, ": $1");
 }
 
+const shimUnitlessZeroLengthProperties = new Set(["height", "top", "width"]);
+
+function readShimDeclaration(
+  style: Runtime.CSSStyleDeclaration,
+  property: string
+): { value: string; priority: string } | null {
+  const element = shimStyleElements.get(style);
+  const cssText = element?.getAttribute("style");
+  if (cssText == null) {
+    return null;
+  }
+  let current: { value: string; priority: string } | null = null;
+  for (const declaration of splitShimDeclarations(cssText)) {
+    const colonIndex = declaration.indexOf(":");
+    if (colonIndex === -1) {
+      continue;
+    }
+    const name = normalizeShimPropertyName(declaration.slice(0, colonIndex));
+    if (name !== property) {
+      continue;
+    }
+    const parsed = parseShimDeclarationPriority(declaration.slice(colonIndex + 1));
+    if (current?.priority === "important" && parsed.priority !== "important") {
+      continue;
+    }
+    current = parsed;
+  }
+  return current;
+}
+
+function parseShimDeclarationPriority(value: string): { value: string; priority: string } {
+  const trimmed = value.trim();
+  const importantMatch = trimmed.match(/^(.*?)\\s*!important\\s*$/i);
+  if (importantMatch) {
+    return { value: importantMatch[1].trim(), priority: "important" };
+  }
+  return { value: trimmed, priority: "" };
+}
+
 function applyShimDeclarations(style: Runtime.CSSStyleDeclaration, cssText: string): void {
   for (const declaration of splitShimDeclarations(normalizeShimDeclarationText(cssText))) {
     const colonIndex = declaration.indexOf(":");
@@ -5916,15 +6012,43 @@ function splitShimDeclarations(cssText: string): string[] {
 
 function normalizeShimDeclarationValue(name: string, value: string): string {
   let normalized = value.trim().replace(/\\s+/g, " ");
-  if (name.trim().toLowerCase() === "background-image") {
+  const normalizedName = normalizeShimPropertyName(name);
+  if (normalizedName === "background-image") {
     normalized = (splitTopLevelCssList(normalized) ?? [normalized])
       .map((part) =>
         part
           .trim()
-          .replace(/url\\((?!["'])([^)]+)\\)/g, (_match, url) => "url(\\"" + String(url).trim() + "\\")")
+          .replace(/url\\((["']?)(.*?)\\1\\)/g, (_match, _quote, url) => "url(\\"" + String(url).trim() + "\\")")
       )
       .join(", ");
   }
+  if (normalizedName === "border-image-source") {
+    normalized = normalized.replace(
+      /url\\((["']?)(.*?)\\1\\)/g,
+      (_match, _quote, url) => "url(\\"" + String(url).trim() + "\\")"
+    );
+  }
+  if (normalizedName === "background-color") {
+    normalized = normalized.replace(/,\\s*/g, ", ");
+  }
+  if (shimUnitlessZeroLengthProperties.has(normalizedName) && normalized === "0") {
+    normalized = "0px";
+  }
+  if (normalizedName === "aspect-ratio" && /^\\d+(?:\\.\\d+)?$/.test(normalized)) {
+    normalized += " / 1";
+  }
+  if (normalizedName === "font-family") {
+    normalized = (splitTopLevelCssList(normalized) ?? [normalized])
+      .map((part) => {
+        const family = part.trim();
+        return /\\s/.test(family) && !/^["'].*["']$/.test(family) ? "\\"" + family + "\\"" : family;
+      })
+      .join(", ");
+  }
+  normalized = normalized.replace(
+    /(-?\\d+\\.\\d{6})\\d+([a-z%]+)/gi,
+    (_match, number, unit) => String(Number(number).toFixed(6)).replace(/0+$/, "").replace(/\\.$/, "") + unit
+  );
   return normalized;
 }
 
