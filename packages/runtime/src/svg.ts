@@ -92,8 +92,60 @@ function parseLength(value: string): { number: number; unit: string; unitType: n
   };
 }
 
+function assertAbsoluteLength(unit: string, operation: string): void {
+  if (unit === "em" || unit === "ex" || unit === "%") {
+    throw new TypeError(
+      `Failed to execute '${operation}' on 'SVGLength': Could not resolve relative length.`
+    );
+  }
+}
+
+function lengthFromPx(value: number, unit: string): number {
+  switch (unit) {
+    case "cm":
+      return (value / 96) * 2.54;
+    case "mm":
+      return (value / 96) * 25.4;
+    case "in":
+      return value / 96;
+    case "pt":
+      return value / 72;
+    case "pc":
+      return value / 6;
+    default:
+      return value;
+  }
+}
+
 function angleSuffix(value: string): string {
   return String(value).match(/(deg|rad|grad|turn)$/)?.[1] ?? "";
+}
+
+function angleValueInDegrees(value: string): number {
+  const number = numberValue(value);
+  switch (angleSuffix(value)) {
+    case "rad":
+      return (number * 180) / Math.PI;
+    case "grad":
+      return number * 0.9;
+    case "turn":
+      return number * 360;
+    default:
+      return number;
+  }
+}
+
+function angleFromDegrees(value: number, unit: string): number {
+  switch (unit) {
+    case "rad":
+      return (value * Math.PI) / 180;
+    case "grad":
+      return value / 0.9;
+    case "turn":
+      return value / 360;
+    default:
+      return value;
+  }
 }
 
 export class SVGLength {
@@ -126,11 +178,18 @@ export class SVGLength {
   }
 
   get unitType(): number {
-    return parseLength(this.valueAsString).unitType;
+    const raw = this.#rawValue();
+    if (!raw) {
+      return SVGLength.SVG_LENGTHTYPE_UNKNOWN;
+    }
+    const parsed = parseLength(this.valueAsString);
+    assertAbsoluteLength(parsed.unit, "value");
+    return parsed.unitType;
   }
 
   get value(): number {
     const parsed = parseLength(this.valueAsString);
+    assertAbsoluteLength(parsed.unit, "value");
     switch (parsed.unit) {
       case "cm":
         return (parsed.number / 2.54) * 96;
@@ -149,11 +208,14 @@ export class SVGLength {
 
   set value(value: number) {
     this.#assertWritable("set the 'value' property on");
-    this.#set(String(numberValue(value)));
+    const parsed = parseLength(this.valueAsString);
+    assertAbsoluteLength(parsed.unit, "value");
+    const suffix = parsed.unit || "";
+    this.#set(`${formatNumber(lengthFromPx(numberValue(value), suffix))}${suffix}`);
   }
 
   get valueAsString(): string {
-    return this.#getAttribute?.() || this.#value || "0";
+    return this.#rawValue() || "0";
   }
 
   set valueAsString(value: string) {
@@ -173,19 +235,31 @@ export class SVGLength {
 
   newValueSpecifiedUnits(unitType: number, value: number): void {
     this.#assertWritable("execute 'newValueSpecifiedUnits' on");
+    if (typeof unitType !== "number") {
+      throw new TypeError(
+        "Failed to execute 'newValueSpecifiedUnits' on 'SVGLength': parameter 1 ('unitType') is not of type 'number'."
+      );
+    }
     const suffix = SVG_LENGTH_UNIT_SUFFIX.get(unitType) ?? "";
+    assertAbsoluteLength(suffix, "newValueSpecifiedUnits");
     this.#set(`${formatNumber(numberValue(value))}${suffix}`);
   }
 
   convertToSpecifiedUnits(unitType: number): void {
     this.#assertWritable("execute 'convertToSpecifiedUnits' on");
     const suffix = SVG_LENGTH_UNIT_SUFFIX.get(unitType) ?? "";
-    this.#set(`${formatNumber(this.value)}${suffix}`);
+    assertAbsoluteLength(suffix, "convertToSpecifiedUnits");
+    this.#set(`${formatNumber(lengthFromPx(this.value, suffix))}${suffix}`);
   }
 
   #set(value: string): void {
     this.#value = value;
+    (this as unknown as Record<symbol, string>)[Symbol.for("attributeValue")] = value;
     this.#setAttribute?.(value);
+  }
+
+  #rawValue(): string {
+    return this.#getAttribute?.() ?? this.#value;
   }
 
   #assertWritable(operation: string): void {
@@ -968,10 +1042,19 @@ export class SVGAngle {
   }
 
   get value(): number {
-    return numberValue(this.valueAsString);
+    return angleValueInDegrees(this.valueAsString);
+  }
+
+  set value(value: number) {
+    this.#assertWritable("set the 'value' property on");
+    const unit = angleSuffix(this.valueAsString);
+    this.#set(`${formatNumber(angleFromDegrees(numberValue(value), unit))}${unit}`);
   }
 
   get unitType(): number {
+    if (!this.#rawValue()) {
+      return SVGAngle.SVG_ANGLETYPE_UNKNOWN;
+    }
     const suffix = angleSuffix(this.valueAsString);
     if (suffix === "deg") return SVGAngle.SVG_ANGLETYPE_DEG;
     if (suffix === "rad") return SVGAngle.SVG_ANGLETYPE_RAD;
@@ -981,15 +1064,15 @@ export class SVGAngle {
   }
 
   get valueAsString(): string {
-    return this.#access?.getAttribute() || this.#value;
+    return this.#rawValue() || "0";
+  }
+
+  get valueInSpecifiedUnits(): number {
+    return numberValue(this.valueAsString);
   }
 
   newValueSpecifiedUnits(unitType: number, value: number): void {
-    if (this.#readOnly) {
-      throw new TypeError(
-        "Failed to execute 'newValueSpecifiedUnits' on 'SVGAngle': The object is read-only."
-      );
-    }
+    this.#assertWritable("execute 'newValueSpecifiedUnits' on");
     const suffix =
       unitType === SVGAngle.SVG_ANGLETYPE_DEG
         ? "deg"
@@ -997,9 +1080,36 @@ export class SVGAngle {
           ? "rad"
           : unitType === SVGAngle.SVG_ANGLETYPE_GRAD
             ? "grad"
-            : "";
-    this.#value = `${formatNumber(numberValue(value))}${suffix}`;
-    this.#access?.setAttribute?.(this.#value);
+            : "turn";
+    this.#set(`${formatNumber(numberValue(value))}${suffix}`);
+  }
+
+  convertToSpecifiedUnits(unitType: number): void {
+    this.#assertWritable("execute 'convertToSpecifiedUnits' on");
+    const suffix =
+      unitType === SVGAngle.SVG_ANGLETYPE_DEG
+        ? "deg"
+        : unitType === SVGAngle.SVG_ANGLETYPE_RAD
+          ? "rad"
+          : unitType === SVGAngle.SVG_ANGLETYPE_GRAD
+            ? "grad"
+            : "turn";
+    this.#set(`${formatNumber(angleFromDegrees(this.value, suffix))}${suffix}`);
+  }
+
+  #set(value: string): void {
+    this.#value = value;
+    this.#access?.setAttribute?.(value);
+  }
+
+  #rawValue(): string {
+    return this.#access?.getAttribute() ?? this.#value;
+  }
+
+  #assertWritable(operation: string): void {
+    if (this.#readOnly) {
+      throw new TypeError(`Failed to ${operation} 'SVGAngle': The object is read-only.`);
+    }
   }
 }
 
