@@ -5006,6 +5006,88 @@ export class CSSKeywordValue {
   }
 }
 
+export class CSSStyleDeclarationComputedStyle {
+  readonly #element: Runtime.Element;
+  #cacheKey: string | null = null;
+  #cache: ShimComputedStyleDeclaration | null = null;
+
+  constructor(element: Runtime.Element) {
+    this.#element = element;
+  }
+
+  getComputedStyle(): ShimComputedStyleDeclaration {
+    const cssText = this.#element.getAttribute("style") ?? this.#element.style.cssText;
+    if (this.#cache && this.#cacheKey === cssText) {
+      return this.#cache;
+    }
+    this.#cacheKey = cssText;
+    this.#cache = createShimComputedStyle(cssText);
+    return this.#cache;
+  }
+}
+
+class ShimComputedStyleDeclaration {
+  readonly #values: Map<string, string>;
+
+  constructor(values: Map<string, string>) {
+    this.#values = values;
+  }
+
+  get(property: string): CSSKeywordValue {
+    const name = normalizeShimPropertyName(property);
+    return new CSSKeywordValue(this.#values.get(name) ?? "");
+  }
+}
+
+function createShimComputedStyle(cssText: string): ShimComputedStyleDeclaration {
+  const declarations = parseShimInlineDeclarationMap(cssText);
+  const variables = new Map<string, string>();
+  for (const [name, declaration] of declarations) {
+    if (name.startsWith("--")) {
+      variables.set(name, declaration.value);
+    }
+  }
+  const values = new Map<string, string>();
+  for (const [name, declaration] of declarations) {
+    if (!name.startsWith("--")) {
+      const resolved = resolveShimCssVariables(declaration.value, variables);
+      values.set(name, normalizeShimDeclarationValue(name, resolved));
+    }
+  }
+  return new ShimComputedStyleDeclaration(values);
+}
+
+function parseShimInlineDeclarationMap(
+  cssText: string
+): Map<string, { value: string; priority: string }> {
+  const declarations = new Map<string, { value: string; priority: string }>();
+  for (const declaration of splitShimDeclarations(cssText)) {
+    const colonIndex = declaration.indexOf(":");
+    if (colonIndex === -1) {
+      continue;
+    }
+    const name = normalizeShimPropertyName(declaration.slice(0, colonIndex));
+    const parsed = parseShimDeclarationPriority(declaration.slice(colonIndex + 1));
+    declarations.set(name, parsed);
+  }
+  return declarations;
+}
+
+function resolveShimCssVariables(value: string, variables: Map<string, string>): string {
+  let resolved = value;
+  for (let index = 0; index < 8; index++) {
+    const next = resolved.replace(
+      /var\\(\\s*(--[-_a-zA-Z0-9]+)\\s*(?:,\\s*([^)]*))?\\)/g,
+      (_match, name, fallback) => variables.get(name) ?? String(fallback ?? "").trim()
+    );
+    if (next === resolved) {
+      return resolved;
+    }
+    resolved = next;
+  }
+  return resolved;
+}
+
 export class CSSStyleValue {
   readonly #style: Runtime.CSSStyleDeclaration;
   readonly #property: string;
