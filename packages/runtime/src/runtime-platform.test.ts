@@ -254,6 +254,10 @@ describe("runtime platform", () => {
     expect(await (await item.getType("text/plain")).text()).toBe("plain");
 
     const permission = await window.navigator.permissions.query({ name: "clipboard-read" });
+    expect(await window.navigator.permissions.query({ name: "clipboard-read" })).toBe(permission);
+    expect(() => window.navigator.permissions.query({ name: "invalid" })).toThrow(
+      "not a valid enum value of type PermissionName"
+    );
     permission.state = "denied";
     await expect(window.navigator.clipboard.readText()).rejects.toThrow(
       "Failed to execute 'readText' on 'Clipboard': The request is not allowed"

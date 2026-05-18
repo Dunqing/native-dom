@@ -393,9 +393,9 @@
     },
     {
       "path": "packages/happy-dom/test/permissions",
-      "status": "out-of-scope",
+      "status": "pass",
       "priority": "deferred",
-      "reason": "Browser permission model is outside the Node test-environment MVP."
+      "reason": "Standalone permissions folder passes completely: 1 file, 29 tests, 29 passing, 0 expected failures, and 0 out-of-scope."
     },
     {
       "path": "packages/happy-dom/test/range",

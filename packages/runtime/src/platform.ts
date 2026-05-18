@@ -185,6 +185,39 @@ export class PermissionStatus extends EventTarget {
   }
 }
 
+export const PermissionNameEnum = {
+  geolocation: "geolocation",
+  notifications: "notifications",
+  push: "push",
+  midi: "midi",
+  camera: "camera",
+  microphone: "microphone",
+  backgroundFetch: "background-fetch",
+  backgroundSync: "background-sync",
+  persistentStorage: "persistent-storage",
+  ambientLightSensor: "ambient-light-sensor",
+  accelerometer: "accelerometer",
+  gyroscope: "gyroscope",
+  magnetometer: "magnetometer",
+  screenWakeLock: "screen-wake-lock",
+  nfc: "nfc",
+  displayCapture: "display-capture",
+  accessibilityEvents: "accessibility-events",
+  clipboardRead: "clipboard-read",
+  clipboardWrite: "clipboard-write",
+  paymentHandler: "payment-handler",
+  idleDetection: "idle-detection",
+  periodicBackgroundSync: "periodic-background-sync",
+  systemWakeLock: "system-wake-lock",
+  storageAccess: "storage-access",
+  windowManagement: "window-management",
+  windowPlacement: "window-placement",
+  localFonts: "local-fonts",
+  topLevelStorageAccess: "top-level-storage-access"
+} as const;
+
+const permissionNames = new Set<string>(Object.values(PermissionNameEnum));
+
 export class Permissions {
   readonly #statuses = new Map<string, PermissionStatus>();
 
@@ -192,6 +225,14 @@ export class Permissions {
 
   query(descriptor: { name?: string }): Promise<PermissionStatus> {
     const name = String(descriptor?.name ?? "");
+    if (!permissionNames.has(name)) {
+      throw new TypeError(
+        "Failed to execute 'query' on 'Permissions': Failed to read the 'name' property from " +
+          "'PermissionDescriptor': The provided value '" +
+          name +
+          "' is not a valid enum value of type PermissionName."
+      );
+    }
     let status = this.#statuses.get(name);
     if (!status) {
       status = new PermissionStatus(name);

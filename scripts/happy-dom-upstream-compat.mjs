@@ -3587,6 +3587,7 @@ export const TouchEvent = Runtime.TouchEvent;
 export const DataTransfer = Runtime.DataTransfer;
 export const DataTransferItemList = Runtime.DataTransferItemList;
 export const FileList = Runtime.FileList;
+export const PermissionNameEnum = Runtime.PermissionNameEnum;
 export const ErrorEvent = Runtime.Event;
 export const MessageEvent = Runtime.Event;
 

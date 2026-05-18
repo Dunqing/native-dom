@@ -144,21 +144,19 @@ Status key:
 - [x] Run and classify the standalone upstream `range`, `selection`, and
       `tree-walker` folders; all three now pass completely.
 - [x] Run and classify the standalone upstream `css`, `match-media`, and
-      `validity-state` folders: `validity-state` and CSS now pass completely.
+      `validity-state` folders: all now pass completely.
       CSS covers 20 files and 445 tests, including CSS/CSSUnitValue,
       CSSStyleSheet, CSSStyleDeclaration shorthand/property-order behavior,
       computed-style internals, Typed OM map basics, value parser basics, common
       CSS rule APIs, MediaList, keyframes, and CSS parser basics.
-      `match-media` is classified out-of-scope because the upstream folder
-      targets happy-dom internals.
 - [x] Run and classify the standalone upstream `custom-element` folder:
       1 file, 27 tests, 27 passing, 0 expected failures, and 0 out-of-scope.
 - [x] Run and classify the standalone upstream `fetch`, `xml-http-request`,
       `cookie`, `storage`, and `location` folders for test-environment-safe
       behavior.
-- [o] Keep upstream `browser`, `module`, `permissions`, and `web-socket`
-  folders outside the default MVP gate unless the project scope expands to
-  a browser/page abstraction.
+- [o] Keep upstream `browser`, `module`, and `web-socket` folders outside the
+  default MVP gate unless the project scope expands to a browser/page
+  abstraction.
 
 ## DOM Core
 
@@ -332,6 +330,8 @@ Status key:
   out of scope for virtual-server/resource-loading/browser-network behavior.
 - [x] Standalone upstream `clipboard` folder passes, including `ClipboardItem`,
       read/write text, and permission-denied behavior.
+- [x] Standalone upstream `permissions` folder passes, including permission-name
+      validation, granted default status, and cached status identity.
 - [x] Standalone upstream `console` folder passes, including
       `VirtualConsole`, `VirtualConsolePrinter`, grouped output, log-level
       filtering, counters, timers, traces, and printer events.
