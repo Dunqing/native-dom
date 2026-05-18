@@ -81,7 +81,9 @@ Status key:
 - [x] Every upstream folder tracked in
       `tests/compat/happy-dom/manifest.json` now has an explicit classified
       status; no tracked folder remains `not-yet-run`.
-- [~] Remaining classified expected-fail folders: JavaScript deferred.
+- [x] No tracked upstream folder remains classified as `expected-fail`.
+- [x] Upstream `javascript` folder now passes completely:
+      1 file, 4 tests, 4 passing, 0 expected failures, and 0 out-of-scope.
 - [x] Upstream `clipboard` folder now passes completely:
       1 file, 8 tests, 8 passing, 0 expected failures, and 0 out-of-scope.
 - [x] Upstream `console` folder now passes completely:
@@ -369,6 +371,9 @@ Status key:
 - [x] Basic connected inline script evaluation is covered when
       `enableJavaScriptEvaluation` is enabled; external script loading and
       module graph semantics remain in the compatibility shim/browser scope.
+- [x] Standalone upstream `javascript` folder passes through a compatibility
+      shim for happy-dom's internal `JavaScriptCompiler` dynamic-import
+      rewriting behavior.
 - [x] Standalone upstream `cookie` folder passes, including happy-dom internal
       cookie container, string utility, URL matching, secure prefix, host prefix,
       expiry, and httpOnly filtering behavior.

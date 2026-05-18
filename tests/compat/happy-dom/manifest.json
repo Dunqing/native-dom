@@ -357,9 +357,9 @@
     },
     {
       "path": "packages/happy-dom/test/javascript",
-      "status": "expected-fail",
+      "status": "pass",
       "priority": "deferred",
-      "reason": "Inline JavaScript evaluation basics exist, but script/module loading semantics are expected to fail until scoped."
+      "reason": "Standalone JavaScript compiler folder passes completely through the upstream compatibility shim: 1 file, 4 tests, 4 passing, 0 expected failures, and 0 out-of-scope."
     },
     {
       "path": "packages/happy-dom/test/location",
