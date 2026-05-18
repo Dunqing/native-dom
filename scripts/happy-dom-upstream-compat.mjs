@@ -4748,6 +4748,73 @@ export const QuerySelector = {
   }
 };
 
+export const CSSUnits = [
+  "Hz",
+  "Q",
+  "ch",
+  "cm",
+  "deg",
+  "dpcm",
+  "dpi",
+  "dppx",
+  "em",
+  "ex",
+  "fr",
+  "grad",
+  "in",
+  "kHz",
+  "mm",
+  "ms",
+  "number",
+  "pc",
+  "percent",
+  "pt",
+  "px",
+  "rad",
+  "rem",
+  "s",
+  "turn",
+  "vh",
+  "vmax",
+  "vmin",
+  "vw"
+];
+
+export class CSSUnitValue {
+  unit: string;
+  value: number;
+
+  constructor(value: number, unit: string) {
+    if (typeof value !== "number") {
+      throw new TypeError("The provided double value is non-finite");
+    }
+    if (!CSSUnits.includes(unit)) {
+      throw new TypeError("Invalid unit: " + unit);
+    }
+    this.value = value;
+    this.unit = unit;
+  }
+}
+
+export class CSS {
+  supports(_condition: string, _value?: string): boolean {
+    return true;
+  }
+
+  escape(value: string): string {
+    return Runtime.CSS.escape(value);
+  }
+}
+
+for (const unit of CSSUnits) {
+  Object.defineProperty(CSS.prototype, unit, {
+    configurable: true,
+    value(value: number) {
+      return new CSSUnitValue(value, unit);
+    }
+  });
+}
+
 export const CSSStyleDeclaration = Runtime.CSSStyleDeclaration;
 export const CSSStyleSheet = Runtime.CSSStyleSheet;
 export const CSSRule = Runtime.CSSRule;
