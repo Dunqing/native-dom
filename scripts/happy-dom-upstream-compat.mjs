@@ -32,7 +32,8 @@ const defaultAreas = [
   "packages/happy-dom/test/cookie",
   "packages/happy-dom/test/location",
   "packages/happy-dom/test/xml-serializer",
-  "packages/happy-dom/test/utilities"
+  "packages/happy-dom/test/utilities",
+  "packages/happy-dom/test/history"
 ];
 
 const options = parseArgs(process.argv.slice(2));
@@ -510,12 +511,78 @@ type ShimHappyDOMAPI = Runtime.Window["happyDOM"];
 const shimHappyDOMAPIs = new WeakMap<Runtime.Window, ShimHappyDOMAPI>();
 type ShimTimerLoopKind = "timeout" | "requestAnimationFrame";
 type ShimTimerLoopLimits = Record<ShimTimerLoopKind, number>;
+type ShimHistoryItem = {
+  title: string;
+  href: string;
+  state: unknown;
+  popState: boolean;
+  scrollRestoration: "auto" | "manual";
+  method: string;
+  formData: unknown;
+};
+
 class Timeout {
   canceled = false;
   readonly callback: () => void;
 
   constructor(callback: () => void) {
     this.callback = callback;
+  }
+}
+
+function shimDefaultHistoryItem(): ShimHistoryItem {
+  return {
+    title: "",
+    href: "about:blank",
+    state: null,
+    popState: false,
+    scrollRestoration: "auto",
+    method: "GET",
+    formData: null
+  };
+}
+
+function shimNormalizeHistoryItem(item: Partial<ShimHistoryItem>): ShimHistoryItem {
+  return {
+    ...shimDefaultHistoryItem(),
+    ...item
+  };
+}
+
+export class HistoryItemList {
+  readonly #items: ShimHistoryItem[] = [shimDefaultHistoryItem()];
+  #index = 0;
+
+  get currentItem(): ShimHistoryItem {
+    return this.#items[this.#index] ?? this.#items[0];
+  }
+
+  get items(): ShimHistoryItem[] {
+    return this.#items;
+  }
+
+  push(item: Partial<ShimHistoryItem>): void {
+    this.#items.splice(this.#index + 1);
+    this.#items.push(shimNormalizeHistoryItem(item));
+    this.#index = this.#items.length - 1;
+  }
+
+  replace(item: Partial<ShimHistoryItem>): void {
+    this.#items[this.#index] = shimNormalizeHistoryItem(item);
+  }
+
+  go(delta: number): ShimHistoryItem | null {
+    const nextIndex = this.#index + Math.trunc(Number(delta) || 0);
+    if (nextIndex < 0 || nextIndex >= this.#items.length) {
+      return null;
+    }
+    this.#index = nextIndex;
+    return this.currentItem;
+  }
+
+  clear(): void {
+    this.#items.splice(0, this.#items.length, shimDefaultHistoryItem());
+    this.#index = 0;
   }
 }
 type ShimTimerState = {
@@ -1081,6 +1148,10 @@ class ShimBrowserFrame {
     if (parentFrame) {
       parentFrame.childFrames.push(this);
     }
+    Object.defineProperty(this, PropertySymbol.history, {
+      configurable: true,
+      value: new HistoryItemList()
+    });
     this.window = new Runtime.Window({
       url,
       settings: page.context.browser.settings
@@ -1146,6 +1217,38 @@ class ShimBrowserFrame {
     return this.pendingNavigation !== null;
   }
 
+  goto(url: string, init: Record<string, unknown> = {}): Promise<void> {
+    const targetUrl = shimResolveUrl(String(url), this.url);
+    shimHistoryForFrame(this).push({
+      href: targetUrl,
+      method: String(init.method ?? "GET"),
+      popState: false
+    });
+    return this.navigate(targetUrl, init);
+  }
+
+  completeNavigationWaiters(): void {
+    const listeners = this.listeners.splice(0);
+    if (listeners.length === 0) {
+      this.hasCompletedNavigation = true;
+      return;
+    }
+    for (const listener of listeners) {
+      listener();
+    }
+  }
+
+  restoreAboutBlankFromHistory(): void {
+    const closeable = shimCloseableWindows.has(this.window);
+    this.currentUrl = "about:blank";
+    this.window = new Runtime.Window({
+      url: "about:blank",
+      settings: this.page.context.browser.settings
+    });
+    shimInstallBrowserWindow(this.window, this, closeable);
+    this.completeNavigationWaiters();
+  }
+
   navigate(url: string, init: Record<string, unknown> = {}, replaceWindow = true): Promise<void> {
     const targetUrl = shimResolveUrl(String(url), this.url);
     if (replaceWindow) {
@@ -1183,14 +1286,7 @@ class ShimBrowserFrame {
       })
       .finally(() => {
         this.pendingNavigation = null;
-        const listeners = this.listeners.splice(0);
-        if (listeners.length === 0) {
-          this.hasCompletedNavigation = true;
-        } else {
-          for (const listener of listeners) {
-            listener();
-          }
-        }
+        this.completeNavigationWaiters();
       });
     return this.pendingNavigation;
   }
@@ -1417,6 +1513,7 @@ function shimInstallBrowserWindow(
       frame.url = location.href;
     }
   });
+  shimInstallHistory(window, frame, location);
   Object.defineProperty(window, "fetch", {
     configurable: true,
     value(input: string | URL, init: Record<string, unknown> = {}) {
@@ -1554,6 +1651,171 @@ function shimInstallBrowserWindow(
   });
   if (closeable) {
     shimCloseableWindows.add(window);
+  }
+}
+
+function shimHistoryForFrame(frame: ShimBrowserFrame): HistoryItemList {
+  return (frame as unknown as Record<symbol, HistoryItemList>)[PropertySymbol.history];
+}
+
+function shimHistoryItemForUrl(
+  href: string,
+  state: unknown,
+  popState: boolean,
+  scrollRestoration: "auto" | "manual"
+): ShimHistoryItem {
+  return {
+    title: "",
+    href,
+    state,
+    popState,
+    scrollRestoration,
+    method: "GET",
+    formData: null
+  };
+}
+
+function shimSetLocationSilently(
+  location: Runtime.Location,
+  frame: ShimBrowserFrame,
+  href: string
+): void {
+  location.href = href;
+  (frame as unknown as { currentUrl: string }).currentUrl = location.href;
+}
+
+function shimNavigateHistoryFrame(
+  window: Runtime.Window,
+  frame: ShimBrowserFrame,
+  location: Runtime.Location,
+  item: ShimHistoryItem | null
+): void {
+  if (!item) {
+    frame.completeNavigationWaiters();
+    return;
+  }
+  if (item.popState) {
+    shimSetLocationSilently(location, frame, item.href);
+    window.dispatchEvent(new Runtime.PopStateEvent("popstate", { state: item.state }));
+    frame.completeNavigationWaiters();
+    return;
+  }
+  if (item.href === "about:blank") {
+    frame.restoreAboutBlankFromHistory();
+    return;
+  }
+  void frame.navigate(item.href);
+}
+
+function shimInstallHistory(
+  window: Runtime.Window,
+  frame: ShimBrowserFrame,
+  location: Runtime.Location
+): void {
+  const history = shimHistoryForFrame(frame);
+  const runtimeHistory = window.history;
+  const current = history.currentItem;
+  if (history.items.length === 1 && current.href === "about:blank" && frame.url !== "about:blank") {
+    history.replace({
+      ...current,
+      href: frame.url
+    });
+  }
+
+  Object.defineProperties(runtimeHistory, {
+    length: {
+      configurable: true,
+      get() {
+        return history.items.length;
+      }
+    },
+    state: {
+      configurable: true,
+      get() {
+        return history.currentItem.state;
+      }
+    },
+    scrollRestoration: {
+      configurable: true,
+      get() {
+        return history.currentItem.scrollRestoration;
+      },
+      set(value: unknown) {
+        if (value === "auto" || value === "manual") {
+          history.currentItem.scrollRestoration = value;
+        }
+      }
+    },
+    pushState: {
+      configurable: true,
+      value(state: unknown, _unused: string | null, url?: string | URL | null) {
+        history.currentItem.popState = true;
+        const href =
+          url !== undefined && url !== null && String(url) !== ""
+            ? shimResolveUrl(String(url), location.href)
+            : location.href;
+        const scrollRestoration = history.currentItem.scrollRestoration;
+        shimSetLocationSilently(location, frame, href);
+        history.push(shimHistoryItemForUrl(location.href, state, true, scrollRestoration));
+      }
+    },
+    replaceState: {
+      configurable: true,
+      value(state: unknown, _unused: string | null, url?: string | URL | null) {
+        const href =
+          url !== undefined && url !== null && String(url) !== ""
+            ? shimResolveUrl(String(url), location.href)
+            : location.href;
+        const scrollRestoration = history.currentItem.scrollRestoration;
+        shimSetLocationSilently(location, frame, href);
+        history.replace(shimHistoryItemForUrl(location.href, state, true, scrollRestoration));
+      }
+    },
+    back: {
+      configurable: true,
+      value() {
+        shimNavigateHistoryFrame(window, frame, location, history.go(-1));
+      }
+    },
+    forward: {
+      configurable: true,
+      value() {
+        shimNavigateHistoryFrame(window, frame, location, history.go(1));
+      }
+    },
+    go: {
+      configurable: true,
+      value(delta = 0) {
+        const numericDelta = Number(delta);
+        if (!Number.isFinite(numericDelta) || numericDelta === 0) {
+          frame.completeNavigationWaiters();
+          return;
+        }
+        shimNavigateHistoryFrame(window, frame, location, history.go(numericDelta));
+      }
+    }
+  });
+
+  const nativeHash = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(location), "hash");
+  if (nativeHash?.get && nativeHash.set) {
+    Object.defineProperty(location, "hash", {
+      configurable: true,
+      get() {
+        return nativeHash.get!.call(location);
+      },
+      set(value: unknown) {
+        nativeHash.set!.call(location, String(value));
+        (frame as unknown as { currentUrl: string }).currentUrl = location.href;
+        history.push(
+          shimHistoryItemForUrl(
+            location.href,
+            history.currentItem.state,
+            true,
+            history.currentItem.scrollRestoration
+          )
+        );
+      }
+    });
   }
 }
 

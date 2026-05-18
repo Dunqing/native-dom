@@ -30,7 +30,7 @@ Status key:
       upstream runner remains limited to the green target folders until each
       additional area has a classified report.
 - [x] Last default target-folder upstream report:
-      207 files, 5,373 tests, 5,373 passing, 0 expected failures,
+      209 files, 5,392 tests, 5,392 passing, 0 expected failures,
       0 out-of-scope, and 0 unexpected failures.
 - [x] Upstream `nodes` folder is green:
       167 files, 4,020 tests, 4,020 passing, 0 expected failures,
@@ -81,7 +81,7 @@ Status key:
 - [x] Every upstream folder tracked in
       `tests/compat/happy-dom/manifest.json` now has an explicit classified
       status; no tracked folder remains `not-yet-run`.
-- [~] Remaining classified expected-fail folders: history 7/19, SVG 198/468,
+- [~] Remaining classified expected-fail folders: SVG 198/468,
   xml-parser 0/44, CSS 4/247, JavaScript deferred, and custom-element 0/27.
 - [x] Upstream `clipboard` folder now passes completely:
       1 file, 8 tests, 8 passing, 0 expected failures, and 0 out-of-scope.
@@ -95,6 +95,8 @@ Status key:
       1 file, 25 tests, 25 passing, 0 expected failures, and 0 out-of-scope.
 - [x] Upstream `utilities` folder now passes completely:
       1 file, 12 tests, 12 passing, 0 expected failures, and 0 out-of-scope.
+- [x] Upstream `history` folder now passes completely:
+      2 files, 19 tests, 19 passing, 0 expected failures, and 0 out-of-scope.
 - [x] Runtime refactor checkpoint: `packages/runtime/src/index.ts` has been
       reduced from its earlier monolith after BrowserWindow shim-noise
       reduction, Window global compatibility, document-element-backed window
@@ -371,8 +373,9 @@ Status key:
 - [x] Standalone upstream `cookie` folder passes, including happy-dom internal
       cookie container, string utility, URL matching, secure prefix, host prefix,
       expiry, and httpOnly filtering behavior.
-- [~] History standalone folder is classified at 7/19 passing; full
-  BrowserFrame/navigation history internals remain deferred.
+- [x] Standalone upstream `history` folder passes, including frame-backed
+      navigation history, pushed/replaced states, scroll restoration, popstate,
+      and the internal `HistoryItemList` helper.
 - [x] Standalone upstream `location` folder passes, including hash changes,
       frame-backed navigation setters, `assign()`, `replace()`, `reload()`, URL
       object assignment, and rejected navigation reporting.

@@ -29,7 +29,8 @@
       "packages/happy-dom/test/cookie",
       "packages/happy-dom/test/location",
       "packages/happy-dom/test/xml-serializer",
-      "packages/happy-dom/test/utilities"
+      "packages/happy-dom/test/utilities",
+      "packages/happy-dom/test/history"
     ]
   },
   "selectedTests": [
@@ -342,9 +343,9 @@
     },
     {
       "path": "packages/happy-dom/test/history",
-      "status": "expected-fail",
+      "status": "pass",
       "priority": "deferred",
-      "reason": "Standalone history folder is classified: 7/19 pass, 11 expected-fail, 1 out-of-scope. Full BrowserFrame/navigation history internals remain deferred."
+      "reason": "Standalone history folder passes completely: 2 files, 19 tests, 19 passing, 0 expected failures, and 0 out-of-scope."
     },
     {
       "path": "packages/happy-dom/test/intersection-observer",
