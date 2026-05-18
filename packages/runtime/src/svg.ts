@@ -468,8 +468,8 @@ export class SVGLengthList extends Array<SVGLength> {
 }
 
 export class SVGAnimatedLengthList {
-  readonly baseVal: SVGLengthList;
-  readonly animVal: SVGLengthList;
+  #baseVal: SVGLengthList;
+  #animVal: SVGLengthList;
 
   constructor(
     symbol: symbol = ILLEGAL_CONSTRUCTOR_SYMBOL,
@@ -478,12 +478,24 @@ export class SVGAnimatedLengthList {
   ) {
     assertIllegalConstructor(symbol);
     const accessOptions = options ?? { getAttribute: () => null };
-    this.baseVal = new SVGLengthList(ILLEGAL_CONSTRUCTOR_SYMBOL, null, accessOptions);
-    this.animVal = new SVGLengthList(ILLEGAL_CONSTRUCTOR_SYMBOL, null, {
+    this.#baseVal = new SVGLengthList(ILLEGAL_CONSTRUCTOR_SYMBOL, null, accessOptions);
+    this.#animVal = new SVGLengthList(ILLEGAL_CONSTRUCTOR_SYMBOL, null, {
       ...accessOptions,
       readOnly: true
     });
   }
+
+  get baseVal(): SVGLengthList {
+    return this.#baseVal;
+  }
+
+  set baseVal(_value: SVGLengthList) {}
+
+  get animVal(): SVGLengthList {
+    return this.#animVal;
+  }
+
+  set animVal(_value: SVGLengthList) {}
 }
 
 export class SVGAnimatedString {
@@ -638,12 +650,25 @@ export class SVGAnimatedEnumeration {
 
   set baseVal(value: number) {
     const parsed = Number(value);
-    if (Number.isNaN(parsed) || parsed < 1 || parsed > this.#values.length) {
+    if (Number.isNaN(parsed) || parsed < 1) {
       throw new TypeError(
         `Failed to set the 'baseVal' property on 'SVGAnimatedEnumeration': The enumeration value provided is ${parsed}, which is not settable.`
       );
     }
-    this.#access.setAttribute?.(this.#values[parsed - 1] ?? "0");
+    if (parsed > this.#values.length) {
+      throw new TypeError(
+        `Failed to set the 'baseVal' property on 'SVGAnimatedEnumeration': The enumeration value provided (${parsed}) is larger than the largest allowed value (${this.#values.length}).`
+      );
+    }
+    const nextValue = this.#values[parsed - 1];
+    if (nextValue === null) {
+      const current = this.#access.getAttribute() || this.#defaultValue;
+      if (this.#values.includes(current)) {
+        this.#access.setAttribute?.("0");
+      }
+      return;
+    }
+    this.#access.setAttribute?.(nextValue);
   }
 
   get animVal(): number {
@@ -657,19 +682,23 @@ export class SVGNumber {
   #value = 0;
   #readOnly: boolean;
   #onChange: (() => void) | null;
+  #getAttribute: (() => string | null) | null;
+  #setAttribute: ((value: string) => void) | null;
 
   constructor(
     symbol: symbol = ILLEGAL_CONSTRUCTOR_SYMBOL,
     _window?: unknown,
-    options?: { readOnly?: boolean; onChange?: () => void }
+    options?: AttributeAccess & { readOnly?: boolean; onChange?: () => void }
   ) {
     assertIllegalConstructor(symbol);
     this.#readOnly = options?.readOnly ?? false;
     this.#onChange = options?.onChange ?? null;
+    this.#getAttribute = options?.getAttribute ?? null;
+    this.#setAttribute = options?.setAttribute ?? null;
   }
 
   get value(): number {
-    return this.#value;
+    return numberValue(this.#getAttribute?.() ?? this.#value);
   }
 
   set value(value: number) {
@@ -678,7 +707,16 @@ export class SVGNumber {
         "Failed to set the 'value' property on 'SVGNumber': The object is read-only."
       );
     }
-    this.#value = numberValue(value);
+    const parsed = numberValue(value, Number.NaN);
+    if (Number.isNaN(parsed)) {
+      throw new TypeError(
+        "Failed to set the 'value' property on 'SVGNumber': The provided value is not a number."
+      );
+    }
+    this.#value = parsed;
+    const serialized = formatNumber(parsed);
+    (this as unknown as Record<symbol, string>)[Symbol.for("attributeValue")] = serialized;
+    this.#setAttribute?.(serialized);
     this.#onChange?.();
   }
 
@@ -687,11 +725,15 @@ export class SVGNumber {
   }
 
   _attach(onChange: () => void, readOnly = false): void {
+    this.#getAttribute = null;
+    this.#setAttribute = null;
     this.#onChange = onChange;
     this.#readOnly = readOnly;
   }
 
   _detach(): void {
+    this.#getAttribute = null;
+    this.#setAttribute = null;
     this.#onChange = null;
     this.#readOnly = false;
   }
@@ -867,6 +909,8 @@ export class SVGAnimatedNumberList {
     return this.#baseVal;
   }
 
+  set baseVal(_value: SVGNumberList) {}
+
   get animVal(): SVGNumberList {
     this.#animVal ??= new SVGNumberList(ILLEGAL_CONSTRUCTOR_SYMBOL, null, {
       ...this.#access,
@@ -874,6 +918,8 @@ export class SVGAnimatedNumberList {
     });
     return this.#animVal;
   }
+
+  set animVal(_value: SVGNumberList) {}
 }
 
 export class SVGStringList extends Array<string> {
@@ -996,35 +1042,43 @@ export class SVGPoint {
   #y = 0;
   #readOnly: boolean;
   #onChange: (() => void) | null;
+  #getAttribute: (() => string | null) | null;
+  #setAttribute: ((value: string) => void) | null;
 
   constructor(
     symbol: symbol = ILLEGAL_CONSTRUCTOR_SYMBOL,
     _window?: unknown,
-    options?: { readOnly?: boolean; onChange?: () => void }
+    options?: AttributeAccess & { readOnly?: boolean; onChange?: () => void }
   ) {
     assertIllegalConstructor(symbol);
     this.#readOnly = options?.readOnly ?? false;
     this.#onChange = options?.onChange ?? null;
+    this.#getAttribute = options?.getAttribute ?? null;
+    this.#setAttribute = options?.setAttribute ?? null;
   }
 
   get x(): number {
+    this.#syncFromAttribute();
     return this.#x;
   }
 
   set x(value: number) {
     this.#assertWritable("x");
+    this.#syncFromAttribute();
     this.#x = numberValue(value);
-    this.#onChange?.();
+    this.#changed();
   }
 
   get y(): number {
+    this.#syncFromAttribute();
     return this.#y;
   }
 
   set y(value: number) {
     this.#assertWritable("y");
+    this.#syncFromAttribute();
     this.#y = numberValue(value);
-    this.#onChange?.();
+    this.#changed();
   }
 
   _set(x: number, y: number): void {
@@ -1033,13 +1087,37 @@ export class SVGPoint {
   }
 
   _attach(onChange: () => void, readOnly = false): void {
+    this.#getAttribute = null;
+    this.#setAttribute = null;
     this.#onChange = onChange;
     this.#readOnly = readOnly;
   }
 
   _detach(): void {
+    this.#getAttribute = null;
+    this.#setAttribute = null;
     this.#onChange = null;
     this.#readOnly = false;
+  }
+
+  #syncFromAttribute(): void {
+    const raw = this.#getAttribute?.();
+    if (raw == null || raw === "") {
+      return;
+    }
+    const values = raw
+      .trim()
+      .split(/[\s,]+/)
+      .map(numberValue);
+    this.#x = values[0] ?? 0;
+    this.#y = values[1] ?? 0;
+  }
+
+  #changed(): void {
+    const serialized = `${formatNumber(this.#x)} ${formatNumber(this.#y)}`;
+    (this as unknown as Record<symbol, string>)[Symbol.for("attributeValue")] = serialized;
+    this.#setAttribute?.(serialized);
+    this.#onChange?.();
   }
 
   #assertWritable(property: string): void {
@@ -1271,7 +1349,9 @@ export class SVGRect {
     const values = [...this.#read()];
     values[index] = numberValue(value);
     this.#values = values;
-    this.#access?.setAttribute?.(values.map(formatNumber).join(" "));
+    const serialized = values.map(formatNumber).join(" ");
+    (this as unknown as Record<symbol, string>)[Symbol.for("attributeValue")] = serialized;
+    this.#access?.setAttribute?.(serialized);
   }
 }
 
@@ -1294,6 +1374,8 @@ export class SVGAnimatedRect {
     return this.#baseVal;
   }
 
+  set baseVal(_value: SVGRect) {}
+
   get animVal(): SVGRect {
     this.#animVal ??= new SVGRect(ILLEGAL_CONSTRUCTOR_SYMBOL, null, {
       ...this.#access,
@@ -1302,6 +1384,8 @@ export class SVGAnimatedRect {
     });
     return this.#animVal;
   }
+
+  set animVal(_value: SVGRect) {}
 }
 
 export class SVGAngle {
@@ -1416,6 +1500,8 @@ export class SVGAnimatedAngle {
     return this.#baseVal;
   }
 
+  set baseVal(_value: SVGAngle) {}
+
   get animVal(): SVGAngle {
     this.#animVal ??= new SVGAngle(ILLEGAL_CONSTRUCTOR_SYMBOL, null, {
       ...this.#access,
@@ -1424,6 +1510,8 @@ export class SVGAnimatedAngle {
     });
     return this.#animVal;
   }
+
+  set animVal(_value: SVGAngle) {}
 }
 
 export class SVGMatrix {
@@ -1590,6 +1678,7 @@ export class SVGPreserveAspectRatio {
 
   #access: AttributeAccess;
   #readOnly: boolean;
+  #value = "";
 
   constructor(
     symbol: symbol = ILLEGAL_CONSTRUCTOR_SYMBOL,
@@ -1620,12 +1709,15 @@ export class SVGPreserveAspectRatio {
   }
 
   #parts(): string[] {
-    const raw = this.#access.getAttribute() || "xMidYMid meet";
+    const raw = this.#access.getAttribute() || this.#value || "xMidYMid meet";
     return raw.trim().split(/\s+/);
   }
 
   #write(align: number, meetOrSlice: number): void {
-    this.#access.setAttribute?.(`${alignName(align)} ${meetOrSlice === 2 ? "slice" : "meet"}`);
+    const serialized = `${alignName(align)} ${meetOrSlice === 2 ? "slice" : "meet"}`;
+    this.#value = serialized;
+    (this as unknown as Record<symbol, string>)[Symbol.for("attributeValue")] = serialized;
+    this.#access.setAttribute?.(serialized);
   }
 
   #assertWritable(property: string): void {
@@ -1656,6 +1748,8 @@ export class SVGAnimatedPreserveAspectRatio {
     return this.#baseVal;
   }
 
+  set baseVal(_value: SVGPreserveAspectRatio) {}
+
   get animVal(): SVGPreserveAspectRatio {
     this.#animVal ??= new SVGPreserveAspectRatio(ILLEGAL_CONSTRUCTOR_SYMBOL, null, {
       ...this.#access,
@@ -1664,6 +1758,8 @@ export class SVGAnimatedPreserveAspectRatio {
     });
     return this.#animVal;
   }
+
+  set animVal(_value: SVGPreserveAspectRatio) {}
 }
 
 export const SVGPreserveAspectRatioAlignEnum = {
