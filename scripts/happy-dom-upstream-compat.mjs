@@ -244,9 +244,29 @@ function prepareGeneratedSuite(root, upstreamRoot, selectedFiles) {
 
   writeFileSync(join(root, "happy-dom-native-shim.ts"), nativeShimSource());
   writeFileSync(join(root, "happy-dom-native-test-setup.ts"), nativeTestSetupSource());
+  writeWebrefCssFixture(root, upstreamRoot);
   writeFileSync(
     join(root, "vitest.config.ts"),
     vitestConfigSource(root, selectedFiles, upstreamRoot)
+  );
+}
+
+function writeWebrefCssFixture(root, upstreamRoot) {
+  const parserSourcePath = join(
+    upstreamRoot,
+    "packages/happy-dom/src/css/declaration/property-manager/CSSStyleDeclarationValueParser.ts"
+  );
+  const parserSource = readFileSync(parserSourcePath, "utf8");
+  const colorArrayMatch = parserSource.match(/const COLORS = \[([\s\S]*?)\];/);
+  const colors = colorArrayMatch?.[1]
+    .match(/'([^']+)'/g)
+    ?.map((value) => value.slice(1, -1))
+    .filter((value) => value !== "none") ?? ["red", "green", "blue"];
+  const fixtureDirectory = join(root, "node_modules/@webref/css");
+  mkdirSync(fixtureDirectory, { recursive: true });
+  writeFileSync(
+    join(fixtureDirectory, "css-color.json"),
+    JSON.stringify({ values: [{ name: "<color>", values: colors.map((name) => ({ name })) }] })
   );
 }
 
@@ -4890,7 +4910,203 @@ Runtime.CSSStyleSheet.prototype.replaceSync = function replaceSync(
   nativeCssStyleSheetReplaceSync.call(this, String(text));
 };
 
-export const CSSStyleDeclaration = Runtime.CSSStyleDeclaration;
+export class CSSStyleDeclaration extends Runtime.CSSStyleDeclaration {
+  constructor(
+    illegalConstructorSymbol?: symbol,
+    _window?: Runtime.Window,
+    options?: { element?: Runtime.Element; computed?: boolean }
+  ) {
+    if (illegalConstructorSymbol !== PropertySymbol.illegalConstructor) {
+      throw new TypeError("Illegal constructor");
+    }
+    super("");
+    if (options?.element) {
+      return options.element.style as unknown as CSSStyleDeclaration;
+    }
+  }
+
+  static [Symbol.hasInstance](instance: unknown): boolean {
+    return instance instanceof Runtime.CSSStyleDeclaration;
+  }
+}
+
+export class CSSKeywordValue {
+  #value: string;
+
+  constructor(value: string) {
+    this.#value = String(value);
+  }
+
+  get value(): string {
+    return this.#value;
+  }
+
+  set value(value: string) {
+    this.#value = String(value);
+  }
+
+  toString(): string {
+    return this.#value;
+  }
+}
+
+export class CSSStyleValue {
+  readonly #style: Runtime.CSSStyleDeclaration;
+  readonly #property: string;
+
+  constructor(
+    illegalConstructorSymbol?: symbol,
+    style?: Runtime.CSSStyleDeclaration,
+    property?: string
+  ) {
+    if (illegalConstructorSymbol !== PropertySymbol.illegalConstructor || !style || !property) {
+      throw new TypeError("Illegal constructor");
+    }
+    this.#style = style;
+    this.#property = property;
+  }
+
+  toString(): string {
+    return this.#style.getPropertyValue(this.#property);
+  }
+}
+
+export class StylePropertyMapReadOnly {
+  readonly #style: Runtime.CSSStyleDeclaration;
+
+  constructor(illegalConstructorSymbol?: symbol, style?: Runtime.CSSStyleDeclaration) {
+    if (illegalConstructorSymbol !== PropertySymbol.illegalConstructor || !style) {
+      throw new TypeError("Illegal constructor");
+    }
+    this.#style = style;
+  }
+
+  get size(): number {
+    return this.#style.length;
+  }
+
+  [Symbol.iterator](): IterableIterator<[string, CSSKeywordValue[]]> {
+    return this.entries();
+  }
+
+  entries(): IterableIterator<[string, CSSKeywordValue[]]> {
+    const entries: Array<[string, CSSKeywordValue[]]> = [];
+    for (let index = 0; index < this.#style.length; index++) {
+      const property = this.#style.item(index);
+      entries.push([property, [new CSSKeywordValue(this.#style.getPropertyValue(property))]]);
+    }
+    return entries.values();
+  }
+
+  values(): IterableIterator<CSSKeywordValue[]> {
+    return Array.from(this.entries(), (entry) => entry[1]).values();
+  }
+
+  keys(): IterableIterator<string> {
+    return Array.from(this.entries(), (entry) => entry[0]).values();
+  }
+
+  get(property: string): CSSStyleValue {
+    return new CSSStyleValue(PropertySymbol.illegalConstructor, this.#style, property);
+  }
+
+  getAll(property: string): CSSStyleValue[] {
+    return [this.get(property)];
+  }
+
+  has(property: string): boolean {
+    return this.#style.getPropertyValue(property) !== "";
+  }
+}
+
+export class StylePropertyMap extends StylePropertyMapReadOnly {
+  readonly #style: Runtime.CSSStyleDeclaration;
+
+  constructor(illegalConstructorSymbol?: symbol, style?: Runtime.CSSStyleDeclaration) {
+    super(illegalConstructorSymbol, style);
+    this.#style = style as Runtime.CSSStyleDeclaration;
+  }
+
+  append(property: string, value: string): void {
+    this.#style.setProperty(property, value);
+  }
+
+  clear(): void {
+    this.#style.cssText = "";
+  }
+
+  delete(property: string): void {
+    this.#style.removeProperty(property);
+  }
+
+  set(property: string, value: string): void {
+    this.#style.setProperty(property, value);
+  }
+}
+
+export const CSSStyleDeclarationValueParser = {
+  getColor(value: string): string | null {
+    const color = String(value).trim();
+    return color ? color : null;
+  },
+  getGradient(value: string): string | null {
+    const source = String(value).trim();
+    const match = source.match(
+      /^(repeating-linear|linear|radial|repeating-radial|conic|repeating-conic)-gradient\\(([\\s\\S]*)\\)$/
+    );
+    if (!match) {
+      return null;
+    }
+    const parts = splitTopLevelCssList(match[2]);
+    if (!parts) {
+      return null;
+    }
+    return match[1] + "-gradient(" + parts.map((part) => part.trim()).join(", ") + ")";
+  }
+};
+
+function splitTopLevelCssList(value: string): string[] | null {
+  const parts: string[] = [];
+  let depth = 0;
+  let quote: string | null = null;
+  let start = 0;
+  for (let index = 0; index < value.length; index++) {
+    const character = value[index];
+    if (quote) {
+      if (character === "\\\\") {
+        index++;
+      } else if (character === quote) {
+        quote = null;
+      }
+      continue;
+    }
+    if (character === '"' || character === "'") {
+      quote = character;
+      continue;
+    }
+    if (character === "(") {
+      depth++;
+      continue;
+    }
+    if (character === ")") {
+      depth--;
+      if (depth < 0) {
+        return null;
+      }
+      continue;
+    }
+    if (character === "," && depth === 0) {
+      parts.push(value.slice(start, index));
+      start = index + 1;
+    }
+  }
+  if (depth !== 0 || quote) {
+    return null;
+  }
+  parts.push(value.slice(start));
+  return parts;
+}
+
 export const CSSStyleSheet = Runtime.CSSStyleSheet;
 export const CSSRule = Runtime.CSSRule;
 export const CSSStyleRule = Runtime.CSSStyleRule;
