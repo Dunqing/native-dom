@@ -475,10 +475,19 @@ export const PropertySymbol = new Proxy(
   }
 ) as Record<string | symbol, symbol>;
 
-export const Window = Runtime.Window;
-export const BrowserWindow = Runtime.Window;
-export const GlobalWindow = Runtime.Window;
-export const CrossOriginBrowserWindow = Runtime.Window;
+export class Window extends Runtime.Window {
+  static [Symbol.hasInstance](instance: unknown): boolean {
+    return instance instanceof Runtime.Window;
+  }
+
+  constructor(...args: ConstructorParameters<typeof Runtime.Window>) {
+    super(...args);
+    (this as unknown as { SVGUnitTypes: typeof SVGUnitTypes }).SVGUnitTypes = SVGUnitTypes;
+  }
+}
+export const BrowserWindow = Window;
+export const GlobalWindow = Window;
+export const CrossOriginBrowserWindow = Window;
 
 const customElementNames = new WeakMap<Runtime.CustomElementRegistry, Map<string, string>>();
 const shimCustomElementConstruction = new WeakMap<
@@ -7456,6 +7465,41 @@ export const BrowserErrorCaptureEnum = {
   processLevel: "processLevel",
   disabled: "disabled"
 };
+export const SVGLengthTypeEnum = {
+  unknown: 0,
+  number: 1,
+  percentage: 2,
+  ems: 3,
+  exs: 4,
+  px: 5,
+  cm: 6,
+  mm: 7,
+  in: 8,
+  pt: 9,
+  pc: 10
+};
+export const SVGAngleTypeEnum = {
+  unknown: 0,
+  unspecified: 1,
+  deg: 2,
+  rad: 3,
+  grad: 4
+};
+export class SVGUnitTypes {
+  static SVG_UNIT_TYPE_UNKNOWN = 0;
+  static SVG_UNIT_TYPE_USERSPACEONUSE = 1;
+  static SVG_UNIT_TYPE_OBJECTBOUNDINGBOX = 2;
+
+  readonly SVG_UNIT_TYPE_UNKNOWN = 0;
+  readonly SVG_UNIT_TYPE_USERSPACEONUSE = 1;
+  readonly SVG_UNIT_TYPE_OBJECTBOUNDINGBOX = 2;
+
+  constructor(illegalConstructorSymbol?: symbol) {
+    if (illegalConstructorSymbol !== PropertySymbol.illegalConstructor) {
+      throw new TypeError("Illegal constructor");
+    }
+  }
+}
 export const SVGTransformTypeEnum = {
   unknown: 0,
   matrix: 1,
