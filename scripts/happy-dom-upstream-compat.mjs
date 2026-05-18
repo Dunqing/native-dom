@@ -5126,6 +5126,11 @@ export const CSSRuleTypeEnum = {
 
 const shimStyleProperties = [
   "backgroundImage",
+  "backgroundAttachment",
+  "backgroundPosition",
+  "backgroundRepeat",
+  "borderBottomLeftRadius",
+  "borderBottomRightRadius",
   "borderBottom",
   "borderBottomColor",
   "borderBottomStyle",
@@ -5140,6 +5145,7 @@ const shimStyleProperties = [
   "borderLeftColor",
   "borderLeftStyle",
   "borderLeftWidth",
+  "borderCollapse",
   "borderRight",
   "borderRightColor",
   "borderRightStyle",
@@ -5147,11 +5153,38 @@ const shimStyleProperties = [
   "borderStyle",
   "borderTop",
   "borderTopColor",
+  "borderTopLeftRadius",
+  "borderTopRightRadius",
   "borderTopStyle",
   "borderTopWidth",
   "borderWidth",
+  "clear",
+  "cssFloat",
+  "aspectRatio",
+  "flex",
   "flexGrow",
+  "flexShrink",
+  "flexBasis",
+  "floodColor",
   "fontFamily",
+  "fontStretch",
+  "fontStyle",
+  "fontVariant",
+  "fontWeight",
+  "letterSpacing",
+  "lineHeight",
+  "marginBottom",
+  "marginLeft",
+  "marginRight",
+  "marginTop",
+  "outlineOffset",
+  "paddingBottom",
+  "paddingLeft",
+  "paddingRight",
+  "paddingTop",
+  "textIndent",
+  "textTransform",
+  "wordSpacing",
   "src"
 ];
 
@@ -5170,6 +5203,9 @@ for (const property of shimStyleProperties) {
 }
 
 function camelToKebab(value: string): string {
+  if (value === "cssFloat") {
+    return "float";
+  }
   return value.replace(/[A-Z]/g, (character) => "-" + character.toLowerCase());
 }
 
