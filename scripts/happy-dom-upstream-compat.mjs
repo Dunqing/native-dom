@@ -5107,10 +5107,460 @@ function splitTopLevelCssList(value: string): string[] | null {
   return parts;
 }
 
+export const CSSRuleTypeEnum = {
+  containerRule: 0,
+  styleRule: 1,
+  importRule: 3,
+  mediaRule: 4,
+  fontFaceRule: 5,
+  pageRule: 6,
+  keyframesRule: 7,
+  keyframeRule: 8,
+  namespaceRule: 10,
+  counterStyleRule: 11,
+  supportsRule: 12,
+  documentRule: 13,
+  fontFeatureValuesRule: 14,
+  regionStyleRule: 16
+};
+
+const shimStyleProperties = [
+  "backgroundImage",
+  "borderBottom",
+  "borderBottomColor",
+  "borderBottomStyle",
+  "borderBottomWidth",
+  "borderImage",
+  "borderImageOutset",
+  "borderImageRepeat",
+  "borderImageSlice",
+  "borderImageSource",
+  "borderImageWidth",
+  "borderLeft",
+  "borderLeftColor",
+  "borderLeftStyle",
+  "borderLeftWidth",
+  "borderRight",
+  "borderRightColor",
+  "borderRightStyle",
+  "borderRightWidth",
+  "borderStyle",
+  "borderTop",
+  "borderTopColor",
+  "borderTopStyle",
+  "borderTopWidth",
+  "borderWidth",
+  "flexGrow",
+  "fontFamily",
+  "src"
+];
+
+for (const property of shimStyleProperties) {
+  if (!(property in Runtime.CSSStyleDeclaration.prototype)) {
+    Object.defineProperty(Runtime.CSSStyleDeclaration.prototype, property, {
+      configurable: true,
+      get(this: Runtime.CSSStyleDeclaration) {
+        return this.getPropertyValue(camelToKebab(property));
+      },
+      set(this: Runtime.CSSStyleDeclaration, value: string) {
+        this.setProperty(camelToKebab(property), value);
+      }
+    });
+  }
+}
+
+function camelToKebab(value: string): string {
+  return value.replace(/[A-Z]/g, (character) => "-" + character.toLowerCase());
+}
+
+export class CSSParser {
+  readonly styleSheet: Runtime.CSSStyleSheet;
+
+  constructor(styleSheet: Runtime.CSSStyleSheet) {
+    this.styleSheet = styleSheet;
+  }
+
+  parseFromString(cssText: string): CSSRule[] {
+    return parseShimCssRules(String(cssText), this.styleSheet);
+  }
+}
+
 export const CSSStyleSheet = Runtime.CSSStyleSheet;
-export const CSSRule = Runtime.CSSRule;
-export const CSSStyleRule = Runtime.CSSStyleRule;
-export const CSSMediaRule = Runtime.CSSMediaRule;
+export class CSSRule {
+  static readonly CONTAINER_RULE = CSSRuleTypeEnum.containerRule;
+  static readonly STYLE_RULE = CSSRuleTypeEnum.styleRule;
+  static readonly IMPORT_RULE = CSSRuleTypeEnum.importRule;
+  static readonly MEDIA_RULE = CSSRuleTypeEnum.mediaRule;
+  static readonly FONT_FACE_RULE = CSSRuleTypeEnum.fontFaceRule;
+  static readonly PAGE_RULE = CSSRuleTypeEnum.pageRule;
+  static readonly KEYFRAMES_RULE = CSSRuleTypeEnum.keyframesRule;
+  static readonly KEYFRAME_RULE = CSSRuleTypeEnum.keyframeRule;
+  static readonly NAMESPACE_RULE = CSSRuleTypeEnum.namespaceRule;
+  static readonly COUNTER_STYLE_RULE = CSSRuleTypeEnum.counterStyleRule;
+  static readonly SUPPORTS_RULE = CSSRuleTypeEnum.supportsRule;
+  static readonly DOCUMENT_RULE = CSSRuleTypeEnum.documentRule;
+  static readonly FONT_FEATURE_VALUES_RULE = CSSRuleTypeEnum.fontFeatureValuesRule;
+  static readonly REGION_STYLE_RULE = CSSRuleTypeEnum.regionStyleRule;
+
+  readonly #type: number;
+  readonly #styleSheet: Runtime.CSSStyleSheet | null;
+
+  constructor(
+    illegalConstructorSymbol?: symbol,
+    _window?: Runtime.Window,
+    parser?: CSSParser,
+    type = CSSRuleTypeEnum.styleRule
+  ) {
+    if (illegalConstructorSymbol !== PropertySymbol.illegalConstructor) {
+      throw new TypeError("Illegal constructor");
+    }
+    this.#type = type;
+    this.#styleSheet = parser?.styleSheet ?? null;
+  }
+
+  get type(): number {
+    return this.#type;
+  }
+
+  get parentRule(): CSSRule | null {
+    return ((this as unknown as Record<symbol, CSSRule>)[PropertySymbol.parentRule] ?? null) as
+      | CSSRule
+      | null;
+  }
+
+  get parentStyleSheet(): Runtime.CSSStyleSheet | null {
+    return (
+      ((this as unknown as Record<symbol, Runtime.CSSStyleSheet>)[
+        PropertySymbol.parentStyleSheet
+      ] as Runtime.CSSStyleSheet | undefined) ?? null
+    );
+  }
+
+  get cssText(): string {
+    return "";
+  }
+}
+
+export class CSSStyleRule extends CSSRule {
+  readonly style: Runtime.CSSStyleDeclaration;
+  readonly styleMap: StylePropertyMap;
+
+  constructor(
+    illegalConstructorSymbol?: symbol,
+    window?: Runtime.Window,
+    parser?: CSSParser,
+    selectorText = "",
+    cssText = ""
+  ) {
+    super(illegalConstructorSymbol, window, parser, CSSRuleTypeEnum.styleRule);
+    this.style = new Runtime.CSSStyleDeclaration(normalizeShimDeclarationText(cssText));
+    this.style.parentRule = this as unknown as Runtime.CSSRule;
+    this.styleMap = new StylePropertyMap(PropertySymbol.illegalConstructor, this.style);
+    (this as unknown as Record<symbol, string>)[PropertySymbol.selectorText] = selectorText;
+  }
+
+  get selectorText(): string {
+    return ((this as unknown as Record<symbol, string>)[PropertySymbol.selectorText] ?? "") as string;
+  }
+
+  get cssText(): string {
+    return this.selectorText + " { " + shimStyleText(this.style) + " }";
+  }
+
+  static [Symbol.hasInstance](instance: unknown): boolean {
+    return (
+      (typeof instance === "object" &&
+        instance !== null &&
+        CSSStyleRule.prototype.isPrototypeOf(instance)) ||
+      instance instanceof Runtime.CSSStyleRule
+    );
+  }
+}
+
+export class CSSConditionRule extends CSSRule {
+  get conditionText(): string {
+    return ((this as unknown as Record<symbol, string>)[PropertySymbol.conditionText] ?? "") as
+      | string;
+  }
+}
+
+export class CSSGroupingRule extends CSSConditionRule {
+  readonly cssRules: CSSRule[] = [];
+
+  insertRule(rule?: string, index?: number): number {
+    if (arguments.length === 0) {
+      throw new TypeError(
+        "Failed to execute 'insertRule' on 'CSSScopeRule': 1 argument required, but only 0 present."
+      );
+    }
+    const normalizedIndex = index === undefined ? 0 : Number(index);
+    if (
+      !Number.isInteger(normalizedIndex) ||
+      normalizedIndex < 0 ||
+      normalizedIndex > this.cssRules.length
+    ) {
+      throw new Runtime.DOMException(
+        "Failed to execute 'insertRule' on 'CSSScopeRule': The index provided (" +
+          normalizedIndex +
+          ") is larger than the maximum index (" +
+          this.cssRules.length +
+          ").",
+        "IndexSizeError"
+      );
+    }
+    const parsedRule = parseSingleShimStyleRule(String(rule), this.parentStyleSheet);
+    if (!parsedRule) {
+      throw new Runtime.DOMException(
+        "Failed to execute 'insertRule' on 'CSSScopeRule': Failed to parse the rule '" +
+          String(rule) +
+          "'.",
+        "SyntaxError"
+      );
+    }
+    (parsedRule as unknown as Record<symbol, CSSRule>)[PropertySymbol.parentRule] = this;
+    this.cssRules.splice(normalizedIndex, 0, parsedRule);
+    return normalizedIndex;
+  }
+
+  deleteRule(index?: number): void {
+    if (arguments.length === 0) {
+      throw new TypeError(
+        "Failed to execute 'deleteRule' on 'CSSScopeRule': 1 argument required, but only 0 present."
+      );
+    }
+    const normalizedIndex = Number(index);
+    if (
+      !Number.isInteger(normalizedIndex) ||
+      normalizedIndex < 0 ||
+      normalizedIndex >= this.cssRules.length
+    ) {
+      throw new Runtime.DOMException(
+        "Failed to execute 'deleteRule' on 'CSSScopeRule': the index (" +
+          normalizedIndex +
+          ") is greater than the length of the rule list.",
+        "IndexSizeError"
+      );
+    }
+    this.cssRules.splice(normalizedIndex, 1);
+  }
+
+  protected cssRuleText(): string {
+    return this.cssRules.map((rule) => "  " + rule.cssText).join("\\n");
+  }
+}
+
+export class CSSScopeRule extends CSSGroupingRule {
+  constructor(illegalConstructorSymbol?: symbol, window?: Runtime.Window, parser?: CSSParser) {
+    super(illegalConstructorSymbol, window, parser, CSSRuleTypeEnum.containerRule);
+  }
+
+  get start(): string {
+    return ((this as unknown as Record<symbol, string>)[PropertySymbol.start] ?? "") as string;
+  }
+
+  get end(): string {
+    return ((this as unknown as Record<symbol, string>)[PropertySymbol.end] ?? "") as string;
+  }
+
+  get cssText(): string {
+    const condition = this.start
+      ? this.end
+        ? " (" + this.start + ") to (" + this.end + ")"
+        : " (" + this.start + ")"
+      : "";
+    const inner = this.cssRuleText();
+    return "@scope" + condition + " {\\n" + inner + (inner ? "\\n" : "") + "}";
+  }
+}
+
+export class CSSContainerRule extends CSSGroupingRule {
+  constructor(illegalConstructorSymbol?: symbol, window?: Runtime.Window, parser?: CSSParser) {
+    super(illegalConstructorSymbol, window, parser, CSSRuleTypeEnum.containerRule);
+  }
+
+  get cssText(): string {
+    const inner = this.cssRuleText();
+    return "@container " + this.conditionText + " {\\n" + inner + (inner ? "\\n" : "") + "}";
+  }
+}
+
+export class CSSSupportsRule extends CSSGroupingRule {
+  constructor(illegalConstructorSymbol?: symbol, window?: Runtime.Window, parser?: CSSParser) {
+    super(illegalConstructorSymbol, window, parser, CSSRuleTypeEnum.supportsRule);
+  }
+}
+
+export class CSSMediaRule extends CSSGroupingRule {
+  readonly media: string[] & { mediaText: string };
+
+  constructor(
+    illegalConstructorSymbol?: symbol,
+    window?: Runtime.Window,
+    parser?: CSSParser,
+    conditionText = ""
+  ) {
+    super(illegalConstructorSymbol, window, parser, CSSRuleTypeEnum.mediaRule);
+    (this as unknown as Record<symbol, string>)[PropertySymbol.conditionText] = conditionText;
+    this.media = Object.assign(conditionText ? [conditionText] : [], { mediaText: conditionText });
+  }
+
+  get cssText(): string {
+    const inner = this.cssRuleText();
+    return "@media " + this.conditionText + " {\\n" + inner + (inner ? "\\n" : "") + "}";
+  }
+}
+
+export class CSSFontFaceRule extends CSSRule {
+  readonly #style = new Runtime.CSSStyleDeclaration();
+
+  constructor(illegalConstructorSymbol?: symbol, window?: Runtime.Window, parser?: CSSParser) {
+    super(illegalConstructorSymbol, window, parser, CSSRuleTypeEnum.fontFaceRule);
+  }
+
+  get style(): Runtime.CSSStyleDeclaration {
+    this.#style.cssText = normalizeShimDeclarationText(
+      ((this as unknown as Record<symbol, string>)[PropertySymbol.cssText] ?? "") as string
+    );
+    return this.#style;
+  }
+
+  get cssText(): string {
+    return "@font-face { " + this.style.cssText + " }";
+  }
+}
+
+function parseShimCssRules(
+  cssText: string,
+  styleSheet: Runtime.CSSStyleSheet | null = null
+): CSSRule[] {
+  const rules: CSSRule[] = [];
+  const source = cssText.replace(/\\/\\*[\\s\\S]*?\\*\\//g, "");
+  let cursor = 0;
+  while (cursor < source.length) {
+    while (/\\s/.test(source[cursor] ?? "")) {
+      cursor++;
+    }
+    if (cursor >= source.length) {
+      break;
+    }
+    const openBrace = source.indexOf("{", cursor);
+    if (openBrace === -1) {
+      break;
+    }
+    const closeBrace = findShimMatchingBrace(source, openBrace);
+    if (closeBrace === -1) {
+      break;
+    }
+    const prelude = source.slice(cursor, openBrace).trim();
+    const block = source.slice(openBrace + 1, closeBrace).trim();
+    const parser = new CSSParser(styleSheet ?? new Runtime.CSSStyleSheet());
+    let rule: CSSRule | null = null;
+    if (prelude.toLowerCase().startsWith("@media ")) {
+      rule = new CSSMediaRule(
+        PropertySymbol.illegalConstructor,
+        undefined,
+        parser,
+        prelude.slice(7).trim()
+      );
+      for (const child of parseShimCssRules(block, styleSheet)) {
+        (child as unknown as Record<symbol, CSSRule>)[PropertySymbol.parentRule] = rule;
+        (rule as CSSMediaRule).cssRules.push(child);
+      }
+    } else if (prelude.toLowerCase().startsWith("@font-face")) {
+      rule = new CSSFontFaceRule(PropertySymbol.illegalConstructor, undefined, parser);
+      (rule as unknown as Record<symbol, string>)[PropertySymbol.cssText] = block;
+    } else if (prelude && !prelude.startsWith("@")) {
+      rule = new CSSStyleRule(PropertySymbol.illegalConstructor, undefined, parser, prelude, block);
+    }
+    if (rule) {
+      if (styleSheet) {
+        (rule as unknown as Record<symbol, Runtime.CSSStyleSheet>)[PropertySymbol.parentStyleSheet] =
+          styleSheet;
+      }
+      rules.push(rule);
+    }
+    cursor = closeBrace + 1;
+  }
+  return rules;
+}
+
+function parseSingleShimStyleRule(
+  ruleText: string,
+  styleSheet: Runtime.CSSStyleSheet | null
+): CSSStyleRule | null {
+  const rules = parseShimCssRules(ruleText, styleSheet).filter(
+    (rule): rule is CSSStyleRule => rule instanceof CSSStyleRule
+  );
+  return rules.length === 1 ? rules[0] : null;
+}
+
+function findShimMatchingBrace(source: string, openBrace: number): number {
+  let depth = 0;
+  let quote: string | null = null;
+  for (let index = openBrace; index < source.length; index++) {
+    const character = source[index];
+    if (quote) {
+      if (character === "\\\\") {
+        index++;
+      } else if (character === quote) {
+        quote = null;
+      }
+      continue;
+    }
+    if (character === '"' || character === "'") {
+      quote = character;
+      continue;
+    }
+    if (character === "{") {
+      depth++;
+    } else if (character === "}") {
+      depth--;
+      if (depth === 0) {
+        return index;
+      }
+    }
+  }
+  return -1;
+}
+
+function normalizeShimDeclarationText(cssText: string): string {
+  return String(cssText).replace(/:\\s*["']([^"']+)["']/g, ": $1");
+}
+
+function shimStyleText(style: Runtime.CSSStyleDeclaration): string {
+  const border = style.getPropertyValue("border");
+  const borderTop = style.getPropertyValue("border-top");
+  if (border && borderTop) {
+    const top = parseShimBorder(borderTop);
+    const base = parseShimBorder(border);
+    if (top && base) {
+      const declarations: string[] = [];
+      for (let index = 0; index < style.length; index++) {
+        const property = style.item(index);
+        if (property !== "border" && property !== "border-top") {
+          declarations.push(property + ": " + style.getPropertyValue(property) + ";");
+        }
+      }
+      declarations.push("border-width: " + top.width + " " + base.width + " " + base.width + ";");
+      declarations.push("border-style: " + top.style + ";");
+      declarations.push("border-color: " + top.color + " " + base.color + " " + base.color + ";");
+      declarations.push("border-image: initial;");
+      return declarations.join(" ");
+    }
+  }
+  return style.cssText;
+}
+
+function parseShimBorder(value: string): { width: string; style: string; color: string } | null {
+  const parts = value.trim().split(/\\s+/);
+  const width = parts.find((part) => /^\\d/.test(part));
+  const style = parts.find((part) =>
+    /^(none|hidden|dotted|dashed|solid|double|groove|ridge|inset|outset)$/i.test(part)
+  );
+  const color = parts.find((part) => part !== width && part !== style);
+  return width && style && color ? { width, style, color } : null;
+}
+
 export const DOMRect = Runtime.DOMRect;
 export const DOMRectReadOnly = Runtime.DOMRectReadOnly;
 export const DOMRectList = Runtime.DOMRectList;
