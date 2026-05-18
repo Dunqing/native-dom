@@ -4815,6 +4815,81 @@ for (const unit of CSSUnits) {
   });
 }
 
+const nativeCssStyleSheetInsertRule = Runtime.CSSStyleSheet.prototype.insertRule;
+const nativeCssStyleSheetDeleteRule = Runtime.CSSStyleSheet.prototype.deleteRule;
+const nativeCssStyleSheetReplaceSync = Runtime.CSSStyleSheet.prototype.replaceSync;
+
+Runtime.CSSStyleSheet.prototype.insertRule = function insertRule(
+  this: Runtime.CSSStyleSheet,
+  rule?: string,
+  index?: number
+): number {
+  if (arguments.length === 0) {
+    throw new TypeError(
+      "Failed to execute 'insertRule' on 'CSSStyleSheet': 1 argument required, but only 0 present."
+    );
+  }
+  if (index !== undefined && index > this.cssRules.length) {
+    throw new Runtime.DOMException(
+      "Failed to execute 'insertRule' on 'CSSStyleSheet': The index provided (" +
+        index +
+        ") is larger than the maximum index (" +
+        (this.cssRules.length - 1) +
+        ").",
+      "IndexSizeError"
+    );
+  }
+  try {
+    return nativeCssStyleSheetInsertRule.call(this, String(rule), index);
+  } catch (error) {
+    if (error instanceof Runtime.DOMException && error.name === "SyntaxError") {
+      throw new Runtime.DOMException(
+        "Failed to execute 'insertRule' on 'CSSStyleSheet': Failed to parse the rule '" +
+          String(rule) +
+          "'.",
+        "SyntaxError"
+      );
+    }
+    throw error;
+  }
+};
+
+Runtime.CSSStyleSheet.prototype.deleteRule = function deleteRule(
+  this: Runtime.CSSStyleSheet,
+  index?: number
+): void {
+  if (arguments.length === 0) {
+    throw new TypeError(
+      "Failed to execute 'deleteRule' on 'CSSStyleSheet': 1 argument required, but only 0 present."
+    );
+  }
+  nativeCssStyleSheetDeleteRule.call(this, Number(index));
+};
+
+Runtime.CSSStyleSheet.prototype.replace = async function replace(
+  this: Runtime.CSSStyleSheet,
+  text?: string
+): Promise<void> {
+  if (arguments.length === 0) {
+    throw new TypeError(
+      "Failed to execute 'replace' on 'CSSStyleSheet': 1 argument required, but only 0 present."
+    );
+  }
+  this.replaceSync(String(text));
+};
+
+Runtime.CSSStyleSheet.prototype.replaceSync = function replaceSync(
+  this: Runtime.CSSStyleSheet,
+  text?: string
+): void {
+  if (arguments.length === 0) {
+    throw new TypeError(
+      "Failed to execute 'replaceSync' on 'CSSStyleSheet': 1 argument required, but only 0 present."
+    );
+  }
+  nativeCssStyleSheetReplaceSync.call(this, String(text));
+};
+
 export const CSSStyleDeclaration = Runtime.CSSStyleDeclaration;
 export const CSSStyleSheet = Runtime.CSSStyleSheet;
 export const CSSRule = Runtime.CSSRule;
