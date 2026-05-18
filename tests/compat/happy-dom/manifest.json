@@ -423,9 +423,9 @@
     },
     {
       "path": "packages/happy-dom/test/svg",
-      "status": "expected-fail",
+      "status": "pass",
       "priority": "post-mvp",
-      "reason": "Standalone SVG folder is classified: 391/468 pass, 77 expected-fail. SVG animated no-op setters plus number/point/rect/preserveAspectRatio basics pass; remaining gaps are mostly SVG matrix/transform geometry APIs."
+      "reason": "Standalone SVG folder passes completely: 26 files, 468 tests, 468 passing, 0 expected failures, and 0 out-of-scope."
     },
     {
       "path": "packages/happy-dom/test/tree-walker",

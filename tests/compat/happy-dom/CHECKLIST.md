@@ -81,8 +81,7 @@ Status key:
 - [x] Every upstream folder tracked in
       `tests/compat/happy-dom/manifest.json` now has an explicit classified
       status; no tracked folder remains `not-yet-run`.
-- [~] Remaining classified expected-fail folders: SVG 391/468 and
-  JavaScript deferred.
+- [~] Remaining classified expected-fail folders: JavaScript deferred.
 - [x] Upstream `clipboard` folder now passes completely:
       1 file, 8 tests, 8 passing, 0 expected failures, and 0 out-of-scope.
 - [x] Upstream `console` folder now passes completely:
@@ -397,9 +396,9 @@ Status key:
 - [~] Basic image element APIs.
 - [x] Basic script/link/style element behavior covered by upstream nodes tests.
 - [x] Full upstream `nodes` per-element compatibility passes.
-- [~] Standalone upstream `svg` folder is classified at 391/468 passing;
-  SVG animated no-op setters plus number/point/rect/preserveAspectRatio basics
-  pass, and the remaining gaps are mostly SVG matrix/transform geometry APIs.
+- [x] Standalone upstream `svg` folder now passes completely:
+      26 files, 468 tests, 468 passing, 0 expected failures, and 0
+      out-of-scope.
 
 ## Custom Elements And Shadow DOM
 
