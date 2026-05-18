@@ -5263,10 +5263,15 @@ export const CSSRuleTypeEnum = {
 };
 
 const shimStyleProperties = [
+  "background",
   "backgroundImage",
   "backgroundAttachment",
+  "backgroundOrigin",
   "backgroundPosition",
+  "backgroundPositionX",
+  "backgroundPositionY",
   "backgroundRepeat",
+  "backgroundSize",
   "borderBottomLeftRadius",
   "borderBottomRightRadius",
   "borderBottom",
@@ -6109,6 +6114,12 @@ function normalizeShimDeclarationValue(name: string, value: string): string {
       /url\\((["']?)(.*?)\\1\\)/g,
       (_match, _quote, url) => "url(\\"" + String(url).trim() + "\\")"
     );
+    if (/^none$/i.test(normalized)) {
+      normalized = "none";
+    }
+  }
+  if (normalizedName === "background") {
+    normalized = CSSStyleDeclarationValueParser.getGradient(normalized) ?? normalized;
   }
   if (normalizedName === "background-color") {
     normalized = normalized.replace(/,\\s*/g, ", ");
@@ -6118,11 +6129,26 @@ function normalizeShimDeclarationValue(name: string, value: string): string {
   }
   if (normalizedName === "aspect-ratio" && /^\\d+(?:\\.\\d+)?$/.test(normalized)) {
     normalized += " / 1";
+  } else if (normalizedName === "aspect-ratio") {
+    const compactAutoRatioMatch = normalized.match(/^(\\d+)\\s*\\/\\s*(\\d+)\\s+auto$/);
+    const compactRatioMatch = normalized.match(/^(\\d+)\\s*\\/\\s*(\\d+)$/);
+    if (compactAutoRatioMatch) {
+      normalized = "auto " + compactAutoRatioMatch[1] + " / " + compactAutoRatioMatch[2];
+    } else if (compactRatioMatch) {
+      normalized = compactRatioMatch[1] + " / " + compactRatioMatch[2];
+    }
   }
   if (normalizedName === "font-family") {
     normalized = (splitTopLevelCssList(normalized) ?? [normalized])
       .map((part) => {
         const family = part.trim();
+        const quote = family[0];
+        if ((quote === "\\"" || quote === "'") && !family.endsWith(quote)) {
+          return family + quote;
+        }
+        if (/["']/.test(family) && quote !== "\\"" && quote !== "'") {
+          return "";
+        }
         return /\\s/.test(family) && !/^["'].*["']$/.test(family) ? "\\"" + family + "\\"" : family;
       })
       .join(", ");

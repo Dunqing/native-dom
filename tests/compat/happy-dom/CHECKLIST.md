@@ -82,7 +82,7 @@ Status key:
       `tests/compat/happy-dom/manifest.json` now has an explicit classified
       status; no tracked folder remains `not-yet-run`.
 - [~] Remaining classified expected-fail folders: SVG 198/468,
-  CSS 413/445, and JavaScript deferred.
+  CSS 416/445, and JavaScript deferred.
 - [x] Upstream `clipboard` folder now passes completely:
       1 file, 8 tests, 8 passing, 0 expected failures, and 0 out-of-scope.
 - [x] Upstream `console` folder now passes completely:
@@ -144,7 +144,7 @@ Status key:
       `tree-walker` folders; all three now pass completely.
 - [x] Run and classify the standalone upstream `css`, `match-media`, and
       `validity-state` folders: `validity-state` now passes completely, CSS is
-      classified at 413/445 passing with 32 expected failures and 0
+      classified at 416/445 passing with 29 expected failures and 0
       out-of-scope tests, with CSS/CSSUnitValue, CSSStyleSheet,
       CSSStyleDeclaration construction, common longhand accessors, and selected
       value normalization, computed-style internals, Typed OM map basics, and
@@ -312,7 +312,7 @@ Status key:
   selected `@media` style application; broader media features remain
   limited.
 - [~] Standalone upstream CSS folder is classified but remains deferred:
-  413/445 passing, 32 expected failures, and 0 out-of-scope tests.
+  416/445 passing, 29 expected failures, and 0 out-of-scope tests.
 - [ ] Layout-dependent CSS values.
 - [o] Full browser layout/paint.
 
