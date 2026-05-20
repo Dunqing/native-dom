@@ -1488,12 +1488,7 @@ export class Location {
     this.#href = url.href;
     const newURL = this.href;
     setTimeout(() => {
-      const event = new Runtime.Event("hashchange") as Runtime.Event & {
-        oldURL?: string;
-        newURL?: string;
-      };
-      event.oldURL = oldURL;
-      event.newURL = newURL;
+      const event = new Runtime.HashChangeEvent("hashchange", { oldURL, newURL });
       this.#browserFrame.window.dispatchEvent(event);
     }, 0);
   }
@@ -2535,16 +2530,11 @@ Object.defineProperty(Runtime.Window.prototype, "postMessage", {
       );
     }
     const source = this.parent && this.parent !== this ? this.parent : null;
-    const event = new Runtime.Event("message") as Runtime.Event & {
-      data?: unknown;
-      origin?: string;
-      source?: Runtime.Window | null;
-      lastEventId?: string;
-    };
-    event.data = message;
-    event.origin = source?.location?.origin ?? "";
-    event.source = source;
-    event.lastEventId = "";
+    const event = new Runtime.MessageEvent("message", {
+      data: message,
+      origin: source?.location?.origin ?? "",
+      source
+    });
     setTimeout(() => this.dispatchEvent(event), 0);
   }
 });
@@ -3571,9 +3561,14 @@ export const DOMExceptionNameEnum = {
 
 export const Event = Runtime.Event;
 export const EventTarget = Runtime.EventTarget;
+export const AnimationEvent = Runtime.AnimationEvent;
+export const CloseEvent = Runtime.CloseEvent;
+export const CompositionEvent = Runtime.CompositionEvent;
 export const CustomEvent = Runtime.CustomEvent;
 export const UIEvent = Runtime.UIEvent;
 export const MouseEvent = Runtime.MouseEvent;
+export const DragEvent = Runtime.DragEvent;
+export const WheelEvent = Runtime.WheelEvent;
 export const PointerEvent = Runtime.PointerEvent;
 export const KeyboardEvent = Runtime.KeyboardEvent;
 export const InputEvent = Runtime.InputEvent;
@@ -3588,8 +3583,10 @@ export const DataTransfer = Runtime.DataTransfer;
 export const DataTransferItemList = Runtime.DataTransferItemList;
 export const FileList = Runtime.FileList;
 export const PermissionNameEnum = Runtime.PermissionNameEnum;
-export const ErrorEvent = Runtime.Event;
-export const MessageEvent = Runtime.Event;
+export const ErrorEvent = Runtime.ErrorEvent;
+export const HashChangeEvent = Runtime.HashChangeEvent;
+export const MessageEvent = Runtime.MessageEvent;
+export const TransitionEvent = Runtime.TransitionEvent;
 
 export const MutationObserver = Runtime.MutationObserver;
 export const MutationRecord = Runtime.MutationRecord;

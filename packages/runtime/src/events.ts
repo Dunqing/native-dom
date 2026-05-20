@@ -2,13 +2,20 @@ import type { DataTransfer } from "./platform.js";
 import type { HTMLElement, Window } from "./index.js";
 import type {
   AddEventListenerOptions,
+  AnimationEventInit,
   ClipboardEventInit,
+  CloseEventInit,
+  CompositionEventInit,
   CustomEventInit,
+  DragEventInit,
+  ErrorEventInit,
   EventInit,
   EventModifierInit,
   FocusEventInit,
+  HashChangeEventInit,
   InputEventInit,
   KeyboardEventInit,
+  MessageEventInit,
   MouseEventInit,
   PointerEventInit,
   PopStateEventInit,
@@ -16,18 +23,27 @@ import type {
   SubmitEventInit,
   TouchEventInit,
   TouchInit,
-  UIEventInit
+  TransitionEventInit,
+  UIEventInit,
+  WheelEventInit
 } from "./event-init.js";
 
 export type {
   AddEventListenerOptions,
+  AnimationEventInit,
   ClipboardEventInit,
+  CloseEventInit,
+  CompositionEventInit,
   CustomEventInit,
+  DragEventInit,
+  ErrorEventInit,
   EventInit,
   EventModifierInit,
   FocusEventInit,
+  HashChangeEventInit,
   InputEventInit,
   KeyboardEventInit,
+  MessageEventInit,
   MouseEventInit,
   PointerEventInit,
   PopStateEventInit,
@@ -35,7 +51,9 @@ export type {
   SubmitEventInit,
   TouchEventInit,
   TouchInit,
-  UIEventInit
+  TransitionEventInit,
+  UIEventInit,
+  WheelEventInit
 } from "./event-init.js";
 
 export type EventListenerCallback = ((event: Event) => void) | { handleEvent(event: Event): void };
@@ -201,6 +219,19 @@ export class CustomEvent<T = unknown> extends Event {
   }
 }
 
+export class CloseEvent extends Event {
+  readonly code: number;
+  readonly reason: string;
+  readonly wasClean: boolean;
+
+  constructor(type: string, init: CloseEventInit = {}) {
+    super(type, init);
+    this.wasClean = init.wasClean ?? false;
+    this.code = init.code ?? 0;
+    this.reason = init.reason ?? "";
+  }
+}
+
 function defineReadonlyValue(target: object, property: string, value: unknown): void {
   Object.defineProperty(target, property, {
     configurable: true,
@@ -218,6 +249,60 @@ function defineSymbolValue(target: object, property: symbol, value: boolean): vo
   });
 }
 
+export class ErrorEvent extends Event {
+  readonly colno: number;
+  readonly error: unknown;
+  readonly filename: string;
+  readonly lineno: number;
+  readonly message: string;
+
+  constructor(type: string, init: ErrorEventInit = {}) {
+    super(type, init);
+    this.message = init.message ?? "";
+    this.filename = init.filename ?? "";
+    this.lineno = init.lineno ?? 0;
+    this.colno = init.colno ?? 0;
+    this.error = init.error ?? null;
+  }
+}
+
+export class HashChangeEvent extends Event {
+  readonly newURL: string;
+  readonly oldURL: string;
+
+  constructor(type: string, init: HashChangeEventInit = {}) {
+    super(type, init);
+    this.oldURL = init.oldURL ?? "";
+    this.newURL = init.newURL ?? "";
+  }
+}
+
+export class AnimationEvent extends Event {
+  readonly animationName: string;
+  readonly elapsedTime: number;
+  readonly pseudoElement: string;
+
+  constructor(type: string, init: AnimationEventInit = {}) {
+    super(type, init);
+    this.animationName = init.animationName ?? "";
+    this.elapsedTime = init.elapsedTime ?? 0;
+    this.pseudoElement = init.pseudoElement ?? "";
+  }
+}
+
+export class TransitionEvent extends Event {
+  readonly elapsedTime: number;
+  readonly propertyName: string;
+  readonly pseudoElement: string;
+
+  constructor(type: string, init: TransitionEventInit = {}) {
+    super(type, init);
+    this.propertyName = init.propertyName ?? "";
+    this.elapsedTime = init.elapsedTime ?? 0;
+    this.pseudoElement = init.pseudoElement ?? "";
+  }
+}
+
 function isWindowLike(value: unknown): boolean {
   return (
     typeof value === "object" && value !== null && (value as { window?: unknown }).window === value
@@ -233,6 +318,43 @@ export class PopStateEvent extends Event {
   }
 }
 
+export class MessageEvent<T = unknown> extends Event {
+  readonly data: T | null;
+  readonly lastEventId: string;
+  readonly origin: string;
+  readonly ports: readonly unknown[];
+  readonly source: Window | null;
+
+  constructor(type: string, init: MessageEventInit<T> = {}) {
+    super(type, init);
+    this.data = Object.prototype.hasOwnProperty.call(init, "data")
+      ? (init as { data: T }).data
+      : null;
+    this.origin = init.origin ?? "";
+    this.lastEventId = init.lastEventId ?? "";
+    this.source = init.source ?? null;
+    this.ports = init.ports ? [...init.ports] : [];
+  }
+
+  initMessageEvent(
+    type: string,
+    bubbles = false,
+    cancelable = false,
+    data: T | null = null,
+    origin = "",
+    lastEventId = "",
+    source: Window | null = null,
+    ports: readonly unknown[] = []
+  ): void {
+    this.initEvent(type, bubbles, cancelable);
+    defineReadonlyValue(this, "data", data);
+    defineReadonlyValue(this, "origin", String(origin));
+    defineReadonlyValue(this, "lastEventId", String(lastEventId));
+    defineReadonlyValue(this, "source", source);
+    defineReadonlyValue(this, "ports", [...ports]);
+  }
+}
+
 export class UIEvent extends Event {
   readonly detail: number;
   readonly view: Window | null;
@@ -241,6 +363,15 @@ export class UIEvent extends Event {
     super(type, init);
     this.detail = init.detail ?? 0;
     this.view = init.view ?? null;
+  }
+}
+
+export class CompositionEvent extends UIEvent {
+  readonly data: string;
+
+  constructor(type: string, init: CompositionEventInit = {}) {
+    super(type, init);
+    this.data = init.data ?? "";
   }
 }
 
@@ -268,6 +399,38 @@ export class MouseEvent extends UIEvent {
     this.screenX = init.screenX ?? 0;
     this.screenY = init.screenY ?? 0;
     this.shiftKey = init.shiftKey ?? false;
+  }
+}
+
+export class DragEvent extends MouseEvent {
+  readonly dataTransfer: DataTransfer | null;
+
+  constructor(type: string, init: DragEventInit = {}) {
+    super(type, init);
+    this.dataTransfer = init.dataTransfer ?? null;
+  }
+}
+
+export class WheelEvent extends MouseEvent {
+  static readonly DOM_DELTA_PIXEL = 0;
+  static readonly DOM_DELTA_LINE = 1;
+  static readonly DOM_DELTA_PAGE = 2;
+
+  readonly DOM_DELTA_PIXEL = WheelEvent.DOM_DELTA_PIXEL;
+  readonly DOM_DELTA_LINE = WheelEvent.DOM_DELTA_LINE;
+  readonly DOM_DELTA_PAGE = WheelEvent.DOM_DELTA_PAGE;
+
+  readonly deltaMode: number;
+  readonly deltaX: number;
+  readonly deltaY: number;
+  readonly deltaZ: number;
+
+  constructor(type: string, init: WheelEventInit = {}) {
+    super(type, init);
+    this.deltaX = init.deltaX ?? 0;
+    this.deltaY = init.deltaY ?? 0;
+    this.deltaZ = init.deltaZ ?? 0;
+    this.deltaMode = init.deltaMode ?? WheelEvent.DOM_DELTA_PIXEL;
   }
 }
 
@@ -810,21 +973,8 @@ function reportListenerError(target: EventTarget, error: unknown): void {
   if (!window) {
     throw error;
   }
-  const errorEvent = new Event("error") as Event & {
-    error?: unknown;
-    message?: string;
-  };
   const message = error instanceof Error ? error.message : String(error);
-  Object.defineProperty(errorEvent, "error", {
-    configurable: true,
-    enumerable: true,
-    value: error
-  });
-  Object.defineProperty(errorEvent, "message", {
-    configurable: true,
-    enumerable: true,
-    value: message
-  });
+  const errorEvent = new ErrorEvent("error", { error, message });
   window.happyDOM.virtualConsolePrinter._write(error);
   window.dispatchEvent(errorEvent);
 }

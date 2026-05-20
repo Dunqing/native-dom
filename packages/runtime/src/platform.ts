@@ -1,13 +1,18 @@
 import type { Element } from "./index.js";
-import { EventTarget, type Event } from "./events.js";
+import { EventTarget, HashChangeEvent, type Event } from "./events.js";
 import { Blob, File as NativeDOMFile } from "./file.js";
 
 type PlatformFile = NativeDOMFile | InstanceType<typeof globalThis.File>;
+type LocationEventTarget = EventTarget & {
+  setTimeout?: (handler: () => void, timeout?: number) => unknown;
+};
 
 export class Location {
   #href: string;
+  readonly #eventTarget: LocationEventTarget | null;
 
-  constructor(href = "about:blank") {
+  constructor(href = "about:blank", eventTarget: LocationEventTarget | null = null) {
+    this.#eventTarget = eventTarget;
     this.#href = "about:blank";
     this.href = href;
   }
@@ -89,9 +94,11 @@ export class Location {
   }
 
   set hash(value: string) {
+    const oldURL = this.href;
     const url = this.#url();
     url.hash = String(value);
     this.#href = url.href;
+    this.#dispatchHashChange(oldURL, this.#href);
   }
 
   assign(value: string): void {
@@ -122,6 +129,25 @@ export class Location {
       return new URL(next, locationFallbackBase(this.#href)).href;
     } catch {
       return next;
+    }
+  }
+
+  #dispatchHashChange(oldURL: string, newURL: string): void {
+    if (!this.#eventTarget || oldURL === newURL) {
+      return;
+    }
+    const oldHash = new globalThis.URL(oldURL, locationFallbackBase(oldURL)).hash;
+    const newHash = new globalThis.URL(newURL, locationFallbackBase(newURL)).hash;
+    if (oldHash === newHash) {
+      return;
+    }
+    const dispatch = (): void => {
+      this.#eventTarget?.dispatchEvent(new HashChangeEvent("hashchange", { oldURL, newURL }));
+    };
+    if (typeof this.#eventTarget.setTimeout === "function") {
+      this.#eventTarget.setTimeout(dispatch, 0);
+    } else {
+      globalThis.setTimeout(dispatch, 0);
     }
   }
 }

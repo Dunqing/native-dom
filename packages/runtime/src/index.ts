@@ -91,15 +91,22 @@ import {
 import { FormData } from "./form-data.js";
 import { createFileReaderConstructor, FileReader } from "./file-reader.js";
 import {
+  AnimationEvent,
   ClipboardEvent,
+  CloseEvent,
+  CompositionEvent,
   CustomEvent,
+  DragEvent,
+  ErrorEvent,
   Event,
   EventTarget,
   FocusEvent,
+  HashChangeEvent,
   InputEvent,
   KeyboardEvent,
   MediaQueryList,
   MediaQueryListEvent,
+  MessageEvent,
   MouseEvent,
   PointerEvent,
   PopStateEvent,
@@ -107,7 +114,9 @@ import {
   SubmitEvent,
   Touch,
   TouchEvent,
-  UIEvent
+  TransitionEvent,
+  UIEvent,
+  WheelEvent
 } from "./events.js";
 import { asciiLowercase } from "./element-names.js";
 import {
@@ -315,7 +324,9 @@ import { createHTMLElementWrapper, createSVGElementWrapper } from "./wrapper-fac
 
 export {
   Attr,
+  AnimationEvent,
   ClipboardEvent,
+  CompositionEvent,
   CSS,
   CSSMediaRule,
   CSSRule,
@@ -324,6 +335,7 @@ export {
   CSSStyleSheet,
   Clipboard,
   ClipboardItem,
+  CloseEvent,
   CustomEvent,
   CustomElementRegistry,
   DataTransfer,
@@ -340,7 +352,9 @@ export {
   DOMRect,
   DOMRectList,
   DOMRectReadOnly,
+  DragEvent,
   Event,
+  ErrorEvent,
   EventTarget,
   Blob,
   File,
@@ -348,6 +362,7 @@ export {
   FocusEvent,
   FormData,
   getRuntimeStats,
+  HashChangeEvent,
   History,
   InputEvent,
   IntersectionObserver,
@@ -357,6 +372,7 @@ export {
   PermissionNameEnum,
   MediaQueryList,
   MediaQueryListEvent,
+  MessageEvent,
   MouseEvent,
   MutationObserver,
   MutationRecord,
@@ -415,8 +431,10 @@ export {
   Touch,
   TouchEvent,
   TreeWalker,
+  TransitionEvent,
   UIEvent,
   ValidityState,
+  WheelEvent,
   URL,
   VirtualConsole,
   VirtualConsoleLogLevelEnum,
@@ -441,15 +459,21 @@ export type { NodeFilterCallback } from "./traversal.js";
 export type { HappyDOMDetachedWindowAPI, WindowOptions } from "./window-options.js";
 export type {
   AddEventListenerOptions,
+  AnimationEventInit,
   ClipboardEventInit,
+  CloseEventInit,
+  CompositionEventInit,
   CustomEventInit,
+  ErrorEventInit,
   EventInit,
   EventListenerCallback,
   EventListenerOptions,
   EventModifierInit,
   FocusEventInit,
+  HashChangeEventInit,
   InputEventInit,
   KeyboardEventInit,
+  MessageEventInit,
   MouseEventInit,
   PointerEventInit,
   PopStateEventInit,
@@ -457,7 +481,10 @@ export type {
   SubmitEventInit,
   TouchEventInit,
   TouchInit,
-  UIEventInit
+  TransitionEventInit,
+  DragEventInit,
+  UIEventInit,
+  WheelEventInit
 } from "./events.js";
 export type {
   IntersectionObserverCallback,
@@ -480,6 +507,11 @@ const evaluateScriptSymbol = Symbol.for("evaluateScript");
 export type NodeId = number;
 type NodeInput = Node | string;
 type TimerHandle = ReturnType<typeof globalThis.setTimeout>;
+interface WindowOpenFeatures {
+  height?: number;
+  noopener: boolean;
+  width?: number;
+}
 const HTML_NAMESPACE = "http://www.w3.org/1999/xhtml";
 const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
 const MATHML_NAMESPACE = "http://www.w3.org/1998/Math/MathML";
@@ -488,6 +520,48 @@ const XMLNS_NAMESPACE = "http://www.w3.org/2000/xmlns/";
 const XLINK_NAMESPACE = "http://www.w3.org/1999/xlink";
 const elementIsValueSymbol = Symbol.for("isValue");
 const processingInstructionDataSymbol = Symbol.for("nativeDom.processingInstructionData");
+
+function parseWindowOpenFeatures(features: unknown): WindowOpenFeatures {
+  const parsed: WindowOpenFeatures = { noopener: false };
+  for (const part of String(features ?? "").split(",")) {
+    const [rawName, rawValue = "yes"] = part.split("=");
+    const name = rawName.trim().toLowerCase();
+    const value = rawValue.trim().toLowerCase();
+    if (!name) {
+      continue;
+    }
+    if (name === "noopener" || name === "noreferrer") {
+      parsed.noopener = isEnabledWindowFeature(value);
+      continue;
+    }
+    if (name === "width" || name === "height") {
+      const number = Number(value);
+      if (Number.isFinite(number)) {
+        parsed[name] = number;
+      }
+    }
+  }
+  return parsed;
+}
+
+function isEnabledWindowFeature(value: string): boolean {
+  return value !== "no" && value !== "0" && value !== "false";
+}
+
+function resolveWindowOpenUrl(url: unknown, baseUrl: string): string {
+  const input = String(url ?? "");
+  if (!input) {
+    return "about:blank";
+  }
+  for (const base of [baseUrl, "http://localhost/"]) {
+    try {
+      return new globalThis.URL(input, base).href;
+    } catch {
+      // Try the next fallback.
+    }
+  }
+  return input;
+}
 
 function selectorNeedsRuntimeFiltering(selector: string): boolean {
   return (
@@ -1532,11 +1606,19 @@ export class Window extends EventTarget {
   readonly DOMPointReadOnly = DOMPointReadOnly;
   readonly EventTarget = EventTarget;
   readonly Event = Event;
+  readonly ErrorEvent = ErrorEvent;
+  readonly CloseEvent = CloseEvent;
+  readonly AnimationEvent = AnimationEvent;
+  readonly CompositionEvent = CompositionEvent;
   readonly CustomEvent = CustomEvent;
+  readonly HashChangeEvent = HashChangeEvent;
   readonly UIEvent = UIEvent;
   readonly MouseEvent = MouseEvent;
+  readonly DragEvent = DragEvent;
+  readonly WheelEvent = WheelEvent;
   readonly PointerEvent = PointerEvent;
   readonly KeyboardEvent = KeyboardEvent;
+  readonly MessageEvent = MessageEvent;
   readonly InputEvent = InputEvent;
   readonly FocusEvent = FocusEvent;
   readonly ProgressEvent = ProgressEvent;
@@ -1545,6 +1627,7 @@ export class Window extends EventTarget {
   readonly ClipboardEvent = ClipboardEvent;
   readonly Touch = Touch;
   readonly TouchEvent = TouchEvent;
+  readonly TransitionEvent = TransitionEvent;
   readonly MediaStream = MediaStream;
   readonly MediaStreamTrack = MediaStreamTrack;
   readonly CanvasCaptureMediaStreamTrack = CanvasCaptureMediaStreamTrack;
@@ -1617,7 +1700,7 @@ export class Window extends EventTarget {
       userAgent: options.navigatorUserAgent
     });
     this.screen = new Screen(options.width, options.height);
-    this.location = new Location(options.url);
+    this.location = new Location(options.url, this);
     this.history = new History(this.location, this);
     this.Request = createRequestConstructor(this.location);
     this.document = new Document(this, options.html);
@@ -1766,9 +1849,85 @@ export class Window extends EventTarget {
     applyElementScroll(this.document.documentElement, "scrollBy", first, second, true, "Window");
   }
 
-  resizeTo(_width: number, _height: number): void {}
+  resizeTo(width: number, height: number): void {
+    this.happyDOM.setWindowSize({ width, height });
+  }
 
-  resizeBy(_width: number, _height: number): void {}
+  resizeBy(width: number, height: number): void {
+    this.resizeTo(
+      this.innerWidth + (Number.isFinite(Number(width)) ? Number(width) : 0),
+      this.innerHeight + (Number.isFinite(Number(height)) ? Number(height) : 0)
+    );
+  }
+
+  open(url = "", target = "_blank", features = ""): Window | null {
+    const resolvedUrl = resolveWindowOpenUrl(url, this.location.href);
+    const normalizedTarget = target === "" || target === undefined ? "_blank" : String(target);
+    if (
+      normalizedTarget === "_self" ||
+      normalizedTarget === "_top" ||
+      normalizedTarget === "_parent"
+    ) {
+      const targetWindow =
+        normalizedTarget === "_top" && this.top !== this
+          ? this.top
+          : normalizedTarget === "_parent" && this.parent !== this
+            ? this.parent
+            : this;
+      targetWindow.location.href = resolvedUrl;
+      return targetWindow === this ? null : targetWindow;
+    }
+
+    const parsedFeatures = parseWindowOpenFeatures(features);
+    const openedWindow = new Window({
+      height: parsedFeatures.height ?? this.innerHeight,
+      settings: this.happyDOM.settings as WindowOptions["settings"],
+      url: resolvedUrl,
+      width: parsedFeatures.width ?? this.innerWidth
+    });
+    if (normalizedTarget !== "_blank") {
+      openedWindow.name = normalizedTarget;
+    }
+    if (!parsedFeatures.noopener) {
+      Object.defineProperty(openedWindow, "opener", {
+        configurable: true,
+        value: this
+      });
+    }
+    return parsedFeatures.noopener ? null : openedWindow;
+  }
+
+  postMessage(message: unknown, targetOrigin = "*"): void {
+    const expectedOrigin = String(targetOrigin);
+    const recipientOrigin = this.location.origin;
+    if (expectedOrigin !== "*" && expectedOrigin !== recipientOrigin) {
+      throw new DOMException(
+        "Failed to execute 'postMessage' on 'Window': The target origin provided ('" +
+          expectedOrigin +
+          "') does not match the recipient window's origin ('" +
+          recipientOrigin +
+          "').",
+        "SecurityError"
+      );
+    }
+
+    let data: unknown;
+    try {
+      data = globalThis.structuredClone(message);
+    } catch {
+      throw new DOMException(
+        "Failed to execute 'postMessage' on 'Window': The provided message cannot be serialized.",
+        "InvalidStateError"
+      );
+    }
+
+    const event = new MessageEvent("message", {
+      data,
+      origin: this.location.origin,
+      source: this
+    });
+    this.setTimeout(() => this.dispatchEvent(event), 0);
+  }
 
   getScreenDetails(): Promise<ScreenDetails> {
     return Promise.resolve(
@@ -1778,6 +1937,10 @@ export class Window extends EventTarget {
 
   getSelection(): Selection {
     return this.#selection;
+  }
+
+  get closed(): boolean {
+    return this.#closed;
   }
 
   close(): void {
@@ -1829,21 +1992,9 @@ export class Window extends EventTarget {
   }
 
   #reportAsyncError(error: unknown): void {
-    const errorEvent = new Event("error") as Event & {
-      error?: unknown;
-      message?: string;
-    };
-    Object.defineProperties(errorEvent, {
-      error: {
-        configurable: true,
-        enumerable: true,
-        value: error
-      },
-      message: {
-        configurable: true,
-        enumerable: true,
-        value: errorEventMessage(error)
-      }
+    const errorEvent = new ErrorEvent("error", {
+      error,
+      message: errorEventMessage(error)
     });
     this.happyDOM.virtualConsolePrinter._write(error);
     this.dispatchEvent(errorEvent);
@@ -3243,8 +3394,23 @@ export class Document extends Node {
 
   createEvent(eventInterface: string): Event {
     switch (String(eventInterface).toLowerCase()) {
+      case "animationevent":
+      case "animationevents":
+        return new AnimationEvent("");
+      case "compositionevent":
+      case "compositionevents":
+        return new CompositionEvent("");
       case "customevent":
         return new CustomEvent("");
+      case "closeevent":
+      case "closeevents":
+        return new CloseEvent("");
+      case "errorevent":
+      case "errorevents":
+        return new ErrorEvent("");
+      case "hashchangeevent":
+      case "hashchangeevents":
+        return new HashChangeEvent("");
       case "event":
       case "events":
       case "htmlevents":
@@ -3255,12 +3421,21 @@ export class Document extends Node {
       case "mouseevent":
       case "mouseevents":
         return new MouseEvent("");
+      case "dragevent":
+      case "dragevents":
+        return new DragEvent("");
+      case "wheelevent":
+      case "wheelevents":
+        return new WheelEvent("");
       case "pointerevent":
       case "pointerevents":
         return new PointerEvent("");
       case "keyboardevent":
       case "keyboardevents":
         return new KeyboardEvent("");
+      case "messageevent":
+      case "messageevents":
+        return new MessageEvent("");
       case "focusevent":
       case "focusevents":
         return new FocusEvent("");
@@ -3273,6 +3448,9 @@ export class Document extends Node {
       case "touchevent":
       case "touchevents":
         return new TouchEvent("");
+      case "transitionevent":
+      case "transitionevents":
+        return new TransitionEvent("");
       default:
         throw new DOMException(
           `The event interface "${eventInterface}" is not supported.`,

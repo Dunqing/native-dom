@@ -217,20 +217,60 @@ describe("runtime events", () => {
 
   it("creates legacy events", () => {
     const window = new Window();
+    const animationEvent = window.document.createEvent("AnimationEvent");
     const event = window.document.createEvent("Event");
+    const closeEvent = window.document.createEvent("CloseEvent");
+    const compositionEvent = window.document.createEvent("CompositionEvent");
     const customEvent = window.document.createEvent("CustomEvent") as any;
+    const dragEvent = window.document.createEvent("DragEvent");
+    const errorEvent = window.document.createEvent("ErrorEvent");
+    const hashChangeEvent = window.document.createEvent("HashChangeEvent");
+    const messageEvent = window.document.createEvent("MessageEvent") as any;
+    const transitionEvent = window.document.createEvent("TransitionEvent");
+    const wheelEvent = window.document.createEvent("WheelEvent");
     const detail = { id: 1 };
 
     event.initEvent("click", true, true);
     customEvent.initCustomEvent("save", true, true, detail);
+    messageEvent.initMessageEvent("message", true, true, "data", "https://example.test", "1");
 
     expect(event).toBeInstanceOf(window.Event);
     expect(event.type).toBe("click");
     expect(event.bubbles).toBe(true);
     expect(event.cancelable).toBe(true);
+    expect(animationEvent).toBeInstanceOf(window.AnimationEvent);
+    expect((animationEvent as InstanceType<typeof window.AnimationEvent>).animationName).toBe("");
+    expect((animationEvent as InstanceType<typeof window.AnimationEvent>).elapsedTime).toBe(0);
+    expect((animationEvent as InstanceType<typeof window.AnimationEvent>).pseudoElement).toBe("");
+    expect(closeEvent).toBeInstanceOf(window.CloseEvent);
+    expect((closeEvent as InstanceType<typeof window.CloseEvent>).code).toBe(0);
+    expect((closeEvent as InstanceType<typeof window.CloseEvent>).reason).toBe("");
+    expect((closeEvent as InstanceType<typeof window.CloseEvent>).wasClean).toBe(false);
+    expect(compositionEvent).toBeInstanceOf(window.CompositionEvent);
+    expect((compositionEvent as InstanceType<typeof window.CompositionEvent>).data).toBe("");
     expect(customEvent).toBeInstanceOf(window.CustomEvent);
     expect(customEvent.type).toBe("save");
     expect(customEvent.detail).toBe(detail);
+    expect(dragEvent).toBeInstanceOf(window.DragEvent);
+    expect((dragEvent as InstanceType<typeof window.DragEvent>).dataTransfer).toBeNull();
+    expect(errorEvent).toBeInstanceOf(window.ErrorEvent);
+    expect((errorEvent as InstanceType<typeof window.ErrorEvent>).message).toBe("");
+    expect(hashChangeEvent).toBeInstanceOf(window.HashChangeEvent);
+    expect((hashChangeEvent as InstanceType<typeof window.HashChangeEvent>).oldURL).toBe("");
+    expect((hashChangeEvent as InstanceType<typeof window.HashChangeEvent>).newURL).toBe("");
+    expect(messageEvent).toBeInstanceOf(window.MessageEvent);
+    expect(messageEvent.type).toBe("message");
+    expect(messageEvent.data).toBe("data");
+    expect(messageEvent.origin).toBe("https://example.test");
+    expect(messageEvent.lastEventId).toBe("1");
+    expect(transitionEvent).toBeInstanceOf(window.TransitionEvent);
+    expect((transitionEvent as InstanceType<typeof window.TransitionEvent>).propertyName).toBe("");
+    expect((transitionEvent as InstanceType<typeof window.TransitionEvent>).elapsedTime).toBe(0);
+    expect((transitionEvent as InstanceType<typeof window.TransitionEvent>).pseudoElement).toBe("");
+    expect(wheelEvent).toBeInstanceOf(window.WheelEvent);
+    expect((wheelEvent as InstanceType<typeof window.WheelEvent>).deltaMode).toBe(
+      window.WheelEvent.DOM_DELTA_PIXEL
+    );
   });
 
   it("continues bubbling after a listener redefines currentTarget", () => {
@@ -297,10 +337,10 @@ describe("runtime events", () => {
   it("reports sync and async listener errors to window error events", async () => {
     const window = new Window();
     const button = window.document.createElement("button");
-    const errors: unknown[] = [];
+    const events: InstanceType<typeof window.ErrorEvent>[] = [];
 
     window.addEventListener("error", (event) => {
-      errors.push((event as typeof event & { error?: unknown }).error);
+      events.push(event as InstanceType<typeof window.ErrorEvent>);
     });
     button.addEventListener("click", () => {
       throw new Error("sync");
@@ -314,16 +354,18 @@ describe("runtime events", () => {
     button.dispatchEvent(new window.Event("focus"));
     await new Promise((resolve) => setTimeout(resolve, 0));
 
-    expect(errors.map((error) => (error as Error).message)).toEqual(["sync", "async"]);
+    expect(events.every((event) => event instanceof window.ErrorEvent)).toBe(true);
+    expect(events.map((event) => (event.error as Error).message)).toEqual(["sync", "async"]);
+    expect(events.map((event) => event.message)).toEqual(["sync", "async"]);
     expect(window.happyDOM.virtualConsolePrinter.readAsString()).toContain("Error: sync");
   });
 
   it("reports timer and microtask callback errors to window error events", async () => {
     const window = new Window();
-    const errors: unknown[] = [];
+    const events: InstanceType<typeof window.ErrorEvent>[] = [];
 
     window.addEventListener("error", (event) => {
-      errors.push((event as typeof event & { error?: unknown }).error);
+      events.push(event as InstanceType<typeof window.ErrorEvent>);
     });
     window.setTimeout(() => {
       throw new window.Error("timer");
@@ -335,7 +377,12 @@ describe("runtime events", () => {
 
     await new Promise((resolve) => setTimeout(resolve, 20));
 
-    expect(errors.map((error) => (error as Error).message).sort()).toEqual(["microtask", "timer"]);
+    expect(events.every((event) => event instanceof window.ErrorEvent)).toBe(true);
+    expect(events.map((event) => (event.error as Error).message).sort()).toEqual([
+      "microtask",
+      "timer"
+    ]);
+    expect(events.map((event) => event.message).sort()).toEqual(["microtask", "timer"]);
     expect(window.happyDOM.virtualConsolePrinter.readAsString()).toContain("Error: timer");
   });
 
@@ -356,6 +403,43 @@ describe("runtime events", () => {
     const window = new Window();
     const input = window.document.createElement("input");
     const button = window.document.createElement("button");
+    const animation = new window.AnimationEvent("animationend", {
+      animationName: "fade",
+      elapsedTime: 1.5,
+      pseudoElement: "::before"
+    });
+    const close = new window.CloseEvent("close", {
+      code: 1000,
+      reason: "done",
+      wasClean: true
+    });
+    const composition = new window.CompositionEvent("compositionupdate", {
+      data: "ime",
+      detail: 3,
+      view: window
+    });
+    const dragData = new window.DataTransfer();
+    const drag = new window.DragEvent("drag", {
+      dataTransfer: dragData,
+      clientX: 10
+    });
+    const message = new window.MessageEvent("message", {
+      data: { ok: true },
+      lastEventId: "last",
+      origin: "https://example.test",
+      source: window
+    });
+    const error = new window.ErrorEvent("error", {
+      colno: 2,
+      error: new Error("boom"),
+      filename: "app.js",
+      lineno: 1,
+      message: "boom"
+    });
+    const hashChange = new window.HashChangeEvent("hashchange", {
+      newURL: "https://example.test/#new",
+      oldURL: "https://example.test/#old"
+    });
     const keyboard = new window.KeyboardEvent("keydown", {
       bubbles: true,
       cancelable: true,
@@ -379,7 +463,18 @@ describe("runtime events", () => {
       cancelable: true,
       submitter: button
     });
+    const transition = new window.TransitionEvent("transitionend", {
+      elapsedTime: 0.25,
+      propertyName: "opacity",
+      pseudoElement: "::after"
+    });
     const ui = new window.UIEvent("scroll", { bubbles: true, detail: 7, view: window });
+    const wheel = new window.WheelEvent("wheel", {
+      deltaMode: window.WheelEvent.DOM_DELTA_LINE,
+      deltaX: 1,
+      deltaY: 2,
+      deltaZ: 3
+    });
     const calls: string[] = [];
 
     input.addEventListener("keydown", (event) => {
@@ -389,6 +484,42 @@ describe("runtime events", () => {
 
     expect(ui.detail).toBe(7);
     expect(ui.view).toBe(window);
+    expect(close).toBeInstanceOf(window.Event);
+    expect(animation).toBeInstanceOf(window.Event);
+    expect(animation.animationName).toBe("fade");
+    expect(animation.elapsedTime).toBe(1.5);
+    expect(animation.pseudoElement).toBe("::before");
+    expect(close.code).toBe(1000);
+    expect(close.reason).toBe("done");
+    expect(close.wasClean).toBe(true);
+    expect(composition).toBeInstanceOf(window.UIEvent);
+    expect(composition.data).toBe("ime");
+    expect(composition.detail).toBe(3);
+    expect(composition.view).toBe(window);
+    expect(drag).toBeInstanceOf(window.MouseEvent);
+    expect(drag.dataTransfer).toBe(dragData);
+    expect(drag.clientX).toBe(10);
+    expect(message).toBeInstanceOf(window.Event);
+    expect(message.data).toEqual({ ok: true });
+    expect(message.origin).toBe("https://example.test");
+    expect(message.lastEventId).toBe("last");
+    expect(message.source).toBe(window);
+    expect(message.ports).toEqual([]);
+    expect(error).toBeInstanceOf(window.Event);
+    expect(error.message).toBe("boom");
+    expect(error.filename).toBe("app.js");
+    expect(error.lineno).toBe(1);
+    expect(error.colno).toBe(2);
+    expect((error.error as Error).message).toBe("boom");
+    expect(hashChange).toBeInstanceOf(window.Event);
+    expect(hashChange.oldURL).toBe("https://example.test/#old");
+    expect(hashChange.newURL).toBe("https://example.test/#new");
+    expect(wheel).toBeInstanceOf(window.MouseEvent);
+    expect(wheel.deltaMode).toBe(window.WheelEvent.DOM_DELTA_LINE);
+    expect(wheel.deltaX).toBe(1);
+    expect(wheel.deltaY).toBe(2);
+    expect(wheel.deltaZ).toBe(3);
+    expect(wheel.DOM_DELTA_PAGE).toBe(2);
     expect(keyboard.key).toBe("A");
     expect(keyboard.code).toBe("KeyA");
     expect(keyboard.location).toBe(1);
@@ -408,6 +539,10 @@ describe("runtime events", () => {
     expect(inputEvent.isComposing).toBe(true);
     expect(focus.relatedTarget).toBe(button);
     expect(submit.submitter).toBe(button);
+    expect(transition).toBeInstanceOf(window.Event);
+    expect(transition.propertyName).toBe("opacity");
+    expect(transition.elapsedTime).toBe(0.25);
+    expect(transition.pseudoElement).toBe("::after");
     expect(calls).toEqual(["keydown:true"]);
   });
 
@@ -508,5 +643,52 @@ describe("runtime events", () => {
     expect(event.changedTouches).toEqual([touch]);
     expect(legacy).toBeInstanceOf(window.TouchEvent);
     expect(new window.TouchEvent("touchstart").touches).toEqual([]);
+  });
+
+  it("supports window.postMessage", async () => {
+    const window = new Window("", "https://example.test/path");
+    const payload = { nested: { ok: true } };
+    const messages: InstanceType<typeof window.MessageEvent>[] = [];
+
+    window.addEventListener("message", (event) => {
+      messages.push(event as InstanceType<typeof window.MessageEvent>);
+    });
+    window.postMessage(payload, "https://example.test");
+
+    expect(messages).toEqual([]);
+    await window.happyDOM.waitUntilComplete();
+
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toBeInstanceOf(window.MessageEvent);
+    expect(messages[0].data).toEqual(payload);
+    expect(messages[0].data).not.toBe(payload);
+    expect(messages[0].origin).toBe("https://example.test");
+    expect(messages[0].source).toBe(window);
+    expect(messages[0].lastEventId).toBe("");
+    expect(messages[0].ports).toEqual([]);
+
+    window.postMessage(undefined);
+    await window.happyDOM.waitUntilComplete();
+
+    expect(messages).toHaveLength(2);
+    expect(messages[1].data).toBeUndefined();
+  });
+
+  it("validates window.postMessage target origin and payload serialization", () => {
+    const window = new Window("", "https://example.test/path");
+
+    expect(() => window.postMessage("x", "https://other.test")).toThrow(window.DOMException);
+    try {
+      window.postMessage("x", "https://other.test");
+    } catch (error) {
+      expect((error as Error).name).toBe("SecurityError");
+    }
+
+    expect(() => window.postMessage(() => undefined)).toThrow(window.DOMException);
+    try {
+      window.postMessage(() => undefined);
+    } catch (error) {
+      expect((error as Error).name).toBe("InvalidStateError");
+    }
   });
 });

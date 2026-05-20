@@ -8,6 +8,22 @@ export interface AddEventListenerOptions {
   passive?: boolean;
 }
 
+export interface AnimationEventInit extends EventInit {
+  animationName?: string;
+  elapsedTime?: number;
+  pseudoElement?: string;
+}
+
+export interface CloseEventInit extends EventInit {
+  code?: number;
+  reason?: string;
+  wasClean?: boolean;
+}
+
+export interface CompositionEventInit extends UIEventInit {
+  data?: string;
+}
+
 export interface CustomEventInit<T = unknown> extends EventInit {
   detail?: T;
 }
@@ -18,8 +34,29 @@ export interface EventInit {
   composed?: boolean;
 }
 
+export interface ErrorEventInit extends EventInit {
+  colno?: number;
+  error?: unknown;
+  filename?: string;
+  lineno?: number;
+  message?: string;
+}
+
+export interface HashChangeEventInit extends EventInit {
+  newURL?: string;
+  oldURL?: string;
+}
+
 export interface PopStateEventInit extends EventInit {
   state?: unknown;
+}
+
+export interface MessageEventInit<T = unknown> extends EventInit {
+  data?: T;
+  lastEventId?: string;
+  origin?: string;
+  ports?: readonly unknown[];
+  source?: Window | null;
 }
 
 export interface UIEventInit extends EventInit {
@@ -43,6 +80,10 @@ export interface MouseEventInit extends EventModifierInit {
   screenY?: number;
 }
 
+export interface DragEventInit extends MouseEventInit {
+  dataTransfer?: DataTransfer | null;
+}
+
 export interface PointerEventInit extends MouseEventInit {
   height?: number;
   isPrimary?: boolean;
@@ -54,6 +95,13 @@ export interface PointerEventInit extends MouseEventInit {
   tiltY?: number;
   twist?: number;
   width?: number;
+}
+
+export interface WheelEventInit extends MouseEventInit {
+  deltaMode?: number;
+  deltaX?: number;
+  deltaY?: number;
+  deltaZ?: number;
 }
 
 export interface KeyboardEventInit extends EventModifierInit {
@@ -110,4 +158,10 @@ export interface TouchEventInit extends EventModifierInit {
   changedTouches?: readonly Touch[];
   targetTouches?: readonly Touch[];
   touches?: readonly Touch[];
+}
+
+export interface TransitionEventInit extends EventInit {
+  elapsedTime?: number;
+  propertyName?: string;
+  pseudoElement?: string;
 }

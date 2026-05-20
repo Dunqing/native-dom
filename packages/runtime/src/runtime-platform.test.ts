@@ -120,6 +120,7 @@ describe("runtime platform", () => {
     expect(window.location.protocol).toBe("about:");
     expect(window.location.host).toBe("");
     expect(window.location.pathname).toBe("blank");
+    expect(window.closed).toBe(false);
     expect(window.navigator.userAgent).toContain("NativeDOM");
     expect(window.screen).toBeInstanceOf(EventTarget);
     expect(window.screen.orientation.type).toBe("landscape-primary");
@@ -355,10 +356,21 @@ describe("runtime platform", () => {
     expect(window.screenX).toBe(0);
     expect(window.screenTop).toBe(0);
     expect(window.screenY).toBe(0);
+    const resizes: string[] = [];
+    window.addEventListener("resize", () => {
+      resizes.push(`${window.innerWidth}x${window.innerHeight}`);
+    });
     expect(window.resizeTo(100, 200)).toBeUndefined();
-    expect(window.innerWidth).toBe(800);
+    expect(window.innerWidth).toBe(100);
+    expect(window.innerHeight).toBe(200);
+    expect(window.outerWidth).toBe(100);
+    expect(window.outerHeight).toBe(200);
+    window.resizeBy(20, -50);
+    expect(window.innerWidth).toBe(120);
+    expect(window.innerHeight).toBe(150);
     expect(window.screen.width).toBe(800);
     expect(window.screen.height).toBe(600);
+    expect(resizes).toEqual(["100x200", "120x150"]);
     expect(window.console).toBe(customConsole);
     expect(window.name).toBe("");
     window.name = "test-window";
@@ -397,6 +409,26 @@ describe("runtime platform", () => {
     expect(viewportWindow.innerHeight).toBe(480);
     expect(deprecatedSizeWindow.innerWidth).toBe(640);
     expect(deprecatedSizeWindow.innerHeight).toBe(360);
+  });
+
+  it("supports basic window open and closed lifecycle", () => {
+    const window = new Window("", "https://example.test/base/page.html");
+    const popup = window.open("child?q=1", "popup", "width=320,height=240");
+
+    expect(popup).toBeInstanceOf(Window);
+    expect(popup?.location.href).toBe("https://example.test/base/child?q=1");
+    expect(popup?.name).toBe("popup");
+    expect(popup?.opener).toBe(window);
+    expect(popup?.innerWidth).toBe(320);
+    expect(popup?.innerHeight).toBe(240);
+    expect(popup?.closed).toBe(false);
+
+    popup?.close();
+    expect(popup?.closed).toBe(true);
+
+    expect(window.open("/private", "_blank", "noopener")).toBeNull();
+    expect(window.open("/self", "_self")).toBeNull();
+    expect(window.location.href).toBe("https://example.test/self");
   });
 
   it("supports URL constructors and blob object URLs", () => {
@@ -1150,12 +1182,16 @@ describe("runtime platform", () => {
     expect(main.innerHTML).toBe("<section><p>External</p></section>");
   });
 
-  it("supports location and history state basics", () => {
+  it("supports location and history state basics", async () => {
     const window = new Window();
     const states: unknown[] = [];
+    const hashChanges: InstanceType<typeof window.HashChangeEvent>[] = [];
 
     window.addEventListener("popstate", (event) => {
       states.push((event as PopStateEvent).state);
+    });
+    window.addEventListener("hashchange", (event) => {
+      hashChanges.push(event as InstanceType<typeof window.HashChangeEvent>);
     });
 
     window.location.href = "http://localhost/base";
@@ -1185,6 +1221,16 @@ describe("runtime platform", () => {
     expect(window.location.href).toBe("http://localhost/assigned");
     window.location.replace("/replaced#hash");
     expect(window.location.href).toBe("http://localhost/replaced#hash");
+
+    window.location.hash = "#next";
+    expect(window.location.href).toBe("http://localhost/replaced#next");
+    expect(hashChanges).toEqual([]);
+    await window.happyDOM.waitUntilComplete();
+
+    expect(hashChanges).toHaveLength(1);
+    expect(hashChanges[0]).toBeInstanceOf(window.HashChangeEvent);
+    expect(hashChanges[0].oldURL).toBe("http://localhost/replaced#hash");
+    expect(hashChanges[0].newURL).toBe("http://localhost/replaced#next");
   });
 
   it("provides in-memory web storage", () => {
