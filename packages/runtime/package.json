@@ -1,6 +1,6 @@
 {
   "name": "@native-dom/runtime",
-  "version": "0.0.7",
+  "version": "0.0.8",
   "description": "DOM runtime facade backed by native-dom's Rust core.",
   "type": "module",
   "main": "./dist/index.js",
