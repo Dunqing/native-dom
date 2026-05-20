@@ -75,6 +75,12 @@ import {
   elementTagNameSymbol
 } from "./element-symbols.js";
 import {
+  attachElementInternals,
+  customElementValidationMessage,
+  customElementValidity,
+  ElementInternals
+} from "./element-internals.js";
+import {
   activateDetailsForClick,
   activateFormControlForClick,
   activateLabelControlForClick,
@@ -202,7 +208,13 @@ import {
   notifyMutation
 } from "./mutation.js";
 import { installNumericElementAccessors } from "./numeric-elements.js";
-import { IntersectionObserver, IntersectionObserverEntry, ResizeObserver } from "./observers.js";
+import {
+  IntersectionObserver,
+  IntersectionObserverEntry,
+  ResizeObserver,
+  ResizeObserverEntry,
+  ResizeObserverSize
+} from "./observers.js";
 import { Range, Selection } from "./range.js";
 import {
   applyElementScroll,
@@ -353,6 +365,7 @@ export {
   DOMRectList,
   DOMRectReadOnly,
   DragEvent,
+  ElementInternals,
   Event,
   ErrorEvent,
   EventTarget,
@@ -391,6 +404,8 @@ export {
   RemotePlayback,
   resetRuntimeStats,
   ResizeObserver,
+  ResizeObserverEntry,
+  ResizeObserverSize,
   Screen,
   ScreenDetailed,
   ScreenDetails,
@@ -489,8 +504,7 @@ export type {
 export type {
   IntersectionObserverCallback,
   IntersectionObserverInit,
-  ResizeObserverCallback,
-  ResizeObserverEntry
+  ResizeObserverCallback
 } from "./observers.js";
 
 const require = createRequire(import.meta.url);
@@ -1491,6 +1505,7 @@ export class Window extends EventTarget {
   readonly Storage = Storage;
   readonly Node = Node;
   readonly Element = Element;
+  readonly ElementInternals = ElementInternals;
   readonly HTMLElement = HTMLElement;
   readonly HTMLUnknownElement = HTMLUnknownElement;
   readonly HTMLHtmlElement = HTMLHtmlElement;
@@ -1641,6 +1656,8 @@ export class Window extends EventTarget {
   readonly TextTrackList = TextTrackList;
   readonly VTTCue = VTTCue;
   readonly ResizeObserver = ResizeObserver;
+  readonly ResizeObserverEntry = ResizeObserverEntry;
+  readonly ResizeObserverSize = ResizeObserverSize;
   readonly IntersectionObserver = IntersectionObserver;
   readonly IntersectionObserverEntry = IntersectionObserverEntry;
   readonly Selection = Selection;
@@ -3289,7 +3306,10 @@ export class Document extends Node {
     if (namespaceURI === HTML_NAMESPACE) {
       const definition = this.#customElementDefinitionForCreation(asciiLowercase(name), options);
       if (definition) {
-        const element = constructCustomElement(this, id, nodeName, definition);
+        const element = storeElementIsValue(
+          constructCustomElement(this, id, nodeName, definition),
+          options.is
+        ) as HTMLElement;
         markCustomElementCandidateSubtree(element);
         return element;
       }
@@ -3999,6 +4019,47 @@ export class Document extends Node {
     this.#lastClassNameVersion = this.#mutationVersion;
     this.#lastClassNameIds = ids;
     return ids;
+  }
+
+  _formControlIds(formId: NodeId): readonly NodeId[] {
+    const nativeIds = this._native.formControlIds(formId);
+    const form = this._wrap(formId);
+    if (!(form instanceof HTMLElement) || form.localName !== "form") {
+      return nativeIds;
+    }
+    if (!this._hasCustomElementDefinitions()) {
+      return nativeIds;
+    }
+    const rootId = form.isConnected ? this.#documentNodeId : formId;
+    const nativeIdSet = new Set(nativeIds);
+    const customIds = new Set<NodeId>();
+    for (const id of this._native.documentOrderIds(rootId)) {
+      if (nativeIdSet.has(id) || this._native.nodeType(id) !== Node.ELEMENT_NODE) {
+        continue;
+      }
+      const element = this._wrap(id);
+      if (
+        element instanceof HTMLElement &&
+        isFormAssociatedElement(element) &&
+        element.form === form
+      ) {
+        customIds.add(id);
+      }
+    }
+    if (customIds.size === 0) {
+      return nativeIds;
+    }
+    const combined = new Set([...nativeIds, ...customIds]);
+    const ids: NodeId[] = [];
+    for (const id of this._native.documentOrderIds(this.#documentNodeId)) {
+      if (combined.has(id)) {
+        ids.push(id);
+      }
+    }
+    if (form.isConnected) {
+      return ids;
+    }
+    return this._native.documentOrderIds(formId).filter((id) => combined.has(id));
   }
 
   _matchesSelector(id: NodeId, selector: string): boolean {
@@ -5310,6 +5371,10 @@ export class HTMLElement extends Element {
     return htmlElementToStringTag(this.localName) ?? this.constructor.name;
   }
 
+  attachInternals(): ElementInternals {
+    return attachElementInternals(this);
+  }
+
   get innerText(): string {
     return renderedInnerText(this);
   }
@@ -6122,14 +6187,11 @@ export class HTMLElement extends Element {
       return undefined;
     }
     flushPendingElementInit(this);
-    const ids = this._document._native.formControlIds(this._id);
+    const ids = this._document._formControlIds(this._id);
     syncFormNamedProperties(this, ids);
-    return new NativeNodeList(
-      this._document,
-      () => this._document._native.formControlIds(this._id),
-      ids,
-      { namedItemMode: "radio" }
-    );
+    return new NativeNodeList(this._document, () => this._document._formControlIds(this._id), ids, {
+      namedItemMode: "radio"
+    });
   }
 
   get control(): HTMLElement | null {
@@ -6153,6 +6215,10 @@ export class HTMLElement extends Element {
     if (!hasValidityState(this)) {
       return undefined;
     }
+    const customValidity = customElementValidity(this);
+    if (customValidity) {
+      return customValidity;
+    }
     return new ValidityState({
       badInput: this.#isBadInput(),
       customError: (htmlElementState.get(this)?.customValidityMessage ?? "") !== "",
@@ -6168,7 +6234,11 @@ export class HTMLElement extends Element {
   }
 
   get validationMessage(): string {
-    return htmlElementState.get(this)?.customValidityMessage ?? "";
+    return (
+      customElementValidationMessage(this) ??
+      htmlElementState.get(this)?.customValidityMessage ??
+      ""
+    );
   }
 
   get willValidate(): boolean | undefined {

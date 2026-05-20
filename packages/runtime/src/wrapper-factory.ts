@@ -186,12 +186,20 @@ function createCustomElementWrapper(
   nodeName: string
 ): HTMLElement | null {
   const localName = asciiLowercase(nodeName);
-  if (!localName.includes("-") || !document._hasCustomElementDefinitions()) {
+  if (!document._hasCustomElementDefinitions()) {
+    return null;
+  }
+  const isValue = document._native.getAttribute(id, "is");
+  const definitionName = isValue ?? localName;
+  if (!definitionName.includes("-")) {
     return null;
   }
   const definition: CustomElementDefinition | undefined =
-    document._associatedWindow.customElements._definitionFor(localName);
-  if (!definition || definition.extends !== undefined) {
+    document._associatedWindow.customElements._definitionFor(definitionName);
+  if (
+    !definition ||
+    (isValue ? definition.extends !== localName : definition.extends !== undefined)
+  ) {
     return null;
   }
   return constructCustomElement(document, id, nodeName, definition);

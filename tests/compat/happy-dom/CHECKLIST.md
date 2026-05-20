@@ -172,8 +172,8 @@ Status key:
 - [~] Cross-document behavior beyond basic `importNode`.
 - [~] Basic `adoptNode` works by detaching the source and importing into the
   target document; true cross-store object identity is not yet preserved.
-- [~] `NodeIterator` basics exist; full mutation edge cases and upstream folder
-  parity are unproven.
+- [x] `NodeIterator` basics and upstream folder parity are covered by the
+      standalone upstream `tree-walker` folder.
 - [x] `TreeWalker` basics, filter pruning, parent/child/sibling traversal, and
       `Document` roots pass the standalone upstream `tree-walker` folder.
 - [x] `Range` boundary comparison, multi-node clone/delete/extract, insertion,
@@ -256,7 +256,8 @@ Status key:
 - [x] Upstream happy-dom `mutation-observer` folder passes completely.
 - [x] Full microtask ordering, batching, and close-time cleanup are covered by
       the selected upstream folder.
-- [~] `ResizeObserver` stub.
+- [~] `ResizeObserver` has basic observe/unobserve/disconnect/takeRecords
+  behavior with queued `ResizeObserverEntry` records and box-size stubs.
 - [x] `IntersectionObserver` stub passes the standalone upstream
       `intersection-observer` folder.
 - [x] Full upstream `mutation-observer` folder classification.
@@ -285,7 +286,10 @@ Status key:
   and named-property descriptors; full collection parity still needs upstream
   cleanup.
 - [ ] Advanced select/multiple/option edge cases.
-- [ ] Form-associated custom elements.
+- [~] Basic form-associated custom elements are covered: `attachInternals()`,
+  `ElementInternals.form`, custom validity, `setFormValue()`, `form.elements`,
+  and `FormData` integration. Full `ElementInternals` ARIA/state reflection and
+  advanced browser parity remain incomplete.
 
 ## CSS And Style
 
@@ -410,7 +414,9 @@ Status key:
 - [x] Basic lifecycle callbacks, including reparenting between connected and
       detached parents.
 - [x] Standalone upstream `custom-element` folder passes completely.
-- [ ] Customized built-in elements.
+- [~] Customized built-in elements can be constructed through
+  `document.createElement(localName, { is })` for already-defined custom
+  element definitions; parser-time and late-upgrade parity is still incomplete.
 - [~] Basic `attachShadow`.
 - [~] Basic `ShadowRoot`.
 - [x] Slotting and synchronous `slotchange` behavior covered by upstream nodes

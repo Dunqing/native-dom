@@ -3,6 +3,7 @@ import type { HTMLElement, Node } from "./index.js";
 
 export type CustomElementConstructor = {
   new (): HTMLElement;
+  formAssociated?: boolean;
   observedAttributes?: readonly string[];
   prototype: HTMLElement & {
     attributeChangedCallback?: (

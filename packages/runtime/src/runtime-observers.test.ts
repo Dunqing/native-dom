@@ -266,4 +266,33 @@ describe("runtime observers", () => {
     expect(element.textContent).toBe("Updated");
     expect(window.document.body.innerHTML).toBe("<div>Updated</div>");
   });
+
+  it("queues basic ResizeObserver entries", async () => {
+    const window = new Window();
+    const element = window.document.createElement("div");
+    element.style.width = "120px";
+    element.style.height = "40px";
+    const batches: Array<Array<InstanceType<typeof window.ResizeObserverEntry>>> = [];
+    const observer = new window.ResizeObserver((entries) => {
+      batches.push([...entries]);
+    });
+
+    observer.observe(element);
+    expect(observer.takeRecords()[0]?.target).toBe(element);
+    observer.observe(element);
+    await Promise.resolve();
+    expect(batches).toEqual([]);
+
+    observer.unobserve(element);
+    observer.observe(element);
+    await Promise.resolve();
+
+    expect(batches).toHaveLength(1);
+    expect(batches[0][0]).toBeInstanceOf(window.ResizeObserverEntry);
+    expect(batches[0][0].target).toBe(element);
+    expect(batches[0][0].contentRect.width).toBe(120);
+    expect(batches[0][0].contentBoxSize[0]).toBeInstanceOf(window.ResizeObserverSize);
+
+    observer.disconnect();
+  });
 });

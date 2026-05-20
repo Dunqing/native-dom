@@ -12,22 +12,89 @@ export type ResizeObserverCallback = (
 
 export class ResizeObserver {
   readonly #callback: ResizeObserverCallback;
+  readonly #observed = new Set<Element>();
+  readonly #records: ResizeObserverEntry[] = [];
+  #scheduled = false;
 
   constructor(callback: ResizeObserverCallback) {
+    if (typeof callback !== "function") {
+      throw new TypeError("ResizeObserver callback must be a function.");
+    }
     this.#callback = callback;
   }
 
-  observe(_target: Element): void {
-    void this.#callback;
+  observe(target: Element): void {
+    assertElementTarget(target, "observe");
+    if (this.#observed.has(target)) {
+      return;
+    }
+    this.#observed.add(target);
+    this.#queueRecord(target);
   }
 
-  unobserve(_target: Element): void {}
+  unobserve(target: Element): void {
+    assertElementTarget(target, "unobserve");
+    this.#observed.delete(target);
+    for (let index = this.#records.length - 1; index >= 0; index--) {
+      if (this.#records[index].target === target) {
+        this.#records.splice(index, 1);
+      }
+    }
+  }
 
-  disconnect(): void {}
+  disconnect(): void {
+    this.#observed.clear();
+    this.#records.length = 0;
+  }
+
+  takeRecords(): ResizeObserverEntry[] {
+    return this.#records.splice(0);
+  }
+
+  #queueRecord(target: Element): void {
+    this.#records.push(new ResizeObserverEntry(target));
+    if (this.#scheduled) {
+      return;
+    }
+    this.#scheduled = true;
+    queueMicrotask(() => {
+      this.#scheduled = false;
+      const records = this.takeRecords().filter((record) => this.#observed.has(record.target));
+      if (records.length > 0) {
+        this.#callback(records, this);
+      }
+    });
+  }
 }
 
-export interface ResizeObserverEntry {
-  target: Element;
+export class ResizeObserverEntry {
+  readonly target: Element;
+  readonly contentRect: DOMRectReadOnly;
+  readonly borderBoxSize: readonly ResizeObserverSize[];
+  readonly contentBoxSize: readonly ResizeObserverSize[];
+  readonly devicePixelContentBoxSize: readonly ResizeObserverSize[];
+
+  constructor(target: Element) {
+    this.target = target;
+    this.contentRect =
+      typeof target.getBoundingClientRect === "function"
+        ? target.getBoundingClientRect()
+        : new DOMRectReadOnly();
+    const size = new ResizeObserverSize(this.contentRect.width, this.contentRect.height);
+    this.borderBoxSize = [size];
+    this.contentBoxSize = [size];
+    this.devicePixelContentBoxSize = [size];
+  }
+}
+
+export class ResizeObserverSize {
+  readonly inlineSize: number;
+  readonly blockSize: number;
+
+  constructor(inlineSize = 0, blockSize = 0) {
+    this.inlineSize = inlineSize;
+    this.blockSize = blockSize;
+  }
 }
 
 export interface IntersectionObserverInit {
@@ -95,5 +162,17 @@ export class IntersectionObserver {
 
   takeRecords(): IntersectionObserverEntry[] {
     return [];
+  }
+}
+
+function assertElementTarget(target: Element, method: string): void {
+  if (
+    typeof target !== "object" ||
+    target === null ||
+    (target as { nodeType?: unknown }).nodeType !== 1
+  ) {
+    throw new TypeError(
+      `Failed to execute '${method}' on 'ResizeObserver': parameter 1 is not of type 'Element'.`
+    );
   }
 }

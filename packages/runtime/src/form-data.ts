@@ -1,4 +1,4 @@
-import { formDataEntryFor } from "./forms.js";
+import { formDataEntriesFor } from "./forms.js";
 import { Blob, File } from "./file.js";
 import { HTMLElement } from "./index.js";
 
@@ -15,8 +15,7 @@ export class FormData {
       throw new TypeError("FormData constructor argument must be a form element");
     }
     for (const element of form.elements ?? []) {
-      const entry = formDataEntryFor(element);
-      if (entry) {
+      for (const entry of formDataEntriesFor(element)) {
         this.#entries.push(entry);
       }
     }

@@ -743,6 +743,62 @@ describe("runtime platform", () => {
     expect(element.shadowRoot?.innerHTML).toBe("<span>Shadow</span>");
   });
 
+  it("supports form-associated custom element internals", () => {
+    const window = new Window();
+
+    class FieldElement extends window.HTMLElement {
+      static formAssociated = true;
+      internals: InstanceType<typeof window.ElementInternals>;
+
+      constructor() {
+        super();
+        this.internals = this.attachInternals();
+      }
+    }
+
+    window.customElements.define("x-field", FieldElement);
+    const form = window.document.createElement("form");
+    form.innerHTML = '<input name="before" value="1"><x-field name="custom"></x-field>';
+    window.document.body.appendChild(form);
+    const field = form.querySelector("x-field") as FieldElement;
+
+    expect(field.internals).toBeInstanceOf(window.ElementInternals);
+    expect(field.form).toBe(form);
+    expect(field.internals.form).toBe(form);
+    expect(form.elements?.namedItem("custom")).toBe(field);
+
+    field.internals.setFormValue("value");
+    expect([...new window.FormData(form).entries()]).toEqual([
+      ["before", "1"],
+      ["custom", "value"]
+    ]);
+
+    field.internals.setValidity({ valueMissing: true }, "Required");
+    expect(field.validity?.valueMissing).toBe(true);
+    expect(field.validationMessage).toBe("Required");
+    expect(form.checkValidity()).toBe(false);
+    field.internals.setValidity();
+    expect(form.checkValidity()).toBe(true);
+  });
+
+  it("constructs customized built-in elements created with is options", () => {
+    const window = new Window();
+
+    class FancyButton extends window.HTMLButtonElement {
+      constructed = true;
+    }
+
+    window.customElements.define("fancy-button", FancyButton, { extends: "button" });
+    const button = window.document.createElement("button", { is: "fancy-button" });
+
+    expect(button).toBeInstanceOf(FancyButton);
+    expect(button).toBeInstanceOf(window.HTMLButtonElement);
+    expect((button as unknown as Record<symbol, unknown>)[Symbol.for("isValue")]).toBe(
+      "fancy-button"
+    );
+    expect((button as FancyButton).constructed).toBe(true);
+  });
+
   it("supports basic shadow roots", () => {
     const window = new Window();
     const host = window.document.createElement("div");

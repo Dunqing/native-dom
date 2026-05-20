@@ -1,4 +1,8 @@
 import { isNodeListIndex } from "./collections.js";
+import {
+  customElementFormDataEntries,
+  isFormAssociatedCustomElement
+} from "./element-internals.js";
 import { File } from "./file.js";
 import { URL } from "./platform.js";
 import { Element, HTMLElement, type NodeId } from "./index.js";
@@ -69,6 +73,9 @@ export function isLabelableElement(element: Element): element is HTMLElement {
   if (!(element instanceof HTMLElement)) {
     return false;
   }
+  if (isFormAssociatedCustomElement(element)) {
+    return true;
+  }
   if (element.localName === "input" && element.type.toLowerCase() === "hidden") {
     return false;
   }
@@ -125,7 +132,9 @@ function successfulFormEntries(
       }
       continue;
     }
-    entries.push([control.name, control.value]);
+    for (const [name, value] of formDataEntriesFor(control)) {
+      entries.push([name, String(value)]);
+    }
   }
   if (
     submitter &&
@@ -140,6 +149,9 @@ function successfulFormEntries(
 }
 
 function isSuccessfulFormControl(control: HTMLElement, submitter: HTMLElement | null): boolean {
+  if (isFormAssociatedCustomElement(control)) {
+    return Boolean(control.name) && !isDisabledFormElement(control);
+  }
   if (!control.name || isDisabledFormElement(control)) {
     return false;
   }
@@ -183,18 +195,20 @@ export function isBarredFromConstraintValidation(element: HTMLElement): boolean 
 export function hasValidityState(element: Element): element is HTMLElement {
   return (
     element instanceof HTMLElement &&
-    ["button", "fieldset", "input", "object", "output", "select", "textarea"].includes(
-      element.localName
-    )
+    (isFormAssociatedCustomElement(element) ||
+      ["button", "fieldset", "input", "object", "output", "select", "textarea"].includes(
+        element.localName
+      ))
   );
 }
 
 export function isFormAssociatedElement(element: Element): element is HTMLElement {
   return (
     element instanceof HTMLElement &&
-    ["button", "fieldset", "input", "object", "output", "select", "textarea"].includes(
-      element.localName
-    )
+    (isFormAssociatedCustomElement(element) ||
+      ["button", "fieldset", "input", "object", "output", "select", "textarea"].includes(
+        element.localName
+      ))
   );
 }
 
@@ -256,30 +270,37 @@ export function syncFormNamedProperties(form: HTMLElement, ids?: readonly NodeId
   formNamedProperties.set(form, nextNames);
 }
 
-export function formDataEntryFor(element: HTMLElement): [string, string | File] | null {
+export function formDataEntriesFor(element: HTMLElement): Array<[string, string | File]> {
+  if (isFormAssociatedCustomElement(element)) {
+    return customElementFormDataEntries(element);
+  }
   if (!["input", "select", "textarea"].includes(element.localName)) {
-    return null;
+    return [];
   }
   if (isDisabledFormElement(element) || !element.name) {
-    return null;
+    return [];
   }
 
   if (element.localName === "input") {
     const type = element.type.toLowerCase();
     if (["button", "image", "reset", "submit"].includes(type)) {
-      return null;
+      return [];
     }
     if (type === "file") {
       const file = (element as { files?: ArrayLike<unknown> }).files?.[0];
-      return [element.name, file instanceof File ? file : new File([], "")];
+      return [[element.name, file instanceof File ? file : new File([], "")]];
     }
     if ((type === "checkbox" || type === "radio") && !element.checked) {
-      return null;
+      return [];
     }
     if ((type === "checkbox" || type === "radio") && !element.hasAttribute("value")) {
-      return [element.name, "on"];
+      return [[element.name, "on"]];
     }
   }
 
-  return [element.name, element.value];
+  return [[element.name, element.value]];
+}
+
+export function formDataEntryFor(element: HTMLElement): [string, string | File] | null {
+  return formDataEntriesFor(element)[0] ?? null;
 }

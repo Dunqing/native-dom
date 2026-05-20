@@ -1,0 +1,169 @@
+import { File } from "./file.js";
+import { DOMException } from "./errors.js";
+import { ValidityState } from "./geometry.js";
+import type { NativeNodeList } from "./collections.js";
+import type { HTMLElement, ShadowRoot } from "./index.js";
+
+type FormDataLike = {
+  entries(): IterableIterator<[string, FormDataEntryValue]>;
+};
+
+type FormDataEntryValue = File | string;
+
+type ValidityStateFlags = ConstructorParameters<typeof ValidityState>[0];
+
+interface ElementInternalsState {
+  readonly internals: ElementInternals;
+  formValue: FormDataEntryValue | FormDataLike | null;
+  validationAnchor: HTMLElement | null;
+  validationMessage: string;
+  validityFlags: ValidityStateFlags;
+}
+
+const elementInternalsState = new WeakMap<HTMLElement, ElementInternalsState>();
+
+export class ElementInternals {
+  readonly #target: HTMLElement;
+
+  constructor(target: HTMLElement) {
+    this.#target = target;
+  }
+
+  get form(): HTMLElement | null {
+    return this.#target.form;
+  }
+
+  get labels(): NativeNodeList<HTMLElement> | undefined {
+    return this.#target.labels;
+  }
+
+  get shadowRoot(): ShadowRoot | null {
+    return this.#target.shadowRoot;
+  }
+
+  get validity(): ValidityState {
+    return new ValidityState(internalsStateFor(this.#target).validityFlags);
+  }
+
+  get validationMessage(): string {
+    return internalsStateFor(this.#target).validationMessage;
+  }
+
+  get willValidate(): boolean {
+    return isFormAssociatedCustomElement(this.#target);
+  }
+
+  checkValidity(): boolean {
+    return this.#target.checkValidity();
+  }
+
+  reportValidity(): boolean {
+    return this.#target.reportValidity();
+  }
+
+  setFormValue(value: FormDataEntryValue | FormDataLike | null): void {
+    internalsStateFor(this.#target).formValue = normalizeFormValue(value);
+  }
+
+  setValidity(
+    flags: ValidityStateFlags = {},
+    message = "",
+    anchor: HTMLElement | null = null
+  ): void {
+    const normalizedFlags = { ...flags };
+    const hasInvalidFlag = Object.values(normalizedFlags).some(Boolean);
+    const normalizedMessage = String(message);
+    if (hasInvalidFlag && normalizedMessage === "") {
+      throw new DOMException(
+        "Failed to execute 'setValidity' on 'ElementInternals': One or more flags are true, but the message is empty."
+      );
+    }
+    const state = internalsStateFor(this.#target);
+    state.validityFlags = normalizedFlags;
+    state.validationMessage = hasInvalidFlag ? normalizedMessage : "";
+    state.validationAnchor = anchor;
+  }
+}
+
+export function attachElementInternals(element: HTMLElement): ElementInternals {
+  if (!element.localName.includes("-")) {
+    throw new DOMException(
+      "Failed to execute 'attachInternals' on 'HTMLElement': Unable to attach ElementInternals to a non-custom element.",
+      "NotSupportedError"
+    );
+  }
+  const existing = elementInternalsState.get(element);
+  if (existing) {
+    throw new DOMException(
+      "Failed to execute 'attachInternals' on 'HTMLElement': ElementInternals has already been attached.",
+      "NotSupportedError"
+    );
+  }
+  const internals = new ElementInternals(element);
+  elementInternalsState.set(element, {
+    formValue: null,
+    internals,
+    validationAnchor: null,
+    validationMessage: "",
+    validityFlags: {}
+  });
+  return internals;
+}
+
+export function customElementFormDataEntries(
+  element: HTMLElement
+): Array<[string, FormDataEntryValue]> {
+  if (!isFormAssociatedCustomElement(element) || !element.name) {
+    return [];
+  }
+  const value = elementInternalsState.get(element)?.formValue;
+  if (value == null) {
+    return [];
+  }
+  if (typeof value === "string" || value instanceof File) {
+    return [[element.name, value]];
+  }
+  return [...value.entries()];
+}
+
+export function customElementValidity(element: HTMLElement): ValidityState | null {
+  const state = elementInternalsState.get(element);
+  return state ? new ValidityState(state.validityFlags) : null;
+}
+
+export function customElementValidationMessage(element: HTMLElement): string | null {
+  return elementInternalsState.get(element)?.validationMessage ?? null;
+}
+
+export function isFormAssociatedCustomElement(element: HTMLElement): boolean {
+  return (
+    element.localName.includes("-") &&
+    (element.constructor as { formAssociated?: boolean }).formAssociated === true
+  );
+}
+
+function internalsStateFor(element: HTMLElement): ElementInternalsState {
+  const state = elementInternalsState.get(element);
+  if (!state) {
+    throw new DOMException(
+      "Failed to use ElementInternals: attachInternals() must be called first.",
+      "InvalidStateError"
+    );
+  }
+  return state;
+}
+
+function normalizeFormValue(
+  value: FormDataEntryValue | FormDataLike | null
+): FormDataEntryValue | FormDataLike | null {
+  if (value === null) {
+    return null;
+  }
+  if (value instanceof File) {
+    return value;
+  }
+  if (typeof value === "object" && typeof value.entries === "function") {
+    return value;
+  }
+  return String(value);
+}
