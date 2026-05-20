@@ -361,9 +361,9 @@ Status key:
 - [o] `WebSocket`.
 - [~] `XMLHttpRequest` has a fetch-backed basic implementation covering
   `open()`, request headers, `send()`, response headers, text/json/blob/
-  arraybuffer/document response types, `ProgressEvent` progress dispatch,
-  `responseXML`, abort, timeout, and load/error events; upload progress and
-  full sync-request/browser-network parity are still out of scope. The
+  arraybuffer/document response types, `ProgressEvent` download and basic
+  upload progress dispatch, `responseXML`, abort, timeout, and load/error
+  events; full sync-request/browser-network parity is still out of scope. The
   standalone upstream folder is classified at 4/55 pass with 51 out-of-scope
   tests.
 - [x] `URL.createObjectURL`/blob URL lifecycle.

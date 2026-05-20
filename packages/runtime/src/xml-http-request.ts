@@ -47,7 +47,7 @@ export class XMLHttpRequest extends EventTarget {
   status = 0;
   statusText = "";
   timeout = 0;
-  upload = new EventTarget();
+  upload = new XMLHttpRequestUpload();
   withCredentials = false;
 
   readonly #window: XMLHttpRequestWindow;
@@ -166,6 +166,7 @@ export class XMLHttpRequest extends EventTarget {
     this.#timedOut = false;
     this.#controller = new this.#window.AbortController();
     this.#dispatch("loadstart");
+    this.#dispatchUpload(body);
     this.#startTimeout();
     void this.#send(body);
   }
@@ -323,6 +324,22 @@ export class XMLHttpRequest extends EventTarget {
     );
   }
 
+  #dispatchUpload(body: XMLHttpRequestBody): void {
+    if (!bodyAllowedForMethod(this.#method) || body == null) {
+      return;
+    }
+    const total = bodyLength(body);
+    const progress = new ProgressEvent("progress", {
+      lengthComputable: total > 0,
+      loaded: total,
+      total
+    });
+    this.upload.dispatchEvent(new ProgressEvent("loadstart"));
+    this.upload.dispatchEvent(progress);
+    this.upload.dispatchEvent(new ProgressEvent("load"));
+    this.upload.dispatchEvent(new ProgressEvent("loadend"));
+  }
+
   #responseMimeType(response: Response): string {
     const mimeType = (this.#overrideMimeType ?? response.headers.get("content-type") ?? "")
       .split(";")[0]
@@ -345,6 +362,16 @@ export class XMLHttpRequest extends EventTarget {
   }
 }
 
+export class XMLHttpRequestUpload extends EventTarget {
+  onabort: ((event: Event) => void) | null = null;
+  onerror: ((event: Event) => void) | null = null;
+  onload: ((event: Event) => void) | null = null;
+  onloadend: ((event: Event) => void) | null = null;
+  onloadstart: ((event: Event) => void) | null = null;
+  onprogress: ((event: Event) => void) | null = null;
+  ontimeout: ((event: Event) => void) | null = null;
+}
+
 export function createXMLHttpRequestConstructor(window: Window): typeof XMLHttpRequest {
   return class WindowXMLHttpRequest extends XMLHttpRequest {
     constructor() {
@@ -355,6 +382,25 @@ export function createXMLHttpRequestConstructor(window: Window): typeof XMLHttpR
 
 function bodyAllowedForMethod(method: string): boolean {
   return method !== "GET" && method !== "HEAD";
+}
+
+function bodyLength(body: XMLHttpRequestBody): number {
+  if (typeof body === "string") {
+    return body.length;
+  }
+  if (body instanceof URLSearchParams) {
+    return body.toString().length;
+  }
+  if (body instanceof ArrayBuffer) {
+    return body.byteLength;
+  }
+  if (ArrayBuffer.isView(body)) {
+    return body.byteLength;
+  }
+  if (body instanceof Blob) {
+    return body.size;
+  }
+  return 0;
 }
 
 function fallbackWindow(): XMLHttpRequestWindow {

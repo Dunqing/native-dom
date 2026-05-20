@@ -67,6 +67,7 @@ const additionalKeys = [
   "ValidityState",
   "CSSStyleDeclaration",
   "XMLHttpRequest",
+  "XMLHttpRequestUpload",
   "localStorage",
   "sessionStorage",
   "queueMicrotask",

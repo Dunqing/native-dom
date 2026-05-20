@@ -548,6 +548,38 @@ describe("runtime platform", () => {
     expect(events).toContain("load");
   });
 
+  it("dispatches basic XMLHttpRequest upload progress events", async () => {
+    const window = new Window("", "https://example.test/base/page.html");
+    const xhr = new window.XMLHttpRequest();
+    const uploadEvents: string[] = [];
+
+    Object.defineProperty(window, "fetch", {
+      configurable: true,
+      value: (_input: RequestInfo | URL, init?: RequestInit) => {
+        expect(init?.body).toBe("payload");
+        return Promise.resolve(new Response("ok"));
+      }
+    });
+
+    expect(xhr.upload).toBeInstanceOf(window.XMLHttpRequestUpload);
+    xhr.upload.addEventListener("loadstart", () => uploadEvents.push("loadstart"));
+    xhr.upload.addEventListener("progress", (event) => {
+      expect(event).toBeInstanceOf(window.ProgressEvent);
+      uploadEvents.push(`progress:${(event as unknown as ProgressEvent).loaded}`);
+    });
+    xhr.upload.onload = () => uploadEvents.push("load");
+    xhr.upload.onloadend = () => uploadEvents.push("loadend");
+    const done = new Promise<void>((resolve) => {
+      xhr.onloadend = () => resolve();
+    });
+
+    xhr.open("POST", "submit");
+    xhr.send("payload");
+    await done;
+
+    expect(uploadEvents).toEqual(["loadstart", "progress:7", "load", "loadend"]);
+  });
+
   it("supports XMLHttpRequest document responses and JSON parse failures", async () => {
     const window = new Window();
     const documentXhr = new window.XMLHttpRequest();
