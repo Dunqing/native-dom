@@ -467,7 +467,7 @@
       "path": "packages/happy-dom/test/xml-http-request",
       "status": "pass",
       "priority": "deferred",
-      "reason": "Standalone XMLHttpRequest folder is classified for test-environment-safe behavior: 4/55 pass, 51 out-of-scope. Full network, upload progress, and sync-request parity remain deferred."
+      "reason": "Standalone XMLHttpRequest folder is classified for test-environment-safe behavior: 4/55 pass, 51 out-of-scope. Basic upload progress dispatch is covered; full network and sync-request parity remain deferred."
     },
     {
       "path": "packages/happy-dom/test/xml-parser",
