@@ -1,6 +1,6 @@
 {
   "name": "@native-dom/native-core-linux-arm64-gnu",
-  "version": "0.0.9",
+  "version": "0.0.10",
   "cpu": [
     "arm64"
   ],
