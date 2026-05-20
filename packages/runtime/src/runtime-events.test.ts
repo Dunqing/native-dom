@@ -29,6 +29,9 @@ import {
 } from "./index.js";
 
 describe("runtime events", () => {
+  const eventTargetNodeName = (event: NativeEvent): string =>
+    (event.target as unknown as { nodeName: string }).nodeName;
+
   it("dispatches click events with bubbling", () => {
     const window = new Window();
     const parent = window.document.createElement("section");
@@ -175,6 +178,7 @@ describe("runtime events", () => {
     const wrapper = window.document.createElement("div");
     const leaf = window.document.createElement("span");
     const seen: string[][] = [];
+    const targets: string[] = [];
 
     wrapper.appendChild(leaf);
     root.appendChild(wrapper);
@@ -182,6 +186,7 @@ describe("runtime events", () => {
     window.document.body.appendChild(parent);
 
     parent.addEventListener("click", (event) => {
+      targets.push(eventTargetNodeName(event));
       seen.push(
         event
           .composedPath()
@@ -189,6 +194,7 @@ describe("runtime events", () => {
       );
     });
     root.addEventListener("focus", (event) => {
+      targets.push(eventTargetNodeName(event));
       seen.push(
         event
           .composedPath()
@@ -212,6 +218,47 @@ describe("runtime events", () => {
         "window"
       ],
       ["SPAN", "DIV", "#document-fragment"]
+    ]);
+    expect(targets).toEqual(["SECTION", "SPAN"]);
+  });
+
+  it("retargets composed events across nested shadow boundaries", () => {
+    const window = new Window();
+    const outerHost = window.document.createElement("section");
+    const outerRoot = outerHost.attachShadow({ mode: "open" });
+    const innerHost = window.document.createElement("article");
+    const innerRoot = innerHost.attachShadow({ mode: "open" });
+    const button = window.document.createElement("button");
+    const targets: string[] = [];
+
+    innerRoot.appendChild(button);
+    outerRoot.appendChild(innerHost);
+    window.document.body.appendChild(outerHost);
+
+    innerRoot.addEventListener("click", (event) => {
+      targets.push(`inner-root:${eventTargetNodeName(event)}`);
+    });
+    innerHost.addEventListener("click", (event) => {
+      targets.push(`inner-host:${eventTargetNodeName(event)}`);
+    });
+    outerRoot.addEventListener("click", (event) => {
+      targets.push(`outer-root:${eventTargetNodeName(event)}`);
+    });
+    outerHost.addEventListener("click", (event) => {
+      targets.push(`outer-host:${eventTargetNodeName(event)}`);
+    });
+    window.document.body.addEventListener("click", (event) => {
+      targets.push(`body:${eventTargetNodeName(event)}`);
+    });
+
+    button.dispatchEvent(new window.MouseEvent("click", { bubbles: true, composed: true }));
+
+    expect(targets).toEqual([
+      "inner-root:BUTTON",
+      "inner-host:ARTICLE",
+      "outer-root:ARTICLE",
+      "outer-host:SECTION",
+      "body:SECTION"
     ]);
   });
 

@@ -239,8 +239,8 @@ Status key:
 - [x] Legacy event state basics: `cancelBubble`, `initEvent()` flag reset,
       `attachEvent`/`detachEvent`, and base `EventTarget` `on*` filtering.
 - [x] `composedPath()` covers light DOM and Shadow DOM host-crossing behavior.
-- [~] Full Shadow DOM event retargeting beyond the upstream event folder remains
-  part of the broader Shadow DOM gap.
+- [x] Shadow DOM event target retargeting is covered for composed events across
+      single and nested shadow boundaries.
 - [x] Pointer events.
 - [x] Touch events.
 - [x] Clipboard events.
@@ -273,15 +273,16 @@ Status key:
 - [x] Checkbox/radio `value` defaults to `"on"` when no value has been set.
 - [x] Upstream `HTMLSelectElement`, `HTMLTextAreaElement`, `HTMLButtonElement`,
       and `HTMLLabelElement` compatibility files pass.
-- [~] Input value sanitization, selection ranges, value-as-number/date, reflected
-  submitter attributes, and file-list basics are partially covered.
+- [x] Input value sanitization, selection ranges, value-as-number/date,
+      reflected submitter attributes, and file-list basics pass the standalone
+      upstream `html-input-element` folder: 4 files, 407 tests.
 - [x] Basic constraint validation: `validity`, `validationMessage`,
       `checkValidity`, `reportValidity`, `setCustomValidity`, `willValidate`.
 - [x] Standalone upstream `validity-state` folder passes, including `badInput`,
       `stepMismatch`, URL type mismatch, and number/range min/max behavior.
-- [~] File input has a mutable `FileList` stub and fake-path value behavior;
-  standalone upstream `file` now passes completely.
-- [ ] Full input type behavior parity.
+- [x] File input has a mutable `FileList` stub and fake-path value behavior;
+      standalone upstream `file` now passes completely.
+- [x] Full upstream `HTMLInputElement` compatibility passes.
 - [~] Live `form.elements` exposes `RadioNodeList` for duplicate named controls
   and named-property descriptors; full collection parity still needs upstream
   cleanup.
@@ -401,8 +402,10 @@ Status key:
 - [~] `HTMLCanvasElement` has happy-dom-compatible stub APIs; drawing contexts
   still return `null`.
 - [x] Upstream `HTMLIFrameElement` compatibility file passes.
-- [~] Basic table element APIs.
-- [~] Basic image element APIs.
+- [x] Basic table element APIs pass the standalone upstream table element
+      folders: 5 files, 111 tests.
+- [x] Basic image element APIs pass the standalone upstream `html-image-element`
+      folder: 35 tests.
 - [x] Basic script/link/style element behavior covered by upstream nodes tests.
 - [x] Full upstream `nodes` per-element compatibility passes.
 - [x] Standalone upstream `svg` folder now passes completely:
@@ -423,7 +426,8 @@ Status key:
 - [~] Basic `ShadowRoot`.
 - [x] Slotting and synchronous `slotchange` behavior covered by upstream nodes
       tests.
-- [ ] Shadow-aware selectors/events.
+- [~] Shadow-aware selectors remain partial; event target retargeting is covered
+      for composed events across shadow boundaries.
 
 ## Integration And Performance
 

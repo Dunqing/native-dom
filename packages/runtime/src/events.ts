@@ -151,6 +151,14 @@ export class Event {
   }
 
   _startDispatch(target: EventTarget, path: EventTarget[]): void {
+    this._setTarget(target);
+    this.#path = path;
+    this.#stopped = false;
+    this.#immediateStopped = false;
+    this.#syncHappyDomStateSymbols(true);
+  }
+
+  _setTarget(target: EventTarget | null): void {
     try {
       this.target = target;
     } catch {
@@ -161,10 +169,6 @@ export class Event {
         value: target
       });
     }
-    this.#path = path;
-    this.#stopped = false;
-    this.#immediateStopped = false;
-    this.#syncHappyDomStateSymbols(true);
   }
 
   _setCurrentTarget(target: EventTarget | null): void {
@@ -865,6 +869,7 @@ export class EventTarget {
 
     if (path.length > 1) {
       for (let index = path.length - 1; index >= 1; index--) {
+        event._setTarget(retargetForCurrentTarget(path, index));
         event._setCurrentTarget(path[index]);
         event.eventPhase = Event.CAPTURING_PHASE;
         path[index]._invoke(event, true);
@@ -875,11 +880,13 @@ export class EventTarget {
     }
 
     if (!event._propagationStopped || event.currentTarget === this) {
+      event._setTarget(this);
       event._setCurrentTarget(this);
       event.eventPhase = Event.CAPTURING_PHASE;
       this._invoke(event, true);
     }
     if (!event._immediatePropagationStopped) {
+      event._setTarget(this);
       event._setCurrentTarget(this);
       event.eventPhase = Event.AT_TARGET;
       this._invoke(event, false);
@@ -888,6 +895,7 @@ export class EventTarget {
     if (event.bubbles && !event._propagationStopped) {
       for (let index = 1; index < path.length; index++) {
         const current = path[index];
+        event._setTarget(retargetForCurrentTarget(path, index));
         event._setCurrentTarget(current);
         event.eventPhase = Event.BUBBLING_PHASE;
         current._invoke(event, false);
@@ -897,6 +905,7 @@ export class EventTarget {
       }
     }
 
+    event._setTarget(this);
     event._finishDispatch();
     return !event.defaultPrevented;
   }
@@ -966,6 +975,16 @@ function isPromiseLike(value: unknown): value is PromiseLike<unknown> & {
     value !== null &&
     typeof (value as { catch?: unknown }).catch === "function"
   );
+}
+
+function retargetForCurrentTarget(path: EventTarget[], currentIndex: number): EventTarget {
+  for (let index = currentIndex - 1; index >= 0; index -= 1) {
+    const candidate = path[index] as EventTarget & { host?: unknown; nodeName?: unknown };
+    if (candidate.nodeName === "#document-fragment" && candidate.host instanceof EventTarget) {
+      return candidate.host;
+    }
+  }
+  return path[0];
 }
 
 function reportListenerError(target: EventTarget, error: unknown): void {
