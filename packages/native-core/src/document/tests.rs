@@ -89,6 +89,31 @@ fn appends_child_with_element_init_in_one_native_operation() {
 }
 
 #[test]
+fn returns_class_name_matches_in_document_order_after_insert_before() {
+    let mut store = DocumentStore::new();
+    let parent = store.create_element("main");
+    let second = store.create_element("input");
+    let first = store.create_element("input");
+    let body = store.body();
+    store
+        .set_attribute(second, "class", "field target")
+        .unwrap();
+    store.set_attribute(first, "class", "field target").unwrap();
+    store.append_child(body, parent).unwrap();
+    store.append_child(parent, second).unwrap();
+    store.insert_before(parent, first, Some(second)).unwrap();
+
+    assert_eq!(
+        store.elements_by_class_name(body, "target").unwrap(),
+        vec![first, second]
+    );
+    assert_eq!(
+        store.elements_by_class_name(body, "field target").unwrap(),
+        vec![first, second]
+    );
+}
+
+#[test]
 fn appends_text_child_in_one_native_operation() {
     let mut store = DocumentStore::new();
     let paragraph = store.create_element("p");

@@ -1,5 +1,5 @@
 use super::{closest, matches_selector, query_selector, query_selector_all, SelectorError};
-use crate::parse_html_document;
+use crate::{parse_html_document, DocumentStore};
 
 #[test]
 fn matches_id_class_tag_and_attribute_fast_paths() {
@@ -52,6 +52,29 @@ fn matches_id_class_tag_and_attribute_fast_paths() {
     );
     let main = query_selector(&store, body, "main").unwrap().unwrap();
     assert_eq!(query_selector(&store, main, "*").unwrap(), Some(button));
+}
+
+#[test]
+fn returns_indexed_selector_matches_in_document_order_after_insert_before() {
+    let mut store = DocumentStore::new();
+    let parent = store.create_element("main");
+    let second = store.create_element("input");
+    let first = store.create_element("input");
+    let body = store.body();
+    store.set_attribute(second, "type", "url").unwrap();
+    store.set_attribute(first, "type", "url").unwrap();
+    store.append_child(body, parent).unwrap();
+    store.append_child(parent, second).unwrap();
+    store.insert_before(parent, first, Some(second)).unwrap();
+
+    assert_eq!(
+        query_selector_all(&store, body, "input[type=url]").unwrap(),
+        vec![first, second]
+    );
+    assert_eq!(
+        query_selector(&store, body, "input[type=url]").unwrap(),
+        Some(first)
+    );
 }
 
 #[test]

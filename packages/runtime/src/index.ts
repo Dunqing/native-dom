@@ -8673,12 +8673,26 @@ export class HTMLTableElement extends HTMLElement {
   }
 
   get rows(): NativeNodeList<HTMLTableRowElement> {
-    return collectionFromElements(
-      this._document,
-      [...this.querySelectorAll("tr")].filter(
-        (element): element is HTMLTableRowElement => element instanceof HTMLTableRowElement
-      )
-    );
+    const children = [...this.children];
+    const rows: HTMLTableRowElement[] = [];
+    for (const section of children) {
+      if (section instanceof HTMLTableSectionElement && section.localName === "thead") {
+        rows.push(...section.rows);
+      }
+    }
+    for (const child of children) {
+      if (child instanceof HTMLTableRowElement) {
+        rows.push(child);
+      } else if (child instanceof HTMLTableSectionElement && child.localName === "tbody") {
+        rows.push(...child.rows);
+      }
+    }
+    for (const section of children) {
+      if (section instanceof HTMLTableSectionElement && section.localName === "tfoot") {
+        rows.push(...section.rows);
+      }
+    }
+    return collectionFromElements(this._document, rows);
   }
 
   createTHead(): HTMLTableSectionElement {

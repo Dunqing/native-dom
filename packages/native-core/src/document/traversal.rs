@@ -1,4 +1,5 @@
 use super::*;
+use std::cmp::Ordering;
 
 impl DocumentStore {
     pub fn children(&self, parent: NodeId) -> Result<Vec<NodeId>, StoreError> {
@@ -27,6 +28,45 @@ impl DocumentStore {
         Ok(nodes)
     }
 
+    pub(crate) fn sort_nodes_in_document_order(
+        &self,
+        root: NodeId,
+        nodes: &mut [NodeId],
+    ) -> Result<(), StoreError> {
+        if nodes.len() < 2 {
+            return Ok(());
+        }
+        if self.nodes_are_in_document_order(root, nodes)? {
+            return Ok(());
+        }
+
+        let mut ordered = Vec::with_capacity(nodes.len());
+        for node in nodes.iter().copied() {
+            ordered.push((node, self.path_from_root(root, node)?));
+        }
+        ordered.sort_by(|(_, left), (_, right)| {
+            self.compare_paths_in_document_order(left, right)
+                .unwrap_or(Ordering::Equal)
+        });
+        for (target, (node, _)) in nodes.iter_mut().zip(ordered) {
+            *target = node;
+        }
+        Ok(())
+    }
+
+    fn nodes_are_in_document_order(
+        &self,
+        root: NodeId,
+        nodes: &[NodeId],
+    ) -> Result<bool, StoreError> {
+        for pair in nodes.windows(2) {
+            if self.compare_node_order(root, pair[0], pair[1])? == Ordering::Greater {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+
     pub fn ancestor_path(&self, node_id: NodeId) -> Result<Vec<NodeId>, StoreError> {
         let mut path = Vec::new();
         let mut current = Some(node_id);
@@ -36,6 +76,58 @@ impl DocumentStore {
             current = node.parent;
         }
         Ok(path)
+    }
+
+    fn path_from_root(&self, root: NodeId, node_id: NodeId) -> Result<Vec<NodeId>, StoreError> {
+        let mut path = self.ancestor_path(node_id)?;
+        let Some(root_index) = path.iter().position(|id| *id == root) else {
+            return Err(StoreError::HierarchyRequest);
+        };
+        path.truncate(root_index + 1);
+        path.reverse();
+        Ok(path)
+    }
+
+    fn compare_paths_in_document_order(
+        &self,
+        left: &[NodeId],
+        right: &[NodeId],
+    ) -> Result<Ordering, StoreError> {
+        for (left_id, right_id) in left.iter().zip(right) {
+            if left_id != right_id {
+                return self.compare_sibling_order(*left_id, *right_id);
+            }
+        }
+        Ok(left.len().cmp(&right.len()))
+    }
+
+    fn compare_sibling_order(&self, left: NodeId, right: NodeId) -> Result<Ordering, StoreError> {
+        let mut current = Some(left);
+        while let Some(id) = current {
+            if id == right {
+                return Ok(Ordering::Less);
+            }
+            current = self.node(id)?.next_sibling;
+        }
+        Ok(Ordering::Greater)
+    }
+
+    fn compare_node_order(
+        &self,
+        root: NodeId,
+        left: NodeId,
+        right: NodeId,
+    ) -> Result<Ordering, StoreError> {
+        if left == right {
+            return Ok(Ordering::Equal);
+        }
+        if self.node(left)?.parent == self.node(right)?.parent {
+            return self.compare_sibling_order(left, right);
+        }
+        self.compare_paths_in_document_order(
+            &self.path_from_root(root, left)?,
+            &self.path_from_root(root, right)?,
+        )
     }
 
     pub fn document_order_by_filter(

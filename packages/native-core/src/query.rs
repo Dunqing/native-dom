@@ -193,10 +193,14 @@ pub(crate) fn query_selector_with_parsed(
     if parsed.chains.len() == 1 && parsed.chains[0].len() == 1 {
         let simple_selector = &parsed.chains[0][0].selector;
         if let Some(candidates) = indexed_candidate_slice(store, simple_selector) {
-            return Ok(candidates.iter().copied().find(|id| {
-                store.is_descendant_of(*id, root).unwrap_or(false)
-                    && matches_simple_selector(store, *id, simple_selector, Some(root))
-            }));
+            return Ok(indexed_selector_matches_in_document_order(
+                store,
+                root,
+                candidates,
+                simple_selector,
+            )?
+            .first()
+            .copied());
         }
     }
 
@@ -276,15 +280,12 @@ pub(crate) fn query_selector_all_with_parsed(
         if parsed.chains[0].len() == 1 {
             let simple_selector = &parsed.chains[0][0].selector;
             if let Some(candidates) = indexed_candidate_slice(store, simple_selector) {
-                let result = candidates
-                    .iter()
-                    .copied()
-                    .filter(|id| {
-                        store.is_descendant_of(*id, root).unwrap_or(false)
-                            && matches_simple_selector(store, *id, simple_selector, Some(root))
-                    })
-                    .collect::<Vec<_>>();
-                return Ok(result);
+                return indexed_selector_matches_in_document_order(
+                    store,
+                    root,
+                    candidates,
+                    simple_selector,
+                );
             }
         }
 
@@ -307,6 +308,28 @@ pub(crate) fn query_selector_all_with_parsed(
         }
         Ok(())
     })?;
+    Ok(result)
+}
+
+fn indexed_selector_matches_in_document_order(
+    store: &DocumentStore,
+    root: NodeId,
+    candidates: &[NodeId],
+    selector: &SimpleSelector,
+) -> Result<Vec<NodeId>, SelectorError> {
+    if candidates.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    let mut result = Vec::new();
+    for id in candidates.iter().copied() {
+        if store.is_descendant_of(id, root)?
+            && matches_simple_selector(store, id, selector, Some(root))
+        {
+            result.push(id);
+        }
+    }
+    store.sort_nodes_in_document_order(root, &mut result)?;
     Ok(result)
 }
 

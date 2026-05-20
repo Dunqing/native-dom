@@ -163,6 +163,37 @@ describe("runtime core", () => {
     ]);
   });
 
+  it("returns indexed selector collections in document order after insertBefore", () => {
+    const window = new Window();
+    const parent = window.document.createElement("main");
+    const second = window.document.createElement("input");
+    const first = window.document.createElement("input");
+    second.type = "url";
+    second.value = "second";
+    second.className = "field target";
+    first.type = "url";
+    first.value = "first";
+    first.className = "field target";
+    window.document.body.append(parent);
+    parent.append(second);
+    parent.insertBefore(first, second);
+
+    const values = (items: readonly unknown[]) =>
+      items.map((item) => (item as unknown as HTMLInputElement).value);
+
+    expect(values([...window.document.querySelectorAll('input[type="url"]')])).toEqual([
+      "first",
+      "second"
+    ]);
+    expect(values([...parent.querySelectorAll('input[type="url"]')])).toEqual(["first", "second"]);
+    expect(values([...window.document.getElementsByTagName("input")])).toEqual(["first", "second"]);
+    expect(values([...window.document.getElementsByClassName("target")])).toEqual([
+      "first",
+      "second"
+    ]);
+    expect(window.document.querySelector('input[type="url"]')).toBe(first);
+  });
+
   it("supports selector groups and common combinators", () => {
     const window = new Window(
       "<main><section><p id='first' class='item'></p><span></span><p id='second' class='item'></p><em id='third'></em></section><aside id='side'></aside></main>"

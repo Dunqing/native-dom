@@ -129,27 +129,30 @@ impl DocumentStore {
             .min_by_key(|token| self.indexed_elements_by_class(token).len())
             .copied()
             .unwrap_or_default();
-        Ok(self
-            .indexed_elements_by_class(candidate_token)
-            .iter()
-            .copied()
-            .filter(|id| self.is_descendant_of(*id, root).unwrap_or(false))
-            .filter(|id| {
-                self.node(*id)
-                    .ok()
-                    .and_then(|node| match &node.kind {
-                        NodeKind::Element(element) => element.attributes.get("class"),
-                        _ => None,
-                    })
-                    .is_some_and(|class_attr| {
-                        tokens.iter().all(|token| {
-                            class_attr
-                                .split_ascii_whitespace()
-                                .any(|class| class == *token)
-                        })
-                    })
-            })
-            .collect())
+        let indexed_candidates = self.indexed_elements_by_class(candidate_token);
+        if indexed_candidates.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut result = Vec::new();
+        for id in indexed_candidates.iter().copied() {
+            if !self.is_descendant_of(id, root)? {
+                continue;
+            }
+            let NodeKind::Element(element) = &self.node(id)?.kind else {
+                continue;
+            };
+            if element.attributes.get("class").is_some_and(|class_attr| {
+                tokens.iter().all(|token| {
+                    class_attr
+                        .split_ascii_whitespace()
+                        .any(|class| class == *token)
+                })
+            }) {
+                result.push(id);
+            }
+        }
+        self.sort_nodes_in_document_order(root, &mut result)?;
+        Ok(result)
     }
 
     pub fn elements_by_name(
