@@ -1748,7 +1748,7 @@ describe("runtime elements", () => {
     }
   });
 
-  it("supports FormData and basic constraint validation", () => {
+  it("supports FormData and basic constraint validation", async () => {
     const window = new Window(
       '<form id="profile"><input id="name" name="name" value="Ada" required><input name="skip" value="x" disabled><input name="agree" type="checkbox" checked><input name="off" type="checkbox"><textarea name="bio">Hello</textarea><select name="role"><option value="dev">Developer</option><option selected>Manager</option></select><button type="submit" name="button" value="save">Save</button></form><input id="external" form="profile" name="external" value="42">'
     );
@@ -1800,7 +1800,12 @@ describe("runtime elements", () => {
 
     const blobData = new window.FormData();
     blobData.append("blob", new window.Blob(["data"]));
-    expect(blobData.get("blob")).toEqual(new window.File(["data"], "blob"));
+    const blobFile = blobData.get("blob") as InstanceType<typeof window.File>;
+    expect(blobFile).toBeInstanceOf(window.File);
+    expect(blobFile.name).toBe("blob");
+    expect(blobFile.size).toBe(4);
+    expect(blobFile.type).toBe("");
+    expect(await blobFile.text()).toBe("data");
     expect(() => blobData.append("bad", "value", "bad.txt")).toThrow(
       'Failed to execute "append" on "FormData": parameter 2 is not of type "Blob".'
     );
