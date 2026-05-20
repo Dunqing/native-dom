@@ -982,6 +982,35 @@ describe("runtime platform", () => {
     expect(closedRoot.serializable).toBe(true);
     expect(closedRoot.slotAssignment).toBe("manual");
     expect(closedHost.shadowRoot).toBeNull();
+
+    const serialHost = window.document.createElement("article");
+    const serialRoot = serialHost.attachShadow({
+      mode: "open",
+      clonable: true,
+      serializable: true
+    } as ShadowRootInit);
+    serialRoot.innerHTML = '<span data-label="a&b">Shadow</span>';
+    window.document.body.appendChild(serialHost);
+
+    expect(window.document.body.getInnerHTML({ includeShadowRoots: true })).toContain(
+      '<article><template shadowrootmode="open" shadowrootserializable="" shadowrootclonable=""><span data-label="a&amp;b">Shadow</span></template></article>'
+    );
+    expect(window.document.body.getHTML()).not.toContain("shadowrootmode");
+    expect(window.document.body.getHTML({ serializableShadowRoots: true })).toContain(
+      '<template shadowrootmode="open" shadowrootserializable="" shadowrootclonable="">'
+    );
+
+    const manualHost = window.document.createElement("aside");
+    const manualRoot = manualHost.attachShadow({ mode: "open" });
+    manualRoot.innerHTML = "<button>Manual</button>";
+    window.document.body.appendChild(manualHost);
+
+    expect(window.document.body.getHTML({ serializableShadowRoots: true })).not.toContain(
+      "<button>Manual</button>"
+    );
+    expect(window.document.body.getHTML({ shadowRoots: [manualRoot] })).toContain(
+      '<aside><template shadowrootmode="open"><button>Manual</button></template></aside>'
+    );
   });
 
   it("clones element symbol metadata and clonable shadow roots", () => {

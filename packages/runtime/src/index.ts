@@ -1142,6 +1142,129 @@ function notifyResizeObserversForAttribute(element: Element, name: string): void
   }
 }
 
+type ShadowHTMLSerializationOptions = {
+  includeShadowRoots?: boolean;
+  serializableShadowRoots?: boolean;
+  shadowRoots?: ShadowRoot[];
+};
+
+const HTML_VOID_ELEMENTS = new Set([
+  "area",
+  "base",
+  "br",
+  "col",
+  "embed",
+  "hr",
+  "img",
+  "input",
+  "link",
+  "meta",
+  "param",
+  "source",
+  "track",
+  "wbr"
+]);
+
+function serializeChildHTMLWithShadowRoots(
+  parent: Node,
+  options: ShadowHTMLSerializationOptions
+): string {
+  return Array.from(parent.childNodes)
+    .map((child) => serializeNodeHTMLWithShadowRoots(child, options, false))
+    .join("");
+}
+
+function serializeNodeHTMLWithShadowRoots(
+  node: Node,
+  options: ShadowHTMLSerializationOptions,
+  rawText: boolean
+): string {
+  if (rawText && node.nodeType === Node.TEXT_NODE) {
+    return node.nodeValue ?? "";
+  }
+  if (!(node instanceof Element)) {
+    return node.ownerDocument?._native.serializeNode(node._nativeId) ?? "";
+  }
+  if (!elementHasSerializableShadowRoot(node, options)) {
+    return node.ownerDocument?._native.serializeNode(node._nativeId) ?? "";
+  }
+  const attributes = node
+    .getAttributeNames()
+    .map((name) => ` ${name}="${escapeHTMLAttribute(node.getAttribute(name) ?? "")}"`)
+    .join("");
+  const shadowRoot = serializableShadowRootFor(node, options);
+  const shadowHTML = shadowRoot ? serializeShadowRootTemplate(shadowRoot, options) : "";
+  const childRawText = node.localName === "script" || node.localName === "style";
+  const children = Array.from(node.childNodes)
+    .map((child) => serializeNodeHTMLWithShadowRoots(child, options, childRawText))
+    .join("");
+  if (!shadowHTML && !children && HTML_VOID_ELEMENTS.has(node.localName)) {
+    return `<${node.localName}${attributes}>`;
+  }
+  return `<${node.localName}${attributes}>${shadowHTML}${children}</${node.localName}>`;
+}
+
+function elementHasSerializableShadowRoot(
+  element: Element,
+  options: ShadowHTMLSerializationOptions
+): boolean {
+  if (serializableShadowRootFor(element, options)) {
+    return true;
+  }
+  for (const child of element.children) {
+    if (elementHasSerializableShadowRoot(child, options)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function serializableShadowRootFor(
+  element: Element,
+  options: ShadowHTMLSerializationOptions
+): ShadowRoot | null {
+  const shadowRoot = (element as unknown as Record<symbol, unknown>)[elementShadowRootSymbol];
+  if (!(shadowRoot instanceof ShadowRoot)) {
+    return null;
+  }
+  if (options.includeShadowRoots) {
+    return shadowRoot;
+  }
+  if (options.serializableShadowRoots && shadowRoot.serializable) {
+    return shadowRoot;
+  }
+  if (Array.isArray(options.shadowRoots) && options.shadowRoots.includes(shadowRoot)) {
+    return shadowRoot;
+  }
+  return null;
+}
+
+function serializeShadowRootTemplate(
+  shadowRoot: ShadowRoot,
+  options: ShadowHTMLSerializationOptions
+): string {
+  let attributes = ` shadowrootmode="${shadowRoot.mode}"`;
+  if (shadowRoot.delegatesFocus) {
+    attributes += ' shadowrootdelegatesfocus=""';
+  }
+  if (shadowRoot.serializable) {
+    attributes += ' shadowrootserializable=""';
+  }
+  if (shadowRoot.clonable) {
+    attributes += ' shadowrootclonable=""';
+  }
+  const children = serializeChildHTMLWithShadowRoots(shadowRoot, options);
+  return `<template${attributes}>${children}</template>`;
+}
+
+function escapeHTMLAttribute(value: string): string {
+  return String(value)
+    .replaceAll("&", "&amp;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;");
+}
+
 function isThenable(value: unknown): value is PromiseLike<unknown> {
   return (
     typeof value === "object" &&
@@ -4446,12 +4569,16 @@ export class Element extends Node {
     }
   }
 
-  getInnerHTML(_options?: { includeShadowRoots?: boolean }): string {
-    return this.innerHTML;
+  getInnerHTML(options: { includeShadowRoots?: boolean } = {}): string {
+    return options.includeShadowRoots
+      ? serializeChildHTMLWithShadowRoots(this, options)
+      : this.innerHTML;
   }
 
-  getHTML(_options?: { serializableShadowRoots?: boolean; shadowRoots?: ShadowRoot[] }): string {
-    return this.innerHTML;
+  getHTML(options: { serializableShadowRoots?: boolean; shadowRoots?: ShadowRoot[] } = {}): string {
+    return options.serializableShadowRoots || (options.shadowRoots?.length ?? 0) > 0
+      ? serializeChildHTMLWithShadowRoots(this, options)
+      : this.innerHTML;
   }
 
   get outerHTML(): string {
