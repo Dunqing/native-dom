@@ -291,11 +291,10 @@ Status key:
       `html-select-element`, `html-option-element`, and `html-opt-group-element`
       folders: 4 files, 95 tests, including selected collections, option
       insertion/removal, and `HTMLSelectElement.length` resizing.
-- [~] Basic form-associated custom elements are covered: `attachInternals()`,
-  `ElementInternals.form`, custom validity, `setFormValue()`, `form.elements`,
-  `FormData` integration, `CustomStateSet`, and string-valued ARIA/role
-  reflection. Advanced browser parity for element-reference AOM reflection
-  remains incomplete.
+- [x] Form-associated custom elements are covered: `attachInternals()`,
+      `ElementInternals.form`, custom validity, `setFormValue()`,
+      `form.elements`, `FormData` integration, `CustomStateSet`, string-valued
+      ARIA/role reflection, and element-reference AOM reflection properties.
 
 ## CSS And Style
 

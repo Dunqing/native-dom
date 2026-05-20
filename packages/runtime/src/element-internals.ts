@@ -14,6 +14,7 @@ type ValidityStateFlags = ConstructorParameters<typeof ValidityState>[0];
 
 interface ElementInternalsState {
   aria: Record<string, string | null>;
+  elementReferences: Record<string, HTMLElement[] | null>;
   readonly internals: ElementInternals;
   formValue: FormDataEntryValue | FormDataLike | null;
   readonly states: CustomStateSet;
@@ -68,6 +69,16 @@ const ariaPropertyNames = [
   "ariaValueNow",
   "ariaValueText",
   "role"
+] as const;
+const elementReferencePropertyNames = [
+  "ariaActiveDescendantElement",
+  "ariaControlsElements",
+  "ariaDescribedByElements",
+  "ariaDetailsElements",
+  "ariaErrorMessageElements",
+  "ariaFlowToElements",
+  "ariaLabelledByElements",
+  "ariaOwnsElements"
 ] as const;
 
 export class CustomStateSet extends Set<string> {
@@ -172,6 +183,7 @@ export function attachElementInternals(element: HTMLElement): ElementInternals {
   const internals = new ElementInternals(element);
   elementInternalsState.set(element, {
     aria: Object.create(null) as Record<string, string | null>,
+    elementReferences: Object.create(null) as Record<string, HTMLElement[] | null>,
     formValue: null,
     internals,
     states: new CustomStateSet(),
@@ -264,6 +276,46 @@ function installElementInternalsReflectionProperties(): void {
       }
     });
   }
+  for (const property of elementReferencePropertyNames) {
+    Object.defineProperty(ElementInternals.prototype, property, {
+      configurable: true,
+      enumerable: true,
+      get(this: ElementInternals): HTMLElement | HTMLElement[] | null {
+        const value = this._state().elementReferences[property] ?? null;
+        if (property === "ariaActiveDescendantElement") {
+          return value?.[0] ?? null;
+        }
+        return value ? [...value] : null;
+      },
+      set(this: ElementInternals, value: unknown) {
+        const state = this._state();
+        if (value === null) {
+          state.elementReferences[property] = null;
+          return;
+        }
+        if (property === "ariaActiveDescendantElement") {
+          assertHTMLElementReference(value, property);
+          state.elementReferences[property] = [value];
+          return;
+        }
+        if (!Array.isArray(value)) {
+          throw new TypeError(`${property} must be set to an array of HTMLElement instances.`);
+        }
+        const references: HTMLElement[] = [];
+        for (const element of value) {
+          assertHTMLElementReference(element, property);
+          references.push(element);
+        }
+        state.elementReferences[property] = references;
+      }
+    });
+  }
 }
 
 installElementInternalsReflectionProperties();
+
+function assertHTMLElementReference(value: unknown, property: string): asserts value is HTMLElement {
+  if (typeof value !== "object" || value === null || (value as HTMLElement).nodeType !== 1) {
+    throw new TypeError(`${property} must be set to an HTMLElement instance.`);
+  }
+}

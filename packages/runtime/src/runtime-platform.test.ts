@@ -780,6 +780,19 @@ describe("runtime platform", () => {
     expect(
       (field.internals as unknown as { ariaLabel: string | null; role: string | null }).role
     ).toBe("textbox");
+    const label = window.document.createElement("span");
+    const description = window.document.createElement("span");
+    const references = field.internals as unknown as {
+      ariaActiveDescendantElement: HTMLElement | null;
+      ariaDescribedByElements: HTMLElement[] | null;
+    };
+    references.ariaActiveDescendantElement = label;
+    references.ariaDescribedByElements = [label, description];
+    expect(references.ariaActiveDescendantElement).toBe(label);
+    expect(references.ariaDescribedByElements).toEqual([label, description]);
+    expect(references.ariaDescribedByElements).not.toBe(references.ariaDescribedByElements);
+    references.ariaDescribedByElements = null;
+    expect(references.ariaDescribedByElements).toBeNull();
     expect(field.getAttribute("aria-label")).toBeNull();
 
     field.internals.setFormValue("value");
