@@ -1721,6 +1721,7 @@ export class Window extends EventTarget {
     this.history = new History(this.location, this);
     this.Request = createRequestConstructor(this.location);
     this.document = new Document(this, options.html);
+    this.customElements._setDocument(this.document);
     this.#selection = new Selection(this.document);
     this.FileReader = createFileReaderConstructor(this);
     this.XMLHttpRequest = createXMLHttpRequestConstructor(this);
@@ -3282,7 +3283,7 @@ export class Document extends Node {
       this._wrapCreatedHTMLElement(id, nodeName),
       options.is
     ) as HTMLElement;
-    if (normalizedName.includes("-")) {
+    if (normalizedName.includes("-") || options.is?.includes("-")) {
       markCustomElementCandidateSubtree(element);
     }
     return element;
@@ -3319,14 +3320,14 @@ export class Document extends Node {
         if (runtimeStats.enabled) {
           recordWrapperCreated(nodeName);
         }
-        if (name.includes("-")) {
+        if (name.includes("-") || options.is?.includes("-")) {
           markCustomElementCandidateSubtree(element);
         }
         return element;
       }
     }
     const element = this._wrap(id, nodeName) as Element;
-    if (name.includes("-")) {
+    if (name.includes("-") || options.is?.includes("-")) {
       markCustomElementCandidateSubtree(element);
     }
     return element;

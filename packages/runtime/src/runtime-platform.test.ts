@@ -799,6 +799,64 @@ describe("runtime platform", () => {
     expect((button as FancyButton).constructed).toBe(true);
   });
 
+  it("late-upgrades connected customized built-in elements", () => {
+    const window = new Window();
+    const calls: string[] = [];
+
+    const host = window.document.createElement("div");
+    host.innerHTML = '<button is="late-button">Save</button>';
+    window.document.body.appendChild(host);
+
+    class LateButton extends window.HTMLButtonElement {
+      constructed = true;
+
+      connectedCallback(): void {
+        calls.push(`connected:${this.textContent}`);
+      }
+    }
+
+    expect(host.firstElementChild).toBeInstanceOf(window.HTMLButtonElement);
+    expect(host.firstElementChild).not.toBeInstanceOf(LateButton);
+
+    window.customElements.define("late-button", LateButton, { extends: "button" });
+    const button = host.firstElementChild;
+
+    expect(button).toBeInstanceOf(LateButton);
+    expect((button as LateButton).constructed).toBe(true);
+    expect(calls).toEqual(["connected:Save"]);
+  });
+
+  it("upgrades detached customized built-in subtrees on demand", () => {
+    const window = new Window();
+    const calls: string[] = [];
+    const fragment = window.document.createDocumentFragment();
+    const button = window.document.createElement("button", { is: "manual-button" });
+
+    button.textContent = "Detached";
+    fragment.appendChild(button);
+
+    class ManualButton extends window.HTMLButtonElement {
+      constructed = true;
+
+      connectedCallback(): void {
+        calls.push("connected");
+      }
+    }
+
+    window.customElements.define("manual-button", ManualButton, { extends: "button" });
+    expect(fragment.firstElementChild).not.toBeInstanceOf(ManualButton);
+
+    window.customElements.upgrade(fragment);
+    const upgraded = fragment.firstElementChild;
+
+    expect(upgraded).toBeInstanceOf(ManualButton);
+    expect((upgraded as ManualButton).constructed).toBe(true);
+    expect(calls).toEqual([]);
+
+    window.document.body.appendChild(fragment);
+    expect(calls).toEqual(["connected"]);
+  });
+
   it("supports basic shadow roots", () => {
     const window = new Window();
     const host = window.document.createElement("div");

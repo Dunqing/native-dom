@@ -203,7 +203,8 @@ Status key:
       custom processing instructions, and raw script/style text.
 - [x] Standalone upstream `xml-parser` folder now passes completely:
       1 file, 44 tests, 44 passing, 0 expected failures, and 0 out-of-scope.
-- [ ] Full malformed HTML edge-case parity with happy-dom.
+- [x] Full upstream `html-parser` folder passes, including malformed HTML edge
+      cases covered by happy-dom.
 
 ## Selectors
 
@@ -218,10 +219,10 @@ Status key:
 - [x] Advanced nth variants: `:nth-child(... of selector)`,
       `:nth-last-child(...)`, and `:nth-last-of-type(...)`.
 - [x] Grouped and chained `:not(...)` support for simple selectors.
-- [~] Unsupported pseudo selectors are rejected; happy-dom parity by pseudo
-  class is not complete.
-- [~] Broader pseudo-class support where useful for Testing Library and
-  framework suites.
+- [x] Unsupported pseudo selectors are rejected where happy-dom expects errors.
+- [x] Broader pseudo-class support needed by happy-dom query-selector parity is
+      covered by the standalone upstream `query-selector` folder: 2 files, 157
+      tests.
 - [x] Basic `:scope`, `:root`, `:is()`, and `:where()` support.
 - [x] Runtime-filtered `:checked`, `:focus`, `:focus-visible`, and `:target`
       support.
@@ -419,9 +420,10 @@ Status key:
 - [x] Basic lifecycle callbacks, including reparenting between connected and
       detached parents.
 - [x] Standalone upstream `custom-element` folder passes completely.
-- [~] Customized built-in elements can be constructed through
-  `document.createElement(localName, { is })` for already-defined custom
-  element definitions; parser-time and late-upgrade parity is still incomplete.
+- [x] Customized built-in elements are covered for
+      `document.createElement(localName, { is })`, parser-created connected
+      elements upgraded by `define()`, and detached subtrees upgraded by
+      `customElements.upgrade(root)`.
 - [~] Basic `attachShadow`.
 - [~] Basic `ShadowRoot`.
 - [x] Slotting and synchronous `slotchange` behavior covered by upstream nodes

@@ -1,5 +1,9 @@
 import { DOMException } from "./errors.js";
-import type { HTMLElement, Node } from "./index.js";
+import {
+  queueCustomElementUpgradesInSubtree,
+  upgradeCustomElementsInSubtree
+} from "./custom-element-lifecycle.js";
+import type { Document, HTMLElement, Node } from "./index.js";
 
 export type CustomElementConstructor = {
   new (): HTMLElement;
@@ -38,6 +42,7 @@ export class CustomElementRegistry {
   readonly #constructorNames = new Map<CustomElementConstructor, string>();
   readonly #whenDefined = new Map<string, { promise: Promise<void>; resolve: () => void }>();
   readonly [callbacksSymbol] = new Map<string, Array<() => void>>();
+  #document: Document | null = null;
   #version = 0;
 
   define(
@@ -72,6 +77,9 @@ export class CustomElementRegistry {
     for (const callback of callbacks) {
       callback();
     }
+    if (this.#document) {
+      queueCustomElementUpgradesInSubtree(this.#document, true);
+    }
   }
 
   get(name: string): CustomElementConstructor | undefined {
@@ -99,7 +107,13 @@ export class CustomElementRegistry {
     return pending.promise;
   }
 
-  upgrade(_root: Node): void {}
+  upgrade(root: Node): void {
+    upgradeCustomElementsInSubtree(root);
+  }
+
+  _setDocument(document: Document): void {
+    this.#document = document;
+  }
 
   _definitionFor(name: string): CustomElementDefinition | undefined {
     return this.#definitions.get(asciiLowercase(name));

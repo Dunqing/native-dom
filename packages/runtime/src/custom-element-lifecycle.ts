@@ -46,28 +46,60 @@ export function constructCustomElement(
 
 function customElementDefinitionFor(element: Element): CustomElementDefinition | undefined {
   const registry = element.ownerDocument?._associatedWindow.customElements;
-  return typeof registry?._definitionFor === "function"
-    ? registry._definitionFor(element.localName)
+  if (typeof registry?._definitionFor !== "function") {
+    return undefined;
+  }
+  const definitionName = customElementDefinitionNameFor(element);
+  if (!definitionName) {
+    return undefined;
+  }
+  const definition = registry._definitionFor(definitionName);
+  if (!definition) {
+    return undefined;
+  }
+  return definition.extends === undefined || definition.extends === element.localName
+    ? definition
     : undefined;
 }
 
-const pendingCustomElementUpgrades = new WeakMap<HTMLElement, () => void>();
+function customElementDefinitionNameFor(element: Element): string | null {
+  const isValue =
+    (element as unknown as Record<symbol, unknown>)[elementIsValueSymbol] ??
+    element.getAttribute("is");
+  if (isValue !== null && isValue !== undefined) {
+    const name = String(isValue).toLowerCase();
+    return name.includes("-") ? name : null;
+  }
+  return element.localName.includes("-") ? element.localName : null;
+}
 
-export function queueCustomElementUpgradesInSubtree(node: Node): void {
-  if (!(node instanceof Element) && !(node instanceof DocumentFragment)) {
+const pendingCustomElementUpgrades = new WeakMap<HTMLElement, () => void>();
+const elementIsValueSymbol = Symbol.for("isValue");
+
+export function queueCustomElementUpgradesInSubtree(node: Node, forceScan = false): void {
+  if (!(node instanceof Element) && !(node instanceof DocumentFragment) && !forceScan) {
     return;
   }
-  if (!customElementSubtreeMayHaveCandidates(node)) {
+  if (!forceScan && !customElementSubtreeMayHaveCandidates(node)) {
     return;
   }
-  const candidateIds = node.ownerDocument?._native.customElementCandidateIds(node._nativeId) ?? [];
+  const document = ownerDocumentForCustomElementScan(node);
+  if (!document) {
+    return;
+  }
+  const candidateIds = forceScan
+    ? document
+        ._native
+        .documentOrderIds(node._nativeId)
+        .filter((id) => document._native.nodeType(id) === Node.ELEMENT_NODE)
+    : (document._native.customElementCandidateIds(node._nativeId) ?? []);
   for (const id of candidateIds) {
-    queueCustomElementUpgrade(node.ownerDocument!._wrap(id));
+    queueCustomElementUpgrade(document._wrap(id));
   }
 }
 
 function queueCustomElementUpgrade(node: Node): void {
-  if (!(node instanceof HTMLElement) || !node.localName.includes("-") || !node.isConnected) {
+  if (!(node instanceof HTMLElement) || !node.isConnected) {
     return;
   }
   const registry = node.ownerDocument?._associatedWindow.customElements;
@@ -77,7 +109,11 @@ function queueCustomElementUpgrade(node: Node): void {
   ) {
     return;
   }
-  const existingDefinition = registry._definitionFor(node.localName);
+  const definitionName = customElementDefinitionNameFor(node);
+  if (!definitionName) {
+    return;
+  }
+  const existingDefinition = registry._definitionFor(definitionName);
   if (existingDefinition) {
     if (node instanceof existingDefinition.constructor) {
       return;
@@ -90,7 +126,7 @@ function queueCustomElementUpgrade(node: Node): void {
   }
   const callback = () => upgradeCustomElement(node);
   pendingCustomElementUpgrades.set(node, callback);
-  registry._enqueueUpgrade(node.localName, callback);
+  registry._enqueueUpgrade(definitionName, callback);
 }
 
 export function cancelCustomElementUpgradesInSubtree(node: Node): void {
@@ -111,17 +147,56 @@ function cancelCustomElementUpgrade(node: Node): void {
   pendingCustomElementUpgrades.delete(node);
   const registry = node.ownerDocument?._associatedWindow.customElements;
   if (typeof registry?._cancelUpgrade === "function") {
-    registry._cancelUpgrade(node.localName, callback);
+    const definitionName = customElementDefinitionNameFor(node);
+    if (definitionName) {
+      registry._cancelUpgrade(definitionName, callback);
+    }
   }
 }
 
-function upgradeCustomElement(element: HTMLElement): void {
+export function upgradeCustomElementsInSubtree(node: Node): void {
+  const document = ownerDocumentForCustomElementScan(node);
+  if (!document) {
+    return;
+  }
+  const ids =
+    node instanceof Element || node instanceof DocumentFragment
+      ? document
+          ._native
+          .documentOrderIds(node._nativeId)
+          .filter((id) => document._native.nodeType(id) === Node.ELEMENT_NODE)
+      : [];
+  if (node instanceof HTMLElement) {
+    upgradeCustomElement(node, false);
+  }
+  for (const id of ids) {
+    const candidate = document._wrap(id);
+    if (candidate instanceof HTMLElement) {
+      upgradeCustomElement(candidate, false);
+    }
+  }
+}
+
+function ownerDocumentForCustomElementScan(node: Node): Document | null {
+  return node.nodeType === Node.DOCUMENT_NODE ? (node as unknown as Document) : node.ownerDocument;
+}
+
+function upgradeCustomElement(element: HTMLElement, requireConnected = true): void {
   pendingCustomElementUpgrades.delete(element);
-  if (!element.isConnected) {
+  if (requireConnected && !element.isConnected) {
     return;
   }
   const definition = customElementDefinitionFor(element);
-  if (!definition || definition.extends !== undefined) {
+  if (!definition) {
+    return;
+  }
+  if (definition.extends === undefined && !element.localName.includes("-")) {
+    return;
+  }
+  if (definition.extends !== undefined && definition.extends !== element.localName) {
+    return;
+  }
+  if (element instanceof definition.constructor) {
     return;
   }
   const upgraded = constructCustomElement(
@@ -131,7 +206,9 @@ function upgradeCustomElement(element: HTMLElement): void {
     definition
   );
   transferUpgradedElementState(element, upgraded);
-  notifyCustomElementConnected(upgraded);
+  if (upgraded.isConnected) {
+    notifyCustomElementConnected(upgraded);
+  }
 }
 
 function transferUpgradedElementState(source: HTMLElement, target: HTMLElement): void {
