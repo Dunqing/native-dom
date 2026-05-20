@@ -67,7 +67,11 @@ import {
   resolveElementUrl,
   serializeNonNegativeNumber
 } from "./dom-utils.js";
-import { adoptWrapperIdentity, importNodeIntoDocument } from "./document-node-helpers.js";
+import {
+  adoptNodeIntoDocument,
+  adoptWrapperIdentity,
+  importNodeIntoDocument
+} from "./document-node-helpers.js";
 import { DOMException } from "./errors.js";
 import {
   elementNamespaceURISymbol,
@@ -2889,9 +2893,7 @@ export class Node extends EventTarget {
     if (!targetDocument || node._document === targetDocument) {
       return node;
     }
-    const adopted = importNodeIntoDocument(targetDocument, node, true);
-    adoptWrapperIdentity(targetDocument, node, adopted);
-    return node;
+    return adoptNodeIntoDocument(targetDocument, node);
   }
 
   #toNode(node: NodeInput): Node {
@@ -3516,9 +3518,7 @@ export class Document extends Node {
       return node;
     }
 
-    const adopted = importNodeIntoDocument(this, node, true) as T;
-    node.parentNode?.removeChild(node);
-    return adopted;
+    return adoptNodeIntoDocument(this, node);
   }
 
   getElementsByTagName(tagName: string): NativeNodeList<Element> {

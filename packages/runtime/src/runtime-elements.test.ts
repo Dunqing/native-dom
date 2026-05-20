@@ -80,10 +80,48 @@ describe("runtime elements", () => {
     const adopted = targetWindow.document.adoptNode(section);
     targetWindow.document.body.appendChild(adopted);
 
+    expect(adopted).toBe(section);
+    expect(adopted.firstElementChild).toBe(section.firstElementChild);
     expect(adopted.ownerDocument).toBe(targetWindow.document);
+    expect(adopted.firstElementChild?.ownerDocument).toBe(targetWindow.document);
     expect(adopted.outerHTML).toBe("<section><span>Moved</span></section>");
     expect(sourceWindow.document.querySelector("section")).toBeNull();
     expect(targetWindow.document.body.innerHTML).toBe("<section><span>Moved</span></section>");
+  });
+
+  it("adopts nodes during cross-document insertion without changing identity", () => {
+    const sourceWindow = new Window();
+    const targetWindow = new Window();
+    const button = sourceWindow.document.createElement("button");
+    const label = sourceWindow.document.createElement("span");
+
+    button.append(label);
+    sourceWindow.document.body.append(button);
+    targetWindow.document.body.append(button);
+
+    expect(button.ownerDocument).toBe(targetWindow.document);
+    expect(label.ownerDocument).toBe(targetWindow.document);
+    expect(targetWindow.document.querySelector("button")).toBe(button);
+    expect(targetWindow.document.querySelector("span")).toBe(label);
+    expect(sourceWindow.document.querySelector("button")).toBeNull();
+  });
+
+  it("adopts template content with the template wrapper", () => {
+    const sourceWindow = new Window();
+    const targetWindow = new Window();
+    const template = sourceWindow.document.createElement("template") as HTMLTemplateElement;
+    const content = template.content;
+
+    template.innerHTML = "<button>Save</button>";
+    const button = template.content.firstElementChild;
+    const adopted = targetWindow.document.adoptNode(template);
+
+    expect(adopted).toBe(template);
+    expect(adopted.content).toBe(content);
+    expect(adopted.ownerDocument).toBe(targetWindow.document);
+    expect(adopted.content.ownerDocument).toBe(targetWindow.document);
+    expect(button?.ownerDocument).toBe(targetWindow.document);
+    expect(adopted.innerHTML).toBe("<button>Save</button>");
   });
 
   it("imports template content across documents", () => {

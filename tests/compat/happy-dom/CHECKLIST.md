@@ -169,9 +169,10 @@ Status key:
       `replaceChild`, `replaceChildren`.
 - [x] `cloneNode`, `importNode`, `normalize`, `compareDocumentPosition`,
       `isSameNode`, `isEqualNode`.
-- [~] Cross-document behavior beyond basic `importNode`.
-- [~] Basic `adoptNode` works by detaching the source and importing into the
-  target document; true cross-store object identity is not yet preserved.
+- [x] Cross-document behavior covers `importNode`, explicit `adoptNode`, and
+      implicit adoption during insertion.
+- [x] `adoptNode` preserves source wrapper identity across documents, including
+      descendant nodes and template contents.
 - [x] `NodeIterator` basics and upstream folder parity are covered by the
       standalone upstream `tree-walker` folder.
 - [x] `TreeWalker` basics, filter pruning, parent/child/sibling traversal, and

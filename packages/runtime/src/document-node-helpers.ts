@@ -53,6 +53,13 @@ export function importNodeIntoDocument(document: Document, node: Node, deep: boo
   }
 }
 
+export function adoptNodeIntoDocument<T extends Node>(document: Document, node: T): T {
+  node.parentNode?.removeChild(node);
+  const adopted = importNodeIntoDocument(document, node, true);
+  adoptWrapperIdentity(document, node, adopted);
+  return node;
+}
+
 function appendImportedChildren(document: Document, clone: Node, source: Node): void {
   for (const child of source.childNodes) {
     clone.appendChild(importNodeIntoDocument(document, child, true));
@@ -66,6 +73,9 @@ export function adoptWrapperIdentity(document: Document, source: Node, adopted: 
   mutableSource._document = document;
   mutableSource._id = adopted._nativeId;
   document._storeWrapper(adopted._nativeId, source);
+  if (source instanceof HTMLTemplateElement && adopted instanceof HTMLTemplateElement) {
+    adoptWrapperIdentity(document, source.content, adopted.content);
+  }
   for (let index = 0; index < sourceChildren.length; index++) {
     const sourceChild = sourceChildren[index];
     const adoptedChild = adoptedChildren[index];
