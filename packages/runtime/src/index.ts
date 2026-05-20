@@ -216,6 +216,7 @@ import { installNumericElementAccessors } from "./numeric-elements.js";
 import {
   IntersectionObserver,
   IntersectionObserverEntry,
+  notifyResizeObservers,
   ResizeObserver,
   ResizeObserverEntry,
   ResizeObserverSize
@@ -1127,6 +1128,18 @@ function selectorReceiverName(element: Element): string {
   return element instanceof HTMLElement
     ? (htmlElementToStringTag(element.localName) ?? element.constructor.name)
     : element.constructor.name;
+}
+
+function notifyResizeObserversForAttribute(element: Element, name: string): void {
+  if (
+    name === "style" ||
+    name === "hidden" ||
+    name === "open" ||
+    name === "class" ||
+    name === "id"
+  ) {
+    notifyResizeObservers(element);
+  }
 }
 
 function isThenable(value: unknown): value is PromiseLike<unknown> {
@@ -4636,6 +4649,7 @@ export class Element extends Node {
         setPendingElementAttribute(this, normalizedName, stringValue);
         this.#syncStyleObjectFromAttribute(normalizedName, stringValue);
         this._document._bumpMutationVersion();
+        notifyResizeObserversForAttribute(this, normalizedName);
         notifySlotChanges(slotSnapshot);
         return;
       }
@@ -4643,6 +4657,7 @@ export class Element extends Node {
       this._document._native.setAttribute(this._id, normalizedName, stringValue);
       this.#syncStyleObjectFromAttribute(normalizedName, stringValue);
       this._document._bumpMutationVersion();
+      notifyResizeObserversForAttribute(this, normalizedName);
       if (shouldSyncWindowName && this.isConnected) {
         this._document._installWindowNamedProperty(stringValue);
       }
@@ -4658,6 +4673,7 @@ export class Element extends Node {
     this._document._native.setAttribute(this._id, normalizedName, stringValue);
     this.#syncStyleObjectFromAttribute(normalizedName, stringValue);
     this._document._bumpMutationVersion();
+    notifyResizeObserversForAttribute(this, normalizedName);
     if (shouldSyncWindowName && this.isConnected) {
       this._document._installWindowNamedProperty(stringValue);
     }
@@ -4944,6 +4960,7 @@ export class Element extends Node {
         setPendingElementAttribute(this, normalizedName, null);
         this.#syncStyleObjectFromAttribute(normalizedName, null);
         this._document._bumpMutationVersion();
+        notifyResizeObserversForAttribute(this, normalizedName);
         if (shouldSyncFormNames) {
           syncAssociatedFormNamedProperties(this);
         }
@@ -4954,6 +4971,7 @@ export class Element extends Node {
       this._document._native.removeAttribute(this._id, normalizedName);
       this.#syncStyleObjectFromAttribute(normalizedName, null);
       this._document._bumpMutationVersion();
+      notifyResizeObserversForAttribute(this, normalizedName);
       if (shouldSyncFormNames) {
         syncAssociatedFormNamedProperties(this);
       }
@@ -4966,6 +4984,7 @@ export class Element extends Node {
       this._document._native.removeAttribute(this._id, normalizedName);
       this.#syncStyleObjectFromAttribute(normalizedName, null);
       this._document._bumpMutationVersion();
+      notifyResizeObserversForAttribute(this, normalizedName);
       if (shouldSyncFormNames) {
         syncAssociatedFormNamedProperties(this);
       }
@@ -4977,6 +4996,7 @@ export class Element extends Node {
     this._document._native.removeAttribute(this._id, normalizedName);
     this.#syncStyleObjectFromAttribute(normalizedName, null);
     this._document._bumpMutationVersion();
+    notifyResizeObserversForAttribute(this, normalizedName);
     if (shouldSyncFormNames) {
       syncAssociatedFormNamedProperties(this);
     }

@@ -9,10 +9,20 @@ export type ResizeObserverCallback = (
   entries: readonly ResizeObserverEntry[],
   observer: ResizeObserver
 ) => void;
+export interface ResizeObserverOptions {
+  box?: "border-box" | "content-box" | "device-pixel-content-box";
+}
+
+type ObservedBox = {
+  height: number;
+  width: number;
+};
+
+const resizeObserversByTarget = new WeakMap<Element, Set<ResizeObserver>>();
 
 export class ResizeObserver {
   readonly #callback: ResizeObserverCallback;
-  readonly #observed = new Set<Element>();
+  readonly #observed = new Map<Element, ObservedBox>();
   readonly #records: ResizeObserverEntry[] = [];
   #scheduled = false;
 
@@ -23,18 +33,26 @@ export class ResizeObserver {
     this.#callback = callback;
   }
 
-  observe(target: Element): void {
+  observe(target: Element, _options: ResizeObserverOptions = {}): void {
     assertElementTarget(target, "observe");
     if (this.#observed.has(target)) {
       return;
     }
-    this.#observed.add(target);
+    this.#observed.set(target, resizeBoxFor(target));
+    let observers = resizeObserversByTarget.get(target);
+    if (!observers) {
+      observers = new Set();
+      resizeObserversByTarget.set(target, observers);
+    }
+    observers.add(this);
     this.#queueRecord(target);
   }
 
   unobserve(target: Element): void {
     assertElementTarget(target, "unobserve");
     this.#observed.delete(target);
+    const observers = resizeObserversByTarget.get(target);
+    observers?.delete(this);
     for (let index = this.#records.length - 1; index >= 0; index--) {
       if (this.#records[index].target === target) {
         this.#records.splice(index, 1);
@@ -43,6 +61,9 @@ export class ResizeObserver {
   }
 
   disconnect(): void {
+    for (const target of this.#observed.keys()) {
+      resizeObserversByTarget.get(target)?.delete(this);
+    }
     this.#observed.clear();
     this.#records.length = 0;
   }
@@ -52,6 +73,13 @@ export class ResizeObserver {
   }
 
   #queueRecord(target: Element): void {
+    const box = resizeBoxFor(target);
+    this.#observed.set(target, box);
+    for (let index = this.#records.length - 1; index >= 0; index--) {
+      if (this.#records[index].target === target) {
+        this.#records.splice(index, 1);
+      }
+    }
     this.#records.push(new ResizeObserverEntry(target));
     if (this.#scheduled) {
       return;
@@ -64,6 +92,17 @@ export class ResizeObserver {
         this.#callback(records, this);
       }
     });
+  }
+
+  _notifyTargetMayHaveResized(target: Element): void {
+    const previous = this.#observed.get(target);
+    if (!previous) {
+      return;
+    }
+    const current = resizeBoxFor(target);
+    if (current.width !== previous.width || current.height !== previous.height) {
+      this.#queueRecord(target);
+    }
   }
 }
 
@@ -95,6 +134,27 @@ export class ResizeObserverSize {
     this.inlineSize = inlineSize;
     this.blockSize = blockSize;
   }
+}
+
+export function notifyResizeObservers(target: Element): void {
+  const observers = resizeObserversByTarget.get(target);
+  if (!observers) {
+    return;
+  }
+  for (const observer of [...observers]) {
+    observer._notifyTargetMayHaveResized(target);
+  }
+}
+
+function resizeBoxFor(target: Element): ObservedBox {
+  const rect =
+    typeof target.getBoundingClientRect === "function"
+      ? target.getBoundingClientRect()
+      : new DOMRectReadOnly();
+  return {
+    height: rect.height,
+    width: rect.width
+  };
 }
 
 export interface IntersectionObserverInit {

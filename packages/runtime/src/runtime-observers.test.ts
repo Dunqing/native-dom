@@ -284,7 +284,7 @@ describe("runtime observers", () => {
     expect(batches).toEqual([]);
 
     observer.unobserve(element);
-    observer.observe(element);
+    observer.observe(element, { box: "content-box" });
     await Promise.resolve();
 
     expect(batches).toHaveLength(1);
@@ -292,6 +292,26 @@ describe("runtime observers", () => {
     expect(batches[0][0].target).toBe(element);
     expect(batches[0][0].contentRect.width).toBe(120);
     expect(batches[0][0].contentBoxSize[0]).toBeInstanceOf(window.ResizeObserverSize);
+
+    element.style.width = "180px";
+    element.style.height = "50px";
+    element.style.width = "200px";
+    const resized = observer.takeRecords();
+    expect(resized).toHaveLength(1);
+    expect(resized[0].contentRect.width).toBe(200);
+    expect(resized[0].contentRect.height).toBe(50);
+    await Promise.resolve();
+    expect(batches).toHaveLength(1);
+
+    element.style.height = "75px";
+    await Promise.resolve();
+    expect(batches).toHaveLength(2);
+    expect(batches[1][0].contentRect.width).toBe(200);
+    expect(batches[1][0].contentRect.height).toBe(75);
+
+    element.style.height = "75px";
+    await Promise.resolve();
+    expect(batches).toHaveLength(2);
 
     observer.disconnect();
   });

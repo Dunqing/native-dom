@@ -259,8 +259,9 @@ Status key:
 - [x] Upstream happy-dom `mutation-observer` folder passes completely.
 - [x] Full microtask ordering, batching, and close-time cleanup are covered by
       the selected upstream folder.
-- [~] `ResizeObserver` has basic observe/unobserve/disconnect/takeRecords
-  behavior with queued `ResizeObserverEntry` records and box-size stubs.
+- [~] `ResizeObserver` has observe/unobserve/disconnect/takeRecords behavior,
+  coalesced records for size-affecting attribute/style changes, and box-size
+  stubs.
 - [x] `IntersectionObserver` stub passes the standalone upstream
       `intersection-observer` folder.
 - [x] Full upstream `mutation-observer` folder classification.
