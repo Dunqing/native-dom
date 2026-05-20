@@ -766,6 +766,21 @@ describe("runtime platform", () => {
     expect(field.form).toBe(form);
     expect(field.internals.form).toBe(form);
     expect(form.elements?.namedItem("custom")).toBe(field);
+    expect(field.internals.states).toBeInstanceOf(window.CustomStateSet);
+    field.internals.states.add("ready");
+    expect(field.internals.states.has("ready")).toBe(true);
+    expect(() => field.internals.states.add("bad state")).toThrow(window.DOMException);
+    (field.internals as unknown as { ariaLabel: string | null; role: string | null }).ariaLabel =
+      "Custom field";
+    (field.internals as unknown as { ariaLabel: string | null; role: string | null }).role =
+      "textbox";
+    expect(
+      (field.internals as unknown as { ariaLabel: string | null; role: string | null }).ariaLabel
+    ).toBe("Custom field");
+    expect(
+      (field.internals as unknown as { ariaLabel: string | null; role: string | null }).role
+    ).toBe("textbox");
+    expect(field.getAttribute("aria-label")).toBeNull();
 
     field.internals.setFormValue("value");
     expect([...new window.FormData(form).entries()]).toEqual([

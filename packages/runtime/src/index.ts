@@ -76,6 +76,7 @@ import {
 } from "./element-symbols.js";
 import {
   attachElementInternals,
+  CustomStateSet,
   customElementValidationMessage,
   customElementValidity,
   ElementInternals
@@ -364,6 +365,7 @@ export {
   DOMRect,
   DOMRectList,
   DOMRectReadOnly,
+  CustomStateSet,
   DragEvent,
   ElementInternals,
   Event,
@@ -1506,6 +1508,7 @@ export class Window extends EventTarget {
   readonly Node = Node;
   readonly Element = Element;
   readonly ElementInternals = ElementInternals;
+  readonly CustomStateSet = CustomStateSet;
   readonly HTMLElement = HTMLElement;
   readonly HTMLUnknownElement = HTMLUnknownElement;
   readonly HTMLHtmlElement = HTMLHtmlElement;

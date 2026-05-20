@@ -13,14 +13,76 @@ type FormDataEntryValue = File | string;
 type ValidityStateFlags = ConstructorParameters<typeof ValidityState>[0];
 
 interface ElementInternalsState {
+  aria: Record<string, string | null>;
   readonly internals: ElementInternals;
   formValue: FormDataEntryValue | FormDataLike | null;
+  readonly states: CustomStateSet;
   validationAnchor: HTMLElement | null;
   validationMessage: string;
   validityFlags: ValidityStateFlags;
 }
 
 const elementInternalsState = new WeakMap<HTMLElement, ElementInternalsState>();
+const ariaPropertyNames = [
+  "ariaAtomic",
+  "ariaAutoComplete",
+  "ariaBrailleLabel",
+  "ariaBrailleRoleDescription",
+  "ariaBusy",
+  "ariaChecked",
+  "ariaColCount",
+  "ariaColIndex",
+  "ariaColIndexText",
+  "ariaColSpan",
+  "ariaCurrent",
+  "ariaDescription",
+  "ariaDisabled",
+  "ariaExpanded",
+  "ariaHasPopup",
+  "ariaHidden",
+  "ariaInvalid",
+  "ariaKeyShortcuts",
+  "ariaLabel",
+  "ariaLevel",
+  "ariaLive",
+  "ariaModal",
+  "ariaMultiLine",
+  "ariaMultiSelectable",
+  "ariaOrientation",
+  "ariaPlaceholder",
+  "ariaPosInSet",
+  "ariaPressed",
+  "ariaReadOnly",
+  "ariaRelevant",
+  "ariaRequired",
+  "ariaRoleDescription",
+  "ariaRowCount",
+  "ariaRowIndex",
+  "ariaRowIndexText",
+  "ariaRowSpan",
+  "ariaSelected",
+  "ariaSetSize",
+  "ariaSort",
+  "ariaValueMax",
+  "ariaValueMin",
+  "ariaValueNow",
+  "ariaValueText",
+  "role"
+] as const;
+
+export class CustomStateSet extends Set<string> {
+  override add(value: string): this {
+    return super.add(normalizeCustomState(value));
+  }
+
+  override delete(value: string): boolean {
+    return super.delete(normalizeCustomState(value));
+  }
+
+  override has(value: string): boolean {
+    return super.has(normalizeCustomState(value));
+  }
+}
 
 export class ElementInternals {
   readonly #target: HTMLElement;
@@ -39,6 +101,10 @@ export class ElementInternals {
 
   get shadowRoot(): ShadowRoot | null {
     return this.#target.shadowRoot;
+  }
+
+  get states(): CustomStateSet {
+    return internalsStateFor(this.#target).states;
   }
 
   get validity(): ValidityState {
@@ -83,6 +149,10 @@ export class ElementInternals {
     state.validationMessage = hasInvalidFlag ? normalizedMessage : "";
     state.validationAnchor = anchor;
   }
+
+  _state(): ElementInternalsState {
+    return internalsStateFor(this.#target);
+  }
 }
 
 export function attachElementInternals(element: HTMLElement): ElementInternals {
@@ -101,8 +171,10 @@ export function attachElementInternals(element: HTMLElement): ElementInternals {
   }
   const internals = new ElementInternals(element);
   elementInternalsState.set(element, {
+    aria: Object.create(null) as Record<string, string | null>,
     formValue: null,
     internals,
+    states: new CustomStateSet(),
     validationAnchor: null,
     validationMessage: "",
     validityFlags: {}
@@ -167,3 +239,31 @@ function normalizeFormValue(
   }
   return String(value);
 }
+
+function normalizeCustomState(value: string): string {
+  const state = String(value);
+  if (state === "" || /\s/.test(state)) {
+    throw new DOMException(
+      `Failed to execute 'add' on 'CustomStateSet': '${state}' is not a valid custom state name.`,
+      "SyntaxError"
+    );
+  }
+  return state;
+}
+
+function installElementInternalsReflectionProperties(): void {
+  for (const property of ariaPropertyNames) {
+    Object.defineProperty(ElementInternals.prototype, property, {
+      configurable: true,
+      enumerable: true,
+      get(this: ElementInternals): string | null {
+        return this._state().aria[property] ?? null;
+      },
+      set(this: ElementInternals, value: unknown) {
+        this._state().aria[property] = value === null ? null : String(value);
+      }
+    });
+  }
+}
+
+installElementInternalsReflectionProperties();

@@ -287,13 +287,15 @@ Status key:
 - [x] Live `form.elements` exposes `RadioNodeList` for duplicate named controls,
       named-property descriptors, dynamic form-associated custom element names,
       and passes the standalone upstream `html-form-element` folder: 59 tests.
-- [~] Advanced select/multiple/option edge cases are partially covered,
-  including selected collections, option insertion/removal, and
-  `HTMLSelectElement.length` resizing.
+- [x] Advanced select/multiple/option edge cases pass the standalone upstream
+      `html-select-element`, `html-option-element`, and `html-opt-group-element`
+      folders: 4 files, 95 tests, including selected collections, option
+      insertion/removal, and `HTMLSelectElement.length` resizing.
 - [~] Basic form-associated custom elements are covered: `attachInternals()`,
   `ElementInternals.form`, custom validity, `setFormValue()`, `form.elements`,
-  and `FormData` integration. Full `ElementInternals` ARIA/state reflection and
-  advanced browser parity remain incomplete.
+  `FormData` integration, `CustomStateSet`, and string-valued ARIA/role
+  reflection. Advanced browser parity for element-reference AOM reflection
+  remains incomplete.
 
 ## CSS And Style
 
