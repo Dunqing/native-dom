@@ -19,6 +19,11 @@ type ObservedBox = {
 };
 
 const resizeObserversByTarget = new WeakMap<Element, Set<ResizeObserver>>();
+const validResizeObserverBoxes = new Set([
+  "border-box",
+  "content-box",
+  "device-pixel-content-box"
+]);
 
 export class ResizeObserver {
   readonly #callback: ResizeObserverCallback;
@@ -33,8 +38,9 @@ export class ResizeObserver {
     this.#callback = callback;
   }
 
-  observe(target: Element, _options: ResizeObserverOptions = {}): void {
+  observe(target: Element, options: ResizeObserverOptions = {}): void {
     assertElementTarget(target, "observe", "ResizeObserver");
+    normalizeResizeObserverBox(options);
     if (this.#observed.has(target)) {
       return;
     }
@@ -155,6 +161,21 @@ function resizeBoxFor(target: Element): ObservedBox {
     height: rect.height,
     width: rect.width
   };
+}
+
+function normalizeResizeObserverBox(options: ResizeObserverOptions | null | undefined): string {
+  if (options == null) {
+    return "content-box";
+  }
+  const box = (options as { box?: unknown }).box;
+  if (box === undefined) {
+    return "content-box";
+  }
+  const normalized = String(box);
+  if (!validResizeObserverBoxes.has(normalized)) {
+    throw new TypeError(`Invalid ResizeObserver box option: ${normalized}`);
+  }
+  return normalized;
 }
 
 export interface IntersectionObserverInit {

@@ -260,8 +260,8 @@ Status key:
 - [x] Full microtask ordering, batching, and close-time cleanup are covered by
       the selected upstream folder.
 - [~] `ResizeObserver` has observe/unobserve/disconnect/takeRecords behavior,
-  coalesced records for size-affecting attribute/style changes, and box-size
-  stubs.
+  box option validation, coalesced records for size-affecting attribute/style
+  changes, and box-size stubs.
 - [x] `IntersectionObserver` stub validates callback, target, root, and
       threshold inputs and passes the standalone upstream
       `intersection-observer` folder.

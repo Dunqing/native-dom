@@ -281,6 +281,8 @@ describe("runtime observers", () => {
     observer.observe(element);
     expect(observer.takeRecords()[0]?.target).toBe(element);
     observer.observe(element);
+    expect(() => observer.observe(element, { box: "bad" as never })).toThrow(TypeError);
+    expect(() => observer.observe(element, null as never)).not.toThrow();
     await Promise.resolve();
     expect(batches).toEqual([]);
 
