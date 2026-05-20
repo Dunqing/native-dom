@@ -617,6 +617,10 @@ describe("runtime events", () => {
     dataTransfer.setData("text/plain", "hello");
     dataTransfer.setData("text", "plain");
     dataTransfer.setData("url", "https://example.test/");
+    dataTransfer.dropEffect = "copy";
+    dataTransfer.effectAllowed = "copyMove";
+    dataTransfer.dropEffect = "bad";
+    dataTransfer.effectAllowed = "bad";
     dataTransfer.items.add(new window.File(["file"], "a.txt", { type: "text/plain" }));
     const clipboard = new window.ClipboardEvent("copy", {
       bubbles: true,
@@ -639,6 +643,8 @@ describe("runtime events", () => {
     expect(clipboard.clipboardData?.getData("text/plain")).toBe("plain");
     expect(clipboard.clipboardData?.getData("TEXT")).toBe("plain");
     expect(clipboard.clipboardData?.getData("URL")).toBe("https://example.test/");
+    expect(clipboard.clipboardData?.dropEffect).toBe("copy");
+    expect(clipboard.clipboardData?.effectAllowed).toBe("copyMove");
     expect(clipboard.clipboardData?.types).toEqual(["text/plain", "text/uri-list"]);
     expect(clipboard.clipboardData?.files).toHaveLength(1);
     expect(clipboard.clipboardData?.items[0].getAsFile()).toBeNull();

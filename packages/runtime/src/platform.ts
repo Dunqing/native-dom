@@ -565,9 +565,31 @@ function storageEntries(storage: Storage): Record<string, string> {
 }
 
 export class DataTransfer {
-  dropEffect = "none";
-  effectAllowed = "all";
   readonly items = new DataTransferItemList();
+  #dropEffect = "none";
+  #effectAllowed = "all";
+
+  get dropEffect(): string {
+    return this.#dropEffect;
+  }
+
+  set dropEffect(value: string) {
+    const normalized = String(value);
+    if (validDropEffects.has(normalized)) {
+      this.#dropEffect = normalized;
+    }
+  }
+
+  get effectAllowed(): string {
+    return this.#effectAllowed;
+  }
+
+  set effectAllowed(value: string) {
+    const normalized = String(value);
+    if (validEffectsAllowed.has(normalized)) {
+      this.#effectAllowed = normalized;
+    }
+  }
 
   get files(): FileList {
     return new FileList(
@@ -708,3 +730,16 @@ function normalizeDataTransferFormat(format: string): string {
   }
   return normalized;
 }
+
+const validDropEffects = new Set(["none", "copy", "link", "move"]);
+const validEffectsAllowed = new Set([
+  "none",
+  "copy",
+  "copyLink",
+  "copyMove",
+  "link",
+  "linkMove",
+  "move",
+  "all",
+  "uninitialized"
+]);
