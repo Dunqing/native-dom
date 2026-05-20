@@ -315,4 +315,34 @@ describe("runtime observers", () => {
 
     observer.disconnect();
   });
+
+  it("validates IntersectionObserver inputs", () => {
+    const window = new Window();
+    const target = window.document.createElement("div");
+    const root = window.document.createElement("main");
+    const observer = new window.IntersectionObserver(() => {}, {
+      root,
+      threshold: [1, 0.25, 0]
+    });
+
+    expect(observer.root).toBe(root);
+    expect(observer.rootMargin).toBe("0px");
+    expect(observer.thresholds).toEqual([0, 0.25, 1]);
+    expect(() => new window.IntersectionObserver(null as never)).toThrow(TypeError);
+    expect(
+      () => new window.IntersectionObserver(() => {}, { threshold: [-0.1] })
+    ).toThrow(RangeError);
+    expect(
+      () =>
+        new window.IntersectionObserver(() => {}, {
+          root: {} as never
+        })
+    ).toThrow(TypeError);
+    expect(() => observer.observe({} as never)).toThrow(TypeError);
+    expect(() => observer.unobserve({} as never)).toThrow(TypeError);
+
+    observer.observe(target);
+    observer.unobserve(target);
+    observer.disconnect();
+  });
 });

@@ -262,7 +262,8 @@ Status key:
 - [~] `ResizeObserver` has observe/unobserve/disconnect/takeRecords behavior,
   coalesced records for size-affecting attribute/style changes, and box-size
   stubs.
-- [x] `IntersectionObserver` stub passes the standalone upstream
+- [x] `IntersectionObserver` stub validates callback, target, root, and
+      threshold inputs and passes the standalone upstream
       `intersection-observer` folder.
 - [x] Full upstream `mutation-observer` folder classification.
 - [x] Standalone upstream `intersection-observer` folder classification.

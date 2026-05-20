@@ -34,7 +34,7 @@ export class ResizeObserver {
   }
 
   observe(target: Element, _options: ResizeObserverOptions = {}): void {
-    assertElementTarget(target, "observe");
+    assertElementTarget(target, "observe", "ResizeObserver");
     if (this.#observed.has(target)) {
       return;
     }
@@ -49,7 +49,7 @@ export class ResizeObserver {
   }
 
   unobserve(target: Element): void {
-    assertElementTarget(target, "unobserve");
+    assertElementTarget(target, "unobserve", "ResizeObserver");
     this.#observed.delete(target);
     const observers = resizeObserversByTarget.get(target);
     observers?.delete(this);
@@ -199,20 +199,23 @@ export class IntersectionObserver {
   readonly thresholds: number[];
 
   constructor(callback: IntersectionObserverCallback, options: IntersectionObserverInit = {}) {
+    if (typeof callback !== "function") {
+      throw new TypeError("IntersectionObserver callback must be a function.");
+    }
     this.#callback = callback;
-    this.root = options.root ?? null;
+    this.root = normalizeIntersectionRoot(options.root);
     this.rootMargin = options.rootMargin ?? "0px";
-    this.thresholds = Array.isArray(options.threshold)
-      ? [...options.threshold]
-      : [options.threshold ?? 0];
+    this.thresholds = normalizeIntersectionThresholds(options.threshold);
   }
 
   observe(target: Element): void {
+    assertElementTarget(target, "observe", "IntersectionObserver");
     this.#observed.add(target);
     void this.#callback;
   }
 
   unobserve(target: Element): void {
+    assertElementTarget(target, "unobserve", "IntersectionObserver");
     this.#observed.delete(target);
   }
 
@@ -225,14 +228,40 @@ export class IntersectionObserver {
   }
 }
 
-function assertElementTarget(target: Element, method: string): void {
+function normalizeIntersectionRoot(
+  root: Element | Document | null | undefined
+): Element | Document | null {
+  if (root == null) {
+    return null;
+  }
+  const nodeType = (root as { nodeType?: unknown }).nodeType;
+  if (nodeType === 1 || nodeType === 9) {
+    return root;
+  }
+  throw new TypeError("IntersectionObserver root must be an Element or Document.");
+}
+
+function normalizeIntersectionThresholds(threshold: number | number[] | undefined): number[] {
+  const thresholds = Array.isArray(threshold) ? threshold : [threshold ?? 0];
+  if (thresholds.length === 0) {
+    return [0];
+  }
+  for (const value of thresholds) {
+    if (typeof value !== "number" || Number.isNaN(value) || value < 0 || value > 1) {
+      throw new RangeError("IntersectionObserver threshold must be a number between 0 and 1.");
+    }
+  }
+  return [...thresholds].sort((a, b) => a - b);
+}
+
+function assertElementTarget(target: Element, method: string, observerName: string): void {
   if (
     typeof target !== "object" ||
     target === null ||
     (target as { nodeType?: unknown }).nodeType !== 1
   ) {
     throw new TypeError(
-      `Failed to execute '${method}' on 'ResizeObserver': parameter 1 is not of type 'Element'.`
+      `Failed to execute '${method}' on '${observerName}': parameter 1 is not of type 'Element'.`
     );
   }
 }
