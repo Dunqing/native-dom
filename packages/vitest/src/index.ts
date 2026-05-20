@@ -1,7 +1,6 @@
 import type { Environment } from "vitest/runtime";
 import { populateGlobal } from "vitest/runtime";
 import {
-  EventTarget,
   Window,
   getRuntimeStats,
   resetRuntimeStats,
@@ -131,8 +130,9 @@ export const environment: Environment = {
     profileRecord(profile, "populateGlobalMs", populateStart);
 
     const installEventTargetStart = mark(profile);
-    installGlobalEventTarget(global);
-    keys.add("_invoke");
+    for (const key of installGlobalEventTarget(global, window)) {
+      keys.add(key);
+    }
     profileRecord(profile, "installEventTargetMs", installEventTargetStart);
     profileRecord(profile, "totalMs", setupStart);
     emitProfile("setup", profile, {
@@ -170,16 +170,23 @@ export const environment: Environment = {
 
 export default environment;
 
-function installGlobalEventTarget(global: Record<string, unknown>): void {
-  const prototype = EventTarget.prototype as unknown as Record<string, unknown>;
+function installGlobalEventTarget(
+  global: Record<string, unknown>,
+  window: Window
+): readonly string[] {
+  const target = window as unknown as Record<string, unknown>;
+  const keys = ["addEventListener", "removeEventListener", "dispatchEvent", "_invoke"];
 
-  for (const key of ["addEventListener", "removeEventListener", "dispatchEvent", "_invoke"]) {
+  for (const key of keys) {
+    const value = target[key];
     Object.defineProperty(global, key, {
       configurable: true,
       writable: true,
-      value: prototype[key]
+      value: typeof value === "function" ? value.bind(window) : value
     });
   }
+
+  return keys;
 }
 
 type ProfileTiming =

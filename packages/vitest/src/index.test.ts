@@ -1,0 +1,56 @@
+import { describe, expect, it } from "vite-plus/test";
+import { environment } from "./index.js";
+
+describe("native-dom Vitest environment", () => {
+  it("binds global event target methods to the native-dom window", async () => {
+    const { global, teardown } = await setupEnvironment();
+    const calls: string[] = [];
+
+    try {
+      const addEventListener = global.addEventListener as typeof globalThis.addEventListener;
+      const dispatchEvent = global.dispatchEvent as typeof globalThis.dispatchEvent;
+
+      expect(() => {
+        addEventListener("custom", (event) => calls.push(event.type));
+      }).not.toThrow();
+
+      dispatchEvent(new global.Event("custom"));
+
+      expect(calls).toEqual(["custom"]);
+    } finally {
+      await teardown();
+    }
+  });
+
+  it("dispatches window.postMessage events through the Vitest global", async () => {
+    const { global, teardown } = await setupEnvironment();
+    const seen: unknown[] = [];
+
+    try {
+      global.window.addEventListener("message", (event) => {
+        seen.push((event as MessageEvent).data);
+      });
+      global.window.postMessage({ type: "posted" }, "*");
+      await new Promise((resolve) => setTimeout(resolve, 20));
+
+      expect(seen).toEqual([{ type: "posted" }]);
+    } finally {
+      await teardown();
+    }
+  });
+});
+
+async function setupEnvironment(): Promise<{
+  global: typeof globalThis;
+  teardown: () => Promise<void>;
+}> {
+  const global = Object.create(globalThis) as typeof globalThis;
+  const result = await environment.setup(global, {});
+
+  return {
+    global,
+    async teardown() {
+      await result?.teardown?.(global);
+    }
+  };
+}
