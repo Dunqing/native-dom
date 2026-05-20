@@ -652,6 +652,31 @@ describe("runtime elements", () => {
     });
   });
 
+  it("supports geometry stubs from computed stylesheet values", () => {
+    const window = new Window();
+    const style = window.document.createElement("style");
+    const element = window.document.createElement("div");
+
+    style.textContent = ".sized { left: 9px; top: 13px; width: 144px; height: 55px; }";
+    element.className = "sized";
+    window.document.head.appendChild(style);
+    window.document.body.appendChild(element);
+
+    expect(element.offsetWidth).toBe(144);
+    expect(element.offsetHeight).toBe(55);
+    expect(element.clientWidth).toBe(144);
+    expect(element.getBoundingClientRect().toJSON()).toEqual({
+      x: 9,
+      y: 13,
+      width: 144,
+      height: 55,
+      top: 13,
+      right: 153,
+      bottom: 68,
+      left: 9
+    });
+  });
+
   it("allows proxied nodes to register and dispatch listeners", () => {
     const window = new Window();
     const element = window.document.createElement("button");

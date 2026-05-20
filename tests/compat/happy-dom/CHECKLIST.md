@@ -324,7 +324,9 @@ Status key:
 - [x] Standalone upstream CSS folder now passes completely:
       20 files, 445 tests, 445 passing, 0 expected failures, and 0
       out-of-scope.
-- [ ] Layout-dependent CSS values.
+- [~] Layout-dependent CSS values remain virtual, but geometry stubs now use
+      resolved computed `left`/`top`/`width`/`height` values from stylesheets
+      and inline styles.
 - [o] Full browser layout/paint.
 
 ## Window And Browser APIs

@@ -272,6 +272,7 @@ describe("runtime observers", () => {
     const element = window.document.createElement("div");
     element.style.width = "120px";
     element.style.height = "40px";
+    window.document.body.appendChild(element);
     const batches: Array<Array<InstanceType<typeof window.ResizeObserverEntry>>> = [];
     const observer = new window.ResizeObserver((entries) => {
       batches.push([...entries]);
@@ -312,6 +313,16 @@ describe("runtime observers", () => {
     element.style.height = "75px";
     await Promise.resolve();
     expect(batches).toHaveLength(2);
+
+    const style = window.document.createElement("style");
+    style.textContent = ".wide { width: 260px; height: 90px; }";
+    window.document.head.appendChild(style);
+    element.removeAttribute("style");
+    element.className = "wide";
+    await Promise.resolve();
+    expect(batches).toHaveLength(3);
+    expect(batches[2][0].contentRect.width).toBe(260);
+    expect(batches[2][0].contentRect.height).toBe(90);
 
     observer.disconnect();
   });

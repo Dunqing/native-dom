@@ -124,7 +124,7 @@ export function elementBox(element: Element): {
   if (elementDisplay(element) === "none") {
     return { left: 0, top: 0, width: 0, height: 0 };
   }
-  const style = inlineStyleFor(element);
+  const style = computedStyleFor(element);
   return {
     left: pixelValue(style.getPropertyValue("left")),
     top: pixelValue(style.getPropertyValue("top")),
@@ -138,10 +138,6 @@ export function elementDisplay(element: Element): string {
     return "none";
   }
   return computedStyleFor(element).display;
-}
-
-function inlineStyleFor(element: Element): CSSStyleDeclaration {
-  return new CSSStyleDeclaration(element.getAttribute("style") ?? "");
 }
 
 export function computedStyleFor(element: Element): CSSStyleDeclaration {
