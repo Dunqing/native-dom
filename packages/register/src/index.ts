@@ -1,5 +1,9 @@
 import {
+  AnimationEvent,
+  ClipboardEvent,
+  CloseEvent,
   Comment,
+  CompositionEvent,
   CSSStyleDeclaration,
   CustomEvent,
   DataTransfer,
@@ -9,16 +13,18 @@ import {
   DOMException,
   DOMMatrix,
   DOMMatrixReadOnly,
-  DOMParser,
   DOMRect,
   DOMRectList,
   DOMRectReadOnly,
+  DragEvent,
   Element,
   Event,
   EventTarget,
+  ErrorEvent,
   FileList,
   FocusEvent,
   FormData,
+  HashChangeEvent,
   HTMLBodyElement,
   HTMLButtonElement,
   HTMLCanvasElement,
@@ -39,13 +45,16 @@ import {
   MathMLElement,
   MediaQueryList,
   MediaQueryListEvent,
+  MessageEvent,
   MutationObserver,
   MouseEvent,
   NamedNodeMap,
   Navigator,
   Node,
   NodeFilter,
+  PointerEvent,
   PopStateEvent,
+  ProgressEvent,
   Range,
   RadioNodeList,
   ResizeObserver,
@@ -58,10 +67,14 @@ import {
   SVGPathElement,
   SVGSVGElement,
   Text,
+  Touch,
+  TouchEvent,
   TreeWalker,
+  TransitionEvent,
   UIEvent,
   ValidityState,
   Window,
+  WheelEvent,
   XMLSerializer
 } from "@native-dom/runtime";
 
@@ -74,6 +87,10 @@ export const nativeDomGlobalNames = [
   "Element",
   "Event",
   "EventTarget",
+  "AnimationEvent",
+  "ClipboardEvent",
+  "CloseEvent",
+  "CompositionEvent",
   "CustomEvent",
   "DataTransfer",
   "DataTransferItem",
@@ -81,11 +98,21 @@ export const nativeDomGlobalNames = [
   "FileReader",
   "FileList",
   "UIEvent",
+  "WheelEvent",
+  "DragEvent",
   "KeyboardEvent",
   "InputEvent",
   "FocusEvent",
   "SubmitEvent",
+  "ErrorEvent",
+  "HashChangeEvent",
+  "MessageEvent",
+  "PointerEvent",
   "PopStateEvent",
+  "ProgressEvent",
+  "Touch",
+  "TouchEvent",
+  "TransitionEvent",
   "ResizeObserver",
   "IntersectionObserver",
   "IntersectionObserverEntry",
@@ -170,6 +197,10 @@ export function register(): Window {
   installGlobal("Element", Element);
   installGlobal("Event", Event);
   installGlobal("EventTarget", EventTarget);
+  installGlobal("AnimationEvent", AnimationEvent);
+  installGlobal("ClipboardEvent", ClipboardEvent);
+  installGlobal("CloseEvent", CloseEvent);
+  installGlobal("CompositionEvent", CompositionEvent);
   installGlobal("CustomEvent", CustomEvent);
   installGlobal("DataTransfer", DataTransfer);
   installGlobal("DataTransferItem", DataTransferItem);
@@ -177,11 +208,21 @@ export function register(): Window {
   installGlobal("FileReader", window.FileReader);
   installGlobal("FileList", FileList);
   installGlobal("UIEvent", UIEvent);
+  installGlobal("WheelEvent", WheelEvent);
+  installGlobal("DragEvent", DragEvent);
   installGlobal("KeyboardEvent", KeyboardEvent);
   installGlobal("InputEvent", InputEvent);
   installGlobal("FocusEvent", FocusEvent);
   installGlobal("SubmitEvent", SubmitEvent);
+  installGlobal("ErrorEvent", ErrorEvent);
+  installGlobal("HashChangeEvent", HashChangeEvent);
+  installGlobal("MessageEvent", MessageEvent);
+  installGlobal("PointerEvent", PointerEvent);
   installGlobal("PopStateEvent", PopStateEvent);
+  installGlobal("ProgressEvent", ProgressEvent);
+  installGlobal("Touch", Touch);
+  installGlobal("TouchEvent", TouchEvent);
+  installGlobal("TransitionEvent", TransitionEvent);
   installGlobal("ResizeObserver", ResizeObserver);
   installGlobal("IntersectionObserver", IntersectionObserver);
   installGlobal("IntersectionObserverEntry", IntersectionObserverEntry);
@@ -252,7 +293,7 @@ export function register(): Window {
   installGlobal("HTMLTextAreaElement", HTMLTextAreaElement);
   installGlobal("MouseEvent", MouseEvent);
   installGlobal("Document", Document);
-  installGlobal("DOMParser", DOMParser);
+  installGlobal("DOMParser", window.DOMParser);
   installGlobal("Text", Text);
   installGlobal("Comment", Comment);
   installGlobal("XMLSerializer", XMLSerializer);
