@@ -9328,6 +9328,19 @@ export class HTMLSelectElement extends HTMLElement {
     return this.options?.length ?? 0;
   }
 
+  set length(value: number) {
+    const nextLength = Math.max(0, Math.trunc(Number(value)));
+    if (!Number.isFinite(nextLength)) {
+      return;
+    }
+    while (this.length > nextLength) {
+      this.remove(this.length - 1);
+    }
+    while (this.length < nextLength) {
+      this.add(this._document.createElement("option"));
+    }
+  }
+
   remove(index?: number): void {
     if (index === undefined) {
       super.remove();

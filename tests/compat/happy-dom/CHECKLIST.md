@@ -285,7 +285,9 @@ Status key:
 - [~] Live `form.elements` exposes `RadioNodeList` for duplicate named controls
   and named-property descriptors; full collection parity still needs upstream
   cleanup.
-- [ ] Advanced select/multiple/option edge cases.
+- [~] Advanced select/multiple/option edge cases are partially covered,
+  including selected collections, option insertion/removal, and
+  `HTMLSelectElement.length` resizing.
 - [~] Basic form-associated custom elements are covered: `attachInternals()`,
   `ElementInternals.form`, custom validity, `setFormValue()`, `form.elements`,
   and `FormData` integration. Full `ElementInternals` ARIA/state reflection and

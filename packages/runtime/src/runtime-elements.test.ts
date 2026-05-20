@@ -1496,6 +1496,12 @@ describe("runtime elements", () => {
     expect(() => select.add(inserted, window.document.createElement("option"))).toThrow(
       window.DOMException
     );
+
+    select.length = 4;
+    expect(select.length).toBe(4);
+    expect(select.item(3)).toBeInstanceOf(window.HTMLOptionElement);
+    select.length = 1;
+    expect([...select.options!]).toEqual([first]);
   });
 
   it("supports datalist options as a live named collection", () => {
