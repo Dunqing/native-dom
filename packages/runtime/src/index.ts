@@ -300,6 +300,7 @@ import {
   VirtualConsolePrinter
 } from "./virtual-console.js";
 import {
+  createFetchFunction,
   createHappyDOMApi,
   createVirtualConsole,
   createRequestConstructor,
@@ -1605,7 +1606,8 @@ export class Window extends EventTarget {
   readonly Request: typeof globalThis.Request;
   readonly Response = globalThis.Response;
   readonly AbortController = globalThis.AbortController;
-  readonly fetch = globalThis.fetch.bind(globalThis);
+  readonly AbortSignal = globalThis.AbortSignal;
+  readonly fetch: typeof globalThis.fetch;
   readonly Object = globalThis.Object;
   readonly Function = globalThis.Function;
   readonly Error = globalThis.Error;
@@ -1863,6 +1865,7 @@ export class Window extends EventTarget {
     this.location = new Location(options.url, this);
     this.history = new History(this.location, this);
     this.Request = createRequestConstructor(this.location);
+    this.fetch = createFetchFunction(this.location);
     this.document = new Document(this, options.html);
     this.customElements._setDocument(this.document);
     this.#selection = new Selection(this.document);

@@ -266,6 +266,13 @@ export function createRequestConstructor(location: { href: string }): typeof glo
   return NativeDOMRequest as typeof globalThis.Request;
 }
 
+export function createFetchFunction(location: { href: string }): typeof globalThis.fetch {
+  return ((
+    input: Parameters<typeof globalThis.fetch>[0],
+    init?: Parameters<typeof globalThis.fetch>[1]
+  ) => globalThis.fetch(resolveRequestInput(input, location.href), init)) as typeof globalThis.fetch;
+}
+
 function resolveRequestInput(
   input: ConstructorParameters<typeof globalThis.Request>[0],
   baseUrl: string

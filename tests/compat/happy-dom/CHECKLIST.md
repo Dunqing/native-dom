@@ -340,9 +340,10 @@ Status key:
       1 file, 28 tests, 28 passing, 0 expected failures, and 0 out-of-scope.
 - [x] `localStorage` and `sessionStorage` are in-memory, proxy-backed, and pass
       the standalone upstream `storage` folder.
-- [~] Basic host-backed `fetch`/Fetch API globals; the standalone upstream
-  `fetch` folder is classified at 55/341 pass with the remaining 286 tests
-  out of scope for virtual-server/resource-loading/browser-network behavior.
+- [~] Basic host-backed `fetch`/Fetch API globals, including `AbortSignal` and
+  window-location relative URL resolution; the standalone upstream `fetch`
+  folder is classified at 57/341 pass with the remaining 284 tests out of
+  scope for virtual-server/resource-loading/browser-network behavior.
 - [x] Standalone upstream `clipboard` folder passes, including `ClipboardItem`,
       read/write text, and permission-denied behavior.
 - [x] Standalone upstream `permissions` folder passes, including permission-name

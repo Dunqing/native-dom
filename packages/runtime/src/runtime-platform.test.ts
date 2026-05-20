@@ -483,6 +483,33 @@ describe("runtime platform", () => {
     expect(fetched.headers.get("content-type")).toBe("text/plain");
     await expect(fetched.text()).resolves.toBe("hello");
     expect(new window.AbortController().signal.aborted).toBe(false);
+    expect(window.AbortSignal.abort("reason").reason).toBe("reason");
+    expect(window.AbortSignal.timeout(1)).toBeInstanceOf(window.AbortSignal);
+  });
+
+  it("resolves relative window.fetch URLs against the window location", async () => {
+    const originalFetch = globalThis.fetch;
+    const calls: Array<[string, RequestInit | undefined]> = [];
+    Object.defineProperty(globalThis, "fetch", {
+      configurable: true,
+      value: (input: RequestInfo | URL, init?: RequestInit) => {
+        calls.push([String(input), init]);
+        return Promise.resolve(new Response("ok"));
+      }
+    });
+    try {
+      const window = new Window("", "https://example.test/base/page.html");
+      const init = { method: "POST" };
+
+      await window.fetch("child?x=1", init);
+
+      expect(calls).toEqual([["https://example.test/base/child?x=1", init]]);
+    } finally {
+      Object.defineProperty(globalThis, "fetch", {
+        configurable: true,
+        value: originalFetch
+      });
+    }
   });
 
   it("supports basic XMLHttpRequest requests", async () => {
