@@ -262,9 +262,9 @@ Status key:
 - [~] `ResizeObserver` has observe/unobserve/disconnect/takeRecords behavior,
   box option validation, coalesced records for size-affecting attribute/style
   changes, and box-size stubs.
-- [x] `IntersectionObserver` stub validates callback, target, root, and
-      threshold inputs and passes the standalone upstream
-      `intersection-observer` folder.
+- [x] `IntersectionObserver` validates callback, target, root, and threshold
+      inputs, queues virtual initial records for observed targets, and passes
+      the standalone upstream `intersection-observer` folder.
 - [x] Full upstream `mutation-observer` folder classification.
 - [x] Standalone upstream `intersection-observer` folder classification.
 - [ ] Full observer edge-case parity with happy-dom.

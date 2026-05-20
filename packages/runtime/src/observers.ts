@@ -215,9 +215,11 @@ export class IntersectionObserverEntry {
 export class IntersectionObserver {
   readonly #callback: IntersectionObserverCallback;
   readonly #observed = new Set<Element>();
+  readonly #records: IntersectionObserverEntry[] = [];
   readonly root: Element | Document | null;
   readonly rootMargin: string;
   readonly thresholds: number[];
+  #scheduled = false;
 
   constructor(callback: IntersectionObserverCallback, options: IntersectionObserverInit = {}) {
     if (typeof callback !== "function") {
@@ -231,22 +233,77 @@ export class IntersectionObserver {
 
   observe(target: Element): void {
     assertElementTarget(target, "observe", "IntersectionObserver");
+    if (this.#observed.has(target)) {
+      return;
+    }
     this.#observed.add(target);
-    void this.#callback;
+    this.#queueRecord(target);
   }
 
   unobserve(target: Element): void {
     assertElementTarget(target, "unobserve", "IntersectionObserver");
     this.#observed.delete(target);
+    for (let index = this.#records.length - 1; index >= 0; index--) {
+      if (this.#records[index].target === target) {
+        this.#records.splice(index, 1);
+      }
+    }
   }
 
   disconnect(): void {
     this.#observed.clear();
+    this.#records.length = 0;
   }
 
   takeRecords(): IntersectionObserverEntry[] {
-    return [];
+    return this.#records.splice(0);
   }
+
+  #queueRecord(target: Element): void {
+    this.#records.push(createIntersectionObserverEntry(target, this.root));
+    if (this.#scheduled) {
+      return;
+    }
+    this.#scheduled = true;
+    queueMicrotask(() => {
+      this.#scheduled = false;
+      const records = this.takeRecords().filter((record) => this.#observed.has(record.target));
+      if (records.length > 0) {
+        this.#callback(records, this);
+      }
+    });
+  }
+}
+
+function createIntersectionObserverEntry(
+  target: Element,
+  root: Element | Document | null
+): IntersectionObserverEntry {
+  const boundingClientRect =
+    typeof target.getBoundingClientRect === "function"
+      ? target.getBoundingClientRect()
+      : new DOMRectReadOnly();
+  return new IntersectionObserverEntry({
+    boundingClientRect,
+    intersectionRect: new DOMRectReadOnly(),
+    intersectionRatio: 0,
+    isIntersecting: false,
+    rootBounds: intersectionRootBounds(root),
+    target
+  });
+}
+
+function intersectionRootBounds(root: Element | Document | null): DOMRectReadOnly | null {
+  if (root == null) {
+    return null;
+  }
+  const element =
+    (root as { nodeType?: unknown }).nodeType === 9
+      ? (root as Document).documentElement
+      : (root as Element);
+  return typeof element.getBoundingClientRect === "function"
+    ? element.getBoundingClientRect()
+    : new DOMRectReadOnly();
 }
 
 function normalizeIntersectionRoot(

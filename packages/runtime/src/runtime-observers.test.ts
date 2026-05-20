@@ -329,11 +329,19 @@ describe("runtime observers", () => {
     observer.disconnect();
   });
 
-  it("validates IntersectionObserver inputs", () => {
+  it("queues initial IntersectionObserver entries", async () => {
     const window = new Window();
     const target = window.document.createElement("div");
     const root = window.document.createElement("main");
-    const observer = new window.IntersectionObserver(() => {}, {
+    target.style.width = "80px";
+    target.style.height = "20px";
+    root.style.width = "200px";
+    root.style.height = "100px";
+    window.document.body.append(root, target);
+    const batches: Array<Array<InstanceType<typeof window.IntersectionObserverEntry>>> = [];
+    const observer = new window.IntersectionObserver((entries) => {
+      batches.push([...entries]);
+    }, {
       root,
       threshold: [1, 0.25, 0]
     });
@@ -355,7 +363,24 @@ describe("runtime observers", () => {
     expect(() => observer.unobserve({} as never)).toThrow(TypeError);
 
     observer.observe(target);
+    const pending = observer.takeRecords();
+    expect(pending).toHaveLength(1);
+    expect(pending[0]).toBeInstanceOf(window.IntersectionObserverEntry);
+    expect(pending[0].target).toBe(target);
+    expect(pending[0].boundingClientRect.width).toBe(80);
+    expect(pending[0].rootBounds?.width).toBe(200);
+    expect(pending[0].isIntersecting).toBe(false);
+    expect(pending[0].intersectionRatio).toBe(0);
+    await Promise.resolve();
+    expect(batches).toEqual([]);
+
+    observer.observe(target);
+    expect(observer.takeRecords()).toEqual([]);
+
     observer.unobserve(target);
+    observer.observe(target);
     observer.disconnect();
+    await Promise.resolve();
+    expect(batches).toEqual([]);
   });
 });
