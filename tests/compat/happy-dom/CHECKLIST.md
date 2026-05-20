@@ -284,9 +284,9 @@ Status key:
 - [x] File input has a mutable `FileList` stub and fake-path value behavior;
       standalone upstream `file` now passes completely.
 - [x] Full upstream `HTMLInputElement` compatibility passes.
-- [~] Live `form.elements` exposes `RadioNodeList` for duplicate named controls
-  and named-property descriptors; full collection parity still needs upstream
-  cleanup.
+- [x] Live `form.elements` exposes `RadioNodeList` for duplicate named controls,
+      named-property descriptors, dynamic form-associated custom element names,
+      and passes the standalone upstream `html-form-element` folder: 59 tests.
 - [~] Advanced select/multiple/option edge cases are partially covered,
   including selected collections, option insertion/removal, and
   `HTMLSelectElement.length` resizing.

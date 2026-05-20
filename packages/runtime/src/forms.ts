@@ -226,7 +226,7 @@ export function syncFormNamedProperties(form: HTMLElement, ids?: readonly NodeId
     return;
   }
   const controls =
-    ids ?? form.ownerDocument?._native.formControlIds(form._nativeId as NodeId) ?? [];
+    ids ?? form.ownerDocument?._formControlIds(form._nativeId as NodeId) ?? [];
   const previousNames = formNamedProperties.get(form) ?? new Set<string>();
   const nextNames = new Set<string>();
   const document = form.ownerDocument;

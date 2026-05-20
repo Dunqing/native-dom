@@ -781,6 +781,44 @@ describe("runtime platform", () => {
     expect(form.checkValidity()).toBe(true);
   });
 
+  it("keeps form named properties live for form-associated custom elements", () => {
+    const window = new Window();
+
+    class CustomField extends window.HTMLElement {
+      static formAssociated = true;
+
+      constructor() {
+        super();
+        this.attachInternals();
+      }
+    }
+
+    window.customElements.define("custom-field", CustomField);
+    const form = window.document.createElement("form");
+    const first = window.document.createElement("custom-field") as CustomField;
+    const second = window.document.createElement("custom-field") as CustomField;
+
+    first.setAttribute("name", "field");
+    second.setAttribute("name", "field");
+    form.append(first, second);
+    window.document.body.appendChild(form);
+
+    const fields = (form as unknown as Record<string, CustomField[]>).field;
+    expect(fields).toBeInstanceOf(window.RadioNodeList);
+    expect([...fields]).toEqual([first, second]);
+    expect(form.elements?.namedItem("field")).toBeInstanceOf(window.RadioNodeList);
+
+    first.setAttribute("name", "primary");
+    expect((form as unknown as Record<string, CustomField>).primary).toBe(first);
+    expect((form as unknown as Record<string, CustomField>).field).toBe(second);
+
+    second.setAttribute("id", "secondary");
+    expect((form as unknown as Record<string, CustomField>).secondary).toBe(second);
+    second.remove();
+    expect((form as unknown as Record<string, unknown>).field).toBeUndefined();
+    expect((form as unknown as Record<string, unknown>).secondary).toBeUndefined();
+  });
+
   it("constructs customized built-in elements created with is options", () => {
     const window = new Window();
 
