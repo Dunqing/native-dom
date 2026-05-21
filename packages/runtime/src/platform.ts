@@ -604,10 +604,16 @@ export class DataTransfer {
 
   get types(): string[] {
     const types = new Set<string>();
+    let hasFiles = false;
     for (const item of this.items) {
       if (item.kind === "string") {
         types.add(item.type);
+      } else if (item.kind === "file") {
+        hasFiles = true;
       }
+    }
+    if (hasFiles) {
+      types.add("Files");
     }
     return [...types];
   }

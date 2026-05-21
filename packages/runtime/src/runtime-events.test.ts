@@ -645,7 +645,7 @@ describe("runtime events", () => {
     expect(clipboard.clipboardData?.getData("URL")).toBe("https://example.test/");
     expect(clipboard.clipboardData?.dropEffect).toBe("copy");
     expect(clipboard.clipboardData?.effectAllowed).toBe("copyMove");
-    expect(clipboard.clipboardData?.types).toEqual(["text/plain", "text/uri-list"]);
+    expect(clipboard.clipboardData?.types).toEqual(["text/plain", "text/uri-list", "Files"]);
     expect(clipboard.clipboardData?.files).toHaveLength(1);
     expect(clipboard.clipboardData?.items[0].getAsFile()).toBeNull();
     expect(clipboard.clipboardData?.items[0].kind).toBe("string");
