@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vite-plus/test";
-import { register, unregister } from "./index.js";
+import { nativeDomGlobalNames, register, unregister } from "./index.js";
 
 describe("register", () => {
   afterEach(() => unregister());
@@ -114,6 +114,27 @@ describe("register", () => {
     expect(globalThis.HTMLCollection).toBe(window.HTMLCollection);
     expect(globalThis.NodeList).toBe(window.NodeList);
     expect(globalThis.MouseEvent).toBe(window.MouseEvent);
+    const globalRecord = globalThis as typeof globalThis & Record<string, unknown>;
+    const windowRecord = window as unknown as Record<string, unknown>;
+    for (const name of nativeDomGlobalNames) {
+      if (
+        name in windowRecord &&
+        ![
+          "cancelAnimationFrame",
+          "clearInterval",
+          "clearTimeout",
+          "getComputedStyle",
+          "getSelection",
+          "matchMedia",
+          "queueMicrotask",
+          "requestAnimationFrame",
+          "setInterval",
+          "setTimeout"
+        ].includes(name)
+      ) {
+        expect(globalRecord[name]).toBe(windowRecord[name]);
+      }
+    }
     expect(globalThis.document.body).toBeInstanceOf(globalThis.HTMLElement);
 
     globalThis.requestAnimationFrame = () => 1;

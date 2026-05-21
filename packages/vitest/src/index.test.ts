@@ -70,7 +70,8 @@ describe("native-dom Vitest environment", () => {
         "NodeIterator",
         "ResizeObserverEntry",
         "ResizeObserverSize",
-        "ShadowRoot"
+        "ShadowRoot",
+        "XMLHttpRequestUpload"
       ] as const) {
         expect(globalRecord[name]).toBe(windowRecord[name]);
       }
