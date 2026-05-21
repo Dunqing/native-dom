@@ -64,8 +64,8 @@ Status key:
 - [x] Upstream `storage` folder now passes completely:
       1 file, 14 tests, 14 passing, 0 expected failures, and 0 out-of-scope.
 - [x] Upstream `fetch` and `xml-http-request` folders
-      are classified for test-environment-safe behavior: fetch is 55/341 pass
-      with 286 out-of-scope, and XMLHttpRequest is 4/55 pass with 51
+      are classified for test-environment-safe behavior: fetch is 57/341 pass
+      with 284 out-of-scope, and XMLHttpRequest is 4/55 pass with 51
       out-of-scope.
 - [x] Upstream `file`, `screen`, and `intersection-observer` folders now pass
       completely; upstream `navigator` is classified at 24/26 passing with 2
