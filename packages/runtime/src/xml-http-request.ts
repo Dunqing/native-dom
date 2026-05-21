@@ -165,7 +165,7 @@ export class XMLHttpRequest extends EventTarget {
     this.#aborted = false;
     this.#timedOut = false;
     this.#controller = new this.#window.AbortController();
-    this.#dispatch("loadstart");
+    this.#dispatchLoadProgress("loadstart");
     this.#dispatchUpload(body);
     this.#startTimeout();
     void this.#send(body);
@@ -186,8 +186,8 @@ export class XMLHttpRequest extends EventTarget {
       return;
     }
     this.#setReadyState(XMLHttpRequest.DONE);
-    this.#dispatch("abort");
-    this.#dispatch("loadend");
+    this.#dispatchLoadProgress("abort");
+    this.#dispatchLoadProgress("loadend");
   }
 
   async #send(body: XMLHttpRequestBody): Promise<void> {
@@ -214,8 +214,8 @@ export class XMLHttpRequest extends EventTarget {
       this.#sendFlag = false;
       this.#clearTimeout();
       this.#setReadyState(XMLHttpRequest.DONE);
-      this.#dispatch("load");
-      this.#dispatch("loadend");
+      this.#dispatchLoadProgress("load", response);
+      this.#dispatchLoadProgress("loadend", response);
     } catch (error) {
       if (this.#aborted || this.#timedOut) {
         return;
@@ -223,8 +223,8 @@ export class XMLHttpRequest extends EventTarget {
       this.#sendFlag = false;
       this.#clearTimeout();
       this.#setReadyState(XMLHttpRequest.DONE);
-      this.#dispatch("error");
-      this.#dispatch("loadend");
+      this.#dispatchLoadProgress("error");
+      this.#dispatchLoadProgress("loadend");
     }
   }
 
@@ -283,8 +283,8 @@ export class XMLHttpRequest extends EventTarget {
       this.#sendFlag = false;
       this.#controller?.abort();
       this.#setReadyState(XMLHttpRequest.DONE);
-      this.#dispatch("timeout");
-      this.#dispatch("loadend");
+      this.#dispatchLoadProgress("timeout");
+      this.#dispatchLoadProgress("loadend");
     }, this.timeout);
   }
 
@@ -311,6 +311,18 @@ export class XMLHttpRequest extends EventTarget {
 
   #dispatch(type: string): void {
     this.dispatchEvent(new Event(type));
+  }
+
+  #dispatchLoadProgress(type: string, response?: Response): void {
+    const total = response ? Number(response.headers.get("content-length") ?? 0) : 0;
+    const loaded = response ? this.#loadedBytes() : 0;
+    this.dispatchEvent(
+      new ProgressEvent(type, {
+        lengthComputable: total > 0,
+        loaded,
+        total: total > 0 ? total : 0
+      })
+    );
   }
 
   #dispatchProgress(type: string, response: Response, loaded: number): void {

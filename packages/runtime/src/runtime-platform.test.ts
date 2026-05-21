@@ -539,7 +539,8 @@ describe("runtime platform", () => {
     xhr.onreadystatechange = () => {
       events.push(`state:${xhr.readyState}`);
     };
-    xhr.addEventListener("load", () => {
+    xhr.addEventListener("load", (event) => {
+      expect(event).toBeInstanceOf(window.ProgressEvent);
       events.push("load");
     });
     xhr.addEventListener("progress", (event) => {
@@ -549,7 +550,10 @@ describe("runtime platform", () => {
     xhr.open("GET", "data:application/json,%7B%22ok%22%3Atrue%7D");
     xhr.responseType = "json";
     const done = new Promise<void>((resolve) => {
-      xhr.onloadend = () => resolve();
+      xhr.onloadend = (event) => {
+        expect(event).toBeInstanceOf(window.ProgressEvent);
+        resolve();
+      };
     });
     xhr.send();
     await done;
