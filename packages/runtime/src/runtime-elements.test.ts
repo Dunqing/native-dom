@@ -146,7 +146,7 @@ describe("runtime elements", () => {
     expect(host.getHTML()).toBe("<template><button>Save</button></template>");
   });
 
-  it("creates canvas elements with patchable drawing methods", () => {
+  it("creates canvas elements with patchable drawing methods", async () => {
     const window = new Window();
     const canvas = window.document.createElement("canvas") as HTMLCanvasElement;
 
@@ -159,6 +159,40 @@ describe("runtime elements", () => {
     expect(canvas.getContext("2d")).toBeNull();
     expect(canvas.toDataURL()).toBe("");
     expect(canvas.captureStream().getVideoTracks()).toHaveLength(1);
+
+    canvas.setAttribute("width", "bad");
+    canvas.setAttribute("height", "-1");
+    expect(canvas.width).toBe(300);
+    expect(canvas.height).toBe(150);
+
+    const blobs: Blob[] = [];
+    canvas.toBlob((value) => {
+      if (value) {
+        blobs.push(value);
+      }
+    }, "image/jpeg");
+    expect(blobs[0]).toBeInstanceOf(window.Blob);
+    expect(blobs[0].type).toBe("image/jpeg");
+
+    canvas.toBlob((value) => {
+      if (value) {
+        blobs.push(value);
+      }
+    }, "text/plain");
+    expect(blobs[1].type).toBe("image/png");
+
+    canvas.width = 320.8;
+    canvas.height = 240.2;
+    const offscreen = canvas.transferControlToOffscreen();
+    expect(offscreen).toBeInstanceOf(window.OffscreenCanvas);
+    expect(offscreen.width).toBe(320);
+    expect(offscreen.height).toBe(240);
+    expect((await offscreen.convertToBlob({ type: "image/webp" })).type).toBe("image/webp");
+    expect((await offscreen.convertToBlob({ type: "application/json" })).type).toBe("image/png");
+    const imageBitmap = offscreen.transferToImageBitmap();
+    expect(imageBitmap).toBeInstanceOf(window.ImageBitmap);
+    expect(imageBitmap.width).toBe(320);
+    expect(imageBitmap.height).toBe(240);
   });
 
   it("supports hasAttribute, classList, and dataset", () => {

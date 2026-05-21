@@ -409,8 +409,9 @@ Status key:
       `HTMLTemplateElement`.
 - [x] Upstream `HTMLDetailsElement` and `HTMLImageElement` compatibility files
       pass.
-- [~] `HTMLCanvasElement` has happy-dom-compatible stub APIs; drawing contexts
-  still return `null`.
+- [~] `HTMLCanvasElement` has happy-dom-compatible stub APIs with normalized
+  dimensions, empty typed blobs, `OffscreenCanvas`/`ImageBitmap` transfer
+  basics, and media capture tracks; drawing contexts still return `null`.
 - [x] Upstream `HTMLIFrameElement` compatibility file passes.
 - [x] Basic table element APIs pass the standalone upstream table element
       folders: 5 files, 111 tests.

@@ -6756,19 +6756,19 @@ export class HTMLButtonElement extends HTMLElement {
 
 export class HTMLCanvasElement extends HTMLElement {
   get width(): number {
-    return Number.parseInt(this.getAttribute("width") ?? "300", 10);
+    return normalizeCanvasDimension(this.getAttribute("width"), 300);
   }
 
   set width(value: number) {
-    this.setAttribute("width", String(value));
+    this.setAttribute("width", String(normalizeCanvasDimension(value, 0)));
   }
 
   get height(): number {
-    return Number.parseInt(this.getAttribute("height") ?? "150", 10);
+    return normalizeCanvasDimension(this.getAttribute("height"), 150);
   }
 
   set height(value: number) {
-    this.setAttribute("height", String(value));
+    this.setAttribute("height", String(normalizeCanvasDimension(value, 0)));
   }
 
   getContext(_contextId: string, ..._arguments_: unknown[]): null {
@@ -6779,8 +6779,8 @@ export class HTMLCanvasElement extends HTMLElement {
     return "";
   }
 
-  toBlob(callback: (blob: Blob | null) => void, _type?: string, _quality?: unknown): void {
-    callback(new Blob([]));
+  toBlob(callback: (blob: Blob | null) => void, type?: string, _quality?: unknown): void {
+    callback(new Blob([], { type: normalizeCanvasImageType(type) }));
   }
 
   captureStream(frameRate = 60): MediaStream {
@@ -6795,17 +6795,39 @@ export class HTMLCanvasElement extends HTMLElement {
 }
 
 export class OffscreenCanvas {
+  #width: number;
+  #height: number;
+
   constructor(
-    public width: number,
-    public height: number
-  ) {}
+    width: number,
+    height: number
+  ) {
+    this.#width = normalizeCanvasDimension(width, 0);
+    this.#height = normalizeCanvasDimension(height, 0);
+  }
+
+  get width(): number {
+    return this.#width;
+  }
+
+  set width(value: number) {
+    this.#width = normalizeCanvasDimension(value, 0);
+  }
+
+  get height(): number {
+    return this.#height;
+  }
+
+  set height(value: number) {
+    this.#height = normalizeCanvasDimension(value, 0);
+  }
 
   getContext(_contextId: string, ..._arguments_: unknown[]): null {
     return null;
   }
 
-  convertToBlob(_options: { type?: string; quality?: number } = {}): Promise<Blob> {
-    return Promise.resolve(new Blob([]));
+  convertToBlob(options: { type?: string; quality?: number } = {}): Promise<Blob> {
+    return Promise.resolve(new Blob([], { type: normalizeCanvasImageType(options.type) }));
   }
 
   transferToImageBitmap(): ImageBitmap {
@@ -6815,11 +6837,33 @@ export class OffscreenCanvas {
 
 export class ImageBitmap {
   constructor(
-    public readonly width: number,
-    public readonly height: number
-  ) {}
+    width: number,
+    height: number
+  ) {
+    this.width = normalizeCanvasDimension(width, 0);
+    this.height = normalizeCanvasDimension(height, 0);
+  }
+
+  readonly width: number;
+  readonly height: number;
 
   close(): void {}
+}
+
+function normalizeCanvasDimension(value: unknown, fallback: number): number {
+  if (value == null) {
+    return fallback;
+  }
+  const number = Number(value);
+  if (!Number.isFinite(number) || number < 0) {
+    return fallback;
+  }
+  return Math.trunc(number);
+}
+
+function normalizeCanvasImageType(type: unknown): string {
+  const normalized = String(type ?? "image/png").trim().toLowerCase();
+  return normalized.startsWith("image/") ? normalized : "image/png";
 }
 
 export class HTMLDataListElement extends HTMLElement {
