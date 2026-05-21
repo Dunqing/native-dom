@@ -29,11 +29,16 @@ export class DOMImplementation {
   }
 
   createDocument(
-    _namespaceURI = "",
-    _qualifiedName = "",
-    _docType: DocumentType | null = null
+    namespaceURI: string | null = "",
+    qualifiedName = "",
+    docType: DocumentType | null = null
   ): Document {
-    return createDetachedDocument();
+    const document = createDetachedDocument();
+    const name = String(qualifiedName);
+    if (name || docType) {
+      document._replaceWithCreatedDocument(namespaceURI, name, docType);
+    }
+    return document;
   }
 
   createHTMLDocument(_title = ""): Document {

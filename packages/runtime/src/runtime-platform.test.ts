@@ -186,6 +186,16 @@ describe("runtime platform", () => {
 
     const created = window.document.implementation.createHTMLDocument("Ignored");
     const createdXml = window.document.implementation.createDocument();
+    const createdType = window.document.implementation.createDocumentType(
+      "svg",
+      "-//W3C//DTD SVG 1.1//EN",
+      "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd"
+    );
+    const createdSvg = window.document.implementation.createDocument(
+      "http://www.w3.org/2000/svg",
+      "svg",
+      createdType
+    );
 
     expect(created).toBeInstanceOf(HTMLDocument);
     expect(created.defaultView).toBe(null);
@@ -193,6 +203,15 @@ describe("runtime platform", () => {
     expect(created.title).toBe("");
     expect(createdXml).toBeInstanceOf(HTMLDocument);
     expect(createdXml.defaultView).toBe(null);
+    expect(createdSvg.defaultView).toBe(null);
+    expect(createdSvg.doctype?.ownerDocument).toBe(createdSvg);
+    expect(createdSvg.doctype?.name).toBe("svg");
+    expect(createdSvg.doctype?.publicId).toBe("-//W3C//DTD SVG 1.1//EN");
+    expect(createdSvg.documentElement).toBeInstanceOf(window.SVGSVGElement);
+    expect(createdSvg.documentElement.namespaceURI).toBe("http://www.w3.org/2000/svg");
+    expect(new window.XMLSerializer().serializeToString(createdSvg)).toContain(
+      '<svg xmlns="http://www.w3.org/2000/svg"/>'
+    );
     expect(window.getSelection()).toBe(window.document.getSelection());
     expect(window.getSelection().rangeCount).toBe(0);
     expect(window.ScreenDetails).toBe(ScreenDetails);

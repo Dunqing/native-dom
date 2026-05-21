@@ -3799,12 +3799,7 @@ export class Document extends Node {
   }
 
   _replaceWithXml(xml: string, contentType = "application/xml"): void {
-    this._native.clearChildren(this.#documentNodeId);
-    this.#contentType = contentType;
-    this.#wrappers = new Map();
-    this.#activeElement = null;
-    this.#namespaces.clear();
-    this.#localNames.clear();
+    this.#resetDocumentForReplacement(contentType);
     const root =
       parseXmlIntoDocument(this, xml) ?? this.createElementNS(XML_NAMESPACE, "parsererror");
     if (!root.parentNode) {
@@ -3813,6 +3808,37 @@ export class Document extends Node {
     this.#documentElementId = root._nativeId;
     this.#headId = root._nativeId;
     this.#bodyId = root._nativeId;
+  }
+
+  _replaceWithCreatedDocument(
+    namespaceURI: string | null,
+    qualifiedName: string,
+    docType: DocumentType | null
+  ): void {
+    this.#resetDocumentForReplacement("application/xml");
+    if (docType) {
+      this.appendChild(
+        this._wrap(
+          this._native.createDocumentType(docType.name, docType.publicId, docType.systemId)
+        ) as DocumentType
+      );
+    }
+    if (qualifiedName) {
+      const root = this.createElementNS(namespaceURI, qualifiedName);
+      this.appendChild(root);
+      this.#documentElementId = root._nativeId;
+      this.#headId = root._nativeId;
+      this.#bodyId = root._nativeId;
+    }
+  }
+
+  #resetDocumentForReplacement(contentType: string): void {
+    this._native.clearChildren(this.#documentNodeId);
+    this.#contentType = contentType;
+    this.#wrappers = new Map();
+    this.#activeElement = null;
+    this.#namespaces.clear();
+    this.#localNames.clear();
     this.#readyState = "interactive";
     this.#mutationVersion++;
     this.#queryAllCache.clear();
