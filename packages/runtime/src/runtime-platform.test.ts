@@ -585,13 +585,22 @@ describe("runtime platform", () => {
     });
 
     expect(xhr.upload).toBeInstanceOf(window.XMLHttpRequestUpload);
-    xhr.upload.addEventListener("loadstart", () => uploadEvents.push("loadstart"));
+    xhr.upload.addEventListener("loadstart", (event) => {
+      expect(event).toBeInstanceOf(window.ProgressEvent);
+      uploadEvents.push(`loadstart:${(event as unknown as ProgressEvent).loaded}`);
+    });
     xhr.upload.addEventListener("progress", (event) => {
       expect(event).toBeInstanceOf(window.ProgressEvent);
       uploadEvents.push(`progress:${(event as unknown as ProgressEvent).loaded}`);
     });
-    xhr.upload.onload = () => uploadEvents.push("load");
-    xhr.upload.onloadend = () => uploadEvents.push("loadend");
+    xhr.upload.addEventListener("load", (event) => {
+      expect(event).toBeInstanceOf(window.ProgressEvent);
+      uploadEvents.push(`load:${(event as unknown as ProgressEvent).loaded}`);
+    });
+    xhr.upload.addEventListener("loadend", (event) => {
+      expect(event).toBeInstanceOf(window.ProgressEvent);
+      uploadEvents.push(`loadend:${(event as unknown as ProgressEvent).loaded}`);
+    });
     const done = new Promise<void>((resolve) => {
       xhr.onloadend = () => resolve();
     });
@@ -600,7 +609,7 @@ describe("runtime platform", () => {
     xhr.send("payload");
     await done;
 
-    expect(uploadEvents).toEqual(["loadstart", "progress:7", "load", "loadend"]);
+    expect(uploadEvents).toEqual(["loadstart:0", "progress:7", "load:7", "loadend:7"]);
   });
 
   it("supports XMLHttpRequest document responses and JSON parse failures", async () => {

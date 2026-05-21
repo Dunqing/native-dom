@@ -341,15 +341,10 @@ export class XMLHttpRequest extends EventTarget {
       return;
     }
     const total = bodyLength(body);
-    const progress = new ProgressEvent("progress", {
-      lengthComputable: total > 0,
-      loaded: total,
-      total
-    });
-    this.upload.dispatchEvent(new ProgressEvent("loadstart"));
-    this.upload.dispatchEvent(progress);
-    this.upload.dispatchEvent(new ProgressEvent("load"));
-    this.upload.dispatchEvent(new ProgressEvent("loadend"));
+    this.upload.dispatchEvent(uploadProgressEvent("loadstart", 0, total));
+    this.upload.dispatchEvent(uploadProgressEvent("progress", total, total));
+    this.upload.dispatchEvent(uploadProgressEvent("load", total, total));
+    this.upload.dispatchEvent(uploadProgressEvent("loadend", total, total));
   }
 
   #responseMimeType(response: Response): string {
@@ -413,6 +408,14 @@ function bodyLength(body: XMLHttpRequestBody): number {
     return body.size;
   }
   return 0;
+}
+
+function uploadProgressEvent(type: string, loaded: number, total: number): ProgressEvent {
+  return new ProgressEvent(type, {
+    lengthComputable: total > 0,
+    loaded,
+    total: total > 0 ? total : 0
+  });
 }
 
 function fallbackWindow(): XMLHttpRequestWindow {
