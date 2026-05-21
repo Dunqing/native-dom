@@ -145,6 +145,53 @@ describe("runtime platform", () => {
     expect(window.NodeFilter.SHOW_ELEMENT).toBe(1);
     expect(new window.ResizeObserver(() => {}).disconnect()).toBeUndefined();
     expect(new window.IntersectionObserver(() => {}).takeRecords()).toEqual([]);
+    const windowRecord = window as unknown as Record<string, unknown>;
+    for (const name of [
+      "Boolean",
+      "Number",
+      "String",
+      "Symbol",
+      "BigInt",
+      "Date",
+      "Promise",
+      "Map",
+      "Set",
+      "WeakMap",
+      "WeakSet",
+      "RegExp",
+      "Math",
+      "JSON",
+      "Reflect",
+      "Intl",
+      "DataView",
+      "Int8Array",
+      "Uint8Array",
+      "Float64Array",
+      "BigInt64Array",
+      "BigUint64Array",
+      "BroadcastChannel",
+      "MessageChannel",
+      "MessagePort",
+      "WebSocket"
+    ]) {
+      expect(windowRecord[name]).toBe((globalThis as unknown as Record<string, unknown>)[name]);
+    }
+    for (const name of [
+      "HTMLBRElement",
+      "HTMLHeadElement",
+      "HTMLHeadingElement",
+      "HTMLHRElement",
+      "HTMLMenuElement",
+      "HTMLParagraphElement",
+      "HTMLParamElement",
+      "HTMLPictureElement",
+      "HTMLPreElement",
+      "HTMLUListElement"
+    ]) {
+      expect(windowRecord[name]).toBe(window.HTMLElement);
+    }
+    expect(window.HTMLFormControlCollection).toBe(window.HTMLCollection);
+    expect(window.HTMLOptionsCollection).toBe(window.HTMLCollection);
 
     window.document.title = "Native DOM";
 

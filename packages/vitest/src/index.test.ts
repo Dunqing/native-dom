@@ -67,10 +67,16 @@ describe("native-dom Vitest environment", () => {
         "CustomElementRegistry",
         "DOMTokenList",
         "ElementInternals",
+        "HTMLBRElement",
+        "HTMLFormControlCollection",
+        "HTMLOptionsCollection",
+        "Map",
         "NodeIterator",
+        "Promise",
         "ResizeObserverEntry",
         "ResizeObserverSize",
         "ShadowRoot",
+        "WebSocket",
         "XMLHttpRequestUpload"
       ] as const) {
         expect(globalRecord[name]).toBe(windowRecord[name]);
