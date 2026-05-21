@@ -54,6 +54,30 @@ describe("native-dom Vitest environment", () => {
       await teardown();
     }
   });
+
+  it("installs extended DOM constructors on the Vitest global", async () => {
+    const { global, teardown } = await setupEnvironment();
+    const globalRecord = global as typeof globalThis & Record<string, unknown>;
+    const windowRecord = global.window as unknown as Record<string, unknown>;
+
+    try {
+      for (const name of [
+        "Attr",
+        "CSSStyleSheet",
+        "CustomElementRegistry",
+        "DOMTokenList",
+        "ElementInternals",
+        "NodeIterator",
+        "ResizeObserverEntry",
+        "ResizeObserverSize",
+        "ShadowRoot"
+      ] as const) {
+        expect(globalRecord[name]).toBe(windowRecord[name]);
+      }
+    } finally {
+      await teardown();
+    }
+  });
 });
 
 async function setupEnvironment(): Promise<{

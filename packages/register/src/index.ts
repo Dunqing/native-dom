@@ -1,23 +1,35 @@
 import {
   AnimationEvent,
+  Attr,
+  Clipboard,
   ClipboardEvent,
+  ClipboardItem,
   CloseEvent,
   Comment,
   CompositionEvent,
+  CSSMediaRule,
+  CSSRule,
   CSSStyleDeclaration,
+  CSSStyleRule,
+  CSSStyleSheet,
   CustomEvent,
+  CustomElementRegistry,
+  CustomStateSet,
   DataTransfer,
   DataTransferItem,
   DataTransferItemList,
   Document,
+  DocumentType,
   DOMException,
   DOMMatrix,
   DOMMatrixReadOnly,
   DOMRect,
   DOMRectList,
   DOMRectReadOnly,
+  DOMTokenList,
   DragEvent,
   Element,
+  ElementInternals,
   Event,
   EventTarget,
   ErrorEvent,
@@ -52,15 +64,23 @@ import {
   Navigator,
   Node,
   NodeFilter,
+  NodeIterator,
+  Permissions,
+  PermissionStatus,
   PointerEvent,
   PopStateEvent,
   ProgressEvent,
   Range,
   RadioNodeList,
   ResizeObserver,
+  ResizeObserverEntry,
+  ResizeObserverSize,
   Screen,
+  ScreenDetailed,
+  ScreenDetails,
   ScreenOrientation,
   Selection,
+  ShadowRoot,
   Storage,
   SubmitEvent,
   SVGElement,
@@ -85,12 +105,18 @@ export const nativeDomGlobalNames = [
   "document",
   "Node",
   "Element",
+  "Attr",
+  "DocumentType",
   "Event",
   "EventTarget",
   "AnimationEvent",
+  "Clipboard",
   "ClipboardEvent",
+  "ClipboardItem",
   "CloseEvent",
   "CompositionEvent",
+  "CustomElementRegistry",
+  "CustomStateSet",
   "CustomEvent",
   "DataTransfer",
   "DataTransferItem",
@@ -114,17 +140,26 @@ export const nativeDomGlobalNames = [
   "TouchEvent",
   "TransitionEvent",
   "ResizeObserver",
+  "ResizeObserverEntry",
+  "ResizeObserverSize",
   "IntersectionObserver",
   "IntersectionObserverEntry",
   "Selection",
+  "ShadowRoot",
   "DOMException",
   "DOMMatrix",
   "DOMMatrixReadOnly",
   "DOMRect",
   "DOMRectList",
   "DOMRectReadOnly",
+  "DOMTokenList",
   "MutationObserver",
+  "CSSMediaRule",
+  "CSSRule",
   "CSSStyleDeclaration",
+  "CSSStyleRule",
+  "CSSStyleSheet",
+  "ElementInternals",
   "getComputedStyle",
   "getSelection",
   "matchMedia",
@@ -153,11 +188,16 @@ export const nativeDomGlobalNames = [
   "History",
   "Navigator",
   "Screen",
+  "ScreenDetailed",
+  "ScreenDetails",
   "ScreenOrientation",
+  "Permissions",
+  "PermissionStatus",
   "MediaQueryList",
   "MediaQueryListEvent",
   "NamedNodeMap",
   "NodeFilter",
+  "NodeIterator",
   "Range",
   "TreeWalker",
   "ValidityState",
@@ -195,12 +235,18 @@ export function register(): Window {
   installGlobal("document", window.document);
   installGlobal("Node", Node);
   installGlobal("Element", Element);
+  installGlobal("Attr", Attr);
+  installGlobal("DocumentType", DocumentType);
   installGlobal("Event", Event);
   installGlobal("EventTarget", EventTarget);
   installGlobal("AnimationEvent", AnimationEvent);
+  installGlobal("Clipboard", Clipboard);
   installGlobal("ClipboardEvent", ClipboardEvent);
+  installGlobal("ClipboardItem", ClipboardItem);
   installGlobal("CloseEvent", CloseEvent);
   installGlobal("CompositionEvent", CompositionEvent);
+  installGlobal("CustomElementRegistry", CustomElementRegistry);
+  installGlobal("CustomStateSet", CustomStateSet);
   installGlobal("CustomEvent", CustomEvent);
   installGlobal("DataTransfer", DataTransfer);
   installGlobal("DataTransferItem", DataTransferItem);
@@ -224,9 +270,12 @@ export function register(): Window {
   installGlobal("TouchEvent", TouchEvent);
   installGlobal("TransitionEvent", TransitionEvent);
   installGlobal("ResizeObserver", ResizeObserver);
+  installGlobal("ResizeObserverEntry", ResizeObserverEntry);
+  installGlobal("ResizeObserverSize", ResizeObserverSize);
   installGlobal("IntersectionObserver", IntersectionObserver);
   installGlobal("IntersectionObserverEntry", IntersectionObserverEntry);
   installGlobal("Selection", Selection);
+  installGlobal("ShadowRoot", ShadowRoot);
   installGlobal("DOMException", DOMException);
   installGlobal("DOMMatrix", DOMMatrix);
   installGlobal("DOMMatrixReadOnly", DOMMatrixReadOnly);
@@ -234,7 +283,13 @@ export function register(): Window {
   installGlobal("DOMRectList", DOMRectList);
   installGlobal("DOMRectReadOnly", DOMRectReadOnly);
   installGlobal("MutationObserver", MutationObserver);
+  installGlobal("DOMTokenList", DOMTokenList);
+  installGlobal("CSSMediaRule", CSSMediaRule);
+  installGlobal("CSSRule", CSSRule);
   installGlobal("CSSStyleDeclaration", CSSStyleDeclaration);
+  installGlobal("CSSStyleRule", CSSStyleRule);
+  installGlobal("CSSStyleSheet", CSSStyleSheet);
+  installGlobal("ElementInternals", ElementInternals);
   installGlobal("getComputedStyle", window.getComputedStyle.bind(window));
   installGlobal("getSelection", window.getSelection.bind(window));
   installGlobal("matchMedia", window.matchMedia.bind(window));
@@ -263,11 +318,16 @@ export function register(): Window {
   installGlobal("History", History);
   installGlobal("Navigator", Navigator);
   installGlobal("Screen", Screen);
+  installGlobal("ScreenDetailed", ScreenDetailed);
+  installGlobal("ScreenDetails", ScreenDetails);
   installGlobal("ScreenOrientation", ScreenOrientation);
+  installGlobal("Permissions", Permissions);
+  installGlobal("PermissionStatus", PermissionStatus);
   installGlobal("MediaQueryList", MediaQueryList);
   installGlobal("MediaQueryListEvent", MediaQueryListEvent);
   installGlobal("NamedNodeMap", NamedNodeMap);
   installGlobal("NodeFilter", NodeFilter);
+  installGlobal("NodeIterator", NodeIterator);
   installGlobal("Range", Range);
   installGlobal("TreeWalker", TreeWalker);
   installGlobal("ValidityState", ValidityState);

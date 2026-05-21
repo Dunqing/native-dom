@@ -14,13 +14,19 @@ describe("register", () => {
     expect(globalThis.SVGSVGElement).toBe(window.SVGSVGElement);
     expect(globalThis.SVGPathElement).toBe(window.SVGPathElement);
     expect(globalThis.document.body).not.toBeInstanceOf(globalThis.SVGElement);
+    expect(globalThis.Attr).toBe(window.Attr);
+    expect(globalThis.DocumentType).toBe(window.DocumentType);
     expect(globalThis.DocumentFragment).toBe(window.DocumentFragment);
     expect(globalThis.Event).toBe(window.Event);
     expect(globalThis.MutationObserver).toBe(window.MutationObserver);
     expect(globalThis.AnimationEvent).toBe(window.AnimationEvent);
+    expect(globalThis.Clipboard).toBe(window.Clipboard);
     expect(globalThis.ClipboardEvent).toBe(window.ClipboardEvent);
+    expect(globalThis.ClipboardItem).toBe(window.ClipboardItem);
     expect(globalThis.CloseEvent).toBe(window.CloseEvent);
     expect(globalThis.CompositionEvent).toBe(window.CompositionEvent);
+    expect(globalThis.CustomElementRegistry).toBe(window.CustomElementRegistry);
+    expect(globalThis.CustomStateSet).toBe(window.CustomStateSet);
     expect(globalThis.CustomEvent).toBe(window.CustomEvent);
     expect(globalThis.DataTransfer).toBe(window.DataTransfer);
     expect(globalThis.DataTransferItem).toBe(window.DataTransferItem);
@@ -43,16 +49,25 @@ describe("register", () => {
     expect(globalThis.TouchEvent).toBe(window.TouchEvent);
     expect(globalThis.TransitionEvent).toBe(window.TransitionEvent);
     expect(globalThis.ResizeObserver).toBe(window.ResizeObserver);
+    expect(globalThis.ResizeObserverEntry).toBe(window.ResizeObserverEntry);
+    expect(globalThis.ResizeObserverSize).toBe(window.ResizeObserverSize);
     expect(globalThis.IntersectionObserver).toBe(window.IntersectionObserver);
     expect(globalThis.IntersectionObserverEntry).toBe(window.IntersectionObserverEntry);
     expect(globalThis.Selection).toBe(window.Selection);
+    expect(globalThis.ShadowRoot).toBe(window.ShadowRoot);
     expect(globalThis.DOMException).toBe(window.DOMException);
     expect(globalThis.DOMMatrix).toBe(window.DOMMatrix);
     expect(globalThis.DOMMatrixReadOnly).toBe(window.DOMMatrixReadOnly);
     expect(globalThis.DOMRect).toBe(window.DOMRect);
     expect(globalThis.DOMRectList).toBe(window.DOMRectList);
     expect(globalThis.DOMRectReadOnly).toBe(window.DOMRectReadOnly);
+    expect(globalThis.DOMTokenList).toBe(window.DOMTokenList);
+    expect(globalThis.CSSMediaRule).toBe(window.CSSMediaRule);
+    expect(globalThis.CSSRule).toBe(window.CSSRule);
     expect(globalThis.CSSStyleDeclaration).toBe(window.CSSStyleDeclaration);
+    expect(globalThis.CSSStyleRule).toBe(window.CSSStyleRule);
+    expect(globalThis.CSSStyleSheet).toBe(window.CSSStyleSheet);
+    expect(globalThis.ElementInternals).toBe(window.ElementInternals);
     expect(globalThis.getComputedStyle(globalThis.document.body).display).toBe("block");
     expect(globalThis.getSelection()).toBe(window.getSelection());
     expect(globalThis.matchMedia("(min-width: 1px)")).toBeInstanceOf(window.MediaQueryList);
@@ -72,11 +87,20 @@ describe("register", () => {
     expect(globalThis.Range).toBe(window.Range);
     expect(globalThis.History).toBe(window.History);
     expect(globalThis.Screen).toBe(window.Screen);
+    expect((globalThis as typeof globalThis & { ScreenDetailed: unknown }).ScreenDetailed).toBe(
+      window.ScreenDetailed
+    );
+    expect((globalThis as typeof globalThis & { ScreenDetails: unknown }).ScreenDetails).toBe(
+      window.ScreenDetails
+    );
     expect(globalThis.ScreenOrientation).toBe(window.ScreenOrientation);
+    expect(globalThis.Permissions).toBe(window.Permissions);
+    expect(globalThis.PermissionStatus).toBe(window.PermissionStatus);
     expect(globalThis.MediaQueryList).toBe(window.MediaQueryList);
     expect(globalThis.MediaQueryListEvent).toBe(window.MediaQueryListEvent);
     expect(globalThis.NamedNodeMap).toBe(window.NamedNodeMap);
     expect(globalThis.NodeFilter).toBe(window.NodeFilter);
+    expect(globalThis.NodeIterator).toBe(window.NodeIterator);
     expect(globalThis.ValidityState).toBe(window.ValidityState);
     expect(globalThis.TreeWalker).toBe(window.TreeWalker);
     expect(globalThis.DOMParser).toBe(window.DOMParser);
