@@ -627,6 +627,7 @@ describe("runtime elements", () => {
         :host(.active) .label { background-color: blue; }
         :host(.active) > .direct { width: 25px; }
         :host(.active) > .nested { width: 100px; }
+        :host(.active) > div .nested { height: 30px; }
         :host-context(.theme) .label { height: 10px; }
       </style>
       <span class="label">Label</span>
@@ -646,6 +647,7 @@ describe("runtime elements", () => {
     expect(window.getComputedStyle(label).height).toBe("10px");
     expect(window.getComputedStyle(direct).width).toBe("25px");
     expect(window.getComputedStyle(nested).width).toBe("");
+    expect(window.getComputedStyle(nested).height).toBe("30px");
   });
 
   it("invalidates cached computed styles after DOM and stylesheet mutations", () => {

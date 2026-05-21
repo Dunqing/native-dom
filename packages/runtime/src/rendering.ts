@@ -636,15 +636,52 @@ function shadowHostTailMatches(element: Element, host: Element, tail: string): b
     return false;
   }
   if (trimmed.startsWith(">")) {
-    return (
-      element.parentNode === element.getRootNode() &&
-      element.matches(trimmed.slice(1).trim())
-    );
+    return shadowDirectTailMatches(element, trimmed.slice(1).trim());
   }
   if (trimmed.startsWith("+") || trimmed.startsWith("~")) {
     return false;
   }
   return element.matches(trimmed);
+}
+
+function shadowDirectTailMatches(element: Element, selector: string): boolean {
+  const root = element.getRootNode();
+  if (element.parentNode === root && element.matches(selector)) {
+    return true;
+  }
+  const firstSelector = firstCompoundSelector(selector);
+  if (!firstSelector) {
+    return false;
+  }
+  let current = element.parentElement;
+  while (current && current.parentNode !== root) {
+    current = current.parentElement;
+  }
+  return Boolean(current?.matches(firstSelector) && element.matches(selector));
+}
+
+function firstCompoundSelector(selector: string): string {
+  let bracketDepth = 0;
+  let parenDepth = 0;
+  for (let index = 0; index < selector.length; index++) {
+    const char = selector[index];
+    if (char === "[") {
+      bracketDepth++;
+    } else if (char === "]") {
+      bracketDepth--;
+    } else if (char === "(") {
+      parenDepth++;
+    } else if (char === ")") {
+      parenDepth--;
+    } else if (
+      bracketDepth === 0 &&
+      parenDepth === 0 &&
+      (char === ">" || char === "+" || char === "~" || /\s/.test(char))
+    ) {
+      return selector.slice(0, index).trim();
+    }
+  }
+  return selector.trim();
 }
 
 function hostMatchesContext(host: Element, selector: string): boolean {

@@ -441,9 +441,10 @@ Status key:
       tests.
 - [~] Shadow-aware selectors remain partial; computed shadow stylesheet
       matching covers `:host`, `:host(...)` descendant/direct-child selectors,
-      and `:host-context(...)`, event target retargeting is covered for
-      composed events across shadow boundaries, and `getInnerHTML()`/
-      `getHTML()` can serialize eligible shadow roots.
+      `:host(...) > direct-child descendant` selectors, and
+      `:host-context(...)`, event target retargeting is covered for composed
+      events across shadow boundaries, and `getInnerHTML()`/`getHTML()` can
+      serialize eligible shadow roots.
 
 ## Integration And Performance
 
