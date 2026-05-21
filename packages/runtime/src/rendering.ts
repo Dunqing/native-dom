@@ -597,28 +597,54 @@ function shadowSelectorMatches(element: Element, selector: string): boolean {
   if (!trimmed.includes(":host")) {
     return false;
   }
-  const root = element.getRootNode() as { host?: Element } | null;
-  const ownShadowRoot = (element as unknown as { shadowRoot?: { host?: Element } }).shadowRoot;
-  const host = root?.host ?? ownShadowRoot?.host ?? (ownShadowRoot ? element : null);
+  const host = shadowHostForElement(element);
   if (!host) {
     return false;
-  }
-  if (trimmed === ":host") {
-    return element === host;
-  }
-  const hostMatch = trimmed.match(/^:host\(([^)]*)\)$/);
-  if (hostMatch) {
-    return element === host && hostMatchesContext(host, hostMatch[1]);
   }
   const contextMatch = trimmed.match(/^:host-context\(([^)]*)\)(.*)$/);
   if (contextMatch) {
     if (!hostMatchesContext(host, contextMatch[1])) {
       return false;
     }
-    const tail = contextMatch[2].trim();
-    return tail ? element !== host && element.matches(tail) : element === host;
+    return shadowHostTailMatches(element, host, contextMatch[2]);
+  }
+  const hostMatch = trimmed.match(/^:host(?:\(([^)]*)\))?(.*)$/);
+  if (hostMatch) {
+    const [, hostSelector = "", tail = ""] = hostMatch;
+    return (
+      hostMatchesContext(host, hostSelector) && shadowHostTailMatches(element, host, tail)
+    );
   }
   return false;
+}
+
+function shadowHostForElement(element: Element): Element | null {
+  const root = element.getRootNode() as { host?: Element } | null;
+  const ownShadowRoot =
+    (element as unknown as Record<symbol, { host?: Element } | undefined>)[
+      Symbol.for("shadowRoot")
+    ] ?? (element as unknown as { shadowRoot?: { host?: Element } }).shadowRoot;
+  return root?.host ?? ownShadowRoot?.host ?? (ownShadowRoot ? element : null);
+}
+
+function shadowHostTailMatches(element: Element, host: Element, tail: string): boolean {
+  const trimmed = tail.trim();
+  if (!trimmed) {
+    return element === host;
+  }
+  if (element === host) {
+    return false;
+  }
+  if (trimmed.startsWith(">")) {
+    return (
+      element.parentNode === element.getRootNode() &&
+      element.matches(trimmed.slice(1).trim())
+    );
+  }
+  if (trimmed.startsWith("+") || trimmed.startsWith("~")) {
+    return false;
+  }
+  return element.matches(trimmed);
 }
 
 function hostMatchesContext(host: Element, selector: string): boolean {

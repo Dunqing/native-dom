@@ -582,6 +582,38 @@ describe("runtime elements", () => {
     expect(window.getComputedStyle(button).backgroundColor).toBe("blue");
   });
 
+  it("matches shadow stylesheet selectors anchored at host", () => {
+    const window = new Window();
+    const host = window.document.createElement("section");
+    host.className = "active";
+    const root = host.attachShadow({ mode: "open" });
+    root.innerHTML = `
+      <style>
+        :host { display: block; color: green; }
+        :host(.active) .label { background-color: blue; }
+        :host(.active) > .direct { width: 25px; }
+        :host(.active) > .nested { width: 100px; }
+        :host-context(.theme) .label { height: 10px; }
+      </style>
+      <span class="label">Label</span>
+      <button class="direct">Direct</button>
+      <div><button class="nested">Nested</button></div>
+    `;
+    const wrapper = window.document.createElement("main");
+    wrapper.className = "theme";
+    wrapper.appendChild(host);
+    window.document.body.appendChild(wrapper);
+    const label = root.querySelector(".label") as HTMLElement;
+    const direct = root.querySelector(".direct") as HTMLElement;
+    const nested = root.querySelector(".nested") as HTMLElement;
+
+    expect(window.getComputedStyle(host).color).toBe("green");
+    expect(window.getComputedStyle(label).backgroundColor).toBe("blue");
+    expect(window.getComputedStyle(label).height).toBe("10px");
+    expect(window.getComputedStyle(direct).width).toBe("25px");
+    expect(window.getComputedStyle(nested).width).toBe("");
+  });
+
   it("invalidates cached computed styles after DOM and stylesheet mutations", () => {
     const window = new Window();
     const element = window.document.createElement("button");

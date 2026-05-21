@@ -437,8 +437,10 @@ Status key:
 - [x] Basic `ShadowRoot`, including upstream `shadow-root` folder parity.
 - [x] Slotting and synchronous `slotchange` behavior covered by upstream nodes
       tests.
-- [~] Shadow-aware selectors remain partial; event target retargeting is covered
-      for composed events across shadow boundaries, and `getInnerHTML()`/
+- [~] Shadow-aware selectors remain partial; computed shadow stylesheet
+      matching covers `:host`, `:host(...)` descendant/direct-child selectors,
+      and `:host-context(...)`, event target retargeting is covered for
+      composed events across shadow boundaries, and `getInnerHTML()`/
       `getHTML()` can serialize eligible shadow roots.
 
 ## Integration And Performance
