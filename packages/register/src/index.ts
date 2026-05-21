@@ -60,6 +60,7 @@ import {
   MediaQueryListEvent,
   MessageEvent,
   MutationObserver,
+  MutationRecord,
   MouseEvent,
   NamedNodeMap,
   Navigator,
@@ -271,6 +272,7 @@ export const nativeDomGlobalNames = [
   "DOMRectReadOnly",
   "DOMTokenList",
   "MutationObserver",
+  "MutationRecord",
   "CSSMediaRule",
   "CSSRule",
   "CSSStyleDeclaration",
@@ -402,6 +404,7 @@ export function register(): Window {
   installGlobal("DOMRectList", DOMRectList);
   installGlobal("DOMRectReadOnly", DOMRectReadOnly);
   installGlobal("MutationObserver", MutationObserver);
+  installGlobal("MutationRecord", MutationRecord);
   installGlobal("DOMTokenList", DOMTokenList);
   installGlobal("CSSMediaRule", CSSMediaRule);
   installGlobal("CSSRule", CSSRule);

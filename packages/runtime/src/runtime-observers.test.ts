@@ -115,6 +115,8 @@ describe("runtime observers", () => {
     target.setAttribute("data-state", "ready");
     await Promise.resolve();
 
+    expect(window.MutationRecord).toBeTypeOf("function");
+    expect(records[0]).toBeInstanceOf(window.MutationRecord);
     expect(records[0]?.attributeNamespace).toBeNull();
   });
 

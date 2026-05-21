@@ -1862,6 +1862,7 @@ export class Window extends EventTarget {
   readonly DataTransferItemList = DataTransferItemList;
   readonly FileList = FileList;
   readonly MutationObserver = MutationObserver;
+  readonly MutationRecord = MutationRecord;
   readonly DOMException = DOMException;
   readonly Range = Range;
   readonly TreeWalker = TreeWalker;

@@ -145,6 +145,7 @@ const additionalKeys = [
   "MediaStreamTrack",
   "MediaQueryList",
   "MediaQueryListEvent",
+  "MutationRecord",
   "NamedNodeMap",
   "NodeFilter",
   "NodeIterator",

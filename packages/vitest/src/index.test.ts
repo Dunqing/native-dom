@@ -72,6 +72,7 @@ describe("native-dom Vitest environment", () => {
         "HTMLFormControlCollection",
         "HTMLOptionsCollection",
         "Map",
+        "MutationRecord",
         "NodeIterator",
         "Promise",
         "ResizeObserverEntry",

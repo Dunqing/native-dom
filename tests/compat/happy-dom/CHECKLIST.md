@@ -260,6 +260,8 @@ Status key:
 
 - [x] Basic `MutationObserver` childList, attributes, characterData records.
 - [x] Option normalization and sibling metadata basics.
+- [x] `MutationRecord` is exposed on `Window`, `@native-dom/register`, and
+      `@native-dom/vitest` globals.
 - [x] Upstream happy-dom `mutation-observer` folder passes completely.
 - [x] Full microtask ordering, batching, and close-time cleanup are covered by
       the selected upstream folder.

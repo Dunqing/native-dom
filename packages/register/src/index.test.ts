@@ -20,6 +20,7 @@ describe("register", () => {
     expect(globalThis.CharacterData).toBe(window.CharacterData);
     expect(globalThis.Event).toBe(window.Event);
     expect(globalThis.MutationObserver).toBe(window.MutationObserver);
+    expect(globalThis.MutationRecord).toBe(window.MutationRecord);
     expect(globalThis.AnimationEvent).toBe(window.AnimationEvent);
     expect(globalThis.Clipboard).toBe(window.Clipboard);
     expect(globalThis.ClipboardEvent).toBe(window.ClipboardEvent);
