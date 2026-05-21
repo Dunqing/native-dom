@@ -107,6 +107,7 @@ describe("register", () => {
     expect(globalThis.XMLSerializer).toBe(window.XMLSerializer);
     expect(globalThis.HTMLCanvasElement).toBe(window.HTMLCanvasElement);
     expect(globalThis.HTMLFormElement).toBe(window.HTMLFormElement);
+    expect(globalThis.HTMLIFrameElement).toBe(window.HTMLIFrameElement);
     expect(globalThis.HTMLHtmlElement).toBe(window.HTMLHtmlElement);
     expect(globalThis.HTMLBodyElement).toBe(window.HTMLBodyElement);
     expect(globalThis.HTMLTemplateElement).toBe(window.HTMLTemplateElement);

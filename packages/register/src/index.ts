@@ -345,7 +345,7 @@ export function register(): Window {
   installGlobal("HTMLButtonElement", HTMLButtonElement);
   installGlobal("HTMLCanvasElement", HTMLCanvasElement);
   installGlobal("HTMLFormElement", HTMLFormElement);
-  installGlobal("HTMLIFrameElement", HTMLElement);
+  installGlobal("HTMLIFrameElement", window.HTMLIFrameElement);
   installGlobal("HTMLInputElement", HTMLInputElement);
   installGlobal("HTMLOptionElement", HTMLOptionElement);
   installGlobal("HTMLSelectElement", HTMLSelectElement);
