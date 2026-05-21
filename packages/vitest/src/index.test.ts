@@ -78,6 +78,8 @@ describe("native-dom Vitest environment", () => {
         "ResizeObserverEntry",
         "ResizeObserverSize",
         "ShadowRoot",
+        "SVGCircleElement",
+        "SVGRectElement",
         "WebSocket",
         "XMLHttpRequestUpload"
       ] as const) {

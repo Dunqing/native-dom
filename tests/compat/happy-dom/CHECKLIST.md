@@ -434,6 +434,8 @@ Status key:
 - [x] Standalone upstream `svg` folder now passes completely:
       26 files, 468 tests, 468 passing, 0 expected failures, and 0
       out-of-scope.
+- [x] Common SVG element constructor globals are exposed as aliases to the
+      virtual SVG element implementation for happy-dom/window-surface parity.
 
 ## Custom Elements And Shadow DOM
 

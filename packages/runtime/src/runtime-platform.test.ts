@@ -215,6 +215,22 @@ describe("runtime platform", () => {
     }
     expect(window.HTMLFormControlCollection).toBe(window.HTMLCollection);
     expect(window.HTMLOptionsCollection).toBe(window.HTMLCollection);
+    for (const name of [
+      "SVGCircleElement",
+      "SVGDefsElement",
+      "SVGEllipseElement",
+      "SVGForeignObjectElement",
+      "SVGGElement",
+      "SVGLineElement",
+      "SVGPolygonElement",
+      "SVGRectElement",
+      "SVGTextElement",
+      "SVGUseElement"
+    ]) {
+      expect(windowRecord[name]).toBe(window.SVGElement);
+    }
+    const circle = window.document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    expect(circle).toBeInstanceOf(window.SVGCircleElement);
 
     window.document.title = "Native DOM";
 
