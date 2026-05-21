@@ -369,7 +369,7 @@ export class IntersectionObserver {
     }
     this.#callback = callback;
     this.root = normalizeIntersectionRoot(options.root);
-    this.rootMargin = options.rootMargin ?? "0px";
+    this.rootMargin = normalizeIntersectionRootMargin(options.rootMargin);
     this.thresholds = normalizeIntersectionThresholds(options.threshold);
   }
 
@@ -459,6 +459,20 @@ function normalizeIntersectionRoot(
     return root;
   }
   throw new TypeError("IntersectionObserver root must be an Element or Document.");
+}
+
+function normalizeIntersectionRootMargin(rootMargin: string | undefined): string {
+  const margin = rootMargin ?? "0px";
+  const parts = String(margin).trim().split(/\s+/).filter(Boolean);
+  if (
+    parts.length < 1 ||
+    parts.length > 4 ||
+    parts.some((part) => !/^[-+]?(?:\d+|\d*\.\d+)(?:px|%)$/i.test(part))
+  ) {
+    throw new SyntaxError("IntersectionObserver rootMargin must use px or % lengths.");
+  }
+  const [top, right = top, bottom = top, left = right] = parts;
+  return [top, right, bottom, left].join(" ");
 }
 
 function normalizeIntersectionThresholds(threshold: number | number[] | undefined): number[] {

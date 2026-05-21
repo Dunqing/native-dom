@@ -264,9 +264,10 @@ Status key:
   box option validation, coalesced records for size-affecting attribute/style
   changes, virtual content/border/device-pixel box sizes, and observed-box
   change detection.
-- [x] `IntersectionObserver` validates callback, target, root, and threshold
-      inputs, queues virtual initial records for observed targets, and passes
-      the standalone upstream `intersection-observer` folder.
+- [x] `IntersectionObserver` validates callback, target, root, root margin, and
+      threshold inputs, normalizes root margins, queues virtual initial records
+      for observed targets, and passes the standalone upstream
+      `intersection-observer` folder.
 - [x] Full upstream `mutation-observer` folder classification.
 - [x] Standalone upstream `intersection-observer` folder classification.
 - [ ] Full observer edge-case parity with happy-dom.

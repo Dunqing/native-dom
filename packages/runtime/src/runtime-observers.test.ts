@@ -381,14 +381,22 @@ describe("runtime observers", () => {
     const observer = new window.IntersectionObserver((entries) => {
       batches.push([...entries]);
     }, {
+      rootMargin: "10px 5%",
       root,
       threshold: [1, 0.25, 0]
     });
 
     expect(observer.root).toBe(root);
-    expect(observer.rootMargin).toBe("0px");
+    expect(observer.rootMargin).toBe("10px 5% 10px 5%");
+    expect(new window.IntersectionObserver(() => {}).rootMargin).toBe("0px 0px 0px 0px");
     expect(observer.thresholds).toEqual([0, 0.25, 1]);
     expect(() => new window.IntersectionObserver(null as never)).toThrow(TypeError);
+    expect(
+      () => new window.IntersectionObserver(() => {}, { rootMargin: "10em" })
+    ).toThrow(SyntaxError);
+    expect(
+      () => new window.IntersectionObserver(() => {}, { rootMargin: "1px 2px 3px 4px 5px" })
+    ).toThrow(SyntaxError);
     expect(
       () => new window.IntersectionObserver(() => {}, { threshold: [-0.1] })
     ).toThrow(RangeError);
