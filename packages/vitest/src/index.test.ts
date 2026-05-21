@@ -38,6 +38,22 @@ describe("native-dom Vitest environment", () => {
       await teardown();
     }
   });
+
+  it("installs data transfer constructors on the Vitest global", async () => {
+    const { global, teardown } = await setupEnvironment();
+
+    try {
+      const dataTransfer = new global.DataTransfer();
+      dataTransfer.items.add("payload", "text/plain");
+
+      expect(global.DataTransferItem).toBe(global.window.DataTransferItem);
+      expect(global.DataTransferItemList).toBe(global.window.DataTransferItemList);
+      expect(dataTransfer.items).toBeInstanceOf(global.DataTransferItemList);
+      expect(dataTransfer.items[0]).toBeInstanceOf(global.DataTransferItem);
+    } finally {
+      await teardown();
+    }
+  });
 });
 
 async function setupEnvironment(): Promise<{

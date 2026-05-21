@@ -51,6 +51,7 @@ const hostCompatKeys = [
 const additionalKeys = [
   ...hostCompatKeys,
   "DataTransfer",
+  "DataTransferItem",
   "DataTransferItemList",
   "EventTarget",
   "FileList",
