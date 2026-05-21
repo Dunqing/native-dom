@@ -269,9 +269,12 @@ describe("runtime observers", () => {
 
   it("queues basic ResizeObserver entries", async () => {
     const window = new Window();
+    window.devicePixelRatio = 2;
     const element = window.document.createElement("div");
     element.style.width = "120px";
     element.style.height = "40px";
+    element.style.padding = "4px 6px";
+    element.style.border = "2px solid black";
     window.document.body.appendChild(element);
     const batches: Array<Array<InstanceType<typeof window.ResizeObserverEntry>>> = [];
     const observer = new window.ResizeObserver((entries) => {
@@ -294,7 +297,12 @@ describe("runtime observers", () => {
     expect(batches[0][0]).toBeInstanceOf(window.ResizeObserverEntry);
     expect(batches[0][0].target).toBe(element);
     expect(batches[0][0].contentRect.width).toBe(120);
+    expect(batches[0][0].contentRect.height).toBe(40);
     expect(batches[0][0].contentBoxSize[0]).toBeInstanceOf(window.ResizeObserverSize);
+    expect(batches[0][0].contentBoxSize[0].inlineSize).toBe(120);
+    expect(batches[0][0].borderBoxSize[0].inlineSize).toBe(136);
+    expect(batches[0][0].borderBoxSize[0].blockSize).toBe(52);
+    expect(batches[0][0].devicePixelContentBoxSize[0].inlineSize).toBe(240);
 
     element.style.width = "180px";
     element.style.height = "50px";
@@ -325,6 +333,37 @@ describe("runtime observers", () => {
     expect(batches).toHaveLength(3);
     expect(batches[2][0].contentRect.width).toBe(260);
     expect(batches[2][0].contentRect.height).toBe(90);
+
+    observer.disconnect();
+  });
+
+  it("tracks ResizeObserver box options for virtual size changes", async () => {
+    const window = new Window();
+    const element = window.document.createElement("div");
+    const batches: Array<Array<InstanceType<typeof window.ResizeObserverEntry>>> = [];
+    const observer = new window.ResizeObserver((entries) => {
+      batches.push([...entries]);
+    });
+    element.style.cssText = "width: 100px; height: 30px; padding: 4px; border: 1px solid black";
+    window.document.body.appendChild(element);
+
+    observer.observe(element, { box: "content-box" });
+    await Promise.resolve();
+    expect(batches).toHaveLength(1);
+    element.style.padding = "10px";
+    await Promise.resolve();
+    expect(batches).toHaveLength(1);
+
+    observer.observe(element, { box: "border-box" });
+    await Promise.resolve();
+    expect(batches).toHaveLength(2);
+    expect(batches[1][0].borderBoxSize[0].inlineSize).toBe(122);
+
+    element.style.padding = "12px";
+    await Promise.resolve();
+    expect(batches).toHaveLength(3);
+    expect(batches[2][0].contentBoxSize[0].inlineSize).toBe(100);
+    expect(batches[2][0].borderBoxSize[0].inlineSize).toBe(126);
 
     observer.disconnect();
   });

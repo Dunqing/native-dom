@@ -13,9 +13,18 @@ export interface ResizeObserverOptions {
   box?: "border-box" | "content-box" | "device-pixel-content-box";
 }
 
+type ResizeObserverBox = NonNullable<ResizeObserverOptions["box"]>;
 type ObservedBox = {
-  height: number;
-  width: number;
+  box: ResizeObserverBox;
+  snapshot: ResizeBoxSnapshot;
+};
+type ResizeBoxSnapshot = {
+  borderHeight: number;
+  borderWidth: number;
+  contentHeight: number;
+  contentWidth: number;
+  devicePixelContentHeight: number;
+  devicePixelContentWidth: number;
 };
 
 const resizeObserversByTarget = new WeakMap<Element, Set<ResizeObserver>>();
@@ -40,11 +49,13 @@ export class ResizeObserver {
 
   observe(target: Element, options: ResizeObserverOptions = {}): void {
     assertElementTarget(target, "observe", "ResizeObserver");
-    normalizeResizeObserverBox(options);
-    if (this.#observed.has(target)) {
+    const box = normalizeResizeObserverBox(options);
+    const snapshot = resizeBoxFor(target);
+    const previous = this.#observed.get(target);
+    if (previous?.box === box) {
       return;
     }
-    this.#observed.set(target, resizeBoxFor(target));
+    this.#observed.set(target, { box, snapshot });
     let observers = resizeObserversByTarget.get(target);
     if (!observers) {
       observers = new Set();
@@ -79,14 +90,18 @@ export class ResizeObserver {
   }
 
   #queueRecord(target: Element): void {
-    const box = resizeBoxFor(target);
-    this.#observed.set(target, box);
+    const observed = this.#observed.get(target);
+    if (!observed) {
+      return;
+    }
+    const snapshot = resizeBoxFor(target);
+    this.#observed.set(target, { ...observed, snapshot });
     for (let index = this.#records.length - 1; index >= 0; index--) {
       if (this.#records[index].target === target) {
         this.#records.splice(index, 1);
       }
     }
-    this.#records.push(new ResizeObserverEntry(target));
+    this.#records.push(new ResizeObserverEntry(target, snapshot));
     if (this.#scheduled) {
       return;
     }
@@ -101,12 +116,12 @@ export class ResizeObserver {
   }
 
   _notifyTargetMayHaveResized(target: Element): void {
-    const previous = this.#observed.get(target);
-    if (!previous) {
+    const observed = this.#observed.get(target);
+    if (!observed) {
       return;
     }
     const current = resizeBoxFor(target);
-    if (current.width !== previous.width || current.height !== previous.height) {
+    if (resizeBoxChanged(observed.snapshot, current, observed.box)) {
       this.#queueRecord(target);
     }
   }
@@ -119,16 +134,14 @@ export class ResizeObserverEntry {
   readonly contentBoxSize: readonly ResizeObserverSize[];
   readonly devicePixelContentBoxSize: readonly ResizeObserverSize[];
 
-  constructor(target: Element) {
+  constructor(target: Element, snapshot = resizeBoxFor(target)) {
     this.target = target;
-    this.contentRect =
-      typeof target.getBoundingClientRect === "function"
-        ? target.getBoundingClientRect()
-        : new DOMRectReadOnly();
-    const size = new ResizeObserverSize(this.contentRect.width, this.contentRect.height);
-    this.borderBoxSize = [size];
-    this.contentBoxSize = [size];
-    this.devicePixelContentBoxSize = [size];
+    this.contentRect = new DOMRectReadOnly(0, 0, snapshot.contentWidth, snapshot.contentHeight);
+    this.borderBoxSize = [new ResizeObserverSize(snapshot.borderWidth, snapshot.borderHeight)];
+    this.contentBoxSize = [new ResizeObserverSize(snapshot.contentWidth, snapshot.contentHeight)];
+    this.devicePixelContentBoxSize = [
+      new ResizeObserverSize(snapshot.devicePixelContentWidth, snapshot.devicePixelContentHeight)
+    ];
   }
 }
 
@@ -152,18 +165,45 @@ export function notifyResizeObservers(target: Element): void {
   }
 }
 
-function resizeBoxFor(target: Element): ObservedBox {
+function resizeBoxFor(target: Element): ResizeBoxSnapshot {
   const rect =
     typeof target.getBoundingClientRect === "function"
       ? target.getBoundingClientRect()
       : new DOMRectReadOnly();
+  const style = computedStyleForElement(target);
+  const horizontalPadding =
+    sidePixels(style, "padding", "left") + sidePixels(style, "padding", "right");
+  const verticalPadding =
+    sidePixels(style, "padding", "top") + sidePixels(style, "padding", "bottom");
+  const horizontalBorder = borderSidePixels(style, "left") + borderSidePixels(style, "right");
+  const verticalBorder = borderSidePixels(style, "top") + borderSidePixels(style, "bottom");
+  const borderBoxSizing = style?.getPropertyValue("box-sizing") === "border-box";
+  const contentWidth = borderBoxSizing
+    ? Math.max(0, rect.width - horizontalPadding - horizontalBorder)
+    : rect.width;
+  const contentHeight = borderBoxSizing
+    ? Math.max(0, rect.height - verticalPadding - verticalBorder)
+    : rect.height;
+  const borderWidth = borderBoxSizing
+    ? rect.width
+    : rect.width + horizontalPadding + horizontalBorder;
+  const borderHeight = borderBoxSizing
+    ? rect.height
+    : rect.height + verticalPadding + verticalBorder;
+  const devicePixelRatio = target.ownerDocument?.defaultView?.devicePixelRatio ?? 1;
   return {
-    height: rect.height,
-    width: rect.width
+    borderHeight,
+    borderWidth,
+    contentHeight,
+    contentWidth,
+    devicePixelContentHeight: contentHeight * devicePixelRatio,
+    devicePixelContentWidth: contentWidth * devicePixelRatio
   };
 }
 
-function normalizeResizeObserverBox(options: ResizeObserverOptions | null | undefined): string {
+function normalizeResizeObserverBox(
+  options: ResizeObserverOptions | null | undefined
+): ResizeObserverBox {
   if (options == null) {
     return "content-box";
   }
@@ -175,7 +215,109 @@ function normalizeResizeObserverBox(options: ResizeObserverOptions | null | unde
   if (!validResizeObserverBoxes.has(normalized)) {
     throw new TypeError(`Invalid ResizeObserver box option: ${normalized}`);
   }
-  return normalized;
+  return normalized as ResizeObserverBox;
+}
+
+function resizeBoxChanged(
+  previous: ResizeBoxSnapshot,
+  current: ResizeBoxSnapshot,
+  box: ResizeObserverBox
+): boolean {
+  const previousSize = resizeObservedSize(previous, box);
+  const currentSize = resizeObservedSize(current, box);
+  return (
+    previousSize.inlineSize !== currentSize.inlineSize ||
+    previousSize.blockSize !== currentSize.blockSize
+  );
+}
+
+function resizeObservedSize(
+  snapshot: ResizeBoxSnapshot,
+  box: ResizeObserverBox
+): { blockSize: number; inlineSize: number } {
+  if (box === "border-box") {
+    return { blockSize: snapshot.borderHeight, inlineSize: snapshot.borderWidth };
+  }
+  if (box === "device-pixel-content-box") {
+    return {
+      blockSize: snapshot.devicePixelContentHeight,
+      inlineSize: snapshot.devicePixelContentWidth
+    };
+  }
+  return { blockSize: snapshot.contentHeight, inlineSize: snapshot.contentWidth };
+}
+
+function computedStyleForElement(
+  target: Element
+): { getPropertyValue(name: string): string } | null {
+  return target.ownerDocument?.defaultView?.getComputedStyle?.(target) ?? null;
+}
+
+function sidePixels(
+  style: { getPropertyValue(name: string): string } | null,
+  property: string,
+  side: "bottom" | "left" | "right" | "top"
+): number {
+  if (!style) {
+    return 0;
+  }
+  const direct = pixelValue(style.getPropertyValue(`${property}-${side}`));
+  if (direct !== 0) {
+    return direct;
+  }
+  const [top, right, bottom, left] = cssQuadPixels(style.getPropertyValue(property));
+  switch (side) {
+    case "top":
+      return top;
+    case "right":
+      return right;
+    case "bottom":
+      return bottom;
+    case "left":
+      return left;
+  }
+}
+
+function borderSidePixels(
+  style: { getPropertyValue(name: string): string } | null,
+  side: "bottom" | "left" | "right" | "top"
+): number {
+  if (!style) {
+    return 0;
+  }
+  return (
+    pixelValue(style.getPropertyValue(`border-${side}-width`)) ||
+    pixelValue(style.getPropertyValue(`border-${side}`)) ||
+    cssQuadPixels(style.getPropertyValue("border-width"))[sideIndex(side)] ||
+    pixelValue(style.getPropertyValue("border"))
+  );
+}
+
+function cssQuadPixels(value: string): [number, number, number, number] {
+  const parts = value.trim().split(/\s+/).filter(Boolean).map(pixelValue);
+  if (parts.length === 0) {
+    return [0, 0, 0, 0];
+  }
+  const [top, right = top, bottom = top, left = right] = parts;
+  return [top, right, bottom, left];
+}
+
+function sideIndex(side: "bottom" | "left" | "right" | "top"): number {
+  switch (side) {
+    case "top":
+      return 0;
+    case "right":
+      return 1;
+    case "bottom":
+      return 2;
+    case "left":
+      return 3;
+  }
+}
+
+function pixelValue(value: string): number {
+  const parsed = Number.parseFloat(value);
+  return Number.isFinite(parsed) ? parsed : 0;
 }
 
 export interface IntersectionObserverInit {

@@ -261,7 +261,8 @@ Status key:
       the selected upstream folder.
 - [~] `ResizeObserver` has observe/unobserve/disconnect/takeRecords behavior,
   box option validation, coalesced records for size-affecting attribute/style
-  changes, and box-size stubs.
+  changes, virtual content/border/device-pixel box sizes, and observed-box
+  change detection.
 - [x] `IntersectionObserver` validates callback, target, root, and threshold
       inputs, queues virtual initial records for observed targets, and passes
       the standalone upstream `intersection-observer` folder.
