@@ -1,5 +1,6 @@
-import type { DataTransfer } from "./platform.js";
+import type { DataTransfer, Storage } from "./platform.js";
 import type { EventTarget, Touch } from "./events.js";
+import type { Blob } from "./file.js";
 import type { HTMLElement, Window } from "./index.js";
 
 export interface AddEventListenerOptions {
@@ -18,6 +19,15 @@ export interface CloseEventInit extends EventInit {
   code?: number;
   reason?: string;
   wasClean?: boolean;
+}
+
+export interface BlobEventInit extends EventInit {
+  data: Blob;
+  timecode?: number;
+}
+
+export interface BeforeUnloadEventInit extends EventInit {
+  returnValue?: string;
 }
 
 export interface CompositionEventInit extends UIEventInit {
@@ -47,8 +57,20 @@ export interface HashChangeEventInit extends EventInit {
   oldURL?: string;
 }
 
+export interface PageTransitionEventInit extends EventInit {
+  persisted?: boolean;
+}
+
 export interface PopStateEventInit extends EventInit {
   state?: unknown;
+}
+
+export interface StorageEventInit extends EventInit {
+  key?: string | null;
+  newValue?: string | null;
+  oldValue?: string | null;
+  storageArea?: Storage | null;
+  url?: string;
 }
 
 export interface MessageEventInit<T = unknown> extends EventInit {

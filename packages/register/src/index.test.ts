@@ -22,6 +22,8 @@ describe("register", () => {
     expect(globalThis.MutationObserver).toBe(window.MutationObserver);
     expect(globalThis.MutationRecord).toBe(window.MutationRecord);
     expect(globalThis.AnimationEvent).toBe(window.AnimationEvent);
+    expect(globalThis.BeforeUnloadEvent).toBe(window.BeforeUnloadEvent);
+    expect(globalThis.BlobEvent).toBe(window.BlobEvent);
     expect(globalThis.Clipboard).toBe(window.Clipboard);
     expect(globalThis.ClipboardEvent).toBe(window.ClipboardEvent);
     expect(globalThis.ClipboardItem).toBe(window.ClipboardItem);
@@ -47,6 +49,8 @@ describe("register", () => {
     expect(globalThis.PointerEvent).toBe(window.PointerEvent);
     expect(globalThis.PopStateEvent).toBe(window.PopStateEvent);
     expect(globalThis.ProgressEvent).toBe(window.ProgressEvent);
+    expect(globalThis.PageTransitionEvent).toBe(window.PageTransitionEvent);
+    expect(globalThis.StorageEvent).toBe(window.StorageEvent);
     expect(globalThis.Touch).toBe(window.Touch);
     expect(globalThis.TouchEvent).toBe(window.TouchEvent);
     expect(globalThis.TransitionEvent).toBe(window.TransitionEvent);

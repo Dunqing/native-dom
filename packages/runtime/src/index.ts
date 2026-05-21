@@ -103,6 +103,8 @@ import { FormData } from "./form-data.js";
 import { createFileReaderConstructor, FileReader } from "./file-reader.js";
 import {
   AnimationEvent,
+  BeforeUnloadEvent,
+  BlobEvent,
   ClipboardEvent,
   CloseEvent,
   CompositionEvent,
@@ -119,9 +121,11 @@ import {
   MediaQueryListEvent,
   MessageEvent,
   MouseEvent,
+  PageTransitionEvent,
   PointerEvent,
   PopStateEvent,
   ProgressEvent,
+  StorageEvent,
   SubmitEvent,
   Touch,
   TouchEvent,
@@ -348,6 +352,8 @@ import { createHTMLElementWrapper, createSVGElementWrapper } from "./wrapper-fac
 export {
   Attr,
   AnimationEvent,
+  BeforeUnloadEvent,
+  BlobEvent,
   ClipboardEvent,
   CompositionEvent,
   CSS,
@@ -408,6 +414,7 @@ export {
   NodeIterator,
   Permissions,
   PermissionStatus,
+  PageTransitionEvent,
   PointerEvent,
   PopStateEvent,
   ProgressEvent,
@@ -426,6 +433,7 @@ export {
   sanitizeInputValue,
   setRuntimeStatsEnabled,
   Storage,
+  StorageEvent,
   SVGAngle,
   SVGAnimatedAngle,
   SVGAnimatedBoolean,
@@ -487,6 +495,8 @@ export type { HappyDOMDetachedWindowAPI, WindowOptions } from "./window-options.
 export type {
   AddEventListenerOptions,
   AnimationEventInit,
+  BeforeUnloadEventInit,
+  BlobEventInit,
   ClipboardEventInit,
   CloseEventInit,
   CompositionEventInit,
@@ -502,9 +512,11 @@ export type {
   KeyboardEventInit,
   MessageEventInit,
   MouseEventInit,
+  PageTransitionEventInit,
   PointerEventInit,
   PopStateEventInit,
   ProgressEventInit,
+  StorageEventInit,
   SubmitEventInit,
   TouchEventInit,
   TouchInit,
@@ -1880,6 +1892,8 @@ export class Window extends EventTarget {
   readonly DOMPointReadOnly = DOMPointReadOnly;
   readonly EventTarget = EventTarget;
   readonly Event = Event;
+  readonly BeforeUnloadEvent = BeforeUnloadEvent;
+  readonly BlobEvent = BlobEvent;
   readonly ErrorEvent = ErrorEvent;
   readonly CloseEvent = CloseEvent;
   readonly AnimationEvent = AnimationEvent;
@@ -1898,6 +1912,8 @@ export class Window extends EventTarget {
   readonly ProgressEvent = ProgressEvent;
   readonly SubmitEvent = SubmitEvent;
   readonly PopStateEvent = PopStateEvent;
+  readonly PageTransitionEvent = PageTransitionEvent;
+  readonly StorageEvent = StorageEvent;
   readonly ClipboardEvent = ClipboardEvent;
   readonly Touch = Touch;
   readonly TouchEvent = TouchEvent;

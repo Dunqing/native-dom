@@ -243,6 +243,8 @@ Status key:
       `InputEvent`, `FocusEvent`, `SubmitEvent`, `PopStateEvent`.
 - [x] Legacy event state basics: `cancelBubble`, `initEvent()` flag reset,
       `attachEvent`/`detachEvent`, and base `EventTarget` `on*` filtering.
+- [x] Additional event constructors cover `BeforeUnloadEvent`, `BlobEvent`,
+      `PageTransitionEvent`, and `StorageEvent`.
 - [x] `composedPath()` covers light DOM and Shadow DOM host-crossing behavior.
 - [x] Shadow DOM event target retargeting is covered for composed events across
       single and nested shadow boundaries.

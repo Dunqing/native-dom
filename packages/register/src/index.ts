@@ -1,6 +1,8 @@
 import {
   AnimationEvent,
   Attr,
+  BeforeUnloadEvent,
+  BlobEvent,
   CharacterData,
   Clipboard,
   ClipboardEvent,
@@ -67,6 +69,7 @@ import {
   Node,
   NodeFilter,
   NodeIterator,
+  PageTransitionEvent,
   Permissions,
   PermissionStatus,
   PointerEvent,
@@ -84,6 +87,7 @@ import {
   Selection,
   ShadowRoot,
   Storage,
+  StorageEvent,
   SubmitEvent,
   SVGElement,
   SVGPathElement,
@@ -291,6 +295,8 @@ export const nativeDomGlobalNames = [
   "Event",
   "EventTarget",
   "AnimationEvent",
+  "BeforeUnloadEvent",
+  "BlobEvent",
   "Clipboard",
   "ClipboardEvent",
   "ClipboardItem",
@@ -317,6 +323,8 @@ export const nativeDomGlobalNames = [
   "PointerEvent",
   "PopStateEvent",
   "ProgressEvent",
+  "PageTransitionEvent",
+  "StorageEvent",
   "Touch",
   "TouchEvent",
   "TransitionEvent",
@@ -424,6 +432,8 @@ export function register(): Window {
   installGlobal("Event", Event);
   installGlobal("EventTarget", EventTarget);
   installGlobal("AnimationEvent", AnimationEvent);
+  installGlobal("BeforeUnloadEvent", BeforeUnloadEvent);
+  installGlobal("BlobEvent", BlobEvent);
   installGlobal("Clipboard", Clipboard);
   installGlobal("ClipboardEvent", ClipboardEvent);
   installGlobal("ClipboardItem", ClipboardItem);
@@ -450,6 +460,8 @@ export function register(): Window {
   installGlobal("PointerEvent", PointerEvent);
   installGlobal("PopStateEvent", PopStateEvent);
   installGlobal("ProgressEvent", ProgressEvent);
+  installGlobal("PageTransitionEvent", PageTransitionEvent);
+  installGlobal("StorageEvent", StorageEvent);
   installGlobal("Touch", Touch);
   installGlobal("TouchEvent", TouchEvent);
   installGlobal("TransitionEvent", TransitionEvent);

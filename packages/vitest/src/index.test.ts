@@ -63,6 +63,8 @@ describe("native-dom Vitest environment", () => {
     try {
       for (const name of [
         "Attr",
+        "BeforeUnloadEvent",
+        "BlobEvent",
         "CharacterData",
         "CSSStyleSheet",
         "CustomElementRegistry",
@@ -74,12 +76,14 @@ describe("native-dom Vitest environment", () => {
         "Map",
         "MutationRecord",
         "NodeIterator",
+        "PageTransitionEvent",
         "Promise",
         "ResizeObserverEntry",
         "ResizeObserverSize",
         "ShadowRoot",
         "SVGCircleElement",
         "SVGRectElement",
+        "StorageEvent",
         "WebSocket",
         "XMLHttpRequestUpload"
       ] as const) {

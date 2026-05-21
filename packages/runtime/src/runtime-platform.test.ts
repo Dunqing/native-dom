@@ -168,6 +168,27 @@ describe("runtime platform", () => {
     expect(window.NodeFilter.SHOW_ELEMENT).toBe(1);
     expect(new window.ResizeObserver(() => {}).disconnect()).toBeUndefined();
     expect(new window.IntersectionObserver(() => {}).takeRecords()).toEqual([]);
+    const blobEvent = new window.BlobEvent("data", {
+      data: new window.Blob(["payload"]),
+      timecode: 12
+    });
+    const storageEvent = new window.StorageEvent("storage", {
+      key: "token",
+      newValue: "next",
+      oldValue: "previous",
+      storageArea: window.localStorage,
+      url: window.location.href
+    });
+    expect(new window.BeforeUnloadEvent("beforeunload", { returnValue: "leave" }).returnValue).toBe(
+      "leave"
+    );
+    expect(blobEvent.data.size).toBe(7);
+    expect(blobEvent.timecode).toBe(12);
+    expect(new window.PageTransitionEvent("pageshow", { persisted: true }).persisted).toBe(true);
+    expect(storageEvent.key).toBe("token");
+    expect(storageEvent.oldValue).toBe("previous");
+    expect(storageEvent.newValue).toBe("next");
+    expect(storageEvent.storageArea).toBe(window.localStorage);
     const windowRecord = window as unknown as Record<string, unknown>;
     for (const name of [
       "Boolean",

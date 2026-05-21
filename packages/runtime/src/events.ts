@@ -1,8 +1,11 @@
-import type { DataTransfer } from "./platform.js";
+import type { Blob } from "./file.js";
+import type { DataTransfer, Storage } from "./platform.js";
 import type { HTMLElement, Window } from "./index.js";
 import type {
   AddEventListenerOptions,
   AnimationEventInit,
+  BeforeUnloadEventInit,
+  BlobEventInit,
   ClipboardEventInit,
   CloseEventInit,
   CompositionEventInit,
@@ -17,9 +20,11 @@ import type {
   KeyboardEventInit,
   MessageEventInit,
   MouseEventInit,
+  PageTransitionEventInit,
   PointerEventInit,
   PopStateEventInit,
   ProgressEventInit,
+  StorageEventInit,
   SubmitEventInit,
   TouchEventInit,
   TouchInit,
@@ -31,6 +36,8 @@ import type {
 export type {
   AddEventListenerOptions,
   AnimationEventInit,
+  BeforeUnloadEventInit,
+  BlobEventInit,
   ClipboardEventInit,
   CloseEventInit,
   CompositionEventInit,
@@ -45,9 +52,11 @@ export type {
   KeyboardEventInit,
   MessageEventInit,
   MouseEventInit,
+  PageTransitionEventInit,
   PointerEventInit,
   PopStateEventInit,
   ProgressEventInit,
+  StorageEventInit,
   SubmitEventInit,
   TouchEventInit,
   TouchInit,
@@ -236,6 +245,26 @@ export class CloseEvent extends Event {
   }
 }
 
+export class BlobEvent extends Event {
+  readonly data: Blob;
+  readonly timecode: number;
+
+  constructor(type: string, init: BlobEventInit) {
+    super(type, init);
+    this.data = init.data;
+    this.timecode = init.timecode ?? 0;
+  }
+}
+
+export class BeforeUnloadEvent extends Event {
+  returnValue: string;
+
+  constructor(type: string, init: BeforeUnloadEventInit = {}) {
+    super(type, init);
+    this.returnValue = init.returnValue ?? "";
+  }
+}
+
 function defineReadonlyValue(target: object, property: string, value: unknown): void {
   Object.defineProperty(target, property, {
     configurable: true,
@@ -278,6 +307,50 @@ export class HashChangeEvent extends Event {
     super(type, init);
     this.oldURL = init.oldURL ?? "";
     this.newURL = init.newURL ?? "";
+  }
+}
+
+export class PageTransitionEvent extends Event {
+  readonly persisted: boolean;
+
+  constructor(type: string, init: PageTransitionEventInit = {}) {
+    super(type, init);
+    this.persisted = init.persisted ?? false;
+  }
+}
+
+export class StorageEvent extends Event {
+  readonly key: string | null;
+  readonly newValue: string | null;
+  readonly oldValue: string | null;
+  readonly storageArea: Storage | null;
+  readonly url: string;
+
+  constructor(type: string, init: StorageEventInit = {}) {
+    super(type, init);
+    this.key = init.key ?? null;
+    this.oldValue = init.oldValue ?? null;
+    this.newValue = init.newValue ?? null;
+    this.url = init.url ?? "";
+    this.storageArea = init.storageArea ?? null;
+  }
+
+  initStorageEvent(
+    type: string,
+    bubbles = false,
+    cancelable = false,
+    key: string | null = null,
+    oldValue: string | null = null,
+    newValue: string | null = null,
+    url = "",
+    storageArea: Storage | null = null
+  ): void {
+    this.initEvent(type, bubbles, cancelable);
+    defineReadonlyValue(this, "key", key);
+    defineReadonlyValue(this, "oldValue", oldValue);
+    defineReadonlyValue(this, "newValue", newValue);
+    defineReadonlyValue(this, "url", String(url));
+    defineReadonlyValue(this, "storageArea", storageArea);
   }
 }
 
