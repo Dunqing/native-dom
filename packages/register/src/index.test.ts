@@ -17,6 +17,7 @@ describe("register", () => {
     expect(globalThis.Attr).toBe(window.Attr);
     expect(globalThis.DocumentType).toBe(window.DocumentType);
     expect(globalThis.DocumentFragment).toBe(window.DocumentFragment);
+    expect(globalThis.CharacterData).toBe(window.CharacterData);
     expect(globalThis.Event).toBe(window.Event);
     expect(globalThis.MutationObserver).toBe(window.MutationObserver);
     expect(globalThis.AnimationEvent).toBe(window.AnimationEvent);

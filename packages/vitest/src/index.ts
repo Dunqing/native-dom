@@ -54,6 +54,7 @@ const additionalKeys = [
   "BigInt",
   "Boolean",
   "CanvasCaptureMediaStreamTrack",
+  "CharacterData",
   "DataTransfer",
   "DataTransferItem",
   "DataTransferItemList",

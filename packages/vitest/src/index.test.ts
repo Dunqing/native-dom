@@ -63,6 +63,7 @@ describe("native-dom Vitest environment", () => {
     try {
       for (const name of [
         "Attr",
+        "CharacterData",
         "CSSStyleSheet",
         "CustomElementRegistry",
         "DOMTokenList",

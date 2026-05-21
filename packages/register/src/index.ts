@@ -1,6 +1,7 @@
 import {
   AnimationEvent,
   Attr,
+  CharacterData,
   Clipboard,
   ClipboardEvent,
   ClipboardItem,
@@ -219,6 +220,7 @@ export const nativeDomGlobalNames = [
   "window",
   "document",
   "Node",
+  "CharacterData",
   "Element",
   "Attr",
   "DocumentType",
@@ -350,6 +352,7 @@ export function register(): Window {
   installGlobal("window", window);
   installGlobal("document", window.document);
   installGlobal("Node", Node);
+  installGlobal("CharacterData", CharacterData);
   installGlobal("Element", Element);
   installGlobal("Attr", Attr);
   installGlobal("DocumentType", DocumentType);

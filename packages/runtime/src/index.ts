@@ -1804,6 +1804,7 @@ export class Window extends EventTarget {
   readonly Document = Document;
   readonly HTMLDocument = Document;
   readonly XMLDocument = Document;
+  readonly CharacterData = CharacterData;
   readonly Text = Text;
   readonly Comment = Comment;
   readonly ProcessingInstruction = ProcessingInstruction;
@@ -9763,7 +9764,52 @@ export interface ScrollIntoViewOptions {
   inline?: "start" | "center" | "end" | "nearest";
 }
 
-export class Text extends Node {
+export class CharacterData extends Node {
+  constructor(document: Document, id: NodeId, nodeName: string | null = null) {
+    if (arguments.length === 0) {
+      throw new TypeError("Illegal constructor");
+    }
+    super(document, id, nodeName);
+  }
+
+  get data(): string {
+    return this.nodeValue ?? "";
+  }
+
+  set data(value: string) {
+    this.nodeValue = String(value);
+  }
+
+  get length(): number {
+    return this.data.length;
+  }
+
+  appendData(data: string): void {
+    this.data += String(data);
+  }
+
+  deleteData(offset: number, count: number): void {
+    this.replaceData(offset, count, "");
+  }
+
+  insertData(offset: number, data: string): void {
+    this.replaceData(offset, 0, String(data));
+  }
+
+  replaceData(offset: number, count: number, data: string): void {
+    const start = normalizeCharacterDataOffset(this.data, offset);
+    const normalizedCount = normalizeCharacterDataCount(count);
+    this.data = `${this.data.slice(0, start)}${String(data)}${this.data.slice(
+      start + normalizedCount
+    )}`;
+  }
+
+  substringData(offset: number, count: number): string {
+    return substringCharacterData(this.data, offset, count);
+  }
+}
+
+export class Text extends CharacterData {
   constructor(document: Document, id: NodeId, nodeName?: string | null);
   constructor(data?: string);
   constructor(
@@ -9844,7 +9890,7 @@ export class Text extends Node {
   }
 }
 
-export class Comment extends Node {
+export class Comment extends CharacterData {
   constructor(document: Document, id: NodeId, nodeName?: string | null);
   constructor(data?: string);
   constructor(
@@ -9897,7 +9943,7 @@ export class Comment extends Node {
   }
 }
 
-export class ProcessingInstruction extends Node {
+export class ProcessingInstruction extends CharacterData {
   constructor(document: Document, id: NodeId, nodeName?: string | null);
   constructor(target?: string, data?: string);
   constructor(

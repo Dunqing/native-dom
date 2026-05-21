@@ -3,6 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   CSSMediaRule,
   CSSStyleRule,
+  CharacterData,
   Comment,
   DocumentType,
   DocumentFragment,
@@ -105,6 +106,28 @@ describe("runtime platform", () => {
     expect(window.DOMMatrix).toBe(DOMMatrix);
     expect(window.DOMMatrixReadOnly).toBe(DOMMatrixReadOnly);
     expect(window.DOMRectList).toBe(DOMRectList);
+  });
+
+  it("exposes CharacterData as the text-like node base class", () => {
+    const window = new Window();
+    const text = window.document.createTextNode("hello");
+    const comment = window.document.createComment("note");
+    const instruction = window.document.createProcessingInstruction("xml", "value");
+
+    expect(window.CharacterData).toBe(CharacterData);
+    expect(() => new (window.CharacterData as unknown as { new (): CharacterData })()).toThrow(
+      TypeError
+    );
+    expect(text).toBeInstanceOf(window.CharacterData);
+    expect(comment).toBeInstanceOf(window.CharacterData);
+    expect(instruction).toBeInstanceOf(window.CharacterData);
+    text.replaceData(1, 3, "ey");
+    comment.appendData("!");
+    instruction.insertData(0, "prefix:");
+
+    expect(text.data).toBe("heyo");
+    expect(comment.substringData(0, 4)).toBe("note");
+    expect(instruction.data).toBe("prefix:value");
   });
 
   it("supports basic window and document metadata", () => {

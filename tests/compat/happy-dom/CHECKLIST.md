@@ -162,6 +162,8 @@ Status key:
 
 - [x] Basic `Window`, `Document`, `Node`, `Element`, `HTMLElement`, `Text`,
       `Comment`, and `DocumentFragment`.
+- [x] `CharacterData` is exposed as the shared base class for `Text`,
+      `Comment`, and `ProcessingInstruction`.
 - [x] Wrapper identity cache for native nodes.
 - [x] Common traversal: `firstChild`, `lastChild`, siblings, children,
       `childNodes`, `children`.
