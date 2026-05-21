@@ -546,6 +546,7 @@ const XMLNS_NAMESPACE = "http://www.w3.org/2000/xmlns/";
 const XLINK_NAMESPACE = "http://www.w3.org/1999/xlink";
 const elementIsValueSymbol = Symbol.for("isValue");
 const processingInstructionDataSymbol = Symbol.for("nativeDom.processingInstructionData");
+const MATHML_ANNOTATION_XML_HTML_ENCODINGS = new Set(["application/xhtml+xml", "text/html"]);
 
 function parseWindowOpenFeatures(features: unknown): WindowOpenFeatures {
   const parsed: WindowOpenFeatures = { noopener: false };
@@ -4035,6 +4036,10 @@ export class Document extends Node {
         return SVG_NAMESPACE;
       }
       if (parentNamespace === MATHML_NAMESPACE) {
+        if (this.#isMathMLAnnotationXmlHtmlIntegrationPoint(parentId)) {
+          this.#namespaces.set(id, HTML_NAMESPACE);
+          return HTML_NAMESPACE;
+        }
         this.#namespaces.set(id, MATHML_NAMESPACE);
         return MATHML_NAMESPACE;
       }
@@ -4043,6 +4048,14 @@ export class Document extends Node {
       this.#namespaces.set(id, HTML_NAMESPACE);
     }
     return HTML_NAMESPACE;
+  }
+
+  #isMathMLAnnotationXmlHtmlIntegrationPoint(id: NodeId): boolean {
+    if (this._native.nodeName(id).toLowerCase() !== "annotation-xml") {
+      return false;
+    }
+    const encoding = this._native.getAttribute(id, "encoding")?.trim().toLowerCase();
+    return encoding !== undefined && MATHML_ANNOTATION_XML_HTML_ENCODINGS.has(encoding);
   }
 
   #cacheHtmlDocumentNamespaces(): void {

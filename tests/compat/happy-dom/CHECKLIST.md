@@ -198,7 +198,8 @@ Status key:
 - [x] Full upstream `html-parser` folder passes.
 - [x] Processing instruction comments in HTML parser mode.
 - [~] Broader XML/SVG/MathML parsing and serialization edge cases beyond the
-  selected upstream folder.
+  selected upstream folder; MathML `annotation-xml` HTML integration points are
+  covered for parser-created subtrees.
 - [x] Standalone upstream `xml-serializer` folder passes, including HTML void
       element XML serialization, inherited XML default namespaces, templates,
       custom processing instructions, and raw script/style text.
