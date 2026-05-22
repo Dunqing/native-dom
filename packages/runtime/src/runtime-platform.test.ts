@@ -254,6 +254,7 @@ describe("runtime platform", () => {
     ]) {
       expect(windowRecord[name]).toBe((globalThis as unknown as Record<string, unknown>)[name]);
     }
+    expect(window.OverconstrainedError).toBe(window.Event);
     for (const name of [
       "HTMLBRElement",
       "HTMLHeadElement",

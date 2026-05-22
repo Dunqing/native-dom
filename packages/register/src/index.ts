@@ -201,6 +201,7 @@ const additionalWindowGlobalNames = [
   "MessageChannel",
   "MessagePort",
   "OffscreenCanvas",
+  "OverconstrainedError",
   "PerformanceEntry",
   "PerformanceObserver",
   "PerformanceObserverEntryList",

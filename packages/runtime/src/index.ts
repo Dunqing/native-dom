@@ -1952,6 +1952,7 @@ export class Window extends EventTarget {
   readonly DOMPointReadOnly = DOMPointReadOnly;
   readonly EventTarget = EventTarget;
   readonly Event = Event;
+  readonly OverconstrainedError = Event;
   readonly BeforeInputEvent = BeforeInputEvent;
   readonly BeforeUnloadEvent = BeforeUnloadEvent;
   readonly BlobEvent = BlobEvent;

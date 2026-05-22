@@ -170,6 +170,7 @@ const additionalKeys = [
   "NodeIterator",
   "Number",
   "OffscreenCanvas",
+  "OverconstrainedError",
   "PageTransitionEvent",
   "PerformanceEntry",
   "PerformanceObserver",

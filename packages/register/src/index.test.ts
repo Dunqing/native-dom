@@ -105,6 +105,7 @@ describe("register", () => {
     expect(globalThis.location).toBe(window.location);
     expect(globalThis.history).toBe(window.history);
     expect(globalThis.navigator).toBe(window.navigator);
+    expect(globalThis.OverconstrainedError).toBe(window.OverconstrainedError);
     expect(globalThis.screen).toBe(window.screen);
     expect(globalThis.innerWidth).toBe(window.innerWidth);
     expect(globalThis.innerHeight).toBe(window.innerHeight);

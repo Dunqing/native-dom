@@ -93,6 +93,7 @@ describe("native-dom Vitest environment", () => {
         "MutationEvent",
         "MutationRecord",
         "NodeIterator",
+        "OverconstrainedError",
         "PageTransitionEvent",
         "Plugin",
         "PluginArray",
