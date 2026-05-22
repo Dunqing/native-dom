@@ -122,6 +122,10 @@ describe("register", () => {
     expect(globalThis.ScreenOrientation).toBe(window.ScreenOrientation);
     expect(globalThis.Permissions).toBe(window.Permissions);
     expect(globalThis.PermissionStatus).toBe(window.PermissionStatus);
+    expect(globalThis.Plugin).toBe(window.Plugin);
+    expect(globalThis.PluginArray).toBe(window.PluginArray);
+    expect(globalThis.MimeType).toBe(window.MimeType);
+    expect(globalThis.MimeTypeArray).toBe(window.MimeTypeArray);
     expect(globalThis.MediaQueryList).toBe(window.MediaQueryList);
     expect(globalThis.MediaQueryListEvent).toBe(window.MediaQueryListEvent);
     expect(globalThis.MediaList).toBe(window.MediaList);

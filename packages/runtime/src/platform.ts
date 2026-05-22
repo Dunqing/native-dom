@@ -348,6 +348,142 @@ function navigatorPlatform(userAgent: string): string {
   return userAgent.match(/^Mozilla\/5\.0 \(([^)]+)\)/)?.[1] ?? "X11; Darwin arm64";
 }
 
+export class MimeType {
+  readonly description: string;
+  readonly enabledPlugin: Plugin | null;
+  readonly suffixes: string;
+  readonly type: string;
+
+  constructor(
+    description = "",
+    enabledPlugin: Plugin | null = null,
+    suffixes = "",
+    type = ""
+  ) {
+    this.description = description;
+    this.enabledPlugin = enabledPlugin;
+    this.suffixes = suffixes;
+    this.type = type;
+  }
+
+  toString(): string {
+    return "[object MimeType]";
+  }
+}
+
+export class MimeTypeArray {
+  readonly length: number;
+
+  constructor(mimeTypes: MimeType[] = []) {
+    for (let index = 0; index < mimeTypes.length; index++) {
+      const mimeType = mimeTypes[index];
+      Object.defineProperty(this, index, {
+        configurable: true,
+        enumerable: true,
+        value: mimeType
+      });
+      if (mimeType.type) {
+        Object.defineProperty(this, mimeType.type, {
+          configurable: true,
+          enumerable: false,
+          value: mimeType
+        });
+      }
+    }
+    this.length = mimeTypes.length;
+  }
+
+  item(index: number): MimeType | null {
+    return (this as unknown as Record<number, MimeType>)[Number(index)] ?? null;
+  }
+
+  namedItem(name: string): MimeType | null {
+    return (this as unknown as Record<string, MimeType>)[String(name)] ?? null;
+  }
+
+  toString(): string {
+    return "[object MimeTypeArray]";
+  }
+}
+
+export class Plugin {
+  readonly description: string;
+  readonly filename: string;
+  readonly length: number;
+  readonly name: string;
+
+  constructor(mimeTypes: MimeType[] = [], description = "", filename = "", name = "") {
+    this.description = description;
+    this.filename = filename;
+    this.name = name;
+    for (let index = 0; index < mimeTypes.length; index++) {
+      const mimeType = mimeTypes[index];
+      Object.defineProperty(this, index, {
+        configurable: true,
+        enumerable: true,
+        value: mimeType
+      });
+      if (mimeType.type) {
+        Object.defineProperty(this, mimeType.type, {
+          configurable: true,
+          enumerable: false,
+          value: mimeType
+        });
+      }
+    }
+    this.length = mimeTypes.length;
+  }
+
+  item(index: number): MimeType | null {
+    return (this as unknown as Record<number, MimeType>)[Number(index)] ?? null;
+  }
+
+  namedItem(name: string): MimeType | null {
+    return (this as unknown as Record<string, MimeType>)[String(name)] ?? null;
+  }
+
+  toString(): string {
+    return "[object Plugin]";
+  }
+}
+
+export class PluginArray {
+  readonly length: number;
+
+  constructor(plugins: Plugin[] = []) {
+    for (let index = 0; index < plugins.length; index++) {
+      const plugin = plugins[index];
+      Object.defineProperty(this, index, {
+        configurable: true,
+        enumerable: true,
+        value: plugin
+      });
+      if (plugin.name) {
+        Object.defineProperty(this, plugin.name, {
+          configurable: true,
+          enumerable: false,
+          value: plugin
+        });
+      }
+    }
+    this.length = plugins.length;
+  }
+
+  item(index: number): Plugin | null {
+    return (this as unknown as Record<number, Plugin>)[Number(index)] ?? null;
+  }
+
+  namedItem(name: string): Plugin | null {
+    return (this as unknown as Record<string, Plugin>)[String(name)] ?? null;
+  }
+
+  refresh(): void {}
+
+  toString(): string {
+    return "[object PluginArray]";
+  }
+}
+
 export class Navigator {
   readonly appCodeName = "Mozilla";
   readonly appName = "Netscape";
@@ -362,12 +498,12 @@ export class Navigator {
   readonly languages = ["en-US", "en"];
   readonly locks = null;
   readonly maxTouchPoints = 0;
-  readonly mimeTypes = { length: 0 };
+  readonly mimeTypes = new MimeTypeArray();
   readonly onLine = true;
   readonly permissions: Permissions;
   readonly clipboard: Clipboard;
   readonly platform: string;
-  readonly plugins = { length: 0 };
+  readonly plugins = new PluginArray();
   readonly product = "Gecko";
   readonly productSub = "20100101";
   readonly vendor = "";

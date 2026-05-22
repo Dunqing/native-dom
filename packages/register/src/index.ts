@@ -72,6 +72,8 @@ import {
   KeyboardEvent,
   Location,
   MathMLElement,
+  MimeType,
+  MimeTypeArray,
   MediaQueryList,
   MediaQueryListEvent,
   MessageEvent,
@@ -87,6 +89,8 @@ import {
   PageTransitionEvent,
   Permissions,
   PermissionStatus,
+  Plugin,
+  PluginArray,
   PointerEvent,
   PopStateEvent,
   ProgressEvent,
@@ -426,6 +430,10 @@ export const nativeDomGlobalNames = [
   "ScreenOrientation",
   "Permissions",
   "PermissionStatus",
+  "Plugin",
+  "PluginArray",
+  "MimeType",
+  "MimeTypeArray",
   "MediaQueryList",
   "MediaQueryListEvent",
   "NamedNodeMap",
@@ -584,6 +592,10 @@ export function register(): Window {
   installGlobal("ScreenOrientation", ScreenOrientation);
   installGlobal("Permissions", Permissions);
   installGlobal("PermissionStatus", PermissionStatus);
+  installGlobal("Plugin", Plugin);
+  installGlobal("PluginArray", PluginArray);
+  installGlobal("MimeType", MimeType);
+  installGlobal("MimeTypeArray", MimeTypeArray);
   installGlobal("MediaQueryList", MediaQueryList);
   installGlobal("MediaQueryListEvent", MediaQueryListEvent);
   installGlobal("NamedNodeMap", NamedNodeMap);

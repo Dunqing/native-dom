@@ -377,6 +377,9 @@ Status key:
       `EventTarget`, `ScreenDetails`, `ScreenDetailed`, and `getScreenDetails()`.
 - [x] Standalone upstream `navigator` folder is classified at 24/26 passing
       with 2 out-of-scope tests, including public `sendBeacon()` coverage.
+- [x] `navigator.plugins` and `navigator.mimeTypes` expose empty
+      happy-dom-compatible `PluginArray`/`MimeTypeArray` instances, with
+      `Plugin` and `MimeType` constructors available on `window`.
 - [x] `window.scroll()`, `scrollTo()`, and `scrollBy()` delegate to the document
       element and expose live `scrollX`, `scrollY`, `pageXOffset`, and
       `pageYOffset` offsets.

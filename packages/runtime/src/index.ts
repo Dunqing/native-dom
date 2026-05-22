@@ -289,10 +289,14 @@ import {
   DataTransferItemList,
   FileList,
   Location,
+  MimeType,
+  MimeTypeArray,
   Navigator,
   PermissionNameEnum,
   Permissions,
   PermissionStatus,
+  Plugin,
+  PluginArray,
   Screen,
   ScreenDetailed,
   ScreenDetails,
@@ -434,6 +438,8 @@ export {
   IntersectionObserverEntry,
   KeyboardEvent,
   Location,
+  MimeType,
+  MimeTypeArray,
   PermissionNameEnum,
   MediaQueryList,
   MediaQueryListEvent,
@@ -449,6 +455,8 @@ export {
   NodeIterator,
   Permissions,
   PermissionStatus,
+  Plugin,
+  PluginArray,
   PageTransitionEvent,
   PointerEvent,
   PopStateEvent,
@@ -2009,6 +2017,10 @@ export class Window extends EventTarget {
   readonly Location = Location;
   readonly History = History;
   readonly Navigator = Navigator;
+  readonly MimeType = MimeType;
+  readonly MimeTypeArray = MimeTypeArray;
+  readonly Plugin = Plugin;
+  readonly PluginArray = PluginArray;
   readonly Permissions = Permissions;
   readonly PermissionStatus = PermissionStatus;
   readonly Clipboard = Clipboard;
