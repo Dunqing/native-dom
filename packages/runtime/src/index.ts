@@ -117,6 +117,7 @@ import { FormData } from "./form-data.js";
 import { createFileReaderConstructor, FileReader } from "./file-reader.js";
 import {
   AnimationEvent,
+  BeforeInputEvent,
   BeforeUnloadEvent,
   BlobEvent,
   ClipboardEvent,
@@ -135,16 +136,21 @@ import {
   MediaQueryListEvent,
   MessageEvent,
   MouseEvent,
+  MutationEvent,
   PageTransitionEvent,
   PointerEvent,
   PopStateEvent,
   ProgressEvent,
   StorageEvent,
   SubmitEvent,
+  TextEvent,
+  TimeEvent,
   Touch,
   TouchEvent,
+  TrackEvent,
   TransitionEvent,
   UIEvent,
+  WebGLContextEvent,
   WheelEvent
 } from "./events.js";
 import { asciiLowercase } from "./element-names.js";
@@ -367,6 +373,7 @@ import { createHTMLElementWrapper, createSVGElementWrapper } from "./wrapper-fac
 export {
   Attr,
   AnimationEvent,
+  BeforeInputEvent,
   BeforeUnloadEvent,
   BlobEvent,
   ClipboardEvent,
@@ -432,6 +439,7 @@ export {
   MediaQueryListEvent,
   MessageEvent,
   MouseEvent,
+  MutationEvent,
   MutationObserver,
   MutationRecord,
   NamedNodeMap,
@@ -491,13 +499,17 @@ export {
   SVGTransform,
   SVGTransformList,
   SubmitEvent,
+  TextEvent,
   TimeRanges,
+  TimeEvent,
   Touch,
   TouchEvent,
+  TrackEvent,
   TreeWalker,
   TransitionEvent,
   UIEvent,
   ValidityState,
+  WebGLContextEvent,
   WheelEvent,
   URL,
   VirtualConsole,
@@ -528,6 +540,7 @@ export type { HappyDOMDetachedWindowAPI, WindowOptions } from "./window-options.
 export type {
   AddEventListenerOptions,
   AnimationEventInit,
+  BeforeInputEventInit,
   BeforeUnloadEventInit,
   BlobEventInit,
   ClipboardEventInit,
@@ -545,17 +558,22 @@ export type {
   KeyboardEventInit,
   MessageEventInit,
   MouseEventInit,
+  MutationEventInit,
   PageTransitionEventInit,
   PointerEventInit,
   PopStateEventInit,
   ProgressEventInit,
   StorageEventInit,
   SubmitEventInit,
+  TextEventInit,
+  TimeEventInit,
   TouchEventInit,
   TouchInit,
+  TrackEventInit,
   TransitionEventInit,
   DragEventInit,
   UIEventInit,
+  WebGLContextEventInit,
   WheelEventInit
 } from "./events.js";
 export type {
@@ -1926,6 +1944,7 @@ export class Window extends EventTarget {
   readonly DOMPointReadOnly = DOMPointReadOnly;
   readonly EventTarget = EventTarget;
   readonly Event = Event;
+  readonly BeforeInputEvent = BeforeInputEvent;
   readonly BeforeUnloadEvent = BeforeUnloadEvent;
   readonly BlobEvent = BlobEvent;
   readonly ErrorEvent = ErrorEvent;
@@ -1942,6 +1961,7 @@ export class Window extends EventTarget {
   readonly KeyboardEvent = KeyboardEvent;
   readonly MessageEvent = MessageEvent;
   readonly InputEvent = InputEvent;
+  readonly MutationEvent = MutationEvent;
   readonly FocusEvent = FocusEvent;
   readonly ProgressEvent = ProgressEvent;
   readonly SubmitEvent = SubmitEvent;
@@ -1949,9 +1969,13 @@ export class Window extends EventTarget {
   readonly PageTransitionEvent = PageTransitionEvent;
   readonly StorageEvent = StorageEvent;
   readonly ClipboardEvent = ClipboardEvent;
+  readonly TextEvent = TextEvent;
+  readonly TimeEvent = TimeEvent;
   readonly Touch = Touch;
   readonly TouchEvent = TouchEvent;
+  readonly TrackEvent = TrackEvent;
   readonly TransitionEvent = TransitionEvent;
+  readonly WebGLContextEvent = WebGLContextEvent;
   readonly MediaStream = MediaStream;
   readonly MediaStreamTrack = MediaStreamTrack;
   readonly CanvasCaptureMediaStreamTrack = CanvasCaptureMediaStreamTrack;
@@ -3786,9 +3810,27 @@ export class Document extends Node {
       case "inputevent":
       case "inputevents":
         return new InputEvent("");
+      case "beforeinputevent":
+      case "beforeinputevents":
+        return new BeforeInputEvent("");
+      case "mutationevent":
+      case "mutationevents":
+        return new MutationEvent("");
+      case "textevent":
+      case "textevents":
+        return new TextEvent("");
+      case "timeevent":
+      case "timeevents":
+        return new TimeEvent("");
       case "clipboardevent":
       case "clipboardevents":
         return new ClipboardEvent("");
+      case "trackevent":
+      case "trackevents":
+        return new TrackEvent("");
+      case "webglcontextevent":
+      case "webglcontextevents":
+        return new WebGLContextEvent("");
       case "touchevent":
       case "touchevents":
         return new TouchEvent("");

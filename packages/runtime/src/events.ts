@@ -4,6 +4,7 @@ import type { HTMLElement, Window } from "./index.js";
 import type {
   AddEventListenerOptions,
   AnimationEventInit,
+  BeforeInputEventInit,
   BeforeUnloadEventInit,
   BlobEventInit,
   ClipboardEventInit,
@@ -20,22 +21,28 @@ import type {
   KeyboardEventInit,
   MessageEventInit,
   MouseEventInit,
+  MutationEventInit,
   PageTransitionEventInit,
   PointerEventInit,
   PopStateEventInit,
   ProgressEventInit,
   StorageEventInit,
   SubmitEventInit,
+  TextEventInit,
+  TimeEventInit,
   TouchEventInit,
   TouchInit,
+  TrackEventInit,
   TransitionEventInit,
   UIEventInit,
+  WebGLContextEventInit,
   WheelEventInit
 } from "./event-init.js";
 
 export type {
   AddEventListenerOptions,
   AnimationEventInit,
+  BeforeInputEventInit,
   BeforeUnloadEventInit,
   BlobEventInit,
   ClipboardEventInit,
@@ -52,16 +59,21 @@ export type {
   KeyboardEventInit,
   MessageEventInit,
   MouseEventInit,
+  MutationEventInit,
   PageTransitionEventInit,
   PointerEventInit,
   PopStateEventInit,
   ProgressEventInit,
   StorageEventInit,
   SubmitEventInit,
+  TextEventInit,
+  TimeEventInit,
   TouchEventInit,
   TouchInit,
+  TrackEventInit,
   TransitionEventInit,
   UIEventInit,
+  WebGLContextEventInit,
   WheelEventInit
 } from "./event-init.js";
 
@@ -603,6 +615,12 @@ export class InputEvent extends UIEvent {
   }
 }
 
+export class BeforeInputEvent extends InputEvent {
+  constructor(type: string, init: BeforeInputEventInit = {}) {
+    super(type, init);
+  }
+}
+
 export class FocusEvent extends UIEvent {
   readonly relatedTarget: EventTarget | null;
 
@@ -640,6 +658,105 @@ export class ClipboardEvent extends Event {
   constructor(type: string, init: ClipboardEventInit = {}) {
     super(type, init);
     this.clipboardData = init.clipboardData ?? null;
+  }
+}
+
+export class MutationEvent extends Event {
+  static readonly MODIFICATION = 1;
+  static readonly ADDITION = 2;
+  static readonly REMOVAL = 3;
+
+  readonly MODIFICATION = MutationEvent.MODIFICATION;
+  readonly ADDITION = MutationEvent.ADDITION;
+  readonly REMOVAL = MutationEvent.REMOVAL;
+
+  readonly attrChange: number;
+  readonly attrName: string;
+  readonly newValue: string;
+  readonly prevValue: string;
+  readonly relatedNode: EventTarget | null;
+
+  constructor(type: string, init: MutationEventInit = {}) {
+    super(type, init);
+    this.relatedNode = init.relatedNode ?? null;
+    this.prevValue = init.prevValue ?? "";
+    this.newValue = init.newValue ?? "";
+    this.attrName = init.attrName ?? "";
+    this.attrChange = init.attrChange ?? 0;
+  }
+
+  initMutationEvent(
+    type: string,
+    bubbles = false,
+    cancelable = false,
+    relatedNode: EventTarget | null = null,
+    prevValue = "",
+    newValue = "",
+    attrName = "",
+    attrChange = 0
+  ): void {
+    this.initEvent(type, bubbles, cancelable);
+    defineReadonlyValue(this, "relatedNode", relatedNode);
+    defineReadonlyValue(this, "prevValue", String(prevValue));
+    defineReadonlyValue(this, "newValue", String(newValue));
+    defineReadonlyValue(this, "attrName", String(attrName));
+    defineReadonlyValue(this, "attrChange", Number(attrChange));
+  }
+}
+
+export class TextEvent extends UIEvent {
+  readonly data: string;
+
+  constructor(type: string, init: TextEventInit = {}) {
+    super(type, init);
+    this.data = init.data ?? "";
+  }
+
+  initTextEvent(
+    type: string,
+    bubbles = false,
+    cancelable = false,
+    view: Window | null = null,
+    data = ""
+  ): void {
+    this.initEvent(type, bubbles, cancelable);
+    defineReadonlyValue(this, "view", view);
+    defineReadonlyValue(this, "data", String(data));
+  }
+}
+
+export class TimeEvent extends Event {
+  readonly detail: number;
+  readonly view: Window | null;
+
+  constructor(type: string, init: TimeEventInit = {}) {
+    super(type, init);
+    this.view = init.view ?? null;
+    this.detail = init.detail ?? 0;
+  }
+
+  initTimeEvent(type: string, view: Window | null = null, detail = 0): void {
+    this.initEvent(type, false, false);
+    defineReadonlyValue(this, "view", view);
+    defineReadonlyValue(this, "detail", Number(detail));
+  }
+}
+
+export class TrackEvent extends Event {
+  readonly track: unknown | null;
+
+  constructor(type: string, init: TrackEventInit = {}) {
+    super(type, init);
+    this.track = init.track ?? null;
+  }
+}
+
+export class WebGLContextEvent extends Event {
+  readonly statusMessage: string;
+
+  constructor(type: string, init: WebGLContextEventInit = {}) {
+    super(type, init);
+    this.statusMessage = init.statusMessage ?? "";
   }
 }
 

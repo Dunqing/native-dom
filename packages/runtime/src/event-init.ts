@@ -143,6 +143,8 @@ export interface InputEventInit extends UIEventInit {
   isComposing?: boolean;
 }
 
+export interface BeforeInputEventInit extends InputEventInit {}
+
 export interface FocusEventInit extends UIEventInit {
   relatedTarget?: EventTarget | null;
 }
@@ -186,4 +188,29 @@ export interface TransitionEventInit extends EventInit {
   elapsedTime?: number;
   propertyName?: string;
   pseudoElement?: string;
+}
+
+export interface MutationEventInit extends EventInit {
+  attrChange?: number;
+  attrName?: string;
+  newValue?: string;
+  prevValue?: string;
+  relatedNode?: EventTarget | null;
+}
+
+export interface TextEventInit extends UIEventInit {
+  data?: string;
+}
+
+export interface TimeEventInit extends EventInit {
+  detail?: number;
+  view?: Window | null;
+}
+
+export interface TrackEventInit extends EventInit {
+  track?: unknown | null;
+}
+
+export interface WebGLContextEventInit extends EventInit {
+  statusMessage?: string;
 }

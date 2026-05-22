@@ -63,6 +63,7 @@ describe("native-dom Vitest environment", () => {
     try {
       for (const name of [
         "Attr",
+        "BeforeInputEvent",
         "BeforeUnloadEvent",
         "BlobEvent",
         "CharacterData",
@@ -87,6 +88,7 @@ describe("native-dom Vitest environment", () => {
         "HTMLOptionsCollection",
         "Map",
         "MediaList",
+        "MutationEvent",
         "MutationRecord",
         "NodeIterator",
         "PageTransitionEvent",
@@ -99,6 +101,10 @@ describe("native-dom Vitest environment", () => {
         "StylePropertyMap",
         "StylePropertyMapReadOnly",
         "StorageEvent",
+        "TextEvent",
+        "TimeEvent",
+        "TrackEvent",
+        "WebGLContextEvent",
         "WebSocket",
         "XMLHttpRequestEventTarget",
         "XMLHttpRequestUpload"

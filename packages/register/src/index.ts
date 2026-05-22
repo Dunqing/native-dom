@@ -1,6 +1,7 @@
 import {
   AnimationEvent,
   Attr,
+  BeforeInputEvent,
   BeforeUnloadEvent,
   BlobEvent,
   CharacterData,
@@ -75,6 +76,7 @@ import {
   MediaQueryListEvent,
   MessageEvent,
   MutationObserver,
+  MutationEvent,
   MutationRecord,
   MouseEvent,
   NamedNodeMap,
@@ -104,16 +106,20 @@ import {
   StylePropertyMapReadOnly,
   StorageEvent,
   SubmitEvent,
+  TextEvent,
+  TimeEvent,
   SVGElement,
   SVGPathElement,
   SVGSVGElement,
   Text,
   Touch,
   TouchEvent,
+  TrackEvent,
   TreeWalker,
   TransitionEvent,
   UIEvent,
   ValidityState,
+  WebGLContextEvent,
   Window,
   WheelEvent,
   XMLSerializer
@@ -311,6 +317,7 @@ export const nativeDomGlobalNames = [
   "Event",
   "EventTarget",
   "AnimationEvent",
+  "BeforeInputEvent",
   "BeforeUnloadEvent",
   "BlobEvent",
   "Clipboard",
@@ -331,6 +338,7 @@ export const nativeDomGlobalNames = [
   "DragEvent",
   "KeyboardEvent",
   "InputEvent",
+  "MutationEvent",
   "FocusEvent",
   "SubmitEvent",
   "ErrorEvent",
@@ -341,9 +349,13 @@ export const nativeDomGlobalNames = [
   "ProgressEvent",
   "PageTransitionEvent",
   "StorageEvent",
+  "TextEvent",
+  "TimeEvent",
   "Touch",
   "TouchEvent",
+  "TrackEvent",
   "TransitionEvent",
+  "WebGLContextEvent",
   "ResizeObserver",
   "ResizeObserverEntry",
   "ResizeObserverSize",
@@ -483,6 +495,8 @@ export function register(): Window {
   installGlobal("DragEvent", DragEvent);
   installGlobal("KeyboardEvent", KeyboardEvent);
   installGlobal("InputEvent", InputEvent);
+  installGlobal("BeforeInputEvent", BeforeInputEvent);
+  installGlobal("MutationEvent", MutationEvent);
   installGlobal("FocusEvent", FocusEvent);
   installGlobal("SubmitEvent", SubmitEvent);
   installGlobal("ErrorEvent", ErrorEvent);
@@ -493,9 +507,13 @@ export function register(): Window {
   installGlobal("ProgressEvent", ProgressEvent);
   installGlobal("PageTransitionEvent", PageTransitionEvent);
   installGlobal("StorageEvent", StorageEvent);
+  installGlobal("TextEvent", TextEvent);
+  installGlobal("TimeEvent", TimeEvent);
   installGlobal("Touch", Touch);
   installGlobal("TouchEvent", TouchEvent);
+  installGlobal("TrackEvent", TrackEvent);
   installGlobal("TransitionEvent", TransitionEvent);
+  installGlobal("WebGLContextEvent", WebGLContextEvent);
   installGlobal("ResizeObserver", ResizeObserver);
   installGlobal("ResizeObserverEntry", ResizeObserverEntry);
   installGlobal("ResizeObserverSize", ResizeObserverSize);

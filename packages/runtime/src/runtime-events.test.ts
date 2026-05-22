@@ -170,6 +170,49 @@ describe("runtime events", () => {
     expect(calls).toEqual(["one:false", "two:true", "legacy", "one:false", "one:false"]);
   });
 
+  it("exposes specialized event constructors", () => {
+    const window = new Window();
+    const target = new window.EventTarget();
+    const beforeInput = new window.BeforeInputEvent("beforeinput", {
+      data: "a",
+      inputType: "insertText"
+    });
+    const mutation = new window.MutationEvent("DOMAttrModified", {
+      attrChange: window.MutationEvent.MODIFICATION,
+      attrName: "class",
+      newValue: "active",
+      prevValue: "",
+      relatedNode: target
+    });
+    const text = new window.TextEvent("textInput", { data: "hello", view: window });
+    const time = new window.TimeEvent("beginEvent", { detail: 2, view: window });
+    const track = { kind: "captions" };
+    const trackEvent = new window.TrackEvent("addtrack", { track });
+    const webgl = new window.WebGLContextEvent("webglcontextlost", {
+      statusMessage: "lost"
+    });
+
+    expect(beforeInput).toBeInstanceOf(window.InputEvent);
+    expect(beforeInput.data).toBe("a");
+    expect(beforeInput.inputType).toBe("insertText");
+    expect(mutation.relatedNode).toBe(target);
+    expect(mutation.attrChange).toBe(window.MutationEvent.MODIFICATION);
+    expect(text.data).toBe("hello");
+    expect(time.detail).toBe(2);
+    expect(trackEvent.track).toBe(track);
+    expect(webgl.statusMessage).toBe("lost");
+    expect(window.document.createEvent("BeforeInputEvent")).toBeInstanceOf(
+      window.BeforeInputEvent
+    );
+    expect(window.document.createEvent("MutationEvent")).toBeInstanceOf(window.MutationEvent);
+    expect(window.document.createEvent("TextEvent")).toBeInstanceOf(window.TextEvent);
+    expect(window.document.createEvent("TimeEvent")).toBeInstanceOf(window.TimeEvent);
+    expect(window.document.createEvent("TrackEvent")).toBeInstanceOf(window.TrackEvent);
+    expect(window.document.createEvent("WebGLContextEvent")).toBeInstanceOf(
+      window.WebGLContextEvent
+    );
+  });
+
   it("builds composed paths through shadow roots only for composed events", () => {
     const window = new Window();
     const parent = window.document.createElement("article");

@@ -20,8 +20,10 @@ describe("register", () => {
     expect(globalThis.CharacterData).toBe(window.CharacterData);
     expect(globalThis.Event).toBe(window.Event);
     expect(globalThis.MutationObserver).toBe(window.MutationObserver);
+    expect(globalThis.MutationEvent).toBe(window.MutationEvent);
     expect(globalThis.MutationRecord).toBe(window.MutationRecord);
     expect(globalThis.AnimationEvent).toBe(window.AnimationEvent);
+    expect(globalThis.BeforeInputEvent).toBe(window.BeforeInputEvent);
     expect(globalThis.BeforeUnloadEvent).toBe(window.BeforeUnloadEvent);
     expect(globalThis.BlobEvent).toBe(window.BlobEvent);
     expect(globalThis.Clipboard).toBe(window.Clipboard);
@@ -53,7 +55,11 @@ describe("register", () => {
     expect(globalThis.StorageEvent).toBe(window.StorageEvent);
     expect(globalThis.Touch).toBe(window.Touch);
     expect(globalThis.TouchEvent).toBe(window.TouchEvent);
+    expect(globalThis.TextEvent).toBe(window.TextEvent);
+    expect(globalThis.TimeEvent).toBe(window.TimeEvent);
+    expect(globalThis.TrackEvent).toBe(window.TrackEvent);
     expect(globalThis.TransitionEvent).toBe(window.TransitionEvent);
+    expect(globalThis.WebGLContextEvent).toBe(window.WebGLContextEvent);
     expect(globalThis.ResizeObserver).toBe(window.ResizeObserver);
     expect(globalThis.ResizeObserverEntry).toBe(window.ResizeObserverEntry);
     expect(globalThis.ResizeObserverSize).toBe(window.ResizeObserverSize);
