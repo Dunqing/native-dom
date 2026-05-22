@@ -254,7 +254,34 @@ describe("runtime platform", () => {
     ]) {
       expect(windowRecord[name]).toBe((globalThis as unknown as Record<string, unknown>)[name]);
     }
-    expect(window.OverconstrainedError).toBe(window.Event);
+    for (const name of [
+      "AudioProcessingEvent",
+      "CSSFontFaceLoadEvent",
+      "DeviceLightEvent",
+      "DeviceMotionEvent",
+      "DeviceOrientationEvent",
+      "DeviceProximityEvent",
+      "DOMTransactionEvent",
+      "EditingBeforeInputEvent",
+      "FetchEvent",
+      "GamepadEvent",
+      "IDBVersionChangeEvent",
+      "MediaStreamEvent",
+      "OfflineAudioCompletionEvent",
+      "OverconstrainedError",
+      "PaymentRequestUpdateEvent",
+      "RelatedEvent",
+      "RTCDataChannelEvent",
+      "RTCIdentityErrorEvent",
+      "RTCIdentityEvent",
+      "RTCPeerConnectionIceEvent",
+      "SensorEvent",
+      "SVGEvent",
+      "SVGZoomEvent",
+      "UserProximityEvent"
+    ]) {
+      expect(windowRecord[name]).toBe(window.Event);
+    }
     for (const name of [
       "HTMLBRElement",
       "HTMLHeadElement",

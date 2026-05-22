@@ -247,6 +247,9 @@ Status key:
       `PageTransitionEvent`, `StorageEvent`, `BeforeInputEvent`,
       `MutationEvent`, `TextEvent`, `TimeEvent`, `TrackEvent`, and
       `WebGLContextEvent`.
+- [x] Happy-dom-compatible non-implemented event aliases cover legacy
+      audio/device/RTC/SVG/payment/fetch event constructor names by exposing
+      them as `Event`.
 - [x] `composedPath()` covers light DOM and Shadow DOM host-crossing behavior.
 - [x] Shadow DOM event target retargeting is covered for composed events across
       single and nested shadow boundaries.
