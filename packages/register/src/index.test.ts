@@ -69,6 +69,12 @@ describe("register", () => {
     expect(globalThis.DOMRectReadOnly).toBe(window.DOMRectReadOnly);
     expect(globalThis.DOMTokenList).toBe(window.DOMTokenList);
     expect(globalThis.CSS).toBe(window.CSS);
+    expect(globalThis.CSSConditionRule).toBe(window.CSSConditionRule);
+    expect(globalThis.CSSContainerRule).toBe(window.CSSContainerRule);
+    expect(globalThis.CSSFontFaceRule).toBe(window.CSSFontFaceRule);
+    expect(globalThis.CSSGroupingRule).toBe(window.CSSGroupingRule);
+    expect(globalThis.CSSKeyframeRule).toBe(window.CSSKeyframeRule);
+    expect(globalThis.CSSKeyframesRule).toBe(window.CSSKeyframesRule);
     expect(globalThis.CSSMediaRule).toBe(window.CSSMediaRule);
     expect(globalThis.CSSRule).toBe(window.CSSRule);
     expect(globalThis.CSSStyleDeclaration).toBe(window.CSSStyleDeclaration);
@@ -76,7 +82,9 @@ describe("register", () => {
     expect(globalThis.CSSStyleSheet).toBe(window.CSSStyleSheet);
     expect(globalThis.CSSKeywordValue).toBe(window.CSSKeywordValue);
     expect(globalThis.CSSStyleValue).toBe(window.CSSStyleValue);
+    expect(globalThis.CSSSupportsRule).toBe(window.CSSSupportsRule);
     expect(globalThis.CSSUnitValue).toBe(window.CSSUnitValue);
+    expect(globalThis.CSSScopeRule).toBe(window.CSSScopeRule);
     expect(globalThis.StylePropertyMap).toBe(window.StylePropertyMap);
     expect(globalThis.StylePropertyMapReadOnly).toBe(window.StylePropertyMapReadOnly);
     expect(globalThis.ElementInternals).toBe(window.ElementInternals);

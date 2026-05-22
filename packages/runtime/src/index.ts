@@ -29,6 +29,12 @@ import { copyCloneState } from "./clone-state.js";
 import { NativeNodeList, RadioNodeList } from "./collections.js";
 import {
   CSS,
+  CSSConditionRule,
+  CSSContainerRule,
+  CSSFontFaceRule,
+  CSSGroupingRule,
+  CSSKeyframeRule,
+  CSSKeyframesRule,
   CSSKeywordValue,
   CSSMediaRule,
   CSSRule,
@@ -36,7 +42,9 @@ import {
   CSSStyleRule,
   CSSStyleSheet,
   CSSStyleValue,
+  CSSSupportsRule,
   CSSUnitValue,
+  CSSScopeRule,
   StylePropertyMap,
   StylePropertyMapReadOnly
 } from "./css.js";
@@ -362,6 +370,12 @@ export {
   ClipboardEvent,
   CompositionEvent,
   CSS,
+  CSSConditionRule,
+  CSSContainerRule,
+  CSSFontFaceRule,
+  CSSGroupingRule,
+  CSSKeyframeRule,
+  CSSKeyframesRule,
   CSSKeywordValue,
   CSSMediaRule,
   CSSRule,
@@ -369,7 +383,9 @@ export {
   CSSStyleRule,
   CSSStyleSheet,
   CSSStyleValue,
+  CSSSupportsRule,
   CSSUnitValue,
+  CSSScopeRule,
   Clipboard,
   ClipboardItem,
   CloseEvent,
@@ -1976,12 +1992,20 @@ export class Window extends EventTarget {
   readonly XMLSerializer = XMLSerializer;
   readonly CSSStyleDeclaration = CSSStyleDeclaration;
   readonly CSS = CSS;
+  readonly CSSConditionRule = CSSConditionRule;
+  readonly CSSContainerRule = CSSContainerRule;
+  readonly CSSFontFaceRule = CSSFontFaceRule;
+  readonly CSSGroupingRule = CSSGroupingRule;
+  readonly CSSKeyframeRule = CSSKeyframeRule;
+  readonly CSSKeyframesRule = CSSKeyframesRule;
   readonly CSSKeywordValue = CSSKeywordValue;
   readonly CSSRule = CSSRule;
   readonly CSSStyleRule = CSSStyleRule;
   readonly CSSMediaRule = CSSMediaRule;
+  readonly CSSScopeRule = CSSScopeRule;
   readonly CSSStyleSheet = CSSStyleSheet;
   readonly CSSStyleValue = CSSStyleValue;
+  readonly CSSSupportsRule = CSSSupportsRule;
   readonly CSSUnitValue = CSSUnitValue;
   readonly StylePropertyMap = StylePropertyMap;
   readonly StylePropertyMapReadOnly = StylePropertyMapReadOnly;

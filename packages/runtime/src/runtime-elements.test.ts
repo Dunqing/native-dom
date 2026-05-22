@@ -669,7 +669,7 @@ describe("runtime elements", () => {
     expect(style.display).toBe("none");
   });
 
-  it("ignores unsupported stylesheet rules while keeping valid rules", () => {
+  it("keeps supported stylesheet at-rules while ignoring invalid rules", () => {
     const window = new Window();
     const sheet = new window.CSSStyleSheet();
 
@@ -684,11 +684,12 @@ describe("runtime elements", () => {
 
     expect(sheet.cssRules.map((rule) => rule.cssText)).toEqual([
       ".card { color: red; }",
-      "@media screen {\n  .card { display: block; }\n}"
+      "@keyframes fadeIn {\n  from { opacity: 0; }\n  to { opacity: 1; }\n}",
+      "@media screen {\n  .card { display: block; }\n  @keyframes slide {\n  to { opacity: 1; }\n}\n}"
     ]);
-    expect(() => sheet.insertRule("@keyframes fadeIn { to { opacity: 1; } }")).toThrow(
-      window.DOMException
-    );
+    const index = sheet.insertRule("@supports (display: grid) { .grid { display: grid; } }");
+    expect(index).toBe(3);
+    expect(sheet.cssRules[index]).toBeInstanceOf(window.CSSSupportsRule);
   });
 
   it("supports geometry stubs from inline styles", () => {

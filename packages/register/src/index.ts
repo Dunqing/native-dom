@@ -11,6 +11,12 @@ import {
   Comment,
   CompositionEvent,
   CSS,
+  CSSConditionRule,
+  CSSContainerRule,
+  CSSFontFaceRule,
+  CSSGroupingRule,
+  CSSKeyframeRule,
+  CSSKeyframesRule,
   CSSKeywordValue,
   CSSMediaRule,
   CSSRule,
@@ -18,7 +24,9 @@ import {
   CSSStyleRule,
   CSSStyleSheet,
   CSSStyleValue,
+  CSSSupportsRule,
   CSSUnitValue,
+  CSSScopeRule,
   CustomEvent,
   CustomElementRegistry,
   CustomStateSet,
@@ -351,6 +359,12 @@ export const nativeDomGlobalNames = [
   "MutationObserver",
   "MutationRecord",
   "CSS",
+  "CSSConditionRule",
+  "CSSContainerRule",
+  "CSSFontFaceRule",
+  "CSSGroupingRule",
+  "CSSKeyframeRule",
+  "CSSKeyframesRule",
   "CSSKeywordValue",
   "CSSMediaRule",
   "CSSRule",
@@ -358,7 +372,9 @@ export const nativeDomGlobalNames = [
   "CSSStyleRule",
   "CSSStyleSheet",
   "CSSStyleValue",
+  "CSSSupportsRule",
   "CSSUnitValue",
+  "CSSScopeRule",
   "StylePropertyMap",
   "StylePropertyMapReadOnly",
   "ElementInternals",
@@ -494,6 +510,12 @@ export function register(): Window {
   installGlobal("MutationRecord", MutationRecord);
   installGlobal("DOMTokenList", DOMTokenList);
   installGlobal("CSS", CSS);
+  installGlobal("CSSConditionRule", CSSConditionRule);
+  installGlobal("CSSContainerRule", CSSContainerRule);
+  installGlobal("CSSFontFaceRule", CSSFontFaceRule);
+  installGlobal("CSSGroupingRule", CSSGroupingRule);
+  installGlobal("CSSKeyframeRule", CSSKeyframeRule);
+  installGlobal("CSSKeyframesRule", CSSKeyframesRule);
   installGlobal("CSSKeywordValue", CSSKeywordValue);
   installGlobal("CSSMediaRule", CSSMediaRule);
   installGlobal("CSSRule", CSSRule);
@@ -501,7 +523,9 @@ export function register(): Window {
   installGlobal("CSSStyleRule", CSSStyleRule);
   installGlobal("CSSStyleSheet", CSSStyleSheet);
   installGlobal("CSSStyleValue", CSSStyleValue);
+  installGlobal("CSSSupportsRule", CSSSupportsRule);
   installGlobal("CSSUnitValue", CSSUnitValue);
+  installGlobal("CSSScopeRule", CSSScopeRule);
   installGlobal("StylePropertyMap", StylePropertyMap);
   installGlobal("StylePropertyMapReadOnly", StylePropertyMapReadOnly);
   installGlobal("ElementInternals", ElementInternals);

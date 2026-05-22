@@ -858,8 +858,20 @@ export class CSSStyleDeclaration {
 }
 
 export class CSSRule {
+  static readonly CONTAINER_RULE = 0;
   static readonly STYLE_RULE = 1;
+  static readonly IMPORT_RULE = 3;
   static readonly MEDIA_RULE = 4;
+  static readonly FONT_FACE_RULE = 5;
+  static readonly PAGE_RULE = 6;
+  static readonly KEYFRAMES_RULE = 7;
+  static readonly KEYFRAME_RULE = 8;
+  static readonly NAMESPACE_RULE = 10;
+  static readonly COUNTER_STYLE_RULE = 11;
+  static readonly SUPPORTS_RULE = 12;
+  static readonly DOCUMENT_RULE = 13;
+  static readonly FONT_FEATURE_VALUES_RULE = 14;
+  static readonly REGION_STYLE_RULE = 16;
   static readonly SCOPE_RULE = 20;
 
   readonly type: number;
@@ -872,6 +884,59 @@ export class CSSRule {
 
   get cssText(): string {
     return "";
+  }
+}
+
+export class CSSGroupingRule extends CSSRule {
+  readonly cssRules: CSSRule[] = [];
+
+  constructor(type: number, rules: CSSRule[] = []) {
+    super(type);
+    for (const rule of rules) {
+      rule.parentRule = this;
+      this.cssRules.push(rule);
+    }
+  }
+
+  deleteRule(index = 0): void {
+    const normalizedIndex = Number(index);
+    if (
+      Number.isInteger(normalizedIndex) &&
+      normalizedIndex >= 0 &&
+      normalizedIndex < this.cssRules.length
+    ) {
+      this.cssRules.splice(normalizedIndex, 1);
+    }
+  }
+
+  insertRule(ruleText: string, index = this.cssRules.length): number {
+    const sheet = this.parentStyleSheet ?? new CSSStyleSheet();
+    const rules = parseCssRules(String(ruleText), sheet);
+    const normalizedIndex = Number(index);
+    if (rules.length !== 1) {
+      throw new DOMException(`Failed to parse the rule '${String(ruleText)}'.`, "SyntaxError");
+    }
+    if (
+      !Number.isInteger(normalizedIndex) ||
+      normalizedIndex < 0 ||
+      normalizedIndex > this.cssRules.length
+    ) {
+      throw new DOMException("The index provided is outside the rule list.", "IndexSizeError");
+    }
+    rules[0].parentRule = this;
+    rules[0].parentStyleSheet = this.parentStyleSheet;
+    this.cssRules.splice(normalizedIndex, 0, rules[0]);
+    bumpCssMutationVersion();
+    return normalizedIndex;
+  }
+}
+
+export class CSSConditionRule extends CSSGroupingRule {
+  readonly conditionText: string;
+
+  constructor(type: number, conditionText: string, rules: CSSRule[] = []) {
+    super(type, rules);
+    this.conditionText = conditionText.trim();
   }
 }
 
@@ -894,19 +959,12 @@ export class CSSStyleRule extends CSSRule {
   }
 }
 
-export class CSSMediaRule extends CSSRule {
-  readonly conditionText: string;
-  readonly cssRules: CSSRule[] = [];
+export class CSSMediaRule extends CSSConditionRule {
   readonly media: string[] & { mediaText: string };
 
   constructor(conditionText: string, rules: CSSRule[] = []) {
-    super(CSSRule.MEDIA_RULE);
-    this.conditionText = conditionText.trim();
+    super(CSSRule.MEDIA_RULE, conditionText, rules);
     this.media = Object.assign([this.conditionText], { mediaText: this.conditionText });
-    for (const rule of rules) {
-      rule.parentRule = this;
-      this.cssRules.push(rule);
-    }
   }
 
   get cssText(): string {
@@ -915,22 +973,107 @@ export class CSSMediaRule extends CSSRule {
   }
 }
 
-export class CSSScopeRule extends CSSRule {
-  readonly conditionText: string;
-  readonly cssRules: CSSRule[] = [];
-
+export class CSSScopeRule extends CSSConditionRule {
   constructor(conditionText: string, rules: CSSRule[] = []) {
-    super(CSSRule.SCOPE_RULE);
-    this.conditionText = conditionText.trim();
+    super(CSSRule.SCOPE_RULE, conditionText, rules);
+  }
+
+  get cssText(): string {
+    const inner = this.cssRules.map((rule) => `  ${rule.cssText}`).join("\n");
+    return `@scope ${this.conditionText} {\n${inner}\n}`;
+  }
+}
+
+export class CSSSupportsRule extends CSSConditionRule {
+  constructor(conditionText: string, rules: CSSRule[] = []) {
+    super(CSSRule.SUPPORTS_RULE, conditionText, rules);
+  }
+
+  get cssText(): string {
+    const inner = this.cssRules.map((rule) => `  ${rule.cssText}`).join("\n");
+    return `@supports ${this.conditionText} {\n${inner}\n}`;
+  }
+}
+
+export class CSSContainerRule extends CSSConditionRule {
+  constructor(conditionText: string, rules: CSSRule[] = []) {
+    super(CSSRule.CONTAINER_RULE, conditionText, rules);
+  }
+
+  get cssText(): string {
+    const inner = this.cssRules.map((rule) => `  ${rule.cssText}`).join("\n");
+    return `@container ${this.conditionText} {\n${inner}\n}`;
+  }
+}
+
+export class CSSFontFaceRule extends CSSRule {
+  readonly style: CSSStyleDeclaration;
+
+  constructor(styleText = "") {
+    super(CSSRule.FONT_FACE_RULE);
+    this.style = new CSSStyleDeclaration(styleText);
+    this.style.parentRule = this;
+  }
+
+  get cssText(): string {
+    return `@font-face {${this.style.cssText ? ` ${this.style.cssText} ` : " "}}`;
+  }
+}
+
+export class CSSKeyframeRule extends CSSRule {
+  keyText: string;
+  readonly style: CSSStyleDeclaration;
+
+  constructor(keyText = "", styleText = "") {
+    super(CSSRule.KEYFRAME_RULE);
+    this.keyText = keyText.trim();
+    this.style = new CSSStyleDeclaration(styleText);
+    this.style.parentRule = this;
+  }
+
+  get cssText(): string {
+    return `${this.keyText} {${this.style.cssText ? ` ${this.style.cssText} ` : " "}}`;
+  }
+}
+
+export class CSSKeyframesRule extends CSSRule {
+  name: string;
+  readonly cssRules: CSSKeyframeRule[] = [];
+
+  constructor(name = "", rules: CSSKeyframeRule[] = []) {
+    super(CSSRule.KEYFRAMES_RULE);
+    this.name = name.trim();
     for (const rule of rules) {
       rule.parentRule = this;
       this.cssRules.push(rule);
     }
   }
 
+  appendRule(ruleText: string): void {
+    const rule = parseKeyframeRule(String(ruleText));
+    rule.parentRule = this;
+    rule.parentStyleSheet = this.parentStyleSheet;
+    this.cssRules.push(rule);
+    bumpCssMutationVersion();
+  }
+
+  deleteRule(key: string): void {
+    const normalizedKey = String(key).trim();
+    const index = this.cssRules.findIndex((rule) => rule.keyText === normalizedKey);
+    if (index !== -1) {
+      this.cssRules.splice(index, 1);
+      bumpCssMutationVersion();
+    }
+  }
+
+  findRule(key: string): CSSKeyframeRule | null {
+    const normalizedKey = String(key).trim();
+    return this.cssRules.find((rule) => rule.keyText === normalizedKey) ?? null;
+  }
+
   get cssText(): string {
     const inner = this.cssRules.map((rule) => `  ${rule.cssText}`).join("\n");
-    return `@scope ${this.conditionText} {\n${inner}\n}`;
+    return `@keyframes ${this.name} {\n${inner}\n}`;
   }
 }
 
@@ -1055,6 +1198,45 @@ function createCssRule(
     }
     return mediaRule;
   }
+  if (prelude.toLowerCase().startsWith("@supports ")) {
+    const supportsRule = new CSSSupportsRule(
+      prelude.slice(10),
+      parseCssRules(block, sheet, options)
+    );
+    supportsRule.parentStyleSheet = sheet;
+    for (const child of supportsRule.cssRules) {
+      child.parentRule = supportsRule;
+      child.parentStyleSheet = sheet;
+    }
+    return supportsRule;
+  }
+  if (prelude.toLowerCase().startsWith("@container")) {
+    const containerRule = new CSSContainerRule(
+      prelude.slice(10).trim(),
+      parseCssRules(block, sheet, options)
+    );
+    containerRule.parentStyleSheet = sheet;
+    for (const child of containerRule.cssRules) {
+      child.parentRule = containerRule;
+      child.parentStyleSheet = sheet;
+    }
+    return containerRule;
+  }
+  if (prelude.toLowerCase() === "@font-face") {
+    const fontFaceRule = new CSSFontFaceRule(block);
+    fontFaceRule.parentStyleSheet = sheet;
+    return fontFaceRule;
+  }
+  if (prelude.toLowerCase().startsWith("@keyframes ")) {
+    const keyframesRule = new CSSKeyframesRule(prelude.slice(11));
+    for (const keyframe of parseKeyframeRules(block)) {
+      keyframe.parentRule = keyframesRule;
+      keyframe.parentStyleSheet = sheet;
+      keyframesRule.cssRules.push(keyframe);
+    }
+    keyframesRule.parentStyleSheet = sheet;
+    return keyframesRule;
+  }
   if (prelude.toLowerCase().startsWith("@scope")) {
     const scopeRule = new CSSScopeRule(
       prelude.slice(6).trim(),
@@ -1076,6 +1258,42 @@ function createCssRule(
   const rule = new CSSStyleRule(prelude, block);
   rule.parentStyleSheet = sheet;
   return rule;
+}
+
+function parseKeyframeRules(block: string): CSSKeyframeRule[] {
+  const rules: CSSKeyframeRule[] = [];
+  let cursor = 0;
+  while (cursor < block.length) {
+    while (/\s/.test(block[cursor] ?? "")) {
+      cursor++;
+    }
+    if (cursor >= block.length) {
+      break;
+    }
+    const openBrace = block.indexOf("{", cursor);
+    if (openBrace === -1) {
+      break;
+    }
+    const closeBrace = findMatchingCssBrace(block, openBrace);
+    if (closeBrace === -1) {
+      break;
+    }
+    const keyText = block.slice(cursor, openBrace).trim();
+    const styleText = block.slice(openBrace + 1, closeBrace).trim();
+    if (keyText) {
+      rules.push(new CSSKeyframeRule(keyText, styleText));
+    }
+    cursor = closeBrace + 1;
+  }
+  return rules;
+}
+
+function parseKeyframeRule(ruleText: string): CSSKeyframeRule {
+  const rules = parseKeyframeRules(ruleText);
+  if (rules.length !== 1) {
+    throw new DOMException(`Failed to parse the rule '${ruleText}'.`, "SyntaxError");
+  }
+  return rules[0];
 }
 
 function findMatchingCssBrace(source: string, openBrace: number): number {

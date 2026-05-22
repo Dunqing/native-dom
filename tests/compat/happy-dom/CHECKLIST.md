@@ -337,6 +337,8 @@ Status key:
 - [x] CSS Typed OM surface includes `CSSUnitValue`, `CSSKeywordValue`,
       `CSSStyleValue`, `StylePropertyMap`, `StylePropertyMapReadOnly`, and
       `CSS` unit factory helpers.
+- [x] CSS rule constructor surface includes grouping/condition rules,
+      supports/container/font-face/keyframes rules, and scope rule globals.
 - [~] Layout-dependent CSS values remain virtual, but geometry stubs now use
       resolved computed `left`/`top`/`width`/`height` values from stylesheets
       and inline styles.

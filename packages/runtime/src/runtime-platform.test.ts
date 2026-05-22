@@ -181,6 +181,17 @@ describe("runtime platform", () => {
     expect(keywordValue.toString()).toBe("block");
     expect(styleMap.get("display")).toBe(keywordValue);
     expect(styleMap.getAll("margin-left").map(String)).toEqual(["5percent", "auto"]);
+    const sheet = new window.CSSStyleSheet();
+    sheet.replaceSync(
+      "@supports (display: grid) { .grid { display: grid; } } @font-face { font-family: Test; } @keyframes fade { from { opacity: 0; } to { opacity: 1; } }"
+    );
+    expect(sheet.cssRules[0]).toBeInstanceOf(window.CSSSupportsRule);
+    expect(sheet.cssRules[0]).toBeInstanceOf(window.CSSConditionRule);
+    expect(sheet.cssRules[0]).toBeInstanceOf(window.CSSGroupingRule);
+    expect(sheet.cssRules[1]).toBeInstanceOf(window.CSSFontFaceRule);
+    expect(sheet.cssRules[2]).toBeInstanceOf(window.CSSKeyframesRule);
+    const keyframesRule = sheet.cssRules[2] as InstanceType<typeof window.CSSKeyframesRule>;
+    expect(keyframesRule.findRule("to")).toBeInstanceOf(window.CSSKeyframeRule);
     const blobEvent = new window.BlobEvent("data", {
       data: new window.Blob(["payload"]),
       timecode: 12
