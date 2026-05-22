@@ -157,6 +157,7 @@ const additionalKeys = [
   "MathMLElement",
   "MediaStream",
   "MediaStreamTrack",
+  "MediaList",
   "MediaQueryList",
   "MediaQueryListEvent",
   "MutationRecord",

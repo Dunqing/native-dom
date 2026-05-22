@@ -193,6 +193,15 @@ describe("runtime platform", () => {
     expect(sheet.cssRules[2]).toBeInstanceOf(window.CSSKeyframesRule);
     const keyframesRule = sheet.cssRules[2] as InstanceType<typeof window.CSSKeyframesRule>;
     expect(keyframesRule.findRule("to")).toBeInstanceOf(window.CSSKeyframeRule);
+    const mediaRuleIndex = sheet.insertRule("@media screen, print { .card { color: red; } }");
+    const mediaRule = sheet.cssRules[mediaRuleIndex] as InstanceType<typeof window.CSSMediaRule>;
+    expect(mediaRule.media).toBeInstanceOf(window.MediaList);
+    expect(mediaRule.media.mediaText).toBe("screen, print");
+    expect(mediaRule.media.item(1)).toBe("print");
+    mediaRule.media.appendMedium("speech");
+    expect(mediaRule.media.mediaText).toBe("screen, print, speech");
+    mediaRule.media.deleteMedium("print");
+    expect(mediaRule.media.mediaText).toBe("screen, speech");
     const blobEvent = new window.BlobEvent("data", {
       data: new window.Blob(["payload"]),
       timecode: 12

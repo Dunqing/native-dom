@@ -118,6 +118,7 @@ describe("register", () => {
     expect(globalThis.PermissionStatus).toBe(window.PermissionStatus);
     expect(globalThis.MediaQueryList).toBe(window.MediaQueryList);
     expect(globalThis.MediaQueryListEvent).toBe(window.MediaQueryListEvent);
+    expect(globalThis.MediaList).toBe(window.MediaList);
     expect(globalThis.NamedNodeMap).toBe(window.NamedNodeMap);
     expect(globalThis.NodeFilter).toBe(window.NodeFilter);
     expect(globalThis.NodeIterator).toBe(window.NodeIterator);

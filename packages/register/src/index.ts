@@ -27,6 +27,7 @@ import {
   CSSSupportsRule,
   CSSUnitValue,
   CSSScopeRule,
+  MediaList,
   CustomEvent,
   CustomElementRegistry,
   CustomStateSet,
@@ -376,6 +377,7 @@ export const nativeDomGlobalNames = [
   "CSSSupportsRule",
   "CSSUnitValue",
   "CSSScopeRule",
+  "MediaList",
   "StylePropertyMap",
   "StylePropertyMapReadOnly",
   "ElementInternals",
@@ -527,6 +529,7 @@ export function register(): Window {
   installGlobal("CSSSupportsRule", CSSSupportsRule);
   installGlobal("CSSUnitValue", CSSUnitValue);
   installGlobal("CSSScopeRule", CSSScopeRule);
+  installGlobal("MediaList", MediaList);
   installGlobal("StylePropertyMap", StylePropertyMap);
   installGlobal("StylePropertyMapReadOnly", StylePropertyMapReadOnly);
   installGlobal("ElementInternals", ElementInternals);

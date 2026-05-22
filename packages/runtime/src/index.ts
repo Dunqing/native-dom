@@ -45,6 +45,7 @@ import {
   CSSSupportsRule,
   CSSUnitValue,
   CSSScopeRule,
+  MediaList,
   StylePropertyMap,
   StylePropertyMapReadOnly
 } from "./css.js";
@@ -387,6 +388,7 @@ export {
   CSSSupportsRule,
   CSSUnitValue,
   CSSScopeRule,
+  MediaList,
   Clipboard,
   ClipboardItem,
   CloseEvent,
@@ -2013,6 +2015,7 @@ export class Window extends EventTarget {
   readonly CSSStyleValue = CSSStyleValue;
   readonly CSSSupportsRule = CSSSupportsRule;
   readonly CSSUnitValue = CSSUnitValue;
+  readonly MediaList = MediaList;
   readonly StylePropertyMap = StylePropertyMap;
   readonly StylePropertyMapReadOnly = StylePropertyMapReadOnly;
   readonly CustomElementRegistry = CustomElementRegistry;

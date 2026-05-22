@@ -339,6 +339,8 @@ Status key:
       `CSS` unit factory helpers.
 - [x] CSS rule constructor surface includes grouping/condition rules,
       supports/container/font-face/keyframes rules, and scope rule globals.
+- [x] `MediaList` is exposed for `CSSMediaRule.media`, including `mediaText`,
+      `item()`, `appendMedium()`, and `deleteMedium()` basics.
 - [~] Layout-dependent CSS values remain virtual, but geometry stubs now use
       resolved computed `left`/`top`/`width`/`height` values from stylesheets
       and inline styles.

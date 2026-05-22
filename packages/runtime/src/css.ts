@@ -959,17 +959,65 @@ export class CSSStyleRule extends CSSRule {
   }
 }
 
+export class MediaList extends Array<string> {
+  static get [Symbol.species](): ArrayConstructor {
+    return Array;
+  }
+
+  constructor(mediaText = "") {
+    super();
+    Object.setPrototypeOf(this, new.target.prototype);
+    this.mediaText = mediaText;
+  }
+
+  get mediaText(): string {
+    return this.join(", ");
+  }
+
+  set mediaText(value: string) {
+    this.splice(0, this.length, ...parseMediaList(String(value)));
+  }
+
+  appendMedium(medium: string): void {
+    const normalizedMedium = String(medium).trim();
+    if (normalizedMedium && !this.includes(normalizedMedium)) {
+      this.push(normalizedMedium);
+    }
+  }
+
+  deleteMedium(medium: string): void {
+    const normalizedMedium = String(medium).trim();
+    const index = this.indexOf(normalizedMedium);
+    if (index === -1) {
+      throw new DOMException("The medium was not found.", "NotFoundError");
+    }
+    this.splice(index, 1);
+  }
+
+  item(index: number): string | null {
+    const normalizedIndex = Number(index);
+    if (!Number.isInteger(normalizedIndex) || normalizedIndex < 0) {
+      return null;
+    }
+    return this[normalizedIndex] ?? null;
+  }
+
+  toString(): string {
+    return this.mediaText;
+  }
+}
+
 export class CSSMediaRule extends CSSConditionRule {
-  readonly media: string[] & { mediaText: string };
+  readonly media: MediaList;
 
   constructor(conditionText: string, rules: CSSRule[] = []) {
     super(CSSRule.MEDIA_RULE, conditionText, rules);
-    this.media = Object.assign([this.conditionText], { mediaText: this.conditionText });
+    this.media = new MediaList(this.conditionText);
   }
 
   get cssText(): string {
     const inner = this.cssRules.map((rule) => `  ${rule.cssText}`).join("\n");
-    return `@media ${this.conditionText} {\n${inner}\n}`;
+    return `@media ${this.media.mediaText} {\n${inner}\n}`;
   }
 }
 
@@ -982,6 +1030,13 @@ export class CSSScopeRule extends CSSConditionRule {
     const inner = this.cssRules.map((rule) => `  ${rule.cssText}`).join("\n");
     return `@scope ${this.conditionText} {\n${inner}\n}`;
   }
+}
+
+function parseMediaList(mediaText: string): string[] {
+  return mediaText
+    .split(",")
+    .map((medium) => medium.trim())
+    .filter(Boolean);
 }
 
 export class CSSSupportsRule extends CSSConditionRule {

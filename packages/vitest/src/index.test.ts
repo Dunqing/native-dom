@@ -86,6 +86,7 @@ describe("native-dom Vitest environment", () => {
         "HTMLFormControlCollection",
         "HTMLOptionsCollection",
         "Map",
+        "MediaList",
         "MutationRecord",
         "NodeIterator",
         "PageTransitionEvent",
