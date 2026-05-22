@@ -328,6 +328,7 @@ import {
 import {
   createXMLHttpRequestConstructor,
   XMLHttpRequest,
+  XMLHttpRequestEventTarget,
   XMLHttpRequestUpload
 } from "./xml-http-request.js";
 import {
@@ -513,7 +514,11 @@ export {
 
 export { inputDateIsoWeek, inputIsoWeekDate } from "./input-values.js";
 export { FileReader } from "./file-reader.js";
-export { XMLHttpRequest, XMLHttpRequestUpload } from "./xml-http-request.js";
+export {
+  XMLHttpRequest,
+  XMLHttpRequestEventTarget,
+  XMLHttpRequestUpload
+} from "./xml-http-request.js";
 export type { FormDataEntryValue } from "./form-data.js";
 export type { MutationObserverInit, MutationRecordType } from "./mutation.js";
 export type { NodeFilterCallback } from "./traversal.js";
@@ -1645,6 +1650,7 @@ export class Window extends EventTarget {
   readonly File = File;
   readonly FileReader: typeof FileReader;
   readonly XMLHttpRequest: typeof XMLHttpRequest;
+  readonly XMLHttpRequestEventTarget = XMLHttpRequestEventTarget;
   readonly XMLHttpRequestUpload = XMLHttpRequestUpload;
   readonly Headers = globalThis.Headers;
   readonly Request: typeof globalThis.Request;

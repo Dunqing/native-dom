@@ -99,6 +99,7 @@ describe("native-dom Vitest environment", () => {
         "StylePropertyMapReadOnly",
         "StorageEvent",
         "WebSocket",
+        "XMLHttpRequestEventTarget",
         "XMLHttpRequestUpload"
       ] as const) {
         expect(globalRecord[name]).toBe(windowRecord[name]);

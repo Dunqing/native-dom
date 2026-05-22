@@ -382,7 +382,8 @@ Status key:
   arraybuffer/document response types, `ProgressEvent` download and basic
   upload progress dispatch with byte counts, `ProgressEvent`
   loadstart/load/loadend terminal events, `responseXML`, abort, timeout, and
-  load/error events; full
+  load/error events; `XMLHttpRequestEventTarget` is exposed as the shared
+  event base for requests and uploads; full
   sync-request/browser-network parity is still out of scope. The
   standalone upstream folder is classified at 4/55 pass with 51 out-of-scope
   tests.

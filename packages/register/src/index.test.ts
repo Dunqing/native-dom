@@ -125,6 +125,7 @@ describe("register", () => {
     expect(globalThis.TreeWalker).toBe(window.TreeWalker);
     expect(globalThis.DOMParser).toBe(window.DOMParser);
     expect(globalThis.XMLSerializer).toBe(window.XMLSerializer);
+    expect(globalThis.XMLHttpRequestEventTarget).toBe(window.XMLHttpRequestEventTarget);
     expect(globalThis.HTMLCanvasElement).toBe(window.HTMLCanvasElement);
     expect(globalThis.HTMLFormElement).toBe(window.HTMLFormElement);
     expect(globalThis.HTMLIFrameElement).toBe(window.HTMLIFrameElement);

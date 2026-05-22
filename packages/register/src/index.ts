@@ -295,6 +295,7 @@ const additionalWindowGlobalNames = [
   "WebSocket",
   "XMLDocument",
   "XMLHttpRequest",
+  "XMLHttpRequestEventTarget",
   "XMLHttpRequestUpload"
 ] as const;
 

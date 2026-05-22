@@ -37,6 +37,7 @@ import {
   ShadowRoot,
   Text,
   Window,
+  XMLHttpRequestEventTarget,
   type ShadowRootInit
 } from "./index.js";
 
@@ -666,6 +667,10 @@ describe("runtime platform", () => {
     const window = new Window();
     const xhr = new window.XMLHttpRequest();
     const events: string[] = [];
+
+    expect(window.XMLHttpRequestEventTarget).toBe(XMLHttpRequestEventTarget);
+    expect(xhr).toBeInstanceOf(window.XMLHttpRequestEventTarget);
+    expect(xhr.upload).toBeInstanceOf(window.XMLHttpRequestEventTarget);
 
     xhr.onreadystatechange = () => {
       events.push(`state:${xhr.readyState}`);

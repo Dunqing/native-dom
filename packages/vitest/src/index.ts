@@ -293,6 +293,7 @@ const additionalKeys = [
   "CSSStyleDeclaration",
   "XMLDocument",
   "XMLHttpRequest",
+  "XMLHttpRequestEventTarget",
   "XMLHttpRequestUpload",
   "localStorage",
   "sessionStorage",

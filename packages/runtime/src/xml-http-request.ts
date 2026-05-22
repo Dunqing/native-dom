@@ -20,7 +20,17 @@ type XMLHttpRequestWindow = Pick<
   location: { href: string };
 };
 
-export class XMLHttpRequest extends EventTarget {
+export class XMLHttpRequestEventTarget extends EventTarget {
+  onabort: ((event: Event) => void) | null = null;
+  onerror: ((event: Event) => void) | null = null;
+  onload: ((event: Event) => void) | null = null;
+  onloadend: ((event: Event) => void) | null = null;
+  onloadstart: ((event: Event) => void) | null = null;
+  onprogress: ((event: Event) => void) | null = null;
+  ontimeout: ((event: Event) => void) | null = null;
+}
+
+export class XMLHttpRequest extends XMLHttpRequestEventTarget {
   static readonly UNSENT = 0;
   static readonly OPENED = 1;
   static readonly HEADERS_RECEIVED = 2;
@@ -33,14 +43,7 @@ export class XMLHttpRequest extends EventTarget {
   readonly LOADING = XMLHttpRequest.LOADING;
   readonly DONE = XMLHttpRequest.DONE;
 
-  onabort: ((event: Event) => void) | null = null;
-  onerror: ((event: Event) => void) | null = null;
-  onload: ((event: Event) => void) | null = null;
-  onloadend: ((event: Event) => void) | null = null;
-  onloadstart: ((event: Event) => void) | null = null;
-  onprogress: ((event: Event) => void) | null = null;
   onreadystatechange: ((event: Event) => void) | null = null;
-  ontimeout: ((event: Event) => void) | null = null;
 
   readyState = XMLHttpRequest.UNSENT;
   responseURL = "";
@@ -369,15 +372,7 @@ export class XMLHttpRequest extends EventTarget {
   }
 }
 
-export class XMLHttpRequestUpload extends EventTarget {
-  onabort: ((event: Event) => void) | null = null;
-  onerror: ((event: Event) => void) | null = null;
-  onload: ((event: Event) => void) | null = null;
-  onloadend: ((event: Event) => void) | null = null;
-  onloadstart: ((event: Event) => void) | null = null;
-  onprogress: ((event: Event) => void) | null = null;
-  ontimeout: ((event: Event) => void) | null = null;
-}
+export class XMLHttpRequestUpload extends XMLHttpRequestEventTarget {}
 
 export function createXMLHttpRequestConstructor(window: Window): typeof XMLHttpRequest {
   return class WindowXMLHttpRequest extends XMLHttpRequest {
