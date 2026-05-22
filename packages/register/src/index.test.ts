@@ -101,7 +101,10 @@ describe("register", () => {
     expect(globalThis.clearTimeout).toBeTypeOf("function");
     expect(globalThis.requestAnimationFrame).toBeTypeOf("function");
     expect(globalThis.cancelAnimationFrame).toBeTypeOf("function");
+    expect(window.globalThis).toBe(window);
     expect(globalThis.self).toBe(window);
+    expect("GLOBAL" in globalThis).toBe(true);
+    expect("root" in globalThis).toBe(true);
     expect(globalThis.location).toBe(window.location);
     expect(globalThis.history).toBe(window.history);
     expect(globalThis.navigator).toBe(window.navigator);

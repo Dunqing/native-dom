@@ -136,6 +136,10 @@ describe("runtime platform", () => {
 
     expect(window.window).toBe(window);
     expect(window.self).toBe(window);
+    expect(window.globalThis).toBe(window);
+    expect("global" in window).toBe(true);
+    expect("GLOBAL" in window).toBe(true);
+    expect("root" in window).toBe(true);
     expect(window.top).toBe(window);
     expect(window.parent).toBe(window);
     expect(window.location.href).toBe("about:blank");

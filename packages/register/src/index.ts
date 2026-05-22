@@ -336,6 +336,8 @@ const additionalWindowGlobalNames = [
 
 export const nativeDomGlobalNames = [
   "window",
+  "GLOBAL",
+  "root",
   "document",
   "Node",
   "CharacterData",
@@ -498,6 +500,8 @@ export const nativeDomGlobalNames = [
 export function register(): Window {
   const window = new Window("", "http://localhost:3000");
   installGlobal("window", window);
+  installGlobal("GLOBAL", window.GLOBAL);
+  installGlobal("root", window.root);
   installGlobal("document", window.document);
   installGlobal("Node", Node);
   installGlobal("CharacterData", CharacterData);

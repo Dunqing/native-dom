@@ -50,6 +50,8 @@ const hostCompatKeys = [
 
 const additionalKeys = [
   ...hostCompatKeys,
+  "GLOBAL",
+  "root",
   "Audio",
   "AudioProcessingEvent",
   "BeforeInputEvent",

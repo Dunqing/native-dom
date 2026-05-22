@@ -1658,6 +1658,10 @@ export class Window extends EventTarget {
   readonly Window = Window;
   readonly window = this;
   readonly self = this;
+  readonly globalThis = this;
+  readonly global = (globalThis as Record<string, unknown>).global;
+  readonly GLOBAL = (globalThis as Record<string, unknown>).GLOBAL;
+  readonly root = (globalThis as Record<string, unknown>).root;
   readonly top = this;
   readonly parent = this;
   readonly opener: Window | null = null;

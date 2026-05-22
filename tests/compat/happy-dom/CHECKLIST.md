@@ -355,6 +355,8 @@ Status key:
 
 - [x] Basic `window`, `self`, `top`, `parent`, `location`, `navigator`,
       `screen`, storage, timers, animation frames.
+- [x] Window global aliases include `globalThis`, `global`, `GLOBAL`, and
+      `root` compatibility slots.
 - [x] `Window` exposes common ECMAScript globals, typed-array constructors,
       host-backed messaging constructors, and happy-dom-compatible element
       constructor aliases used by test environments.

@@ -127,6 +127,18 @@ describe("native-dom Vitest environment", () => {
       await teardown();
     }
   });
+
+  it("installs window global aliases", async () => {
+    const { global, teardown } = await setupEnvironment();
+
+    try {
+      expect("global" in global).toBe(true);
+      expect("GLOBAL" in global).toBe(true);
+      expect("root" in global).toBe(true);
+    } finally {
+      await teardown();
+    }
+  });
 });
 
 async function setupEnvironment(): Promise<{
