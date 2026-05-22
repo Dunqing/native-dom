@@ -29,11 +29,16 @@ import { copyCloneState } from "./clone-state.js";
 import { NativeNodeList, RadioNodeList } from "./collections.js";
 import {
   CSS,
+  CSSKeywordValue,
   CSSMediaRule,
   CSSRule,
   CSSStyleDeclaration,
   CSSStyleRule,
-  CSSStyleSheet
+  CSSStyleSheet,
+  CSSStyleValue,
+  CSSUnitValue,
+  StylePropertyMap,
+  StylePropertyMapReadOnly
 } from "./css.js";
 import {
   CustomElementRegistry,
@@ -357,11 +362,14 @@ export {
   ClipboardEvent,
   CompositionEvent,
   CSS,
+  CSSKeywordValue,
   CSSMediaRule,
   CSSRule,
   CSSStyleDeclaration,
   CSSStyleRule,
   CSSStyleSheet,
+  CSSStyleValue,
+  CSSUnitValue,
   Clipboard,
   ClipboardItem,
   CloseEvent,
@@ -433,6 +441,8 @@ export {
   sanitizeInputValue,
   setRuntimeStatsEnabled,
   Storage,
+  StylePropertyMap,
+  StylePropertyMapReadOnly,
   StorageEvent,
   SVGAngle,
   SVGAnimatedAngle,
@@ -1966,10 +1976,15 @@ export class Window extends EventTarget {
   readonly XMLSerializer = XMLSerializer;
   readonly CSSStyleDeclaration = CSSStyleDeclaration;
   readonly CSS = CSS;
+  readonly CSSKeywordValue = CSSKeywordValue;
   readonly CSSRule = CSSRule;
   readonly CSSStyleRule = CSSStyleRule;
   readonly CSSMediaRule = CSSMediaRule;
   readonly CSSStyleSheet = CSSStyleSheet;
+  readonly CSSStyleValue = CSSStyleValue;
+  readonly CSSUnitValue = CSSUnitValue;
+  readonly StylePropertyMap = StylePropertyMap;
+  readonly StylePropertyMapReadOnly = StylePropertyMapReadOnly;
   readonly CustomElementRegistry = CustomElementRegistry;
 
   constructor(html?: string, url?: string);

@@ -68,11 +68,17 @@ describe("register", () => {
     expect(globalThis.DOMRectList).toBe(window.DOMRectList);
     expect(globalThis.DOMRectReadOnly).toBe(window.DOMRectReadOnly);
     expect(globalThis.DOMTokenList).toBe(window.DOMTokenList);
+    expect(globalThis.CSS).toBe(window.CSS);
     expect(globalThis.CSSMediaRule).toBe(window.CSSMediaRule);
     expect(globalThis.CSSRule).toBe(window.CSSRule);
     expect(globalThis.CSSStyleDeclaration).toBe(window.CSSStyleDeclaration);
     expect(globalThis.CSSStyleRule).toBe(window.CSSStyleRule);
     expect(globalThis.CSSStyleSheet).toBe(window.CSSStyleSheet);
+    expect(globalThis.CSSKeywordValue).toBe(window.CSSKeywordValue);
+    expect(globalThis.CSSStyleValue).toBe(window.CSSStyleValue);
+    expect(globalThis.CSSUnitValue).toBe(window.CSSUnitValue);
+    expect(globalThis.StylePropertyMap).toBe(window.StylePropertyMap);
+    expect(globalThis.StylePropertyMapReadOnly).toBe(window.StylePropertyMapReadOnly);
     expect(globalThis.ElementInternals).toBe(window.ElementInternals);
     expect(globalThis.getComputedStyle(globalThis.document.body).display).toBe("block");
     expect(globalThis.getSelection()).toBe(window.getSelection());

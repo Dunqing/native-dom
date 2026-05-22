@@ -10,11 +10,15 @@ import {
   CloseEvent,
   Comment,
   CompositionEvent,
+  CSS,
+  CSSKeywordValue,
   CSSMediaRule,
   CSSRule,
   CSSStyleDeclaration,
   CSSStyleRule,
   CSSStyleSheet,
+  CSSStyleValue,
+  CSSUnitValue,
   CustomEvent,
   CustomElementRegistry,
   CustomStateSet,
@@ -87,6 +91,8 @@ import {
   Selection,
   ShadowRoot,
   Storage,
+  StylePropertyMap,
+  StylePropertyMapReadOnly,
   StorageEvent,
   SubmitEvent,
   SVGElement,
@@ -344,11 +350,17 @@ export const nativeDomGlobalNames = [
   "DOMTokenList",
   "MutationObserver",
   "MutationRecord",
+  "CSS",
+  "CSSKeywordValue",
   "CSSMediaRule",
   "CSSRule",
   "CSSStyleDeclaration",
   "CSSStyleRule",
   "CSSStyleSheet",
+  "CSSStyleValue",
+  "CSSUnitValue",
+  "StylePropertyMap",
+  "StylePropertyMapReadOnly",
   "ElementInternals",
   "getComputedStyle",
   "getSelection",
@@ -481,11 +493,17 @@ export function register(): Window {
   installGlobal("MutationObserver", MutationObserver);
   installGlobal("MutationRecord", MutationRecord);
   installGlobal("DOMTokenList", DOMTokenList);
+  installGlobal("CSS", CSS);
+  installGlobal("CSSKeywordValue", CSSKeywordValue);
   installGlobal("CSSMediaRule", CSSMediaRule);
   installGlobal("CSSRule", CSSRule);
   installGlobal("CSSStyleDeclaration", CSSStyleDeclaration);
   installGlobal("CSSStyleRule", CSSStyleRule);
   installGlobal("CSSStyleSheet", CSSStyleSheet);
+  installGlobal("CSSStyleValue", CSSStyleValue);
+  installGlobal("CSSUnitValue", CSSUnitValue);
+  installGlobal("StylePropertyMap", StylePropertyMap);
+  installGlobal("StylePropertyMapReadOnly", StylePropertyMapReadOnly);
   installGlobal("ElementInternals", ElementInternals);
   installGlobal("getComputedStyle", window.getComputedStyle.bind(window));
   installGlobal("getSelection", window.getSelection.bind(window));

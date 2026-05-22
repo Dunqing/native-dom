@@ -334,6 +334,9 @@ Status key:
 - [x] Standalone upstream CSS folder now passes completely:
       20 files, 445 tests, 445 passing, 0 expected failures, and 0
       out-of-scope.
+- [x] CSS Typed OM surface includes `CSSUnitValue`, `CSSKeywordValue`,
+      `CSSStyleValue`, `StylePropertyMap`, `StylePropertyMapReadOnly`, and
+      `CSS` unit factory helpers.
 - [~] Layout-dependent CSS values remain virtual, but geometry stubs now use
       resolved computed `left`/`top`/`width`/`height` values from stylesheets
       and inline styles.

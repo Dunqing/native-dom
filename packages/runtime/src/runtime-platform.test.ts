@@ -168,6 +168,19 @@ describe("runtime platform", () => {
     expect(window.NodeFilter.SHOW_ELEMENT).toBe(1);
     expect(new window.ResizeObserver(() => {}).disconnect()).toBeUndefined();
     expect(new window.IntersectionObserver(() => {}).takeRecords()).toEqual([]);
+    const unitValue = window.CSS.px(12);
+    const keywordValue = new window.CSSKeywordValue("block");
+    const styleMap = new window.StylePropertyMap();
+    styleMap.set("display", keywordValue);
+    styleMap.append("margin-left", window.CSS.percent(5), "auto");
+    expect(unitValue).toBeInstanceOf(window.CSSUnitValue);
+    expect(unitValue.value).toBe(12);
+    expect(unitValue.unit).toBe("px");
+    expect(unitValue.toString()).toBe("12px");
+    expect(window.CSS.supports("display", "grid")).toBe(true);
+    expect(keywordValue.toString()).toBe("block");
+    expect(styleMap.get("display")).toBe(keywordValue);
+    expect(styleMap.getAll("margin-left").map(String)).toEqual(["5percent", "auto"]);
     const blobEvent = new window.BlobEvent("data", {
       data: new window.Blob(["payload"]),
       timecode: 12
