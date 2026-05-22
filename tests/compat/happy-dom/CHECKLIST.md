@@ -259,8 +259,9 @@ Status key:
 - [~] Drag/data transfer string/file item behavior and happy-dom-compatible
   `setDragImage()` placeholder behavior pass; file payloads are exposed through
   both `files` and the `"Files"` type entry, and `dropEffect` and
-  `effectAllowed` reject unsupported values. Full drag/drop behavior remains a
-  placeholder.
+  `effectAllowed` reject unsupported values; item lookup, duplicate string-type
+  rejection, and out-of-range removal semantics are covered. Full drag/drop
+  behavior remains a placeholder.
 - [x] Full upstream happy-dom `event` folder passes.
 
 ## MutationObserver And Observers

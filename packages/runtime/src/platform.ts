@@ -829,6 +829,10 @@ export class DataTransferItem {
 }
 
 export class DataTransferItemList extends Array<DataTransferItem> {
+  static get [Symbol.species](): ArrayConstructor {
+    return Array;
+  }
+
   add(data: PlatformFile): DataTransferItem;
   add(data: string, type: string): DataTransferItem;
   add(data: PlatformFile | string, type?: string): DataTransferItem {
@@ -842,13 +846,35 @@ export class DataTransferItemList extends Array<DataTransferItem> {
         "Failed to execute 'add' on 'DataTransferItemList': parameter 1 is not of type 'File'."
       );
     }
-    const item = new DataTransferItem(String(data), type);
+    const normalizedType = normalizeDataTransferFormat(type);
+    if (this.some((item) => item.kind === "string" && item.type === normalizedType)) {
+      throw new DOMException(
+        "Failed to execute 'add' on 'DataTransferItemList': an item with the same type already exists.",
+        "NotSupportedError"
+      );
+    }
+    const item = new DataTransferItem(String(data), normalizedType);
     this.push(item);
     return item;
   }
 
+  item(index: number): DataTransferItem | null {
+    const normalizedIndex = Number(index);
+    if (!Number.isInteger(normalizedIndex) || normalizedIndex < 0) {
+      return null;
+    }
+    return this[normalizedIndex] ?? null;
+  }
+
   remove(index: number): void {
-    this.splice(index, 1);
+    const normalizedIndex = Number(index);
+    if (
+      Number.isInteger(normalizedIndex) &&
+      normalizedIndex >= 0 &&
+      normalizedIndex < this.length
+    ) {
+      this.splice(normalizedIndex, 1);
+    }
   }
 
   clear(): void {

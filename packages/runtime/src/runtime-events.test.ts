@@ -692,6 +692,18 @@ describe("runtime events", () => {
     expect(clipboard.clipboardData?.files).toHaveLength(1);
     expect(clipboard.clipboardData?.items[0].getAsFile()).toBeNull();
     expect(clipboard.clipboardData?.items[0].kind).toBe("string");
+    expect(dataTransfer.items.item(0)).toBe(dataTransfer.items[0]);
+    expect(dataTransfer.items.item(-1)).toBeNull();
+    expect(() => dataTransfer.items.add("duplicate", "text/plain")).toThrow(/same type/);
+    dataTransfer.items.remove(-1);
+    expect(dataTransfer.items.length).toBe(3);
+    dataTransfer.items.remove(100);
+    expect(dataTransfer.items.length).toBe(3);
+    dataTransfer.items.remove(0);
+    expect(dataTransfer.getData("text/plain")).toBe("");
+    expect(dataTransfer.files).toHaveLength(1);
+    dataTransfer.clearData();
+    expect(dataTransfer.files).toHaveLength(1);
     expect(() => dataTransfer.setDragImage(button, 0, 0)).toThrow("Not implemented.");
     expect(new window.ClipboardEvent("copy").clipboardData).toBeNull();
   });
