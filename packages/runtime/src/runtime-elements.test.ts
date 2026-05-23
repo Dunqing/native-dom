@@ -171,6 +171,16 @@ describe("runtime elements", () => {
     expect(context?.createPattern(canvas, "repeat")).toBeInstanceOf(window.CanvasPattern);
     expect(canvas.toDataURL()).toBe("data:image/png;base64,");
     expect(canvas.captureStream().getVideoTracks()).toHaveLength(1);
+    expect(Object.getOwnPropertyNames(window.HTMLCanvasElement.prototype)).toContain(
+      "oncontextlost"
+    );
+    const contextEvents: string[] = [];
+    canvas.oncontextlost = (event) => contextEvents.push(event.type);
+    canvas.setAttribute("oncontextrestored", "this.dataset.restored = event.type");
+    canvas.dispatchEvent(new window.Event("contextlost"));
+    canvas.dispatchEvent(new window.Event("contextrestored"));
+    expect(contextEvents).toEqual(["contextlost"]);
+    expect(canvas.dataset.restored).toBe("contextrestored");
 
     canvas.setAttribute("width", "bad");
     canvas.setAttribute("height", "-1");

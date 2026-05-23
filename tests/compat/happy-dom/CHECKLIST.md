@@ -447,7 +447,8 @@ Status key:
 - [~] `HTMLCanvasElement` has happy-dom-compatible stub APIs with normalized
       dimensions, empty typed blobs, `OffscreenCanvas`/`ImageBitmap` transfer
   basics, media capture tracks, and no-op 2D drawing contexts with
-  `ImageData`, `TextMetrics`, gradients, and patterns.
+  `ImageData`, `TextMetrics`, gradients, patterns, and canvas/WebGL context
+  event handler properties.
 - [x] Upstream `HTMLIFrameElement` compatibility file passes.
 - [x] Basic table element APIs pass the standalone upstream table element
       folders: 5 files, 111 tests.

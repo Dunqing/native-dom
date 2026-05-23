@@ -1235,27 +1235,34 @@ function normalizeListenerOptions(
   };
 }
 
-for (const type of eventHandlerAttributes) {
-  Object.defineProperty(EventTarget.prototype, `on${type}`, {
-    configurable: true,
-    enumerable: true,
-    get(this: EventTarget): EventHandler | null {
-      const ownHandlers = eventHandlers.get(this);
-      if (ownHandlers?.has(type)) {
-        return ownHandlers.get(type) ?? null;
+export function defineEventHandlerAttributes(
+  prototype: object,
+  attributes: readonly string[]
+): void {
+  for (const type of attributes) {
+    Object.defineProperty(prototype, `on${type}`, {
+      configurable: true,
+      enumerable: true,
+      get(this: EventTarget): EventHandler | null {
+        const ownHandlers = eventHandlers.get(this);
+        if (ownHandlers?.has(type)) {
+          return ownHandlers.get(type) ?? null;
+        }
+        return attributeEventHandlerFor(this, type);
+      },
+      set(this: EventTarget, value: unknown): void {
+        let ownHandlers = eventHandlers.get(this);
+        if (!ownHandlers) {
+          ownHandlers = new Map();
+          eventHandlers.set(this, ownHandlers);
+        }
+        ownHandlers.set(type, typeof value === "function" ? (value as EventHandler) : null);
       }
-      return attributeEventHandlerFor(this, type);
-    },
-    set(this: EventTarget, value: unknown): void {
-      let ownHandlers = eventHandlers.get(this);
-      if (!ownHandlers) {
-        ownHandlers = new Map();
-        eventHandlers.set(this, ownHandlers);
-      }
-      ownHandlers.set(type, typeof value === "function" ? (value as EventHandler) : null);
-    }
-  });
+    });
+  }
 }
+
+defineEventHandlerAttributes(EventTarget.prototype, eventHandlerAttributes);
 
 function attributeEventHandlerFor(target: EventTarget, type: string): EventHandler | null {
   const withAttribute = target as EventTargetWithAttributeHandler;

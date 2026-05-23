@@ -124,6 +124,7 @@ import {
   CloseEvent,
   CompositionEvent,
   CustomEvent,
+  defineEventHandlerAttributes,
   DragEvent,
   ErrorEvent,
   Event,
@@ -7201,6 +7202,12 @@ export class CanvasRenderingContext2D {
 }
 
 export class HTMLCanvasElement extends HTMLElement {
+  declare oncontextlost: ((event: Event) => unknown) | null;
+  declare oncontextrestored: ((event: Event) => unknown) | null;
+  declare onwebglcontextcreationerror: ((event: Event) => unknown) | null;
+  declare onwebglcontextlost: ((event: Event) => unknown) | null;
+  declare onwebglcontextrestored: ((event: Event) => unknown) | null;
+
   #context2d: CanvasRenderingContext2D | null = null;
 
   get width(): number {
@@ -7245,6 +7252,14 @@ export class HTMLCanvasElement extends HTMLElement {
     return new OffscreenCanvas(this.width, this.height);
   }
 }
+
+defineEventHandlerAttributes(HTMLCanvasElement.prototype, [
+  "contextlost",
+  "contextrestored",
+  "webglcontextcreationerror",
+  "webglcontextlost",
+  "webglcontextrestored"
+]);
 
 export class OffscreenCanvas {
   #width: number;
