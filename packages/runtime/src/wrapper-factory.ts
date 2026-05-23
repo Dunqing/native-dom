@@ -11,6 +11,7 @@ import {
   HTMLCanvasElement,
   HTMLDataElement,
   HTMLDataListElement,
+  HTMLDetailsElement,
   HTMLDialogElement,
   HTMLFieldSetElement,
   HTMLFormElement,
@@ -95,6 +96,8 @@ export function createHTMLElementWrapper(
       return new HTMLDataElement(document, id, nodeName);
     case "DATALIST":
       return new HTMLDataListElement(document, id, nodeName);
+    case "DETAILS":
+      return new HTMLDetailsElement(document, id, nodeName);
     case "DEL":
     case "INS":
       return new HTMLModElement(document, id, nodeName);

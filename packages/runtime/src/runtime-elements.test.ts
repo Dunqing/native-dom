@@ -17,6 +17,7 @@ import {
   HTMLCanvasElement,
   HTMLDataElement,
   HTMLDataListElement,
+  HTMLDetailsElement,
   HTMLDialogElement,
   HTMLEmbedElement,
   HTMLFieldSetElement,
@@ -1585,16 +1586,27 @@ describe("runtime elements", () => {
     expect(resetCount).toBe(1);
     expect(resetInput.value).toBe("initial");
 
-    const details = window.document.createElement("details");
+    const details = window.document.createElement("details") as HTMLDetailsElement;
     const summary = window.document.createElement("summary");
     let toggleCount = 0;
     details.addEventListener("toggle", () => {
       toggleCount++;
     });
     details.appendChild(summary);
+    expect(details).toBeInstanceOf(HTMLDetailsElement);
+    expect(details.constructor).toBe(window.HTMLDetailsElement);
+    expect(Object.prototype.toString.call(details)).toBe("[object HTMLDetailsElement]");
+    expect(Object.getOwnPropertyNames(window.HTMLDetailsElement.prototype)).toContain("ontoggle");
+    expect(Object.getOwnPropertyNames(window.HTMLDetailsElement.prototype)).toContain("open");
+    expect(Object.getOwnPropertyNames(window.HTMLDetailsElement.prototype)).toContain(
+      "dispatchEvent"
+    );
+    details.ontoggle = () => {
+      toggleCount++;
+    };
     summary.click();
     expect(details.open).toBe(true);
-    expect(toggleCount).toBe(1);
+    expect(toggleCount).toBe(2);
 
     const dialog = window.document.createElement("dialog") as HTMLDialogElement;
     let closeCount = 0;

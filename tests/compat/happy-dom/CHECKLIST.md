@@ -443,7 +443,7 @@ Status key:
       `HTMLTextAreaElement`, `HTMLButtonElement`, `HTMLFormElement`,
       `HTMLTemplateElement`.
 - [x] Upstream `HTMLDetailsElement` and `HTMLImageElement` compatibility files
-      pass.
+      pass, including a dedicated `HTMLDetailsElement` constructor/prototype.
 - [~] `HTMLCanvasElement` has happy-dom-compatible stub APIs with normalized
       dimensions, empty typed blobs, `OffscreenCanvas`/`ImageBitmap` transfer
   basics, media capture tracks, and no-op 2D drawing contexts with

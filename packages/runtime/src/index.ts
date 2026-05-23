@@ -1772,7 +1772,7 @@ export class Window extends EventTarget {
   readonly HTMLBodyElement = HTMLBodyElement;
   readonly HTMLBRElement = HTMLElement;
   readonly HTMLDataListElement = HTMLDataListElement;
-  readonly HTMLDetailsElement = HTMLElement;
+  readonly HTMLDetailsElement = HTMLDetailsElement;
   readonly HTMLDialogElement = HTMLDialogElement;
   readonly HTMLDivElement = HTMLElement;
   readonly HTMLHeadElement = HTMLElement;
@@ -7346,6 +7346,28 @@ export class HTMLDataListElement extends HTMLElement {
     ) as NativeNodeList<HTMLOptionElement>;
   }
 }
+
+export class HTMLDetailsElement extends HTMLElement {
+  declare ontoggle: ((event: Event) => unknown) | null;
+
+  get [Symbol.toStringTag](): string {
+    return "HTMLDetailsElement";
+  }
+
+  get open(): boolean {
+    return super.open;
+  }
+
+  set open(value: boolean) {
+    super.open = value;
+  }
+
+  dispatchEvent(event: Event): boolean {
+    return super.dispatchEvent(event);
+  }
+}
+
+defineEventHandlerAttributes(HTMLDetailsElement.prototype, ["toggle"]);
 
 export class HTMLDialogElement extends HTMLElement {}
 
