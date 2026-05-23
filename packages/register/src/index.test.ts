@@ -20,10 +20,14 @@ describe("register", () => {
     expect(globalThis.CharacterData).toBe(window.CharacterData);
     expect(globalThis.Event).toBe(window.Event);
     expect(globalThis.MutationObserver).toBe(window.MutationObserver);
-    expect(globalThis.MutationEvent).toBe(window.MutationEvent);
+    expect((globalThis as typeof globalThis & { MutationEvent: unknown }).MutationEvent).toBe(
+      window.MutationEvent
+    );
     expect(globalThis.MutationRecord).toBe(window.MutationRecord);
     expect(globalThis.AnimationEvent).toBe(window.AnimationEvent);
-    expect(globalThis.BeforeInputEvent).toBe(window.BeforeInputEvent);
+    expect((globalThis as typeof globalThis & { BeforeInputEvent: unknown }).BeforeInputEvent).toBe(
+      window.BeforeInputEvent
+    );
     expect(globalThis.BeforeUnloadEvent).toBe(window.BeforeUnloadEvent);
     expect(globalThis.BlobEvent).toBe(window.BlobEvent);
     expect(globalThis.Clipboard).toBe(window.Clipboard);
@@ -37,6 +41,11 @@ describe("register", () => {
     expect(globalThis.DataTransfer).toBe(window.DataTransfer);
     expect(globalThis.DataTransferItem).toBe(window.DataTransferItem);
     expect(globalThis.DataTransferItemList).toBe(window.DataTransferItemList);
+    expect(globalThis.CanvasGradient).toBe(window.CanvasGradient);
+    expect(globalThis.CanvasPattern).toBe(window.CanvasPattern);
+    expect(globalThis.CanvasRenderingContext2D).toBe(window.CanvasRenderingContext2D);
+    expect(globalThis.ImageData).toBe(window.ImageData);
+    expect(globalThis.TextMetrics).toBe(window.TextMetrics);
     expect(globalThis.FileList).toBe(window.FileList);
     expect(globalThis.UIEvent).toBe(window.UIEvent);
     expect(globalThis.WheelEvent).toBe(window.WheelEvent);
@@ -56,7 +65,9 @@ describe("register", () => {
     expect(globalThis.Touch).toBe(window.Touch);
     expect(globalThis.TouchEvent).toBe(window.TouchEvent);
     expect(globalThis.TextEvent).toBe(window.TextEvent);
-    expect(globalThis.TimeEvent).toBe(window.TimeEvent);
+    expect((globalThis as typeof globalThis & { TimeEvent: unknown }).TimeEvent).toBe(
+      window.TimeEvent
+    );
     expect(globalThis.TrackEvent).toBe(window.TrackEvent);
     expect(globalThis.TransitionEvent).toBe(window.TransitionEvent);
     expect(globalThis.WebGLContextEvent).toBe(window.WebGLContextEvent);

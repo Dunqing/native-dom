@@ -29,6 +29,9 @@ import {
   CSSUnitValue,
   CSSScopeRule,
   MediaList,
+  CanvasGradient,
+  CanvasPattern,
+  CanvasRenderingContext2D,
   CustomEvent,
   CustomElementRegistry,
   CustomStateSet,
@@ -66,6 +69,7 @@ import {
   HTMLTemplateElement,
   HTMLTextAreaElement,
   History,
+  ImageData,
   InputEvent,
   IntersectionObserver,
   IntersectionObserverEntry,
@@ -116,6 +120,7 @@ import {
   SVGPathElement,
   SVGSVGElement,
   Text,
+  TextMetrics,
   Touch,
   TouchEvent,
   TrackEvent,
@@ -358,6 +363,9 @@ export const nativeDomGlobalNames = [
   "CustomElementRegistry",
   "CustomStateSet",
   "CustomEvent",
+  "CanvasGradient",
+  "CanvasPattern",
+  "CanvasRenderingContext2D",
   "DataTransfer",
   "DataTransferItem",
   "DataTransferItemList",
@@ -368,6 +376,7 @@ export const nativeDomGlobalNames = [
   "DragEvent",
   "KeyboardEvent",
   "InputEvent",
+  "ImageData",
   "MutationEvent",
   "FocusEvent",
   "SubmitEvent",
@@ -379,6 +388,7 @@ export const nativeDomGlobalNames = [
   "ProgressEvent",
   "PageTransitionEvent",
   "StorageEvent",
+  "TextMetrics",
   "TextEvent",
   "TimeEvent",
   "Touch",
@@ -521,6 +531,9 @@ export function register(): Window {
   installGlobal("CustomElementRegistry", CustomElementRegistry);
   installGlobal("CustomStateSet", CustomStateSet);
   installGlobal("CustomEvent", CustomEvent);
+  installGlobal("CanvasGradient", CanvasGradient);
+  installGlobal("CanvasPattern", CanvasPattern);
+  installGlobal("CanvasRenderingContext2D", CanvasRenderingContext2D);
   installGlobal("DataTransfer", DataTransfer);
   installGlobal("DataTransferItem", DataTransferItem);
   installGlobal("DataTransferItemList", DataTransferItemList);
@@ -531,6 +544,7 @@ export function register(): Window {
   installGlobal("DragEvent", DragEvent);
   installGlobal("KeyboardEvent", KeyboardEvent);
   installGlobal("InputEvent", InputEvent);
+  installGlobal("ImageData", ImageData);
   installGlobal("BeforeInputEvent", BeforeInputEvent);
   installGlobal("MutationEvent", MutationEvent);
   installGlobal("FocusEvent", FocusEvent);
@@ -543,6 +557,7 @@ export function register(): Window {
   installGlobal("ProgressEvent", ProgressEvent);
   installGlobal("PageTransitionEvent", PageTransitionEvent);
   installGlobal("StorageEvent", StorageEvent);
+  installGlobal("TextMetrics", TextMetrics);
   installGlobal("TextEvent", TextEvent);
   installGlobal("TimeEvent", TimeEvent);
   installGlobal("Touch", Touch);

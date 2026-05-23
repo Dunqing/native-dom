@@ -156,8 +156,20 @@ describe("runtime elements", () => {
     expect(canvas).toBeInstanceOf(HTMLCanvasElement);
     expect(canvas.width).toBe(640);
     expect(canvas.height).toBe(480);
-    expect(canvas.getContext("2d")).toBeNull();
-    expect(canvas.toDataURL()).toBe("");
+    const context = canvas.getContext("2d");
+    expect(context).toBeInstanceOf(window.CanvasRenderingContext2D);
+    expect(context?.canvas).toBe(canvas);
+    expect(canvas.getContext("2d")).toBe(context);
+    expect(canvas.getContext("webgl")).toBeNull();
+    expect(context?.measureText("abc")).toBeInstanceOf(window.TextMetrics);
+    expect(context?.measureText("abc").width).toBe(30);
+    const imageData = context?.createImageData(2, 3);
+    expect(imageData).toBeInstanceOf(window.ImageData);
+    expect(imageData?.data).toHaveLength(24);
+    expect(context?.getImageData(0, 0, 1, 2).height).toBe(2);
+    expect(context?.createLinearGradient(0, 0, 1, 1)).toBeInstanceOf(window.CanvasGradient);
+    expect(context?.createPattern(canvas, "repeat")).toBeInstanceOf(window.CanvasPattern);
+    expect(canvas.toDataURL()).toBe("data:image/png;base64,");
     expect(canvas.captureStream().getVideoTracks()).toHaveLength(1);
 
     canvas.setAttribute("width", "bad");
@@ -187,6 +199,8 @@ describe("runtime elements", () => {
     expect(offscreen).toBeInstanceOf(window.OffscreenCanvas);
     expect(offscreen.width).toBe(320);
     expect(offscreen.height).toBe(240);
+    expect(offscreen.getContext("2d")).toBeInstanceOf(window.CanvasRenderingContext2D);
+    expect(offscreen.getContext("webgl")).toBeNull();
     expect((await offscreen.convertToBlob({ type: "image/webp" })).type).toBe("image/webp");
     expect((await offscreen.convertToBlob({ type: "application/json" })).type).toBe("image/png");
     const imageBitmap = offscreen.transferToImageBitmap();

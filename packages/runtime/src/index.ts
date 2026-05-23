@@ -1886,6 +1886,11 @@ export class Window extends EventTarget {
   readonly HTMLBaseElement = HTMLBaseElement;
   readonly HTMLButtonElement = HTMLButtonElement;
   readonly HTMLCanvasElement = HTMLCanvasElement;
+  readonly CanvasGradient = CanvasGradient;
+  readonly CanvasPattern = CanvasPattern;
+  readonly CanvasRenderingContext2D = CanvasRenderingContext2D;
+  readonly ImageData = ImageData;
+  readonly TextMetrics = TextMetrics;
   readonly HTMLDataElement = HTMLDataElement;
   readonly HTMLDListElement = HTMLElement;
   readonly HTMLFormElement = HTMLFormElement;
@@ -7048,7 +7053,156 @@ export class HTMLButtonElement extends HTMLElement {
   }
 }
 
+type CanvasOwner = HTMLCanvasElement | OffscreenCanvas;
+
+export class TextMetrics {
+  readonly width: number;
+  readonly actualBoundingBoxAscent = 0;
+  readonly actualBoundingBoxDescent = 0;
+  readonly actualBoundingBoxLeft = 0;
+  readonly actualBoundingBoxRight: number;
+  readonly fontBoundingBoxAscent = 0;
+  readonly fontBoundingBoxDescent = 0;
+
+  constructor(width = 0) {
+    this.width = width;
+    this.actualBoundingBoxRight = width;
+  }
+}
+
+export class ImageData {
+  readonly data: Uint8ClampedArray;
+  readonly width: number;
+  readonly height: number;
+
+  constructor(width: number, height: number);
+  constructor(data: Uint8ClampedArray, width: number, height?: number);
+  constructor(dataOrWidth: Uint8ClampedArray | number, widthOrHeight: number, height?: number) {
+    if (dataOrWidth instanceof Uint8ClampedArray) {
+      const width = normalizeCanvasDimension(widthOrHeight, 0);
+      const resolvedHeight =
+        height === undefined ? dataOrWidth.length / 4 / width : normalizeCanvasDimension(height, 0);
+      if (width <= 0 || resolvedHeight <= 0 || width * resolvedHeight * 4 !== dataOrWidth.length) {
+        throw new DOMException(
+          "The input data length does not match the dimensions.",
+          "IndexSizeError"
+        );
+      }
+      this.data = dataOrWidth;
+      this.width = width;
+      this.height = resolvedHeight;
+      return;
+    }
+    const width = normalizeCanvasDimension(dataOrWidth, 0);
+    const resolvedHeight = normalizeCanvasDimension(widthOrHeight, 0);
+    if (width <= 0 || resolvedHeight <= 0) {
+      throw new DOMException("The width and height must be greater than zero.", "IndexSizeError");
+    }
+    this.width = width;
+    this.height = resolvedHeight;
+    this.data = new Uint8ClampedArray(width * resolvedHeight * 4);
+  }
+}
+
+export class CanvasGradient {
+  addColorStop(_offset: number, _color: string): void {}
+}
+
+export class CanvasPattern {
+  setTransform(_transform?: DOMMatrixInit): void {}
+}
+
+export class CanvasRenderingContext2D {
+  fillStyle: string | CanvasGradient | CanvasPattern = "#000000";
+  strokeStyle: string | CanvasGradient | CanvasPattern = "#000000";
+  font = "10px sans-serif";
+  globalAlpha = 1;
+  lineWidth = 1;
+  textAlign = "start";
+  textBaseline = "alphabetic";
+
+  constructor(readonly canvas: CanvasOwner) {}
+
+  arc(_x: number, _y: number, _radius: number, _startAngle: number, _endAngle: number): void {}
+  beginPath(): void {}
+  bezierCurveTo(
+    _cp1x: number,
+    _cp1y: number,
+    _cp2x: number,
+    _cp2y: number,
+    _x: number,
+    _y: number
+  ): void {}
+  clearRect(_x: number, _y: number, _width: number, _height: number): void {}
+  clip(): void {}
+  closePath(): void {}
+  createImageData(width: number, height: number): ImageData;
+  createImageData(imageData: ImageData): ImageData;
+  createImageData(widthOrImageData: ImageData | number, height?: number): ImageData {
+    if (widthOrImageData instanceof ImageData) {
+      return new ImageData(widthOrImageData.width, widthOrImageData.height);
+    }
+    return new ImageData(Number(widthOrImageData), Number(height));
+  }
+  createLinearGradient(_x0: number, _y0: number, _x1: number, _y1: number): CanvasGradient {
+    return new CanvasGradient();
+  }
+  createPattern(_image: unknown, _repetition: string | null): CanvasPattern {
+    return new CanvasPattern();
+  }
+  createRadialGradient(
+    _x0: number,
+    _y0: number,
+    _r0: number,
+    _x1: number,
+    _y1: number,
+    _r1: number
+  ): CanvasGradient {
+    return new CanvasGradient();
+  }
+  drawImage(..._arguments_: unknown[]): void {}
+  ellipse(
+    _x: number,
+    _y: number,
+    _radiusX: number,
+    _radiusY: number,
+    _rotation: number,
+    _startAngle: number,
+    _endAngle: number
+  ): void {}
+  fill(): void {}
+  fillRect(_x: number, _y: number, _width: number, _height: number): void {}
+  fillText(_text: string, _x: number, _y: number): void {}
+  getImageData(_sx: number, _sy: number, sw: number, sh: number): ImageData {
+    return new ImageData(Math.abs(Math.trunc(Number(sw))), Math.abs(Math.trunc(Number(sh))));
+  }
+  getTransform(): DOMMatrix {
+    return new DOMMatrix();
+  }
+  lineTo(_x: number, _y: number): void {}
+  measureText(text: string): TextMetrics {
+    return new TextMetrics(String(text).length * 10);
+  }
+  moveTo(_x: number, _y: number): void {}
+  putImageData(_imageData: ImageData, _dx: number, _dy: number): void {}
+  quadraticCurveTo(_cpx: number, _cpy: number, _x: number, _y: number): void {}
+  rect(_x: number, _y: number, _width: number, _height: number): void {}
+  resetTransform(): void {}
+  restore(): void {}
+  rotate(_angle: number): void {}
+  save(): void {}
+  scale(_x: number, _y: number): void {}
+  setTransform(..._arguments_: unknown[]): void {}
+  stroke(): void {}
+  strokeRect(_x: number, _y: number, _width: number, _height: number): void {}
+  strokeText(_text: string, _x: number, _y: number): void {}
+  transform(..._arguments_: unknown[]): void {}
+  translate(_x: number, _y: number): void {}
+}
+
 export class HTMLCanvasElement extends HTMLElement {
+  #context2d: CanvasRenderingContext2D | null = null;
+
   get width(): number {
     return normalizeCanvasDimension(this.getAttribute("width"), 300);
   }
@@ -7065,12 +7219,16 @@ export class HTMLCanvasElement extends HTMLElement {
     this.setAttribute("height", String(normalizeCanvasDimension(value, 0)));
   }
 
-  getContext(_contextId: string, ..._arguments_: unknown[]): null {
+  getContext(contextId: string, ..._arguments_: unknown[]): CanvasRenderingContext2D | null {
+    if (String(contextId).toLowerCase() === "2d") {
+      this.#context2d ??= new CanvasRenderingContext2D(this);
+      return this.#context2d;
+    }
     return null;
   }
 
-  toDataURL(_type?: string, ..._arguments_: unknown[]): string {
-    return "";
+  toDataURL(type?: string, ..._arguments_: unknown[]): string {
+    return `data:${normalizeCanvasImageType(type)};base64,`;
   }
 
   toBlob(callback: (blob: Blob | null) => void, type?: string, _quality?: unknown): void {
@@ -7091,6 +7249,7 @@ export class HTMLCanvasElement extends HTMLElement {
 export class OffscreenCanvas {
   #width: number;
   #height: number;
+  #context2d: CanvasRenderingContext2D | null = null;
 
   constructor(
     width: number,
@@ -7116,7 +7275,11 @@ export class OffscreenCanvas {
     this.#height = normalizeCanvasDimension(value, 0);
   }
 
-  getContext(_contextId: string, ..._arguments_: unknown[]): null {
+  getContext(contextId: string, ..._arguments_: unknown[]): CanvasRenderingContext2D | null {
+    if (String(contextId).toLowerCase() === "2d") {
+      this.#context2d ??= new CanvasRenderingContext2D(this);
+      return this.#context2d;
+    }
     return null;
   }
 
