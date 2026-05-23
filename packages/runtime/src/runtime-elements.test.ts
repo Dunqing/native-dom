@@ -1614,6 +1614,12 @@ describe("runtime elements", () => {
       closeCount++;
     });
     expect(dialog).toBeInstanceOf(HTMLDialogElement);
+    for (const name of ["close", "oncancel", "onclose", "open", "returnValue", "show", "showModal"]) {
+      expect(Object.getOwnPropertyNames(window.HTMLDialogElement.prototype)).toContain(name);
+    }
+    dialog.onclose = () => {
+      closeCount++;
+    };
     dialog.close("closed-before-open");
     expect(dialog.returnValue).toBe("closed-before-open");
     expect(closeCount).toBe(0);
@@ -1621,7 +1627,7 @@ describe("runtime elements", () => {
     dialog.close("ok");
     expect(dialog.open).toBe(false);
     expect(dialog.returnValue).toBe("ok");
-    expect(closeCount).toBe(1);
+    expect(closeCount).toBe(2);
   });
 
   it("supports select option value and selected collections", () => {

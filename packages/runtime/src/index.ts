@@ -7369,7 +7369,44 @@ export class HTMLDetailsElement extends HTMLElement {
 
 defineEventHandlerAttributes(HTMLDetailsElement.prototype, ["toggle"]);
 
-export class HTMLDialogElement extends HTMLElement {}
+export class HTMLDialogElement extends HTMLElement {
+  declare oncancel: ((event: Event) => unknown) | null;
+  declare onclose: ((event: Event) => unknown) | null;
+
+  get [Symbol.toStringTag](): string {
+    return "HTMLDialogElement";
+  }
+
+  get open(): boolean {
+    return super.open;
+  }
+
+  set open(value: boolean) {
+    super.open = value;
+  }
+
+  get returnValue(): string {
+    return super.returnValue;
+  }
+
+  set returnValue(value: string) {
+    super.returnValue = value;
+  }
+
+  show(): void {
+    super.show();
+  }
+
+  showModal(): void {
+    super.showModal();
+  }
+
+  close(returnValue?: string): void {
+    super.close(returnValue);
+  }
+}
+
+defineEventHandlerAttributes(HTMLDialogElement.prototype, ["cancel", "close"]);
 
 export class HTMLSlotElement extends HTMLElement {
   #manualAssignedNodes: Node[] = [];

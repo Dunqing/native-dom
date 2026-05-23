@@ -444,6 +444,8 @@ Status key:
       `HTMLTemplateElement`.
 - [x] Upstream `HTMLDetailsElement` and `HTMLImageElement` compatibility files
       pass, including a dedicated `HTMLDetailsElement` constructor/prototype.
+- [x] `HTMLDialogElement` exposes its dedicated dialog API prototype surface for
+      open state, return value, show/close methods, and close/cancel handlers.
 - [~] `HTMLCanvasElement` has happy-dom-compatible stub APIs with normalized
       dimensions, empty typed blobs, `OffscreenCanvas`/`ImageBitmap` transfer
   basics, media capture tracks, and no-op 2D drawing contexts with
