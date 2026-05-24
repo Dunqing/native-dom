@@ -448,6 +448,9 @@ Status key:
       pass, including a dedicated `HTMLDetailsElement` constructor/prototype.
 - [x] `HTMLDialogElement` exposes its dedicated dialog API prototype surface for
       open state, return value, show/close methods, and close/cancel handlers.
+- [x] `HTMLAnchorElement`/`HTMLAreaElement` expose happy-dom-compatible
+      hyperlink API members on their dedicated prototypes, including anchor
+      `text`.
 - [~] `HTMLCanvasElement` has happy-dom-compatible stub APIs with normalized
       dimensions, empty typed blobs, `OffscreenCanvas`/`ImageBitmap` transfer
   basics, media capture tracks, and no-op 2D drawing contexts with

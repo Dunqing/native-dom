@@ -991,11 +991,17 @@ describe("runtime elements", () => {
     anchor.rel = "noopener noreferrer";
     anchor.target = "_blank";
     anchor.download = "file.txt";
+    anchor.text = "Link text";
     form.append(anchor);
     window.document.body.append(form, image, script);
 
     expect(anchor).toBeInstanceOf(HTMLAnchorElement);
     expect(Object.prototype.toString.call(anchor)).toBe("[object HTMLAnchorElement]");
+    expect(Object.getOwnPropertyNames(window.HTMLAnchorElement.prototype)).toEqual(
+      expect.arrayContaining(["dispatchEvent", "tabIndex", "text"])
+    );
+    expect(anchor.textContent).toBe("Link text");
+    expect(anchor.text).toBe("Link text");
     expect(anchor.href).toBe("https://www.somesite.com/test");
     expect(anchor.toString()).toBe("https://www.somesite.com/test");
     expect(anchor.origin).toBe("https://www.somesite.com");
@@ -1124,6 +1130,30 @@ describe("runtime elements", () => {
     area.rel = "noopener";
     expect(area).toBeInstanceOf(HTMLAreaElement);
     expect(Object.prototype.toString.call(area)).toBe("[object HTMLAreaElement]");
+    expect(Object.getOwnPropertyNames(window.HTMLAreaElement.prototype)).toEqual(
+      expect.arrayContaining([
+        "dispatchEvent",
+        "download",
+        "hash",
+        "host",
+        "hostname",
+        "href",
+        "origin",
+        "password",
+        "pathname",
+        "ping",
+        "port",
+        "protocol",
+        "referrerPolicy",
+        "rel",
+        "relList",
+        "search",
+        "tabIndex",
+        "target",
+        "toString",
+        "username"
+      ])
+    );
     expect(area.href).toBe("https://www.somesite.com/test");
     expect(area.toString()).toBe("https://www.somesite.com/test");
     expect(area.relList[0]).toBe("noopener");
