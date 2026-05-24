@@ -7585,7 +7585,47 @@ export class HTMLLegendElement extends HTMLElement {
 
 export class HTMLHtmlElement extends HTMLElement {}
 
-export class HTMLBodyElement extends HTMLElement {}
+export class HTMLBodyElement extends HTMLElement {
+  declare onafterprint: ((event: Event) => unknown) | null;
+  declare onbeforeprint: ((event: Event) => unknown) | null;
+  declare onbeforeunload: ((event: Event) => unknown) | null;
+  declare ongamepadconnected: ((event: Event) => unknown) | null;
+  declare ongamepaddisconnected: ((event: Event) => unknown) | null;
+  declare onhashchange: ((event: Event) => unknown) | null;
+  declare onlanguagechange: ((event: Event) => unknown) | null;
+  declare onmessage: ((event: Event) => unknown) | null;
+  declare onmessageerror: ((event: Event) => unknown) | null;
+  declare onoffline: ((event: Event) => unknown) | null;
+  declare ononline: ((event: Event) => unknown) | null;
+  declare onpagehide: ((event: Event) => unknown) | null;
+  declare onpageshow: ((event: Event) => unknown) | null;
+  declare onpopstate: ((event: Event) => unknown) | null;
+  declare onrejectionhandled: ((event: Event) => unknown) | null;
+  declare onstorage: ((event: Event) => unknown) | null;
+  declare onunhandledrejection: ((event: Event) => unknown) | null;
+  declare onunload: ((event: Event) => unknown) | null;
+}
+
+defineEventHandlerAttributes(HTMLBodyElement.prototype, [
+  "afterprint",
+  "beforeprint",
+  "beforeunload",
+  "gamepadconnected",
+  "gamepaddisconnected",
+  "hashchange",
+  "languagechange",
+  "message",
+  "messageerror",
+  "offline",
+  "online",
+  "pagehide",
+  "pageshow",
+  "popstate",
+  "rejectionhandled",
+  "storage",
+  "unhandledrejection",
+  "unload"
+]);
 
 export class HTMLUnknownElement extends HTMLElement {}
 

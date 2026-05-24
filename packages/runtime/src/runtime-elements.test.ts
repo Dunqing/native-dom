@@ -13,6 +13,7 @@ import {
   HTMLAnchorElement,
   HTMLAreaElement,
   HTMLBaseElement,
+  HTMLBodyElement,
   HTMLButtonElement,
   HTMLCanvasElement,
   HTMLDataElement,
@@ -789,6 +790,44 @@ describe("runtime elements", () => {
     expect(Object.prototype.toString.call(window.document.body)).toBe("[object HTMLBodyElement]");
     expect(Object.prototype.toString.call(window.document)).toBe("[object Document]");
     expect(Object.prototype.toString.call(window)).toBe("[object Window]");
+  });
+
+  it("exposes body-specific event handler attributes on the body prototype", () => {
+    const window = new Window();
+    const body = window.document.body as HTMLBodyElement;
+    const bodyPrototypeNames = Object.getOwnPropertyNames(window.HTMLBodyElement.prototype);
+    const calls: string[] = [];
+
+    for (const name of [
+      "onafterprint",
+      "onbeforeprint",
+      "onbeforeunload",
+      "ongamepadconnected",
+      "ongamepaddisconnected",
+      "onhashchange",
+      "onlanguagechange",
+      "onmessage",
+      "onmessageerror",
+      "onoffline",
+      "ononline",
+      "onpagehide",
+      "onpageshow",
+      "onpopstate",
+      "onrejectionhandled",
+      "onstorage",
+      "onunhandledrejection",
+      "onunload"
+    ]) {
+      expect(bodyPrototypeNames).toContain(name);
+    }
+
+    body.onhashchange = (event) => calls.push(event.type);
+    body.setAttribute("ononline", "this.dataset.onlineEvent = event.type");
+    body.dispatchEvent(new window.Event("hashchange"));
+    body.dispatchEvent(new window.Event("online"));
+
+    expect(calls).toEqual(["hashchange"]);
+    expect(body.dataset.onlineEvent).toBe("online");
   });
 
   it("creates namespace-specific element wrappers", () => {

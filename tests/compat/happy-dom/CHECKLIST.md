@@ -442,6 +442,8 @@ Status key:
 - [x] Core `HTMLElement`, `HTMLInputElement`, `HTMLSelectElement`,
       `HTMLTextAreaElement`, `HTMLButtonElement`, `HTMLFormElement`,
       `HTMLTemplateElement`.
+- [x] `HTMLBodyElement` exposes happy-dom-compatible body/window event handler
+      properties on its dedicated prototype.
 - [x] Upstream `HTMLDetailsElement` and `HTMLImageElement` compatibility files
       pass, including a dedicated `HTMLDetailsElement` constructor/prototype.
 - [x] `HTMLDialogElement` exposes its dedicated dialog API prototype surface for
