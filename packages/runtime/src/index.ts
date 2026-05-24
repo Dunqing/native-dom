@@ -1665,6 +1665,7 @@ export class Window extends EventTarget {
   readonly root = (globalThis as Record<string, unknown>).root;
   readonly top = this;
   readonly parent = this;
+  readonly frames = this;
   readonly opener: Window | null = null;
   name = "";
   readonly location: Location;
@@ -1749,6 +1750,16 @@ export class Window extends EventTarget {
   readonly atob = windowAtob;
   readonly btoa = windowBtoa;
   readonly eval = globalThis.eval;
+  readonly parseInt = globalThis.parseInt;
+  readonly parseFloat = globalThis.parseFloat;
+  readonly isNaN = globalThis.isNaN;
+  readonly isFinite = globalThis.isFinite;
+  readonly encodeURI = globalThis.encodeURI;
+  readonly encodeURIComponent = globalThis.encodeURIComponent;
+  readonly decodeURI = globalThis.decodeURI;
+  readonly decodeURIComponent = globalThis.decodeURIComponent;
+  readonly escape = globalThis.escape;
+  readonly unescape = globalThis.unescape;
   readonly customElements = new CustomElementRegistry();
   innerWidth: number;
   innerHeight: number;
@@ -2352,6 +2363,10 @@ export class Window extends EventTarget {
     return this.#selection;
   }
 
+  focus(): void {}
+
+  blur(): void {}
+
   get closed(): boolean {
     return this.#closed;
   }
@@ -2470,6 +2485,147 @@ export class Window extends EventTarget {
     return this.eval(String(code));
   }
 }
+
+for (const name of [
+  "addEventListener",
+  "attachEvent",
+  "detachEvent",
+  "dispatchEvent",
+  "removeEventListener"
+]) {
+  const descriptor = Object.getOwnPropertyDescriptor(EventTarget.prototype, name);
+  if (descriptor) {
+    Object.defineProperty(Window.prototype, name, descriptor);
+  }
+}
+
+defineEventHandlerAttributes(Window.prototype, [
+  "abort",
+  "afterprint",
+  "animationcancel",
+  "animationend",
+  "animationiteration",
+  "animationstart",
+  "appinstalled",
+  "auxclick",
+  "beforeinput",
+  "beforeinstallprompt",
+  "beforematch",
+  "beforeprint",
+  "beforetoggle",
+  "beforeunload",
+  "beforexrselect",
+  "blur",
+  "cancel",
+  "canplay",
+  "canplaythrough",
+  "change",
+  "click",
+  "close",
+  "command",
+  "contentvisibilityautostatechange",
+  "contextlost",
+  "contextmenu",
+  "contextrestored",
+  "cuechange",
+  "dblclick",
+  "devicemotion",
+  "deviceorientation",
+  "deviceorientationabsolute",
+  "drag",
+  "dragend",
+  "dragenter",
+  "dragleave",
+  "dragover",
+  "dragstart",
+  "drop",
+  "durationchange",
+  "emptied",
+  "ended",
+  "error",
+  "focus",
+  "formdata",
+  "gamepadconnected",
+  "gamepaddisconnected",
+  "gotpointercapture",
+  "hashchange",
+  "input",
+  "invalid",
+  "keydown",
+  "keypress",
+  "keyup",
+  "languagechange",
+  "load",
+  "loadeddata",
+  "loadedmetadata",
+  "loadstart",
+  "lostpointercapture",
+  "message",
+  "messageerror",
+  "mousedown",
+  "mouseenter",
+  "mouseleave",
+  "mousemove",
+  "mouseout",
+  "mouseover",
+  "mouseup",
+  "mousewheel",
+  "offline",
+  "online",
+  "pagehide",
+  "pagereveal",
+  "pageshow",
+  "pageswap",
+  "pause",
+  "play",
+  "playing",
+  "pointercancel",
+  "pointerdown",
+  "pointerenter",
+  "pointerleave",
+  "pointermove",
+  "pointerout",
+  "pointerover",
+  "pointerrawupdate",
+  "pointerup",
+  "popstate",
+  "progress",
+  "ratechange",
+  "rejectionhandled",
+  "reset",
+  "resize",
+  "scroll",
+  "scrollend",
+  "scrollsnapchange",
+  "scrollsnapchanging",
+  "search",
+  "securitypolicyviolation",
+  "seeked",
+  "seeking",
+  "select",
+  "selectionchange",
+  "selectstart",
+  "slotchange",
+  "stalled",
+  "storage",
+  "submit",
+  "suspend",
+  "timeupdate",
+  "toggle",
+  "transitioncancel",
+  "transitionend",
+  "transitionrun",
+  "transitionstart",
+  "unhandledrejection",
+  "unload",
+  "volumechange",
+  "waiting",
+  "webkitanimationend",
+  "webkitanimationiteration",
+  "webkitanimationstart",
+  "webkittransitionend",
+  "wheel"
+]);
 
 export class Node extends EventTarget {
   static readonly ELEMENT_NODE = 1;

@@ -142,6 +142,7 @@ describe("runtime platform", () => {
     expect("root" in window).toBe(true);
     expect(window.top).toBe(window);
     expect(window.parent).toBe(window);
+    expect(window.frames).toBe(window);
     expect(window.location.href).toBe("about:blank");
     expect(window.location.origin).toBe("null");
     expect(window.location.toString()).toBe("about:blank");
@@ -156,6 +157,26 @@ describe("runtime platform", () => {
     expect(window.innerWidth).toBe(1024);
     expect(window.setTimeout).toBeTypeOf("function");
     expect(window.clearTimeout).toBeTypeOf("function");
+    expect(window.parseInt("10", 10)).toBe(10);
+    expect(window.parseFloat("1.5")).toBe(1.5);
+    expect(window.isNaN(Number.NaN)).toBe(true);
+    expect(window.isFinite(1)).toBe(true);
+    expect(window.encodeURI("https://example.test/a b")).toBe("https://example.test/a%20b");
+    expect(window.decodeURI("https://example.test/a%20b")).toBe("https://example.test/a b");
+    expect(window.encodeURIComponent("a b")).toBe("a%20b");
+    expect(window.decodeURIComponent("a%20b")).toBe("a b");
+    expect(window.escape("a b")).toBe("a%20b");
+    expect(window.unescape("a%20b")).toBe("a b");
+    expect(window.focus()).toBeUndefined();
+    expect(window.blur()).toBeUndefined();
+    expect(Object.getOwnPropertyNames(window.Window.prototype)).toEqual(
+      expect.arrayContaining(["addEventListener", "dispatchEvent", "onmessage", "onload"])
+    );
+    const windowEvents: string[] = [];
+    (window as Window & { onmessage: ((event: Event) => void) | null }).onmessage = (event) =>
+      windowEvents.push(event.type);
+    window.dispatchEvent(new window.Event("message"));
+    expect(windowEvents).toEqual(["message"]);
     expect(window.document.URL).toBe("about:blank");
     expect(window.document.documentURI).toBe("about:blank");
     expect(window.document.location).toBe(window.location);

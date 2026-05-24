@@ -359,8 +359,9 @@ Status key:
 - [x] Window global aliases include `globalThis`, `global`, `GLOBAL`, and
       `root` compatibility slots.
 - [x] `Window` exposes common ECMAScript globals, typed-array constructors,
-      host-backed messaging constructors, and happy-dom-compatible element
-      constructor aliases used by test environments.
+      host-backed messaging constructors, `frames`, focus/blur no-ops, window
+      event handler properties, and happy-dom-compatible element constructor
+      aliases used by test environments.
 - [x] `history` basics exist.
 - [x] `matchMedia`/media query list basics, viewport/device media features,
       normalized media text, and viewport-change events.
