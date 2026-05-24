@@ -24,6 +24,7 @@ import {
   HTMLFieldSetElement,
   HTMLFormElement,
   HTMLElement,
+  HTMLIFrameElement,
   HTMLImageElement,
   HTMLInputElement,
   HTMLLegendElement,
@@ -43,6 +44,7 @@ import {
   HTMLQuoteElement,
   HTMLScriptElement,
   HTMLSelectElement,
+  HTMLSlotElement,
   HTMLSourceElement,
   HTMLStyleElement,
   HTMLTableCaptionElement,
@@ -828,6 +830,52 @@ describe("runtime elements", () => {
 
     expect(calls).toEqual(["hashchange"]);
     expect(body.dataset.onlineEvent).toBe("online");
+  });
+
+  it("exposes element-specific event handler attributes on dedicated prototypes", () => {
+    const window = new Window();
+    const iframe = window.document.createElement("iframe") as HTMLIFrameElement;
+    const link = window.document.createElement("link") as HTMLLinkElement;
+    const script = window.document.createElement("script") as HTMLScriptElement;
+    const slot = window.document.createElement("slot") as HTMLSlotElement;
+    const track = window.document.createElement("track") as HTMLTrackElement;
+    const calls: string[] = [];
+
+    expect(Object.getOwnPropertyNames(window.HTMLIFrameElement.prototype)).toEqual(
+      expect.arrayContaining(["onerror", "onload", "referrerPolicy", "tabIndex"])
+    );
+    expect(Object.getOwnPropertyNames(window.HTMLLinkElement.prototype)).toEqual(
+      expect.arrayContaining(["onerror", "onload"])
+    );
+    expect(Object.getOwnPropertyNames(window.HTMLScriptElement.prototype)).toEqual(
+      expect.arrayContaining(["onerror", "onload"])
+    );
+    expect(Object.getOwnPropertyNames(window.HTMLSlotElement.prototype)).toContain("onslotchange");
+    expect(Object.getOwnPropertyNames(window.HTMLTrackElement.prototype)).toContain("oncuechange");
+
+    iframe.onload = (event) => calls.push(`iframe:${event.type}`);
+    iframe.referrerPolicy = "no-referrer";
+    iframe.tabIndex = 3;
+    link.onerror = (event) => calls.push(`link:${event.type}`);
+    script.onload = (event) => calls.push(`script:${event.type}`);
+    slot.onslotchange = (event) => calls.push(`slot:${event.type}`);
+    track.oncuechange = (event) => calls.push(`track:${event.type}`);
+
+    iframe.dispatchEvent(new window.Event("load"));
+    link.dispatchEvent(new window.Event("error"));
+    script.dispatchEvent(new window.Event("load"));
+    slot.dispatchEvent(new window.Event("slotchange"));
+    track.dispatchEvent(new window.Event("cuechange"));
+
+    expect(calls).toEqual([
+      "iframe:load",
+      "link:error",
+      "script:load",
+      "slot:slotchange",
+      "track:cuechange"
+    ]);
+    expect(iframe.referrerPolicy).toBe("no-referrer");
+    expect(iframe.tabIndex).toBe(3);
   });
 
   it("creates namespace-specific element wrappers", () => {

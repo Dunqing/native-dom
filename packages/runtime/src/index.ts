@@ -7409,6 +7409,8 @@ export class HTMLDialogElement extends HTMLElement {
 defineEventHandlerAttributes(HTMLDialogElement.prototype, ["cancel", "close"]);
 
 export class HTMLSlotElement extends HTMLElement {
+  declare onslotchange: ((event: Event) => unknown) | null;
+
   #manualAssignedNodes: Node[] = [];
 
   get name(): string {
@@ -7476,6 +7478,8 @@ export class HTMLSlotElement extends HTMLElement {
     return root instanceof ShadowRoot ? root.host : null;
   }
 }
+
+defineEventHandlerAttributes(HTMLSlotElement.prototype, ["slotchange"]);
 
 export class HTMLFieldSetElement extends HTMLElement {
   get disabled(): boolean {
@@ -8025,6 +8029,9 @@ export class HTMLAreaElement extends HTMLAnchorElement {
 }
 
 export class HTMLIFrameElement extends HTMLElement {
+  declare onerror: ((event: Event) => unknown) | null;
+  declare onload: ((event: Event) => unknown) | null;
+
   #contentWindow: Window | null = null;
   #sandbox: DOMTokenList | null = null;
 
@@ -8058,6 +8065,22 @@ export class HTMLIFrameElement extends HTMLElement {
 
   set name(value: string) {
     this.setAttribute("name", String(value));
+  }
+
+  get referrerPolicy(): string {
+    return this.getAttribute("referrerpolicy") ?? "";
+  }
+
+  set referrerPolicy(value: string) {
+    this.setAttribute("referrerpolicy", String(value));
+  }
+
+  get tabIndex(): number {
+    return super.tabIndex;
+  }
+
+  set tabIndex(value: number) {
+    super.tabIndex = value;
   }
 
   get src(): string {
@@ -8099,6 +8122,8 @@ export class HTMLIFrameElement extends HTMLElement {
     return this.contentWindow?.document ?? null;
   }
 }
+
+defineEventHandlerAttributes(HTMLIFrameElement.prototype, ["error", "load"]);
 
 export class HTMLImageElement extends HTMLElement {
   get alt(): string {
@@ -9080,6 +9105,8 @@ export class HTMLTrackElement extends HTMLElement {
   static readonly LOADED = 2;
   static readonly ERROR = 3;
 
+  declare oncuechange: ((event: Event) => unknown) | null;
+
   readonly NONE = HTMLTrackElement.NONE;
   readonly LOADING = HTMLTrackElement.LOADING;
   readonly LOADED = HTMLTrackElement.LOADED;
@@ -9135,6 +9162,8 @@ export class HTMLTrackElement extends HTMLElement {
     return this.#track;
   }
 }
+
+defineEventHandlerAttributes(HTMLTrackElement.prototype, ["cuechange"]);
 
 export class HTMLEmbedElement extends HTMLElement {
   get height(): string {
@@ -9353,6 +9382,9 @@ Object.defineProperty(HTMLLIElement.prototype, "value", {
 });
 
 export class HTMLLinkElement extends HTMLElement {
+  declare onerror: ((event: Event) => unknown) | null;
+  declare onload: ((event: Event) => unknown) | null;
+
   #disabled: boolean | undefined;
   #relList: DOMTokenList | null = null;
 
@@ -9442,10 +9474,15 @@ export class HTMLLinkElement extends HTMLElement {
   }
 }
 
+defineEventHandlerAttributes(HTMLLinkElement.prototype, ["error", "load"]);
+
 export class HTMLScriptElement extends HTMLElement {
   static supports(type: string): boolean {
     return ["classic", "module", "importmap"].includes(String(type));
   }
+
+  declare onerror: ((event: Event) => unknown) | null;
+  declare onload: ((event: Event) => unknown) | null;
 
   #blocking: DOMTokenList | null = null;
 
@@ -9558,6 +9595,8 @@ export class HTMLScriptElement extends HTMLElement {
     this.textContent = String(value);
   }
 }
+
+defineEventHandlerAttributes(HTMLScriptElement.prototype, ["error", "load"]);
 
 const evaluatedScriptElements = new WeakSet<HTMLScriptElement>();
 

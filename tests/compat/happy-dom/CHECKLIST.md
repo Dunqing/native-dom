@@ -451,6 +451,10 @@ Status key:
 - [x] `HTMLAnchorElement`/`HTMLAreaElement` expose happy-dom-compatible
       hyperlink API members on their dedicated prototypes, including anchor
       `text`.
+- [x] Element-specific event handler properties are exposed on dedicated
+      prototypes for iframe/link/script load/error, slotchange, and track
+      cuechange; iframe `referrerPolicy` and `tabIndex` are also exposed on
+      its dedicated prototype.
 - [~] `HTMLCanvasElement` has happy-dom-compatible stub APIs with normalized
       dimensions, empty typed blobs, `OffscreenCanvas`/`ImageBitmap` transfer
   basics, media capture tracks, and no-op 2D drawing contexts with
