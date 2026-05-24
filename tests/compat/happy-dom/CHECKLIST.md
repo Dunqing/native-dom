@@ -455,6 +455,8 @@ Status key:
       prototypes for iframe/link/script load/error, slotchange, and track
       cuechange; iframe `referrerPolicy` and `tabIndex` are also exposed on
       its dedicated prototype.
+- [x] Small dedicated element prototype members cover `HTMLMapElement.name`,
+      `HTMLOListElement.type`, and meter/progress `labels`.
 - [~] `HTMLCanvasElement` has happy-dom-compatible stub APIs with normalized
       dimensions, empty typed blobs, `OffscreenCanvas`/`ImageBitmap` transfer
   basics, media capture tracks, and no-op 2D drawing contexts with

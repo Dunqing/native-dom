@@ -9348,6 +9348,14 @@ export class HTMLMapElement extends HTMLElement {
       this._document._querySelectorAll(this._id, "area")
     ) as NativeNodeList<HTMLAreaElement>;
   }
+
+  get name(): string {
+    return this.getAttribute("name") ?? "";
+  }
+
+  set name(value: string) {
+    this.setAttribute("name", String(value));
+  }
 }
 
 export class HTMLOListElement extends HTMLElement {
@@ -9365,6 +9373,14 @@ export class HTMLOListElement extends HTMLElement {
 
   set start(value: number) {
     this.setAttribute("start", String(normalizeReflectedInteger(value, 0)));
+  }
+
+  get type(): string {
+    return this.getAttribute("type") ?? "";
+  }
+
+  set type(value: string) {
+    this.setAttribute("type", String(value));
   }
 }
 
@@ -10077,9 +10093,17 @@ export class HTMLTemplateElement extends HTMLElement {
   }
 }
 
-export class HTMLMeterElement extends HTMLElement {}
+export class HTMLMeterElement extends HTMLElement {
+  get labels(): NativeNodeList<HTMLElement> | undefined {
+    return super.labels;
+  }
+}
 
-export class HTMLProgressElement extends HTMLElement {}
+export class HTMLProgressElement extends HTMLElement {
+  get labels(): NativeNodeList<HTMLElement> | undefined {
+    return super.labels;
+  }
+}
 
 installNumericElementAccessors(HTMLMeterElement, HTMLProgressElement);
 

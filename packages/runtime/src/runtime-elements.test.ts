@@ -1087,8 +1087,8 @@ describe("runtime elements", () => {
     const base = window.document.createElement("base") as HTMLBaseElement;
     const source = window.document.createElement("source") as HTMLSourceElement;
     const track = window.document.createElement("track") as HTMLTrackElement;
-    const meterElement = window.document.createElement("meter");
-    const progressElement = window.document.createElement("progress");
+    const meterElement = window.document.createElement("meter") as HTMLMeterElement;
+    const progressElement = window.document.createElement("progress") as HTMLProgressElement;
     const meter = meterElement as unknown as {
       high: number;
       low: number;
@@ -1312,6 +1312,10 @@ describe("runtime elements", () => {
     expect(progress.max).toBe(10);
     expect(progress.value).toBe(2);
     expect(progress.position).toBe(0.2);
+    expect(Object.getOwnPropertyNames(window.HTMLMeterElement.prototype)).toContain("labels");
+    expect(Object.getOwnPropertyNames(window.HTMLProgressElement.prototype)).toContain("labels");
+    expect(meterElement.labels?.length).toBe(0);
+    expect(progressElement.labels?.length).toBe(0);
     expect(() => {
       progress.value = "bad" as unknown as number;
     }).toThrow(TypeError);
@@ -1432,6 +1436,7 @@ describe("runtime elements", () => {
     map.innerHTML = "<div><area href='one'><area href='two'></div>";
     const areas = map.areas;
     expect(map).toBeInstanceOf(HTMLMapElement);
+    expect(Object.getOwnPropertyNames(window.HTMLMapElement.prototype)).toContain("name");
     expect(map.name).toBe("main");
     expect(areas.length).toBe(2);
     areas.item(0)?.remove();
@@ -1442,6 +1447,7 @@ describe("runtime elements", () => {
     list.type = "a";
     item.value = -2;
     expect(list).toBeInstanceOf(HTMLOListElement);
+    expect(Object.getOwnPropertyNames(window.HTMLOListElement.prototype)).toContain("type");
     expect(itemElement).toBeInstanceOf(HTMLLIElement);
     expect(list.reversed).toBe(true);
     expect(list.start).toBe(5);
