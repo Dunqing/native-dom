@@ -39,6 +39,7 @@ import {
   HTMLObjectElement,
   HTMLOListElement,
   HTMLOptGroupElement,
+  HTMLOptionElement,
   HTMLProgressElement,
   HTMLOutputElement,
   HTMLQuoteElement,
@@ -997,6 +998,199 @@ describe("runtime elements", () => {
     expect((window as unknown as { changed: boolean }).changed).toBe(true);
   });
 
+  it("exposes form control APIs on dedicated prototypes", () => {
+    const window = new Window();
+    const expectedPrototypeMembers = new Map<object, string[]>([
+      [
+        window.HTMLButtonElement.prototype,
+        [
+          "checkValidity",
+          "dispatchEvent",
+          "form",
+          "formAction",
+          "formEnctype",
+          "formMethod",
+          "formNoValidate",
+          "formTarget",
+          "labels",
+          "name",
+          "popoverTargetAction",
+          "popoverTargetElement",
+          "reportValidity",
+          "setCustomValidity",
+          "tabIndex",
+          "validationMessage",
+          "validity"
+        ]
+      ],
+      [
+        window.HTMLFieldSetElement.prototype,
+        [
+          "checkValidity",
+          "form",
+          "name",
+          "reportValidity",
+          "setCustomValidity",
+          "validationMessage",
+          "willValidate"
+        ]
+      ],
+      [
+        window.HTMLFormElement.prototype,
+        [
+          "autocomplete",
+          "checkValidity",
+          "elements",
+          "name",
+          "onformdata",
+          "onreset",
+          "onsubmit",
+          "reportValidity",
+          "requestSubmit",
+          "reset",
+          "submit"
+        ]
+      ],
+      [
+        window.HTMLInputElement.prototype,
+        [
+          "autocomplete",
+          "autofocus",
+          "checkValidity",
+          "defaultChecked",
+          "defaultValue",
+          "dispatchEvent",
+          "form",
+          "formAction",
+          "formEnctype",
+          "formMethod",
+          "formNoValidate",
+          "formTarget",
+          "indeterminate",
+          "inputMode",
+          "labels",
+          "max",
+          "maxLength",
+          "min",
+          "minLength",
+          "name",
+          "oninput",
+          "oninvalid",
+          "onselectionchange",
+          "placeholder",
+          "popoverTargetAction",
+          "popoverTargetElement",
+          "readOnly",
+          "reportValidity",
+          "select",
+          "selectionDirection",
+          "selectionEnd",
+          "selectionStart",
+          "setCustomValidity",
+          "setRangeText",
+          "setSelectionRange",
+          "stepDown",
+          "stepUp",
+          "tabIndex",
+          "validationMessage",
+          "validity",
+          "valueAsDate",
+          "valueAsNumber",
+          "willValidate"
+        ]
+      ],
+      [
+        window.HTMLObjectElement.prototype,
+        [
+          "checkValidity",
+          "form",
+          "name",
+          "reportValidity",
+          "setCustomValidity",
+          "tabIndex",
+          "validationMessage",
+          "validity",
+          "willValidate"
+        ]
+      ],
+      [window.HTMLOptionElement.prototype, ["form", "index", "selected", "text", "value"]],
+      [
+        window.HTMLOutputElement.prototype,
+        [
+          "checkValidity",
+          "form",
+          "htmlFor",
+          "labels",
+          "name",
+          "reportValidity",
+          "setCustomValidity",
+          "validationMessage",
+          "validity",
+          "willValidate"
+        ]
+      ],
+      [
+        window.HTMLSelectElement.prototype,
+        [
+          "autofocus",
+          "checkValidity",
+          "form",
+          "labels",
+          "multiple",
+          "name",
+          "onchange",
+          "oninput",
+          "options",
+          "reportValidity",
+          "selectedIndex",
+          "selectedOptions",
+          "setCustomValidity",
+          "tabIndex",
+          "type",
+          "validationMessage",
+          "validity",
+          "willValidate"
+        ]
+      ],
+      [
+        window.HTMLTextAreaElement.prototype,
+        [
+          "autocomplete",
+          "autofocus",
+          "checkValidity",
+          "defaultValue",
+          "form",
+          "inputMode",
+          "labels",
+          "maxLength",
+          "minLength",
+          "name",
+          "oninput",
+          "onselectionchange",
+          "placeholder",
+          "readOnly",
+          "reportValidity",
+          "select",
+          "selectionDirection",
+          "selectionEnd",
+          "selectionStart",
+          "setCustomValidity",
+          "setRangeText",
+          "setSelectionRange",
+          "tabIndex",
+          "textLength",
+          "validationMessage",
+          "validity",
+          "value"
+        ]
+      ]
+    ]);
+
+    for (const [prototype, names] of expectedPrototypeMembers) {
+      expect(Object.getOwnPropertyNames(prototype)).toEqual(expect.arrayContaining(names));
+    }
+  });
+
   it("evaluates connected inline scripts when JavaScript evaluation is enabled", () => {
     const key = "__nativeDomInlineScriptResult";
     const window = new Window({ settings: { enableJavaScriptEvaluation: true } });
@@ -1578,6 +1772,7 @@ describe("runtime elements", () => {
     textarea.textContent = "Hello";
     expect(textarea.selectionStart).toBe(5);
     textarea.value = "Hello world";
+    expect((textarea as HTMLTextAreaElement & { textLength: number }).textLength).toBe(11);
     textarea.setSelectionRange(1, 4, "forward");
     expect(textarea.selectionStart).toBe(1);
     expect(textarea.selectionEnd).toBe(4);
@@ -1758,7 +1953,7 @@ describe("runtime elements", () => {
     const select = window.document.createElement("select") as HTMLSelectElement;
     const first = window.document.createElement("option");
     const second = window.document.createElement("option");
-    const inserted = window.document.createElement("option");
+    const inserted = window.document.createElement("option") as HTMLOptionElement;
 
     first.value = "first";
     first.text = "First";
@@ -1788,6 +1983,7 @@ describe("runtime elements", () => {
       1
     );
     expect(select.item(1)).toBe(inserted);
+    expect(inserted.index).toBe(1);
     (select.options as unknown as { remove(index: number): void }).remove(1);
     expect([...select.options!]).toEqual([first, second]);
     expect(() => select.add(inserted, window.document.createElement("option"))).toThrow(

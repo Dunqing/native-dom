@@ -457,6 +457,9 @@ Status key:
       its dedicated prototype.
 - [x] Small dedicated element prototype members cover `HTMLMapElement.name`,
       `HTMLOListElement.type`, and meter/progress `labels`.
+- [x] Form-control APIs are exposed on dedicated prototypes for button,
+      fieldset, form, input, object, option, output, select, and textarea,
+      including textarea `textLength` and option `index`.
 - [~] `HTMLCanvasElement` has happy-dom-compatible stub APIs with normalized
       dimensions, empty typed blobs, `OffscreenCanvas`/`ImageBitmap` transfer
   basics, media capture tracks, and no-op 2D drawing contexts with

@@ -7018,6 +7018,41 @@ export class HTMLElement extends Element {
   }
 }
 
+function defineHTMLElementForwarders(prototype: object, names: readonly string[]): void {
+  const descriptors: PropertyDescriptorMap = {};
+  for (const name of names) {
+    const descriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, name);
+    if (!descriptor) {
+      throw new Error(`Missing HTMLElement prototype member: ${name}`);
+    }
+    if ("value" in descriptor && typeof descriptor.value === "function") {
+      descriptors[name] = {
+        configurable: true,
+        enumerable: descriptor.enumerable,
+        value(this: HTMLElement, ...args: unknown[]): unknown {
+          return descriptor.value.apply(this, args);
+        }
+      };
+    } else {
+      descriptors[name] = {
+        configurable: true,
+        enumerable: descriptor.enumerable,
+        get: descriptor.get
+          ? function getForwardedHTMLElementProperty(this: HTMLElement): unknown {
+              return descriptor.get?.call(this);
+            }
+          : undefined,
+        set: descriptor.set
+          ? function setForwardedHTMLElementProperty(this: HTMLElement, value: unknown): void {
+              descriptor.set?.call(this, value);
+            }
+          : undefined
+      };
+    }
+  }
+  Object.defineProperties(prototype, descriptors);
+}
+
 export class HTMLButtonElement extends HTMLElement {
   #typeCacheVersion = -1;
   #typeCache = "submit";
@@ -7053,6 +7088,26 @@ export class HTMLButtonElement extends HTMLElement {
     this.setAttribute("value", String(value));
   }
 }
+
+defineHTMLElementForwarders(HTMLButtonElement.prototype, [
+  "checkValidity",
+  "dispatchEvent",
+  "form",
+  "formAction",
+  "formEnctype",
+  "formMethod",
+  "formNoValidate",
+  "formTarget",
+  "labels",
+  "name",
+  "popoverTargetAction",
+  "popoverTargetElement",
+  "reportValidity",
+  "setCustomValidity",
+  "tabIndex",
+  "validationMessage",
+  "validity"
+]);
 
 type CanvasOwner = HTMLCanvasElement | OffscreenCanvas;
 
@@ -7506,6 +7561,16 @@ export class HTMLFieldSetElement extends HTMLElement {
   }
 }
 
+defineHTMLElementForwarders(HTMLFieldSetElement.prototype, [
+  "checkValidity",
+  "form",
+  "name",
+  "reportValidity",
+  "setCustomValidity",
+  "validationMessage",
+  "willValidate"
+]);
+
 export class HTMLFormElement extends HTMLElement {
   get acceptCharset(): string {
     return this.getAttribute("acceptcharset") ?? "";
@@ -7576,6 +7641,18 @@ export class HTMLFormElement extends HTMLElement {
     this.setAttribute("target", String(value));
   }
 }
+
+defineHTMLElementForwarders(HTMLFormElement.prototype, [
+  "autocomplete",
+  "checkValidity",
+  "elements",
+  "name",
+  "reportValidity",
+  "requestSubmit",
+  "reset",
+  "submit"
+]);
+defineEventHandlerAttributes(HTMLFormElement.prototype, ["formdata", "reset", "submit"]);
 
 export class HTMLLegendElement extends HTMLElement {
   get form(): HTMLElement | null {
@@ -9241,6 +9318,18 @@ export class HTMLObjectElement extends HTMLElement {
   }
 }
 
+defineHTMLElementForwarders(HTMLObjectElement.prototype, [
+  "checkValidity",
+  "form",
+  "name",
+  "reportValidity",
+  "setCustomValidity",
+  "tabIndex",
+  "validationMessage",
+  "validity",
+  "willValidate"
+]);
+
 export class HTMLMetaElement extends HTMLElement {
   get content(): string {
     return this.getAttribute("content") ?? "";
@@ -10259,6 +10348,50 @@ export class HTMLInputElement extends HTMLElement {
   }
 }
 
+defineHTMLElementForwarders(HTMLInputElement.prototype, [
+  "autocomplete",
+  "autofocus",
+  "checkValidity",
+  "defaultChecked",
+  "defaultValue",
+  "dispatchEvent",
+  "form",
+  "formAction",
+  "formEnctype",
+  "formMethod",
+  "formNoValidate",
+  "formTarget",
+  "indeterminate",
+  "inputMode",
+  "labels",
+  "max",
+  "maxLength",
+  "min",
+  "minLength",
+  "name",
+  "placeholder",
+  "popoverTargetAction",
+  "popoverTargetElement",
+  "readOnly",
+  "reportValidity",
+  "select",
+  "selectionDirection",
+  "selectionEnd",
+  "selectionStart",
+  "setCustomValidity",
+  "setRangeText",
+  "setSelectionRange",
+  "stepDown",
+  "stepUp",
+  "tabIndex",
+  "validationMessage",
+  "validity",
+  "valueAsDate",
+  "valueAsNumber",
+  "willValidate"
+]);
+defineEventHandlerAttributes(HTMLInputElement.prototype, ["input", "invalid", "selectionchange"]);
+
 export class HTMLOptGroupElement extends HTMLElement {
   get disabled(): boolean {
     return this.hasAttribute("disabled");
@@ -10285,7 +10418,17 @@ export class HTMLOptionElement extends HTMLElement {
   set disabled(value: boolean) {
     toggleBooleanAttribute(this, "disabled", value);
   }
+
+  get index(): number {
+    const select = this.closest("select");
+    if (!(select instanceof HTMLElement)) {
+      return 0;
+    }
+    return optionElementsFor(select).indexOf(this);
+  }
 }
+
+defineHTMLElementForwarders(HTMLOptionElement.prototype, ["form", "selected", "text", "value"]);
 
 export class HTMLOutputElement extends HTMLElement {
   get type(): string {
@@ -10308,6 +10451,19 @@ export class HTMLOutputElement extends HTMLElement {
     this.textContent = String(value);
   }
 }
+
+defineHTMLElementForwarders(HTMLOutputElement.prototype, [
+  "checkValidity",
+  "form",
+  "htmlFor",
+  "labels",
+  "name",
+  "reportValidity",
+  "setCustomValidity",
+  "validationMessage",
+  "validity",
+  "willValidate"
+]);
 
 export class HTMLSelectElement extends HTMLElement {
   add(element: HTMLElement, before?: HTMLElement | number | null): void {
@@ -10378,6 +10534,26 @@ export class HTMLSelectElement extends HTMLElement {
     toggleBooleanAttribute(this, "required", value);
   }
 }
+
+defineHTMLElementForwarders(HTMLSelectElement.prototype, [
+  "autofocus",
+  "checkValidity",
+  "form",
+  "labels",
+  "multiple",
+  "name",
+  "options",
+  "reportValidity",
+  "selectedIndex",
+  "selectedOptions",
+  "setCustomValidity",
+  "tabIndex",
+  "type",
+  "validationMessage",
+  "validity",
+  "willValidate"
+]);
+defineEventHandlerAttributes(HTMLSelectElement.prototype, ["change", "input"]);
 
 export class HTMLStyleElement extends HTMLElement {
   #sheet: CSSStyleSheet | null = null;
@@ -10463,6 +10639,41 @@ export class HTMLTextAreaElement extends HTMLElement {
     setSelectionToEnd(this);
   }
 }
+
+defineHTMLElementForwarders(HTMLTextAreaElement.prototype, [
+  "autocomplete",
+  "autofocus",
+  "checkValidity",
+  "defaultValue",
+  "form",
+  "inputMode",
+  "labels",
+  "maxLength",
+  "minLength",
+  "name",
+  "placeholder",
+  "readOnly",
+  "reportValidity",
+  "select",
+  "selectionDirection",
+  "selectionEnd",
+  "selectionStart",
+  "setCustomValidity",
+  "setRangeText",
+  "setSelectionRange",
+  "tabIndex",
+  "validationMessage",
+  "validity",
+  "value"
+]);
+Object.defineProperty(HTMLTextAreaElement.prototype, "textLength", {
+  configurable: true,
+  enumerable: true,
+  get(this: HTMLTextAreaElement): number {
+    return this.value.length;
+  }
+});
+defineEventHandlerAttributes(HTMLTextAreaElement.prototype, ["input", "selectionchange"]);
 
 installIndexedCollectionAccessors(HTMLSelectElement.prototype, function selectOptions() {
   return this.options;
