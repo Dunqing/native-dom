@@ -254,6 +254,7 @@ export class CSSStyleDeclaration {
   parentRule: CSSRule | null = null;
 
   readonly #properties = new Map<string, string>();
+  readonly #priorities = new Map<string, string>();
   readonly #element: Element | null;
   readonly #computedResolver: (() => CSSStyleDeclaration) | null;
   #outlineNone = false;
@@ -301,7 +302,10 @@ export class CSSStyleDeclaration {
       return this.#computedResolver().cssText;
     }
     return this.#orderedProperties()
-      .map(([name, value]) => `${name}: ${value};`)
+      .map(([name, value]) => {
+        const priority = this.#priorities.get(name);
+        return priority ? `${name}: ${value} !${priority};` : `${name}: ${value};`;
+      })
       .join(" ");
   }
 
@@ -315,13 +319,19 @@ export class CSSStyleDeclaration {
 
   #setCssText(value: string, sync: boolean): void {
     this.#properties.clear();
+    this.#priorities.clear();
     this.#outlineNone = false;
     for (const declaration of value.split(";")) {
       const [name, ...rest] = declaration.split(":");
       if (!name || rest.length === 0) {
         continue;
       }
-      this.#properties.set(normalizeStyleName(name), rest.join(":").trim());
+      const normalized = normalizeStyleName(name);
+      const parsed = parseCssDeclarationValue(rest.join(":").trim());
+      this.#properties.set(normalized, normalizeStyleValue(normalized, parsed.value));
+      if (parsed.priority) {
+        this.#priorities.set(normalized, parsed.priority);
+      }
     }
     if (sync) {
       this.#sync();
@@ -457,6 +467,10 @@ export class CSSStyleDeclaration {
       this.#properties.delete("outline-color");
       this.#properties.delete("outline-style");
       this.#properties.delete("outline-width");
+      this.#priorities.delete("outline");
+      this.#priorities.delete("outline-color");
+      this.#priorities.delete("outline-style");
+      this.#priorities.delete("outline-width");
       this.#outlineNone = true;
       this.#sync();
       return;
@@ -792,8 +806,22 @@ export class CSSStyleDeclaration {
     return this.#properties.get(normalized) ?? "";
   }
 
-  setProperty(name: string, value: string | number | null): void {
+  getPropertyPriority(name: string): string {
+    if (this.#computedResolver) {
+      return this.#computedResolver().getPropertyPriority(name);
+    }
+    return this.#priorities.get(normalizeStyleName(name)) ?? "";
+  }
+
+  setProperty(name: string, value: string | number | null, priority = ""): void {
     const normalized = normalizeStyleName(name);
+    const normalizedPriority = String(priority);
+    if (normalizedPriority !== "" && normalizedPriority !== "important") {
+      return;
+    }
+    if (value != null && /!\s*important\s*$/i.test(String(value))) {
+      return;
+    }
     if (normalized === "outline" && String(value).trim() === "none") {
       this.outline = "none";
       return;
@@ -803,8 +831,14 @@ export class CSSStyleDeclaration {
     }
     if (value == null || String(value).trim() === "") {
       this.#properties.delete(normalized);
+      this.#priorities.delete(normalized);
     } else {
       this.#properties.set(normalized, normalizeStyleValue(normalized, value));
+      if (normalizedPriority) {
+        this.#priorities.set(normalized, normalizedPriority);
+      } else {
+        this.#priorities.delete(normalized);
+      }
     }
     this.#sync();
   }
@@ -816,6 +850,7 @@ export class CSSStyleDeclaration {
       this.#outlineNone = false;
     }
     this.#properties.delete(normalized);
+    this.#priorities.delete(normalized);
     this.#sync();
     return previous;
   }
@@ -855,6 +890,94 @@ export class CSSStyleDeclaration {
       }
     }
   }
+}
+
+const cssStyleDeclarationPropertyNames = `
+accentColor alignContent alignItems alignSelf alignmentBaseline all
+animationDelay animationDirection animationFillMode animationIterationCount
+animationPlayState animationTimingFunction appRegion appearance aspectRatio
+backdropFilter backfaceVisibility background backgroundAttachment
+backgroundBlendMode backgroundClip backgroundImage backgroundOrigin
+backgroundPosition backgroundPositionX backgroundPositionY backgroundRepeat
+backgroundRepeatX backgroundRepeatY backgroundSize baselineShift
+borderBlockEnd borderBlockEndColor borderBlockEndStyle borderBlockEndWidth
+borderBlockStart borderBlockStartColor borderBlockStartStyle borderBlockStartWidth
+borderBottom borderBottomColor borderBottomLeftRadius borderBottomRightRadius
+borderBottomStyle borderBottomWidth borderCollapse borderEndEndRadius
+borderEndStartRadius borderImage borderImageOutset borderImageRepeat
+borderImageSlice borderImageSource borderImageWidth borderInlineEnd
+borderInlineEndColor borderInlineEndStyle borderInlineEndWidth borderInlineStart
+borderInlineStartColor borderInlineStartStyle borderInlineStartWidth borderLeft
+borderLeftColor borderLeftStyle borderLeftWidth borderRight borderRightColor
+borderRightStyle borderRightWidth borderSpacing borderStartEndRadius
+borderStartStartRadius borderStyle borderTop borderTopColor borderTopLeftRadius
+borderTopRightRadius borderTopStyle borderTopWidth borderWidth boxShadow
+breakAfter breakBefore breakInside bufferedRendering captionSide clear clipRule
+colorInterpolation colorInterpolationFilters colorRendering colorScheme
+columnCount columnFill columnGap columnRule columnRuleColor columnRuleStyle
+columnRuleWidth columnSpan columnWidth columns contain containIntrinsicBlockSize
+containIntrinsicHeight containIntrinsicInlineSize containIntrinsicSize
+containIntrinsicWidth containerName containerType contentVisibility
+counterIncrement counterReset counterSet cssFloat cx cy d dominantBaseline
+emptyCells fill fillOpacity fillRule filter flex flexBasis flexFlow flexGrow
+flexShrink flexWrap float floodColor floodOpacity fontDisplay fontFamily
+fontFeatureSettings fontKerning fontOpticalSizing fontPalette fontStretch
+fontStyle fontSynthesisSmallCaps fontSynthesisStyle fontSynthesisWeight
+fontVariant fontVariantCaps fontVariantEastAsian fontVariantLigatures
+fontVariantNumeric fontVariationSettings fontWeight gap grid gridArea
+gridAutoColumns gridAutoFlow gridAutoRows gridColumn gridColumnEnd gridColumnGap
+gridColumnStart gridGap gridRow gridRowEnd gridRowGap gridRowStart gridTemplate
+gridTemplateAreas gridTemplateColumns gridTemplateRows hyphens imageOrientation
+imageRendering inherits initialValue insetBlockEnd insetBlockStart insetInlineEnd
+insetInlineStart isolation justifyContent justifyItems justifySelf letterSpacing
+lightingColor lineBreak lineHeight listStyle listStyleImage listStylePosition
+listStyleType marginBlockEnd marginBlockStart marginBottom marginInlineEnd
+marginInlineStart marginLeft marginRight marginTop marker markerEnd markerMid
+markerStart mask maskType maxBlockSize maxHeight maxInlineSize maxWidth maxZoom
+minBlockSize minHeight minInlineSize minZoom mixBlendMode objectFit
+objectPosition offset offsetDistance offsetPath offsetRotate order orientation
+orphans outlineOffset overflowAnchor overflowClipMargin overflowWrap overflowX
+overflowY overscrollBehavior overscrollBehaviorBlock overscrollBehaviorInline
+overscrollBehaviorX overscrollBehaviorY paddingBlockEnd paddingBlockStart
+paddingBottom paddingInlineEnd paddingInlineStart paddingLeft paddingRight
+paddingTop page pageBreakAfter pageBreakBefore pageBreakInside pageOrientation
+paintOrder perspective perspectiveOrigin placeContent placeItems placeSelf quotes
+r resize rowGap rubyPosition rx ry scrollBehavior scrollMargin scrollMarginBlock
+scrollMarginBlockEnd scrollMarginBlockStart scrollMarginBottom scrollMarginInline
+scrollMarginInlineEnd scrollMarginInlineStart scrollMarginLeft scrollMarginRight
+scrollMarginTop scrollPadding scrollPaddingBlock scrollPaddingBlockEnd
+scrollPaddingBlockStart scrollPaddingBottom scrollPaddingInline
+scrollPaddingInlineEnd scrollPaddingInlineStart scrollPaddingLeft
+scrollPaddingRight scrollPaddingTop scrollSnapAlign scrollSnapStop scrollSnapType
+scrollbarGutter shapeImageThreshold shapeMargin shapeOutside shapeRendering size
+speak src stopColor stopOpacity stroke strokeDasharray strokeDashoffset
+strokeLinecap strokeLinejoin strokeMiterlimit strokeOpacity strokeWidth syntax
+tabSize tableLayout textAlign textAlignLast textAnchor textCombineUpright
+textDecoration textDecorationColor textDecorationLine textDecorationSkipInk
+textDecorationStyle textEmphasisColor textEmphasisPosition textEmphasisStyle
+textIndent textOrientation textOverflow textRendering textShadow textSizeAdjust
+textTransform textUnderlinePosition transformBox transformStyle transition
+transitionDelay transitionProperty transitionTimingFunction unicodeBidi
+unicodeRange userZoom vectorEffect verticalAlign widows willChange wordBreak
+wordSpacing writingMode x y zoom
+`
+  .trim()
+  .split(/\s+/);
+
+for (const property of cssStyleDeclarationPropertyNames) {
+  if (Object.prototype.hasOwnProperty.call(CSSStyleDeclaration.prototype, property)) {
+    continue;
+  }
+  Object.defineProperty(CSSStyleDeclaration.prototype, property, {
+    configurable: true,
+    enumerable: true,
+    get(this: CSSStyleDeclaration): string {
+      return this.getPropertyValue(cssPropertyNameForIDLAttribute(property));
+    },
+    set(this: CSSStyleDeclaration, value: string): void {
+      this.setProperty(cssPropertyNameForIDLAttribute(property), String(value));
+    }
+  });
 }
 
 export class CSSRule {
@@ -1400,6 +1523,21 @@ function normalizeStyleName(name: string): string {
     .trim()
     .replace(/[A-Z]/g, (character) => `-${character.toLowerCase()}`)
     .toLowerCase();
+}
+
+function cssPropertyNameForIDLAttribute(name: string): string {
+  return name === "cssFloat" ? "float" : normalizeStyleName(name);
+}
+
+function parseCssDeclarationValue(value: string): { priority: string; value: string } {
+  const text = String(value).trim();
+  if (!/!\s*important\s*$/i.test(text)) {
+    return { priority: "", value: text };
+  }
+  return {
+    priority: "important",
+    value: text.replace(/!\s*important\s*$/i, "").trim()
+  };
 }
 
 const shorthandIndexProperties = new Map<string, string[]>([

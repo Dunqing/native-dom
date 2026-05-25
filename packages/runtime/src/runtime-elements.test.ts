@@ -1329,6 +1329,29 @@ describe("runtime elements", () => {
     expect(indexedStyle.borderRadius).toBe("2px");
     expect(indexedStyle.padding).toBe("2px");
     expect(indexedStyle.cssText).toBe("border-radius: 2px; padding: 2px;");
+    const styleSurface = indexedStyle as CSSStyleDeclaration & Record<string, string>;
+    expect(Object.getOwnPropertyNames(window.CSSStyleDeclaration.prototype)).toEqual(
+      expect.arrayContaining([
+        "borderLeftWidth",
+        "cssFloat",
+        "float",
+        "getPropertyPriority",
+        "scrollMarginInlineStart"
+      ])
+    );
+    styleSurface.borderLeftWidth = "2px";
+    styleSurface.cssFloat = "left";
+    expect(indexedStyle.getPropertyValue("border-left-width")).toBe("2px");
+    expect(styleSurface.float).toBe("left");
+    expect(indexedStyle.getPropertyValue("float")).toBe("left");
+    indexedStyle.setProperty("color", "red", "important");
+    expect(indexedStyle.getPropertyValue("color")).toBe("red");
+    expect(indexedStyle.getPropertyPriority("color")).toBe("important");
+    expect(indexedStyle.cssText).toContain("color: red !important;");
+    indexedStyle.setProperty("background-color", "blue", "IMPORTANT");
+    expect(indexedStyle.getPropertyValue("background-color")).toBe("");
+    styleSurface.color = "blue !important";
+    expect(indexedStyle.getPropertyValue("color")).toBe("red");
     element.setAttribute("style", "border-radius: 4px; padding: 4px;");
     expect(indexedStyle.borderRadius).toBe("4px");
     indexedStyle.borderRadius = "";

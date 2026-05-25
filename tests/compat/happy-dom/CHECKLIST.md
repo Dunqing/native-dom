@@ -347,6 +347,9 @@ Status key:
       supports/container/font-face/keyframes rules, and scope rule globals.
 - [x] `MediaList` is exposed for `CSSMediaRule.media`, including `mediaText`,
       `item()`, `appendMedium()`, and `deleteMedium()` basics.
+- [x] `CSSStyleDeclaration` exposes happy-dom-compatible named property
+      accessors on its prototype, including priority tracking through
+      `setProperty()` and `getPropertyPriority()`.
 - [~] Layout-dependent CSS values remain virtual, but geometry stubs now use
       resolved computed `left`/`top`/`width`/`height` values from stylesheets
       and inline styles.
