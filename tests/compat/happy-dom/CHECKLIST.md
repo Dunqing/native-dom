@@ -387,6 +387,8 @@ Status key:
 - [x] `navigator.plugins` and `navigator.mimeTypes` expose empty
       happy-dom-compatible `PluginArray`/`MimeTypeArray` instances, with
       `Plugin` and `MimeType` constructors available on `window`.
+- [x] `Navigator` exposes happy-dom-compatible metadata, clipboard,
+      permissions, plugin, mime type, and status members on its prototype.
 - [x] `OverconstrainedError` is exposed as the happy-dom-compatible `Event`
       alias used by media constraint tests.
 - [x] `window.scroll()`, `scrollTo()`, and `scrollBy()` delegate to the document

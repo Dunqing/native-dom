@@ -538,6 +538,168 @@ export class Navigator {
   }
 }
 
+function navigatorOwnValue<T>(navigator: Navigator, name: keyof Navigator, fallback: T): T {
+  const descriptor = Object.getOwnPropertyDescriptor(navigator, name);
+  return (descriptor?.value as T | undefined) ?? fallback;
+}
+
+Object.defineProperties(Navigator.prototype, {
+  appCodeName: {
+    configurable: true,
+    get(this: Navigator): string {
+      return navigatorOwnValue(this, "appCodeName", "Mozilla");
+    }
+  },
+  appName: {
+    configurable: true,
+    get(this: Navigator): string {
+      return navigatorOwnValue(this, "appName", "Netscape");
+    }
+  },
+  appVersion: {
+    configurable: true,
+    get(this: Navigator): string {
+      return navigatorOwnValue(this, "appVersion", navigatorAppVersion(this.userAgent));
+    }
+  },
+  clipboard: {
+    configurable: true,
+    get(this: Navigator): Clipboard | null {
+      return navigatorOwnValue<Clipboard | null>(this, "clipboard", null);
+    }
+  },
+  cookieEnabled: {
+    configurable: true,
+    get(this: Navigator): boolean {
+      return navigatorOwnValue(this, "cookieEnabled", true);
+    }
+  },
+  credentials: {
+    configurable: true,
+    get(this: Navigator): null {
+      return null;
+    }
+  },
+  doNotTrack: {
+    configurable: true,
+    get(this: Navigator): string {
+      return navigatorOwnValue(this, "doNotTrack", "unspecified");
+    }
+  },
+  geolocation: {
+    configurable: true,
+    get(this: Navigator): null {
+      return null;
+    }
+  },
+  hardwareConcurrency: {
+    configurable: true,
+    get(this: Navigator): number {
+      return navigatorOwnValue(this, "hardwareConcurrency", 8);
+    }
+  },
+  language: {
+    configurable: true,
+    get(this: Navigator): string {
+      return navigatorOwnValue(this, "language", "en-US");
+    }
+  },
+  languages: {
+    configurable: true,
+    get(this: Navigator): readonly string[] {
+      return navigatorOwnValue<readonly string[]>(this, "languages", ["en-US", "en"]);
+    }
+  },
+  locks: {
+    configurable: true,
+    get(this: Navigator): null {
+      return null;
+    }
+  },
+  maxTouchPoints: {
+    configurable: true,
+    get(this: Navigator): number {
+      return navigatorOwnValue(this, "maxTouchPoints", 0);
+    }
+  },
+  mimeTypes: {
+    configurable: true,
+    get(this: Navigator): MimeTypeArray {
+      return navigatorOwnValue(this, "mimeTypes", new MimeTypeArray());
+    }
+  },
+  onLine: {
+    configurable: true,
+    get(this: Navigator): boolean {
+      return navigatorOwnValue(this, "onLine", true);
+    }
+  },
+  permissions: {
+    configurable: true,
+    get(this: Navigator): Permissions {
+      return navigatorOwnValue(this, "permissions", new Permissions());
+    }
+  },
+  platform: {
+    configurable: true,
+    get(this: Navigator): string {
+      return navigatorOwnValue(this, "platform", navigatorPlatform(this.userAgent));
+    }
+  },
+  plugins: {
+    configurable: true,
+    get(this: Navigator): PluginArray {
+      return navigatorOwnValue(this, "plugins", new PluginArray());
+    }
+  },
+  product: {
+    configurable: true,
+    get(this: Navigator): string {
+      return navigatorOwnValue(this, "product", "Gecko");
+    }
+  },
+  productSub: {
+    configurable: true,
+    get(this: Navigator): string {
+      return navigatorOwnValue(this, "productSub", "20100101");
+    }
+  },
+  toString: {
+    configurable: true,
+    value(): string {
+      return "[object Navigator]";
+    }
+  },
+  userAgent: {
+    configurable: true,
+    get(this: Navigator): string {
+      return navigatorOwnValue(
+        this,
+        "userAgent",
+        "Mozilla/5.0 (X11; Darwin arm64) AppleWebKit/537.36 (KHTML, like Gecko) NativeDOM/0.0.0"
+      );
+    }
+  },
+  vendor: {
+    configurable: true,
+    get(this: Navigator): string {
+      return navigatorOwnValue(this, "vendor", "");
+    }
+  },
+  vendorSub: {
+    configurable: true,
+    get(this: Navigator): string {
+      return navigatorOwnValue(this, "vendorSub", "");
+    }
+  },
+  webdriver: {
+    configurable: true,
+    get(this: Navigator): boolean {
+      return navigatorOwnValue(this, "webdriver", true);
+    }
+  }
+});
+
 export class ScreenOrientation {
   readonly angle = 0;
   readonly type = "landscape-primary";

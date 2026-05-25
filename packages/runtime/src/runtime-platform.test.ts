@@ -602,6 +602,36 @@ describe("runtime platform", () => {
     expect(window.navigator.appCodeName).toBe("Mozilla");
     expect(window.navigator.appName).toBe("Netscape");
     expect(window.navigator.appVersion).toBe("CustomAgent/1.0");
+    expect(Object.getOwnPropertyNames(window.Navigator.prototype)).toEqual(
+      expect.arrayContaining([
+        "appCodeName",
+        "appName",
+        "appVersion",
+        "clipboard",
+        "cookieEnabled",
+        "credentials",
+        "doNotTrack",
+        "geolocation",
+        "hardwareConcurrency",
+        "language",
+        "languages",
+        "locks",
+        "maxTouchPoints",
+        "mimeTypes",
+        "onLine",
+        "permissions",
+        "platform",
+        "plugins",
+        "product",
+        "productSub",
+        "toString",
+        "userAgent",
+        "vendor",
+        "vendorSub",
+        "webdriver"
+      ])
+    );
+    expect(window.navigator.toString()).toBe("[object Navigator]");
     expect(window.navigator.credentials).toBeNull();
     expect(window.navigator.permissions).toBeInstanceOf(window.Permissions);
     expect(window.navigator.clipboard).toBeInstanceOf(window.Clipboard);
