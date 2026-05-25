@@ -10839,8 +10839,11 @@ installIndexedCollectionAccessors(HTMLFormElement.prototype, function formElemen
 });
 
 export interface ShadowRootInit {
+  clonable?: boolean;
   delegatesFocus?: boolean;
   mode: "open" | "closed";
+  serializable?: boolean;
+  slotAssignment?: "manual" | "named";
 }
 
 export interface ScrollIntoViewOptions {
@@ -11244,28 +11247,59 @@ export class DocumentFragment extends Node {
 }
 
 export class ShadowRoot extends DocumentFragment {
-  readonly clonable: boolean;
-  readonly delegatesFocus: boolean;
-  readonly host: Element;
-  readonly mode: "open" | "closed";
-  readonly serializable: boolean;
-  readonly slotAssignment: "manual" | "named";
   #adoptedStyleSheets: CSSStyleSheet[] = [];
+  readonly #clonable: boolean;
+  readonly #delegatesFocus: boolean;
+  readonly #host: Element;
+  readonly #mode: "open" | "closed";
+  readonly #serializable: boolean;
+  readonly #slotAssignment: "manual" | "named";
 
   constructor(document: Document, id: NodeId, host: Element, init: ShadowRootInit) {
     super(document, id, "#document-fragment");
     const options = init as ShadowRootInit & {
-      clonable?: boolean;
       delegateFocus?: boolean;
-      serializable?: boolean;
-      slotAssignment?: "manual" | "named";
     };
-    this.host = host;
-    this.mode = init.mode;
-    this.clonable = Boolean(options.clonable);
-    this.delegatesFocus = Boolean(options.delegateFocus);
-    this.serializable = Boolean(options.serializable);
-    this.slotAssignment = options.slotAssignment === "manual" ? "manual" : "named";
+    this.#host = host;
+    this.#mode = init.mode;
+    this.#clonable = Boolean(options.clonable);
+    this.#delegatesFocus = Boolean(options.delegateFocus);
+    this.#serializable = Boolean(options.serializable);
+    this.#slotAssignment = options.slotAssignment === "manual" ? "manual" : "named";
+  }
+
+  declare onslotchange: ((event: Event) => unknown) | null;
+
+  get clonable(): boolean {
+    return this.#clonable;
+  }
+
+  get delegatesFocus(): boolean {
+    return this.#delegatesFocus;
+  }
+
+  get host(): Element {
+    return this.#host;
+  }
+
+  get mode(): "open" | "closed" {
+    return this.#mode;
+  }
+
+  get serializable(): boolean {
+    return this.#serializable;
+  }
+
+  get slotAssignment(): "manual" | "named" {
+    return this.#slotAssignment;
+  }
+
+  get innerHTML(): string {
+    return super.innerHTML;
+  }
+
+  set innerHTML(html: string) {
+    super.innerHTML = html;
   }
 
   get adoptedStyleSheets(): CSSStyleSheet[] {
@@ -11351,3 +11385,5 @@ export class ShadowRoot extends DocumentFragment {
     return clone;
   }
 }
+
+defineEventHandlerAttributes(ShadowRoot.prototype, ["slotchange"]);

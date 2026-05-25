@@ -501,7 +501,8 @@ Status key:
       `:host(...) > direct-child descendant` selectors, and
       `:host-context(...)`, event target retargeting is covered for composed
       events across shadow boundaries, and `getInnerHTML()`/`getHTML()` can
-      serialize eligible shadow roots.
+      serialize eligible shadow roots. `ShadowRoot` exposes happy-dom-compatible
+      prototype members for host/mode/options, `innerHTML`, and `onslotchange`.
 
 ## Integration And Performance
 

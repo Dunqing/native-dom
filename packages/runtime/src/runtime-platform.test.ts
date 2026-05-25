@@ -1287,6 +1287,22 @@ describe("runtime platform", () => {
     expect(host.shadowRoot).toBe(root);
     expect(root.nodeType).toBe(window.Node.DOCUMENT_FRAGMENT_NODE);
     expect(root.isConnected).toBe(false);
+    expect(Object.getOwnPropertyNames(window.ShadowRoot.prototype)).toEqual(
+      expect.arrayContaining([
+        "clonable",
+        "delegatesFocus",
+        "host",
+        "innerHTML",
+        "mode",
+        "onslotchange",
+        "serializable",
+        "slotAssignment"
+      ])
+    );
+    const slotEvents: string[] = [];
+    root.onslotchange = (event) => slotEvents.push(event.type);
+    root.dispatchEvent(new window.Event("slotchange"));
+    expect(slotEvents).toEqual(["slotchange"]);
 
     root.innerHTML = '<span id="x">Shadow</span>';
     expect(root.innerHTML).toBe('<span id="x">Shadow</span>');
