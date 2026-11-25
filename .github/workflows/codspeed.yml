@@ -56,7 +56,7 @@ jobs:
         run: vp run --filter @native-dom/runtime build
 
       - name: Run benchmarks
-        uses: CodSpeedHQ/action@v4
+        uses: CodSpeedHQ/action@b1f28b5eccf7cb5bfe6a2a89cb3053eb67f1150c # v5.8.0
         with:
           mode: simulation
           run: vp exec --filter @native-dom/bench -- vitest bench --run --config vitest.codspeed.config.ts
