@@ -91,7 +91,8 @@ pub struct ElementData {
 
 impl ElementData {
     pub(crate) fn new(local_name: impl Into<String>) -> Self {
-        let local_name = local_name.into().to_ascii_lowercase();
+        let mut local_name = local_name.into();
+        local_name.make_ascii_lowercase();
         Self {
             local_name,
             attributes: AttributeList::new(),

@@ -1,5 +1,4 @@
 use super::*;
-use std::collections::HashMap;
 
 impl DocumentStore {
     pub fn set_attribute(
@@ -200,23 +199,24 @@ impl DocumentStore {
     }
 
     pub(super) fn index_node(&mut self, id: NodeId) {
-        let Ok(node) = self.node(id) else {
-            return;
-        };
-        let NodeKind::Element(element) = &node.kind else {
+        // Borrow the node and the indexes separately so the keys need no copies.
+        let Self {
+            nodes,
+            id_index,
+            class_index,
+            tag_index,
+            ..
+        } = self;
+        let Some(NodeKind::Element(element)) = node_in(nodes, id).map(|node| &node.kind) else {
             return;
         };
 
-        let local_name = element.local_name.clone();
-        let id_attr = element.attributes.get("id").cloned();
-        let class_attr = element.attributes.get("class").cloned();
-
-        push_index_entry(&mut self.tag_index, local_name, id);
-        if let Some(id_attr) = id_attr {
-            push_index_entry(&mut self.id_index, id_attr, id);
+        push_index_entry(tag_index, &element.local_name, id);
+        if let Some(id_attr) = element.attributes.get("id") {
+            push_index_entry(id_index, id_attr, id);
         }
-        if let Some(class_attr) = class_attr {
-            push_class_index_entries(&mut self.class_index, &class_attr, id);
+        if let Some(class_attr) = element.attributes.get("class") {
+            push_class_index_entries(class_index, class_attr, id);
         }
     }
 
@@ -245,15 +245,16 @@ impl DocumentStore {
     }
 }
 
-fn push_index_entry(index: &mut HashMap<String, Vec<NodeId>>, key: impl Into<String>, id: NodeId) {
-    index.entry(key.into()).or_default().push(id);
+fn push_index_entry(index: &mut NodeIndex, key: &str, id: NodeId) {
+    // Only allocate the key the first time it is seen.
+    if let Some(nodes) = index.get_mut(key) {
+        nodes.push(id);
+    } else {
+        index.insert(key.to_owned(), vec![id]);
+    }
 }
 
-fn push_class_index_entries(
-    index: &mut HashMap<String, Vec<NodeId>>,
-    class_attr: &str,
-    id: NodeId,
-) {
+fn push_class_index_entries(index: &mut NodeIndex, class_attr: &str, id: NodeId) {
     let mut seen_classes = Vec::new();
     for class_name in class_attr.split_ascii_whitespace() {
         if seen_classes.contains(&class_name) {
@@ -264,11 +265,7 @@ fn push_class_index_entries(
     }
 }
 
-fn remove_class_index_entries(
-    index: &mut HashMap<String, Vec<NodeId>>,
-    class_attr: &str,
-    id: NodeId,
-) {
+fn remove_class_index_entries(index: &mut NodeIndex, class_attr: &str, id: NodeId) {
     let mut seen_classes = Vec::new();
     for class_name in class_attr.split_ascii_whitespace() {
         if seen_classes.contains(&class_name) {
@@ -279,7 +276,7 @@ fn remove_class_index_entries(
     }
 }
 
-fn remove_index_entry(index: &mut HashMap<String, Vec<NodeId>>, key: &str, id: NodeId) {
+fn remove_index_entry(index: &mut NodeIndex, key: &str, id: NodeId) {
     let should_remove = if let Some(nodes) = index.get_mut(key) {
         nodes.retain(|node_id| *node_id != id);
         nodes.is_empty()

@@ -1,6 +1,9 @@
 use crate::node::{DocumentTypeData, ElementData, NodeData, NodeId, NodeKind};
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 use std::fmt;
+
+/// Element ids per key (an `id`, class name, or lowercase tag name), in insertion order.
+pub(crate) type NodeIndex = FxHashMap<String, Vec<NodeId>>;
 
 mod attributes;
 mod mutation;
@@ -31,6 +34,14 @@ struct NodeSlot {
     node: Option<NodeData>,
 }
 
+/// The live node for `id`, borrowing only the node list so other store fields stay mutable.
+fn node_in(nodes: &[NodeSlot], id: NodeId) -> Option<&NodeData> {
+    nodes
+        .get(id.index())
+        .filter(|slot| slot.generation == id.generation())
+        .and_then(|slot| slot.node.as_ref())
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct StoreStats {
     pub mutation_version: u64,
@@ -51,9 +62,9 @@ pub struct DocumentStore {
     document_element: NodeId,
     head: NodeId,
     body: NodeId,
-    id_index: HashMap<String, Vec<NodeId>>,
-    class_index: HashMap<String, Vec<NodeId>>,
-    tag_index: HashMap<String, Vec<NodeId>>,
+    id_index: NodeIndex,
+    class_index: NodeIndex,
+    tag_index: NodeIndex,
     stats: StoreStats,
 }
 
@@ -71,9 +82,9 @@ impl DocumentStore {
             document_element: NodeId::new(0, 0),
             head: NodeId::new(0, 0),
             body: NodeId::new(0, 0),
-            id_index: HashMap::new(),
-            class_index: HashMap::new(),
-            tag_index: HashMap::new(),
+            id_index: NodeIndex::default(),
+            class_index: NodeIndex::default(),
+            tag_index: NodeIndex::default(),
             stats: StoreStats::default(),
         };
 
@@ -102,9 +113,9 @@ impl DocumentStore {
             document_element: NodeId::new(0, 0),
             head: NodeId::new(0, 0),
             body: NodeId::new(0, 0),
-            id_index: HashMap::new(),
-            class_index: HashMap::new(),
-            tag_index: HashMap::new(),
+            id_index: NodeIndex::default(),
+            class_index: NodeIndex::default(),
+            tag_index: NodeIndex::default(),
             stats: StoreStats::default(),
         };
         let document = store.insert_node(NodeKind::Document);
@@ -199,11 +210,7 @@ impl DocumentStore {
     }
 
     pub fn node(&self, id: NodeId) -> Result<&NodeData, StoreError> {
-        self.nodes
-            .get(id.index())
-            .filter(|slot| slot.generation == id.generation())
-            .and_then(|slot| slot.node.as_ref())
-            .ok_or(StoreError::InvalidNode(id))
+        node_in(&self.nodes, id).ok_or(StoreError::InvalidNode(id))
     }
 
     pub fn node_mut(&mut self, id: NodeId) -> Result<&mut NodeData, StoreError> {
