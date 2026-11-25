@@ -51,7 +51,9 @@ describe("happy-dom selected event compatibility", () => {
       button.addEventListener(
         "activate",
         (event: any) => {
-          calls.push(`button-capture:${event.eventPhase}:${event.currentTarget === button}`);
+          // The phase is left out: the DOM standard runs capture listeners on the target at
+          // AT_TARGET, which native-dom follows, while happy-dom reports CAPTURING_PHASE.
+          calls.push(`button-capture:${event.currentTarget === button}`);
         },
         { capture: true }
       );

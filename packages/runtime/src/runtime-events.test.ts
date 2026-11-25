@@ -159,15 +159,98 @@ describe("runtime events", () => {
     ).toEqual(pathDuringDispatch);
     expect(calls).toEqual([
       "parent-capture:1:true",
-      "button-capture:1:true",
+      "button-capture:2:true",
       "button-object:2:true",
       "button-once:2",
       "parent-bubble:3:true",
       "parent-capture:1:true",
-      "button-capture:1:true",
+      "button-capture:2:true",
       "button-object:2:true",
       "parent-bubble:3:true"
     ]);
+  });
+
+  it("runs target capture listeners at AT_TARGET and stops propagation before later listeners", () => {
+    const window = new Window();
+    const parent = window.document.createElement("section");
+    const button = window.document.createElement("button");
+    let calls: string[] = [];
+    window.document.body.appendChild(parent);
+    parent.appendChild(button);
+
+    const listen = (node: HTMLElement, name: string, capture: boolean, stop = false): void => {
+      node.addEventListener(
+        "ping",
+        (event) => {
+          calls.push(`${name}:${event.eventPhase}`);
+          if (stop) {
+            event.stopPropagation();
+          }
+        },
+        capture
+      );
+    };
+    const dispatch = (init: EventInit = { bubbles: true }): string[] => {
+      calls = [];
+      button.dispatchEvent(new window.Event("ping", init));
+      return calls;
+    };
+
+    // Capture listeners on the target run first, even when registered last.
+    listen(button, "button-bubble", false);
+    listen(button, "button-capture", true);
+    listen(parent, "parent-bubble", false);
+    expect(dispatch()).toEqual(["button-capture:2", "button-bubble:2", "parent-bubble:3"]);
+    expect(dispatch({ bubbles: false })).toEqual(["button-capture:2", "button-bubble:2"]);
+
+    // stopPropagation() lets the target's other capture listeners run, but not its
+    // non-capture listeners.
+    listen(button, "button-capture-stop", true, true);
+    listen(button, "button-capture-after", true);
+    expect(dispatch()).toEqual([
+      "button-capture:2",
+      "button-capture-stop:2",
+      "button-capture-after:2"
+    ]);
+
+    // Stopping on an ancestor skips every target listener.
+    listen(parent, "parent-capture-stop", true, true);
+    expect(dispatch()).toEqual(["parent-capture-stop:1"]);
+  });
+
+  it("runs shadow host listeners at AT_TARGET in both passes", () => {
+    const window = new Window();
+    const host = window.document.createElement("section");
+    const root = host.attachShadow({ mode: "open" });
+    const button = window.document.createElement("button");
+    const calls: string[] = [];
+    root.appendChild(button);
+    window.document.body.appendChild(host);
+
+    for (const [name, node] of [
+      ["body", window.document.body],
+      ["host", host],
+      ["root", root]
+    ] as const) {
+      node.addEventListener("ping", (event) => calls.push(`${name}-capture:${event.eventPhase}`), {
+        capture: true
+      });
+      node.addEventListener("ping", (event) => calls.push(`${name}-bubble:${event.eventPhase}`));
+    }
+
+    button.dispatchEvent(new window.Event("ping", { bubbles: true, composed: true }));
+    expect(calls.splice(0)).toEqual([
+      "body-capture:1",
+      "host-capture:2",
+      "root-capture:1",
+      "root-bubble:3",
+      "host-bubble:2",
+      "body-bubble:3"
+    ]);
+
+    // A non-bubbling event still reaches the host, which is its retargeted target.
+    button.dispatchEvent(new window.Event("ping", { composed: true }));
+    expect(calls).toEqual(["body-capture:1", "host-capture:2", "root-capture:1", "host-bubble:2"]);
   });
 
   it("defines event attributes and constants as in WebIDL", () => {
