@@ -6,10 +6,11 @@ import {
 import type { NodeId } from "./index.js";
 import { recordNativeCall, runtimeStats } from "./stats.js";
 
-// Query results are written by native code straight into JavaScript-owned
-// Float64Arrays, so a query creates no array, typed-array view, or boxed id.
+// Native code writes query results straight into JavaScript-owned Float64Arrays,
+// without allocating a result array or converting each id at the boundary.
 //
-// - Result pages hold the published results of querySelectorAll. A query
+// - Singleton snapshots store the id inline and never retain a result page.
+// - Result pages hold the other published results of querySelectorAll. A query
 //   writes past the last published slot; only once it succeeded is the range
 //   published, and published slots are never written again. A range is
 //   therefore an immutable snapshot, valid for as long as a NodeList or cache
@@ -34,33 +35,35 @@ const COMPILED_SELECTOR_LIMIT = 1024;
 
 const Float64ArrayConstructor = Float64Array;
 const EMPTY_PAGE = new Float64ArrayConstructor(0);
+const SINGLE_SLOT = new Float64ArrayConstructor(1);
 
 let page = EMPTY_PAGE;
 let pageUsed = 0;
 let scratch = EMPTY_PAGE;
 
 /**
- * A published querySelectorAll result: the ids in `page[offset, offset + length)`.
- * The page is private so code that obtains a range cannot write to it.
+ * A published querySelectorAll result: a single inline id or the ids in
+ * `page[offset, offset + length)`. The page stays private so code cannot write to it.
  */
 export class NodeIdRange {
-  readonly #page: Float64Array;
+  readonly #ids: NodeId | Float64Array;
   readonly #offset: number;
 
   constructor(
-    page: Float64Array,
+    ids: NodeId | Float64Array,
     offset: number,
     readonly length: number,
     /** The document's mutation version when the query ran, for result caching. */
     readonly version: number
   ) {
-    this.#page = page;
+    this.#ids = ids;
     this.#offset = offset;
   }
 
   /** The id at `position`, which must be an integer below `length`. */
   idAt(position: number): NodeId {
-    return this.#page[this.#offset + position];
+    const ids = this.#ids;
+    return typeof ids === "number" ? ids : ids[this.#offset + position];
   }
 }
 
@@ -101,11 +104,22 @@ export function querySelectorAllRange(
   version: number,
   expectedLength: number
 ): NodeIdRange {
-  let target = expectedLength > page.length - pageUsed ? pageWithRoomFor(expectedLength) : page;
+  const remaining = page.length - pageUsed;
+  let target = page;
+  if (remaining === 0 && expectedLength <= 1) {
+    // A singleton fits without creating a page, even on the first query.
+    target = SINGLE_SLOT;
+  } else if (expectedLength > remaining) {
+    target = pageWithRoomFor(expectedLength);
+  }
   let offset = target === page ? pageUsed : 0;
   let count = native.querySelectorAllInto(rootId, selector, target, offset, target.length - offset);
   if (count === 0) {
     return new NodeIdRange(EMPTY_PAGE, 0, 0, version);
+  }
+  if (count === 1) {
+    // Do not consume a slot or keep a whole page alive for one id.
+    return new NodeIdRange(target[offset], 0, 1, version);
   }
   if (count > target.length - offset || (target !== page && count < DEDICATED_PAGE_MIN_SLOTS)) {
     // Nothing was published, so make room (or drop an oversized page) and query
@@ -125,7 +139,7 @@ export function querySelectorAllRange(
 }
 
 /** A page of its own for a large result, or a shared page with room for `count` slots. */
-function pageWithRoomFor(count: number): Float64Array {
+function pageWithRoomFor(count: number): Float64Array<ArrayBuffer> {
   if (count >= DEDICATED_PAGE_MIN_SLOTS) {
     return new Float64ArrayConstructor(count);
   }

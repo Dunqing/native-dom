@@ -182,20 +182,35 @@ describe("querySelectorAll result storage", () => {
     expect(small.item(2)!.parentElement!.localName).toBe("ol");
   });
 
+  it("keeps a singleton snapshot when later queries reuse its storage", () => {
+    const { document } = new Window(`<ul>${rows(600)}</ul>`);
+    const first = document.querySelectorAll("#r0");
+    const node = document.getElementById("r0")!;
+    expect(first.item(0)).toBe(node);
+    expect(first.item(1)).toBeNull();
+
+    node.removeAttribute("id");
+    expect(document.querySelectorAll("#r0")).toHaveLength(0);
+    expect(document.querySelectorAll("li")).toHaveLength(600);
+    const secondNode = document.getElementById("r1")!;
+    expect(document.querySelectorAll("#r1").item(0)).toBe(secondNode);
+    expect([...first]).toEqual([node]);
+  });
+
   it("re-sizes a repeated query whose result grows or shrinks", () => {
     const window = new Window(`<ul>${rows(600)}</ul>`);
     const { document } = window;
     const items = [...document.querySelectorAll("li")];
     const lists = [document.querySelectorAll(".row")];
-    // Shrink below, then grow back past, the size of a page of its own.
-    for (const keep of [5, 600, 0, 300, 2]) {
+    // Shrink to an inline id and grow back past the size of a page of its own.
+    for (const keep of [5, 600, 1, 0, 300, 2]) {
       items.forEach((item, index) => {
         item.className = index < keep ? "row" : "";
       });
       lists.push(document.querySelectorAll(".row"));
       document.querySelectorAll("ul > li:nth-child(-n+40)");
     }
-    expect(lists.map((list) => list.length)).toEqual([600, 5, 600, 0, 300, 2]);
+    expect(lists.map((list) => list.length)).toEqual([600, 5, 600, 1, 0, 300, 2]);
     for (const list of lists) {
       expect(ids(list)).toEqual(Array.from({ length: list.length }, (_, index) => `r${index}`));
     }
