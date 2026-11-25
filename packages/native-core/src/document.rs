@@ -1,4 +1,4 @@
-use crate::node::{DocumentTypeData, ElementData, NodeData, NodeId, NodeKind};
+use crate::node::{DocumentTypeData, ElementData, ElementNamespace, NodeData, NodeId, NodeKind};
 use rustc_hash::FxHashMap;
 use std::fmt;
 
@@ -183,6 +183,7 @@ impl DocumentStore {
     pub(crate) fn create_element_with_attributes<I, K, V>(
         &mut self,
         local_name: impl Into<String>,
+        namespace: ElementNamespace,
         attributes: I,
     ) -> NodeId
     where
@@ -191,6 +192,7 @@ impl DocumentStore {
         V: Into<String>,
     {
         let mut element = ElementData::new(local_name);
+        element.namespace = namespace;
         for (name, value) in attributes {
             element.attributes.insert(name.into(), value.into());
         }
@@ -303,6 +305,29 @@ impl DocumentStore {
         match &node.kind {
             NodeKind::Element(element) => element.local_name == local_name.as_ref(),
             _ => false,
+        }
+    }
+
+    pub fn element_namespace(&self, id: NodeId) -> Result<ElementNamespace, StoreError> {
+        match &self.node(id)?.kind {
+            NodeKind::Element(element) => Ok(element.namespace),
+            _ => Err(StoreError::InvalidNode(id)),
+        }
+    }
+
+    /// Records the namespace of an element created outside the parser, such as by
+    /// `createElementNS`. Elements are in the HTML namespace by default.
+    pub fn set_element_namespace(
+        &mut self,
+        id: NodeId,
+        namespace: ElementNamespace,
+    ) -> Result<(), StoreError> {
+        match &mut self.node_mut(id)?.kind {
+            NodeKind::Element(element) => {
+                element.namespace = namespace;
+                Ok(())
+            }
+            _ => Err(StoreError::InvalidNode(id)),
         }
     }
 

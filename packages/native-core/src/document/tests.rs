@@ -436,6 +436,7 @@ fn creates_elements_with_attributes_and_indexes_once() {
     let mut store = DocumentStore::new();
     let element = store.create_element_with_attributes(
         "article",
+        crate::node::ElementNamespace::Html,
         [
             ("id", "card"),
             ("class", "panel selected"),

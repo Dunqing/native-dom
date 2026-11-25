@@ -151,6 +151,36 @@ describe("runtime elements", () => {
     expect(host.getHTML()).toBe("<template><button>Save</button></template>");
   });
 
+  it("serializes raw-text, void, and SVG elements by the HTML serialization rules", () => {
+    const window = new Window();
+    const { document } = window;
+    document.body.innerHTML =
+      "<script>if (a < b && c) f()</script><style>.a > .b {}</style><noscript><img src=x></noscript>" +
+      "<div title='a<b>&quot; '>x&nbsp;</div><keygen>" +
+      "<svg viewBox='0 0 1 1'><style>.a > .b {}</style><foreignObject><style>p > a {}</style></foreignObject></svg>";
+
+    expect(document.body.innerHTML).toBe(
+      "<script>if (a < b && c) f()</script><style>.a > .b {}</style><noscript><img src=x></noscript>" +
+        '<div title="a&lt;b&gt;&quot;&nbsp;">x&nbsp;</div><keygen>' +
+        '<svg viewBox="0 0 1 1"><style>.a &gt; .b {}</style><foreignObject><style>p > a {}</style></foreignObject></svg>'
+    );
+    expect(document.querySelector("script")?.innerHTML).toBe("if (a < b && c) f()");
+
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    const style = document.createElementNS("http://www.w3.org/2000/svg", "style");
+    style.textContent = "a > b";
+    svg.appendChild(style);
+    expect(svg.outerHTML).toBe("<svg><style>a &gt; b</style></svg>");
+
+    const parent = document.createElement("section");
+    const host = parent.appendChild(document.createElement("div"));
+    const shadowRoot = host.attachShadow({ mode: "open", serializable: true });
+    shadowRoot.innerHTML = "<style>:host > p {}</style><p>x</p>";
+    expect(parent.getHTML({ serializableShadowRoots: true })).toBe(
+      '<div><template shadowrootmode="open" shadowrootserializable=""><style>:host > p {}</style><p>x</p></template></div>'
+    );
+  });
+
   it("creates canvas elements with patchable drawing methods", async () => {
     const window = new Window();
     const canvas = window.document.createElement("canvas") as HTMLCanvasElement;

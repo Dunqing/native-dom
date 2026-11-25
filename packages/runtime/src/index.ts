@@ -1236,15 +1236,20 @@ type ShadowHTMLSerializationOptions = {
   shadowRoots?: ShadowRoot[];
 };
 
+// Elements that serialize as void, matching the native serializer.
 const HTML_VOID_ELEMENTS = new Set([
   "area",
   "base",
+  "basefont",
+  "bgsound",
   "br",
   "col",
   "embed",
+  "frame",
   "hr",
   "img",
   "input",
+  "keygen",
   "link",
   "meta",
   "param",
@@ -1258,18 +1263,15 @@ function serializeChildHTMLWithShadowRoots(
   options: ShadowHTMLSerializationOptions
 ): string {
   return Array.from(parent.childNodes)
-    .map((child) => serializeNodeHTMLWithShadowRoots(child, options, false))
+    .map((child) => serializeNodeHTMLWithShadowRoots(child, options))
     .join("");
 }
 
 function serializeNodeHTMLWithShadowRoots(
   node: Node,
-  options: ShadowHTMLSerializationOptions,
-  rawText: boolean
+  options: ShadowHTMLSerializationOptions
 ): string {
-  if (rawText && node.nodeType === Node.TEXT_NODE) {
-    return node.nodeValue ?? "";
-  }
+  // The native serializer escapes text by its parent, so raw-text contents stay raw.
   if (!(node instanceof Element)) {
     return node.ownerDocument?._native.serializeNode(node._nativeId) ?? "";
   }
@@ -1282,11 +1284,15 @@ function serializeNodeHTMLWithShadowRoots(
     .join("");
   const shadowRoot = serializableShadowRootFor(node, options);
   const shadowHTML = shadowRoot ? serializeShadowRootTemplate(shadowRoot, options) : "";
-  const childRawText = node.localName === "script" || node.localName === "style";
   const children = Array.from(node.childNodes)
-    .map((child) => serializeNodeHTMLWithShadowRoots(child, options, childRawText))
+    .map((child) => serializeNodeHTMLWithShadowRoots(child, options))
     .join("");
-  if (!shadowHTML && !children && HTML_VOID_ELEMENTS.has(node.localName)) {
+  if (
+    !shadowHTML &&
+    !children &&
+    node.namespaceURI === HTML_NAMESPACE &&
+    HTML_VOID_ELEMENTS.has(node.localName)
+  ) {
     return `<${node.localName}${attributes}>`;
   }
   return `<${node.localName}${attributes}>${shadowHTML}${children}</${node.localName}>`;
@@ -1348,6 +1354,7 @@ function serializeShadowRootTemplate(
 function escapeHTMLAttribute(value: string): string {
   return String(value)
     .replaceAll("&", "&amp;")
+    .replaceAll(" ", "&nbsp;")
     .replaceAll('"', "&quot;")
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;");
@@ -3926,6 +3933,9 @@ export class Document extends Node {
     const name = String(qualifiedName);
     const nodeName = namespaceURI === HTML_NAMESPACE ? name.toUpperCase() : name;
     const id = this._native.createElement(name);
+    if (namespaceURI !== HTML_NAMESPACE) {
+      this._native.setElementNamespace(id, namespaceURI || null);
+    }
     if (namespaceURI) {
       this.#namespaces.set(id, namespaceURI);
     }

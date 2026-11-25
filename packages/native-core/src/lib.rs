@@ -15,7 +15,9 @@ use napi_helpers::{
 use std::{cell::RefCell, collections::HashMap};
 
 pub use document::{DocumentStore, StoreError};
-pub use node::{AttributeList, DocumentTypeData, ElementData, NodeData, NodeId, NodeKind};
+pub use node::{
+    AttributeList, DocumentTypeData, ElementData, ElementNamespace, NodeData, NodeId, NodeKind,
+};
 pub use parser::{
     create_html_fragment, insert_html_fragment, parse_html_document, parse_html_document_cached,
     parse_html_fragment, replace_with_html_fragment, set_html_fragment,
@@ -343,6 +345,22 @@ impl NativeDocument {
     #[napi]
     pub fn create_element(&mut self, local_name: String) -> i64 {
         encode_node_id(self.store.create_element(local_name))
+    }
+
+    /// Sets the namespace of an element created by `createElementNS`. Elements are
+    /// HTML by default; `null` or an empty string means no namespace.
+    #[napi]
+    pub fn set_element_namespace(
+        &mut self,
+        element_id: i64,
+        namespace_uri: Option<String>,
+    ) -> Result<()> {
+        self.store
+            .set_element_namespace(
+                decode_node_id(element_id)?,
+                ElementNamespace::from_uri(namespace_uri.as_deref()),
+            )
+            .map_err(to_napi_error)
     }
 
     #[napi]

@@ -1,14 +1,34 @@
+//! HTML fragment serialization, following the HTML Standard's "serializing HTML
+//! fragments" algorithm: <https://html.spec.whatwg.org/multipage/parsing.html#serialising-html-fragments>.
+
+use crate::node::{ElementData, ElementNamespace};
 use crate::{DocumentStore, NodeId, NodeKind, StoreError};
 
+/// Serializes `node_id` itself (`outerHTML` for elements).
 pub fn serialize_node(store: &DocumentStore, node_id: NodeId) -> Result<String, StoreError> {
     let mut output = String::new();
-    serialize_node_into(store, node_id, &mut output)?;
+    let node = store.node(node_id)?;
+    let raw_text = match node.parent {
+        Some(parent) if matches!(node.kind, NodeKind::Text(_)) => {
+            has_raw_text_children(store, parent)
+        }
+        _ => false,
+    };
+    serialize_node_into(store, node_id, raw_text, &mut output)?;
     Ok(output)
 }
 
+/// Serializes the children of `node_id` (`innerHTML`). A `template` serializes its
+/// template contents.
 pub fn serialize_children(store: &DocumentStore, node_id: NodeId) -> Result<String, StoreError> {
     let mut output = String::new();
-    serialize_children_into(store, node_id, &mut output)?;
+    let node = store.node(node_id)?;
+    let children_of = match &node.kind {
+        NodeKind::Element(element) => element.template_content.unwrap_or(node_id),
+        _ => node_id,
+    };
+    let raw_text = has_raw_text_children(store, node_id);
+    serialize_children_into(store, children_of, raw_text, &mut output)?;
     Ok(output)
 }
 
@@ -21,14 +41,17 @@ pub fn text_content(store: &DocumentStore, node_id: NodeId) -> Result<String, St
 fn serialize_node_into(
     store: &DocumentStore,
     node_id: NodeId,
+    raw_text: bool,
     output: &mut String,
 ) -> Result<(), StoreError> {
     let node = store.node(node_id)?;
     match &node.kind {
         NodeKind::Document | NodeKind::DocumentFragment => {
-            serialize_children_into(store, node_id, output)?;
+            serialize_children_into(store, node_id, false, output)?;
         }
         NodeKind::DocumentType(document_type) => {
+            // The HTML algorithm writes only the name; the identifiers are kept for
+            // `XMLSerializer`, which reuses this path for doctypes.
             output.push_str("<!DOCTYPE ");
             output.push_str(&document_type.name);
             if !document_type.public_id.is_empty() {
@@ -48,25 +71,39 @@ fn serialize_node_into(
             output.push('>');
         }
         NodeKind::Element(element) => {
+            let tag_name = serialized_tag_name(element);
             output.push('<');
-            output.push_str(&element.local_name);
+            output.push_str(tag_name);
             for (name, value) in element.attributes.iter() {
                 output.push(' ');
                 output.push_str(name);
                 output.push_str("=\"");
-                push_escaped_attribute(output, value);
+                push_escaped(output, value, true);
                 output.push('"');
             }
             output.push('>');
-            if is_void_element(&element.local_name) {
-                return Ok(());
-            }
-            serialize_children_into(store, element.template_content.unwrap_or(node_id), output)?;
+            let raw_text = match content_kind(element) {
+                ContentKind::Void => return Ok(()),
+                ContentKind::RawText => true,
+                ContentKind::Normal => false,
+            };
+            serialize_children_into(
+                store,
+                element.template_content.unwrap_or(node_id),
+                raw_text,
+                output,
+            )?;
             output.push_str("</");
-            output.push_str(&element.local_name);
+            output.push_str(tag_name);
             output.push('>');
         }
-        NodeKind::Text(text) => push_escaped_text(output, text),
+        NodeKind::Text(text) => {
+            if raw_text {
+                output.push_str(text);
+            } else {
+                push_escaped(output, text, false);
+            }
+        }
         NodeKind::Comment(comment) => {
             output.push_str("<!--");
             output.push_str(comment);
@@ -79,11 +116,12 @@ fn serialize_node_into(
 fn serialize_children_into(
     store: &DocumentStore,
     node_id: NodeId,
+    raw_text: bool,
     output: &mut String,
 ) -> Result<(), StoreError> {
     let mut current = store.node(node_id)?.first_child;
     while let Some(child) = current {
-        serialize_node_into(store, child, output)?;
+        serialize_node_into(store, child, raw_text, output)?;
         current = store.node(child)?.next_sibling;
     }
     Ok(())
@@ -109,53 +147,125 @@ fn text_content_into(
     Ok(())
 }
 
-fn is_void_element(local_name: &str) -> bool {
+fn has_raw_text_children(store: &DocumentStore, node_id: NodeId) -> bool {
     matches!(
-        local_name,
-        "area"
-            | "base"
-            | "br"
-            | "col"
-            | "embed"
-            | "hr"
-            | "img"
-            | "input"
-            | "link"
-            | "meta"
-            | "param"
-            | "source"
-            | "track"
-            | "wbr"
+        store.node(node_id).map(|node| &node.kind),
+        Ok(NodeKind::Element(element)) if content_kind(element) == ContentKind::RawText
     )
 }
 
-fn push_escaped_text(output: &mut String, value: &str) {
-    for character in value.chars() {
-        match character {
-            '&' => output.push_str("&amp;"),
-            '<' => output.push_str("&lt;"),
-            '>' => output.push_str("&gt;"),
-            '\u{a0}' => output.push_str("&nbsp;"),
-            _ => output.push(character),
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum ContentKind {
+    /// Serializes as void: no children and no end tag.
+    Void,
+    /// Text children are written without escaping.
+    RawText,
+    Normal,
+}
+
+/// Only HTML-namespace elements are void or raw text. `noscript` is raw text
+/// because the parser runs with scripting enabled and keeps its contents as text.
+fn content_kind(element: &ElementData) -> ContentKind {
+    if element.namespace != ElementNamespace::Html {
+        return ContentKind::Normal;
+    }
+    match element.local_name.as_str() {
+        "area" | "base" | "basefont" | "bgsound" | "br" | "col" | "embed" | "frame" | "hr"
+        | "img" | "input" | "keygen" | "link" | "meta" | "param" | "source" | "track" | "wbr" => {
+            ContentKind::Void
         }
+        "style" | "script" | "xmp" | "iframe" | "noembed" | "noframes" | "plaintext"
+        | "noscript" => ContentKind::RawText,
+        _ => ContentKind::Normal,
     }
 }
 
-fn push_escaped_attribute(output: &mut String, value: &str) {
-    for character in value.chars() {
-        match character {
-            '&' => output.push_str("&amp;"),
-            '<' => output.push_str("&lt;"),
-            '"' => output.push_str("&quot;"),
-            _ => output.push(character),
+/// The tag name to write. Element names are stored lowercase, so SVG names that
+/// the parser camel-cases are restored from the HTML Standard's adjustment table.
+pub(crate) fn serialized_tag_name(element: &ElementData) -> &str {
+    if element.namespace == ElementNamespace::Svg {
+        if let Some(adjusted) = adjusted_svg_tag_name(&element.local_name) {
+            return adjusted;
         }
     }
+    &element.local_name
+}
+
+fn adjusted_svg_tag_name(local_name: &str) -> Option<&'static str> {
+    Some(match local_name {
+        "altglyph" => "altGlyph",
+        "altglyphdef" => "altGlyphDef",
+        "altglyphitem" => "altGlyphItem",
+        "animatecolor" => "animateColor",
+        "animatemotion" => "animateMotion",
+        "animatetransform" => "animateTransform",
+        "clippath" => "clipPath",
+        "feblend" => "feBlend",
+        "fecolormatrix" => "feColorMatrix",
+        "fecomponenttransfer" => "feComponentTransfer",
+        "fecomposite" => "feComposite",
+        "feconvolvematrix" => "feConvolveMatrix",
+        "fediffuselighting" => "feDiffuseLighting",
+        "fedisplacementmap" => "feDisplacementMap",
+        "fedistantlight" => "feDistantLight",
+        "fedropshadow" => "feDropShadow",
+        "feflood" => "feFlood",
+        "fefunca" => "feFuncA",
+        "fefuncb" => "feFuncB",
+        "fefuncg" => "feFuncG",
+        "fefuncr" => "feFuncR",
+        "fegaussianblur" => "feGaussianBlur",
+        "feimage" => "feImage",
+        "femerge" => "feMerge",
+        "femergenode" => "feMergeNode",
+        "femorphology" => "feMorphology",
+        "feoffset" => "feOffset",
+        "fepointlight" => "fePointLight",
+        "fespecularlighting" => "feSpecularLighting",
+        "fespotlight" => "feSpotLight",
+        "fetile" => "feTile",
+        "feturbulence" => "feTurbulence",
+        "foreignobject" => "foreignObject",
+        "glyphref" => "glyphRef",
+        "lineargradient" => "linearGradient",
+        "radialgradient" => "radialGradient",
+        "textpath" => "textPath",
+        _ => return None,
+    })
+}
+
+/// Escapes `value` per the HTML Standard: `&`, U+00A0, `<`, and `>` always, and
+/// `"` in attribute mode. Unescaped runs are copied as whole slices.
+fn push_escaped(output: &mut String, value: &str, attribute_mode: bool) {
+    let bytes = value.as_bytes();
+    let mut start = 0;
+    let mut index = 0;
+    while index < bytes.len() {
+        let (replacement, width) = match bytes[index] {
+            b'&' => ("&amp;", 1),
+            b'<' => ("&lt;", 1),
+            b'>' => ("&gt;", 1),
+            b'"' if attribute_mode => ("&quot;", 1),
+            // U+00A0 is the only character encoded as C2 A0.
+            0xC2 if bytes.get(index + 1) == Some(&0xA0) => ("&nbsp;", 2),
+            _ => {
+                index += 1;
+                continue;
+            }
+        };
+        output.push_str(&value[start..index]);
+        output.push_str(replacement);
+        index += width;
+        start = index;
+    }
+    output.push_str(&value[start..]);
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{serialize_node, text_content};
-    use crate::DocumentStore;
+    use super::{serialize_children, serialize_node, text_content};
+    use crate::node::ElementNamespace;
+    use crate::{parse_html_document, DocumentStore};
 
     #[test]
     fn serializes_elements_text_and_attributes() {
@@ -164,14 +274,14 @@ mod tests {
         let text = store.create_text("a < b & c\u{a0}");
 
         store
-            .set_attribute(element, "data-value", "\"quoted>\"")
+            .set_attribute(element, "data-value", "\"<quoted>\"\u{a0}")
             .unwrap();
         store.set_attribute(element, "class", "card").unwrap();
         store.append_child(element, text).unwrap();
 
         assert_eq!(
             serialize_node(&store, element).unwrap(),
-            "<div data-value=\"&quot;quoted>&quot;\" class=\"card\">a &lt; b &amp; c&nbsp;</div>"
+            "<div data-value=\"&quot;&lt;quoted&gt;&quot;&nbsp;\" class=\"card\">a &lt; b &amp; c&nbsp;</div>"
         );
         assert_eq!(text_content(&store, element).unwrap(), "a < b & c\u{a0}");
     }
@@ -180,13 +290,94 @@ mod tests {
     fn serializes_void_elements_without_closing_tags() {
         let mut store = DocumentStore::new();
         let image = store.create_element("img");
+        let keygen = store.create_element("keygen");
+        let child = store.create_element("span");
 
         store.set_attribute(image, "src", "/avatar.png").unwrap();
         store.set_attribute(image, "alt", "Avatar").unwrap();
+        store.append_child(keygen, child).unwrap();
 
         assert_eq!(
             serialize_node(&store, image).unwrap(),
             "<img src=\"/avatar.png\" alt=\"Avatar\">"
+        );
+        assert_eq!(serialize_node(&store, keygen).unwrap(), "<keygen>");
+    }
+
+    #[test]
+    fn keeps_raw_text_element_contents_unescaped() {
+        let store = parse_html_document(concat!(
+            "<script>if (a < b && c) f()</script>",
+            "<style>.a > .b { content: \"&\" }</style>",
+            "<noscript><img src=x></noscript>",
+            "<xmp>a<b>&amp;</xmp>",
+            "<textarea>a<b>&amp;</textarea>",
+        ))
+        .unwrap();
+
+        assert_eq!(
+            serialize_children(&store, store.head()).unwrap(),
+            "<script>if (a < b && c) f()</script><style>.a > .b { content: \"&\" }</style><noscript><img src=x></noscript>"
+        );
+        assert_eq!(
+            serialize_children(&store, store.body()).unwrap(),
+            "<xmp>a<b>&amp;</xmp><textarea>a&lt;b&gt;&amp;</textarea>"
+        );
+
+        let script = store.node(store.head()).unwrap().first_child.unwrap();
+        let script_text = store.node(script).unwrap().first_child.unwrap();
+        assert_eq!(
+            serialize_children(&store, script).unwrap(),
+            "if (a < b && c) f()"
+        );
+        assert_eq!(
+            serialize_node(&store, script_text).unwrap(),
+            "if (a < b && c) f()"
+        );
+    }
+
+    #[test]
+    fn escapes_foreign_raw_text_names_and_restores_svg_case() {
+        let mut store = parse_html_document(concat!(
+            "<svg viewBox=\"0 0 1 1\"><style>.a > .b {}</style>",
+            "<foreignObject><style>.c > .d {}</style></foreignObject>",
+            "<linearGradient></linearGradient></svg>",
+        ))
+        .unwrap();
+
+        assert_eq!(
+            serialize_children(&store, store.body()).unwrap(),
+            concat!(
+                "<svg viewBox=\"0 0 1 1\"><style>.a &gt; .b {}</style>",
+                "<foreignObject><style>.c > .d {}</style></foreignObject>",
+                "<linearGradient></linearGradient></svg>",
+            )
+        );
+
+        let created = store.create_element("style");
+        let text = store.create_text("a > b");
+        store.append_child(created, text).unwrap();
+        store
+            .set_element_namespace(created, ElementNamespace::Svg)
+            .unwrap();
+        assert_eq!(
+            serialize_node(&store, created).unwrap(),
+            "<style>a &gt; b</style>"
+        );
+    }
+
+    #[test]
+    fn serializes_template_contents_for_inner_html() {
+        let store = parse_html_document("<template><b>x</b>&lt;</template>").unwrap();
+        let template = store.node(store.head()).unwrap().first_child.unwrap();
+
+        assert_eq!(
+            serialize_children(&store, template).unwrap(),
+            "<b>x</b>&lt;"
+        );
+        assert_eq!(
+            serialize_node(&store, template).unwrap(),
+            "<template><b>x</b>&lt;</template>"
         );
     }
 }

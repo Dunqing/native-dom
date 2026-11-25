@@ -1,7 +1,8 @@
+use crate::node::ElementNamespace;
 use crate::{DocumentStore, NodeId, NodeKind, StoreError};
 use html5ever::tendril::StrTendril;
 use html5ever::tree_builder::{ElementFlags, NodeOrText, QuirksMode, TreeSink};
-use html5ever::{Attribute, QualName};
+use html5ever::{ns, Attribute, Namespace, QualName};
 use std::cell::{Cell, Ref, RefCell, UnsafeCell};
 
 pub(super) struct ParseOutput {
@@ -226,6 +227,15 @@ fn grow_bools_to_node(values: &mut Vec<bool>, node: NodeId) {
     }
 }
 
+fn element_namespace(namespace: &Namespace) -> ElementNamespace {
+    match *namespace {
+        ns!(html) => ElementNamespace::Html,
+        ns!(svg) => ElementNamespace::Svg,
+        ns!(mathml) => ElementNamespace::MathMl,
+        _ => ElementNamespace::Other,
+    }
+}
+
 fn is_parser_attribute_name_supported(name: &str) -> bool {
     !name.contains(['"', '\''])
 }
@@ -266,6 +276,7 @@ impl TreeSink for HtmlSink {
     ) -> Self::Handle {
         let element = self.store_mut().create_element_with_attributes(
             name.local.to_string(),
+            element_namespace(&name.ns),
             attrs
                 .iter()
                 .filter(|attr| is_parser_attribute_name_supported(attr.name.local.as_ref()))

@@ -82,9 +82,37 @@ impl AttributeList {
     }
 }
 
+/// The namespace of an element. HTML serialization treats raw-text and void
+/// elements specially only in the HTML namespace.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum ElementNamespace {
+    #[default]
+    Html,
+    Svg,
+    MathMl,
+    /// No namespace, or any namespace other than HTML, SVG, and MathML.
+    Other,
+}
+
+impl ElementNamespace {
+    pub const HTML_URI: &'static str = "http://www.w3.org/1999/xhtml";
+    pub const SVG_URI: &'static str = "http://www.w3.org/2000/svg";
+    pub const MATHML_URI: &'static str = "http://www.w3.org/1998/Math/MathML";
+
+    pub fn from_uri(uri: Option<&str>) -> Self {
+        match uri {
+            Some(Self::HTML_URI) => Self::Html,
+            Some(Self::SVG_URI) => Self::Svg,
+            Some(Self::MATHML_URI) => Self::MathMl,
+            _ => Self::Other,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ElementData {
     pub local_name: String,
+    pub namespace: ElementNamespace,
     pub attributes: AttributeList,
     pub template_content: Option<NodeId>,
 }
@@ -95,6 +123,7 @@ impl ElementData {
         local_name.make_ascii_lowercase();
         Self {
             local_name,
+            namespace: ElementNamespace::Html,
             attributes: AttributeList::new(),
             template_content: None,
         }
