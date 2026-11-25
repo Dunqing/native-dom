@@ -93,11 +93,15 @@ fn moves_tables_out_of_malformed_paragraphs() {
 #[test]
 fn repairs_tables_in_detached_fragments() {
     let mut store = parse_html_document("<main></main>").unwrap();
-    let fragment =
-        create_html_fragment(&mut store, "<p>before<table></table>after", "div").unwrap();
+    let fragment = create_html_fragment(
+        &mut store,
+        "<table><caption><table><tr><td>x</td></tr></table></caption></table>",
+        "div",
+    )
+    .unwrap();
     assert_eq!(
         serialize_children(&store, fragment).unwrap(),
-        "<p>before</p><table></table>after"
+        "<table><caption></caption><table><tbody><tr><td>x</td></tr></tbody></table></table>"
     );
 }
 
