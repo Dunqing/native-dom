@@ -502,6 +502,29 @@ describe("runtime elements", () => {
     expect(window.opener).toBeNull();
   });
 
+  it("shares window accessors without mixing up windows", () => {
+    const first = new Window("<main id='app'>first</main>");
+    const second = new Window("<main id='app'>second</main>");
+    const firstNamed = first as Window & Record<string, unknown>;
+    const secondNamed = second as Window & Record<string, unknown>;
+    const getter = (window: Window, name: string) =>
+      Object.getOwnPropertyDescriptor(window, name)?.get;
+
+    // Identical getters keep every window on one V8 hidden class instead of dictionary mode.
+    expect(getter(first, "app")).toBe(getter(second, "app"));
+    expect(getter(first, "scrollX")).toBe(getter(second, "scrollX"));
+    expect(firstNamed.app).toBe(first.document.getElementById("app"));
+    expect(secondNamed.app).toBe(second.document.getElementById("app"));
+
+    second.scroll(5, 7);
+    expect([first.scrollX, first.pageYOffset]).toEqual([0, 0]);
+    expect([second.scrollX, second.pageYOffset]).toEqual([5, 7]);
+
+    firstNamed.app = "replaced";
+    expect(firstNamed.app).toBe("replaced");
+    expect(secondNamed.app).toBe(second.document.getElementById("app"));
+  });
+
   it("supports inline style and getComputedStyle basics", () => {
     const window = new Window();
     const element = window.document.createElement("button");

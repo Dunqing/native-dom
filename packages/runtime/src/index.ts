@@ -619,6 +619,8 @@ const XLINK_NAMESPACE = "http://www.w3.org/1999/xlink";
 const elementIsValueSymbol = Symbol.for("isValue");
 const processingInstructionDataSymbol = Symbol.for("nativeDom.processingInstructionData");
 const MATHML_ANNOTATION_XML_HTML_ENCODINGS = new Set(["application/xhtml+xml", "text/html"]);
+/** For each window, the document that installed each of its named-element properties. */
+const windowNamedPropertyOwners = new WeakMap<object, Map<string, Document>>();
 
 function parseWindowOpenFeatures(features: unknown): WindowOpenFeatures {
   const parsed: WindowOpenFeatures = { noopener: false };
@@ -2144,20 +2146,7 @@ export class Window extends EventTarget {
       : createVirtualConsole(this.happyDOM.virtualConsolePrinter);
     this.Image = createImageConstructor(this.document);
     this.Audio = createAudioConstructor(this.document);
-    Object.defineProperties(this, {
-      pageXOffset: { configurable: true, enumerable: true, get: () => this.scrollX },
-      pageYOffset: { configurable: true, enumerable: true, get: () => this.scrollY },
-      scrollX: {
-        configurable: true,
-        enumerable: true,
-        get: () => this.document.documentElement.scrollLeft
-      },
-      scrollY: {
-        configurable: true,
-        enumerable: true,
-        get: () => this.document.documentElement.scrollTop
-      }
-    });
+    Object.defineProperties(this, windowOwnScrollProperties);
     this.document._installWindowNamedPropertiesForSubtree(this.document);
   }
 
@@ -2485,6 +2474,20 @@ export class Window extends EventTarget {
     return this.eval(String(code));
   }
 }
+
+// Windows expose their scroll offsets as own accessors, like a browser global. Every window
+// must install the same getter functions: redefining an accessor with a different getter
+// makes V8 convert the object, with its ~450 properties, to dictionary mode.
+const windowOwnScrollProperties: PropertyDescriptorMap = Object.fromEntries(
+  ["pageXOffset", "pageYOffset", "scrollX", "scrollY"].map((name) => [
+    name,
+    {
+      configurable: true,
+      enumerable: true,
+      get: Object.getOwnPropertyDescriptor(Window.prototype, name)?.get
+    }
+  ])
+);
 
 for (const name of [
   "addEventListener",
@@ -3553,6 +3556,7 @@ export class Document extends Node {
   #customElementRegistryVersion = -1;
   #hasCustomElementDefinitions = false;
   #windowNamedProperties = new Set<string>();
+  static readonly #windowNamedPropertyDescriptors = new Map<string, PropertyDescriptor>();
   #hasWritten = false;
   #currentScript: HTMLScriptElement | null = null;
   #readyState: "interactive" | "complete" = "interactive";
@@ -4375,27 +4379,64 @@ export class Document extends Node {
       return;
     }
 
-    Object.defineProperty(windowObject, property, {
+    Object.defineProperty(
+      windowObject,
+      property,
+      Document.#windowNamedPropertyDescriptor(property)
+    );
+    let owners = windowNamedPropertyOwners.get(windowObject);
+    if (!owners) {
+      owners = new Map();
+      windowNamedPropertyOwners.set(windowObject, owners);
+    }
+    owners.set(property, this);
+    this.#windowNamedProperties.add(property);
+  }
+
+  /**
+   * One accessor pair per name, shared by every window so that installing it keeps the window
+   * on a shared hidden class (see `windowOwnScrollProperties`). The getter finds the document
+   * that installed the name through `windowNamedPropertyOwners`.
+   */
+  static #windowNamedPropertyDescriptor(name: string): PropertyDescriptor {
+    let descriptor = Document.#windowNamedPropertyDescriptors.get(name);
+    if (descriptor) {
+      return descriptor;
+    }
+    descriptor = {
       configurable: true,
       enumerable: false,
-      get: () => this.#windowNamedElementValue(property),
-      set: (value: unknown) => {
-        this.#windowNamedProperties.delete(property);
-        Object.defineProperty(windowObject, property, {
+      get(this: object): Element | NativeNodeList<Element> | undefined {
+        const owner = windowNamedPropertyOwners.get(this)?.get(name);
+        return owner ? owner.#windowNamedElementValue(name) : undefined;
+      },
+      set(this: object, value: unknown): void {
+        const owners = windowNamedPropertyOwners.get(this);
+        const owner = owners?.get(name);
+        if (owner) {
+          owner.#windowNamedProperties.delete(name);
+          owners?.delete(name);
+        }
+        Object.defineProperty(this, name, {
           configurable: true,
           enumerable: true,
           writable: true,
           value
         });
       }
-    });
-    this.#windowNamedProperties.add(property);
+    };
+    Document.#windowNamedPropertyDescriptors.set(name, descriptor);
+    return descriptor;
   }
 
   #resetWindowNamedProperties(): void {
     const windowObject = this._associatedWindow as unknown as Record<PropertyKey, unknown>;
+    const owners = windowNamedPropertyOwners.get(windowObject);
     for (const property of this.#windowNamedProperties) {
       delete windowObject[property];
+      if (owners?.get(property) === this) {
+        owners.delete(property);
+      }
     }
     this.#windowNamedProperties.clear();
   }
