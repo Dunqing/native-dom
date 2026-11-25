@@ -111,6 +111,7 @@ import {
   activateDetailsForClick,
   activateFormControlForClick,
   activateLabelControlForClick,
+  addFormNamedProperties,
   hasValidityState,
   isBarredFromConstraintValidation,
   isDisabledFormElement,
@@ -120,7 +121,8 @@ import {
   setCheckedness,
   submitFormToLocation,
   syncAssociatedFormNamedProperties,
-  syncFormNamedProperties
+  syncFormNamedProperties,
+  type FormNamedPropertiesInsertion
 } from "./forms.js";
 import { FormData } from "./form-data.js";
 import { createFileReaderConstructor, FileReader } from "./file-reader.js";
@@ -2772,6 +2774,10 @@ export class Node extends EventTarget {
         if (this.isConnected) {
           this._document._installWindowNamedPropertiesForSubtree(child);
         }
+        // Read the fragment's controls before the insertion empties it.
+        const formInsertion = this._document._formNamedPropertiesForInsertion(this._id, [
+          child._nativeId
+        ]);
         let moved = false;
         try {
           moved = this._document._native.appendDocumentFragment(this._id, child._nativeId);
@@ -2780,6 +2786,9 @@ export class Node extends EventTarget {
         }
         if (moved) {
           this._document._bumpMutationVersion();
+          if (formInsertion) {
+            addFormNamedProperties(formInsertion);
+          }
           if (childMayHaveCustomElementCandidates) {
             markCustomElementCandidateSubtree(this);
             queueCustomElementUpgradesInSubtree(this);
@@ -2807,6 +2816,7 @@ export class Node extends EventTarget {
       }
       this._document._bumpMutationVersion();
       this.#installWindowNamedPropertiesForInsertedNode(child);
+      this.#addInsertedFormNamedProperties(child);
       notifySlotChanges(slotSnapshot);
       notifyConnectedSlotChanges(child);
       if (childMayHaveCustomElementCandidates) {
@@ -2830,6 +2840,7 @@ export class Node extends EventTarget {
     }
     this._document._bumpMutationVersion();
     this.#installWindowNamedPropertiesForInsertedNode(child);
+    this.#addInsertedFormNamedProperties(child);
     if (hasCustomElements) {
       notifyCustomElementReparented(child, oldParent, wasConnected);
     }
@@ -2871,6 +2882,7 @@ export class Node extends EventTarget {
           for (const child of children) {
             this.#installWindowNamedPropertiesForInsertedNode(child);
           }
+          this.#addInsertedFormNamedPropertiesForAll(children);
         }
         return;
       }
@@ -2926,6 +2938,10 @@ export class Node extends EventTarget {
         if (this.isConnected) {
           this._document._installWindowNamedPropertiesForSubtree(child);
         }
+        // Read the fragment's controls before the insertion empties it.
+        const formInsertion = this._document._formNamedPropertiesForInsertion(this._id, [
+          child._nativeId
+        ]);
         const moved = this._document._native.insertDocumentFragment(
           this._id,
           child._nativeId,
@@ -2933,6 +2949,9 @@ export class Node extends EventTarget {
         );
         if (moved) {
           this._document._bumpMutationVersion();
+          if (formInsertion) {
+            addFormNamedProperties(formInsertion);
+          }
           runConnectedScripts(scripts);
         }
         return child;
@@ -2951,6 +2970,7 @@ export class Node extends EventTarget {
       );
       this._document._bumpMutationVersion();
       this.#installWindowNamedPropertiesForInsertedNode(child);
+      this.#addInsertedFormNamedProperties(child);
       return child;
     }
     const oldParent = hasCustomElements ? child.parentNode : null;
@@ -2962,6 +2982,7 @@ export class Node extends EventTarget {
     );
     this._document._bumpMutationVersion();
     this.#installWindowNamedPropertiesForInsertedNode(child);
+    this.#addInsertedFormNamedProperties(child);
     if (hasCustomElements) {
       notifyCustomElementReparented(child, oldParent, wasConnected);
     }
@@ -3048,6 +3069,7 @@ export class Node extends EventTarget {
       this._document._native.replaceChild(this._id, newChild._nativeId, oldChild._nativeId);
       this._document._bumpMutationVersion();
       this.#installWindowNamedPropertiesForInsertedNode(newChild);
+      this.#addInsertedFormNamedProperties(newChild);
       if (hasCustomElements && oldWasConnected) {
         notifyCustomElementDisconnected(oldChild);
       }
@@ -3085,6 +3107,7 @@ export class Node extends EventTarget {
           for (const child of children) {
             this.#installWindowNamedPropertiesForInsertedNode(child);
           }
+          this.#addInsertedFormNamedPropertiesForAll(children);
         }
         return;
       }
@@ -3398,6 +3421,22 @@ export class Node extends EventTarget {
     }
   }
 
+  /** Installs named properties on the wrapped forms above this node for inserted controls. */
+  #addInsertedFormNamedProperties(inserted: Node): void {
+    if (inserted instanceof Element && this._document._hasFormWrappers()) {
+      this._document._addFormNamedPropertiesForInsertion(this._id, [inserted._nativeId]);
+    }
+  }
+
+  #addInsertedFormNamedPropertiesForAll(inserted: readonly Node[]): void {
+    if (this._document._hasFormWrappers()) {
+      this._document._addFormNamedPropertiesForInsertion(
+        this._id,
+        inserted.map((node) => node._nativeId)
+      );
+    }
+  }
+
   #adoptForMutation<T extends Node>(node: T): T {
     const targetDocument = this._document;
     if (!targetDocument || node._document === targetDocument) {
@@ -3473,6 +3512,8 @@ export class Document extends Node {
   readonly implementation: DOMImplementation;
   _native: NativeDocumentBinding;
   #wrappers = new Map<NodeId, Node>();
+  /** Whether a form has a wrapper, whose named properties insertions must then keep current. */
+  #hasFormWrappers = false;
   #activeElement: Element | null = null;
   #selectorFocusIds: readonly NodeId[] = [];
   #selectorFocusVersion = -1;
@@ -4419,6 +4460,9 @@ export class Document extends Node {
 
   _storeWrapper(id: NodeId, node: Node): void {
     this.#wrappers.set(id, node);
+    if (node instanceof HTMLFormElement) {
+      this.#hasFormWrappers = true;
+    }
   }
 
   _hasCustomElementDefinitions(): boolean {
@@ -4484,6 +4528,80 @@ export class Document extends Node {
         syncFormNamedProperties(form);
       }
     }
+  }
+
+  /**
+   * The wrapped forms at or above `parentId`, with the names of the controls that inserting the
+   * subtrees of `rootIds` below it adds to them, or null when it adds none. A form without a
+   * wrapper installs its named properties when it is wrapped.
+   */
+  _formNamedPropertiesForInsertion(
+    parentId: NodeId,
+    rootIds: NodeId[]
+  ): FormNamedPropertiesInsertion | null {
+    if (!this.#hasFormWrappers) {
+      return null;
+    }
+    // One call, which returns null for the many insertions with no form above them.
+    const inserted = this._native.insertedFormControlNames(parentId, rootIds);
+    if (!inserted) {
+      return null;
+    }
+    let forms: HTMLElement[] | null = null;
+    for (const formId of inserted.formIds) {
+      const wrapper = this.#wrappers.get(formId);
+      if (wrapper instanceof HTMLElement && wrapper.nodeName === "FORM") {
+        (forms ??= []).push(wrapper);
+      }
+    }
+    if (!forms) {
+      return null;
+    }
+    // As in `_formControlNames`, only HTML elements are controls.
+    const names: string[] = [];
+    for (let index = 0; index < inserted.names.length; index++) {
+      if (this.#isHTMLElementId(inserted.nodeIds[index])) {
+        names.push(inserted.names[index]);
+      }
+    }
+    return names.length > 0 ? { forms, names } : null;
+  }
+
+  /** Installs named properties on the wrapped forms above `parentId` for inserted controls. */
+  _addFormNamedPropertiesForInsertion(parentId: NodeId, rootIds: NodeId[]): void {
+    const insertion = this._formNamedPropertiesForInsertion(parentId, rootIds);
+    if (insertion) {
+      addFormNamedProperties(insertion);
+    }
+  }
+
+  /**
+   * Installs named properties on the wrapped forms at or above `parentId` for the controls in
+   * its children after `previousSiblingId` and before `referenceId`, just inserted from HTML.
+   */
+  _addFormNamedPropertiesForInsertedRange(
+    parentId: NodeId,
+    previousSiblingId: NodeId | null,
+    referenceId: NodeId | null
+  ): void {
+    if (!this.#hasFormWrappers) {
+      return;
+    }
+    const ids: NodeId[] = [];
+    let current: NodeId | null =
+      previousSiblingId == null
+        ? (this._native.firstChild(parentId) ?? null)
+        : (this._native.nextSibling(previousSiblingId) ?? null);
+    while (current != null && current !== referenceId) {
+      ids.push(current);
+      current = this._native.nextSibling(current) ?? null;
+    }
+    this._addFormNamedPropertiesForInsertion(parentId, ids);
+  }
+
+  /** Whether some form has a wrapper, so insertions may need to update its named properties. */
+  _hasFormWrappers(): boolean {
+    return this.#hasFormWrappers;
   }
 
   _installWindowNamedPropertiesForInsertedRange(
@@ -5023,6 +5141,10 @@ export class Document extends Node {
   _wrapCreatedHTMLElement(id: NodeId, nodeName: string): HTMLElement {
     const wrapper = createHTMLElementWrapper(this, id, nodeName);
     this.#wrappers.set(id, wrapper);
+    // A new form has no controls, so its named properties wait for the first insertion.
+    if (nodeName === "FORM") {
+      this.#hasFormWrappers = true;
+    }
     if (runtimeStats.enabled) {
       recordWrapperCreated(nodeName);
     }
@@ -5100,6 +5222,7 @@ export class Document extends Node {
    */
   #initializeFormWrapper(wrapper: Node): void {
     if (wrapper instanceof HTMLElement) {
+      this.#hasFormWrappers = true;
       syncFormNamedProperties(wrapper);
     }
   }
@@ -5232,6 +5355,7 @@ export class Element extends Node {
       if (this.isConnected) {
         this._document._installWindowNamedPropertiesForSubtree(this);
       }
+      this._document._addFormNamedPropertiesForInsertion(this._id, [this._id]);
       return;
     }
 
@@ -5241,6 +5365,7 @@ export class Element extends Node {
     if (this.isConnected) {
       this._document._installWindowNamedPropertiesForSubtree(this);
     }
+    this._document._addFormNamedPropertiesForInsertion(this._id, [this._id]);
     const addedNodes = [...this.childNodes];
     if (hasCustomElements && this.isConnected) {
       for (const removedNode of removedNodes) {
@@ -5286,11 +5411,26 @@ export class Element extends Node {
       return;
     }
     if (!hasMutationObservers() && !this._document._hasCustomElementDefinitions()) {
+      // The replacement lands between these siblings, which only matter to wrapped forms.
+      const hasFormsAbove = this._document._hasFormWrappers();
+      const previousSiblingId = hasFormsAbove
+        ? (this._document._native.previousSibling(this._id) ?? null)
+        : null;
+      const nextSiblingId = hasFormsAbove
+        ? (this._document._native.nextSibling(this._id) ?? null)
+        : null;
       if (this._document._native.replaceWithHtmlFragment(this._id, html, "div")) {
         this._document._bumpMutationVersion();
         const parent = this._document._wrap(parentId);
         if (parent.isConnected) {
           this._document._installWindowNamedPropertiesForSubtree(parent);
+        }
+        if (hasFormsAbove) {
+          this._document._addFormNamedPropertiesForInsertedRange(
+            parentId,
+            previousSiblingId,
+            nextSiblingId
+          );
         }
       }
       return;
@@ -5976,6 +6116,11 @@ export class Element extends Node {
               referenceId
             );
           }
+          this._document._addFormNamedPropertiesForInsertedRange(
+            installRootId,
+            previousSiblingId,
+            referenceId
+          );
         }
       }
       return;

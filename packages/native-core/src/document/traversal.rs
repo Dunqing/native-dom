@@ -1,6 +1,9 @@
 use super::*;
 use std::cmp::Ordering;
 
+/// The forms above an insertion point, nearest first, and the control names it adds to them.
+pub type FormInsertionNames = Option<(Vec<NodeId>, Vec<(NodeId, String)>)>;
+
 impl DocumentStore {
     pub fn children(&self, parent: NodeId) -> Result<Vec<NodeId>, StoreError> {
         self.node(parent)?;
@@ -378,11 +381,7 @@ impl DocumentStore {
             .unwrap_or_default();
         let mut result = Vec::new();
         self.collect_descendant_elements_matching(form, &mut result, &mut |_, element| {
-            is_form_associated_element(element)
-                && element
-                    .attributes
-                    .get("form")
-                    .is_none_or(|value| value.is_empty())
+            belongs_to_ancestor_form(element)
         })?;
 
         if !form_id.is_empty() {
@@ -407,8 +406,46 @@ impl DocumentStore {
 
     /// Returns each non-empty `name` and `id` of the form's controls, in control order.
     pub fn form_control_names(&self, form: NodeId) -> Result<Vec<(NodeId, String)>, StoreError> {
+        self.control_names(self.form_control_ids(form)?)
+    }
+
+    /// Returns the forms at or above `parent`, nearest first, and each non-empty `name` and `id`
+    /// of the controls that inserting the subtrees of `roots` below `parent` adds to them: those
+    /// without a `form` attribute, in tree order. Returns `None` when either list is empty.
+    pub fn inserted_form_control_names(
+        &self,
+        parent: NodeId,
+        roots: &[NodeId],
+    ) -> Result<FormInsertionNames, StoreError> {
+        let mut forms = Vec::new();
+        let mut current = Some(parent);
+        while let Some(id) = current {
+            let node = self.node(id)?;
+            if matches!(&node.kind, NodeKind::Element(element) if element.local_name == "form") {
+                forms.push(id);
+            }
+            current = node.parent;
+        }
+        if forms.is_empty() {
+            return Ok(None);
+        }
+        let mut controls = Vec::new();
+        for &root in roots {
+            if matches!(&self.node(root)?.kind, NodeKind::Element(element) if belongs_to_ancestor_form(element))
+            {
+                controls.push(root);
+            }
+            self.collect_descendant_elements_matching(root, &mut controls, &mut |_, element| {
+                belongs_to_ancestor_form(element)
+            })?;
+        }
+        let names = self.control_names(controls)?;
+        Ok((!names.is_empty()).then_some((forms, names)))
+    }
+
+    fn control_names(&self, controls: Vec<NodeId>) -> Result<Vec<(NodeId, String)>, StoreError> {
         let mut names = Vec::new();
-        for control in self.form_control_ids(form)? {
+        for control in controls {
             let attributes = &self.element_data(control)?.attributes;
             for attribute in ["name", "id"] {
                 if let Some(value) = attributes.get(attribute).filter(|value| !value.is_empty()) {
@@ -532,6 +569,15 @@ fn is_form_associated_element(element: &ElementData) -> bool {
             element.local_name.as_str(),
             "button" | "fieldset" | "input" | "object" | "output" | "select" | "textarea"
         )
+}
+
+/// Whether a form above `element` owns it, because no `form` attribute names another form.
+fn belongs_to_ancestor_form(element: &ElementData) -> bool {
+    is_form_associated_element(element)
+        && element
+            .attributes
+            .get("form")
+            .is_none_or(|value| value.is_empty())
 }
 
 fn is_labelable_element(element: &ElementData) -> bool {

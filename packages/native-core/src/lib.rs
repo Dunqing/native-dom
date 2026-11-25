@@ -92,6 +92,15 @@ pub struct FormControlNames {
     pub names: Vec<String>,
 }
 
+/// The forms above an insertion point, nearest first, and the control names the inserted
+/// subtrees add to them, as parallel `node_ids` and `names` arrays.
+#[napi(object)]
+pub struct InsertedFormControlNames {
+    pub form_ids: Vec<i64>,
+    pub node_ids: Vec<i64>,
+    pub names: Vec<String>,
+}
+
 /// The non-empty `id` values and the `form` elements of a subtree, each in tree order.
 #[napi(object)]
 pub struct WindowNamedProperties {
@@ -865,6 +874,34 @@ impl NativeDocument {
             .map(|(node, name)| (encode_node_id(node), name))
             .unzip();
         Ok(FormControlNames { node_ids, names })
+    }
+
+    #[napi]
+    pub fn inserted_form_control_names(
+        &self,
+        parent_id: i64,
+        root_ids: Vec<i64>,
+    ) -> Result<Option<InsertedFormControlNames>> {
+        let roots = root_ids
+            .into_iter()
+            .map(decode_node_id)
+            .collect::<Result<Vec<_>>>()?;
+        let Some((forms, controls)) = self
+            .store
+            .inserted_form_control_names(decode_node_id(parent_id)?, &roots)
+            .map_err(to_napi_error)?
+        else {
+            return Ok(None);
+        };
+        let (node_ids, names) = controls
+            .into_iter()
+            .map(|(node, name)| (encode_node_id(node), name))
+            .unzip();
+        Ok(Some(InsertedFormControlNames {
+            form_ids: forms.into_iter().map(encode_node_id).collect(),
+            node_ids,
+            names,
+        }))
     }
 
     #[napi]

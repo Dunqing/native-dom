@@ -291,6 +291,33 @@ export function syncFormNamedProperties(form: HTMLElement, ids?: readonly NodeId
   formNamedProperties.set(form, nextNames);
 }
 
+/** The names of the controls an insertion adds to the wrapped forms above it. */
+export interface FormNamedPropertiesInsertion {
+  readonly forms: readonly HTMLElement[];
+  readonly names: readonly string[];
+}
+
+/**
+ * Installs the named properties of controls just inserted below `forms`. An insertion only adds
+ * controls to the forms above it, so this skips rereading each form's controls.
+ */
+export function addFormNamedProperties({ forms, names }: FormNamedPropertiesInsertion): void {
+  for (const form of forms) {
+    for (const name of names) {
+      if (name in form || isNodeListIndex(name, Number.MAX_SAFE_INTEGER)) {
+        continue;
+      }
+      Object.defineProperty(form, name, formNamedPropertyDescriptor(name));
+      let trackedNames = formNamedProperties.get(form);
+      if (!trackedNames) {
+        trackedNames = new Set();
+        formNamedProperties.set(form, trackedNames);
+      }
+      trackedNames.add(name);
+    }
+  }
+}
+
 const formNamedPropertyDescriptors = new Map<string, PropertyDescriptor>();
 
 /**

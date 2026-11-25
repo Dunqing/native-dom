@@ -2673,6 +2673,60 @@ describe("runtime elements", () => {
     );
   });
 
+  it("installs named properties for controls inserted into a wrapped form", () => {
+    const window = new Window(
+      '<form id="profile"><div id="group"></div></form><form><div id="other"></div></form>'
+    );
+    const { document } = window;
+    const form = document.getElementById("profile") as HTMLFormElement;
+    const named = form as unknown as Record<string, unknown>;
+
+    const appended = document.createElement("input");
+    appended.name = "appended";
+    form.appendChild(appended);
+    expect("appended" in form).toBe(true);
+    expect(named.appended).toBe(appended);
+
+    form.insertAdjacentHTML("beforeend", '<input name="adjacent">');
+    expect("adjacent" in form).toBe(true);
+    expect(named.adjacent).toBe(form.querySelector('[name="adjacent"]'));
+
+    const group = document.getElementById("group") as HTMLElement;
+    group.innerHTML = '<select name="nested"></select><span></span>';
+    expect("nested" in form).toBe(true);
+    expect(named.nested).toBe(form.querySelector("select"));
+
+    (group.lastChild as HTMLElement).outerHTML = '<output name="replaced"></output>';
+    expect("replaced" in form).toBe(true);
+    expect(named.replaced).toBe(form.querySelector("output"));
+
+    const fragment = document.createDocumentFragment();
+    fragment.append(document.createElement("textarea"));
+    (fragment.firstChild as HTMLElement).id = "fromFragment";
+    form.insertBefore(fragment, appended);
+    expect("fromFragment" in form).toBe(true);
+    expect(named.fromFragment).toBe(form.querySelector("textarea"));
+
+    const detached = document.createElement("form");
+    const field = document.createElement("input");
+    field.name = "field";
+    detached.appendChild(field);
+    expect("field" in detached).toBe(true);
+    expect((detached as unknown as Record<string, unknown>).field).toBe(field);
+
+    // Inserting into a form without a wrapper still leaves it unwrapped.
+    const other = document.getElementById("other") as HTMLElement;
+    resetRuntimeStats(true);
+    let stats: ReturnType<typeof getRuntimeStats>;
+    try {
+      other.innerHTML = '<input name="unwrapped">';
+      stats = getRuntimeStats();
+    } finally {
+      resetRuntimeStats(false);
+    }
+    expect(stats.wrappers.byKind.FORM).toBeUndefined();
+  });
+
   it("uses native collectors for form, select, and label relationships", () => {
     resetRuntimeStats(true);
     try {

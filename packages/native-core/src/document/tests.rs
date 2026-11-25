@@ -205,6 +205,26 @@ fn collects_form_select_and_label_related_ids() {
         store.form_control_names(form).unwrap(),
         vec![(input, "name".to_owned()), (external, "bio".to_owned())]
     );
+    // Inserted controls join the forms above the insertion point unless another form owns them
+    // by attribute; nothing joins when no form is above it.
+    assert_eq!(
+        store
+            .inserted_form_control_names(select, &[input, external])
+            .unwrap(),
+        Some((vec![form], vec![(input, "name".to_owned())]))
+    );
+    assert_eq!(
+        store
+            .inserted_form_control_names(select, &[option])
+            .unwrap(),
+        None
+    );
+    assert_eq!(
+        store
+            .inserted_form_control_names(store.body(), &[form])
+            .unwrap(),
+        None
+    );
     assert_eq!(store.label_control_id(label).unwrap(), Some(input));
     assert_eq!(
         store.label_control_id(implicit_label).unwrap(),
