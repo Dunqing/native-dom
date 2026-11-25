@@ -693,12 +693,8 @@ fn matches_simple_selector(
                 })
         }
         SimpleSelector::AttrExists(name) => element.attributes.contains_key(name),
-        SimpleSelector::AttrEquals { name, value } => {
-            matches_attr_value(store, element, name, value, AttrSelectorOperator::Equal)
-        }
-        SimpleSelector::AttrIncludes { name, value } => {
-            matches_attr_value(store, element, name, value, AttrSelectorOperator::Includes)
-        }
+        SimpleSelector::AttrEquals { name, value } => match_equal(store, element, name, value),
+        SimpleSelector::AttrIncludes { name, value } => match_includes(store, element, name, value),
         SimpleSelector::Compound(selector) => {
             selector
                 .tag
@@ -737,12 +733,10 @@ fn matches_simple_selector(
             element.local_name == *tag && element.attributes.contains_key(name)
         }
         SimpleSelector::TagAttrEquals { tag, name, value } => {
-            element.local_name == *tag
-                && matches_attr_value(store, element, name, value, AttrSelectorOperator::Equal)
+            element.local_name == *tag && match_equal(store, element, name, value)
         }
         SimpleSelector::TagAttrIncludes { tag, name, value } => {
-            element.local_name == *tag
-                && matches_attr_value(store, element, name, value, AttrSelectorOperator::Includes)
+            element.local_name == *tag && match_includes(store, element, name, value)
         }
     }
 }
@@ -985,45 +979,169 @@ fn matches_attribute_selector(
     element: &ElementData,
     selector: &AttributeSelector,
 ) -> bool {
-    use AttrSelectorOperator as Op;
-    let (name, value, operator) = match selector {
-        AttributeSelector::Exists(name) => return element.attributes.contains_key(name),
-        AttributeSelector::Equals { name, value } => (name, value, Op::Equal),
-        AttributeSelector::Includes { name, value } => (name, value, Op::Includes),
+    match selector {
+        AttributeSelector::Exists(name) => element.attributes.contains_key(name),
         AttributeSelector::DashMatch { name, value } if name.local == "class" => {
-            // Retain the legacy matcher’s class-token extension for [class|=value].
-            return !value.is_empty()
-                && element.attributes.get(&name.local).is_some_and(|attr| {
-                    attr.split_ascii_whitespace().any(|token| {
-                        Op::DashMatch.eval_str(token, value, CaseSensitivity::CaseSensitive)
+            !value.is_empty()
+                && element.attributes.get(&name.local).is_some_and(|actual| {
+                    actual.split_ascii_whitespace().any(|token| {
+                        AttrSelectorOperator::DashMatch.eval_str(
+                            token,
+                            value,
+                            CaseSensitivity::CaseSensitive,
+                        )
                     })
-                });
+                })
         }
-        AttributeSelector::DashMatch { name, value } => (name, value, Op::DashMatch),
-        AttributeSelector::Prefix { name, value } => (name, value, Op::Prefix),
-        AttributeSelector::Suffix { name, value } => (name, value, Op::Suffix),
-        AttributeSelector::Substring { name, value } => (name, value, Op::Substring),
-    };
-    matches_attr_value(store, element, name, value, operator)
+        AttributeSelector::Equals { name, value } => match_equal(store, element, name, value),
+        AttributeSelector::Includes { name, value } => match_includes(store, element, name, value),
+        AttributeSelector::Prefix { name, value } => match_prefix(store, element, name, value),
+        AttributeSelector::Suffix { name, value } => match_suffix(store, element, name, value),
+        AttributeSelector::Substring { name, value } => {
+            match_substring(store, element, name, value)
+        }
+        AttributeSelector::DashMatch { name, value } => match_dash(store, element, name, value),
+    }
 }
 
+// Keep exact comparisons specialized; the general evaluator is only needed
+// when an HTML attribute allows an ASCII-insensitive retry.
 #[inline]
-fn matches_attr_value(
+fn match_equal(
     store: &DocumentStore,
     element: &ElementData,
     name: &AttrName,
     expected: &str,
+) -> bool {
+    element.attributes.get(&name.local).is_some_and(|actual| {
+        (actual == expected)
+            || (name.html_ascii_insensitive
+                && matches_attr_insensitive(
+                    store,
+                    element,
+                    actual,
+                    expected,
+                    AttrSelectorOperator::Equal,
+                ))
+    })
+}
+
+#[inline]
+fn match_includes(
+    store: &DocumentStore,
+    element: &ElementData,
+    name: &AttrName,
+    expected: &str,
+) -> bool {
+    element.attributes.get(&name.local).is_some_and(|actual| {
+        (!expected.is_empty()
+            && actual
+                .split(selectors::attr::SELECTOR_WHITESPACE)
+                .any(|token| token == expected))
+            || (name.html_ascii_insensitive
+                && matches_attr_insensitive(
+                    store,
+                    element,
+                    actual,
+                    expected,
+                    AttrSelectorOperator::Includes,
+                ))
+    })
+}
+
+#[inline]
+fn match_prefix(
+    store: &DocumentStore,
+    element: &ElementData,
+    name: &AttrName,
+    expected: &str,
+) -> bool {
+    element.attributes.get(&name.local).is_some_and(|actual| {
+        (!expected.is_empty() && actual.starts_with(expected))
+            || (name.html_ascii_insensitive
+                && matches_attr_insensitive(
+                    store,
+                    element,
+                    actual,
+                    expected,
+                    AttrSelectorOperator::Prefix,
+                ))
+    })
+}
+
+#[inline]
+fn match_suffix(
+    store: &DocumentStore,
+    element: &ElementData,
+    name: &AttrName,
+    expected: &str,
+) -> bool {
+    element.attributes.get(&name.local).is_some_and(|actual| {
+        (!expected.is_empty() && actual.ends_with(expected))
+            || (name.html_ascii_insensitive
+                && matches_attr_insensitive(
+                    store,
+                    element,
+                    actual,
+                    expected,
+                    AttrSelectorOperator::Suffix,
+                ))
+    })
+}
+
+#[inline]
+fn match_substring(
+    store: &DocumentStore,
+    element: &ElementData,
+    name: &AttrName,
+    expected: &str,
+) -> bool {
+    element.attributes.get(&name.local).is_some_and(|actual| {
+        (!expected.is_empty() && actual.contains(expected))
+            || (name.html_ascii_insensitive
+                && matches_attr_insensitive(
+                    store,
+                    element,
+                    actual,
+                    expected,
+                    AttrSelectorOperator::Substring,
+                ))
+    })
+}
+
+#[inline]
+fn match_dash(
+    store: &DocumentStore,
+    element: &ElementData,
+    name: &AttrName,
+    expected: &str,
+) -> bool {
+    element.attributes.get(&name.local).is_some_and(|actual| {
+        (actual == expected
+            || actual
+                .strip_prefix(expected)
+                .is_some_and(|suffix| suffix.starts_with('-')))
+            || (name.html_ascii_insensitive
+                && matches_attr_insensitive(
+                    store,
+                    element,
+                    actual,
+                    expected,
+                    AttrSelectorOperator::DashMatch,
+                ))
+    })
+}
+
+#[cold]
+#[inline(never)]
+fn matches_attr_insensitive(
+    store: &DocumentStore,
+    element: &ElementData,
+    actual: &str,
+    expected: &str,
     operator: AttrSelectorOperator,
 ) -> bool {
-    let Some(actual) = element.attributes.get(&name.local) else {
-        return false;
-    };
-    // Exact matches need no extra work even for case-insensitive HTML attributes.
-    if operator.eval_str(actual, expected, CaseSensitivity::CaseSensitive) {
-        return true;
-    }
-    name.html_ascii_insensitive
-        && store.is_html_document
+    store.is_html_document
         && element.namespace == ElementNamespace::Html
         && operator.eval_str(actual, expected, CaseSensitivity::AsciiCaseInsensitive)
 }
