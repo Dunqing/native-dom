@@ -173,6 +173,11 @@ fn normalize_malformed_table_content(
     store: &mut DocumentStore,
     root: NodeId,
 ) -> Result<(), StoreError> {
+    // The index covers the whole store, including detached fragments. An empty
+    // bucket rules out repairs in this subtree without visiting its nodes.
+    if store.indexed_elements_by_tag_name("table").is_empty() {
+        return Ok(());
+    }
     let mut nodes = Vec::new();
     collect_descendants(store, root, &mut nodes)?;
     for node in nodes {
