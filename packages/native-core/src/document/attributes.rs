@@ -156,7 +156,7 @@ impl DocumentStore {
                 result.push(id);
             }
         }
-        self.sort_nodes_in_document_order(root, &mut result)?;
+        self.sort_nodes_in_tree_order(&mut result);
         Ok(result)
     }
 
@@ -185,10 +185,13 @@ impl DocumentStore {
     }
 
     pub(crate) fn indexed_elements_by_tag_name(&self, tag_name: &str) -> &[NodeId] {
-        self.tag_index
-            .get(&tag_name.to_ascii_lowercase())
-            .map(Vec::as_slice)
-            .unwrap_or(&[])
+        // Selectors store lowercase tag names, so the usual lookup needs no copy.
+        let nodes = if tag_name.bytes().any(|byte| byte.is_ascii_uppercase()) {
+            self.tag_index.get(&tag_name.to_ascii_lowercase())
+        } else {
+            self.tag_index.get(tag_name)
+        };
+        nodes.map(Vec::as_slice).unwrap_or(&[])
     }
 
     pub(crate) fn refresh_document_pointers(&mut self) {

@@ -28,43 +28,76 @@ impl DocumentStore {
         Ok(nodes)
     }
 
-    pub(crate) fn sort_nodes_in_document_order(
-        &self,
-        root: NodeId,
-        nodes: &mut [NodeId],
-    ) -> Result<(), StoreError> {
-        if nodes.len() < 2 {
-            return Ok(());
-        }
-        if self.nodes_are_in_document_order(root, nodes)? {
-            return Ok(());
-        }
-
-        let mut ordered = Vec::with_capacity(nodes.len());
-        for node in nodes.iter().copied() {
-            ordered.push((node, self.path_from_root(root, node)?));
-        }
-        ordered.sort_by(|(_, left), (_, right)| {
-            self.compare_paths_in_document_order(left, right)
+    /// Sorts nodes of one tree into tree order in place, without allocating.
+    pub(crate) fn sort_nodes_in_tree_order(&self, nodes: &mut [NodeId]) {
+        // `sort_unstable_by` is in place, and finishes in one pass over input that
+        // is already sorted, which is the usual case for index candidates.
+        nodes.sort_unstable_by(|left, right| {
+            self.compare_tree_order(*left, *right)
                 .unwrap_or(Ordering::Equal)
         });
-        for (target, (node, _)) in nodes.iter_mut().zip(ordered) {
-            *target = node;
-        }
-        Ok(())
     }
 
-    fn nodes_are_in_document_order(
+    /// Orders two nodes of the same tree by tree order without allocating: an
+    /// ancestor precedes its descendants, and otherwise the order of the two
+    /// ancestors that are siblings decides.
+    pub(crate) fn compare_tree_order(
         &self,
-        root: NodeId,
-        nodes: &[NodeId],
-    ) -> Result<bool, StoreError> {
-        for pair in nodes.windows(2) {
-            if self.compare_node_order(root, pair[0], pair[1])? == Ordering::Greater {
-                return Ok(false);
+        left: NodeId,
+        right: NodeId,
+    ) -> Result<Ordering, StoreError> {
+        if left == right {
+            return Ok(Ordering::Equal);
+        }
+        let left_parent = self.node(left)?.parent;
+        if left_parent == self.node(right)?.parent {
+            return self.compare_sibling_order(left, right);
+        }
+
+        let left_depth = self.depth(left)?;
+        let right_depth = self.depth(right)?;
+        let (mut left_ancestor, mut right_ancestor) = (left, right);
+        for _ in right_depth..left_depth {
+            left_ancestor = self.parent_of(left_ancestor)?;
+        }
+        for _ in left_depth..right_depth {
+            right_ancestor = self.parent_of(right_ancestor)?;
+        }
+        if left_ancestor == right_ancestor {
+            return Ok(left_depth.cmp(&right_depth));
+        }
+        loop {
+            let left_parent = self.node(left_ancestor)?.parent;
+            let right_parent = self.node(right_ancestor)?.parent;
+            if left_parent == right_parent {
+                return self.compare_sibling_order(left_ancestor, right_ancestor);
+            }
+            match (left_parent, right_parent) {
+                (Some(left_parent), Some(right_parent)) => {
+                    left_ancestor = left_parent;
+                    right_ancestor = right_parent;
+                }
+                // Equal depths reach their roots together; keep the old fallback
+                // for nodes of different trees.
+                _ => return self.compare_sibling_order(left_ancestor, right_ancestor),
             }
         }
-        Ok(true)
+    }
+
+    fn depth(&self, node_id: NodeId) -> Result<usize, StoreError> {
+        let mut depth = 0;
+        let mut current = self.node(node_id)?.parent;
+        while let Some(parent) = current {
+            depth += 1;
+            current = self.node(parent)?.parent;
+        }
+        Ok(depth)
+    }
+
+    fn parent_of(&self, node_id: NodeId) -> Result<NodeId, StoreError> {
+        self.node(node_id)?
+            .parent
+            .ok_or(StoreError::InvalidNode(node_id))
     }
 
     pub fn ancestor_path(&self, node_id: NodeId) -> Result<Vec<NodeId>, StoreError> {
@@ -78,56 +111,33 @@ impl DocumentStore {
         Ok(path)
     }
 
-    fn path_from_root(&self, root: NodeId, node_id: NodeId) -> Result<Vec<NodeId>, StoreError> {
-        let mut path = self.ancestor_path(node_id)?;
-        let Some(root_index) = path.iter().position(|id| *id == root) else {
-            return Err(StoreError::HierarchyRequest);
-        };
-        path.truncate(root_index + 1);
-        path.reverse();
-        Ok(path)
-    }
-
-    fn compare_paths_in_document_order(
-        &self,
-        left: &[NodeId],
-        right: &[NodeId],
-    ) -> Result<Ordering, StoreError> {
-        for (left_id, right_id) in left.iter().zip(right) {
-            if left_id != right_id {
-                return self.compare_sibling_order(*left_id, *right_id);
-            }
-        }
-        Ok(left.len().cmp(&right.len()))
-    }
-
+    /// Orders two siblings by walking forward from both at once, so the cost is
+    /// the distance between them whichever comes first. Walking from `left`
+    /// alone would scan to the end of the list whenever `right` precedes it,
+    /// which a sort does for nearly every comparison of already-ordered input.
+    /// Nodes that are not siblings compare as `Greater`.
     fn compare_sibling_order(&self, left: NodeId, right: NodeId) -> Result<Ordering, StoreError> {
-        let mut current = Some(left);
-        while let Some(id) = current {
-            if id == right {
+        let mut after_left = self.node(left)?.next_sibling;
+        let mut after_right = self.node(right)?.next_sibling;
+        loop {
+            if after_left == Some(right) {
                 return Ok(Ordering::Less);
             }
-            current = self.node(id)?.next_sibling;
+            if after_right == Some(left) {
+                return Ok(Ordering::Greater);
+            }
+            match (after_left, after_right) {
+                (None, None) => return Ok(Ordering::Greater),
+                (left_next, right_next) => {
+                    if let Some(id) = left_next {
+                        after_left = self.node(id)?.next_sibling;
+                    }
+                    if let Some(id) = right_next {
+                        after_right = self.node(id)?.next_sibling;
+                    }
+                }
+            }
         }
-        Ok(Ordering::Greater)
-    }
-
-    fn compare_node_order(
-        &self,
-        root: NodeId,
-        left: NodeId,
-        right: NodeId,
-    ) -> Result<Ordering, StoreError> {
-        if left == right {
-            return Ok(Ordering::Equal);
-        }
-        if self.node(left)?.parent == self.node(right)?.parent {
-            return self.compare_sibling_order(left, right);
-        }
-        self.compare_paths_in_document_order(
-            &self.path_from_root(root, left)?,
-            &self.path_from_root(root, right)?,
-        )
     }
 
     pub fn document_order_by_filter(

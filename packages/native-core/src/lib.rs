@@ -16,7 +16,12 @@ pub use parser::{
     create_html_fragment, insert_html_fragment, parse_html_document, parse_html_document_cached,
     parse_html_fragment, replace_with_html_fragment, set_html_fragment,
 };
-pub use query::{closest, matches_selector, query_selector, query_selector_all, SelectorError};
+pub use query::{
+    closest, closest_with_parsed, matches_selector, matches_selector_with_parsed,
+    parse_selector_list, query_selector, query_selector_all, query_selector_all_into,
+    query_selector_first, NodeIdSlot, ParsedSelector, SelectorError, SelectorHandle,
+    SelectorRegistry,
+};
 pub use serializer::{serialize_children, serialize_node, text_content};
 
 /// Parallel arrays: `names[i]` is a `name` or `id` attribute of control `node_ids[i]`.
@@ -768,7 +773,7 @@ impl NativeDocument {
     pub fn query_selector(&self, root_id: i64, selector: String) -> Result<Option<i64>> {
         let root_id = decode_node_id(root_id)?;
         self.with_parsed_selector(selector, |parsed| {
-            query::query_selector_with_parsed(&self.store, root_id, parsed)
+            query::query_selector_first(&self.store, root_id, parsed)
                 .map(|node| node.map(encode_node_id))
         })
     }
@@ -817,3 +822,5 @@ impl Default for NativeDocument {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod zero_alloc_tests;

@@ -1,6 +1,6 @@
 use super::*;
 
-pub(crate) fn parse_selector_list(selector: &str) -> Result<ParsedSelector, SelectorError> {
+pub fn parse_selector_list(selector: &str) -> Result<ParsedSelector, SelectorError> {
     Ok(ParsedSelector {
         chains: parse_selector(selector)?,
     })

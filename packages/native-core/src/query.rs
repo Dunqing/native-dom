@@ -1,14 +1,17 @@
 use crate::{AttributeList, DocumentStore, NodeId, NodeKind, StoreError};
-use std::{collections::HashSet, fmt};
+use std::{cmp::Ordering, fmt};
 
+mod compiled;
 mod parser;
-pub(crate) use parser::parse_selector_list;
+pub use compiled::{SelectorHandle, SelectorRegistry};
+pub use parser::parse_selector_list;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum SelectorError {
     Empty,
     Unsupported(String),
     Store(StoreError),
+    TooManyCompiledSelectors,
 }
 
 impl fmt::Display for SelectorError {
@@ -17,6 +20,7 @@ impl fmt::Display for SelectorError {
             Self::Empty => write!(f, "selector cannot be empty"),
             Self::Unsupported(selector) => write!(f, "unsupported selector `{selector}`"),
             Self::Store(error) => write!(f, "{error}"),
+            Self::TooManyCompiledSelectors => write!(f, "too many compiled selectors"),
         }
     }
 }
@@ -171,9 +175,39 @@ struct SelectorStep {
 
 type SelectorChain = Vec<SelectorStep>;
 
+/// A selector list parsed once and reused for any number of queries.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub(crate) struct ParsedSelector {
+pub struct ParsedSelector {
     chains: Vec<SelectorChain>,
+}
+
+/// A slot that holds one query result in caller-owned storage.
+pub trait NodeIdSlot: Copy {
+    fn from_node_id(id: NodeId) -> Self;
+    fn to_node_id(self) -> NodeId;
+}
+
+impl NodeIdSlot for NodeId {
+    fn from_node_id(id: NodeId) -> Self {
+        id
+    }
+
+    fn to_node_id(self) -> NodeId {
+        self
+    }
+}
+
+/// The JavaScript number for a node id, `generation * 2^32 + index`: the value the
+/// N-API layer returns for ids, so JavaScript reads the same numbers from either.
+impl NodeIdSlot for f64 {
+    fn from_node_id(id: NodeId) -> Self {
+        id.generation() as f64 * 4_294_967_296.0 + id.index() as f64
+    }
+
+    fn to_node_id(self) -> NodeId {
+        let value = self as u64;
+        NodeId::from_parts((value & 0xffff_ffff) as usize, (value >> 32) as u32)
+    }
 }
 
 pub fn query_selector(
@@ -182,35 +216,53 @@ pub fn query_selector(
     selector: &str,
 ) -> Result<Option<NodeId>, SelectorError> {
     let parsed = parse_selector_list(selector)?;
-    query_selector_with_parsed(store, root, &parsed)
+    query_selector_first(store, root, &parsed)
 }
 
-pub(crate) fn query_selector_with_parsed(
+/// The first descendant of `root` in tree order that matches, without allocating.
+pub fn query_selector_first(
     store: &DocumentStore,
     root: NodeId,
     parsed: &ParsedSelector,
 ) -> Result<Option<NodeId>, SelectorError> {
-    if parsed.chains.len() == 1 && parsed.chains[0].len() == 1 {
-        let simple_selector = &parsed.chains[0][0].selector;
-        if let Some(candidates) = indexed_candidate_slice(store, simple_selector) {
-            return Ok(indexed_selector_matches_in_document_order(
-                store,
-                root,
-                candidates,
-                simple_selector,
-            )?
-            .first()
-            .copied());
+    store.node(root)?;
+    if let Some((candidates, selector)) = indexed_single_step(store, parsed) {
+        // Index order is insertion order, so keep the earliest match in tree order.
+        // While the candidates seen so far ascend in tree order, a later one can
+        // never precede the current match; comparing neighbours keeps that check
+        // cheap, where comparing each candidate with the match would cost the
+        // distance between them.
+        let mut first = None;
+        let mut previous = None;
+        let mut ascending = true;
+        for id in candidates.iter().copied() {
+            if ascending {
+                if let Some(previous) = previous {
+                    ascending = store.compare_tree_order(previous, id) == Ok(Ordering::Less);
+                }
+                previous = Some(id);
+            }
+            if !store.is_descendant_of(id, root)?
+                || !matches_simple_selector(store, id, selector, Some(root))
+            {
+                continue;
+            }
+            if first.is_none_or(|current| {
+                !ascending && store.compare_tree_order(id, current) == Ok(Ordering::Less)
+            }) {
+                first = Some(id);
+            }
         }
+        return Ok(first);
     }
 
     let mut found = None;
-    visit_descendants_until(store, root, &mut |id| {
+    visit_descendants(store, root, &mut |id| {
         if matches_selector_chains(store, id, &parsed.chains, Some(root)) {
             found = Some(id);
-            return Ok(false);
+            return false;
         }
-        Ok(true)
+        true
     })?;
     Ok(found)
 }
@@ -225,7 +277,7 @@ pub fn matches_selector(
     Ok(matches_selector_with_parsed(store, id, &parsed))
 }
 
-pub(crate) fn matches_selector_with_parsed(
+pub fn matches_selector_with_parsed(
     store: &DocumentStore,
     id: NodeId,
     parsed: &ParsedSelector,
@@ -243,7 +295,7 @@ pub fn closest(
     closest_with_parsed(store, id, &parsed)
 }
 
-pub(crate) fn closest_with_parsed(
+pub fn closest_with_parsed(
     store: &DocumentStore,
     id: NodeId,
     parsed: &ParsedSelector,
@@ -276,61 +328,84 @@ pub(crate) fn query_selector_all_with_parsed(
     root: NodeId,
     parsed: &ParsedSelector,
 ) -> Result<Vec<NodeId>, SelectorError> {
-    if parsed.chains.len() == 1 {
-        if parsed.chains[0].len() == 1 {
-            let simple_selector = &parsed.chains[0][0].selector;
-            if let Some(candidates) = indexed_candidate_slice(store, simple_selector) {
-                return indexed_selector_matches_in_document_order(
-                    store,
-                    root,
-                    candidates,
-                    simple_selector,
-                );
-            }
-        }
-
-        let chain = &parsed.chains[0];
-        let mut result = Vec::new();
-        visit_descendants(store, root, &mut |id| {
-            if matches_selector_chain(store, id, chain, Some(root)) {
-                result.push(id);
-            }
-            Ok(())
-        })?;
-        return Ok(result);
-    }
-
     let mut result = Vec::new();
-    let mut seen = HashSet::new();
-    visit_descendants(store, root, &mut |id| {
-        if matches_selector_chains(store, id, &parsed.chains, Some(root)) && seen.insert(id) {
-            result.push(id);
-        }
-        Ok(())
-    })?;
+    if !for_each_match(store, root, parsed, &mut |id| result.push(id))? {
+        store.sort_nodes_in_tree_order(&mut result);
+    }
     Ok(result)
 }
 
-fn indexed_selector_matches_in_document_order(
+/// Writes the descendants of `root` that match into `out` in tree order and
+/// returns how many matched, without allocating.
+///
+/// Only a count no greater than `out.len()` means `out[..count]` holds the
+/// complete result. A larger count leaves `out` unspecified: retry with at
+/// least `count` slots, which visits the tree again.
+pub fn query_selector_all_into<T: NodeIdSlot>(
     store: &DocumentStore,
     root: NodeId,
-    candidates: &[NodeId],
-    selector: &SimpleSelector,
-) -> Result<Vec<NodeId>, SelectorError> {
-    if candidates.is_empty() {
-        return Ok(Vec::new());
+    parsed: &ParsedSelector,
+    out: &mut [T],
+) -> Result<usize, SelectorError> {
+    let mut count = 0;
+    let in_tree_order = for_each_match(store, root, parsed, &mut |id| {
+        if let Some(slot) = out.get_mut(count) {
+            *slot = T::from_node_id(id);
+        }
+        count += 1;
+    })?;
+    if !in_tree_order && count <= out.len() {
+        out[..count].sort_unstable_by(|left, right| {
+            store
+                .compare_tree_order(left.to_node_id(), right.to_node_id())
+                .unwrap_or(Ordering::Equal)
+        });
+    }
+    Ok(count)
+}
+
+/// Calls `emit` once for each matching descendant of `root`. Returns whether the
+/// matches arrived in tree order; index candidates arrive in insertion order.
+fn for_each_match(
+    store: &DocumentStore,
+    root: NodeId,
+    parsed: &ParsedSelector,
+    emit: &mut impl FnMut(NodeId),
+) -> Result<bool, SelectorError> {
+    store.node(root)?;
+    if let Some((candidates, selector)) = indexed_single_step(store, parsed) {
+        for id in candidates.iter().copied() {
+            if store.is_descendant_of(id, root)?
+                && matches_simple_selector(store, id, selector, Some(root))
+            {
+                emit(id);
+            }
+        }
+        return Ok(false);
     }
 
-    let mut result = Vec::new();
-    for id in candidates.iter().copied() {
-        if store.is_descendant_of(id, root)?
-            && matches_simple_selector(store, id, selector, Some(root))
-        {
-            result.push(id);
+    // The walk visits each node once, so a selector list needs no deduplication.
+    visit_descendants(store, root, &mut |id| {
+        if matches_selector_chains(store, id, &parsed.chains, Some(root)) {
+            emit(id);
         }
-    }
-    store.sort_nodes_in_document_order(root, &mut result)?;
-    Ok(result)
+        true
+    })?;
+    Ok(true)
+}
+
+/// The index candidates for a selector made of one simple selector.
+fn indexed_single_step<'store, 'selector>(
+    store: &'store DocumentStore,
+    parsed: &'selector ParsedSelector,
+) -> Option<(&'store [NodeId], &'selector SimpleSelector)> {
+    let [chain] = parsed.chains.as_slice() else {
+        return None;
+    };
+    let [step] = chain.as_slice() else {
+        return None;
+    };
+    indexed_candidate_slice(store, &step.selector).map(|candidates| (candidates, &step.selector))
 }
 
 fn matches_selector_chains(
@@ -382,38 +457,43 @@ fn indexed_compound_candidate_slice<'a>(
         .map(|class_name| store.indexed_elements_by_class(class_name))
 }
 
+/// Visits the descendants of `root` in tree order until `visitor` returns false.
+/// The walk follows parent and sibling links, so it needs no stack or recursion.
 fn visit_descendants(
     store: &DocumentStore,
     root: NodeId,
-    visitor: &mut impl FnMut(NodeId) -> Result<(), SelectorError>,
+    visitor: &mut impl FnMut(NodeId) -> bool,
 ) -> Result<(), SelectorError> {
-    let mut child = store.node(root)?.first_child;
-    while let Some(child_id) = child {
-        let next_child = store.node(child_id)?.next_sibling;
-        visitor(child_id)?;
-        visit_descendants(store, child_id, visitor)?;
-        child = next_child;
+    let mut current = store.node(root)?.first_child;
+    while let Some(id) = current {
+        if !visitor(id) {
+            return Ok(());
+        }
+        let node = store.node(id)?;
+        current = match node.first_child {
+            Some(child) => Some(child),
+            None => next_outside_subtree(store, root, id)?,
+        };
     }
     Ok(())
 }
 
-fn visit_descendants_until(
+/// The node after `id`'s subtree in tree order, staying within `root`.
+fn next_outside_subtree(
     store: &DocumentStore,
     root: NodeId,
-    visitor: &mut impl FnMut(NodeId) -> Result<bool, SelectorError>,
-) -> Result<bool, SelectorError> {
-    let mut child = store.node(root)?.first_child;
-    while let Some(child_id) = child {
-        let next_child = store.node(child_id)?.next_sibling;
-        if !visitor(child_id)? {
-            return Ok(false);
+    mut id: NodeId,
+) -> Result<Option<NodeId>, SelectorError> {
+    loop {
+        let node = store.node(id)?;
+        if let Some(next) = node.next_sibling {
+            return Ok(Some(next));
         }
-        if !visit_descendants_until(store, child_id, visitor)? {
-            return Ok(false);
+        match node.parent {
+            Some(parent) if parent != root => id = parent,
+            _ => return Ok(None),
         }
-        child = next_child;
     }
-    Ok(true)
 }
 
 fn matches_selector_chain(
@@ -607,7 +687,7 @@ fn matches_pseudo_class_selector(
         PseudoClassSelector::Disabled => element_has_attribute(store, id, "disabled"),
         PseudoClassSelector::FirstChild => element_sibling_position(store, id) == Some(1),
         PseudoClassSelector::FirstOfType => element_type_position(store, id) == Some(1),
-        PseudoClassSelector::Has(parsed) => query_selector_with_parsed(store, id, parsed)
+        PseudoClassSelector::Has(parsed) => query_selector_first(store, id, parsed)
             .ok()
             .flatten()
             .is_some(),
@@ -832,12 +912,9 @@ fn is_last_element_of_type(store: &DocumentStore, id: NodeId) -> bool {
     last_element == Some(id)
 }
 
-fn element_local_name(store: &DocumentStore, id: NodeId) -> Option<String> {
-    let Ok(node) = store.node(id) else {
-        return None;
-    };
-    match &node.kind {
-        NodeKind::Element(element) => Some(element.local_name.clone()),
+fn element_local_name(store: &DocumentStore, id: NodeId) -> Option<&str> {
+    match &store.node(id).ok()?.kind {
+        NodeKind::Element(element) => Some(&element.local_name),
         _ => None,
     }
 }
