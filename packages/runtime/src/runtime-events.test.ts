@@ -293,6 +293,36 @@ describe("runtime events", () => {
     ]);
   });
 
+  it("deduplicates listeners per target and capture flag", () => {
+    const window = new Window();
+    const outer = window.document.createElement("div");
+    const inner = window.document.createElement("span");
+    outer.appendChild(inner);
+    window.document.body.appendChild(outer);
+    const calls: string[] = [];
+    const listener = (event: NativeEvent) => {
+      const current = event.currentTarget as unknown as { nodeName: string };
+      calls.push(current.nodeName);
+    };
+    const handler = { handleEvent: () => calls.push("object") };
+
+    outer.addEventListener("ping", listener);
+    inner.addEventListener("ping", listener);
+    inner.addEventListener("ping", listener);
+    inner.addEventListener("ping", listener, { capture: true });
+    inner.addEventListener("ping", listener, true);
+    inner.addEventListener("ping", handler);
+    inner.addEventListener("ping", handler, { once: true });
+    inner.dispatchEvent(new window.Event("ping", { bubbles: true }));
+    expect(calls).toEqual(["SPAN", "SPAN", "object", "DIV"]);
+
+    calls.length = 0;
+    inner.removeEventListener("ping", listener);
+    inner.addEventListener("ping", listener);
+    inner.dispatchEvent(new window.Event("ping", { bubbles: true }));
+    expect(calls).toEqual(["SPAN", "object", "SPAN", "DIV"]);
+  });
+
   it("supports legacy event state, listener snapshots, and attachEvent aliases", () => {
     const window = new Window();
     const target = new window.EventTarget();

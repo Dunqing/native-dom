@@ -866,6 +866,8 @@ interface ListenerRecord {
 }
 
 const eventListenersKey = Symbol("NativeDOM.eventListeners");
+// Every callback object ever passed to `addEventListener`; see there.
+const registeredListenerCallbacks = new WeakSet<object>();
 const attributeEventHandlerCache = new WeakMap<
   EventTarget,
   Map<string, { handler: EventHandler | null; version: number }>
@@ -1060,12 +1062,20 @@ export class EventTarget {
       listeners = [];
       listenerMap.set(type, listeners);
     }
+    // A callback that was never registered anywhere (such as the fresh
+    // closure each MediaQueryList adds to its window) cannot be a duplicate,
+    // so skip the scan that made long listener lists quadratic to build.
+    const isObject = typeof listener === "function" || typeof listener === "object";
     if (
+      (!isObject || registeredListenerCallbacks.has(listener)) &&
       listeners.some(
         (record) => record.callback === listener && record.capture === normalized.capture
       )
     ) {
       return;
+    }
+    if (isObject) {
+      registeredListenerCallbacks.add(listener);
     }
     listeners.push({
       callback: listener,
