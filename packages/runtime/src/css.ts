@@ -256,6 +256,9 @@ export class CSSStyleDeclaration {
   readonly #element: Element | null;
   readonly #computedResolver: (() => CSSStyleDeclaration) | null;
   #outlineNone = false;
+  // Indexed property names (`item()`/`length`). They depend only on which
+  // properties exist and in what order, so value-only updates keep the cache.
+  #indexedNames: string[] | null = null;
 
   constructor(
     cssText = "",
@@ -267,7 +270,7 @@ export class CSSStyleDeclaration {
     this.#setCssText(cssText, false);
     return new Proxy(this, {
       get(target, property): unknown {
-        if (typeof property === "string" && isStyleIndex(property, target.length)) {
+        if (typeof property === "string" && isStyleIndex(property, target)) {
           return target.item(Number(property));
         }
         const value = Reflect.get(target, property, target);
@@ -277,7 +280,7 @@ export class CSSStyleDeclaration {
         return Reflect.set(target, property, value, target);
       },
       getOwnPropertyDescriptor(target, property): PropertyDescriptor | undefined {
-        if (typeof property === "string" && isStyleIndex(property, target.length)) {
+        if (typeof property === "string" && isStyleIndex(property, target)) {
           return {
             configurable: true,
             enumerable: true,
@@ -288,7 +291,7 @@ export class CSSStyleDeclaration {
       },
       has(target, property): boolean {
         return (
-          (typeof property === "string" && isStyleIndex(property, target.length)) ||
+          (typeof property === "string" && isStyleIndex(property, target)) ||
           Reflect.has(target, property)
         );
       }
@@ -331,6 +334,7 @@ export class CSSStyleDeclaration {
         this.#priorities.set(normalized, parsed.priority);
       }
     }
+    this.#changed(true);
     if (sync) {
       this.#sync();
     }
@@ -340,7 +344,7 @@ export class CSSStyleDeclaration {
     if (this.#computedResolver) {
       return this.#computedResolver().length;
     }
-    return this.#indexedProperties().length;
+    return this.#indexedPropertyNames().length;
   }
 
   get display(): string {
@@ -470,6 +474,7 @@ export class CSSStyleDeclaration {
       this.#priorities.delete("outline-style");
       this.#priorities.delete("outline-width");
       this.#outlineNone = true;
+      this.#changed(true);
       this.#sync();
       return;
     }
@@ -768,7 +773,7 @@ export class CSSStyleDeclaration {
     if (this.#computedResolver) {
       return this.#computedResolver().item(index);
     }
-    return this.#indexedProperties()[index]?.[0] ?? "";
+    return this.#indexedPropertyNames()[index] ?? "";
   }
 
   getPropertyValue(name: string): string {
@@ -824,33 +829,47 @@ export class CSSStyleDeclaration {
       this.outline = "none";
       return;
     }
+    let structural = false;
     if (isOutlineProperty(normalized)) {
+      structural = this.#outlineNone;
       this.#outlineNone = false;
     }
     if (value == null || String(value).trim() === "") {
-      this.#properties.delete(normalized);
+      structural = this.#properties.delete(normalized) || structural;
       this.#priorities.delete(normalized);
     } else {
-      this.#properties.set(normalized, normalizeStyleValue(normalized, value));
+      const normalizedValue = normalizeStyleValue(normalized, value);
+      structural = !this.#properties.has(normalized) || structural;
+      this.#properties.set(normalized, normalizedValue);
       if (normalizedPriority) {
         this.#priorities.set(normalized, normalizedPriority);
       } else {
         this.#priorities.delete(normalized);
       }
     }
+    this.#changed(structural);
     this.#sync();
   }
 
   removeProperty(name: string): string {
     const normalized = normalizeStyleName(name);
     const previous = this.getPropertyValue(normalized);
+    let structural = false;
     if (isOutlineProperty(normalized)) {
+      structural = this.#outlineNone;
       this.#outlineNone = false;
     }
-    this.#properties.delete(normalized);
+    structural = this.#properties.delete(normalized) || structural;
     this.#priorities.delete(normalized);
+    this.#changed(structural);
     this.#sync();
     return previous;
+  }
+
+  #changed(structural: boolean): void {
+    if (structural) {
+      this.#indexedNames = null;
+    }
   }
 
   #orderedProperties(): [string, string][] {
@@ -863,19 +882,24 @@ export class CSSStyleDeclaration {
     return entries;
   }
 
-  #indexedProperties(): [string, string][] {
-    const entries: [string, string][] = [];
-    for (const [name, value] of this.#orderedProperties()) {
+  #indexedPropertyNames(): string[] {
+    if (this.#indexedNames) {
+      return this.#indexedNames;
+    }
+    const names: string[] = [];
+    for (const name of this.#properties.keys()) {
       const expansion = shorthandIndexProperties.get(name);
       if (expansion) {
-        for (const expandedName of expansion) {
-          entries.push([expandedName, value]);
-        }
+        names.push(...expansion);
       } else {
-        entries.push([name, value]);
+        names.push(name);
       }
     }
-    return entries;
+    if (this.#outlineNone) {
+      names.push("outline-color", "outline-style", "outline-width");
+    }
+    this.#indexedNames = names;
+    return names;
   }
 
   #sync(): void {
@@ -1554,12 +1578,15 @@ const shorthandIndexProperties = new Map<string, string[]>([
   ["padding", ["padding-top", "padding-right", "padding-bottom", "padding-left"]]
 ]);
 
-function isStyleIndex(property: string, length: number): boolean {
+// Reads `length` only for index-like keys: every proxied property access
+// comes through here, and computing `length` for names such as
+// `getPropertyValue` made each declaration method call O(properties).
+function isStyleIndex(property: string, declaration: CSSStyleDeclaration): boolean {
   if (!/^(0|[1-9]\d*)$/.test(property)) {
     return false;
   }
   const index = Number(property);
-  return Number.isSafeInteger(index) && index >= 0 && index < length;
+  return Number.isSafeInteger(index) && index >= 0 && index < declaration.length;
 }
 
 const numericLengthProperties = new Set([

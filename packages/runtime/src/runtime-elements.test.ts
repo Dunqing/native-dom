@@ -777,6 +777,33 @@ describe("runtime elements", () => {
     expect(style.display).toBe("none");
   });
 
+  it("keeps declaration indexes in sync with property updates", () => {
+    const style = new CSSStyleDeclaration("color: red; padding: 1px;") as CSSStyleDeclaration &
+      Record<number, string | undefined>;
+    const names = () => Array.from({ length: style.length }, (_, index) => style[index]);
+    const padding = ["padding-top", "padding-right", "padding-bottom", "padding-left"];
+
+    expect(names()).toEqual(["color", ...padding]);
+    style.setProperty("color", "blue");
+    expect(names()).toEqual(["color", ...padding]);
+    style.setProperty("opacity", "0");
+    expect(names()).toEqual(["color", ...padding, "opacity"]);
+    expect(style.item(5)).toBe("opacity");
+    style.removeProperty("color");
+    expect(names()).toEqual([...padding, "opacity"]);
+    style.setProperty("opacity", "");
+    expect(names()).toEqual(padding);
+    style.outline = "none";
+    expect(names()).toEqual([...padding, "outline-color", "outline-style", "outline-width"]);
+    style.setProperty("outline-color", "red");
+    expect(names()).toEqual([...padding, "outline-color"]);
+    style.cssText = "display: block";
+    expect(names()).toEqual(["display"]);
+    expect(style[1]).toBeUndefined();
+    expect("0" in style).toBe(true);
+    expect("1" in style).toBe(false);
+  });
+
   it("keeps supported stylesheet at-rules while ignoring invalid rules", () => {
     const window = new Window();
     const sheet = new window.CSSStyleSheet();
