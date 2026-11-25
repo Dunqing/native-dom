@@ -133,6 +133,45 @@ describe("native-dom Vitest environment", () => {
     }
   });
 
+  it("restores the real global object exactly on teardown", () => {
+    // Vitest passes the realm's own global object, so teardown runs while the
+    // globals it deletes (`Reflect`, `setTimeout`, ...) are the ones its code uses.
+    const { defineProperty, getOwnPropertyDescriptors, is } = Object;
+    const { deleteProperty, ownKeys } = Reflect;
+    // Node adds undici's dispatcher symbols to the global on first `fetch` access.
+    void globalThis.fetch;
+    const before = getOwnPropertyDescriptors(globalThis);
+    let teardownError: unknown;
+
+    try {
+      const result = environment.setup(globalThis, {}) as { teardown(global: object): void };
+      expect(globalThis.document).toBeDefined();
+      try {
+        result.teardown(globalThis);
+      } catch (error) {
+        teardownError = error;
+      }
+    } finally {
+      const changed: string[] = [];
+      const after = getOwnPropertyDescriptors(globalThis);
+      for (const key of new Set([...ownKeys(before), ...ownKeys(after)])) {
+        const was = before[key as string];
+        const now = after[key as string];
+        const fields = ["value", "get", "set", "writable", "enumerable", "configurable"] as const;
+        if (!was !== !now || fields.some((field) => !is(was?.[field], now?.[field]))) {
+          changed.push(String(key));
+          // Put the global back so a regression doesn't break the test runner.
+          deleteProperty(globalThis, key);
+          if (was) {
+            defineProperty(globalThis, key, was);
+          }
+        }
+      }
+      expect(teardownError).toBeUndefined();
+      expect(changed).toEqual([]);
+    }
+  });
+
   it("installs window global aliases", async () => {
     const { global, teardown } = await setupEnvironment();
 

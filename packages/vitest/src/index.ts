@@ -393,7 +393,11 @@ export const environment: Environment = {
     profileRecord(profile, "installHostCompatMs", installHostStart);
 
     const populateStart = mark(profile);
-    const { keys, originals } = populateGlobal(global, window, {
+    // Teardown restores from this snapshot rather than from `originals`: Vitest 4
+    // reports replaced globals as bare values (losing their attributes) and
+    // Vitest 5 as property descriptors.
+    const globalDescriptors = new Map(Object.entries(Object.getOwnPropertyDescriptors(global)));
+    const { keys } = populateGlobal(global, window, {
       bindFunctions: true,
       additionalKeys
     });
@@ -419,16 +423,7 @@ export const environment: Environment = {
           emitRuntimeStats();
           setRuntimeStatsEnabled(false);
         }
-        for (const key of keys) {
-          Reflect.deleteProperty(global, key);
-        }
-        for (const [key, value] of originals) {
-          Object.defineProperty(global, key, {
-            configurable: true,
-            writable: true,
-            value
-          });
-        }
+        restoreGlobals(global, keys, globalDescriptors);
         profileRecord(teardownProfile, "totalMs", teardownStart);
         emitProfile("teardown", teardownProfile, {
           globalKeys: keys.size
@@ -439,6 +434,25 @@ export const environment: Environment = {
 };
 
 export default environment;
+
+// The restored keys include `Reflect`, so teardown must not look up these
+// builtins on the global object while it deletes and redefines its properties.
+const { defineProperty } = Object;
+const { deleteProperty } = Reflect;
+
+function restoreGlobals(
+  global: object,
+  keys: Iterable<string>,
+  descriptors: ReadonlyMap<string, PropertyDescriptor>
+): void {
+  for (const key of keys) {
+    deleteProperty(global, key);
+    const descriptor = descriptors.get(key);
+    if (descriptor) {
+      defineProperty(global, key, descriptor);
+    }
+  }
+}
 
 function installGlobalEventTarget(
   global: Record<string, unknown>,
