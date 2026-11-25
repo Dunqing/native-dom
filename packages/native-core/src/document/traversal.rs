@@ -394,6 +394,20 @@ impl DocumentStore {
         Ok(result)
     }
 
+    /// Returns each non-empty `name` and `id` of the form's controls, in control order.
+    pub fn form_control_names(&self, form: NodeId) -> Result<Vec<(NodeId, String)>, StoreError> {
+        let mut names = Vec::new();
+        for control in self.form_control_ids(form)? {
+            let attributes = &self.element_data(control)?.attributes;
+            for attribute in ["name", "id"] {
+                if let Some(value) = attributes.get(attribute).filter(|value| !value.is_empty()) {
+                    names.push((control, value.clone()));
+                }
+            }
+        }
+        Ok(names)
+    }
+
     pub fn label_control_id(&self, label: NodeId) -> Result<Option<NodeId>, StoreError> {
         let label_element = self.element_data(label)?;
         if label_element.local_name != "label" {

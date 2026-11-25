@@ -19,6 +19,13 @@ pub use parser::{
 pub use query::{closest, matches_selector, query_selector, query_selector_all, SelectorError};
 pub use serializer::{serialize_children, serialize_node, text_content};
 
+/// Parallel arrays: `names[i]` is a `name` or `id` attribute of control `node_ids[i]`.
+#[napi(object)]
+pub struct FormControlNames {
+    pub node_ids: Vec<i64>,
+    pub names: Vec<String>,
+}
+
 #[napi]
 pub struct NativeDocument {
     store: DocumentStore,
@@ -701,6 +708,18 @@ impl NativeDocument {
             .form_control_ids(decode_node_id(form_id)?)
             .map(|nodes| nodes.into_iter().map(encode_node_id).collect())
             .map_err(to_napi_error)
+    }
+
+    #[napi]
+    pub fn form_control_names(&self, form_id: i64) -> Result<FormControlNames> {
+        let (node_ids, names) = self
+            .store
+            .form_control_names(decode_node_id(form_id)?)
+            .map_err(to_napi_error)?
+            .into_iter()
+            .map(|(node, name)| (encode_node_id(node), name))
+            .unzip();
+        Ok(FormControlNames { node_ids, names })
     }
 
     #[napi]

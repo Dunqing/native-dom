@@ -183,6 +183,8 @@ fn collects_form_select_and_label_related_ids() {
     store.set_attribute(form, "id", "profile").unwrap();
     store.set_attribute(input, "id", "name").unwrap();
     store.set_attribute(external, "form", "profile").unwrap();
+    store.set_attribute(external, "name", "bio").unwrap();
+    store.set_attribute(external, "id", "").unwrap();
     store.set_attribute(label, "for", "name").unwrap();
 
     store.append_child(store.body(), form).unwrap();
@@ -198,6 +200,10 @@ fn collects_form_select_and_label_related_ids() {
     assert_eq!(
         store.form_control_ids(form).unwrap(),
         vec![input, select, external]
+    );
+    assert_eq!(
+        store.form_control_names(form).unwrap(),
+        vec![(input, "name".to_owned()), (external, "bio".to_owned())]
     );
     assert_eq!(store.label_control_id(label).unwrap(), Some(input));
     assert_eq!(

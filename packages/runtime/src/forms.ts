@@ -5,7 +5,7 @@ import {
 } from "./element-internals.js";
 import { File } from "./file.js";
 import { URL } from "./platform.js";
-import { Element, HTMLElement, type NodeId } from "./index.js";
+import { Element, HTMLElement, type Document, type NodeId } from "./index.js";
 
 export function radioGroupElementsFor(input: HTMLElement): HTMLElement[] {
   const form = input.form;
@@ -222,30 +222,23 @@ export function syncAssociatedFormNamedProperties(element: HTMLElement): void {
 }
 
 export function syncFormNamedProperties(form: HTMLElement, ids?: readonly NodeId[]): void {
-  if (form.localName !== "form") {
+  const document = form.ownerDocument;
+  if (form.localName !== "form" || !document) {
     return;
   }
-  const controls =
-    ids ?? form.ownerDocument?._formControlIds(form._nativeId as NodeId) ?? [];
+  const formId = form._nativeId as NodeId;
+  const controlNames =
+    document._formControlNames(formId) ??
+    wrappedControlNames(document, ids ?? document._formControlIds(formId));
   const previousNames = formNamedProperties.get(form) ?? new Set<string>();
   const nextNames = new Set<string>();
-  const document = form.ownerDocument;
-  if (!document) {
-    return;
-  }
-  for (const id of controls) {
-    const control = document._wrap(id);
-    if (!(control instanceof HTMLElement)) {
-      continue;
-    }
-    for (const name of [control.name, control.id]) {
-      if (
-        name &&
-        !isNodeListIndex(name, Number.MAX_SAFE_INTEGER) &&
-        (!(name in form) || previousNames.has(name))
-      ) {
-        nextNames.add(name);
-      }
+  for (const name of controlNames) {
+    if (
+      name &&
+      !isNodeListIndex(name, Number.MAX_SAFE_INTEGER) &&
+      (!(name in form) || previousNames.has(name))
+    ) {
+      nextNames.add(name);
     }
   }
 
@@ -268,6 +261,17 @@ export function syncFormNamedProperties(form: HTMLElement, ids?: readonly NodeId
     });
   }
   formNamedProperties.set(form, nextNames);
+}
+
+function wrappedControlNames(document: Document, ids: readonly NodeId[]): string[] {
+  const names: string[] = [];
+  for (const id of ids) {
+    const control = document._wrap(id);
+    if (control instanceof HTMLElement) {
+      names.push(control.name, control.id);
+    }
+  }
+  return names;
 }
 
 export function formDataEntriesFor(element: HTMLElement): Array<[string, string | File]> {

@@ -4666,6 +4666,34 @@ export class Document extends Node {
     return this._native.documentOrderIds(formId).filter((id) => combined.has(id));
   }
 
+  /**
+   * Non-empty `name` and `id` values of the form's HTML controls, read without wrapping them.
+   * Returns null when custom elements are defined: they can join the form or override `name`.
+   */
+  _formControlNames(formId: NodeId): string[] | null {
+    if (this._hasCustomElementDefinitions()) {
+      return null;
+    }
+    const { nodeIds, names } = this._native.formControlNames(formId);
+    const result: string[] = [];
+    for (let index = 0; index < names.length; index++) {
+      if (this.#isHTMLElementId(nodeIds[index])) {
+        result.push(names[index]);
+      }
+    }
+    return result;
+  }
+
+  /** Whether `_wrap(id)` is or would be an HTMLElement, without creating the wrapper. */
+  #isHTMLElementId(id: NodeId): boolean {
+    const wrapper = this.#wrappers.get(id);
+    if (wrapper) {
+      return wrapper instanceof HTMLElement;
+    }
+    const namespace = this._namespaceFor(id);
+    return namespace !== SVG_NAMESPACE && namespace !== MATHML_NAMESPACE;
+  }
+
   _matchesSelector(id: NodeId, selector: string): boolean {
     if (selectorNeedsRuntimeFiltering(selector)) {
       return this.#matchesSelectorWithRuntimeFiltering(id, selector);

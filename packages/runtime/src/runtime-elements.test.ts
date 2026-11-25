@@ -2239,6 +2239,26 @@ describe("runtime elements", () => {
     expect((form as unknown as Record<string, HTMLElement>).button1).toBe(button);
   });
 
+  it("installs parsed form named properties without wrapping unnamed controls", () => {
+    resetRuntimeStats(true);
+    let window: Window;
+    let stats: ReturnType<typeof getRuntimeStats>;
+    try {
+      window = new Window(
+        '<form><svg><input name="vector"></svg><input id="query"><button>A</button><button>B</button><button name="action">C</button></form>'
+      );
+      stats = getRuntimeStats();
+    } finally {
+      resetRuntimeStats(false);
+    }
+    const form = window.document.querySelector("form") as unknown as Record<string, unknown>;
+
+    expect(stats.wrappers.byKind.BUTTON).toBeUndefined();
+    expect(form.query).toBe(window.document.getElementById("query"));
+    expect("vector" in form).toBe(false);
+    expect(typeof form.action).toBe("string");
+  });
+
   it("uses native collectors for form, select, and label relationships", () => {
     resetRuntimeStats(true);
     try {
