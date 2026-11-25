@@ -217,10 +217,10 @@ export class Event {
   }
 
   #syncHappyDomStateSymbols(dispatching?: boolean): void {
-    defineSymbolValue(this, eventPropagationStoppedSymbol, this.#stopped);
-    defineSymbolValue(this, eventImmediatePropagationStoppedSymbol, this.#immediateStopped);
+    setSymbolValue(this, eventPropagationStoppedSymbol, this.#stopped);
+    setSymbolValue(this, eventImmediatePropagationStoppedSymbol, this.#immediateStopped);
     if (dispatching !== undefined) {
-      defineSymbolValue(this, eventDispatchingSymbol, dispatching);
+      setSymbolValue(this, eventDispatchingSymbol, dispatching);
     }
   }
 }
@@ -285,7 +285,12 @@ function defineReadonlyValue(target: object, property: string, value: unknown): 
   });
 }
 
-function defineSymbolValue(target: object, property: symbol, value: boolean): void {
+/** Defines a hidden writable state symbol once; later updates are plain, much cheaper stores. */
+function setSymbolValue(target: object, property: symbol, value: boolean): void {
+  if (Object.hasOwn(target, property)) {
+    (target as Record<symbol, boolean>)[property] = value;
+    return;
+  }
   Object.defineProperty(target, property, {
     configurable: true,
     enumerable: false,
@@ -1055,11 +1060,12 @@ export class EventTarget {
     const pathProvider = this as EventTargetWithPath;
     const path =
       typeof pathProvider._eventPath === "function" ? pathProvider._eventPath(event) : [this];
+    const retargeted = retargetedTargets(path);
     event._startDispatch(this, path);
 
     if (path.length > 1) {
       for (let index = path.length - 1; index >= 1; index--) {
-        event._setTarget(retargetForCurrentTarget(path, index));
+        event._setTarget(retargeted ? retargeted[index] : path[0]);
         event._setCurrentTarget(path[index]);
         event.eventPhase = Event.CAPTURING_PHASE;
         path[index]._invoke(event, true);
@@ -1085,7 +1091,7 @@ export class EventTarget {
     if (event.bubbles && !event._propagationStopped) {
       for (let index = 1; index < path.length; index++) {
         const current = path[index];
-        event._setTarget(retargetForCurrentTarget(path, index));
+        event._setTarget(retargeted ? retargeted[index] : path[0]);
         event._setCurrentTarget(current);
         event.eventPhase = Event.BUBBLING_PHASE;
         current._invoke(event, false);
@@ -1131,7 +1137,7 @@ export class EventTarget {
       }
     }
     if (!capture && !event._immediatePropagationStopped && this.constructor !== EventTarget) {
-      const handler = (this as Record<string, unknown>)[`on${event.type}`];
+      const handler = (this as Record<string, unknown>)[eventHandlerPropertyName(event.type)];
       if (typeof handler === "function") {
         handler.call(this, event);
       }
@@ -1152,6 +1158,24 @@ export class EventTarget {
   }
 }
 
+const eventHandlerPropertyNames = new Map<string, string>();
+
+/**
+ * `on${type}`, reused across dispatches: a freshly concatenated key must be flattened and
+ * looked up in V8's string table on every property read.
+ */
+function eventHandlerPropertyName(type: string): string {
+  let name = eventHandlerPropertyNames.get(type);
+  if (name === undefined) {
+    if (eventHandlerPropertyNames.size >= 1024) {
+      eventHandlerPropertyNames.clear();
+    }
+    name = `on${type}`;
+    eventHandlerPropertyNames.set(type, name);
+  }
+  return name;
+}
+
 function normalizeLegacyEventType(type: string): string {
   const normalized = String(type);
   return normalized.startsWith("on") ? normalized.slice(2) : normalized;
@@ -1167,14 +1191,27 @@ function isPromiseLike(value: unknown): value is PromiseLike<unknown> & {
   );
 }
 
-function retargetForCurrentTarget(path: EventTarget[], currentIndex: number): EventTarget {
-  for (let index = currentIndex - 1; index >= 0; index -= 1) {
-    const candidate = path[index] as EventTarget & { host?: unknown; nodeName?: unknown };
-    if (candidate.nodeName === "#document-fragment" && candidate.host instanceof EventTarget) {
-      return candidate.host;
+/**
+ * The event target seen at each path index: the host of the nearest shadow root before that
+ * index, or `path[0]`. Returns null when no shadow root is in the path, so every index sees
+ * `path[0]`.
+ */
+function retargetedTargets(path: EventTarget[]): EventTarget[] | null {
+  let targets: EventTarget[] | null = null;
+  for (let index = 1; index < path.length; index++) {
+    const previous = path[index - 1] as EventTarget & { host?: unknown; nodeName?: unknown };
+    const host =
+      previous.nodeName === "#document-fragment" && previous.host instanceof EventTarget
+        ? previous.host
+        : null;
+    if (host && !targets) {
+      targets = Array.from({ length: path.length }, () => path[0]);
+    }
+    if (targets) {
+      targets[index] = host ?? targets[index - 1];
     }
   }
-  return path[0];
+  return targets;
 }
 
 function reportListenerError(target: EventTarget, error: unknown): void {
