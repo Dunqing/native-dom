@@ -1,10 +1,12 @@
-import {
-  compileSelector,
-  releaseSelector,
-  type NativeDocument as NativeDocumentBinding
-} from "@native-dom/native-core";
+import { createRequire } from "node:module";
+import type { NativeDocument as NativeDocumentBinding } from "@native-dom/native-core";
 import type { NodeId } from "./index.js";
 import { recordNativeCall, runtimeStats } from "./stats.js";
+
+// Keep the CommonJS addon loader in Node when Vite evaluates a linked runtime.
+const { compileSelector, releaseSelector } = createRequire(import.meta.url)(
+  "@native-dom/native-core"
+) as typeof import("@native-dom/native-core");
 
 // Native code writes query results straight into JavaScript-owned Float64Arrays,
 // without allocating a result array or converting each id at the boundary.
