@@ -1794,6 +1794,47 @@ describe("runtime platform", () => {
     expect(main.innerHTML).toBe("<section><p>External</p></section>");
   });
 
+  it("rejects documents as children without changing either document", () => {
+    const window = new Window("<main><p>Kept</p></main>");
+    const otherWindow = new Window("<section>External</section>");
+    const { document } = window;
+    const other = otherWindow.document;
+    const main = document.querySelector("main") as HTMLElement;
+    const kept = main.firstElementChild as HTMLElement;
+    const errorFrom = (insert: () => unknown): unknown => {
+      try {
+        insert();
+      } catch (error) {
+        return error;
+      }
+      return null;
+    };
+
+    for (const insert of [
+      () => main.appendChild(other),
+      () => main.insertBefore(other, kept),
+      () => main.replaceChild(other, kept),
+      () => main.append("text", other),
+      () => main.prepend(other),
+      () => main.replaceChildren(other),
+      () => kept.before(other),
+      () => kept.after(other),
+      () => kept.replaceWith(other),
+      () => main.appendChild(document),
+      () => document.createDocumentFragment().appendChild(document)
+    ]) {
+      const error = errorFrom(insert);
+      expect(error).toBeInstanceOf(window.DOMException);
+      expect((error as DOMException).name).toBe("HierarchyRequestError");
+    }
+
+    expect(main.innerHTML).toBe("<p>Kept</p>");
+    expect(document.body.firstElementChild).toBe(main);
+    expect(other.body.innerHTML).toBe("<section>External</section>");
+    expect(other.querySelector("section")?.ownerDocument).toBe(other);
+    expect(other.createElement("div").ownerDocument).toBe(other);
+  });
+
   it("supports location and history state basics", async () => {
     const window = new Window();
     const states: unknown[] = [];

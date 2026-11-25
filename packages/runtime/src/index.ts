@@ -2756,6 +2756,7 @@ export class Node extends EventTarget {
     if (runtimeStats.enabled) {
       recordOperation("appendChild");
     }
+    this.#assertInsertable(child, "appendChild");
     flushPendingElementInit(this);
     child = this.#adoptForMutation(child);
     const childMayHaveCustomElementCandidates = customElementSubtreeMayHaveCandidates(child);
@@ -2852,6 +2853,7 @@ export class Node extends EventTarget {
   }
 
   append(...nodes: NodeInput[]): void {
+    this.#assertAllInsertable(nodes, "append");
     flushPendingElementInit(this);
     if (!hasMutationObservers() && !this._document._hasCustomElementDefinitions()) {
       const children = this.#toMutationNodes(nodes);
@@ -2879,6 +2881,7 @@ export class Node extends EventTarget {
   }
 
   prepend(...nodes: NodeInput[]): void {
+    this.#assertAllInsertable(nodes, "prepend");
     const reference = this.firstChild;
     for (const node of nodes) {
       this.insertBefore(this.#toNode(node), reference);
@@ -2894,6 +2897,7 @@ export class Node extends EventTarget {
         "Failed to execute 'insertBefore' on 'Node': 2 arguments required, but only 1 present."
       );
     }
+    this.#assertInsertable(child, "insertBefore");
     if (child.contains(this)) {
       throw new DOMException(
         "Failed to execute 'insertBefore' on 'Node': The new node is a parent of the node to insert to.",
@@ -3022,6 +3026,7 @@ export class Node extends EventTarget {
     if (runtimeStats.enabled) {
       recordOperation("replaceChild");
     }
+    this.#assertInsertable(newChild, "replaceChild");
     flushPendingElementInit(this);
     flushPendingElementInit(oldChild);
     newChild = this.#adoptForMutation(newChild);
@@ -3060,6 +3065,7 @@ export class Node extends EventTarget {
     if (runtimeStats.enabled) {
       recordOperation("replaceChildren");
     }
+    this.#assertAllInsertable(nodes, "replaceChildren");
     flushPendingElementInit(this);
     const hasObservers = hasMutationObservers();
     const hasCustomElements = this._document._hasCustomElementDefinitions();
@@ -3222,6 +3228,7 @@ export class Node extends EventTarget {
     if (!parent) {
       return;
     }
+    parent.#assertAllInsertable(nodes, "before");
     for (const node of nodes) {
       parent.insertBefore(this.#toNode(node), this);
     }
@@ -3232,6 +3239,7 @@ export class Node extends EventTarget {
     if (!parent) {
       return;
     }
+    parent.#assertAllInsertable(nodes, "after");
     const reference = this.nextSibling;
     for (const node of nodes) {
       parent.insertBefore(this.#toNode(node), reference);
@@ -3243,6 +3251,7 @@ export class Node extends EventTarget {
     if (!parent) {
       return;
     }
+    parent.#assertAllInsertable(nodes, "replaceWith");
     for (const node of nodes) {
       parent.insertBefore(this.#toNode(node), this);
     }
@@ -3367,6 +3376,25 @@ export class Node extends EventTarget {
   #assertSameDocument(node: Node): void {
     if (node._document !== this._document) {
       throw new Error("Cross-document node mutations are not implemented");
+    }
+  }
+
+  /**
+   * Rejects a document as a node to insert under this node, as pre-insertion validity requires.
+   * Callers check before adopting the node or moving any node, so a rejected call changes nothing.
+   */
+  #assertInsertable(node: NodeInput, method: string): void {
+    if (node instanceof Document) {
+      throw new DOMException(
+        `Failed to execute '${method}' on 'Node': Nodes of type '#document' may not be inserted inside nodes of type '${this.nodeName}'.`,
+        "HierarchyRequestError"
+      );
+    }
+  }
+
+  #assertAllInsertable(nodes: readonly NodeInput[], method: string): void {
+    for (const node of nodes) {
+      this.#assertInsertable(node, method);
     }
   }
 
