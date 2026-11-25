@@ -1978,7 +1978,15 @@ describe("runtime elements", () => {
       closeCount++;
     });
     expect(dialog).toBeInstanceOf(HTMLDialogElement);
-    for (const name of ["close", "oncancel", "onclose", "open", "returnValue", "show", "showModal"]) {
+    for (const name of [
+      "close",
+      "oncancel",
+      "onclose",
+      "open",
+      "returnValue",
+      "show",
+      "showModal"
+    ]) {
       expect(Object.getOwnPropertyNames(window.HTMLDialogElement.prototype)).toContain(name);
     }
     dialog.onclose = () => {

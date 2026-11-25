@@ -611,9 +611,7 @@ function shadowSelectorMatches(element: Element, selector: string): boolean {
   const hostMatch = trimmed.match(/^:host(?:\(([^)]*)\))?(.*)$/);
   if (hostMatch) {
     const [, hostSelector = "", tail = ""] = hostMatch;
-    return (
-      hostMatchesContext(host, hostSelector) && shadowHostTailMatches(element, host, tail)
-    );
+    return hostMatchesContext(host, hostSelector) && shadowHostTailMatches(element, host, tail);
   }
   return false;
 }

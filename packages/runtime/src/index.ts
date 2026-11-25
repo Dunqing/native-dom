@@ -7663,10 +7663,7 @@ export class OffscreenCanvas {
   #height: number;
   #context2d: CanvasRenderingContext2D | null = null;
 
-  constructor(
-    width: number,
-    height: number
-  ) {
+  constructor(width: number, height: number) {
     this.#width = normalizeCanvasDimension(width, 0);
     this.#height = normalizeCanvasDimension(height, 0);
   }
@@ -7705,10 +7702,7 @@ export class OffscreenCanvas {
 }
 
 export class ImageBitmap {
-  constructor(
-    width: number,
-    height: number
-  ) {
+  constructor(width: number, height: number) {
     this.width = normalizeCanvasDimension(width, 0);
     this.height = normalizeCanvasDimension(height, 0);
   }
@@ -7731,7 +7725,9 @@ function normalizeCanvasDimension(value: unknown, fallback: number): number {
 }
 
 function normalizeCanvasImageType(type: unknown): string {
-  const normalized = String(type ?? "image/png").trim().toLowerCase();
+  const normalized = String(type ?? "image/png")
+    .trim()
+    .toLowerCase();
   return normalized.startsWith("image/") ? normalized : "image/png";
 }
 

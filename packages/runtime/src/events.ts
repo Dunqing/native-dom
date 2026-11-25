@@ -1254,7 +1254,9 @@ function retargetedTargets(path: EventPath): EventTarget[] | null {
   let targets: EventTarget[] | null = null;
   for (let index = 1; index < path.length; index++) {
     // Null entries are unwrapped elements, never shadow roots.
-    const previous = path[index - 1] as (EventTarget & { host?: unknown; nodeName?: unknown }) | null;
+    const previous = path[index - 1] as
+      | (EventTarget & { host?: unknown; nodeName?: unknown })
+      | null;
     const host =
       previous?.nodeName === "#document-fragment" && previous.host instanceof EventTarget
         ? previous.host

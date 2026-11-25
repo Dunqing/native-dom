@@ -88,8 +88,7 @@ export function queueCustomElementUpgradesInSubtree(node: Node, forceScan = fals
     return;
   }
   const candidateIds = forceScan
-    ? document
-        ._native
+    ? document._native
         .documentOrderIds(node._nativeId)
         .filter((id) => document._native.nodeType(id) === Node.ELEMENT_NODE)
     : (document._native.customElementCandidateIds(node._nativeId) ?? []);
@@ -161,8 +160,7 @@ export function upgradeCustomElementsInSubtree(node: Node): void {
   }
   const ids =
     node instanceof Element || node instanceof DocumentFragment
-      ? document
-          ._native
+      ? document._native
           .documentOrderIds(node._nativeId)
           .filter((id) => document._native.nodeType(id) === Node.ELEMENT_NODE)
       : [];

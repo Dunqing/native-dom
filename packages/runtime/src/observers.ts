@@ -28,11 +28,7 @@ type ResizeBoxSnapshot = {
 };
 
 const resizeObserversByTarget = new WeakMap<Element, Set<ResizeObserver>>();
-const validResizeObserverBoxes = new Set([
-  "border-box",
-  "content-box",
-  "device-pixel-content-box"
-]);
+const validResizeObserverBoxes = new Set(["border-box", "content-box", "device-pixel-content-box"]);
 
 export class ResizeObserver {
   readonly #callback: ResizeObserverCallback;

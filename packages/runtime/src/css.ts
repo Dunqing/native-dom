@@ -241,9 +241,7 @@ function cssUnitFactory(unit: string): (value: number) => CSSUnitValue {
   return (value: number) => new CSSUnitValue(value, unit);
 }
 
-function normalizeStyleMapValues(
-  value: StyleMapInput | StyleMapInput[]
-): CSSStyleValue[] {
+function normalizeStyleMapValues(value: StyleMapInput | StyleMapInput[]): CSSStyleValue[] {
   const values = Array.isArray(value) ? value : [value];
   return values.map((entry) =>
     entry instanceof CSSStyleValue ? entry : new CSSStyleValue(String(entry))

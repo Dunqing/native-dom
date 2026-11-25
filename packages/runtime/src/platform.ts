@@ -354,12 +354,7 @@ export class MimeType {
   readonly suffixes: string;
   readonly type: string;
 
-  constructor(
-    description = "",
-    enabledPlugin: Plugin | null = null,
-    suffixes = "",
-    type = ""
-  ) {
+  constructor(description = "", enabledPlugin: Plugin | null = null, suffixes = "", type = "") {
     this.description = description;
     this.enabledPlugin = enabledPlugin;
     this.suffixes = suffixes;

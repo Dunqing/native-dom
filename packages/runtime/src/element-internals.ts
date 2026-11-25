@@ -314,7 +314,10 @@ function installElementInternalsReflectionProperties(): void {
 
 installElementInternalsReflectionProperties();
 
-function assertHTMLElementReference(value: unknown, property: string): asserts value is HTMLElement {
+function assertHTMLElementReference(
+  value: unknown,
+  property: string
+): asserts value is HTMLElement {
   if (typeof value !== "object" || value === null || (value as HTMLElement).nodeType !== 1) {
     throw new TypeError(`${property} must be set to an HTMLElement instance.`);
   }

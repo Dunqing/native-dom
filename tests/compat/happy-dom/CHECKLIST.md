@@ -351,8 +351,8 @@ Status key:
       accessors on its prototype, including priority tracking through
       `setProperty()` and `getPropertyPriority()`.
 - [~] Layout-dependent CSS values remain virtual, but geometry stubs now use
-      resolved computed `left`/`top`/`width`/`height` values from stylesheets
-      and inline styles.
+  resolved computed `left`/`top`/`width`/`height` values from stylesheets
+  and inline styles.
 - [o] Full browser layout/paint.
 
 ## Window And Browser APIs
@@ -467,7 +467,7 @@ Status key:
       fieldset, form, input, object, option, output, select, and textarea,
       including textarea `textLength` and option `index`.
 - [~] `HTMLCanvasElement` has happy-dom-compatible stub APIs with normalized
-      dimensions, empty typed blobs, `OffscreenCanvas`/`ImageBitmap` transfer
+  dimensions, empty typed blobs, `OffscreenCanvas`/`ImageBitmap` transfer
   basics, media capture tracks, and no-op 2D drawing contexts with
   `ImageData`, `TextMetrics`, gradients, patterns, and canvas/WebGL context
   event handler properties.
@@ -500,12 +500,12 @@ Status key:
 - [x] Slotting and synchronous `slotchange` behavior covered by upstream nodes
       tests.
 - [~] Shadow-aware selectors remain partial; computed shadow stylesheet
-      matching covers `:host`, `:host(...)` descendant/direct-child selectors,
-      `:host(...) > direct-child descendant` selectors, and
-      `:host-context(...)`, event target retargeting is covered for composed
-      events across shadow boundaries, and `getInnerHTML()`/`getHTML()` can
-      serialize eligible shadow roots. `ShadowRoot` exposes happy-dom-compatible
-      prototype members for host/mode/options, `innerHTML`, and `onslotchange`.
+  matching covers `:host`, `:host(...)` descendant/direct-child selectors,
+  `:host(...) > direct-child descendant` selectors, and
+  `:host-context(...)`, event target retargeting is covered for composed
+  events across shadow boundaries, and `getInnerHTML()`/`getHTML()` can
+  serialize eligible shadow roots. `ShadowRoot` exposes happy-dom-compatible
+  prototype members for host/mode/options, `innerHTML`, and `onslotchange`.
 
 ## Integration And Performance
 

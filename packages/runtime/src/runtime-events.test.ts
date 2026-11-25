@@ -287,9 +287,7 @@ describe("runtime events", () => {
     expect(time.detail).toBe(2);
     expect(trackEvent.track).toBe(track);
     expect(webgl.statusMessage).toBe("lost");
-    expect(window.document.createEvent("BeforeInputEvent")).toBeInstanceOf(
-      window.BeforeInputEvent
-    );
+    expect(window.document.createEvent("BeforeInputEvent")).toBeInstanceOf(window.BeforeInputEvent);
     expect(window.document.createEvent("MutationEvent")).toBeInstanceOf(window.MutationEvent);
     expect(window.document.createEvent("TextEvent")).toBeInstanceOf(window.TextEvent);
     expect(window.document.createEvent("TimeEvent")).toBeInstanceOf(window.TimeEvent);
