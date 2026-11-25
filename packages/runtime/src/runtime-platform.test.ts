@@ -1212,6 +1212,32 @@ describe("runtime platform", () => {
     expect((form as unknown as Record<string, unknown>).secondary).toBeUndefined();
   });
 
+  it("keeps form named properties live after a customized built-in form upgrades", () => {
+    const window = new Window();
+    const host = window.document.createElement("div");
+    host.innerHTML = '<form is="upgraded-form"><input name="field"><input name="status"></form>';
+    window.document.body.appendChild(host);
+    expect("field" in (host.firstElementChild as HTMLElement)).toBe(true);
+
+    class UpgradedForm extends window.HTMLFormElement {
+      get status(): string {
+        return "class member";
+      }
+    }
+
+    window.customElements.define("upgraded-form", UpgradedForm, { extends: "form" });
+    const form = host.firstElementChild as UpgradedForm;
+    const named = form as unknown as Record<string, unknown>;
+
+    expect(form).toBeInstanceOf(UpgradedForm);
+    expect(named.field).toBe(form.querySelector('[name="field"]'));
+    expect(form.status).toBe("class member");
+
+    form.querySelector('[name="field"]')?.remove();
+    expect(form.elements?.length).toBe(1);
+    expect("field" in form).toBe(false);
+  });
+
   it("constructs customized built-in elements created with is options", () => {
     const window = new Window();
 

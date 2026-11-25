@@ -10,6 +10,7 @@ import {
   type NodeId
 } from "./index.js";
 import { customElementSubtreeMayHaveCandidates } from "./custom-element-candidates.js";
+import { isFormNamedPropertyDescriptor, syncFormNamedProperties } from "./forms.js";
 
 interface CustomElementConstruction {
   readonly document: Document;
@@ -220,10 +221,13 @@ function transferUpgradedElementState(source: HTMLElement, target: HTMLElement):
   }
   for (const key of Reflect.ownKeys(source)) {
     const descriptor = Object.getOwnPropertyDescriptor(source, key);
-    if (descriptor?.configurable) {
+    // A copied form named property would not be tracked, so it would outlive its control.
+    if (descriptor?.configurable && !isFormNamedPropertyDescriptor(key, descriptor)) {
       Object.defineProperty(target, key, descriptor);
     }
   }
+  // Reinstall them on the new wrapper, which skips names its class defines.
+  syncFormNamedProperties(target);
 }
 
 export function notifyCustomElementReparented(

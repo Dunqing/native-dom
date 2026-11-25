@@ -312,6 +312,18 @@ function formNamedPropertyDescriptor(name: string): PropertyDescriptor {
   return descriptor;
 }
 
+/** Whether `descriptor` is the accessor `syncFormNamedProperties` installs for `key`. */
+export function isFormNamedPropertyDescriptor(
+  key: PropertyKey,
+  descriptor: PropertyDescriptor
+): boolean {
+  return (
+    typeof key === "string" &&
+    descriptor.get !== undefined &&
+    descriptor.get === formNamedPropertyDescriptors.get(key)?.get
+  );
+}
+
 function wrappedControlNames(document: Document, ids: readonly NodeId[]): string[] {
   const names: string[] = [];
   for (const id of ids) {
