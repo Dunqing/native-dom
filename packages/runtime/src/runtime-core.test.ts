@@ -5,6 +5,7 @@ import {
   Comment,
   DocumentType,
   DocumentFragment,
+  Element,
   HTMLButtonElement,
   HTMLCanvasElement,
   HTMLFormElement,
@@ -317,6 +318,70 @@ describe("runtime core", () => {
     expect(nameParts(created)).toEqual(["document", "w", "urn:w"]);
     expect(created.tagName).toBe("w:document");
     expect(window.document.createElementNS(null, "plain").namespaceURI).toBeNull();
+  });
+
+  it("copies explicit element names and namespaces when cloning an XML subtree", () => {
+    const { document } = new Window();
+    const root = document.createElementNS("urn:example", "p:Root");
+    const plain = document.createElementNS(null, "plain");
+    root.appendChild(plain);
+    for (const clone of [root.cloneNode(), root.cloneNode(true)] as Element[]) {
+      expect([clone.localName, clone.prefix, clone.namespaceURI]).toEqual([
+        "Root",
+        "p",
+        "urn:example"
+      ]);
+    }
+    const deep = root.cloneNode(true) as Element;
+    expect(deep.firstElementChild?.namespaceURI).toBeNull();
+    expect((plain.cloneNode() as Element).namespaceURI).toBeNull();
+  });
+
+  it("preserves qualified XML names on import, adoption, and serialization", () => {
+    const window = new Window();
+    const { document } = window;
+    const parser = new window.DOMParser();
+    const xml = parser.parseFromString(
+      '<root xmlns:p="urn:example"><p:title p:attr="value"><plain/></p:title></root>',
+      "application/xml"
+    );
+    const serializer = new window.XMLSerializer();
+    const title = xml.documentElement.firstElementChild!;
+    for (const copy of [
+      document.importNode(title, true),
+      document.body.appendChild(title),
+      parser.parseFromString(serializer.serializeToString(title), "application/xml").documentElement
+    ] as Element[]) {
+      expect([copy.localName, copy.prefix, copy.namespaceURI]).toEqual([
+        "title",
+        "p",
+        "urn:example"
+      ]);
+      expect(copy.getAttributeNS("urn:example", "attr")).toBe("value");
+      expect(copy.firstElementChild?.namespaceURI).toBeNull();
+    }
+    const nested = parser.parseFromString(
+      '<root xmlns="urn:default" xmlns:p="urn:example"><p:title><plain/><none xmlns=""/></p:title></root>',
+      "application/xml"
+    );
+    const roundTrip = parser.parseFromString(
+      serializer.serializeToString(nested),
+      "application/xml"
+    );
+    const children = roundTrip.documentElement.firstElementChild?.children;
+    expect(children?.item(0)?.namespaceURI).toBe("urn:default");
+    expect(children?.item(1)?.namespaceURI).toBeNull();
+  });
+
+  it("reports unbound XML prefixes without keeping a partially parsed tree", () => {
+    const window = new Window();
+    const parser = new window.DOMParser();
+    for (const source of ["<root><p:item/></root>", '<root><item p:attr="value"/></root>']) {
+      const document = parser.parseFromString(source, "application/xml");
+      expect(document.documentElement.localName).toBe("parsererror");
+      expect(document.children.length).toBe(1);
+      expect(document.querySelector("root")).toBeNull();
+    }
   });
 
   it("tracks customized built-in is values for serializers", () => {

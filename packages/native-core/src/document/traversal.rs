@@ -527,13 +527,17 @@ fn node_filter_mask(kind: &NodeKind) -> u32 {
 }
 
 fn is_form_associated_element(element: &ElementData) -> bool {
-    matches!(
-        element.local_name.as_str(),
-        "button" | "fieldset" | "input" | "object" | "output" | "select" | "textarea"
-    )
+    element.namespace == ElementNamespace::Html
+        && matches!(
+            element.local_name.as_str(),
+            "button" | "fieldset" | "input" | "object" | "output" | "select" | "textarea"
+        )
 }
 
 fn is_labelable_element(element: &ElementData) -> bool {
+    if element.namespace != ElementNamespace::Html {
+        return false;
+    }
     if element.local_name == "input"
         && element
             .attributes

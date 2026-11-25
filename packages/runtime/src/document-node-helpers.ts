@@ -13,9 +13,15 @@ export function importNodeIntoDocument(document: Document, node: Node, deep: boo
   switch (node.nodeType) {
     case Node.ELEMENT_NODE: {
       const element = node as Element;
-      const clone = document.createElement(element.localName);
+      const name =
+        element.prefix === null ? element.localName : `${element.prefix}:${element.localName}`;
+      const clone = document.createElementNS(element.namespaceURI, name);
       for (const attribute of element.attributes) {
-        clone.setAttribute(attribute.name, attribute.value ?? "");
+        if (attribute.namespaceURI === null) {
+          clone.setAttribute(attribute.name, attribute.value ?? "");
+        } else {
+          clone.setAttributeNS(attribute.namespaceURI, attribute.name, attribute.value ?? "");
+        }
       }
       if (deep) {
         appendImportedChildren(

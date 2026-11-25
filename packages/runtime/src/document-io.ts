@@ -98,7 +98,8 @@ export class XMLSerializer {
 function serializeXmlNode(
   node: Node,
   inheritedDefaultNamespace: string | null,
-  isRoot: boolean
+  isRoot: boolean,
+  inheritedPrefixes: ReadonlyMap<string, string> = new Map()
 ): string {
   if (node instanceof Document) {
     return Array.from(node.childNodes)
@@ -106,7 +107,7 @@ function serializeXmlNode(
       .join("");
   }
   if (node instanceof Element) {
-    return serializeXmlElement(node, inheritedDefaultNamespace, isRoot);
+    return serializeXmlElement(node, inheritedDefaultNamespace, isRoot, inheritedPrefixes);
   }
   if (node.nodeType === 11) {
     return Array.from(node.childNodes)
@@ -131,23 +132,45 @@ function serializeXmlNode(
 function serializeXmlElement(
   element: Element,
   inheritedDefaultNamespace: string | null,
-  isRoot: boolean
+  isRoot: boolean,
+  inheritedPrefixes: ReadonlyMap<string, string>
 ): string {
-  const rawNamespace = element.namespaceURI || null;
-  const normalizedNamespace = rawNamespace === XML_NAMESPACE ? null : rawNamespace;
+  const namespace = element.namespaceURI;
+  const prefix = element.prefix;
   const declaredDefaultNamespace = element.getAttribute("xmlns");
-  const namespace = normalizedNamespace ?? declaredDefaultNamespace ?? inheritedDefaultNamespace;
-  const tagName = serializedXmlTagName(element);
+  const localName = serializedXmlTagName(element);
+  const tagName = prefix === null ? localName : `${prefix}:${localName}`;
+  const defaultNamespace =
+    prefix === null
+      ? namespace === XML_NAMESPACE
+        ? null
+        : namespace
+      : declaredDefaultNamespace === null
+        ? inheritedDefaultNamespace
+        : declaredDefaultNamespace || null;
   const attributes: string[] = [];
-  const shouldDeclareNamespace =
-    namespace !== null && (isRoot || namespace !== inheritedDefaultNamespace);
-  if (shouldDeclareNamespace) {
-    attributes.push(` xmlns="${escapeXmlAttribute(namespace)}"`);
+  if (defaultNamespace !== inheritedDefaultNamespace || (isRoot && defaultNamespace !== null)) {
+    attributes.push(` xmlns="${escapeXmlAttribute(defaultNamespace ?? "")}"`);
   }
-  for (const attribute of Array.from(element.attributes)) {
-    if (attribute.name === "xmlns") {
-      continue;
+
+  let prefixes: Map<string, string> | undefined;
+  const elementAttributes = Array.from(element.attributes);
+  for (const attribute of elementAttributes) {
+    if (attribute.name.startsWith("xmlns:")) {
+      (prefixes ??= new Map(inheritedPrefixes)).set(attribute.name.slice(6), attribute.value ?? "");
     }
+  }
+  const ensurePrefixBinding = (prefix: string | null, uri: string | null): void => {
+    if (!prefix || prefix === "xml" || prefix === "xmlns" || !uri) return;
+    if ((prefixes ?? inheritedPrefixes).get(prefix) !== uri) {
+      (prefixes ??= new Map(inheritedPrefixes)).set(prefix, uri);
+      attributes.push(` xmlns:${prefix}="${escapeXmlAttribute(uri)}"`);
+    }
+  };
+  ensurePrefixBinding(prefix, namespace);
+  for (const attribute of elementAttributes) {
+    if (attribute.name === "xmlns") continue;
+    ensurePrefixBinding(attribute.prefix, attribute.namespaceURI);
     attributes.push(` ${attribute.name}="${escapeXmlAttribute(attribute.value ?? "")}"`);
   }
 
@@ -163,7 +186,7 @@ function serializeXmlElement(
       (element.localName === "script" || element.localName === "style") &&
       child.nodeType === 3
         ? (child.nodeValue ?? "")
-        : serializeXmlNode(child, namespace, false)
+        : serializeXmlNode(child, defaultNamespace, false, prefixes ?? inheritedPrefixes)
     )
     .join("");
   if (

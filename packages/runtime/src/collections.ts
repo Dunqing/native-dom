@@ -1,4 +1,11 @@
-import { Element, HTMLElement, type Document, type Node, type NodeId } from "./index.js";
+import {
+  Element,
+  HTMLElement,
+  HTMLInputElement,
+  type Document,
+  type Node,
+  type NodeId
+} from "./index.js";
 import { NodeIdRange } from "./query-results.js";
 
 type NativeNodeListNamedItemMode = "none" | "first" | "radio";
@@ -208,15 +215,19 @@ export class RadioNodeList<T extends Node = Node> extends Array<T> {
 
   get value(): string {
     const checked = this.find(
-      (item): item is T & HTMLElement => item instanceof HTMLElement && item.checked
+      (item): item is T & HTMLInputElement =>
+        item instanceof HTMLInputElement && item.type === "radio" && item.checked
     );
-    const selected = checked ?? (this[0] instanceof HTMLElement ? this[0] : null);
-    return selected?.value ?? "";
+    return checked?.value ?? "";
   }
 
   set value(value: string) {
     for (const item of this) {
-      if (item instanceof HTMLElement && item.value === String(value)) {
+      if (
+        item instanceof HTMLInputElement &&
+        item.type === "radio" &&
+        item.value === String(value)
+      ) {
         item.checked = true;
         return;
       }

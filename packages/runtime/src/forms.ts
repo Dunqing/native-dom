@@ -8,11 +8,16 @@ import { setSelectorFormState } from "./html-state.js";
 import { URL } from "./platform.js";
 import {
   Element,
+  HTMLButtonElement,
   HTMLElement,
+  HTMLInputElement,
+  HTMLLabelElement,
   sharedHTMLElementMember,
   type Document,
   type NodeId
 } from "./index.js";
+
+const HTML_NAMESPACE = "http://www.w3.org/1999/xhtml";
 
 export function radioGroupElementsFor(input: HTMLElement): HTMLElement[] {
   const form = input.form;
@@ -25,8 +30,7 @@ export function radioGroupElementsFor(input: HTMLElement): HTMLElement[] {
       : [...(document?.querySelectorAll('input[type="radio"]') ?? [])];
   return candidates.filter(
     (element): element is HTMLElement =>
-      element instanceof HTMLElement &&
-      element.localName === "input" &&
+      element instanceof HTMLInputElement &&
       element.type.toLowerCase() === "radio" &&
       element.name === name &&
       element.form === form
@@ -42,7 +46,7 @@ export function setCheckedness(input: HTMLElement, checked: boolean): void {
   if (
     checked &&
     input.ownerDocument?._ownsWrapper(input) &&
-    input.localName === "input" &&
+    input instanceof HTMLInputElement &&
     input.type.toLowerCase() === "radio"
   ) {
     for (const radio of radioGroupElementsFor(input)) {
@@ -54,8 +58,8 @@ export function setCheckedness(input: HTMLElement, checked: boolean): void {
 }
 
 export function activateLabelControlForClick(target: HTMLElement): void {
-  const label = target.localName === "label" ? target : target.closest("label");
-  if (!(label instanceof HTMLElement)) {
+  const label = target instanceof HTMLLabelElement ? target : target.closest("label");
+  if (!(label instanceof HTMLLabelElement)) {
     return;
   }
   const control = label.control;
@@ -78,7 +82,7 @@ export function activateDetailsForClick(target: HTMLElement): void {
 }
 
 export function activateFormControlForClick(target: HTMLElement): void {
-  if (target.localName !== "button" && target.localName !== "input") {
+  if (!(target instanceof HTMLButtonElement || target instanceof HTMLInputElement)) {
     return;
   }
   const type = target.type.toLowerCase();
@@ -97,16 +101,16 @@ export function activateFormControlForClick(target: HTMLElement): void {
 }
 
 export function isLabelableElement(element: Element): element is HTMLElement {
-  if (!(element instanceof HTMLElement)) {
+  if (!(element instanceof HTMLElement) || element.namespaceURI !== HTML_NAMESPACE) {
     return false;
   }
   if (isFormAssociatedCustomElement(element)) {
     return true;
   }
-  if (element.localName === "input" && element.type.toLowerCase() === "hidden") {
-    return false;
+  if (element.localName === "input") {
+    return element instanceof HTMLInputElement && element.type.toLowerCase() !== "hidden";
   }
-  return ["button", "meter", "output", "progress", "select", "textarea", "input"].includes(
+  return ["button", "meter", "output", "progress", "select", "textarea"].includes(
     element.localName
   );
 }
@@ -187,27 +191,24 @@ function isSuccessfulFormControl(control: HTMLElement, submitter: HTMLElement | 
   if (!control.name || isDisabledFormElement(control)) {
     return false;
   }
-  const type = control.type.toLowerCase();
-  if (
-    control.localName === "button" ||
-    (control.localName === "input" && isSubmitButton(control))
-  ) {
+  if (control instanceof HTMLButtonElement || isSubmitButton(control)) {
     return control === submitter;
   }
-  if (control.localName === "input" && ["button", "reset"].includes(type)) {
-    return false;
-  }
-  if (control.localName === "input" && ["checkbox", "radio"].includes(type)) {
-    return control.checked;
+  if (control instanceof HTMLInputElement) {
+    const type = control.type.toLowerCase();
+    if (type === "button" || type === "reset") return false;
+    if (type === "checkbox" || type === "radio") return control.checked;
   }
   return true;
 }
 
 function isSubmitButton(element: HTMLElement): boolean {
-  if (element.localName === "button") {
+  if (element instanceof HTMLButtonElement) {
     return element.type === "submit";
   }
-  return element.localName === "input" && ["submit", "image"].includes(element.type.toLowerCase());
+  return (
+    element instanceof HTMLInputElement && ["submit", "image"].includes(element.type.toLowerCase())
+  );
 }
 
 export function isBarredFromConstraintValidation(element: HTMLElement): boolean {
@@ -223,32 +224,25 @@ export function isBarredFromConstraintValidation(element: HTMLElement): boolean 
   ) {
     return true;
   }
-  if (localName === "input") {
+  if (element instanceof HTMLInputElement) {
     return ["hidden", "reset", "button"].includes(element.type.toLowerCase());
   }
-  if (localName === "button") {
+  if (element instanceof HTMLButtonElement) {
     return ["reset", "button"].includes(element.type.toLowerCase());
   }
   return localName === "fieldset" || localName === "object" || localName === "output";
 }
 
-export function hasValidityState(element: Element): element is HTMLElement {
-  return (
-    element instanceof HTMLElement &&
-    (isFormAssociatedCustomElement(element) ||
-      ["button", "fieldset", "input", "object", "output", "select", "textarea"].includes(
-        element.localName
-      ))
-  );
-}
+export const hasValidityState = isFormAssociatedElement;
 
 export function isFormAssociatedElement(element: Element): element is HTMLElement {
   return (
     element instanceof HTMLElement &&
+    element.namespaceURI === HTML_NAMESPACE &&
     (isFormAssociatedCustomElement(element) ||
-      ["button", "fieldset", "input", "object", "output", "select", "textarea"].includes(
-        element.localName
-      ))
+      element instanceof HTMLInputElement ||
+      element instanceof HTMLButtonElement ||
+      ["fieldset", "object", "output", "select", "textarea"].includes(element.localName))
   );
 }
 
@@ -333,14 +327,17 @@ export function formDataEntriesFor(element: HTMLElement): Array<[string, string 
   if (isFormAssociatedCustomElement(element)) {
     return customElementFormDataEntries(element);
   }
-  if (!["input", "select", "textarea"].includes(element.localName)) {
+  if (
+    !isFormAssociatedElement(element) ||
+    !["input", "select", "textarea"].includes(element.localName)
+  ) {
     return [];
   }
   if (isDisabledFormElement(element) || !element.name) {
     return [];
   }
 
-  if (element.localName === "input") {
+  if (element instanceof HTMLInputElement) {
     const type = element.type.toLowerCase();
     if (["button", "image", "reset", "submit"].includes(type)) {
       return [];

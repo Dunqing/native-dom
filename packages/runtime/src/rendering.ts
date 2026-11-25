@@ -711,11 +711,21 @@ function selectorTargetsPseudoElement(selector: string): boolean {
 }
 
 function rightmostCompoundFilter(selector: string): CompoundFilter | null {
-  const compound = rightmostCompoundSelector(selector);
-  if (!compound || compound === "*") {
-    return null;
-  }
-  const filtered = compound.replace(/:(?:has|is|not|where)\([^()]*\)/g, "");
+  // Only extract requirements from syntax this fast path understands. In
+  // particular, never interpret punctuation in attribute values as selectors,
+  // or extract a partial identifier from an escaped or Unicode name.
+  if (/[\\\u0080-￿]/.test(selector)) return null;
+  const attributeNamesOnly = selector.replace(
+    /\[(?:[^\]"']|"[^"]*"|'[^']*')*\]/g,
+    (attribute) => `[${attribute.match(/^\[\s*([\w-]+)(?=\s*(?:\]|[~|^$*]?=))/)?.[1] ?? ""}]`
+  );
+  const filtered = rightmostCompoundSelector(attributeNamesOnly).replace(
+    /:(?:has|is|not|where)\([^()]*\)/g,
+    ""
+  );
+  if (!filtered || filtered === "*" || /["'()|&]/.test(filtered)) return null;
+  const withoutAttributes = filtered.replace(/\[[\w-]*\]/g, "");
+  if (withoutAttributes.includes("[") || withoutAttributes.includes("]")) return null;
   const typeMatch = filtered.match(/^([a-zA-Z][\w-]*|\*)/);
   const filter: CompoundFilter = {
     localName: typeMatch && typeMatch[1] !== "*" ? typeMatch[1].toLowerCase() : null,
@@ -723,15 +733,11 @@ function rightmostCompoundFilter(selector: string): CompoundFilter | null {
     classes: [],
     attributes: []
   };
-  for (const idMatch of filtered.matchAll(/#(-?(?:[\w-]|\\.)+)/g)) {
-    if (!idMatch[1].includes("\\")) {
-      filter.ids.push(idMatch[1]);
-    }
+  for (const [, id] of withoutAttributes.matchAll(/#([\w-]+)/g)) {
+    filter.ids.push(id);
   }
-  for (const classMatch of filtered.matchAll(/\.(-?(?:[\w-]|\\.)+)/g)) {
-    if (!classMatch[1].includes("\\")) {
-      filter.classes.push(classMatch[1]);
-    }
+  for (const [, className] of withoutAttributes.matchAll(/\.([\w-]+)/g)) {
+    filter.classes.push(className);
   }
   for (const attrMatch of filtered.matchAll(/\[\s*([^\s~|^$*=\]]+)/g)) {
     const attributeName = attrMatch[1];

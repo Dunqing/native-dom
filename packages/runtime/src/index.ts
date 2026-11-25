@@ -627,7 +627,6 @@ const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
 const MATHML_NAMESPACE = "http://www.w3.org/1998/Math/MathML";
 const XML_NAMESPACE = "http://www.w3.org/XML/1998/namespace";
 const XMLNS_NAMESPACE = "http://www.w3.org/2000/xmlns/";
-const XLINK_NAMESPACE = "http://www.w3.org/1999/xlink";
 const elementIsValueSymbol = Symbol.for("isValue");
 const processingInstructionDataSymbol = Symbol.for("nativeDom.processingInstructionData");
 const MATHML_ANNOTATION_XML_HTML_ENCODINGS = new Set(["application/xhtml+xml", "text/html"]);
@@ -774,6 +773,7 @@ function stripRuntimeSelectorPseudos(selector: string): string {
 
 function parseXmlIntoDocument(document: Document, markup: string): Element | null {
   const stack: Element[] = [];
+  const topLevel: Node[] = [];
   // Namespace declarations made by each open element: prefix ("" for the
   // default namespace) to namespace, null when a declaration undeclares it.
   const declarations = new Map<Element, Map<string, string | null>>();
@@ -802,7 +802,7 @@ function parseXmlIntoDocument(document: Document, markup: string): Element | nul
     if (parent) {
       parent.appendChild(node);
     } else {
-      document.appendChild(node);
+      topLevel.push(node);
     }
   };
 
@@ -861,18 +861,21 @@ function parseXmlIntoDocument(document: Document, markup: string): Element | nul
         }
       }
       const [elementPrefix] = splitQualifiedName(parsed.name);
-      const element = document.createElementNS(
-        lookupNamespace(elementPrefix ?? "", own) ?? null,
-        parsed.name
-      );
+      const namespace = lookupNamespace(elementPrefix ?? "", own) ?? null;
+      if (elementPrefix !== null && namespace === null) {
+        return null;
+      }
+      const element = document.createElementNS(namespace, parsed.name);
       for (const attribute of parsed.attributes) {
         const value = decodeXmlEntities(attribute.value);
         const [prefix] = splitQualifiedName(attribute.name);
         if (attribute.name === "xmlns" || prefix === "xmlns") {
           element.setAttributeNS(XMLNS_NAMESPACE, attribute.name, value);
         } else if (prefix !== null) {
-          const namespace =
-            lookupNamespace(prefix, own) ?? (prefix === "xlink" ? XLINK_NAMESPACE : null);
+          const namespace = lookupNamespace(prefix, own);
+          if (!namespace) {
+            return null;
+          }
           element.setAttributeNS(namespace, attribute.name, value);
         } else {
           element.setAttribute(attribute.name, value);
@@ -893,6 +896,11 @@ function parseXmlIntoDocument(document: Document, markup: string): Element | nul
     }
   }
 
+  if (root) {
+    for (const node of topLevel) {
+      document.appendChild(node);
+    }
+  }
   return root;
 }
 
@@ -3128,7 +3136,9 @@ export class Node extends EventTarget {
 
   cloneNode(deep = false): Node {
     flushPendingElementInit(this);
-    const clone = this._document._wrap(this._document._native.cloneNode(this._id, deep));
+    const cloneId = this._document._native.cloneNode(this._id, deep);
+    this._document._copyClonedElementNames(this._id, cloneId, Boolean(deep));
+    const clone = this._document._wrap(cloneId);
     copyCloneState(this, clone, Boolean(deep));
     if (deep && customElementSubtreeMayHaveCandidates(this)) {
       markCustomElementCandidateSubtree(clone);
@@ -4576,6 +4586,30 @@ export class Document extends Node {
     return this.#prefixes.get(id) ?? null;
   }
 
+  _copyClonedElementNames(source: NodeId, clone: NodeId, deep: boolean): void {
+    // Native cloneNode copies the native node data, not the explicit names and
+    // namespace URIs stored here. Copy them before creating any clone wrappers.
+    if (this.#localNames.size === 0) return;
+    const copy = (sourceId: NodeId, cloneId: NodeId): void => {
+      const localName = this.#localNames.get(sourceId);
+      if (localName !== undefined) {
+        this.#localNames.set(cloneId, localName);
+        this.#namespaces.set(cloneId, this.#namespaces.get(sourceId) ?? null);
+        const prefix = this.#prefixes.get(sourceId);
+        if (prefix !== undefined) this.#prefixes.set(cloneId, prefix);
+      }
+    };
+    if (!deep) {
+      copy(source, clone);
+      return;
+    }
+    const originals = this._native.documentOrderIds(source);
+    const copies = this._native.documentOrderIds(clone);
+    for (let index = 0; index < originals.length; index++) {
+      copy(originals[index], copies[index]);
+    }
+  }
+
   #inferNamespaceFor(id: NodeId, nodeName: string, knownParent?: NodeId | null): string {
     const localName = nodeName.toLowerCase();
     if (localName === "svg") {
@@ -4778,7 +4812,7 @@ export class Document extends Node {
 
   /**
    * Non-empty `name` and `id` values of the form's HTML controls, read without wrapping them.
-   * Returns null when custom elements are defined: they can join the form or override `name`.
+   * Returns null when custom elements are defined: they can join the form.
    */
   _formControlNames(formId: NodeId): string[] | null {
     if (this._hasCustomElementDefinitions()) {
@@ -6976,7 +7010,8 @@ export class HTMLElement extends Element {
     }
     flushPendingElementInit(this);
     const id = this._document._native.labelControlId(this._id);
-    return id == null ? null : (this._document._wrap(id) as HTMLElement);
+    const control = id == null ? null : this._document._wrap(id);
+    return control instanceof Element && isLabelableElement(control) ? control : null;
   }
 
   get labels(): NativeNodeList<HTMLElement> | undefined {
@@ -7034,7 +7069,7 @@ export class HTMLElement extends Element {
       const checkedRadioGroups = new Set<string>();
       for (const element of this.elements ?? []) {
         if (
-          element.localName === "input" &&
+          element instanceof HTMLInputElement &&
           element.type.toLowerCase() === "radio" &&
           element.hasAttribute("required")
         ) {
@@ -7076,7 +7111,10 @@ export class HTMLElement extends Element {
     if (event.type !== "click" || !(event instanceof MouseEvent)) {
       return super.dispatchEvent(event);
     }
-    if (this.localName !== "input" || !["checkbox", "radio"].includes(this.type.toLowerCase())) {
+    if (
+      !(this instanceof HTMLInputElement) ||
+      !["checkbox", "radio"].includes(this.type.toLowerCase())
+    ) {
       const result = super.dispatchEvent(event);
       if (result) {
         activateLabelControlForClick(this);

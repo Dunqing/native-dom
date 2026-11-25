@@ -758,6 +758,59 @@ describe("runtime elements", () => {
     expect(window.getComputedStyle(nested).height).toBe("30px");
   });
 
+  it("does not reject selectors based on punctuation inside attributes or Unicode names", () => {
+    const window = new Window(`
+      <style>
+        a[href$=".pdf"] { display: none; }
+        a[href="#main"] { visibility: hidden; }
+        .café, #été { display: none; }
+      </style>
+      <a id="pdf" href="a.pdf">pdf</a><a id="fragment" href="#main">fragment</a>
+      <div id="accent" class="café"></div><div id="été"></div>
+      <a id="other" href="a.txt">other</a>
+    `);
+    const style = (id: string) => window.getComputedStyle(window.document.getElementById(id)!);
+    expect(style("pdf").display).toBe("none");
+    expect(style("fragment").visibility).toBe("hidden");
+    expect(style("accent").display).toBe("none");
+    expect(style("été").display).toBe("none");
+    expect(style("other").display).not.toBe("none");
+  });
+
+  it("does not dispatch form activation for same-named elements outside HTML", () => {
+    const window = new Window();
+    const { document } = window;
+    const form = document.createElement("form");
+    const label = document.createElement("label");
+    const foreignInput = document.createElementNS(null, "input");
+    foreignInput.id = "foreign";
+    foreignInput.setAttribute("required", "");
+    label.htmlFor = foreignInput.id;
+    form.append(label, foreignInput, document.createElementNS("urn:other", "button"));
+    document.body.append(form);
+    for (const element of form.children) {
+      expect(element.dispatchEvent(new window.MouseEvent("click"))).toBe(true);
+    }
+    expect(label.control).toBeNull();
+    expect(form.elements).toHaveLength(0);
+    expect(form.checkValidity()).toBe(true);
+  });
+
+  it("selects only radios through RadioNodeList.value", () => {
+    const { document } = new Window();
+    const form = document.createElement("form");
+    form.innerHTML =
+      '<textarea name="choice">a</textarea><input type="radio" name="choice" value="a">';
+    const choices = form.elements!.namedItem("choice") as RadioNodeList<HTMLInputElement>;
+    const textarea = form.querySelector("textarea")!;
+    const radio = form.querySelector("input") as HTMLInputElement;
+    expect(choices.value).toBe("");
+    choices.value = "a";
+    expect(radio.checked).toBe(true);
+    expect(Object.hasOwn(textarea, "checked")).toBe(false);
+    expect(choices.value).toBe("a");
+  });
+
   it("invalidates cached computed styles after DOM and stylesheet mutations", () => {
     const window = new Window();
     const element = window.document.createElement("button");
@@ -2418,6 +2471,8 @@ describe("runtime elements", () => {
     expect(elements.namedItem("name")).toBe(name);
     const choiceOne = window.document.createElement("input") as HTMLInputElement;
     const choiceTwo = window.document.createElement("input") as HTMLInputElement;
+    choiceOne.type = "radio";
+    choiceTwo.type = "radio";
     choiceOne.name = "choice";
     choiceTwo.name = "choice";
     choiceOne.value = "one";
