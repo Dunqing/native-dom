@@ -1425,7 +1425,10 @@ function createCssRule(
     }
     return scopeRule;
   }
-  if (prelude.startsWith("@") || prelude.endsWith(":") || !block.includes(":")) {
+  // Only the prelude can invalidate a style rule. Its block is a declaration
+  // list whose invalid entries are dropped, so `.a {}` and `.a { junk }` are
+  // valid rules with no declarations.
+  if (prelude.startsWith("@") || prelude.endsWith(":")) {
     if (options.tolerant) {
       return null;
     }

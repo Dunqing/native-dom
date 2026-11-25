@@ -800,6 +800,31 @@ describe("runtime elements", () => {
     expect(sheet.cssRules[index]).toBeInstanceOf(window.CSSSupportsRule);
   });
 
+  it("keeps style rules whose blocks have no valid declarations", () => {
+    const window = new Window();
+    const sheet = new window.CSSStyleSheet();
+
+    // StyleX marks its rule groups with empty rules and reads them back.
+    expect(sheet.insertRule('[stylesheet-group="0"]{}')).toBe(0);
+    expect(sheet.insertRule(".a { junk }", 1)).toBe(1);
+    expect(sheet.cssRules.map((rule) => rule.cssText)).toEqual([
+      '[stylesheet-group="0"] { }',
+      ".a { }"
+    ]);
+    expect((sheet.cssRules[0] as CSSStyleRule).selectorText).toBe('[stylesheet-group="0"]');
+    expect(() => sheet.insertRule("a: {}")).toThrow(
+      expect.objectContaining({ name: "SyntaxError" })
+    );
+
+    const style = window.document.createElement("style") as HTMLStyleElement;
+    style.textContent = ".empty {}\n.card { color: red; }";
+    window.document.head.appendChild(style);
+    expect(style.sheet?.cssRules.map((rule) => rule.cssText)).toEqual([
+      ".empty { }",
+      ".card { color: red; }"
+    ]);
+  });
+
   it("supports geometry stubs from inline styles", () => {
     const window = new Window();
     const element = window.document.createElement("div");
