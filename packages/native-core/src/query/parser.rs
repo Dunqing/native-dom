@@ -1,9 +1,15 @@
 use super::*;
 
 pub fn parse_selector_list(selector: &str) -> Result<ParsedSelector, SelectorError> {
+    // The legacy representation can't carry attribute flags or name case.
+    if selector.contains('[') && servo::requires_servo_attributes(selector) {
+        return servo::Selector::parse(selector)
+            .map(|parsed| ParsedSelector(SelectorEngine::Servo(parsed)))
+            .ok_or_else(|| SelectorError::Unsupported(selector.to_owned()));
+    }
     // Keep the cheap compiled path for the selectors it handles well. Route
-    // structural tests with positional caches and explicit attribute flags to
-    // Servo, which evaluates them at the right point in the selector tree.
+    // structural tests with positional caches to Servo, which evaluates
+    // them at the right point in the selector tree.
     if prefers_servo(selector) {
         if let Some(parsed) = servo::Selector::parse(selector) {
             return Ok(ParsedSelector(SelectorEngine::Servo(parsed)));
@@ -33,7 +39,6 @@ fn prefers_servo(selector: &str) -> bool {
     ]
     .iter()
     .any(|part| selector.contains(part))
-        || selector.contains('[') && selector.contains('=') && servo::has_attribute_flag(selector)
 }
 
 fn parse_selector(selector: &str) -> Result<Vec<SelectorChain>, SelectorError> {
@@ -980,12 +985,12 @@ fn attr_with_value(
     name: &str,
     value: &str,
     full_selector: &str,
-    build: impl FnOnce(String, String) -> AttributeSelector,
+    build: impl FnOnce(AttrName, String) -> AttributeSelector,
 ) -> Result<AttributeSelector, SelectorError> {
     let name = name.trim();
     non_empty(name, full_selector)?;
     Ok(build(
-        normalize_attribute_name(name, full_selector)?,
+        AttrName::new(normalize_attribute_name(name, full_selector)?),
         parse_attribute_value(value, full_selector)?,
     ))
 }
@@ -1013,7 +1018,7 @@ fn parse_attribute_value(value: &str, full_selector: &str) -> Result<String, Sel
         return Err(SelectorError::Unsupported(full_selector.to_string()));
     };
     let flag = value[end_quote + quote.len_utf8()..].trim();
-    if !flag.is_empty() && !matches!(flag.to_ascii_lowercase().as_str(), "i" | "s") {
+    if !flag.is_empty() {
         return Err(SelectorError::Unsupported(full_selector.to_string()));
     }
 

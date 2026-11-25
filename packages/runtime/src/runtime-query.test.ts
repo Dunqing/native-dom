@@ -443,6 +443,95 @@ describe("querySelectorAll result storage", () => {
     expect(ids(snapshot)).toEqual(["a", "b"]);
   });
 
+  it("does not project form state from wrappers invalidated by document.write", () => {
+    const { document } = new Window(
+      '<input id="old" type="checkbox"><select><option id="old-option">x</option></select>'
+    );
+    const old = document.querySelector("#old") as HTMLInputElement;
+    const option = document.querySelector("#old-option") as HTMLElement;
+    const detached = document.createElement("input") as HTMLInputElement;
+    document.write(
+      '<input id="new" type="checkbox"><select><option id="new-option">x</option></select>'
+    );
+
+    old.checked = true;
+    detached.checked = true;
+    option.selected = false;
+    expect(old.checked).toBe(true);
+    expect(detached.checked).toBe(true);
+    expect(option.selected).toBe(false);
+    expect(ids(document.querySelectorAll(":checked"))).toEqual(["new-option"]);
+    const current = document.querySelector("#new") as HTMLInputElement;
+    current.checked = true;
+    expect(ids(document.querySelectorAll(":checked"))).toEqual(["new", "new-option"]);
+  });
+
+  it("retains XML type-name compatibility and keeps XML attributes case-sensitive", () => {
+    const window = new Window();
+    const xml = new window.DOMParser().parseFromString(
+      '<Feed><Item id="one"/><Item id="two"/></Feed>',
+      "application/xml"
+    );
+    expect(ids(xml.querySelectorAll("Item"))).toEqual(["one", "two"]);
+    xml.querySelector("Item")!.setAttribute("Name", "VaLuE");
+    expect(ids(xml.querySelectorAll('Item[Name="value" i]:first-child'))).toEqual(["one"]);
+    expect(ids(xml.querySelectorAll("Item[name]"))).toEqual([]);
+    expect(ids(xml.querySelectorAll("Item:first-child"))).toEqual(["one"]);
+    expect(ids(xml.querySelectorAll(":scope > Item:first-child"))).toEqual(["one"]);
+    expect(ids(xml.querySelectorAll(":root > Item:last-child"))).toEqual(["two"]);
+    const xhtml = new window.DOMParser().parseFromString(
+      '<input xmlns="http://www.w3.org/1999/xhtml" type="checkbox"/>',
+      "application/xhtml+xml"
+    );
+    expect(xhtml.querySelector("input[type=CHECKBOX]")).toBeNull();
+    expect(xhtml.querySelector("input[type=CHECKBOX]:empty")).toBeNull();
+    expect(xhtml.querySelector("input[type=CHECKBOX i]:empty")).not.toBeNull();
+  });
+
+  it("retains the same disabled matches with and without Servo pseudos", () => {
+    const { document } = new Window(
+      '<main><div id="d" disabled></div><my-el id="custom" disabled></my-el></main>'
+    );
+    expect(ids(document.querySelectorAll("div:disabled"))).toEqual(["d"]);
+    expect(ids(document.querySelectorAll("div:disabled:first-child"))).toEqual(["d"]);
+    expect(ids(document.querySelectorAll("my-el:disabled"))).toEqual(["custom"]);
+    expect(ids(document.querySelectorAll("my-el:disabled:not(:focus)"))).toEqual(["custom"]);
+  });
+
+  it("uses consistent scope for documents, elements and fragments", () => {
+    const { document } = new Window('<ul><li id="a"></li><li id="b"></li></ul>');
+    const tags = (selector: string) =>
+      [...document.querySelectorAll(selector)].map((node) => node.localName);
+    expect(tags(":scope")).toEqual(["html"]);
+    expect(tags(":scope > *")).toEqual(["head", "body"]);
+    expect(tags(":scope > :first-child")).toEqual(["head"]);
+    const list = document.querySelector("ul")!;
+    expect(ids(list.querySelectorAll(":scope > li:first-child"))).toEqual(["a"]);
+    const fragment = document.createDocumentFragment();
+    fragment.append(...list.children);
+    expect(ids(fragment.querySelectorAll("li:first-child"))).toEqual(["a"]);
+    expect(ids(fragment.querySelectorAll(":scope > li"))).toEqual([]);
+    expect(ids(fragment.querySelectorAll(":scope > li:first-child"))).toEqual([]);
+  });
+
+  it("uses HTML attribute case rules across paths and rejects malformed flags", () => {
+    const { document } = new Window('<input id="a" type="checkbox" checked data-v="1">');
+    for (const selector of [
+      "input[type=CHECKBOX]",
+      "input[type=CHECKBOX]:checked",
+      "[type^=CHECK]",
+      "input[type$=BOX]",
+      "input[type*=ECK]",
+      'input[data-v="1"/**/i]'
+    ]) {
+      expect(ids(document.querySelectorAll(selector))).toEqual(["a"]);
+    }
+    expect(document.querySelector("input[type=CHECKBOX s]")).toBeNull();
+    for (const selector of ["[data-v=1 i]", "[data-v=1 i extra]", '[data-v="1" i extra]']) {
+      expect(() => document.querySelectorAll(selector)).toThrow("is not a valid selector");
+    }
+  });
+
   it("reads items like an array of ids", () => {
     const window = new Window(`<ul>${rows(3)}</ul>`);
     const list = window.document.querySelectorAll("li");

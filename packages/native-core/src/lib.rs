@@ -366,6 +366,11 @@ impl NativeDocument {
     }
 
     #[napi]
+    pub fn set_html_document(&mut self, is_html: bool) {
+        self.store.is_html_document = is_html;
+    }
+
+    #[napi]
     pub fn set_selector_form_state(
         &mut self,
         element_id: i64,

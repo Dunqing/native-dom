@@ -676,11 +676,7 @@ function resolveWindowOpenUrl(url: unknown, baseUrl: string): string {
 }
 
 function selectorNeedsRuntimeFiltering(selector: string): boolean {
-  return (
-    selectorHasUnescapedPseudo(selector, ["target"]) ||
-    selectorHasPseudoElement(selector) ||
-    selectorHasRuntimeAttributeSelector(selector, true)
-  );
+  return selectorHasUnescapedPseudo(selector, ["target"]) || selectorHasPseudoElement(selector);
 }
 
 function selectorHasPseudoElement(selector: string): boolean {
@@ -773,141 +769,6 @@ function splitSelectorGroupsForRuntimeFilter(selector: string): string[] {
 function stripRuntimeSelectorPseudos(selector: string): string {
   const base = selector.replaceAll(":target", "").trim();
   return base === "" ? "*" : base;
-}
-
-function stripRuntimeSelectorForNative(selector: string): string {
-  let base = stripRuntimeSelectorPseudos(selector);
-  if (!selectorHasRuntimeAttributeSelector(base)) {
-    return base;
-  }
-  base = base.replace(/:not\(\s*(\[[^\]]+\])\s*\)/gi, (match, attributeSelector: string) =>
-    runtimeAttributeSelectorNeedsFilter(parseRuntimeAttributeSelector(attributeSelector))
-      ? ""
-      : match
-  );
-  base = base.replace(/\[[^\]]+\]/g, (attributeSelector) => {
-    const parsed = parseRuntimeAttributeSelector(attributeSelector);
-    if (!runtimeAttributeSelectorNeedsFilter(parsed)) {
-      return attributeSelector;
-    }
-    return parsed.caseInsensitive ? `[${parsed.name}]` : "";
-  });
-  base = base.trim();
-  return base === "" ? "*" : base;
-}
-
-type RuntimeAttributeSelector = {
-  caseInsensitive: boolean;
-  name: string;
-  operator: "=" | "*=" | "^=" | "$=" | "~=" | "|=" | null;
-  value: string;
-};
-
-function selectorHasRuntimeAttributeSelector(selector: string, skipInsensitive = false): boolean {
-  for (const match of selector.matchAll(/\[[^\]]+\]/g)) {
-    const attribute = parseRuntimeAttributeSelector(match[0]);
-    if (
-      runtimeAttributeSelectorNeedsFilter(attribute) &&
-      !(skipInsensitive && attribute.caseInsensitive)
-    ) {
-      return true;
-    }
-  }
-  return false;
-}
-
-function runtimeAttributeSelectorNeedsFilter(
-  selector: RuntimeAttributeSelector | null
-): selector is RuntimeAttributeSelector {
-  return Boolean(selector?.caseInsensitive || selector?.name !== selector?.name.toLowerCase());
-}
-
-function parseRuntimeAttributeSelector(selector: string): RuntimeAttributeSelector | null {
-  if (!selector.startsWith("[") || !selector.endsWith("]")) {
-    return null;
-  }
-  const content = selector.slice(1, -1);
-  const valueMatch = content.match(
-    /^\s*([^\s~|^$*!=]+(?:\|[^\s~|^$*!=]+)?)\s*(=|\*=|\^=|\$=|~=|\|=)\s*(?:"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)'|([^\s]+))(?:\s+([iIsS]))?\s*$/
-  );
-  if (valueMatch) {
-    return {
-      caseInsensitive: valueMatch[6]?.toLowerCase() === "i",
-      name: valueMatch[1],
-      operator: valueMatch[2] as NonNullable<RuntimeAttributeSelector["operator"]>,
-      value: valueMatch[3] ?? valueMatch[4] ?? valueMatch[5] ?? ""
-    };
-  }
-  const existsMatch = content.match(/^\s*([^\s~|^$*!=]+(?:\|[^\s~|^$*!=]+)?)\s*$/);
-  if (existsMatch) {
-    return {
-      caseInsensitive: false,
-      name: existsMatch[1],
-      operator: null,
-      value: ""
-    };
-  }
-  return null;
-}
-
-function elementMatchesRuntimeAttributeSelectors(element: Element, selector: string): boolean {
-  let negatedAttributeMatched = false;
-  const selectorWithoutNegatedAttributes = selector.replace(
-    /:not\(\s*(\[[^\]]+\])\s*\)/gi,
-    (match, attributeSelector: string) => {
-      const parsed = parseRuntimeAttributeSelector(attributeSelector);
-      if (!runtimeAttributeSelectorNeedsFilter(parsed)) {
-        return match;
-      }
-      if (elementMatchesRuntimeAttributeSelector(element, parsed)) {
-        negatedAttributeMatched = true;
-      }
-      return "";
-    }
-  );
-  if (negatedAttributeMatched) {
-    return false;
-  }
-
-  for (const match of selectorWithoutNegatedAttributes.matchAll(/\[[^\]]+\]/g)) {
-    const parsed = parseRuntimeAttributeSelector(match[0]);
-    if (
-      runtimeAttributeSelectorNeedsFilter(parsed) &&
-      !elementMatchesRuntimeAttributeSelector(element, parsed)
-    ) {
-      return false;
-    }
-  }
-  return true;
-}
-
-function elementMatchesRuntimeAttributeSelector(
-  element: Element,
-  selector: RuntimeAttributeSelector
-): boolean {
-  const attributeValue = element.getAttribute(selector.name);
-  if (attributeValue === null) {
-    return false;
-  }
-  if (selector.operator === null) {
-    return true;
-  }
-  const actual = selector.caseInsensitive ? attributeValue.toLowerCase() : attributeValue;
-  const expected = selector.caseInsensitive ? selector.value.toLowerCase() : selector.value;
-  switch (selector.operator) {
-    case "=":
-      return actual === expected;
-    case "*=":
-      return actual.includes(expected);
-    case "^=":
-      return actual.startsWith(expected);
-    case "$=":
-      return actual.endsWith(expected);
-    case "~=":
-      return actual.split(/\s+/).includes(expected);
-    case "|=":
-      return actual === expected || actual.startsWith(`${expected}-`);
-  }
 }
 
 function parseXmlIntoDocument(document: Document, markup: string): Element | null {
@@ -1137,9 +998,6 @@ function elementMatchesRuntimeSelectorPseudos(element: Element, selector: string
     if (!expectedId || element.id !== expectedId || !element.isConnected) {
       return false;
     }
-  }
-  if (!elementMatchesRuntimeAttributeSelectors(element, selector)) {
-    return false;
   }
   return true;
 }
@@ -4366,6 +4224,7 @@ export class Document extends Node {
   #resetDocumentForReplacement(contentType: string): void {
     this._native.clearChildren(this.#documentNodeId);
     this.#contentType = contentType;
+    this._native.setHtmlDocument(contentType === "text/html");
     this.#wrappers = new Map();
     this._setActiveElement(null);
     this.#namespaces.clear();
@@ -4423,6 +4282,11 @@ export class Document extends Node {
 
   _documentNodeId(): NodeId {
     return this.#documentNodeId;
+  }
+
+  /** Replacement stores may reuse the numeric ids held by old wrappers. */
+  _ownsWrapper(node: Node): boolean {
+    return this.#wrappers.get(node._nativeId) === node;
   }
 
   _storeWrapper(id: NodeId, node: Node): void {
@@ -4690,24 +4554,6 @@ export class Document extends Node {
     this.#namespaces.set(this.#bodyId, HTML_NAMESPACE);
   }
 
-  #selectorQuery(rootId: NodeId, selector: string): { rootId: NodeId; selector: string } {
-    if (this.#contentType === "text/html" || rootId !== this.#documentNodeId) {
-      return { rootId, selector };
-    }
-    const offset = selector.length - selector.trimStart().length;
-    const trimmed = selector.slice(offset);
-    if (trimmed.startsWith(":scope")) {
-      return { rootId: this.#documentElementId, selector };
-    }
-    if (selectorStartsWithPseudoName(trimmed, 0, "root")) {
-      return {
-        rootId: this.#documentElementId,
-        selector: `${selector.slice(0, offset)}:scope${trimmed.slice(":root".length)}`
-      };
-    }
-    return { rootId, selector };
-  }
-
   /**
    * The static result of `querySelectorAll`: a published id range, or the ids
    * of a selector filtered in JavaScript. Repeated queries at one mutation
@@ -4715,35 +4561,34 @@ export class Document extends Node {
    */
   _querySelectorAllResult(rootId: NodeId, selector: string): NodeIdRange | readonly NodeId[] {
     this.#syncSelectorFocus(selector);
-    const query = this.#selectorQuery(rootId, selector);
-    if (selectorNeedsRuntimeFiltering(query.selector)) {
-      return this.#querySelectorAllWithRuntimeFiltering(query.rootId, query.selector);
+    if (selectorNeedsRuntimeFiltering(selector)) {
+      return this.#querySelectorAllWithRuntimeFiltering(rootId, selector);
     }
 
     const last = this.#lastQueryAllRange;
     if (
       last !== null &&
       last.version === this.#mutationVersion &&
-      this.#lastQueryAllRootId === query.rootId &&
-      this.#lastQueryAllSelector === query.selector
+      this.#lastQueryAllRootId === rootId &&
+      this.#lastQueryAllSelector === selector
     ) {
       return last;
     }
 
-    const key = `${query.rootId}\u0000${query.selector}`;
+    const key = `${rootId}\u0000${selector}`;
     let range = this.#queryAllCache.get(key);
     if (range?.version !== this.#mutationVersion) {
       range = querySelectorAllRange(
         this._native,
-        query.rootId,
-        compiledSelector(query.selector),
+        rootId,
+        compiledSelector(selector),
         this.#mutationVersion,
         range?.length ?? 0
       );
       this.#queryAllCache.set(key, range);
     }
-    this.#lastQueryAllRootId = query.rootId;
-    this.#lastQueryAllSelector = query.selector;
+    this.#lastQueryAllRootId = rootId;
+    this.#lastQueryAllSelector = selector;
     this.#lastQueryAllRange = range;
     return range;
   }
@@ -4751,45 +4596,42 @@ export class Document extends Node {
   /** The matching ids in a new array, for internal callers; this uses no result page. */
   _querySelectorAll(rootId: NodeId, selector: string): readonly NodeId[] {
     this.#syncSelectorFocus(selector);
-    const query = this.#selectorQuery(rootId, selector);
-    if (selectorNeedsRuntimeFiltering(query.selector)) {
-      return this.#querySelectorAllWithRuntimeFiltering(query.rootId, query.selector);
+    if (selectorNeedsRuntimeFiltering(selector)) {
+      return this.#querySelectorAllWithRuntimeFiltering(rootId, selector);
     }
-    return querySelectorAllIds(this._native, query.rootId, compiledSelector(query.selector));
+    return querySelectorAllIds(this._native, rootId, compiledSelector(selector));
   }
 
   _querySelector(rootId: NodeId, selector: string): NodeId | null {
     this.#syncSelectorFocus(selector);
-    const query = this.#selectorQuery(rootId, selector);
-    if (selectorNeedsRuntimeFiltering(query.selector)) {
-      return this.#querySelectorAllWithRuntimeFiltering(query.rootId, query.selector)[0] ?? null;
+    if (selectorNeedsRuntimeFiltering(selector)) {
+      return this.#querySelectorAllWithRuntimeFiltering(rootId, selector)[0] ?? null;
     }
 
     if (
       this.#lastQueryOneVersion === this.#mutationVersion &&
-      this.#lastQueryOneRootId === query.rootId &&
-      this.#lastQueryOneSelector === query.selector
+      this.#lastQueryOneRootId === rootId &&
+      this.#lastQueryOneSelector === selector
     ) {
       return this.#lastQueryOneId;
     }
 
-    const key = `${query.rootId}\u0000${query.selector}`;
+    const key = `${rootId}\u0000${selector}`;
     const cached = this.#queryOneCache.get(key);
     if (cached?.version === this.#mutationVersion) {
-      this.#lastQueryOneRootId = query.rootId;
-      this.#lastQueryOneSelector = query.selector;
+      this.#lastQueryOneRootId = rootId;
+      this.#lastQueryOneSelector = selector;
       this.#lastQueryOneVersion = this.#mutationVersion;
       this.#lastQueryOneId = cached.id;
       return cached.id;
     }
-    const id =
-      this._native.querySelectorCompiled(query.rootId, compiledSelector(query.selector)) ?? null;
+    const id = this._native.querySelectorCompiled(rootId, compiledSelector(selector)) ?? null;
     this.#queryOneCache.set(key, {
       version: this.#mutationVersion,
       id
     });
-    this.#lastQueryOneRootId = query.rootId;
-    this.#lastQueryOneSelector = query.selector;
+    this.#lastQueryOneRootId = rootId;
+    this.#lastQueryOneSelector = selector;
     this.#lastQueryOneVersion = this.#mutationVersion;
     this.#lastQueryOneId = id;
     return id;
@@ -5014,7 +4856,7 @@ export class Document extends Node {
       if (!group || selectorHasPseudoElement(group)) {
         continue;
       }
-      const baseSelector = stripRuntimeSelectorForNative(group);
+      const baseSelector = stripRuntimeSelectorPseudos(group);
       for (const id of this._native.querySelectorAll(rootId, baseSelector)) {
         if (seen.has(id)) {
           continue;
@@ -5038,7 +4880,7 @@ export class Document extends Node {
       if (!group || selectorHasPseudoElement(group)) {
         continue;
       }
-      const baseSelector = stripRuntimeSelectorForNative(group);
+      const baseSelector = stripRuntimeSelectorPseudos(group);
       if (
         this._native.matchesSelector(id, baseSelector) &&
         elementMatchesRuntimeSelectorPseudos(node, group)
@@ -6676,7 +6518,12 @@ export class HTMLElement extends Element {
   set checked(value: boolean) {
     const checked = Boolean(value);
     setSelectorFormState(this, "checked", checked);
-    if (checked && this.localName === "input" && this.type.toLowerCase() === "radio") {
+    if (
+      checked &&
+      this._document._ownsWrapper(this) &&
+      this.localName === "input" &&
+      this.type.toLowerCase() === "radio"
+    ) {
       for (const radio of radioGroupElementsFor(this)) {
         if (radio !== this) {
           setSelectorFormState(radio, "checked", false);
@@ -6745,7 +6592,7 @@ export class HTMLElement extends Element {
   set selected(value: boolean) {
     const selected = Boolean(value);
     setSelectorFormState(this, "selected", selected);
-    if (this.localName === "option") {
+    if (this._document._ownsWrapper(this) && this.localName === "option") {
       syncOwnerSelectAfterOptionSelected(this, selected);
     }
   }

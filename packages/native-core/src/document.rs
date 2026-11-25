@@ -80,6 +80,7 @@ pub struct DocumentStore {
     tag_index: NodeIndex,
     selector_form_states: FxHashMap<NodeId, SelectorFormState>,
     selector_focus: Vec<NodeId>,
+    pub(crate) is_html_document: bool,
     /// Upper bound on the `on*` attributes in the store; it is never decremented for
     /// removed nodes, so zero means none exist anywhere.
     event_handler_attributes: usize,
@@ -105,6 +106,7 @@ impl DocumentStore {
             tag_index: NodeIndex::default(),
             selector_form_states: FxHashMap::default(),
             selector_focus: Vec::new(),
+            is_html_document: true,
             event_handler_attributes: 0,
             stats: StoreStats::default(),
         };
@@ -139,6 +141,7 @@ impl DocumentStore {
             tag_index: NodeIndex::default(),
             selector_form_states: FxHashMap::default(),
             selector_focus: Vec::new(),
+            is_html_document: true,
             event_handler_attributes: 0,
             stats: StoreStats::default(),
         };

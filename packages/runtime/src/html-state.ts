@@ -59,7 +59,7 @@ export function syncSelectorFormState(element: HTMLElement): void {
   const document = element.ownerDocument;
   if (
     state &&
-    document &&
+    document?._ownsWrapper(element) &&
     document._native.setSelectorFormState(
       element._nativeId,
       state.selectedIndex === -1,

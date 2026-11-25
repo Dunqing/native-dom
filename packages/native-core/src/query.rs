@@ -1,4 +1,5 @@
-use crate::{AttributeList, DocumentStore, NodeId, NodeKind, StoreError};
+use crate::{DocumentStore, ElementData, ElementNamespace, NodeId, NodeKind, StoreError};
+use selectors::attr::{AttrSelectorOperator, CaseSensitivity};
 use std::{cmp::Ordering, fmt};
 
 mod compiled;
@@ -46,11 +47,11 @@ enum SimpleSelector {
     },
     AttrExists(String),
     AttrEquals {
-        name: String,
+        name: AttrName,
         value: String,
     },
     AttrIncludes {
-        name: String,
+        name: AttrName,
         value: String,
     },
     Compound(CompoundSelector),
@@ -60,12 +61,12 @@ enum SimpleSelector {
     },
     TagAttrEquals {
         tag: String,
-        name: String,
+        name: AttrName,
         value: String,
     },
     TagAttrIncludes {
         tag: String,
-        name: String,
+        name: AttrName,
         value: String,
     },
 }
@@ -84,12 +85,28 @@ struct CompoundSelector {
 #[derive(Clone, Debug, Eq, PartialEq)]
 enum AttributeSelector {
     Exists(String),
-    Equals { name: String, value: String },
-    Includes { name: String, value: String },
-    DashMatch { name: String, value: String },
-    Prefix { name: String, value: String },
-    Suffix { name: String, value: String },
-    Substring { name: String, value: String },
+    Equals { name: AttrName, value: String },
+    Includes { name: AttrName, value: String },
+    DashMatch { name: AttrName, value: String },
+    Prefix { name: AttrName, value: String },
+    Suffix { name: AttrName, value: String },
+    Substring { name: AttrName, value: String },
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+struct AttrName {
+    local: String,
+    html_ascii_insensitive: bool,
+}
+
+impl AttrName {
+    fn new(local: String) -> Self {
+        let html_ascii_insensitive = is_ascii_case_insensitive_html_attribute(&local);
+        Self {
+            local,
+            html_ascii_insensitive,
+        }
+    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -652,9 +669,6 @@ fn matches_simple_selector(
     selector: &SimpleSelector,
     scope: Option<NodeId>,
 ) -> bool {
-    if matches_scope_only_selector(selector) {
-        return Some(id) == scope;
-    }
     let Ok(node) = store.node(id) else {
         return false;
     };
@@ -679,13 +693,11 @@ fn matches_simple_selector(
                 })
         }
         SimpleSelector::AttrExists(name) => element.attributes.contains_key(name),
-        SimpleSelector::AttrEquals { name, value } => element.attributes.get(name) == Some(value),
+        SimpleSelector::AttrEquals { name, value } => {
+            matches_attr_value(store, element, name, value, AttrSelectorOperator::Equal)
+        }
         SimpleSelector::AttrIncludes { name, value } => {
-            !value.is_empty()
-                && element
-                    .attributes
-                    .get(name)
-                    .is_some_and(|attr| attr.split_ascii_whitespace().any(|token| token == value))
+            matches_attr_value(store, element, name, value, AttrSelectorOperator::Includes)
         }
         SimpleSelector::Compound(selector) => {
             selector
@@ -706,7 +718,7 @@ fn matches_simple_selector(
                 && selector
                     .attributes
                     .iter()
-                    .all(|selector| matches_attribute_selector(&element.attributes, selector))
+                    .all(|selector| matches_attribute_selector(store, element, selector))
                 && selector
                     .pseudos
                     .iter()
@@ -725,15 +737,12 @@ fn matches_simple_selector(
             element.local_name == *tag && element.attributes.contains_key(name)
         }
         SimpleSelector::TagAttrEquals { tag, name, value } => {
-            element.local_name == *tag && element.attributes.get(name) == Some(value)
+            element.local_name == *tag
+                && matches_attr_value(store, element, name, value, AttrSelectorOperator::Equal)
         }
         SimpleSelector::TagAttrIncludes { tag, name, value } => {
             element.local_name == *tag
-                && !value.is_empty()
-                && element
-                    .attributes
-                    .get(name)
-                    .is_some_and(|attr| attr.split_ascii_whitespace().any(|token| token == value))
+                && matches_attr_value(store, element, name, value, AttrSelectorOperator::Includes)
         }
     }
 }
@@ -780,9 +789,19 @@ fn matches_pseudo_class_selector(
         PseudoClassSelector::OnlyOfType => {
             element_type_position(store, id) == Some(1) && is_last_element_of_type(store, id)
         }
-        PseudoClassSelector::Root => id == store.document_element(),
-        PseudoClassSelector::Scope => Some(id) == scope,
+        PseudoClassSelector::Root => store
+            .node(id)
+            .is_ok_and(|node| node.parent == Some(store.document_node())),
+        PseudoClassSelector::Scope => matches_query_scope(store, id, scope),
     }
+}
+
+// Document scopes to its document element; a fragment has no matching scope element.
+fn matches_query_scope(store: &DocumentStore, id: NodeId, scope: Option<NodeId>) -> bool {
+    store.node(id).is_ok_and(|node| {
+        matches!(node.kind, NodeKind::Element(_))
+            && (scope == Some(id) || (scope == Some(store.document_node()) && node.parent == scope))
+    })
 }
 
 fn matches_relative_has_selector(
@@ -807,25 +826,6 @@ fn matches_relative_has_selector(
         }
         Combinator::Child | Combinator::Descendant => false,
     }
-}
-
-fn matches_scope_only_selector(selector: &SimpleSelector) -> bool {
-    matches!(
-        selector,
-        SimpleSelector::Compound(CompoundSelector {
-            tag: None,
-            id: None,
-            classes,
-            attributes,
-            pseudos,
-            not_selectors,
-            any_selectors,
-        }) if classes.is_empty()
-            && attributes.is_empty()
-            && not_selectors.is_empty()
-            && any_selectors.is_empty()
-            && matches!(pseudos.as_slice(), [PseudoClassSelector::Scope])
-    )
 }
 
 fn element_has_attribute(store: &DocumentStore, id: NodeId, attribute: &str) -> bool {
@@ -980,43 +980,105 @@ fn element_local_name(store: &DocumentStore, id: NodeId) -> Option<&str> {
     }
 }
 
-fn matches_attribute_selector(attributes: &AttributeList, selector: &AttributeSelector) -> bool {
-    match selector {
-        AttributeSelector::Exists(name) => attributes.contains_key(name),
-        AttributeSelector::Equals { name, value } => attributes.get(name) == Some(value),
-        AttributeSelector::Includes { name, value } => {
-            !value.is_empty()
-                && attributes
-                    .get(name)
-                    .is_some_and(|attr| attr.split_ascii_whitespace().any(|token| token == value))
+fn matches_attribute_selector(
+    store: &DocumentStore,
+    element: &ElementData,
+    selector: &AttributeSelector,
+) -> bool {
+    use AttrSelectorOperator as Op;
+    let (name, value, operator) = match selector {
+        AttributeSelector::Exists(name) => return element.attributes.contains_key(name),
+        AttributeSelector::Equals { name, value } => (name, value, Op::Equal),
+        AttributeSelector::Includes { name, value } => (name, value, Op::Includes),
+        AttributeSelector::DashMatch { name, value } if name.local == "class" => {
+            // Retain the legacy matcher’s class-token extension for [class|=value].
+            return !value.is_empty()
+                && element.attributes.get(&name.local).is_some_and(|attr| {
+                    attr.split_ascii_whitespace().any(|token| {
+                        Op::DashMatch.eval_str(token, value, CaseSensitivity::CaseSensitive)
+                    })
+                });
         }
-        AttributeSelector::DashMatch { name, value } => {
-            !value.is_empty()
-                && attributes.get(name).is_some_and(|attr| {
-                    if name == "class" {
-                        return attr.split_ascii_whitespace().any(|token| {
-                            token == value
-                                || token
-                                    .strip_prefix(value)
-                                    .is_some_and(|suffix| suffix.starts_with('-'))
-                        });
-                    }
-                    attr == value
-                        || attr
-                            .strip_prefix(value)
-                            .is_some_and(|suffix| suffix.starts_with('-'))
-                })
-        }
-        AttributeSelector::Prefix { name, value } => attributes
-            .get(name)
-            .is_some_and(|attr| !value.is_empty() && attr.starts_with(value)),
-        AttributeSelector::Suffix { name, value } => attributes
-            .get(name)
-            .is_some_and(|attr| !value.is_empty() && attr.ends_with(value)),
-        AttributeSelector::Substring { name, value } => attributes
-            .get(name)
-            .is_some_and(|attr| !value.is_empty() && attr.contains(value)),
+        AttributeSelector::DashMatch { name, value } => (name, value, Op::DashMatch),
+        AttributeSelector::Prefix { name, value } => (name, value, Op::Prefix),
+        AttributeSelector::Suffix { name, value } => (name, value, Op::Suffix),
+        AttributeSelector::Substring { name, value } => (name, value, Op::Substring),
+    };
+    matches_attr_value(store, element, name, value, operator)
+}
+
+#[inline]
+fn matches_attr_value(
+    store: &DocumentStore,
+    element: &ElementData,
+    name: &AttrName,
+    expected: &str,
+    operator: AttrSelectorOperator,
+) -> bool {
+    let Some(actual) = element.attributes.get(&name.local) else {
+        return false;
+    };
+    // Exact matches need no extra work even for case-insensitive HTML attributes.
+    if operator.eval_str(actual, expected, CaseSensitivity::CaseSensitive) {
+        return true;
     }
+    name.html_ascii_insensitive
+        && store.is_html_document
+        && element.namespace == ElementNamespace::Html
+        && operator.eval_str(actual, expected, CaseSensitivity::AsciiCaseInsensitive)
+}
+
+// https://html.spec.whatwg.org/multipage/#selectors — the same list used by Servo.
+fn is_ascii_case_insensitive_html_attribute(name: &str) -> bool {
+    matches!(
+        name,
+        "accept"
+            | "accept-charset"
+            | "align"
+            | "alink"
+            | "axis"
+            | "bgcolor"
+            | "charset"
+            | "checked"
+            | "clear"
+            | "codetype"
+            | "color"
+            | "compact"
+            | "declare"
+            | "defer"
+            | "dir"
+            | "direction"
+            | "disabled"
+            | "enctype"
+            | "face"
+            | "frame"
+            | "hreflang"
+            | "http-equiv"
+            | "lang"
+            | "language"
+            | "link"
+            | "media"
+            | "method"
+            | "multiple"
+            | "nohref"
+            | "noresize"
+            | "noshade"
+            | "nowrap"
+            | "readonly"
+            | "rel"
+            | "rev"
+            | "rules"
+            | "scope"
+            | "scrolling"
+            | "selected"
+            | "shape"
+            | "target"
+            | "text"
+            | "type"
+            | "valign"
+            | "valuetype"
+            | "vlink"
+    )
 }
 
 #[cfg(test)]

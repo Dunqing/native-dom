@@ -161,9 +161,9 @@ impl<'i> selectors::Parser<'i> for DomParser {
     }
 }
 
-/// Route an explicit attribute matching flag without mistaking quoted strings
-/// or comments for syntax. The real parser still validates the selector.
-pub(super) fn has_attribute_flag(source: &str) -> bool {
+/// The indexed parser loses attribute-name case and explicit matching flags.
+/// Detect either without mistaking quoted strings or comments for syntax.
+pub(super) fn requires_servo_attributes(source: &str) -> bool {
     use cssparser::Token;
 
     fn scan(input: &mut CssParser<'_>, depth: u8) -> bool {
@@ -176,17 +176,20 @@ pub(super) fn has_attribute_flag(source: &str) -> bool {
                 Token::SquareBracketBlock => input.parse_nested_block(|input| {
                     let mut has_operator = false;
                     let mut has_value = false;
-                    let mut has_flag = false;
+                    let mut needs_servo = false;
                     while let Ok(token) = input.next() {
                         if has_value {
-                            has_flag = matches!(token, Token::Ident(flag) if flag.eq_ignore_ascii_case("i") || flag.eq_ignore_ascii_case("s"));
+                            needs_servo |= matches!(token, Token::Ident(flag) if flag.eq_ignore_ascii_case("i") || flag.eq_ignore_ascii_case("s"));
                         } else if has_operator {
-                            has_value = matches!(token, Token::Ident(_) | Token::QuotedString(_));
+                            // Even an invalid value (such as a number) can precede a flag.
+                            // Send it to the full parser and preserve its syntax error.
+                            has_value = true;
                         } else {
+                            needs_servo |= matches!(token, Token::Ident(name) if name.bytes().any(|byte| byte.is_ascii_uppercase()));
                             has_operator = matches!(token, Token::Delim('=') | Token::IncludeMatch | Token::DashMatch | Token::PrefixMatch | Token::SuffixMatch | Token::SubstringMatch);
                         }
                     }
-                    Ok::<_, cssparser::ParseError<()>>(has_flag)
+                    Ok::<_, cssparser::ParseError<()>>(needs_servo)
                 }),
                 Token::Function(_) | Token::ParenthesisBlock => input.parse_nested_block(|input| {
                     let found = scan(input, depth + 1);
@@ -289,7 +292,11 @@ impl Selector {
             NeedsSelectorFlags::No,
             MatchingForInvalidation::No,
         );
-        context.scope_element = El::element_at(store, Some(scope)).map(|el| el.opaque());
+        // A document scopes to its root element (Servo's default). A fragment has
+        // no element that can match :scope; don't fall back to a document root.
+        context.scope_element = store.node(scope).ok().and_then(|node| {
+            (!matches!(node.kind, NodeKind::Document)).then(|| OpaqueElement::new(node))
+        });
         run(&mut |id| {
             El::element_at(store, Some(id))
                 .is_some_and(|el| matches_selector_list(&self.0, el, &mut context))
@@ -449,10 +456,16 @@ impl<'a> Element for El<'a> {
         })
     }
     fn is_html_element_in_html_document(&self) -> bool {
-        self.data().namespace == ElementNamespace::Html
+        self.store.is_html_document && self.data().namespace == ElementNamespace::Html
     }
     fn has_local_name(&self, local_name: &str) -> bool {
-        crate::serializer::serialized_tag_name(self.data()) == local_name
+        if self.store.is_html_document {
+            crate::serializer::serialized_tag_name(self.data()) == local_name
+        } else {
+            // The store indexes lowercased names. Preserve the indexed matcher's
+            // case-insensitive XML type-selector behavior until it stores original names.
+            self.data().local_name.eq_ignore_ascii_case(local_name)
+        }
     }
     fn has_namespace(&self, ns: &str) -> bool {
         namespace_uri(self.data().namespace) == ns
@@ -491,7 +504,8 @@ impl<'a> Element for El<'a> {
             PseudoClass::Focus | PseudoClass::FocusVisible => {
                 self.store.selector_focus_matches(self.id)
             }
-            PseudoClass::Disabled => form_control && self.attr("disabled").is_some(),
+            // Keep the runtime's attribute-based compatibility rule, including custom controls.
+            PseudoClass::Disabled => self.attr("disabled").is_some(),
             PseudoClass::Enabled => form_control && self.attr("disabled").is_none(),
             PseudoClass::Link | PseudoClass::AnyLink => self.is_link(),
         }
