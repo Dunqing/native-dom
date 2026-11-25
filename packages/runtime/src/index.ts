@@ -4921,11 +4921,7 @@ export class Document extends Node {
             ? new Comment(this, id, knownNodeName)
             : knownNodeName === "#document-fragment"
               ? new DocumentFragment(this, id, knownNodeName)
-              : this._namespaceFor(id) === SVG_NAMESPACE
-                ? createSVGElementWrapper(this, id, knownNodeName)
-                : this._namespaceFor(id) === MATHML_NAMESPACE
-                  ? new MathMLElement(this, id, knownNodeName)
-                  : createHTMLElementWrapper(this, id, knownNodeName);
+              : this.#createElementWrapper(id, knownNodeName, this._namespaceFor(id));
       this.#wrappers.set(id, wrapper);
       if (runtimeStats.enabled) {
         recordWrapperCreated(knownNodeName);
@@ -4944,16 +4940,25 @@ export class Document extends Node {
             ? new DocumentType(this, id, nodeName)
             : nodeType === Node.DOCUMENT_FRAGMENT_NODE
               ? new DocumentFragment(this, id, nodeName)
-              : this._namespaceFor(id) === SVG_NAMESPACE
-                ? createSVGElementWrapper(this, id, nodeName)
-                : this._namespaceFor(id) === MATHML_NAMESPACE
-                  ? new MathMLElement(this, id, nodeName)
-                  : createHTMLElementWrapper(this, id, nodeName);
+              : this.#createElementWrapper(
+                  id,
+                  nodeName,
+                  // Same as `_namespaceFor(id)`, reusing the node name read above.
+                  this.#namespaces.get(id) || this.#inferNamespaceFor(id, nodeName)
+                );
     this.#wrappers.set(id, wrapper);
     if (runtimeStats.enabled) {
       recordWrapperCreated(nodeName);
     }
     return wrapper;
+  }
+
+  #createElementWrapper(id: NodeId, nodeName: string, namespace: string): Node {
+    return namespace === SVG_NAMESPACE
+      ? createSVGElementWrapper(this, id, nodeName)
+      : namespace === MATHML_NAMESPACE
+        ? new MathMLElement(this, id, nodeName)
+        : createHTMLElementWrapper(this, id, nodeName);
   }
 }
 
