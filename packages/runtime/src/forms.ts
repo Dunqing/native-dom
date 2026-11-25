@@ -6,7 +6,13 @@ import {
 import { File } from "./file.js";
 import { setSelectorFormState } from "./html-state.js";
 import { URL } from "./platform.js";
-import { Element, HTMLElement, type Document, type NodeId } from "./index.js";
+import {
+  Element,
+  HTMLElement,
+  sharedHTMLElementMember,
+  type Document,
+  type NodeId
+} from "./index.js";
 
 export function radioGroupElementsFor(input: HTMLElement): HTMLElement[] {
   const form = input.form;
@@ -176,7 +182,7 @@ function successfulFormEntries(
 
 function isSuccessfulFormControl(control: HTMLElement, submitter: HTMLElement | null): boolean {
   if (isFormAssociatedCustomElement(control)) {
-    return Boolean(control.name) && !isDisabledFormElement(control);
+    return Boolean(control.getAttribute("name")) && !isDisabledFormElement(control);
   }
   if (!control.name || isDisabledFormElement(control)) {
     return false;
@@ -205,17 +211,25 @@ function isSubmitButton(element: HTMLElement): boolean {
 }
 
 export function isBarredFromConstraintValidation(element: HTMLElement): boolean {
-  if (isDisabledFormElement(element) || element.readOnly) {
+  if (isDisabledFormElement(element)) {
     return true;
   }
-  const type = element.type.toLowerCase();
-  return (
-    element.localName === "fieldset" ||
-    element.localName === "object" ||
-    element.localName === "output" ||
-    (element.localName === "input" && ["hidden", "reset", "button"].includes(type)) ||
-    (element.localName === "button" && ["reset", "button"].includes(type))
-  );
+  // Reads attributes rather than IDL members: form-associated custom elements
+  // have neither `readOnly` nor `type`.
+  const { localName } = element;
+  if (
+    element.hasAttribute("readonly") &&
+    (localName === "input" || localName === "textarea" || isFormAssociatedCustomElement(element))
+  ) {
+    return true;
+  }
+  if (localName === "input") {
+    return ["hidden", "reset", "button"].includes(element.type.toLowerCase());
+  }
+  if (localName === "button") {
+    return ["reset", "button"].includes(element.type.toLowerCase());
+  }
+  return localName === "fieldset" || localName === "object" || localName === "output";
 }
 
 export function hasValidityState(element: Element): element is HTMLElement {
@@ -241,7 +255,7 @@ export function isFormAssociatedElement(element: Element): element is HTMLElemen
 const formNamedProperties = new WeakMap<HTMLElement, Set<string>>();
 
 export function syncAssociatedFormNamedProperties(element: HTMLElement): void {
-  const form = element.form;
+  const form = sharedHTMLElementMember(element, "form");
   if (form instanceof HTMLElement) {
     syncFormNamedProperties(form);
   }
@@ -309,7 +323,7 @@ function wrappedControlNames(document: Document, ids: readonly NodeId[]): string
   for (const id of ids) {
     const control = document._wrap(id);
     if (control instanceof HTMLElement) {
-      names.push(control.name, control.id);
+      names.push(control.getAttribute("name") ?? "", control.id);
     }
   }
   return names;

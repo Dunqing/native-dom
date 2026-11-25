@@ -123,7 +123,7 @@ export class NativeNodeList<T extends Node = Node> {
       const item = this.item(index);
       if (
         item instanceof Element &&
-        (item.id === name || (item instanceof HTMLElement && item.name === name))
+        (item.id === name || (item instanceof HTMLElement && item.getAttribute("name") === name))
       ) {
         matches.push(item);
       }
@@ -183,10 +183,7 @@ export class NativeNodeList<T extends Node = Node> {
       if (!(item instanceof Element)) {
         continue;
       }
-      for (const key of [
-        item.id,
-        item instanceof HTMLElement ? item.name : item.getAttribute("name")
-      ]) {
+      for (const key of [item.id, item.getAttribute("name")]) {
         if (key && !Reflect.has(this, key) && !isNodeListIndex(key, this.length)) {
           keys.add(key);
         }

@@ -825,6 +825,65 @@ describe("runtime elements", () => {
     ]);
   });
 
+  it("exposes form control members only on the interfaces that have them", () => {
+    const window = new Window(
+      '<label for="c">C</label><input id="c" type="checkbox">' +
+        "<select><option>a</option><option selected>b</option></select><div checked></div>"
+    );
+    const { document } = window;
+    window.customElements.define("x-plain", class extends window.HTMLElement {});
+    const controlOnly = [
+      "checkValidity",
+      "checked",
+      "form",
+      "indeterminate",
+      "labels",
+      "name",
+      "select",
+      "selectionStart",
+      "type",
+      "validity",
+      "value"
+    ];
+
+    for (const tagName of ["span", "div", "x-plain", "label", "dialog"]) {
+      const element = document.createElement(tagName);
+      expect(controlOnly.filter((name) => name in element)).toEqual(
+        tagName === "label" ? ["form"] : []
+      );
+    }
+
+    const label = document.querySelector("label") as HTMLElement;
+    expect(label.control).toBe(document.getElementById("c"));
+    expect(label.htmlFor).toBe("c");
+    expect(document.createElement("textarea").type).toBe("textarea");
+    expect(document.createElement("button").willValidate).toBe(true);
+    expect(document.createElement("fieldset").validity).toBeInstanceOf(window.ValidityState);
+    for (const [tagName, name] of [
+      ["a", "name"],
+      ["details", "name"],
+      ["embed", "name"],
+      ["img", "name"],
+      ["meta", "name"],
+      ["li", "type"],
+      ["ul", "type"],
+      ["param", "value"],
+      ["select", "autocomplete"],
+      ["script", "htmlFor"],
+      ["body", "text"]
+    ] as const) {
+      const element = document.createElement(tagName) as unknown as Record<string, string>;
+      const attribute = name === "htmlFor" ? "for" : name.toLowerCase();
+      element[name] = "x";
+      expect((element as unknown as Element).getAttribute(attribute)).toBe("x");
+      expect(element[name]).toBe("x");
+    }
+
+    expect([...document.querySelectorAll(":checked")].map((element) => element.localName)).toEqual([
+      "option"
+    ]);
+  });
+
   it("supports geometry stubs from inline styles", () => {
     const window = new Window();
     const element = window.document.createElement("div");

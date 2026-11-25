@@ -35,6 +35,26 @@ describe("Testing Library DOM smoke", () => {
     expect(queryByRole(document.body, "button", { name: "Covered" })).toBeNull();
   });
 
+  it("filters ARIA and native controls by checked state", () => {
+    document.body.innerHTML = `
+      <div role="radiogroup">
+        <span role="radio" aria-checked="false" aria-label="Auto"></span>
+        <span role="radio" aria-checked="true" aria-label="Pinned"></span>
+      </div>
+      <input type="checkbox" aria-label="Native" checked>
+    `;
+
+    expect(getByRole(document.body, "radio", { checked: true }).getAttribute("aria-label")).toBe(
+      "Pinned"
+    );
+    expect(getByRole(document.body, "radio", { checked: false }).getAttribute("aria-label")).toBe(
+      "Auto"
+    );
+    expect(getByRole(document.body, "checkbox", { checked: true }).getAttribute("aria-label")).toBe(
+      "Native"
+    );
+  });
+
   it("finds form controls by associated label text", () => {
     document.body.innerHTML = `
       <label for="name">Name</label>

@@ -2,7 +2,7 @@ import { File } from "./file.js";
 import { DOMException } from "./errors.js";
 import { ValidityState } from "./geometry.js";
 import type { NativeNodeList } from "./collections.js";
-import type { HTMLElement, ShadowRoot } from "./index.js";
+import { sharedHTMLElementMember, type HTMLElement, type ShadowRoot } from "./index.js";
 
 type FormDataLike = {
   entries(): IterableIterator<[string, FormDataEntryValue]>;
@@ -102,12 +102,14 @@ export class ElementInternals {
     this.#target = target;
   }
 
+  // A form-associated custom element has a form owner, labels and validity
+  // but exposes none of them, so internals use the shared implementations.
   get form(): HTMLElement | null {
-    return this.#target.form;
+    return sharedHTMLElementMember(this.#target, "form");
   }
 
   get labels(): NativeNodeList<HTMLElement> | undefined {
-    return this.#target.labels;
+    return sharedHTMLElementMember(this.#target, "labels");
   }
 
   get shadowRoot(): ShadowRoot | null {
@@ -131,11 +133,11 @@ export class ElementInternals {
   }
 
   checkValidity(): boolean {
-    return this.#target.checkValidity();
+    return sharedHTMLElementMember(this.#target, "checkValidity")();
   }
 
   reportValidity(): boolean {
-    return this.#target.reportValidity();
+    return sharedHTMLElementMember(this.#target, "reportValidity")();
   }
 
   setFormValue(value: FormDataEntryValue | FormDataLike | null): void {
@@ -197,7 +199,8 @@ export function attachElementInternals(element: HTMLElement): ElementInternals {
 export function customElementFormDataEntries(
   element: HTMLElement
 ): Array<[string, FormDataEntryValue]> {
-  if (!isFormAssociatedCustomElement(element) || !element.name) {
+  const name = element.getAttribute("name");
+  if (!isFormAssociatedCustomElement(element) || !name) {
     return [];
   }
   const value = elementInternalsState.get(element)?.formValue;
@@ -205,7 +208,7 @@ export function customElementFormDataEntries(
     return [];
   }
   if (typeof value === "string" || value instanceof File) {
-    return [[element.name, value]];
+    return [[name, value]];
   }
   return [...value.entries()];
 }

@@ -4691,7 +4691,7 @@ export class Document extends Node {
       if (
         element instanceof HTMLElement &&
         isFormAssociatedElement(element) &&
-        element.form === form
+        sharedHTMLElementMember(element, "form") === form
       ) {
         customIds.add(id);
       }
@@ -6854,7 +6854,8 @@ export class HTMLElement extends Element {
 
   get form(): HTMLElement | null {
     if (this.localName === "label") {
-      const controlForm = this.control?.form ?? null;
+      const control = this.control;
+      const controlForm = control ? sharedHTMLElementMember(control, "form") : null;
       if (controlForm) {
         return controlForm;
       }
@@ -6980,7 +6981,7 @@ export class HTMLElement extends Element {
           }
           continue;
         }
-        valid = element.checkValidity() && valid;
+        valid = sharedHTMLElementMember(element, "checkValidity")() && valid;
       }
       return valid;
     }
@@ -6990,7 +6991,7 @@ export class HTMLElement extends Element {
     if (isBarredFromConstraintValidation(this)) {
       return true;
     }
-    const valid = this.validity?.valid ?? true;
+    const valid = sharedHTMLElementMember(this, "validity")?.valid ?? true;
     if (!valid) {
       this.dispatchEvent(new Event("invalid", { bubbles: true, cancelable: true }));
     }
@@ -6998,7 +6999,7 @@ export class HTMLElement extends Element {
   }
 
   reportValidity(): boolean {
-    return this.checkValidity();
+    return sharedHTMLElementMember(this, "checkValidity")();
   }
 
   dispatchEvent(event: Event): boolean {
@@ -7262,10 +7263,107 @@ export class HTMLElement extends Element {
   }
 }
 
+/**
+ * Members that the `HTMLElement` class body implements once for the interfaces
+ * that share them (form controls, forms, labels, dialogs, ...). None of them
+ * belong to `HTMLElement` itself, so they come off its prototype here:
+ * `defineHTMLElementForwarders` installs each one on the interfaces that have
+ * it, and `sharedHTMLElementMember` applies it to elements whose interface does
+ * not, such as form-associated custom elements. Pages and libraries detect
+ * controls with `in`: Testing Library reads `checked` instead of `aria-checked`
+ * from any element that has a `checked` property.
+ */
+const SHARED_HTML_ELEMENT_MEMBERS = [
+  "autocomplete",
+  "checkValidity",
+  "checked",
+  "close",
+  "control",
+  "defaultChecked",
+  "defaultValue",
+  "elements",
+  "form",
+  "formAction",
+  "formEnctype",
+  "formMethod",
+  "formNoValidate",
+  "formTarget",
+  "htmlFor",
+  "indeterminate",
+  "labels",
+  "max",
+  "maxLength",
+  "min",
+  "minLength",
+  "multiple",
+  "name",
+  "open",
+  "options",
+  "placeholder",
+  "popoverTargetAction",
+  "popoverTargetElement",
+  "readOnly",
+  "reportValidity",
+  "requestSubmit",
+  "reset",
+  "returnValue",
+  "select",
+  "selected",
+  "selectedIndex",
+  "selectedOptions",
+  "selectionDirection",
+  "selectionEnd",
+  "selectionStart",
+  "setCustomValidity",
+  "setRangeText",
+  "setSelectionRange",
+  "show",
+  "showModal",
+  "stepDown",
+  "stepUp",
+  "submit",
+  "text",
+  "type",
+  "validationMessage",
+  "validity",
+  "value",
+  "valueAsDate",
+  "valueAsNumber",
+  "willValidate"
+] as const;
+
+type SharedHTMLElementMember = (typeof SHARED_HTML_ELEMENT_MEMBERS)[number];
+
+const sharedHTMLElementMembers = new Map<string, PropertyDescriptor>();
+for (const name of SHARED_HTML_ELEMENT_MEMBERS) {
+  const descriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, name);
+  if (!descriptor) {
+    throw new Error(`Missing HTMLElement prototype member: ${name}`);
+  }
+  sharedHTMLElementMembers.set(name, descriptor);
+  Reflect.deleteProperty(HTMLElement.prototype, name);
+}
+
+/**
+ * Reads a shared member's value for `element`, or binds it when it is a method,
+ * whether or not the element's interface exposes the member.
+ */
+export function sharedHTMLElementMember<K extends SharedHTMLElementMember>(
+  element: HTMLElement,
+  name: K
+): HTMLElement[K] {
+  const descriptor = sharedHTMLElementMembers.get(name) as PropertyDescriptor;
+  return (
+    descriptor.get ? descriptor.get.call(element) : descriptor.value.bind(element)
+  ) as HTMLElement[K];
+}
+
 function defineHTMLElementForwarders(prototype: object, names: readonly string[]): void {
   const descriptors: PropertyDescriptorMap = {};
   for (const name of names) {
-    const descriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, name);
+    const descriptor =
+      sharedHTMLElementMembers.get(name) ??
+      Object.getOwnPropertyDescriptor(HTMLElement.prototype, name);
     if (!descriptor) {
       throw new Error(`Missing HTMLElement prototype member: ${name}`);
     }
@@ -7351,7 +7449,8 @@ defineHTMLElementForwarders(HTMLButtonElement.prototype, [
   "setCustomValidity",
   "tabIndex",
   "validationMessage",
-  "validity"
+  "validity",
+  "willValidate"
 ]);
 
 type CanvasOwner = HTMLCanvasElement | OffscreenCanvas;
@@ -7650,19 +7749,12 @@ export class HTMLDetailsElement extends HTMLElement {
     return "HTMLDetailsElement";
   }
 
-  get open(): boolean {
-    return super.open;
-  }
-
-  set open(value: boolean) {
-    super.open = value;
-  }
-
   dispatchEvent(event: Event): boolean {
     return super.dispatchEvent(event);
   }
 }
 
+defineHTMLElementForwarders(HTMLDetailsElement.prototype, ["name", "open"]);
 defineEventHandlerAttributes(HTMLDetailsElement.prototype, ["toggle"]);
 
 export class HTMLDialogElement extends HTMLElement {
@@ -7672,36 +7764,15 @@ export class HTMLDialogElement extends HTMLElement {
   get [Symbol.toStringTag](): string {
     return "HTMLDialogElement";
   }
-
-  get open(): boolean {
-    return super.open;
-  }
-
-  set open(value: boolean) {
-    super.open = value;
-  }
-
-  get returnValue(): string {
-    return super.returnValue;
-  }
-
-  set returnValue(value: string) {
-    super.returnValue = value;
-  }
-
-  show(): void {
-    super.show();
-  }
-
-  showModal(): void {
-    super.showModal();
-  }
-
-  close(returnValue?: string): void {
-    super.close(returnValue);
-  }
 }
 
+defineHTMLElementForwarders(HTMLDialogElement.prototype, [
+  "close",
+  "open",
+  "returnValue",
+  "show",
+  "showModal"
+]);
 defineEventHandlerAttributes(HTMLDialogElement.prototype, ["cancel", "close"]);
 
 export class HTMLSlotElement extends HTMLElement {
@@ -7809,6 +7880,7 @@ defineHTMLElementForwarders(HTMLFieldSetElement.prototype, [
   "reportValidity",
   "setCustomValidity",
   "validationMessage",
+  "validity",
   "willValidate"
 ]);
 
@@ -7897,6 +7969,8 @@ defineEventHandlerAttributes(HTMLFormElement.prototype, ["formdata", "reset", "s
 
 export class HTMLLabelElement extends HTMLElement {}
 
+defineHTMLElementForwarders(HTMLLabelElement.prototype, ["control", "form", "htmlFor"]);
+
 export class HTMLLegendElement extends HTMLElement {
   get form(): HTMLElement | null {
     const fieldset = this.parentElement;
@@ -7928,6 +8002,14 @@ export class HTMLBodyElement extends HTMLElement {
   declare onstorage: ((event: Event) => unknown) | null;
   declare onunhandledrejection: ((event: Event) => unknown) | null;
   declare onunload: ((event: Event) => unknown) | null;
+
+  get text(): string {
+    return this.getAttribute("text") ?? "";
+  }
+
+  set text(value: string) {
+    this.setAttribute("text", String(value));
+  }
 }
 
 defineEventHandlerAttributes(HTMLBodyElement.prototype, [
@@ -8169,6 +8251,8 @@ export class HTMLAnchorElement extends HTMLElement {
     return super.dispatchEvent(event);
   }
 }
+
+defineHTMLElementForwarders(HTMLAnchorElement.prototype, ["name"]);
 
 export class HTMLAreaElement extends HTMLAnchorElement {
   get [Symbol.toStringTag](): string {
@@ -8575,6 +8659,8 @@ export class HTMLImageElement extends HTMLElement {
     return Promise.resolve();
   }
 }
+
+defineHTMLElementForwarders(HTMLImageElement.prototype, ["name"]);
 
 export class HTMLMediaElement extends HTMLElement {
   static readonly NETWORK_EMPTY = 0;
@@ -9519,6 +9605,8 @@ export class HTMLEmbedElement extends HTMLElement {
   }
 }
 
+defineHTMLElementForwarders(HTMLEmbedElement.prototype, ["name"]);
+
 export class HTMLObjectElement extends HTMLElement {
   get contentDocument(): null {
     return null;
@@ -9573,7 +9661,17 @@ defineHTMLElementForwarders(HTMLObjectElement.prototype, [
   "willValidate"
 ]);
 
-export class HTMLParamElement extends HTMLElement {}
+export class HTMLParamElement extends HTMLElement {
+  get value(): string {
+    return this.getAttribute("value") ?? "";
+  }
+
+  set value(value: string) {
+    this.setAttribute("value", String(value));
+  }
+}
+
+defineHTMLElementForwarders(HTMLParamElement.prototype, ["name", "type"]);
 
 export class HTMLMetaElement extends HTMLElement {
   get content(): string {
@@ -9600,6 +9698,8 @@ export class HTMLMetaElement extends HTMLElement {
     this.setAttribute("scheme", String(value));
   }
 }
+
+defineHTMLElementForwarders(HTMLMetaElement.prototype, ["name"]);
 
 export class HTMLDataElement extends HTMLElement {
   get value(): string {
@@ -9720,7 +9820,11 @@ export class HTMLOListElement extends HTMLElement {
 
 export class HTMLLIElement extends HTMLElement {}
 
+defineHTMLElementForwarders(HTMLLIElement.prototype, ["type"]);
+
 export class HTMLUListElement extends HTMLElement {}
+
+defineHTMLElementForwarders(HTMLUListElement.prototype, ["type"]);
 
 Object.defineProperty(HTMLLIElement.prototype, "value", {
   configurable: true,
@@ -9947,6 +10051,8 @@ export class HTMLScriptElement extends HTMLElement {
     this.textContent = String(value);
   }
 }
+
+defineHTMLElementForwarders(HTMLScriptElement.prototype, ["htmlFor"]);
 
 defineEventHandlerAttributes(HTMLScriptElement.prototype, ["error", "load"]);
 
@@ -10429,17 +10535,13 @@ export class HTMLTemplateElement extends HTMLElement {
   }
 }
 
-export class HTMLMeterElement extends HTMLElement {
-  get labels(): NativeNodeList<HTMLElement> | undefined {
-    return super.labels;
-  }
-}
+export class HTMLMeterElement extends HTMLElement {}
 
-export class HTMLProgressElement extends HTMLElement {
-  get labels(): NativeNodeList<HTMLElement> | undefined {
-    return super.labels;
-  }
-}
+defineHTMLElementForwarders(HTMLMeterElement.prototype, ["labels"]);
+
+export class HTMLProgressElement extends HTMLElement {}
+
+defineHTMLElementForwarders(HTMLProgressElement.prototype, ["labels"]);
 
 installNumericElementAccessors(HTMLMeterElement, HTMLProgressElement);
 
@@ -10554,36 +10656,12 @@ export class HTMLInputElement extends HTMLElement {
     this.setAttribute("width", String(value));
   }
 
-  get value(): string {
-    return super.value;
-  }
-
-  set value(value: string) {
-    super.value = value;
-  }
-
-  get checked(): boolean {
-    return super.checked;
-  }
-
-  set checked(value: boolean) {
-    super.checked = value;
-  }
-
   get disabled(): boolean {
     return this.hasAttribute("disabled");
   }
 
   set disabled(value: boolean) {
     toggleBooleanAttribute(this, "disabled", value);
-  }
-
-  get multiple(): boolean {
-    return super.multiple;
-  }
-
-  set multiple(value: boolean) {
-    super.multiple = value;
   }
 
   get required(): boolean {
@@ -10599,6 +10677,7 @@ defineHTMLElementForwarders(HTMLInputElement.prototype, [
   "autocomplete",
   "autofocus",
   "checkValidity",
+  "checked",
   "defaultChecked",
   "defaultValue",
   "dispatchEvent",
@@ -10615,6 +10694,7 @@ defineHTMLElementForwarders(HTMLInputElement.prototype, [
   "maxLength",
   "min",
   "minLength",
+  "multiple",
   "name",
   "placeholder",
   "popoverTargetAction",
@@ -10633,6 +10713,7 @@ defineHTMLElementForwarders(HTMLInputElement.prototype, [
   "tabIndex",
   "validationMessage",
   "validity",
+  "value",
   "valueAsDate",
   "valueAsNumber",
   "willValidate"
@@ -10757,14 +10838,6 @@ export class HTMLSelectElement extends HTMLElement {
     this.options?.item(index)?.remove();
   }
 
-  get value(): string {
-    return super.value;
-  }
-
-  set value(value: string) {
-    super.value = value;
-  }
-
   get disabled(): boolean {
     return this.hasAttribute("disabled");
   }
@@ -10783,6 +10856,7 @@ export class HTMLSelectElement extends HTMLElement {
 }
 
 defineHTMLElementForwarders(HTMLSelectElement.prototype, [
+  "autocomplete",
   "autofocus",
   "checkValidity",
   "form",
@@ -10798,6 +10872,7 @@ defineHTMLElementForwarders(HTMLSelectElement.prototype, [
   "type",
   "validationMessage",
   "validity",
+  "value",
   "willValidate"
 ]);
 defineEventHandlerAttributes(HTMLSelectElement.prototype, ["change", "input"]);
@@ -10845,6 +10920,10 @@ export class HTMLStyleElement extends HTMLElement {
 }
 
 export class HTMLTextAreaElement extends HTMLElement {
+  get type(): string {
+    return "textarea";
+  }
+
   get cols(): string {
     return this.getAttribute("cols") ?? "";
   }
@@ -10911,7 +10990,8 @@ defineHTMLElementForwarders(HTMLTextAreaElement.prototype, [
   "tabIndex",
   "validationMessage",
   "validity",
-  "value"
+  "value",
+  "willValidate"
 ]);
 Object.defineProperty(HTMLTextAreaElement.prototype, "textLength", {
   configurable: true,

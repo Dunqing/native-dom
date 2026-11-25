@@ -1126,7 +1126,8 @@ describe("runtime platform", () => {
     const field = form.querySelector("x-field") as FieldElement;
 
     expect(field.internals).toBeInstanceOf(window.ElementInternals);
-    expect(field.form).toBe(form);
+    // The element itself has no form members; its internals report them.
+    expect("form" in field).toBe(false);
     expect(field.internals.form).toBe(form);
     expect(form.elements?.namedItem("custom")).toBe(field);
     expect(field.internals.states).toBeInstanceOf(window.CustomStateSet);
@@ -1165,8 +1166,9 @@ describe("runtime platform", () => {
     ]);
 
     field.internals.setValidity({ valueMissing: true }, "Required");
-    expect(field.validity?.valueMissing).toBe(true);
-    expect(field.validationMessage).toBe("Required");
+    expect(field.internals.validity.valueMissing).toBe(true);
+    expect(field.internals.validationMessage).toBe("Required");
+    expect(field.internals.checkValidity()).toBe(false);
     expect(form.checkValidity()).toBe(false);
     field.internals.setValidity();
     expect(form.checkValidity()).toBe(true);
