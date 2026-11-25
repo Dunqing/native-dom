@@ -10,6 +10,36 @@ import {
   type HTMLSelectElement
 } from "./index.js";
 
+describe("wrapper metadata binding", () => {
+  it("agrees with scalar reads for all node kinds and observes parent changes", () => {
+    const native = parseHtmlDocumentNative("<!doctype html><main>text</main>");
+    const root = native.documentNode();
+    const element = native.querySelector(root, "main")!;
+    const comment = native.createComment("x");
+    const fragment = native.createDocumentFragment();
+    const out = new Float64Array(3).fill(-42);
+    const check = (id: number) => {
+      expect(native.readNodeMetadata(id, out)).toBe(native.nodeName(id));
+      expect([...out]).toEqual([native.nodeType(id), native.parentNode(id) ?? -1, -42]);
+    };
+    for (const id of [
+      root,
+      native.documentType()!,
+      element,
+      native.firstChild(element)!,
+      comment,
+      fragment
+    ]) {
+      check(id);
+    }
+    native.appendChild(fragment, comment);
+    check(comment);
+    native.removeChild(fragment, comment);
+    check(comment);
+    expect(() => native.readNodeMetadata(root, new Float64Array(1))).toThrow();
+  });
+});
+
 describe("compiled selector binding", () => {
   const html = "<ul><li class=a>1</li><li>2</li><li class=a>3</li></ul><p>x</p>";
 

@@ -161,6 +161,30 @@ pub enum NodeKind {
     Comment(String),
 }
 
+impl NodeKind {
+    pub(crate) fn node_type(&self) -> i32 {
+        match self {
+            Self::Element(_) => 1,
+            Self::Text(_) => 3,
+            Self::Comment(_) => 8,
+            Self::Document => 9,
+            Self::DocumentType(_) => 10,
+            Self::DocumentFragment => 11,
+        }
+    }
+
+    pub(crate) fn node_name(&self) -> String {
+        match self {
+            Self::Document => "#document".to_owned(),
+            Self::DocumentType(doctype) => doctype.name.clone(),
+            Self::DocumentFragment => "#document-fragment".to_owned(),
+            Self::Element(element) => element.local_name.to_ascii_uppercase(),
+            Self::Text(_) => "#text".to_owned(),
+            Self::Comment(_) => "#comment".to_owned(),
+        }
+    }
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct NodeData {
     pub parent: Option<NodeId>,

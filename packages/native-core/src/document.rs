@@ -295,14 +295,7 @@ impl DocumentStore {
     }
 
     pub fn node_name(&self, id: NodeId) -> Result<String, StoreError> {
-        Ok(match &self.node(id)?.kind {
-            NodeKind::Document => "#document".to_string(),
-            NodeKind::DocumentType(document_type) => document_type.name.clone(),
-            NodeKind::DocumentFragment => "#document-fragment".to_string(),
-            NodeKind::Element(element) => element.local_name.to_ascii_uppercase(),
-            NodeKind::Text(_) => "#text".to_string(),
-            NodeKind::Comment(_) => "#comment".to_string(),
-        })
+        Ok(self.node(id)?.kind.node_name())
     }
 
     pub fn node_value(&self, id: NodeId) -> Result<Option<String>, StoreError> {

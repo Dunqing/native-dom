@@ -3424,6 +3424,9 @@ Object.defineProperties(Node.prototype, {
   }
 });
 
+// Read both slots into locals before constructing a wrapper or recursing.
+const wrapMetadata = new Float64Array(2);
+
 export class Document extends Node {
   readonly defaultView: Window;
   readonly _associatedWindow: Window;
@@ -4508,7 +4511,7 @@ export class Document extends Node {
     return this.#localNames.get(id) ?? nodeName.toLowerCase();
   }
 
-  #inferNamespaceFor(id: NodeId, nodeName: string): string {
+  #inferNamespaceFor(id: NodeId, nodeName: string, knownParent?: NodeId | null): string {
     const localName = nodeName.toLowerCase();
     if (localName === "svg") {
       this.#namespaces.set(id, SVG_NAMESPACE);
@@ -4518,7 +4521,7 @@ export class Document extends Node {
       this.#namespaces.set(id, MATHML_NAMESPACE);
       return MATHML_NAMESPACE;
     }
-    const parentId = this._native.parentNode(id);
+    const parentId = knownParent === undefined ? this._native.parentNode(id) : knownParent;
     if (parentId != null) {
       const parentNamespace = this._namespaceFor(parentId);
       if (parentNamespace === SVG_NAMESPACE && localName !== "foreignobject") {
@@ -4935,8 +4938,9 @@ export class Document extends Node {
       return wrapper;
     }
 
-    const nodeType = this._native.nodeType(id);
-    const nodeName = this._native.nodeName(id);
+    const nodeName = this._native.readNodeMetadata(id, wrapMetadata);
+    const nodeType = wrapMetadata[0];
+    const parentId = wrapMetadata[1] < 0 ? null : wrapMetadata[1];
     const wrapper =
       nodeType === Node.TEXT_NODE
         ? new Text(this, id, nodeName)
@@ -4949,8 +4953,8 @@ export class Document extends Node {
               : this.#createElementWrapper(
                   id,
                   nodeName,
-                  // Same as `_namespaceFor(id)`, reusing the node name read above.
-                  this.#namespaces.get(id) || this.#inferNamespaceFor(id, nodeName)
+                  // Reuse the name and parent already read on this cache miss.
+                  this.#namespaces.get(id) || this.#inferNamespaceFor(id, nodeName, parentId)
                 );
     this.#wrappers.set(id, wrapper);
     if (runtimeStats.enabled) {

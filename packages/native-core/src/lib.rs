@@ -147,23 +147,29 @@ impl NativeDocument {
             .map_err(to_napi_error)
     }
 
+    /// Returns the node name and writes `[nodeType, parentId]` into `out`.
+    /// A parent id of -1 denotes a node without a parent.
+    #[napi]
+    pub fn read_node_metadata(
+        &self,
+        node_id: i64,
+        #[napi(ts_arg_type = "Float64Array")] mut out: NodeIdBuffer,
+    ) -> Result<String> {
+        let id = decode_node_id(node_id)?;
+        let node = self.store.node(id).map_err(to_napi_error)?;
+        let slots = out.slots(0, 2)?;
+        slots[0] = f64::from(node.kind.node_type());
+        slots[1] = node.parent.map_or(-1.0, |p| encode_node_id(p) as f64);
+        Ok(node.kind.node_name())
+    }
+
     #[napi]
     pub fn node_type(&self, node_id: i64) -> Result<i32> {
-        Ok(
-            match &self
-                .store
-                .node(decode_node_id(node_id)?)
-                .map_err(to_napi_error)?
-                .kind
-            {
-                NodeKind::Element(_) => 1,
-                NodeKind::Text(_) => 3,
-                NodeKind::Comment(_) => 8,
-                NodeKind::Document => 9,
-                NodeKind::DocumentType(_) => 10,
-                NodeKind::DocumentFragment => 11,
-            },
-        )
+        let node = self
+            .store
+            .node(decode_node_id(node_id)?)
+            .map_err(to_napi_error)?;
+        Ok(node.kind.node_type())
     }
 
     #[napi]
