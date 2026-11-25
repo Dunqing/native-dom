@@ -4,6 +4,7 @@ import {
   isFormAssociatedCustomElement
 } from "./element-internals.js";
 import { File } from "./file.js";
+import { setSelectorFormState } from "./html-state.js";
 import { URL } from "./platform.js";
 import { Element, HTMLElement, type Document, type NodeId } from "./index.js";
 
@@ -24,6 +25,26 @@ export function radioGroupElementsFor(input: HTMLElement): HTMLElement[] {
       element.name === name &&
       element.form === form
   );
+}
+
+/**
+ * Sets an input's checkedness the way the `checked` setter and click activation
+ * do: checking a radio unchecks the rest of its group.
+ */
+export function setCheckedness(input: HTMLElement, checked: boolean): void {
+  setSelectorFormState(input, "checked", checked);
+  if (
+    checked &&
+    input.ownerDocument?._ownsWrapper(input) &&
+    input.localName === "input" &&
+    input.type.toLowerCase() === "radio"
+  ) {
+    for (const radio of radioGroupElementsFor(input)) {
+      if (radio !== input) {
+        setSelectorFormState(radio, "checked", false);
+      }
+    }
+  }
 }
 
 export function activateLabelControlForClick(target: HTMLElement): void {

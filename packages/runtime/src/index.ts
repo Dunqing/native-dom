@@ -115,6 +115,7 @@ import {
   isFormAssociatedElement,
   isLabelableElement,
   radioGroupElementsFor,
+  setCheckedness,
   submitFormToLocation,
   syncAssociatedFormNamedProperties,
   syncFormNamedProperties
@@ -6520,20 +6521,7 @@ export class HTMLElement extends Element {
   }
 
   set checked(value: boolean) {
-    const checked = Boolean(value);
-    setSelectorFormState(this, "checked", checked);
-    if (
-      checked &&
-      this._document._ownsWrapper(this) &&
-      this.localName === "input" &&
-      this.type.toLowerCase() === "radio"
-    ) {
-      for (const radio of radioGroupElementsFor(this)) {
-        if (radio !== this) {
-          setSelectorFormState(radio, "checked", false);
-        }
-      }
-    }
+    setCheckedness(this, Boolean(value));
   }
 
   get defaultChecked(): boolean {
@@ -7034,12 +7022,11 @@ export class HTMLElement extends Element {
         : [];
     const previousChecked = this.checked;
     const previousIndeterminate = this.indeterminate;
-    if (type === "checkbox") {
-      this.checked = !this.checked;
-    } else {
-      this.checked = true;
-    }
-    this.indeterminate = false;
+    // Like browsers, activation changes checkedness without going through the
+    // `checked` and `indeterminate` setters, which pages may wrap per instance.
+    // React's value tracker does, and only reports a change it did not see set.
+    setCheckedness(this, type === "checkbox" ? !previousChecked : true);
+    getHTMLElementState(this).indeterminate = false;
     const result = super.dispatchEvent(event);
     if (!result) {
       if (type === "radio") {
@@ -7049,7 +7036,7 @@ export class HTMLElement extends Element {
       } else {
         setSelectorFormState(this, "checked", previousChecked);
       }
-      this.indeterminate = previousIndeterminate;
+      getHTMLElementState(this).indeterminate = previousIndeterminate;
     }
     if (result && this.checked !== previousChecked && this.isConnected) {
       super.dispatchEvent(new Event("input", { bubbles: true }));
