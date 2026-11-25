@@ -268,6 +268,22 @@ describe("runtime core", () => {
     expect(document.querySelectorAll('[Name="jane"]')).toHaveLength(0);
   });
 
+  it("lists XML document children without the XML declaration", () => {
+    const window = new Window();
+    const document = new window.DOMParser().parseFromString(
+      '<?xml version="1.0" encoding="UTF-8"?>\n<!-- note --><root><child/></root>',
+      "application/xml"
+    );
+
+    expect([...document.childNodes].map((node) => node.nodeName)).toEqual(["#comment", "root"]);
+    expect(document.firstElementChild).toBe(document.documentElement);
+    expect(document.lastElementChild).toBe(document.documentElement);
+    expect(document.childElementCount).toBe(1);
+    expect([...document.children]).toEqual([document.documentElement]);
+    expect(window.document.firstElementChild).toBe(window.document.documentElement);
+    expect(window.document.childElementCount).toBe(1);
+  });
+
   it("tracks customized built-in is values for serializers", () => {
     const window = new Window();
     const element = window.document.createElement("div", { is: "custom-element" });

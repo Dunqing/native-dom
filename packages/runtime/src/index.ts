@@ -798,6 +798,10 @@ function parseXmlIntoDocument(document: Document, markup: string): Element | nul
       continue;
     }
     if (token.startsWith("<?")) {
+      // The XML declaration describes the document; it is not a node.
+      if (!root && /^<\?xml\s/.test(token)) {
+        continue;
+      }
       const instruction = document.createComment(token.slice(2, -2).trim());
       (instruction as unknown as Record<symbol, string>)[processingInstructionDataSymbol] =
         instruction.textContent;
@@ -3525,7 +3529,21 @@ export class Document extends Node {
   }
 
   get children(): NativeNodeList<Element> {
-    return new NativeNodeList(this, [this.#documentElementId]);
+    return new NativeNodeList(this, this._native.elementChildren(this._id));
+  }
+
+  get childElementCount(): number {
+    return this._native.childElementCount(this._id);
+  }
+
+  get firstElementChild(): Element | null {
+    const id = this._native.firstElementChild(this._id);
+    return id == null ? null : (this._wrap(id) as Element);
+  }
+
+  get lastElementChild(): Element | null {
+    const id = this._native.lastElementChild(this._id);
+    return id == null ? null : (this._wrap(id) as Element);
   }
 
   get doctype(): DocumentType | null {
