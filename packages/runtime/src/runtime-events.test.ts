@@ -52,6 +52,32 @@ describe("runtime events", () => {
     expect(calls).toEqual(["button:true:true", "parent:true:true"]);
   });
 
+  it("dispatches plain click events without activating form controls", () => {
+    const window = new Window('<form><input type="checkbox"><button>Save</button></form>');
+    const form = window.document.querySelector("form")!;
+    const checkbox = form.querySelector("input") as HTMLInputElement;
+    const button = form.querySelector("button")!;
+    const clicked: unknown[] = [];
+    const submitters: unknown[] = [];
+
+    form.addEventListener("click", (event) => clicked.push(event.target));
+    form.addEventListener("submit", (event) => {
+      submitters.push((event as InstanceType<typeof window.SubmitEvent>).submitter);
+      event.preventDefault();
+    });
+
+    checkbox.dispatchEvent(new window.Event("click", { bubbles: true }));
+    button.dispatchEvent(new window.Event("click", { bubbles: true }));
+    expect(clicked).toEqual([checkbox, button]);
+    expect(checkbox.checked).toBe(false);
+    expect(submitters).toEqual([]);
+
+    checkbox.click();
+    button.dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+    expect(checkbox.checked).toBe(true);
+    expect(submitters).toEqual([button]);
+  });
+
   it("supports event phases, listener options, and composed paths", () => {
     const window = new Window();
     const parent = window.document.createElement("section");

@@ -6912,13 +6912,12 @@ export class HTMLElement extends Element {
   }
 
   dispatchEvent(event: Event): boolean {
-    if (
-      event.type !== "click" ||
-      this.localName !== "input" ||
-      !["checkbox", "radio"].includes(this.type.toLowerCase())
-    ) {
+    if (event.type !== "click" || !(event instanceof MouseEvent)) {
+      return super.dispatchEvent(event);
+    }
+    if (this.localName !== "input" || !["checkbox", "radio"].includes(this.type.toLowerCase())) {
       const result = super.dispatchEvent(event);
-      if (result && event.type === "click") {
+      if (result) {
         activateLabelControlForClick(this);
         activateDetailsForClick(this);
         activateFormControlForClick(this);
