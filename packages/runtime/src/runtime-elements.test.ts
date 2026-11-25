@@ -2280,6 +2280,14 @@ describe("runtime elements", () => {
     expect(form.query).toBe(window.document.getElementById("query"));
     expect("vector" in form).toBe(false);
     expect(typeof form.action).toBe("string");
+
+    // Forms share one getter per name, which keeps them out of V8 dictionary mode.
+    const other = new Window('<form><input id="query"></form>');
+    const otherForm = other.document.querySelector("form") as unknown as Record<string, unknown>;
+    expect(Object.getOwnPropertyDescriptor(otherForm, "query")?.get).toBe(
+      Object.getOwnPropertyDescriptor(form, "query")?.get
+    );
+    expect(otherForm.query).toBe(other.document.getElementById("query"));
   });
 
   it("uses native collectors for form, select, and label relationships", () => {

@@ -252,15 +252,30 @@ export function syncFormNamedProperties(form: HTMLElement, ids?: readonly NodeId
     if (previousNames.has(name)) {
       continue;
     }
-    Object.defineProperty(form, name, {
+    Object.defineProperty(form, name, formNamedPropertyDescriptor(name));
+  }
+  formNamedProperties.set(form, nextNames);
+}
+
+const formNamedPropertyDescriptors = new Map<string, PropertyDescriptor>();
+
+/**
+ * One getter per name, shared by every form: defining an accessor with a different getter than
+ * other objects of the same hidden class makes V8 switch the form to dictionary mode.
+ */
+function formNamedPropertyDescriptor(name: string): PropertyDescriptor {
+  let descriptor = formNamedPropertyDescriptors.get(name);
+  if (!descriptor) {
+    descriptor = {
       configurable: true,
       enumerable: false,
       get(this: HTMLElement): HTMLElement | HTMLElement[] | undefined {
         return this.elements?.namedItem(name) ?? undefined;
       }
-    });
+    };
+    formNamedPropertyDescriptors.set(name, descriptor);
   }
-  formNamedProperties.set(form, nextNames);
+  return descriptor;
 }
 
 function wrappedControlNames(document: Document, ids: readonly NodeId[]): string[] {
