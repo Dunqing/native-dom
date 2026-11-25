@@ -774,6 +774,21 @@ describe("runtime platform", () => {
     }
   });
 
+  it("still uses the host transport when window.fetch is installed globally", async () => {
+    const window = new Window();
+    const originalFetch = Object.getOwnPropertyDescriptor(globalThis, "fetch")!;
+    Object.defineProperty(globalThis, "fetch", {
+      ...originalFetch,
+      value: window.fetch.bind(window)
+    });
+    try {
+      const response = await globalThis.fetch("data:text/plain,hello");
+      await expect(response.text()).resolves.toBe("hello");
+    } finally {
+      Object.defineProperty(globalThis, "fetch", originalFetch);
+    }
+  });
+
   it("supports basic XMLHttpRequest requests", async () => {
     const window = new Window();
     const xhr = new window.XMLHttpRequest();

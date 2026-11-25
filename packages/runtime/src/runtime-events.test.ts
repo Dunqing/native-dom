@@ -557,6 +557,36 @@ describe("runtime events", () => {
     expect(calls).toEqual(["BUTTON>LI>UL>MAIN>BODY>HTML>#document>window", "li", "li", "ul:UL:3"]);
   });
 
+  it("keeps the original event path when a listener adopts its target", () => {
+    const source = new Window("<main><section><button>Go</button></section></main>");
+    const destination = new Window("<div></div>");
+    const button = source.document.querySelector("button")!;
+    let path: readonly unknown[] = [];
+    source.addEventListener(
+      "ping",
+      (event) => {
+        destination.document.adoptNode(button);
+        path = event.composedPath();
+      },
+      { capture: true }
+    );
+
+    button.dispatchEvent(new source.Event("ping"));
+
+    expect(button.ownerDocument).toBe(destination.document);
+    const expected = [
+      button,
+      source.document.querySelector("section"),
+      source.document.querySelector("main"),
+      source.document.body,
+      source.document.documentElement,
+      source.document,
+      source
+    ];
+    expect(path).toHaveLength(expected.length);
+    expected.forEach((target, index) => expect(path[index]).toBe(target));
+  });
+
   it("finds attribute event handlers added after a dispatch saw none", () => {
     const window = new Window("<main><button id='b'>Go</button></main>");
     const state = window as Window & { calls?: string[] };

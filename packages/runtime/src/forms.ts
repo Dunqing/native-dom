@@ -126,6 +126,11 @@ function successfulFormEntries(
     if (!isSuccessfulFormControl(control, submitter)) {
       continue;
     }
+    // FormData entries exclude submit buttons unless a submitter is supplied separately.
+    if (control === submitter && isSubmitButton(control)) {
+      entries.push([control.name, control.value]);
+      continue;
+    }
     if (control.localName === "select") {
       for (const option of control.selectedOptions ?? []) {
         entries.push([control.name, option.value]);
@@ -160,7 +165,7 @@ function isSuccessfulFormControl(control: HTMLElement, submitter: HTMLElement | 
     control.localName === "button" ||
     (control.localName === "input" && isSubmitButton(control))
   ) {
-    return control === submitter && control.value !== "";
+    return control === submitter;
   }
   if (control.localName === "input" && ["button", "reset"].includes(type)) {
     return false;

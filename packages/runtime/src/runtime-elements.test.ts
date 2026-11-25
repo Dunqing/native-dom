@@ -2321,6 +2321,40 @@ describe("runtime elements", () => {
     }
   });
 
+  it("includes only the activated submit control in a GET form submission", () => {
+    const window = new Window(
+      '<form action="/next"><input name="action" value="first"><button name="action" value="save">Save</button><input type="submit" name="action" value=""><input name="action" value="last"></form>',
+      "https://example.test/"
+    );
+    const { document } = window;
+    const button = document.querySelector("button") as HTMLButtonElement;
+    const submitInput = document.querySelector('input[type="submit"]') as HTMLInputElement;
+    button.click();
+    expect(window.location.href).toBe(
+      "https://example.test/next?action=first&action=save&action=last"
+    );
+
+    submitInput.click();
+    expect(window.location.href).toBe("https://example.test/next?action=first&action=&action=last");
+  });
+
+  it("allows form-control methods to be replaced on individual elements", () => {
+    const window = new Window("<form><input></form>");
+    const input = window.document.querySelector("input") as HTMLInputElement;
+    const form = window.document.querySelector("form") as HTMLFormElement;
+    const calls: string[] = [];
+
+    input.checkValidity = () => false;
+    form.requestSubmit = () => {
+      calls.push("requestSubmit");
+    };
+
+    expect(input.checkValidity()).toBe(false);
+    form.requestSubmit();
+    expect(calls).toEqual(["requestSubmit"]);
+    expect(window.document.createElement("input").checkValidity()).toBe(true);
+  });
+
   it("supports FormData and basic constraint validation", async () => {
     const window = new Window(
       '<form id="profile"><input id="name" name="name" value="Ada" required><input name="skip" value="x" disabled><input name="agree" type="checkbox" checked><input name="off" type="checkbox"><textarea name="bio">Hello</textarea><select name="role"><option value="dev">Developer</option><option selected>Manager</option></select><button type="submit" name="button" value="save">Save</button></form><input id="external" form="profile" name="external" value="42">'

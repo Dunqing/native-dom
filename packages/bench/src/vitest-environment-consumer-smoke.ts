@@ -133,6 +133,11 @@ it("loads native-dom through Vitest's environment package convention", () => {
   expect(document.querySelector("button.primary")?.textContent).toBe("Save");
   expect(globalThis.HTMLElement).toBe(window.HTMLElement);
 });
+
+it("keeps the host fetch transport available after global setup", async () => {
+  const response = await fetch("data:text/plain,hello");
+  await expect(response.text()).resolves.toBe("hello");
+});
 `
   );
 

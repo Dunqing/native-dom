@@ -607,8 +607,8 @@ const hostSetInterval = globalThis.setInterval.bind(globalThis);
 const hostClearInterval = globalThis.clearInterval.bind(globalThis);
 const hostQueueMicrotask = globalThis.queueMicrotask.bind(globalThis);
 const evaluateScriptSymbol = Symbol.for("evaluateScript");
-/** Node ids for event paths from `Node._eventPath` that left ancestors unwrapped. */
-const lazyEventPathIds = new WeakMap<object, NodeId[]>();
+/** IDs of unwrapped event ancestors and the document they belong to. */
+const lazyEventPaths = new WeakMap<object, { document: Document; ids: readonly NodeId[] }>();
 
 export type NodeId = number;
 type NodeInput = Node | string;
@@ -3422,7 +3422,7 @@ export class Node extends EventTarget {
           }
         }
         if (skipped) {
-          lazyEventPathIds.set(path, ids);
+          lazyEventPaths.set(path, { document, ids });
         }
         if (path[lastIndex] === document && document._isShownInWindow()) {
           path.push(document._associatedWindow);
@@ -3471,11 +3471,15 @@ export class Node extends EventTarget {
     force: boolean
   ): EventTarget | null {
     const entry = path[index];
-    const id = lazyEventPathIds.get(path)?.[index];
-    if (entry || id === undefined) {
-      return entry ?? null;
+    if (entry) {
+      return entry;
     }
-    const document = this._document;
+    const lazyPath = lazyEventPaths.get(path);
+    const id = lazyPath?.ids[index];
+    if (!lazyPath || id === undefined) {
+      return null;
+    }
+    const { document } = lazyPath;
     const wrapper =
       document._existingWrapper(id) ??
       (force ||
@@ -3487,6 +3491,10 @@ export class Node extends EventTarget {
       path[index] = wrapper;
     }
     return wrapper;
+  }
+
+  _clearEventPathCache(): void {
+    this.#eventPathCache = null;
   }
 
   get _nativeId(): NodeId {
@@ -7362,6 +7370,7 @@ function defineHTMLElementForwarders(prototype: object, names: readonly string[]
       descriptors[name] = {
         configurable: true,
         enumerable: descriptor.enumerable,
+        writable: descriptor.writable,
         value(this: HTMLElement, ...args: unknown[]): unknown {
           return descriptor.value.apply(this, args);
         }

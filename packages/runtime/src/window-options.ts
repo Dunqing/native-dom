@@ -267,10 +267,10 @@ export function createRequestConstructor(location: { href: string }): typeof glo
 }
 
 export function createFetchFunction(location: { href: string }): typeof globalThis.fetch {
-  return ((
-    input: Parameters<typeof globalThis.fetch>[0],
-    init?: Parameters<typeof globalThis.fetch>[1]
-  ) => globalThis.fetch(resolveRequestInput(input, location.href), init)) as typeof globalThis.fetch;
+  // Test environments can install this wrapper as globalThis.fetch after setup.
+  const hostFetch = globalThis.fetch;
+  return (input, init) =>
+    hostFetch.call(globalThis, resolveRequestInput(input, location.href), init);
 }
 
 function resolveRequestInput(
