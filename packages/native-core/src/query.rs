@@ -3,6 +3,7 @@ use std::{cmp::Ordering, fmt};
 
 mod compiled;
 mod parser;
+mod servo;
 pub use compiled::{SelectorHandle, SelectorRegistry};
 pub use parser::parse_selector_list;
 
@@ -177,8 +178,12 @@ type SelectorChain = Vec<SelectorStep>;
 
 /// A selector list parsed once and reused for any number of queries.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct ParsedSelector {
-    chains: Vec<SelectorChain>,
+pub struct ParsedSelector(SelectorEngine);
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+enum SelectorEngine {
+    Indexed(Vec<SelectorChain>),
+    Servo(servo::Selector),
 }
 
 /// A slot that holds one query result in caller-owned storage.
@@ -226,7 +231,22 @@ pub fn query_selector_first(
     parsed: &ParsedSelector,
 ) -> Result<Option<NodeId>, SelectorError> {
     store.node(root)?;
-    if let Some((candidates, selector)) = indexed_single_step(store, parsed) {
+    let chains = match &parsed.0 {
+        SelectorEngine::Indexed(chains) => chains,
+        SelectorEngine::Servo(selector) => {
+            let mut found = None;
+            visit_servo_matches(store, root, selector, &mut |id, ordered| {
+                if found
+                    .is_none_or(|first| store.compare_tree_order(id, first) == Ok(Ordering::Less))
+                {
+                    found = Some(id);
+                }
+                !ordered
+            })?;
+            return Ok(found);
+        }
+    };
+    if let Some((candidates, selector)) = indexed_single_step(store, chains) {
         // Index order is insertion order, so keep the earliest match in tree order.
         // While the candidates seen so far ascend in tree order, a later one can
         // never precede the current match; comparing neighbours keeps that check
@@ -258,7 +278,7 @@ pub fn query_selector_first(
 
     let mut found = None;
     visit_descendants(store, root, &mut |id| {
-        if matches_selector_chains(store, id, &parsed.chains, Some(root)) {
+        if matches_selector_chains(store, id, chains, Some(root)) {
             found = Some(id);
             return false;
         }
@@ -282,7 +302,10 @@ pub fn matches_selector_with_parsed(
     id: NodeId,
     parsed: &ParsedSelector,
 ) -> bool {
-    matches_selector_chains(store, id, &parsed.chains, Some(id))
+    match &parsed.0 {
+        SelectorEngine::Indexed(chains) => matches_selector_chains(store, id, chains, Some(id)),
+        SelectorEngine::Servo(selector) => selector.with_matcher(store, id, |matches| matches(id)),
+    }
 }
 
 pub fn closest(
@@ -301,12 +324,25 @@ pub fn closest_with_parsed(
     parsed: &ParsedSelector,
 ) -> Result<Option<NodeId>, SelectorError> {
     store.node(id)?;
+    match &parsed.0 {
+        SelectorEngine::Indexed(chains) => closest_matching(store, id, &mut |candidate| {
+            matches_selector_chains(store, candidate, chains, Some(id))
+        }),
+        SelectorEngine::Servo(selector) => {
+            selector.with_matcher(store, id, |matches| closest_matching(store, id, matches))
+        }
+    }
+}
+
+fn closest_matching(
+    store: &DocumentStore,
+    id: NodeId,
+    matches: &mut dyn FnMut(NodeId) -> bool,
+) -> Result<Option<NodeId>, SelectorError> {
     let mut current = Some(id);
     while let Some(current_id) = current {
         let node = store.node(current_id)?;
-        if matches!(node.kind, NodeKind::Element(_))
-            && matches_selector_chains(store, current_id, &parsed.chains, Some(id))
-        {
+        if matches!(node.kind, NodeKind::Element(_)) && matches(current_id) {
             return Ok(Some(current_id));
         }
         current = node.parent;
@@ -373,7 +409,16 @@ fn for_each_match(
     emit: &mut impl FnMut(NodeId),
 ) -> Result<bool, SelectorError> {
     store.node(root)?;
-    if let Some((candidates, selector)) = indexed_single_step(store, parsed) {
+    let chains = match &parsed.0 {
+        SelectorEngine::Indexed(chains) => chains,
+        SelectorEngine::Servo(selector) => {
+            return visit_servo_matches(store, root, selector, &mut |id, _| {
+                emit(id);
+                true
+            });
+        }
+    };
+    if let Some((candidates, selector)) = indexed_single_step(store, chains) {
         for id in candidates.iter().copied() {
             if store.is_descendant_of(id, root)?
                 && matches_simple_selector(store, id, selector, Some(root))
@@ -386,7 +431,7 @@ fn for_each_match(
 
     // The walk visits each node once, so a selector list needs no deduplication.
     visit_descendants(store, root, &mut |id| {
-        if matches_selector_chains(store, id, &parsed.chains, Some(root)) {
+        if matches_selector_chains(store, id, chains, Some(root)) {
             emit(id);
         }
         true
@@ -394,12 +439,33 @@ fn for_each_match(
     Ok(true)
 }
 
+fn visit_servo_matches(
+    store: &DocumentStore,
+    root: NodeId,
+    selector: &servo::Selector,
+    visit: &mut impl FnMut(NodeId, bool) -> bool,
+) -> Result<bool, SelectorError> {
+    selector.with_matcher(store, root, |matches| {
+        if let Some(candidates) = selector.candidates(store) {
+            for &id in candidates {
+                if store.is_descendant_of(id, root)? && matches(id) && !visit(id, false) {
+                    break;
+                }
+            }
+            Ok(false)
+        } else {
+            visit_descendants(store, root, &mut |id| !matches(id) || visit(id, true))?;
+            Ok(true)
+        }
+    })
+}
+
 /// The index candidates for a selector made of one simple selector.
 fn indexed_single_step<'store, 'selector>(
     store: &'store DocumentStore,
-    parsed: &'selector ParsedSelector,
+    chains: &'selector [SelectorChain],
 ) -> Option<(&'store [NodeId], &'selector SimpleSelector)> {
-    let [chain] = parsed.chains.as_slice() else {
+    let [chain] = chains else {
         return None;
     };
     let [step] = chain.as_slice() else {

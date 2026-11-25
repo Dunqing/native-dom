@@ -678,7 +678,7 @@ function selectorNeedsRuntimeFiltering(selector: string): boolean {
   return (
     selectorHasRuntimeStatePseudo(selector) ||
     selectorHasPseudoElement(selector) ||
-    selectorHasRuntimeAttributeSelector(selector)
+    selectorHasRuntimeAttributeSelector(selector, true)
   );
 }
 
@@ -811,9 +811,13 @@ type RuntimeAttributeSelector = {
   value: string;
 };
 
-function selectorHasRuntimeAttributeSelector(selector: string): boolean {
+function selectorHasRuntimeAttributeSelector(selector: string, skipInsensitive = false): boolean {
   for (const match of selector.matchAll(/\[[^\]]+\]/g)) {
-    if (runtimeAttributeSelectorNeedsFilter(parseRuntimeAttributeSelector(match[0]))) {
+    const attribute = parseRuntimeAttributeSelector(match[0]);
+    if (
+      runtimeAttributeSelectorNeedsFilter(attribute) &&
+      !(skipInsensitive && attribute.caseInsensitive)
+    ) {
       return true;
     }
   }

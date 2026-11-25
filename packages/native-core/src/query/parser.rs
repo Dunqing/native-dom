@@ -1,9 +1,37 @@
 use super::*;
 
 pub fn parse_selector_list(selector: &str) -> Result<ParsedSelector, SelectorError> {
-    Ok(ParsedSelector {
-        chains: parse_selector(selector)?,
-    })
+    // Keep the cheap compiled path for the selectors it handles well. Route
+    // structural tests with positional caches and explicit attribute flags to
+    // Servo, which evaluates them at the right point in the selector tree.
+    if prefers_servo(selector) {
+        if let Some(parsed) = servo::Selector::parse(selector) {
+            return Ok(ParsedSelector(SelectorEngine::Servo(parsed)));
+        }
+    }
+    match parse_selector(selector) {
+        Ok(chains) => Ok(ParsedSelector(SelectorEngine::Indexed(chains))),
+        Err(error) => servo::Selector::parse(selector)
+            .map(|parsed| ParsedSelector(SelectorEngine::Servo(parsed)))
+            .ok_or(error),
+    }
+}
+
+fn prefers_servo(selector: &str) -> bool {
+    [
+        ":nth-",
+        ":first-child",
+        ":last-child",
+        ":only-child",
+        ":first-of-type",
+        ":last-of-type",
+        ":only-of-type",
+        ":empty",
+        ":any-link",
+    ]
+    .iter()
+    .any(|part| selector.contains(part))
+        || selector.contains('[') && selector.contains('=') && servo::has_attribute_flag(selector)
 }
 
 fn parse_selector(selector: &str) -> Result<Vec<SelectorChain>, SelectorError> {

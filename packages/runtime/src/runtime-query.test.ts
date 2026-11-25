@@ -305,6 +305,37 @@ describe("querySelectorAll result storage", () => {
     expect(document.body.closest("[1")).toBeNull();
   });
 
+  it("matches structural pseudos, links and attribute flags in their selector branches", () => {
+    const { document } = new Window(`
+      <main><div data-kind="ÉX"><span id="nested"></span></div>
+      <span id="space"> </span><span id="comment"><!-- empty --></span>
+      <a id="link" href="#">link</a><a id="anchor">anchor</a>
+      <ul><li class="pick" id="one"></li><li></li><li class="pick" id="two"></li></ul></main>
+    `);
+    const selector =
+      ':is([data-kind$="x"/**/i] > span, span:empty, a:any-link, li:nth-child(2 of .pick))';
+    expect(ids(document.querySelectorAll(selector))).toEqual(["nested", "comment", "link", "two"]);
+    expect(ids(document.querySelectorAll('[data-kind="éx" i] > span'))).toEqual([]);
+    expect(ids(document.querySelectorAll('span:not([id="NESTED" i]):empty'))).toEqual(["comment"]);
+    const nested = document.querySelector("[data-kind$=x i] > span")!;
+    expect(nested.id).toBe("nested");
+    expect(nested.matches("[data-kind$=x i] > span")).toBe(true);
+    expect(nested.closest("[data-kind$=x i]")).toBe(nested.parentNode);
+    expect(() => document.querySelectorAll("button:not([type]")).toThrow();
+  });
+
+  it("returns indexed Servo matches in tree order and keeps snapshots after mutation", () => {
+    const { document } = new Window(
+      '<main><i class="pick" id="a"></i><i class="pick" id="b"></i></main>'
+    );
+    const main = document.querySelector("main")!;
+    const snapshot = main.querySelectorAll(".pick:empty");
+    main.prepend(document.getElementById("b")!);
+    expect(main.querySelector(".pick:empty")?.id).toBe("b");
+    expect(ids(main.querySelectorAll(".pick:empty"))).toEqual(["b", "a"]);
+    expect(ids(snapshot)).toEqual(["a", "b"]);
+  });
+
   it("reads items like an array of ids", () => {
     const window = new Window(`<ul>${rows(3)}</ul>`);
     const list = window.document.querySelectorAll("li");

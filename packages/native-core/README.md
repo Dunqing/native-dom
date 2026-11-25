@@ -15,6 +15,12 @@ This package is the N-API boundary used by `@native-dom/runtime`. It is not inte
 - Id, class, and tag indexes used by lookup and query fast paths.
 - N-API class `NativeDocument` and `parseHtmlDocumentNative()`.
 
+Queries share one tree. The original matcher handles common fast paths; Servo's
+`selectors` crate handles explicit attribute flags and selected structural
+pseudo-classes. Servo also uses the existing indexes when a key in the rightmost
+compound can narrow the candidates. The runtime still owns interaction state
+such as focus and checkedness.
+
 ## Public Binding Shape
 
 ```ts

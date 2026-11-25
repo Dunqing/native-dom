@@ -9,6 +9,9 @@ repository.workspace = true
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+cssparser = "0.38"
+precomputed-hash = "0.1"
+selectors = "0.43"
 html5ever = "0.39.0"
 rustc-hash = "2.1.2"
 napi = { version = "3.16.3", default-features = false, features = ["napi8"] }
