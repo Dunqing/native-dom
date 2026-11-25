@@ -80,9 +80,11 @@ export type {
 export type EventListenerCallback = ((event: Event) => void) | { handleEvent(event: Event): void };
 export type EventListenerOptions = boolean | AddEventListenerOptions;
 
-const eventDispatchingSymbol = Symbol.for("dispatching");
-const eventPropagationStoppedSymbol = Symbol.for("propagationStopped");
-const eventImmediatePropagationStoppedSymbol = Symbol.for("immediatePropagationStopped");
+const eventDispatchingSymbol: unique symbol = Symbol.for("dispatching");
+const eventPropagationStoppedSymbol: unique symbol = Symbol.for("propagationStopped");
+const eventImmediatePropagationStoppedSymbol: unique symbol = Symbol.for(
+  "immediatePropagationStopped"
+);
 const eventTargetDestroySymbol = Symbol.for("destroy");
 
 export class Event {
@@ -109,13 +111,16 @@ export class Event {
   #immediateStopped = false;
   #passiveListener = false;
   #path: EventTarget[] = [];
+  // State mirrored for code written against happy-dom, which declares the same fields.
+  [eventDispatchingSymbol] = false;
+  [eventImmediatePropagationStoppedSymbol] = false;
+  [eventPropagationStoppedSymbol] = false;
 
   constructor(type: string, init: EventInit = {}) {
     this.type = type;
     this.bubbles = init.bubbles ?? false;
     this.cancelable = init.cancelable ?? false;
     this.composed = init.composed ?? false;
-    this.#syncHappyDomStateSymbols(false);
   }
 
   get cancelBubble(): boolean {
@@ -217,10 +222,10 @@ export class Event {
   }
 
   #syncHappyDomStateSymbols(dispatching?: boolean): void {
-    setSymbolValue(this, eventPropagationStoppedSymbol, this.#stopped);
-    setSymbolValue(this, eventImmediatePropagationStoppedSymbol, this.#immediateStopped);
+    this[eventPropagationStoppedSymbol] = this.#stopped;
+    this[eventImmediatePropagationStoppedSymbol] = this.#immediateStopped;
     if (dispatching !== undefined) {
-      setSymbolValue(this, eventDispatchingSymbol, dispatching);
+      this[eventDispatchingSymbol] = dispatching;
     }
   }
 }
@@ -282,20 +287,6 @@ function defineReadonlyValue(target: object, property: string, value: unknown): 
     configurable: true,
     enumerable: true,
     value
-  });
-}
-
-/** Defines a hidden writable state symbol once; later updates are plain, much cheaper stores. */
-function setSymbolValue(target: object, property: symbol, value: boolean): void {
-  if (Object.hasOwn(target, property)) {
-    (target as Record<symbol, boolean>)[property] = value;
-    return;
-  }
-  Object.defineProperty(target, property, {
-    configurable: true,
-    enumerable: false,
-    value,
-    writable: true
   });
 }
 
