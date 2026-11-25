@@ -2,7 +2,9 @@ use crate::{DocumentStore, NodeId, StoreError};
 use html5ever::tendril::TendrilSink;
 use html5ever::{ns, LocalName, QualName};
 
+mod cache;
 mod sink;
+pub use cache::parse_html_document_cached;
 use sink::{HtmlSink, ParseOutput};
 
 pub fn parse_html_document(html: &str) -> Result<DocumentStore, StoreError> {

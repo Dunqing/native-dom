@@ -13,8 +13,8 @@ use std::{cell::RefCell, collections::HashMap};
 pub use document::{DocumentStore, StoreError};
 pub use node::{AttributeList, DocumentTypeData, ElementData, NodeData, NodeId, NodeKind};
 pub use parser::{
-    create_html_fragment, insert_html_fragment, parse_html_document, parse_html_fragment,
-    replace_with_html_fragment, set_html_fragment,
+    create_html_fragment, insert_html_fragment, parse_html_document, parse_html_document_cached,
+    parse_html_fragment, replace_with_html_fragment, set_html_fragment,
 };
 pub use query::{closest, matches_selector, query_selector, query_selector_all, SelectorError};
 pub use serializer::{serialize_children, serialize_node, text_content};
@@ -799,7 +799,7 @@ impl NativeDocument {
 #[napi]
 pub fn parse_html_document_native(html: String) -> Result<NativeDocument> {
     Ok(NativeDocument {
-        store: parse_html_document(&html).map_err(to_napi_error)?,
+        store: parse_html_document_cached(&html).map_err(to_napi_error)?,
         selector_cache: RefCell::new(HashMap::new()),
     })
 }
