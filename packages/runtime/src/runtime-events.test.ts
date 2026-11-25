@@ -170,6 +170,46 @@ describe("runtime events", () => {
     ]);
   });
 
+  it("defines event attributes and constants as in WebIDL", () => {
+    const window = new Window("<p></p>");
+    const event = new window.Event("ping", { bubbles: true, cancelable: true });
+
+    expect(Object.keys(event)).toEqual([]);
+    for (const name of ["type", "target", "currentTarget", "eventPhase", "defaultPrevented"]) {
+      expect(typeof Object.getOwnPropertyDescriptor(window.Event.prototype, name)?.get).toBe(
+        "function"
+      );
+    }
+    for (const owner of [window.Event, window.Event.prototype]) {
+      expect(Object.getOwnPropertyDescriptor(owner, "BUBBLING_PHASE")).toEqual({
+        configurable: false,
+        enumerable: true,
+        value: 3,
+        writable: false
+      });
+    }
+    expect(event.AT_TARGET).toBe(2);
+
+    const paragraph = window.document.querySelector("p")!;
+    paragraph.addEventListener("ping", (received) => {
+      expect(received.srcElement).toBe(paragraph);
+      // initEvent does nothing while the event is being dispatched.
+      received.initEvent("other", false, false);
+      received.preventDefault();
+    });
+    expect(paragraph.dispatchEvent(event)).toBe(false);
+    expect(event.type).toBe("ping");
+    expect(event.defaultPrevented).toBe(true);
+
+    event.initEvent("other", false, false);
+    expect([event.type, event.bubbles, event.defaultPrevented, event.target]).toEqual([
+      "other",
+      false,
+      false,
+      null
+    ]);
+  });
+
   it("supports legacy event state, listener snapshots, and attachEvent aliases", () => {
     const window = new Window();
     const target = new window.EventTarget();

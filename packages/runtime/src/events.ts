@@ -88,25 +88,28 @@ const eventImmediatePropagationStoppedSymbol: unique symbol = Symbol.for(
 const eventTargetDestroySymbol = Symbol.for("destroy");
 
 export class Event {
-  static readonly NONE = 0;
-  static readonly CAPTURING_PHASE = 1;
-  static readonly AT_TARGET = 2;
-  static readonly BUBBLING_PHASE = 3;
+  // Constants, defined on the constructor and the prototype below as in WebIDL.
+  declare static readonly NONE: 0;
+  declare static readonly CAPTURING_PHASE: 1;
+  declare static readonly AT_TARGET: 2;
+  declare static readonly BUBBLING_PHASE: 3;
 
-  readonly NONE = Event.NONE;
-  readonly CAPTURING_PHASE = Event.CAPTURING_PHASE;
-  readonly AT_TARGET = Event.AT_TARGET;
-  readonly BUBBLING_PHASE = Event.BUBBLING_PHASE;
+  declare readonly NONE: 0;
+  declare readonly CAPTURING_PHASE: 1;
+  declare readonly AT_TARGET: 2;
+  declare readonly BUBBLING_PHASE: 3;
 
-  readonly type: string;
-  readonly bubbles: boolean;
-  readonly cancelable: boolean;
-  readonly composed: boolean;
-  readonly timeStamp = globalThis.performance?.now?.() ?? Date.now();
-  target: EventTarget | null = null;
-  currentTarget: EventTarget | null = null;
-  eventPhase = 0;
-  defaultPrevented = false;
+  // As in the DOM standard, the attributes are accessors on the prototype.
+  #type: string;
+  #bubbles: boolean;
+  #cancelable: boolean;
+  #composed: boolean;
+  #timeStamp = globalThis.performance?.now?.() ?? Date.now();
+  #target: EventTarget | null = null;
+  #currentTarget: EventTarget | null = null;
+  #eventPhase = 0;
+  #defaultPrevented = false;
+  #dispatching = false;
   #stopped = false;
   #immediateStopped = false;
   #passiveListener = false;
@@ -118,10 +121,50 @@ export class Event {
   [eventPropagationStoppedSymbol] = false;
 
   constructor(type: string, init: EventInit = {}) {
-    this.type = type;
-    this.bubbles = init.bubbles ?? false;
-    this.cancelable = init.cancelable ?? false;
-    this.composed = init.composed ?? false;
+    this.#type = type;
+    this.#bubbles = init.bubbles ?? false;
+    this.#cancelable = init.cancelable ?? false;
+    this.#composed = init.composed ?? false;
+  }
+
+  get type(): string {
+    return this.#type;
+  }
+
+  get bubbles(): boolean {
+    return this.#bubbles;
+  }
+
+  get cancelable(): boolean {
+    return this.#cancelable;
+  }
+
+  get composed(): boolean {
+    return this.#composed;
+  }
+
+  get timeStamp(): number {
+    return this.#timeStamp;
+  }
+
+  get target(): EventTarget | null {
+    return this.#target;
+  }
+
+  get srcElement(): EventTarget | null {
+    return this.#target;
+  }
+
+  get currentTarget(): EventTarget | null {
+    return this.#currentTarget;
+  }
+
+  get eventPhase(): number {
+    return this.#eventPhase;
+  }
+
+  get defaultPrevented(): boolean {
+    return this.#defaultPrevented;
   }
 
   get cancelBubble(): boolean {
@@ -135,10 +178,14 @@ export class Event {
   }
 
   initEvent(type: string, bubbles = false, cancelable = false): void {
-    defineReadonlyValue(this, "type", String(type));
-    defineReadonlyValue(this, "bubbles", Boolean(bubbles));
-    defineReadonlyValue(this, "cancelable", Boolean(cancelable));
-    this.defaultPrevented = false;
+    if (this.#dispatching) {
+      return;
+    }
+    this.#type = String(type);
+    this.#bubbles = Boolean(bubbles);
+    this.#cancelable = Boolean(cancelable);
+    this.#defaultPrevented = false;
+    this.#target = null;
     this.#stopped = false;
     this.#immediateStopped = false;
     this.#syncHappyDomStateSymbols();
@@ -156,8 +203,8 @@ export class Event {
   }
 
   preventDefault(): void {
-    if (this.cancelable && !this.#passiveListener) {
-      this.defaultPrevented = true;
+    if (this.#cancelable && !this.#passiveListener) {
+      this.#defaultPrevented = true;
     }
   }
 
@@ -181,7 +228,8 @@ export class Event {
   }
 
   _startDispatch(target: EventTarget, path: EventPath): void {
-    this._setTarget(target);
+    this.#dispatching = true;
+    this.#target = target;
     this.#path = path;
     this.#pathOwner = target;
     this.#stopped = false;
@@ -190,29 +238,15 @@ export class Event {
   }
 
   _setTarget(target: EventTarget | null): void {
-    try {
-      this.target = target;
-    } catch {
-      Object.defineProperty(this, "target", {
-        configurable: true,
-        enumerable: true,
-        writable: true,
-        value: target
-      });
-    }
+    this.#target = target;
   }
 
   _setCurrentTarget(target: EventTarget | null): void {
-    try {
-      this.currentTarget = target;
-    } catch {
-      Object.defineProperty(this, "currentTarget", {
-        configurable: true,
-        enumerable: true,
-        writable: true,
-        value: target
-      });
-    }
+    this.#currentTarget = target;
+  }
+
+  _setEventPhase(phase: number): void {
+    this.#eventPhase = phase;
   }
 
   _setPassiveListener(passive: boolean): void {
@@ -221,8 +255,9 @@ export class Event {
 
   _finishDispatch(): void {
     // The DOM standard clears the path here, but happy-dom keeps it for composedPath().
-    this._setCurrentTarget(null);
-    this.eventPhase = Event.NONE;
+    this.#currentTarget = null;
+    this.#eventPhase = Event.NONE;
+    this.#dispatching = false;
     this.#passiveListener = false;
     this.#syncHappyDomStateSymbols(false);
   }
@@ -234,6 +269,16 @@ export class Event {
       this[eventDispatchingSymbol] = dispatching;
     }
   }
+}
+
+for (const [name, value] of [
+  ["NONE", 0],
+  ["CAPTURING_PHASE", 1],
+  ["AT_TARGET", 2],
+  ["BUBBLING_PHASE", 3]
+] as const) {
+  Object.defineProperty(Event, name, { enumerable: true, value });
+  Object.defineProperty(Event.prototype, name, { enumerable: true, value });
 }
 
 export class CustomEvent<T = unknown> extends Event {
@@ -1072,7 +1117,7 @@ export class EventTarget {
         }
         event._setTarget(retargeted ? retargeted[index] : this);
         event._setCurrentTarget(current);
-        event.eventPhase = Event.CAPTURING_PHASE;
+        event._setEventPhase(Event.CAPTURING_PHASE);
         current._invoke(event, true);
         if (event._propagationStopped) {
           break;
@@ -1083,13 +1128,13 @@ export class EventTarget {
     if (!event._propagationStopped || event.currentTarget === this) {
       event._setTarget(this);
       event._setCurrentTarget(this);
-      event.eventPhase = Event.CAPTURING_PHASE;
+      event._setEventPhase(Event.CAPTURING_PHASE);
       this._invoke(event, true);
     }
     if (!event._immediatePropagationStopped) {
       event._setTarget(this);
       event._setCurrentTarget(this);
-      event.eventPhase = Event.AT_TARGET;
+      event._setEventPhase(Event.AT_TARGET);
       this._invoke(event, false);
     }
 
@@ -1101,7 +1146,7 @@ export class EventTarget {
         }
         event._setTarget(retargeted ? retargeted[index] : this);
         event._setCurrentTarget(current);
-        event.eventPhase = Event.BUBBLING_PHASE;
+        event._setEventPhase(Event.BUBBLING_PHASE);
         current._invoke(event, false);
         if (event._propagationStopped) {
           break;
