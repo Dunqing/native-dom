@@ -1,3 +1,15 @@
+// Must match the target dependencies on `mimalloc-safe` in Cargo.toml. Tests and the
+// `alloc-counter` build install their own counting allocators instead.
+#[cfg(all(
+    not(any(test, feature = "alloc-counter")),
+    any(
+        target_os = "macos",
+        all(target_os = "linux", not(target_arch = "arm"))
+    )
+))]
+#[global_allocator]
+static ALLOC: mimalloc_safe::MiMalloc = mimalloc_safe::MiMalloc;
+
 #[cfg(all(feature = "alloc-counter", not(test)))]
 mod alloc_counter;
 mod document;
