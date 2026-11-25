@@ -2354,6 +2354,58 @@ describe("runtime elements", () => {
     expect(otherForm.query).toBe(other.document.getElementById("query"));
   });
 
+  it("installs form named properties when a form is first wrapped", () => {
+    resetRuntimeStats(true);
+    let window: Window;
+    let stats: ReturnType<typeof getRuntimeStats>;
+    try {
+      window = new Window(
+        '<form id="profile"><input name="first"></form><form><input id="second"></form>'
+      );
+      stats = getRuntimeStats();
+    } finally {
+      resetRuntimeStats(false);
+    }
+    const { document } = window;
+    const named = (form: unknown) => form as Record<string, unknown>;
+
+    expect(stats.wrappers.byKind.FORM).toBeUndefined();
+    expect(named((window as unknown as Record<string, unknown>).profile).first).toBe(
+      document.querySelector('[name="first"]')
+    );
+    const second = document.getElementById("second") as HTMLInputElement;
+    expect(named(second.form).second).toBe(second);
+
+    // Forms outside the window's document have named properties too.
+    const parsed = new window.DOMParser().parseFromString(
+      '<form><input name="field"></form>',
+      "text/html"
+    );
+    expect(named(parsed.querySelector("form")).field).toBe(parsed.querySelector("input"));
+    const container = document.createElement("div");
+    container.innerHTML = '<form><input name="detached"></form>';
+    expect(named(container.querySelector("form")).detached).toBe(container.querySelector("input"));
+    // An SVG element named form is not an HTML form.
+    container.innerHTML = '<svg><form><input name="vector"></form></svg>';
+    expect("vector" in named(container.querySelector("form"))).toBe(false);
+
+    // Inserting HTML installs window names without wrapping the inserted forms.
+    resetRuntimeStats(true);
+    try {
+      document.body.insertAdjacentHTML(
+        "beforeend",
+        '<form id="inserted"><input name="third"></form>'
+      );
+      stats = getRuntimeStats();
+    } finally {
+      resetRuntimeStats(false);
+    }
+    expect(stats.wrappers.byKind.FORM).toBeUndefined();
+    expect(named((window as unknown as Record<string, unknown>).inserted).third).toBe(
+      document.querySelector('[name="third"]')
+    );
+  });
+
   it("uses native collectors for form, select, and label relationships", () => {
     resetRuntimeStats(true);
     try {

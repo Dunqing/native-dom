@@ -188,23 +188,24 @@ impl DocumentStore {
         Ok(nodes)
     }
 
-    pub fn window_named_property_candidates(
+    /// The non-empty `id` values and the `form` elements in `root`'s subtree, each in tree
+    /// order: the window named properties and forms to update when the subtree is inserted.
+    pub fn window_named_properties(
         &self,
         root: NodeId,
-    ) -> Result<Vec<NodeId>, StoreError> {
+    ) -> Result<(Vec<String>, Vec<NodeId>), StoreError> {
         self.node(root)?;
-        let mut nodes = Vec::new();
+        let mut names = Vec::new();
+        let mut forms = Vec::new();
         let mut stack = vec![root];
         while let Some(id) = stack.pop() {
             let node = self.node(id)?;
             if let NodeKind::Element(element) = &node.kind {
-                if element
-                    .attributes
-                    .get("id")
-                    .is_some_and(|value| !value.is_empty())
-                    || element.local_name == "form"
-                {
-                    nodes.push(id);
+                if let Some(name) = element.attributes.get("id").filter(|name| !name.is_empty()) {
+                    names.push(name.clone());
+                }
+                if element.local_name == "form" {
+                    forms.push(id);
                 }
             }
             let mut child = node.last_child;
@@ -213,7 +214,7 @@ impl DocumentStore {
                 child = self.node(child_id)?.previous_sibling;
             }
         }
-        Ok(nodes)
+        Ok((names, forms))
     }
 
     pub fn root_node(&self, node_id: NodeId) -> Result<NodeId, StoreError> {

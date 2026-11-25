@@ -80,6 +80,13 @@ pub struct FormControlNames {
     pub names: Vec<String>,
 }
 
+/// The non-empty `id` values and the `form` elements of a subtree, each in tree order.
+#[napi(object)]
+pub struct WindowNamedProperties {
+    pub names: Vec<String>,
+    pub form_ids: Vec<i64>,
+}
+
 #[napi]
 pub struct NativeDocument {
     store: DocumentStore,
@@ -269,11 +276,15 @@ impl NativeDocument {
     }
 
     #[napi]
-    pub fn window_named_property_candidate_ids(&self, root_id: i64) -> Result<Vec<i64>> {
-        self.store
-            .window_named_property_candidates(decode_node_id(root_id)?)
-            .map(|nodes| nodes.into_iter().map(encode_node_id).collect())
-            .map_err(to_napi_error)
+    pub fn window_named_properties(&self, root_id: i64) -> Result<WindowNamedProperties> {
+        let (names, forms) = self
+            .store
+            .window_named_properties(decode_node_id(root_id)?)
+            .map_err(to_napi_error)?;
+        Ok(WindowNamedProperties {
+            names,
+            form_ids: forms.into_iter().map(encode_node_id).collect(),
+        })
     }
 
     #[napi]

@@ -747,76 +747,78 @@ export class ScreenDetails extends EventTarget {
 
 const storageData = new WeakMap<Storage, Record<string, string>>();
 
+/** Shared by every Storage proxy; the entries are found through `storageData`. */
+const storageProxyHandler: ProxyHandler<Storage> = {
+  get(target, property, receiver) {
+    if (property in target || typeof property === "symbol") {
+      return Reflect.get(target, property, receiver);
+    }
+    return storageEntries(target)[String(property)];
+  },
+  set(target, property, value, receiver): boolean {
+    if (property in target || typeof property === "symbol") {
+      if (Reflect.getOwnPropertyDescriptor(target, property)?.writable) {
+        return Reflect.set(target, property, value, receiver);
+      }
+      return true;
+    }
+    storageEntries(target)[String(property)] = String(value);
+    return true;
+  },
+  deleteProperty(target, property): boolean {
+    const data = storageEntries(target);
+    if (property in data) {
+      delete data[String(property)];
+      return true;
+    }
+    return Reflect.deleteProperty(target, property);
+  },
+  defineProperty(target, property, descriptor): boolean {
+    if (property in target || typeof property === "symbol") {
+      return Reflect.defineProperty(target, property, descriptor);
+    }
+    if ("value" in descriptor) {
+      storageEntries(target)[String(property)] = String(descriptor.value);
+      return true;
+    }
+    return false;
+  },
+  getOwnPropertyDescriptor(target, property): PropertyDescriptor | undefined {
+    const targetDescriptor = Reflect.getOwnPropertyDescriptor(target, property);
+    if (targetDescriptor) {
+      return targetDescriptor;
+    }
+    if (property in target || typeof property === "symbol") {
+      return undefined;
+    }
+    const value = storageEntries(target)[String(property)];
+    if (value === undefined) {
+      return undefined;
+    }
+    return {
+      value,
+      writable: true,
+      enumerable: true,
+      configurable: true
+    };
+  },
+  has(target, property): boolean {
+    return property in target || property in storageEntries(target);
+  },
+  ownKeys(target): ArrayLike<string | symbol> {
+    const fixedTargetKeys = Reflect.ownKeys(target).filter((key) => {
+      const descriptor = Reflect.getOwnPropertyDescriptor(target, key);
+      return descriptor && !descriptor.configurable;
+    });
+    return [...fixedTargetKeys, ...Object.keys(storageEntries(target))];
+  }
+};
+
 export class Storage {
   constructor() {
     const data: Record<string, string> = Object.create(null);
     storageData.set(this, data);
-
-    const proxy = new Proxy(this, {
-      get(target, property, receiver) {
-        if (property in target || typeof property === "symbol") {
-          return Reflect.get(target, property, receiver);
-        }
-        return data[String(property)];
-      },
-      set(target, property, value, receiver): boolean {
-        if (property in target || typeof property === "symbol") {
-          if (Reflect.getOwnPropertyDescriptor(target, property)?.writable) {
-            return Reflect.set(target, property, value, receiver);
-          }
-          return true;
-        }
-        data[String(property)] = String(value);
-        return true;
-      },
-      deleteProperty(target, property): boolean {
-        if (property in data) {
-          delete data[String(property)];
-          return true;
-        }
-        return Reflect.deleteProperty(target, property);
-      },
-      defineProperty(target, property, descriptor): boolean {
-        if (property in target || typeof property === "symbol") {
-          return Reflect.defineProperty(target, property, descriptor);
-        }
-        if ("value" in descriptor) {
-          data[String(property)] = String(descriptor.value);
-          return true;
-        }
-        return false;
-      },
-      getOwnPropertyDescriptor(target, property): PropertyDescriptor | undefined {
-        const targetDescriptor = Reflect.getOwnPropertyDescriptor(target, property);
-        if (targetDescriptor) {
-          return targetDescriptor;
-        }
-        if (property in target || typeof property === "symbol") {
-          return undefined;
-        }
-        const value = data[String(property)];
-        if (value === undefined) {
-          return undefined;
-        }
-        return {
-          value,
-          writable: true,
-          enumerable: true,
-          configurable: true
-        };
-      },
-      has(target, property): boolean {
-        return property in target || property in data;
-      },
-      ownKeys(target): ArrayLike<string | symbol> {
-        const fixedTargetKeys = Reflect.ownKeys(target).filter((key) => {
-          const descriptor = Reflect.getOwnPropertyDescriptor(target, key);
-          return descriptor && !descriptor.configurable;
-        });
-        return [...fixedTargetKeys, ...Object.keys(data)];
-      }
-    });
-
+    const proxy = new Proxy(this, storageProxyHandler);
     storageData.set(proxy, data);
     return proxy;
   }

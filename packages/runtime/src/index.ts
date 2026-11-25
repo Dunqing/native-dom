@@ -607,6 +607,8 @@ const hostSetInterval = globalThis.setInterval.bind(globalThis);
 const hostClearInterval = globalThis.clearInterval.bind(globalThis);
 const hostQueueMicrotask = globalThis.queueMicrotask.bind(globalThis);
 const evaluateScriptSymbol = Symbol.for("evaluateScript");
+/** Passed by `Document` to `Node` in place of the document, which it is itself. */
+const ownDocument = Symbol("ownDocument") as unknown as Document;
 /** IDs of unwrapped event ancestors and the document they belong to. */
 const lazyEventPaths = new WeakMap<object, { document: Document; ids: readonly NodeId[] }>();
 
@@ -2694,7 +2696,7 @@ export class Node extends EventTarget {
       id = document.createDocumentFragment()._nativeId;
       nodeName = "";
     }
-    this._document = document;
+    this._document = document === ownDocument ? (this as unknown as Document) : document;
     this._id = id;
     this.#nodeName = nodeName;
   }
@@ -3648,7 +3650,7 @@ export class Document extends Node {
     }
     const native = prepareNativeDocument(parseHtmlDocumentNative(html));
     const documentNodeId = native.documentNode();
-    super(undefined as unknown as Document, documentNodeId, "#document");
+    super(ownDocument, documentNodeId, "#document");
     this.defaultView = defaultView;
     this._associatedWindow = defaultView;
     this._native = native;
@@ -3658,10 +3660,6 @@ export class Document extends Node {
     this.#bodyId = native.body();
     this.#cacheHtmlDocumentNamespaces();
     this.implementation = new DOMImplementation(this);
-    Object.defineProperty(this, "_document", {
-      configurable: false,
-      value: this
-    });
     if (runtimeStats.enabled) {
       recordWrapperCreated("#document");
     }
@@ -4444,19 +4442,25 @@ export class Document extends Node {
   }
 
   _installWindowNamedPropertiesForSubtree(node: Node): void {
-    let ids: readonly NodeId[];
+    this.#installWindowNamedPropertiesForSubtreeId(node._nativeId);
+  }
+
+  #installWindowNamedPropertiesForSubtreeId(rootId: NodeId): void {
+    let names: readonly string[];
+    let formIds: readonly NodeId[];
     try {
-      ids = this._native.windowNamedPropertyCandidateIds(node._nativeId);
+      ({ names, formIds } = this._native.windowNamedProperties(rootId));
     } catch {
       return;
     }
-    for (const id of ids) {
-      const name = this._native.getAttribute(id, "id");
-      if (name) {
-        this._installWindowNamedProperty(name);
-      }
-      if (this._native.nodeName(id) === "FORM") {
-        syncFormNamedProperties(this._wrap(id) as HTMLElement);
+    for (const name of names) {
+      this._installWindowNamedProperty(name);
+    }
+    // A form without a wrapper cannot be observed; `_wrap` syncs its names when it is created.
+    for (const formId of formIds) {
+      const form = this.#wrappers.get(formId);
+      if (form instanceof HTMLElement && form.nodeName === "FORM") {
+        syncFormNamedProperties(form);
       }
     }
   }
@@ -4470,8 +4474,9 @@ export class Document extends Node {
       previousSiblingId == null
         ? (this._native.firstChild(parentId) ?? null)
         : (this._native.nextSibling(previousSiblingId) ?? null);
+    // Pass ids: wrapping the inserted nodes here would create wrappers nothing asked for.
     while (current != null && current !== referenceId) {
-      this._installWindowNamedPropertiesForSubtree(this._wrap(current));
+      this.#installWindowNamedPropertiesForSubtreeId(current);
       current = this._native.nextSibling(current) ?? null;
     }
   }
@@ -5048,6 +5053,9 @@ export class Document extends Node {
       if (runtimeStats.enabled) {
         recordWrapperCreated(knownNodeName);
       }
+      if (knownNodeName === "FORM") {
+        this.#initializeFormWrapper(wrapper);
+      }
       return wrapper;
     }
 
@@ -5072,7 +5080,20 @@ export class Document extends Node {
     if (runtimeStats.enabled) {
       recordWrapperCreated(nodeName);
     }
+    if (nodeName === "FORM") {
+      this.#initializeFormWrapper(wrapper);
+    }
     return wrapper;
+  }
+
+  /**
+   * Installs a form's named properties when its wrapper is created, the first point at which
+   * they can be read, instead of for every form when a document is parsed or inserted.
+   */
+  #initializeFormWrapper(wrapper: Node): void {
+    if (wrapper instanceof HTMLElement) {
+      syncFormNamedProperties(wrapper);
+    }
   }
 
   #createElementWrapper(id: NodeId, nodeName: string, namespace: string): Node {
