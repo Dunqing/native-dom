@@ -777,6 +777,61 @@ describe("runtime elements", () => {
     expect(style.display).toBe("none");
   });
 
+  it("applies in-place rule edits to computed styles", () => {
+    const window = new Window();
+    const panel = window.document.createElement("section");
+    const label = window.document.createElement("p");
+    panel.className = "panel";
+    label.className = "label";
+    panel.appendChild(label);
+    window.document.body.appendChild(panel);
+    const style = window.document.createElement("style") as HTMLStyleElement;
+    style.textContent = ".panel { color: blue; } .label { color: green; font: 12px serif; }";
+    window.document.head.appendChild(style);
+    const [panelRule, labelRule] = style.sheet?.cssRules as unknown as CSSStyleRule[];
+
+    expect(window.getComputedStyle(label).color).toBe("green");
+    expect(window.getComputedStyle(label).fontSize).toBe("12px");
+
+    panelRule.style.setProperty("color", "red", "important");
+    labelRule.style.setProperty("font", "20px serif");
+    // Each read follows a DOM write so the cached computed style is resolved again.
+    label.setAttribute("data-step", "1");
+    expect(window.getComputedStyle(label).color).toBe("red");
+    expect(window.getComputedStyle(label).fontSize).toBe("20px");
+
+    panelRule.style.setProperty("color", "red");
+    label.setAttribute("data-step", "2");
+    expect(window.getComputedStyle(label).color).toBe("green");
+
+    labelRule.selectorText = ".missing";
+    label.setAttribute("data-step", "3");
+    expect(window.getComputedStyle(label).color).toBe("red");
+    expect(window.getComputedStyle(label).fontSize).toBe("16px");
+  });
+
+  it("matches class selectors against any whitespace-separated class token", () => {
+    const window = new Window();
+    const element = window.document.createElement("div");
+    element.setAttribute("class", " first\tsecond\nthird\fsecond ");
+    window.document.body.appendChild(element);
+    const style = window.document.createElement("style");
+    style.textContent = `
+      .second.third { color: green; }
+      .second.fourth { background-color: red; }
+      div#main.first { width: 10px; }
+    `;
+    window.document.head.appendChild(style);
+
+    expect(window.getComputedStyle(element).color).toBe("green");
+    expect(window.getComputedStyle(element).backgroundColor).toBe("");
+    expect(window.getComputedStyle(element).width).toBe("");
+    element.id = "main";
+    expect(window.getComputedStyle(element).width).toBe("10px");
+    element.classList.remove("third");
+    expect(window.getComputedStyle(element).color).toBe("");
+  });
+
   it("keeps declaration indexes in sync with property updates", () => {
     const style = new CSSStyleDeclaration("color: red; padding: 1px;") as CSSStyleDeclaration &
       Record<number, string | undefined>;

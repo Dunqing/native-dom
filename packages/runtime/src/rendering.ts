@@ -159,8 +159,9 @@ function computeStyleFor(element: Element): CSSStyleDeclaration {
   seedInheritedDeclarations(declarations, element);
   seedImportantInheritedDeclarations(declarations, element);
   let order = 0;
+  const facts = new ElementFacts(element);
   for (const sheet of styleSheetsFor(element)) {
-    order = applyStyleSheetRules(declarations, sheet, element, order);
+    order = applyStyleSheetRules(declarations, sheet, element, order, facts);
   }
   const inlineStyle = element.getAttribute("style");
   if (inlineStyle) {
@@ -208,12 +209,13 @@ function applyStyleSheetRules(
   target: Map<string, CascadedDeclaration>,
   sheet: CSSStyleSheet,
   element: Element,
-  order: number
+  order: number,
+  facts: ElementFacts
 ): number {
   for (const rule of sheet.cssRules) {
     if (rule instanceof CSSStyleRule) {
       try {
-        const specificity = matchingSelectorSpecificity(element, rule.selectorText);
+        const specificity = matchingSelectorSpecificity(element, rule.selectorText, facts);
         if (specificity !== null) {
           order = applyRuleDeclarations(target, rule.style, specificity, order);
         }
@@ -222,7 +224,7 @@ function applyStyleSheetRules(
       }
     } else if (rule instanceof CSSMediaRule) {
       if (mediaRuleMatches(rule, element)) {
-        order = applyStyleRules(target, rule.cssRules, element, order);
+        order = applyStyleRules(target, rule.cssRules, element, order, facts);
       }
     } else if (rule instanceof CSSScopeRule) {
       order = applyScopeRules(target, rule, element, order);
@@ -235,12 +237,13 @@ function applyStyleRules(
   target: Map<string, CascadedDeclaration>,
   rules: readonly CSSRule[],
   element: Element,
-  order: number
+  order: number,
+  facts: ElementFacts
 ): number {
   for (const rule of rules) {
     if (rule instanceof CSSStyleRule) {
       try {
-        const specificity = matchingSelectorSpecificity(element, rule.selectorText);
+        const specificity = matchingSelectorSpecificity(element, rule.selectorText, facts);
         if (specificity !== null) {
           order = applyRuleDeclarations(target, rule.style, specificity, order);
         }
@@ -249,7 +252,7 @@ function applyStyleRules(
       }
     } else if (rule instanceof CSSMediaRule) {
       if (mediaRuleMatches(rule, element)) {
-        order = applyStyleRules(target, rule.cssRules, element, order);
+        order = applyStyleRules(target, rule.cssRules, element, order, facts);
       }
     } else if (rule instanceof CSSScopeRule) {
       order = applyScopeRules(target, rule, element, order);
@@ -346,35 +349,92 @@ function seedImportantInheritedDeclarations(
   target: Map<string, CascadedDeclaration>,
   element: Element
 ): void {
+  // Ancestors usually share the same sheets, so the rules that can contribute
+  // are selected once per call. Nothing in this walk changes the CSSOM.
+  const candidates: InheritedImportantCandidates = new Map();
   let ancestor = element.parentElement;
   while (ancestor) {
     let order = -1_000;
+    const facts = new ElementFacts(ancestor);
     for (const sheet of styleSheetsFor(ancestor)) {
-      order = applyInheritedImportantRules(target, sheet.cssRules, ancestor, order);
+      order = applyInheritedImportantRules(
+        target,
+        sheet.cssRules,
+        ancestor,
+        order,
+        facts,
+        candidates
+      );
     }
     ancestor = ancestor.parentElement;
   }
 }
 
+type InheritedImportantCandidates = Map<readonly CSSRule[], readonly CSSRule[]>;
+
 function applyInheritedImportantRules(
   target: Map<string, CascadedDeclaration>,
   rules: readonly CSSRule[],
   element: Element,
-  order: number
+  order: number,
+  facts: ElementFacts,
+  candidates: InheritedImportantCandidates
 ): number {
-  for (const rule of rules) {
+  for (const rule of inheritedImportantCandidates(rules, candidates)) {
     if (rule instanceof CSSStyleRule) {
-      const specificity = matchingSelectorSpecificity(element, rule.selectorText);
+      const specificity = matchingSelectorSpecificity(element, rule.selectorText, facts);
       if (specificity !== null) {
         order = applyRuleDeclarations(target, rule.style, specificity, order, true);
       }
     } else if (rule instanceof CSSMediaRule && mediaRuleMatches(rule, element)) {
-      order = applyInheritedImportantRules(target, rule.cssRules, element, order);
+      order = applyInheritedImportantRules(
+        target,
+        rule.cssRules,
+        element,
+        order,
+        facts,
+        candidates
+      );
     } else if (rule instanceof CSSScopeRule) {
-      order = applyInheritedImportantRules(target, rule.cssRules, element, order);
+      order = applyInheritedImportantRules(
+        target,
+        rule.cssRules,
+        element,
+        order,
+        facts,
+        candidates
+      );
     }
   }
   return order;
+}
+
+// The rules of `rules` that can affect the inherited `!important` pass. A
+// style rule without an `!important` inherited declaration changes neither
+// the cascade nor `order` there, and matching a selector without `:host` has
+// no other effect, so such rules (and groups holding only them) are dropped.
+function inheritedImportantCandidates(
+  rules: readonly CSSRule[],
+  candidates: InheritedImportantCandidates
+): readonly CSSRule[] {
+  let selected = candidates.get(rules);
+  if (selected) {
+    return selected;
+  }
+  selected = rules.filter((rule) => {
+    if (rule instanceof CSSStyleRule) {
+      return (
+        rule.selectorText.includes(":host") ||
+        parsedDeclarationsFor(rule.style).hasInheritedImportant
+      );
+    }
+    if (rule instanceof CSSMediaRule || rule instanceof CSSScopeRule) {
+      return inheritedImportantCandidates(rule.cssRules, candidates).length > 0;
+    }
+    return false;
+  });
+  candidates.set(rules, selected);
+  return selected;
 }
 
 function applyScopeRules(
@@ -438,6 +498,54 @@ function applyRuleDeclarations(
   order: number,
   inheritedImportantOnly = false
 ): number {
+  for (const declaration of parsedDeclarationsFor(declarations).entries) {
+    if (inheritedImportantOnly && !declaration.inheritedImportant) {
+      continue;
+    }
+    setCascadedDeclaration(target, declaration.name, declaration.value, {
+      important: declaration.important,
+      order: order++,
+      specificity
+    });
+    if (declaration.fontSize) {
+      setCascadedDeclaration(target, "font-size", declaration.fontSize, {
+        important: declaration.important,
+        order: order++,
+        specificity
+      });
+    }
+  }
+  return order;
+}
+
+type ParsedDeclaration = {
+  name: string;
+  value: string;
+  important: boolean;
+  // An `!important` declaration of an inherited or custom property.
+  inheritedImportant: boolean;
+  // The font size carried by a `font` shorthand, or "".
+  fontSize: string;
+};
+
+type ParsedDeclarationBlock = {
+  version: number;
+  entries: ParsedDeclaration[];
+  hasInheritedImportant: boolean;
+};
+
+const parsedDeclarationBlocks = new WeakMap<CSSStyleDeclaration, ParsedDeclarationBlock>();
+
+// Parses `declarations.cssText` once per declaration version; rule styles are
+// re-read for every element whose computed style is resolved.
+function parsedDeclarationsFor(declarations: CSSStyleDeclaration): ParsedDeclarationBlock {
+  const version = declarations._declarationVersion();
+  const cached = parsedDeclarationBlocks.get(declarations);
+  if (cached && cached.version === version && version !== -1) {
+    return cached;
+  }
+  const entries: ParsedDeclaration[] = [];
+  let hasInheritedImportant = false;
   for (const declaration of declarations.cssText.split(";")) {
     const [rawName, ...rawValue] = declaration.split(":");
     if (!rawName || rawValue.length === 0) {
@@ -445,30 +553,23 @@ function applyRuleDeclarations(
     }
     const name = rawName.trim();
     const parsed = parseDeclarationValue(rawValue.join(":").trim());
-    if (
-      inheritedImportantOnly &&
-      (!parsed.important ||
-        (!inheritedComputedProperties.includes(name) && !name.trim().startsWith("--")))
-    ) {
-      continue;
-    }
-    setCascadedDeclaration(target, name, parsed.value, {
+    const inheritedImportant =
+      parsed.important &&
+      (inheritedComputedProperties.includes(name) || name.trim().startsWith("--"));
+    hasInheritedImportant ||= inheritedImportant;
+    entries.push({
+      name,
+      value: parsed.value,
       important: parsed.important,
-      order: order++,
-      specificity
+      inheritedImportant,
+      fontSize: name.trim().toLowerCase() === "font" ? parseFontSize(parsed.value) : ""
     });
-    if (name.trim().toLowerCase() === "font") {
-      const fontSize = parseFontSize(parsed.value);
-      if (fontSize) {
-        setCascadedDeclaration(target, "font-size", fontSize, {
-          important: parsed.important,
-          order: order++,
-          specificity
-        });
-      }
-    }
   }
-  return order;
+  const block = { version, entries, hasInheritedImportant };
+  if (version !== -1) {
+    parsedDeclarationBlocks.set(declarations, block);
+  }
+  return block;
 }
 
 function parseDeclarationValue(value: string): { important: boolean; value: string } {
@@ -499,28 +600,26 @@ function setCascadedDeclaration(
   target.set(name, { ...next, value });
 }
 
-function matchingSelectorSpecificity(element: Element, selectorText: string): number | null {
+function matchingSelectorSpecificity(
+  element: Element,
+  selectorText: string,
+  facts = new ElementFacts(element)
+): number | null {
   let best: number | null = null;
-  for (const selector of selectorText.split(",")) {
-    if (shadowSelectorMatches(element, selector)) {
-      const specificity = selectorSpecificity(selector);
-      best = best === null ? specificity : Math.max(best, specificity);
+  for (const selector of parsedSelectorList(selectorText)) {
+    if (selector.host && shadowSelectorMatches(element, selector.source)) {
+      best = best === null ? selector.specificity : Math.max(best, selector.specificity);
       continue;
     }
-    const normalized = normalizeComputedSelector(selector);
-    if (!normalized) {
+    if (!selector.normalized || selector.pseudoElement) {
       continue;
     }
-    if (
-      selectorTargetsPseudoElement(normalized) ||
-      !rightmostCompoundCouldMatch(element, normalized)
-    ) {
+    if (selector.compound && !compoundCouldMatch(facts, selector.compound)) {
       continue;
     }
     try {
-      if (element.matches(normalized)) {
-        const specificity = selectorSpecificity(selector);
-        best = best === null ? specificity : Math.max(best, specificity);
+      if (element.matches(selector.normalized)) {
+        best = best === null ? selector.specificity : Math.max(best, selector.specificity);
       }
     } catch {
       continue;
@@ -529,39 +628,136 @@ function matchingSelectorSpecificity(element: Element, selectorText: string): nu
   return best;
 }
 
+type ParsedSelector = {
+  // One comma-separated part of the selector text, untrimmed.
+  source: string;
+  // Whether `shadowSelectorMatches` can match it.
+  host: boolean;
+  normalized: string;
+  pseudoElement: boolean;
+  specificity: number;
+  // Simple selectors from the rightmost compound that every match must
+  // satisfy, or null when the compound cannot rule anything out.
+  compound: CompoundFilter | null;
+};
+
+type CompoundFilter = {
+  localName: string | null;
+  ids: string[];
+  classes: string[];
+  attributes: string[];
+};
+
+const parsedSelectorLists = new Map<string, ParsedSelector[]>();
+const parsedSelectorListLimit = 10_000;
+
+// Selector texts repeat for every element and ancestor whose style is
+// resolved, so derive their string-only properties once per text.
+function parsedSelectorList(selectorText: string): ParsedSelector[] {
+  let parsed = parsedSelectorLists.get(selectorText);
+  if (parsed) {
+    return parsed;
+  }
+  parsed = selectorText.split(",").map((source) => {
+    const normalized = normalizeComputedSelector(source);
+    return {
+      source,
+      host: source.trim().includes(":host"),
+      normalized,
+      pseudoElement: normalized !== "" && selectorTargetsPseudoElement(normalized),
+      specificity: selectorSpecificity(source),
+      compound: normalized ? rightmostCompoundFilter(normalized) : null
+    };
+  });
+  if (parsedSelectorLists.size >= parsedSelectorListLimit) {
+    parsedSelectorLists.clear();
+  }
+  parsedSelectorLists.set(selectorText, parsed);
+  return parsed;
+}
+
+// Element fields that the compound pre-filter reads, fetched at most once
+// while one element is matched against a list of rules.
+class ElementFacts {
+  readonly element: Element;
+  #localName: string | undefined;
+  #id: string | undefined;
+  #classes: Set<string> | undefined;
+
+  constructor(element: Element) {
+    this.element = element;
+  }
+
+  get localName(): string {
+    return (this.#localName ??= this.element.localName);
+  }
+
+  get id(): string {
+    return (this.#id ??= this.element.id);
+  }
+
+  hasClass(className: string): boolean {
+    if (!this.#classes) {
+      // Same tokens as `classList.contains`.
+      const value = (this.element.getAttribute("class") ?? "").trim();
+      this.#classes = new Set(value === "" ? [] : value.split(/[\t\n\f\r ]+/));
+    }
+    return this.#classes.has(className);
+  }
+}
+
 function selectorTargetsPseudoElement(selector: string): boolean {
   return /(^|[^:])::[\w-]+|(^|[^:]):(?:after|before|first-letter|first-line)\b/i.test(selector);
 }
 
-function rightmostCompoundCouldMatch(element: Element, selector: string): boolean {
+function rightmostCompoundFilter(selector: string): CompoundFilter | null {
   const compound = rightmostCompoundSelector(selector);
   if (!compound || compound === "*") {
-    return true;
+    return null;
   }
   const filtered = compound.replace(/:(?:has|is|not|where)\([^()]*\)/g, "");
   const typeMatch = filtered.match(/^([a-zA-Z][\w-]*|\*)/);
-  if (typeMatch && typeMatch[1] !== "*" && typeMatch[1].toLowerCase() !== element.localName) {
-    return false;
-  }
+  const filter: CompoundFilter = {
+    localName: typeMatch && typeMatch[1] !== "*" ? typeMatch[1].toLowerCase() : null,
+    ids: [],
+    classes: [],
+    attributes: []
+  };
   for (const idMatch of filtered.matchAll(/#(-?(?:[\w-]|\\.)+)/g)) {
-    const id = idMatch[1];
-    if (!id.includes("\\") && element.id !== id) {
-      return false;
+    if (!idMatch[1].includes("\\")) {
+      filter.ids.push(idMatch[1]);
     }
   }
   for (const classMatch of filtered.matchAll(/\.(-?(?:[\w-]|\\.)+)/g)) {
-    const className = classMatch[1];
-    if (!className.includes("\\") && !element.classList.contains(className)) {
-      return false;
+    if (!classMatch[1].includes("\\")) {
+      filter.classes.push(classMatch[1]);
     }
   }
   for (const attrMatch of filtered.matchAll(/\[\s*([^\s~|^$*=\]]+)/g)) {
     const attributeName = attrMatch[1];
-    if (
-      !attributeName.includes("\\") &&
-      !attributeName.includes("|") &&
-      !element.hasAttribute(attributeName)
-    ) {
+    if (!attributeName.includes("\\") && !attributeName.includes("|")) {
+      filter.attributes.push(attributeName);
+    }
+  }
+  return filter;
+}
+
+function compoundCouldMatch(facts: ElementFacts, filter: CompoundFilter): boolean {
+  if (filter.localName !== null && filter.localName !== facts.localName) {
+    return false;
+  }
+  for (const id of filter.ids) {
+    if (facts.id !== id) {
+      return false;
+    }
+  }
+  for (const className of filter.classes) {
+    if (!facts.hasClass(className)) {
+      return false;
+    }
+  }
+  for (const attributeName of filter.attributes) {
+    if (!facts.element.hasAttribute(attributeName)) {
       return false;
     }
   }

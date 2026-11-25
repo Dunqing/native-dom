@@ -256,6 +256,8 @@ export class CSSStyleDeclaration {
   readonly #element: Element | null;
   readonly #computedResolver: (() => CSSStyleDeclaration) | null;
   #outlineNone = false;
+  // Bumped on every change to the declarations; see `_declarationVersion`.
+  #version = 0;
   // Indexed property names (`item()`/`length`). They depend only on which
   // properties exist and in what order, so value-only updates keep the cache.
   #indexedNames: string[] | null = null;
@@ -345,6 +347,15 @@ export class CSSStyleDeclaration {
       return this.#computedResolver().length;
     }
     return this.#indexedPropertyNames().length;
+  }
+
+  /**
+   * Internal: a counter that changes whenever these declarations change, so
+   * callers can cache work derived from `cssText`. Returns -1 for computed
+   * style views, whose contents follow the element instead.
+   */
+  _declarationVersion(): number {
+    return this.#computedResolver ? -1 : this.#version;
   }
 
   get display(): string {
@@ -867,6 +878,7 @@ export class CSSStyleDeclaration {
   }
 
   #changed(structural: boolean): void {
+    this.#version++;
     if (structural) {
       this.#indexedNames = null;
     }
