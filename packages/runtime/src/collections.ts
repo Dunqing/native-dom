@@ -1,4 +1,5 @@
 import { Element, HTMLElement, type Document, type Node, type NodeId } from "./index.js";
+import { NodeIdRange } from "./query-results.js";
 
 type NativeNodeListNamedItemMode = "none" | "first" | "radio";
 
@@ -9,6 +10,8 @@ interface NativeNodeListOptions {
 export class NativeNodeList<T extends Node = Node> {
   readonly #document: Document;
   readonly #ids: readonly NodeId[] | (() => readonly NodeId[]);
+  /** A static list over a published query result range. */
+  readonly #range: NodeIdRange | null;
   readonly #namedItemMode: NativeNodeListNamedItemMode;
   #proxy: NativeNodeList<T> | null = null;
   #cachedIds: readonly NodeId[] | null = null;
@@ -16,12 +19,18 @@ export class NativeNodeList<T extends Node = Node> {
 
   constructor(
     document: Document,
-    ids: readonly NodeId[] | (() => readonly NodeId[]),
+    ids: readonly NodeId[] | (() => readonly NodeId[]) | NodeIdRange,
     initialIds?: readonly NodeId[],
     options?: NativeNodeListOptions
   ) {
     this.#document = document;
-    this.#ids = ids;
+    if (ids instanceof NodeIdRange) {
+      this.#range = ids;
+      this.#ids = EMPTY_IDS;
+    } else {
+      this.#range = null;
+      this.#ids = ids;
+    }
     this.#namedItemMode = options?.namedItemMode ?? "first";
     if (typeof ids === "function" && initialIds) {
       this.#cachedIds = initialIds;
@@ -92,10 +101,15 @@ export class NativeNodeList<T extends Node = Node> {
   }
 
   get length(): number {
-    return this.#currentIds().length;
+    return this.#range === null ? this.#currentIds().length : this.#range.length;
   }
 
   item(index: number): T | null {
+    const range = this.#range;
+    if (range !== null) {
+      const position = rangePosition(index, range.length);
+      return position < 0 ? null : (this.#document._wrap(range.idAt(position)) as T);
+    }
     const id = this.#currentIds()[index];
     return id == null ? null : (this.#document._wrap(id) as T);
   }
@@ -215,6 +229,27 @@ export class RadioNodeList<T extends Node = Node> extends Array<T> {
   item(index: number): T | null {
     return this[index] ?? null;
   }
+}
+
+const EMPTY_IDS: readonly NodeId[] = Object.freeze([]);
+
+/**
+ * The position `index` names in a range of `length` ids, or -1. Matches reading
+ * `ids[index]` from an array: an integer, or a string that is the canonical form
+ * of one, below the length.
+ */
+function rangePosition(index: unknown, length: number): number {
+  let position: number;
+  if (typeof index === "number") {
+    position = index;
+  } else {
+    const key = typeof index === "symbol" ? "" : String(index);
+    position = Number(key);
+    if (String(position) !== key) {
+      return -1;
+    }
+  }
+  return Number.isInteger(position) && position >= 0 && position < length ? position + 0 : -1;
 }
 
 export function isNodeListIndex(property: string, length: number): boolean {

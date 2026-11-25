@@ -1,5 +1,6 @@
 import { compileSelector, parseHtmlDocumentNative, releaseSelector } from "@native-dom/native-core";
 import { describe, expect, it } from "vite-plus/test";
+import { Window, type Element, type HTMLElement } from "./index.js";
 
 describe("compiled selector binding", () => {
   const html = "<ul><li class=a>1</li><li>2</li><li class=a>3</li></ul><p>x</p>";
@@ -115,5 +116,215 @@ describe("compiled selector binding", () => {
       expect(expected).toBeInstanceOf(Error);
       expect(() => compileSelector(selector)).toThrow((expected as Error).message);
     }
+  });
+});
+
+describe("querySelectorAll result storage", () => {
+  const rows = (count: number, className = "row") =>
+    Array.from(
+      { length: count },
+      (_, index) => `<li class="${className}" id="r${index}">${index}</li>`
+    ).join("");
+  const ids = (list: Iterable<Element>) => Array.from(list, (element) => element.id);
+
+  it("returns a fresh static list that keeps its members and order", () => {
+    const window = new Window(`<ul>${rows(30)}</ul>`);
+    const { document } = window;
+    const first = document.querySelectorAll("li");
+    const again = document.querySelectorAll("li");
+    expect(again).not.toBe(first);
+    expect(again.item(3)).toBe(first.item(3));
+    const members = [...first];
+    const expected = ids(first);
+
+    // Mutations and other queries, enough to fill several result pages.
+    document.querySelector("ul")!.removeChild(members[0]);
+    members[1].className = "other";
+    document.querySelector("ul")!.insertAdjacentHTML("afterbegin", rows(5, "new"));
+    for (let index = 0; index < 400; index++) {
+      expect(document.querySelectorAll(index % 2 ? "li" : ".row")).toHaveLength(
+        index % 2 ? 34 : 28
+      );
+    }
+    for (let index = 0; index < 40; index++) {
+      document.body.querySelectorAll("*");
+    }
+
+    expect(first).toHaveLength(30);
+    expect(ids(first)).toEqual(expected);
+    expect([...first]).toEqual(members);
+    expect((first as unknown as Element[])[0]).toBe(members[0]);
+    expect(first.item(0)!.isConnected).toBe(false);
+    expect(ids(document.querySelectorAll("li")).slice(0, 6)).toEqual([
+      "r0",
+      "r1",
+      "r2",
+      "r3",
+      "r4",
+      "r1"
+    ]);
+  });
+
+  it("holds results larger than a page in order", () => {
+    const window = new Window(`<ul>${rows(3000)}</ul><ol>${rows(1500, "big")}</ol>`);
+    const { document } = window;
+    const small = document.querySelectorAll("ol li:nth-child(-n+3)");
+    const all = document.querySelectorAll("ul li");
+    const big = document.querySelectorAll(".big");
+    expect(all).toHaveLength(3000);
+    expect(big).toHaveLength(1500);
+    expect(all.item(0)!.id).toBe("r0");
+    expect(all.item(2999)!.id).toBe("r2999");
+    expect(all.item(3000)).toBeNull();
+    expect(big.item(1499)!.id).toBe("r1499");
+    expect(big.item(1499)!.parentElement!.localName).toBe("ol");
+    expect(ids(small)).toEqual(["r0", "r1", "r2"]);
+    expect(small.item(2)!.parentElement!.localName).toBe("ol");
+  });
+
+  it("re-sizes a repeated query whose result grows or shrinks", () => {
+    const window = new Window(`<ul>${rows(600)}</ul>`);
+    const { document } = window;
+    const items = [...document.querySelectorAll("li")];
+    const lists = [document.querySelectorAll(".row")];
+    // Shrink below, then grow back past, the size of a page of its own.
+    for (const keep of [5, 600, 0, 300, 2]) {
+      items.forEach((item, index) => {
+        item.className = index < keep ? "row" : "";
+      });
+      lists.push(document.querySelectorAll(".row"));
+      document.querySelectorAll("ul > li:nth-child(-n+40)");
+    }
+    expect(lists.map((list) => list.length)).toEqual([600, 5, 600, 0, 300, 2]);
+    for (const list of lists) {
+      expect(ids(list)).toEqual(Array.from({ length: list.length }, (_, index) => `r${index}`));
+    }
+  });
+
+  it("keeps a list intact when its callbacks query again", () => {
+    const window = new Window(`<ul>${rows(40)}</ul>`);
+    const { document } = window;
+    const list = document.querySelectorAll("li");
+    const seen: string[] = [];
+    list.forEach((item, position) => {
+      seen.push(item.id);
+      item.className = "touched";
+      // Nested queries that return other ids, between reads of the list.
+      for (let index = 0; index < 60; index++) {
+        document.querySelectorAll(index % 2 ? "li.touched" : `li:nth-child(n+${position + 2})`);
+        document.querySelector("li:last-child");
+        item.closest("ul");
+        item.matches(".row");
+      }
+    });
+    expect(seen).toEqual(Array.from({ length: 40 }, (_, index) => `r${index}`));
+    expect(document.querySelectorAll(".row")).toHaveLength(0);
+    expect(ids(list)).toEqual(seen);
+  });
+
+  it("keeps a list intact when a custom element constructor queries", () => {
+    const window = new Window(`<x-probe id="a"></x-probe><x-probe id="b"></x-probe>${rows(10)}`);
+    const { document } = window;
+    const probes = document.querySelectorAll("x-probe");
+    const nested: number[] = [];
+    window.customElements.define(
+      "x-probe",
+      class extends window.HTMLElement {
+        constructor() {
+          super();
+          for (let index = 0; index < 300; index++) {
+            nested.push(document.querySelectorAll(`li:nth-child(n+${(index % 9) + 2})`).length);
+          }
+        }
+      }
+    );
+    const created = document.createElement("x-probe");
+    created.id = "c";
+    document.body.append(created);
+    expect(ids(probes)).toEqual(["a", "b"]);
+    expect(ids(document.querySelectorAll("x-probe"))).toEqual(["a", "b", "c"]);
+    expect(nested.length).toBeGreaterThanOrEqual(900);
+    expect(Math.max(...nested)).toBe(10);
+  });
+
+  it("wraps each list's ids with its own document", () => {
+    const left = new Window(`<p id="left">L</p>${rows(3)}`).document;
+    const right = new Window(`<section>${rows(5)}</section><p id="right">R</p>`).document;
+    const leftItems = left.querySelectorAll("li, p");
+    const rightItems = right.querySelectorAll("li, p");
+    for (let index = 0; index < 100; index++) {
+      left.querySelectorAll("li");
+      right.querySelectorAll("p");
+    }
+    expect(ids(leftItems)).toEqual(["left", "r0", "r1", "r2"]);
+    expect(ids(rightItems)).toEqual(["r0", "r1", "r2", "r3", "r4", "right"]);
+    expect(leftItems.item(0)!.ownerDocument).toBe(left);
+    expect(rightItems.item(5)!.ownerDocument).toBe(right);
+  });
+
+  it("keeps adopted members in a list from the source document", () => {
+    const source = new Window(`<ul>${rows(3)}</ul>`).document;
+    const target = new Window("<main></main>").document;
+    const list = source.querySelectorAll("li");
+    const moved = list.item(1)!;
+    target.querySelector("main")!.append(moved);
+    expect(list.item(1)).toBe(moved);
+    expect(moved.ownerDocument).toBe(target);
+    expect(ids(source.querySelectorAll("li"))).toEqual(["r0", "r2"]);
+    expect(target.querySelectorAll("li").item(0)).toBe(moved);
+  });
+
+  it("filters runtime-only selectors and reports invalid selectors", () => {
+    const window = new Window(
+      `<input type="checkbox" id="a" checked><input type="checkbox" id="b"><div Title="X" id="c"></div>`
+    );
+    const { document } = window;
+    (document.getElementById("b") as HTMLElement & { checked: boolean }).checked = true;
+    (document.getElementById("a") as HTMLElement & { checked: boolean }).checked = false;
+    expect(ids(document.querySelectorAll("input:checked"))).toEqual(["b"]);
+    expect(document.querySelector("input:checked")!.id).toBe("b");
+    expect(ids(document.querySelectorAll('#a, [title="x" i]'))).toEqual(["a", "c"]);
+    expect(() => document.querySelectorAll("[1")).toThrow("'[1' is not a valid selector");
+    expect(() => document.body.querySelector("1")).toThrow("'1' is not a valid selector");
+    expect(() => document.body.matches("..x")).toThrow("'..x' is not a valid selector");
+    expect(document.body.closest("[1")).toBeNull();
+  });
+
+  it("reads items like an array of ids", () => {
+    const window = new Window(`<ul>${rows(3)}</ul>`);
+    const list = window.document.querySelectorAll("li");
+    const item = (index: unknown) => list.item(index as number)?.id ?? null;
+    expect([item(0), item(2), item(-0), item("1")]).toEqual(["r0", "r2", "r0", "r1"]);
+    expect([item(3), item(-1), item(1.5), item(NaN), item("01"), item(" 1"), item("x")]).toEqual([
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]);
+    expect(Object.keys(list)).toEqual(["0", "1", "2"]);
+    expect(2 in list).toBe(true);
+    expect(3 in list).toBe(false);
+    expect(Array.prototype.map.call(list, (element: Element) => element.id)).toEqual([
+      "r0",
+      "r1",
+      "r2"
+    ]);
+    expect(window.document.querySelectorAll("nothing")).toHaveLength(0);
+  });
+
+  it("does not let internal queries reuse a published range", () => {
+    const window = new Window(`<fieldset><input id="i1"><input id="i2"></fieldset>${rows(4)}`);
+    const { document } = window;
+    const list = document.querySelectorAll("li");
+    const fieldset = document.querySelector("fieldset") as HTMLElement & {
+      elements: Iterable<Element>;
+    };
+    for (let index = 0; index < 100; index++) {
+      expect(ids(fieldset.elements)).toEqual(["i1", "i2"]);
+    }
+    expect(ids(list)).toEqual(["r0", "r1", "r2", "r3"]);
   });
 });

@@ -28,6 +28,12 @@ import {
 import { copyCloneState } from "./clone-state.js";
 import { NativeNodeList, RadioNodeList } from "./collections.js";
 import {
+  compiledSelector,
+  querySelectorAllIds,
+  querySelectorAllRange,
+  type NodeIdRange
+} from "./query-results.js";
+import {
   CSS,
   CSSConditionRule,
   CSSContainerRule,
@@ -3577,11 +3583,10 @@ export class Document extends Node {
   #localNames = new Map<NodeId, string>();
   #cookies = new Map<string, CookieEntry>();
   #adoptedStyleSheets: CSSStyleSheet[] = [];
-  #queryAllCache = new Map<string, { readonly version: number; readonly ids: readonly NodeId[] }>();
+  #queryAllCache = new Map<string, NodeIdRange>();
   #lastQueryAllRootId: NodeId | null = null;
   #lastQueryAllSelector = "";
-  #lastQueryAllVersion = -1;
-  #lastQueryAllIds: readonly NodeId[] = [];
+  #lastQueryAllRange: NodeIdRange | null = null;
   #queryOneCache = new Map<string, { readonly version: number; readonly id: NodeId | null }>();
   #lastQueryOneRootId: NodeId | null = null;
   #lastQueryOneSelector = "";
@@ -3852,13 +3857,13 @@ export class Document extends Node {
 
   querySelectorAll(selector: string): NativeNodeList<Element> {
     const normalizedSelector = normalizeSelectorForMethod(selector, "querySelectorAll", "Document");
-    let ids: readonly NodeId[];
+    let result: NodeIdRange | readonly NodeId[];
     try {
-      ids = this._querySelectorAll(this.#documentNodeId, normalizedSelector);
+      result = this._querySelectorAllResult(this.#documentNodeId, normalizedSelector);
     } catch {
       throw invalidSelectorError("querySelectorAll", "Document", normalizedSelector);
     }
-    return new NativeNodeList(this, ids);
+    return new NativeNodeList(this, result);
   }
 
   getElementById(id: string): Element | null {
@@ -4651,39 +4656,52 @@ export class Document extends Node {
     return { rootId, selector };
   }
 
-  _querySelectorAll(rootId: NodeId, selector: string): readonly NodeId[] {
+  /**
+   * The static result of `querySelectorAll`: a published id range, or the ids
+   * of a selector filtered in JavaScript. Repeated queries at one mutation
+   * version share the range.
+   */
+  _querySelectorAllResult(rootId: NodeId, selector: string): NodeIdRange | readonly NodeId[] {
     const query = this.#selectorQuery(rootId, selector);
     if (selectorNeedsRuntimeFiltering(query.selector)) {
       return this.#querySelectorAllWithRuntimeFiltering(query.rootId, query.selector);
     }
 
+    const last = this.#lastQueryAllRange;
     if (
-      this.#lastQueryAllVersion === this.#mutationVersion &&
+      last !== null &&
+      last.version === this.#mutationVersion &&
       this.#lastQueryAllRootId === query.rootId &&
       this.#lastQueryAllSelector === query.selector
     ) {
-      return this.#lastQueryAllIds;
+      return last;
     }
 
     const key = `${query.rootId}\u0000${query.selector}`;
-    const cached = this.#queryAllCache.get(key);
-    if (cached?.version === this.#mutationVersion) {
-      this.#lastQueryAllRootId = query.rootId;
-      this.#lastQueryAllSelector = query.selector;
-      this.#lastQueryAllVersion = this.#mutationVersion;
-      this.#lastQueryAllIds = cached.ids;
-      return cached.ids;
+    let range = this.#queryAllCache.get(key);
+    if (range?.version !== this.#mutationVersion) {
+      range = querySelectorAllRange(
+        this._native,
+        query.rootId,
+        compiledSelector(query.selector),
+        this.#mutationVersion,
+        range?.length ?? 0
+      );
+      this.#queryAllCache.set(key, range);
     }
-    const ids = this._native.querySelectorAll(query.rootId, query.selector);
-    this.#queryAllCache.set(key, {
-      version: this.#mutationVersion,
-      ids
-    });
     this.#lastQueryAllRootId = query.rootId;
     this.#lastQueryAllSelector = query.selector;
-    this.#lastQueryAllVersion = this.#mutationVersion;
-    this.#lastQueryAllIds = ids;
-    return ids;
+    this.#lastQueryAllRange = range;
+    return range;
+  }
+
+  /** The matching ids in a new array, for internal callers; this uses no result page. */
+  _querySelectorAll(rootId: NodeId, selector: string): readonly NodeId[] {
+    const query = this.#selectorQuery(rootId, selector);
+    if (selectorNeedsRuntimeFiltering(query.selector)) {
+      return this.#querySelectorAllWithRuntimeFiltering(query.rootId, query.selector);
+    }
+    return querySelectorAllIds(this._native, query.rootId, compiledSelector(query.selector));
   }
 
   _querySelector(rootId: NodeId, selector: string): NodeId | null {
@@ -4709,7 +4727,8 @@ export class Document extends Node {
       this.#lastQueryOneId = cached.id;
       return cached.id;
     }
-    const id = this._native.querySelector(query.rootId, query.selector) ?? null;
+    const id =
+      this._native.querySelectorCompiled(query.rootId, compiledSelector(query.selector)) ?? null;
     this.#queryOneCache.set(key, {
       version: this.#mutationVersion,
       id
@@ -4842,7 +4861,7 @@ export class Document extends Node {
       this.#lastMatchesResult = cached.result;
       return cached.result;
     }
-    const result = this._native.matchesSelector(id, selector);
+    const result = this._native.matchesSelectorCompiled(id, compiledSelector(selector));
     this.#matchesCache.set(key, {
       version: this.#mutationVersion,
       result
@@ -4887,7 +4906,7 @@ export class Document extends Node {
       this.#lastClosestResult = cached.id;
       return cached.id;
     }
-    const result = this._native.closest(id, selector) ?? null;
+    const result = this._native.closestCompiled(id, compiledSelector(selector)) ?? null;
     this.#closestCache.set(key, {
       version: this.#mutationVersion,
       id: result
@@ -5800,13 +5819,13 @@ export class Element extends Node {
       receiverName
     );
     flushPendingElementInit(this);
-    let ids: readonly NodeId[];
+    let result: NodeIdRange | readonly NodeId[];
     try {
-      ids = this._document._querySelectorAll(this._id, normalizedSelector);
+      result = this._document._querySelectorAllResult(this._id, normalizedSelector);
     } catch {
       throw invalidSelectorError("querySelectorAll", receiverName, normalizedSelector);
     }
-    return new NativeNodeList(this._document, ids);
+    return new NativeNodeList(this._document, result);
   }
 
   closest(selector: string): Element | null {
@@ -11389,13 +11408,13 @@ export class DocumentFragment extends Node {
       "querySelectorAll",
       "DocumentFragment"
     );
-    let ids: readonly NodeId[];
+    let result: NodeIdRange | readonly NodeId[];
     try {
-      ids = this._document._querySelectorAll(this._id, normalizedSelector);
+      result = this._document._querySelectorAllResult(this._id, normalizedSelector);
     } catch {
       throw invalidSelectorError("querySelectorAll", "DocumentFragment", normalizedSelector);
     }
-    return new NativeNodeList(this._document, ids);
+    return new NativeNodeList(this._document, result);
   }
 
   getElementById(id: string): Element | null {
