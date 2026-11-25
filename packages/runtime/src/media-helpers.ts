@@ -6,44 +6,44 @@ import { createTimeRanges, type TimeRanges } from "./media-primitives.js";
 export function createImageConstructor(
   document: Document
 ): new (width?: number, height?: number) => HTMLImageElement {
-  const ImageConstructor = function Image(width?: number, height?: number): HTMLImageElement {
-    const element = document.createElement("img") as HTMLImageElement;
-    Object.setPrototypeOf(element, ImageConstructor.prototype);
-    if (width !== undefined) {
-      element.width = width;
+  // A legacy factory function: its `prototype` is the interface prototype object, so
+  // `new Image()` is a plain HTMLImageElement. The rest parameter keeps `length` at 0.
+  function Image(...size: [width?: number, height?: number]): HTMLImageElement {
+    if (new.target === undefined) {
+      throw new TypeError(
+        "Failed to construct 'Image': Please use the 'new' operator, this DOM object constructor cannot be called as a function."
+      );
     }
-    if (height !== undefined) {
-      element.height = height;
+    const element = document.createElement("img") as HTMLImageElement;
+    if (size[0] !== undefined) {
+      element.width = size[0];
+    }
+    if (size[1] !== undefined) {
+      element.height = size[1];
     }
     return element;
-  } as unknown as new (width?: number, height?: number) => HTMLImageElement;
-
-  Object.setPrototypeOf(ImageConstructor.prototype, HTMLImageElement.prototype);
-  Object.defineProperty(ImageConstructor.prototype, "constructor", {
-    configurable: true,
-    value: ImageConstructor,
-    writable: true
-  });
-  return ImageConstructor;
+  }
+  Object.defineProperty(Image, "prototype", { value: HTMLImageElement.prototype, writable: false });
+  return Image as unknown as new (width?: number, height?: number) => HTMLImageElement;
 }
 
 export function createAudioConstructor(document: Document): new (src?: string) => HTMLAudioElement {
-  const AudioConstructor = function Audio(src?: string): HTMLAudioElement {
+  // A legacy factory function, like Image above.
+  function Audio(...source: [src?: string]): HTMLAudioElement {
+    if (new.target === undefined) {
+      throw new TypeError(
+        "Failed to construct 'Audio': Please use the 'new' operator, this DOM object constructor cannot be called as a function."
+      );
+    }
     const element = document.createElement("audio") as HTMLAudioElement;
-    Object.setPrototypeOf(element, AudioConstructor.prototype);
-    if (src !== undefined) {
-      element.src = src;
+    element.setAttribute("preload", "auto");
+    if (source[0] !== undefined) {
+      element.setAttribute("src", String(source[0]));
     }
     return element;
-  } as unknown as new (src?: string) => HTMLAudioElement;
-
-  Object.setPrototypeOf(AudioConstructor.prototype, HTMLAudioElement.prototype);
-  Object.defineProperty(AudioConstructor.prototype, "constructor", {
-    configurable: true,
-    value: AudioConstructor,
-    writable: true
-  });
-  return AudioConstructor;
+  }
+  Object.defineProperty(Audio, "prototype", { value: HTMLAudioElement.prototype, writable: false });
+  return Audio as unknown as new (src?: string) => HTMLAudioElement;
 }
 
 export function assertIllegalConstructor(symbol: symbol | undefined): void {

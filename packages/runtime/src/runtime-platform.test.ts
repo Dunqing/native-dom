@@ -1432,6 +1432,28 @@ describe("runtime platform", () => {
     expect(constructed.outerHTML).toBe('<img width="10" height="20">');
   });
 
+  it("defines Image and Audio as legacy factory functions", () => {
+    const window = new Window("", "https://example.test/");
+
+    expect(window.Image.prototype).toBe(window.HTMLImageElement.prototype);
+    expect(window.Audio.prototype).toBe(window.HTMLAudioElement.prototype);
+    expect(Object.getOwnPropertyDescriptor(window.Image, "prototype")).toMatchObject({
+      configurable: false,
+      enumerable: false,
+      writable: false
+    });
+    expect(window.Image.name).toBe("Image");
+    expect(window.Image.length).toBe(0);
+    expect(window.Audio.length).toBe(0);
+    expect(new window.Image().constructor).toBe(window.HTMLImageElement);
+    expect(new window.Image()).not.toBe(new window.Image());
+    expect(new window.Image().ownerDocument).toBe(window.document);
+    expect(() => (window.Image as unknown as () => unknown)()).toThrow(TypeError);
+    expect(() => (window.Audio as unknown as () => unknown)()).toThrow(TypeError);
+    expect(new window.Audio().outerHTML).toBe('<audio preload="auto"></audio>');
+    expect(new window.Audio("a.mp3").outerHTML).toBe('<audio preload="auto" src="a.mp3"></audio>');
+  });
+
   it("supports basic script and link elements", () => {
     const window = new Window("", "https://example.test/base/page.html");
     const script = window.document.createElement("script") as HTMLScriptElement;
