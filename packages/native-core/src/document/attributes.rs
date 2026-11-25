@@ -264,24 +264,29 @@ fn push_index_entry(index: &mut NodeIndex, key: &str, id: NodeId) {
 }
 
 fn push_class_index_entries(index: &mut NodeIndex, class_attr: &str, id: NodeId) {
-    let mut seen_classes = Vec::new();
-    for class_name in class_attr.split_ascii_whitespace() {
-        if seen_classes.contains(&class_name) {
-            continue;
-        }
-        seen_classes.push(class_name);
-        push_index_entry(index, class_name, id);
-    }
+    for_each_class(class_attr, |name| push_index_entry(index, name, id));
 }
 
 fn remove_class_index_entries(index: &mut NodeIndex, class_attr: &str, id: NodeId) {
-    let mut seen_classes = Vec::new();
-    for class_name in class_attr.split_ascii_whitespace() {
-        if seen_classes.contains(&class_name) {
-            continue;
+    for_each_class(class_attr, |name| remove_index_entry(index, name, id));
+}
+
+fn for_each_class(class_attr: &str, mut visit: impl FnMut(&str)) {
+    let mut classes = class_attr.split_ascii_whitespace();
+    let Some(first) = classes.next() else { return };
+    visit(first);
+    let Some(second) = classes.next() else { return };
+    if second != first {
+        visit(second);
+    }
+
+    // Keep the first two tokens inline; allocate only for other distinct tokens.
+    let mut rest = Vec::new();
+    for name in classes {
+        if name != first && name != second && !rest.contains(&name) {
+            rest.push(name);
+            visit(name);
         }
-        seen_classes.push(class_name);
-        remove_index_entry(index, class_name, id);
     }
 }
 

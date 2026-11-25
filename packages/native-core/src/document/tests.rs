@@ -312,16 +312,18 @@ fn indexes_id_class_and_tag_attributes() {
 
     store.set_attribute(element, "id", "hero").unwrap();
     store
-        .set_attribute(element, "class", "card selected card")
+        .set_attribute(element, "class", "card card\tselected wide wide card")
         .unwrap();
 
     assert_eq!(store.elements_by_id("hero"), vec![element]);
     assert_eq!(store.elements_by_class("card"), vec![element]);
     assert_eq!(store.elements_by_class("selected"), vec![element]);
+    assert_eq!(store.elements_by_class("wide"), vec![element]);
     assert!(store.elements_by_tag_name("article").contains(&element));
 
     store.set_attribute(element, "class", "card").unwrap();
-    assert_eq!(store.elements_by_class("selected"), Vec::new());
+    assert!(store.elements_by_class("selected").is_empty());
+    assert!(store.elements_by_class("wide").is_empty());
 }
 
 #[test]
