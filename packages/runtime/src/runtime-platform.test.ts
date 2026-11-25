@@ -314,12 +314,22 @@ describe("runtime platform", () => {
       "HTMLHRElement",
       "HTMLMenuElement",
       "HTMLParagraphElement",
-      "HTMLParamElement",
       "HTMLPictureElement",
-      "HTMLPreElement",
-      "HTMLUListElement"
+      "HTMLPreElement"
     ]) {
       expect(windowRecord[name]).toBe(window.HTMLElement);
+    }
+    for (const [tagName, name] of [
+      ["label", "HTMLLabelElement"],
+      ["param", "HTMLParamElement"],
+      ["ul", "HTMLUListElement"]
+    ] as const) {
+      const element = window.document.createElement(tagName);
+      expect(window[name]).not.toBe(window.HTMLElement);
+      expect(element).toBeInstanceOf(window[name]);
+      expect(Object.getPrototypeOf(window[name].prototype)).toBe(window.HTMLElement.prototype);
+      expect(window.document.createElement("div")).not.toBeInstanceOf(window[name]);
+      expect(Object.prototype.toString.call(element)).toBe(`[object ${name}]`);
     }
     expect(window.HTMLFormControlCollection).toBe(window.HTMLCollection);
     expect(window.HTMLOptionsCollection).toBe(window.HTMLCollection);

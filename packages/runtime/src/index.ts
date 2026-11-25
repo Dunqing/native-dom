@@ -1777,7 +1777,7 @@ export class Window extends EventTarget {
   readonly HTMLAudioElement = HTMLAudioElement;
   readonly HTMLVideoElement = HTMLVideoElement;
   readonly HTMLInputElement = HTMLInputElement;
-  readonly HTMLLabelElement = HTMLElement;
+  readonly HTMLLabelElement = HTMLLabelElement;
   readonly HTMLLegendElement = HTMLLegendElement;
   readonly HTMLLIElement = HTMLLIElement;
   readonly HTMLLinkElement = HTMLLinkElement;
@@ -1793,7 +1793,7 @@ export class Window extends EventTarget {
   readonly HTMLOptionsCollection = NativeNodeList;
   readonly HTMLOutputElement = HTMLOutputElement;
   readonly HTMLParagraphElement = HTMLElement;
-  readonly HTMLParamElement = HTMLElement;
+  readonly HTMLParamElement = HTMLParamElement;
   readonly HTMLPictureElement = HTMLElement;
   readonly HTMLPreElement = HTMLElement;
   readonly HTMLProgressElement = HTMLProgressElement;
@@ -1815,7 +1815,7 @@ export class Window extends EventTarget {
   readonly HTMLTimeElement = HTMLTimeElement;
   readonly HTMLTitleElement = HTMLTitleElement;
   readonly HTMLTrackElement = HTMLTrackElement;
-  readonly HTMLUListElement = HTMLElement;
+  readonly HTMLUListElement = HTMLUListElement;
   readonly HTMLCollection = NativeNodeList;
   readonly NodeList = NativeNodeList;
   readonly RadioNodeList = RadioNodeList;
@@ -7895,6 +7895,8 @@ defineHTMLElementForwarders(HTMLFormElement.prototype, [
 ]);
 defineEventHandlerAttributes(HTMLFormElement.prototype, ["formdata", "reset", "submit"]);
 
+export class HTMLLabelElement extends HTMLElement {}
+
 export class HTMLLegendElement extends HTMLElement {
   get form(): HTMLElement | null {
     const fieldset = this.parentElement;
@@ -9571,6 +9573,8 @@ defineHTMLElementForwarders(HTMLObjectElement.prototype, [
   "willValidate"
 ]);
 
+export class HTMLParamElement extends HTMLElement {}
+
 export class HTMLMetaElement extends HTMLElement {
   get content(): string {
     return this.getAttribute("content") ?? "";
@@ -9715,6 +9719,8 @@ export class HTMLOListElement extends HTMLElement {
 }
 
 export class HTMLLIElement extends HTMLElement {}
+
+export class HTMLUListElement extends HTMLElement {}
 
 Object.defineProperty(HTMLLIElement.prototype, "value", {
   configurable: true,

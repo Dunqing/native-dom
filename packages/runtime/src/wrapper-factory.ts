@@ -19,6 +19,7 @@ import {
   HTMLIFrameElement,
   HTMLImageElement,
   HTMLInputElement,
+  HTMLLabelElement,
   HTMLLegendElement,
   HTMLLIElement,
   HTMLLinkElement,
@@ -31,6 +32,7 @@ import {
   HTMLOptGroupElement,
   HTMLOptionElement,
   HTMLOutputElement,
+  HTMLParamElement,
   HTMLProgressElement,
   HTMLQuoteElement,
   HTMLScriptElement,
@@ -49,6 +51,7 @@ import {
   HTMLTimeElement,
   HTMLTitleElement,
   HTMLTrackElement,
+  HTMLUListElement,
   HTMLUnknownElement,
   HTMLVideoElement,
   HTMLElement,
@@ -119,6 +122,8 @@ export function createHTMLElementWrapper(
       return new HTMLIFrameElement(document, id, nodeName);
     case "INPUT":
       return new HTMLInputElement(document, id, nodeName);
+    case "LABEL":
+      return new HTMLLabelElement(document, id, nodeName);
     case "LEGEND":
       return new HTMLLegendElement(document, id, nodeName);
     case "LI":
@@ -141,6 +146,8 @@ export function createHTMLElementWrapper(
       return new HTMLOptionElement(document, id, nodeName);
     case "OUTPUT":
       return new HTMLOutputElement(document, id, nodeName);
+    case "PARAM":
+      return new HTMLParamElement(document, id, nodeName);
     case "PROGRESS":
       return new HTMLProgressElement(document, id, nodeName);
     case "SCRIPT":
@@ -174,6 +181,8 @@ export function createHTMLElementWrapper(
       return new HTMLTableRowElement(document, id, nodeName);
     case "TEXTAREA":
       return new HTMLTextAreaElement(document, id, nodeName);
+    case "UL":
+      return new HTMLUListElement(document, id, nodeName);
     case "VIDEO":
       return new HTMLVideoElement(document, id, nodeName);
     default:
