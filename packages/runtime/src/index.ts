@@ -601,6 +601,8 @@ const hostSetInterval = globalThis.setInterval.bind(globalThis);
 const hostClearInterval = globalThis.clearInterval.bind(globalThis);
 const hostQueueMicrotask = globalThis.queueMicrotask.bind(globalThis);
 const evaluateScriptSymbol = Symbol.for("evaluateScript");
+/** Node ids for event paths from `Node._eventPath` that left ancestors unwrapped. */
+const lazyEventPathIds = new WeakMap<object, NodeId[]>();
 
 export type NodeId = number;
 type NodeInput = Node | string;
@@ -2663,7 +2665,7 @@ export class Node extends EventTarget {
   protected readonly _id: NodeId;
   #nodeName: string | null;
   #childNodesList: NativeNodeList<Node> | null = null;
-  #eventPathCache: EventTarget[] | null = null;
+  #eventPathCache: (EventTarget | null)[] | null = null;
   #eventPathCacheVersion = -1;
   #textContentCache = "";
   #textContentCacheVersion = -1;
@@ -3378,21 +3380,46 @@ export class Node extends EventTarget {
     parent.removeChild(this);
   }
 
-  _eventPath(event?: Event): EventTarget[] {
+  /**
+   * The event path from this node to its root, then the window when the root is a document
+   * shown in it.
+   *
+   * An ancestor without a wrapper cannot have listeners or handler properties, so while no
+   * `on*` attribute or custom element could change that, it is left as a null entry and
+   * created only if `_resolveEventPathEntry` finds it needed.
+   */
+  _eventPath(event?: Event): (EventTarget | null)[] {
     const canUseCache = !event?.composed;
-    const mutationVersion = this._document._mutationVersion();
+    const document = this._document;
+    const mutationVersion = document._mutationVersion();
     if (canUseCache && this.#eventPathCacheVersion === mutationVersion && this.#eventPathCache) {
       return this.#eventPathCache;
     }
     if (canUseCache) {
       try {
-        const ids = this._document._native.ancestorPathIds(this._id);
-        const path = ids.map((id, index) =>
-          index === 0 ? this : this._document._wrap(id)
-        ) as EventTarget[];
-        const last = path[path.length - 1];
-        if (!(last instanceof ShadowRoot)) {
-          path.push(this._document._associatedWindow);
+        const ids = document._native.ancestorPathIds(this._id);
+        const lastIndex = ids.length - 1;
+        const skipUnwrapped =
+          lastIndex > 1 &&
+          !document._hasCustomElementDefinitions() &&
+          !document._mayHaveEventHandlerAttribute(null);
+        const path: (EventTarget | null)[] = [this];
+        let skipped = false;
+        for (let index = 1; index <= lastIndex; index++) {
+          const id = ids[index];
+          if (skipUnwrapped && index < lastIndex) {
+            const wrapper = document._existingWrapper(id) ?? null;
+            skipped ||= wrapper === null;
+            path.push(wrapper);
+          } else {
+            path.push(document._wrap(id));
+          }
+        }
+        if (skipped) {
+          lazyEventPathIds.set(path, ids);
+        }
+        if (path[lastIndex] === document && document._isShownInWindow()) {
+          path.push(document._associatedWindow);
         }
         this.#eventPathCache = path;
         this.#eventPathCacheVersion = mutationVersion;
@@ -3417,12 +3444,43 @@ export class Node extends EventTarget {
       path.push(next);
       current = next;
     }
-    path.push(this._document._associatedWindow);
+    if (current === document && document._isShownInWindow()) {
+      path.push(document._associatedWindow);
+    }
     if (canUseCache) {
       this.#eventPathCache = path;
       this.#eventPathCacheVersion = mutationVersion;
     }
     return path;
+  }
+
+  /**
+   * The target at `path[index]` for a path from `_eventPath`, wrapping a skipped ancestor when
+   * it is needed: always if `force`, otherwise once it has a wrapper or could have a handler.
+   * Returns null for a skipped ancestor that still cannot observe the event.
+   */
+  _resolveEventPathEntry(
+    path: (EventTarget | null)[],
+    index: number,
+    force: boolean
+  ): EventTarget | null {
+    const entry = path[index];
+    const id = lazyEventPathIds.get(path)?.[index];
+    if (entry || id === undefined) {
+      return entry ?? null;
+    }
+    const document = this._document;
+    const wrapper =
+      document._existingWrapper(id) ??
+      (force ||
+      document._hasCustomElementDefinitions() ||
+      document._mayHaveEventHandlerAttribute(null)
+        ? document._wrap(id)
+        : null);
+    if (wrapper) {
+      path[index] = wrapper;
+    }
+    return wrapper;
   }
 
   get _nativeId(): NodeId {
@@ -4288,12 +4346,22 @@ export class Document extends Node {
     return this.#mutationVersion;
   }
 
+  /** The existing wrapper for `id`, without creating one. */
+  _existingWrapper(id: NodeId): Node | undefined {
+    return this.#wrappers.get(id);
+  }
+
+  /** Whether this is the document its window shows, so events propagate on to the window. */
+  _isShownInWindow(): boolean {
+    return this._associatedWindow?.document === this;
+  }
+
   /**
    * False only when `target` cannot have an `on*` event handler content attribute: none is
    * pending on it and the native store has none at all.
    */
-  _mayHaveEventHandlerAttribute(target: object): boolean {
-    if (pendingElementInits.has(target)) {
+  _mayHaveEventHandlerAttribute(target: object | null): boolean {
+    if (target !== null && pendingElementInits.has(target)) {
       return true;
     }
     if (this.#eventHandlerAttributesVersion !== this.#mutationVersion) {

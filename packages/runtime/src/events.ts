@@ -110,7 +110,8 @@ export class Event {
   #stopped = false;
   #immediateStopped = false;
   #passiveListener = false;
-  #path: EventTarget[] = [];
+  #path: EventPath = [];
+  #pathOwner: EventTargetWithPath | null = null;
   // State mirrored for code written against happy-dom, which declares the same fields.
   [eventDispatchingSymbol] = false;
   [eventImmediatePropagationStoppedSymbol] = false;
@@ -161,7 +162,10 @@ export class Event {
   }
 
   composedPath(): EventTarget[] {
-    const path = [...this.#path];
+    const owner = this.#pathOwner;
+    const path = this.#path.map(
+      (entry, index) => entry ?? owner?._resolveEventPathEntry?.(this.#path, index, true) ?? null
+    ) as EventTarget[];
     if (this.type === "load" && isWindowLike(path[path.length - 1])) {
       path.pop();
     }
@@ -176,9 +180,10 @@ export class Event {
     return this.#immediateStopped;
   }
 
-  _startDispatch(target: EventTarget, path: EventTarget[]): void {
+  _startDispatch(target: EventTarget, path: EventPath): void {
     this._setTarget(target);
     this.#path = path;
+    this.#pathOwner = target;
     this.#stopped = false;
     this.#immediateStopped = false;
     this.#syncHappyDomStateSymbols(true);
@@ -215,6 +220,7 @@ export class Event {
   }
 
   _finishDispatch(): void {
+    // The DOM standard clears the path here, but happy-dom keeps it for composedPath().
     this._setCurrentTarget(null);
     this.eventPhase = Event.NONE;
     this.#passiveListener = false;
@@ -974,12 +980,15 @@ const eventHandlers = new WeakMap<EventTarget, Map<string, EventHandler | null>>
 type EventTargetWithListeners = EventTarget & {
   [eventListenersKey]?: Map<string, ListenerRecord[]>;
 };
+type EventPath = (EventTarget | null)[];
+/** A target whose event path may leave ancestors that cannot observe the event as null. */
 type EventTargetWithPath = EventTarget & {
-  _eventPath?: (event: Event) => EventTarget[];
+  _eventPath?: (event: Event) => EventPath;
+  _resolveEventPathEntry?: (path: EventPath, index: number, force: boolean) => EventTarget | null;
 };
 type EventHandler = (event: Event) => unknown;
 type EventTargetWithAttributeHandler = EventTarget & {
-  _document?: { _mayHaveEventHandlerAttribute(target: object): boolean };
+  _document?: { _mayHaveEventHandlerAttribute(target: object | null): boolean };
   document?: { defaultView?: unknown };
   getAttribute?: (name: string) => string | null;
   ownerDocument?: { defaultView?: unknown };
@@ -1057,10 +1066,14 @@ export class EventTarget {
 
     if (path.length > 1) {
       for (let index = path.length - 1; index >= 1; index--) {
-        event._setTarget(retargeted ? retargeted[index] : path[0]);
-        event._setCurrentTarget(path[index]);
+        const current = path[index] ?? pathProvider._resolveEventPathEntry?.(path, index, false);
+        if (!current) {
+          continue;
+        }
+        event._setTarget(retargeted ? retargeted[index] : this);
+        event._setCurrentTarget(current);
         event.eventPhase = Event.CAPTURING_PHASE;
-        path[index]._invoke(event, true);
+        current._invoke(event, true);
         if (event._propagationStopped) {
           break;
         }
@@ -1082,8 +1095,11 @@ export class EventTarget {
 
     if (event.bubbles && !event._propagationStopped) {
       for (let index = 1; index < path.length; index++) {
-        const current = path[index];
-        event._setTarget(retargeted ? retargeted[index] : path[0]);
+        const current = path[index] ?? pathProvider._resolveEventPathEntry?.(path, index, false);
+        if (!current) {
+          continue;
+        }
+        event._setTarget(retargeted ? retargeted[index] : this);
         event._setCurrentTarget(current);
         event.eventPhase = Event.BUBBLING_PHASE;
         current._invoke(event, false);
@@ -1188,16 +1204,18 @@ function isPromiseLike(value: unknown): value is PromiseLike<unknown> & {
  * index, or `path[0]`. Returns null when no shadow root is in the path, so every index sees
  * `path[0]`.
  */
-function retargetedTargets(path: EventTarget[]): EventTarget[] | null {
+function retargetedTargets(path: EventPath): EventTarget[] | null {
+  const target = path[0]!;
   let targets: EventTarget[] | null = null;
   for (let index = 1; index < path.length; index++) {
-    const previous = path[index - 1] as EventTarget & { host?: unknown; nodeName?: unknown };
+    // Null entries are unwrapped elements, never shadow roots.
+    const previous = path[index - 1] as (EventTarget & { host?: unknown; nodeName?: unknown }) | null;
     const host =
-      previous.nodeName === "#document-fragment" && previous.host instanceof EventTarget
+      previous?.nodeName === "#document-fragment" && previous.host instanceof EventTarget
         ? previous.host
         : null;
     if (host && !targets) {
-      targets = Array.from({ length: path.length }, () => path[0]);
+      targets = Array.from({ length: path.length }, () => target);
     }
     if (targets) {
       targets[index] = host ?? targets[index - 1];

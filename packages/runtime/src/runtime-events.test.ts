@@ -118,6 +118,17 @@ describe("runtime events", () => {
       { once: true }
     );
 
+    let pathDuringDispatch: string[] = [];
+    button.addEventListener(
+      "activate",
+      (event) => {
+        pathDuringDispatch = event
+          .composedPath()
+          .map((target) => (target instanceof window.Node ? target.nodeName : "window"));
+      },
+      { once: true }
+    );
+
     const event = new window.CustomEvent("activate", {
       bubbles: true,
       cancelable: true,
@@ -132,11 +143,20 @@ describe("runtime events", () => {
     expect(event.detail).toEqual({ id: "save" });
     expect(event.eventPhase).toBe(window.Event.NONE);
     expect(event.currentTarget).toBeNull();
+    expect(pathDuringDispatch).toEqual([
+      "BUTTON",
+      "SECTION",
+      "BODY",
+      "HTML",
+      "#document",
+      "window"
+    ]);
+    // As in happy-dom, the path stays available after dispatch.
     expect(
       event
         .composedPath()
         .map((target) => (target instanceof window.Node ? target.nodeName : "window"))
-    ).toEqual(["BUTTON", "SECTION", "BODY", "HTML", "#document", "window"]);
+    ).toEqual(pathDuringDispatch);
     expect(calls).toEqual([
       "parent-capture:1:true",
       "button-capture:1:true",
@@ -448,6 +468,53 @@ describe("runtime events", () => {
     button.setAttribute("onclick", "skipped = true");
     button.dispatchEvent(new window.Event("click"));
     expect(state.skipped).toBeUndefined();
+  });
+
+  it("propagates to the window only from its own document", () => {
+    const window = new Window("<main></main>");
+    const document = window.document;
+    const hits: string[] = [];
+    window.addEventListener("ping", (event) =>
+      hits.push((event.target as unknown as { nodeName: string }).nodeName)
+    );
+
+    document.createElement("p").dispatchEvent(new window.Event("ping", { bubbles: true }));
+    const fragment = document.createDocumentFragment();
+    fragment.append(document.createElement("span"));
+    fragment.firstChild!.dispatchEvent(new window.Event("ping", { bubbles: true }));
+    const parsed = new window.DOMParser().parseFromString("<b></b>", "text/html");
+    parsed.querySelector("b")!.dispatchEvent(new window.Event("ping", { bubbles: true }));
+    expect(hits).toEqual([]);
+
+    document.querySelector("main")!.dispatchEvent(new window.Event("ping", { bubbles: true }));
+    expect(hits).toEqual(["MAIN"]);
+  });
+
+  it("reaches ancestors that were never wrapped", () => {
+    const window = new Window("<main><ul><li><button>Go</button></li></ul></main>");
+    const document = window.document;
+    const button = document.querySelector("button")!;
+    const names = (path: readonly unknown[]): string[] =>
+      path.map((target) => (target instanceof window.Node ? target.nodeName : "window"));
+    const calls: string[] = [];
+
+    button.addEventListener("click", (event) => {
+      calls.push(names(event.composedPath()).join(">"));
+      // A listener added to an ancestor during dispatch still sees the bubbling event.
+      button.parentNode!.addEventListener("click", () => calls.push("li"));
+    });
+    button.dispatchEvent(new window.Event("click", { bubbles: true }));
+    expect(calls).toEqual(["BUTTON>LI>UL>MAIN>BODY>HTML>#document>window", "li"]);
+
+    calls.length = 0;
+    document.querySelector("ul")!.addEventListener("click", (event) => {
+      calls.push(
+        `ul:${(event.currentTarget as unknown as { nodeName: string }).nodeName}:${event.eventPhase}`
+      );
+    });
+    button.dispatchEvent(new window.Event("click", { bubbles: true }));
+    // The button's listener adds a second LI listener on each dispatch.
+    expect(calls).toEqual(["BUTTON>LI>UL>MAIN>BODY>HTML>#document>window", "li", "li", "ul:UL:3"]);
   });
 
   it("finds attribute event handlers added after a dispatch saw none", () => {
