@@ -284,6 +284,41 @@ describe("runtime core", () => {
     expect(window.document.childElementCount).toBe(1);
   });
 
+  it("resolves XML namespaces and prefixes from in-scope declarations", () => {
+    const window = new Window();
+    const document = new window.DOMParser().parseFromString(
+      '<root xmlns:w="urn:w" a="1"><w:p w:val="x"><plain/></w:p><dflt xmlns="urn:d"><kid/></dflt></root>',
+      "application/xml"
+    );
+    type NamedNode = { localName: string; prefix: string | null; namespaceURI: string | null };
+    const nameParts = (element: NamedNode | null | undefined) => [
+      element?.localName,
+      element?.prefix,
+      element?.namespaceURI
+    ];
+    const root = document.documentElement;
+    const paragraph = root.firstElementChild;
+
+    expect(nameParts(root)).toEqual(["root", null, null]);
+    expect(nameParts(paragraph)).toEqual(["p", "w", "urn:w"]);
+    expect(paragraph?.nodeName).toBe("w:p");
+    expect(nameParts(paragraph?.firstElementChild)).toEqual(["plain", null, null]);
+    expect(nameParts(root.lastElementChild?.firstElementChild)).toEqual(["kid", null, "urn:d"]);
+    const attribute = paragraph?.attributes[0];
+    expect([attribute?.localName, attribute?.prefix, attribute?.namespaceURI]).toEqual([
+      "val",
+      "w",
+      "urn:w"
+    ]);
+    expect(paragraph?.getAttributeNS("urn:w", "val")).toBe("x");
+    expect(root.getAttributeNS(null, "a")).toBe("1");
+
+    const created = window.document.createElementNS("urn:w", "w:document");
+    expect(nameParts(created)).toEqual(["document", "w", "urn:w"]);
+    expect(created.tagName).toBe("w:document");
+    expect(window.document.createElementNS(null, "plain").namespaceURI).toBeNull();
+  });
+
   it("tracks customized built-in is values for serializers", () => {
     const window = new Window();
     const element = window.document.createElement("div", { is: "custom-element" });

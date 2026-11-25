@@ -774,6 +774,24 @@ function stripRuntimeSelectorPseudos(selector: string): string {
 
 function parseXmlIntoDocument(document: Document, markup: string): Element | null {
   const stack: Element[] = [];
+  // Namespace declarations made by each open element: prefix ("" for the
+  // default namespace) to namespace, null when a declaration undeclares it.
+  const declarations = new Map<Element, Map<string, string | null>>();
+  const lookupNamespace = (
+    prefix: string,
+    own: Map<string, string | null>
+  ): string | null | undefined => {
+    if (own.has(prefix)) {
+      return own.get(prefix);
+    }
+    for (let index = stack.length - 1; index >= 0; index--) {
+      const scope = declarations.get(stack[index]);
+      if (scope?.has(prefix)) {
+        return scope.get(prefix);
+      }
+    }
+    return prefix === "xml" ? XML_NAMESPACE : prefix === "" ? null : undefined;
+  };
   let root: Element | null = null;
   const tokens =
     String(markup).match(
@@ -836,20 +854,26 @@ function parseXmlIntoDocument(document: Document, markup: string): Element | nul
       if (!parsed) {
         continue;
       }
-      const defaultNamespace = parsed.attributes.find((attribute) => attribute.name === "xmlns");
-      const parentNamespace = stack.at(-1)?.namespaceURI;
-      const namespace = defaultNamespace
-        ? decodeXmlEntities(defaultNamespace.value)
-        : parentNamespace === SVG_NAMESPACE || parentNamespace === MATHML_NAMESPACE
-          ? parentNamespace
-          : XML_NAMESPACE;
-      const element = document.createElementNS(namespace, parsed.name);
+      const own = new Map<string, string | null>();
+      for (const attribute of parsed.attributes) {
+        if (attribute.name === "xmlns" || attribute.name.startsWith("xmlns:")) {
+          own.set(attribute.name.slice(6), decodeXmlEntities(attribute.value) || null);
+        }
+      }
+      const [elementPrefix] = splitQualifiedName(parsed.name);
+      const element = document.createElementNS(
+        lookupNamespace(elementPrefix ?? "", own) ?? null,
+        parsed.name
+      );
       for (const attribute of parsed.attributes) {
         const value = decodeXmlEntities(attribute.value);
-        if (attribute.name === "xmlns" || attribute.name.startsWith("xmlns:")) {
+        const [prefix] = splitQualifiedName(attribute.name);
+        if (attribute.name === "xmlns" || prefix === "xmlns") {
           element.setAttributeNS(XMLNS_NAMESPACE, attribute.name, value);
-        } else if (attribute.name.startsWith("xlink:")) {
-          element.setAttributeNS(XLINK_NAMESPACE, attribute.name, value);
+        } else if (prefix !== null) {
+          const namespace =
+            lookupNamespace(prefix, own) ?? (prefix === "xlink" ? XLINK_NAMESPACE : null);
+          element.setAttributeNS(namespace, attribute.name, value);
         } else {
           element.setAttribute(attribute.name, value);
         }
@@ -857,6 +881,9 @@ function parseXmlIntoDocument(document: Document, markup: string): Element | nul
       appendNode(element);
       root ??= element;
       if (!parsed.selfClosing) {
+        if (own.size > 0) {
+          declarations.set(element, own);
+        }
         stack.push(element);
       }
       continue;
@@ -867,6 +894,14 @@ function parseXmlIntoDocument(document: Document, markup: string): Element | nul
   }
 
   return root;
+}
+
+/** Splits a qualified name into its prefix (null when unprefixed) and local name. */
+function splitQualifiedName(qualifiedName: string): [prefix: string | null, localName: string] {
+  const colon = qualifiedName.indexOf(":");
+  return colon === -1
+    ? [null, qualifiedName]
+    : [qualifiedName.slice(0, colon), qualifiedName.slice(colon + 1)];
 }
 
 function parseXmlDoctype(
@@ -3448,8 +3483,10 @@ export class Document extends Node {
   #mutationVersion = 0;
   #eventHandlerAttributesVersion = -1;
   #mayHaveEventHandlerAttributes = true;
-  #namespaces = new Map<NodeId, string>();
+  /** Element namespaces; null for elements in no namespace. */
+  #namespaces = new Map<NodeId, string | null>();
   #localNames = new Map<NodeId, string>();
+  #prefixes = new Map<NodeId, string>();
   #cookies = new Map<string, CookieEntry>();
   #adoptedStyleSheets: CSSStyleSheet[] = [];
   #queryAllCache = new Map<string, NodeIdRange>();
@@ -3800,10 +3837,13 @@ export class Document extends Node {
     if (namespaceURI !== HTML_NAMESPACE) {
       this._native.setElementNamespace(id, namespaceURI || null);
     }
-    if (namespaceURI) {
-      this.#namespaces.set(id, namespaceURI);
+    // The qualified name keeps the prefix; the local name is the part after it.
+    const [prefix, localName] = splitQualifiedName(name);
+    this.#namespaces.set(id, namespaceURI || null);
+    this.#localNames.set(id, localName);
+    if (prefix !== null) {
+      this.#prefixes.set(id, prefix);
     }
-    this.#localNames.set(id, name);
     if (namespaceURI === HTML_NAMESPACE) {
       const definition = this.#customElementDefinitionForCreation(asciiLowercase(name), options);
       if (definition) {
@@ -4192,6 +4232,7 @@ export class Document extends Node {
     this.#namespaces.clear();
     this.#cacheHtmlDocumentNamespaces();
     this.#localNames.clear();
+    this.#prefixes.clear();
     this.#readyState = "interactive";
     this.#mutationVersion++;
     this.#queryAllCache.clear();
@@ -4251,6 +4292,7 @@ export class Document extends Node {
     this._setActiveElement(null);
     this.#namespaces.clear();
     this.#localNames.clear();
+    this.#prefixes.clear();
     this.#readyState = "interactive";
     this.#mutationVersion++;
     this.#queryAllCache.clear();
@@ -4518,9 +4560,9 @@ export class Document extends Node {
     }
   }
 
-  _namespaceFor(id: NodeId): string {
+  _namespaceFor(id: NodeId): string | null {
     const namespace = this.#namespaces.get(id);
-    if (namespace) {
+    if (namespace !== undefined) {
       return namespace;
     }
     return this.#inferNamespaceFor(id, this._native.nodeName(id));
@@ -4528,6 +4570,10 @@ export class Document extends Node {
 
   _localNameFor(id: NodeId, nodeName: string): string {
     return this.#localNames.get(id) ?? nodeName.toLowerCase();
+  }
+
+  _prefixFor(id: NodeId): string | null {
+    return this.#prefixes.get(id) ?? null;
   }
 
   #inferNamespaceFor(id: NodeId, nodeName: string, knownParent?: NodeId | null): string {
@@ -4972,8 +5018,10 @@ export class Document extends Node {
               : this.#createElementWrapper(
                   id,
                   nodeName,
-                  // Reuse the name and parent already read on this cache miss.
-                  this.#namespaces.get(id) || this.#inferNamespaceFor(id, nodeName, parentId)
+                  // Same as `_namespaceFor(id)`, reusing the name and parent read above.
+                  this.#namespaces.has(id)
+                    ? (this.#namespaces.get(id) ?? null)
+                    : this.#inferNamespaceFor(id, nodeName, parentId)
                 );
     this.#wrappers.set(id, wrapper);
     if (runtimeStats.enabled) {
@@ -4995,7 +5043,7 @@ export class Document extends Node {
     }
   }
 
-  #createElementWrapper(id: NodeId, nodeName: string, namespace: string): Node {
+  #createElementWrapper(id: NodeId, nodeName: string, namespace: string | null): Node {
     return namespace === SVG_NAMESPACE
       ? createSVGElementWrapper(this, id, nodeName)
       : namespace === MATHML_NAMESPACE
@@ -5061,12 +5109,16 @@ export class Element extends Node {
     return this.#localName;
   }
 
-  get namespaceURI(): string {
+  get namespaceURI(): string | null {
     const namespaceURI = (this as Record<symbol, unknown>)[elementNamespaceURISymbol];
     if (typeof namespaceURI === "string") {
       return namespaceURI;
     }
     return this._document._namespaceFor(this._id);
+  }
+
+  get prefix(): string | null {
+    return this._document._prefixFor(this._id);
   }
 
   get shadowRoot(): ShadowRoot | null {
