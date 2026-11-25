@@ -1,3 +1,5 @@
+#[cfg(all(feature = "alloc-counter", not(test)))]
+mod alloc_counter;
 mod document;
 mod napi_helpers;
 mod node;
@@ -7,7 +9,9 @@ mod serializer;
 
 use napi::bindgen_prelude::Result;
 use napi_derive::napi;
-use napi_helpers::{decode_node_id, encode_node_id, invalid_arg_error, to_napi_error};
+use napi_helpers::{
+    decode_node_id, encode_node_id, invalid_arg_error, to_napi_error, NodeIdBuffer,
+};
 use std::{cell::RefCell, collections::HashMap};
 
 pub use document::{DocumentStore, StoreError};
@@ -23,6 +27,49 @@ pub use query::{
     SelectorRegistry,
 };
 pub use serializer::{serialize_children, serialize_node, text_content};
+
+thread_local! {
+    /// Selectors compiled by `compileSelector`. Each JavaScript thread has its own
+    /// registry, and every document on that thread shares it.
+    static COMPILED_SELECTORS: RefCell<SelectorRegistry> =
+        const { RefCell::new(SelectorRegistry::new()) };
+}
+
+/// Compiles `selector` for the current thread and returns a handle for
+/// `querySelectorCompiled`, `querySelectorAllInto`, `matchesSelectorCompiled`,
+/// and `closestCompiled`. Throws for the selectors `querySelector` rejects.
+/// The handle stays valid until `releaseSelector`.
+#[napi]
+pub fn compile_selector(selector: String) -> Result<i64> {
+    COMPILED_SELECTORS
+        .with(|registry| registry.borrow_mut().compile(&selector))
+        .map(|handle| handle.to_raw() as i64)
+        .map_err(to_napi_error)
+}
+
+/// Frees a compiled selector. Returns false when the handle was not live.
+#[napi]
+pub fn release_selector(handle: i64) -> bool {
+    u64::try_from(handle).is_ok_and(|raw| {
+        COMPILED_SELECTORS
+            .with(|registry| registry.borrow_mut().release(SelectorHandle::from_raw(raw)))
+    })
+}
+
+/// Runs `run` with a compiled selector, borrowed without allocating.
+fn with_compiled_selector<T>(
+    handle: i64,
+    run: impl FnOnce(&ParsedSelector) -> std::result::Result<T, SelectorError>,
+) -> Result<T> {
+    COMPILED_SELECTORS.with(|registry| {
+        let registry = registry.borrow();
+        let parsed = u64::try_from(handle)
+            .ok()
+            .and_then(|raw| registry.get(SelectorHandle::from_raw(raw)))
+            .ok_or_else(|| invalid_arg_error("unknown selector handle"))?;
+        run(parsed).map_err(to_napi_error)
+    })
+}
 
 /// Parallel arrays: `names[i]` is a `name` or `id` attribute of control `node_ids[i]`.
 #[napi(object)]
@@ -785,6 +832,59 @@ impl NativeDocument {
             query::query_selector_all_with_parsed(&self.store, root_id, parsed)
                 .map(|nodes| nodes.into_iter().map(encode_node_id).collect())
         })
+    }
+
+    #[napi]
+    pub fn query_selector_compiled(&self, root_id: i64, selector: i64) -> Result<Option<i64>> {
+        let root_id = decode_node_id(root_id)?;
+        with_compiled_selector(selector, |parsed| {
+            query::query_selector_first(&self.store, root_id, parsed)
+        })
+        .map(|node| node.map(encode_node_id))
+    }
+
+    /// Writes the ids of the root's matching descendants, in tree order, to
+    /// `out[offset..offset + capacity]` and returns the number of matches.
+    ///
+    /// A result larger than `capacity` leaves those slots unspecified; the caller
+    /// must not publish them and calls again with at least that many slots.
+    /// Nothing outside the range is written, and `out` is not retained.
+    #[napi]
+    pub fn query_selector_all_into(
+        &self,
+        root_id: i64,
+        selector: i64,
+        #[napi(ts_arg_type = "Float64Array")] mut out: NodeIdBuffer,
+        offset: u32,
+        capacity: u32,
+    ) -> Result<u32> {
+        let root_id = decode_node_id(root_id)?;
+        let slots = out.slots(offset, capacity)?;
+        let count = with_compiled_selector(selector, |parsed| {
+            query::query_selector_all_into(&self.store, root_id, parsed, slots)
+        })?;
+        u32::try_from(count).map_err(|_| invalid_arg_error("too many query results"))
+    }
+
+    #[napi]
+    pub fn matches_selector_compiled(&self, element_id: i64, selector: i64) -> Result<bool> {
+        let element_id = decode_node_id(element_id)?;
+        with_compiled_selector(selector, |parsed| {
+            Ok(query::matches_selector_with_parsed(
+                &self.store,
+                element_id,
+                parsed,
+            ))
+        })
+    }
+
+    #[napi]
+    pub fn closest_compiled(&self, element_id: i64, selector: i64) -> Result<Option<i64>> {
+        let element_id = decode_node_id(element_id)?;
+        with_compiled_selector(selector, |parsed| {
+            query::closest_with_parsed(&self.store, element_id, parsed)
+        })
+        .map(|node| node.map(encode_node_id))
     }
 
     fn with_parsed_selector<T>(

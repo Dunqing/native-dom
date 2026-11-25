@@ -14,5 +14,9 @@ rustc-hash = "2.1.2"
 napi = { version = "3.16.3", default-features = false, features = ["napi8"] }
 napi-derive = "3.7.2"
 
+[features]
+# Counts Rust allocator calls for the zero-allocation binding check.
+alloc-counter = []
+
 [build-dependencies]
 napi-build = "2.7.0"
