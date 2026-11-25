@@ -180,6 +180,7 @@ import {
   getHTMLElementState,
   htmlElementState,
   htmlElementToStringTag,
+  setSelectorFormState,
   type SelectionDirection
 } from "./html-state.js";
 import {
@@ -676,14 +677,10 @@ function resolveWindowOpenUrl(url: unknown, baseUrl: string): string {
 
 function selectorNeedsRuntimeFiltering(selector: string): boolean {
   return (
-    selectorHasRuntimeStatePseudo(selector) ||
+    selectorHasUnescapedPseudo(selector, ["target"]) ||
     selectorHasPseudoElement(selector) ||
     selectorHasRuntimeAttributeSelector(selector, true)
   );
-}
-
-function selectorHasRuntimeStatePseudo(selector: string): boolean {
-  return selectorHasUnescapedPseudo(selector, ["checked", "focus-visible", "focus", "target"]);
 }
 
 function selectorHasPseudoElement(selector: string): boolean {
@@ -774,12 +771,7 @@ function splitSelectorGroupsForRuntimeFilter(selector: string): string[] {
 }
 
 function stripRuntimeSelectorPseudos(selector: string): string {
-  const base = selector
-    .replaceAll(":focus-visible", "")
-    .replaceAll(":focus", "")
-    .replaceAll(":checked", "")
-    .replaceAll(":target", "")
-    .trim();
+  const base = selector.replaceAll(":target", "").trim();
   return base === "" ? "*" : base;
 }
 
@@ -1139,18 +1131,6 @@ function targetHashId(window: Window): string {
 }
 
 function elementMatchesRuntimeSelectorPseudos(element: Element, selector: string): boolean {
-  if (
-    (selector.includes(":focus") || selector.includes(":focus-visible")) &&
-    element.ownerDocument?.activeElement !== element
-  ) {
-    return false;
-  }
-  if (selector.includes(":checked")) {
-    const checkedElement = element as Element & { checked?: unknown; selected?: unknown };
-    if (!(checkedElement.checked ?? checkedElement.selected)) {
-      return false;
-    }
-  }
   if (selector.includes(":target")) {
     const document = element.ownerDocument;
     const expectedId = document ? targetHashId(document._associatedWindow) : "";
@@ -3593,6 +3573,8 @@ export class Document extends Node {
   _native: NativeDocumentBinding;
   #wrappers = new Map<NodeId, Node>();
   #activeElement: Element | null = null;
+  #selectorFocusIds: readonly NodeId[] = [];
+  #selectorFocusVersion = -1;
   #documentNodeId: NodeId;
   #documentElementId: NodeId;
   #headId: NodeId;
@@ -3846,10 +3828,10 @@ export class Document extends Node {
   }
 
   get activeElement(): Element | null {
-    if (this.#activeElement && isConnectedForFocus(this.#activeElement)) {
+    if (this.#activeElement?.ownerDocument === this && isConnectedForFocus(this.#activeElement)) {
       return documentActiveElement(this.#activeElement);
     }
-    this.#activeElement = null;
+    this._setActiveElement(null);
     return this.body;
   }
 
@@ -4261,7 +4243,49 @@ export class Document extends Node {
   }
 
   _setActiveElement(element: Element | null): void {
+    if (this.#activeElement === element) {
+      return;
+    }
     this.#activeElement = element;
+    if (!element && this.#selectorFocusIds.length > 0) {
+      this._native.setSelectorFocus([]);
+      this.#selectorFocusIds = [];
+    }
+    this._bumpMutationVersion();
+  }
+
+  #syncSelectorFocus(selector: string): void {
+    let active = this.#activeElement;
+    if (
+      !active ||
+      this.#selectorFocusVersion === this.#mutationVersion ||
+      !selector.includes(":")
+    ) {
+      return;
+    }
+    if (active.ownerDocument !== this) {
+      this._setActiveElement(null);
+      return;
+    }
+    const ids = [active._nativeId];
+    let root = active.getRootNode();
+    while (root instanceof ShadowRoot) {
+      active = root.host;
+      ids.push(active._nativeId);
+      root = active.getRootNode();
+    }
+    if (root !== this) {
+      this._setActiveElement(null);
+      return;
+    }
+    if (
+      ids.length !== this.#selectorFocusIds.length ||
+      ids.some((id, i) => id !== this.#selectorFocusIds[i])
+    ) {
+      this._native.setSelectorFocus(ids);
+      this.#selectorFocusIds = ids;
+    }
+    this.#selectorFocusVersion = this.#mutationVersion;
   }
 
   _activeElementRaw(): Element | null {
@@ -4280,6 +4304,7 @@ export class Document extends Node {
     this.#contentType = "text/html";
     this.#wrappers = new Map();
     this.#activeElement = null;
+    this.#selectorFocusIds = [];
     this.#documentNodeId = this._native.documentNode();
     this.#documentElementId = this._native.documentElement();
     this.#headId = this._native.head();
@@ -4342,7 +4367,7 @@ export class Document extends Node {
     this._native.clearChildren(this.#documentNodeId);
     this.#contentType = contentType;
     this.#wrappers = new Map();
-    this.#activeElement = null;
+    this._setActiveElement(null);
     this.#namespaces.clear();
     this.#localNames.clear();
     this.#readyState = "interactive";
@@ -4689,6 +4714,7 @@ export class Document extends Node {
    * version share the range.
    */
   _querySelectorAllResult(rootId: NodeId, selector: string): NodeIdRange | readonly NodeId[] {
+    this.#syncSelectorFocus(selector);
     const query = this.#selectorQuery(rootId, selector);
     if (selectorNeedsRuntimeFiltering(query.selector)) {
       return this.#querySelectorAllWithRuntimeFiltering(query.rootId, query.selector);
@@ -4724,6 +4750,7 @@ export class Document extends Node {
 
   /** The matching ids in a new array, for internal callers; this uses no result page. */
   _querySelectorAll(rootId: NodeId, selector: string): readonly NodeId[] {
+    this.#syncSelectorFocus(selector);
     const query = this.#selectorQuery(rootId, selector);
     if (selectorNeedsRuntimeFiltering(query.selector)) {
       return this.#querySelectorAllWithRuntimeFiltering(query.rootId, query.selector);
@@ -4732,6 +4759,7 @@ export class Document extends Node {
   }
 
   _querySelector(rootId: NodeId, selector: string): NodeId | null {
+    this.#syncSelectorFocus(selector);
     const query = this.#selectorQuery(rootId, selector);
     if (selectorNeedsRuntimeFiltering(query.selector)) {
       return this.#querySelectorAllWithRuntimeFiltering(query.rootId, query.selector)[0] ?? null;
@@ -4867,6 +4895,7 @@ export class Document extends Node {
   }
 
   _matchesSelector(id: NodeId, selector: string): boolean {
+    this.#syncSelectorFocus(selector);
     if (selectorNeedsRuntimeFiltering(selector)) {
       return this.#matchesSelectorWithRuntimeFiltering(id, selector);
     }
@@ -4901,6 +4930,7 @@ export class Document extends Node {
   }
 
   _closest(id: NodeId, selector: string): NodeId | null {
+    this.#syncSelectorFocus(selector);
     if (selectorNeedsRuntimeFiltering(selector)) {
       let current: NodeId | null = id;
       while (current != null) {
@@ -6645,11 +6675,11 @@ export class HTMLElement extends Element {
 
   set checked(value: boolean) {
     const checked = Boolean(value);
-    getHTMLElementState(this).checked = checked;
+    setSelectorFormState(this, "checked", checked);
     if (checked && this.localName === "input" && this.type.toLowerCase() === "radio") {
       for (const radio of radioGroupElementsFor(this)) {
         if (radio !== this) {
-          getHTMLElementState(radio).checked = false;
+          setSelectorFormState(radio, "checked", false);
         }
       }
     }
@@ -6714,7 +6744,7 @@ export class HTMLElement extends Element {
 
   set selected(value: boolean) {
     const selected = Boolean(value);
-    getHTMLElementState(this).selected = selected;
+    setSelectorFormState(this, "selected", selected);
     if (this.localName === "option") {
       syncOwnerSelectAfterOptionSelected(this, selected);
     }
@@ -6739,13 +6769,13 @@ export class HTMLElement extends Element {
     }
     const options = [...(this.options ?? [])];
     if (selectedIndex < 0 || selectedIndex >= options.length) {
-      getHTMLElementState(this).selectedIndex = -1;
+      setSelectorFormState(this, "selectedIndex", -1);
       options.forEach((option) => {
         option.selected = false;
       });
       return;
     }
-    getHTMLElementState(this).selectedIndex = selectedIndex;
+    setSelectorFormState(this, "selectedIndex", selectedIndex);
     options.forEach((option, index) => {
       option.selected = index === selectedIndex;
     });
@@ -7163,10 +7193,10 @@ export class HTMLElement extends Element {
     if (!result) {
       if (type === "radio") {
         for (const [radio, checked] of group) {
-          getHTMLElementState(radio).checked = checked;
+          setSelectorFormState(radio, "checked", checked);
         }
       } else {
-        getHTMLElementState(this).checked = previousChecked;
+        setSelectorFormState(this, "checked", previousChecked);
       }
       this.indeterminate = previousIndeterminate;
     }
@@ -7245,7 +7275,7 @@ export class HTMLElement extends Element {
     if (this.localName === "input") {
       const state = getHTMLElementState(this);
       state.value = null;
-      state.checked = null;
+      setSelectorFormState(this, "checked", null);
       return;
     }
     if (this.localName === "textarea") {
@@ -7254,7 +7284,7 @@ export class HTMLElement extends Element {
     }
     if (this.localName === "select") {
       for (const option of this.options ?? []) {
-        getHTMLElementState(option).selected = null;
+        setSelectorFormState(option, "selected", null);
       }
       const options = [...(this.options ?? [])];
       const selectedIndex = options.findIndex((option) => option.hasAttribute("selected"));

@@ -34,6 +34,43 @@ export function getHTMLElementState(element: HTMLElement): HTMLElementState {
   return state;
 }
 
+type SelectorFormField = "checked" | "selected" | "selectedIndex";
+
+export function setSelectorFormState<K extends SelectorFormField>(
+  element: HTMLElement,
+  field: K,
+  value: HTMLElementState[K]
+): void {
+  const state = getHTMLElementState(element);
+  const previous = state[field];
+  state[field] = value;
+  if (
+    field === "selectedIndex"
+      ? (previous === -1) !== (value === -1)
+      : (previous ?? null) !== (value ?? null)
+  ) {
+    syncSelectorFormState(element);
+  }
+}
+
+/** Mirrors only explicit overrides. Defaults still follow the native tree and attributes. */
+export function syncSelectorFormState(element: HTMLElement): void {
+  const state = htmlElementState.get(element);
+  const document = element.ownerDocument;
+  if (
+    state &&
+    document &&
+    document._native.setSelectorFormState(
+      element._nativeId,
+      state.selectedIndex === -1,
+      state.checked,
+      state.selected
+    )
+  ) {
+    document._bumpMutationVersion();
+  }
+}
+
 export function htmlElementToStringTag(localName: string): string | null {
   const mapped = HTML_TO_STRING_TAGS.get(localName);
   if (mapped) {

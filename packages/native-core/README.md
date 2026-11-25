@@ -18,8 +18,9 @@ This package is the N-API boundary used by `@native-dom/runtime`. It is not inte
 Queries share one tree. The original matcher handles common fast paths; Servo's
 `selectors` crate handles explicit attribute flags and selected structural
 pseudo-classes. Servo also uses the existing indexes when a key in the rightmost
-compound can narrow the candidates. The runtime still owns interaction state
-such as focus and checkedness.
+compound can narrow the candidates. The runtime owns focus and form state; it
+mirrors explicit overrides to the native tree so Servo can match `:checked`,
+`:focus`, and `:focus-visible` inside selector branches.
 
 ## Public Binding Shape
 

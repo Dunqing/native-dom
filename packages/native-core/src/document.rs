@@ -60,6 +60,14 @@ const DOCUMENT_POSITION_CONTAINS: i32 = 8;
 const DOCUMENT_POSITION_CONTAINED_BY: i32 = 16;
 const DOCUMENT_POSITION_IMPLEMENTATION_SPECIFIC: i32 = 32;
 
+/// The runtime's explicit form state; absent overrides fall back to attributes.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub(crate) struct SelectorFormState {
+    pub(crate) checked: Option<bool>,
+    pub(crate) selected: Option<bool>,
+    pub(crate) no_selected_option: bool,
+}
+
 #[derive(Clone, Debug)]
 pub struct DocumentStore {
     nodes: Vec<NodeSlot>,
@@ -70,6 +78,8 @@ pub struct DocumentStore {
     id_index: NodeIndex,
     class_index: NodeIndex,
     tag_index: NodeIndex,
+    selector_form_states: FxHashMap<NodeId, SelectorFormState>,
+    selector_focus: Vec<NodeId>,
     /// Upper bound on the `on*` attributes in the store; it is never decremented for
     /// removed nodes, so zero means none exist anywhere.
     event_handler_attributes: usize,
@@ -93,6 +103,8 @@ impl DocumentStore {
             id_index: NodeIndex::default(),
             class_index: NodeIndex::default(),
             tag_index: NodeIndex::default(),
+            selector_form_states: FxHashMap::default(),
+            selector_focus: Vec::new(),
             event_handler_attributes: 0,
             stats: StoreStats::default(),
         };
@@ -125,6 +137,8 @@ impl DocumentStore {
             id_index: NodeIndex::default(),
             class_index: NodeIndex::default(),
             tag_index: NodeIndex::default(),
+            selector_form_states: FxHashMap::default(),
+            selector_focus: Vec::new(),
             event_handler_attributes: 0,
             stats: StoreStats::default(),
         };
@@ -171,6 +185,45 @@ impl DocumentStore {
 
     pub fn stats(&self) -> &StoreStats {
         &self.stats
+    }
+
+    pub(crate) fn selector_form_state(&self, id: NodeId) -> SelectorFormState {
+        self.selector_form_states
+            .get(&id)
+            .copied()
+            .unwrap_or_default()
+    }
+
+    pub(crate) fn set_selector_form_state(
+        &mut self,
+        id: NodeId,
+        state: SelectorFormState,
+    ) -> Result<bool, StoreError> {
+        if !matches!(self.node(id)?.kind, NodeKind::Element(_)) {
+            return Err(StoreError::InvalidNode(id));
+        }
+        if self.selector_form_state(id) == state {
+            return Ok(false);
+        }
+        if state == SelectorFormState::default() {
+            self.selector_form_states.remove(&id);
+        } else {
+            self.selector_form_states.insert(id, state);
+        }
+        Ok(true)
+    }
+
+    pub(crate) fn set_selector_focus(&mut self, focus: Vec<NodeId>) {
+        self.selector_focus = focus;
+    }
+
+    pub(crate) fn selector_focus_matches(&self, id: NodeId) -> bool {
+        if self.selector_focus.is_empty() {
+            // Preserve the runtime's body fallback when nothing is explicitly focused.
+            id == self.body() && self.is_element_named(id, "body")
+        } else {
+            self.selector_focus.contains(&id)
+        }
     }
 
     pub fn create_element(&mut self, local_name: impl Into<String>) -> NodeId {

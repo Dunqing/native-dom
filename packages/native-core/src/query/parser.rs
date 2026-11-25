@@ -28,6 +28,8 @@ fn prefers_servo(selector: &str) -> bool {
         ":only-of-type",
         ":empty",
         ":any-link",
+        ":checked",
+        ":focus",
     ]
     .iter()
     .any(|part| selector.contains(part))
@@ -346,9 +348,6 @@ fn split_supported_suffixes(selector: &str) -> Result<(&str, SelectorSuffixes), 
         } else if selector[index..].starts_with(":only-of-type") {
             index += ":only-of-type".len();
             suffixes.pseudos.push(PseudoClassSelector::OnlyOfType);
-        } else if selector[index..].starts_with(":checked") {
-            index += ":checked".len();
-            suffixes.pseudos.push(PseudoClassSelector::Checked);
         } else if selector[index..].starts_with(":disabled") {
             index += ":disabled".len();
             suffixes.pseudos.push(PseudoClassSelector::Disabled);

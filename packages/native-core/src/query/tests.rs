@@ -363,7 +363,7 @@ fn matches_child_position_pseudo_classes() {
         query_selector(&store, body, "li:nth-last-of-type(2n)").unwrap(),
         Some(two)
     );
-    assert_eq!(query_selector(&store, body, ":checked").unwrap(), Some(one));
+    assert_eq!(query_selector(&store, body, ":checked").unwrap(), None);
     assert_eq!(
         query_selector(&store, body, ":disabled").unwrap(),
         Some(two)

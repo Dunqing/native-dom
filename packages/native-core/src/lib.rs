@@ -366,6 +366,34 @@ impl NativeDocument {
     }
 
     #[napi]
+    pub fn set_selector_form_state(
+        &mut self,
+        element_id: i64,
+        no_selected_option: bool,
+        checked: Option<bool>,
+        selected: Option<bool>,
+    ) -> Result<bool> {
+        self.store
+            .set_selector_form_state(
+                decode_node_id(element_id)?,
+                document::SelectorFormState {
+                    checked,
+                    selected,
+                    no_selected_option,
+                },
+            )
+            .map_err(to_napi_error)
+    }
+
+    /// The focused node and the shadow hosts through which focus is retargeted.
+    #[napi]
+    pub fn set_selector_focus(&mut self, ids: Vec<i64>) -> Result<()> {
+        let focus = ids.into_iter().map(decode_node_id).collect::<Result<_>>()?;
+        self.store.set_selector_focus(focus);
+        Ok(())
+    }
+
+    #[napi]
     pub fn create_element(&mut self, local_name: String) -> i64 {
         encode_node_id(self.store.create_element(local_name))
     }

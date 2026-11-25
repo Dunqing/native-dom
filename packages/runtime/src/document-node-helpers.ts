@@ -1,6 +1,8 @@
+import { syncSelectorFormState } from "./html-state.js";
 import {
   DocumentType,
   Element,
+  HTMLElement,
   HTMLTemplateElement,
   Node,
   type Document,
@@ -75,6 +77,9 @@ export function adoptWrapperIdentity(document: Document, source: Node, adopted: 
   mutableSource._document = document;
   mutableSource._id = adopted._nativeId;
   document._storeWrapper(adopted._nativeId, source);
+  if (source instanceof HTMLElement) {
+    syncSelectorFormState(source);
+  }
   if (source instanceof HTMLTemplateElement && adopted instanceof HTMLTemplateElement) {
     adoptWrapperIdentity(document, source.content, adopted.content);
   }

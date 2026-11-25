@@ -1,4 +1,4 @@
-import { getHTMLElementState, htmlElementState } from "./html-state.js";
+import { htmlElementState, setSelectorFormState } from "./html-state.js";
 import { HTMLElement } from "./index.js";
 import { flushPendingElementInit } from "./pending-element-init.js";
 
@@ -12,11 +12,11 @@ export function syncOwnerSelectAfterOptionSelected(option: HTMLElement, selected
   }
   const options = [...(select.options ?? [])];
   const selectedIndex = options.indexOf(option);
-  getHTMLElementState(select).selectedIndex = selectedIndex;
+  setSelectorFormState(select, "selectedIndex", selectedIndex);
   if (!select.multiple) {
     for (const sibling of options) {
       if (sibling !== option) {
-        getHTMLElementState(sibling).selected = false;
+        setSelectorFormState(sibling, "selected", false);
       }
     }
   }

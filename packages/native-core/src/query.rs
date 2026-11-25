@@ -94,7 +94,6 @@ enum AttributeSelector {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 enum PseudoClassSelector {
-    Checked,
     Disabled,
     FirstChild,
     FirstOfType,
@@ -746,10 +745,6 @@ fn matches_pseudo_class_selector(
     scope: Option<NodeId>,
 ) -> bool {
     match selector {
-        PseudoClassSelector::Checked => {
-            element_has_attribute(store, id, "checked")
-                || element_has_attribute(store, id, "selected")
-        }
         PseudoClassSelector::Disabled => element_has_attribute(store, id, "disabled"),
         PseudoClassSelector::FirstChild => element_sibling_position(store, id) == Some(1),
         PseudoClassSelector::FirstOfType => element_type_position(store, id) == Some(1),

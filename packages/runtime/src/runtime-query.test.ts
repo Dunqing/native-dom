@@ -1,6 +1,14 @@
 import { compileSelector, parseHtmlDocumentNative, releaseSelector } from "@native-dom/native-core";
 import { describe, expect, it } from "vite-plus/test";
-import { Window, type Element, type HTMLElement } from "./index.js";
+import {
+  Window,
+  type Element,
+  type HTMLButtonElement,
+  type HTMLFormElement,
+  type HTMLElement,
+  type HTMLInputElement,
+  type HTMLSelectElement
+} from "./index.js";
 
 describe("compiled selector binding", () => {
   const html = "<ul><li class=a>1</li><li>2</li><li class=a>3</li></ul><p>x</p>";
@@ -322,6 +330,105 @@ describe("querySelectorAll result storage", () => {
     expect(nested.matches("[data-kind$=x i] > span")).toBe(true);
     expect(nested.closest("[data-kind$=x i]")).toBe(nested.parentNode);
     expect(() => document.querySelectorAll("button:not([type]")).toThrow();
+  });
+
+  it("evaluates checkedness inside selector branches and invalidates all query caches", () => {
+    const window = new Window(`
+      <form id="form"><label id="label"><input id="a" type="checkbox" checked></label>
+      <input id="b" type="checkbox"><input id="text" checked><span id="keep"></span></form>
+    `);
+    const { document } = window;
+    const a = document.querySelector("#a") as HTMLInputElement;
+    const b = document.querySelector("#b") as HTMLInputElement;
+    const form = document.querySelector("form") as HTMLFormElement;
+    const selector = ":is(label:has(> input:checked), #keep)";
+    const snapshot = document.querySelectorAll(selector);
+    expect(ids(snapshot)).toEqual(["label", "keep"]);
+    expect(ids(document.querySelectorAll("input[type=checkbox]:not(:checked)"))).toEqual(["b"]);
+    expect(form.matches(":has(> label input:checked)")).toBe(true);
+    expect(a.closest("label:has(> :checked)")?.id).toBe("label");
+    a.checked = false;
+    b.checked = true;
+    expect(ids(document.querySelectorAll(selector))).toEqual(["keep"]);
+    expect(ids(snapshot)).toEqual(["label", "keep"]);
+    expect(document.querySelector(":checked")).toBe(b);
+    expect(form.matches(":has(> label input:checked)")).toBe(false);
+    expect(a.closest("label:has(> :checked)")).toBeNull();
+    expect(ids(document.querySelectorAll("input:CHECKED"))).toEqual(["b"]);
+    expect(ids(document.querySelectorAll(String.raw`input:ch\65 cked`))).toEqual(["b"]);
+
+    const clone = b.cloneNode() as HTMLInputElement;
+    expect(clone.matches(":checked")).toBe(true);
+    const other = new Window().document;
+    other.body.append(b);
+    expect(other.querySelector(":checked")).toBe(b);
+    expect(document.querySelector(":checked")).toBeNull();
+    form.reset();
+    expect(document.querySelector(":checked")).toBe(a);
+  });
+
+  it("sees radio activation inside callbacks and rolls selector state back on cancellation", () => {
+    const { document } = new Window(
+      '<form><input type="radio" id="a" name="r" checked><input type="radio" id="b" name="r"></form>'
+    );
+    const a = document.querySelector("#a") as HTMLInputElement;
+    const b = document.querySelector("#b") as HTMLInputElement;
+    const selector = "form > input:checked";
+    expect(document.querySelector(selector)).toBe(a);
+    let matched: Element | null = null;
+    b.addEventListener(
+      "click",
+      (event) => {
+        matched = document.querySelector(selector);
+        event.preventDefault();
+      },
+      { once: true }
+    );
+    b.click();
+    expect(matched).toBe(b);
+    expect(document.querySelector(selector)).toBe(a);
+    b.click();
+    expect(document.querySelector(selector)).toBe(b);
+  });
+
+  it("matches select defaults and option changes without using selected attributes as live state", () => {
+    const { document } = new Window(
+      '<select id="s"><option id="a"></option><optgroup><option id="b"></option></optgroup></select>'
+    );
+    const select = document.querySelector("select") as HTMLSelectElement;
+    const selector = "select:has(option:checked)";
+    expect(document.querySelector(selector)).toBe(select);
+    expect(ids(select.querySelectorAll(":checked"))).toEqual(["a"]);
+    select.selectedIndex = 1;
+    expect(ids(select.querySelectorAll(":checked"))).toEqual(["b"]);
+    expect(select.options!.item(1)!.hasAttribute("selected")).toBe(false);
+    select.selectedIndex = -1;
+    expect(document.querySelector(selector)).toBeNull();
+    select.options!.item(0)!.selected = true;
+    expect(document.querySelector(selector)).toBe(select);
+  });
+
+  it("matches focus on ancestors' selector branches and retargets it through shadow hosts", () => {
+    const { document } = new Window(
+      '<main id="main"><div id="host"></div><button id="outside"></button></main>'
+    );
+    const host = document.querySelector("#host")!;
+    const outside = document.querySelector("#outside") as HTMLButtonElement;
+    const shadow = host.attachShadow({ mode: "open" });
+    shadow.innerHTML = '<section><input id="inside"></section>';
+    const inside = shadow.querySelector("input") as HTMLInputElement;
+    const branch = "main:has(> :focus) > :not(:focus)";
+    expect(ids(document.querySelectorAll(branch))).toEqual([]);
+    inside.focus();
+    expect(ids(document.querySelectorAll(branch))).toEqual(["outside"]);
+    expect(document.querySelector(":focus")).toBe(host);
+    expect(shadow.querySelector("section > :focus-visible")).toBe(inside);
+    outside.focus();
+    expect(ids(document.querySelectorAll(branch))).toEqual(["host"]);
+    expect(shadow.querySelector(":focus")).toBeNull();
+    outside.remove();
+    expect(document.querySelector(":focus")).toBe(document.body);
+    expect(outside.matches(":focus")).toBe(false);
   });
 
   it("returns indexed Servo matches in tree order and keeps snapshots after mutation", () => {

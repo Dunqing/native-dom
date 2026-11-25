@@ -2,6 +2,7 @@ use crate::node::{ElementData, ElementNamespace};
 use crate::{DocumentStore, NodeId, NodeKind};
 use cssparser::{match_ignore_ascii_case, serialize_identifier, Parser as CssParser, ToCss};
 use precomputed_hash::PrecomputedHash;
+use rustc_hash::FxHashMap;
 use selectors::attr::{AttrSelectorOperation, CaseSensitivity, NamespaceConstraint};
 use selectors::bloom::BloomFilter;
 use selectors::context::{
@@ -61,6 +62,8 @@ impl<'a> From<&'a str> for AttrValue {
 #[derive(Clone, Debug, Eq, PartialEq)]
 enum PseudoClass {
     Checked,
+    Focus,
+    FocusVisible,
     Disabled,
     Enabled,
     Link,
@@ -70,6 +73,8 @@ impl ToCss for PseudoClass {
     fn to_css<W: fmt::Write>(&self, dest: &mut W) -> fmt::Result {
         dest.write_str(match self {
             Self::Checked => ":checked",
+            Self::Focus => ":focus",
+            Self::FocusVisible => ":focus-visible",
             Self::Disabled => ":disabled",
             Self::Enabled => ":enabled",
             Self::Link => ":link",
@@ -104,7 +109,7 @@ impl selectors::parser::PseudoElement for PseudoElement {}
 #[derive(Clone, Debug, Eq, PartialEq)]
 struct Impl;
 impl SelectorImpl for Impl {
-    type ExtraMatchingData<'a> = std::marker::PhantomData<&'a ()>;
+    type ExtraMatchingData<'a> = FxHashMap<NodeId, Option<NodeId>>;
     type AttrValue = AttrValue;
     type Identifier = Atom;
     type LocalName = Atom;
@@ -132,6 +137,8 @@ impl<'i> selectors::Parser<'i> for DomParser {
     fn parse_non_ts_pseudo_class(&self, name: &str) -> Result<PseudoClass, SelectorParseError> {
         match_ignore_ascii_case! { name,
             "checked" => return Ok(PseudoClass::Checked),
+            "focus" => return Ok(PseudoClass::Focus),
+            "focus-visible" => return Ok(PseudoClass::FocusVisible),
             "disabled" => return Ok(PseudoClass::Disabled),
             "enabled" => return Ok(PseudoClass::Enabled),
             "link" => return Ok(PseudoClass::Link),
@@ -328,6 +335,70 @@ impl<'a> El<'a> {
             current = self.store.node(id).ok()?;
         }
     }
+    fn option_explicit_selected(&self) -> Option<bool> {
+        self.store.selector_form_state(self.id).selected
+    }
+
+    fn checked(&self, context: &mut MatchingContext<Impl>) -> bool {
+        if self.is_html("input") {
+            let input_type = self.attr("type").unwrap_or("");
+            return (input_type.eq_ignore_ascii_case("checkbox")
+                || input_type.eq_ignore_ascii_case("radio"))
+                && self
+                    .store
+                    .selector_form_state(self.id)
+                    .checked
+                    .unwrap_or_else(|| self.attr("checked").is_some());
+        }
+        if !self.is_html("option") {
+            return false;
+        }
+        if let Some(selected) = self.option_explicit_selected() {
+            return selected;
+        }
+        if self.attr("selected").is_some() {
+            return true;
+        }
+
+        let mut parent = self.parent_element();
+        while let Some(element) = parent {
+            if element.is_html("select") {
+                if element.attr("multiple").is_some()
+                    || self
+                        .store
+                        .selector_form_state(element.id)
+                        .no_selected_option
+                {
+                    return false;
+                }
+                // Positional fallback only when no option has explicit selectedness.
+                // Cache once per select and synchronous query, not once per option.
+                let fallback = context.extra_data.entry(element.id).or_insert_with(|| {
+                    let mut first = None;
+                    let _ = super::visit_descendants(self.store, element.id, &mut |id| {
+                        if let Some(option) =
+                            Self::element_at(self.store, Some(id)).filter(|el| el.is_html("option"))
+                        {
+                            first.get_or_insert(id);
+                            if option
+                                .option_explicit_selected()
+                                .unwrap_or_else(|| option.attr("selected").is_some())
+                            {
+                                first = None;
+                                return false;
+                            }
+                        }
+                        true
+                    });
+                    first
+                });
+                return *fallback == Some(self.id);
+            }
+            parent = element.parent_element();
+        }
+        false
+    }
+
     fn is_html(&self, name: &str) -> bool {
         let data = self.data();
         data.namespace == ElementNamespace::Html && data.local_name == name
@@ -407,7 +478,7 @@ impl<'a> Element for El<'a> {
     fn match_non_ts_pseudo_class(
         &self,
         pc: &PseudoClass,
-        _context: &mut MatchingContext<Impl>,
+        context: &mut MatchingContext<Impl>,
     ) -> bool {
         let data = self.data();
         let form_control = data.namespace == ElementNamespace::Html
@@ -416,9 +487,9 @@ impl<'a> Element for El<'a> {
                 "button" | "input" | "select" | "textarea" | "optgroup" | "option" | "fieldset"
             );
         match pc {
-            PseudoClass::Checked => {
-                (self.is_html("input") && self.attr("checked").is_some())
-                    || (self.is_html("option") && self.attr("selected").is_some())
+            PseudoClass::Checked => self.checked(context),
+            PseudoClass::Focus | PseudoClass::FocusVisible => {
+                self.store.selector_focus_matches(self.id)
             }
             PseudoClass::Disabled => form_control && self.attr("disabled").is_some(),
             PseudoClass::Enabled => form_control && self.attr("disabled").is_none(),

@@ -3,7 +3,7 @@ import {
   elementShadowRootSymbol,
   elementTagNameSymbol
 } from "./element-symbols.js";
-import { htmlElementState } from "./html-state.js";
+import { htmlElementState, syncSelectorFormState } from "./html-state.js";
 import { Element, HTMLElement, Node, ShadowRoot, type ShadowRootInit } from "./index.js";
 import { FileList } from "./platform.js";
 
@@ -19,6 +19,7 @@ export function copyHTMLElementState(source: Node, clone: Node): void {
     ...state,
     files: state.files ? new FileList(...state.files) : undefined
   });
+  syncSelectorFormState(clone);
 }
 
 export function copyCloneState(source: Node, clone: Node, deep: boolean): void {
