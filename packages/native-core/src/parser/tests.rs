@@ -44,6 +44,43 @@ fn drops_quote_only_malformed_attributes() {
 }
 
 #[test]
+fn keeps_prefixes_of_foreign_attributes() {
+    let store = parse_html_fragment(
+        concat!(
+            r##"<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">"##,
+            r##"<use xlink:href="#a"></use><use href="#b" xlink:href="#c"></use>"##,
+            r##"<text xml:lang="en"></text></svg>"##,
+        ),
+        "div",
+    )
+    .unwrap();
+    let svg = store.children(store.document_node()).unwrap()[0];
+    let children = store.children(svg).unwrap();
+    let attribute = |node, name| store.get_attribute(node, name).unwrap();
+
+    assert_eq!(
+        store.attribute_names(svg).unwrap(),
+        vec!["xmlns", "xmlns:xlink"]
+    );
+    assert_eq!(attribute(children[0], "xlink:href").as_deref(), Some("#a"));
+    assert_eq!(attribute(children[0], "href"), None);
+    assert_eq!(
+        store.attribute_names(children[1]).unwrap(),
+        vec!["href", "xlink:href"]
+    );
+    assert_eq!(attribute(children[1], "href").as_deref(), Some("#b"));
+    assert_eq!(attribute(children[1], "xlink:href").as_deref(), Some("#c"));
+    assert_eq!(
+        serialize_children(&store, store.document_node()).unwrap(),
+        concat!(
+            r##"<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">"##,
+            r##"<use xlink:href="#a"></use><use href="#b" xlink:href="#c"></use>"##,
+            r##"<text xml:lang="en"></text></svg>"##,
+        )
+    );
+}
+
+#[test]
 fn moves_tables_out_of_malformed_paragraphs() {
     let store = parse_html_document("<p>text<table><tr><td>cell</td></tr></table>").unwrap();
 

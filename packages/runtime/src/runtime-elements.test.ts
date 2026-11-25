@@ -181,6 +181,32 @@ describe("runtime elements", () => {
     );
   });
 
+  it("keeps the prefixes of parsed xlink, xml, and xmlns attributes", () => {
+    const window = new Window();
+    const { document } = window;
+    const html =
+      '<svg xmlns:xlink="http://www.w3.org/1999/xlink"><use xlink:href="#a"></use>' +
+      '<use href="#b" xlink:href="#c"></use><text xml:lang="en"></text></svg>';
+    document.body.innerHTML = html;
+
+    expect(document.body.innerHTML).toBe(html);
+    const [single, both] = document.querySelectorAll("use");
+    expect(single.getAttributeNames()).toEqual(["xlink:href"]);
+    expect(single.getAttribute("xlink:href")).toBe("#a");
+    expect(single.hasAttribute("href")).toBe(false);
+    expect(both.getAttributeNames()).toEqual(["href", "xlink:href"]);
+    expect([both.getAttribute("href"), both.getAttribute("xlink:href")]).toEqual(["#b", "#c"]);
+
+    // The href property falls back to xlink:href, as in SVG 2.
+    const href = (element: unknown) => (element as { href: { baseVal: string } }).href;
+    expect([href(single).baseVal, href(both).baseVal]).toEqual(["#a", "#b"]);
+    href(single).baseVal = "#d";
+    expect(single.getAttributeNames()).toEqual(["xlink:href"]);
+    expect(single.getAttribute("xlink:href")).toBe("#d");
+    href(both).baseVal = "#e";
+    expect([both.getAttribute("href"), both.getAttribute("xlink:href")]).toEqual(["#e", "#c"]);
+  });
+
   it("creates canvas elements with patchable drawing methods", async () => {
     const window = new Window();
     const canvas = window.document.createElement("canvas") as HTMLCanvasElement;

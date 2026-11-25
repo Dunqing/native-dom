@@ -240,6 +240,18 @@ fn is_parser_attribute_name_supported(name: &str) -> bool {
     !name.contains(['"', '\''])
 }
 
+/// The attribute's qualified name. On foreign elements the parser splits names
+/// such as `xlink:href` and `xml:lang` into a prefix and a local name; the
+/// attribute list is keyed by qualified name, so the prefix must stay or
+/// `xlink:href` would read back, and serialize, as `href`. html5ever gives
+/// `xmlns` an empty prefix, which is not part of the name.
+fn attribute_qualified_name(name: &QualName) -> String {
+    match &name.prefix {
+        Some(prefix) if !prefix.is_empty() => format!("{prefix}:{}", name.local),
+        _ => name.local.to_string(),
+    }
+}
+
 impl TreeSink for HtmlSink {
     type ElemName<'a> = Ref<'a, QualName>;
     type Handle = NodeId;
@@ -280,7 +292,7 @@ impl TreeSink for HtmlSink {
             attrs
                 .iter()
                 .filter(|attr| is_parser_attribute_name_supported(attr.name.local.as_ref()))
-                .map(|attr| (attr.name.local.to_string(), attr.value.to_string())),
+                .map(|attr| (attribute_qualified_name(&attr.name), attr.value.to_string())),
         );
         self.set_element_name(element, name);
 
@@ -384,7 +396,7 @@ impl TreeSink for HtmlSink {
             if !is_parser_attribute_name_supported(attr.name.local.as_ref()) {
                 continue;
             }
-            let name = attr.name.local.to_string();
+            let name = attribute_qualified_name(&attr.name);
             let value = attr.value.to_string();
             let exists = {
                 let store = self.store();

@@ -2739,8 +2739,30 @@ function animatedString(
   return cached(
     host,
     `svg:string:${property}`,
-    () => new SVGAnimatedString(ILLEGAL_CONSTRUCTOR_SYMBOL, null, access(host, attribute))
+    () =>
+      new SVGAnimatedString(
+        ILLEGAL_CONSTRUCTOR_SYMBOL,
+        null,
+        attribute === "href" ? hrefAccess(host) : access(host, attribute)
+      )
   );
+}
+
+/**
+ * SVG 2's `href` reflects the `href` attribute, or the deprecated `xlink:href` when only
+ * that one is present.
+ */
+function hrefAccess(host: AttributeHost): AttributeAccess {
+  return {
+    getAttribute: () => host.getAttribute("href") ?? host.getAttribute("xlink:href"),
+    setAttribute: (value) =>
+      host.setAttribute(
+        host.getAttribute("href") === null && host.getAttribute("xlink:href") !== null
+          ? "xlink:href"
+          : "href",
+        value
+      )
+  };
 }
 
 function animatedNumber(host: AttributeHost, property: string): SVGAnimatedNumber {

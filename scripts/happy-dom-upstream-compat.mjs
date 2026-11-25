@@ -4670,18 +4670,8 @@ function shimNormalizeNamespacedAttributes(root: Runtime.Node): void {
       }
       if (name === "xmlns") {
         element.setAttributeNS("http://www.w3.org/2000/xmlns/", name, value);
-      } else if (name === "xlink" && value === "http://www.w3.org/1999/xlink") {
-        element.removeAttribute(name);
-        element.setAttributeNS("http://www.w3.org/2000/xmlns/", "xmlns:xlink", value);
       } else if (name === "xmlns:xlink") {
         element.setAttributeNS("http://www.w3.org/2000/xmlns/", name, value);
-      } else if (
-        name === "href" &&
-        element.localName === "use" &&
-        element.closest("svg")?.getAttribute("xmlns:xlink")
-      ) {
-        element.removeAttribute(name);
-        element.setAttributeNS("http://www.w3.org/1999/xlink", "xlink:href", value);
       } else if (name.startsWith("xlink:")) {
         element.removeAttribute(name);
         element.setAttributeNS("http://www.w3.org/1999/xlink", name, value);
