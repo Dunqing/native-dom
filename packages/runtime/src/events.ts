@@ -988,6 +988,7 @@ type EventTargetWithPath = EventTarget & {
 };
 type EventHandler = (event: Event) => unknown;
 type EventTargetWithAttributeHandler = EventTarget & {
+  _document?: { _mayHaveEventHandlerAttribute(target: object): boolean };
   document?: { defaultView?: unknown };
   getAttribute?: (name: string) => string | null;
   ownerDocument?: { defaultView?: unknown };
@@ -1303,6 +1304,10 @@ defineEventHandlerAttributes(EventTarget.prototype, eventHandlerAttributes);
 
 function attributeEventHandlerFor(target: EventTarget, type: string): EventHandler | null {
   const withAttribute = target as EventTargetWithAttributeHandler;
+  // Most documents have no `on*` attributes; skip the per-target attribute lookup then.
+  if (withAttribute._document?._mayHaveEventHandlerAttribute(target) === false) {
+    return null;
+  }
   const version = mutationVersionForAttributeEventTarget(withAttribute);
   let cachedHandlers = attributeEventHandlerCache.get(target);
   const cached = cachedHandlers?.get(type);

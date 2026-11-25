@@ -42,6 +42,11 @@ fn node_in(nodes: &[NodeSlot], id: NodeId) -> Option<&NodeData> {
         .and_then(|slot| slot.node.as_ref())
 }
 
+/// Whether `name` looks like an event handler content attribute such as `onclick`.
+fn is_event_handler_attribute(name: &str) -> bool {
+    name.len() > 2 && name.as_bytes()[..2].eq_ignore_ascii_case(b"on")
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct StoreStats {
     pub mutation_version: u64,
@@ -65,6 +70,9 @@ pub struct DocumentStore {
     id_index: NodeIndex,
     class_index: NodeIndex,
     tag_index: NodeIndex,
+    /// Upper bound on the `on*` attributes in the store; it is never decremented for
+    /// removed nodes, so zero means none exist anywhere.
+    event_handler_attributes: usize,
     stats: StoreStats,
 }
 
@@ -85,6 +93,7 @@ impl DocumentStore {
             id_index: NodeIndex::default(),
             class_index: NodeIndex::default(),
             tag_index: NodeIndex::default(),
+            event_handler_attributes: 0,
             stats: StoreStats::default(),
         };
 
@@ -116,6 +125,7 @@ impl DocumentStore {
             id_index: NodeIndex::default(),
             class_index: NodeIndex::default(),
             tag_index: NodeIndex::default(),
+            event_handler_attributes: 0,
             stats: StoreStats::default(),
         };
         let document = store.insert_node(NodeKind::Document);
@@ -152,6 +162,11 @@ impl DocumentStore {
 
     pub fn body(&self) -> NodeId {
         self.body
+    }
+
+    /// Whether any element may have an `on*` event handler content attribute.
+    pub fn may_have_event_handler_attributes(&self) -> bool {
+        self.event_handler_attributes != 0
     }
 
     pub fn stats(&self) -> &StoreStats {
@@ -314,6 +329,13 @@ impl DocumentStore {
     }
 
     fn insert_node(&mut self, kind: NodeKind) -> NodeId {
+        if let NodeKind::Element(element) = &kind {
+            self.event_handler_attributes += element
+                .attributes
+                .keys()
+                .filter(|name| is_event_handler_attribute(name))
+                .count();
+        }
         let index = self.nodes.len();
         let id = NodeId::new(index, 1);
         self.nodes.push(NodeSlot {

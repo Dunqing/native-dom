@@ -450,6 +450,31 @@ describe("runtime events", () => {
     expect(state.skipped).toBeUndefined();
   });
 
+  it("finds attribute event handlers added after a dispatch saw none", () => {
+    const window = new Window("<main><button id='b'>Go</button></main>");
+    const state = window as Window & { calls?: string[] };
+    state.calls = [];
+    const button = window.document.getElementById("b")!;
+    const main = window.document.querySelector("main")!;
+
+    button.dispatchEvent(new window.Event("click", { bubbles: true }));
+    expect(state.calls).toEqual([]);
+
+    main.setAttribute("onclick", "calls.push('main')");
+    button.dispatchEvent(new window.Event("click", { bubbles: true }));
+    expect(state.calls).toEqual(["main"]);
+
+    main.removeAttribute("onclick");
+    main.innerHTML = "<span onclick=\"calls.push('span')\"></span>";
+    main.querySelector("span")!.dispatchEvent(new window.Event("click", { bubbles: true }));
+    expect(state.calls).toEqual(["main", "span"]);
+
+    const parsed = new Window("<button onclick=\"calls.push('parsed')\"></button>");
+    (parsed as Window & { calls?: string[] }).calls = state.calls;
+    parsed.document.querySelector("button")!.dispatchEvent(new parsed.Event("click"));
+    expect(state.calls).toEqual(["main", "span", "parsed"]);
+  });
+
   it("reports sync and async listener errors to window error events", async () => {
     const window = new Window();
     const button = window.document.createElement("button");

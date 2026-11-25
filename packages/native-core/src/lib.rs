@@ -612,6 +612,11 @@ impl NativeDocument {
     }
 
     #[napi]
+    pub fn may_have_event_handler_attributes(&self) -> bool {
+        self.store.may_have_event_handler_attributes()
+    }
+
+    #[napi]
     pub fn get_attribute(&self, element_id: i64, name: String) -> Result<Option<String>> {
         self.store
             .get_attribute(decode_node_id(element_id)?, name)

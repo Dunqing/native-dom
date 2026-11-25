@@ -642,3 +642,30 @@ fn replaces_children_with_existing_nodes_in_one_native_operation() {
     assert_eq!(store.node(first).unwrap().parent, Some(host));
     assert_eq!(store.node(second).unwrap().parent, Some(host));
 }
+
+#[test]
+fn tracks_whether_event_handler_attributes_may_exist() {
+    let mut store = DocumentStore::new();
+    let button = store.create_element("button");
+    store.set_attribute(button, "id", "b").unwrap();
+    store.set_attribute(button, "data-on", "x").unwrap();
+    store.set_attribute(button, "on", "x").unwrap();
+    assert!(!store.may_have_event_handler_attributes());
+
+    store.set_attribute(button, "onclick", "a()").unwrap();
+    store.set_attribute(button, "onclick", "b()").unwrap();
+    assert!(store.may_have_event_handler_attributes());
+    let copy = store.clone_node(button, false).unwrap();
+    store.remove_attribute(button, "onclick").unwrap();
+    assert!(store.may_have_event_handler_attributes());
+    store.remove_attribute(copy, "onclick").unwrap();
+    assert!(!store.may_have_event_handler_attributes());
+    store.remove_attribute(copy, "onclick").unwrap();
+    assert!(!store.may_have_event_handler_attributes());
+
+    let parsed = crate::parse_html_document("<p>x</p><div onClick='go()'></div>").unwrap();
+    assert!(parsed.may_have_event_handler_attributes());
+    assert!(!crate::parse_html_document("<p data-onclick=x>x</p>")
+        .unwrap()
+        .may_have_event_handler_attributes());
+}

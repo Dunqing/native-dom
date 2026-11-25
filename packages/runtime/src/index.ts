@@ -3513,6 +3513,8 @@ export class Document extends Node {
   #headId: NodeId;
   #bodyId: NodeId;
   #mutationVersion = 0;
+  #eventHandlerAttributesVersion = -1;
+  #mayHaveEventHandlerAttributes = true;
   #namespaces = new Map<NodeId, string>();
   #localNames = new Map<NodeId, string>();
   #cookies = new Map<string, CookieEntry>();
@@ -4284,6 +4286,21 @@ export class Document extends Node {
 
   _mutationVersion(): number {
     return this.#mutationVersion;
+  }
+
+  /**
+   * False only when `target` cannot have an `on*` event handler content attribute: none is
+   * pending on it and the native store has none at all.
+   */
+  _mayHaveEventHandlerAttribute(target: object): boolean {
+    if (pendingElementInits.has(target)) {
+      return true;
+    }
+    if (this.#eventHandlerAttributesVersion !== this.#mutationVersion) {
+      this.#mayHaveEventHandlerAttributes = this._native.mayHaveEventHandlerAttributes();
+      this.#eventHandlerAttributesVersion = this.#mutationVersion;
+    }
+    return this.#mayHaveEventHandlerAttributes;
   }
 
   _documentNodeId(): NodeId {

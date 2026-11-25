@@ -14,6 +14,9 @@ impl DocumentStore {
             _ => return Err(StoreError::InvalidNode(element_id)),
         };
 
+        if old_value.is_none() && is_event_handler_attribute(&name) {
+            self.event_handler_attributes += 1;
+        }
         if name.eq_ignore_ascii_case("id") {
             self.update_id_index(element_id, old_value.as_deref(), Some(&value));
         } else if name.eq_ignore_ascii_case("class") {
@@ -55,6 +58,9 @@ impl DocumentStore {
             _ => return Err(StoreError::InvalidNode(element_id)),
         };
 
+        if old_value.is_some() && is_event_handler_attribute(&name) {
+            self.event_handler_attributes -= 1;
+        }
         if name.eq_ignore_ascii_case("id") {
             self.update_id_index(element_id, old_value.as_deref(), None);
         } else if name.eq_ignore_ascii_case("class") {
