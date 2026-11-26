@@ -1,5 +1,13 @@
+/** Lowercases only the ASCII letters of `value`, as the DOM's ASCII lowercase does. */
 export function asciiLowercase(value: unknown): string {
-  return String(value).replace(/[A-Z]/g, (character) => character.toLowerCase());
+  const string = String(value);
+  for (let index = 0; index < string.length; index++) {
+    // `toLowerCase` also maps other letters, such as the Kelvin sign to `k`.
+    if (string.charCodeAt(index) > 0x7f) {
+      return string.replace(/[A-Z]/g, (character) => character.toLowerCase());
+    }
+  }
+  return string.toLowerCase();
 }
 
 export function isKnownHTMLElementName(nodeName: string): boolean {

@@ -1,4 +1,5 @@
 import { DOMException } from "./errors.js";
+import { asciiLowercase } from "./element-names.js";
 import {
   queueCustomElementUpgradesInSubtree,
   upgradeCustomElementsInSubtree
@@ -163,8 +164,4 @@ function validateCustomElementName(name: string): string {
     throw new DOMException(`"${name}" is not a valid custom element name.`, "SyntaxError");
   }
   return normalizedName;
-}
-
-function asciiLowercase(value: unknown): string {
-  return String(value).replace(/[A-Z]/g, (character) => character.toLowerCase());
 }

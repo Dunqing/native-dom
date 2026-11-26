@@ -157,6 +157,15 @@ describe("compiled selector binding", () => {
   });
 });
 
+describe("element name case", () => {
+  it("lowercases only ASCII letters", () => {
+    const { document } = new Window();
+    // U+212A KELVIN SIGN, which full Unicode lowercasing maps to "k".
+    expect(document.createElement("DIVK").localName).toBe("divK");
+    expect(document.createElementNS(null, "X").localName).toBe("X");
+  });
+});
+
 describe("querySelectorAll result storage", () => {
   const rows = (count: number, className = "row") =>
     Array.from(

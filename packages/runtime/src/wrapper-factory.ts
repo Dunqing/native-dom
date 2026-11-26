@@ -197,10 +197,10 @@ function createCustomElementWrapper(
   id: NodeId,
   nodeName: string
 ): HTMLElement | null {
-  const localName = asciiLowercase(nodeName);
   if (!document._hasCustomElementDefinitions()) {
     return null;
   }
+  const localName = asciiLowercase(nodeName);
   const isValue = document._native.getAttribute(id, "is");
   const definitionName = isValue ?? localName;
   if (!definitionName.includes("-")) {
