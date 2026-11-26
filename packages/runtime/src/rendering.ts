@@ -1221,7 +1221,10 @@ function appendCssText(target: CSSStyleDeclaration, cssText: string): void {
   target.cssText = [target.cssText, cssText].filter(Boolean).join(" ");
 }
 
+// Reads a resolved pixel length. Values that still need layout to resolve,
+// such as percentages, `auto`, or `calc()`, count as 0 rather than having
+// their leading number read as pixels.
 function pixelValue(value: string): number {
-  const parsed = Number.parseFloat(value);
-  return Number.isFinite(parsed) ? parsed : 0;
+  const match = /^\s*(-?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)(?:px)?\s*$/i.exec(value);
+  return match ? Number(match[1]) : 0;
 }

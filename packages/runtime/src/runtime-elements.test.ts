@@ -1119,6 +1119,34 @@ describe("runtime elements", () => {
     });
   });
 
+  it("does not read layout-dependent lengths as pixels in geometry stubs", () => {
+    const window = new Window();
+    const element = window.document.createElement("div");
+
+    element.style.left = "auto";
+    element.style.top = "calc(10px + 5%)";
+    element.style.width = "100%";
+    element.style.height = "50%";
+    window.document.body.appendChild(element);
+
+    expect(element.offsetWidth).toBe(0);
+    expect(element.offsetHeight).toBe(0);
+    expect(element.clientWidth).toBe(0);
+    expect(element.getBoundingClientRect().toJSON()).toEqual({
+      x: 0,
+      y: 0,
+      width: 0,
+      height: 0,
+      top: 0,
+      right: 0,
+      bottom: 0,
+      left: 0
+    });
+
+    element.style.width = "2.5em";
+    expect(element.offsetWidth).toBe(40);
+  });
+
   it("allows proxied nodes to register and dispatch listeners", () => {
     const window = new Window();
     const element = window.document.createElement("button");
