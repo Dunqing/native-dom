@@ -1616,16 +1616,59 @@ const numericLengthProperties = new Set([
   "width"
 ]);
 
+// Length properties whose unitless `0` serializes as `0px`, as browsers and
+// happy-dom do. Unlike `numericLengthProperties`, other unitless numbers are
+// left alone.
+const zeroLengthProperties = new Set([
+  "flex-basis",
+  "margin-top",
+  "margin-right",
+  "margin-bottom",
+  "margin-left",
+  "padding-top",
+  "padding-right",
+  "padding-bottom",
+  "padding-left",
+  "border-width",
+  "border-top-width",
+  "border-right-width",
+  "border-bottom-width",
+  "border-left-width"
+]);
+
+// Properties whose plain-number values serialize in canonical form
+// (`30.0` as `30`, `1.50` as `1.5`).
+const canonicalNumberProperties = new Set(["flex-grow", "flex-shrink", "line-height"]);
+
+const cssNumberPattern = /^[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?$/i;
+const cssRatioPattern =
+  /^([-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?)(?:\s*\/\s*([-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?))?$/i;
+
+function canonicalCssNumber(text: string): string {
+  const number = Number(text);
+  return Object.is(number, -0) ? "0" : String(number);
+}
+
 function normalizeStyleValue(name: string, value: string | number): string {
   if (typeof value === "number" && numericLengthProperties.has(name)) {
     return `${value}px`;
   }
-  if (
-    typeof value === "string" &&
-    numericLengthProperties.has(name) &&
-    /^-?\d+(?:\.\d+)?$/.test(value.trim())
-  ) {
-    return `${value.trim()}px`;
+  const text = String(value).trim();
+  if (numericLengthProperties.has(name) && /^-?\d+(?:\.\d+)?$/.test(text)) {
+    return `${text}px`;
   }
-  return String(value).trim();
+  if (zeroLengthProperties.has(name) && cssNumberPattern.test(text) && Number(text) === 0) {
+    return "0px";
+  }
+  if (canonicalNumberProperties.has(name) && cssNumberPattern.test(text)) {
+    return canonicalCssNumber(text);
+  }
+  if (name === "aspect-ratio") {
+    // A <ratio> serializes as `a / b`, with a missing denominator as 1.
+    const ratio = cssRatioPattern.exec(text);
+    if (ratio) {
+      return `${canonicalCssNumber(ratio[1])} / ${canonicalCssNumber(ratio[2] ?? "1")}`;
+    }
+  }
+  return text;
 }

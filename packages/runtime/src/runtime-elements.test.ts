@@ -692,6 +692,37 @@ describe("runtime elements", () => {
     expect(window.getComputedStyle(element).display).toBe("none");
   });
 
+  it("serializes zero lengths, numbers, and ratios in canonical form", () => {
+    const window = new Window();
+    const element = window.document.createElement("div");
+
+    const style = element.style;
+    (style as unknown as { flexBasis: number }).flexBasis = 0;
+    style.setProperty("flex-grow", "30.0");
+    style.setProperty("flex-shrink", "01");
+    style.setProperty("line-height", "1.50");
+    style.setProperty("margin-top", "0");
+    style.setProperty("padding-left", "-0");
+    style.setProperty("border-top-width", "0");
+    (style as unknown as { aspectRatio: number }).aspectRatio = 2;
+
+    expect(element.getAttribute("style")).toBe(
+      "flex-basis: 0px; flex-grow: 30; flex-shrink: 1; line-height: 1.5; margin-top: 0px; padding-left: 0px; border-top-width: 0px; aspect-ratio: 2 / 1;"
+    );
+
+    style.setProperty("aspect-ratio", "16/9");
+    expect(style.getPropertyValue("aspect-ratio")).toBe("16 / 9");
+    style.setProperty("aspect-ratio", "auto");
+    expect(style.getPropertyValue("aspect-ratio")).toBe("auto");
+    style.setProperty("line-height", "1.5em");
+    expect(style.getPropertyValue("line-height")).toBe("1.5em");
+    style.setProperty("flex-basis", "10%");
+    expect(style.getPropertyValue("flex-basis")).toBe("10%");
+    element.setAttribute("style", "flex-grow: 2.0; aspect-ratio: 1.5");
+    expect(style.getPropertyValue("flex-grow")).toBe("2");
+    expect(style.getPropertyValue("aspect-ratio")).toBe("1.5 / 1");
+  });
+
   it("supports basic CSSStyleSheet and style elements", () => {
     const window = new Window();
     const sheet = new window.CSSStyleSheet();
