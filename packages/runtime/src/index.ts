@@ -12,6 +12,7 @@ import {
   elementAttributeNodes,
   inferredAttributeNamespace,
   normalizeAttributeNamespace,
+  recordParsedAttributeNamespaces,
   setStoredAttributeNode,
   storedAttributeNode,
   storedAttributeNodesFor,
@@ -5506,6 +5507,9 @@ export class Element extends Node {
 
   getAttributeNS(namespaceURI: string | null, localName: string): string | null {
     const normalizedNamespace = normalizeAttributeNamespace(namespaceURI);
+    if (normalizedNamespace !== null) {
+      recordParsedAttributeNamespaces(this);
+    }
     const normalizedLocalName =
       normalizedNamespace === null ? this.#normalizeAttributeName(localName) : String(localName);
     const stored = storedAttributeNode(this, normalizedNamespace, normalizedLocalName);
@@ -5516,6 +5520,7 @@ export class Element extends Node {
   }
 
   setAttributeNS(namespaceURI: string | null, qualifiedName: string, value: string): void {
+    recordParsedAttributeNamespaces(this);
     const normalizedNamespace = normalizeAttributeNamespace(namespaceURI);
     const normalizedName =
       normalizedNamespace === null
@@ -5564,6 +5569,9 @@ export class Element extends Node {
 
   removeAttributeNS(namespaceURI: string | null, localName: string): void {
     const normalizedNamespace = normalizeAttributeNamespace(namespaceURI);
+    if (normalizedNamespace !== null) {
+      recordParsedAttributeNamespaces(this);
+    }
     const normalizedLocalName =
       normalizedNamespace === null ? this.#normalizeAttributeName(localName) : String(localName);
     const stored = storedAttributeNode(this, normalizedNamespace, normalizedLocalName);
@@ -5696,6 +5704,7 @@ export class Element extends Node {
   }
 
   get attributes(): NamedNodeMap {
+    recordParsedAttributeNamespaces(this);
     const storedByName = new Map<string, Attr[]>();
     for (const attribute of elementAttributeNodes.get(this)?.values() ?? []) {
       const attributes = storedByName.get(attribute.name);

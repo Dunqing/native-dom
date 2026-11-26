@@ -2,9 +2,27 @@ import { DOMException } from "./errors.js";
 import type { Document, Element } from "./index.js";
 
 const HTML_NAMESPACE = "http://www.w3.org/1999/xhtml";
+const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
+const MATHML_NAMESPACE = "http://www.w3.org/1998/Math/MathML";
 const XML_NAMESPACE = "http://www.w3.org/XML/1998/namespace";
 const XMLNS_NAMESPACE = "http://www.w3.org/2000/xmlns/";
 const XLINK_NAMESPACE = "http://www.w3.org/1999/xlink";
+
+// The HTML parser's "adjust foreign attributes" table: on SVG and MathML
+// elements, these attributes (and no others) get a namespace.
+const FOREIGN_ATTRIBUTE_NAMESPACES = new Map<string, string>([
+  ["xlink:actuate", XLINK_NAMESPACE],
+  ["xlink:arcrole", XLINK_NAMESPACE],
+  ["xlink:href", XLINK_NAMESPACE],
+  ["xlink:role", XLINK_NAMESPACE],
+  ["xlink:show", XLINK_NAMESPACE],
+  ["xlink:title", XLINK_NAMESPACE],
+  ["xlink:type", XLINK_NAMESPACE],
+  ["xml:lang", XML_NAMESPACE],
+  ["xml:space", XML_NAMESPACE],
+  ["xmlns", XMLNS_NAMESPACE],
+  ["xmlns:xlink", XMLNS_NAMESPACE]
+]);
 
 const attrLocalNameSymbol = Symbol.for("localName");
 const attrNameSymbol = Symbol.for("name");
@@ -263,6 +281,36 @@ export class NamedNodeMap extends Array<Attr> {
 
 export const elementAttributeNodes = new WeakMap<Element, Map<string, Attr>>();
 export const suppressedAttributeNodeSync = new WeakSet<Element>();
+const foreignElementsWithParsedNamespaces = new WeakSet<Element>();
+
+/**
+ * The native store keeps attributes by qualified name only, so an attribute
+ * the parser put in a namespace has no Attr record here until one is made.
+ * Make them before the first namespace-aware access to an SVG or MathML
+ * element, or `getAttributeNS(XLINK, "href")` would miss a parsed `xlink:href`
+ * and `setAttributeNS` would add a second `xlink:href` beside it. Attributes
+ * set from script already have records, so only names without one are added.
+ */
+export function recordParsedAttributeNamespaces(element: Element): void {
+  const namespaceURI = element.namespaceURI;
+  if (
+    (namespaceURI !== SVG_NAMESPACE && namespaceURI !== MATHML_NAMESPACE) ||
+    foreignElementsWithParsedNamespaces.has(element)
+  ) {
+    return;
+  }
+  foreignElementsWithParsedNamespaces.add(element);
+  for (const name of element.getAttributeNames()) {
+    const attributeNamespace = FOREIGN_ATTRIBUTE_NAMESPACES.get(name);
+    if (attributeNamespace === undefined || storedAttributeNodeByName(element, name)) {
+      continue;
+    }
+    const value = element.getAttribute(name);
+    if (value !== null) {
+      setStoredAttributeNode(element, name, attributeNamespace, value);
+    }
+  }
+}
 
 export function normalizeAttributeNamespace(namespaceURI: string | null): string | null {
   if (namespaceURI === null || namespaceURI === undefined || namespaceURI === "") {
@@ -376,6 +424,7 @@ export function attrForElement(
   name: string,
   namespaceURI: string | null = null
 ): Attr | null {
+  recordParsedAttributeNamespaces(element);
   const normalizedNamespace = normalizeAttributeNamespace(namespaceURI);
   if (normalizedNamespace === null) {
     const storedByName = storedAttributeNodeByName(element, name);

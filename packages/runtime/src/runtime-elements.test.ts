@@ -207,6 +207,52 @@ describe("runtime elements", () => {
     expect([both.getAttribute("href"), both.getAttribute("xlink:href")]).toEqual(["#e", "#c"]);
   });
 
+  it("puts parsed xlink, xml, and xmlns attributes of foreign elements in their namespaces", () => {
+    const XLINK = "http://www.w3.org/1999/xlink";
+    const XML = "http://www.w3.org/XML/1998/namespace";
+    const XMLNS = "http://www.w3.org/2000/xmlns/";
+    const window = new Window();
+    const { document } = window;
+    document.body.innerHTML =
+      '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">' +
+      '<use xlink:href="#a" xlink:foo="f"></use><use xlink:href="#b"></use>' +
+      '<use xlink:href="#c"></use><text xml:lang="en"></text></svg>' +
+      '<math><mi xml:lang="fr"></mi></math><a xlink:href="#h"></a>';
+    const names = (element: Element) =>
+      Array.from(element.attributes, (attribute) => [
+        attribute.name,
+        attribute.namespaceURI,
+        attribute.prefix,
+        attribute.localName
+      ]);
+    const [first, second, third] = document.querySelectorAll("use");
+
+    expect(names(document.querySelector("svg")!)).toEqual([
+      ["xmlns", XMLNS, null, "xmlns"],
+      ["xmlns:xlink", XMLNS, "xmlns", "xlink"]
+    ]);
+    // Only the names in the parser's table get a namespace, and only on SVG
+    // and MathML elements.
+    expect(names(first)).toEqual([
+      ["xlink:href", XLINK, "xlink", "href"],
+      ["xlink:foo", null, null, "xlink:foo"]
+    ]);
+    expect(names(document.querySelector("text")!)).toEqual([["xml:lang", XML, "xml", "lang"]]);
+    expect(names(document.querySelector("mi")!)).toEqual([["xml:lang", XML, "xml", "lang"]]);
+    expect(names(document.querySelector("a")!)).toEqual([["xlink:href", null, null, "xlink:href"]]);
+
+    expect(second.getAttributeNS(XLINK, "href")).toBe("#b");
+    expect(second.getAttributeNodeNS(XLINK, "href")?.name).toBe("xlink:href");
+    expect(third.getAttributeNode("xlink:href")?.namespaceURI).toBe(XLINK);
+
+    second.setAttributeNS(XLINK, "xlink:href", "#z");
+    expect(second.getAttributeNames()).toEqual(["xlink:href"]);
+    expect(second.getAttribute("xlink:href")).toBe("#z");
+    expect(second.outerHTML).toBe('<use xlink:href="#z"></use>');
+    third.removeAttributeNS(XLINK, "href");
+    expect(third.hasAttributes()).toBe(false);
+  });
+
   it("creates canvas elements with patchable drawing methods", async () => {
     const window = new Window();
     const canvas = window.document.createElement("canvas") as HTMLCanvasElement;
