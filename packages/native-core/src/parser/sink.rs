@@ -3,7 +3,7 @@ use crate::{DocumentStore, NodeId, NodeKind, StoreError};
 use html5ever::tendril::StrTendril;
 use html5ever::tree_builder::{ElementFlags, NodeOrText, QuirksMode, TreeSink};
 use html5ever::{ns, Attribute, Namespace, QualName};
-use std::cell::{Cell, Ref, RefCell, UnsafeCell};
+use std::cell::{Cell, Ref, RefCell, RefMut};
 
 pub(super) struct ParseOutput {
     pub(super) store: DocumentStore,
@@ -11,7 +11,7 @@ pub(super) struct ParseOutput {
 }
 
 pub(super) struct HtmlSink {
-    store: UnsafeCell<DocumentStore>,
+    store: RefCell<DocumentStore>,
     document: NodeId,
     element_names: RefCell<Vec<Option<QualName>>>,
     template_contents: RefCell<Vec<Option<NodeId>>>,
@@ -24,7 +24,7 @@ pub(super) struct HtmlSink {
 impl HtmlSink {
     pub(super) fn new(store: DocumentStore, document: NodeId) -> Self {
         Self {
-            store: UnsafeCell::new(store),
+            store: RefCell::new(store),
             document,
             element_names: RefCell::new(Vec::new()),
             template_contents: RefCell::new(Vec::new()),
@@ -35,16 +35,14 @@ impl HtmlSink {
         }
     }
 
-    fn store(&self) -> &DocumentStore {
-        // html5ever drives TreeSink synchronously, so parser callbacks cannot
-        // observe concurrent mutable access to this sink-local store.
-        unsafe { &*self.store.get() }
+    /// TreeSink callbacks take `&self`. Each borrow ends before the next one
+    /// starts, so a still-held borrow is a bug and panics instead of aliasing.
+    fn store(&self) -> Ref<'_, DocumentStore> {
+        self.store.borrow()
     }
 
-    fn store_mut(&self) -> &mut DocumentStore {
-        // html5ever drives TreeSink synchronously, so parser callbacks cannot
-        // observe concurrent mutable access to this sink-local store.
-        unsafe { &mut *self.store.get() }
+    fn store_mut(&self) -> RefMut<'_, DocumentStore> {
+        self.store.borrow_mut()
     }
 
     fn record_error(&self, error: StoreError) {
@@ -88,11 +86,14 @@ impl HtmlSink {
     }
 
     fn template_contents_for(&self, node: NodeId) -> NodeId {
-        match self.store().template_content(node) {
+        let existing = self.store().template_content(node);
+        match existing {
             Ok(Some(contents)) => contents,
             _ => {
-                let contents = self.store_mut().create_document_fragment();
-                let result = self.store_mut().set_template_content(node, contents);
+                let mut store = self.store_mut();
+                let contents = store.create_document_fragment();
+                let result = store.set_template_content(node, contents);
+                drop(store);
                 self.record_result(result);
                 contents
             }
