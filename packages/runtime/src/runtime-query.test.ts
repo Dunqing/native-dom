@@ -157,6 +157,30 @@ describe("compiled selector binding", () => {
   });
 });
 
+describe("single-node selector caches", () => {
+  it("answer each node separately and refresh after a mutation", () => {
+    const { document } = new Window(
+      "<section class=a><p id=x><span id=s1></span></p></section><p id=y><span id=s2></span></p>"
+    );
+    const s1 = document.getElementById("s1")!;
+    const s2 = document.getElementById("s2")!;
+    for (let round = 0; round < 2; round++) {
+      expect(s1.closest(".a")?.localName).toBe("section");
+      expect(s2.closest(".a")).toBeNull();
+      expect(s1.matches(".a *")).toBe(true);
+      expect(s2.matches(".a *")).toBe(false);
+      expect(document.querySelector(".a span")?.id).toBe("s1");
+    }
+    document.getElementById("y")!.className = "a";
+    document.querySelector("section")!.className = "b";
+    expect(s1.closest(".a")).toBeNull();
+    expect(s2.closest(".a")?.id).toBe("y");
+    expect(s2.matches(".a *")).toBe(true);
+    expect(s1.matches(".a *")).toBe(false);
+    expect(document.querySelector(".a span")?.id).toBe("s2");
+  });
+});
+
 describe("element name case", () => {
   it("lowercases only ASCII letters", () => {
     const { document } = new Window();

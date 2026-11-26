@@ -163,6 +163,7 @@ import {
   WheelEvent
 } from "./events.js";
 import { asciiLowercase } from "./element-names.js";
+import { SelectorResultCache } from "./selector-cache.js";
 import {
   DOMPoint,
   DOMPointReadOnly,
@@ -3504,7 +3505,7 @@ export class Document extends Node {
   #lastQueryAllRootId: NodeId | null = null;
   #lastQueryAllSelector = "";
   #lastQueryAllRange: NodeIdRange | null = null;
-  #queryOneCache = new Map<string, { readonly version: number; readonly id: NodeId | null }>();
+  #queryOneCache = new SelectorResultCache<NodeId | null>();
   #lastQueryOneRootId: NodeId | null = null;
   #lastQueryOneSelector = "";
   #lastQueryOneVersion = -1;
@@ -3517,12 +3518,12 @@ export class Document extends Node {
   #lastClassNameSelector = "";
   #lastClassNameVersion = -1;
   #lastClassNameIds: readonly NodeId[] = [];
-  #matchesCache = new Map<string, { readonly version: number; readonly result: boolean }>();
+  #matchesCache = new SelectorResultCache<boolean>();
   #lastMatchesId: NodeId | null = null;
   #lastMatchesSelector = "";
   #lastMatchesVersion = -1;
   #lastMatchesResult = false;
-  #closestCache = new Map<string, { readonly version: number; readonly id: NodeId | null }>();
+  #closestCache = new SelectorResultCache<NodeId | null>();
   #lastClosestId: NodeId | null = null;
   #lastClosestSelector = "";
   #lastClosestVersion = -1;
@@ -4554,20 +4555,14 @@ export class Document extends Node {
     }
     this.#mutationVersion++;
     // Cache entries are version-tagged, so hot mutation loops only need to
-    // advance the version. Periodic pruning bounds stale entries.
+    // advance the version. Periodic pruning bounds stale entries; the
+    // single-node selector caches drop theirs on the next store.
     if (
       (this.#mutationVersion & 1023) === 0 &&
-      (this.#queryAllCache.size > 0 ||
-        this.#queryOneCache.size > 0 ||
-        this.#classNameCache.size > 0 ||
-        this.#matchesCache.size > 0 ||
-        this.#closestCache.size > 0)
+      (this.#queryAllCache.size > 0 || this.#classNameCache.size > 0)
     ) {
       this.#queryAllCache.clear();
-      this.#queryOneCache.clear();
       this.#classNameCache.clear();
-      this.#matchesCache.clear();
-      this.#closestCache.clear();
     }
   }
 
@@ -4719,20 +4714,16 @@ export class Document extends Node {
       return this.#lastQueryOneId;
     }
 
-    const key = `${rootId}\u0000${selector}`;
-    const cached = this.#queryOneCache.get(key);
-    if (cached?.version === this.#mutationVersion) {
+    const cached = this.#queryOneCache.get(this.#mutationVersion, selector, rootId);
+    if (cached !== undefined) {
       this.#lastQueryOneRootId = rootId;
       this.#lastQueryOneSelector = selector;
       this.#lastQueryOneVersion = this.#mutationVersion;
-      this.#lastQueryOneId = cached.id;
-      return cached.id;
+      this.#lastQueryOneId = cached;
+      return cached;
     }
     const id = this._native.querySelectorCompiled(rootId, compiledSelector(selector)) ?? null;
-    this.#queryOneCache.set(key, {
-      version: this.#mutationVersion,
-      id
-    });
+    this.#queryOneCache.set(this.#mutationVersion, selector, rootId, id);
     this.#lastQueryOneRootId = rootId;
     this.#lastQueryOneSelector = selector;
     this.#lastQueryOneVersion = this.#mutationVersion;
@@ -4853,20 +4844,16 @@ export class Document extends Node {
       return this.#lastMatchesResult;
     }
 
-    const key = `${id}\u0000${selector}`;
-    const cached = this.#matchesCache.get(key);
-    if (cached?.version === this.#mutationVersion) {
+    const cached = this.#matchesCache.get(this.#mutationVersion, selector, id);
+    if (cached !== undefined) {
       this.#lastMatchesId = id;
       this.#lastMatchesSelector = selector;
       this.#lastMatchesVersion = this.#mutationVersion;
-      this.#lastMatchesResult = cached.result;
-      return cached.result;
+      this.#lastMatchesResult = cached;
+      return cached;
     }
     const result = this._native.matchesSelectorCompiled(id, compiledSelector(selector));
-    this.#matchesCache.set(key, {
-      version: this.#mutationVersion,
-      result
-    });
+    this.#matchesCache.set(this.#mutationVersion, selector, id, result);
     this.#lastMatchesId = id;
     this.#lastMatchesSelector = selector;
     this.#lastMatchesVersion = this.#mutationVersion;
@@ -4899,20 +4886,16 @@ export class Document extends Node {
       return this.#lastClosestResult;
     }
 
-    const key = `${id}\u0000${selector}`;
-    const cached = this.#closestCache.get(key);
-    if (cached?.version === this.#mutationVersion) {
+    const cached = this.#closestCache.get(this.#mutationVersion, selector, id);
+    if (cached !== undefined) {
       this.#lastClosestId = id;
       this.#lastClosestSelector = selector;
       this.#lastClosestVersion = this.#mutationVersion;
-      this.#lastClosestResult = cached.id;
-      return cached.id;
+      this.#lastClosestResult = cached;
+      return cached;
     }
     const result = this._native.closestCompiled(id, compiledSelector(selector)) ?? null;
-    this.#closestCache.set(key, {
-      version: this.#mutationVersion,
-      id: result
-    });
+    this.#closestCache.set(this.#mutationVersion, selector, id, result);
     this.#lastClosestId = id;
     this.#lastClosestSelector = selector;
     this.#lastClosestVersion = this.#mutationVersion;
