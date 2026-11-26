@@ -14,8 +14,13 @@ precomputed-hash = "0.1"
 selectors = "0.43"
 html5ever = "0.39.0"
 rustc-hash = "2.1.2"
-napi = { version = "3.16.3", default-features = false, features = ["napi8"] }
-napi-derive = "3.7.2"
+# Pinned to the last release before napi 3.11 added a type-tag check and 3.12.1 added borrow
+# tracking to every `&self` method call. On 3.16.3 they made each `NativeDocument` method call
+# about four times slower (56 ns to 220 ns on Node 26, Apple M4 Max), and most DOM operations
+# make one or more such calls. napi-rs/napi-rs#3745 covers part of the cost. Measure
+# method-call cost before upgrading.
+napi = { version = "=3.10.5", default-features = false, features = ["napi8"] }
+napi-derive = "=3.5.10"
 
 # mimalloc as the global allocator, configured as oxc's Node addons configure it. Windows
 # and other targets keep the system allocator. `skip_collect_on_exit` leaves cleanup at
