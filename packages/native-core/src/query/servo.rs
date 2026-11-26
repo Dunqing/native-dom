@@ -64,6 +64,7 @@ enum PseudoClass {
     Checked,
     Focus,
     FocusVisible,
+    Target,
     Disabled,
     Enabled,
     Link,
@@ -75,6 +76,7 @@ impl ToCss for PseudoClass {
             Self::Checked => ":checked",
             Self::Focus => ":focus",
             Self::FocusVisible => ":focus-visible",
+            Self::Target => ":target",
             Self::Disabled => ":disabled",
             Self::Enabled => ":enabled",
             Self::Link => ":link",
@@ -139,6 +141,7 @@ impl<'i> selectors::Parser<'i> for DomParser {
             "checked" => return Ok(PseudoClass::Checked),
             "focus" => return Ok(PseudoClass::Focus),
             "focus-visible" => return Ok(PseudoClass::FocusVisible),
+            "target" => return Ok(PseudoClass::Target),
             "disabled" => return Ok(PseudoClass::Disabled),
             "enabled" => return Ok(PseudoClass::Enabled),
             "link" => return Ok(PseudoClass::Link),
@@ -504,6 +507,7 @@ impl<'a> Element for El<'a> {
             PseudoClass::Focus | PseudoClass::FocusVisible => {
                 self.store.selector_focus_matches(self.id)
             }
+            PseudoClass::Target => self.store.selector_target_matches(self.id),
             // Keep the runtime's attribute-based compatibility rule, including custom controls.
             PseudoClass::Disabled => self.attr("disabled").is_some(),
             PseudoClass::Enabled => form_control && self.attr("disabled").is_none(),

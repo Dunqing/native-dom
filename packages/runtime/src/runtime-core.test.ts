@@ -483,6 +483,53 @@ describe("runtime core", () => {
     expect(container.querySelectorAll("::-webkit-inner-spin-button")).toHaveLength(0);
   });
 
+  it("matches :target anywhere in a selector and follows fragment changes", () => {
+    const window = new Window({ url: "https://example.test/page#intro" });
+    const document = window.document;
+    document.body.innerHTML = `
+      <section id="intro"><p id="lead">Lead</p></section>
+      <section id="usage"><p id="body">Body</p></section>
+      <div id="intro">Duplicate id</div>
+      <a name="legacy"></a>
+      <h2 id="caf\u00e9">Caf\u00e9</h2>`;
+    const ids = (selector: string) =>
+      Array.from(document.querySelectorAll(selector), (element) => element.id || element.localName);
+
+    // Only the first element with the fragment's id is the target.
+    expect(ids(":target")).toEqual(["intro"]);
+    expect(document.querySelector(":target")?.localName).toBe("section");
+    expect(ids(":target > p")).toEqual(["lead"]);
+    expect(ids("section:not(:target)")).toEqual(["usage"]);
+    expect(ids(":is(:target, #usage)")).toEqual(["intro", "usage"]);
+    expect(document.getElementById("lead")?.matches(":target p")).toBe(true);
+    expect(document.getElementById("lead")?.closest("section:target")?.id).toBe("intro");
+
+    // A fragment change alone, with no tree mutation, must not reuse cached results.
+    window.location.hash = "#usage";
+    expect(ids(":target > p")).toEqual(["body"]);
+    expect(document.getElementById("lead")?.matches(":target p")).toBe(false);
+
+    window.location.hash = "#legacy";
+    expect(document.querySelector(":target")?.localName).toBe("a");
+    window.location.hash = "#caf%C3%A9";
+    expect(ids("h2:target")).toEqual(["caf\u00e9"]);
+
+    // Tree changes move the target without a fragment change.
+    window.location.hash = "#later";
+    expect(document.querySelector(":target")).toBeNull();
+    const later = document.createElement("p");
+    later.id = "later";
+    document.body.append(later);
+    expect(document.querySelector(":target")).toBe(later);
+    later.remove();
+    expect(document.querySelector(":target")).toBeNull();
+
+    // A document without a browsing context has no target.
+    const inert = document.implementation.createHTMLDocument("");
+    inert.body.innerHTML = `<p id="later"></p>`;
+    expect(inert.querySelector(":target")).toBeNull();
+  });
+
   it("wraps parser-created SVG elements with SVG classes", () => {
     const window = new Window();
 

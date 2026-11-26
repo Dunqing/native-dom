@@ -80,6 +80,8 @@ pub struct DocumentStore {
     tag_index: NodeIndex,
     selector_form_states: FxHashMap<NodeId, SelectorFormState>,
     selector_focus: Vec<NodeId>,
+    /// The element `:target` matches, as resolved by the runtime from the URL fragment.
+    selector_target: Option<NodeId>,
     pub(crate) is_html_document: bool,
     /// Upper bound on the `on*` attributes in the store; it is never decremented for
     /// removed nodes, so zero means none exist anywhere.
@@ -106,6 +108,7 @@ impl DocumentStore {
             tag_index: NodeIndex::default(),
             selector_form_states: FxHashMap::default(),
             selector_focus: Vec::new(),
+            selector_target: None,
             is_html_document: true,
             event_handler_attributes: 0,
             stats: StoreStats::default(),
@@ -141,6 +144,7 @@ impl DocumentStore {
             tag_index: NodeIndex::default(),
             selector_form_states: FxHashMap::default(),
             selector_focus: Vec::new(),
+            selector_target: None,
             is_html_document: true,
             event_handler_attributes: 0,
             stats: StoreStats::default(),
@@ -227,6 +231,14 @@ impl DocumentStore {
         } else {
             self.selector_focus.contains(&id)
         }
+    }
+
+    pub(crate) fn set_selector_target(&mut self, target: Option<NodeId>) {
+        self.selector_target = target;
+    }
+
+    pub(crate) fn selector_target_matches(&self, id: NodeId) -> bool {
+        self.selector_target == Some(id)
     }
 
     pub fn create_element(&mut self, local_name: impl Into<String>) -> NodeId {

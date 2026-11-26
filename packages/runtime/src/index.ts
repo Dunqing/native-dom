@@ -54,7 +54,8 @@ import {
   CSSScopeRule,
   MediaList,
   StylePropertyMap,
-  StylePropertyMapReadOnly
+  StylePropertyMapReadOnly,
+  cssEscape
 } from "./css.js";
 import {
   CustomElementRegistry,
@@ -678,7 +679,7 @@ function resolveWindowOpenUrl(url: unknown, baseUrl: string): string {
 }
 
 function selectorNeedsRuntimeFiltering(selector: string): boolean {
-  return selectorHasUnescapedPseudo(selector, ["target"]) || selectorHasPseudoElement(selector);
+  return selectorHasPseudoElement(selector);
 }
 
 function selectorHasPseudoElement(selector: string): boolean {
@@ -697,23 +698,6 @@ function selectorHasPseudoElement(selector: string): boolean {
     if (
       selectorStartsWithPseudoName(selector, index, "before") ||
       selectorStartsWithPseudoName(selector, index, "after")
-    ) {
-      return true;
-    }
-  }
-  return false;
-}
-
-function selectorHasUnescapedPseudo(selector: string, names: readonly string[]): boolean {
-  for (let index = 0; index < selector.length; index++) {
-    const character = selector[index];
-    if (character === "\\") {
-      index++;
-      continue;
-    }
-    if (
-      character === ":" &&
-      names.some((name) => selectorStartsWithPseudoName(selector, index, name))
     ) {
       return true;
     }
@@ -766,11 +750,6 @@ function splitSelectorGroupsForRuntimeFilter(selector: string): string[] {
   }
   groups.push(selector.slice(start).trim());
   return groups;
-}
-
-function stripRuntimeSelectorPseudos(selector: string): string {
-  const base = selector.replaceAll(":target", "").trim();
-  return base === "" ? "*" : base;
 }
 
 function parseXmlIntoDocument(document: Document, markup: string): Element | null {
@@ -1028,28 +1007,9 @@ function storeElementIsValue(element: Element, value: unknown): Element {
   return element;
 }
 
-function targetHashId(window: Window): string {
-  const hash = window.location.hash;
-  if (!hash || hash === "#") {
-    return "";
-  }
-  const raw = hash.slice(1);
-  try {
-    return decodeURIComponent(raw);
-  } catch {
-    return raw;
-  }
-}
-
-function elementMatchesRuntimeSelectorPseudos(element: Element, selector: string): boolean {
-  if (selector.includes(":target")) {
-    const document = element.ownerDocument;
-    const expectedId = document ? targetHashId(document._associatedWindow) : "";
-    if (!expectedId || element.id !== expectedId || !element.isConnected) {
-      return false;
-    }
-  }
-  return true;
+/** Whether a selector may contain `:target`, which needs the indicated element synced first. */
+function selectorMayMatchTarget(selector: string): boolean {
+  return selector.length >= 7 && /:target/i.test(selector);
 }
 
 function invalidSelectorError(
@@ -3488,6 +3448,9 @@ export class Document extends Node {
   #activeElement: Element | null = null;
   #selectorFocusIds: readonly NodeId[] = [];
   #selectorFocusVersion = -1;
+  #selectorTargetId: NodeId | null = null;
+  #selectorTargetHash: string | null = null;
+  #selectorTargetVersion = -1;
   #documentNodeId: NodeId;
   #documentElementId: NodeId;
   #headId: NodeId;
@@ -4186,6 +4149,65 @@ export class Document extends Node {
     this._bumpMutationVersion();
   }
 
+  #syncSelectorState(selector: string): void {
+    // Syncing the target can bump the mutation version, which the focus sync records.
+    this.#syncSelectorTarget(selector);
+    this.#syncSelectorFocus(selector);
+  }
+
+  /**
+   * Resolves the element `:target` matches from the URL fragment, as the HTML
+   * spec's indicated part of the document: the first element with that id,
+   * otherwise the first `a` element with that name. Raw fragment first, then
+   * percent-decoded. Recomputed when the fragment or the tree changes.
+   */
+  #syncSelectorTarget(selector: string): void {
+    if (!selectorMayMatchTarget(selector)) {
+      return;
+    }
+    const window = this.defaultView as Window | null;
+    const hash = window ? window.location.hash : "";
+    if (
+      this.#selectorTargetVersion === this.#mutationVersion &&
+      this.#selectorTargetHash === hash
+    ) {
+      return;
+    }
+    const target = this.#indicatedElementId(hash);
+    if (target !== this.#selectorTargetId) {
+      this._native.setSelectorTarget(target);
+      this.#selectorTargetId = target;
+      this._bumpMutationVersion();
+    }
+    this.#selectorTargetHash = hash;
+    this.#selectorTargetVersion = this.#mutationVersion;
+  }
+
+  #indicatedElementId(hash: string): NodeId | null {
+    const raw = hash.startsWith("#") ? hash.slice(1) : hash;
+    if (!raw) {
+      return null;
+    }
+    const fragments = [raw];
+    try {
+      const decoded = decodeURIComponent(raw);
+      if (decoded !== raw) {
+        fragments.push(decoded);
+      }
+    } catch {
+      // Keep only the raw fragment.
+    }
+    for (const fragment of fragments) {
+      const byId =
+        this._native.elementById(this.#documentNodeId, fragment) ??
+        this._native.querySelector(this.#documentNodeId, `a[name=${cssEscape(fragment)}]`);
+      if (byId != null) {
+        return byId;
+      }
+    }
+    return null;
+  }
+
   #syncSelectorFocus(selector: string): void {
     let active = this.#activeElement;
     if (
@@ -4237,6 +4259,8 @@ export class Document extends Node {
     this.#wrappers = new Map();
     this.#activeElement = null;
     this.#selectorFocusIds = [];
+    this.#selectorTargetId = null;
+    this.#selectorTargetVersion = -1;
     this.#documentNodeId = this._native.documentNode();
     this.#documentElementId = this._native.documentElement();
     this.#headId = this._native.head();
@@ -4658,7 +4682,7 @@ export class Document extends Node {
    * version share the range.
    */
   _querySelectorAllResult(rootId: NodeId, selector: string): NodeIdRange | readonly NodeId[] {
-    this.#syncSelectorFocus(selector);
+    this.#syncSelectorState(selector);
     if (selectorNeedsRuntimeFiltering(selector)) {
       return this.#querySelectorAllWithRuntimeFiltering(rootId, selector);
     }
@@ -4693,7 +4717,7 @@ export class Document extends Node {
 
   /** The matching ids in a new array, for internal callers; this uses no result page. */
   _querySelectorAll(rootId: NodeId, selector: string): readonly NodeId[] {
-    this.#syncSelectorFocus(selector);
+    this.#syncSelectorState(selector);
     if (selectorNeedsRuntimeFiltering(selector)) {
       return this.#querySelectorAllWithRuntimeFiltering(rootId, selector);
     }
@@ -4701,7 +4725,7 @@ export class Document extends Node {
   }
 
   _querySelector(rootId: NodeId, selector: string): NodeId | null {
-    this.#syncSelectorFocus(selector);
+    this.#syncSelectorState(selector);
     if (selectorNeedsRuntimeFiltering(selector)) {
       return this.#querySelectorAllWithRuntimeFiltering(rootId, selector)[0] ?? null;
     }
@@ -4831,7 +4855,7 @@ export class Document extends Node {
   }
 
   _matchesSelector(id: NodeId, selector: string): boolean {
-    this.#syncSelectorFocus(selector);
+    this.#syncSelectorState(selector);
     if (selectorNeedsRuntimeFiltering(selector)) {
       return this.#matchesSelectorWithRuntimeFiltering(id, selector);
     }
@@ -4862,7 +4886,7 @@ export class Document extends Node {
   }
 
   _closest(id: NodeId, selector: string): NodeId | null {
-    this.#syncSelectorFocus(selector);
+    this.#syncSelectorState(selector);
     if (selectorNeedsRuntimeFiltering(selector)) {
       let current: NodeId | null = id;
       while (current != null) {
@@ -4942,13 +4966,8 @@ export class Document extends Node {
       if (!group || selectorHasPseudoElement(group)) {
         continue;
       }
-      const baseSelector = stripRuntimeSelectorPseudos(group);
-      for (const id of this._native.querySelectorAll(rootId, baseSelector)) {
-        if (seen.has(id)) {
-          continue;
-        }
-        const node = this._wrap(id);
-        if (node instanceof Element && elementMatchesRuntimeSelectorPseudos(node, group)) {
+      for (const id of this._native.querySelectorAll(rootId, group)) {
+        if (!seen.has(id)) {
           seen.add(id);
           ids.push(id);
         }
@@ -4966,11 +4985,7 @@ export class Document extends Node {
       if (!group || selectorHasPseudoElement(group)) {
         continue;
       }
-      const baseSelector = stripRuntimeSelectorPseudos(group);
-      if (
-        this._native.matchesSelector(id, baseSelector) &&
-        elementMatchesRuntimeSelectorPseudos(node, group)
-      ) {
+      if (this._native.matchesSelector(id, group)) {
         return true;
       }
     }

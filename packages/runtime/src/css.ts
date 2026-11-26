@@ -197,7 +197,7 @@ function bumpCssMutationVersion(): void {
   cssMutationVersionCounter++;
 }
 
-function cssEscape(value: unknown): string {
+export function cssEscape(value: unknown): string {
   const string = String(value);
   let result = "";
   for (let index = 0; index < string.length; index += 1) {

@@ -404,6 +404,14 @@ impl NativeDocument {
         Ok(())
     }
 
+    /// The element `:target` matches, or null when the URL fragment indicates none.
+    #[napi]
+    pub fn set_selector_target(&mut self, id: Option<i64>) -> Result<()> {
+        let target = id.map(decode_node_id).transpose()?;
+        self.store.set_selector_target(target);
+        Ok(())
+    }
+
     #[napi]
     pub fn create_element(&mut self, local_name: String) -> i64 {
         encode_node_id(self.store.create_element(local_name))
