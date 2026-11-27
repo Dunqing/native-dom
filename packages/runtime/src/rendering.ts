@@ -5,13 +5,14 @@ import {
   CSSStyleDeclaration,
   CSSStyleRule,
   CSSStyleSheet,
-  cssMutationVersion
+  cssMutationVersion,
+  recordSelectorAttributeNames
 } from "./css.js";
 import { Element, SVGElement, type HTMLElement, type Node } from "./index.js";
 
 const computedStyleCache = new WeakMap<
   Element,
-  { cssVersion: number; documentVersion: number; style: CSSStyleDeclaration }
+  { cssVersion: number; documentVersion: number; rendered: boolean; style: CSSStyleDeclaration }
 >();
 
 export function inheritedVisibility(element: Element): string {
@@ -141,15 +142,28 @@ export function elementDisplay(element: Element): string {
 }
 
 export function computedStyleFor(element: Element): CSSStyleDeclaration {
-  const documentVersion = element.ownerDocument?._mutationVersion() ?? -1;
+  // Elements in the document or a shadow tree keep their styles across
+  // attribute changes that no selector or UA rule reads. Detached trees skip
+  // those version bumps, so their styles follow every mutation instead.
+  const document = element.ownerDocument;
+  const rendered = document ? document._isRenderedForStyle(element) : false;
+  const documentVersion = !document
+    ? -1
+    : rendered
+      ? document._styleVersion()
+      : document._mutationVersion();
   const cssVersion = cssMutationVersion();
   const cached = computedStyleCache.get(element);
-  if (cached?.documentVersion === documentVersion && cached.cssVersion === cssVersion) {
+  if (
+    cached?.documentVersion === documentVersion &&
+    cached.cssVersion === cssVersion &&
+    cached.rendered === rendered
+  ) {
     return cached.style;
   }
 
   const style = computeStyleFor(element);
-  computedStyleCache.set(element, { cssVersion, documentVersion, style });
+  computedStyleCache.set(element, { cssVersion, documentVersion, rendered, style });
   return style;
 }
 
@@ -658,6 +672,7 @@ function parsedSelectorList(selectorText: string): ParsedSelector[] {
   if (parsed) {
     return parsed;
   }
+  recordSelectorAttributeNames(selectorText);
   parsed = selectorText.split(",").map((source) => {
     const normalized = normalizeComputedSelector(source);
     return {

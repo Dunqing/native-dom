@@ -189,6 +189,69 @@ export const CSS = {
 
 let cssMutationVersionCounter = 0;
 
+/**
+ * Attribute names that style resolution reads regardless of style sheets:
+ * the style attribute and selectors' class and id, UA rules (hidden, open),
+ * and pseudo-classes such as :disabled, :checked, :link, :placeholder-shown,
+ * :read-only, :required, :valid, :lang, and :dir.
+ */
+const alwaysStyleRelevantAttributes = new Set([
+  "style",
+  "class",
+  "id",
+  "hidden",
+  "open",
+  "popover",
+  "inert",
+  "dir",
+  "lang",
+  "type",
+  "disabled",
+  "checked",
+  "selected",
+  "readonly",
+  "required",
+  "multiple",
+  "placeholder",
+  "href",
+  "value",
+  "min",
+  "max",
+  "step",
+  "pattern",
+  "minlength",
+  "maxlength",
+  "contenteditable",
+  "slot"
+]);
+
+/**
+ * Attribute names that appear in any selector seen so far, lowercased. It only
+ * grows, so an attribute is treated as style-relevant once any style sheet has
+ * selected on it.
+ */
+const selectorAttributeNames = new Set<string>();
+const attributeSelectorNamePattern = /\[\s*(?:[\w*-]*\|)?([^\s~|^$*!=\]]+)/g;
+
+/** Records the attribute names `selectorText`'s attribute selectors test. */
+export function recordSelectorAttributeNames(selectorText: string): void {
+  if (!selectorText.includes("[")) {
+    return;
+  }
+  for (const match of selectorText.matchAll(attributeSelectorNamePattern)) {
+    selectorAttributeNames.add(match[1].toLowerCase());
+  }
+}
+
+/**
+ * Whether changing attribute `name` can change any element's computed style:
+ * attributes the cascade always reads, and those some selector tests.
+ */
+export function isStyleRelevantAttribute(name: string): boolean {
+  const lower = name.toLowerCase();
+  return alwaysStyleRelevantAttributes.has(lower) || selectorAttributeNames.has(lower);
+}
+
 export function cssMutationVersion(): number {
   return cssMutationVersionCounter;
 }
@@ -879,6 +942,11 @@ export class CSSStyleDeclaration {
 
   #changed(structural: boolean): void {
     this.#version++;
+    // A rule's declarations feed computed styles, which are cached by the
+    // CSS version; inline styles go through the style attribute instead.
+    if (this.parentRule) {
+      bumpCssMutationVersion();
+    }
     if (structural) {
       this.#indexedNames = null;
     }
@@ -1098,14 +1166,25 @@ export class CSSConditionRule extends CSSGroupingRule {
 }
 
 export class CSSStyleRule extends CSSRule {
-  selectorText: string;
+  #selectorText: string;
   readonly style: CSSStyleDeclaration;
 
   constructor(selectorText: string, styleText: string) {
     super(CSSRule.STYLE_RULE);
-    this.selectorText = selectorText.trim();
+    this.#selectorText = selectorText.trim();
+    recordSelectorAttributeNames(this.#selectorText);
     this.style = new CSSStyleDeclaration(styleText);
     this.style.parentRule = this;
+  }
+
+  get selectorText(): string {
+    return this.#selectorText;
+  }
+
+  set selectorText(value: string) {
+    this.#selectorText = String(value).trim();
+    recordSelectorAttributeNames(this.#selectorText);
+    bumpCssMutationVersion();
   }
 
   get cssText(): string {

@@ -1165,6 +1165,111 @@ describe("runtime elements", () => {
     expect(style.display).toBe("none");
   });
 
+  it("keeps computed styles across attribute changes that no selector reads", () => {
+    const window = new Window();
+    const document = window.document;
+    const sheet = document.createElement("style");
+    sheet.textContent = [
+      ".box { width: 10px; }",
+      "[data-state='open'] { width: 30px; }",
+      "[data-flag] + .box { height: 7px; }",
+      ".card:has([data-selected]) .box { padding-left: 3px; }",
+      ".box:not([aria-hidden]) { color: blue; }",
+      "[data-theme='dark'] .box { background-color: black; }",
+      ".box:disabled, input:disabled { color: gray; }"
+    ].join("\n");
+    document.head.appendChild(sheet);
+    document.body.innerHTML =
+      '<div class="card"><span id="sibling"></span><div class="box" id="box"></div>' +
+      '<i id="marker"></i></div><input id="field">';
+    const card = document.querySelector(".card") as HTMLElement;
+    const box = document.getElementById("box") as HTMLElement;
+    const sibling = document.getElementById("sibling") as HTMLElement;
+    const marker = document.getElementById("marker") as HTMLElement;
+    const field = document.getElementById("field") as HTMLElement;
+    const style = () => window.getComputedStyle(box);
+    expect(style().width).toBe("10px");
+    expect(box.offsetWidth).toBe(10);
+
+    // Unread attributes leave the cached style in place: no style sheet lookup.
+    const querySelectorAll = document.querySelectorAll.bind(document);
+    let lookups = 0;
+    document.querySelectorAll = ((selectors: string) => {
+      lookups++;
+      return querySelectorAll(selectors);
+    }) as typeof document.querySelectorAll;
+    box.setAttribute("aria-label", "x");
+    box.setAttribute("data-other", "1");
+    box.setAttribute("title", "t");
+    expect(box.offsetWidth).toBe(10);
+    expect(lookups).toBe(0);
+    // Class changes in a detached tree cannot affect the document either.
+    const detached = document.createElement("div");
+    detached.className = "box";
+    detached.setAttribute("style", "height: 2px");
+    expect(box.offsetWidth).toBe(10);
+    expect(lookups).toBe(0);
+    box.setAttribute("data-state", "open");
+    expect(box.offsetWidth).toBe(30);
+    expect(lookups).toBeGreaterThan(0);
+    document.querySelectorAll = querySelectorAll;
+
+    // The detached element's own style still follows its changes.
+    expect(detached.offsetHeight).toBe(2);
+    detached.setAttribute("style", "height: 4px");
+    expect(detached.offsetHeight).toBe(4);
+    detached.style.height = "6px";
+    expect(detached.offsetHeight).toBe(6);
+    document.body.appendChild(detached);
+    expect(detached.offsetWidth).toBe(10);
+    expect(detached.offsetHeight).toBe(6);
+    detached.className = "";
+    expect(detached.offsetWidth).toBe(0);
+    detached.remove();
+    detached.style.height = "8px";
+    expect(detached.offsetHeight).toBe(8);
+
+    // Shadow trees count as rendered: their attribute changes still apply.
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const shadowRoot = host.attachShadow({ mode: "open" });
+    shadowRoot.innerHTML = '<style>.wide { width: 50px; }</style><div id="inner"></div>';
+    const inner = shadowRoot.getElementById("inner") as HTMLElement;
+    expect(inner.offsetWidth).toBe(0);
+    inner.className = "wide";
+    expect(inner.offsetWidth).toBe(50);
+
+    // Attributes that selectors read, on the element, a sibling, a :has()
+    // subject, or an ancestor whose effect is inherited.
+    box.removeAttribute("data-state");
+    expect(style().width).toBe("10px");
+    sibling.setAttribute("data-flag", "");
+    expect(style().height).toBe("7px");
+    sibling.removeAttribute("data-flag");
+    expect(style().height).not.toBe("7px");
+    marker.setAttribute("data-selected", "");
+    expect(style().getPropertyValue("padding-left")).toBe("3px");
+    expect(style().color).toBe("blue");
+    box.setAttribute("aria-hidden", "true");
+    expect(style().color).not.toBe("blue");
+    box.removeAttribute("aria-hidden");
+    card.setAttribute("data-theme", "dark");
+    expect(style().backgroundColor).toBe("black");
+    field.setAttribute("disabled", "");
+    expect(window.getComputedStyle(field).color).toBe("gray");
+
+    // A rule added later that reads an attribute changed earlier applies too.
+    box.setAttribute("data-late", "1");
+    expect(style().getPropertyValue("margin-top")).not.toBe("4px");
+    const late = document.createElement("style");
+    late.textContent = "[data-late] { margin-top: 4px; }";
+    document.head.appendChild(late);
+    expect(style().getPropertyValue("margin-top")).toBe("4px");
+    box.setAttribute("data-late", "2");
+    box.removeAttribute("data-late");
+    expect(style().getPropertyValue("margin-top")).not.toBe("4px");
+  });
+
   it("applies in-place rule edits to computed styles", () => {
     const window = new Window();
     const panel = window.document.createElement("section");

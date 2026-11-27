@@ -55,7 +55,8 @@ import {
   MediaList,
   StylePropertyMap,
   StylePropertyMapReadOnly,
-  cssEscape
+  cssEscape,
+  isStyleRelevantAttribute
 } from "./css.js";
 import {
   CustomElementRegistry,
@@ -3604,6 +3605,7 @@ export class Document extends Node {
   #bodyId: NodeId;
   #treeRootsVersion = -1;
   #mutationVersion = 0;
+  #styleVersion = 0;
   #eventHandlerAttributesVersion = -1;
   #mayHaveEventHandlerAttributes = true;
   /** Element namespaces; null for elements in no namespace. */
@@ -4465,6 +4467,7 @@ export class Document extends Node {
     this.#prefixes.clear();
     this.#readyState = "interactive";
     this.#mutationVersion++;
+    this.#styleVersion++;
     this.#queryAllCache.clear();
     this.#queryOneCache.clear();
     this.#classNameCache.clear();
@@ -4525,6 +4528,7 @@ export class Document extends Node {
     this.#prefixes.clear();
     this.#readyState = "interactive";
     this.#mutationVersion++;
+    this.#styleVersion++;
     this.#queryAllCache.clear();
     this.#queryOneCache.clear();
     this.#classNameCache.clear();
@@ -4547,6 +4551,21 @@ export class Document extends Node {
 
   _mutationVersion(): number {
     return this.#mutationVersion;
+  }
+
+  /** Advances on every mutation that can change some element's computed style. */
+  _styleVersion(): number {
+    return this.#styleVersion;
+  }
+
+  /**
+   * Whether `node` is in the document or in a shadow tree, where its style
+   * can affect other elements' computed styles. Attribute changes on nodes in
+   * detached trees only affect that tree, whose cached styles are keyed by the
+   * full mutation version instead.
+   */
+  _isRenderedForStyle(node: Node): boolean {
+    return node.isConnected || node.getRootNode() instanceof ShadowRoot;
   }
 
   /** The existing wrapper for `id`, without creating one. */
@@ -4844,11 +4863,19 @@ export class Document extends Node {
       .filter((id) => candidates.has(id) && this._native.nodeType(id) === Node.ELEMENT_NODE);
   }
 
-  _bumpMutationVersion(): void {
+  /**
+   * Advances the mutation version. `styleRelevant` is false only for
+   * attribute changes that cannot affect computed style (see
+   * isStyleRelevantAttribute), which then keep cached computed styles.
+   */
+  _bumpMutationVersion(styleRelevant = true): void {
     if (runtimeStats.enabled) {
       recordOperation("mutationBumps");
     }
     this.#mutationVersion++;
+    if (styleRelevant) {
+      this.#styleVersion++;
+    }
     // Cache entries are version-tagged, so hot mutation loops only need to
     // advance the version. Periodic pruning bounds stale entries; the
     // single-node selector caches drop theirs on the next store.
@@ -5717,7 +5744,9 @@ export class Element extends Node {
       if (canDeferElementInit(this, hasObservers, hasCustomElements)) {
         setPendingElementAttribute(this, normalizedName, stringValue);
         this.#syncStyleObjectFromAttribute(normalizedName, stringValue);
-        this._document._bumpMutationVersion();
+        this._document._bumpMutationVersion(
+          isStyleRelevantAttribute(normalizedName) && this._document._isRenderedForStyle(this)
+        );
         notifyResizeObserversForAttribute(this, normalizedName);
         notifySlotChanges(slotSnapshot);
         return;
@@ -5725,7 +5754,9 @@ export class Element extends Node {
       flushPendingElementInit(this);
       this._document._native.setAttribute(this._id, normalizedName, stringValue);
       this.#syncStyleObjectFromAttribute(normalizedName, stringValue);
-      this._document._bumpMutationVersion();
+      this._document._bumpMutationVersion(
+        isStyleRelevantAttribute(normalizedName) && this._document._isRenderedForStyle(this)
+      );
       notifyResizeObserversForAttribute(this, normalizedName);
       if (shouldSyncWindowName && this.isConnected) {
         this._document._installWindowNamedProperty(stringValue);
@@ -5741,7 +5772,9 @@ export class Element extends Node {
     const oldValue = this.getAttribute(normalizedName);
     this._document._native.setAttribute(this._id, normalizedName, stringValue);
     this.#syncStyleObjectFromAttribute(normalizedName, stringValue);
-    this._document._bumpMutationVersion();
+    this._document._bumpMutationVersion(
+      isStyleRelevantAttribute(normalizedName) && this._document._isRenderedForStyle(this)
+    );
     notifyResizeObserversForAttribute(this, normalizedName);
     if (shouldSyncWindowName && this.isConnected) {
       this._document._installWindowNamedProperty(stringValue);
@@ -6036,7 +6069,9 @@ export class Element extends Node {
       if (canDeferElementInit(this, hasObservers, hasCustomElements)) {
         setPendingElementAttribute(this, normalizedName, null);
         this.#syncStyleObjectFromAttribute(normalizedName, null);
-        this._document._bumpMutationVersion();
+        this._document._bumpMutationVersion(
+          isStyleRelevantAttribute(normalizedName) && this._document._isRenderedForStyle(this)
+        );
         notifyResizeObserversForAttribute(this, normalizedName);
         if (shouldSyncFormNames) {
           syncAssociatedFormNamedProperties(this);
@@ -6047,7 +6082,9 @@ export class Element extends Node {
       flushPendingElementInit(this);
       this._document._native.removeAttribute(this._id, normalizedName);
       this.#syncStyleObjectFromAttribute(normalizedName, null);
-      this._document._bumpMutationVersion();
+      this._document._bumpMutationVersion(
+        isStyleRelevantAttribute(normalizedName) && this._document._isRenderedForStyle(this)
+      );
       notifyResizeObserversForAttribute(this, normalizedName);
       if (shouldSyncFormNames) {
         syncAssociatedFormNamedProperties(this);
@@ -6060,7 +6097,9 @@ export class Element extends Node {
     if (!hasMutationObservers()) {
       this._document._native.removeAttribute(this._id, normalizedName);
       this.#syncStyleObjectFromAttribute(normalizedName, null);
-      this._document._bumpMutationVersion();
+      this._document._bumpMutationVersion(
+        isStyleRelevantAttribute(normalizedName) && this._document._isRenderedForStyle(this)
+      );
       notifyResizeObserversForAttribute(this, normalizedName);
       if (shouldSyncFormNames) {
         syncAssociatedFormNamedProperties(this);
@@ -6072,7 +6111,9 @@ export class Element extends Node {
 
     this._document._native.removeAttribute(this._id, normalizedName);
     this.#syncStyleObjectFromAttribute(normalizedName, null);
-    this._document._bumpMutationVersion();
+    this._document._bumpMutationVersion(
+      isStyleRelevantAttribute(normalizedName) && this._document._isRenderedForStyle(this)
+    );
     notifyResizeObserversForAttribute(this, normalizedName);
     if (shouldSyncFormNames) {
       syncAssociatedFormNamedProperties(this);
