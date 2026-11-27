@@ -1348,6 +1348,32 @@ describe("runtime platform", () => {
     expect(calls).toEqual(["connected"]);
   });
 
+  it("runs idle callbacks after animation frames with a deadline", async () => {
+    const window = new Window();
+    const calls: string[] = [];
+    window.requestAnimationFrame(() => calls.push("frame"));
+    const cancelled = window.requestIdleCallback(() => calls.push("cancelled"));
+    window.requestIdleCallback((deadline) => {
+      calls.push(`idle ${deadline.didTimeout} ${deadline.timeRemaining() > 0}`);
+      // Requested during an idle period, so it waits for the next one.
+      window.requestIdleCallback(() => calls.push("next period"));
+    });
+    window.cancelIdleCallback(cancelled);
+    expect(calls).toEqual([]);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(calls).toEqual(["frame", "idle false true", "next period"]);
+    expect(Object.prototype.toString.call(new window.IdleDeadline(0, false, performance))).toBe(
+      "[object IdleDeadline]"
+    );
+    expect(() => window.requestIdleCallback("x" as never)).toThrow(TypeError);
+
+    // Closing the window drops pending callbacks.
+    window.requestIdleCallback(() => calls.push("after close"));
+    window.close();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(calls).not.toContain("after close");
+  });
+
   it("runs animation frames on the next task with frame semantics", async () => {
     const window = new Window();
     const calls: Array<[string, number]> = [];

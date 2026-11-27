@@ -1572,11 +1572,51 @@ function createDocumentFragmentConstructor(window: Window): typeof DocumentFragm
   } as typeof DocumentFragment;
 }
 
+type IdleRequestCallback = (deadline: IdleDeadline) => void;
+interface IdleRequestOptions {
+  timeout?: number;
+}
+
+/** The deadline object passed to requestIdleCallback() callbacks. */
+export class IdleDeadline {
+  readonly #deadline: number;
+  readonly #didTimeout: boolean;
+  readonly #performance: { now(): number };
+
+  constructor(deadline: number, didTimeout: boolean, performance: { now(): number }) {
+    if (arguments.length < 3) {
+      throw new TypeError("Illegal constructor");
+    }
+    this.#deadline = deadline;
+    this.#didTimeout = didTimeout;
+    this.#performance = performance;
+  }
+
+  get didTimeout(): boolean {
+    return this.#didTimeout;
+  }
+
+  timeRemaining(): number {
+    return Math.max(0, this.#deadline - this.#performance.now());
+  }
+
+  get [Symbol.toStringTag](): string {
+    return "IdleDeadline";
+  }
+}
+
 export class Window extends EventTarget {
   #animationFrameHandle = 0;
   /** Callbacks waiting for the next animation frame, by handle, in request order. */
   readonly #animationFrames = new Map<number, (time: number) => void>();
   #cancelAnimationFrameTask: (() => void) | null = null;
+  #idleCallbackHandle = 0;
+  /** Idle callbacks waiting for the next idle period, by handle, in request order. */
+  readonly #idleCallbacks = new Map<
+    number,
+    { callback: IdleRequestCallback; cancelTimeout: (() => void) | null }
+  >();
+  #cancelIdlePeriodTask: (() => void) | null = null;
   readonly #timeouts = new Set<TimerHandle>();
   readonly #intervals = new Set<TimerHandle>();
   readonly #asyncTasks = new Set<Promise<unknown>>();
@@ -1970,6 +2010,7 @@ export class Window extends EventTarget {
   readonly TextTrackList = TextTrackList;
   readonly VTTCue = VTTCue;
   readonly ResizeObserver = ResizeObserver;
+  readonly IdleDeadline = IdleDeadline;
   readonly ResizeObserverEntry = ResizeObserverEntry;
   readonly ResizeObserverSize = ResizeObserverSize;
   readonly IntersectionObserver = IntersectionObserver;
@@ -2165,6 +2206,82 @@ export class Window extends EventTarget {
       }
       this.#animationFrames.delete(handle);
       this.#runTimerHandler(callback, [time]);
+      if (this.#closed) {
+        return;
+      }
+    }
+  }
+
+  // An idle period starts on the macrotask after the pending animation
+  // frame, as browsers run idle callbacks after rendering. Callbacks
+  // requested before the period starts share its 50 ms deadline; callbacks
+  // requested during it wait for the next one. With `timeout`, a callback
+  // that has not run by then runs with `didTimeout` true. Like animation
+  // frames, idle periods use the host's timers, so fake timers do not hold
+  // them back.
+  requestIdleCallback(callback: IdleRequestCallback, options?: IdleRequestOptions): number {
+    if (typeof callback !== "function") {
+      throw new TypeError(
+        "Failed to execute 'requestIdleCallback' on 'Window': parameter 1 is not of type 'Function'."
+      );
+    }
+    const id = ++this.#idleCallbackHandle;
+    if (this.#closed) {
+      return id;
+    }
+    const timeout = Math.max(0, Number(options?.timeout ?? 0) || 0);
+    let cancelTimeout: (() => void) | null = null;
+    if (timeout > 0) {
+      const handle = hostSetTimeout(() => {
+        const entry = this.#idleCallbacks.get(id);
+        if (!entry || this.#closed) {
+          return;
+        }
+        this.#idleCallbacks.delete(id);
+        const now = this.performance.now();
+        this.#runTimerHandler(entry.callback, [new IdleDeadline(now, true, this.performance)]);
+      }, timeout);
+      cancelTimeout = () => hostClearTimeout(handle);
+    }
+    this.#idleCallbacks.set(id, { callback, cancelTimeout });
+    this.#cancelIdlePeriodTask ??= hostScheduleTask(() => this.#runIdlePeriod());
+    return id;
+  }
+
+  cancelIdleCallback(id: number): void {
+    const entry = this.#idleCallbacks.get(id);
+    if (!entry) {
+      return;
+    }
+    entry.cancelTimeout?.();
+    this.#idleCallbacks.delete(id);
+    if (this.#idleCallbacks.size === 0 && this.#cancelIdlePeriodTask) {
+      this.#cancelIdlePeriodTask();
+      this.#cancelIdlePeriodTask = null;
+    }
+  }
+
+  #runIdlePeriod(): void {
+    this.#cancelIdlePeriodTask = null;
+    if (this.#closed) {
+      return;
+    }
+    // Wait for an animation frame requested before this period.
+    if (this.#cancelAnimationFrameTask) {
+      this.#cancelIdlePeriodTask = hostScheduleTask(() => this.#runIdlePeriod());
+      return;
+    }
+    const handles = [...this.#idleCallbacks.keys()];
+    const deadline = this.performance.now() + 50;
+    for (const handle of handles) {
+      const entry = this.#idleCallbacks.get(handle);
+      // Cancelled by an earlier callback of this period.
+      if (!entry) {
+        continue;
+      }
+      this.#idleCallbacks.delete(handle);
+      entry.cancelTimeout?.();
+      this.#runTimerHandler(entry.callback, [new IdleDeadline(deadline, false, this.performance)]);
       if (this.#closed) {
         return;
       }
@@ -2422,6 +2539,12 @@ export class Window extends EventTarget {
     this.#cancelAnimationFrameTask?.();
     this.#cancelAnimationFrameTask = null;
     this.#animationFrames.clear();
+    this.#cancelIdlePeriodTask?.();
+    this.#cancelIdlePeriodTask = null;
+    for (const entry of this.#idleCallbacks.values()) {
+      entry.cancelTimeout?.();
+    }
+    this.#idleCallbacks.clear();
     this.#asyncTasks.clear();
   }
 

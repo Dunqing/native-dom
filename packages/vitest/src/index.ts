@@ -346,6 +346,9 @@ const additionalKeys = [
   "clearInterval",
   "requestAnimationFrame",
   "cancelAnimationFrame",
+  "requestIdleCallback",
+  "cancelIdleCallback",
+  "IdleDeadline",
   "getSelection",
   "matchMedia"
 ];

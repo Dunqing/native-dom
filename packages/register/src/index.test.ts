@@ -175,6 +175,8 @@ describe("register", () => {
           "matchMedia",
           "queueMicrotask",
           "requestAnimationFrame",
+          "requestIdleCallback",
+          "cancelIdleCallback",
           "setInterval",
           "setTimeout"
         ].includes(name)

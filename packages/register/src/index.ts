@@ -443,6 +443,9 @@ export const nativeDomGlobalNames = [
   "queueMicrotask",
   "requestAnimationFrame",
   "cancelAnimationFrame",
+  "requestIdleCallback",
+  "cancelIdleCallback",
+  "IdleDeadline",
   "self",
   "location",
   "history",
@@ -612,6 +615,9 @@ export function register(): Window {
   installGlobal("queueMicrotask", window.queueMicrotask.bind(window));
   installGlobal("requestAnimationFrame", window.requestAnimationFrame.bind(window));
   installGlobal("cancelAnimationFrame", window.cancelAnimationFrame.bind(window));
+  installGlobal("requestIdleCallback", window.requestIdleCallback.bind(window));
+  installGlobal("cancelIdleCallback", window.cancelIdleCallback.bind(window));
+  installGlobal("IdleDeadline", window.IdleDeadline);
   installGlobal("self", window.self);
   installGlobal("location", window.location);
   installGlobal("history", window.history);
