@@ -1315,6 +1315,60 @@ describe("runtime platform", () => {
     expect(calls).toEqual(["connected"]);
   });
 
+  it("runs animation frames on the next task with frame semantics", async () => {
+    const window = new Window();
+    const calls: Array<[string, number]> = [];
+    let nested = 0;
+    const cancelled = window.requestAnimationFrame(() => calls.push(["cancelled", 0]));
+    window.requestAnimationFrame((time) => {
+      calls.push(["first", time]);
+      // Requested during a frame: runs in the next one.
+      window.requestAnimationFrame((nextTime) => calls.push(["nested", nextTime]));
+      nested = window.requestAnimationFrame(() => calls.push(["cancelled-nested", 0]));
+      window.cancelAnimationFrame(third);
+    });
+    const third = window.requestAnimationFrame(() => calls.push(["cancelled-in-frame", 0]));
+    window.requestAnimationFrame((time) => {
+      calls.push(["second", time]);
+      throw new Error("frame errors are reported, not fatal");
+    });
+    window.requestAnimationFrame((time) => calls.push(["after-error", time]));
+    window.cancelAnimationFrame(cancelled);
+    const errors: unknown[] = [];
+    window.addEventListener("error", (event) =>
+      errors.push((event as unknown as ErrorEvent).error)
+    );
+
+    // The frame task was queued first, so it has run once this one runs.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(calls.map(([name]) => name)).toEqual(["first", "second", "after-error"]);
+    const frameTime = calls[0][1];
+    expect(calls.every(([, time]) => time === frameTime)).toBe(true);
+    expect(errors).toHaveLength(1);
+
+    window.cancelAnimationFrame(nested);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(calls.map(([name]) => name)).toEqual(["first", "second", "after-error", "nested"]);
+    expect(calls[3][1]).toBeGreaterThanOrEqual(frameTime);
+
+    // A zero-delay timeout set before a frame was requested runs first.
+    const order: string[] = [];
+    window.setTimeout(() => order.push("timeout"), 0);
+    window.requestAnimationFrame(() => {
+      order.push("frame");
+      window.requestAnimationFrame(() => order.push("second frame"));
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(order).toEqual(["timeout", "frame", "second frame"]);
+
+    // Nothing runs once the window is closed.
+    window.requestAnimationFrame(() => calls.push(["closed", 0]));
+    window.close();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(calls).toHaveLength(4);
+  });
+
   it("defines alert, confirm, and prompt as dismissed dialogs", () => {
     const window = new Window();
     expect(typeof window.alert).toBe("function");

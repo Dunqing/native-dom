@@ -613,6 +613,18 @@ const hostClearTimeout = globalThis.clearTimeout.bind(globalThis);
 const hostSetInterval = globalThis.setInterval.bind(globalThis);
 const hostClearInterval = globalThis.clearInterval.bind(globalThis);
 const hostQueueMicrotask = globalThis.queueMicrotask.bind(globalThis);
+/**
+ * Runs `callback` on a later macrotask through the host's own timers, so that
+ * fake timers installed by tests do not hold it back. A zero-delay timeout
+ * rather than setImmediate: Node runs timeouts of equal delay in the order
+ * they were set, so a page's `setTimeout(fn, 0)` set before the callback was
+ * scheduled still runs first, as it does before an animation frame in
+ * browsers.
+ */
+function hostScheduleTask(callback: () => void): () => void {
+  const handle = hostSetTimeout(callback, 0);
+  return () => hostClearTimeout(handle);
+}
 const evaluateScriptSymbol = Symbol.for("evaluateScript");
 /** Passed by `Document` to `Node` in place of the document, which it is itself. */
 const ownDocument = Symbol("ownDocument") as unknown as Document;
@@ -1544,7 +1556,9 @@ function createDocumentFragmentConstructor(window: Window): typeof DocumentFragm
 
 export class Window extends EventTarget {
   #animationFrameHandle = 0;
-  readonly #animationFrames = new Map<number, TimerHandle>();
+  /** Callbacks waiting for the next animation frame, by handle, in request order. */
+  readonly #animationFrames = new Map<number, (time: number) => void>();
+  #cancelAnimationFrameTask: (() => void) | null = null;
   readonly #timeouts = new Set<TimerHandle>();
   readonly #intervals = new Set<TimerHandle>();
   readonly #asyncTasks = new Set<Promise<unknown>>();
@@ -2096,24 +2110,46 @@ export class Window extends EventTarget {
     });
   }
 
+  // There is no display to wait for, so a frame runs on the next macrotask
+  // instead of after 16 ms. Frames keep their semantics: every callback
+  // requested before a frame starts runs in it with one shared timestamp, and
+  // callbacks requested during a frame wait for the next one.
   requestAnimationFrame(callback: (time: number) => void): number {
     const id = ++this.#animationFrameHandle;
-    const handle = hostSetTimeout(() => {
-      this.#animationFrames.delete(id);
-      if (this.#closed) {
-        return;
-      }
-      this.#runTimerHandler(callback, [this.performance.now()]);
-    }, 16);
-    this.#animationFrames.set(id, handle);
+    if (this.#closed) {
+      return id;
+    }
+    this.#animationFrames.set(id, callback);
+    this.#cancelAnimationFrameTask ??= hostScheduleTask(() => this.#runAnimationFrame());
     return id;
   }
 
   cancelAnimationFrame(id: number): void {
-    const handle = this.#animationFrames.get(id);
-    if (handle) {
-      hostClearTimeout(handle);
-      this.#animationFrames.delete(id);
+    this.#animationFrames.delete(id);
+    if (this.#animationFrames.size === 0 && this.#cancelAnimationFrameTask) {
+      this.#cancelAnimationFrameTask();
+      this.#cancelAnimationFrameTask = null;
+    }
+  }
+
+  #runAnimationFrame(): void {
+    this.#cancelAnimationFrameTask = null;
+    if (this.#closed) {
+      return;
+    }
+    const handles = [...this.#animationFrames.keys()];
+    const time = this.performance.now();
+    for (const handle of handles) {
+      const callback = this.#animationFrames.get(handle);
+      // Cancelled by an earlier callback of this frame.
+      if (!callback) {
+        continue;
+      }
+      this.#animationFrames.delete(handle);
+      this.#runTimerHandler(callback, [time]);
+      if (this.#closed) {
+        return;
+      }
     }
   }
 
@@ -2365,9 +2401,8 @@ export class Window extends EventTarget {
       hostClearInterval(handle);
     }
     this.#intervals.clear();
-    for (const handle of this.#animationFrames.values()) {
-      hostClearTimeout(handle);
-    }
+    this.#cancelAnimationFrameTask?.();
+    this.#cancelAnimationFrameTask = null;
     this.#animationFrames.clear();
     this.#asyncTasks.clear();
   }
