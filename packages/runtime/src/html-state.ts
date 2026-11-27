@@ -76,9 +76,6 @@ export function htmlElementToStringTag(localName: string): string | null {
   if (mapped) {
     return mapped;
   }
-  if (/^[a-z][a-z0-9]*$/.test(localName)) {
-    return `HTML${localName[0].toUpperCase()}${localName.slice(1)}Element`;
-  }
   return null;
 }
 
@@ -86,6 +83,7 @@ const HTML_TO_STRING_TAGS = new Map<string, string>([
   ["a", "HTMLAnchorElement"],
   ["area", "HTMLAreaElement"],
   ["audio", "HTMLAudioElement"],
+  ["base", "HTMLBaseElement"],
   ["blockquote", "HTMLQuoteElement"],
   ["body", "HTMLBodyElement"],
   ["br", "HTMLBRElement"],
@@ -102,6 +100,7 @@ const HTML_TO_STRING_TAGS = new Map<string, string>([
   ["dir", "HTMLDirectoryElement"],
   ["div", "HTMLDivElement"],
   ["dl", "HTMLDListElement"],
+  ["embed", "HTMLEmbedElement"],
   ["fieldset", "HTMLFieldSetElement"],
   ["font", "HTMLFontElement"],
   ["form", "HTMLFormElement"],

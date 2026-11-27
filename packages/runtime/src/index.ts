@@ -6336,10 +6336,6 @@ export class Element extends Node {
     releasePointerCaptureForElement(this, pointerId);
   }
 
-  toString(): string {
-    return this.outerHTML;
-  }
-
   #insertAdjacentNode(position: string, node: Node): Node | null {
     switch (position.toLowerCase()) {
       case "beforebegin":
@@ -6535,7 +6531,12 @@ export class HTMLElement extends Element {
   }
 
   get [Symbol.toStringTag](): string {
-    return htmlElementToStringTag(this.localName) ?? this.constructor.name;
+    // Elements without an interface of their own, custom elements included,
+    // report HTMLElement, or HTMLUnknownElement for names HTML does not define.
+    return (
+      htmlElementToStringTag(this.localName) ??
+      (this instanceof HTMLUnknownElement ? "HTMLUnknownElement" : "HTMLElement")
+    );
   }
 
   // CSSOM View defines the offset* members on HTMLElement only.
@@ -12028,10 +12029,6 @@ export class ShadowRoot extends DocumentFragment {
 
   setHTMLUnsafe(html: string): void {
     this.innerHTML = String(html);
-  }
-
-  toString(): string {
-    return this.innerHTML;
   }
 
   cloneNode(deep = false): ShadowRoot {

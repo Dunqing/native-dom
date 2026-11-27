@@ -24,6 +24,14 @@ these:
   others) serialize as `rgb()` or `rgba()`, as in Chromium and jsdom.
   happy-dom keeps them as written. Values containing `var()` or `env()`,
   named colors, and shorthands such as `box-shadow` are unchanged.
+- [o] `Element.prototype.toString()` and `ShadowRoot.prototype.toString()`
+  return `[object HTMLDivElement]`, `[object ShadowRoot]`, and so on, as in
+  browsers and jsdom; happy-dom returns `outerHTML` and `innerHTML`.
+  Elements without an interface of their own report `HTMLElement`, or
+  `HTMLUnknownElement` for names HTML does not define, matching Chromium
+  for every HTML tag name. Upstream `Element.test.ts` "toString() Returns
+  the same as outerHTML." and `ShadowRoot.test.ts` "toString() Returns the
+  innerHTML of the shadow root." fail on purpose.
 
 ## Current Baseline
 

@@ -830,6 +830,63 @@ describe("runtime elements", () => {
     expect(document.body).toBe(body);
   });
 
+  it("stringifies elements and shadow roots as their interface, as browsers do", () => {
+    const window = new Window();
+    const document = window.document;
+    // Expected values recorded from Chromium.
+    const expected: Array<[string, string]> = [
+      ["a", "HTMLAnchorElement"],
+      ["section", "HTMLElement"],
+      ["nav", "HTMLElement"],
+      ["b", "HTMLElement"],
+      ["span", "HTMLSpanElement"],
+      ["div", "HTMLDivElement"],
+      ["base", "HTMLBaseElement"],
+      ["embed", "HTMLEmbedElement"],
+      ["blink", "HTMLUnknownElement"],
+      ["applet", "HTMLUnknownElement"],
+      ["image", "HTMLUnknownElement"],
+      ["math", "HTMLUnknownElement"],
+      ["svg", "HTMLUnknownElement"],
+      ["foo", "HTMLUnknownElement"],
+      ["x-foo", "HTMLElement"],
+      ["big", "HTMLElement"],
+      ["center", "HTMLElement"],
+      ["tt", "HTMLElement"],
+      ["marquee", "HTMLMarqueeElement"],
+      ["font", "HTMLFontElement"],
+      ["dir", "HTMLDirectoryElement"],
+      ["frameset", "HTMLFrameSetElement"],
+      ["plaintext", "HTMLElement"],
+      ["rb", "HTMLElement"],
+      ["summary", "HTMLElement"],
+      ["template", "HTMLTemplateElement"],
+      ["h3", "HTMLHeadingElement"],
+      ["listing", "HTMLPreElement"]
+    ];
+    for (const [localName, name] of expected) {
+      const element = document.createElement(localName);
+      // Anchors stringify as their href, which is empty here.
+      expect(String(element)).toBe(localName === "a" ? "" : `[object ${name}]`);
+      expect(Object.prototype.toString.call(element)).toBe(`[object ${name}]`);
+      expect(element instanceof window.HTMLUnknownElement).toBe(name === "HTMLUnknownElement");
+    }
+    const host = document.createElement("div");
+    const shadowRoot = host.attachShadow({ mode: "open" });
+    shadowRoot.innerHTML = "<b>x</b>";
+    expect(String(shadowRoot)).toBe("[object ShadowRoot]");
+    expect(String(document.createElementNS("http://www.w3.org/2000/svg", "svg"))).toBe(
+      "[object SVGSVGElement]"
+    );
+    class FancyButton extends window.HTMLElement {}
+    window.customElements.define("fancy-button", FancyButton);
+    expect(String(document.createElement("fancy-button"))).toBe("[object HTMLElement]");
+    // Links keep their own stringifier, which returns the URL.
+    const link = document.createElement("a") as HTMLElement & { href: string };
+    link.href = "https://example.test/page";
+    expect(String(link)).toBe("https://example.test/page");
+  });
+
   it("gives each simple HTML element interface its own class", () => {
     const window = new Window();
     const document = window.document;
@@ -1291,6 +1348,7 @@ describe("runtime elements", () => {
     expect(window.getComputedStyle(box).color).toBe("white");
     expect(window.getComputedStyle(box).width).toBe("2px");
     expect(window.getComputedStyle(card).height).toBe("2px");
+
   });
 
   it("applies in-place rule edits to computed styles", () => {
