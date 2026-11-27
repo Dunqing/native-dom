@@ -9,6 +9,7 @@ import {
   HTMLButtonElement,
   HTMLCanvasElement,
   HTMLFormElement,
+  HTMLSlotElement,
   HTMLElement,
   HTMLImageElement,
   HTMLInputElement,
@@ -53,6 +54,49 @@ describe("runtime events", () => {
       expect(
         Object.prototype.propertyIsEnumerable.call(windowRecord[name].prototype, Symbol.toStringTag)
       ).toBe(false);
+    }
+  });
+
+  it("routes events from slotted nodes through their slot, as Chromium does", () => {
+    // Expected paths were read from Chromium.
+    const names = (path: readonly unknown[]) =>
+      path.map((node) => (node as { nodeName?: string }).nodeName ?? "Window").join(">");
+    for (const mode of ["open", "closed"] as const) {
+      const window = new Window();
+      const { document } = window;
+      const host = document.createElement("div");
+      const root = host.attachShadow({ mode });
+      root.innerHTML = "<p><slot name=a></slot><slot></slot></p>";
+      const child = document.createElement("span");
+      child.setAttribute("slot", "a");
+      const text = document.createTextNode("t");
+      host.append(child, text);
+      document.body.append(host);
+      const slot = root.querySelector("slot") as unknown as HTMLSlotElement;
+      const seen: string[] = [];
+      child.addEventListener("x", (event) => seen.push(`child ${names(event.composedPath())}`));
+      slot.addEventListener("x", (event) => seen.push(`slot ${names(event.composedPath())}`));
+      host.addEventListener("x", (event) =>
+        seen.push(
+          `host ${names(event.composedPath())} ${(event.target as unknown as { nodeName: string }).nodeName}`
+        )
+      );
+      child.dispatchEvent(new window.Event("x", { bubbles: true }));
+      const full = "SPAN>SLOT>P>#document-fragment>DIV>BODY>HTML>#document>Window";
+      // Listeners outside a closed tree do not see its nodes.
+      const outside = mode === "open" ? full : "SPAN>DIV>BODY>HTML>#document>Window";
+      expect(seen).toEqual([`child ${outside}`, `slot ${full}`, `host ${outside} SPAN`]);
+      expect(child.assignedSlot).toBe(mode === "open" ? slot : null);
+      expect(text.assignedSlot).toBe(
+        mode === "open" ? root.querySelectorAll("slot").item(1) : null
+      );
+      expect(slot.assignedNodes()).toEqual([child]);
+
+      // Moved out of the host, the node is no longer slotted.
+      document.body.append(child);
+      seen.length = 0;
+      child.dispatchEvent(new window.Event("x", { bubbles: true }));
+      expect(seen).toEqual(["child SPAN>BODY>HTML>#document>Window"]);
     }
   });
 

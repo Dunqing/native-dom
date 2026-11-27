@@ -210,11 +210,15 @@ export class Event {
 
   composedPath(): EventTarget[] {
     const owner = this.#pathOwner;
-    const path = this.#path.map(
+    let path = this.#path.map(
       (entry, index) => entry ?? owner?._resolveEventPathEntry?.(this.#path, index, true) ?? null
     ) as EventTarget[];
     if (this.type === "load" && isWindowLike(path[path.length - 1])) {
       path.pop();
+    }
+    const currentTarget = this.currentTarget;
+    if (currentTarget && path.some(isClosedShadowRoot)) {
+      path = visibleComposedPath(path, currentTarget);
     }
     return path;
   }
@@ -1324,25 +1328,130 @@ function isPromiseLike(value: unknown): value is PromiseLike<unknown> & {
  * `path[0]`.
  */
 function retargetedTargets(path: EventPath): EventTarget[] | null {
+  if (!path.some(isShadowRootLike)) {
+    return null;
+  }
+  // Retarget the target against each entry: it climbs to its shadow host
+  // while its tree does not contain the entry, so a slotted light-DOM target
+  // stays itself at the host, and a target inside a shadow tree becomes the
+  // host outside it.
   const target = path[0]!;
-  let targets: EventTarget[] | null = null;
-  for (let index = 1; index < path.length; index++) {
-    // Null entries are unwrapped elements, never shadow roots.
-    const previous = path[index - 1] as
-      | (EventTarget & { host?: unknown; nodeName?: unknown })
-      | null;
-    const host =
-      previous?.nodeName === "#document-fragment" && previous.host instanceof EventTarget
-        ? previous.host
-        : null;
-    if (host && !targets) {
-      targets = Array.from({ length: path.length }, () => target);
+  let previous = target;
+  return path.map((entry) => {
+    // Null entries are unwrapped light-DOM elements; they see what the
+    // entry before them saw.
+    previous = entry ? retarget(target, entry) : previous;
+    return previous;
+  });
+}
+
+type TreeNode = EventTarget & {
+  getRootNode?: () => unknown;
+  host?: unknown;
+  mode?: unknown;
+  nodeName?: unknown;
+  parentNode?: unknown;
+};
+
+function isShadowRootLike(entry: EventTarget | null): boolean {
+  const node = entry as TreeNode | null;
+  return node?.nodeName === "#document-fragment" && node.host instanceof EventTarget;
+}
+
+function isClosedShadowRoot(entry: EventTarget | null): boolean {
+  return isShadowRootLike(entry) && (entry as TreeNode).mode === "closed";
+}
+
+function retarget(target: EventTarget, against: EventTarget): EventTarget {
+  let current = target as TreeNode;
+  while (true) {
+    const root = current.getRootNode?.() as TreeNode | undefined;
+    if (!root || !isShadowRootLike(root) || containsAcrossShadows(root, against)) {
+      return current;
     }
-    if (targets) {
-      targets[index] = host ?? targets[index - 1];
+    current = root.host as TreeNode;
+  }
+}
+
+// Whether `root` is a shadow-including inclusive ancestor of `node`.
+function containsAcrossShadows(root: TreeNode, node: EventTarget): boolean {
+  let current: TreeNode | undefined = node as TreeNode;
+  while (current) {
+    const currentRoot = current.getRootNode?.() as TreeNode | undefined;
+    if (currentRoot === root || current === root) {
+      return true;
+    }
+    current = isShadowRootLike(currentRoot ?? null) ? (currentRoot!.host as TreeNode) : undefined;
+  }
+  return false;
+}
+
+// A slot in the path because the entry before it is assigned to it, in a
+// closed shadow tree.
+function isSlotInClosedTree(path: readonly EventTarget[], index: number): boolean {
+  const entry = path[index] as TreeNode;
+  if (entry?.nodeName !== "SLOT" || index === 0) {
+    return false;
+  }
+  const previous = path[index - 1] as TreeNode;
+  return (
+    previous.parentNode !== entry &&
+    isClosedShadowRoot((entry.getRootNode?.() ?? null) as EventTarget | null)
+  );
+}
+
+/**
+ * composedPath() as the DOM Standard defines it: the path without the
+ * nodes of closed shadow trees that `currentTarget` is outside of.
+ */
+function visibleComposedPath(
+  path: readonly EventTarget[],
+  currentTarget: EventTarget
+): EventTarget[] {
+  const composed: EventTarget[] = [currentTarget];
+  let currentTargetIndex = 0;
+  let currentTargetHiddenLevel = 0;
+  for (let index = path.length - 1; index >= 0; index--) {
+    if (isClosedShadowRoot(path[index])) {
+      currentTargetHiddenLevel++;
+    }
+    if (path[index] === currentTarget) {
+      currentTargetIndex = index;
+      break;
+    }
+    if (isSlotInClosedTree(path, index)) {
+      currentTargetHiddenLevel--;
     }
   }
-  return targets;
+  let currentHiddenLevel = currentTargetHiddenLevel;
+  let maxHiddenLevel = currentTargetHiddenLevel;
+  for (let index = currentTargetIndex - 1; index >= 0; index--) {
+    if (isClosedShadowRoot(path[index])) {
+      currentHiddenLevel++;
+    }
+    if (currentHiddenLevel <= maxHiddenLevel) {
+      composed.unshift(path[index]);
+    }
+    if (isSlotInClosedTree(path, index)) {
+      currentHiddenLevel--;
+      maxHiddenLevel = Math.min(maxHiddenLevel, currentHiddenLevel);
+    }
+  }
+  currentHiddenLevel = currentTargetHiddenLevel;
+  maxHiddenLevel = currentTargetHiddenLevel;
+  for (let index = currentTargetIndex + 1; index < path.length; index++) {
+    if (isSlotInClosedTree(path, index)) {
+      currentHiddenLevel++;
+    }
+    if (currentHiddenLevel <= maxHiddenLevel) {
+      composed.push(path[index]);
+    }
+    if (isClosedShadowRoot(path[index])) {
+      currentHiddenLevel--;
+      maxHiddenLevel = Math.min(maxHiddenLevel, currentHiddenLevel);
+    }
+  }
+  return composed;
 }
 
 function reportListenerError(target: EventTarget, error: unknown): void {

@@ -733,6 +733,11 @@
       "file": "packages/happy-dom/test/nodes/shadow-root/ShadowRoot.test.ts",
       "test": "ShadowRoot cloneNode() Clones the value of the \"mode\" property when cloned.",
       "reason": "The fixture passes delegateFocus (misspelled); attachShadow() ignores unknown options, so delegatesFocus is false, as in browsers. happy-dom accepts the misspelling."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-slot-element/HTMLSlotElement.test.ts",
+      "test": "HTMLSlotElement assignedNodes() Returns assigned nodes.",
+      "reason": "Only elements and text nodes are slottables, per the DOM Standard and Chromium, so a slot is never assigned a comment; happy-dom assigns comments too."
     }
   ],
   "knownGaps": [

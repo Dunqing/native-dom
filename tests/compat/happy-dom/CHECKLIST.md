@@ -24,6 +24,11 @@ these:
   others) serialize as `rgb()` or `rgba()`, as in Chromium and jsdom.
   happy-dom keeps them as written. Values containing `var()` or `env()`,
   named colors, and shorthands such as `box-shadow` are unchanged.
+- [o] Only elements and text nodes are slottables, as in the DOM Standard
+  and Chromium: a slot's `assignedNodes()` never includes comments, which
+  happy-dom assigns too. Events from slotted nodes pass through their slot
+  and the shadow root, and `composedPath()` hides closed shadow trees from
+  listeners outside them.
 - [o] Computed colors from `getComputedStyle()` serialize as `rgb()` or
   `rgba()`, as in Chromium and jsdom: named and hex colors, `rgb()`,
   `hsl()`, `transparent` (`rgba(0, 0, 0, 0)`) and `currentcolor` resolve in

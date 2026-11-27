@@ -665,6 +665,38 @@ const hostQueueMicrotask = globalThis.queueMicrotask.bind(globalThis);
  * scheduled still runs first, as it does before an animation frame in
  * browsers.
  */
+/**
+ * The slot `node` is assigned to: for named assignment, the first slot in
+ * its parent's shadow tree whose name matches its slot name; for manual
+ * assignment, the slot it was assigned to. With `openOnly`, slots in
+ * closed shadow trees are not found, as `assignedSlot` requires.
+ */
+function assignedSlotFor(node: Node, openOnly: boolean): HTMLSlotElement | null {
+  if (!(node instanceof Element) && !(node instanceof Text)) {
+    return null;
+  }
+  const parent = node.parentNode;
+  const root =
+    parent instanceof Element
+      ? ((parent as unknown as Record<symbol, ShadowRoot | undefined>)[elementShadowRootSymbol] ??
+        null)
+      : null;
+  if (!root || (openOnly && root.mode !== "open")) {
+    return null;
+  }
+  if (root.slotAssignment === "manual") {
+    const slot = manualSlotForNode(node);
+    return slot && slot.getRootNode() === root ? slot : null;
+  }
+  const name = node instanceof Element ? (node.getAttribute("slot") ?? "") : "";
+  for (const slot of root.querySelectorAll("slot")) {
+    if ((slot as HTMLSlotElement).name === name) {
+      return slot as HTMLSlotElement;
+    }
+  }
+  return null;
+}
+
 // Idle callbacks follow whatever global timers are installed when they are
 // requested, which are fake timers while a test has them on.
 function idleSetTimeout(callback: () => void, delay: number): unknown {
@@ -3594,7 +3626,9 @@ export class Node extends EventTarget {
     if (canUseCache && this.#eventPathCacheVersion === mutationVersion && this.#eventPathCache) {
       return this.#eventPathCache;
     }
-    if (canUseCache) {
+    // The native ancestor walk does not know slots, so documents with shadow
+    // trees take the walk below, which follows each slottable to its slot.
+    if (canUseCache && !document._hasShadowRoots()) {
       try {
         const ids = document._native.ancestorPathIds(this._id);
         const lastIndex = ids.length - 1;
@@ -3628,12 +3662,17 @@ export class Node extends EventTarget {
       }
     }
     const path: EventTarget[] = [this];
+    const root = this.getRootNode();
     let current: Node = this;
     while (true) {
-      let next = current.parentNode;
+      // An assigned slottable's parent in the event path is its slot.
+      let next: Node | null = assignedSlotFor(current, false) ?? current.parentNode;
       if (!next && current instanceof ShadowRoot) {
-        if (!event?.composed) {
-          return path;
+        // A shadow root ends the path of an event that is not composed only
+        // when the target is in its tree, not when the event came through a
+        // slot from the host's light DOM.
+        if (!event?.composed && current === root) {
+          break;
         }
         next = current.host;
       }
@@ -4133,6 +4172,18 @@ export class Document extends Node {
 
   get ownerDocument(): null {
     return null;
+  }
+
+  #shadowRootCount = 0;
+
+  /** @internal Records that a shadow root was created in this document. */
+  _noteShadowRoot(): void {
+    this.#shadowRootCount++;
+  }
+
+  /** @internal Whether any shadow root was ever created in this document. */
+  _hasShadowRoots(): boolean {
+    return this.#shadowRootCount > 0;
   }
 
   get timeline(): DocumentTimeline {
@@ -5983,6 +6034,11 @@ export class Element extends Node {
     this.#scrollTop = clampScroll(this, normalizeScrollValue(value), "height");
     pushScrollOffset(this, this.#scrollLeft, this.#scrollTop);
     notifyIntersectionObservers();
+  }
+
+  /** The slot this element is assigned to in an open shadow tree, or null. */
+  get assignedSlot(): HTMLSlotElement | null {
+    return assignedSlotFor(this, true);
   }
 
   animate(
@@ -8669,13 +8725,22 @@ export class HTMLSlotElement extends HTMLElement {
     if (root instanceof ShadowRoot && root.slotAssignment === "manual") {
       return [];
     }
+    // Only the first slot of a name in tree order is assigned its
+    // slottables, which are elements and text nodes.
     const name = this.name;
-    return Array.from(host.childNodes).filter((node) => {
-      if (node instanceof Element) {
-        return (node.getAttribute("slot") ?? "") === name;
+    for (const slot of (root as ShadowRoot).querySelectorAll("slot")) {
+      if ((slot as HTMLSlotElement).name === name) {
+        if (slot !== this) {
+          return [];
+        }
+        break;
       }
-      return name === "";
-    });
+    }
+    return Array.from(host.childNodes).filter((node) =>
+      node instanceof Element
+        ? (node.getAttribute("slot") ?? "") === name
+        : node instanceof Text && name === ""
+    );
   }
 
   #host(): Element | null {
@@ -11921,6 +11986,11 @@ export class CharacterData extends Node {
 }
 
 export class Text extends CharacterData {
+  /** The slot this text node is assigned to in an open shadow tree, or null. */
+  get assignedSlot(): HTMLSlotElement | null {
+    return assignedSlotFor(this, true);
+  }
+
   constructor(document: Document, id: NodeId, nodeName?: string | null);
   constructor(data?: string);
   constructor(
@@ -12280,6 +12350,7 @@ export class ShadowRoot extends DocumentFragment {
 
   constructor(document: Document, id: NodeId, host: Element, init: ShadowRootInit) {
     super(document, id, "#document-fragment");
+    document._noteShadowRoot();
     const options = init;
     this.#host = host;
     this.#mode = init.mode;
