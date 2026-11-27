@@ -565,6 +565,16 @@ impl StyleEngine {
         Some(styles.primary().clone())
     }
 
+    /// The style of an anonymous block box whose parent box has `parent`'s style.
+    pub fn anonymous_box_style(&self, parent: &ComputedValues) -> Arc<ComputedValues> {
+        let guard = self.shared.lock.read();
+        self.stylist.style_for_anonymous::<SN<'_>>(
+            &StylesheetGuards::same(&guard),
+            &style::selector_parser::PseudoElement::ServoAnonymousBox,
+            parent,
+        )
+    }
+
     /// The resolved value of `property` for an element synced by the last flush, or
     /// `None` when the element is not in the styled tree.
     pub fn value(&self, store: &DocumentStore, id: NodeId, property: &str) -> Option<String> {

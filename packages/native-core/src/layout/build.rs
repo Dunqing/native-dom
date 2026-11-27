@@ -1,0 +1,353 @@
+//! Box tree construction from the document and its computed styles.
+
+use style::properties::ComputedValues;
+use style::servo_arc::Arc;
+use style::values::specified::box_::{DisplayInside, DisplayOutside};
+#[allow(unused_imports)]
+use stylo_taffy::CopyStyleGetters as _;
+use stylo_taffy::StyleFlags;
+
+use super::inline::ContentBuilder;
+use super::replaced;
+use super::text::FontMetrics;
+use super::{Kind, LBox, LayoutEngine, NONE};
+use crate::stylo::StyleEngine;
+use crate::{DocumentStore, ElementNamespace, NodeId, NodeKind};
+
+pub(super) fn build(engine: &mut LayoutEngine, store: &DocumentStore, styles: &StyleEngine) {
+    engine.boxes.clear();
+    engine.node_box.clear();
+    let root = store.document_element();
+    let Some(style) = styles.computed_values(store, root) else {
+        return;
+    };
+    if style.clone_display().is_none() {
+        return;
+    }
+    let mut builder = Builder {
+        store,
+        styles,
+        engine,
+    };
+    builder.element_box(root, style, NONE);
+}
+
+enum Child {
+    Text(NodeId),
+    Element(NodeId, Arc<ComputedValues>),
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Level {
+    Block,
+    Inline,
+    /// Absolutely or fixed positioned: placed in whichever run surrounds it.
+    OutOfFlow,
+}
+
+struct Builder<'a> {
+    store: &'a DocumentStore,
+    styles: &'a StyleEngine,
+    engine: &'a mut LayoutEngine,
+}
+
+impl Builder<'_> {
+    fn push_box(&mut self, b: LBox) -> u32 {
+        let index = self.engine.boxes.len() as u32;
+        if let Some(node) = b.node {
+            let slot = node.index();
+            if self.engine.node_box.len() <= slot {
+                self.engine.node_box.resize(slot + 1, NONE);
+            }
+            self.engine.node_box[slot] = index;
+        }
+        self.engine.boxes.push(b);
+        index
+    }
+
+    fn local_name(&self, id: NodeId) -> Option<(&str, ElementNamespace)> {
+        match &self.store.node(id).ok()?.kind {
+            NodeKind::Element(e) => Some((e.local_name.as_str(), e.namespace)),
+            _ => None,
+        }
+    }
+
+    fn attr(&self, id: NodeId, name: &str) -> Option<&str> {
+        match &self.store.node(id).ok()?.kind {
+            NodeKind::Element(e) => e.attributes.get(name).map(String::as_str),
+            _ => None,
+        }
+    }
+
+    fn replaced_kind(&self, id: NodeId, style: &ComputedValues) -> Option<replaced::Replaced> {
+        let (local, ns) = self.local_name(id)?;
+        match ns {
+            ElementNamespace::Html => {
+                replaced::classify(self.store, id, local, &FontMetrics::from_style(style))
+            }
+            // An `<svg>` in HTML content is a replaced element; any other foreign element
+            // lays out as a box of its own.
+            ElementNamespace::Svg if local == "svg" => {
+                replaced::classify(self.store, id, "svg", &FontMetrics::from_style(style))
+            }
+            _ => None,
+        }
+    }
+
+    /// The children of `id` that generate boxes, with `display: contents` elements replaced
+    /// by their children.
+    fn collect(&self, id: NodeId, out: &mut Vec<Child>) {
+        let Ok(node) = self.store.node(id) else {
+            return;
+        };
+        let mut child = node.first_child;
+        while let Some(c) = child {
+            let Ok(data) = self.store.node(c) else { break };
+            match &data.kind {
+                NodeKind::Text(text) if !text.is_empty() => out.push(Child::Text(c)),
+                NodeKind::Element(_) => {
+                    if let Some(style) = self.styles.computed_values(self.store, c) {
+                        let display = style.clone_display();
+                        if display.is_contents() {
+                            self.collect(c, out);
+                        } else if !display.is_none() {
+                            out.push(Child::Element(c, style));
+                        }
+                    }
+                }
+                _ => {}
+            }
+            child = data.next_sibling;
+        }
+    }
+
+    fn children_of(&self, id: NodeId) -> Vec<Child> {
+        let mut out = Vec::new();
+        self.collect(id, &mut out);
+        out
+    }
+
+    fn level(&self, id: NodeId, style: &ComputedValues) -> Level {
+        if is_out_of_flow(style) {
+            return Level::OutOfFlow;
+        }
+        let display = style.clone_display();
+        if display.outside() != DisplayOutside::Inline {
+            return Level::Block;
+        }
+        if self.is_span(id, style) && self.has_block_descendant(id) {
+            // Block-in-inline: lay the inline out as a block (CSS splits it into anonymous
+            // blocks around the block; the bounding box comes out close to this).
+            return Level::Block;
+        }
+        Level::Inline
+    }
+
+    fn is_span(&self, id: NodeId, style: &ComputedValues) -> bool {
+        let display = style.clone_display();
+        display.outside() == DisplayOutside::Inline
+            && display.inside() == DisplayInside::Flow
+            && self.replaced_kind(id, style).is_none()
+            && !matches!(
+                self.local_name(id),
+                Some(("button", ElementNamespace::Html))
+            )
+    }
+
+    fn has_block_descendant(&self, id: NodeId) -> bool {
+        for child in self.children_of(id) {
+            if let Child::Element(c, style) = child {
+                if is_out_of_flow(&style)
+                    || style.clone_float() != style::computed_values::float::T::None
+                {
+                    continue;
+                }
+                if style.clone_display().outside() != DisplayOutside::Inline {
+                    return true;
+                }
+                if self.is_span(c, &style) && self.has_block_descendant(c) {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+
+    fn element_box(&mut self, id: NodeId, style: Arc<ComputedValues>, parent: u32) -> u32 {
+        let replaced = self.replaced_kind(id, &style);
+        let is_button = matches!(
+            self.local_name(id),
+            Some(("button", ElementNamespace::Html))
+        );
+        let inside = style.clone_display().inside();
+        let mut b = LBox::new(Some(id), Kind::Element, style, parent);
+        if replaced.is_some() {
+            b.flags |= StyleFlags::IS_REPLACED;
+        }
+        if is_button {
+            b.flags |= StyleFlags::IS_BUTTON;
+        }
+        b.replaced = replaced;
+        if inside == DisplayInside::TableCell {
+            b.col_span = self
+                .attr(id, "colspan")
+                .and_then(|v| v.trim().parse::<u16>().ok())
+                .filter(|v| *v > 0)
+                .unwrap_or(1)
+                .min(1000);
+        }
+        let index = self.push_box(b);
+        if replaced.is_some() {
+            return index;
+        }
+        match inside {
+            DisplayInside::Flex | DisplayInside::Grid => self.item_children(index, id),
+            _ => self.flow_children(index, id),
+        }
+        index
+    }
+
+    fn box_style(&self, index: u32) -> Arc<ComputedValues> {
+        self.engine.boxes[index as usize].style.clone()
+    }
+
+    /// Children of a block container: block-level boxes, with runs of inline-level content
+    /// wrapped in anonymous blocks, or one inline formatting context when every child is
+    /// inline-level.
+    fn flow_children(&mut self, index: u32, id: NodeId) {
+        let children = self.children_of(id);
+        let all_inline = children.iter().all(|c| match c {
+            Child::Text(_) => true,
+            Child::Element(e, s) => self.level(*e, s) != Level::Block,
+        });
+        if all_inline {
+            let content = self.inline_content(index, &children);
+            self.engine.boxes[index as usize].inline = Some(Box::new(content));
+            return;
+        }
+        let mut run: Vec<Child> = Vec::new();
+        for child in children {
+            let level = match &child {
+                Child::Text(_) => Level::Inline,
+                Child::Element(e, s) => self.level(*e, s),
+            };
+            match (level, child) {
+                (Level::Block, Child::Element(e, s)) => {
+                    self.flush_run(index, &mut run);
+                    let b = self.element_box(e, s, index);
+                    self.engine.boxes[index as usize].children.push(b);
+                }
+                (Level::OutOfFlow, Child::Element(e, s)) if run.is_empty() => {
+                    let b = self.element_box(e, s, index);
+                    self.engine.boxes[index as usize].children.push(b);
+                }
+                (_, child) => run.push(child),
+            }
+        }
+        self.flush_run(index, &mut run);
+    }
+
+    /// Children of a flex or grid container: every element is an item; runs of text are
+    /// wrapped in anonymous items.
+    fn item_children(&mut self, index: u32, id: NodeId) {
+        let children = self.children_of(id);
+        let mut run: Vec<Child> = Vec::new();
+        for child in children {
+            match child {
+                Child::Text(_) => run.push(child),
+                Child::Element(e, s) => {
+                    self.flush_run(index, &mut run);
+                    let b = self.element_box(e, s, index);
+                    self.engine.boxes[index as usize].children.push(b);
+                }
+            }
+        }
+        self.flush_run(index, &mut run);
+    }
+
+    fn flush_run(&mut self, parent: u32, run: &mut Vec<Child>) {
+        if run.is_empty() {
+            return;
+        }
+        let parent_style = self.box_style(parent);
+        let preserves = !matches!(
+            parent_style.get_inherited_text().white_space_collapse,
+            style::computed_values::white_space_collapse::T::Collapse
+                | style::computed_values::white_space_collapse::T::PreserveBreaks
+        );
+        let only_space = run.iter().all(|c| match c {
+            Child::Text(t) => {
+                !preserves
+                    && matches!(&self.store.node(*t).map(|n| &n.kind), Ok(NodeKind::Text(text))
+                        if text.chars().all(|c| matches!(c, ' ' | '\t' | '\n' | '\r' | '\u{c}')))
+            }
+            Child::Element(..) => false,
+        });
+        if only_space {
+            run.clear();
+            return;
+        }
+        let style = self.styles.anonymous_box_style(&parent_style);
+        let anon = self.push_box(LBox::new(None, Kind::Anonymous, style, parent));
+        let children = std::mem::take(run);
+        let content = self.inline_content(anon, &children);
+        self.engine.boxes[anon as usize].inline = Some(Box::new(content));
+        self.engine.boxes[parent as usize].children.push(anon);
+    }
+
+    fn inline_content(&mut self, root: u32, children: &[Child]) -> super::inline::InlineContent {
+        let mut content = ContentBuilder::new();
+        self.inline_walk(root, &mut content, children);
+        content.finish()
+    }
+
+    fn inline_walk(&mut self, root: u32, content: &mut ContentBuilder, children: &[Child]) {
+        for child in children {
+            match child {
+                Child::Text(t) => {
+                    let Ok(node) = self.store.node(*t) else {
+                        continue;
+                    };
+                    let NodeKind::Text(text) = &node.kind else {
+                        continue;
+                    };
+                    let parent_style = node
+                        .parent
+                        .and_then(|p| self.styles.computed_values(self.store, p))
+                        .unwrap_or_else(|| self.box_style(root));
+                    content.push_text(text, &parent_style);
+                }
+                Child::Element(e, s) => {
+                    if matches!(self.local_name(*e), Some(("br", ElementNamespace::Html))) {
+                        let mut b = LBox::new(Some(*e), Kind::Span, s.clone(), root);
+                        b.inline_root = root;
+                        let br = self.push_box(b);
+                        content.push_break(br);
+                        continue;
+                    }
+                    if !is_out_of_flow(s) && self.is_span(*e, s) {
+                        let mut b = LBox::new(Some(*e), Kind::Span, s.clone(), root);
+                        b.inline_root = root;
+                        let span = self.push_box(b);
+                        content.push_span_start(span);
+                        let kids = self.children_of(*e);
+                        self.inline_walk(root, content, &kids);
+                        content.push_span_end(span);
+                    } else {
+                        let in_flow = !is_out_of_flow(s);
+                        let b = self.element_box(*e, s.clone(), root);
+                        self.engine.boxes[root as usize].children.push(b);
+                        content.push_atomic(b, in_flow);
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn is_out_of_flow(style: &ComputedValues) -> bool {
+    matches!(
+        stylo_taffy::CopyStyleGetters::clone_position(style),
+        style::computed_values::position::T::Absolute | style::computed_values::position::T::Fixed
+    )
+}

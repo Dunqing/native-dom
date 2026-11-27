@@ -1,0 +1,395 @@
+//! Lazy box layout with Taffy over Stylo's computed styles.
+//!
+//! Geometry reads call [`LayoutEngine::update`], which rebuilds the box tree and lays it
+//! out only when the document, its styles or the viewport changed since the last layout.
+//! The box tree follows CSS 2's box generation closely enough for component tests:
+//! block, flex and grid containers are laid out by Taffy; runs of inline content are
+//! laid out by [`inline`] with the approximate font model in [`text`]; absolutely and
+//! fixed positioned boxes are placed against their containing block by Taffy's
+//! out-of-flow pass. The Taffy integration follows Blitz's (`blitz-dom` layout module,
+//! MIT OR Apache-2.0).
+
+mod build;
+mod inline;
+mod replaced;
+mod table;
+pub(crate) mod text;
+mod transform;
+mod tree;
+
+#[cfg(test)]
+mod tests;
+
+use style::properties::ComputedValues;
+use style::servo_arc::Arc;
+use style::Atom;
+#[allow(unused_imports)]
+use stylo_taffy::CopyStyleGetters as _;
+use stylo_taffy::StyleFlags;
+use taffy::{AvailableSpace, Cache, DetailedLayoutInfo, Layout, Point, Rect, Size};
+
+use crate::stylo::StyleEngine;
+use crate::{DocumentStore, NodeId};
+
+use self::inline::InlineContent;
+use self::replaced::Replaced;
+use self::transform::Affine;
+
+const NONE: u32 = u32::MAX;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Kind {
+    /// An element's principal box, laid out by a Taffy algorithm (or [`inline`]).
+    Element,
+    /// An anonymous block box wrapping a run of inline content.
+    Anonymous,
+    /// A non-atomic inline box: laid out as fragments by its inline formatting context.
+    Span,
+}
+
+pub(crate) struct LBox {
+    pub node: Option<NodeId>,
+    pub kind: Kind,
+    pub style: Arc<ComputedValues>,
+    pub flags: StyleFlags,
+    /// The box this box is a child of in the box tree.
+    pub parent: u32,
+    /// Children laid out by this box's algorithm: in-flow and out-of-flow boxes, and for an
+    /// inline formatting context root, its atomic inline boxes.
+    pub children: Vec<u32>,
+    pub inline: Option<Box<InlineContent>>,
+    pub replaced: Option<Replaced>,
+    pub out_of_flow: bool,
+    pub cache: Cache,
+    pub layout: Layout,
+    pub hoisted: Vec<u32>,
+    /// For a hoisted out-of-flow box, the containing block box it is positioned against.
+    pub containing_block: u32,
+    pub detailed: DetailedLayoutInfo<Atom>,
+    /// For a span: its inline formatting context root, and its fragments' border boxes,
+    /// relative to that root's border box.
+    pub inline_root: u32,
+    pub fragments: Vec<Rect<f32>>,
+    /// For a table cell: its `colspan`.
+    pub col_span: u16,
+}
+
+impl LBox {
+    fn new(node: Option<NodeId>, kind: Kind, style: Arc<ComputedValues>, parent: u32) -> Self {
+        let out_of_flow = matches!(
+            stylo_taffy::CopyStyleGetters::clone_position(&*style),
+            style::computed_values::position::T::Absolute
+                | style::computed_values::position::T::Fixed
+        ) && kind != Kind::Span;
+        Self {
+            node,
+            kind,
+            style,
+            flags: StyleFlags::empty(),
+            parent,
+            children: Vec::new(),
+            inline: None,
+            replaced: None,
+            out_of_flow,
+            cache: Cache::new(),
+            layout: Layout::new(),
+            hoisted: Vec::new(),
+            containing_block: NONE,
+            detailed: DetailedLayoutInfo::None,
+            inline_root: NONE,
+            fragments: Vec::new(),
+            col_span: 1,
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+struct LayoutKey {
+    style_version: f64,
+    /// Stylo's flush count: advances when restyling ran, including after sheet changes.
+    style_flushes: u64,
+    mutation_version: u64,
+    viewport: (u32, u32),
+}
+
+/// The geometry of an element's principal box.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct BoxGeometry {
+    /// The border box, relative to the initial containing block.
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
+    pub border: Rect<f32>,
+    pub padding: Rect<f32>,
+    /// The scrollable overflow size (`scrollWidth`/`scrollHeight`).
+    pub scroll_width: f32,
+    pub scroll_height: f32,
+    pub position_fixed: bool,
+    /// The border box with transforms applied (its bounding box).
+    pub transformed: Rect<f32>,
+}
+
+pub struct LayoutEngine {
+    boxes: Vec<LBox>,
+    /// Box index by node slot; checked against the box's node id.
+    node_box: Vec<u32>,
+    /// Border-box origin of each box relative to the initial containing block.
+    origins: Vec<Point<f32>>,
+    /// The accumulated transform of each box (its own and its ancestors').
+    transforms: Vec<Affine>,
+    key: Option<LayoutKey>,
+    pub stats: LayoutStats,
+}
+
+#[derive(Default, Clone, Copy, Debug)]
+pub struct LayoutStats {
+    pub layouts: u64,
+    pub build_ns: u64,
+    pub layout_ns: u64,
+}
+
+impl Default for LayoutEngine {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl LayoutEngine {
+    pub fn new() -> Self {
+        Self {
+            boxes: Vec::new(),
+            node_box: Vec::new(),
+            origins: Vec::new(),
+            transforms: Vec::new(),
+            key: None,
+            stats: LayoutStats::default(),
+        }
+    }
+
+    /// Lays the document out again if the store, the styles (`style_version`, which the
+    /// caller already flushed `styles` with) or the viewport changed since the last layout.
+    pub fn update(
+        &mut self,
+        store: &DocumentStore,
+        styles: &StyleEngine,
+        style_version: f64,
+        viewport: (u32, u32),
+    ) {
+        let key = LayoutKey {
+            style_version,
+            style_flushes: styles.stats.flushes,
+            mutation_version: store.stats().mutation_version,
+            viewport,
+        };
+        if self.key == Some(key) {
+            return;
+        }
+        self.key = Some(key);
+        self.stats.layouts += 1;
+        let start = std::time::Instant::now();
+        build::build(self, store, styles);
+        let built = std::time::Instant::now();
+        self.stats.build_ns += (built - start).as_nanos() as u64;
+        if !self.boxes.is_empty() {
+            let mut pass = tree::LayoutPass { engine: self };
+            taffy::compute_root_layout(
+                &mut pass,
+                taffy::NodeId::from(0usize),
+                Size {
+                    width: AvailableSpace::Definite(viewport.0 as f32),
+                    height: AvailableSpace::Definite(viewport.1 as f32),
+                },
+            );
+        }
+        self.compute_origins();
+        self.stats.layout_ns += built.elapsed().as_nanos() as u64;
+    }
+
+    fn compute_origins(&mut self) {
+        self.origins.clear();
+        self.origins.resize(self.boxes.len(), Point::ZERO);
+        self.transforms.clear();
+        self.transforms.resize(self.boxes.len(), Affine::IDENTITY);
+        if self.boxes.is_empty() {
+            return;
+        }
+        let mut stack = vec![(0u32, Point::ZERO, Affine::IDENTITY)];
+        while let Some((index, parent_origin, parent_transform)) = stack.pop() {
+            let b = &self.boxes[index as usize];
+            let origin = Point {
+                x: parent_origin.x + b.layout.location.x,
+                y: parent_origin.y + b.layout.location.y,
+            };
+            self.origins[index as usize] = origin;
+            let rect = Rect {
+                left: origin.x,
+                top: origin.y,
+                right: origin.x + b.layout.size.width,
+                bottom: origin.y + b.layout.size.height,
+            };
+            let transform = match transform::box_transform(&b.style, rect) {
+                Some(own) => parent_transform.compose(&own),
+                None => parent_transform,
+            };
+            self.transforms[index as usize] = transform;
+            // Out-of-flow boxes are positioned against the containing block that hoisted
+            // them (the root claims every box no nearer containing block claimed).
+            for &child in b.children.iter().rev() {
+                if !self.boxes[child as usize].out_of_flow {
+                    stack.push((child, origin, transform));
+                }
+            }
+            for &hoisted in b.hoisted.iter().rev() {
+                stack.push((hoisted, origin, transform));
+            }
+        }
+    }
+
+    fn box_of(&self, id: NodeId) -> Option<u32> {
+        let index = *self.node_box.get(id.index())?;
+        if index == NONE {
+            return None;
+        }
+        let b = self.boxes.get(index as usize)?;
+        (b.node == Some(id)).then_some(index)
+    }
+
+    /// The geometry of the principal box of `id`, or `None` when it generates no box.
+    pub fn geometry(&self, id: NodeId) -> Option<BoxGeometry> {
+        let index = self.box_of(id)?;
+        let b = &self.boxes[index as usize];
+        let fixed = self.in_fixed_subtree(index);
+        if b.kind == Kind::Span {
+            let root = b.inline_root as usize;
+            let origin = self.origins[root];
+            let bounds = union(&b.fragments)?;
+            let border = resolve_rect(&b.style, Kind::Span, true);
+            let padding = resolve_rect(&b.style, Kind::Span, false);
+            let rect = Rect {
+                left: origin.x + bounds.left,
+                top: origin.y + bounds.top,
+                right: origin.x + bounds.right,
+                bottom: origin.y + bounds.bottom,
+            };
+            return Some(BoxGeometry {
+                x: rect.left,
+                y: rect.top,
+                width: bounds.right - bounds.left,
+                height: bounds.bottom - bounds.top,
+                border,
+                padding,
+                scroll_width: 0.0,
+                scroll_height: 0.0,
+                position_fixed: fixed,
+                transformed: self.transforms[root].bounds(rect),
+            });
+        }
+        let origin = self.origins[index as usize];
+        let layout = &b.layout;
+        let client_width = layout.size.width - layout.border.left - layout.border.right;
+        let client_height = layout.size.height - layout.border.top - layout.border.bottom;
+        Some(BoxGeometry {
+            x: origin.x,
+            y: origin.y,
+            width: layout.size.width,
+            height: layout.size.height,
+            border: layout.border,
+            padding: layout.padding,
+            scroll_width: client_width + layout.scroll_width(),
+            scroll_height: client_height + layout.scroll_height(),
+            position_fixed: fixed,
+            transformed: self.transforms[index as usize].bounds(Rect {
+                left: origin.x,
+                top: origin.y,
+                right: origin.x + layout.size.width,
+                bottom: origin.y + layout.size.height,
+            }),
+        })
+    }
+
+    /// The border boxes of the fragments of `id` (one per line for a span), relative to the
+    /// initial containing block.
+    pub fn fragments(&self, id: NodeId) -> Option<Vec<Rect<f32>>> {
+        let index = self.box_of(id)?;
+        let b = &self.boxes[index as usize];
+        if b.kind == Kind::Span {
+            let origin = self.origins[b.inline_root as usize];
+            let transform = self.transforms[b.inline_root as usize];
+            return Some(
+                b.fragments
+                    .iter()
+                    .map(|r| {
+                        transform.bounds(Rect {
+                            left: r.left + origin.x,
+                            right: r.right + origin.x,
+                            top: r.top + origin.y,
+                            bottom: r.bottom + origin.y,
+                        })
+                    })
+                    .collect(),
+            );
+        }
+        Some(vec![self.geometry(id)?.transformed])
+    }
+
+    /// The size of the initial containing block's scrollable overflow (the document's
+    /// `scrollWidth`/`scrollHeight`).
+    pub fn document_scroll_size(&self) -> (f32, f32) {
+        let Some(root) = self.boxes.first() else {
+            return (0.0, 0.0);
+        };
+        let (width, height) = self.key.map_or((0, 0), |k| k.viewport);
+        let overflow = root.layout.scrollable_overflow_rect;
+        let right = root.layout.location.x + root.layout.margin.right + overflow.right();
+        let bottom = root.layout.location.y + root.layout.margin.bottom + overflow.bottom();
+        (
+            right.max(root.layout.size.width).max(width as f32),
+            bottom
+                .max(root.layout.location.y + root.layout.size.height + root.layout.margin.bottom)
+                .max(height as f32),
+        )
+    }
+
+    fn in_fixed_subtree(&self, mut index: u32) -> bool {
+        while index != NONE {
+            let b = &self.boxes[index as usize];
+            if b.out_of_flow
+                && stylo_taffy::CopyStyleGetters::clone_position(&*b.style)
+                    == style::computed_values::position::T::Fixed
+            {
+                return true;
+            }
+            index = if b.out_of_flow && b.containing_block != NONE {
+                b.containing_block
+            } else if b.kind == Kind::Span {
+                b.inline_root
+            } else {
+                b.parent
+            };
+        }
+        false
+    }
+}
+
+fn union(rects: &[Rect<f32>]) -> Option<Rect<f32>> {
+    let mut iter = rects.iter();
+    let first = *iter.next()?;
+    Some(iter.fold(first, |acc, r| Rect {
+        left: acc.left.min(r.left),
+        right: acc.right.max(r.right),
+        top: acc.top.min(r.top),
+        bottom: acc.bottom.max(r.bottom),
+    }))
+}
+
+/// The border widths (`border`) or padding of a box whose percentages resolve to zero.
+fn resolve_rect(style: &ComputedValues, _kind: Kind, border: bool) -> Rect<f32> {
+    use taffy::{CoreStyle, ResolveOrZero};
+    let s = stylo_taffy::TaffyStyloStyle::new(style, StyleFlags::empty());
+    if border {
+        s.border().resolve_or_zero(None, tree::resolve_calc)
+    } else {
+        s.padding().resolve_or_zero(None, tree::resolve_calc)
+    }
+}

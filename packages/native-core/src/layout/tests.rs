@@ -1,0 +1,125 @@
+use super::LayoutEngine;
+use crate::parser::parse_html_document;
+use crate::stylo::StyleEngine;
+use crate::{DocumentStore, NodeId};
+
+struct Doc {
+    store: DocumentStore,
+    styles: StyleEngine,
+    layout: LayoutEngine,
+}
+
+fn layout(html: &str, css: &str) -> Doc {
+    let mut store = parse_html_document(html).unwrap();
+    let mut styles = StyleEngine::new(800, 600);
+    styles.set_author_sheets(vec![css.to_owned()]);
+    styles.flush(&mut store, 1.0);
+    let mut layout = LayoutEngine::new();
+    layout.update(&store, &styles, 1.0, (800, 600));
+    Doc {
+        store,
+        styles,
+        layout,
+    }
+}
+
+impl Doc {
+    fn id(&self, id: &str) -> NodeId {
+        crate::query_selector(&self.store, self.store.document_node(), &format!("#{id}"))
+            .unwrap()
+            .unwrap()
+    }
+
+    fn rect(&self, id: &str) -> (f32, f32, f32, f32) {
+        let g = self.layout.geometry(self.id(id)).expect("box");
+        (g.x, g.y, g.width, g.height)
+    }
+}
+
+#[test]
+fn blocks_stack_inside_the_body_margin() {
+    let doc = layout(
+        "<div id=a style='height:10px'></div><div id=b style='height:20px; margin-top: 5px'></div>",
+        "",
+    );
+    assert_eq!(doc.rect("a"), (8.0, 8.0, 784.0, 10.0));
+    assert_eq!(doc.rect("b"), (8.0, 23.0, 784.0, 20.0));
+}
+
+#[test]
+fn flex_row_with_gap_and_calc() {
+    let doc = layout(
+        "<div id=row style='display:flex; gap:10px; width:300px'>\
+         <div id=a style='flex:1'></div><div id=b style='width:calc(50% - 20px); height:7px'></div></div>",
+        "body { margin: 0 }",
+    );
+    assert_eq!(doc.rect("b"), (170.0, 0.0, 130.0, 7.0));
+    assert_eq!(doc.rect("a"), (0.0, 0.0, 160.0, 7.0));
+}
+
+#[test]
+fn absolute_box_against_positioned_ancestor() {
+    let doc = layout(
+        "<div id=cb style='position:relative; margin:20px; width:200px; height:100px'>\
+         <div><div id=abs style='position:absolute; right:10px; bottom:0; width:30px; height:40px'></div></div></div>",
+        "body { margin: 0 }",
+    );
+    assert_eq!(doc.rect("abs"), (180.0, 80.0, 30.0, 40.0));
+}
+
+#[test]
+fn fixed_box_against_viewport() {
+    let doc = layout(
+        "<div style='position:relative; margin:50px'><div id=f style='position:fixed; inset:0'></div></div>",
+        "",
+    );
+    assert_eq!(doc.rect("f"), (0.0, 0.0, 800.0, 600.0));
+}
+
+#[test]
+fn text_wraps_into_lines() {
+    let doc = layout(
+        "<div id=box style='width:60px; font: 16px Arial'>aaaa bbbb cccc</div><div id=after></div>",
+        "body { margin: 0 }",
+    );
+    // "aaaa" is 35.6px wide; two words do not fit in 60px: three lines of 18px.
+    assert_eq!(doc.rect("box").3, 54.0);
+    assert_eq!(doc.rect("after").1, 54.0);
+}
+
+#[test]
+fn inline_span_fragments() {
+    let doc = layout(
+        "<div style='width:1000px; font: 16px Arial'>ab <span id=s>cd</span></div>",
+        "body { margin: 0 }",
+    );
+    let (x, _, w, _) = doc.rect("s");
+    // "ab " = 8.9 + 8.9 + 4.45
+    assert!((x - 22.25).abs() < 0.02, "{x}");
+    assert!((w - 16.9).abs() < 0.02, "{w}");
+}
+
+#[test]
+fn grid_template_columns() {
+    let doc = layout(
+        "<div style='display:grid; grid-template-columns: 100px 1fr; width: 400px'>\
+         <div id=a style='height:5px'></div><div id=b></div><div id=c style='height:3px'></div></div>",
+        "body { margin: 0 }",
+    );
+    assert_eq!(doc.rect("b"), (100.0, 0.0, 300.0, 5.0));
+    assert_eq!(doc.rect("c"), (0.0, 5.0, 100.0, 3.0));
+}
+
+#[test]
+fn display_none_has_no_box_and_relayout_follows_mutations() {
+    let mut doc = layout("<div id=a style='display:none'><p id=p>x</p></div>", "");
+    assert!(doc.layout.geometry(doc.id("a")).is_none());
+    assert!(doc.layout.geometry(doc.id("p")).is_none());
+    let a = doc.id("a");
+    doc.store
+        .set_attribute(a, "style".to_owned(), "height: 30px".to_owned())
+        .unwrap();
+    doc.styles.flush(&mut doc.store, 2.0);
+    doc.layout.update(&doc.store, &doc.styles, 2.0, (800, 600));
+    assert_eq!(doc.rect("a").3, 30.0);
+}

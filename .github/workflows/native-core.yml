@@ -46,7 +46,7 @@ permissions:
 
 jobs:
   stylo:
-    name: Stylo feature
+    name: Stylo and layout features
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -64,15 +64,16 @@ jobs:
         run: vp install --frozen-lockfile
 
       - name: Rust tests
-        run: cargo test -p native_dom_native_core --features stylo
+        run: cargo test -p native_dom_native_core --features layout
 
       - name: Build native binding
         working-directory: ${{ env.NATIVE_CORE_PACKAGE }}
-        run: vp exec napi build --platform --release --features stylo
+        run: vp exec napi build --platform --release --features layout
 
       - name: Runtime tests
-        # Four runtime tests still assert values that differ from Chromium's; they are
-        # updated when Stylo becomes the default.
+        # Some runtime tests still assert values that differ from Chromium's (Stylo's
+        # computed values, and geometry stubs that native layout replaces); they are
+        # updated when Stylo and layout become the default.
         continue-on-error: true
         run: vp run --filter @native-dom/runtime build && vp run --filter @native-dom/runtime test
 

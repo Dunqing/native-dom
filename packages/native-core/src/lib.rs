@@ -13,6 +13,8 @@ static ALLOC: mimalloc_safe::MiMalloc = mimalloc_safe::MiMalloc;
 #[cfg(all(feature = "alloc-counter", not(test)))]
 mod alloc_counter;
 mod document;
+#[cfg(feature = "layout")]
+mod layout;
 mod napi_helpers;
 mod node;
 mod parser;
@@ -125,6 +127,115 @@ pub struct NativeDocument {
     selector_cache: RefCell<HashMap<String, query::ParsedSelector>>,
     #[cfg(feature = "stylo")]
     stylo: Option<Box<stylo::StyleEngine>>,
+    #[cfg(feature = "layout")]
+    layout: Option<Box<layout::LayoutEngine>>,
+}
+
+#[cfg(feature = "layout")]
+#[napi]
+impl NativeDocument {
+    /// The principal box of `element_id` after laying the document out (lazily: only when
+    /// the document, its styles or the viewport changed since the last layout), as
+    /// `[x, y, width, height, border left, top, right, bottom, padding left, top, right,
+    /// bottom, scrollWidth, scrollHeight, fixed, transformed left, top, right, bottom]`,
+    /// with the border box relative to the initial containing block, and the bounding box
+    /// of the border box once transforms apply. Empty when the element generates no box; `null` when
+    /// styles were never pushed, so the runtime keeps its fallback.
+    #[napi]
+    pub fn layout_box(&mut self, element_id: i64, version: f64) -> Result<Option<Vec<f64>>> {
+        let id = decode_node_id(element_id)?;
+        if !self.layout_flush(version) {
+            return Ok(None);
+        }
+        let engine = self.layout.as_ref().unwrap();
+        let Some(g) = engine.geometry(id) else {
+            return Ok(Some(Vec::new()));
+        };
+        Ok(Some(
+            [
+                g.x,
+                g.y,
+                g.width,
+                g.height,
+                g.border.left,
+                g.border.top,
+                g.border.right,
+                g.border.bottom,
+                g.padding.left,
+                g.padding.top,
+                g.padding.right,
+                g.padding.bottom,
+                g.scroll_width,
+                g.scroll_height,
+                if g.position_fixed { 1.0 } else { 0.0 },
+                g.transformed.left,
+                g.transformed.top,
+                g.transformed.right,
+                g.transformed.bottom,
+            ]
+            .iter()
+            .map(|v| *v as f64)
+            .collect(),
+        ))
+    }
+
+    /// The border boxes of the fragments of `element_id` (one per line box an inline
+    /// element spans), as `[left, top, right, bottom, ...]`.
+    #[napi]
+    pub fn layout_fragments(&mut self, element_id: i64, version: f64) -> Result<Option<Vec<f64>>> {
+        let id = decode_node_id(element_id)?;
+        if !self.layout_flush(version) {
+            return Ok(None);
+        }
+        let engine = self.layout.as_ref().unwrap();
+        Ok(Some(
+            engine
+                .fragments(id)
+                .unwrap_or_default()
+                .iter()
+                .flat_map(|r| [r.left, r.top, r.right, r.bottom])
+                .map(|v| v as f64)
+                .collect(),
+        ))
+    }
+
+    /// The document's scrollable overflow size, `[scrollWidth, scrollHeight]`.
+    #[napi]
+    pub fn layout_document_size(&mut self, version: f64) -> Vec<f64> {
+        if !self.layout_flush(version) {
+            return Vec::new();
+        }
+        let (w, h) = self.layout.as_ref().unwrap().document_scroll_size();
+        vec![w as f64, h as f64]
+    }
+
+    /// `[layouts, build ms, layout ms]`.
+    #[napi]
+    pub fn layout_stats(&self) -> Vec<f64> {
+        self.layout.as_ref().map_or_else(Vec::new, |e| {
+            vec![
+                e.stats.layouts as f64,
+                e.stats.build_ns as f64 / 1e6,
+                e.stats.layout_ns as f64 / 1e6,
+            ]
+        })
+    }
+}
+
+#[cfg(feature = "layout")]
+impl NativeDocument {
+    /// Flushes styles and layout; false when the runtime never pushed style sheets.
+    fn layout_flush(&mut self, version: f64) -> bool {
+        let Some(styles) = self.stylo.as_mut() else {
+            return false;
+        };
+        styles.flush(&mut self.store, version);
+        let viewport = styles.viewport();
+        self.layout
+            .get_or_insert_with(|| Box::new(layout::LayoutEngine::new()))
+            .update(&self.store, styles, version, viewport);
+        true
+    }
 }
 
 #[cfg(feature = "stylo")]
@@ -206,6 +317,8 @@ impl NativeDocument {
             selector_cache: RefCell::new(HashMap::new()),
             #[cfg(feature = "stylo")]
             stylo: None,
+            #[cfg(feature = "layout")]
+            layout: None,
         }
     }
 
@@ -1123,6 +1236,8 @@ pub fn parse_html_document_native(html: String) -> Result<NativeDocument> {
         selector_cache: RefCell::new(HashMap::new()),
         #[cfg(feature = "stylo")]
         stylo: None,
+        #[cfg(feature = "layout")]
+        layout: None,
     })
 }
 

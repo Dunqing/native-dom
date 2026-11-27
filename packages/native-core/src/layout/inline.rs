@@ -1,0 +1,1064 @@
+//! Inline formatting contexts: text and inline-level boxes broken into lines.
+//!
+//! The content of an inline formatting context root is flattened at box-tree build time
+//! into atoms: words (measured with the font model), spaces, forced breaks, the starts and
+//! ends of inline boxes (spans) and atomic inline boxes. Lines are broken greedily at
+//! spaces, after hyphens, around CJK characters and around atomic inlines. Each line box
+//! is sized with CSS's inline box model: the root's strut, every inline box on the line
+//! and every atomic inline, aligned on the baseline.
+
+use style::computed_values::text_align::T as TextAlign;
+use style::computed_values::white_space_collapse::T as WhiteSpaceCollapse;
+use style::properties::ComputedValues;
+use style::values::computed::text::TextWrapMode;
+use style::values::generics::box_::BaselineShiftKeyword;
+use style::values::specified::box_::AlignmentBaseline;
+#[allow(unused_imports)]
+use stylo_taffy::CopyStyleGetters as _;
+use taffy::{
+    AvailableSpace, AxisStaticEdge, AxisStaticPosition, BlockContext, BoxSizing,
+    CollapsibleMarginSet, CoreStyle as _, LayoutInput, LayoutOutput, LayoutPartialTree as _,
+    MaybeMath as _, MaybeResolve as _, NodeId, OofCandidate, OofCandidates, OofPositioningArea,
+    Point, Rect, RequestedAxis, ResolveOrZero as _, RunMode, Size, SizingMode,
+};
+
+use super::text::{breaks_around, line_height, snap, FontMetrics};
+use super::tree::{resolve_calc, LayoutPass};
+use super::{Kind, NONE};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum AtomKind {
+    Word,
+    /// A space; collapsible spaces vanish at the start and end of a line.
+    Space {
+        collapsible: bool,
+    },
+    Break,
+    SpanStart,
+    SpanEnd,
+    Atomic,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Atom {
+    pub kind: AtomKind,
+    /// The advance of a word or space.
+    pub width: f32,
+    /// Whether a line may break after this atom.
+    pub break_after: bool,
+    /// The span (for starts and ends) or the atomic inline box.
+    pub target: u32,
+}
+
+#[derive(Default)]
+pub(crate) struct InlineContent {
+    pub atoms: Vec<Atom>,
+}
+
+/// Builds an inline formatting context's atoms.
+pub(crate) struct ContentBuilder {
+    pub content: InlineContent,
+    /// Whether the last atom emitted ends in a collapsible space, or the content is at the
+    /// start of the formatting context, so that further collapsible spaces collapse.
+    space_pending: bool,
+    word: String,
+}
+
+impl ContentBuilder {
+    pub(crate) fn new() -> Self {
+        Self {
+            content: InlineContent::default(),
+            space_pending: true,
+            word: String::new(),
+        }
+    }
+
+    fn push(&mut self, kind: AtomKind, width: f32, break_after: bool, target: u32) {
+        self.content.atoms.push(Atom {
+            kind,
+            width,
+            break_after,
+            target,
+        });
+    }
+
+    fn flush_word(&mut self, font: &FontMetrics, break_after: bool) {
+        if self.word.is_empty() {
+            return;
+        }
+        let width = font.measure(&self.word);
+        self.word.clear();
+        self.push(AtomKind::Word, width, break_after, NONE);
+        self.space_pending = false;
+    }
+
+    /// Appends text whose parent element has `style`.
+    pub(crate) fn push_text(&mut self, text: &str, style: &ComputedValues) {
+        let font = FontMetrics::from_style(style);
+        let inherited = style.get_inherited_text();
+        let collapse = inherited.white_space_collapse;
+        let wrap = inherited.text_wrap_mode == TextWrapMode::Wrap;
+        let transformed;
+        let text = {
+            use style::values::specified::text::TextTransform;
+            let transform = inherited.text_transform;
+            if transform.contains(TextTransform::UPPERCASE) {
+                transformed = text.to_uppercase();
+                transformed.as_str()
+            } else if transform.contains(TextTransform::LOWERCASE) {
+                transformed = text.to_lowercase();
+                transformed.as_str()
+            } else if transform.contains(TextTransform::CAPITALIZE) {
+                transformed = capitalize(text);
+                transformed.as_str()
+            } else {
+                text
+            }
+        };
+        let space = snap(font.advance(' ') + font.letter_spacing + font.word_spacing);
+        for c in text.chars() {
+            let is_space = matches!(c, ' ' | '\t' | '\n' | '\r' | '\u{c}');
+            if is_space {
+                self.flush_word(&font, false);
+                match collapse {
+                    WhiteSpaceCollapse::Collapse | WhiteSpaceCollapse::PreserveBreaks => {
+                        if c == '\n' && collapse == WhiteSpaceCollapse::PreserveBreaks {
+                            self.trim_trailing_space();
+                            self.push(AtomKind::Break, 0.0, false, NONE);
+                            self.space_pending = true;
+                        } else if !self.space_pending {
+                            self.push(AtomKind::Space { collapsible: true }, space, wrap, NONE);
+                            self.space_pending = true;
+                        }
+                    }
+                    _ => {
+                        if c == '\n' {
+                            self.push(AtomKind::Break, 0.0, false, NONE);
+                        } else if c != '\r' {
+                            let width = if c == '\t' { space * 8.0 } else { space };
+                            self.push(AtomKind::Space { collapsible: false }, width, wrap, NONE);
+                        }
+                        self.space_pending = false;
+                    }
+                }
+                continue;
+            }
+            if breaks_around(c) && wrap {
+                self.flush_word(&font, true);
+                self.word.push(c);
+                self.flush_word(&font, true);
+                continue;
+            }
+            self.word.push(c);
+            if c == '-' && wrap {
+                self.flush_word(&font, true);
+            }
+        }
+        self.flush_word(&font, false);
+    }
+
+    fn trim_trailing_space(&mut self) {
+        if let Some(last) = self.content.atoms.last() {
+            if last.kind == (AtomKind::Space { collapsible: true }) {
+                self.content.atoms.pop();
+            }
+        }
+    }
+
+    /// A forced line break; `br` is the `<br>` element's box.
+    pub(crate) fn push_break(&mut self, br: u32) {
+        self.trim_trailing_space();
+        self.push(AtomKind::Break, 0.0, false, br);
+        self.space_pending = true;
+    }
+
+    pub(crate) fn push_span_start(&mut self, span: u32) {
+        self.push(AtomKind::SpanStart, 0.0, false, span);
+    }
+
+    pub(crate) fn push_span_end(&mut self, span: u32) {
+        self.push(AtomKind::SpanEnd, 0.0, false, span);
+    }
+
+    pub(crate) fn push_atomic(&mut self, b: u32, in_flow: bool) {
+        if in_flow {
+            if let Some(last) = self.content.atoms.last_mut() {
+                last.break_after = true;
+            }
+            self.space_pending = false;
+        }
+        self.push(AtomKind::Atomic, 0.0, in_flow, b);
+    }
+
+    pub(crate) fn finish(self) -> InlineContent {
+        self.content
+    }
+}
+
+fn capitalize(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut start = true;
+    for c in text.chars() {
+        if start && c.is_alphanumeric() {
+            out.extend(c.to_uppercase());
+            start = false;
+        } else {
+            if c.is_whitespace() {
+                start = true;
+            }
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// Per-pass measurements of an atom.
+#[derive(Clone, Copy, Default)]
+struct Measured {
+    /// The advance: a word's or space's width, a span edge's margin + border + padding,
+    /// an atomic inline's margin box width.
+    advance: f32,
+    /// For atomic inlines: the margin box height and baseline (from the margin box top).
+    height: f32,
+    baseline: Option<f32>,
+    margin: Rect<f32>,
+    out_of_flow: bool,
+}
+
+#[derive(Clone, Copy)]
+struct LineRange {
+    start: usize,
+    end: usize,
+}
+
+/// Greedily breaks `atoms` into lines no wider than `limit` where possible.
+fn break_lines(atoms: &[Atom], measured: &[Measured], limit: f32) -> Vec<LineRange> {
+    let mut lines = Vec::new();
+    let mut i = 0;
+    let n = atoms.len();
+    while i < n {
+        let start = i;
+        let mut x = 0.0;
+        let mut has_content = false;
+        let mut last_break: Option<usize> = None;
+        let mut j = i;
+        while j < n {
+            let atom = &atoms[j];
+            if atom.kind == AtomKind::Break {
+                j += 1;
+                break;
+            }
+            let m = &measured[j];
+            let collapsible = atom.kind == (AtomKind::Space { collapsible: true });
+            if collapsible && !has_content {
+                // A collapsible space at the start of a line vanishes.
+                j += 1;
+                continue;
+            }
+            let is_content = matches!(atom.kind, AtomKind::Word | AtomKind::Space { .. })
+                || (atom.kind == AtomKind::Atomic && !m.out_of_flow);
+            if is_content
+                && !collapsible
+                && has_content
+                && x + m.advance > limit + 0.01
+                && last_break.is_some()
+            {
+                j = last_break.unwrap() + 1;
+                break;
+            }
+            x += m.advance;
+            if is_content && !collapsible {
+                has_content = true;
+            }
+            if atom.break_after && has_content {
+                last_break = Some(j);
+            }
+            j += 1;
+        }
+        lines.push(LineRange { start, end: j });
+        i = j;
+    }
+    lines
+}
+
+/// The width of the widest line.
+fn max_line_width(atoms: &[Atom], measured: &[Measured], lines: &[LineRange]) -> f32 {
+    lines
+        .iter()
+        .map(|line| line_width(atoms, measured, *line))
+        .fold(0.0, f32::max)
+}
+
+/// The width of `line` with leading and trailing collapsible spaces removed.
+fn line_width(atoms: &[Atom], measured: &[Measured], line: LineRange) -> f32 {
+    let slice = &atoms[line.start..line.end];
+    let mut width = 0.0;
+    let mut has_content = false;
+    for (k, atom) in slice.iter().enumerate() {
+        if hangs(slice, k, has_content) {
+            continue;
+        }
+        if counts_as_content(atom, &measured[line.start + k]) {
+            has_content = true;
+        }
+        width += measured[line.start + k].advance;
+    }
+    width
+}
+
+/// Whether the atom at `k` is a collapsible space that vanishes: at the start of the line
+/// (before any content) or at its end.
+fn hangs(slice: &[Atom], k: usize, has_content: bool) -> bool {
+    slice[k].kind == (AtomKind::Space { collapsible: true })
+        && (!has_content || trailing_space(slice, k))
+}
+
+fn counts_as_content(atom: &Atom, m: &Measured) -> bool {
+    match atom.kind {
+        AtomKind::Word | AtomKind::Space { .. } => true,
+        AtomKind::Atomic => !m.out_of_flow,
+        _ => false,
+    }
+}
+
+/// Whether the collapsible space at `k` is followed only by span edges and collapsible
+/// spaces up to the end of the line.
+fn trailing_space(slice: &[Atom], k: usize) -> bool {
+    slice[k + 1..].iter().all(|a| {
+        matches!(
+            a.kind,
+            AtomKind::SpanStart
+                | AtomKind::SpanEnd
+                | AtomKind::Break
+                | AtomKind::Space { collapsible: true }
+        )
+    })
+}
+
+#[derive(Clone, Copy)]
+struct VMetrics {
+    ascent: f32,
+    descent: f32,
+    /// The half-leading-adjusted extents of the inline box, relative to the baseline.
+    top: f32,
+    bottom: f32,
+    x_height: f32,
+}
+
+fn vmetrics(style: &ComputedValues) -> VMetrics {
+    let font = FontMetrics::from_style(style);
+    let line = line_height(style, &font);
+    let half_leading = (line - font.content_height()) / 2.0;
+    VMetrics {
+        ascent: font.ascent,
+        descent: font.descent,
+        top: -(font.ascent + half_leading),
+        bottom: font.descent + half_leading,
+        x_height: font.x_height,
+    }
+}
+
+/// The baseline shift of a box with `style` inside a parent with metrics `parent`,
+/// positive downwards.
+fn baseline_shift(style: &ComputedValues, parent: &VMetrics, own_font_size: f32) -> f32 {
+    use style::values::generics::box_::GenericBaselineShift;
+    let b = style.get_box();
+    match &b.baseline_shift {
+        GenericBaselineShift::Keyword(BaselineShiftKeyword::Sub) => {
+            (parent.ascent + parent.descent) / 5.0 + 1.0
+        }
+        GenericBaselineShift::Keyword(BaselineShiftKeyword::Super) => {
+            -((parent.ascent + parent.descent) / 3.0 + 1.0)
+        }
+        GenericBaselineShift::Length(length) => {
+            let font = FontMetrics::from_style(style);
+            let line = line_height(style, &font);
+            let _ = own_font_size;
+            -length
+                .resolve(style::values::computed::Length::new(line))
+                .px()
+        }
+        _ => 0.0,
+    }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum LineAlign {
+    Baseline,
+    Top,
+    Bottom,
+}
+
+fn line_align(style: &ComputedValues) -> LineAlign {
+    use style::values::generics::box_::GenericBaselineShift;
+    match style.get_box().baseline_shift {
+        GenericBaselineShift::Keyword(BaselineShiftKeyword::Top) => LineAlign::Top,
+        GenericBaselineShift::Keyword(BaselineShiftKeyword::Bottom) => LineAlign::Bottom,
+        _ => LineAlign::Baseline,
+    }
+}
+
+/// Lays out an inline formatting context root, following Blitz's
+/// `compute_inline_layout` with the line breaker above in place of Parley.
+pub(crate) fn compute(
+    pass: &mut LayoutPass<'_>,
+    node: NodeId,
+    inputs: LayoutInput,
+    _block_ctx: Option<&mut BlockContext<'_>>,
+) -> LayoutOutput {
+    let LayoutInput {
+        known_dimensions,
+        parent_size,
+        available_space,
+        sizing_mode,
+        run_mode,
+        ..
+    } = inputs;
+    let style = pass.style(node);
+    let is_anonymous = pass.lbox(node).kind == Kind::Anonymous;
+    let padding = style
+        .padding()
+        .resolve_or_zero(parent_size.width, resolve_calc);
+    let border = style
+        .border()
+        .resolve_or_zero(parent_size.width, resolve_calc);
+    let container_pb = padding + border;
+    let pb_sum = container_pb.sum_axes();
+    let box_sizing_adjustment = if style.box_sizing() == BoxSizing::ContentBox {
+        pb_sum
+    } else {
+        Size::ZERO
+    };
+    let overflow = style.overflow();
+    let is_scroll_container = overflow.x.is_scroll_container() || overflow.y.is_scroll_container();
+    let prevents_collapse_through = !style.is_block()
+        || is_scroll_container
+        || style.position().is_out_of_flow()
+        || padding.top > 0.0
+        || padding.bottom > 0.0
+        || border.top > 0.0
+        || border.bottom > 0.0;
+
+    let (node_size, node_min_size, node_max_size, aspect_ratio) = match sizing_mode {
+        SizingMode::ContentSize => (known_dimensions, Size::NONE, Size::NONE, None),
+        SizingMode::InherentSize => {
+            let aspect_ratio = style.aspect_ratio();
+            let style_size = style
+                .size()
+                .maybe_resolve(parent_size, resolve_calc)
+                .maybe_apply_aspect_ratio(aspect_ratio)
+                .maybe_add(box_sizing_adjustment);
+            let style_min_size = style
+                .min_size()
+                .maybe_resolve(parent_size, resolve_calc)
+                .maybe_apply_aspect_ratio(aspect_ratio)
+                .maybe_add(box_sizing_adjustment);
+            let style_max_size = style
+                .max_size()
+                .maybe_resolve(parent_size, resolve_calc)
+                .maybe_add(box_sizing_adjustment);
+            let node_size =
+                known_dimensions.or(style_size.maybe_clamp(style_min_size, style_max_size));
+            (node_size, style_min_size, style_max_size, aspect_ratio)
+        }
+    };
+    let min_max_definite = node_min_size.zip_map(node_max_size, |min, max| match (min, max) {
+        (Some(min), Some(max)) if max <= min => Some(min),
+        _ => None,
+    });
+    let known_dimensions = known_dimensions
+        .or(min_max_definite)
+        .or(node_size)
+        .maybe_max(pb_sum.map(Some));
+    if run_mode == RunMode::ComputeSize {
+        if let Size {
+            width: Some(width),
+            height: Some(height),
+        } = known_dimensions
+        {
+            return LayoutOutput::from_outer_size(Size { width, height });
+        }
+    }
+    let direction = style.direction();
+    drop(style);
+
+    let available = Size {
+        width: known_dimensions
+            .width
+            .map(AvailableSpace::from)
+            .unwrap_or(available_space.width)
+            .maybe_set(node_size.width)
+            .map_definite_value(|size| {
+                (size.maybe_clamp(node_min_size.width, node_max_size.width)
+                    - container_pb.horizontal_axis_sum())
+                .max(0.0)
+            }),
+        height: known_dimensions
+            .height
+            .map(AvailableSpace::from)
+            .unwrap_or(available_space.height)
+            .maybe_set(node_size.height)
+            .map_definite_value(|size| {
+                (size.maybe_clamp(node_min_size.height, node_max_size.height)
+                    - container_pb.vertical_axis_sum())
+                .max(0.0)
+            }),
+    };
+
+    let child_inputs = LayoutInput {
+        known_dimensions: Size::NONE,
+        available_space: available,
+        sizing_mode: SizingMode::InherentSize,
+        parent_size: Size {
+            width: available.width.into_option(),
+            height: if is_anonymous {
+                parent_size.height
+            } else {
+                available.height.into_option()
+            },
+        },
+        vertical_margins_are_collapsible: taffy::Line::FALSE,
+        axis: RequestedAxis::Both,
+        ..inputs
+    };
+
+    // Measure atoms: span edges and atomic inlines depend on the available width.
+    let content = pass.lbox_mut(node).inline.take().expect("inline content");
+    let mut measured = vec![Measured::default(); content.atoms.len()];
+    let percent_basis = child_inputs.parent_size.width;
+    for (index, atom) in content.atoms.iter().enumerate() {
+        let m = &mut measured[index];
+        match atom.kind {
+            AtomKind::Word | AtomKind::Space { .. } => m.advance = atom.width,
+            AtomKind::Break => {}
+            AtomKind::SpanStart | AtomKind::SpanEnd => {
+                let style = pass.style(NodeId::from(atom.target as usize));
+                let margin = style.margin().resolve_or_zero(percent_basis, resolve_calc);
+                let padding = style.padding().resolve_or_zero(percent_basis, resolve_calc);
+                let border = style.border().resolve_or_zero(percent_basis, resolve_calc);
+                m.advance = if atom.kind == AtomKind::SpanStart {
+                    margin.left + border.left + padding.left
+                } else {
+                    margin.right + border.right + padding.right
+                };
+                m.margin = margin;
+            }
+            AtomKind::Atomic => {
+                let child = NodeId::from(atom.target as usize);
+                if pass.lbox(child).out_of_flow {
+                    m.out_of_flow = true;
+                    continue;
+                }
+                let style = pass.style(child);
+                let margin = style.margin().resolve_or_zero(percent_basis, resolve_calc);
+                let width_style = style.size().width;
+                let overflow = style.overflow();
+                let is_flow = matches!(
+                    pass.lbox(child).style.clone_display().inside(),
+                    style::values::specified::box_::DisplayInside::Flow
+                        | style::values::specified::box_::DisplayInside::FlowRoot
+                );
+                drop(style);
+                let box_inputs = atomic_inputs(width_style, margin, child_inputs);
+                let output = pass.compute_child_layout(child, box_inputs);
+                m.margin = margin;
+                m.advance = margin.left + margin.right + output.size.width;
+                m.height = margin.top + margin.bottom + output.size.height;
+                let scrolls =
+                    !matches!(overflow.y, taffy::Overflow::Visible | taffy::Overflow::Clip);
+                let replaced = pass.lbox(child).replaced.is_some();
+                m.baseline = if replaced {
+                    output.baselines.first
+                } else if scrolls {
+                    None
+                } else if is_flow {
+                    output.baselines.last.or(output.baselines.first)
+                } else {
+                    output.baselines.first.or(output.baselines.last)
+                }
+                .map(|b| margin.top + b);
+            }
+        }
+    }
+
+    let min_content = || {
+        let lines = break_lines(&content.atoms, &measured, 0.0);
+        max_line_width(&content.atoms, &measured, &lines)
+    };
+    let max_content = || {
+        let lines = break_lines(&content.atoms, &measured, f32::INFINITY);
+        max_line_width(&content.atoms, &measured, &lines)
+    };
+    let pbw = container_pb.horizontal_axis_sum();
+    let width = match known_dimensions.width {
+        Some(w) => (w - pbw).max(0.0),
+        None => {
+            let computed = match available.width {
+                AvailableSpace::MinContent => min_content(),
+                AvailableSpace::MaxContent => max_content(),
+                AvailableSpace::Definite(limit) => limit.min(max_content()).max(min_content()),
+            };
+            node_size
+                .width
+                .map(|w| w - pbw)
+                .unwrap_or(computed)
+                .max(0.0)
+                .maybe_clamp(
+                    node_min_size.width.map(|w| w - pbw),
+                    node_max_size.width.map(|w| w - pbw),
+                )
+        }
+    };
+
+    if run_mode == RunMode::ComputeSize && inputs.axis == RequestedAxis::Horizontal {
+        pass.lbox_mut(node).inline = Some(content);
+        let measured_size = Size {
+            width: width + pbw,
+            height: 0.0,
+        };
+        let size = known_dimensions
+            .or(node_size)
+            .unwrap_or(measured_size)
+            .maybe_clamp(node_min_size, node_max_size)
+            .maybe_max(pb_sum.map(Some));
+        return LayoutOutput::from_outer_size(size);
+    }
+
+    let lines = break_lines(&content.atoms, &measured, width);
+    let root_style = pass.lbox(node).style.clone();
+    let root_metrics = vmetrics(&root_style);
+    let align = root_style.get_inherited_text().text_align;
+    let perform = run_mode == RunMode::PerformLayout;
+
+    let mut y = 0.0;
+    let mut first_baseline = None;
+    let mut last_baseline = None;
+    let mut content_width: f32 = 0.0;
+    let mut oof_candidates = OofCandidates::new();
+    let mut order = 0u32;
+    // Spans open at the start of the current line, outermost first.
+    let mut open_spans: Vec<u32> = Vec::new();
+    // Fragments recorded this pass, by span.
+    let mut fragments: Vec<(u32, Rect<f32>)> = Vec::new();
+    let mut atomic_positions: Vec<(u32, Point<f32>, Measured)> = Vec::new();
+
+    for line in &lines {
+        let line_w = line_width(&content.atoms, &measured, *line);
+        let slice = &content.atoms[line.start..line.end];
+        let offset = match align {
+            TextAlign::Right | TextAlign::MozRight => (width - line_w).max(0.0),
+            TextAlign::End if !direction.is_rtl() => (width - line_w).max(0.0),
+            TextAlign::Start if direction.is_rtl() => (width - line_w).max(0.0),
+            TextAlign::Center | TextAlign::MozCenter => ((width - line_w) / 2.0).max(0.0),
+            _ => 0.0,
+        };
+        content_width = content_width.max(line_w);
+
+        // Horizontal positions.
+        let mut x = offset;
+        let mut has_content = false;
+        let mut xs = vec![0.0f32; slice.len()];
+        for (k, atom) in slice.iter().enumerate() {
+            xs[k] = x;
+            if hangs(slice, k, has_content) {
+                continue;
+            }
+            if counts_as_content(atom, &measured[line.start + k]) {
+                has_content = true;
+            }
+            x += measured[line.start + k].advance;
+        }
+        let line_has_content = has_content
+            || slice.iter().any(|a| a.kind == AtomKind::Break)
+            || slice.iter().enumerate().any(|(k, a)| {
+                a.kind == AtomKind::SpanStart && measured[line.start + k].advance > 0.0
+            });
+
+        // Vertical extents relative to the baseline.
+        let mut top: f32 = 0.0;
+        let mut bottom: f32 = 0.0;
+        if line_has_content {
+            top = root_metrics.top;
+            bottom = root_metrics.bottom;
+        }
+        let mut spans_on_line: Vec<(u32, f32, VMetrics)> = Vec::new();
+        let mut span_stack: Vec<u32> = open_spans.clone();
+        let shift_of = |pass: &LayoutPass<'_>, span: u32, stack: &[u32]| -> (f32, VMetrics) {
+            let style = &pass.engine.boxes[span as usize].style;
+            let parent = stack
+                .iter()
+                .rev()
+                .nth(1)
+                .map(|p| vmetrics(&pass.engine.boxes[*p as usize].style))
+                .unwrap_or(root_metrics);
+            let m = vmetrics(style);
+            (baseline_shift(style, &parent, 0.0), m)
+        };
+        if line_has_content {
+            for (depth, span) in open_spans.iter().enumerate() {
+                let (shift, m) = shift_of(pass, *span, &open_spans[..=depth]);
+                spans_on_line.push((*span, shift, m));
+            }
+        }
+        let mut atomics_on_line: Vec<(usize, f32, LineAlign)> = Vec::new();
+        for (k, atom) in slice.iter().enumerate() {
+            match atom.kind {
+                AtomKind::SpanStart => {
+                    span_stack.push(atom.target);
+                    if line_has_content {
+                        let (shift, m) = shift_of(pass, atom.target, &span_stack);
+                        spans_on_line.push((atom.target, shift, m));
+                    }
+                }
+                AtomKind::SpanEnd => {
+                    span_stack.pop();
+                }
+                AtomKind::Atomic => {
+                    let m = measured[line.start + k];
+                    if m.out_of_flow {
+                        continue;
+                    }
+                    let child_style = &pass.engine.boxes[atom.target as usize].style;
+                    let parent = span_stack
+                        .last()
+                        .map(|p| vmetrics(&pass.engine.boxes[*p as usize].style))
+                        .unwrap_or(root_metrics);
+                    let alignment = line_align(child_style);
+                    let ascent = match child_style.get_box().alignment_baseline {
+                        AlignmentBaseline::Middle => parent.x_height / 2.0 + m.height / 2.0,
+                        AlignmentBaseline::TextTop => parent.ascent,
+                        AlignmentBaseline::TextBottom => m.height - parent.descent,
+                        _ => m.baseline.unwrap_or(m.height),
+                    };
+                    let shift = baseline_shift(child_style, &parent, 0.0);
+                    if alignment == LineAlign::Baseline {
+                        top = top.min(-ascent + shift);
+                        bottom = bottom.max(m.height - ascent + shift);
+                    }
+                    atomics_on_line.push((k, -ascent + shift, alignment));
+                }
+                _ => {}
+            }
+        }
+        for (_, shift, m) in &spans_on_line {
+            top = top.min(m.top + shift);
+            bottom = bottom.max(m.bottom + shift);
+        }
+        let mut height = bottom - top;
+        for (k, _, alignment) in &atomics_on_line {
+            if *alignment != LineAlign::Baseline {
+                let h = measured[line.start + k].height;
+                if h > height {
+                    match alignment {
+                        LineAlign::Top => bottom = top + h,
+                        _ => top = bottom - h,
+                    }
+                    height = h;
+                }
+            }
+        }
+        let baseline = y - top;
+        if line_has_content {
+            first_baseline.get_or_insert(baseline);
+            last_baseline = Some(baseline);
+        }
+
+        if perform {
+            for (k, rel_top, alignment) in &atomics_on_line {
+                let m = measured[line.start + k];
+                let margin_top = match alignment {
+                    LineAlign::Top => y,
+                    LineAlign::Bottom => y + height - m.height,
+                    LineAlign::Baseline => baseline + rel_top,
+                };
+                atomic_positions.push((
+                    slice[*k].target,
+                    Point {
+                        x: xs[*k] + m.margin.left,
+                        y: margin_top + m.margin.top,
+                    },
+                    m,
+                ));
+            }
+            // Span fragments: from the span's start (or the line start) to its end (or
+            // the line end).
+            let line_end_x = offset + line_w;
+            let mut starts: Vec<(u32, f32)> = open_spans.iter().map(|s| (*s, offset)).collect();
+            let mut record = |span: u32,
+                              start: f32,
+                              end: f32,
+                              shift: f32,
+                              m: &VMetrics,
+                              pass: &LayoutPass<'_>| {
+                let style = pass.style(NodeId::from(span as usize));
+                let padding = style.padding().resolve_or_zero(percent_basis, resolve_calc);
+                let border = style.border().resolve_or_zero(percent_basis, resolve_calc);
+                fragments.push((
+                    span,
+                    Rect {
+                        left: start,
+                        right: end.max(start),
+                        top: baseline + shift - m.ascent - padding.top - border.top,
+                        bottom: baseline + shift + m.descent + padding.bottom + border.bottom,
+                    },
+                ));
+            };
+            let metrics_of = |span: u32| {
+                spans_on_line
+                    .iter()
+                    .find(|(s, _, _)| *s == span)
+                    .map(|(_, shift, m)| (*shift, *m))
+            };
+            for (k, atom) in slice.iter().enumerate() {
+                match atom.kind {
+                    AtomKind::SpanStart => {
+                        let margin = measured[line.start + k].margin.left;
+                        starts.push((atom.target, xs[k] + margin));
+                    }
+                    AtomKind::SpanEnd => {
+                        if let Some(pos) = starts.iter().rposition(|(s, _)| *s == atom.target) {
+                            let (span, start) = starts.remove(pos);
+                            let m = &measured[line.start + k];
+                            let end = xs[k] + m.advance - m.margin.right;
+                            if let Some((shift, vm)) = metrics_of(span) {
+                                record(span, start, end, shift, &vm, pass);
+                            } else {
+                                let vm = vmetrics(&pass.engine.boxes[span as usize].style);
+                                record(span, start, end, 0.0, &vm, pass);
+                            }
+                        }
+                    }
+                    AtomKind::Break if atom.target != NONE => {
+                        let vm = vmetrics(&pass.engine.boxes[atom.target as usize].style);
+                        record(atom.target, xs[k], xs[k], 0.0, &vm, pass);
+                    }
+                    _ => {}
+                }
+            }
+            for (span, start) in starts {
+                if let Some((shift, vm)) = metrics_of(span) {
+                    record(span, start, line_end_x, shift, &vm, pass);
+                }
+            }
+            // Out-of-flow boxes: static position at the atom's place on this line.
+            for (k, atom) in slice.iter().enumerate() {
+                if atom.kind == AtomKind::Atomic && measured[line.start + k].out_of_flow {
+                    let child = NodeId::from(atom.target as usize);
+                    let is_inline = pass.engine.boxes[atom.target as usize]
+                        .style
+                        .get_box()
+                        .original_display
+                        .outside()
+                        == style::values::specified::box_::DisplayOutside::Inline;
+                    let static_x = if is_inline { xs[k] } else { 0.0 } + container_pb.left;
+                    let static_y = if is_inline || !line_has_content {
+                        y
+                    } else {
+                        y + height
+                    } + container_pb.top;
+                    oof_candidates.push(OofCandidate {
+                        node: child,
+                        order,
+                        position: pass.style(child).position(),
+                        static_position: Point {
+                            x: AxisStaticPosition::from_edge(static_x, AxisStaticEdge::Start),
+                            y: AxisStaticPosition::from_edge(static_y, AxisStaticEdge::Start),
+                        },
+                    });
+                    order += 1;
+                }
+            }
+        }
+
+        // Track spans open after this line.
+        for atom in slice {
+            match atom.kind {
+                AtomKind::SpanStart => open_spans.push(atom.target),
+                AtomKind::SpanEnd => {
+                    if let Some(pos) = open_spans.iter().rposition(|s| *s == atom.target) {
+                        open_spans.remove(pos);
+                    }
+                }
+                _ => {}
+            }
+        }
+        y += height;
+    }
+    // Content that ends with a forced break does not start another line in Chromium
+    // unless that line has content; the breaker never yields that trailing line.
+
+    let has_atoms = content
+        .atoms
+        .iter()
+        .any(|a| !matches!(a.kind, AtomKind::Space { collapsible: true }));
+    let measured_size = Size { width, height: y };
+
+    let content_box_inset = container_pb;
+    let clamped = known_dimensions
+        .or(node_size)
+        .unwrap_or(measured_size + content_box_inset.sum_axes())
+        .maybe_clamp(node_min_size, node_max_size);
+    let final_size = Size {
+        width: clamped.width,
+        height: clamped
+            .height
+            .max(aspect_ratio.map(|r| clamped.width / r).unwrap_or(0.0)),
+    }
+    .maybe_max(pb_sum.map(Some));
+
+    if perform {
+        for (child, location, _m) in atomic_positions {
+            let child_id = NodeId::from(child as usize);
+            let style = pass.style(child_id);
+            let box_inputs = atomic_inputs(style.size().width, _m.margin, child_inputs);
+            let padding = style.padding().resolve_or_zero(percent_basis, resolve_calc);
+            let border = style.border().resolve_or_zero(percent_basis, resolve_calc);
+            let inset = relative_offset(
+                &style,
+                Size {
+                    width: Some(width),
+                    height: available.height.into_option(),
+                },
+            );
+            drop(style);
+            let output = pass.compute_child_layout(child_id, box_inputs);
+            let mut output_candidates = output.oof_candidates;
+            let location = Point {
+                x: location.x + container_pb.left + inset.x,
+                y: location.y + container_pb.top + inset.y,
+            };
+            let b = pass.lbox_mut(child_id);
+            b.layout.size = output.size;
+            b.layout.location = location;
+            b.layout.scrollable_overflow_rect = output.scrollable_overflow_rect;
+            b.layout.padding = padding;
+            b.layout.border = border;
+            b.layout.margin = _m.margin;
+            if !output_candidates.is_empty() {
+                output_candidates.translate(location);
+                oof_candidates.append(&mut output_candidates);
+            }
+        }
+        // Replace the fragments of the spans laid out this pass, relative to the root's
+        // border box.
+        let mut cleared: Vec<u32> = Vec::new();
+        for (span, rect) in fragments {
+            let b = pass.lbox_mut(NodeId::from(span as usize));
+            if !cleared.contains(&span) {
+                b.fragments.clear();
+                cleared.push(span);
+            }
+            b.fragments.push(Rect {
+                left: rect.left + container_pb.left,
+                right: rect.right + container_pb.left,
+                top: rect.top + container_pb.top,
+                bottom: rect.bottom + container_pb.top,
+            });
+        }
+        // Spans with no fragment this pass (all on empty lines) keep one empty fragment at
+        // the start of the content box.
+        for atom in &content.atoms {
+            if atom.kind == AtomKind::SpanStart && !cleared.contains(&atom.target) {
+                let b = pass.lbox_mut(NodeId::from(atom.target as usize));
+                b.fragments.clear();
+                b.fragments.push(Rect {
+                    left: container_pb.left,
+                    right: container_pb.left,
+                    top: container_pb.top,
+                    bottom: container_pb.top,
+                });
+                cleared.push(atom.target);
+            }
+        }
+    }
+    pass.lbox_mut(node).inline = Some(content);
+
+    let oof_inset = border;
+    LayoutOutput {
+        size: final_size,
+        scrollable_overflow_rect: taffy::ScrollableOverflow::new(
+            Rect {
+                left: 0.0,
+                right: content_width.max(width) + padding.horizontal_axis_sum(),
+                top: 0.0,
+                bottom: measured_size.height + padding.vertical_axis_sum(),
+            },
+            Point { x: false, y: false },
+        ),
+        baselines: taffy::Baselines {
+            first: first_baseline.map(|b| b + container_pb.top),
+            last: last_baseline.map(|b| b + container_pb.top),
+        },
+        top_margin: CollapsibleMarginSet::ZERO,
+        bottom_margin: CollapsibleMarginSet::ZERO,
+        margins_can_collapse_through: !prevents_collapse_through
+            && final_size.height == 0.0
+            && measured_size.height == 0.0
+            && !has_atoms_with_height(has_atoms, y),
+        oof_candidates,
+        oof_positioning_area: Some(OofPositioningArea {
+            size: final_size - oof_inset.sum_axes(),
+            offset: Point {
+                x: oof_inset.left,
+                y: oof_inset.top,
+            },
+        }),
+    }
+}
+
+fn has_atoms_with_height(_has_atoms: bool, height: f32) -> bool {
+    height > 0.0
+}
+
+/// The offset of a `position: relative` box.
+fn relative_offset(style: &super::tree::BoxStyle<'_>, basis: Size<Option<f32>>) -> Point<f32> {
+    if style.position() != taffy::Position::Relative {
+        return Point::ZERO;
+    }
+    let inset = style.inset();
+    let left = inset.left.maybe_resolve(basis.width, resolve_calc);
+    let right = inset.right.maybe_resolve(basis.width, resolve_calc);
+    let top = inset.top.maybe_resolve(basis.height, resolve_calc);
+    let bottom = inset.bottom.maybe_resolve(basis.height, resolve_calc);
+    Point {
+        x: left.or(right.map(|r| -r)).unwrap_or(0.0),
+        y: top.or(bottom.map(|b| -b)).unwrap_or(0.0),
+    }
+}
+
+/// Layout inputs for an atomic inline, with sizing keywords on `width` resolved, as Blitz's
+/// `inline_box_inputs`.
+fn atomic_inputs(
+    width_style: taffy::Dimension,
+    margin: Rect<f32>,
+    child_inputs: LayoutInput,
+) -> LayoutInput {
+    use taffy::CompactLength;
+    let mut inputs = child_inputs;
+    inputs.available_space = inputs
+        .available_space
+        .maybe_sub(margin.sum_axes())
+        .maybe_max(Size::ZERO);
+    let stretch_width = inputs.available_space.width.into_option();
+    let percent_basis = child_inputs.parent_size.width;
+    match width_style.tag() {
+        CompactLength::MIN_CONTENT_TAG => inputs.available_space.width = AvailableSpace::MinContent,
+        CompactLength::MAX_CONTENT_TAG => inputs.available_space.width = AvailableSpace::MaxContent,
+        CompactLength::FIT_CONTENT_PX_TAG => {
+            inputs.available_space.width = AvailableSpace::Definite(width_style.value())
+        }
+        CompactLength::FIT_CONTENT_PERCENT_TAG => {
+            if let Some(basis) = percent_basis {
+                inputs.available_space.width =
+                    AvailableSpace::Definite(basis * width_style.value());
+            }
+        }
+        CompactLength::STRETCH_TAG => {
+            if let Some(width) = stretch_width {
+                inputs.known_dimensions.width = Some(width);
+            }
+        }
+        _ => {}
+    }
+    inputs
+}
