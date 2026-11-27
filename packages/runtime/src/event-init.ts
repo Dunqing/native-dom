@@ -98,6 +98,7 @@ export interface MouseEventInit extends EventModifierInit {
   buttons?: number;
   clientX?: number;
   clientY?: number;
+  relatedTarget?: EventTarget | null;
   screenX?: number;
   screenY?: number;
 }

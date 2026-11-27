@@ -523,6 +523,7 @@ export class MouseEvent extends UIEvent {
   readonly clientY: number;
   readonly ctrlKey: boolean;
   readonly metaKey: boolean;
+  readonly relatedTarget: EventTarget | null;
   readonly screenX: number;
   readonly screenY: number;
   readonly shiftKey: boolean;
@@ -530,6 +531,7 @@ export class MouseEvent extends UIEvent {
   constructor(type: string, init: MouseEventInit = {}) {
     super(type, init);
     this.altKey = init.altKey ?? false;
+    this.relatedTarget = init.relatedTarget ?? null;
     this.button = init.button ?? 0;
     this.buttons = init.buttons ?? 0;
     this.clientX = init.clientX ?? 0;
