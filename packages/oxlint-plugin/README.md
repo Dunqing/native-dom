@@ -221,7 +221,7 @@ This config turns on the plugin's rules for test files, adds built-in rules that
       "rules": {
         "native-dom/require-browser-reason": "error",
         "native-dom/no-real-delay": "error",
-        "native-dom/weak-assertions-only": "error",
+        "native-dom/weak-assertions-only": "warn",
         "native-dom/no-constant-mirror": "error",
         "jest/expect-expect": [
           "error",
@@ -257,6 +257,8 @@ This config turns on the plugin's rules for test files, adds built-in rules that
 The second override is the end-to-end opt-in. Later overrides win for the files they match, so files under `e2e/` get `require-browser-reason` with `e2e: true` and keep the rest of the first override. Leave the `e2e` option out if your end-to-end suite is mostly full-app flows; the Playwright rules are useful either way.
 
 The `plugins` key sits inside the override because setting it at the top level replaces Oxlint's default plugins. Enabling `jest` there adds it for the matched files only.
+
+`weak-assertions-only` is a warning because about one in four of its reports is a real check it cannot see as one, such as a nullable result whose non-null value is the point of the test, or a presence check by a literal key. The other rules were precise in the same spot checks and can fail the lint.
 
 ### Plugin rules
 
