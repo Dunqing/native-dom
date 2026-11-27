@@ -169,6 +169,17 @@ import {
   WheelEvent
 } from "./events.js";
 import { VisualViewport } from "./visual-viewport.js";
+import {
+  Animation,
+  AnimationEffect,
+  AnimationPlaybackEvent,
+  AnimationTimeline,
+  DocumentTimeline,
+  KeyframeEffect,
+  animateElement,
+  animationsOf,
+  documentTimeline
+} from "./animations.js";
 import { asciiLowercase } from "./element-names.js";
 import { SelectorResultCache } from "./selector-cache.js";
 import {
@@ -558,6 +569,14 @@ export {
 export { inputDateIsoWeek, inputIsoWeekDate } from "./input-values.js";
 export { FileReader } from "./file-reader.js";
 export { VisualViewport } from "./visual-viewport.js";
+export {
+  Animation,
+  AnimationEffect,
+  AnimationPlaybackEvent,
+  AnimationTimeline,
+  DocumentTimeline,
+  KeyframeEffect
+} from "./animations.js";
 export {
   XMLHttpRequest,
   XMLHttpRequestEventTarget,
@@ -2015,6 +2034,12 @@ export class Window extends EventTarget {
   readonly ResizeObserver = ResizeObserver;
   readonly IdleDeadline = IdleDeadline;
   readonly VisualViewport = VisualViewport;
+  readonly Animation = Animation;
+  readonly AnimationEffect = AnimationEffect;
+  readonly AnimationPlaybackEvent = AnimationPlaybackEvent;
+  readonly AnimationTimeline = AnimationTimeline;
+  readonly DocumentTimeline = DocumentTimeline;
+  readonly KeyframeEffect = KeyframeEffect;
   #visualViewport: VisualViewport | null = null;
 
   get visualViewport(): VisualViewport {
@@ -4071,6 +4096,14 @@ export class Document extends Node {
     return null;
   }
 
+  get timeline(): DocumentTimeline {
+    return documentTimeline(this);
+  }
+
+  getAnimations(): Animation[] {
+    return animationsOf(this, () => true);
+  }
+
   get activeElement(): Element | null {
     if (this.#activeElement?.ownerDocument === this && isConnectedForFocus(this.#activeElement)) {
       return documentActiveElement(this.#activeElement);
@@ -5862,6 +5895,25 @@ export class Element extends Node {
 
   set scrollTop(value: number) {
     this.#scrollTop = normalizeScrollValue(value);
+  }
+
+  animate(
+    keyframes: Parameters<typeof animateElement>[1],
+    options?: Parameters<typeof animateElement>[2]
+  ): Animation {
+    return animateElement(this, keyframes, options);
+  }
+
+  getAnimations(options?: { subtree?: boolean }): Animation[] {
+    const document = this.ownerDocument;
+    if (!document) {
+      return [];
+    }
+    const subtree = Boolean(options?.subtree);
+    return animationsOf(
+      document,
+      (target) => target === this || (subtree && this.contains(target as unknown as Node))
+    );
   }
 
   getBoundingClientRect(): DOMRect {
@@ -12182,8 +12234,8 @@ export class ShadowRoot extends DocumentFragment {
     return null;
   }
 
-  getAnimations(): [] {
-    return [];
+  getAnimations(): Animation[] {
+    return animationsOf(this._document, (target) => this.contains(target as unknown as Node));
   }
 
   setHTMLUnsafe(html: string): void {

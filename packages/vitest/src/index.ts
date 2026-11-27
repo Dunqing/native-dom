@@ -351,6 +351,12 @@ const additionalKeys = [
   "IdleDeadline",
   "visualViewport",
   "VisualViewport",
+  "Animation",
+  "AnimationEffect",
+  "AnimationPlaybackEvent",
+  "AnimationTimeline",
+  "DocumentTimeline",
+  "KeyframeEffect",
   "getSelection",
   "matchMedia"
 ];

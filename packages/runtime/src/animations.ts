@@ -1,0 +1,811 @@
+import { DOMException } from "./errors.js";
+import { Event, EventTarget } from "./events.js";
+
+// A minimal Web Animations API. Animations keep time on their document's
+// timeline and settle their `ready` and `finished` promises and fire
+// `finish` and `cancel` as browsers do, but nothing is rendered, so
+// keyframes are stored, not interpolated. Like animation frames, finishing
+// uses the host's timers, so fake timers do not hold it back.
+
+const hostSetTimeout = globalThis.setTimeout.bind(globalThis);
+const hostClearTimeout = globalThis.clearTimeout.bind(globalThis);
+
+type AnimationPlayState = "idle" | "running" | "paused" | "finished";
+type FillMode = "none" | "forwards" | "backwards" | "both" | "auto";
+type PlaybackDirection = "normal" | "reverse" | "alternate" | "alternate-reverse";
+
+export interface EffectTiming {
+  delay?: number;
+  endDelay?: number;
+  fill?: FillMode;
+  iterationStart?: number;
+  iterations?: number;
+  duration?: number | string;
+  direction?: PlaybackDirection;
+  easing?: string;
+}
+
+export interface KeyframeAnimationOptions extends EffectTiming {
+  id?: string;
+  timeline?: AnimationTimeline | null;
+}
+
+type Keyframe = Record<string, unknown> & {
+  offset?: number | null;
+  easing?: string;
+  composite?: string;
+};
+
+interface AnimationTarget {
+  readonly isConnected: boolean;
+  readonly ownerDocument: unknown;
+  getRootNode(): unknown;
+  contains(other: unknown): boolean;
+}
+
+export class AnimationTimeline {
+  readonly #now: () => number;
+
+  constructor(now?: () => number) {
+    if (typeof now !== "function") {
+      throw new TypeError("Illegal constructor");
+    }
+    this.#now = now;
+  }
+
+  get currentTime(): number | null {
+    return this.#now();
+  }
+
+  get [Symbol.toStringTag](): string {
+    return "AnimationTimeline";
+  }
+}
+
+const performanceNow = (): number => globalThis.performance.now();
+
+/** A document's timeline: its time is milliseconds since the time origin. */
+export class DocumentTimeline extends AnimationTimeline {
+  readonly #originTime: number;
+
+  constructor(options: { originTime?: number } = {}) {
+    super(() => performanceNow() - Number(options.originTime ?? 0));
+    this.#originTime = Number(options.originTime ?? 0);
+  }
+
+  get [Symbol.toStringTag](): string {
+    return "DocumentTimeline";
+  }
+
+  /** @internal */
+  get _originTime(): number {
+    return this.#originTime;
+  }
+}
+
+export class AnimationEffect {
+  #timing: Required<Omit<EffectTiming, "duration">> & { duration: number | string };
+  /** @internal The animation this effect belongs to, which re-times on changes. */
+  _animation: Animation | null = null;
+
+  constructor(timing: EffectTiming = {}) {
+    if (new.target === AnimationEffect) {
+      throw new TypeError("Illegal constructor");
+    }
+    this.#timing = normalizeTiming(timing);
+  }
+
+  getTiming(): EffectTiming {
+    return { ...this.#timing };
+  }
+
+  getComputedTiming(): EffectTiming & {
+    activeDuration: number;
+    endTime: number;
+    localTime: number | null;
+    progress: number | null;
+    currentIteration: number | null;
+  } {
+    const timing = this.#timing;
+    const duration = typeof timing.duration === "number" ? timing.duration : 0;
+    const activeDuration = duration * timing.iterations;
+    const localTime = this._animation?.currentTime ?? null;
+    let progress: number | null = null;
+    let currentIteration: number | null = null;
+    if (localTime !== null) {
+      const activeTime = Math.min(Math.max(localTime - timing.delay, 0), activeDuration);
+      if (localTime >= timing.delay || timing.fill === "backwards" || timing.fill === "both") {
+        if (duration === 0) {
+          progress = activeTime >= activeDuration ? 1 : 0;
+          currentIteration = activeTime >= activeDuration ? timing.iterations - 1 : 0;
+        } else {
+          const iteration = activeTime / duration;
+          currentIteration = Math.min(Math.floor(iteration), Math.max(timing.iterations - 1, 0));
+          progress = iteration - currentIteration;
+          if (progress === 0 && activeTime === activeDuration && activeDuration > 0) {
+            progress = 1;
+          }
+        }
+      }
+    }
+    return {
+      ...timing,
+      duration,
+      activeDuration,
+      endTime: Math.max(timing.delay + activeDuration + timing.endDelay, 0),
+      localTime,
+      progress,
+      currentIteration
+    };
+  }
+
+  updateTiming(timing: EffectTiming = {}): void {
+    this.#timing = normalizeTiming({ ...this.#timing, ...timing });
+    this._animation?._timingChanged();
+  }
+
+  /** @internal The end of the effect, in milliseconds of local time. */
+  get _endTime(): number {
+    return this.getComputedTiming().endTime;
+  }
+
+  get [Symbol.toStringTag](): string {
+    return "AnimationEffect";
+  }
+}
+
+export class KeyframeEffect extends AnimationEffect {
+  target: AnimationTarget | null;
+  pseudoElement: string | null = null;
+  composite = "replace";
+  #keyframes: Keyframe[];
+
+  constructor(
+    target: AnimationTarget | null | KeyframeEffect,
+    keyframes?: Keyframe[] | Record<string, unknown> | null,
+    options?: number | KeyframeAnimationOptions
+  ) {
+    if (target instanceof KeyframeEffect) {
+      super(target.getTiming());
+      this.target = target.target;
+      this.#keyframes = target.getKeyframes();
+      return;
+    }
+    super(typeof options === "number" ? { duration: options } : (options ?? {}));
+    this.target = target;
+    this.#keyframes = normalizeKeyframes(keyframes);
+  }
+
+  getKeyframes(): Keyframe[] {
+    const count = this.#keyframes.length;
+    return this.#keyframes.map((keyframe, index) => ({
+      ...keyframe,
+      offset: keyframe.offset ?? null,
+      computedOffset: keyframe.offset ?? (count === 1 ? 1 : index / Math.max(count - 1, 1)),
+      easing: keyframe.easing ?? "linear",
+      composite: keyframe.composite ?? "auto"
+    }));
+  }
+
+  setKeyframes(keyframes: Keyframe[] | Record<string, unknown> | null): void {
+    this.#keyframes = normalizeKeyframes(keyframes);
+  }
+
+  get [Symbol.toStringTag](): string {
+    return "KeyframeEffect";
+  }
+}
+
+export class AnimationPlaybackEvent extends Event {
+  readonly currentTime: number | null;
+  readonly timelineTime: number | null;
+
+  constructor(
+    type: string,
+    init: { currentTime?: number | null; timelineTime?: number | null } & EventInit = {}
+  ) {
+    super(type, init);
+    this.currentTime = init.currentTime ?? null;
+    this.timelineTime = init.timelineTime ?? null;
+  }
+
+  get [Symbol.toStringTag](): string {
+    return "AnimationPlaybackEvent";
+  }
+}
+
+type EventInit = { bubbles?: boolean; cancelable?: boolean; composed?: boolean };
+type AnimationEventHandler = ((this: Animation, event: AnimationPlaybackEvent) => unknown) | null;
+
+interface Deferred {
+  promise: Promise<Animation>;
+  resolve: (animation: Animation) => void;
+  reject: (reason: unknown) => void;
+  settled: boolean;
+}
+
+function deferred(): Deferred {
+  let resolve!: (animation: Animation) => void;
+  let reject!: (reason: unknown) => void;
+  const promise = new Promise<Animation>((onResolve, onReject) => {
+    resolve = onResolve;
+    reject = onReject;
+  });
+  // An unobserved rejection on cancel() is not an error.
+  promise.catch(() => {});
+  return { promise, resolve, reject, settled: false };
+}
+
+/** Animations that are running, paused, or finished and filling, by document. */
+const relevantAnimations = new WeakMap<object, Set<Animation>>();
+
+export class Animation extends EventTarget {
+  id = "";
+  onfinish: AnimationEventHandler = null;
+  oncancel: AnimationEventHandler = null;
+  onremove: AnimationEventHandler = null;
+  #effect: AnimationEffect | null;
+  #timeline: AnimationTimeline | null;
+  #startTime: number | null = null;
+  #holdTime: number | null = null;
+  #playbackRate = 1;
+  #pendingTask: "play" | "pause" | null = null;
+  #ready = deferred();
+  #finished = deferred();
+  #finishTimer: ReturnType<typeof hostSetTimeout> | null = null;
+  #replaceState: "active" | "removed" | "persisted" = "active";
+
+  constructor(effect: AnimationEffect | null = null, timeline?: AnimationTimeline | null) {
+    super();
+    this.#effect = effect;
+    this.#timeline = timeline === undefined ? defaultTimeline(effect) : timeline;
+    if (effect) {
+      effect._animation = this;
+    }
+    this.#settleReady();
+  }
+
+  get effect(): AnimationEffect | null {
+    return this.#effect;
+  }
+
+  set effect(effect: AnimationEffect | null) {
+    if (this.#effect) {
+      this.#effect._animation = null;
+    }
+    this.#effect = effect;
+    if (effect) {
+      effect._animation = this;
+    }
+    this._timingChanged();
+  }
+
+  get timeline(): AnimationTimeline | null {
+    return this.#timeline;
+  }
+
+  get startTime(): number | null {
+    return this.#startTime;
+  }
+
+  set startTime(value: number | null) {
+    this.#startTime = value === null ? null : Number(value);
+    this.#holdTime = this.#startTime === null ? this.currentTime : null;
+    if (this.#pendingTask) {
+      this.#pendingTask = null;
+      this.#settleReady();
+    }
+    this._timingChanged();
+  }
+
+  get currentTime(): number | null {
+    if (this.#holdTime !== null) {
+      return this.#holdTime;
+    }
+    const timelineTime = this.#timeline?.currentTime ?? null;
+    if (timelineTime === null || this.#startTime === null) {
+      return null;
+    }
+    return (timelineTime - this.#startTime) * this.#playbackRate;
+  }
+
+  set currentTime(value: number | null) {
+    if (value === null) {
+      if (this.currentTime !== null) {
+        throw new TypeError("Failed to set the 'currentTime' property on 'Animation'.");
+      }
+      return;
+    }
+    this.#setCurrentTime(Number(value));
+    if (this.#pendingTask === "pause") {
+      this.#holdTime = Number(value);
+      this.#startTime = null;
+      this.#pendingTask = null;
+      this.#settleReady();
+    }
+    this._timingChanged();
+  }
+
+  get playbackRate(): number {
+    return this.#playbackRate;
+  }
+
+  set playbackRate(rate: number) {
+    const currentTime = this.currentTime;
+    this.#playbackRate = Number(rate);
+    if (currentTime !== null) {
+      this.#setCurrentTime(currentTime);
+    }
+    this._timingChanged();
+  }
+
+  get pending(): boolean {
+    return this.#pendingTask !== null;
+  }
+
+  get replaceState(): "active" | "removed" | "persisted" {
+    return this.#replaceState;
+  }
+
+  get playState(): AnimationPlayState {
+    const currentTime = this.currentTime;
+    if (currentTime === null && this.#startTime === null && this.#pendingTask === null) {
+      return "idle";
+    }
+    if (
+      this.#pendingTask === "pause" ||
+      (this.#startTime === null && this.#pendingTask !== "play")
+    ) {
+      return "paused";
+    }
+    if (currentTime !== null && this.#isAtEnd(currentTime)) {
+      return "finished";
+    }
+    return "running";
+  }
+
+  get ready(): Promise<Animation> {
+    return this.#ready.promise;
+  }
+
+  get finished(): Promise<Animation> {
+    return this.#finished.promise;
+  }
+
+  play(): void {
+    const currentTime = this.currentTime;
+    const end = this.#endTime();
+    if (this.#playbackRate > 0 && (currentTime === null || currentTime < 0 || currentTime >= end)) {
+      this.#holdTime = 0;
+    } else if (
+      this.#playbackRate < 0 &&
+      (currentTime === null || currentTime <= 0 || currentTime > end)
+    ) {
+      if (end === Infinity) {
+        throw new DOMException(
+          "Cannot play reversed Animation with infinite target effect end.",
+          "InvalidStateError"
+        );
+      }
+      this.#holdTime = end;
+    } else if (this.#playbackRate === 0 && currentTime === null) {
+      this.#holdTime = 0;
+    }
+    if (this.#holdTime === null && this.#pendingTask !== "pause") {
+      // Already running and not seeking: nothing to do.
+      if (this.#pendingTask === "play" || this.#startTime !== null) {
+        return;
+      }
+    }
+    if (this.#holdTime !== null) {
+      this.#startTime = null;
+    }
+    this.#beginPending("play");
+    this.#track();
+    this._timingChanged();
+  }
+
+  pause(): void {
+    if (this.#pendingTask === "pause" || (this.playState === "paused" && !this.#pendingTask)) {
+      return;
+    }
+    let currentTime = this.currentTime;
+    if (currentTime === null) {
+      if (this.#playbackRate >= 0) {
+        currentTime = 0;
+      } else {
+        const end = this.#endTime();
+        if (end === Infinity) {
+          throw new DOMException(
+            "Cannot pause reversed Animation with infinite target effect end.",
+            "InvalidStateError"
+          );
+        }
+        currentTime = end;
+      }
+    }
+    this.#holdTime = currentTime;
+    this.#beginPending("pause");
+    this.#track();
+    this._timingChanged();
+  }
+
+  finish(): void {
+    const end = this.#endTime();
+    if (this.#playbackRate === 0 || (this.#playbackRate > 0 && end === Infinity)) {
+      throw new DOMException(
+        "Cannot finish Animation with a playbackRate of 0 or infinite target effect end.",
+        "InvalidStateError"
+      );
+    }
+    const limit = this.#playbackRate > 0 ? end : 0;
+    const timelineTime = this.#timeline?.currentTime ?? null;
+    this.#holdTime = limit;
+    this.#startTime = timelineTime === null ? null : timelineTime - limit / this.#playbackRate;
+    if (this.#pendingTask) {
+      this.#pendingTask = null;
+      this.#settleReady();
+    }
+    this.#track();
+    this.#clearFinishTimer();
+    this.#reachEnd();
+  }
+
+  cancel(): void {
+    if (this.playState !== "idle") {
+      if (this.#pendingTask) {
+        this.#pendingTask = null;
+        this.#ready.reject(abortError());
+        this.#ready = deferred();
+        this.#settleReady();
+      }
+      if (!this.#finished.settled) {
+        this.#finished.reject(abortError());
+      }
+      this.#finished = deferred();
+      this.#queueEvent("cancel", null, this.#timeline?.currentTime ?? null);
+    }
+    this.#clearFinishTimer();
+    this.#startTime = null;
+    this.#holdTime = null;
+    this.#untrack();
+  }
+
+  reverse(): void {
+    this.#playbackRate = -this.#playbackRate;
+    try {
+      this.play();
+    } catch (error) {
+      this.#playbackRate = -this.#playbackRate;
+      throw error;
+    }
+  }
+
+  updatePlaybackRate(rate: number): void {
+    this.playbackRate = rate;
+  }
+
+  persist(): void {
+    this.#replaceState = "persisted";
+  }
+
+  commitStyles(): void {
+    // Nothing is interpolated, so there is no animated value to commit.
+  }
+
+  get [Symbol.toStringTag](): string {
+    return "Animation";
+  }
+
+  /** @internal The target element of a keyframe effect, if any. */
+  get _target(): AnimationTarget | null {
+    return this.#effect instanceof KeyframeEffect ? this.#effect.target : null;
+  }
+
+  /**
+   * @internal Updates the finished state after a timing change: settles
+   * `finished` when the end is reached and otherwise schedules the check
+   * for when it will be.
+   */
+  _timingChanged(): void {
+    this.#clearFinishTimer();
+    if (this.#pendingTask) {
+      return;
+    }
+    const currentTime = this.currentTime;
+    if (currentTime === null) {
+      return;
+    }
+    if (this.#isAtEnd(currentTime)) {
+      if (this.#startTime !== null) {
+        // Hold the time at the end, as browsers do once an animation finishes.
+        this.#holdTime = this.#playbackRate > 0 ? this.#endTime() : 0;
+      }
+      this.#reachEnd();
+      return;
+    }
+    if (this.#finished.settled) {
+      this.#finished = deferred();
+    }
+    if (this.#startTime === null || this.#playbackRate === 0) {
+      return;
+    }
+    const remaining =
+      this.#playbackRate > 0
+        ? (this.#endTime() - currentTime) / this.#playbackRate
+        : currentTime / -this.#playbackRate;
+    if (Number.isFinite(remaining)) {
+      this.#finishTimer = hostSetTimeout(
+        () => {
+          this.#finishTimer = null;
+          this._timingChanged();
+        },
+        Math.max(0, Math.ceil(remaining))
+      );
+    }
+  }
+
+  #endTime(): number {
+    return this.#effect?._endTime ?? 0;
+  }
+
+  #isAtEnd(currentTime: number): boolean {
+    return this.#playbackRate > 0
+      ? currentTime >= this.#endTime()
+      : this.#playbackRate < 0
+        ? currentTime <= 0
+        : false;
+  }
+
+  #setCurrentTime(time: number): void {
+    if (
+      this.#holdTime !== null ||
+      this.#startTime === null ||
+      this.#timeline?.currentTime == null ||
+      this.#playbackRate === 0
+    ) {
+      this.#holdTime = time;
+    } else {
+      this.#startTime = this.#timeline.currentTime - time / this.#playbackRate;
+    }
+  }
+
+  #beginPending(task: "play" | "pause"): void {
+    if (this.#ready.settled) {
+      this.#ready = deferred();
+    }
+    this.#pendingTask = task;
+    // A pending play or pause completes on the next task, as browsers
+    // complete it at the next frame.
+    hostSetTimeout(() => {
+      if (this.#pendingTask !== task) {
+        return;
+      }
+      this.#pendingTask = null;
+      const timelineTime = this.#timeline?.currentTime ?? null;
+      if (task === "play" && this.#holdTime !== null && timelineTime !== null) {
+        this.#startTime =
+          this.#playbackRate === 0
+            ? timelineTime
+            : timelineTime - this.#holdTime / this.#playbackRate;
+        this.#holdTime = null;
+      } else if (task === "pause") {
+        this.#startTime = null;
+      }
+      this.#settleReady();
+      this._timingChanged();
+    }, 0);
+  }
+
+  #settleReady(): void {
+    if (!this.#ready.settled) {
+      this.#ready.settled = true;
+      this.#ready.resolve(this);
+    }
+  }
+
+  #reachEnd(): void {
+    if (this.#finished.settled) {
+      return;
+    }
+    const finished = this.#finished;
+    finished.settled = true;
+    const currentTime = this.currentTime;
+    const timelineTime = this.#timeline?.currentTime ?? null;
+    // Resolve in a microtask and fire `finish` as a task, as the finish
+    // notification steps do; a later seek away from the end cancels both.
+    queueMicrotask(() => {
+      if (this.#finished !== finished || this.playState !== "finished") {
+        return;
+      }
+      finished.resolve(this);
+      this.#queueEvent("finish", currentTime, timelineTime);
+    });
+  }
+
+  #queueEvent(
+    type: "finish" | "cancel",
+    currentTime: number | null,
+    timelineTime: number | null
+  ): void {
+    hostSetTimeout(() => {
+      this.dispatchEvent(new AnimationPlaybackEvent(type, { currentTime, timelineTime }));
+    }, 0);
+  }
+
+  #clearFinishTimer(): void {
+    if (this.#finishTimer !== null) {
+      hostClearTimeout(this.#finishTimer);
+      this.#finishTimer = null;
+    }
+  }
+
+  #track(): void {
+    const document = documentOf(this._target);
+    if (!document) {
+      return;
+    }
+    let animations = relevantAnimations.get(document);
+    if (!animations) {
+      animations = new Set();
+      relevantAnimations.set(document, animations);
+    }
+    animations.add(this);
+  }
+
+  #untrack(): void {
+    const document = documentOf(this._target);
+    if (document) {
+      relevantAnimations.get(document)?.delete(this);
+    }
+  }
+}
+
+function abortError(): DOMException {
+  return new DOMException("The user aborted a request.", "AbortError");
+}
+
+function documentOf(target: AnimationTarget | null): object | null {
+  const document = target?.ownerDocument;
+  return document && typeof document === "object" ? document : null;
+}
+
+const documentTimelines = new WeakMap<object, DocumentTimeline>();
+
+/** The timeline of `document`, created on first use. */
+export function documentTimeline(document: object): DocumentTimeline {
+  let timeline = documentTimelines.get(document);
+  if (!timeline) {
+    timeline = new DocumentTimeline();
+    documentTimelines.set(document, timeline);
+  }
+  return timeline;
+}
+
+function defaultTimeline(effect: AnimationEffect | null): AnimationTimeline | null {
+  const document = effect instanceof KeyframeEffect ? documentOf(effect.target) : null;
+  return document
+    ? documentTimeline(document)
+    : (globalThis as { document?: object }).document
+      ? documentTimeline((globalThis as { document: object }).document)
+      : null;
+}
+
+/**
+ * The relevant animations of `document` whose target satisfies `include`,
+ * in creation order: animations that are running, paused, pending, or
+ * finished and filling forwards.
+ */
+export function animationsOf(
+  document: object,
+  include: (target: AnimationTarget) => boolean
+): Animation[] {
+  const animations = relevantAnimations.get(document);
+  if (!animations) {
+    return [];
+  }
+  const result: Animation[] = [];
+  for (const animation of animations) {
+    const target = animation._target;
+    if (!target || !target.isConnected) {
+      continue;
+    }
+    if (!isRelevant(animation)) {
+      animations.delete(animation);
+      continue;
+    }
+    if (include(target)) {
+      result.push(animation);
+    }
+  }
+  return result;
+}
+
+function isRelevant(animation: Animation): boolean {
+  const state = animation.playState;
+  if (state === "idle") {
+    return false;
+  }
+  if (state !== "finished") {
+    return true;
+  }
+  const fill = animation.effect?.getTiming().fill;
+  return fill === "forwards" || fill === "both";
+}
+
+/** Element.animate(): creates, plays, and returns an animation of `target`. */
+export function animateElement(
+  target: AnimationTarget,
+  keyframes: Keyframe[] | Record<string, unknown> | null,
+  options?: number | KeyframeAnimationOptions
+): Animation {
+  const effect = new KeyframeEffect(target, keyframes, options);
+  const timeline =
+    typeof options === "object" && options && "timeline" in options
+      ? (options.timeline ?? null)
+      : documentTimeline(documentOf(target) ?? target);
+  const animation = new Animation(effect, timeline);
+  if (typeof options === "object" && options?.id !== undefined) {
+    animation.id = String(options.id);
+  }
+  animation.play();
+  return animation;
+}
+
+function normalizeTiming(
+  timing: EffectTiming
+): Required<Omit<EffectTiming, "duration">> & { duration: number | string } {
+  const duration = timing.duration ?? "auto";
+  if (typeof duration === "number" && (Number.isNaN(duration) || duration < 0)) {
+    throw new TypeError("Failed to execute 'animate': duration must be non-negative.");
+  }
+  if (typeof duration === "string" && duration !== "auto") {
+    throw new TypeError(`Failed to execute 'animate': '${duration}' is not a valid duration.`);
+  }
+  const iterations = timing.iterations ?? 1;
+  if (Number.isNaN(iterations) || iterations < 0) {
+    throw new TypeError("Failed to execute 'animate': iterations must be non-negative.");
+  }
+  return {
+    delay: Number(timing.delay ?? 0),
+    endDelay: Number(timing.endDelay ?? 0),
+    fill: timing.fill ?? "auto",
+    iterationStart: Number(timing.iterationStart ?? 0),
+    iterations,
+    duration,
+    direction: timing.direction ?? "normal",
+    easing: timing.easing ?? "linear"
+  };
+}
+
+function normalizeKeyframes(
+  keyframes: Keyframe[] | Record<string, unknown> | null | undefined
+): Keyframe[] {
+  if (keyframes === null || keyframes === undefined) {
+    return [];
+  }
+  if (typeof (keyframes as Iterable<unknown>)[Symbol.iterator] === "function") {
+    return [...(keyframes as Iterable<Keyframe>)].map((keyframe) => ({ ...keyframe }));
+  }
+  if (typeof keyframes !== "object") {
+    throw new TypeError("Failed to execute 'animate': keyframes must be an object or array.");
+  }
+  // A property-indexed keyframe object: { opacity: [0, 1], transform: "..." }.
+  const entries = Object.entries(keyframes).filter(
+    ([name]) => name !== "offset" && name !== "easing" && name !== "composite"
+  );
+  const count = Math.max(
+    1,
+    ...entries.map(([, value]) => (Array.isArray(value) ? value.length : 1))
+  );
+  return Array.from({ length: count }, (_, index) => {
+    const keyframe: Keyframe = {};
+    for (const [name, value] of entries) {
+      const values = Array.isArray(value) ? value : [value];
+      if (index < values.length) {
+        keyframe[name] = values[index];
+      }
+    }
+    return keyframe;
+  });
+}

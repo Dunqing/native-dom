@@ -1386,6 +1386,65 @@ describe("runtime platform", () => {
     expect(events).toEqual(["resize listener", "onresize", "onscroll"]);
   });
 
+  it("runs Web Animations on the document timeline", async () => {
+    const window = new Window();
+    const { document } = window;
+    document.body.innerHTML = "<div><span></span></div>";
+    const div = document.querySelector("div")!;
+    const span = document.querySelector("span")!;
+
+    const animation = span.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 20, id: "fade" });
+    expect(animation).toBeInstanceOf(window.Animation);
+    expect(animation.id).toBe("fade");
+    expect(animation.effect).toBeInstanceOf(window.KeyframeEffect);
+    expect(animation.timeline).toBe(document.timeline);
+    expect(animation.playState).toBe("running");
+    expect(animation.pending).toBe(true);
+    expect(document.getAnimations()).toEqual([animation]);
+    expect(span.getAnimations()).toEqual([animation]);
+    expect(div.getAnimations()).toEqual([]);
+    expect(div.getAnimations({ subtree: true })).toEqual([animation]);
+
+    await animation.ready;
+    expect(animation.pending).toBe(false);
+    expect(animation.startTime).not.toBeNull();
+    const events: string[] = [];
+    animation.onfinish = (event) => events.push(`onfinish ${event.currentTime}`);
+    animation.addEventListener("finish", () => events.push("finish"));
+    expect(await animation.finished).toBe(animation);
+    expect(animation.playState).toBe("finished");
+    expect(animation.currentTime).toBe(20);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(events).toEqual(["finish", "onfinish 20"]);
+    // A finished animation without fill is no longer relevant.
+    expect(document.getAnimations()).toEqual([]);
+
+    // pause(), currentTime seeks, finish(), and cancel().
+    const infinite = span.animate(
+      { transform: ["none", "scale(2)"] },
+      { duration: 50, iterations: Infinity }
+    );
+    expect(infinite.effect?.getComputedTiming().activeDuration).toBe(Infinity);
+    infinite.pause();
+    await infinite.ready;
+    expect(infinite.playState).toBe("paused");
+    infinite.currentTime = 30;
+    expect(infinite.currentTime).toBe(30);
+    expect(() => infinite.finish()).toThrow(window.DOMException);
+    const cancelled = infinite.finished.catch((error: Error) => error.name);
+    infinite.cancel();
+    expect(infinite.playState).toBe("idle");
+    expect(await cancelled).toBe("AbortError");
+
+    const finishedEarly = span.animate(null, 1000);
+    finishedEarly.finish();
+    expect(finishedEarly.playState).toBe("finished");
+    expect(await finishedEarly.finished).toBe(finishedEarly);
+    expect(
+      (finishedEarly.effect as InstanceType<typeof window.KeyframeEffect>).getKeyframes()
+    ).toEqual([]);
+  });
+
   it("runs idle callbacks after animation frames with a deadline", async () => {
     const window = new Window();
     const calls: string[] = [];

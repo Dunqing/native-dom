@@ -448,6 +448,12 @@ export const nativeDomGlobalNames = [
   "IdleDeadline",
   "visualViewport",
   "VisualViewport",
+  "Animation",
+  "AnimationEffect",
+  "AnimationPlaybackEvent",
+  "AnimationTimeline",
+  "DocumentTimeline",
+  "KeyframeEffect",
   "self",
   "location",
   "history",
@@ -622,6 +628,12 @@ export function register(): Window {
   installGlobal("IdleDeadline", window.IdleDeadline);
   installGlobal("visualViewport", window.visualViewport);
   installGlobal("VisualViewport", window.VisualViewport);
+  installGlobal("Animation", window.Animation);
+  installGlobal("AnimationEffect", window.AnimationEffect);
+  installGlobal("AnimationPlaybackEvent", window.AnimationPlaybackEvent);
+  installGlobal("AnimationTimeline", window.AnimationTimeline);
+  installGlobal("DocumentTimeline", window.DocumentTimeline);
+  installGlobal("KeyframeEffect", window.KeyframeEffect);
   installGlobal("self", window.self);
   installGlobal("location", window.location);
   installGlobal("history", window.history);
