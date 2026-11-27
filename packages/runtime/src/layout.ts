@@ -6,6 +6,15 @@ import type { Element } from "./index.js";
 
 interface LayoutBinding extends StyloBinding {
   layoutBox(id: number, version: number): number[] | null;
+  layoutHitTest(
+    x: number,
+    y: number,
+    scrollX: number,
+    scrollY: number,
+    all: boolean,
+    version: number
+  ): number[] | null;
+  layoutSetScroll(id: number, x: number, y: number): void;
   layoutFragments(id: number, version: number): number[] | null;
   layoutDocumentSize(version: number): number[];
 }
@@ -125,22 +134,54 @@ export function snapSize(size: number, offset: number): number {
   return Math.round(offset + size) - Math.round(offset);
 }
 
-/** The sum of the scroll offsets of the scroll containers around `element`. */
+/**
+ * The document scroll offset to subtract from a box's layout rect, which already
+ * reflects the scroll offsets of the element scroll containers around it. Boxes in
+ * fixed subtrees do not move when the document scrolls.
+ */
 export function ancestorScrollOffset(element: Element, box: LayoutBox): { x: number; y: number } {
-  let x = 0;
-  let y = 0;
   const root = element.ownerDocument?.documentElement ?? null;
-  let current = element.parentElement;
-  while (current && current !== root) {
-    x += current.scrollLeft;
-    y += current.scrollTop;
-    current = current.parentElement;
+  if (box.fixed || !root) {
+    return { x: 0, y: 0 };
   }
-  if (!box.fixed && root) {
-    x += root.scrollLeft;
-    y += root.scrollTop;
+  return { x: root.scrollLeft, y: root.scrollTop };
+}
+
+/** Tells native layout an element's scroll offset (the root's is the window's). */
+export function pushScrollOffset(element: Element, x: number, y: number): void {
+  if (!hasNativeLayout(element) || element === element.ownerDocument?.documentElement) {
+    return;
   }
-  return { x, y };
+  const native = element.ownerDocument?._native as unknown as LayoutBinding;
+  native.layoutSetScroll((element as unknown as { _nativeId: number })._nativeId, x, y);
+}
+
+/** Node ids under a client point, topmost first; undefined without native layout. */
+export function layoutHitTest(
+  document: { documentElement: Element | null; defaultView: unknown },
+  x: number,
+  y: number,
+  all: boolean
+): number[] | undefined {
+  const root = document.documentElement;
+  if (!root) {
+    return undefined;
+  }
+  const native = nativeFor(root);
+  if (!native) {
+    return undefined;
+  }
+  const viewport = viewportSize(root);
+  if (!(x >= 0 && y >= 0 && x < viewport.width && y < viewport.height)) {
+    return [];
+  }
+  const ids =
+    native.binding.layoutHitTest(x, y, root.scrollLeft, root.scrollTop, all, native.version) ?? [];
+  // The root element is under every point of the viewport.
+  if (all ? !ids.includes(native.id) : ids.length === 0) {
+    ids.push(native.id);
+  }
+  return ids;
 }
 
 /** Whether `element`'s offsetParent search stops at `ancestor`. */

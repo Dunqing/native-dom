@@ -98,3 +98,78 @@ describe.skipIf(!hasLayout)("native layout", () => {
     expect([t.offsetLeft, t.offsetTop, t.offsetWidth]).toEqual([0, 0, 100]);
   });
 });
+
+describe.skipIf(!hasLayout)("native hit testing", () => {
+  it("finds the topmost element under a point and mouse offsets", () => {
+    const window = page(
+      "body { margin: 0 }",
+      `<div id=a style="position: relative; width: 100px; height: 100px; border: 5px solid">` +
+        `<div id=b style="position: absolute; left: 10px; top: 10px; width: 20px; height: 20px"></div>` +
+        `<div id=c style="position: absolute; inset: 0; pointer-events: none"></div></div>` +
+        `<div id=s style="height: 50px; overflow: auto"><div id=t style="height: 200px"></div></div>`
+    );
+    const { document } = window;
+    expect(document.elementFromPoint(20, 20)?.id).toBe("b");
+    expect(document.elementFromPoint(50, 50)?.id).toBe("a");
+    expect(document.elementsFromPoint(20, 20).map((e) => e.id)).toEqual(["b", "a", "", ""]);
+    expect(document.elementFromPoint(2000, 20)).toBe(null);
+    expect(document.elementFromPoint(500, 500)).toBe(document.documentElement);
+
+    const scroller = document.getElementById("s")!;
+    scroller.scrollTop = 120;
+    expect(document.getElementById("t")!.getBoundingClientRect().y).toBe(110 - 120);
+    expect(document.elementFromPoint(10, 120)?.id).toBe("t");
+
+    const b = document.getElementById("b")!;
+    const event = new window.MouseEvent("click", { clientX: 22, clientY: 25, bubbles: true });
+    let offsets: number[] = [];
+    b.addEventListener("click", (e) => {
+      const m = e as unknown as { offsetX: number; offsetY: number; pageX: number };
+      offsets = [m.offsetX, m.offsetY, m.pageX];
+    });
+    b.dispatchEvent(event);
+    expect(offsets).toEqual([7, 10, 22]);
+  });
+});
+
+describe.skipIf(!hasLayout)("layout-driven observers", () => {
+  it("reports intersections and size changes from layout", async () => {
+    const window = page(
+      "body { margin: 0 }",
+      `<div id=s style="height: 100px; overflow: auto"><div style="height: 150px"></div><div id=t style="height: 50px"></div></div><div id=r></div>`
+    );
+    const { document } = window;
+    const entries: Array<[boolean, number]> = [];
+    const io = new window.IntersectionObserver(
+      (list) => {
+        for (const e of list) entries.push([e.isIntersecting, e.intersectionRatio]);
+      },
+      { root: document.getElementById("s"), threshold: [0, 0.5, 1] }
+    );
+    io.observe(document.getElementById("t")!);
+    await Promise.resolve();
+    expect(entries).toEqual([[false, 0]]);
+    document.getElementById("s")!.scrollTop = 75;
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(entries).toEqual([
+      [false, 0],
+      [true, 0.5]
+    ]);
+
+    const sizes: number[] = [];
+    const ro = new window.ResizeObserver((list) => {
+      for (const e of list) sizes.push(e.contentRect.width);
+    });
+    const r = document.getElementById("r")!;
+    ro.observe(r);
+    await Promise.resolve();
+    // The parent's width change resizes the observed child.
+    document.body.style.width = "300px";
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(sizes).toEqual([800, 300]);
+    io.disconnect();
+    ro.disconnect();
+  });
+});

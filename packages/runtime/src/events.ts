@@ -536,6 +536,61 @@ export class MouseEvent extends UIEvent {
     this.screenY = init.screenY ?? 0;
     this.shiftKey = init.shiftKey ?? false;
   }
+
+  get x(): number {
+    return this.clientX;
+  }
+
+  get y(): number {
+    return this.clientY;
+  }
+
+  get pageX(): number {
+    return this.clientX + (mouseEventView(this)?.scrollX ?? 0);
+  }
+
+  get pageY(): number {
+    return this.clientY + (mouseEventView(this)?.scrollY ?? 0);
+  }
+
+  /** The offset from the target's padding edge, as Chromium computes it. */
+  get offsetX(): number {
+    const target = mouseEventTargetElement(this);
+    if (!target) {
+      return this.clientX;
+    }
+    return this.clientX - target.getBoundingClientRect().left - target.clientLeft;
+  }
+
+  get offsetY(): number {
+    const target = mouseEventTargetElement(this);
+    if (!target) {
+      return this.clientY;
+    }
+    return this.clientY - target.getBoundingClientRect().top - target.clientTop;
+  }
+}
+
+interface GeometryElement {
+  getBoundingClientRect(): { left: number; top: number };
+  clientLeft: number;
+  clientTop: number;
+  ownerDocument?: { defaultView?: { scrollX: number; scrollY: number } | null } | null;
+}
+
+function mouseEventTargetElement(event: MouseEvent): GeometryElement | null {
+  const target = event.target as unknown as Partial<GeometryElement> | null;
+  return target && typeof target.getBoundingClientRect === "function"
+    ? (target as GeometryElement)
+    : null;
+}
+
+function mouseEventView(event: MouseEvent): { scrollX: number; scrollY: number } | null {
+  const view = (event as unknown as { view?: { scrollX?: unknown } | null }).view;
+  if (view && typeof view.scrollX === "number") {
+    return view as { scrollX: number; scrollY: number };
+  }
+  return mouseEventTargetElement(event)?.ownerDocument?.defaultView ?? null;
 }
 
 export class DragEvent extends MouseEvent {

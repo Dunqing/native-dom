@@ -60,7 +60,17 @@ export class ResizeObserver {
       resizeObserversByTarget.set(target, observers);
     }
     observers.add(this);
+    if (layoutBoxOf(target) !== undefined) {
+      layoutResizeObservers.add(this);
+    }
     this.#queueRecord(target);
+  }
+
+  /** Re-checks every target's size (native layout: any mutation can resize a box). */
+  _checkAllTargets(): void {
+    for (const target of [...this.#observed.keys()]) {
+      this._notifyTargetMayHaveResized(target);
+    }
   }
 
   unobserve(target: Element): void {
@@ -81,6 +91,7 @@ export class ResizeObserver {
     }
     this.#observed.clear();
     this.#records.length = 0;
+    layoutResizeObservers.delete(this);
   }
 
   takeRecords(): ResizeObserverEntry[] {
@@ -384,9 +395,49 @@ export class IntersectionObserverEntry {
   }
 }
 
+// Observers whose targets have native layout. Boxes move and resize after any
+// mutation or scroll, so they are re-checked after those, once per microtask
+// checkpoint; a run of checks with no macrotask in between is capped so observer
+// callbacks that keep resizing their targets cannot starve the event loop.
+const layoutIntersectionObservers = new Set<IntersectionObserver>();
+const layoutResizeObservers = new Set<ResizeObserver>();
+let layoutCheckScheduled = false;
+let layoutChecksInARow = 0;
+const maxLayoutChecksInARow = 16;
+// Captured before tests can install fake timers, which would never reset the cap.
+const realSetTimeout = globalThis.setTimeout;
+
+/** Schedules a re-check of the layout-backed observers. */
+export function notifyIntersectionObservers(): void {
+  if (
+    (layoutIntersectionObservers.size === 0 && layoutResizeObservers.size === 0) ||
+    layoutCheckScheduled ||
+    layoutChecksInARow >= maxLayoutChecksInARow
+  ) {
+    return;
+  }
+  layoutCheckScheduled = true;
+  if (layoutChecksInARow++ === 0) {
+    realSetTimeout(() => {
+      layoutChecksInARow = 0;
+    }, 0);
+  }
+  queueMicrotask(() => {
+    layoutCheckScheduled = false;
+    for (const observer of [...layoutResizeObservers]) {
+      observer._checkAllTargets();
+    }
+    for (const observer of [...layoutIntersectionObservers]) {
+      observer._checkIntersections();
+    }
+  });
+}
+
 export class IntersectionObserver {
   readonly #callback: IntersectionObserverCallback;
   readonly #observed = new Set<Element>();
+  // The threshold index and intersecting state last reported, by target (layout only).
+  readonly #state = new Map<Element, number>();
   readonly #records: IntersectionObserverEntry[] = [];
   readonly root: Element | Document | null;
   readonly rootMargin: string;
@@ -415,6 +466,10 @@ export class IntersectionObserver {
   unobserve(target: Element): void {
     assertElementTarget(target, "unobserve", "IntersectionObserver");
     this.#observed.delete(target);
+    this.#state.delete(target);
+    if (this.#observed.size === 0) {
+      layoutIntersectionObservers.delete(this);
+    }
     for (let index = this.#records.length - 1; index >= 0; index--) {
       if (this.#records[index].target === target) {
         this.#records.splice(index, 1);
@@ -424,7 +479,24 @@ export class IntersectionObserver {
 
   disconnect(): void {
     this.#observed.clear();
+    this.#state.clear();
     this.#records.length = 0;
+    layoutIntersectionObservers.delete(this);
+  }
+
+  /** Queues entries for targets whose intersection crossed a threshold. */
+  _checkIntersections(): void {
+    for (const target of this.#observed) {
+      const entry = layoutIntersectionEntry(target, this.root, this.rootMargin);
+      if (!entry) {
+        continue;
+      }
+      const index = thresholdIndex(entry, this.thresholds);
+      if (this.#state.get(target) !== index) {
+        this.#state.set(target, index);
+        this.#queue(entry);
+      }
+    }
   }
 
   takeRecords(): IntersectionObserverEntry[] {
@@ -432,7 +504,18 @@ export class IntersectionObserver {
   }
 
   #queueRecord(target: Element): void {
-    this.#records.push(createIntersectionObserverEntry(target, this.root));
+    const entry = layoutIntersectionEntry(target, this.root, this.rootMargin);
+    if (entry) {
+      layoutIntersectionObservers.add(this);
+      this.#state.set(target, thresholdIndex(entry, this.thresholds));
+      this.#queue(entry);
+      return;
+    }
+    this.#queue(createIntersectionObserverEntry(target, this.root));
+  }
+
+  #queue(entry: IntersectionObserverEntry): void {
+    this.#records.push(entry);
     if (this.#scheduled) {
       return;
     }
@@ -445,6 +528,121 @@ export class IntersectionObserver {
       }
     });
   }
+}
+
+/** -1 when not intersecting, else the number of thresholds the ratio reaches. */
+function thresholdIndex(entry: IntersectionObserverEntry, thresholds: number[]): number {
+  if (!entry.isIntersecting) {
+    return -1;
+  }
+  return thresholds.filter((t) => entry.intersectionRatio >= t).length;
+}
+
+interface Box {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+function intersect(a: Box, b: Box): Box {
+  return {
+    left: Math.max(a.left, b.left),
+    top: Math.max(a.top, b.top),
+    right: Math.min(a.right, b.right),
+    bottom: Math.min(a.bottom, b.bottom)
+  };
+}
+
+function marginPixels(part: string, basis: number): number {
+  const value = Number.parseFloat(part);
+  return part.endsWith("%") ? (value * basis) / 100 : value;
+}
+
+/**
+ * An entry computed from native layout (IntersectionObserver §3.2.8: the target's
+ * client rect clipped by its overflow-clipping ancestors up to the root, intersected
+ * with the root's bounds grown by rootMargin), or null without native layout.
+ */
+function layoutIntersectionEntry(
+  target: Element,
+  root: Element | Document | null,
+  rootMargin: string
+): IntersectionObserverEntry | null {
+  const box = layoutBoxOf(target);
+  if (box === undefined) {
+    return null;
+  }
+  const document = target.ownerDocument;
+  const view = document?.defaultView as { innerWidth?: number; innerHeight?: number } | null;
+  const rootElement =
+    root && (root as { nodeType?: unknown }).nodeType === 1 ? (root as Element) : null;
+  let bounds: Box;
+  if (rootElement) {
+    const r = rootElement.getBoundingClientRect();
+    bounds = {
+      left: r.left + rootElement.clientLeft,
+      top: r.top + rootElement.clientTop,
+      right: r.left + rootElement.clientLeft + rootElement.clientWidth,
+      bottom: r.top + rootElement.clientTop + rootElement.clientHeight
+    };
+  } else {
+    bounds = { left: 0, top: 0, right: view?.innerWidth ?? 1024, bottom: view?.innerHeight ?? 768 };
+  }
+  const [mt, mr, mb, ml] = rootMargin.split(" ");
+  const width = bounds.right - bounds.left;
+  const height = bounds.bottom - bounds.top;
+  bounds = {
+    left: bounds.left - marginPixels(ml, width),
+    top: bounds.top - marginPixels(mt, height),
+    right: bounds.right + marginPixels(mr, width),
+    bottom: bounds.bottom + marginPixels(mb, height)
+  };
+  const rect = target.getBoundingClientRect();
+  const rootBounds = new DOMRectReadOnly(
+    bounds.left,
+    bounds.top,
+    bounds.right - bounds.left,
+    bounds.bottom - bounds.top
+  );
+  const connected =
+    box !== null && target.isConnected && (!rootElement || rootElement.contains(target));
+  let area: Box = { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom };
+  if (connected) {
+    for (let a = target.parentElement; a && a !== rootElement; a = a.parentElement) {
+      const style = computedStyleForElement(a);
+      const overflowX = style?.getPropertyValue("overflow-x") ?? "visible";
+      const overflowY = style?.getPropertyValue("overflow-y") ?? "visible";
+      if (overflowX !== "visible" || overflowY !== "visible") {
+        const r = a.getBoundingClientRect();
+        area = intersect(area, {
+          left: r.left + a.clientLeft,
+          top: r.top + a.clientTop,
+          right: r.left + a.clientLeft + a.clientWidth,
+          bottom: r.top + a.clientTop + a.clientHeight
+        });
+      }
+    }
+    area = intersect(area, bounds);
+  }
+  const isIntersecting = connected && area.left <= area.right && area.top <= area.bottom;
+  const targetArea = rect.width * rect.height;
+  const intersectionArea = isIntersecting ? (area.right - area.left) * (area.bottom - area.top) : 0;
+  const intersectionRatio = !isIntersecting
+    ? 0
+    : targetArea > 0
+      ? Math.min(1, intersectionArea / targetArea)
+      : 1;
+  return new IntersectionObserverEntry({
+    boundingClientRect: rect,
+    intersectionRect: isIntersecting
+      ? new DOMRectReadOnly(area.left, area.top, area.right - area.left, area.bottom - area.top)
+      : new DOMRectReadOnly(),
+    intersectionRatio,
+    isIntersecting,
+    rootBounds,
+    target
+  });
 }
 
 function createIntersectionObserverEntry(

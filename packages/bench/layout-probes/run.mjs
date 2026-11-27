@@ -21,13 +21,21 @@ const height = 720;
 
 function measure(document) {
   const elements = [document.body, ...document.body.querySelectorAll("*")];
-  return elements.map((element) => {
+  const boxes = elements.map((element) => {
     const r = element.getBoundingClientRect();
     return {
       tag: element.localName,
       rect: [r.x, r.y, r.width, r.height]
     };
   });
+  // elementFromPoint on a grid, as indexes into `elements` (-1: the root or null).
+  const hits = [];
+  for (let y = 3; y < 720; y += 23) {
+    for (let x = 5; x < 1280; x += 41) {
+      hits.push(elements.indexOf(document.elementFromPoint(x, y)));
+    }
+  }
+  return { boxes, hits };
 }
 
 const selected = probes.filter((p) => !filter || p.name.includes(filter));
@@ -52,13 +60,25 @@ for (const probe of selected) {
   nativeResults.push(measure(document));
 }
 
+let hitTotal = 0;
+let hitSame = 0;
 let total = 0;
 let within1 = 0;
 let within5 = 0;
 const report = [];
 for (const [index, probe] of selected.entries()) {
-  const expected = chromiumResults[index];
-  const actual = nativeResults[index];
+  const expected = chromiumResults[index].boxes;
+  const actual = nativeResults[index].boxes;
+  const expectedHits = chromiumResults[index].hits;
+  const actualHits = nativeResults[index].hits;
+  let probeHits = 0;
+  for (const [i, hit] of expectedHits.entries()) {
+    hitTotal++;
+    if (actualHits[i] === hit) {
+      hitSame++;
+      probeHits++;
+    }
+  }
   let probe1 = 0;
   let probe5 = 0;
   const rows = [];
@@ -83,10 +103,13 @@ for (const [index, probe] of selected.entries()) {
     elements: expected.length,
     within1: probe1,
     within5: probe5,
+    hitPoints: expectedHits.length,
+    hitsAgree: probeHits,
     rows
   });
+  const hitPct = ((100 * probeHits) / expectedHits.length).toFixed(1);
   console.log(
-    `${probe.name.padEnd(22)} ${String(probe1).padStart(3)}/${String(expected.length).padEnd(3)} within 1px, ${probe5}/${expected.length} within 5px`
+    `${probe.name.padEnd(22)} ${String(probe1).padStart(3)}/${String(expected.length).padEnd(3)} within 1px, ${probe5}/${expected.length} within 5px, elementFromPoint ${hitPct}%`
   );
   if (verbose) {
     for (const row of rows) {
@@ -103,6 +126,12 @@ const pct = (n) => ((100 * n) / total).toFixed(1);
 console.log(
   `\n${total} elements in ${selected.length} probes: ${within1} (${pct(within1)}%) within 1px, ${within5} (${pct(within5)}%) within 5px`
 );
+console.log(
+  `elementFromPoint: ${hitSame}/${hitTotal} grid points (${((100 * hitSame) / hitTotal).toFixed(1)}%) agree`
+);
 if (jsonOut) {
-  writeFileSync(jsonOut, JSON.stringify({ total, within1, within5, probes: report }, null, 2));
+  writeFileSync(
+    jsonOut,
+    JSON.stringify({ total, within1, within5, hitTotal, hitSame, probes: report }, null, 2)
+  );
 }

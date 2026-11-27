@@ -271,6 +271,7 @@ import { installNumericElementAccessors } from "./numeric-elements.js";
 import {
   IntersectionObserver,
   IntersectionObserverEntry,
+  notifyIntersectionObservers,
   notifyResizeObservers,
   ResizeObserver,
   ResizeObserverEntry,
@@ -284,9 +285,11 @@ import {
   layoutBoxOf,
   layoutClientSize,
   layoutFragmentsOf,
+  layoutHitTest,
   layoutOffset,
   layoutOffsetParent,
   layoutScrollSize,
+  pushScrollOffset,
   snapSize
 } from "./layout.js";
 import { Range, Selection } from "./range.js";
@@ -4476,8 +4479,14 @@ export class Document extends Node {
     return true;
   }
 
-  elementFromPoint(_x: number, _y: number): Element | null {
-    return null;
+  elementFromPoint(x: number, y: number): Element | null {
+    const ids = layoutHitTest(this, Number(x), Number(y), false);
+    return ids?.length ? (this._wrap(ids[0] as NodeId) as Element) : null;
+  }
+
+  elementsFromPoint(x: number, y: number): Element[] {
+    const ids = layoutHitTest(this, Number(x), Number(y), true);
+    return ids ? ids.map((id) => this._wrap(id as NodeId) as Element) : [];
   }
 
   open(): Document {
@@ -5087,6 +5096,7 @@ export class Document extends Node {
     this.#mutationVersion++;
     if (styleRelevant) {
       this.#styleVersion++;
+      notifyIntersectionObservers();
     }
     if (treeChanged) {
       this.#treeVersion++;
@@ -5921,6 +5931,8 @@ export class Element extends Node {
 
   set scrollLeft(value: number) {
     this.#scrollLeft = clampScroll(this, normalizeScrollValue(value), "width");
+    pushScrollOffset(this, this.#scrollLeft, this.#scrollTop);
+    notifyIntersectionObservers();
   }
 
   get scrollTop(): number {
@@ -5929,6 +5941,8 @@ export class Element extends Node {
 
   set scrollTop(value: number) {
     this.#scrollTop = clampScroll(this, normalizeScrollValue(value), "height");
+    pushScrollOffset(this, this.#scrollLeft, this.#scrollTop);
+    notifyIntersectionObservers();
   }
 
   animate(
