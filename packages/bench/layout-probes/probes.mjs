@@ -225,6 +225,11 @@ export const probes = [
     html: `<div style="width: 300px"><span class=chip>Alpha</span><span class=chip>Beta</span><span class=chip>Gamma delta</span><span class=chip>Epsilon</span></div>`
   },
   {
+    name: "min-content-rows",
+    css: `${base} .g { display: grid; grid-auto-rows: min-content; grid-template-columns: minmax(0, 1fr); width: 328px; } .b { display: flex; flex-flow: column wrap; justify-content: center; overflow: hidden; }`,
+    html: `<div class=g><div style="height: 40px"></div><div class=b><div style="height: 56px; width: 300px"></div><div style="height: 316px; width: 304px"></div></div></div>`
+  },
+  {
     name: "display-contents",
     css: `${base} .f { display: flex; gap: 5px; } .f div { width: 40px; height: 10px; }`,
     html: `<div class=f><div></div><span style="display: contents"><div></div><div></div></span></div>`

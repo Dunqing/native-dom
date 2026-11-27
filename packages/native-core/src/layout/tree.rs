@@ -179,6 +179,7 @@ impl LayoutPartialTree for LayoutPass<'_> {
     }
 
     fn compute_child_layout(&mut self, node: NodeId, inputs: LayoutInput) -> LayoutOutput {
+        let inputs = block_axis_min_content_as_max(inputs);
         compute_cached_layout(self, node, inputs, |tree, node, inputs| {
             tree.compute_internal(node, inputs, None)
         })
@@ -262,10 +263,22 @@ impl taffy::LayoutBlockContainer for LayoutPass<'_> {
         inputs: LayoutInput,
         block_ctx: Option<&mut BlockContext<'_>>,
     ) -> LayoutOutput {
+        let inputs = block_axis_min_content_as_max(inputs);
         compute_cached_layout(self, node, inputs, |tree, node, inputs| {
             tree.compute_internal(node, inputs, block_ctx)
         })
     }
+}
+
+/// A box's min-content block size is its max-content block size (CSS Sizing 3 §5.1),
+/// so a min-content available height lays the box out as an indefinite one. Taffy
+/// would otherwise break a column-wrap flex container into one column per item when a
+/// grid sizes it into a `min-content` row, where Chromium keeps a single column.
+fn block_axis_min_content_as_max(mut inputs: LayoutInput) -> LayoutInput {
+    if inputs.available_space.height == taffy::AvailableSpace::MinContent {
+        inputs.available_space.height = taffy::AvailableSpace::MaxContent;
+    }
+    inputs
 }
 
 impl taffy::LayoutFlexboxContainer for LayoutPass<'_> {
