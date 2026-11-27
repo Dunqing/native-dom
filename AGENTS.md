@@ -11,6 +11,13 @@ to `main` instead of opening a pull request.
 Only the latest Vitest major is supported, currently Vitest 5. Do not add
 compatibility code for older majors.
 
+## Browser behavior
+
+Where browsers, happy-dom, and jsdom disagree, follow Chromium. Keep
+Chromium-specific behavior labeled (Chromium sections of `stylo/ua.css`,
+`patch_chromium`, comments naming Chromium in the runtime), so a Firefox
+profile can be added later; see `docs/design/browser-profiles.md`.
+
 ## Performance measurements
 
 `pnpm -w check` and `pnpm -w test` rebuild the native binding in debug mode,
