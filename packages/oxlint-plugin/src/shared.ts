@@ -37,6 +37,7 @@ export interface Scope {
 export interface SourceCode {
   ast: Node & { body: Node[] };
   getAllComments(): Comment[];
+  getText(node?: Node): string;
   getCommentsBefore(node: Node): Comment[];
   getScope(node: Node): Scope;
 }

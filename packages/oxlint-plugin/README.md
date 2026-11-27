@@ -5,6 +5,7 @@ An [Oxlint JS plugin](https://oxc.rs/docs/guide/usage/linter/js-plugins.html) wi
 - [`native-dom/require-browser-reason`](#require-browser-reason): browser tests that use no browser-only API and do not say why they need a real browser.
 - [`native-dom/no-real-delay`](#no-real-delay): tests and hooks that wait for real time.
 - [`native-dom/weak-assertions-only`](#weak-assertions-only): tests whose every assertion only checks that a value exists or has a type.
+- [`native-dom/no-constant-mirror`](#no-constant-mirror): assertions that compare an imported constant with a literal copy of its value.
 
 This package is private and not published yet.
 
@@ -180,6 +181,27 @@ test("parses the header", () => {
 }
 ```
 
+## no-constant-mirror
+
+An assertion such as `expect(DEFAULT_TIMEOUT).toBe(5000)` restates a constant. It fails only when someone changes the constant on purpose, and then the fix is to copy the new value into the test, so it never catches a bug. The rule reports `expect(X).toBe(...)`, `toEqual(...)`, and `toStrictEqual(...)` (also with `expect.soft`) when:
+
+- the expected value is a literal, a template without expressions, `undefined`, or an object or array literal built only from those;
+- `X` is an `UPPER_CASE` identifier (at least two characters) imported into the test file, or a member chain rooted at one, such as `DEFAULT_FLAGS.agent_share` or `ROUTES["home"]`.
+
+Chains that read `.values`, `.state`, or `.current` are runtime state, not the constant's value, and are not reported, nor are lowercase or `PascalCase` subjects, constants declared in the test file, `.not` forms, and other matchers. The rule is deliberately this narrow: in the survey all sampled reports of this form were real mirrors.
+
+```ts
+import { DEFAULT_FLAGS } from "../src/flags";
+
+// Reported: copies the constant.
+expect(DEFAULT_FLAGS.agent_share).toBe(false);
+
+// Passes: tests behavior that depends on it.
+expect(resolveFlags({}).agent_share).toBe(DEFAULT_FLAGS.agent_share);
+```
+
+The rule has no options.
+
 ## Configuration
 
 JS plugins need Oxlint 1.61 or later. Oxlint resolves the package name from the `node_modules` next to the config file, like a Node import.
@@ -190,7 +212,8 @@ JS plugins need Oxlint 1.61 or later. Oxlint resolves the package name from the 
   "rules": {
     "native-dom/require-browser-reason": "error",
     "native-dom/no-real-delay": "error",
-    "native-dom/weak-assertions-only": "error"
+    "native-dom/weak-assertions-only": "error",
+    "native-dom/no-constant-mirror": "error"
   },
   "overrides": [
     {

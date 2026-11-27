@@ -3,10 +3,12 @@
  * their tests meaningful.
  */
 
+import { noConstantMirror } from "./rules/no-constant-mirror.ts";
 import { noRealDelay } from "./rules/no-real-delay.ts";
 import { requireBrowserReason } from "./rules/require-browser-reason.ts";
 import { weakAssertionsOnly } from "./rules/weak-assertions-only.ts";
 
+export { noConstantMirror } from "./rules/no-constant-mirror.ts";
 export {
   DELAY_FUNCTION_NAMES,
   noRealDelay,
@@ -29,6 +31,7 @@ export type { Rule } from "./shared.ts";
 const plugin = {
   meta: { name: "native-dom" },
   rules: {
+    "no-constant-mirror": noConstantMirror,
     "no-real-delay": noRealDelay,
     "require-browser-reason": requireBrowserReason,
     "weak-assertions-only": weakAssertionsOnly
