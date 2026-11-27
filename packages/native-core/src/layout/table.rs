@@ -92,7 +92,6 @@ pub(crate) fn compute(
                 h - pb.vertical_axis_sum()
             }
         });
-    drop(style);
     let table_style = pass.lbox(table).style.clone();
     let (spacing_x, spacing_y) =
         if table_style.get_inherited_table().border_collapse == BorderCollapse::Collapse {
@@ -247,7 +246,6 @@ pub(crate) fn compute(
             .height
             .maybe_resolve(None, resolve_calc)
             .unwrap_or(0.0);
-        drop(row_style);
         for &(cell, col, span) in &row.cells {
             let out = pass.compute_child_layout(
                 node(cell),
@@ -290,7 +288,6 @@ pub(crate) fn compute(
                 let border = style
                     .border()
                     .resolve_or_zero(Some(columns_width), resolve_calc);
-                drop(style);
                 let b = pass.lbox_mut(node(cell));
                 b.layout = Layout {
                     location: Point {

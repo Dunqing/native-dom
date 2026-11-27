@@ -261,10 +261,11 @@ fn break_lines(atoms: &[Atom], measured: &[Measured], limit: f32) -> Vec<LineRan
                 && !collapsible
                 && has_content
                 && x + m.advance > limit + 0.01
-                && last_break.is_some()
             {
-                j = last_break.unwrap() + 1;
-                break;
+                if let Some(at) = last_break {
+                    j = at + 1;
+                    break;
+                }
             }
             x += m.advance;
             if is_content && !collapsible {
@@ -480,7 +481,6 @@ pub(crate) fn compute(
         }
     }
     let direction = style.direction();
-    drop(style);
 
     let available = Size {
         width: known_dimensions
@@ -558,7 +558,6 @@ pub(crate) fn compute(
                     style::values::specified::box_::DisplayInside::Flow
                         | style::values::specified::box_::DisplayInside::FlowRoot
                 );
-                drop(style);
                 let box_inputs = atomic_inputs(width_style, margin, child_inputs);
                 let output = pass.compute_child_layout(child, box_inputs);
                 m.margin = margin;
@@ -920,7 +919,6 @@ pub(crate) fn compute(
                     height: available.height.into_option(),
                 },
             );
-            drop(style);
             let output = pass.compute_child_layout(child_id, box_inputs);
             let mut output_candidates = output.oof_candidates;
             let location = Point {

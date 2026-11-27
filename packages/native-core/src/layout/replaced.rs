@@ -172,7 +172,7 @@ pub(crate) fn compute(
             _ => None,
         };
         let _ = available;
-        let width = known.width.unwrap_or_else(|| match (known.height, ratio) {
+        let width = known.width.unwrap_or(match (known.height, ratio) {
             (Some(h), Some(r)) => h * r,
             _ => intrinsic.width,
         });
