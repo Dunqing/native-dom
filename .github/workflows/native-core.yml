@@ -45,6 +45,37 @@ permissions:
   contents: read
 
 jobs:
+  stylo:
+    name: Stylo feature
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@v1
+        with:
+          node-version: 24
+          cache: true
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install dependencies
+        run: vp install --frozen-lockfile
+
+      - name: Rust tests
+        run: cargo test -p native_dom_native_core --features stylo
+
+      - name: Build native binding
+        working-directory: ${{ env.NATIVE_CORE_PACKAGE }}
+        run: vp exec napi build --platform --release --features stylo
+
+      - name: Runtime tests
+        # Four runtime tests still assert values that differ from Chromium's; they are
+        # updated when Stylo becomes the default.
+        continue-on-error: true
+        run: vp run --filter @native-dom/runtime build && vp run --filter @native-dom/runtime test
+
   check:
     name: Check
     runs-on: ubuntu-latest
@@ -79,28 +110,6 @@ jobs:
 
       - name: Package dry run
         run: vp pm pack --filter @native-dom/native-core -- --dry-run
-
-  stylo:
-    name: Stylo feature
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-
-      - name: Setup Rust
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Cache cargo
-        uses: actions/cache@v5
-        with:
-          path: |
-            ~/.cargo/registry/index/
-            ~/.cargo/registry/cache/
-            ~/.cargo/git/db/
-            target/
-          key: stylo-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
-
-      - name: Rust tests with Stylo
-        run: cargo test -p native_dom_native_core --features stylo
 
   build:
     name: Build ${{ matrix.settings.target }}
