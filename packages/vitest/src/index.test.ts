@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { environment, loadPopulateGlobal } from "./index.js";
+import { environment } from "./index.js";
 
 describe("native-dom Vitest environment", () => {
   it("binds global event target methods to the native-dom window", async () => {
@@ -182,21 +182,6 @@ describe("native-dom Vitest environment", () => {
     } finally {
       await teardown();
     }
-  });
-
-  it("finds populateGlobal in vitest/environments for Vitest 3", async () => {
-    const populateGlobal = () => ({ keys: new Set<string>(), skipKeys: [], originals: new Map() });
-    const requested: string[] = [];
-    const found = await loadPopulateGlobal(async (specifier) => {
-      requested.push(specifier);
-      if (specifier === "vitest/runtime") {
-        throw new Error("Package subpath './runtime' is not defined by exports");
-      }
-      return { populateGlobal };
-    });
-    expect(found).toBe(populateGlobal);
-    expect(requested).toEqual(["vitest/runtime", "vitest/environments"]);
-    await expect(loadPopulateGlobal(async () => ({}))).rejects.toThrow(/populateGlobal/);
   });
 
   it("installs the simple dialog functions on the Vitest global", async () => {

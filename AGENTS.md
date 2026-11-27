@@ -6,6 +6,11 @@ This repository does not use pull requests yet. Once a change passes
 `pnpm -w check`, `pnpm -w typecheck`, and `pnpm -w test`, push it directly
 to `main` instead of opening a pull request.
 
+## Supported versions
+
+Only the latest Vitest major is supported, currently Vitest 5. Do not add
+compatibility code for older majors.
+
 ## Performance measurements
 
 `pnpm -w check` and `pnpm -w test` rebuild the native binding in debug mode,

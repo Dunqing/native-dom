@@ -11,11 +11,6 @@
       "import": "./dist/index.js",
       "default": "./dist/index.js"
     },
-    "./legacy": {
-      "types": "./dist/legacy.d.ts",
-      "import": "./dist/legacy.js",
-      "default": "./dist/legacy.js"
-    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -42,7 +37,7 @@
     "access": "public"
   },
   "scripts": {
-    "build": "vp pack src/index.ts src/legacy.ts",
+    "build": "vp pack src/index.ts",
     "test": "vp test run --passWithNoTests",
     "typecheck": "vp check --no-fmt --no-lint --no-error-on-unmatched-pattern"
   },

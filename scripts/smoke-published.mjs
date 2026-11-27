@@ -11,12 +11,7 @@ const jsPackages = [
   "@native-dom/jest-environment"
 ];
 
-const thirdPartyPackages = ["@testing-library/dom@10.4.1", "jest@30.4.2"];
-
-// Vitest 4 and 5; see packages/bench/src/vitest-environment-consumer-smoke.ts.
-// Starts at 4.1 rather than 4.0 because releases published before the
-// vitest/environments fallback import vitest/runtime, which 4.0 lacks.
-const vitestMatrix = ["4.1.0", "5.1.2"];
+const thirdPartyPackages = ["vitest@5.1.2", "@testing-library/dom@10.4.1", "jest@30.4.2"];
 
 const options = parseArgs(process.argv.slice(2));
 const version = options.version ?? process.env.NATIVE_DOM_PUBLISHED_VERSION ?? "latest";
@@ -42,36 +37,16 @@ try {
       "--package-lock=false",
       packageSpec("@native-dom/native-core", nativeCoreVersion),
       ...jsPackages.map((name) => packageSpec(name, version)),
-      ...thirdPartyPackages,
-      `vitest@${vitestMatrix[0]}`
+      ...thirdPartyPackages
     ],
     fixtureRoot,
     { retries: 6, retryDelayMs: 10_000 }
   );
 
   run("npm", ["run", "smoke:node"], fixtureRoot);
+  run("npm", ["run", "smoke:vitest:name"], fixtureRoot);
+  run("npm", ["run", "smoke:vitest:bridge"], fixtureRoot);
   run("npm", ["run", "smoke:jest"], fixtureRoot);
-  for (const vitest of vitestMatrix) {
-    run(
-      "npm",
-      [
-        "install",
-        "--no-audit",
-        "--no-fund",
-        "--package-lock=false",
-        // Releases published before the range covered Vitest 5 declare <5.
-        "--legacy-peer-deps",
-        `vitest@${vitest}`,
-        // Without peer installs, Vitest 5's vite peer has to be named.
-        "vite@8.0.12"
-      ],
-      fixtureRoot,
-      { retries: 6, retryDelayMs: 10_000 }
-    );
-    run("npm", ["run", "smoke:vitest:name"], fixtureRoot);
-    run("npm", ["run", "smoke:vitest:bridge"], fixtureRoot);
-    console.log(`published package smoke passed on vitest ${vitest}`);
-  }
 
   console.log("published package smoke passed");
 } finally {

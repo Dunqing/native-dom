@@ -1,38 +1,11 @@
 import type { Environment } from "vitest/runtime";
+import { populateGlobal } from "vitest/runtime";
 import {
   Window,
   getRuntimeStats,
   resetRuntimeStats,
   setRuntimeStatsEnabled
 } from "@native-dom/runtime";
-
-type PopulateGlobal = typeof import("vitest/runtime").populateGlobal;
-
-/**
- * Finds Vitest's populateGlobal: Vitest 4 and later export it from
- * `vitest/runtime`, Vitest 3 only from `vitest/environments`.
- */
-export async function loadPopulateGlobal(
-  importModule: (specifier: string) => Promise<unknown> = (specifier) => import(specifier)
-): Promise<PopulateGlobal> {
-  for (const specifier of ["vitest/runtime", "vitest/environments"]) {
-    let module: unknown;
-    try {
-      module = await importModule(specifier);
-    } catch {
-      continue;
-    }
-    const populate = (module as { populateGlobal?: unknown }).populateGlobal;
-    if (typeof populate === "function") {
-      return populate as PopulateGlobal;
-    }
-  }
-  throw new Error(
-    "@native-dom/vitest could not find populateGlobal in vitest/runtime or vitest/environments."
-  );
-}
-
-const populateGlobal = await loadPopulateGlobal();
 
 const hostCompatKeys = [
   "AbortController",
