@@ -183,6 +183,39 @@ describe("native-dom Vitest environment", () => {
       await teardown();
     }
   });
+
+  it("removes ResizeObserver when NATIVE_DOM_VITEST_DISABLE_RESIZE_OBSERVER is set", async () => {
+    const previous = process.env.NATIVE_DOM_VITEST_DISABLE_RESIZE_OBSERVER;
+    process.env.NATIVE_DOM_VITEST_DISABLE_RESIZE_OBSERVER = "1";
+    let environmentResult: Awaited<ReturnType<typeof setupEnvironment>>;
+    try {
+      environmentResult = await setupEnvironment();
+    } finally {
+      if (previous === undefined) {
+        delete process.env.NATIVE_DOM_VITEST_DISABLE_RESIZE_OBSERVER;
+      } else {
+        process.env.NATIVE_DOM_VITEST_DISABLE_RESIZE_OBSERVER = previous;
+      }
+    }
+    const { global, teardown } = environmentResult;
+
+    try {
+      for (const key of ["ResizeObserver", "ResizeObserverEntry", "ResizeObserverSize"]) {
+        expect(key in global).toBe(false);
+        expect(key in global.window).toBe(false);
+      }
+      expect(typeof global.MutationObserver).toBe("function");
+    } finally {
+      await teardown();
+    }
+
+    const { global: enabledGlobal, teardown: enabledTeardown } = await setupEnvironment();
+    try {
+      expect(typeof enabledGlobal.ResizeObserver).toBe("function");
+    } finally {
+      await enabledTeardown();
+    }
+  });
 });
 
 async function setupEnvironment(): Promise<{

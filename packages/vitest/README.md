@@ -41,6 +41,13 @@ Set `NATIVE_DOM_VITEST_DISABLE_MATCH_MEDIA=1` when a suite installs its own
 `matchMedia` mock only if the API is missing. This keeps those suites on their
 existing mock path while still using native-dom for the rest of the environment.
 
+Set `NATIVE_DOM_VITEST_DISABLE_RESIZE_OBSERVER=1` when a suite was written
+against jsdom, which has no `ResizeObserver`, and relies on its absence. Browsers
+deliver an initial observation for every observed element, so code that measures
+on that callback sees native-dom's unlaid-out 0x0 boxes, for example picking a
+phone layout. The switch removes `ResizeObserver`, `ResizeObserverEntry`, and
+`ResizeObserverSize` from the environment so `"ResizeObserver" in window` is false.
+
 ## Legacy Entry
 
 `src/legacy.ts` exports the same environment with `transformMode: "web"` for older Vitest suites that still depend on the legacy environment shape.

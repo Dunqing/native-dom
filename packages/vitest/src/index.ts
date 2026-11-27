@@ -350,6 +350,11 @@ const additionalKeys = [
   "matchMedia"
 ];
 
+const resizeObserverKeys = ["ResizeObserver", "ResizeObserverEntry", "ResizeObserverSize"];
+const additionalKeysWithoutResizeObserver = additionalKeys.filter(
+  (key) => !resizeObserverKeys.includes(key)
+);
+
 export const environment: Environment = {
   name: "native-dom",
   viteEnvironment: "client",
@@ -369,6 +374,14 @@ export const environment: Environment = {
         writable: true,
         value: undefined
       });
+    }
+    const resizeObserverDisabled = isResizeObserverDisabled();
+    if (resizeObserverDisabled) {
+      // Remove the constructors outright: suites written for jsdom feature-test
+      // with `"ResizeObserver" in window`, which an undefined value still passes.
+      for (const key of resizeObserverKeys) {
+        delete (window as unknown as Record<string, unknown>)[key];
+      }
     }
     profileRecord(profile, "createWindowMs", createWindowStart);
 
@@ -399,7 +412,7 @@ export const environment: Environment = {
     const globalDescriptors = new Map(Object.entries(Object.getOwnPropertyDescriptors(global)));
     const { keys } = populateGlobal(global, window, {
       bindFunctions: true,
-      additionalKeys
+      additionalKeys: resizeObserverDisabled ? additionalKeysWithoutResizeObserver : additionalKeys
     });
     profileRecord(profile, "populateGlobalMs", populateStart);
 
@@ -530,6 +543,13 @@ function isMatchMediaDisabled(): boolean {
   return (
     typeof process !== "undefined" &&
     /^(1|true|yes)$/i.test(process.env.NATIVE_DOM_VITEST_DISABLE_MATCH_MEDIA ?? "")
+  );
+}
+
+function isResizeObserverDisabled(): boolean {
+  return (
+    typeof process !== "undefined" &&
+    /^(1|true|yes)$/i.test(process.env.NATIVE_DOM_VITEST_DISABLE_RESIZE_OBSERVER ?? "")
   );
 }
 
