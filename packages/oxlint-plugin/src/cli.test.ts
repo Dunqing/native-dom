@@ -76,9 +76,15 @@ describe("oxlint CLI", () => {
         ]
       })
     );
+    // `vp test` sets `VP_VERSION`, which makes oxlint read its config from
+    // `vite.config.*` instead of `.oxlintrc.json`. Run it as a standalone CLI.
+    const env = Object.fromEntries(
+      Object.entries(process.env).filter(([name]) => !name.startsWith("VP_"))
+    );
     const result = spawnSync(process.execPath, [oxlintBin, "--format", "json", "."], {
       cwd: dir,
-      encoding: "utf8"
+      encoding: "utf8",
+      env
     });
     expect(result.stderr).toBe("");
     status = result.status;
