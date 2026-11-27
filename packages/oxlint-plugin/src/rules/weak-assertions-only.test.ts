@@ -104,6 +104,32 @@ tester.run("weak-assertions-only", rule, {
       code: `${VT}test("a", async () => { await expect(rm("/nope")).rejects.toBeInstanceOf(NotFoundError); });`
     },
     {
+      name: "toBeInstanceOf with a custom class pins the implementation",
+      code: `${VT}import { CustomToolB } from "./tools";
+      class CustomSelectTool {}
+      test("a", () => {
+        expect(editor.root.children.b).toBeInstanceOf(CustomToolB);
+        expect(editor.root.children.select).toBeInstanceOf(CustomSelectTool);
+      });`
+    },
+    {
+      name: "toBeInstanceOf with a local binding named like a built-in",
+      code: `${VT}import { Map } from "immutable";
+      test("a", () => { expect(fromJS({})).toBeInstanceOf(Map); });`
+    },
+    {
+      name: "existence check on an in-file helper that does a DOM lookup",
+      code: `${VT}const container = () => document.body;
+      function button(name: string) { return container().querySelector(\`[data-testid="\${name}"]\`); }
+      test("a", () => { open(); expect(button("ungroup")).not.toBeNull(); });`
+    },
+    {
+      name: "existence check on an in-file helper that looks up through another helper",
+      code: `${VT}const find = (id: string) => screen.queryByTestId(id);
+      const watermark = async () => { render(); return find("watermark"); };
+      test("a", async () => { expect(await watermark()).toBeTruthy(); });`
+    },
+    {
       name: "custom matcher",
       code: `${VT}test("a", () => { expect(x).toBeTruthy(); expect(x).toMatchUser({ id: 1 }); });`
     }
@@ -160,6 +186,23 @@ tester.run("weak-assertions-only", rule, {
       name: "get without a key is not a lookup",
       code: `${VT}test("a", () => { expect(config.get()).toBeDefined(); expect(om.getTokenCounter()).toBeDefined(); });`,
       errors: [weak]
+    },
+    {
+      name: "toBeTruthy on a helper result without a lookup",
+      code: `${VT}function getGeometry(shape) { return util.getGeometry(shape); }
+test("a", () => { const geom = getGeometry(shape); expect(geom).toBeTruthy(); expect(compute()).toBeDefined(); });`,
+      errors: [weak]
+    },
+    {
+      name: "existence check on an in-file helper without a lookup",
+      code: `${VT}const make = () => ({ id: 1 });
+test("a", () => { expect(make()).toBeDefined(); });`,
+      errors: [{ ...weak, line: 3 }]
+    },
+    {
+      name: "toBeInstanceOf with built-in constructors",
+      code: `${VT}test("a", () => { expect(a).toBeInstanceOf(Map); expect(b).toBeInstanceOf(TypeError); expect(c).toBeInstanceOf(Uint8Array); });`,
+      errors: [{ ...weak, data: { matchers: "toBeInstanceOf" } }]
     },
     {
       name: "toBeInstanceOf on a lookup is still weak",

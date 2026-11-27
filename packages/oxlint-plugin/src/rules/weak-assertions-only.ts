@@ -89,7 +89,62 @@ interface Owner {
   weak: string[];
   strong: number;
   helperCall: boolean;
+  /** Whether the owner itself calls a lookup such as `querySelector`. */
+  lookup: boolean;
+  /**
+   * Existence checks on the result of a call to a function in the file,
+   * such as `expect(button("ok")).not.toBeNull()`, by matcher and callee.
+   * They are real checks when the function does a lookup, which is known
+   * only at the end of the file.
+   */
+  deferred: { matcher: string; callee: Identifier }[];
 }
+
+/**
+ * Global constructors whose `toBeInstanceOf` check says only what kind of
+ * value something is. Any other class, such as `toBeInstanceOf(MyTool)`,
+ * pins which implementation was chosen, which is a real check.
+ */
+const BUILT_IN_CONSTRUCTORS = new Set([
+  "Object",
+  "Array",
+  "Function",
+  "Error",
+  "AggregateError",
+  "EvalError",
+  "RangeError",
+  "ReferenceError",
+  "SyntaxError",
+  "TypeError",
+  "URIError",
+  "Promise",
+  "Map",
+  "Set",
+  "WeakMap",
+  "WeakSet",
+  "Date",
+  "RegExp",
+  "ArrayBuffer",
+  "SharedArrayBuffer",
+  "DataView",
+  "Int8Array",
+  "Uint8Array",
+  "Uint8ClampedArray",
+  "Int16Array",
+  "Uint16Array",
+  "Int32Array",
+  "Uint32Array",
+  "Float32Array",
+  "Float64Array",
+  "BigInt64Array",
+  "BigUint64Array",
+  "String",
+  "Number",
+  "Boolean",
+  "HTMLElement",
+  "Element",
+  "Node"
+]);
 
 export const weakAssertionsOnly: Rule = {
   meta: {
@@ -132,7 +187,12 @@ export const weakAssertionsOnly: Rule = {
       const owner = ownerOf(node);
       if (!owner) return undefined;
       let state = owners.get(owner);
-      if (!state) owners.set(owner, (state = { weak: [], strong: 0, helperCall: false }));
+      if (!state) {
+        owners.set(
+          owner,
+          (state = { weak: [], strong: 0, helperCall: false, lookup: false, deferred: [] })
+        );
+      }
       return state;
     };
 
@@ -144,12 +204,17 @@ export const weakAssertionsOnly: Rule = {
         }
         const callee = unwrap(node.callee as Node);
         if (isExpectCall(callee)) {
-          const weak = weakAssertion(node);
+          const weak = weakAssertion(node, isGlobal);
           const state = ownerState(node);
           if (!state) return;
           if (weak === undefined) state.strong++;
-          else state.weak.push(weak);
+          else if (weak.callee) state.deferred.push({ matcher: weak.matcher, callee: weak.callee });
+          else state.weak.push(weak.matcher);
           return;
+        }
+        if (isElementLookup(node)) {
+          const state = ownerState(node);
+          if (state) state.lookup = true;
         }
         const name = calleeName(callee);
         if (
@@ -221,9 +286,28 @@ export const weakAssertionsOnly: Rule = {
           return false;
         };
 
+        // Whether a helper does a lookup, directly or through other helpers.
+        const doesLookup = (helper: Node, seen = new Set<Node>()): boolean => {
+          if (seen.has(helper)) return false;
+          seen.add(helper);
+          if (owners.get(helper)?.lookup) return true;
+          for (const next of references.get(helper) ?? []) {
+            if (doesLookup(next, seen)) return true;
+          }
+          return false;
+        };
+
         for (const test of tests) {
           const state = owners.get(test);
-          if (!state || state.weak.length === 0 || state.strong > 0 || state.helperCall) continue;
+          if (!state) continue;
+          for (const { matcher, callee } of state.deferred) {
+            const helper = definitionsOf(sourceCode, callee)?.find((definition) =>
+              helpers.has(definition.node)
+            )?.node;
+            if (helper && doesLookup(helper)) state.strong++;
+            else state.weak.push(matcher);
+          }
+          if (state.weak.length === 0 || state.strong > 0 || state.helperCall) continue;
           // A test whose only checks are `not.toThrow()` states a contract,
           // such as a validator accepting input or a no-op staying silent.
           if (state.weak.every((matcher) => matcher === "not.toThrow")) continue;
@@ -236,6 +320,11 @@ export const weakAssertionsOnly: Rule = {
         }
       }
     };
+
+    /** Whether an identifier names a global rather than a binding in the file. */
+    function isGlobal(identifier: Identifier): boolean {
+      return definitionsOf(sourceCode, identifier) === undefined;
+    }
 
     /** The nearest test call or named function that contains `node`. */
     function ownerOf(node: Node): Node | undefined {
@@ -264,9 +353,14 @@ function isExpectCall(callee: Node): boolean {
 
 /**
  * For an `expect(...)` call, the weak matcher it ends in, such as
- * `not.toBeNull` or `typeof`, or undefined for any other assertion.
+ * `not.toBeNull` or `typeof`, or undefined for any other assertion. For an
+ * existence check on a call to a plain function, also that function's
+ * name, so that the caller can tell whether it does a lookup.
  */
-function weakAssertion(expectCall: Node): string | undefined {
+function weakAssertion(
+  expectCall: Node,
+  isGlobal: (identifier: Identifier) => boolean
+): { matcher: string; callee?: Identifier } | undefined {
   const members: string[] = [];
   let current = expectCall;
   for (;;) {
@@ -287,7 +381,7 @@ function weakAssertion(expectCall: Node): string | undefined {
   const subject = subjectNode && unwrap(subjectNode);
   if (subject && isTypeofCheck(subject)) {
     return EQUALITY_MATCHERS.has(matcher) || WEAK_MATCHERS.has(path.join("."))
-      ? "typeof"
+      ? { matcher: "typeof" }
       : undefined;
   }
   const key = path.join(".");
@@ -295,9 +389,23 @@ function weakAssertion(expectCall: Node): string | undefined {
   // `.rejects.toBeInstanceOf(NotFoundError)` checks the error, like
   // `toThrow(NotFoundError)`.
   if (key === "toBeInstanceOf" && members.includes("rejects")) return undefined;
+  if (key === "toBeInstanceOf") {
+    const argument = (matcherCall.arguments as Node[])[0];
+    const constructor = argument && unwrap(argument);
+    const builtIn =
+      constructor?.type === "Identifier" &&
+      BUILT_IN_CONSTRUCTORS.has(constructor.name as string) &&
+      isGlobal(constructor as Identifier);
+    return builtIn ? { matcher: key } : undefined;
+  }
   if (key === "toBeTruthy" && subject && isRealCheck(subject)) return undefined;
-  if (EXISTENCE_MATCHERS.has(key) && subject && isElementLookup(subject)) return undefined;
-  return key;
+  if (EXISTENCE_MATCHERS.has(key) && subject) {
+    if (isElementLookup(subject)) return undefined;
+    const call = subject.type === "AwaitExpression" ? unwrap(subject.argument as Node) : subject;
+    const callee = call.type === "CallExpression" ? unwrap(call.callee as Node) : undefined;
+    if (callee?.type === "Identifier") return { matcher: key, callee: callee as Identifier };
+  }
+  return { matcher: key };
 }
 
 /** `typeof x`, or a comparison with it: `typeof x === "function"`. */

@@ -141,12 +141,13 @@ The message points to the alternatives: fake timers, waiting for the condition i
 
 A test such as `expect(result).toBeDefined()` passes for almost any result, including a wrong one. The rule reports a test when it has at least one assertion and every assertion is one of:
 
-- `toBeDefined()`, `toBeTruthy()`, `not.toBeNull()`, `not.toBeUndefined()`, `not.toThrow()`, or `toBeInstanceOf(...)`, also after `.resolves` or `.rejects`;
+- `toBeDefined()`, `toBeTruthy()`, `not.toBeNull()`, `not.toBeUndefined()`, or `not.toThrow()`, also after `.resolves` or `.rejects`;
+- `toBeInstanceOf(...)` with a built-in constructor such as `Object`, `Array`, `Error` and its subclasses, `Promise`, `Map`, `Set`, `Date`, `RegExp`, `ArrayBuffer` and the typed arrays, `HTMLElement`, `Element`, or `Node`. With any other class, such as `toBeInstanceOf(CustomSelectTool)`, it pins which implementation was chosen and counts as a real check, and so does a local binding named like a built-in, such as `Map` imported from `immutable`;
 - a `typeof` check: `expect(typeof x).toBe("function")`, or `expect(typeof x === "function").toBe(true)`.
 
 Assertions are `expect(...)`, `expect.soft(...)`, and `expect.poll(...)` chains anywhere in the test body, including nested callbacks. Any other matcher, including custom matchers and chai-style chains such as `expect(x).to.be.empty`, counts as a real check. So do these forms of the matchers above, which check more than they seem to:
 
-- an existence check on a lookup by text, role, selector, key, or predicate: Testing Library queries (`getBy*`, `findBy*`, `queryBy*`, and their `All` forms), `querySelector` and the other DOM lookups, and methods called with an argument named `find`, `findLast`, `get`, or `get*` (`map.get(key)`, `registry.getScorer(id)`). `expect(screen.getByText("Saved")).toBeDefined()` checks that this text was rendered;
+- an existence check on a lookup by text, role, selector, key, or predicate: Testing Library queries (`getBy*`, `findBy*`, `queryBy*`, and their `All` forms), `querySelector` and the other DOM lookups, and methods called with an argument named `find`, `findLast`, `get`, or `get*` (`map.get(key)`, `registry.getScorer(id)`). `expect(screen.getByText("Saved")).toBeDefined()` checks that this text was rendered. A call to a function declared in the file counts too when that function does such a lookup, directly or through other functions in the file, as in `expect(button("ungroup")).not.toBeNull()` with `button` wrapping `querySelector`;
 - `toBeTruthy()` on a comparison (`expect(a === b).toBeTruthy()`), a bit test (`flags & MASK`), or a predicate method (`expect(list.includes(x)).toBeTruthy()`);
 - `.rejects.toBeInstanceOf(NotFoundError)`, which checks the error like `toThrow(NotFoundError)`.
 
