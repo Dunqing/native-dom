@@ -1,4 +1,5 @@
 import { DOMRectReadOnly } from "./geometry.js";
+import { computedStyleFor } from "./rendering.js";
 import type { Document, Element } from "./index.js";
 
 export type IntersectionObserverCallback = (
@@ -246,7 +247,9 @@ function resizeObservedSize(
 function computedStyleForElement(
   target: Element
 ): { getPropertyValue(name: string): string } | null {
-  return target.ownerDocument?.defaultView?.getComputedStyle?.(target) ?? null;
+  // Read the cascade directly: pages and tests replace window.getComputedStyle
+  // with mocks that browsers' own box sizing never consults.
+  return target.ownerDocument ? computedStyleFor(target) : null;
 }
 
 function sidePixels(

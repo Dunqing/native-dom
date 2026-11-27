@@ -339,6 +339,32 @@ describe("runtime observers", () => {
     observer.disconnect();
   });
 
+  it("sizes ResizeObserver entries without calling a mocked getComputedStyle", async () => {
+    const window = new Window();
+    const element = window.document.createElement("div");
+    element.style.cssText = "width: 100px; height: 30px; padding: 4px";
+    window.document.body.appendChild(element);
+    let mockedCalls = 0;
+    window.getComputedStyle = (() => {
+      mockedCalls++;
+      return { paddingLeft: "0px" };
+    }) as unknown as typeof window.getComputedStyle;
+    const batches: Array<Array<InstanceType<typeof window.ResizeObserverEntry>>> = [];
+    const observer = new window.ResizeObserver((entries) => {
+      batches.push([...entries]);
+    });
+
+    observer.observe(element, { box: "border-box" });
+    element.style.padding = "6px";
+    await Promise.resolve();
+
+    expect(mockedCalls).toBe(0);
+    expect(batches).toHaveLength(1);
+    expect(batches[0][0].contentBoxSize[0].inlineSize).toBe(100);
+    expect(batches[0][0].borderBoxSize[0].inlineSize).toBe(112);
+    observer.disconnect();
+  });
+
   it("tracks ResizeObserver box options for virtual size changes", async () => {
     const window = new Window();
     const element = window.document.createElement("div");
