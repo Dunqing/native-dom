@@ -174,6 +174,8 @@ pub struct StyleEngine {
     viewport: (u32, u32),
     author_sources: Vec<String>,
     author_sheets: Vec<EngineSheet>,
+    /// The Stylo sheets the stylist has for `author_sheets`, in order.
+    author_segments: Vec<DocumentStyleSheet>,
     nodes: Vec<Option<Box<Entry>>>,
     snapshots: SnapshotMap,
     animations: DocumentAnimationSet,
@@ -230,6 +232,7 @@ impl StyleEngine {
             viewport: (width, height),
             author_sources: Vec::new(),
             author_sheets: Vec::new(),
+            author_segments: Vec::new(),
             nodes: Vec::new(),
             snapshots: SnapshotMap::new(),
             animations: DocumentAnimationSet::default(),
@@ -262,47 +265,61 @@ impl StyleEngine {
         self.author_sources = sources;
     }
 
-    /// Makes the author stylesheets the first `keep` current ones followed by `added`.
-    /// CSSOM sheets change in place, so a sheet that stays may have new rules.
+    /// Makes the author stylesheets the first `keep` current CSSOM sheets followed by
+    /// `added`. CSSOM sheets change in place: a kept sheet may have new rules.
     pub fn set_author_stylesheets(&mut self, added: Vec<SheetHandle>, keep: usize) {
         let keep = keep.min(self.author_sheets.len());
-        let truncated = keep < self.author_sheets.len();
-        let kept_changed = self.author_sheets[..keep]
+        let content_changed = self.author_sheets[..keep]
             .iter()
             .any(|sheet| sheet.state.generation.get() != sheet.seen);
-        if !truncated && !kept_changed && added.is_empty() {
+        let mut wanted: Vec<EngineSheet> = self
+            .author_sheets
+            .drain(..)
+            .take(keep)
+            .map(|sheet| EngineSheet::of(sheet.state))
+            .collect();
+        wanted.extend(added.into_iter().map(EngineSheet::of));
+        let wanted_flat: Vec<&Arc<Stylesheet>> =
+            wanted.iter().flat_map(|sheet| &sheet.segments).collect();
+        let current = &self.author_segments;
+        let extends = wanted_flat.len() >= current.len()
+            && current
+                .iter()
+                .zip(&wanted_flat)
+                .all(|(have, want)| Arc::ptr_eq(&have.0, want));
+        if extends && wanted_flat.len() == current.len() && !content_changed {
+            self.author_sheets = wanted;
             return;
         }
         let guard = self.shared.lock.read();
-        if truncated {
-            for sheet in self.author_sheets.drain(keep..) {
-                self.stylist.remove_stylesheet(sheet.sheet, &guard);
+        if extends {
+            // Appended sheets go into the cascade data incrementally.
+            for sheet in &wanted_flat[current.len()..] {
+                let sheet = DocumentStyleSheet((*sheet).clone());
+                self.stylist.append_stylesheet(sheet.clone(), &guard);
+                self.author_segments.push(sheet);
+            }
+        } else {
+            for sheet in self.author_segments.drain(..) {
+                self.stylist.remove_stylesheet(sheet, &guard);
+            }
+            for sheet in &wanted_flat {
+                let sheet = DocumentStyleSheet((*sheet).clone());
+                self.stylist.append_stylesheet(sheet.clone(), &guard);
+                self.author_segments.push(sheet);
             }
         }
-        if kept_changed {
+        if content_changed {
             // Rules changed in place: rebuild the author cascade data, without the
             // invalidation scans that removing and re-adding the sheets would cost.
             self.stylist
                 .force_stylesheet_origins_dirty(style::stylesheets::OriginSet::ORIGIN_AUTHOR);
-            for sheet in &mut self.author_sheets {
-                sheet.seen = sheet.state.generation.get();
-            }
-        }
-        // Appended sheets are added to the cascade data incrementally.
-        for (sheet, state) in added {
-            let sheet = DocumentStyleSheet(sheet);
-            self.stylist.append_stylesheet(sheet.clone(), &guard);
-            self.author_sheets.push(EngineSheet {
-                sheet,
-                seen: state.generation.get(),
-                state,
-            });
         }
         drop(guard);
-        self.sheets_have_relative_selectors = self
-            .author_sheets
+        self.sheets_have_relative_selectors = wanted
             .iter()
             .any(|sheet| sheet.state.has_relative_selectors.get());
+        self.author_sheets = wanted;
         self.author_sources.clear();
         self.sheets_dirty = true;
     }
@@ -325,13 +342,15 @@ impl StyleEngine {
     pub fn set_shadow_stylesheets(&mut self, root: NodeId, sheets: Vec<SheetHandle>) {
         let guard = self.shared.lock.read();
         let mut styles = style::author_styles::AuthorStyles::new();
-        for (sheet, state) in sheets {
+        for state in sheets {
             if state.has_relative_selectors.get() {
                 self.sheets_have_relative_selectors = true;
             }
-            styles
-                .stylesheets
-                .append_stylesheet(DocumentStyleSheet(sheet), &guard);
+            for sheet in state.segments.borrow().iter() {
+                styles
+                    .stylesheets
+                    .append_stylesheet(DocumentStyleSheet(sheet.clone()), &guard);
+            }
         }
         styles.flush(&mut self.stylist, &guard);
         drop(guard);
@@ -876,6 +895,7 @@ impl StyleEngine {
     /// The children of `id` in the flat tree as of the last flush, as Stylo traverses
     /// it: a shadow host's shadow root children, a slot's assigned nodes (its own
     /// children when none are assigned), else its children. For layout.
+    #[cfg(feature = "layout")]
     pub fn flat_children(&self, store: &DocumentStore, id: NodeId, out: &mut Vec<NodeId>) {
         let first = if let Some(root) = store.shadow_root_of(id) {
             store.node(root).ok().and_then(|n| n.first_child)
@@ -894,6 +914,7 @@ impl StyleEngine {
     }
 
     /// The style of an anonymous block box whose parent box has `parent`'s style.
+    #[cfg(feature = "layout")]
     pub fn anonymous_box_style(&self, parent: &ComputedValues) -> Arc<ComputedValues> {
         let guard = self.shared.lock.read();
         self.stylist.style_for_anonymous::<SN<'_>>(
@@ -1002,18 +1023,30 @@ impl StyleEngine {
     }
 }
 
-/// A CSSOM sheet as the engine cascades it: the Stylo sheet and its shared state.
-pub type SheetHandle = (Arc<Stylesheet>, std::rc::Rc<sheets::SheetState>);
+/// A CSSOM sheet as the engine cascades it.
+pub type SheetHandle = std::rc::Rc<sheets::SheetState>;
 
-/// An author sheet the engine cascades, with the generation it last built from.
+/// An author CSSOM sheet the engine cascades: its segments and generation as of the
+/// last build.
 struct EngineSheet {
-    sheet: DocumentStyleSheet,
-    state: std::rc::Rc<sheets::SheetState>,
+    state: SheetHandle,
+    segments: Vec<Arc<Stylesheet>>,
     seen: u64,
 }
 
+impl EngineSheet {
+    fn of(state: SheetHandle) -> Self {
+        let segments = state.segments.borrow().clone();
+        Self {
+            segments,
+            seen: state.generation.get(),
+            state,
+        }
+    }
+}
+
 pub fn sheet_handle(sheet: &sheets::CssomSheet) -> SheetHandle {
-    (sheet.stylesheet().clone(), sheet.state().clone())
+    sheet.state().clone()
 }
 
 fn namespace(ns: ElementNamespace) -> Namespace {

@@ -269,14 +269,22 @@ impl From<RulesMutateError> for MutateError {
     }
 }
 
-/// What the style engine tracks about a CSSOM sheet it cascades, shared with the sheet.
+/// What the style engine cascades of a CSSOM sheet, shared with the sheet.
 #[derive(Default)]
 pub struct SheetState {
-    /// Bumped by every change to the sheet's rules, including their declarations.
+    /// Bumped by changes to the rules the segments hold (declarations, selectors, nested
+    /// rules), which need the cascade data rebuilt though the segments stay the same.
     pub generation: std::cell::Cell<u64>,
     /// Whether any text parsed into the sheet used `:has(`, which needs broader
     /// invalidation (sticky until the sheet is replaced).
     pub has_relative_selectors: std::cell::Cell<bool>,
+    /// The Stylo sheets the engine cascades for this sheet, in order: the sheet itself,
+    /// or after rules were inserted at its end, a sheet of the rules before them followed
+    /// by one sheet per inserted rule. Stylo adds an appended sheet to its cascade data
+    /// incrementally but rebuilds everything when a sheet changes, so CSS-in-JS
+    /// libraries that insert rule after rule stay linear. Any other change to the rule
+    /// list goes back to the sheet itself.
+    pub segments: std::cell::RefCell<Vec<Arc<Stylesheet>>>,
 }
 
 impl SheetState {
@@ -307,9 +315,12 @@ impl CssomSheet {
             media: Arc::new(lock.wrap(MediaList::empty())),
             disabled: Default::default(),
         };
+        let sheet = Arc::new(sheet);
+        let state = SheetState::default();
+        state.segments.replace(vec![sheet.clone()]);
         let mut sheet = Self {
-            sheet: Arc::new(sheet),
-            state: Default::default(),
+            sheet,
+            state: std::rc::Rc::new(state),
             uses_host_context: css.contains(":host-context("),
             sources: Default::default(),
         };
@@ -348,10 +359,6 @@ impl CssomSheet {
             .to_owned()
     }
 
-    pub fn stylesheet(&self) -> &Arc<Stylesheet> {
-        &self.sheet
-    }
-
     pub fn state(&self) -> &std::rc::Rc<SheetState> {
         &self.state
     }
@@ -370,6 +377,57 @@ impl CssomSheet {
 
     fn lock(&self) -> &SharedRwLock {
         &self.sheet.shared_lock
+    }
+
+    /// Makes the engine cascade the sheet itself again.
+    fn unsegment(&self) {
+        let mut segments = self.state.segments.borrow_mut();
+        if segments.len() != 1 || !Arc::ptr_eq(&segments[0], &self.sheet) {
+            *segments = vec![self.sheet.clone()];
+        }
+    }
+
+    /// A Stylo sheet of `rules` (shared with this sheet) for the engine.
+    fn segment(&self, rules: Vec<CssRule>) -> Arc<Stylesheet> {
+        let lock = self.lock();
+        let mut contents = parse_contents("", url_data(), lock);
+        {
+            let guard = lock.read();
+            let parent = self.sheet.contents.read_with(&guard);
+            let fresh = Arc::get_mut(&mut contents).expect("new contents are unshared");
+            fresh.namespaces = parent.namespaces.clone();
+            fresh.rules = CssRules::new(rules, lock);
+        }
+        Arc::new(Stylesheet {
+            contents: lock.wrap(contents),
+            shared_lock: lock.clone(),
+            media: Arc::new(lock.wrap(MediaList::empty())),
+            disabled: Default::default(),
+        })
+    }
+
+    /// Records that `rule` was inserted at the end of the sheet's rule list.
+    fn segment_appended(&self, rule: CssRule) {
+        let before = {
+            let guard = self.lock().read();
+            let list = self.top_rules(&guard);
+            let rules = &list.read_with(&guard).0;
+            rules[..rules.len() - 1].to_vec()
+        };
+        let whole = {
+            let segments = self.state.segments.borrow();
+            segments.len() == 1 && Arc::ptr_eq(&segments[0], &self.sheet)
+        };
+        let mut added = Vec::new();
+        if whole {
+            added.push(self.segment(before));
+        }
+        added.push(self.segment(vec![rule]));
+        let mut segments = self.state.segments.borrow_mut();
+        if whole {
+            segments.clear();
+        }
+        segments.extend(added);
     }
 
     fn normalize_fonts(&self) {
@@ -392,6 +450,7 @@ impl CssomSheet {
             let mut guard = self.lock().write();
             *self.sheet.contents.write_with(&mut guard) = contents;
         }
+        self.unsegment();
         self.state.has_relative_selectors.set(css.contains(":has("));
         self.state.bump();
         self.uses_host_context = css.contains(":host-context(");
@@ -604,11 +663,24 @@ impl CssomSheet {
             }
         }
         normalize_rule_fonts(std::slice::from_ref(&rule), &lock);
-        {
+        let appended = {
             let mut guard = lock.write();
-            rules.write_with(&mut guard).0.insert(index as usize, rule);
+            let list = &mut rules.write_with(&mut guard).0;
+            list.insert(index as usize, rule.clone());
+            path.is_empty() && index as usize == list.len() - 1
+        };
+        if appended {
+            // The engine cascades the new rule as a sheet of its own.
+            self.segment_appended(rule);
+            if text.contains(":has(") {
+                self.state.has_relative_selectors.set(true);
+            }
+        } else {
+            if path.is_empty() {
+                self.unsegment();
+            }
+            self.note_text(text);
         }
-        self.note_text(text);
         self.uses_host_context |= text.contains(":host-context(");
         Ok(index)
     }
@@ -622,11 +694,16 @@ impl CssomSheet {
                 .ok_or(MutateError::HierarchyRequest)?
                 .0
         };
-        let mut guard = lock.write();
-        let result = rules
-            .write_with(&mut guard)
-            .remove_rule(index as usize)
-            .map_err(MutateError::from);
+        let result = {
+            let mut guard = lock.write();
+            rules
+                .write_with(&mut guard)
+                .remove_rule(index as usize)
+                .map_err(MutateError::from)
+        };
+        if path.is_empty() {
+            self.unsegment();
+        }
         self.state.bump();
         result
     }
@@ -764,6 +841,24 @@ mod tests {
         assert_eq!(
             unicode.rule_body_source(&[1]),
             " scroll-margin: 4px; color: red "
+        );
+
+        let segments = |sheet: &CssomSheet| sheet.state().segments.borrow().len();
+        let mut appended = CssomSheet::new(".a { color: red }");
+        assert_eq!(segments(&appended), 1);
+        appended.insert_rule(&[], 1, ".b { color: blue }").unwrap();
+        appended.insert_rule(&[], 2, ".c { color: green }").unwrap();
+        assert_eq!(
+            segments(&appended),
+            3,
+            "the rules before, then one per appended rule"
+        );
+        assert_eq!(appended.rule_count(&[]), 3);
+        appended.insert_rule(&[], 0, ".z {}").unwrap();
+        assert_eq!(
+            segments(&appended),
+            1,
+            "inserting elsewhere goes back to one sheet"
         );
 
         sheet.replace(".z { pointer-events: visiblePainted }");

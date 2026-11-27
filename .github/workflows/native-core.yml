@@ -66,6 +66,9 @@ jobs:
       - name: Rust tests
         run: cargo test -p native_dom_native_core --features layout
 
+      - name: Clippy
+        run: cargo clippy -p native_dom_native_core --features layout -- -D warnings
+
       - name: Build native binding
         working-directory: ${{ env.NATIVE_CORE_PACKAGE }}
         run: vp exec napi build --platform --release --features layout
