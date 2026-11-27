@@ -29,7 +29,8 @@ use style::media_queries::{MediaList, MediaType};
 use style::properties::declaration_block::parse_style_attribute;
 use style::properties::style_structs::Font;
 use style::properties::{
-    ComputedValues, NonCustomPropertyId, PropertyDeclaration, PropertyId, ShorthandId,
+    ComputedValues, NonCustomPropertyId, PropertyDeclaration, PropertyDeclarationId, PropertyId,
+    ShorthandId,
 };
 use style::queries::values::PrefersColorScheme;
 use style::selector_parser::{ServoElementSnapshot, SnapshotMap};
@@ -243,7 +244,7 @@ impl StyleEngine {
         }
         for css in &sources {
             let sheet = Stylesheet::from_str(
-                css,
+                &carry_svg_pointer_events(css),
                 self.url.clone(),
                 Origin::Author,
                 Arc::new(self.shared.lock.wrap(MediaList::empty())),
@@ -272,7 +273,7 @@ impl StyleEngine {
         let mut styles = style::author_styles::AuthorStyles::new();
         for css in &sources {
             let sheet = Stylesheet::from_str(
-                css,
+                &carry_svg_pointer_events(css),
                 self.url.clone(),
                 Origin::Author,
                 Arc::new(self.shared.lock.wrap(MediaList::empty())),
@@ -902,8 +903,13 @@ fn apply_attrs(
         } else if *name == local_name!("class") {
             sty.classes = value.split_ascii_whitespace().map(Atom::from).collect();
         } else if *name == local_name!("style") {
-            let block =
-                parse_style_attribute(value, url, None, QuirksMode::NoQuirks, CssRuleType::Style);
+            let block = parse_style_attribute(
+                &carry_svg_pointer_events(value),
+                url,
+                None,
+                QuirksMode::NoQuirks,
+                CssRuleType::Style,
+            );
             sty.style_attr = Some(Arc::new(lock.wrap(block)));
         }
     }
@@ -1042,7 +1048,90 @@ fn property_names() -> &'static [&'static str] {
     })
 }
 
+/// The custom property that carries each `pointer-events` keyword; see
+/// `carry_svg_pointer_events`.
+const POINTER_EVENTS_CARRIER: &str = "--_nd-pointer-events";
+
+/// Stylo built for Servo parses only `auto` and `none` for `pointer-events`, and drops
+/// declarations of the SVG keywords (`all`, `visiblePainted`, ...) that Chromium accepts
+/// on any element. Rewrites each keyword declaration so Stylo sees `auto` for those
+/// (how Chromium hit-tests them on HTML elements) and carries the original keyword in a
+/// custom property, which cascades and inherits as `pointer-events` does and is what
+/// getComputedStyle reports.
+fn carry_svg_pointer_events(css: &str) -> std::borrow::Cow<'_, str> {
+    const NAME: &str = "pointer-events";
+    if !css.contains(NAME) {
+        return std::borrow::Cow::Borrowed(css);
+    }
+    let bytes = css.as_bytes();
+    let mut out = String::with_capacity(css.len() + 64);
+    let mut copied = 0;
+    let mut search = 0;
+    while let Some(found) = css[search..].find(NAME) {
+        let start = search + found;
+        search = start + NAME.len();
+        let ident_char = |b: u8| b.is_ascii_alphanumeric() || b == b'-' || b == b'_';
+        if start > 0 && ident_char(bytes[start - 1]) {
+            continue;
+        }
+        let mut i = search;
+        while i < bytes.len() && bytes[i].is_ascii_whitespace() {
+            i += 1;
+        }
+        if i >= bytes.len() || bytes[i] != b':' {
+            continue;
+        }
+        let value_start = i + 1;
+        let mut end = value_start;
+        while end < bytes.len() && !matches!(bytes[end], b';' | b'}' | b'"' | b'\'' | b'(') {
+            end += 1;
+        }
+        if end < bytes.len() && matches!(bytes[end], b'"' | b'\'' | b'(') {
+            continue;
+        }
+        let raw = &css[value_start..end];
+        let (value, important) = match raw.to_ascii_lowercase().find("!important") {
+            Some(at) => (raw[..at].trim(), " !important"),
+            None => (raw.trim(), ""),
+        };
+        let keyword = value.to_ascii_lowercase();
+        let stylo_value = match keyword.as_str() {
+            "auto" | "none" | "inherit" | "initial" | "unset" | "revert" | "revert-layer" => {
+                value.to_owned()
+            }
+            "visiblepainted" | "visiblefill" | "visiblestroke" | "visible" | "painted" | "fill"
+            | "stroke" | "all" | "bounding-box" => "auto".to_owned(),
+            _ => continue,
+        };
+        out.push_str(&css[copied..start]);
+        out.push_str(&format!(
+            "{NAME}: {stylo_value}{important}; {POINTER_EVENTS_CARRIER}: {keyword}{important}"
+        ));
+        copied = end;
+        search = end;
+    }
+    if copied == 0 {
+        return std::borrow::Cow::Borrowed(css);
+    }
+    out.push_str(&css[copied..]);
+    std::borrow::Cow::Owned(out)
+}
+
 fn serialize_property(styles: &ComputedValues, name: &str, property_id: &PropertyId) -> String {
+    if name == "pointer-events" {
+        let carried = styles.computed_value_to_string(PropertyDeclarationId::Custom(
+            &style::custom_properties::Name::from(&POINTER_EVENTS_CARRIER[2..]),
+        ));
+        let carried = carried.trim();
+        if !carried.is_empty()
+            && !matches!(
+                carried,
+                "inherit" | "initial" | "unset" | "revert" | "revert-layer"
+            )
+        {
+            return carried.to_owned();
+        }
+    }
     let css = match property_id.as_shorthand() {
         Ok(shorthand) => serialize_shorthand(styles, shorthand),
         Err(declaration_id) => styles.computed_value_to_string(declaration_id),
@@ -1360,5 +1449,42 @@ mod tests {
         engine.flush(&mut store, 0.0);
         assert_eq!(value(&engine, &store, wrapper, "height"), "6px");
         assert_eq!(value(&engine, &store, a, "width"), "auto");
+    }
+
+    #[test]
+    fn reports_svg_pointer_events_keywords_like_chromium() {
+        let mut store = parse_html_document(
+            "<div id=a style='pointer-events: none'><input id=b style='pointer-events: ALL'>\
+             <span id=c><b id=d></b></span></div><p id=e class=svg></p><p id=f class=svg></p>",
+        )
+        .unwrap();
+        let mut engine = StyleEngine::new(1024, 768);
+        engine.set_author_sheets(vec![
+            ".svg { pointer-events: visiblePainted !important } #f { pointer-events: none }"
+                .to_owned(),
+        ]);
+        engine.flush(&mut store, 0.0);
+        let all = elements(&store);
+        let get = |name: &str| {
+            let id = *all
+                .iter()
+                .find(|n| {
+                    matches!(&store.node(**n).unwrap().kind, NodeKind::Element(e)
+                        if e.attributes.get("id").map(String::as_str) == Some(name))
+                })
+                .unwrap();
+            engine.value(&store, id, "pointer-events").unwrap()
+        };
+        assert_eq!(get("a"), "none");
+        assert_eq!(get("b"), "all");
+        assert_eq!(get("c"), "none");
+        assert_eq!(get("d"), "none");
+        assert_eq!(get("e"), "visiblepainted");
+        // `!important` on the class rule beats the id rule, as in the cascade.
+        assert_eq!(get("f"), "visiblepainted");
+        assert_eq!(
+            super::carry_svg_pointer_events("a{--pointer-events:all;x-pointer-events:all}"),
+            "a{--pointer-events:all;x-pointer-events:all}"
+        );
     }
 }
