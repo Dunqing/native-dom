@@ -17,6 +17,7 @@ export type CustomElementConstructor = {
       newValue: string | null
     ) => void;
     connectedCallback?: () => unknown;
+    connectedMoveCallback?: () => void;
     disconnectedCallback?: () => void;
   };
 };
@@ -29,6 +30,7 @@ export interface CustomElementDefinition {
     newValue: string | null
   ) => void;
   readonly connectedCallback?: (this: HTMLElement) => unknown;
+  readonly connectedMoveCallback?: (this: HTMLElement) => void;
   readonly constructor: CustomElementConstructor;
   readonly disconnectedCallback?: (this: HTMLElement) => void;
   readonly extends?: string;
@@ -79,6 +81,7 @@ export class CustomElementRegistry {
     const definition = {
       attributeChangedCallback: constructor.prototype.attributeChangedCallback,
       connectedCallback: constructor.prototype.connectedCallback,
+      connectedMoveCallback: constructor.prototype.connectedMoveCallback,
       constructor,
       disconnectedCallback: constructor.prototype.disconnectedCallback,
       extends: options.extends === undefined ? undefined : asciiLowercase(options.extends),

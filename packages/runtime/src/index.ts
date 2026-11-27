@@ -75,6 +75,7 @@ import {
   notifyCustomElementConnected,
   notifyCustomElementDisconnected,
   notifyCustomElementReparented,
+  runAsMove,
   queueCustomElementUpgradesInSubtree
 } from "./custom-element-lifecycle.js";
 import {
@@ -1103,6 +1104,36 @@ function selectorReceiverName(element: Element): string {
   return element instanceof HTMLElement
     ? (htmlElementToStringTag(element.localName) ?? element.constructor.name)
     : element.constructor.name;
+}
+
+/** The root of `node`, following shadow roots out to their hosts. */
+function shadowIncludingRoot(node: Node): Node {
+  let root = node.getRootNode();
+  while (root instanceof ShadowRoot) {
+    root = root.host.getRootNode();
+  }
+  return root;
+}
+
+/** Whether `ancestor` is `node` or an ancestor of it, across shadow hosts. */
+function isHostIncludingInclusiveAncestor(ancestor: Node, node: Node): boolean {
+  let current: Node | null = node;
+  while (current) {
+    if (current === ancestor) {
+      return true;
+    }
+    current = current.parentNode ?? (current instanceof ShadowRoot ? current.host : null);
+  }
+  return false;
+}
+
+function doctypeFollows(child: Node): boolean {
+  for (let next = child.nextSibling; next; next = next.nextSibling) {
+    if (next.nodeType === Node.DOCUMENT_TYPE_NODE) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /**
@@ -3163,6 +3194,71 @@ export class Node extends EventTarget {
     for (const node of nodes) {
       this.insertBefore(this.#toNode(node), reference);
     }
+  }
+
+  /**
+   * Moves `node` before `child` (or to the end) keeping its state: focus
+   * stays, and custom elements get connectedMoveCallback rather than being
+   * disconnected and connected. Both must share a shadow-including root.
+   */
+  moveBefore<T extends Node>(node: T, child: Node | null): void {
+    if (arguments.length < 2) {
+      throw new TypeError(
+        `Failed to execute 'moveBefore' on '${this.constructor.name}': 2 arguments required, but only ${arguments.length} present.`
+      );
+    }
+    if (!(node instanceof Node) || (child !== null && !(child instanceof Node))) {
+      throw new TypeError(
+        `Failed to execute 'moveBefore' on '${this.constructor.name}': parameter ${node instanceof Node ? 2 : 1} is not of type 'Node'.`
+      );
+    }
+    const fail = (message: string, name: string): never => {
+      throw new DOMException(
+        `Failed to execute 'moveBefore' on '${this.constructor.name}': ${message}`,
+        name
+      );
+    };
+    if (
+      !(this instanceof Element || this instanceof Document || this instanceof DocumentFragment)
+    ) {
+      fail("This node type does not support this method.", "HierarchyRequestError");
+    }
+    if (shadowIncludingRoot(node) !== shadowIncludingRoot(this)) {
+      fail(
+        "The node to be moved and the new parent must be in the same shadow-including root.",
+        "HierarchyRequestError"
+      );
+    }
+    if (isHostIncludingInclusiveAncestor(node, this)) {
+      fail("The new child element contains the parent.", "HierarchyRequestError");
+    }
+    if (child && child.parentNode !== this) {
+      fail(
+        "The node before which the new node is to be inserted is not a child of this node.",
+        "NotFoundError"
+      );
+    }
+    if (!(node instanceof Element || node instanceof CharacterData)) {
+      fail("The node to be moved must be an element or character data.", "HierarchyRequestError");
+    }
+    if (this instanceof Document) {
+      if (node instanceof Text) {
+        fail(
+          "Nodes of type '#text' may not be inserted inside nodes of type '#document'.",
+          "HierarchyRequestError"
+        );
+      }
+      if (
+        node instanceof Element &&
+        (this.documentElement !== null ||
+          child?.nodeType === Node.DOCUMENT_TYPE_NODE ||
+          (child !== null && doctypeFollows(child)))
+      ) {
+        fail("Only one element on document allowed.", "HierarchyRequestError");
+      }
+    }
+    const reference = child === node ? node.nextSibling : child;
+    runAsMove(node, () => this.insertBefore(node, reference));
   }
 
   insertBefore<T extends Node>(child: T, referenceNode: Node | null): T {

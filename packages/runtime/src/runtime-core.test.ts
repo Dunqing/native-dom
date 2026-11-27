@@ -913,3 +913,74 @@ describe("processing instructions", () => {
     }
   });
 });
+
+describe("moveBefore", () => {
+  it("moves a node within its root and keeps focus", () => {
+    const window = new Window("<div id=a><button id=b></button></div><div id=c><p></p></div>");
+    const { document } = window;
+    const button = document.getElementById("b")!;
+    const target = document.getElementById("c")!;
+    button.focus();
+    const events: string[] = [];
+    button.addEventListener("blur", () => events.push("blur"));
+    target.moveBefore(button, target.firstChild);
+    expect(button.parentNode).toBe(target);
+    expect(target.firstChild).toBe(button);
+    expect(document.activeElement).toBe(button);
+    expect(events).toEqual([]);
+    target.moveBefore(button, null);
+    expect(target.lastChild).toBe(button);
+  });
+
+  it("throws for nodes from another root and for bad reference children", () => {
+    const { document } = new Window("<!doctype html><div id=a></div><div id=b></div>");
+    const a = document.getElementById("a")!;
+    const b = document.getElementById("b")!;
+    const detached = document.createElement("span");
+    expect(() => a.moveBefore(detached, null)).toThrow(
+      expect.objectContaining({ name: "HierarchyRequestError" })
+    );
+    expect(() => a.moveBefore(b, b)).toThrow(expect.objectContaining({ name: "NotFoundError" }));
+    expect(() => a.moveBefore(document.body, null)).toThrow(
+      expect.objectContaining({ name: "HierarchyRequestError" })
+    );
+    expect(() => a.moveBefore(document.doctype!, null)).toThrow(
+      expect.objectContaining({ name: "HierarchyRequestError" })
+    );
+  });
+
+  it("runs connectedMoveCallback instead of disconnecting custom elements", () => {
+    const window = new Window("<div id=a></div><div id=b></div>");
+    const calls: string[] = [];
+    class Moving extends window.HTMLElement {
+      connectedCallback() {
+        calls.push("connected");
+      }
+      disconnectedCallback() {
+        calls.push("disconnected");
+      }
+      connectedMoveCallback() {
+        calls.push("moved");
+      }
+    }
+    class Plain extends window.HTMLElement {
+      connectedCallback() {
+        calls.push("plain connected");
+      }
+      disconnectedCallback() {
+        calls.push("plain disconnected");
+      }
+    }
+    window.customElements.define("x-moving", Moving);
+    window.customElements.define("x-plain", Plain);
+    const { document } = window;
+    const moving = document.createElement("x-moving");
+    const plain = document.createElement("x-plain");
+    document.getElementById("a")!.append(moving, plain);
+    calls.length = 0;
+    const b = document.getElementById("b")!;
+    b.moveBefore(moving, null);
+    b.moveBefore(plain, null);
+    expect(calls).toEqual(["moved", "plain disconnected", "plain connected"]);
+  });
+});

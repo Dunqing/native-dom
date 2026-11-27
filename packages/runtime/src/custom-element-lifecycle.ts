@@ -230,6 +230,20 @@ function transferUpgradedElementState(source: HTMLElement, target: HTMLElement):
   syncFormNamedProperties(target);
 }
 
+/** The node moveBefore() is moving, whose reactions are move reactions. */
+let movingNode: Node | null = null;
+
+/** Runs `move` as moveBefore() of `node`, which keeps its state. */
+export function runAsMove<T>(node: Node, move: () => T): T {
+  const previous = movingNode;
+  movingNode = node;
+  try {
+    return move();
+  } finally {
+    movingNode = previous;
+  }
+}
+
 export function notifyCustomElementReparented(
   node: Node,
   oldParent: Node | null,
@@ -237,11 +251,63 @@ export function notifyCustomElementReparented(
 ): void {
   const movedBetweenParents = oldParent !== null && oldParent !== node.parentNode;
   const isConnected = node.isConnected;
+  if (node === movingNode && wasConnected && isConnected) {
+    notifyCustomElementMoved(node);
+    return;
+  }
   if (wasConnected && (movedBetweenParents || !isConnected)) {
     notifyCustomElementDisconnected(node);
   }
   if (isConnected && (!wasConnected || movedBetweenParents)) {
     notifyCustomElementConnected(node);
+  }
+}
+
+/**
+ * A connected move: each custom element runs its connectedMoveCallback, or
+ * its disconnected and connected callbacks if it has none.
+ */
+function notifyCustomElementMoved(node: Node): void {
+  if (node instanceof Element) {
+    const definition = customElementDefinitionFor(node);
+    const callback =
+      definition?.connectedMoveCallback ??
+      (definition
+        ? undefined
+        : (node as HTMLElement & { connectedMoveCallback?: () => void }).connectedMoveCallback);
+    if (typeof callback === "function") {
+      callback.call(node as HTMLElement);
+    } else {
+      notifyElementCallback(node, "disconnected");
+      notifyElementCallback(node, "connected");
+    }
+  }
+  for (const child of node.childNodes) {
+    notifyCustomElementMoved(child);
+  }
+}
+
+/** Runs one element's own connected or disconnected callback, not its subtree's. */
+function notifyElementCallback(node: Element, kind: "connected" | "disconnected"): void {
+  const definition = customElementDefinitionFor(node);
+  const own = node as HTMLElement & {
+    connectedCallback?: () => unknown;
+    disconnectedCallback?: () => void;
+  };
+  const callback =
+    kind === "connected"
+      ? (definition?.connectedCallback ?? own.connectedCallback)
+      : (definition?.disconnectedCallback ?? own.disconnectedCallback);
+  if (typeof callback !== "function") {
+    return;
+  }
+  const result = callback.call(node as HTMLElement);
+  if (kind === "connected") {
+    const window = node.ownerDocument?._associatedWindow;
+    const trackAsyncTask = window?._trackAsyncTask;
+    if (typeof trackAsyncTask === "function") {
+      trackAsyncTask.call(window, result);
+    }
   }
 }
 
