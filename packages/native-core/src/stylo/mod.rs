@@ -460,6 +460,9 @@ impl StyleEngine {
             self.stylist
                 .flush(&guards)
                 .process_style(root_el, Some(&self.snapshots));
+            if self.sheets_have_relative_selectors {
+                self.invalidate_relative_selectors();
+            }
             let context = SharedStyleContext {
                 traversal_flags: TraversalFlags::empty(),
                 stylist: &self.stylist,
@@ -487,6 +490,103 @@ impl StyleEngine {
         self.snapshots.clear();
         thread_state::exit(ThreadState::LAYOUT);
         self.stats.traverse_ns += synced.elapsed().as_nanos() as u64;
+    }
+
+    /// Invalidates the subjects of `:has()` selectors whose arguments the changes recorded
+    /// in snapshots may affect (an attribute on a descendant, say). Stylo's snapshot
+    /// invalidation covers an element's own selectors, descendants and siblings; relative
+    /// selectors are the embedder's to invalidate, as Gecko does.
+    fn invalidate_relative_selectors(&self) {
+        use style::invalidation::element::invalidator::SiblingTraversalMap;
+        use style::invalidation::element::relative_selector::RelativeSelectorInvalidator;
+        let quirks_mode = self.stylist.quirks_mode();
+        let snapshots =
+            style::invalidation::element::element_wrapper::Snapshots::new(&self.snapshots);
+        for opaque in self.snapshots.keys() {
+            let Some(Some(entry)) = self.nodes.get(opaque.0 - 1).map(|e| e.as_deref()) else {
+                continue;
+            };
+            let Some(sty) = entry.el.as_ref() else {
+                continue;
+            };
+            if !sty.is_styled() {
+                continue;
+            }
+            let element = dom::SN(entry);
+            let Some(snapshot) = self.snapshots.get(&element) else {
+                continue;
+            };
+            let invalidator = RelativeSelectorInvalidator {
+                element,
+                quirks_mode,
+                snapshots: Some(&snapshots),
+                invalidated: dom::relative_selector_invalidated,
+                sibling_traversal_map: SiblingTraversalMap::default(),
+            };
+            invalidator.invalidate_relative_selectors_for_this(
+                &self.stylist,
+                |element, scope, data, quirks_mode, collector| {
+                    let map = data.relative_selector_invalidation_map();
+                    for name in &snapshot.changed_attrs {
+                        if let Some(dependencies) =
+                            map.other_attribute_affecting_selectors.get(name)
+                        {
+                            for dependency in dependencies {
+                                collector.add_dependency(dependency, *element, scope);
+                            }
+                        }
+                    }
+                    // The old and new ids and classes; dependencies whose compound did
+                    // not change are dropped by the collector.
+                    let old = |name: &str| {
+                        snapshot.attrs.iter().flatten().find_map(|(ident, value)| {
+                            (&*ident.local_name.0 == name).then_some(value)
+                        })
+                    };
+                    let mut ids: Vec<Atom> = element.id().cloned().into_iter().collect();
+                    if let Some(AttrValue::Atom(id)) = old("id") {
+                        ids.push(id.clone());
+                    }
+                    for id in &ids {
+                        if let Some(dependencies) = map.id_to_selector.get(id, quirks_mode) {
+                            for dependency in dependencies {
+                                collector.add_dependency(dependency, *element, scope);
+                            }
+                        }
+                    }
+                    let mut classes: Vec<Atom> = Vec::new();
+                    element.each_class(|class| classes.push(class.0.clone()));
+                    if let Some(AttrValue::TokenList(_, old_classes)) = old("class") {
+                        classes.extend(old_classes.iter().cloned());
+                    }
+                    for class in &classes {
+                        if let Some(dependencies) = map.class_to_selector.get(class, quirks_mode) {
+                            for dependency in dependencies {
+                                collector.add_dependency(dependency, *element, scope);
+                            }
+                        }
+                    }
+                    let changed_state = snapshot
+                        .state
+                        .map_or(ElementState::empty(), |old| old ^ element.state());
+                    if !changed_state.is_empty() {
+                        map.state_affecting_selectors.lookup_with_additional(
+                            *element,
+                            quirks_mode,
+                            None,
+                            &[],
+                            changed_state,
+                            |dependency| {
+                                if dependency.state.intersects(changed_state) {
+                                    collector.add_dependency(&dependency.dep, *element, scope);
+                                }
+                                true
+                            },
+                        );
+                    }
+                },
+            );
+        }
     }
 
     fn ensure_entry(&mut self, id: NodeId) {
@@ -1686,6 +1786,55 @@ mod tests {
             super::carry_svg_pointer_events("a{--pointer-events:all;x-pointer-events:all}"),
             "a{--pointer-events:all;x-pointer-events:all}"
         );
+    }
+
+    #[test]
+    fn restyles_has_subjects_when_their_arguments_change() {
+        let mut store = parse_html_document(
+            "<div class=card><span id=a></span><div id=box></div><i id=marker></i></div>",
+        )
+        .unwrap();
+        let mut engine = StyleEngine::new(1024, 768);
+        engine.set_author_sheets(vec![
+            ".card:has([data-selected]) #box { padding-left: 3px } \
+             .card:has(.on) #box { padding-top: 4px } .card:has(:focus) #box { margin-top: 5px }"
+                .to_owned(),
+        ]);
+        engine.flush(&mut store, 0.0);
+        let find = |store: &DocumentStore, name: &str| {
+            elements(store)
+                .into_iter()
+                .find(|n| {
+                    matches!(&store.node(*n).unwrap().kind, NodeKind::Element(e)
+                        if e.attributes.get("id").map(String::as_str) == Some(name))
+                })
+                .unwrap()
+        };
+        let (bx, marker, a) = (
+            find(&store, "box"),
+            find(&store, "marker"),
+            find(&store, "a"),
+        );
+        let value = |engine: &StyleEngine, store: &DocumentStore, prop| {
+            engine.value(store, bx, prop).unwrap()
+        };
+        assert_eq!(value(&engine, &store, "padding-left"), "0px");
+
+        store.set_attribute(marker, "data-selected", "").unwrap();
+        store.set_attribute(a, "class", "on").unwrap();
+        store.set_selector_focus(vec![marker]);
+        engine.flush(&mut store, 0.0);
+        assert_eq!(value(&engine, &store, "padding-left"), "3px");
+        assert_eq!(value(&engine, &store, "padding-top"), "4px");
+        assert_eq!(value(&engine, &store, "margin-top"), "5px");
+
+        store.remove_attribute(marker, "data-selected").unwrap();
+        store.set_attribute(a, "class", "").unwrap();
+        store.set_selector_focus(Vec::new());
+        engine.flush(&mut store, 0.0);
+        assert_eq!(value(&engine, &store, "padding-left"), "0px");
+        assert_eq!(value(&engine, &store, "padding-top"), "0px");
+        assert_eq!(value(&engine, &store, "margin-top"), "0px");
     }
 
     #[test]

@@ -62,6 +62,32 @@ pub(crate) struct StyNode {
 unsafe impl Sync for StyNode {}
 unsafe impl Send for StyNode {}
 
+/// Called for each subject element a `:has()` invalidation restyled (see
+/// `StyleEngine::invalidate_relative_selectors`): makes the traversal reach it.
+pub(crate) fn relative_selector_invalidated(
+    element: SN<'_>,
+    result: &style::invalidation::element::invalidator::InvalidationResult,
+) {
+    let start = if result.has_invalidated_siblings() {
+        TElement::traversal_parent(&element)
+    } else {
+        Some(element)
+    };
+    let Some(start) = start else {
+        return;
+    };
+    if result.has_invalidated_descendants() || result.has_invalidated_siblings() {
+        // SAFETY: called between flushes' sync and traversal, with exclusive access.
+        unsafe { start.set_dirty_descendants() };
+    }
+    let mut ancestor = TElement::traversal_parent(&start);
+    while let Some(parent) = ancestor {
+        // SAFETY: as above.
+        unsafe { parent.set_dirty_descendants() };
+        ancestor = TElement::traversal_parent(&parent);
+    }
+}
+
 impl StyNode {
     pub(crate) fn new(local: LocalName, ns: Namespace) -> Self {
         Self {
