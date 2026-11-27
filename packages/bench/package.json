@@ -21,7 +21,8 @@
     "build": "vp pack src/index.ts",
     "test": "vp test run",
     "test:consumer": "tsx src/vitest-environment-consumer-smoke.ts",
-    "typecheck": "vp check --no-fmt --no-lint --no-error-on-unmatched-pattern"
+    "typecheck": "vp check --no-fmt --no-lint --no-error-on-unmatched-pattern",
+    "wpt": "tsx src/wpt/run.ts"
   },
   "dependencies": {
     "@native-dom/register": "workspace:*",
