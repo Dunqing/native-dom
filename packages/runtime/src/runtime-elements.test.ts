@@ -2769,10 +2769,84 @@ describe("runtime elements", () => {
     ]);
   });
 
+  it("focuses only focusable areas, as browsers do", () => {
+    const window = new Window();
+    const document = window.document;
+    document.body.innerHTML = [
+      '<div id="plain">x</div>',
+      '<div id="tabbable" tabindex="-1">x</div>',
+      '<div id="bad-tabindex" tabindex="x">x</div>',
+      '<a id="anchor">a</a>',
+      '<a id="link" href="#x">a</a>',
+      '<input id="hidden" type="hidden">',
+      '<input id="text">',
+      '<button id="button">b</button>',
+      '<span id="editable" contenteditable="true"><b id="inner">e</b></span>',
+      '<details><summary id="summary">s</summary><summary id="second">t</summary></details>',
+      '<video id="video"></video>',
+      '<video id="controls" controls></video>',
+      '<svg><a id="svg-link" href="#y"><text>t</text></a><rect id="rect"></rect></svg>'
+    ].join("");
+    const results: Record<string, boolean> = {};
+    for (const id of [
+      "plain",
+      "tabbable",
+      "bad-tabindex",
+      "anchor",
+      "link",
+      "hidden",
+      "text",
+      "button",
+      "editable",
+      "inner",
+      "summary",
+      "second",
+      "video",
+      "controls",
+      "svg-link",
+      "rect"
+    ]) {
+      const element = document.getElementById(id) as HTMLElement;
+      (document.getElementById("button") as HTMLElement).focus();
+      element.focus();
+      results[id] = document.activeElement === element;
+    }
+    expect(results).toEqual({
+      plain: false,
+      tabbable: true,
+      "bad-tabindex": false,
+      anchor: false,
+      link: true,
+      hidden: false,
+      text: true,
+      button: true,
+      editable: true,
+      inner: false,
+      summary: true,
+      second: false,
+      video: false,
+      controls: true,
+      "svg-link": true,
+      rect: false
+    });
+
+    // A non-focusable element's focus() leaves the focused element alone.
+    const text = document.getElementById("text") as HTMLElement;
+    text.focus();
+    const events: string[] = [];
+    text.addEventListener("blur", () => events.push("blur"));
+    (document.getElementById("plain") as HTMLElement).focus();
+    expect(document.activeElement).toBe(text);
+    expect(events).toEqual([]);
+  });
+
   it("supports focus and blur on SVG elements with related targets", () => {
     const window = new Window();
     const svg = window.document.createElementNS("http://www.w3.org/2000/svg", "svg");
     const div = window.document.createElement("div");
+    // Neither is focusable by default; a tabindex makes both focusable areas.
+    svg.setAttribute("tabindex", "0");
+    div.setAttribute("tabindex", "-1");
     const calls: string[] = [];
 
     svg.addEventListener("focus", (event) => {

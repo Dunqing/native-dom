@@ -3,11 +3,17 @@ import { isDisabledFormElement } from "./forms.js";
 import { getHTMLElementState, htmlElementState } from "./html-state.js";
 import { Element, HTMLElement, ShadowRoot } from "./index.js";
 
-export function focusElement(element: Element): void {
-  const document = element.ownerDocument;
-  if (!document || !isConnectedForFocus(element)) {
+export function focusElement(target: Element): void {
+  const document = target.ownerDocument;
+  if (!document || !isConnectedForFocus(target)) {
     return;
   }
+  // As in browsers, focus() on an element that is not a focusable area does
+  // nothing.
+  if (!isFocusableArea(target)) {
+    return;
+  }
+  const element = target;
   if (
     (element instanceof HTMLElement && isDisabledFormElement(element)) ||
     isInertElement(element)
@@ -32,6 +38,76 @@ export function focusElement(element: Element): void {
   element.dispatchEvent(
     new FocusEvent("focusin", { bubbles: true, composed: true, relatedTarget })
   );
+}
+
+const HTML_NAMESPACE = "http://www.w3.org/1999/xhtml";
+const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
+
+/**
+ * Whether `element` is a focusable area: it has a valid tabindex, or it is
+ * focusable by default (links with an href, form controls other than hidden
+ * inputs, iframes, media with controls, a details element's summary, and
+ * editing hosts). Disabled and inert elements are excluded by the caller.
+ */
+export function isFocusableArea(element: Element): boolean {
+  const tabIndex = element.getAttribute("tabindex");
+  if (tabIndex !== null && /^\s*[+-]?\d+/.test(tabIndex)) {
+    return true;
+  }
+  const namespace = element.namespaceURI;
+  if (namespace === SVG_NAMESPACE) {
+    return (
+      element.localName === "a" &&
+      (element.hasAttribute("href") || element.hasAttributeNS(XLINK_NAMESPACE, "href"))
+    );
+  }
+  if (namespace !== HTML_NAMESPACE) {
+    return false;
+  }
+  switch (element.localName) {
+    case "a":
+    case "area":
+      return element.hasAttribute("href");
+    case "button":
+    case "select":
+    case "textarea":
+    case "iframe":
+      return true;
+    case "input":
+      return (element.getAttribute("type") ?? "").trim().toLowerCase() !== "hidden";
+    case "audio":
+    case "video":
+      return element.hasAttribute("controls");
+    case "summary": {
+      const details = element.parentElement;
+      return (
+        details?.localName === "details" &&
+        details.namespaceURI === HTML_NAMESPACE &&
+        firstSummaryChild(details) === element
+      );
+    }
+    default:
+      return element instanceof HTMLElement && isEditingHost(element);
+  }
+}
+
+const XLINK_NAMESPACE = "http://www.w3.org/1999/xlink";
+
+function firstSummaryChild(details: Element): Element | null {
+  for (let child = details.firstElementChild; child; child = child.nextElementSibling) {
+    if (child.localName === "summary" && child.namespaceURI === HTML_NAMESPACE) {
+      return child;
+    }
+  }
+  return null;
+}
+
+function isEditingHost(element: HTMLElement): boolean {
+  if (!element.isContentEditable) {
+    return false;
+  }
+  const parent = element.parentElement;
+  return !(parent instanceof HTMLElement && parent.isContentEditable);
 }
 
 export function blurElement(element: Element): void {
