@@ -131,7 +131,10 @@ export class XMLHttpRequest extends XMLHttpRequestEventTarget {
 
   setRequestHeader(name: string, value: string): void {
     if (this.readyState !== XMLHttpRequest.OPENED || this.#sendFlag) {
-      throw new DOMException("XMLHttpRequest must be opened before setting request headers.");
+      throw new DOMException(
+        "XMLHttpRequest must be opened before setting request headers.",
+        "InvalidStateError"
+      );
     }
     this.#requestHeaders.append(String(name), String(value));
   }
@@ -162,7 +165,7 @@ export class XMLHttpRequest extends XMLHttpRequestEventTarget {
 
   send(body: XMLHttpRequestBody = null): void {
     if (this.readyState !== XMLHttpRequest.OPENED || this.#sendFlag) {
-      throw new DOMException("XMLHttpRequest must be opened before sending.");
+      throw new DOMException("XMLHttpRequest must be opened before sending.", "InvalidStateError");
     }
     this.#sendFlag = true;
     this.#aborted = false;

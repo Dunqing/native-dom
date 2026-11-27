@@ -24,6 +24,11 @@ these:
   others) serialize as `rgb()` or `rgba()`, as in Chromium and jsdom.
   happy-dom keeps them as written. Values containing `var()` or `env()`,
   named colors, and shorthands such as `box-shadow` are unchanged.
+- [o] DOM errors are the platform's DOMException with the standard name and
+  code, as in Chromium: inserting a node into its own descendant throws
+  HierarchyRequestError, an invalid processing instruction or element name
+  InvalidCharacterError, and stepping an input that does not step
+  InvalidStateError. happy-dom names some of them Error or DOMException.
 - [o] Only elements and text nodes are slottables, as in the DOM Standard
   and Chromium: a slot's `assignedNodes()` never includes comments, which
   happy-dom assigns too. Events from slotted nodes pass through their slot

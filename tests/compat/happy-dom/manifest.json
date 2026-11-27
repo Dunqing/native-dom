@@ -838,6 +838,26 @@
       "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
       "test": "HTMLInputElement stepDown() Throws exception when invalid type.",
       "reason": "stepUp() and stepDown() follow the HTML Standard's step algorithm as Chromium does: -4 with min -12 and step 2 steps by n × 2 to 0 or -8, and types that cannot step throw InvalidStateError; happy-dom steps once from negative values and throws a DOMException named Error."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/document/Document.test.ts",
+      "test": "Document createProcessingInstruction() Throws an exception if target is invalid\".",
+      "reason": "createProcessingInstruction() throws InvalidCharacterError for an invalid target or data containing '?>', per the DOM Standard and Chromium; happy-dom throws a DOMException named Error."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/document/Document.test.ts",
+      "test": "Document createProcessingInstruction() Throws an exception if data contains \"?>\".",
+      "reason": "createProcessingInstruction() throws InvalidCharacterError for an invalid target or data containing '?>', per the DOM Standard and Chromium; happy-dom throws a DOMException named Error."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/node/Node.test.ts",
+      "test": "Node appendChild() Throws an error if the node to append is the parent of the current node.",
+      "reason": "Inserting a node into its own descendant throws HierarchyRequestError, per the DOM Standard and Chromium; happy-dom names the DOMException DOMException."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/node/Node.test.ts",
+      "test": "Node insertBefore() Throws an error if the node to insert is the parent of the current node.",
+      "reason": "Inserting a node into its own descendant throws HierarchyRequestError, per the DOM Standard and Chromium; happy-dom names the DOMException DOMException."
     }
   ],
   "knownGaps": [

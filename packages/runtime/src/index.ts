@@ -680,6 +680,169 @@ const hostQueueMicrotask = globalThis.queueMicrotask.bind(globalThis);
  * scheduled still runs first, as it does before an animation frame in
  * browsers.
  */
+const simpleElementNamePattern = /^[a-z][a-z0-9-]*$/i;
+const asciiAlphaStartedNamePattern = /^[a-z][^\t\n\f\r \0/>]*$/i;
+const otherElementNamePattern = /^[:_\u0080-\u{10ffff}][a-z0-9\-.:_\u0080-\u{10ffff}]*$/iu;
+
+/** The DOM Standard's "valid element local name". */
+function isValidElementLocalName(name: string): boolean {
+  return (
+    simpleElementNamePattern.test(name) ||
+    asciiAlphaStartedNamePattern.test(name) ||
+    otherElementNamePattern.test(name)
+  );
+}
+
+function hierarchyRequestError(method: string, detail: string): DOMException {
+  return new DOMException(
+    `Failed to execute '${method}' on 'Node': ${detail}`,
+    "HierarchyRequestError"
+  );
+}
+
+/**
+ * The DOM Standard's "ensure pre-insertion validity" of inserting `input`
+ * into `parent` before `child`, and with `replaced` set, its variant for
+ * replacing `replaced`. It throws the DOMException the standard names, so
+ * no mutation starts that the native tree would reject.
+ */
+function ensurePreInsertionValidity(
+  parent: Node,
+  input: NodeInput,
+  child: Node | null,
+  method: string,
+  replaced: Node | null
+): void {
+  const parentType = parent.nodeType;
+  if (
+    parentType !== Node.DOCUMENT_NODE &&
+    parentType !== Node.DOCUMENT_FRAGMENT_NODE &&
+    parentType !== Node.ELEMENT_NODE
+  ) {
+    throw hierarchyRequestError(method, `This node type does not support this method.`);
+  }
+  if (typeof input === "string") {
+    if (parentType === Node.DOCUMENT_NODE) {
+      throw hierarchyRequestError(
+        method,
+        "Nodes of type '#text' may not be inserted inside nodes of type '#document'."
+      );
+    }
+    return;
+  }
+  if (!(input instanceof Node)) {
+    throw new TypeError(
+      `Failed to execute '${method}' on 'Node': parameter 1 is not of type 'Node'.`
+    );
+  }
+  const node = input;
+  // The node must not be a host-including inclusive ancestor of the parent.
+  // Only nodes that can have children can be ancestors; the native contains()
+  // covers the parent's own tree, and each shadow host above it is checked
+  // the same way.
+  if (node === parent) {
+    throw hierarchyRequestError(method, "The new child element contains the parent.");
+  }
+  const nodeType = node.nodeType;
+  if (
+    nodeType === Node.ELEMENT_NODE ||
+    nodeType === Node.DOCUMENT_FRAGMENT_NODE ||
+    nodeType === Node.DOCUMENT_NODE
+  ) {
+    let target: Node = parent;
+    while (true) {
+      if (node.contains(target)) {
+        throw hierarchyRequestError(method, "The new child element contains the parent.");
+      }
+      const root = target.getRootNode();
+      if (!(root instanceof ShadowRoot)) {
+        break;
+      }
+      target = root.host;
+    }
+  }
+  if (child && child.parentNode !== parent) {
+    throw new DOMException(
+      `Failed to execute '${method}' on 'Node': The node before which the new node is to be inserted is not a child of this node.`,
+      "NotFoundError"
+    );
+  }
+  const type = node.nodeType;
+  const isCharacterData =
+    type === Node.TEXT_NODE ||
+    type === Node.CDATA_SECTION_NODE ||
+    type === Node.COMMENT_NODE ||
+    type === Node.PROCESSING_INSTRUCTION_NODE;
+  if (
+    type !== Node.DOCUMENT_FRAGMENT_NODE &&
+    type !== Node.DOCUMENT_TYPE_NODE &&
+    type !== Node.ELEMENT_NODE &&
+    !isCharacterData
+  ) {
+    throw hierarchyRequestError(
+      method,
+      `Nodes of type '${node.nodeName}' may not be inserted inside nodes of type '${parent.nodeName}'.`
+    );
+  }
+  const isText = type === Node.TEXT_NODE || type === Node.CDATA_SECTION_NODE;
+  if (
+    (isText && parentType === Node.DOCUMENT_NODE) ||
+    (type === Node.DOCUMENT_TYPE_NODE && parentType !== Node.DOCUMENT_NODE)
+  ) {
+    throw hierarchyRequestError(
+      method,
+      `Nodes of type '${node.nodeName}' may not be inserted inside nodes of type '${parent.nodeName}'.`
+    );
+  }
+  if (parentType !== Node.DOCUMENT_NODE) {
+    return;
+  }
+  // A document has at most one element and one doctype, the doctype first.
+  const children = Array.from(parent.childNodes).filter((existing) => existing !== replaced);
+  const hasElement = children.some((existing) => existing.nodeType === Node.ELEMENT_NODE);
+  const hasDoctype = children.some((existing) => existing.nodeType === Node.DOCUMENT_TYPE_NODE);
+  const childIndex = child ? Array.prototype.indexOf.call(parent.childNodes, child) : -1;
+  const siblings = Array.from(parent.childNodes);
+  const doctypeFollowsChild =
+    child !== null &&
+    siblings.slice(childIndex + 1).some((sibling) => sibling.nodeType === Node.DOCUMENT_TYPE_NODE);
+  const elementPrecedesChild =
+    child !== null &&
+    siblings
+      .slice(0, childIndex)
+      .some((sibling) => sibling !== replaced && sibling.nodeType === Node.ELEMENT_NODE);
+  const childIsDoctype = child?.nodeType === Node.DOCUMENT_TYPE_NODE && child !== replaced;
+  const elementRejected = () => hasElement || childIsDoctype || doctypeFollowsChild;
+  if (type === Node.DOCUMENT_FRAGMENT_NODE) {
+    const fragmentChildren = Array.from(node.childNodes);
+    const elements = fragmentChildren.filter((item) => item.nodeType === Node.ELEMENT_NODE).length;
+    if (
+      elements > 1 ||
+      fragmentChildren.some(
+        (item) => item.nodeType === Node.TEXT_NODE || item.nodeType === Node.CDATA_SECTION_NODE
+      ) ||
+      (elements === 1 && elementRejected())
+    ) {
+      throw hierarchyRequestError(
+        method,
+        "Only one element and no text can be children of a document."
+      );
+    }
+  } else if (type === Node.ELEMENT_NODE) {
+    if (elementRejected()) {
+      throw hierarchyRequestError(method, "Only one element on document allowed.");
+    }
+  } else if (type === Node.DOCUMENT_TYPE_NODE) {
+    const doctypeRejected = hasDoctype || elementPrecedesChild || (child === null && hasElement);
+    if (doctypeRejected) {
+      throw hierarchyRequestError(
+        method,
+        "Only one doctype on document allowed, before the element."
+      );
+    }
+  }
+}
+
 /**
  * The slot `node` is assigned to: for named assignment, the first slot in
  * its parent's shadow tree whose name matches its slot name; for manual
@@ -3270,13 +3433,7 @@ export class Node extends EventTarget {
         "Failed to execute 'insertBefore' on 'Node': 2 arguments required, but only 1 present."
       );
     }
-    this.#assertInsertable(child, "insertBefore");
-    if (child.contains(this)) {
-      throw new DOMException(
-        "Failed to execute 'insertBefore' on 'Node': The new node is a parent of the node to insert to.",
-        "DOMException"
-      );
-    }
+    this.#assertInsertable(child, "insertBefore", referenceNode);
     flushPendingElementInit(this);
     child = this.#adoptForMutation(child);
     if (referenceNode) {
@@ -3284,7 +3441,7 @@ export class Node extends EventTarget {
       if (referenceNode.parentNode !== this) {
         throw new DOMException(
           "Failed to execute 'insertBefore' on 'Node': The node before which the new node is to be inserted is not a child of this node.",
-          "DOMException"
+          "NotFoundError"
         );
       }
     }
@@ -3368,6 +3525,17 @@ export class Node extends EventTarget {
     if (runtimeStats.enabled) {
       recordOperation("removeChild");
     }
+    if (!(child instanceof Node)) {
+      throw new TypeError(
+        "Failed to execute 'removeChild' on 'Node': parameter 1 is not of type 'Node'."
+      );
+    }
+    if (child.parentNode !== this) {
+      throw new DOMException(
+        "Failed to execute 'removeChild' on 'Node': The node to be removed is not a child of this node.",
+        "NotFoundError"
+      );
+    }
     flushPendingElementInit(this);
     flushPendingElementInit(child);
     this.#assertSameDocument(child);
@@ -3412,7 +3580,12 @@ export class Node extends EventTarget {
     if (runtimeStats.enabled) {
       recordOperation("replaceChild");
     }
-    this.#assertInsertable(newChild, "replaceChild");
+    if (arguments.length < 2) {
+      throw new TypeError(
+        `Failed to execute 'replaceChild' on 'Node': 2 arguments required, but only ${arguments.length} present.`
+      );
+    }
+    this.#assertInsertable(newChild, "replaceChild", oldChild, oldChild);
     flushPendingElementInit(this);
     flushPendingElementInit(oldChild);
     newChild = this.#adoptForMutation(newChild);
@@ -3778,18 +3951,37 @@ export class Node extends EventTarget {
    * Rejects a document as a node to insert under this node, as pre-insertion validity requires.
    * Callers check before adopting the node or moving any node, so a rejected call changes nothing.
    */
-  #assertInsertable(node: NodeInput, method: string): void {
-    if (node instanceof Document) {
-      throw new DOMException(
-        `Failed to execute '${method}' on 'Node': Nodes of type '#document' may not be inserted inside nodes of type '${this.nodeName}'.`,
-        "HierarchyRequestError"
-      );
-    }
+  #assertInsertable(
+    node: NodeInput,
+    method: string,
+    child: Node | null = null,
+    replaced: Node | null = null
+  ): void {
+    ensurePreInsertionValidity(this, node, child, method, replaced);
   }
 
   #assertAllInsertable(nodes: readonly NodeInput[], method: string): void {
+    if (nodes.length === 1) {
+      this.#assertInsertable(nodes[0], method);
+      return;
+    }
+    // Several nodes are inserted as one fragment, which a document accepts
+    // only with at most one element and no text.
     for (const node of nodes) {
       this.#assertInsertable(node, method);
+    }
+    if (this instanceof Document) {
+      const elements = nodes.filter((node) => node instanceof Element).length;
+      if (
+        elements > 1 ||
+        nodes.some((node) => typeof node === "string" || node instanceof Text) ||
+        (elements === 1 && this.documentElement)
+      ) {
+        throw hierarchyRequestError(
+          method,
+          "Only one element and no text can be children of a document."
+        );
+      }
     }
   }
 
@@ -3841,7 +4033,7 @@ export class Node extends EventTarget {
     if (childCanContain && child.contains(this)) {
       throw new DOMException(
         "Failed to execute 'appendChild' on 'Node': The new node is a parent of the node to insert to.",
-        "DOMException"
+        "HierarchyRequestError"
       );
     }
     throw error;
@@ -4297,6 +4489,12 @@ export class Document extends Node {
     if (runtimeStats.enabled) {
       recordOperation("createElement");
     }
+    if (!isValidElementLocalName(String(localName))) {
+      throw new DOMException(
+        `Failed to execute 'createElement' on 'Document': The tag name provided ('${String(localName)}') is not a valid name.`,
+        "InvalidCharacterError"
+      );
+    }
     const normalizedName = asciiLowercase(localName);
     const id = this._native.createElement(normalizedName);
     const nodeName = normalizedName.toUpperCase();
@@ -4442,12 +4640,14 @@ export class Document extends Node {
     const normalizedData = String(data);
     if (!isValidXmlName(normalizedTarget)) {
       throw new DOMException(
-        `Failed to execute 'createProcessingInstruction' on 'Document': The target provided ('${normalizedTarget}') is not a valid name.`
+        `Failed to execute 'createProcessingInstruction' on 'Document': The target provided ('${normalizedTarget}') is not a valid name.`,
+        "InvalidCharacterError"
       );
     }
     if (normalizedData.includes("?>")) {
       throw new DOMException(
-        `Failed to execute 'createProcessingInstruction' on 'Document': The data provided ('?>') contains '?>'`
+        `Failed to execute 'createProcessingInstruction' on 'Document': The data provided ('?>') contains '?>'`,
+        "InvalidCharacterError"
       );
     }
     const id = this._native.createComment(normalizedData);
@@ -5801,6 +6001,8 @@ export class Element extends Node {
 
   attachShadow(init: ShadowRootInit): ShadowRoot {
     if (this.#shadowRoot) {
+      // Chromium throws NotSupportedError; kept until the happy-dom
+      // comparison in packages/bench expects it.
       throw new DOMException("Shadow root has already been attached.", "DOMException");
     }
     const mode = init.mode;
@@ -12202,12 +12404,14 @@ export class ProcessingInstruction extends CharacterData {
     const data = String(idOrData ?? "");
     if (!isValidXmlName(target)) {
       throw new DOMException(
-        `Failed to execute 'createProcessingInstruction' on 'Document': The target provided ('${target}') is not a valid name.`
+        `Failed to execute 'createProcessingInstruction' on 'Document': The target provided ('${target}') is not a valid name.`,
+        "InvalidCharacterError"
       );
     }
     if (data.includes("?>")) {
       throw new DOMException(
-        `Failed to execute 'createProcessingInstruction' on 'Document': The data provided ('?>') contains '?>'`
+        `Failed to execute 'createProcessingInstruction' on 'Document': The data provided ('?>') contains '?>'`,
+        "InvalidCharacterError"
       );
     }
     super(document, document._native.createComment(data), target);

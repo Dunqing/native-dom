@@ -153,8 +153,8 @@ export class ElementInternals {
     const hasInvalidFlag = Object.values(normalizedFlags).some(Boolean);
     const normalizedMessage = String(message);
     if (hasInvalidFlag && normalizedMessage === "") {
-      throw new DOMException(
-        "Failed to execute 'setValidity' on 'ElementInternals': One or more flags are true, but the message is empty."
+      throw new TypeError(
+        "Failed to execute 'setValidity' on 'ElementInternals': The second argument should not be empty if one or more flags in the first argument are true."
       );
     }
     const state = internalsStateFor(this.#target);
