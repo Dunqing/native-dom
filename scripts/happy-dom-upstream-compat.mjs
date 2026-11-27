@@ -8728,25 +8728,29 @@ function categorizeFailure(message) {
   return "runtime-error";
 }
 
+// A failure's status comes from manifest.json: out-of-scope only when
+// `outOfScope` lists the test or its whole file, expected-fail only when
+// `deliberateDifferences` or `knownGaps` lists the test. Anything else is an
+// unexpected failure, so new breakage cannot hide behind a test's name.
 function statusForFailure(path, testName, category) {
-  const text = `${path} ${testName}`.toLowerCase();
-  if (
-    text.includes("packages/happy-dom/test/javascript/javascriptcompiler.test.ts") &&
-    category !== "runner/import-or-shim"
-  ) {
-    return "expected-fail";
+  if (category === "runner/import-or-shim") {
+    return "unexpected-fail";
   }
   if (
-    /browser|page|frame|iframe|fetch|resource|xmlhttprequest|websocket|navigation|script|module|css file|canvas|audio|video|media|fullscreen/.test(
-      text
+    (manifest.outOfScope ?? []).some(
+      (entry) => entry.file === path && (entry.test === undefined || entry.test === testName)
     )
   ) {
     return "out-of-scope";
   }
-  if (category === "runner/import-or-shim") {
-    return "unexpected-fail";
+  if (
+    [...(manifest.deliberateDifferences ?? []), ...(manifest.knownGaps ?? [])].some(
+      (entry) => entry.file === path && (entry.test === undefined || entry.test === testName)
+    )
+  ) {
+    return "expected-fail";
   }
-  return "expected-fail";
+  return "unexpected-fail";
 }
 
 function summarizeArea(areaPath, files) {

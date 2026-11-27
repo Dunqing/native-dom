@@ -4,7 +4,7 @@
     "license": "MIT",
     "commit": "cd6f87ff6bcf9636294272e49c8265d12d8439ec"
   },
-  "generatedAt": "2026-11-27T13:51:06.046Z",
+  "generatedAt": "2026-11-27T14:29:00.021Z",
   "runner": {
     "command": "scripts/happy-dom-upstream-compat.mjs",
     "areas": [
@@ -41,8 +41,8 @@
     "files": 211,
     "total": 5463,
     "pass": 5408,
-    "expectedFail": 31,
-    "outOfScope": 24,
+    "expectedFail": 55,
+    "outOfScope": 0,
     "unexpectedFail": 0,
     "skipped": 0
   },
@@ -54,8 +54,8 @@
       "tests": {
         "total": 4020,
         "pass": 3994,
-        "expectedFail": 20,
-        "outOfScope": 6,
+        "expectedFail": 26,
+        "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       }
@@ -145,8 +145,8 @@
       "tests": {
         "total": 449,
         "pass": 430,
-        "expectedFail": 1,
-        "outOfScope": 18,
+        "expectedFail": 19,
+        "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       }
@@ -324,16 +324,16 @@
   "gapSummary": {
     "byCategory": [
       {
-        "area": "packages/happy-dom/test/window",
-        "status": "out-of-scope",
-        "category": "behavior-mismatch",
-        "count": 17
-      },
-      {
         "area": "packages/happy-dom/test/nodes",
         "status": "expected-fail",
         "category": "behavior-mismatch",
-        "count": 14
+        "count": 19
+      },
+      {
+        "area": "packages/happy-dom/test/window",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 17
       },
       {
         "area": "packages/happy-dom/test/event",
@@ -348,31 +348,19 @@
         "count": 6
       },
       {
-        "area": "packages/happy-dom/test/nodes",
-        "status": "out-of-scope",
-        "category": "behavior-mismatch",
-        "count": 5
-      },
-      {
         "area": "packages/happy-dom/test/query-selector",
         "status": "expected-fail",
         "category": "behavior-mismatch",
         "count": 4
       },
       {
+        "area": "packages/happy-dom/test/window",
+        "status": "expected-fail",
+        "category": "runtime-error",
+        "count": 2
+      },
+      {
         "area": "packages/happy-dom/test/nodes",
-        "status": "out-of-scope",
-        "category": "runtime-error",
-        "count": 1
-      },
-      {
-        "area": "packages/happy-dom/test/window",
-        "status": "out-of-scope",
-        "category": "runtime-error",
-        "count": 1
-      },
-      {
-        "area": "packages/happy-dom/test/window",
         "status": "expected-fail",
         "category": "runtime-error",
         "count": 1
@@ -381,7 +369,7 @@
     "byFile": [
       {
         "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
-        "status": "out-of-scope",
+        "status": "expected-fail",
         "category": "behavior-mismatch",
         "count": 17
       },
@@ -423,7 +411,7 @@
       },
       {
         "file": "packages/happy-dom/test/nodes/html-canvas-element/HTMLCanvasElement.test.ts",
-        "status": "out-of-scope",
+        "status": "expected-fail",
         "category": "behavior-mismatch",
         "count": 2
       },
@@ -435,7 +423,7 @@
       },
       {
         "file": "packages/happy-dom/test/nodes/html-link-element/HTMLLinkElement.test.ts",
-        "status": "out-of-scope",
+        "status": "expected-fail",
         "category": "behavior-mismatch",
         "count": 2
       },
@@ -453,7 +441,7 @@
       },
       {
         "file": "packages/happy-dom/test/nodes/html-canvas-element/OffscreenCanvas.test.ts",
-        "status": "out-of-scope",
+        "status": "expected-fail",
         "category": "behavior-mismatch",
         "count": 1
       },
@@ -465,7 +453,7 @@
       },
       {
         "file": "packages/happy-dom/test/nodes/html-script-element/HTMLScriptElement.test.ts",
-        "status": "out-of-scope",
+        "status": "expected-fail",
         "category": "runtime-error",
         "count": 1
       },
@@ -483,7 +471,7 @@
       },
       {
         "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
-        "status": "out-of-scope",
+        "status": "expected-fail",
         "category": "runtime-error",
         "count": 1
       },
@@ -1283,12 +1271,12 @@
     {
       "path": "packages/happy-dom/test/nodes/html-canvas-element/HTMLCanvasElement.test.ts",
       "area": "packages/happy-dom/test/nodes",
-      "status": "pass",
+      "status": "expected-fail",
       "tests": {
         "total": 22,
         "pass": 20,
-        "expectedFail": 0,
-        "outOfScope": 2,
+        "expectedFail": 2,
+        "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
@@ -1296,13 +1284,13 @@
       "failureSamples": [
         {
           "fullName": "HTMLCanvasElement getContext() Returns null (not implemented yet).",
-          "status": "out-of-scope",
+          "status": "expected-fail",
           "category": "behavior-mismatch",
           "message": "AssertionError: expected CanvasRenderingContext2D{ …(9) } to be null // Object.is equality"
         },
         {
           "fullName": "HTMLCanvasElement toDataURL() Returns an empty string (not implemented yet).",
-          "status": "out-of-scope",
+          "status": "expected-fail",
           "category": "behavior-mismatch",
           "message": "AssertionError: expected 'data:image/png;base64,' to be '' // Object.is equality"
         }
@@ -1326,12 +1314,12 @@
     {
       "path": "packages/happy-dom/test/nodes/html-canvas-element/OffscreenCanvas.test.ts",
       "area": "packages/happy-dom/test/nodes",
-      "status": "pass",
+      "status": "expected-fail",
       "tests": {
         "total": 5,
         "pass": 4,
-        "expectedFail": 0,
-        "outOfScope": 1,
+        "expectedFail": 1,
+        "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
@@ -1339,7 +1327,7 @@
       "failureSamples": [
         {
           "fullName": "OffscreenCanvas getContext() Returns null (not implemented yet).",
-          "status": "out-of-scope",
+          "status": "expected-fail",
           "category": "behavior-mismatch",
           "message": "AssertionError: expected CanvasRenderingContext2D{ …(9) } to be null // Object.is equality"
         }
@@ -1774,12 +1762,12 @@
     {
       "path": "packages/happy-dom/test/nodes/html-link-element/HTMLLinkElement.test.ts",
       "area": "packages/happy-dom/test/nodes",
-      "status": "pass",
+      "status": "expected-fail",
       "tests": {
         "total": 40,
         "pass": 38,
-        "expectedFail": 0,
-        "outOfScope": 2,
+        "expectedFail": 2,
+        "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
@@ -1787,13 +1775,13 @@
       "failureSamples": [
         {
           "fullName": "HTMLLinkElement set isConnected() Preloads style and async script when \"rel\" is set to \"preload\"",
-          "status": "out-of-scope",
+          "status": "expected-fail",
           "category": "behavior-mismatch",
           "message": "AssertionError: expected 'rgb(255, 0, 0)' to be 'red' // Object.is equality"
         },
         {
           "fullName": "HTMLLinkElement set isConnected() Preloads style and sync script when \"rel\" is set to \"preload\"",
-          "status": "out-of-scope",
+          "status": "expected-fail",
           "category": "behavior-mismatch",
           "message": "AssertionError: expected 'rgb(255, 0, 0)' to be 'red' // Object.is equality"
         }
@@ -2207,12 +2195,12 @@
     {
       "path": "packages/happy-dom/test/nodes/html-script-element/HTMLScriptElement.test.ts",
       "area": "packages/happy-dom/test/nodes",
-      "status": "pass",
+      "status": "expected-fail",
       "tests": {
         "total": 80,
         "pass": 79,
-        "expectedFail": 0,
-        "outOfScope": 1,
+        "expectedFail": 1,
+        "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
@@ -2220,7 +2208,7 @@
       "failureSamples": [
         {
           "fullName": "HTMLScriptElement set isConnected() Doesn't evaluate the text content as code when using DOMParser.parseFromString().",
-          "status": "out-of-scope",
+          "status": "expected-fail",
           "category": "runtime-error",
           "message": "HierarchyRequestError: Failed to execute 'appendChild' on 'Node': Nodes of type '#document' may not be inserted inside nodes of type 'BODY'."
         }
@@ -3799,12 +3787,12 @@
     {
       "path": "packages/happy-dom/test/window/BrowserWindow.test.ts",
       "area": "packages/happy-dom/test/window",
-      "status": "pass",
+      "status": "expected-fail",
       "tests": {
         "total": 408,
         "pass": 390,
-        "expectedFail": 0,
-        "outOfScope": 18,
+        "expectedFail": 18,
+        "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
@@ -3812,31 +3800,31 @@
       "failureSamples": [
         {
           "fullName": "BrowserWindow get Function() Does not execute unsafe code using import",
-          "status": "out-of-scope",
+          "status": "expected-fail",
           "category": "runtime-error",
           "message": "Error: Promise returned by `expect(actual).rejects.toThrow()` was not awaited. This assertion is asynchronous and must be awaited; otherwise, it is not guaranteed to complete before the test finishes:"
         },
         {
           "fullName": "BrowserWindow getComputedStyle() Returns a CSSStyleDeclaration object with computed styles that are live updated whenever the element styles are changed.",
-          "status": "out-of-scope",
+          "status": "expected-fail",
           "category": "behavior-mismatch",
           "message": "AssertionError: expected 'rgb(255, 0, 0)' to be 'red' // Object.is equality"
         },
         {
           "fullName": "BrowserWindow getComputedStyle() Returns a CSSStyleDeclaration object with computed styles from style sheets.",
-          "status": "out-of-scope",
+          "status": "expected-fail",
           "category": "behavior-mismatch",
           "message": "AssertionError: expected '1px solid rgb(0, 0, 0)' to be '1px solid #000' // Object.is equality"
         },
         {
           "fullName": "BrowserWindow getComputedStyle() Returns a CSSStyleDeclaration object with computed styles from style sheets for elements in a HTMLShadowRoot.",
-          "status": "out-of-scope",
+          "status": "expected-fail",
           "category": "behavior-mismatch",
           "message": "AssertionError: expected 'rgb(0, 128, 0)' to be 'green' // Object.is equality"
         },
         {
           "fullName": "BrowserWindow getComputedStyle() Returns a CSSStyleDeclaration object with computed styles from adopted style sheets for elements in a HTMLShadowRoot.",
-          "status": "out-of-scope",
+          "status": "expected-fail",
           "category": "behavior-mismatch",
           "message": "AssertionError: expected 'rgb(0, 128, 0)' to be 'green' // Object.is equality"
         }
@@ -4008,6 +3996,30 @@
     },
     {
       "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-canvas-element/HTMLCanvasElement.test.ts",
+      "test": "HTMLCanvasElement getContext() Returns null (not implemented yet).",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected CanvasRenderingContext2D{ …(9) } to be null // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-canvas-element/HTMLCanvasElement.test.ts",
+      "test": "HTMLCanvasElement toDataURL() Returns an empty string (not implemented yet).",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 'data:image/png;base64,' to be '' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-canvas-element/OffscreenCanvas.test.ts",
+      "test": "OffscreenCanvas getContext() Returns null (not implemented yet).",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected CanvasRenderingContext2D{ …(9) } to be null // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
       "file": "packages/happy-dom/test/nodes/html-element/HTMLElement.test.ts",
       "test": "HTMLElement [PropertySymbol.connectNode]() Copies all properties from the unknown element to the new instance.",
       "status": "expected-fail",
@@ -4069,6 +4081,30 @@
       "status": "expected-fail",
       "category": "behavior-mismatch",
       "message": "AssertionError: expected 'https://localhost:3000/?text1=value&b…' to be 'https://localhost:3000/?text1=value&c…' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-link-element/HTMLLinkElement.test.ts",
+      "test": "HTMLLinkElement set isConnected() Preloads style and async script when \"rel\" is set to \"preload\"",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 'rgb(255, 0, 0)' to be 'red' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-link-element/HTMLLinkElement.test.ts",
+      "test": "HTMLLinkElement set isConnected() Preloads style and sync script when \"rel\" is set to \"preload\"",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 'rgb(255, 0, 0)' to be 'red' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-script-element/HTMLScriptElement.test.ts",
+      "test": "HTMLScriptElement set isConnected() Doesn't evaluate the text content as code when using DOMParser.parseFromString().",
+      "status": "expected-fail",
+      "category": "runtime-error",
+      "message": "HierarchyRequestError: Failed to execute 'appendChild' on 'Node': Nodes of type '#document' may not be inserted inside nodes of type 'BODY'."
     },
     {
       "area": "packages/happy-dom/test/nodes",
@@ -4165,6 +4201,150 @@
       "status": "expected-fail",
       "category": "behavior-mismatch",
       "message": "AssertionError: expected false to be true // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/window",
+      "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
+      "test": "BrowserWindow get Function() Does not execute unsafe code using import",
+      "status": "expected-fail",
+      "category": "runtime-error",
+      "message": "Error: Promise returned by `expect(actual).rejects.toThrow()` was not awaited. This assertion is asynchronous and must be awaited; otherwise, it is not guaranteed to complete before the test finishes:"
+    },
+    {
+      "area": "packages/happy-dom/test/window",
+      "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
+      "test": "BrowserWindow getComputedStyle() Returns a CSSStyleDeclaration object with computed styles that are live updated whenever the element styles are changed.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 'rgb(255, 0, 0)' to be 'red' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/window",
+      "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
+      "test": "BrowserWindow getComputedStyle() Returns a CSSStyleDeclaration object with computed styles from style sheets.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected '1px solid rgb(0, 0, 0)' to be '1px solid #000' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/window",
+      "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
+      "test": "BrowserWindow getComputedStyle() Returns a CSSStyleDeclaration object with computed styles from style sheets for elements in a HTMLShadowRoot.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 'rgb(0, 128, 0)' to be 'green' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/window",
+      "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
+      "test": "BrowserWindow getComputedStyle() Returns a CSSStyleDeclaration object with computed styles from adopted style sheets for elements in a HTMLShadowRoot.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 'rgb(0, 128, 0)' to be 'green' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/window",
+      "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
+      "test": "BrowserWindow getComputedStyle() Returns values defined by a CSS variables.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected '1px solid rgb(0, 0, 0)' to be '1px solid #000' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/window",
+      "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
+      "test": "BrowserWindow getComputedStyle() Returns values defined by a CSS variables when a fallback is used.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected '1px solid rgb(0, 0, 0)' to be '1px solid #000' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/window",
+      "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
+      "test": "BrowserWindow getComputedStyle() Returns values defined by a CSS variables when multiple fallbacks are used",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 'rgb(255, 192, 203)' to be 'pink' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/window",
+      "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
+      "test": "BrowserWindow getComputedStyle() Returns a CSSStyleDeclaration object with computed styles from style sheets using :is() and where().",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 'rgb(0, 128, 0)' to be 'green' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/window",
+      "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
+      "test": "BrowserWindow getComputedStyle() Handles variables in style attributes.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 'rgb(255, 192, 203)' to be 'pink' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/window",
+      "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
+      "test": "BrowserWindow getComputedStyle() Handles variables in root pseudo element (:root).",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 'rgb(255, 192, 203)' to be 'pink' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/window",
+      "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
+      "test": "BrowserWindow getComputedStyle() Handles CSS in root pseudo element (:root).",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 'rgb(255, 192, 203)' to be 'pink' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/window",
+      "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
+      "test": "BrowserWindow getComputedStyle() Handles CSS in scope pseudo element (:scope).",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 'rgb(255, 192, 203)' to be 'pink' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/window",
+      "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
+      "test": "BrowserWindow getComputedStyle() Handles CSS in a defined scope pseudo element (@scope).",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 'rgb(221, 160, 221)' to be 'plum' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/window",
+      "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
+      "test": "BrowserWindow getComputedStyle() Handles CSS in a defined :host element with selector (\":host(:root .class1.class2)\").",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 'rgb(255, 192, 203)' to be 'pink' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/window",
+      "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
+      "test": "BrowserWindow getComputedStyle() Handles CSS in a defined :host-context element with selector (\":host-context(:root .class1.class2)\").",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 'rgb(255, 192, 203)' to be 'pink' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/window",
+      "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
+      "test": "BrowserWindow getComputedStyle() Handles CSS in a defined :host-context element with selector (\":host-context(:root .class1.class2) span\").",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 'rgb(255, 192, 203)' to be 'pink' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/window",
+      "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
+      "test": "BrowserWindow getComputedStyle() Ignores invalid selectors in parsed CSS.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 'rgb(0, 128, 0)' to be 'green' // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/window",

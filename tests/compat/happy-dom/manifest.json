@@ -482,6 +482,7 @@
       "reason": "Standalone xml-serializer folder passes completely: 1 file, 19 tests, 19 passing, 0 expected failures, and 0 out-of-scope."
     }
   ],
+  "outOfScope": [],
   "deliberateDifferences": [
     {
       "file": "packages/happy-dom/test/event/DataTransfer.test.ts",
@@ -707,6 +708,31 @@
       "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
       "test": "BrowserWindow getComputedStyle() Ignores invalid selectors in parsed CSS.",
       "reason": "Computed <color> values serialize as rgb()/rgba(), as in Chromium: named and hex colors, hsl(), transparent and currentcolor resolve. happy-dom returns them as written."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-canvas-element/HTMLCanvasElement.test.ts",
+      "test": "HTMLCanvasElement getContext() Returns null (not implemented yet).",
+      "reason": "native-dom implements a 2D canvas context; the upstream test asserts happy-dom's unimplemented stub."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-canvas-element/HTMLCanvasElement.test.ts",
+      "test": "HTMLCanvasElement toDataURL() Returns an empty string (not implemented yet).",
+      "reason": "native-dom's toDataURL() returns a PNG data URL; the upstream test asserts happy-dom's unimplemented stub."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-canvas-element/OffscreenCanvas.test.ts",
+      "test": "OffscreenCanvas getContext() Returns null (not implemented yet).",
+      "reason": "native-dom implements a 2D OffscreenCanvas context; the upstream test asserts happy-dom's unimplemented stub."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-script-element/HTMLScriptElement.test.ts",
+      "test": "HTMLScriptElement set isConnected() Doesn't evaluate the text content as code when using DOMParser.parseFromString().",
+      "reason": "The test appends a Document to <body>; per the DOM Standard that throws a HierarchyRequestError, as in browsers. happy-dom inserts it."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/shadow-root/ShadowRoot.test.ts",
+      "test": "ShadowRoot cloneNode() Clones the value of the \"mode\" property when cloned.",
+      "reason": "The fixture passes delegateFocus (misspelled); attachShadow() ignores unknown options, so delegatesFocus is false, as in browsers. happy-dom accepts the misspelling."
     }
   ],
   "knownGaps": [
@@ -728,6 +754,11 @@
     {
       "file": "packages/happy-dom/test/window/GlobalWindow.test.ts",
       "test": "GlobalWindow get Function() Does not execute unsafe code using import",
+      "reason": "The upstream test leaves a rejects assertion unawaited, which Vitest 5 reports as a failure; a test-harness issue."
+    },
+    {
+      "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
+      "test": "BrowserWindow get Function() Does not execute unsafe code using import",
       "reason": "The upstream test leaves a rejects assertion unawaited, which Vitest 5 reports as a failure; a test-harness issue."
     }
   ]

@@ -33,8 +33,14 @@ pnpm compat:happy-dom:upstream -- --areas range,selection,tree-walker --report t
 
 The report is a compatibility manifest, not a strict CI gate. It records area
 and file totals, aggregate `gapSummary` buckets, capped per-file failure
-samples, and the first 500 in-scope gap samples. Any `unexpected-fail` means
-the runner itself found an unclassified breakage.
+samples, and the first 500 in-scope gap samples.
+
+Each failing test's status comes from `manifest.json`. It is `out-of-scope`
+only when `outOfScope` lists the test, or its whole file, with a reason, and
+`expected-fail` only when `deliberateDifferences` or `knownGaps` lists it.
+Any other failure, and any import or shim error, is `unexpected-fail`, so a
+new failure cannot pass as expected because of its name. Classify it in the
+manifest with a reason, or fix it.
 
 The default area list intentionally stays on folders that are already green.
 Additional upstream folders are still tracked in `manifest.json` as
