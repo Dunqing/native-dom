@@ -436,7 +436,7 @@ describe("runtime platform", () => {
     dataTransfer.items.add(file);
     expect(dataTransfer.getData("text/plain")).toBe("hello");
     expect(dataTransfer.items.length).toBe(2);
-    expect(dataTransfer.files).toEqual([file]);
+    expect([...dataTransfer.files]).toEqual([file]);
     expect(dataTransfer.files).toBeInstanceOf(window.FileList);
     expect(dataTransfer.files.item(0)).toBe(file);
   });

@@ -375,6 +375,7 @@ import {
   setPointerCaptureForElement
 } from "./pointer-capture.js";
 import { NodeFilter, NodeIterator, TreeWalker, type NodeFilterCallback } from "./traversal.js";
+import { installInterfaceTags } from "./interface-tags.js";
 import { documentTitleTextContent, titleTextContent } from "./title-text.js";
 import { elementHrefUrl, mutateElementHrefUrl } from "./url-elements.js";
 import {
@@ -2220,6 +2221,7 @@ export class Window extends EventTarget {
     this.Image = createImageConstructor(this.document);
     this.Audio = createAudioConstructor(this.document);
     Object.defineProperties(this, windowOwnScrollProperties);
+    installInterfaceTags(this);
     this.document._installWindowNamedPropertiesForSubtree(this.document);
   }
 
@@ -7005,6 +7007,10 @@ export class HTMLElement extends Element {
   }
 
   get [Symbol.toStringTag](): string {
+    // The prototype itself has no local name.
+    if (this === HTMLElement.prototype) {
+      return "HTMLElement";
+    }
     // Elements without an interface of their own, custom elements included,
     // report HTMLElement, or HTMLUnknownElement for names HTML does not define.
     return (
