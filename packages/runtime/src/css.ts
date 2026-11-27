@@ -1670,5 +1670,62 @@ function normalizeStyleValue(name: string, value: string | number): string {
       return `${canonicalCssNumber(ratio[1])} / ${canonicalCssNumber(ratio[2] ?? "1")}`;
     }
   }
+  // Values with var() or env() stay as written: browsers keep them unparsed
+  // until computed-value time.
+  if (hexColorProperties.has(name) && text.includes("#") && !/\b(?:var|env)\(/i.test(text)) {
+    return text.replace(hexColorPattern, (_match, digits: string) => hexColorToRgb(digits));
+  }
   return text;
+}
+
+// Properties whose hex colors serialize as rgb()/rgba(), as browsers and
+// jsdom do. Shorthands that browsers also reorder, such as box-shadow, are
+// left as written.
+const hexColorProperties = new Set([
+  "color",
+  "background-color",
+  "border-color",
+  "border-top-color",
+  "border-right-color",
+  "border-bottom-color",
+  "border-left-color",
+  "border-block-start-color",
+  "border-block-end-color",
+  "border-inline-start-color",
+  "border-inline-end-color",
+  "outline-color",
+  "column-rule-color",
+  "text-decoration-color",
+  "text-emphasis-color",
+  "caret-color",
+  "accent-color",
+  "fill",
+  "stroke",
+  "stop-color",
+  "flood-color",
+  "lighting-color",
+  "-webkit-text-fill-color",
+  "-webkit-text-stroke-color"
+]);
+
+const hexColorPattern = /#([\da-f]{8}|[\da-f]{6}|[\da-f]{4}|[\da-f]{3})(?![\w-])/gi;
+
+function hexColorToRgb(digits: string): string {
+  const full = digits.length <= 4 ? [...digits].map((digit) => digit + digit).join("") : digits;
+  const [red, green, blue] = [0, 2, 4].map((offset) =>
+    Number.parseInt(full.slice(offset, offset + 2), 16)
+  );
+  if (full.length === 6) {
+    return `rgb(${red}, ${green}, ${blue})`;
+  }
+  return `rgba(${red}, ${green}, ${blue}, ${serializeAlpha(Number.parseInt(full.slice(6), 16))})`;
+}
+
+/** The shortest of 2 or 3 decimals that maps back to the same 8-bit alpha, as Chromium prints it. */
+function serializeAlpha(byte: number): string {
+  const twoDecimals = Math.round((byte / 255) * 100) / 100;
+  if (Math.round(twoDecimals * 255) === byte) {
+    return String(twoDecimals);
+  }
+  return String(Math.round((byte / 255) * 1000) / 1000);
 }

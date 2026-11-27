@@ -730,6 +730,33 @@ describe("runtime elements", () => {
     expect(style.getPropertyValue("aspect-ratio")).toBe("1.5 / 1");
   });
 
+  it("serializes hex colors in color properties as rgb(), as browsers do", () => {
+    const window = new Window();
+    const style = window.document.createElement("div").style;
+
+    style.setProperty("color", "#1d1d1d");
+    expect(style.getPropertyValue("color")).toBe("rgb(29, 29, 29)");
+    style.setProperty("background-color", "#ABC");
+    expect(style.getPropertyValue("background-color")).toBe("rgb(170, 187, 204)");
+    style.setProperty("fill", "#11223380");
+    expect(style.getPropertyValue("fill")).toBe("rgba(17, 34, 51, 0.5)");
+    style.setProperty("stroke", "#1122");
+    expect(style.getPropertyValue("stroke")).toBe("rgba(17, 17, 34, 0.133)");
+    style.setProperty("border-color", "#000 #fff");
+    expect(style.getPropertyValue("border-color")).toBe("rgb(0, 0, 0) rgb(255, 255, 255)");
+
+    // Named colors, keywords, and var() stay as written, as do shorthands
+    // that browsers reorder and properties that are not colors.
+    style.setProperty("color", "red");
+    expect(style.getPropertyValue("color")).toBe("red");
+    style.setProperty("outline-color", "var(--ring, #fff)");
+    expect(style.getPropertyValue("outline-color")).toBe("var(--ring, #fff)");
+    style.setProperty("box-shadow", "0 0 1px #fff");
+    expect(style.getPropertyValue("box-shadow")).toBe("0 0 1px #fff");
+    style.setProperty("content", '"#fff"');
+    expect(style.getPropertyValue("content")).toBe('"#fff"');
+  });
+
   it("supports basic CSSStyleSheet and style elements", () => {
     const window = new Window();
     const sheet = new window.CSSStyleSheet();

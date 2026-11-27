@@ -10,6 +10,21 @@ Status key:
 - `[~]` Partially covered; more edge cases or upstream folders still need work.
 - `[o]` Intentionally out of current scope.
 
+## Deliberate Differences From happy-dom
+
+Where happy-dom and browsers disagree on serialized output, native-dom follows
+browsers. Snapshots recorded under happy-dom can need a one-time update for
+these:
+
+- [o] Attribute values escape `<` and `>` as `&lt;` and `&gt;`, per the HTML
+  Standard and Chromium. happy-dom writes them as-is, so class names such
+  as Tailwind's `has-[>a]:x` serialize differently.
+- [o] Hex colors in color properties of inline styles (`color`,
+  `background-color`, the border and outline colors, `fill`, `stroke`, and
+  others) serialize as `rgb()` or `rgba()`, as in Chromium and jsdom.
+  happy-dom keeps them as written. Values containing `var()` or `env()`,
+  named colors, and shorthands such as `box-shadow` are unchanged.
+
 ## Current Baseline
 
 - [x] Selected compatibility subset passes through
