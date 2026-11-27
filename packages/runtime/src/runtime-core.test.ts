@@ -901,3 +901,15 @@ describe("runtime core", () => {
     expect(fragment.getElementById("missing")).toBeNull();
   });
 });
+
+describe("processing instructions", () => {
+  it("accept targets that match XML's Name production", () => {
+    const { document } = new Window();
+    for (const target of ["A·A", "À", "A‿", "x:y", "foo-bar"]) {
+      expect(document.createProcessingInstruction(target, "x").target).toBe(target);
+    }
+    for (const target of ["", "-A", "0A", "A B", "·A", "×A", "￿"]) {
+      expect(() => document.createProcessingInstruction(target, "x")).toThrow();
+    }
+  });
+});
