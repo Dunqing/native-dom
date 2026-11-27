@@ -273,9 +273,9 @@
     },
     {
       "path": "packages/happy-dom/test/mutation-observer",
-      "status": "pass",
+      "status": "expected-fail",
       "priority": "post-mvp",
-      "reason": "Full upstream mutation-observer folder passes through the upstream compatibility runner."
+      "reason": "Full upstream runner executes this folder; the tests listed in deliberateDifferences and knownGaps fail, and the rest pass."
     },
     {
       "path": "packages/happy-dom/test/window",
@@ -429,9 +429,9 @@
     },
     {
       "path": "packages/happy-dom/test/tree-walker",
-      "status": "pass",
+      "status": "expected-fail",
       "priority": "post-mvp",
-      "reason": "Standalone tree-walker folder passes completely."
+      "reason": "Full upstream runner executes this folder; the tests listed in deliberateDifferences and knownGaps fail, and the rest pass."
     },
     {
       "path": "packages/happy-dom/test/url",
@@ -768,6 +768,76 @@
       "file": "packages/happy-dom/test/query-selector/QuerySelector.test.ts",
       "test": "QuerySelector matches() Throws an error when providing an invalid selector",
       "reason": "Invalid selectors throw a DOMException named SyntaxError, per the DOM Standard and Chromium; happy-dom expects a DOMException named Error or a JavaScript SyntaxError."
+    },
+    {
+      "file": "packages/happy-dom/test/mutation-observer/MutationObserver.test.ts",
+      "test": "MutationObserver observe() Observes attributes.",
+      "reason": "Interface prototypes carry a Symbol.toStringTag naming the interface, per Web IDL and Chromium, so deep equality with a plain object fails; happy-dom's objects report [object Object]."
+    },
+    {
+      "file": "packages/happy-dom/test/mutation-observer/MutationObserver.test.ts",
+      "test": "MutationObserver observe() Observes attributes and old attribute values.",
+      "reason": "Interface prototypes carry a Symbol.toStringTag naming the interface, per Web IDL and Chromium, so deep equality with a plain object fails; happy-dom's objects report [object Object]."
+    },
+    {
+      "file": "packages/happy-dom/test/mutation-observer/MutationObserver.test.ts",
+      "test": "MutationObserver observe() Only observes a list of filtered attributes if defined.",
+      "reason": "Interface prototypes carry a Symbol.toStringTag naming the interface, per Web IDL and Chromium, so deep equality with a plain object fails; happy-dom's objects report [object Object]."
+    },
+    {
+      "file": "packages/happy-dom/test/mutation-observer/MutationObserver.test.ts",
+      "test": "MutationObserver observe() Observers character data changes on text node.",
+      "reason": "Interface prototypes carry a Symbol.toStringTag naming the interface, per Web IDL and Chromium, so deep equality with a plain object fails; happy-dom's objects report [object Object]."
+    },
+    {
+      "file": "packages/happy-dom/test/mutation-observer/MutationObserver.test.ts",
+      "test": "MutationObserver observe() Observers character data changes to child text nodes.",
+      "reason": "Interface prototypes carry a Symbol.toStringTag naming the interface, per Web IDL and Chromium, so deep equality with a plain object fails; happy-dom's objects report [object Object]."
+    },
+    {
+      "file": "packages/happy-dom/test/mutation-observer/MutationObserver.test.ts",
+      "test": "MutationObserver observe() Observers added and removed nodes.",
+      "reason": "Interface prototypes carry a Symbol.toStringTag naming the interface, per Web IDL and Chromium, so deep equality with a plain object fails; happy-dom's objects report [object Object]."
+    },
+    {
+      "file": "packages/happy-dom/test/mutation-observer/MutationObserver.test.ts",
+      "test": "MutationObserver observe() Can observe document node.",
+      "reason": "Interface prototypes carry a Symbol.toStringTag naming the interface, per Web IDL and Chromium, so deep equality with a plain object fails; happy-dom's objects report [object Object]."
+    },
+    {
+      "file": "packages/happy-dom/test/mutation-observer/MutationObserver.test.ts",
+      "test": "MutationObserver takeRecords() Returns all records and empties the record queue.",
+      "reason": "Interface prototypes carry a Symbol.toStringTag naming the interface, per Web IDL and Chromium, so deep equality with a plain object fails; happy-dom's objects report [object Object]."
+    },
+    {
+      "file": "packages/happy-dom/test/tree-walker/TreeWalker.test.ts",
+      "test": "TreeWalker constructor() Creates a new TreeWalker instance.",
+      "reason": "NodeFilter.SHOW_ALL and whatToShow are unsigned long in Web IDL, so the default is 4294967295 as in Chromium; happy-dom keeps -1."
+    },
+    {
+      "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
+      "test": "BrowserWindow get navigator() Returns an instance of Navigator with browser data.",
+      "reason": "Interface prototypes carry a Symbol.toStringTag naming the interface, per Web IDL and Chromium, so deep equality with a plain object fails; happy-dom's objects report [object Object]."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
+      "test": "HTMLInputElement stepUp() Handles negative values",
+      "reason": "stepUp() and stepDown() follow the HTML Standard's step algorithm as Chromium does: -4 with min -12 and step 2 steps by n × 2 to 0 or -8, and types that cannot step throw InvalidStateError; happy-dom steps once from negative values and throws a DOMException named Error."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
+      "test": "HTMLInputElement stepUp() Throws exception when invalid type.",
+      "reason": "stepUp() and stepDown() follow the HTML Standard's step algorithm as Chromium does: -4 with min -12 and step 2 steps by n × 2 to 0 or -8, and types that cannot step throw InvalidStateError; happy-dom steps once from negative values and throws a DOMException named Error."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
+      "test": "HTMLInputElement stepDown() Handles negative values",
+      "reason": "stepUp() and stepDown() follow the HTML Standard's step algorithm as Chromium does: -4 with min -12 and step 2 steps by n × 2 to 0 or -8, and types that cannot step throw InvalidStateError; happy-dom steps once from negative values and throws a DOMException named Error."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
+      "test": "HTMLInputElement stepDown() Throws exception when invalid type.",
+      "reason": "stepUp() and stepDown() follow the HTML Standard's step algorithm as Chromium does: -4 with min -12 and step 2 steps by n × 2 to 0 or -8, and types that cannot step throw InvalidStateError; happy-dom steps once from negative values and throws a DOMException named Error."
     }
   ],
   "knownGaps": [

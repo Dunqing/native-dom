@@ -4,7 +4,7 @@
     "license": "MIT",
     "commit": "cd6f87ff6bcf9636294272e49c8265d12d8439ec"
   },
-  "generatedAt": "2026-11-27T16:46:02.856Z",
+  "generatedAt": "2026-11-27T18:50:58.737Z",
   "runner": {
     "command": "scripts/happy-dom-upstream-compat.mjs",
     "areas": [
@@ -40,8 +40,8 @@
     "areas": 21,
     "files": 211,
     "total": 5463,
-    "pass": 5404,
-    "expectedFail": 59,
+    "pass": 5384,
+    "expectedFail": 79,
     "outOfScope": 0,
     "unexpectedFail": 0,
     "skipped": 0
@@ -53,8 +53,8 @@
       "files": 167,
       "tests": {
         "total": 4020,
-        "pass": 3990,
-        "expectedFail": 30,
+        "pass": 3986,
+        "expectedFail": 34,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
@@ -105,8 +105,8 @@
       "files": 2,
       "tests": {
         "total": 157,
-        "pass": 153,
-        "expectedFail": 4,
+        "pass": 147,
+        "expectedFail": 10,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
@@ -127,12 +127,12 @@
     },
     {
       "path": "packages/happy-dom/test/mutation-observer",
-      "status": "pass",
+      "status": "expected-fail",
       "files": 1,
       "tests": {
         "total": 14,
-        "pass": 14,
-        "expectedFail": 0,
+        "pass": 6,
+        "expectedFail": 8,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
@@ -144,8 +144,8 @@
       "files": 4,
       "tests": {
         "total": 449,
-        "pass": 430,
-        "expectedFail": 19,
+        "pass": 429,
+        "expectedFail": 20,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
@@ -179,12 +179,12 @@
     },
     {
       "path": "packages/happy-dom/test/tree-walker",
-      "status": "pass",
+      "status": "expected-fail",
       "files": 2,
       "tests": {
         "total": 25,
-        "pass": 25,
-        "expectedFail": 0,
+        "pass": 24,
+        "expectedFail": 1,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
@@ -327,13 +327,25 @@
         "area": "packages/happy-dom/test/nodes",
         "status": "expected-fail",
         "category": "behavior-mismatch",
-        "count": 22
+        "count": 26
       },
       {
         "area": "packages/happy-dom/test/window",
         "status": "expected-fail",
         "category": "behavior-mismatch",
-        "count": 17
+        "count": 18
+      },
+      {
+        "area": "packages/happy-dom/test/query-selector",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 10
+      },
+      {
+        "area": "packages/happy-dom/test/mutation-observer",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 8
       },
       {
         "area": "packages/happy-dom/test/nodes",
@@ -348,12 +360,6 @@
         "count": 6
       },
       {
-        "area": "packages/happy-dom/test/query-selector",
-        "status": "expected-fail",
-        "category": "behavior-mismatch",
-        "count": 4
-      },
-      {
         "area": "packages/happy-dom/test/window",
         "status": "expected-fail",
         "category": "runtime-error",
@@ -364,6 +370,12 @@
         "status": "expected-fail",
         "category": "runtime-error",
         "count": 1
+      },
+      {
+        "area": "packages/happy-dom/test/tree-walker",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 1
       }
     ],
     "byFile": [
@@ -371,7 +383,19 @@
         "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
-        "count": 17
+        "count": 18
+      },
+      {
+        "file": "packages/happy-dom/test/query-selector/QuerySelector.test.ts",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 10
+      },
+      {
+        "file": "packages/happy-dom/test/mutation-observer/MutationObserver.test.ts",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 8
       },
       {
         "file": "packages/happy-dom/test/nodes/shadow-root/ShadowRoot.test.ts",
@@ -392,7 +416,7 @@
         "count": 4
       },
       {
-        "file": "packages/happy-dom/test/query-selector/QuerySelector.test.ts",
+        "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
         "count": 4
@@ -483,6 +507,12 @@
       },
       {
         "file": "packages/happy-dom/test/nodes/svg-style-element/SVGStyleElement.test.ts",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 1
+      },
+      {
+        "file": "packages/happy-dom/test/tree-walker/TreeWalker.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
         "count": 1
@@ -978,17 +1008,48 @@
     {
       "path": "packages/happy-dom/test/mutation-observer/MutationObserver.test.ts",
       "area": "packages/happy-dom/test/mutation-observer",
-      "status": "pass",
+      "status": "expected-fail",
       "tests": {
         "total": 14,
-        "pass": 14,
-        "expectedFail": 0,
+        "pass": 6,
+        "expectedFail": 8,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 0,
-      "failureSamples": []
+      "failureCount": 8,
+      "failureSamples": [
+        {
+          "fullName": "MutationObserver observe() Observes attributes.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected [ MutationRecord{ …(9) } ] to deeply equal [ { addedNodes: [], …(8) } ]"
+        },
+        {
+          "fullName": "MutationObserver observe() Observes attributes and old attribute values.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected [ MutationRecord{ …(9) } ] to deeply equal [ { addedNodes: [], …(8) } ]"
+        },
+        {
+          "fullName": "MutationObserver observe() Only observes a list of filtered attributes if defined.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected [ [ MutationRecord{ …(9) } ] ] to deeply equal [ [ { addedNodes: [], …(8) } ] ]"
+        },
+        {
+          "fullName": "MutationObserver observe() Observers character data changes on text node.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected [ [ MutationRecord{ …(9) } ] ] to deeply equal [ [ { addedNodes: [], …(8) } ] ]"
+        },
+        {
+          "fullName": "MutationObserver observe() Observers character data changes to child text nodes.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected [ [ MutationRecord{ …(9) } ] ] to deeply equal [ [ { addedNodes: [], …(8) } ] ]"
+        }
+      ]
     },
     {
       "path": "packages/happy-dom/test/nodes/attr/Attr.test.ts",
@@ -1690,17 +1751,42 @@
     {
       "path": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
       "area": "packages/happy-dom/test/nodes",
-      "status": "pass",
+      "status": "expected-fail",
       "tests": {
         "total": 348,
-        "pass": 348,
-        "expectedFail": 0,
+        "pass": 344,
+        "expectedFail": 4,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 0,
-      "failureSamples": []
+      "failureCount": 4,
+      "failureSamples": [
+        {
+          "fullName": "HTMLInputElement stepUp() Handles negative values",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected '0' to be '-2' // Object.is equality"
+        },
+        {
+          "fullName": "HTMLInputElement stepUp() Throws exception when invalid type.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected a thrown error to be DOMException{ …(3) }"
+        },
+        {
+          "fullName": "HTMLInputElement stepDown() Handles negative values",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected '-8' to be '-6' // Object.is equality"
+        },
+        {
+          "fullName": "HTMLInputElement stepDown() Throws exception when invalid type.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected a thrown error to be DOMException{ …(3) }"
+        }
+      ]
     },
     {
       "path": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElementDateUtility.test.ts",
@@ -1795,7 +1881,7 @@
           "fullName": "HTMLLinkElement set href() Loads and evaluates an external CSS file when the attribute \"href\" and \"rel\" is set and the element is connected to DOM.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected null to be Window{ …(453) } // Object.is equality"
+          "message": "AssertionError: expected null to be Window{ …(455) } // Object.is equality"
         },
         {
           "fullName": "HTMLLinkElement set href() Triggers error event when fetching a CSS file fails during setting the \"href\" and \"rel\" attributes.",
@@ -3703,14 +3789,26 @@
       "status": "expected-fail",
       "tests": {
         "total": 154,
-        "pass": 150,
-        "expectedFail": 4,
+        "pass": 144,
+        "expectedFail": 10,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 4,
+      "failureCount": 10,
       "failureSamples": [
+        {
+          "fullName": "QuerySelector querySelectorAll() Throws an error for invalid selectors.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected a thrown error to be DOMException{ …(3) }"
+        },
+        {
+          "fullName": "QuerySelector querySelectorAll() Returns all elements with class name \"before:after\".",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected a thrown error to be SyntaxError: Failed to execute 'querySele…"
+        },
         {
           "fullName": "QuerySelector querySelectorAll() Throws error for selector without ending parenthesis \"button:not([type]\"",
           "status": "expected-fail",
@@ -3724,16 +3822,10 @@
           "message": "AssertionError: expected HTMLBodyElement{ …(2) } to be HTMLSpanElement{ …(2) } // Object.is equality"
         },
         {
-          "fullName": "QuerySelector querySelector() Returns true for selector with CSS pseudo \":focus\" and \":focus-visible\"",
+          "fullName": "QuerySelector querySelectorAll() Should throw error when ending with \",\"",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected HTMLBodyElement{ …(2) } to be HTMLSpanElement{ …(2) } // Object.is equality"
-        },
-        {
-          "fullName": "QuerySelector matches() Returns true for selector with CSS pseudo \":focus\" and \":focus-visible\"",
-          "status": "expected-fail",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected false to be true // Object.is equality"
+          "message": "AssertionError: expected a thrown error to be SyntaxError: Failed to execute 'querySele…"
         }
       ]
     },
@@ -3785,17 +3877,24 @@
     {
       "path": "packages/happy-dom/test/tree-walker/TreeWalker.test.ts",
       "area": "packages/happy-dom/test/tree-walker",
-      "status": "pass",
+      "status": "expected-fail",
       "tests": {
         "total": 19,
-        "pass": 19,
-        "expectedFail": 0,
+        "pass": 18,
+        "expectedFail": 1,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 0,
-      "failureSamples": []
+      "failureCount": 1,
+      "failureSamples": [
+        {
+          "fullName": "TreeWalker constructor() Creates a new TreeWalker instance.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected 4294967295 to be -1 // Object.is equality"
+        }
+      ]
     },
     {
       "path": "packages/happy-dom/test/utilities/StringUtility.test.ts",
@@ -3833,19 +3932,25 @@
       "status": "expected-fail",
       "tests": {
         "total": 408,
-        "pass": 390,
-        "expectedFail": 18,
+        "pass": 389,
+        "expectedFail": 19,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 18,
+      "failureCount": 19,
       "failureSamples": [
         {
           "fullName": "BrowserWindow get Function() Does not execute unsafe code using import",
           "status": "expected-fail",
           "category": "runtime-error",
           "message": "Error: Promise returned by `expect(actual).rejects.toThrow()` was not awaited. This assertion is asynchronous and must be awaited; otherwise, it is not guaranteed to complete before the test finishes:"
+        },
+        {
+          "fullName": "BrowserWindow get navigator() Returns an instance of Navigator with browser data.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected MimeTypeArray{ length: +0 } to deeply equal { length: +0 }"
         },
         {
           "fullName": "BrowserWindow getComputedStyle() Returns a CSSStyleDeclaration object with computed styles that are live updated whenever the element styles are changed.",
@@ -3861,12 +3966,6 @@
         },
         {
           "fullName": "BrowserWindow getComputedStyle() Returns a CSSStyleDeclaration object with computed styles from style sheets for elements in a HTMLShadowRoot.",
-          "status": "expected-fail",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected 'rgb(0, 128, 0)' to be 'green' // Object.is equality"
-        },
-        {
-          "fullName": "BrowserWindow getComputedStyle() Returns a CSSStyleDeclaration object with computed styles from adopted style sheets for elements in a HTMLShadowRoot.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
           "message": "AssertionError: expected 'rgb(0, 128, 0)' to be 'green' // Object.is equality"
@@ -4006,6 +4105,70 @@
       "message": "NotSupportedError: Failed to execute 'add' on 'DataTransferItemList': an item with the same type already exists."
     },
     {
+      "area": "packages/happy-dom/test/mutation-observer",
+      "file": "packages/happy-dom/test/mutation-observer/MutationObserver.test.ts",
+      "test": "MutationObserver observe() Observes attributes.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected [ MutationRecord{ …(9) } ] to deeply equal [ { addedNodes: [], …(8) } ]"
+    },
+    {
+      "area": "packages/happy-dom/test/mutation-observer",
+      "file": "packages/happy-dom/test/mutation-observer/MutationObserver.test.ts",
+      "test": "MutationObserver observe() Observes attributes and old attribute values.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected [ MutationRecord{ …(9) } ] to deeply equal [ { addedNodes: [], …(8) } ]"
+    },
+    {
+      "area": "packages/happy-dom/test/mutation-observer",
+      "file": "packages/happy-dom/test/mutation-observer/MutationObserver.test.ts",
+      "test": "MutationObserver observe() Only observes a list of filtered attributes if defined.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected [ [ MutationRecord{ …(9) } ] ] to deeply equal [ [ { addedNodes: [], …(8) } ] ]"
+    },
+    {
+      "area": "packages/happy-dom/test/mutation-observer",
+      "file": "packages/happy-dom/test/mutation-observer/MutationObserver.test.ts",
+      "test": "MutationObserver observe() Observers character data changes on text node.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected [ [ MutationRecord{ …(9) } ] ] to deeply equal [ [ { addedNodes: [], …(8) } ] ]"
+    },
+    {
+      "area": "packages/happy-dom/test/mutation-observer",
+      "file": "packages/happy-dom/test/mutation-observer/MutationObserver.test.ts",
+      "test": "MutationObserver observe() Observers character data changes to child text nodes.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected [ [ MutationRecord{ …(9) } ] ] to deeply equal [ [ { addedNodes: [], …(8) } ] ]"
+    },
+    {
+      "area": "packages/happy-dom/test/mutation-observer",
+      "file": "packages/happy-dom/test/mutation-observer/MutationObserver.test.ts",
+      "test": "MutationObserver observe() Observers added and removed nodes.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected [ [ MutationRecord{ …(9) }, …(6) ] ] to deeply equal [ [ …(7) ] ]"
+    },
+    {
+      "area": "packages/happy-dom/test/mutation-observer",
+      "file": "packages/happy-dom/test/mutation-observer/MutationObserver.test.ts",
+      "test": "MutationObserver observe() Can observe document node.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected [ MutationRecord{ …(9) } ] to deeply equal [ { addedNodes: [], …(8) } ]"
+    },
+    {
+      "area": "packages/happy-dom/test/mutation-observer",
+      "file": "packages/happy-dom/test/mutation-observer/MutationObserver.test.ts",
+      "test": "MutationObserver takeRecords() Returns all records and empties the record queue.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected [ MutationRecord{ …(9) } ] to deeply equal [ { addedNodes: [], …(8) } ]"
+    },
+    {
       "area": "packages/happy-dom/test/nodes",
       "file": "packages/happy-dom/test/nodes/document/Document.test.ts",
       "test": "Document get activeElement() Returns the currently active element.",
@@ -4127,11 +4290,43 @@
     },
     {
       "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
+      "test": "HTMLInputElement stepUp() Handles negative values",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected '0' to be '-2' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
+      "test": "HTMLInputElement stepUp() Throws exception when invalid type.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected a thrown error to be DOMException{ …(3) }"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
+      "test": "HTMLInputElement stepDown() Handles negative values",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected '-8' to be '-6' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
+      "test": "HTMLInputElement stepDown() Throws exception when invalid type.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected a thrown error to be DOMException{ …(3) }"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
       "file": "packages/happy-dom/test/nodes/html-link-element/HTMLLinkElement.test.ts",
       "test": "HTMLLinkElement set href() Loads and evaluates an external CSS file when the attribute \"href\" and \"rel\" is set and the element is connected to DOM.",
       "status": "expected-fail",
       "category": "behavior-mismatch",
-      "message": "AssertionError: expected null to be Window{ …(453) } // Object.is equality"
+      "message": "AssertionError: expected null to be Window{ …(455) } // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/nodes",
@@ -4248,6 +4443,22 @@
     {
       "area": "packages/happy-dom/test/query-selector",
       "file": "packages/happy-dom/test/query-selector/QuerySelector.test.ts",
+      "test": "QuerySelector querySelectorAll() Throws an error for invalid selectors.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected a thrown error to be DOMException{ …(3) }"
+    },
+    {
+      "area": "packages/happy-dom/test/query-selector",
+      "file": "packages/happy-dom/test/query-selector/QuerySelector.test.ts",
+      "test": "QuerySelector querySelectorAll() Returns all elements with class name \"before:after\".",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected a thrown error to be SyntaxError: Failed to execute 'querySele…"
+    },
+    {
+      "area": "packages/happy-dom/test/query-selector",
+      "file": "packages/happy-dom/test/query-selector/QuerySelector.test.ts",
       "test": "QuerySelector querySelectorAll() Throws error for selector without ending parenthesis \"button:not([type]\"",
       "status": "expected-fail",
       "category": "behavior-mismatch",
@@ -4264,10 +4475,34 @@
     {
       "area": "packages/happy-dom/test/query-selector",
       "file": "packages/happy-dom/test/query-selector/QuerySelector.test.ts",
+      "test": "QuerySelector querySelectorAll() Should throw error when ending with \",\"",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected a thrown error to be SyntaxError: Failed to execute 'querySele…"
+    },
+    {
+      "area": "packages/happy-dom/test/query-selector",
+      "file": "packages/happy-dom/test/query-selector/QuerySelector.test.ts",
+      "test": "QuerySelector querySelector() Throws an error for invalid selectors.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected a thrown error to be DOMException{ …(3) }"
+    },
+    {
+      "area": "packages/happy-dom/test/query-selector",
+      "file": "packages/happy-dom/test/query-selector/QuerySelector.test.ts",
       "test": "QuerySelector querySelector() Returns true for selector with CSS pseudo \":focus\" and \":focus-visible\"",
       "status": "expected-fail",
       "category": "behavior-mismatch",
       "message": "AssertionError: expected HTMLBodyElement{ …(2) } to be HTMLSpanElement{ …(2) } // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/query-selector",
+      "file": "packages/happy-dom/test/query-selector/QuerySelector.test.ts",
+      "test": "QuerySelector matches() Throws an error for invalid selectors.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected a thrown error to be DOMException{ …(3) }"
     },
     {
       "area": "packages/happy-dom/test/query-selector",
@@ -4278,12 +4513,36 @@
       "message": "AssertionError: expected false to be true // Object.is equality"
     },
     {
+      "area": "packages/happy-dom/test/query-selector",
+      "file": "packages/happy-dom/test/query-selector/QuerySelector.test.ts",
+      "test": "QuerySelector matches() Throws an error when providing an invalid selector",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected a thrown error to be DOMException{ …(3) }"
+    },
+    {
+      "area": "packages/happy-dom/test/tree-walker",
+      "file": "packages/happy-dom/test/tree-walker/TreeWalker.test.ts",
+      "test": "TreeWalker constructor() Creates a new TreeWalker instance.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 4294967295 to be -1 // Object.is equality"
+    },
+    {
       "area": "packages/happy-dom/test/window",
       "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
       "test": "BrowserWindow get Function() Does not execute unsafe code using import",
       "status": "expected-fail",
       "category": "runtime-error",
       "message": "Error: Promise returned by `expect(actual).rejects.toThrow()` was not awaited. This assertion is asynchronous and must be awaited; otherwise, it is not guaranteed to complete before the test finishes:"
+    },
+    {
+      "area": "packages/happy-dom/test/window",
+      "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
+      "test": "BrowserWindow get navigator() Returns an instance of Navigator with browser data.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected MimeTypeArray{ length: +0 } to deeply equal { length: +0 }"
     },
     {
       "area": "packages/happy-dom/test/window",
