@@ -31,8 +31,8 @@ use style::media_queries::{MediaList, MediaType};
 use style::properties::declaration_block::parse_style_attribute;
 use style::properties::style_structs::Font;
 use style::properties::{
-    ComputedValues, NonCustomPropertyId, PropertyDeclaration, PropertyDeclarationId, PropertyId,
-    ShorthandId,
+    ComputedValues, LonghandId, NonCustomPropertyId, PropertyDeclaration, PropertyDeclarationId,
+    PropertyId, ShorthandId,
 };
 use style::queries::values::PrefersColorScheme;
 use style::selector_parser::{ServoElementSnapshot, SnapshotMap};
@@ -878,7 +878,35 @@ impl StyleEngine {
         if let Some(value) = self.resolved_min_size(store, id, &styles, property) {
             return Some(value);
         }
+        if property == "user-select" {
+            return self.inherited_user_select(store, id);
+        }
         Some(serialize_property(&styles, property, &property_id))
+    }
+
+    /// Chromium inherits user-select and Stylo does not: an element whose rules don't
+    /// declare it reports its flat-tree parent's value.
+    fn inherited_user_select(&self, store: &DocumentStore, id: NodeId) -> Option<String> {
+        let property = PropertyId::NonCustom(LonghandId::UserSelect.into());
+        let declared = PropertyDeclarationId::Longhand(LonghandId::UserSelect);
+        let guard = self.shared.lock.read();
+        let mut current = Some(id);
+        while let Some(element) = current {
+            let Some(styles) = self.computed_values(store, element) else {
+                break;
+            };
+            let declares = styles.rules.as_ref().is_some_and(|rules| {
+                rules.self_and_ancestors().any(|node| {
+                    node.style_source()
+                        .is_some_and(|source| source.read(&guard).contains(declared))
+                })
+            });
+            if declares {
+                return Some(serialize_property(&styles, "user-select", &property));
+            }
+            current = self.flat_parent(store, element);
+        }
+        Some("auto".to_owned())
     }
 
     /// `min-width`/`min-height: auto` resolve to `0px` except on boxes with a preferred
@@ -928,7 +956,11 @@ impl StyleEngine {
         for name in property_names() {
             if let Ok(pid) = PropertyId::parse_enabled_for_all_content(name) {
                 out.push((*name).to_owned());
-                out.push(serialize_property(&styles, name, &pid));
+                out.push(if *name == "user-select" {
+                    self.inherited_user_select(store, id).unwrap_or_default()
+                } else {
+                    serialize_property(&styles, name, &pid)
+                });
             }
         }
         Some(out)
@@ -1572,6 +1604,35 @@ mod tests {
             super::carry_svg_pointer_events("a{--pointer-events:all;x-pointer-events:all}"),
             "a{--pointer-events:all;x-pointer-events:all}"
         );
+    }
+
+    #[test]
+    fn inherits_user_select_like_chromium() {
+        let mut store = parse_html_document(
+            "<div id=a style='user-select: none'><span id=b></span><svg><g id=c></g></svg>\
+             <i id=d style='user-select: text'><b id=e></b></i></div><p id=f></p>\
+             <input id=g type=submit>",
+        )
+        .unwrap();
+        let mut engine = StyleEngine::new(1024, 768);
+        engine.set_author_sheets(Vec::new());
+        engine.flush(&mut store, 0.0);
+        let all = elements(&store);
+        let get = |name: &str| {
+            let id = *all
+                .iter()
+                .find(|n| {
+                    matches!(&store.node(**n).unwrap().kind, NodeKind::Element(e)
+                        if e.attributes.get("id").map(String::as_str) == Some(name))
+                })
+                .unwrap();
+            engine.value(&store, id, "user-select").unwrap()
+        };
+        assert_eq!(get("b"), "none");
+        assert_eq!(get("c"), "none");
+        assert_eq!(get("e"), "text");
+        assert_eq!(get("f"), "auto");
+        assert_eq!(get("g"), "none");
     }
 
     #[test]
