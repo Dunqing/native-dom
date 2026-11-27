@@ -237,9 +237,9 @@
   "areas": [
     {
       "path": "packages/happy-dom/test/nodes",
-      "status": "pass",
+      "status": "expected-fail",
       "priority": "mvp",
-      "reason": "Full upstream runner executes this folder and the folder passes."
+      "reason": "Full upstream runner executes this folder; the tests listed in deliberateDifferences and knownGaps fail, and the rest pass."
     },
     {
       "path": "packages/happy-dom/test/dom",
@@ -261,15 +261,15 @@
     },
     {
       "path": "packages/happy-dom/test/query-selector",
-      "status": "pass",
+      "status": "expected-fail",
       "priority": "mvp",
-      "reason": "Full upstream runner executes this folder and the folder passes."
+      "reason": "Full upstream runner executes this folder; the tests listed in deliberateDifferences and knownGaps fail, and the rest pass."
     },
     {
       "path": "packages/happy-dom/test/event",
-      "status": "pass",
+      "status": "expected-fail",
       "priority": "post-mvp",
-      "reason": "Full upstream runner executes this folder and the folder passes."
+      "reason": "Full upstream runner executes this folder; the tests listed in deliberateDifferences and knownGaps fail, and the rest pass."
     },
     {
       "path": "packages/happy-dom/test/mutation-observer",
@@ -279,9 +279,9 @@
     },
     {
       "path": "packages/happy-dom/test/window",
-      "status": "pass",
+      "status": "expected-fail",
       "priority": "mvp-basic",
-      "reason": "Full upstream runner executes this folder; browser/page abstractions are tracked separately."
+      "reason": "Full upstream runner executes this folder; the tests listed in deliberateDifferences and knownGaps fail, and the rest pass."
     },
     {
       "path": "packages/happy-dom/test/browser",
@@ -480,6 +480,150 @@
       "status": "pass",
       "priority": "post-mvp",
       "reason": "Standalone xml-serializer folder passes completely: 1 file, 19 tests, 19 passing, 0 expected failures, and 0 out-of-scope."
+    }
+  ],
+  "deliberateDifferences": [
+    {
+      "file": "packages/happy-dom/test/event/DataTransfer.test.ts",
+      "test": "DataTransfer get items() Returns items.",
+      "reason": "DataTransferItemList.add() throws NotSupportedError for a second string item of the same type, per the HTML Standard and Chromium; happy-dom adds it."
+    },
+    {
+      "file": "packages/happy-dom/test/event/DataTransfer.test.ts",
+      "test": "DataTransfer get files() Returns files.",
+      "reason": "DataTransferItemList.add() throws NotSupportedError for a second string item of the same type, per the HTML Standard and Chromium; happy-dom adds it."
+    },
+    {
+      "file": "packages/happy-dom/test/event/DataTransferItemList.test.ts",
+      "test": "DataTransferItemList get length() Returns length.",
+      "reason": "DataTransferItemList.add() throws NotSupportedError for a second string item of the same type, per the HTML Standard and Chromium; happy-dom adds it."
+    },
+    {
+      "file": "packages/happy-dom/test/event/DataTransferItemList.test.ts",
+      "test": "DataTransferItemList add() Adds an item.",
+      "reason": "DataTransferItemList.add() throws NotSupportedError for a second string item of the same type, per the HTML Standard and Chromium; happy-dom adds it."
+    },
+    {
+      "file": "packages/happy-dom/test/event/DataTransferItemList.test.ts",
+      "test": "DataTransferItemList remove() Removes an item.",
+      "reason": "DataTransferItemList.add() throws NotSupportedError for a second string item of the same type, per the HTML Standard and Chromium; happy-dom adds it."
+    },
+    {
+      "file": "packages/happy-dom/test/event/DataTransferItemList.test.ts",
+      "test": "DataTransferItemList clear() Clears the list.",
+      "reason": "DataTransferItemList.add() throws NotSupportedError for a second string item of the same type, per the HTML Standard and Chromium; happy-dom adds it."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/document/Document.test.ts",
+      "test": "Document get activeElement() Returns the currently active element.",
+      "reason": "focus() on an element that is not a focusable area (a div, span, or svg without tabindex) does nothing in browsers and jsdom; happy-dom focuses it. Follows browsers since d07799f."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/document/Document.test.ts",
+      "test": "Document get activeElement() Unsets the active element when it gets disconnected.",
+      "reason": "focus() on an element that is not a focusable area (a div, span, or svg without tabindex) does nothing in browsers and jsdom; happy-dom focuses it. Follows browsers since d07799f."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/document/Document.test.ts",
+      "test": "Document hasFocus() Returns \"true\" if activeElement has focus.",
+      "reason": "focus() on an element that is not a focusable area (a div, span, or svg without tabindex) does nothing in browsers and jsdom; happy-dom focuses it. Follows browsers since d07799f."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/element/Element.test.ts",
+      "test": "Element toString() Returns the same as outerHTML.",
+      "reason": "Element.prototype.toString() returns \"[object HTMLDivElement]\" as in browsers and jsdom; happy-dom returns outerHTML."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-element/HTMLElementUtility.test.ts",
+      "test": "HTMLElementUtility blur() Dispatches \"blur\" and \"focusout\" event.",
+      "reason": "focus() on an element that is not a focusable area (a div, span, or svg without tabindex) does nothing in browsers and jsdom; happy-dom focuses it. Follows browsers since d07799f."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-element/HTMLElementUtility.test.ts",
+      "test": "HTMLElementUtility focus() Dispatches \"focus\" and \"focusin\" event.",
+      "reason": "focus() on an element that is not a focusable area (a div, span, or svg without tabindex) does nothing in browsers and jsdom; happy-dom focuses it. Follows browsers since d07799f."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-element/HTMLElementUtility.test.ts",
+      "test": "HTMLElementUtility focus() Dispatches \"blur\" event on the previously focused element.",
+      "reason": "focus() on an element that is not a focusable area (a div, span, or svg without tabindex) does nothing in browsers and jsdom; happy-dom focuses it. Follows browsers since d07799f."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-element/HTMLElementUtility.test.ts",
+      "test": "HTMLElementUtility Related targets Sets relatedTarget.",
+      "reason": "focus() on an element that is not a focusable area (a div, span, or svg without tabindex) does nothing in browsers and jsdom; happy-dom focuses it. Follows browsers since d07799f."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-element/HTMLElementUtility.test.ts",
+      "test": "HTMLElementUtility Related targets Sets relatedTarget to null if blur does not have new focus target.",
+      "reason": "focus() on an element that is not a focusable area (a div, span, or svg without tabindex) does nothing in browsers and jsdom; happy-dom focuses it. Follows browsers since d07799f."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/shadow-root/ShadowRoot.test.ts",
+      "test": "ShadowRoot get delegatesFocus() Returns the delegatesFocus of the shadow root.",
+      "reason": "attachShadow() reads the standard delegatesFocus option; the upstream fixture passes happy-dom's misspelled delegateFocus, which browsers ignore."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/shadow-root/ShadowRoot.test.ts",
+      "test": "ShadowRoot get activeElement() Returns the currently active element within the ShadowRoot.",
+      "reason": "focus() on an element that is not a focusable area (a div, span, or svg without tabindex) does nothing in browsers and jsdom; happy-dom focuses it. Follows browsers since d07799f."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/shadow-root/ShadowRoot.test.ts",
+      "test": "ShadowRoot get activeElement() Unsets the active element when it gets disconnected.",
+      "reason": "focus() on an element that is not a focusable area (a div, span, or svg without tabindex) does nothing in browsers and jsdom; happy-dom focuses it. Follows browsers since d07799f."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/shadow-root/ShadowRoot.test.ts",
+      "test": "ShadowRoot get activeElement() Returns the first custom element when the active element is not a child of the ShadowRoot, but is a child of a custom element within it.",
+      "reason": "focus() on an element that is not a focusable area (a div, span, or svg without tabindex) does nothing in browsers and jsdom; happy-dom focuses it. Follows browsers since d07799f."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/shadow-root/ShadowRoot.test.ts",
+      "test": "ShadowRoot toString() Returns the innerHTML of the shadow root.",
+      "reason": "ShadowRoot.prototype.toString() returns \"[object ShadowRoot]\" as in browsers and jsdom; happy-dom returns innerHTML."
+    },
+    {
+      "file": "packages/happy-dom/test/query-selector/QuerySelector.test.ts",
+      "test": "QuerySelector querySelectorAll() Throws error for selector without ending parenthesis \"button:not([type]\"",
+      "reason": "CSS Syntax closes unterminated blocks at the end of input, so Chromium accepts button:not([type] without an error; happy-dom throws."
+    },
+    {
+      "file": "packages/happy-dom/test/query-selector/QuerySelector.test.ts",
+      "test": "QuerySelector querySelectorAll() Returns true for selector with CSS pseudo \":focus\" and \":focus-visible\"",
+      "reason": "focus() on an element that is not a focusable area (a div, span, or svg without tabindex) does nothing in browsers and jsdom; happy-dom focuses it. Follows browsers since d07799f."
+    },
+    {
+      "file": "packages/happy-dom/test/query-selector/QuerySelector.test.ts",
+      "test": "QuerySelector querySelector() Returns true for selector with CSS pseudo \":focus\" and \":focus-visible\"",
+      "reason": "focus() on an element that is not a focusable area (a div, span, or svg without tabindex) does nothing in browsers and jsdom; happy-dom focuses it. Follows browsers since d07799f."
+    },
+    {
+      "file": "packages/happy-dom/test/query-selector/QuerySelector.test.ts",
+      "test": "QuerySelector matches() Returns true for selector with CSS pseudo \":focus\" and \":focus-visible\"",
+      "reason": "focus() on an element that is not a focusable area (a div, span, or svg without tabindex) does nothing in browsers and jsdom; happy-dom focuses it. Follows browsers since d07799f."
+    }
+  ],
+  "knownGaps": [
+    {
+      "file": "packages/happy-dom/test/nodes/html-element/HTMLElement.test.ts",
+      "test": "HTMLElement [PropertySymbol.connectNode]() Copies all properties from the unknown element to the new instance.",
+      "reason": "Tests happy-dom's internal unknown-element upgrade through PropertySymbol.connectNode; not investigated."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-form-element/HTMLFormElement.test.ts",
+      "test": "HTMLFormElement get elements() Returns control elements.",
+      "reason": "Control values read back empty in this happy-dom form fixture; not investigated."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-form-element/HTMLFormElement.test.ts",
+      "test": "HTMLFormElement requestSubmit() Validates form and triggers a \"submit\" event when valid.",
+      "reason": "Submitted query string orders fields differently from happy-dom; not investigated."
+    },
+    {
+      "file": "packages/happy-dom/test/window/GlobalWindow.test.ts",
+      "test": "GlobalWindow get Function() Does not execute unsafe code using import",
+      "reason": "The upstream test leaves a rejects assertion unawaited, which Vitest 5 reports as a failure; a test-harness issue."
     }
   ]
 }

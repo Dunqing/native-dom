@@ -4,7 +4,7 @@
     "license": "MIT",
     "commit": "cd6f87ff6bcf9636294272e49c8265d12d8439ec"
   },
-  "generatedAt": "2026-05-18T01:18:13.449Z",
+  "generatedAt": "2026-11-27T13:36:01.664Z",
   "runner": {
     "command": "scripts/happy-dom-upstream-compat.mjs",
     "areas": [
@@ -40,22 +40,22 @@
     "areas": 21,
     "files": 211,
     "total": 5463,
-    "pass": 5463,
-    "expectedFail": 0,
-    "outOfScope": 0,
+    "pass": 5429,
+    "expectedFail": 29,
+    "outOfScope": 5,
     "unexpectedFail": 0,
     "skipped": 0
   },
   "areas": [
     {
       "path": "packages/happy-dom/test/nodes",
-      "status": "pass",
+      "status": "expected-fail",
       "files": 167,
       "tests": {
         "total": 4020,
-        "pass": 4020,
-        "expectedFail": 0,
-        "outOfScope": 0,
+        "pass": 3998,
+        "expectedFail": 18,
+        "outOfScope": 4,
         "unexpectedFail": 0,
         "skipped": 0
       }
@@ -101,12 +101,12 @@
     },
     {
       "path": "packages/happy-dom/test/query-selector",
-      "status": "pass",
+      "status": "expected-fail",
       "files": 2,
       "tests": {
         "total": 157,
-        "pass": 157,
-        "expectedFail": 0,
+        "pass": 153,
+        "expectedFail": 4,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
@@ -114,12 +114,12 @@
     },
     {
       "path": "packages/happy-dom/test/event",
-      "status": "pass",
+      "status": "expected-fail",
       "files": 9,
       "tests": {
         "total": 76,
-        "pass": 76,
-        "expectedFail": 0,
+        "pass": 70,
+        "expectedFail": 6,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
@@ -140,13 +140,13 @@
     },
     {
       "path": "packages/happy-dom/test/window",
-      "status": "pass",
+      "status": "expected-fail",
       "files": 4,
       "tests": {
         "total": 449,
-        "pass": 449,
-        "expectedFail": 0,
-        "outOfScope": 0,
+        "pass": 447,
+        "expectedFail": 1,
+        "outOfScope": 1,
         "unexpectedFail": 0,
         "skipped": 0
       }
@@ -322,8 +322,148 @@
     }
   ],
   "gapSummary": {
-    "byCategory": [],
-    "byFile": []
+    "byCategory": [
+      {
+        "area": "packages/happy-dom/test/nodes",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 12
+      },
+      {
+        "area": "packages/happy-dom/test/event",
+        "status": "expected-fail",
+        "category": "runtime-error",
+        "count": 6
+      },
+      {
+        "area": "packages/happy-dom/test/nodes",
+        "status": "expected-fail",
+        "category": "missing-api",
+        "count": 6
+      },
+      {
+        "area": "packages/happy-dom/test/query-selector",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 4
+      },
+      {
+        "area": "packages/happy-dom/test/nodes",
+        "status": "out-of-scope",
+        "category": "behavior-mismatch",
+        "count": 3
+      },
+      {
+        "area": "packages/happy-dom/test/nodes",
+        "status": "out-of-scope",
+        "category": "runtime-error",
+        "count": 1
+      },
+      {
+        "area": "packages/happy-dom/test/window",
+        "status": "out-of-scope",
+        "category": "runtime-error",
+        "count": 1
+      },
+      {
+        "area": "packages/happy-dom/test/window",
+        "status": "expected-fail",
+        "category": "runtime-error",
+        "count": 1
+      }
+    ],
+    "byFile": [
+      {
+        "file": "packages/happy-dom/test/nodes/shadow-root/ShadowRoot.test.ts",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 6
+      },
+      {
+        "file": "packages/happy-dom/test/nodes/html-element/HTMLElementUtility.test.ts",
+        "status": "expected-fail",
+        "category": "missing-api",
+        "count": 5
+      },
+      {
+        "file": "packages/happy-dom/test/event/DataTransferItemList.test.ts",
+        "status": "expected-fail",
+        "category": "runtime-error",
+        "count": 4
+      },
+      {
+        "file": "packages/happy-dom/test/query-selector/QuerySelector.test.ts",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 4
+      },
+      {
+        "file": "packages/happy-dom/test/event/DataTransfer.test.ts",
+        "status": "expected-fail",
+        "category": "runtime-error",
+        "count": 2
+      },
+      {
+        "file": "packages/happy-dom/test/nodes/document/Document.test.ts",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 2
+      },
+      {
+        "file": "packages/happy-dom/test/nodes/html-canvas-element/HTMLCanvasElement.test.ts",
+        "status": "out-of-scope",
+        "category": "behavior-mismatch",
+        "count": 2
+      },
+      {
+        "file": "packages/happy-dom/test/nodes/html-form-element/HTMLFormElement.test.ts",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 2
+      },
+      {
+        "file": "packages/happy-dom/test/nodes/document/Document.test.ts",
+        "status": "expected-fail",
+        "category": "missing-api",
+        "count": 1
+      },
+      {
+        "file": "packages/happy-dom/test/nodes/element/Element.test.ts",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 1
+      },
+      {
+        "file": "packages/happy-dom/test/nodes/html-canvas-element/OffscreenCanvas.test.ts",
+        "status": "out-of-scope",
+        "category": "behavior-mismatch",
+        "count": 1
+      },
+      {
+        "file": "packages/happy-dom/test/nodes/html-element/HTMLElement.test.ts",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 1
+      },
+      {
+        "file": "packages/happy-dom/test/nodes/html-script-element/HTMLScriptElement.test.ts",
+        "status": "out-of-scope",
+        "category": "runtime-error",
+        "count": 1
+      },
+      {
+        "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
+        "status": "out-of-scope",
+        "category": "runtime-error",
+        "count": 1
+      },
+      {
+        "file": "packages/happy-dom/test/window/GlobalWindow.test.ts",
+        "status": "expected-fail",
+        "category": "runtime-error",
+        "count": 1
+      }
+    ]
   },
   "files": [
     {
@@ -539,32 +679,70 @@
     {
       "path": "packages/happy-dom/test/event/DataTransfer.test.ts",
       "area": "packages/happy-dom/test/event",
-      "status": "pass",
+      "status": "expected-fail",
       "tests": {
         "total": 10,
-        "pass": 10,
-        "expectedFail": 0,
+        "pass": 8,
+        "expectedFail": 2,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 0,
-      "failureSamples": []
+      "failureCount": 2,
+      "failureSamples": [
+        {
+          "fullName": "DataTransfer get items() Returns items.",
+          "status": "expected-fail",
+          "category": "runtime-error",
+          "message": "NotSupportedError: Failed to execute 'add' on 'DataTransferItemList': an item with the same type already exists."
+        },
+        {
+          "fullName": "DataTransfer get files() Returns files.",
+          "status": "expected-fail",
+          "category": "runtime-error",
+          "message": "NotSupportedError: Failed to execute 'add' on 'DataTransferItemList': an item with the same type already exists."
+        }
+      ]
     },
     {
       "path": "packages/happy-dom/test/event/DataTransferItemList.test.ts",
       "area": "packages/happy-dom/test/event",
-      "status": "pass",
+      "status": "expected-fail",
       "tests": {
         "total": 5,
-        "pass": 5,
-        "expectedFail": 0,
+        "pass": 1,
+        "expectedFail": 4,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 0,
-      "failureSamples": []
+      "failureCount": 4,
+      "failureSamples": [
+        {
+          "fullName": "DataTransferItemList get length() Returns length.",
+          "status": "expected-fail",
+          "category": "runtime-error",
+          "message": "NotSupportedError: Failed to execute 'add' on 'DataTransferItemList': an item with the same type already exists."
+        },
+        {
+          "fullName": "DataTransferItemList add() Adds an item.",
+          "status": "expected-fail",
+          "category": "runtime-error",
+          "message": "NotSupportedError: Failed to execute 'add' on 'DataTransferItemList': an item with the same type already exists."
+        },
+        {
+          "fullName": "DataTransferItemList remove() Removes an item.",
+          "status": "expected-fail",
+          "category": "runtime-error",
+          "message": "NotSupportedError: Failed to execute 'add' on 'DataTransferItemList': an item with the same type already exists."
+        },
+        {
+          "fullName": "DataTransferItemList clear() Clears the list.",
+          "status": "expected-fail",
+          "category": "runtime-error",
+          "message": "NotSupportedError: Failed to execute 'add' on 'DataTransferItemList': an item with the same type already exists."
+        }
+      ]
     },
     {
       "path": "packages/happy-dom/test/event/Event.test.ts",
@@ -884,32 +1062,58 @@
     {
       "path": "packages/happy-dom/test/nodes/document/Document.test.ts",
       "area": "packages/happy-dom/test/nodes",
-      "status": "pass",
+      "status": "expected-fail",
       "tests": {
         "total": 345,
-        "pass": 345,
-        "expectedFail": 0,
+        "pass": 342,
+        "expectedFail": 3,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 0,
-      "failureSamples": []
+      "failureCount": 3,
+      "failureSamples": [
+        {
+          "fullName": "Document get activeElement() Returns the currently active element.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected false to be true // Object.is equality"
+        },
+        {
+          "fullName": "Document get activeElement() Unsets the active element when it gets disconnected.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected false to be true // Object.is equality"
+        },
+        {
+          "fullName": "Document hasFocus() Returns \"true\" if activeElement has focus.",
+          "status": "expected-fail",
+          "category": "missing-api",
+          "message": "TypeError: Cannot read properties of null (reading 'isConnected')"
+        }
+      ]
     },
     {
       "path": "packages/happy-dom/test/nodes/element/Element.test.ts",
       "area": "packages/happy-dom/test/nodes",
-      "status": "pass",
+      "status": "expected-fail",
       "tests": {
         "total": 173,
-        "pass": 173,
-        "expectedFail": 0,
+        "pass": 172,
+        "expectedFail": 1,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 0,
-      "failureSamples": []
+      "failureCount": 1,
+      "failureSamples": [
+        {
+          "fullName": "Element toString() Returns the same as outerHTML.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected '[object HTMLDivElement]' to be '<div></div>' // Object.is equality"
+        }
+      ]
     },
     {
       "path": "packages/happy-dom/test/nodes/element/HTMLCollection.test.ts",
@@ -1052,14 +1256,27 @@
       "status": "pass",
       "tests": {
         "total": 22,
-        "pass": 22,
+        "pass": 20,
         "expectedFail": 0,
-        "outOfScope": 0,
+        "outOfScope": 2,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 0,
-      "failureSamples": []
+      "failureCount": 2,
+      "failureSamples": [
+        {
+          "fullName": "HTMLCanvasElement getContext() Returns null (not implemented yet).",
+          "status": "out-of-scope",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected CanvasRenderingContext2D{ …(9) } to be null // Object.is equality"
+        },
+        {
+          "fullName": "HTMLCanvasElement toDataURL() Returns an empty string (not implemented yet).",
+          "status": "out-of-scope",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected 'data:image/png;base64,' to be '' // Object.is equality"
+        }
+      ]
     },
     {
       "path": "packages/happy-dom/test/nodes/html-canvas-element/ImageBitmap.test.ts",
@@ -1082,14 +1299,21 @@
       "status": "pass",
       "tests": {
         "total": 5,
-        "pass": 5,
+        "pass": 4,
         "expectedFail": 0,
-        "outOfScope": 0,
+        "outOfScope": 1,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 0,
-      "failureSamples": []
+      "failureCount": 1,
+      "failureSamples": [
+        {
+          "fullName": "OffscreenCanvas getContext() Returns null (not implemented yet).",
+          "status": "out-of-scope",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected CanvasRenderingContext2D{ …(9) } to be null // Object.is equality"
+        }
+      ]
     },
     {
       "path": "packages/happy-dom/test/nodes/html-d-list-element/HTMLDListElement.test.ts",
@@ -1184,32 +1408,70 @@
     {
       "path": "packages/happy-dom/test/nodes/html-element/HTMLElement.test.ts",
       "area": "packages/happy-dom/test/nodes",
-      "status": "pass",
+      "status": "expected-fail",
       "tests": {
         "total": 174,
-        "pass": 174,
-        "expectedFail": 0,
+        "pass": 173,
+        "expectedFail": 1,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 0,
-      "failureSamples": []
+      "failureCount": 1,
+      "failureSamples": [
+        {
+          "fullName": "HTMLElement [PropertySymbol.connectNode]() Copies all properties from the unknown element to the new instance.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected false to be true // Object.is equality"
+        }
+      ]
     },
     {
       "path": "packages/happy-dom/test/nodes/html-element/HTMLElementUtility.test.ts",
       "area": "packages/happy-dom/test/nodes",
-      "status": "pass",
+      "status": "expected-fail",
       "tests": {
         "total": 9,
-        "pass": 9,
-        "expectedFail": 0,
+        "pass": 4,
+        "expectedFail": 5,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 0,
-      "failureSamples": []
+      "failureCount": 5,
+      "failureSamples": [
+        {
+          "fullName": "HTMLElementUtility blur() Dispatches \"blur\" and \"focusout\" event.",
+          "status": "expected-fail",
+          "category": "missing-api",
+          "message": "TypeError: Cannot read properties of null (reading 'type')"
+        },
+        {
+          "fullName": "HTMLElementUtility focus() Dispatches \"focus\" and \"focusin\" event.",
+          "status": "expected-fail",
+          "category": "missing-api",
+          "message": "TypeError: Cannot read properties of null (reading 'type')"
+        },
+        {
+          "fullName": "HTMLElementUtility focus() Dispatches \"blur\" event on the previously focused element.",
+          "status": "expected-fail",
+          "category": "missing-api",
+          "message": "TypeError: Cannot read properties of null (reading 'type')"
+        },
+        {
+          "fullName": "HTMLElementUtility Related targets Sets relatedTarget.",
+          "status": "expected-fail",
+          "category": "missing-api",
+          "message": "TypeError: Cannot read properties of null (reading 'type')"
+        },
+        {
+          "fullName": "HTMLElementUtility Related targets Sets relatedTarget to null if blur does not have new focus target.",
+          "status": "expected-fail",
+          "category": "missing-api",
+          "message": "TypeError: Cannot read properties of null (reading 'type')"
+        }
+      ]
     },
     {
       "path": "packages/happy-dom/test/nodes/html-embed-element/HTMLEmbedElement.test.ts",
@@ -1244,17 +1506,30 @@
     {
       "path": "packages/happy-dom/test/nodes/html-form-element/HTMLFormElement.test.ts",
       "area": "packages/happy-dom/test/nodes",
-      "status": "pass",
+      "status": "expected-fail",
       "tests": {
         "total": 59,
-        "pass": 59,
-        "expectedFail": 0,
+        "pass": 57,
+        "expectedFail": 2,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 0,
-      "failureSamples": []
+      "failureCount": 2,
+      "failureSamples": [
+        {
+          "fullName": "HTMLFormElement get elements() Returns control elements.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected '' to be 'value2' // Object.is equality"
+        },
+        {
+          "fullName": "HTMLFormElement requestSubmit() Validates form and triggers a \"submit\" event when valid.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected 'https://localhost:3000/?text1=value&b…' to be 'https://localhost:3000/?text1=value&c…' // Object.is equality"
+        }
+      ]
     },
     {
       "path": "packages/happy-dom/test/nodes/html-head-element/HTMLHeadElement.test.ts",
@@ -1892,14 +2167,21 @@
       "status": "pass",
       "tests": {
         "total": 80,
-        "pass": 80,
+        "pass": 79,
         "expectedFail": 0,
-        "outOfScope": 0,
+        "outOfScope": 1,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 0,
-      "failureSamples": []
+      "failureCount": 1,
+      "failureSamples": [
+        {
+          "fullName": "HTMLScriptElement set isConnected() Doesn't evaluate the text content as code when using DOMParser.parseFromString().",
+          "status": "out-of-scope",
+          "category": "runtime-error",
+          "message": "HierarchyRequestError: Failed to execute 'appendChild' on 'Node': Nodes of type '#document' may not be inserted inside nodes of type 'BODY'."
+        }
+      ]
     },
     {
       "path": "packages/happy-dom/test/nodes/html-select-element/HTMLSelectElement.test.ts",
@@ -2219,17 +2501,48 @@
     {
       "path": "packages/happy-dom/test/nodes/shadow-root/ShadowRoot.test.ts",
       "area": "packages/happy-dom/test/nodes",
-      "status": "pass",
+      "status": "expected-fail",
       "tests": {
         "total": 20,
-        "pass": 20,
-        "expectedFail": 0,
+        "pass": 14,
+        "expectedFail": 6,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 0,
-      "failureSamples": []
+      "failureCount": 6,
+      "failureSamples": [
+        {
+          "fullName": "ShadowRoot get delegatesFocus() Returns the delegatesFocus of the shadow root.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected false to be true // Object.is equality"
+        },
+        {
+          "fullName": "ShadowRoot get activeElement() Returns the currently active element within the ShadowRoot.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected false to be true // Object.is equality"
+        },
+        {
+          "fullName": "ShadowRoot get activeElement() Unsets the active element when it gets disconnected.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected false to be true // Object.is equality"
+        },
+        {
+          "fullName": "ShadowRoot get activeElement() Returns the first custom element when the active element is not a child of the ShadowRoot, but is a child of a custom element within it.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected null to be HTMLElement{ …(2), …(1) } // Object.is equality"
+        },
+        {
+          "fullName": "ShadowRoot toString() Returns the innerHTML of the shadow root.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected '[object ShadowRoot]' to be '<div attr1=\"value1\" attr2=\"value2\"><s…' // Object.is equality"
+        }
+      ]
     },
     {
       "path": "packages/happy-dom/test/nodes/svg-animate-element/SVGAnimateElement.test.ts",
@@ -3299,17 +3612,42 @@
     {
       "path": "packages/happy-dom/test/query-selector/QuerySelector.test.ts",
       "area": "packages/happy-dom/test/query-selector",
-      "status": "pass",
+      "status": "expected-fail",
       "tests": {
         "total": 154,
-        "pass": 154,
-        "expectedFail": 0,
+        "pass": 150,
+        "expectedFail": 4,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 0,
-      "failureSamples": []
+      "failureCount": 4,
+      "failureSamples": [
+        {
+          "fullName": "QuerySelector querySelectorAll() Throws error for selector without ending parenthesis \"button:not([type]\"",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected [Function] to throw an error"
+        },
+        {
+          "fullName": "QuerySelector querySelectorAll() Returns true for selector with CSS pseudo \":focus\" and \":focus-visible\"",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected HTMLBodyElement{ …(2) } to be HTMLSpanElement{ …(2) } // Object.is equality"
+        },
+        {
+          "fullName": "QuerySelector querySelector() Returns true for selector with CSS pseudo \":focus\" and \":focus-visible\"",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected HTMLBodyElement{ …(2) } to be HTMLSpanElement{ …(2) } // Object.is equality"
+        },
+        {
+          "fullName": "QuerySelector matches() Returns true for selector with CSS pseudo \":focus\" and \":focus-visible\"",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected false to be true // Object.is equality"
+        }
+      ]
     },
     {
       "path": "packages/happy-dom/test/range/Range.test.ts",
@@ -3407,14 +3745,21 @@
       "status": "pass",
       "tests": {
         "total": 408,
-        "pass": 408,
+        "pass": 407,
         "expectedFail": 0,
-        "outOfScope": 0,
+        "outOfScope": 1,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 0,
-      "failureSamples": []
+      "failureCount": 1,
+      "failureSamples": [
+        {
+          "fullName": "BrowserWindow get Function() Does not execute unsafe code using import",
+          "status": "out-of-scope",
+          "category": "runtime-error",
+          "message": "Error: Promise returned by `expect(actual).rejects.toThrow()` was not awaited. This assertion is asynchronous and must be awaited; otherwise, it is not guaranteed to complete before the test finishes:"
+        }
+      ]
     },
     {
       "path": "packages/happy-dom/test/window/DetachedWindowAPI.test.ts",
@@ -3434,17 +3779,24 @@
     {
       "path": "packages/happy-dom/test/window/GlobalWindow.test.ts",
       "area": "packages/happy-dom/test/window",
-      "status": "pass",
+      "status": "expected-fail",
       "tests": {
         "total": 12,
-        "pass": 12,
-        "expectedFail": 0,
+        "pass": 11,
+        "expectedFail": 1,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 0,
-      "failureSamples": []
+      "failureCount": 1,
+      "failureSamples": [
+        {
+          "fullName": "GlobalWindow get Function() Does not execute unsafe code using import",
+          "status": "expected-fail",
+          "category": "runtime-error",
+          "message": "Error: Promise returned by `expect(actual).rejects.toThrow()` was not awaited. This assertion is asynchronous and must be awaited; otherwise, it is not guaranteed to complete before the test finishes:"
+        }
+      ]
     },
     {
       "path": "packages/happy-dom/test/window/Window.test.ts",
@@ -3492,5 +3844,238 @@
       "failureSamples": []
     }
   ],
-  "gaps": []
+  "gaps": [
+    {
+      "area": "packages/happy-dom/test/event",
+      "file": "packages/happy-dom/test/event/DataTransfer.test.ts",
+      "test": "DataTransfer get items() Returns items.",
+      "status": "expected-fail",
+      "category": "runtime-error",
+      "message": "NotSupportedError: Failed to execute 'add' on 'DataTransferItemList': an item with the same type already exists."
+    },
+    {
+      "area": "packages/happy-dom/test/event",
+      "file": "packages/happy-dom/test/event/DataTransfer.test.ts",
+      "test": "DataTransfer get files() Returns files.",
+      "status": "expected-fail",
+      "category": "runtime-error",
+      "message": "NotSupportedError: Failed to execute 'add' on 'DataTransferItemList': an item with the same type already exists."
+    },
+    {
+      "area": "packages/happy-dom/test/event",
+      "file": "packages/happy-dom/test/event/DataTransferItemList.test.ts",
+      "test": "DataTransferItemList get length() Returns length.",
+      "status": "expected-fail",
+      "category": "runtime-error",
+      "message": "NotSupportedError: Failed to execute 'add' on 'DataTransferItemList': an item with the same type already exists."
+    },
+    {
+      "area": "packages/happy-dom/test/event",
+      "file": "packages/happy-dom/test/event/DataTransferItemList.test.ts",
+      "test": "DataTransferItemList add() Adds an item.",
+      "status": "expected-fail",
+      "category": "runtime-error",
+      "message": "NotSupportedError: Failed to execute 'add' on 'DataTransferItemList': an item with the same type already exists."
+    },
+    {
+      "area": "packages/happy-dom/test/event",
+      "file": "packages/happy-dom/test/event/DataTransferItemList.test.ts",
+      "test": "DataTransferItemList remove() Removes an item.",
+      "status": "expected-fail",
+      "category": "runtime-error",
+      "message": "NotSupportedError: Failed to execute 'add' on 'DataTransferItemList': an item with the same type already exists."
+    },
+    {
+      "area": "packages/happy-dom/test/event",
+      "file": "packages/happy-dom/test/event/DataTransferItemList.test.ts",
+      "test": "DataTransferItemList clear() Clears the list.",
+      "status": "expected-fail",
+      "category": "runtime-error",
+      "message": "NotSupportedError: Failed to execute 'add' on 'DataTransferItemList': an item with the same type already exists."
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/document/Document.test.ts",
+      "test": "Document get activeElement() Returns the currently active element.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected false to be true // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/document/Document.test.ts",
+      "test": "Document get activeElement() Unsets the active element when it gets disconnected.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected false to be true // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/document/Document.test.ts",
+      "test": "Document hasFocus() Returns \"true\" if activeElement has focus.",
+      "status": "expected-fail",
+      "category": "missing-api",
+      "message": "TypeError: Cannot read properties of null (reading 'isConnected')"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/element/Element.test.ts",
+      "test": "Element toString() Returns the same as outerHTML.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected '[object HTMLDivElement]' to be '<div></div>' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-element/HTMLElement.test.ts",
+      "test": "HTMLElement [PropertySymbol.connectNode]() Copies all properties from the unknown element to the new instance.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected false to be true // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-element/HTMLElementUtility.test.ts",
+      "test": "HTMLElementUtility blur() Dispatches \"blur\" and \"focusout\" event.",
+      "status": "expected-fail",
+      "category": "missing-api",
+      "message": "TypeError: Cannot read properties of null (reading 'type')"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-element/HTMLElementUtility.test.ts",
+      "test": "HTMLElementUtility focus() Dispatches \"focus\" and \"focusin\" event.",
+      "status": "expected-fail",
+      "category": "missing-api",
+      "message": "TypeError: Cannot read properties of null (reading 'type')"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-element/HTMLElementUtility.test.ts",
+      "test": "HTMLElementUtility focus() Dispatches \"blur\" event on the previously focused element.",
+      "status": "expected-fail",
+      "category": "missing-api",
+      "message": "TypeError: Cannot read properties of null (reading 'type')"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-element/HTMLElementUtility.test.ts",
+      "test": "HTMLElementUtility Related targets Sets relatedTarget.",
+      "status": "expected-fail",
+      "category": "missing-api",
+      "message": "TypeError: Cannot read properties of null (reading 'type')"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-element/HTMLElementUtility.test.ts",
+      "test": "HTMLElementUtility Related targets Sets relatedTarget to null if blur does not have new focus target.",
+      "status": "expected-fail",
+      "category": "missing-api",
+      "message": "TypeError: Cannot read properties of null (reading 'type')"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-form-element/HTMLFormElement.test.ts",
+      "test": "HTMLFormElement get elements() Returns control elements.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected '' to be 'value2' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-form-element/HTMLFormElement.test.ts",
+      "test": "HTMLFormElement requestSubmit() Validates form and triggers a \"submit\" event when valid.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 'https://localhost:3000/?text1=value&b…' to be 'https://localhost:3000/?text1=value&c…' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/shadow-root/ShadowRoot.test.ts",
+      "test": "ShadowRoot get delegatesFocus() Returns the delegatesFocus of the shadow root.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected false to be true // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/shadow-root/ShadowRoot.test.ts",
+      "test": "ShadowRoot get activeElement() Returns the currently active element within the ShadowRoot.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected false to be true // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/shadow-root/ShadowRoot.test.ts",
+      "test": "ShadowRoot get activeElement() Unsets the active element when it gets disconnected.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected false to be true // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/shadow-root/ShadowRoot.test.ts",
+      "test": "ShadowRoot get activeElement() Returns the first custom element when the active element is not a child of the ShadowRoot, but is a child of a custom element within it.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected null to be HTMLElement{ …(2), …(1) } // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/shadow-root/ShadowRoot.test.ts",
+      "test": "ShadowRoot toString() Returns the innerHTML of the shadow root.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected '[object ShadowRoot]' to be '<div attr1=\"value1\" attr2=\"value2\"><s…' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/shadow-root/ShadowRoot.test.ts",
+      "test": "ShadowRoot cloneNode() Clones the value of the \"mode\" property when cloned.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected false to be true // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/query-selector",
+      "file": "packages/happy-dom/test/query-selector/QuerySelector.test.ts",
+      "test": "QuerySelector querySelectorAll() Throws error for selector without ending parenthesis \"button:not([type]\"",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected [Function] to throw an error"
+    },
+    {
+      "area": "packages/happy-dom/test/query-selector",
+      "file": "packages/happy-dom/test/query-selector/QuerySelector.test.ts",
+      "test": "QuerySelector querySelectorAll() Returns true for selector with CSS pseudo \":focus\" and \":focus-visible\"",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected HTMLBodyElement{ …(2) } to be HTMLSpanElement{ …(2) } // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/query-selector",
+      "file": "packages/happy-dom/test/query-selector/QuerySelector.test.ts",
+      "test": "QuerySelector querySelector() Returns true for selector with CSS pseudo \":focus\" and \":focus-visible\"",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected HTMLBodyElement{ …(2) } to be HTMLSpanElement{ …(2) } // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/query-selector",
+      "file": "packages/happy-dom/test/query-selector/QuerySelector.test.ts",
+      "test": "QuerySelector matches() Returns true for selector with CSS pseudo \":focus\" and \":focus-visible\"",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected false to be true // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/window",
+      "file": "packages/happy-dom/test/window/GlobalWindow.test.ts",
+      "test": "GlobalWindow get Function() Does not execute unsafe code using import",
+      "status": "expected-fail",
+      "category": "runtime-error",
+      "message": "Error: Promise returned by `expect(actual).rejects.toThrow()` was not awaited. This assertion is asynchronous and must be awaited; otherwise, it is not guaranteed to complete before the test finishes:"
+    }
+  ]
 }

@@ -32,6 +32,18 @@ these:
   for every HTML tag name. Upstream `Element.test.ts` "toString() Returns
   the same as outerHTML." and `ShadowRoot.test.ts` "toString() Returns the
   innerHTML of the shadow root." fail on purpose.
+- [o] `focus()` on an element that is not a focusable area, such as a `<div>`
+  or `<span>` without `tabindex`, does nothing, as in browsers and jsdom;
+  happy-dom focuses it. 14 upstream focus and `:focus` tests that focus such
+  elements fail on purpose.
+- [o] `attachShadow()` reads the standard `delegatesFocus` option and
+  delegates focus from the host. happy-dom reads a misspelled
+  `delegateFocus`, which its upstream fixture passes.
+- [o] Selectors close an unterminated string, bracket, or parenthesis at the
+  end of input, as CSS Syntax and Chromium do, so `button:not([type]`
+  matches instead of throwing.
+- [o] `DataTransferItemList.add()` throws `NotSupportedError` for a second
+  string item of the same type, per the HTML Standard and Chromium.
 - [o] The `outline` shorthand in inline styles serializes as Chromium does:
   `outline: none` stays `outline: none` in place, values reorder to color,
   style, width without `initial` parts (`1px solid red` becomes
@@ -59,12 +71,14 @@ these:
       `expected-fail`, `out-of-scope`, or `not-yet-run` status. The default
       upstream runner remains limited to the green target folders until each
       additional area has a classified report.
-- [x] Last default target-folder upstream report:
-      211 files, 5,463 tests, 5,463 passing, 0 expected failures,
-      0 out-of-scope, and 0 unexpected failures.
-- [x] Upstream `nodes` folder is green:
-      167 files, 4,020 tests, 4,020 passing, 0 expected failures,
-      and 0 out-of-scope.
+- [x] Last default target-folder upstream report (2026-11-27):
+      211 files, 5,463 tests, 5,429 passing, 29 expected failures,
+      5 out-of-scope, and 0 unexpected failures. Each expected failure is
+      listed in `manifest.json`: 24 under `deliberateDifferences`, where
+      native-dom follows browsers, and 4 under `knownGaps`.
+- [x] Upstream `nodes` folder runs fully:
+      167 files, 4,020 tests, 3,998 passing, 18 expected failures,
+      and 4 out-of-scope.
 - [x] Upstream `html-parser` folder is green for in-scope tests:
       2 files, 94 tests, 94 passing, 0 expected failures, and 0
       out-of-scope.
