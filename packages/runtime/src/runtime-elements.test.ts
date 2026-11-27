@@ -1247,7 +1247,7 @@ describe("runtime elements", () => {
     const { document } = window;
     document.body.innerHTML =
       '<div style="cursor: pointer; font-family: Arial; text-align: center; white-space: nowrap; ' +
-      'pointer-events: none; list-style-type: square; margin-top: 4px">' +
+      'pointer-events: none; list-style-type: square; user-select: none; margin-top: 4px">' +
       "<span></span></div>";
     const style = window.getComputedStyle(document.querySelector("span") as Element);
     expect(style.getPropertyValue("cursor")).toBe("pointer");
@@ -1255,6 +1255,8 @@ describe("runtime elements", () => {
     expect(style.getPropertyValue("text-align")).toBe("center");
     expect(style.getPropertyValue("pointer-events")).toBe("none");
     expect(style.getPropertyValue("list-style-type")).toBe("square");
+    // Chromium inherits user-select, against its spec.
+    expect(style.getPropertyValue("user-select")).toBe("none");
     expect(style.getPropertyValue("margin-top")).not.toBe("4px");
   });
 

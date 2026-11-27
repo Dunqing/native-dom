@@ -180,7 +180,12 @@ const canonicalNumberLonghands = names.filter(
   (name) => !isShorthand(name) && acceptsAlone(propertySyntax(name), numberTypes)
 );
 
+// Properties Chromium inherits although their spec says they do not.
+const inheritedInChromium = new Set(["user-select", "-webkit-user-select"]);
 function inherits(name) {
+  if (inheritedInChromium.has(name)) {
+    return true;
+  }
   const property = properties.get(name);
   if (property?.legacyAliasOf) {
     return inherits(property.legacyAliasOf);
