@@ -193,5 +193,12 @@ describe.skipIf(!hasLayout)("native layout in shadow trees", () => {
     expect((shadow.getElementById("inner") as HTMLElement).offsetWidth).toBe(20);
     expect(document.elementFromPoint(35, 4)).toBe(host);
     expect(document.elementFromPoint(55, 4)).toBe(light);
+    // A shadow root's hit test retargets against that root.
+    expect(shadow.elementFromPoint(35, 4)).toBe(shadow.getElementById("inner"));
+    expect(shadow.elementFromPoint(55, 4)).toBe(light);
+    expect(shadow.elementsFromPoint(35, 4).slice(0, 2)).toEqual([
+      shadow.getElementById("inner"),
+      shadow.querySelector(".w")
+    ]);
   });
 });

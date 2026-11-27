@@ -4826,31 +4826,11 @@ export class Document extends Node {
   }
 
   elementFromPoint(x: number, y: number): Element | null {
-    const ids = layoutHitTest(this, Number(x), Number(y), false);
-    return ids?.length ? this.#retargetHit(ids[0]) : null;
+    return hitElements(this, this, x, y, false)[0] ?? null;
   }
 
   elementsFromPoint(x: number, y: number): Element[] {
-    const ids = layoutHitTest(this, Number(x), Number(y), true) ?? [];
-    const elements: Element[] = [];
-    for (const id of ids) {
-      const element = this.#retargetHit(id);
-      if (!elements.includes(element)) {
-        elements.push(element);
-      }
-    }
-    return elements;
-  }
-
-  /** A hit element, retargeted against this document: shadow trees report their host. */
-  #retargetHit(id: number): Element {
-    let element = this._wrap(id as NodeId) as Element;
-    let root = element.getRootNode();
-    while (root instanceof ShadowRoot) {
-      element = root.host;
-      root = element.getRootNode();
-    }
-    return element;
+    return hitElements(this, this, x, y, true);
   }
 
   open(): Document {
@@ -12604,6 +12584,52 @@ export class DocumentFragment extends Node {
   }
 }
 
+/**
+ * The elements native layout hits at a client point, topmost first, retargeted
+ * against `scope` (DOM retargeting): elements in shadow trees that `scope` is not
+ * inside report their host.
+ */
+function hitElements(
+  document: Document,
+  scope: Document | ShadowRoot,
+  x: number,
+  y: number,
+  all: boolean
+): Element[] {
+  const ids = layoutHitTest(document, Number(x), Number(y), all) ?? [];
+  const elements: Element[] = [];
+  for (const id of ids) {
+    let element = document._wrap(id as NodeId) as Element;
+    let root = element.getRootNode();
+    while (root instanceof ShadowRoot && !isShadowIncludingInclusiveAncestor(root, scope)) {
+      element = root.host;
+      root = element.getRootNode();
+    }
+    if (!elements.includes(element)) {
+      elements.push(element);
+      if (!all) {
+        break;
+      }
+    }
+  }
+  return elements;
+}
+
+function isShadowIncludingInclusiveAncestor(ancestor: Node, node: Node): boolean {
+  for (let current: Node | null = node; current;) {
+    if (current === ancestor) {
+      return true;
+    }
+    const root = current.getRootNode();
+    if (root === current) {
+      current = root instanceof ShadowRoot ? root.host : null;
+    } else {
+      current = root;
+    }
+  }
+  return false;
+}
+
 export class ShadowRoot extends DocumentFragment {
   #adoptedStyleSheets: CSSStyleSheet[] = [];
   readonly #clonable: boolean;
@@ -12626,6 +12652,14 @@ export class ShadowRoot extends DocumentFragment {
   }
 
   declare onslotchange: ((event: Event) => unknown) | null;
+
+  elementFromPoint(x: number, y: number): Element | null {
+    return hitElements(this._document, this, x, y, false)[0] ?? null;
+  }
+
+  elementsFromPoint(x: number, y: number): Element[] {
+    return hitElements(this._document, this, x, y, true);
+  }
 
   get clonable(): boolean {
     return this.#clonable;
