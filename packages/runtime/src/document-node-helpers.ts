@@ -6,7 +6,8 @@ import {
   HTMLTemplateElement,
   Node,
   type Document,
-  type NodeId
+  type NodeId,
+  type ProcessingInstruction
 } from "./index.js";
 
 export function importNodeIntoDocument(document: Document, node: Node, deep: boolean): Node {
@@ -34,6 +35,14 @@ export function importNodeIntoDocument(document: Document, node: Node, deep: boo
     }
     case Node.TEXT_NODE:
       return document.createTextNode(node.nodeValue ?? "");
+    // CDATA sections stay CDATA sections, even in an HTML document, where
+    // createCDATASection() itself is not allowed.
+    case Node.CDATA_SECTION_NODE:
+      return document._wrap(document._native.createCDATASection(node.nodeValue ?? ""));
+    case Node.PROCESSING_INSTRUCTION_NODE: {
+      const instruction = node as ProcessingInstruction;
+      return document.createProcessingInstruction(instruction.target, instruction.data);
+    }
     case Node.COMMENT_NODE:
       return document.createComment(node.nodeValue ?? "");
     case Node.DOCUMENT_TYPE_NODE: {

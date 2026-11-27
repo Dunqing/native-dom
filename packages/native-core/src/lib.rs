@@ -409,19 +409,18 @@ impl NativeDocument {
     ) -> Result<String> {
         let id = decode_node_id(node_id)?;
         let node = self.store.node(id).map_err(to_napi_error)?;
+        let parent = node.parent.map_or(-1.0, |p| encode_node_id(p) as f64);
         let slots = out.slots(0, 2)?;
-        slots[0] = f64::from(node.kind.node_type());
-        slots[1] = node.parent.map_or(-1.0, |p| encode_node_id(p) as f64);
-        Ok(node.kind.node_name())
+        slots[0] = f64::from(self.store.node_type(id).map_err(to_napi_error)?);
+        slots[1] = parent;
+        self.store.node_name(id).map_err(to_napi_error)
     }
 
     #[napi]
     pub fn node_type(&self, node_id: i64) -> Result<i32> {
-        let node = self
-            .store
-            .node(decode_node_id(node_id)?)
-            .map_err(to_napi_error)?;
-        Ok(node.kind.node_type())
+        self.store
+            .node_type(decode_node_id(node_id)?)
+            .map_err(to_napi_error)
     }
 
     #[napi]
@@ -736,6 +735,12 @@ impl NativeDocument {
     #[napi]
     pub fn create_text_node(&mut self, value: String) -> i64 {
         encode_node_id(self.store.create_text(value))
+    }
+
+    /// A text node that is a CDATA section, for XML documents.
+    #[napi(js_name = "createCDATASection")]
+    pub fn create_cdata_section(&mut self, value: String) -> i64 {
+        encode_node_id(self.store.create_cdata_section(value))
     }
 
     #[napi]

@@ -102,6 +102,9 @@ pub struct DocumentStore {
     /// The `is` value of customized built-in elements, which serialization
     /// writes as an `is` attribute when the element has none.
     is_values: FxHashMap<NodeId, String>,
+    /// Text nodes that are CDATA sections. They are text in every algorithm
+    /// but report node type 4 and the name `#cdata-section`.
+    pub(crate) cdata_sections: FxHashSet<NodeId>,
     pub(crate) is_html_document: bool,
     /// Upper bound on the `on*` attributes in the store; it is never decremented for
     /// removed nodes, so zero means none exist anywhere.
@@ -194,6 +197,7 @@ impl DocumentStore {
             shadow_hosts: FxHashMap::default(),
             defined_custom_elements: FxHashSet::default(),
             is_values: FxHashMap::default(),
+            cdata_sections: FxHashSet::default(),
             is_html_document: true,
             event_handler_attributes: 0,
             stats: StoreStats::default(),
@@ -237,6 +241,7 @@ impl DocumentStore {
             shadow_hosts: FxHashMap::default(),
             defined_custom_elements: FxHashSet::default(),
             is_values: FxHashMap::default(),
+            cdata_sections: FxHashSet::default(),
             is_html_document: true,
             event_handler_attributes: 0,
             stats: StoreStats::default(),
@@ -553,7 +558,31 @@ impl DocumentStore {
     }
 
     pub fn node_name(&self, id: NodeId) -> Result<String, StoreError> {
-        Ok(self.node(id)?.kind.node_name())
+        let kind = &self.node(id)?.kind;
+        if self.is_cdata_section(id) {
+            return Ok("#cdata-section".to_owned());
+        }
+        Ok(kind.node_name())
+    }
+
+    /// The DOM node type, which is 4 for a CDATA section.
+    pub fn node_type(&self, id: NodeId) -> Result<i32, StoreError> {
+        let kind = &self.node(id)?.kind;
+        Ok(if self.is_cdata_section(id) {
+            4
+        } else {
+            kind.node_type()
+        })
+    }
+
+    pub fn create_cdata_section(&mut self, data: impl Into<String>) -> NodeId {
+        let id = self.create_text(data);
+        self.cdata_sections.insert(id);
+        id
+    }
+
+    pub(crate) fn is_cdata_section(&self, id: NodeId) -> bool {
+        !self.cdata_sections.is_empty() && self.cdata_sections.contains(&id)
     }
 
     pub fn node_value(&self, id: NodeId) -> Result<Option<String>, StoreError> {

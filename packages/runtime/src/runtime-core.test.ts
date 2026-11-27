@@ -384,6 +384,55 @@ describe("runtime core", () => {
     }
   });
 
+  it("creates CDATA sections in XML documents as Chromium does", () => {
+    // Expected values were read from Chromium.
+    const window = new Window();
+    const { document } = window;
+    const xml = new window.Document();
+    expect([xml.contentType, xml.documentElement, xml.defaultView, xml.childNodes.length]).toEqual([
+      "application/xml",
+      null,
+      null,
+      0
+    ]);
+    expect(() => document.createCDATASection("x")).toThrow(
+      expect.objectContaining({ name: "NotSupportedError" })
+    );
+    expect(() => xml.createCDATASection("a]]>b")).toThrow(
+      expect.objectContaining({ name: "InvalidCharacterError" })
+    );
+    const section = xml.createCDATASection("1<2");
+    expect([section.nodeType, section.nodeName, section.data]).toEqual([
+      4,
+      "#cdata-section",
+      "1<2"
+    ]);
+    expect(section).toBeInstanceOf(window.Text);
+    expect(Object.prototype.toString.call(section)).toBe("[object CDATASection]");
+
+    // Adopted into an HTML document, it stays a CDATA section and counts as text.
+    const paragraph = document.createElement("p");
+    paragraph.append(section, "x");
+    document.body.append(paragraph);
+    expect(paragraph.firstChild).toBe(section);
+    expect(paragraph.textContent).toBe("1<2x");
+    expect(paragraph.innerHTML).toBe("1&lt;2x");
+    expect(new window.XMLSerializer().serializeToString(paragraph)).toBe(
+      '<p xmlns="http://www.w3.org/1999/xhtml"><![CDATA[1<2]]>x</p>'
+    );
+    expect(paragraph.cloneNode(true).firstChild?.nodeType).toBe(4);
+    const range = document.createRange();
+    range.selectNodeContents(paragraph);
+    expect(range.toString()).toBe("1<2x");
+
+    const parsed = new window.DOMParser().parseFromString(
+      "<r><![CDATA[a<b]]></r>",
+      "application/xml"
+    );
+    expect(parsed.documentElement.firstChild?.nodeType).toBe(4);
+    expect(new window.XMLSerializer().serializeToString(parsed)).toBe("<r><![CDATA[a<b]]></r>");
+  });
+
   it("tracks customized built-in is values for serializers", () => {
     const window = new Window();
     const element = window.document.createElement("div", { is: "custom-element" });

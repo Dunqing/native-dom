@@ -904,7 +904,7 @@ function parseXmlIntoDocument(document: Document, markup: string): Element | nul
       continue;
     }
     if (token.startsWith("<![CDATA[")) {
-      appendNode(document.createTextNode(token.slice(9, -3)));
+      appendNode(document._wrap(document._native.createCDATASection(token.slice(9, -3))));
       continue;
     }
     if (token.startsWith("<?")) {
@@ -2104,6 +2104,7 @@ export class Window extends EventTarget {
   readonly ResizeObserver = ResizeObserver;
   readonly IdleDeadline = IdleDeadline;
   readonly VisualViewport = VisualViewport;
+  readonly CDATASection = CDATASection;
   readonly Animation = Animation;
   readonly AnimationEffect = AnimationEffect;
   readonly AnimationPlaybackEvent = AnimationPlaybackEvent;
@@ -2833,6 +2834,11 @@ defineEventHandlerAttributes(Window.prototype, [
 
 export class Node extends EventTarget {
   static readonly ELEMENT_NODE = 1;
+  static readonly ATTRIBUTE_NODE = 2;
+  static readonly CDATA_SECTION_NODE = 4;
+  static readonly ENTITY_REFERENCE_NODE = 5;
+  static readonly ENTITY_NODE = 6;
+  static readonly NOTATION_NODE = 12;
   static readonly PROCESSING_INSTRUCTION_NODE = 7;
   static readonly TEXT_NODE = 3;
   static readonly COMMENT_NODE = 8;
@@ -2850,6 +2856,11 @@ export class Node extends EventTarget {
   declare readonly PROCESSING_INSTRUCTION_NODE: typeof Node.PROCESSING_INSTRUCTION_NODE;
   declare readonly TEXT_NODE: typeof Node.TEXT_NODE;
   declare readonly COMMENT_NODE: typeof Node.COMMENT_NODE;
+  declare readonly ATTRIBUTE_NODE: typeof Node.ATTRIBUTE_NODE;
+  declare readonly CDATA_SECTION_NODE: typeof Node.CDATA_SECTION_NODE;
+  declare readonly ENTITY_REFERENCE_NODE: typeof Node.ENTITY_REFERENCE_NODE;
+  declare readonly ENTITY_NODE: typeof Node.ENTITY_NODE;
+  declare readonly NOTATION_NODE: typeof Node.NOTATION_NODE;
   declare readonly DOCUMENT_NODE: typeof Node.DOCUMENT_NODE;
   declare readonly DOCUMENT_TYPE_NODE: typeof Node.DOCUMENT_TYPE_NODE;
   declare readonly DOCUMENT_FRAGMENT_NODE: typeof Node.DOCUMENT_FRAGMENT_NODE;
@@ -2900,6 +2911,8 @@ export class Node extends EventTarget {
         return 11;
       case "#text":
         return 3;
+      case "#cdata-section":
+        return 4;
       case "#comment":
         return 8;
       default:
@@ -3833,7 +3846,13 @@ export class Node extends EventTarget {
 
 Object.defineProperties(Node.prototype, {
   ELEMENT_NODE: { value: Node.ELEMENT_NODE },
+  ATTRIBUTE_NODE: { value: Node.ATTRIBUTE_NODE },
   TEXT_NODE: { value: Node.TEXT_NODE },
+  CDATA_SECTION_NODE: { value: Node.CDATA_SECTION_NODE },
+  ENTITY_REFERENCE_NODE: { value: Node.ENTITY_REFERENCE_NODE },
+  ENTITY_NODE: { value: Node.ENTITY_NODE },
+  PROCESSING_INSTRUCTION_NODE: { value: Node.PROCESSING_INSTRUCTION_NODE },
+  NOTATION_NODE: { value: Node.NOTATION_NODE },
   COMMENT_NODE: { value: Node.COMMENT_NODE },
   DOCUMENT_NODE: { value: Node.DOCUMENT_NODE },
   DOCUMENT_TYPE_NODE: { value: Node.DOCUMENT_TYPE_NODE },
@@ -3925,15 +3944,19 @@ export class Document extends Node {
   #readyState: "interactive" | "complete" = "interactive";
   #contentType = "text/html";
 
-  constructor(defaultView: Window, html = "") {
+  constructor(defaultView?: Window, html = "") {
+    // `new Document()` creates an empty XML document without a browsing
+    // context, as in browsers.
+    const constructed = !(defaultView instanceof Window);
     if (runtimeStats.enabled) {
       recordNativeCall("parseHtmlDocumentNative");
     }
-    const native = prepareNativeDocument(parseHtmlDocumentNative(html));
+    const native = prepareNativeDocument(parseHtmlDocumentNative(constructed ? "" : html));
     const documentNodeId = native.documentNode();
     super(ownDocument, documentNodeId, "#document");
-    this.defaultView = defaultView;
-    this._associatedWindow = defaultView;
+    const window = constructed ? activeDocument()._associatedWindow : defaultView;
+    this.defaultView = constructed ? (null as unknown as Window) : window;
+    this._associatedWindow = window;
     this._native = native;
     this.#documentNodeId = documentNodeId;
     this.#documentElementId = native.documentElement();
@@ -3943,6 +3966,9 @@ export class Document extends Node {
     this.implementation = new DOMImplementation(this);
     if (runtimeStats.enabled) {
       recordWrapperCreated("#document");
+    }
+    if (constructed) {
+      this._replaceWithCreatedDocument(null, "", null);
     }
     hostSetTimeout(() => {
       if (this.#readyState === "complete") {
@@ -4364,6 +4390,31 @@ export class Document extends Node {
     if (runtimeStats.enabled) {
       recordWrapperCreated("#comment");
     }
+    return node;
+  }
+
+  createCDATASection(data: string): CDATASection {
+    if (arguments.length < 1) {
+      throw new TypeError(
+        "Failed to execute 'createCDATASection' on 'Document': 1 argument required, but only 0 present."
+      );
+    }
+    if (this.#contentType === "text/html") {
+      throw new DOMException(
+        "Failed to execute 'createCDATASection' on 'Document': This operation is not supported for HTML documents.",
+        "NotSupportedError"
+      );
+    }
+    const text = String(data);
+    if (text.includes("]]>")) {
+      throw new DOMException(
+        "Failed to execute 'createCDATASection' on 'Document': String cannot contain ']]>' since that is the end delimiter of a CData section.",
+        "InvalidCharacterError"
+      );
+    }
+    const id = this._native.createCDATASection(text);
+    const node = new CDATASection(this, id, "#cdata-section");
+    this.#wrappers.set(id, node);
     return node;
   }
 
@@ -4813,6 +4864,10 @@ export class Document extends Node {
     docType: DocumentType | null
   ): void {
     this.#resetDocumentForReplacement("application/xml");
+    // Without a root element the document has no document element, head or body.
+    this.#documentElementId = NO_NODE;
+    this.#headId = NO_NODE;
+    this.#bodyId = NO_NODE;
     if (docType) {
       this.appendChild(
         this._wrap(
@@ -5647,11 +5702,13 @@ export class Document extends Node {
       const wrapper =
         knownNodeName === "#text"
           ? new Text(this, id, knownNodeName)
-          : knownNodeName === "#comment"
-            ? new Comment(this, id, knownNodeName)
-            : knownNodeName === "#document-fragment"
-              ? new DocumentFragment(this, id, knownNodeName)
-              : this.#createElementWrapper(id, knownNodeName, this._namespaceFor(id));
+          : knownNodeName === "#cdata-section"
+            ? new CDATASection(this, id, knownNodeName)
+            : knownNodeName === "#comment"
+              ? new Comment(this, id, knownNodeName)
+              : knownNodeName === "#document-fragment"
+                ? new DocumentFragment(this, id, knownNodeName)
+                : this.#createElementWrapper(id, knownNodeName, this._namespaceFor(id));
       this.#wrappers.set(id, wrapper);
       if (runtimeStats.enabled) {
         recordWrapperCreated(knownNodeName);
@@ -5668,20 +5725,22 @@ export class Document extends Node {
     const wrapper =
       nodeType === Node.TEXT_NODE
         ? new Text(this, id, nodeName)
-        : nodeType === Node.COMMENT_NODE
-          ? new Comment(this, id, nodeName)
-          : nodeType === Node.DOCUMENT_TYPE_NODE
-            ? new DocumentType(this, id, nodeName)
-            : nodeType === Node.DOCUMENT_FRAGMENT_NODE
-              ? new DocumentFragment(this, id, nodeName)
-              : this.#createElementWrapper(
-                  id,
-                  nodeName,
-                  // Same as `_namespaceFor(id)`, reusing the name and parent read above.
-                  this.#namespaces.has(id)
-                    ? (this.#namespaces.get(id) ?? null)
-                    : this.#inferNamespaceFor(id, nodeName, parentId)
-                );
+        : nodeType === Node.CDATA_SECTION_NODE
+          ? new CDATASection(this, id, nodeName)
+          : nodeType === Node.COMMENT_NODE
+            ? new Comment(this, id, nodeName)
+            : nodeType === Node.DOCUMENT_TYPE_NODE
+              ? new DocumentType(this, id, nodeName)
+              : nodeType === Node.DOCUMENT_FRAGMENT_NODE
+                ? new DocumentFragment(this, id, nodeName)
+                : this.#createElementWrapper(
+                    id,
+                    nodeName,
+                    // Same as `_namespaceFor(id)`, reusing the name and parent read above.
+                    this.#namespaces.has(id)
+                      ? (this.#namespaces.get(id) ?? null)
+                      : this.#inferNamespaceFor(id, nodeName, parentId)
+                  );
     this.#wrappers.set(id, wrapper);
     if (runtimeStats.enabled) {
       recordWrapperCreated(nodeName);
@@ -12150,6 +12209,20 @@ export class Comment extends CharacterData {
 
   substringData(offset: number, count: number): string {
     return substringCharacterData(this.data, offset, count);
+  }
+}
+
+/** A CDATA section of an XML document: a Text node of node type 4. */
+export class CDATASection extends Text {
+  constructor(document: Document, id: NodeId, nodeName: string | null = "#cdata-section") {
+    if (!(document instanceof Document) || typeof id !== "number") {
+      throw new TypeError("Illegal constructor");
+    }
+    super(document, id, nodeName ?? "#cdata-section");
+  }
+
+  get [Symbol.toStringTag](): string {
+    return "CDATASection";
   }
 }
 

@@ -6,6 +6,7 @@ import { ILLEGAL_CONSTRUCTOR_SYMBOL } from "./internal-symbols.js";
 import type { Document, DocumentFragment, Node } from "./index.js";
 
 const TEXT_NODE = 3;
+const CDATA_SECTION_NODE = 4;
 const PROCESSING_INSTRUCTION_NODE = 7;
 const COMMENT_NODE = 8;
 const DOCUMENT_TYPE_NODE = 10;
@@ -593,22 +594,21 @@ export class Range {
     if (
       this.startContainer.nodeType === PROCESSING_INSTRUCTION_NODE ||
       this.startContainer.nodeType === COMMENT_NODE ||
-      (this.startContainer.nodeType === TEXT_NODE && !this.startContainer.parentNode) ||
+      (isTextNode(this.startContainer) && !this.startContainer.parentNode) ||
       node === this.startContainer
     ) {
       throw new DOMException("Invalid start node.", "HierarchyRequestError");
     }
 
-    let referenceNode =
-      this.startContainer.nodeType === TEXT_NODE
-        ? this.startContainer
-        : (this.startContainer.childNodes.item(this.startOffset) ?? null);
+    let referenceNode = isTextNode(this.startContainer)
+      ? this.startContainer
+      : (this.startContainer.childNodes.item(this.startOffset) ?? null);
     const parent = referenceNode ? referenceNode.parentNode : this.startContainer;
     if (!parent) {
       throw new DOMException("Invalid start node.", "HierarchyRequestError");
     }
 
-    if (this.startContainer.nodeType === TEXT_NODE) {
+    if (isTextNode(this.startContainer)) {
       referenceNode = splitTextNode(this.startContainer, this.startOffset);
     }
     if (node === referenceNode) {
@@ -681,25 +681,25 @@ export class Range {
   detach(): void {}
 
   toString(): string {
-    if (this.startContainer === this.endContainer && this.startContainer.nodeType === TEXT_NODE) {
+    if (this.startContainer === this.endContainer && isTextNode(this.startContainer)) {
       return getCharacterData(this.startContainer).slice(this.startOffset, this.endOffset);
     }
 
     let value = "";
-    if (this.startContainer.nodeType === TEXT_NODE) {
+    if (isTextNode(this.startContainer)) {
       value += getCharacterData(this.startContainer).slice(this.startOffset);
     }
 
     const endNode = nextDescendantNode(this.endContainer);
     let currentNode: Node | null = this.startContainer;
     while (currentNode && currentNode !== endNode) {
-      if (currentNode.nodeType === TEXT_NODE && isContained(currentNode, this)) {
+      if (isTextNode(currentNode) && isContained(currentNode, this)) {
         value += getCharacterData(currentNode);
       }
       currentNode = following(currentNode);
     }
 
-    if (this.endContainer.nodeType === TEXT_NODE) {
+    if (isTextNode(this.endContainer)) {
       value += getCharacterData(this.endContainer).slice(0, this.endOffset);
     }
     return value;
@@ -813,9 +813,14 @@ function belongsToDocument(node: Node, document: Document): boolean {
   return node === document || node.ownerDocument === document;
 }
 
+// A Text node in the DOM Standard's sense, which includes CDATA sections.
+function isTextNode(node: Node): boolean {
+  return node.nodeType === TEXT_NODE || node.nodeType === CDATA_SECTION_NODE;
+}
+
 function isCharacterData(node: Node): boolean {
   return (
-    node.nodeType === TEXT_NODE ||
+    isTextNode(node) ||
     node.nodeType === COMMENT_NODE ||
     node.nodeType === PROCESSING_INSTRUCTION_NODE
   );

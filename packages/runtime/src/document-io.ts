@@ -117,6 +117,9 @@ function serializeXmlNode(
   if (node.nodeType === 3) {
     return escapeXmlText(node.nodeValue ?? "");
   }
+  if (node.nodeType === 4) {
+    return `<![CDATA[${node.nodeValue ?? ""}]]>`;
+  }
   if (node.nodeType === 8) {
     const processingInstruction = (node as unknown as Record<symbol, unknown>)[
       processingInstructionDataSymbol

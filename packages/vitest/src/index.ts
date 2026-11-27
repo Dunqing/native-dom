@@ -351,6 +351,7 @@ const additionalKeys = [
   "IdleDeadline",
   "visualViewport",
   "VisualViewport",
+  "CDATASection",
   "Animation",
   "AnimationEffect",
   "AnimationPlaybackEvent",

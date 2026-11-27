@@ -299,6 +299,9 @@ impl DocumentStore {
     pub fn clone_node(&mut self, source: NodeId, deep: bool) -> Result<NodeId, StoreError> {
         let (kind, source_template_content) = cloneable_kind(&self.node(source)?.kind);
         let clone = self.insert_node(kind);
+        if self.is_cdata_section(source) {
+            self.cdata_sections.insert(clone);
+        }
         if matches!(self.node(clone)?.kind, NodeKind::Element(_)) {
             self.index_node(clone);
             // Cloning copies an element's is value.
