@@ -101,6 +101,7 @@ const HTML_TO_STRING_TAGS = new Map<string, string>([
   ["dialog", "HTMLDialogElement"],
   ["dir", "HTMLDirectoryElement"],
   ["div", "HTMLDivElement"],
+  ["dl", "HTMLDListElement"],
   ["fieldset", "HTMLFieldSetElement"],
   ["font", "HTMLFontElement"],
   ["form", "HTMLFormElement"],
@@ -123,6 +124,7 @@ const HTML_TO_STRING_TAGS = new Map<string, string>([
   ["legend", "HTMLLegendElement"],
   ["li", "HTMLLIElement"],
   ["link", "HTMLLinkElement"],
+  ["listing", "HTMLPreElement"],
   ["map", "HTMLMapElement"],
   ["marquee", "HTMLMarqueeElement"],
   ["menu", "HTMLMenuElement"],
@@ -158,5 +160,6 @@ const HTML_TO_STRING_TAGS = new Map<string, string>([
   ["tr", "HTMLTableRowElement"],
   ["track", "HTMLTrackElement"],
   ["ul", "HTMLUListElement"],
-  ["video", "HTMLVideoElement"]
+  ["video", "HTMLVideoElement"],
+  ["xmp", "HTMLPreElement"]
 ]);

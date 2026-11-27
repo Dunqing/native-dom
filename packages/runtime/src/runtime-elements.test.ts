@@ -757,6 +757,57 @@ describe("runtime elements", () => {
     expect(style.getPropertyValue("content")).toBe('"#fff"');
   });
 
+  it("gives each simple HTML element interface its own class", () => {
+    const window = new Window();
+    const document = window.document;
+    const interfaces: Array<[string, string[]]> = [
+      ["HTMLBRElement", ["br"]],
+      ["HTMLDivElement", ["div"]],
+      ["HTMLDListElement", ["dl"]],
+      ["HTMLHeadElement", ["head"]],
+      ["HTMLHeadingElement", ["h1", "h2", "h3", "h4", "h5", "h6"]],
+      ["HTMLHRElement", ["hr"]],
+      ["HTMLMenuElement", ["menu"]],
+      ["HTMLParagraphElement", ["p"]],
+      ["HTMLPictureElement", ["picture"]],
+      ["HTMLPreElement", ["pre", "listing", "xmp"]],
+      ["HTMLSpanElement", ["span"]]
+    ];
+    const windowRecord = window as unknown as Record<string, new () => HTMLElement>;
+    const constructors = interfaces.map(([name]) => windowRecord[name]);
+    expect(new Set(constructors).size).toBe(interfaces.length);
+
+    const host = document.createElement("section");
+    for (const [name, localNames] of interfaces) {
+      const constructor = windowRecord[name];
+      expect(constructor).not.toBe(window.HTMLElement);
+      expect(constructor.prototype).toBeInstanceOf(window.HTMLElement);
+      for (const localName of localNames) {
+        const elements: Element[] = [document.createElement(localName)];
+        // The parser drops <head> in body content, as browsers do.
+        if (localName !== "head") {
+          host.innerHTML = `<${localName}></${localName}>`;
+          elements.push(host.firstElementChild!);
+        }
+        for (const element of elements) {
+          expect(element).toBeInstanceOf(constructor);
+          expect(Object.prototype.toString.call(element)).toBe(`[object ${name}]`);
+          for (const other of constructors) {
+            if (other !== constructor) {
+              expect(element).not.toBeInstanceOf(other);
+            }
+          }
+        }
+      }
+    }
+
+    const section = document.createElement("section");
+    expect(section).toBeInstanceOf(window.HTMLElement);
+    for (const constructor of constructors) {
+      expect(section).not.toBeInstanceOf(constructor);
+    }
+  });
+
   it("keeps custom property names case-sensitive", () => {
     const window = new Window();
     const element = window.document.createElement("div");

@@ -6,6 +6,17 @@ import {
   HTMLAreaElement,
   HTMLAudioElement,
   HTMLBaseElement,
+  HTMLBRElement,
+  HTMLDivElement,
+  HTMLHeadElement,
+  HTMLHeadingElement,
+  HTMLHRElement,
+  HTMLDListElement,
+  HTMLMenuElement,
+  HTMLParagraphElement,
+  HTMLPictureElement,
+  HTMLPreElement,
+  HTMLSpanElement,
   HTMLBodyElement,
   HTMLButtonElement,
   HTMLCanvasElement,
@@ -75,6 +86,35 @@ export function createHTMLElementWrapper(
     return customElement;
   }
   switch (nodeName) {
+    case "DIV":
+      return new HTMLDivElement(document, id, nodeName);
+    case "SPAN":
+      return new HTMLSpanElement(document, id, nodeName);
+    case "P":
+      return new HTMLParagraphElement(document, id, nodeName);
+    case "BR":
+      return new HTMLBRElement(document, id, nodeName);
+    case "H1":
+    case "H2":
+    case "H3":
+    case "H4":
+    case "H5":
+    case "H6":
+      return new HTMLHeadingElement(document, id, nodeName);
+    case "HEAD":
+      return new HTMLHeadElement(document, id, nodeName);
+    case "HR":
+      return new HTMLHRElement(document, id, nodeName);
+    case "DL":
+      return new HTMLDListElement(document, id, nodeName);
+    case "MENU":
+      return new HTMLMenuElement(document, id, nodeName);
+    case "PICTURE":
+      return new HTMLPictureElement(document, id, nodeName);
+    case "PRE":
+    case "LISTING":
+    case "XMP":
+      return new HTMLPreElement(document, id, nodeName);
     case "A":
       return new HTMLAnchorElement(document, id, nodeName);
     case "AREA":

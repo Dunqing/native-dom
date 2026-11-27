@@ -1654,14 +1654,14 @@ export class Window extends EventTarget {
   readonly HTMLUnknownElement = HTMLUnknownElement;
   readonly HTMLHtmlElement = HTMLHtmlElement;
   readonly HTMLBodyElement = HTMLBodyElement;
-  readonly HTMLBRElement = HTMLElement;
+  readonly HTMLBRElement = HTMLBRElement;
   readonly HTMLDataListElement = HTMLDataListElement;
   readonly HTMLDetailsElement = HTMLDetailsElement;
   readonly HTMLDialogElement = HTMLDialogElement;
-  readonly HTMLDivElement = HTMLElement;
-  readonly HTMLHeadElement = HTMLElement;
-  readonly HTMLHeadingElement = HTMLElement;
-  readonly HTMLHRElement = HTMLElement;
+  readonly HTMLDivElement = HTMLDivElement;
+  readonly HTMLHeadElement = HTMLHeadElement;
+  readonly HTMLHeadingElement = HTMLHeadingElement;
+  readonly HTMLHRElement = HTMLHRElement;
   readonly SVGElement = SVGElement;
   readonly SVGSVGElement = SVGSVGElement;
   readonly SVGPathElement = SVGPathElement;
@@ -1777,7 +1777,7 @@ export class Window extends EventTarget {
   readonly ImageData = ImageData;
   readonly TextMetrics = TextMetrics;
   readonly HTMLDataElement = HTMLDataElement;
-  readonly HTMLDListElement = HTMLElement;
+  readonly HTMLDListElement = HTMLDListElement;
   readonly HTMLFormElement = HTMLFormElement;
   readonly HTMLEmbedElement = HTMLEmbedElement;
   readonly HTMLFieldSetElement = HTMLFieldSetElement;
@@ -1795,7 +1795,7 @@ export class Window extends EventTarget {
   readonly HTMLMapElement = HTMLMapElement;
   readonly HTMLMetaElement = HTMLMetaElement;
   readonly HTMLModElement = HTMLModElement;
-  readonly HTMLMenuElement = HTMLElement;
+  readonly HTMLMenuElement = HTMLMenuElement;
   readonly HTMLMeterElement = HTMLMeterElement;
   readonly HTMLObjectElement = HTMLObjectElement;
   readonly HTMLOListElement = HTMLOListElement;
@@ -1803,10 +1803,10 @@ export class Window extends EventTarget {
   readonly HTMLOptionElement = HTMLOptionElement;
   readonly HTMLOptionsCollection = NativeNodeList;
   readonly HTMLOutputElement = HTMLOutputElement;
-  readonly HTMLParagraphElement = HTMLElement;
+  readonly HTMLParagraphElement = HTMLParagraphElement;
   readonly HTMLParamElement = HTMLParamElement;
-  readonly HTMLPictureElement = HTMLElement;
-  readonly HTMLPreElement = HTMLElement;
+  readonly HTMLPictureElement = HTMLPictureElement;
+  readonly HTMLPreElement = HTMLPreElement;
   readonly HTMLProgressElement = HTMLProgressElement;
   readonly HTMLQuoteElement = HTMLQuoteElement;
   readonly HTMLScriptElement = HTMLScriptElement;
@@ -1814,7 +1814,7 @@ export class Window extends EventTarget {
   readonly HTMLSlotElement = HTMLSlotElement;
   readonly HTMLSourceElement = HTMLSourceElement;
   readonly HTMLStyleElement = HTMLStyleElement;
-  readonly HTMLSpanElement = HTMLElement;
+  readonly HTMLSpanElement = HTMLSpanElement;
   readonly HTMLTableCaptionElement = HTMLTableCaptionElement;
   readonly HTMLTableCellElement = HTMLTableCellElement;
   readonly HTMLTableColElement = HTMLTableColElement;
@@ -8338,6 +8338,20 @@ defineEventHandlerAttributes(HTMLBodyElement.prototype, [
 ]);
 
 export class HTMLUnknownElement extends HTMLElement {}
+
+// Elements whose interfaces add nothing native-dom implements still get their
+// own classes, so `instanceof` tells them apart as it does in browsers.
+export class HTMLBRElement extends HTMLElement {}
+export class HTMLDivElement extends HTMLElement {}
+export class HTMLHeadElement extends HTMLElement {}
+export class HTMLHeadingElement extends HTMLElement {}
+export class HTMLHRElement extends HTMLElement {}
+export class HTMLDListElement extends HTMLElement {}
+export class HTMLMenuElement extends HTMLElement {}
+export class HTMLParagraphElement extends HTMLElement {}
+export class HTMLPictureElement extends HTMLElement {}
+export class HTMLPreElement extends HTMLElement {}
+export class HTMLSpanElement extends HTMLElement {}
 
 export class HTMLBaseElement extends HTMLElement {
   get href(): string {

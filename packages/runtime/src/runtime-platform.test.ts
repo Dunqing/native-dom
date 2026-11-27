@@ -317,7 +317,8 @@ describe("runtime platform", () => {
       "HTMLPictureElement",
       "HTMLPreElement"
     ]) {
-      expect(windowRecord[name]).toBe(window.HTMLElement);
+      expect(windowRecord[name]).not.toBe(window.HTMLElement);
+      expect(Object.getPrototypeOf(windowRecord[name])).toBe(window.HTMLElement);
     }
     for (const [tagName, name] of [
       ["label", "HTMLLabelElement"],
