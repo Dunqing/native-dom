@@ -268,9 +268,28 @@ export function styloBindingFor(element: Element): StyloBinding | null {
   return binding;
 }
 
+/**
+ * Whether `element` is in, or hosts, a shadow tree whose stylesheets use
+ * `:host-context()`, which the selectors crate does not parse (Chromium supports it).
+ * The TypeScript cascade styles those elements.
+ */
+function usesHostContext(element: Element): boolean {
+  const roots = [
+    element.getRootNode(),
+    (element as unknown as { shadowRoot?: ShadowRoot | null }).shadowRoot
+  ];
+  return roots.some(
+    (root) =>
+      root &&
+      styloPushedShadowSheets
+        .get(root as ShadowRoot)
+        ?.sources.some((source) => source.includes(":host-context"))
+  );
+}
+
 function styloComputedStyleFor(element: Element, version: number): CSSStyleDeclaration | null {
   const binding = styloBindingFor(element);
-  if (!binding) {
+  if (!binding || usesHostContext(element)) {
     return null;
   }
   const id = (element as unknown as { _nativeId: number })._nativeId;
