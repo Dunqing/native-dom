@@ -57,6 +57,7 @@ import {
   MediaList,
   StylePropertyMap,
   StylePropertyMapReadOnly,
+  createOwnedStyleSheet,
   cssEscape,
   isStyleRelevantAttribute
 } from "./css.js";
@@ -6800,10 +6801,10 @@ export class SVGStyleElement extends SVGElement {
     if (!this.isConnected) {
       return null;
     }
-    this.#sheet ??= new CSSStyleSheet();
+    this.#sheet ??= createOwnedStyleSheet();
     const text = this.textContent;
     if (text !== this.#sheetText) {
-      this.#sheet.replaceSync(text);
+      this.#sheet._replaceText(text);
       this.#sheetText = text;
     }
     return this.#sheet;
@@ -11776,10 +11777,10 @@ export class HTMLStyleElement extends HTMLElement {
     if (!this.isConnected) {
       return null;
     }
-    this.#sheet ??= new CSSStyleSheet();
+    this.#sheet ??= createOwnedStyleSheet();
     const text = this.textContent;
     if (text !== this.#sheetText) {
-      this.#sheet.replaceSync(text);
+      this.#sheet._replaceText(text);
       this.#sheetText = text;
     }
     return this.#sheet;

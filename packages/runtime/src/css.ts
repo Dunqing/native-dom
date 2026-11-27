@@ -1942,6 +1942,28 @@ export class CSSKeyframesRule extends CSSRule {
   }
 }
 
+/** Set while createOwnedStyleSheet() runs, so the sheet is not marked constructed. */
+let creatingOwnedSheet = false;
+
+/** A sheet for a style or link element, which replace() and replaceSync() refuse. */
+export function createOwnedStyleSheet(cssText = ""): CSSStyleSheet {
+  creatingOwnedSheet = true;
+  let sheet: CSSStyleSheet;
+  try {
+    sheet = new CSSStyleSheet();
+  } finally {
+    creatingOwnedSheet = false;
+  }
+  if (cssText) {
+    sheet._replaceText(cssText);
+  }
+  return sheet;
+}
+
+export interface CSSStyleSheetInit {
+  disabled?: boolean;
+}
+
 export class CSSStyleSheet {
   readonly cssRules: CSSRule[] = [];
   disabled = false;
@@ -1957,10 +1979,13 @@ export class CSSStyleSheet {
   // the rules as the TypeScript parser reads them, for the TypeScript cascade, which
   // styles the shadow trees that use them.
   #hostContextRules: CSSRule[] | null = null;
+  /** Made with `new CSSStyleSheet()` rather than for a style or link element. */
+  readonly #constructed: boolean;
 
-  constructor(cssText = "") {
-    if (cssText) {
-      this.replaceSync(cssText);
+  constructor(options: CSSStyleSheetInit = {}) {
+    this.#constructed = !creatingOwnedSheet;
+    if (options !== null && typeof options === "object" && options.disabled) {
+      this.disabled = true;
     }
   }
 
@@ -1984,23 +2009,28 @@ export class CSSStyleSheet {
     ) {
       throw new DOMException("The index provided is outside the rule list.", "IndexSizeError");
     }
-    if (this.#stylo) {
-      throwStyloMutateError(
-        this.#stylo.insertRule([], normalizedIndex, String(ruleText)),
-        String(ruleText)
+    const text = String(ruleText);
+    // Constructed sheets may not import other sheets.
+    if (this.#constructed && removeImportRules(text) !== text) {
+      throw new DOMException(
+        "Failed to execute 'insertRule' on 'CSSStyleSheet': Can't insert @import rules into a constructed stylesheet.",
+        "SyntaxError"
       );
+    }
+    if (this.#stylo) {
+      throwStyloMutateError(this.#stylo.insertRule([], normalizedIndex, text), text);
       this.cssRules.splice(normalizedIndex, 0, buildStyloRule(this, null, [normalizedIndex]));
       if (this.#hostContextRules) {
-        const parsed = parseCssRules(String(ruleText), this, { tolerant: true });
+        const parsed = parseCssRules(text, this, { tolerant: true });
         this.#hostContextRules.splice(normalizedIndex, 0, ...parsed);
       }
       this.#source = null;
       bumpCssMutationVersion();
       return normalizedIndex;
     }
-    const rules = parseCssRules(String(ruleText), this);
+    const rules = parseCssRules(text, this);
     if (rules.length !== 1) {
-      throw new DOMException(`Failed to parse the rule '${String(ruleText)}'.`, "SyntaxError");
+      throw new DOMException(`Failed to parse the rule '${text}'.`, "SyntaxError");
     }
     this.cssRules.splice(normalizedIndex, 0, rules[0]);
     this.#source = null;
@@ -2034,23 +2064,46 @@ export class CSSStyleSheet {
     }
   }
 
-  replaceSync(cssText: string): void {
-    if (this.#stylo) {
-      this.#stylo.replace(String(cssText));
-      this.cssRules.splice(0, this.cssRules.length, ...buildStyloRules(this, null, []));
-      this.#hostContextRules = String(cssText).includes(":host-context(")
-        ? parseCssRules(String(cssText), this, { tolerant: true })
-        : null;
-      this.#source = String(cssText);
-      bumpCssMutationVersion();
-      return;
+  replace(cssText: string): Promise<CSSStyleSheet> {
+    if (!this.#constructed) {
+      return Promise.reject(notConstructedError("replace"));
     }
-    this.cssRules.splice(
-      0,
-      this.cssRules.length,
-      ...parseCssRules(String(cssText), this, { tolerant: true })
-    );
-    this.#source = String(cssText);
+    this.#replaceRules(removeImportRules(String(cssText)));
+    return Promise.resolve(this);
+  }
+
+  replaceSync(cssText: string): void {
+    if (!this.#constructed) {
+      throw notConstructedError("replaceSync");
+    }
+    this.#replaceRules(removeImportRules(String(cssText)));
+  }
+
+  /** Replaces the rules of a style or link element's sheet with its new text. */
+  _replaceText(cssText: string): void {
+    this.#replaceRules(cssText);
+  }
+
+  #replaceRules(cssText: string): void {
+    for (const rule of this.cssRules) {
+      detachRule(rule);
+    }
+    if (this.#stylo) {
+      this.#stylo.replace(cssText);
+      this.cssRules.splice(0, this.cssRules.length, ...buildStyloRules(this, null, []));
+      this.#hostContextRules = cssText.includes(":host-context(")
+        ? parseCssRules(cssText, this, { tolerant: true })
+        : null;
+    } else {
+      this.cssRules.splice(
+        0,
+        this.cssRules.length,
+        ...parseCssRules(cssText, this, { tolerant: true })
+      );
+    }
+    // Drop the text Stylo read for the old rules, then keep the new text.
+    this._styloInvalidate();
+    this.#source = cssText;
     bumpCssMutationVersion();
   }
 
@@ -2184,6 +2237,104 @@ function setParentStyleSheet(rule: CSSRule, sheet: CSSStyleSheet): void {
 
 interface CssParseOptions {
   tolerant?: boolean;
+}
+
+function notConstructedError(method: string): DOMException {
+  return new DOMException(
+    `Failed to execute '${method}' on 'CSSStyleSheet': Can't call ${method} on non-constructed CSSStyleSheets.`,
+    "NotAllowedError"
+  );
+}
+
+/** A rule taken out of its sheet: it and its descendants lose their sheet. */
+function detachRule(rule: CSSRule): void {
+  rule.parentStyleSheet = null;
+  const children = (rule as { cssRules?: unknown }).cssRules;
+  if (Array.isArray(children)) {
+    for (const child of children as CSSRule[]) {
+      detachRule(child);
+    }
+  }
+}
+
+/**
+ * The text without its top-level @import statements, which replace() and
+ * replaceSync() ignore. Strings, comments and blocks are skipped over, so an
+ * "@import" inside them stays.
+ */
+function removeImportRules(cssText: string): string {
+  let result = "";
+  let depth = 0;
+  let index = 0;
+  let statementStart = true;
+  while (index < cssText.length) {
+    const character = cssText[index];
+    if (character === "/" && cssText[index + 1] === "*") {
+      const end = cssText.indexOf("*/", index + 2);
+      const next = end === -1 ? cssText.length : end + 2;
+      result += cssText.slice(index, next);
+      index = next;
+      continue;
+    }
+    if (character === '"' || character === "'") {
+      const next = endOfCssString(cssText, index);
+      result += cssText.slice(index, next);
+      index = next;
+      statementStart = false;
+      continue;
+    }
+    if (
+      depth === 0 &&
+      statementStart &&
+      character === "@" &&
+      /^@import\b/i.test(cssText.slice(index, index + 8))
+    ) {
+      index = endOfCssStatement(cssText, index);
+      continue;
+    }
+    if (character === "{" || character === "(" || character === "[") {
+      depth++;
+    } else if ((character === "}" || character === ")" || character === "]") && depth > 0) {
+      depth--;
+    }
+    if (!/\s/.test(character)) {
+      statementStart = depth === 0 && (character === ";" || character === "}");
+    }
+    result += character;
+    index++;
+  }
+  return result;
+}
+
+function endOfCssString(cssText: string, start: number): number {
+  const quote = cssText[start];
+  let index = start + 1;
+  while (index < cssText.length && cssText[index] !== quote && cssText[index] !== "\n") {
+    index += cssText[index] === "\\" ? 2 : 1;
+  }
+  return Math.min(index + 1, cssText.length);
+}
+
+/** The index just past the `;` that ends the statement at `start`, or the end of input. */
+function endOfCssStatement(cssText: string, start: number): number {
+  let depth = 0;
+  let index = start;
+  while (index < cssText.length) {
+    const character = cssText[index];
+    if (character === '"' || character === "'") {
+      index = endOfCssString(cssText, index);
+      continue;
+    }
+    if (character === "(" || character === "[") {
+      depth++;
+    } else if ((character === ")" || character === "]") && depth > 0) {
+      depth--;
+    } else if (character === ";" && depth === 0) {
+      return index + 1;
+    }
+    index++;
+  }
+  return index;
 }
 
 function parseCssRules(

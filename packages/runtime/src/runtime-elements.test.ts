@@ -4125,3 +4125,33 @@ describe("stepUp and stepDown", () => {
     }
   });
 });
+
+describe("constructed style sheets", () => {
+  it("replaces rules with replace() and replaceSync(), without @import", async () => {
+    const window = new Window();
+    const sheet = new window.CSSStyleSheet();
+    sheet.replaceSync('@import url("a.css"); .a { color: red; } .b { color: blue; }');
+    const [first] = sheet.cssRules;
+    expect(sheet.cssRules.map((rule) => rule.cssText)).toEqual([
+      ".a { color: red; }",
+      ".b { color: blue; }"
+    ]);
+    await expect(sheet.replace(".c { color: green; }")).resolves.toBe(sheet);
+    expect(sheet.cssRules.map((rule) => rule.cssText)).toEqual([".c { color: green; }"]);
+    expect(first.parentStyleSheet).toBeNull();
+    expect(() => sheet.insertRule('@import url("a.css");')).toThrow(
+      expect.objectContaining({ name: "SyntaxError" })
+    );
+    expect(new window.CSSStyleSheet({ disabled: true }).disabled).toBe(true);
+  });
+
+  it("refuses replace() and replaceSync() on a style element's sheet", async () => {
+    const window = new Window("<style>.a { color: red; }</style>");
+    const sheet = (window.document.querySelector("style") as HTMLStyleElement).sheet!;
+    expect(() => sheet.replaceSync(".b {}")).toThrow(
+      expect.objectContaining({ name: "NotAllowedError" })
+    );
+    await expect(sheet.replace(".b {}")).rejects.toMatchObject({ name: "NotAllowedError" });
+    expect([...sheet.cssRules].map((rule) => rule.cssText)).toEqual([".a { color: red; }"]);
+  });
+});

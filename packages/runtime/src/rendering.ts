@@ -5,6 +5,7 @@ import {
   CSSStyleDeclaration,
   CSSStyleRule,
   CSSStyleSheet,
+  createOwnedStyleSheet,
   cssMutationVersion,
   type NativeDeclarations,
   type NativeStyleSheet,
@@ -666,7 +667,7 @@ function styleSheetsFor(element: Element): CSSStyleSheet[] {
 function styleSheetForElement(element: Element): CSSStyleSheet | null {
   return (
     (element as unknown as { sheet?: CSSStyleSheet | null }).sheet ??
-    (element.localName === "style" ? new CSSStyleSheet(element.textContent) : null)
+    (element.localName === "style" ? createOwnedStyleSheet(element.textContent) : null)
   );
 }
 
