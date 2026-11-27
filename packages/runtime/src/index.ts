@@ -5974,12 +5974,15 @@ export class Element extends Node {
     }
   }
 
+  // The root element's client area is the viewport, excluding scrollbars,
+  // which a headless window does not draw.
   get clientWidth(): number {
     const box = layoutBoxOf(this);
     if (box !== undefined) {
       return layoutClientSize(this, box, "width");
     }
-    return elementBox(this).width;
+    const viewport = this.#viewportWindow();
+    return viewport ? viewport.innerWidth : elementBox(this).width;
   }
 
   get clientHeight(): number {
@@ -5987,7 +5990,17 @@ export class Element extends Node {
     if (box !== undefined) {
       return layoutClientSize(this, box, "height");
     }
-    return elementBox(this).height;
+    const viewport = this.#viewportWindow();
+    return viewport ? viewport.innerHeight : elementBox(this).height;
+  }
+
+  // Without native layout, the root element's client area is still the
+  // viewport.
+  #viewportWindow(): Window | null {
+    const document = this._document;
+    return document.documentElement === this && document._isShownInWindow()
+      ? document._associatedWindow
+      : null;
   }
 
   get clientLeft(): number {

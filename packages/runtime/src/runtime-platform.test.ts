@@ -1362,6 +1362,16 @@ describe("runtime platform", () => {
     }
   });
 
+  it("sizes the root element's client area to the viewport", () => {
+    const window = new Window();
+    const root = window.document.documentElement;
+    // Chromium reports the viewport for the root and keeps the visual viewport equal.
+    expect([root.clientWidth, root.clientHeight]).toEqual([window.innerWidth, window.innerHeight]);
+    window.resizeTo(640, 480);
+    expect([root.clientWidth, root.clientHeight]).toEqual([640, 480]);
+    expect([window.visualViewport.width, window.visualViewport.height]).toEqual([640, 480]);
+  });
+
   it("exposes the visual viewport, tied to the window size and scroll", () => {
     const window = new Window();
     const viewport = window.visualViewport;
