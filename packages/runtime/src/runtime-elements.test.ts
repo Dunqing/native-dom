@@ -1,3 +1,4 @@
+import { createRequire } from "node:module";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vite-plus/test";
@@ -74,6 +75,14 @@ import {
   getRuntimeStats,
   resetRuntimeStats
 } from "./index.js";
+
+// With a `layout` binding, geometry comes from native layout and follows Chromium.
+const hasNativeLayout =
+  typeof (
+    createRequire(import.meta.url)("@native-dom/native-core") as {
+      NativeDocument: { prototype: Record<string, unknown> };
+    }
+  ).NativeDocument.prototype.layoutBox === "function";
 
 describe("runtime elements", () => {
   it("adopts nodes into the target document", () => {
@@ -627,6 +636,13 @@ describe("runtime elements", () => {
     expect(firstNamed.app).toBe(first.document.getElementById("app"));
     expect(secondNamed.app).toBe(second.document.getElementById("app"));
 
+    if (hasNativeLayout) {
+      // Chromium clamps window scrolling to the document's scrollable overflow.
+      second.document.body.insertAdjacentHTML(
+        "beforeend",
+        '<div style="width: 3000px; height: 3000px"></div>'
+      );
+    }
     second.scroll(5, 7);
     expect([first.scrollX, first.pageYOffset]).toEqual([0, 0]);
     expect([second.scrollX, second.pageYOffset]).toEqual([5, 7]);
@@ -1854,15 +1870,17 @@ describe("runtime elements", () => {
     expect(rects).toBeInstanceOf(window.DOMRectList);
     expect(rects).toHaveLength(1);
     expect(rects.item(0)).toBeInstanceOf(window.DOMRect);
+    // Native layout, like Chromium, ignores left and top on a static box.
+    const [x, y] = hasNativeLayout ? [8, 8] : [7, 11];
     expect(element.getBoundingClientRect().toJSON()).toEqual({
-      x: 7,
-      y: 11,
+      x,
+      y,
       width: 123,
       height: 45,
-      top: 11,
-      right: 130,
-      bottom: 56,
-      left: 7
+      top: y,
+      right: x + 123,
+      bottom: y + 45,
+      left: x
     });
   });
 
@@ -1879,15 +1897,16 @@ describe("runtime elements", () => {
     expect(element.offsetWidth).toBe(144);
     expect(element.offsetHeight).toBe(55);
     expect(element.clientWidth).toBe(144);
+    const [x, y] = hasNativeLayout ? [8, 8] : [9, 13];
     expect(element.getBoundingClientRect().toJSON()).toEqual({
-      x: 9,
-      y: 13,
+      x,
+      y,
       width: 144,
       height: 55,
-      top: 13,
-      right: 153,
-      bottom: 68,
-      left: 9
+      top: y,
+      right: x + 144,
+      bottom: y + 55,
+      left: x
     });
   });
 
@@ -1901,18 +1920,22 @@ describe("runtime elements", () => {
     element.style.height = "50%";
     window.document.body.appendChild(element);
 
-    expect(element.offsetWidth).toBe(0);
+    // Native layout resolves the percentage width against the body (1024 - 2 * 8);
+    // the percentage height of an auto-height parent behaves as auto.
+    const width = hasNativeLayout ? 1008 : 0;
+    const [x, y] = hasNativeLayout ? [8, 8] : [0, 0];
+    expect(element.offsetWidth).toBe(width);
     expect(element.offsetHeight).toBe(0);
-    expect(element.clientWidth).toBe(0);
+    expect(element.clientWidth).toBe(width);
     expect(element.getBoundingClientRect().toJSON()).toEqual({
-      x: 0,
-      y: 0,
-      width: 0,
+      x,
+      y,
+      width,
       height: 0,
-      top: 0,
-      right: 0,
-      bottom: 0,
-      left: 0
+      top: y,
+      right: x + width,
+      bottom: y,
+      left: x
     });
 
     element.style.width = "2.5em";
@@ -2394,7 +2417,10 @@ describe("runtime elements", () => {
     expect(window.document.domain).toBe("www.somesite.com");
     expect(window.document.queryCommandSupported("copy")).toBe(true);
     expect(() => window.document.queryCommandSupported()).toThrow(TypeError);
-    expect(window.document.elementFromPoint(0, 0)).toBeNull();
+    // With native layout, as in Chromium, the root element is under every point.
+    expect(window.document.elementFromPoint(0, 0)).toBe(
+      hasNativeLayout ? window.document.documentElement : null
+    );
     expect(window.document.createTextNode(1).data).toBe("1");
     expect(window.document.createComment(null).data).toBe("null");
     expect(() => window.document.createTextNode()).toThrow(TypeError);
@@ -2508,11 +2534,13 @@ describe("runtime elements", () => {
     expect(element.style.cssText).toBe("");
     expect(element.getAttribute("style")).toBe("");
     element.scroll(10, 15);
-    expect(element.scrollLeft).toBe(10);
-    expect(element.scrollTop).toBe(15);
+    // With native layout, as in Chromium, a box that does not scroll keeps offset 0.
+    const scrolls = !hasNativeLayout;
+    expect(element.scrollLeft).toBe(scrolls ? 10 : 0);
+    expect(element.scrollTop).toBe(scrolls ? 15 : 0);
     element.scrollBy({ left: 5, top: -5 });
-    expect(element.scrollLeft).toBe(15);
-    expect(element.scrollTop).toBe(10);
+    expect(element.scrollLeft).toBe(scrolls ? 15 : 0);
+    expect(element.scrollTop).toBe(scrolls ? 10 : 0);
     element.setPointerCapture(7);
     expect(element.hasPointerCapture(7)).toBe(true);
     element.releasePointerCapture(7);

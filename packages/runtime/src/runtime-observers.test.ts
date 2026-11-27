@@ -1,3 +1,4 @@
+import { createRequire } from "node:module";
 import { describe, expect, it } from "vite-plus/test";
 import {
   CSSMediaRule,
@@ -27,6 +28,14 @@ import {
   getRuntimeStats,
   resetRuntimeStats
 } from "./index.js";
+
+// With a `layout` binding, geometry comes from native layout and follows Chromium.
+const hasNativeLayout =
+  typeof (
+    createRequire(import.meta.url)("@native-dom/native-core") as {
+      NativeDocument: { prototype: Record<string, unknown> };
+    }
+  ).NativeDocument.prototype.layoutBox === "function";
 
 describe("runtime observers", () => {
   it("supports DOMParser and XMLSerializer basics", () => {
@@ -605,7 +614,8 @@ describe("runtime observers", () => {
     expect(pending[0]).toBeInstanceOf(window.IntersectionObserverEntry);
     expect(pending[0].target).toBe(target);
     expect(pending[0].boundingClientRect.width).toBe(80);
-    expect(pending[0].rootBounds?.width).toBe(200);
+    // Native layout, like Chromium, grows rootBounds by rootMargin (5% of 200 each side).
+    expect(pending[0].rootBounds?.width).toBe(hasNativeLayout ? 220 : 200);
     expect(pending[0].isIntersecting).toBe(false);
     expect(pending[0].intersectionRatio).toBe(0);
     await Promise.resolve();
