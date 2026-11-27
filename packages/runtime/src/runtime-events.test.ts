@@ -32,6 +32,30 @@ describe("runtime events", () => {
   const eventTargetNodeName = (event: NativeEvent): string =>
     (event.target as unknown as { nodeName: string }).nodeName;
 
+  it("reports each event interface through Object.prototype.toString", () => {
+    const window = new Window();
+    const windowRecord = window as unknown as Record<string, new (type: string) => Event>;
+    for (const name of [
+      "Event",
+      "CustomEvent",
+      "UIEvent",
+      "MouseEvent",
+      "PointerEvent",
+      "KeyboardEvent",
+      "FocusEvent",
+      "InputEvent",
+      "MessageEvent",
+      "ClipboardEvent",
+      "TouchEvent"
+    ]) {
+      const event = new windowRecord[name]("custom");
+      expect(Object.prototype.toString.call(event)).toBe(`[object ${name}]`);
+      expect(
+        Object.prototype.propertyIsEnumerable.call(windowRecord[name].prototype, Symbol.toStringTag)
+      ).toBe(false);
+    }
+  });
+
   it("dispatches click events with bubbling", () => {
     const window = new Window();
     const parent = window.document.createElement("section");

@@ -1523,3 +1523,48 @@ export class MediaQueryList extends EventTarget {
     );
   }
 }
+
+// WebIDL puts each interface's name on its prototype as Symbol.toStringTag, so
+// Object.prototype.toString reports "[object MouseEvent]". Libraries rely on
+// it: Vue only wraps plain objects in reactive proxies, telling them apart by
+// that string.
+for (const [name, eventInterface] of [
+  ["Event", Event],
+  ["CustomEvent", CustomEvent],
+  ["CloseEvent", CloseEvent],
+  ["BlobEvent", BlobEvent],
+  ["BeforeUnloadEvent", BeforeUnloadEvent],
+  ["ErrorEvent", ErrorEvent],
+  ["HashChangeEvent", HashChangeEvent],
+  ["PageTransitionEvent", PageTransitionEvent],
+  ["StorageEvent", StorageEvent],
+  ["AnimationEvent", AnimationEvent],
+  ["TransitionEvent", TransitionEvent],
+  ["PopStateEvent", PopStateEvent],
+  ["MessageEvent", MessageEvent],
+  ["UIEvent", UIEvent],
+  ["CompositionEvent", CompositionEvent],
+  ["MouseEvent", MouseEvent],
+  ["DragEvent", DragEvent],
+  ["WheelEvent", WheelEvent],
+  ["PointerEvent", PointerEvent],
+  ["KeyboardEvent", KeyboardEvent],
+  ["InputEvent", InputEvent],
+  ["BeforeInputEvent", BeforeInputEvent],
+  ["FocusEvent", FocusEvent],
+  ["ProgressEvent", ProgressEvent],
+  ["SubmitEvent", SubmitEvent],
+  ["ClipboardEvent", ClipboardEvent],
+  ["MutationEvent", MutationEvent],
+  ["TextEvent", TextEvent],
+  ["TimeEvent", TimeEvent],
+  ["TrackEvent", TrackEvent],
+  ["WebGLContextEvent", WebGLContextEvent],
+  ["TouchEvent", TouchEvent],
+  ["MediaQueryListEvent", MediaQueryListEvent]
+] as const) {
+  Object.defineProperty(eventInterface.prototype, Symbol.toStringTag, {
+    configurable: true,
+    value: name
+  });
+}
