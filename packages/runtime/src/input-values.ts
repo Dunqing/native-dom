@@ -91,64 +91,139 @@ export function inputNumberToValue(
   }
 }
 
+/**
+ * Per type: the default step, the step scale factor (from step attribute
+ * units to the value-as-number units) and the default step base, from the
+ * HTML Standard's input type definitions.
+ */
+const STEP_PARAMETERS: Readonly<
+  Record<string, { defaultStep: number; scale: number; defaultBase: number }>
+> = {
+  date: { defaultStep: 1, scale: 86_400_000, defaultBase: 0 },
+  "datetime-local": { defaultStep: 60, scale: 1000, defaultBase: 0 },
+  month: { defaultStep: 1, scale: 1, defaultBase: 0 },
+  number: { defaultStep: 1, scale: 1, defaultBase: 0 },
+  range: { defaultStep: 1, scale: 1, defaultBase: 0 },
+  time: { defaultStep: 60, scale: 1000, defaultBase: 0 },
+  // Monday, January 5, 1970.
+  week: { defaultStep: 1, scale: 604_800_000, defaultBase: -259_200_000 }
+};
+
+/** The HTML Standard's stepUp() and stepDown() steps. */
 export function stepInputValue(element: HTMLElement, increment: number, direction: 1 | -1): void {
   if (element.localName !== "input") {
     return;
   }
   const type = element.type.toLowerCase();
-  if (type !== "number" && type !== "range") {
-    throw new DOMException("This form element is not steppable.");
+  const parameters = STEP_PARAMETERS[type];
+  if (!parameters) {
+    throw new DOMException(
+      `Failed to execute '${direction === 1 ? "stepUp" : "stepDown"}' on 'HTMLInputElement': This form element is not steppable.`,
+      "InvalidStateError"
+    );
   }
-
-  const normalizedIncrement = Number(increment);
-  if (!Number.isFinite(normalizedIncrement) || normalizedIncrement === 0) {
+  const step = allowedValueStep(element, parameters);
+  if (step === null) {
+    throw new DOMException(
+      `Failed to execute '${direction === 1 ? "stepUp" : "stepDown"}' on 'HTMLInputElement': This form element does not have an allowed value step.`,
+      "InvalidStateError"
+    );
+  }
+  const n = Math.trunc(Number(increment)) || 0;
+  const { min, max } = valueRange(element, type);
+  if (min !== null && max !== null && min > max) {
     return;
   }
-
-  const step = inputStepValue(element);
-  const min = Number.parseFloat(element.min);
-  const max = Number.parseFloat(element.max);
-  const base = Number.isFinite(min) ? min : 0;
-  const current = Number.parseFloat(element.value);
-  const value = Number.isFinite(current) ? current : 0;
+  const base = stepBase(element, type, parameters, min);
+  // No allowed value between min and max: nothing to step to.
+  if (min !== null && max !== null && firstStepAtOrAbove(min, base, step) > max) {
+    return;
+  }
+  const current = inputValueAsNumber(type, element.value, element);
+  let value = Number.isNaN(current) ? 0 : current;
+  let count = direction * n;
   const offset = (value - base) / step;
-  const aligned = isNearlyInteger(offset);
-  let wholeIncrement = Math.trunc(Math.abs(normalizedIncrement));
-  if (wholeIncrement === 0) {
+  // Chromium: snapping a value that is off the step grid counts as one of
+  // the n steps; the HTML Standard snaps and stops.
+  if (!isNearlyInteger(offset) && count !== 0) {
+    value = base + (count > 0 ? Math.ceil(offset) : Math.floor(offset)) * step;
+    count -= Math.sign(count);
+  }
+  value += count * step;
+  if (min !== null && value < min) {
+    value = firstStepAtOrAbove(min, base, step);
+  }
+  if (max !== null && value > max) {
+    value = base + Math.floor((max - base) / step + FLOAT_EPSILON) * step;
+  }
+  // Stepping never moves a value the wrong way, as clamping to min or max
+  // could. An empty value starts from zero and may move either way.
+  if (!Number.isNaN(current) && (direction === -1 ? current < value : current > value)) {
     return;
   }
-  if (value < 0 && Number.isFinite(min) && min < 0) {
-    wholeIncrement = 1;
+  const next = inputNumberToValue(type, Number(value.toFixed(12)), element);
+  if (next !== null) {
+    element.value = next;
   }
+}
 
-  let nextIndex =
-    direction === 1
-      ? Math.ceil(offset - FLOAT_EPSILON) + (aligned ? wholeIncrement : wholeIncrement - 1)
-      : Math.floor(offset + FLOAT_EPSILON) - (aligned ? wholeIncrement : wholeIncrement - 1);
-
-  if (Number.isFinite(max)) {
-    nextIndex = Math.min(nextIndex, Math.floor((max - base) / step + FLOAT_EPSILON));
+function allowedValueStep(
+  element: HTMLElement,
+  parameters: { defaultStep: number; scale: number }
+): number | null {
+  const attribute = element.getAttribute("step");
+  if (attribute !== null && attribute.trim().toLowerCase() === "any") {
+    return null;
   }
-  if (Number.isFinite(min)) {
-    nextIndex = Math.max(nextIndex, Math.ceil((min - base) / step - FLOAT_EPSILON));
-  }
+  const step = attribute === null ? Number.NaN : Number.parseFloat(attribute);
+  return (Number.isFinite(step) && step > 0 ? step : parameters.defaultStep) * parameters.scale;
+}
 
-  element.value = serializeSteppedNumber(base + nextIndex * step);
+function valueRange(
+  element: HTMLElement,
+  type: string
+): { min: number | null; max: number | null } {
+  const read = (name: string): number | null => {
+    const attribute = element.getAttribute(name);
+    if (attribute === null) {
+      return null;
+    }
+    const number = inputValueAsNumber(type, attribute, element);
+    return Number.isNaN(number) ? null : number;
+  };
+  const min = read("min");
+  const max = read("max");
+  // A range always has a minimum and a maximum.
+  return type === "range" ? { min: min ?? 0, max: max ?? 100 } : { min, max };
+}
+
+function stepBase(
+  element: HTMLElement,
+  type: string,
+  parameters: { defaultBase: number },
+  min: number | null
+): number {
+  if (min !== null) {
+    return min;
+  }
+  const defaultValue = element.getAttribute("value");
+  if (defaultValue !== null) {
+    const number = inputValueAsNumber(type, defaultValue, element);
+    if (!Number.isNaN(number)) {
+      return number;
+    }
+  }
+  return parameters.defaultBase;
 }
 
 const FLOAT_EPSILON = 1e-10;
 
-function inputStepValue(element: HTMLElement): number {
-  const step = Number.parseFloat(element.getAttribute("step") ?? "");
-  return Number.isFinite(step) && step > 0 ? step : 1;
+function firstStepAtOrAbove(limit: number, base: number, step: number): number {
+  return base + Math.ceil((limit - base) / step - FLOAT_EPSILON) * step;
 }
 
 function isNearlyInteger(value: number): boolean {
   return Math.abs(value - Math.round(value)) < FLOAT_EPSILON;
-}
-
-function serializeSteppedNumber(value: number): string {
-  return String(Number(value.toFixed(12)));
 }
 
 export function inputValueAsDate(type: string, value: string): Date | null {

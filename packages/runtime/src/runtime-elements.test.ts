@@ -4077,3 +4077,51 @@ describe("Option legacy factory", () => {
     expect(() => (window.Option as unknown as () => unknown)()).toThrow(TypeError);
   });
 });
+
+describe("stepUp and stepDown", () => {
+  const input = (attributes: Record<string, string>) => {
+    const element = new Window().document.createElement("input") as HTMLInputElement;
+    for (const [name, value] of Object.entries(attributes)) {
+      element.setAttribute(name, value);
+    }
+    return element;
+  };
+
+  it("steps from the step base and clamps to min and max", () => {
+    const number = input({ type: "number", min: "1", max: "10", step: "3", value: "2" });
+    number.stepUp();
+    expect(number.value).toBe("4");
+    number.stepUp(5);
+    expect(number.value).toBe("10");
+    // 10 is not on a step from 1; stepping down goes to the step below it.
+    number.stepDown();
+    expect(number.value).toBe("7");
+    // Below min, stepping down would raise the value, so it stays.
+    const low = input({ type: "number", min: "300", value: "200" });
+    low.stepDown();
+    expect(low.value).toBe("200");
+  });
+
+  it("steps dates, times and weeks in their own units", () => {
+    const date = input({ type: "date", value: "2024-01-31" });
+    date.stepUp();
+    expect(date.value).toBe("2024-02-01");
+    const time = input({ type: "time", value: "10:00" });
+    time.stepDown(30);
+    expect(time.value).toBe("09:30");
+    const month = input({ type: "month", value: "2024-12" });
+    month.stepUp();
+    expect(month.value).toBe("2025-01");
+    const week = input({ type: "week", value: "2024-W52" });
+    week.stepUp();
+    expect(week.value).toBe("2025-W01");
+  });
+
+  it("throws InvalidStateError for types and steps that cannot step", () => {
+    for (const element of [input({ type: "text" }), input({ type: "number", step: "any" })]) {
+      expect(() => element.stepUp()).toThrow(
+        expect.objectContaining({ name: "InvalidStateError" })
+      );
+    }
+  });
+});
