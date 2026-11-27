@@ -229,8 +229,14 @@ impl DocumentStore {
         Ok(root)
     }
 
+    /// Whether the node's shadow-including root is the document: shadow trees of
+    /// connected hosts are connected.
     pub fn is_connected(&self, node_id: NodeId) -> Result<bool, StoreError> {
-        Ok(self.root_node(node_id)? == self.document_node)
+        let mut root = self.root_node(node_id)?;
+        while let Some(host) = self.shadow_host_of(root) {
+            root = self.root_node(host)?;
+        }
+        Ok(root == self.document_node)
     }
 
     pub fn contains(&self, ancestor_id: NodeId, node_id: NodeId) -> Result<bool, StoreError> {

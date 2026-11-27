@@ -301,6 +301,14 @@ fn reports_native_tree_relation_helpers() {
 
     assert!(store.is_connected(child).unwrap());
     assert!(!store.is_connected(detached).unwrap());
+    // Shadow trees are connected when their host is.
+    let root = store.create_document_fragment();
+    let inner = store.create_element("b");
+    store.append_child(root, inner).unwrap();
+    store.attach_shadow_root(detached, root).unwrap();
+    assert!(!store.is_connected(inner).unwrap());
+    store.append_child(first, detached).unwrap();
+    assert!(store.is_connected(inner).unwrap());
     assert!(store.contains(first, child).unwrap());
     assert!(store.contains(first, first).unwrap());
     assert!(!store.contains(second, child).unwrap());
