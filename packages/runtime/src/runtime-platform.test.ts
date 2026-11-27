@@ -1030,6 +1030,19 @@ describe("runtime platform", () => {
     expect(element.disconnected).toBe(true);
   });
 
+  it("matches :defined for built-in and defined custom elements", () => {
+    const window = new Window();
+    const { document } = window;
+    document.body.innerHTML =
+      "<div></div><x-later></x-later><x-never></x-never><svg><x-svg></x-svg></svg>";
+    const matching = () =>
+      Array.from(document.body.querySelectorAll(":defined"), (element) => element.localName);
+    expect(matching()).toEqual(["div", "svg", "x-svg"]);
+    expect(document.querySelector("x-later:not(:defined)")?.localName).toBe("x-later");
+    window.customElements.define("x-later", class extends window.HTMLElement {});
+    expect(matching()).toEqual(["div", "x-later", "svg", "x-svg"]);
+  });
+
   it("creates the defined element for new on a custom element constructor", () => {
     const window = new Window();
     const { document } = window;

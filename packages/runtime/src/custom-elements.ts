@@ -90,6 +90,12 @@ export class CustomElementRegistry {
     this.#definitions.set(normalizedName, definition);
     this.#constructorNames.set(constructor, normalizedName);
     constructorDefinitions.set(constructor, { definition, registry: this });
+    if (this.#document) {
+      this.#document._native.defineCustomElement(normalizedName);
+      // :defined now matches elements of this name; drop cached matches
+      // and styles.
+      this.#document._bumpMutationVersion(true, false);
+    }
     this.#version++;
     this.#whenDefined.get(normalizedName)?.resolve();
     const callbacks = this[callbacksSymbol].get(normalizedName) ?? [];
@@ -133,6 +139,9 @@ export class CustomElementRegistry {
 
   _setDocument(document: Document): void {
     this.#document = document;
+    for (const name of this.#definitions.keys()) {
+      document._native.defineCustomElement(name);
+    }
   }
 
   _document(): Document | null {

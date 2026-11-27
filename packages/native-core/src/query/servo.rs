@@ -73,6 +73,7 @@ enum PseudoClass {
     Hover,
     Active,
     Visited,
+    Defined,
 }
 impl ToCss for PseudoClass {
     fn to_css<W: fmt::Write>(&self, dest: &mut W) -> fmt::Result {
@@ -89,6 +90,7 @@ impl ToCss for PseudoClass {
             Self::Hover => ":hover",
             Self::Active => ":active",
             Self::Visited => ":visited",
+            Self::Defined => ":defined",
         })
     }
 }
@@ -161,6 +163,7 @@ impl<'i> selectors::Parser<'i> for DomParser {
             "hover" => return Ok(PseudoClass::Hover),
             "active" => return Ok(PseudoClass::Active),
             "visited" => return Ok(PseudoClass::Visited),
+            "defined" => return Ok(PseudoClass::Defined),
             _ => {}
         }
         Err(SelectorParseError::custom(
@@ -531,6 +534,10 @@ impl<'a> Element for El<'a> {
             // There is no pointer, so nothing is hovered or active, and no
             // link has been visited.
             PseudoClass::Hover | PseudoClass::Active | PseudoClass::Visited => false,
+            PseudoClass::Defined => {
+                data.namespace != ElementNamespace::Html
+                    || self.store.custom_element_is_defined(&data.local_name)
+            }
         }
     }
     fn match_pseudo_element(

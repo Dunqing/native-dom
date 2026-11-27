@@ -39,6 +39,7 @@ fn prefers_servo(selector: &str) -> bool {
         ":hover",
         ":active",
         ":visited",
+        ":defined",
     ]
     .iter()
     .any(|part| selector.contains(part))

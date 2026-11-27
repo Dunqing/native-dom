@@ -688,6 +688,13 @@ impl NativeDocument {
         Ok(())
     }
 
+    /// Records a custom element name defined in this document's registry, which
+    /// `:defined` matches.
+    #[napi]
+    pub fn define_custom_element(&mut self, name: String) {
+        self.store.define_custom_element(name);
+    }
+
     /// The element `:target` matches, or null when the URL fragment indicates none.
     #[napi]
     pub fn set_selector_target(&mut self, id: Option<i64>) -> Result<()> {

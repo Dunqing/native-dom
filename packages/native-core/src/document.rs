@@ -1,5 +1,5 @@
 use crate::node::{DocumentTypeData, ElementData, ElementNamespace, NodeData, NodeId, NodeKind};
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::fmt;
 
 /// Element ids per key (an `id`, class name, or lowercase tag name), in insertion order.
@@ -97,6 +97,8 @@ pub struct DocumentStore {
     /// fragment the runtime attached with `attach_shadow_root`.
     shadow_roots: FxHashMap<NodeId, NodeId>,
     shadow_hosts: FxHashMap<NodeId, NodeId>,
+    /// Custom element names defined in the registry of this document's window.
+    defined_custom_elements: FxHashSet<String>,
     pub(crate) is_html_document: bool,
     /// Upper bound on the `on*` attributes in the store; it is never decremented for
     /// removed nodes, so zero means none exist anywhere.
@@ -187,6 +189,7 @@ impl DocumentStore {
             selector_target: None,
             shadow_roots: FxHashMap::default(),
             shadow_hosts: FxHashMap::default(),
+            defined_custom_elements: FxHashSet::default(),
             is_html_document: true,
             event_handler_attributes: 0,
             stats: StoreStats::default(),
@@ -228,6 +231,7 @@ impl DocumentStore {
             selector_target: None,
             shadow_roots: FxHashMap::default(),
             shadow_hosts: FxHashMap::default(),
+            defined_custom_elements: FxHashSet::default(),
             is_html_document: true,
             event_handler_attributes: 0,
             stats: StoreStats::default(),
@@ -412,6 +416,16 @@ impl DocumentStore {
             }
             false
         })
+    }
+
+    pub(crate) fn define_custom_element(&mut self, name: String) {
+        self.defined_custom_elements.insert(name);
+    }
+
+    /// Whether `:defined` matches an element named `local_name`: every
+    /// element but a custom element whose name is not defined.
+    pub(crate) fn custom_element_is_defined(&self, local_name: &str) -> bool {
+        !local_name.contains('-') || self.defined_custom_elements.contains(local_name)
     }
 
     pub(crate) fn set_selector_target(&mut self, target: Option<NodeId>) {

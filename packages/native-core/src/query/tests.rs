@@ -635,3 +635,17 @@ fn accepts_user_action_pseudo_classes() {
     assert!(matches_selector(&store, main, ":focus-within").unwrap());
     assert!(!matches_selector(&store, paragraph, ":focus-within").unwrap());
 }
+
+#[test]
+fn matches_defined_for_built_ins_and_defined_custom_elements() {
+    let mut store = parse_html_document("<div></div><x-a></x-a><x-b></x-b>").unwrap();
+    let body = store.body();
+    let div = query_selector(&store, body, "div").unwrap().unwrap();
+    let a = query_selector(&store, body, "x-a").unwrap().unwrap();
+    let b = query_selector(&store, body, "x-b").unwrap().unwrap();
+    assert!(matches_selector(&store, div, ":defined").unwrap());
+    assert!(!matches_selector(&store, a, ":defined").unwrap());
+    store.define_custom_element("x-a".to_owned());
+    assert!(matches_selector(&store, a, ":defined").unwrap());
+    assert!(!matches_selector(&store, b, ":defined").unwrap());
+}
