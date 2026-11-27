@@ -4057,3 +4057,23 @@ describe("runtime elements", () => {
     expect(deep.isEqualNode(source)).toBe(true);
   });
 });
+
+describe("Option legacy factory", () => {
+  it("creates options with text, value and selectedness", () => {
+    const window = new Window();
+    const empty = new window.Option();
+    expect(empty).toBeInstanceOf(window.HTMLOptionElement);
+    expect(Object.getPrototypeOf(empty)).toBe(window.HTMLOptionElement.prototype);
+    expect(empty.hasChildNodes()).toBe(false);
+    expect(empty.hasAttribute("value")).toBe(false);
+
+    const option = new window.Option("Label", "v", true, false);
+    expect(option.textContent).toBe("Label");
+    expect(option.getAttribute("value")).toBe("v");
+    expect(option.getAttribute("selected")).toBe("");
+    expect(option.selected).toBe(false);
+    expect(new window.Option("", "").hasChildNodes()).toBe(false);
+    expect(new window.Option("a", "b", false, true).selected).toBe(true);
+    expect(() => (window.Option as unknown as () => unknown)()).toThrow(TypeError);
+  });
+});

@@ -254,6 +254,7 @@ import {
   clonePlainValue,
   createAudioConstructor,
   createImageConstructor,
+  createOptionConstructor,
   defaultMediaCapabilities,
   defaultMediaSettings,
   defineSymbolValue,
@@ -1639,6 +1640,12 @@ export class Window extends EventTarget {
   readonly happyDOM: HappyDOMDetachedWindowAPI;
   readonly Image: new (width?: number, height?: number) => HTMLImageElement;
   readonly Audio: new (src?: string) => HTMLAudioElement;
+  readonly Option: new (
+    text?: string,
+    value?: string,
+    defaultSelected?: boolean,
+    selected?: boolean
+  ) => HTMLOptionElement;
   readonly console: typeof globalThis.console;
   readonly navigator: Navigator;
   readonly screen: Screen;
@@ -2127,6 +2134,7 @@ export class Window extends EventTarget {
       : createVirtualConsole(this.happyDOM.virtualConsolePrinter);
     this.Image = createImageConstructor(this.document);
     this.Audio = createAudioConstructor(this.document);
+    this.Option = createOptionConstructor(this.document);
     Object.defineProperties(this, windowOwnScrollProperties);
     installInterfaceTags(this);
     this.document._installWindowNamedPropertiesForSubtree(this.document);

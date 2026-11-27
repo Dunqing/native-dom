@@ -1,6 +1,6 @@
 import { Event } from "./events.js";
 import { ILLEGAL_CONSTRUCTOR_SYMBOL } from "./internal-symbols.js";
-import { HTMLAudioElement, HTMLImageElement, type Document } from "./index.js";
+import { HTMLAudioElement, HTMLImageElement, HTMLOptionElement, type Document } from "./index.js";
 import { createTimeRanges, type TimeRanges } from "./media-primitives.js";
 
 export function createImageConstructor(
@@ -44,6 +44,53 @@ export function createAudioConstructor(document: Document): new (src?: string) =
   }
   Object.defineProperty(Audio, "prototype", { value: HTMLAudioElement.prototype, writable: false });
   return Audio as unknown as new (src?: string) => HTMLAudioElement;
+}
+
+export function createOptionConstructor(
+  document: Document
+): new (
+  text?: string,
+  value?: string,
+  defaultSelected?: boolean,
+  selected?: boolean
+) => HTMLOptionElement {
+  // A legacy factory function, like Image above.
+  function Option(
+    ...args: [text?: unknown, value?: unknown, defaultSelected?: unknown, selected?: unknown]
+  ): HTMLOptionElement {
+    if (new.target === undefined) {
+      throw new TypeError(
+        "Failed to construct 'Option': Please use the 'new' operator, this DOM object constructor cannot be called as a function."
+      );
+    }
+    const [text, value, defaultSelected = false, selected = false] = args;
+    const option = document.createElement("option") as HTMLOptionElement;
+    if (text !== undefined && String(text) !== "") {
+      option.appendChild(document.createTextNode(String(text)));
+    }
+    if (value !== undefined) {
+      option.setAttribute("value", String(value));
+    }
+    if (defaultSelected) {
+      option.setAttribute("selected", "");
+    }
+    // Selectedness starts from the selected attribute; set it only when the
+    // two disagree, as setting it marks the option dirty here.
+    if (Boolean(selected) !== Boolean(defaultSelected)) {
+      option.selected = Boolean(selected);
+    }
+    return option;
+  }
+  Object.defineProperty(Option, "prototype", {
+    value: HTMLOptionElement.prototype,
+    writable: false
+  });
+  return Option as unknown as new (
+    text?: string,
+    value?: string,
+    defaultSelected?: boolean,
+    selected?: boolean
+  ) => HTMLOptionElement;
 }
 
 export function assertIllegalConstructor(symbol: symbol | undefined): void {
