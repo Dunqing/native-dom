@@ -1047,7 +1047,7 @@ describe("runtime elements", () => {
     window.document.head.appendChild(style);
 
     expect(window.getComputedStyle(button).color).toBe("rgb(0, 128, 0)");
-    expect(window.getComputedStyle(button).backgroundColor).toBe("");
+    expect(window.getComputedStyle(button).backgroundColor).toBe("rgba(0, 0, 0, 0)");
     parent.setAttribute("data-panel", "");
     expect(window.getComputedStyle(button).backgroundColor).toBe("rgb(0, 0, 255)");
   });
@@ -1082,7 +1082,7 @@ describe("runtime elements", () => {
     expect(window.getComputedStyle(label).backgroundColor).toBe("rgb(0, 0, 255)");
     expect(window.getComputedStyle(label).height).toBe("10px");
     expect(window.getComputedStyle(direct).width).toBe("25px");
-    expect(window.getComputedStyle(nested).width).toBe("");
+    expect(window.getComputedStyle(nested).width).toBe("auto");
     expect(window.getComputedStyle(nested).height).toBe("30px");
   });
 
@@ -1205,6 +1205,41 @@ describe("runtime elements", () => {
     expect(radio.checked).toBe(true);
     expect(Object.hasOwn(textarea, "checked")).toBe(false);
     expect(choices.value).toBe("a");
+  });
+
+  it("computes initial values for properties nothing sets", () => {
+    const window = new Window();
+    const { document } = window;
+    document.body.innerHTML = '<section style="color: rgb(10, 20, 30)"><div></div></section>';
+    const element = document.querySelector("div") as Element;
+    const style = window.getComputedStyle(element);
+    // Expected values were read from Chromium's getComputedStyle.
+    const cases: Array<[string, string]> = [
+      ["visibility", "visible"],
+      ["opacity", "1"],
+      ["position", "static"],
+      ["display", "block"],
+      ["pointer-events", "auto"],
+      ["z-index", "auto"],
+      ["transform", "none"],
+      ["box-sizing", "content-box"],
+      ["overflow-x", "visible"],
+      ["margin-top", "0px"],
+      ["border-top-width", "0px"],
+      ["outline-width", "3px"],
+      ["min-width", "0px"],
+      ["flex-grow", "0"],
+      ["font-weight", "400"],
+      ["background-color", "rgba(0, 0, 0, 0)"],
+      ["border-top-color", "rgb(10, 20, 30)"],
+      ["caret-color", "rgb(10, 20, 30)"]
+    ];
+    for (const [property, expected] of cases) {
+      expect([property, style.getPropertyValue(property)]).toEqual([property, expected]);
+    }
+    expect(style.getPropertyValue("--unset")).toBe("");
+    // Elements outside a document have no computed style.
+    expect(window.getComputedStyle(document.createElement("div")).opacity).toBe("");
   });
 
   it("inherits every property the CSS specs define as inherited", () => {
@@ -1557,12 +1592,12 @@ describe("runtime elements", () => {
     window.document.head.appendChild(style);
 
     expect(window.getComputedStyle(element).color).toBe("rgb(0, 128, 0)");
-    expect(window.getComputedStyle(element).backgroundColor).toBe("");
-    expect(window.getComputedStyle(element).width).toBe("");
+    expect(window.getComputedStyle(element).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+    expect(window.getComputedStyle(element).width).toBe("auto");
     element.id = "main";
     expect(window.getComputedStyle(element).width).toBe("10px");
     element.classList.remove("third");
-    expect(window.getComputedStyle(element).color).toBe("");
+    expect(window.getComputedStyle(element).color).toBe("rgb(0, 0, 0)");
   });
 
   it("serializes the outline shorthand as Chromium does", () => {

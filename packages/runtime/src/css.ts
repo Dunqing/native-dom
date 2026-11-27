@@ -323,6 +323,7 @@ export class CSSStyleDeclaration {
   readonly #priorities = new Map<string, string>();
   readonly #element: Element | null;
   readonly #computedResolver: (() => CSSStyleDeclaration) | null;
+  readonly #computedDefault: ((name: string) => string) | null;
   // Bumped on every change to the declarations; see `_declarationVersion`.
   #version = 0;
   // Indexed property names (`item()`/`length`). They depend only on which
@@ -332,10 +333,12 @@ export class CSSStyleDeclaration {
   constructor(
     cssText = "",
     element: Element | null = null,
-    computedResolver: (() => CSSStyleDeclaration) | null = null
+    computedResolver: (() => CSSStyleDeclaration) | null = null,
+    computedDefault: ((name: string) => string) | null = null
   ) {
     this.#element = element;
     this.#computedResolver = computedResolver;
+    this.#computedDefault = computedDefault;
     this.#setCssText(cssText, false);
     return new Proxy(this, {
       get(target, property): unknown {
@@ -850,7 +853,8 @@ export class CSSStyleDeclaration {
 
   getPropertyValue(name: string): string {
     if (this.#computedResolver) {
-      return this.#computedResolver().getPropertyValue(name);
+      const value = this.#computedResolver().getPropertyValue(name);
+      return value === "" && this.#computedDefault ? this.#computedDefault(name) : value;
     }
     const normalized = normalizeStyleName(name);
     if (isOutlineProperty(normalized)) {

@@ -268,6 +268,7 @@ import {
 import { Range, Selection } from "./range.js";
 import {
   applyElementScroll,
+  computedDefaultValue,
   computedStyleFor,
   elementBox,
   elementDisplay,
@@ -2166,7 +2167,12 @@ export class Window extends EventTarget {
   }
 
   getComputedStyle(element: Element, _pseudoElement?: string): CSSStyleDeclaration {
-    return new CSSStyleDeclaration("", null, () => computedStyleFor(element));
+    return new CSSStyleDeclaration(
+      "",
+      null,
+      () => computedStyleFor(element),
+      (name) => computedDefaultValue(element, name)
+    );
   }
 
   queueMicrotask(callback: VoidFunction): void {

@@ -11,7 +11,7 @@ import {
   resolveComputedColorTokens
 } from "./css.js";
 import { createRequire } from "node:module";
-import { colorProperties, inheritedProperties } from "./css-properties.generated.js";
+import { colorProperties, inheritedProperties, initialValues } from "./css-properties.generated.js";
 import { Element, SVGElement, type HTMLElement, type Node } from "./index.js";
 
 // Keep the CommonJS addon loader in Node when Vite evaluates a linked runtime.
@@ -469,6 +469,24 @@ function seedInheritedDeclarations(
       }
     }
   }
+}
+
+/**
+ * The computed value of a property no rule or inherited value sets: its
+ * initial value as Chromium serializes it, with `currentcolor` resolved to
+ * the element's color. Elements outside a document have no computed style,
+ * so they read "" as in browsers.
+ */
+export function computedDefaultValue(element: Element, name: string): string {
+  if (!isConnectedForStyle(element)) {
+    return "";
+  }
+  const property = name.startsWith("--") ? name : name.trim().toLowerCase();
+  const initial = initialValues.get(property);
+  if (initial !== "currentcolor") {
+    return initial ?? "";
+  }
+  return computedStyleFor(element).getPropertyValue("color") || "rgb(0, 0, 0)";
 }
 
 function isConnectedForStyle(element: Element): boolean {

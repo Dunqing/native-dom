@@ -189,6 +189,80 @@ function inherits(name) {
 }
 const inheritedProperties = names.filter(inherits);
 
+// Initial values as getComputedStyle() serializes them, for longhands whose
+// initial value the data states. "currentcolor" is resolved at runtime to
+// the element's color.
+const initialColors = new Map([
+  ["transparent", "rgba(0, 0, 0, 0)"],
+  ["black", "rgb(0, 0, 0)"],
+  ["white", "rgb(255, 255, 255)"],
+  ["canvastext", "rgb(0, 0, 0)"],
+  ["currentcolor", "currentcolor"]
+]);
+// Where Chromium's computed value differs from the specified initial value
+// in ways the data does not describe: borders compute to 0px while their
+// style is none, keyword weights and widths compute to numbers, and min
+// sizes compute auto to 0px.
+const initialOverrides = new Map([
+  ["border-top-width", "0px"],
+  ["border-right-width", "0px"],
+  ["border-bottom-width", "0px"],
+  ["border-left-width", "0px"],
+  ["border-block-start-width", "0px"],
+  ["border-block-end-width", "0px"],
+  ["border-inline-start-width", "0px"],
+  ["border-inline-end-width", "0px"],
+  ["animation-duration", "0s"],
+  ["caret-color", "currentcolor"],
+  ["outline-color", "currentcolor"],
+  ["font-family", '"Times New Roman"'],
+  ["font-size", "16px"],
+  ["font-stretch", "100%"],
+  ["font-weight", "400"],
+  ["justify-items", "normal"],
+  ["min-block-size", "0px"],
+  ["min-height", "0px"],
+  ["min-inline-size", "0px"],
+  ["min-width", "0px"],
+  ["word-spacing", "0px"]
+]);
+function initialComputedValue(name) {
+  if (initialOverrides.has(name)) {
+    return initialOverrides.get(name);
+  }
+  const property = properties.get(name);
+  const definition = property?.legacyAliasOf ? properties.get(property.legacyAliasOf) : property;
+  const initial = definition?.initial?.trim();
+  if (!initial || /see individual properties|depends on|see prose|see below|n\/a/i.test(initial)) {
+    return undefined;
+  }
+  const reached = reachableTerms(propertySyntax(name));
+  if (
+    initial === "0" &&
+    (reached.has("length") || reached.has("length-percentage")) &&
+    !reached.has("number")
+  ) {
+    return "0px";
+  }
+  if (initial === "medium" && reached.has("line-width")) {
+    return "3px";
+  }
+  const color = initialColors.get(initial.toLowerCase());
+  if (color) {
+    return color;
+  }
+  return /^[a-z-]+$/i.test(initial) ? initial.toLowerCase() : initial;
+}
+const initialValues = names
+  .filter((name) => !isShorthand(name))
+  .map((name) => [name, initialComputedValue(name)])
+  .filter(([, value]) => value !== undefined);
+
+// A string literal as the formatter writes it: double quotes, unless the
+// value contains them and no single quotes.
+const literal = (value) =>
+  value.includes('"') && !value.includes("'") ? `'${value}'` : JSON.stringify(value);
+
 const list = (name, comment, values) =>
   `${comment}\nexport const ${name}: ReadonlySet<string> = new Set([\n${values
     .map((value) => `  ${JSON.stringify(value)}`)
@@ -216,7 +290,13 @@ ${list(
   "inheritedProperties",
   "// Longhands that inherit by default, and shorthands made only of them.",
   inheritedProperties
-)}`;
+)}
+// Initial values of longhands as getComputedStyle() serializes them;
+// "currentcolor" stands for the element's color.
+export const initialValues: ReadonlyMap<string, string> = new Map([
+${initialValues.map(([name, value]) => `  [${literal(name)}, ${literal(value)}]`).join(",\n")}
+]);
+`;
 
 // `--check` fails when the committed output is stale instead of writing it.
 if (process.argv.includes("--check")) {
@@ -228,5 +308,5 @@ if (process.argv.includes("--check")) {
   writeFileSync(output, generated);
 }
 console.log(
-  `@webref/css ${webrefVersion}: ${colorProperties.length} color, ${zeroLengthProperties.length} zero-length, ${canonicalNumberLonghands.length} number, ${inheritedProperties.length} inherited`
+  `@webref/css ${webrefVersion}: ${colorProperties.length} color, ${zeroLengthProperties.length} zero-length, ${canonicalNumberLonghands.length} number, ${inheritedProperties.length} inherited, ${initialValues.length} initial values`
 );
