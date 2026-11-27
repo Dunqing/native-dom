@@ -60,6 +60,7 @@ import {
 } from "./css.js";
 import {
   CustomElementRegistry,
+  definitionForConstructor,
   type CustomElementConstructor,
   type CustomElementDefinition
 } from "./custom-elements.js";
@@ -6540,8 +6541,19 @@ export class HTMLElement extends Element {
       );
       return;
     }
-    const active = activeDocument();
-    super(active, active._native.createElement("div"), "DIV");
+    // `new MyElement()` for a defined custom element creates an element
+    // with the defined name, already in the custom state, as the HTML
+    // Standard's HTMLElement constructor does.
+    const defined = definitionForConstructor(new.target);
+    const definition = defined?.definition;
+    const active = defined?.document ?? activeDocument();
+    const localName = definition?.extends ?? definition?.name ?? "div";
+    const elementId = active._native.createElement(localName);
+    super(active, elementId, null);
+    active._storeWrapper(elementId, this);
+    if (definition?.extends !== undefined) {
+      (this as unknown as Record<symbol, unknown>)[Symbol.for("isValue")] = definition.name;
+    }
   }
 
   get [Symbol.toStringTag](): string {

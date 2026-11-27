@@ -1030,6 +1030,39 @@ describe("runtime platform", () => {
     expect(element.disconnected).toBe(true);
   });
 
+  it("creates the defined element for new on a custom element constructor", () => {
+    const window = new Window();
+    const { document } = window;
+    const log: string[] = [];
+    class Leaf extends window.HTMLElement {
+      connectedCallback(): void {
+        log.push(`connected ${this.localName}`);
+      }
+    }
+    class FancyButton extends window.HTMLButtonElement {}
+    window.customElements.define("x-leaf", Leaf);
+    window.customElements.define("fancy-button", FancyButton, { extends: "button" });
+
+    const leaf = new Leaf();
+    expect(leaf.localName).toBe("x-leaf");
+    expect(leaf.ownerDocument).toBe(document);
+
+    // The constructed object is the element's wrapper, so the tree and the
+    // lifecycle callbacks reach it, not a second wrapper for the node.
+    const host = document.createElement("div");
+    host.append(leaf);
+    document.body.append(host);
+    expect(host.firstChild).toBe(leaf);
+    expect(document.querySelector("x-leaf")).toBe(leaf);
+    expect(log).toEqual(["connected x-leaf"]);
+
+    const button = new FancyButton();
+    expect(button.localName).toBe("button");
+    expect((button as unknown as Record<symbol, unknown>)[Symbol.for("isValue")]).toBe(
+      "fancy-button"
+    );
+  });
+
   it("notifies custom elements when moved between connected and detached parents", () => {
     const window = new Window();
     const calls: string[] = [];

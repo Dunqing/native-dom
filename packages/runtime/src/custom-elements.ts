@@ -38,6 +38,24 @@ export interface CustomElementDefinition {
 
 const callbacksSymbol = Symbol.for("callbacks");
 
+// The registry and document each constructor was defined in, so that
+// `new MyElement()` can create its element there.
+const constructorDefinitions = new WeakMap<
+  CustomElementConstructor,
+  { definition: CustomElementDefinition; registry: CustomElementRegistry }
+>();
+
+/** The definition `constructor` was defined with, and the document of its registry. */
+export function definitionForConstructor(
+  constructor: unknown
+): { definition: CustomElementDefinition; document: Document | null } | undefined {
+  const entry =
+    typeof constructor === "function"
+      ? constructorDefinitions.get(constructor as CustomElementConstructor)
+      : undefined;
+  return entry && { definition: entry.definition, document: entry.registry._document() };
+}
+
 export class CustomElementRegistry {
   readonly #definitions = new Map<string, CustomElementDefinition>();
   readonly #constructorNames = new Map<CustomElementConstructor, string>();
@@ -71,6 +89,7 @@ export class CustomElementRegistry {
     };
     this.#definitions.set(normalizedName, definition);
     this.#constructorNames.set(constructor, normalizedName);
+    constructorDefinitions.set(constructor, { definition, registry: this });
     this.#version++;
     this.#whenDefined.get(normalizedName)?.resolve();
     const callbacks = this[callbacksSymbol].get(normalizedName) ?? [];
@@ -114,6 +133,10 @@ export class CustomElementRegistry {
 
   _setDocument(document: Document): void {
     this.#document = document;
+  }
+
+  _document(): Document | null {
+    return this.#document;
   }
 
   _definitionFor(name: string): CustomElementDefinition | undefined {
