@@ -14,8 +14,17 @@ import { fileURLToPath } from "node:url";
 
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const tempRoot = join(projectRoot, "tmp");
-const consumerViteVersion = "8.0.12";
-const consumerVitestVersion = "4.1.6";
+// The lowest and highest Vitest releases the peer range covers, and 4.1,
+// the first release where the environment finds populateGlobal in
+// vitest/runtime rather than vitest/environments. Vitest 4 imports a
+// file-path environment through Node and Vitest 5 through its module runner.
+// Vitest 4.0.0 itself fails on Vite 7.2 and later ("Unknown method:
+// getBuiltins"), so it runs with Vite 7.1.
+const consumerVitestMatrix = [
+  { vitest: "4.0.0", vite: "7.1.12" },
+  { vitest: "4.1.0", vite: "8.0.12" },
+  { vitest: "5.1.2", vite: "8.0.12" }
+] as const;
 const consumerJestVersion = "30.4.2";
 mkdirSync(tempRoot, { recursive: true });
 
@@ -59,8 +68,28 @@ try {
   );
 
   installLocalNativeBinding(nativeBindingPath);
-  run("npm", ["test"], fixtureRoot, consumerEnv());
   run("npm", ["run", "test:jest"], fixtureRoot, consumerEnv());
+
+  for (const { vitest, vite } of consumerVitestMatrix) {
+    // Peer dependencies stay strict, so this also checks the declared range.
+    run(
+      "npm",
+      [
+        "install",
+        "--ignore-scripts",
+        "--no-audit",
+        "--no-fund",
+        "--package-lock=false",
+        `vitest@${vitest}`,
+        `vite@${vite}`
+      ],
+      fixtureRoot,
+      consumerEnv()
+    );
+    installLocalNativeBinding(nativeBindingPath);
+    run("npm", ["test"], fixtureRoot, consumerEnv());
+    console.log(`native-dom consumer smoke passed on vitest ${vitest}`);
+  }
 
   console.log("native-dom consumer smoke passed");
 } finally {
@@ -98,8 +127,8 @@ function writeFixture(): void {
         },
         devDependencies: {
           jest: consumerJestVersion,
-          vite: consumerViteVersion,
-          vitest: consumerVitestVersion
+          vite: consumerVitestMatrix[0].vite,
+          vitest: consumerVitestMatrix[0].vitest
         }
       },
       null,

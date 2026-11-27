@@ -2,6 +2,8 @@
 
 Vitest environment for `native-dom`.
 
+It supports Vitest 4 and 5.
+
 This package creates a `Window` from `@native-dom/runtime`, copies compatible host globals such as `fetch`, `Blob`, `URL`, and typed arrays into the window when needed, then uses Vitest's `populateGlobal()` helper to install browser globals for each test environment.
 
 ## Usage
@@ -50,7 +52,7 @@ phone layout. The switch removes `ResizeObserver`, `ResizeObserverEntry`, and
 
 ## Legacy Entry
 
-`src/legacy.ts` exports the same environment with `transformMode: "web"` for older Vitest suites that still depend on the legacy environment shape.
+`src/legacy.ts` exports the same environment with `transformMode: "web"` for older Vitest suites that still depend on the legacy environment shape. Vitest 5 prints a deprecation warning for `transformMode`; use the default entry where you can.
 
 ## Development
 
