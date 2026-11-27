@@ -204,35 +204,80 @@ The rule has no options.
 
 ## Configuration
 
-JS plugins need Oxlint 1.61 or later. Oxlint resolves the package name from the `node_modules` next to the config file, like a Node import.
+JS plugins need Oxlint 1.61 or later. Oxlint resolves each `jsPlugins` entry from the `node_modules` next to the config file, like a Node import.
+
+### Recommended config
+
+This config turns on the plugin's rules for test files, adds built-in rules that catch copied and assertion-free tests, and uses [`eslint-plugin-playwright`](https://github.com/playwright-community/eslint-plugin-playwright) for the waits that make end-to-end tests slow. Install the plugins next to the config first: `pnpm add -D @native-dom/oxlint-plugin eslint-plugin-playwright`. Adjust the globs to your layout.
 
 ```json
 {
-  "jsPlugins": ["@native-dom/oxlint-plugin"],
-  "rules": {
-    "native-dom/require-browser-reason": "error",
-    "native-dom/no-real-delay": "error",
-    "native-dom/weak-assertions-only": "error",
-    "native-dom/no-constant-mirror": "error"
-  },
+  "jsPlugins": ["@native-dom/oxlint-plugin", "eslint-plugin-playwright"],
   "overrides": [
     {
-      "files": ["e2e/**/*.spec.ts", "**/*.browser.test.ts"],
+      "files": ["**/*.test.{js,jsx,ts,tsx}", "**/*.spec.{js,jsx,ts,tsx}"],
       "plugins": ["jest"],
       "rules": {
-        "native-dom/require-browser-reason": ["error", { "e2e": true }],
+        "native-dom/require-browser-reason": "error",
+        "native-dom/no-real-delay": "error",
+        "native-dom/weak-assertions-only": "error",
+        "native-dom/no-constant-mirror": "error",
+        "jest/expect-expect": [
+          "error",
+          {
+            "assertFunctionNames": [
+              "expect",
+              "expect*",
+              "assert*",
+              "assert*.**",
+              "**.expect*",
+              "**.assert*"
+            ]
+          }
+        ],
         "jest/no-identical-title": "error",
         "jest/no-duplicate-hooks": "error",
         "jest/prefer-each": "error"
+      }
+    },
+    {
+      "files": ["e2e/**/*.spec.ts"],
+      "rules": {
+        "native-dom/require-browser-reason": ["error", { "e2e": true }],
+        "playwright/no-wait-for-timeout": "error",
+        "playwright/no-networkidle": "error",
+        "playwright/no-wait-for-selector": "error"
       }
     }
   ]
 }
 ```
 
-### Recommended built-in rules
+The second override is the end-to-end opt-in. Later overrides win for the files they match, so files under `e2e/` get `require-browser-reason` with `e2e: true` and keep the rest of the first override. Leave the `e2e` option out if your end-to-end suite is mostly full-app flows; the Playwright rules are useful either way.
 
-These built-in Oxlint rules keep a browser suite from growing by copy and paste. They need the `jest` plugin enabled, as in the override above; setting `plugins` at the top level instead replaces Oxlint's default plugins.
+The `plugins` key sits inside the override because setting it at the top level replaces Oxlint's default plugins. Enabling `jest` there adds it for the matched files only.
+
+### Plugin rules
+
+All four rules act only inside tests (and, for `no-real-delay`, hooks), so they are safe to enable on any test glob. `require-browser-reason` also checks only browser test files; see [Scope](#scope).
+
+### Assertion-free tests
+
+`weak-assertions-only` skips tests without assertions. `jest/expect-expect` reports those, and `assertFunctionNames` keeps it from reporting tests whose assertions are in helpers. The patterns above are `weak-assertions-only`'s defaults plus `expect` itself, which `expect-expect` needs listed (`weak-assertions-only` never treats `expect` as a helper). When you add your own helper patterns, give them to both rules so that they agree on what a helper is. For Vitest suites, use `vitest/expect-expect` with the same options instead of the `jest/` name; it is the same rule. In Oxlint 1.61, `expect-expect` does not see tests that use Playwright's `test`, so it has no effect on end-to-end files.
+
+### Playwright rules
+
+`eslint-plugin-playwright` loads as an Oxlint JS plugin (verified with Oxlint 1.61 and `eslint-plugin-playwright` 2.12), with its rules under the `playwright/` prefix:
+
+- `playwright/no-wait-for-timeout`: `page.waitForTimeout(ms)` sleeps; wait for the condition instead.
+- `playwright/no-networkidle`: `networkidle` waits until the network has been quiet for 500 ms, which is slow and flaky; assert on what the page shows.
+- `playwright/no-wait-for-selector`: web-first assertions and locators already wait.
+
+`playwright/no-wait-for-timeout` and `native-dom/no-real-delay` both report `page.waitForTimeout`, so such a call gets two reports in end-to-end files. A `// real-delay:` comment silences only `no-real-delay`; to allow a wait, also disable the Playwright rule for that line.
+
+### Built-in rules for copied tests
+
+These built-in Oxlint rules keep a suite from growing by copy and paste:
 
 - `jest/no-identical-title`: two tests with the same title usually mean one was duplicated.
 - `jest/no-duplicate-hooks`: repeated hooks in one block run the same setup twice.
