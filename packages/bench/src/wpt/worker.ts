@@ -6,6 +6,7 @@ import { readFileSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { runInThisContext } from "node:vm";
 import { populateGlobal } from "vitest/runtime";
+import { installWindowGlobals } from "@native-dom/vitest";
 
 export interface WorkerInput {
   wptRoot: string;
@@ -75,7 +76,12 @@ const markup = isScriptTest
 
 const window = await createWindow(markup, url);
 const global = globalThis as unknown as Record<string, unknown>;
-populateGlobal(globalThis, window, { bindFunctions: true });
+if (input.dom === "native-dom") {
+  // The globals native-dom's Vitest environment installs, such as getSelection.
+  installWindowGlobals(globalThis, window as never);
+} else {
+  populateGlobal(globalThis, window, { bindFunctions: true });
+}
 // testharness.js exposes test(), assert_*() and friends on `self`; keep them
 // on the global the test scripts run in.
 global.self = globalThis;

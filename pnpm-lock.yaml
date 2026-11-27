@@ -104,6 +104,9 @@ importers:
       '@native-dom/runtime':
         specifier: workspace:*
         version: link:../runtime
+      '@native-dom/vitest':
+        specifier: workspace:*
+        version: link:../vitest
       happy-dom:
         specifier: 'catalog:'
         version: 20.9.0

@@ -397,45 +397,17 @@ export const environment: Environment = {
     }
     profileRecord(profile, "createWindowMs", createWindowStart);
 
-    const captureHostStart = mark(profile);
-    const hostCompatValues = new Map<string, unknown>();
-
-    for (const key of hostCompatKeys) {
-      const value = (global as Record<string, unknown>)[key];
-      if (typeof value !== "undefined") {
-        hostCompatValues.set(key, value);
-      }
-    }
-    profileRecord(profile, "captureHostCompatMs", captureHostStart);
-
-    const installHostStart = mark(profile);
-    for (const [key, value] of hostCompatValues) {
-      const target = window as unknown as Record<string, unknown>;
-      if (typeof target[key] === "undefined") {
-        target[key] = value;
-      }
-    }
-    profileRecord(profile, "installHostCompatMs", installHostStart);
-
-    const populateStart = mark(profile);
     // Teardown restores from this snapshot rather than from `originals`: Vitest 4
     // reports replaced globals as bare values (losing their attributes) and
     // Vitest 5 as property descriptors.
     const globalDescriptors = new Map(Object.entries(Object.getOwnPropertyDescriptors(global)));
-    const { keys } = populateGlobal(global, window, {
-      bindFunctions: true,
-      additionalKeys: resizeObserverDisabled ? additionalKeysWithoutResizeObserver : additionalKeys
+    const { keys, hostCompatKeyCount } = installWindowGlobals(global, window, {
+      resizeObserverDisabled,
+      profile
     });
-    profileRecord(profile, "populateGlobalMs", populateStart);
-
-    const installEventTargetStart = mark(profile);
-    for (const key of installGlobalEventTarget(global, window)) {
-      keys.add(key);
-    }
-    profileRecord(profile, "installEventTargetMs", installEventTargetStart);
     profileRecord(profile, "totalMs", setupStart);
     emitProfile("setup", profile, {
-      hostCompatKeys: hostCompatValues.size,
+      hostCompatKeys: hostCompatKeyCount,
       globalKeys: keys.size
     });
 
@@ -477,6 +449,55 @@ function restoreGlobals(
       defineProperty(global, key, descriptor);
     }
   }
+}
+
+/**
+ * Installs `window` on `global` as this environment does: host built-ins the window
+ * lacks, the window's properties (with the keys Vitest's list misses), and its
+ * EventTarget methods. Other harnesses, such as the web-platform-tests runner, use it
+ * to get the same globals for a window they create.
+ */
+export function installWindowGlobals(
+  global: object,
+  window: Window,
+  options: { resizeObserverDisabled?: boolean; profile?: EnvironmentProfile | null } = {}
+): { keys: Set<string>; hostCompatKeyCount: number } {
+  const { profile = null } = options;
+  const captureHostStart = mark(profile);
+  const hostCompatValues = new Map<string, unknown>();
+
+  for (const key of hostCompatKeys) {
+    const value = (global as Record<string, unknown>)[key];
+    if (typeof value !== "undefined") {
+      hostCompatValues.set(key, value);
+    }
+  }
+  profileRecord(profile, "captureHostCompatMs", captureHostStart);
+
+  const installHostStart = mark(profile);
+  for (const [key, value] of hostCompatValues) {
+    const target = window as unknown as Record<string, unknown>;
+    if (typeof target[key] === "undefined") {
+      target[key] = value;
+    }
+  }
+  profileRecord(profile, "installHostCompatMs", installHostStart);
+
+  const populateStart = mark(profile);
+  const { keys } = populateGlobal(global, window, {
+    bindFunctions: true,
+    additionalKeys: options.resizeObserverDisabled
+      ? additionalKeysWithoutResizeObserver
+      : additionalKeys
+  });
+  profileRecord(profile, "populateGlobalMs", populateStart);
+
+  const installEventTargetStart = mark(profile);
+  for (const key of installGlobalEventTarget(global as Record<string, unknown>, window)) {
+    keys.add(key);
+  }
+  profileRecord(profile, "installEventTargetMs", installEventTargetStart);
+  return { keys, hostCompatKeyCount: hostCompatValues.size };
 }
 
 function installGlobalEventTarget(

@@ -2570,10 +2570,6 @@
       "reason": "70 of 70 subtests fail; first: harness ERROR: TypeError: xmlDocument.createCDATASection is not a function"
     },
     {
-      "file": "dom/ranges/Range-mutations-appendData.html",
-      "reason": "384 of 384 subtests fail; first: harness ERROR: TypeError: xmlDocument.createCDATASection is not a function"
-    },
-    {
       "file": "dom/ranges/Range-mutations-dataChange.html",
       "reason": "2808 of 2808 subtests fail; first: harness ERROR: TypeError: xmlDocument.createCDATASection is not a function"
     },
