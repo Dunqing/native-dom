@@ -960,7 +960,7 @@ describe("runtime elements", () => {
     expect(style.getPropertyValue("--myvar")).toBe("blue");
     window.document.body.appendChild(element);
     expect(window.getComputedStyle(element).getPropertyValue("--myVar")).toBe("red");
-    expect(window.getComputedStyle(element).color).toBe("red");
+    expect(window.getComputedStyle(element).color).toBe("rgb(255, 0, 0)");
 
     const sheet = window.document.createElement("style");
     sheet.textContent = ".themed { --Accent: green; background-color: var(--Accent); }";
@@ -969,7 +969,7 @@ describe("runtime elements", () => {
     themed.className = "themed";
     window.document.body.appendChild(themed);
     expect(window.getComputedStyle(themed).getPropertyValue("--Accent")).toBe("green");
-    expect(window.getComputedStyle(themed).backgroundColor).toBe("green");
+    expect(window.getComputedStyle(themed).backgroundColor).toBe("rgb(0, 128, 0)");
   });
 
   it("supports basic CSSStyleSheet and style elements", () => {
@@ -1017,11 +1017,11 @@ describe("runtime elements", () => {
     ]);
     style.textContent = "html { background-color: blue; }";
     const documentElementStyle = window.getComputedStyle(window.document.documentElement);
-    expect(documentElementStyle.backgroundColor).toBe("blue");
+    expect(documentElementStyle.backgroundColor).toBe("rgb(0, 0, 255)");
     const textNode = style.firstChild as Text;
     textNode.data = "html { background-color: green; }";
     expect(style.sheet?.cssRules[0].cssText).toBe("html { background-color: green; }");
-    expect(documentElementStyle.backgroundColor).toBe("green");
+    expect(documentElementStyle.backgroundColor).toBe("rgb(0, 128, 0)");
     style.remove();
     expect(window.document.styleSheets).toEqual([]);
     expect(style.sheet).toBeNull();
@@ -1044,10 +1044,10 @@ describe("runtime elements", () => {
     `;
     window.document.head.appendChild(style);
 
-    expect(window.getComputedStyle(button).color).toBe("green");
+    expect(window.getComputedStyle(button).color).toBe("rgb(0, 128, 0)");
     expect(window.getComputedStyle(button).backgroundColor).toBe("");
     parent.setAttribute("data-panel", "");
-    expect(window.getComputedStyle(button).backgroundColor).toBe("blue");
+    expect(window.getComputedStyle(button).backgroundColor).toBe("rgb(0, 0, 255)");
   });
 
   it("matches shadow stylesheet selectors anchored at host", () => {
@@ -1076,8 +1076,8 @@ describe("runtime elements", () => {
     const direct = root.querySelector(".direct") as HTMLElement;
     const nested = root.querySelector(".nested") as HTMLElement;
 
-    expect(window.getComputedStyle(host).color).toBe("green");
-    expect(window.getComputedStyle(label).backgroundColor).toBe("blue");
+    expect(window.getComputedStyle(host).color).toBe("rgb(0, 128, 0)");
+    expect(window.getComputedStyle(label).backgroundColor).toBe("rgb(0, 0, 255)");
     expect(window.getComputedStyle(label).height).toBe("10px");
     expect(window.getComputedStyle(direct).width).toBe("25px");
     expect(window.getComputedStyle(nested).width).toBe("");
@@ -1205,6 +1205,73 @@ describe("runtime elements", () => {
     expect(choices.value).toBe("a");
   });
 
+  it("serializes computed colors as rgb() the way Chromium does", () => {
+    const window = new Window();
+    const { document } = window;
+    // Expected values were read from Chromium's getComputedStyle.
+    const cases: Array<[string, string]> = [
+      ["blue", "rgb(0, 0, 255)"],
+      ["Blue", "rgb(0, 0, 255)"],
+      ["rebeccapurple", "rgb(102, 51, 153)"],
+      ["#f00", "rgb(255, 0, 0)"],
+      ["#ABC", "rgb(170, 187, 204)"],
+      ["#ff000080", "rgba(255, 0, 0, 0.5)"],
+      ["#1234", "rgba(17, 34, 51, 0.267)"],
+      ["rgb(1,2,3)", "rgb(1, 2, 3)"],
+      ["rgb(1 2 3 / 50%)", "rgba(1, 2, 3, 0.5)"],
+      ["rgba(1,2,3,0.5)", "rgba(1, 2, 3, 0.5)"],
+      ["rgba(1,2,3,1)", "rgb(1, 2, 3)"],
+      ["rgb(300, -5, 1.5)", "rgb(255, 0, 2)"],
+      ["hsl(120, 100%, 50%)", "rgb(0, 255, 0)"],
+      ["hsla(120,100%,50%,.3)", "rgba(0, 255, 0, 0.3)"],
+      ["hsl(0 0% 50%)", "rgb(128, 128, 128)"],
+      ["transparent", "rgba(0, 0, 0, 0)"],
+      ["currentcolor", "rgb(10, 20, 30)"],
+      ["currentColor", "rgb(10, 20, 30)"],
+      ["var(--c)", "rgb(0, 128, 0)"]
+    ];
+    const style = document.createElement("style");
+    style.textContent = cases
+      .map(
+        ([value], index) =>
+          `.c${index} { --c: green; color: rgb(10, 20, 30); background-color: ${value}; ` +
+          `border-top-color: ${value}; outline-color: ${value}; fill: ${value}; }`
+      )
+      .join("\n");
+    document.head.appendChild(style);
+    cases.forEach(([value, expected], index) => {
+      const element = document.createElement("div");
+      element.className = `c${index}`;
+      document.body.appendChild(element);
+      const computed = window.getComputedStyle(element);
+      for (const property of ["background-color", "border-top-color", "outline-color", "fill"]) {
+        expect([value, property, computed.getPropertyValue(property)]).toEqual([
+          value,
+          property,
+          expected
+        ]);
+      }
+    });
+
+    // `color: currentcolor` takes the parent's color.
+    const parent = document.createElement("div");
+    parent.style.color = "navy";
+    const child = document.createElement("span");
+    child.style.color = "currentcolor";
+    parent.appendChild(child);
+    document.body.appendChild(parent);
+    expect(window.getComputedStyle(child).color).toBe("rgb(0, 0, 128)");
+
+    // Inline styles keep colors as written; shorthands resolve their color.
+    const box = document.createElement("div");
+    box.style.color = "blue";
+    box.style.border = "1px solid red";
+    document.body.appendChild(box);
+    expect(box.style.color).toBe("blue");
+    expect(window.getComputedStyle(box).color).toBe("rgb(0, 0, 255)");
+    expect(window.getComputedStyle(box).border).toBe("1px solid rgb(255, 0, 0)");
+  });
+
   it("invalidates cached computed styles after DOM and stylesheet mutations", () => {
     const window = new Window();
     const element = window.document.createElement("button");
@@ -1215,10 +1282,10 @@ describe("runtime elements", () => {
 
     sheet.replaceSync(".primary { color: red; }");
     const style = window.getComputedStyle(element);
-    expect(style.color).toBe("red");
+    expect(style.color).toBe("rgb(255, 0, 0)");
 
     sheet.replaceSync(".primary { color: blue; }");
-    expect(style.color).toBe("blue");
+    expect(style.color).toBe("rgb(0, 0, 255)");
 
     element.setAttribute("hidden", "");
     expect(style.display).toBe("none");
@@ -1308,14 +1375,14 @@ describe("runtime elements", () => {
     expect(style().height).not.toBe("7px");
     marker.setAttribute("data-selected", "");
     expect(style().getPropertyValue("padding-left")).toBe("3px");
-    expect(style().color).toBe("blue");
+    expect(style().color).toBe("rgb(0, 0, 255)");
     box.setAttribute("aria-hidden", "true");
-    expect(style().color).not.toBe("blue");
+    expect(style().color).not.toBe("rgb(0, 0, 255)");
     box.removeAttribute("aria-hidden");
     card.setAttribute("data-theme", "dark");
-    expect(style().backgroundColor).toBe("black");
+    expect(style().backgroundColor).toBe("rgb(0, 0, 0)");
     field.setAttribute("disabled", "");
-    expect(window.getComputedStyle(field).color).toBe("gray");
+    expect(window.getComputedStyle(field).color).toBe("rgb(128, 128, 128)");
 
     // A rule added later that reads an attribute changed earlier applies too.
     box.setAttribute("data-late", "1");
@@ -1347,7 +1414,7 @@ describe("runtime elements", () => {
       '<div class="page" data-theme="dark"><div class="card"><div class="box wide"></div></div></div>';
     const box = document.querySelector(".box") as HTMLElement;
     const card = document.querySelector(".card") as HTMLElement;
-    expect(window.getComputedStyle(box).color).toBe("white");
+    expect(window.getComputedStyle(box).color).toBe("rgb(255, 255, 255)");
     expect(window.getComputedStyle(box).width).toBe("2px");
     expect(window.getComputedStyle(card).height).toBe("2px");
 
@@ -1368,7 +1435,7 @@ describe("runtime elements", () => {
     const span = document.querySelector("span") as HTMLElement;
     const em = document.querySelector("em") as HTMLElement;
     const italic = document.querySelector("i") as HTMLElement;
-    expect(window.getComputedStyle(span).color).toBe("green");
+    expect(window.getComputedStyle(span).color).toBe("rgb(0, 128, 0)");
     expect(window.getComputedStyle(em).width).toBe("5px");
     expect(window.getComputedStyle(italic).height).toBe("4px");
   });
@@ -1386,23 +1453,23 @@ describe("runtime elements", () => {
     window.document.head.appendChild(style);
     const [panelRule, labelRule] = style.sheet?.cssRules as unknown as CSSStyleRule[];
 
-    expect(window.getComputedStyle(label).color).toBe("green");
+    expect(window.getComputedStyle(label).color).toBe("rgb(0, 128, 0)");
     expect(window.getComputedStyle(label).fontSize).toBe("12px");
 
     panelRule.style.setProperty("color", "red", "important");
     labelRule.style.setProperty("font", "20px serif");
     // Each read follows a DOM write so the cached computed style is resolved again.
     label.setAttribute("data-step", "1");
-    expect(window.getComputedStyle(label).color).toBe("red");
+    expect(window.getComputedStyle(label).color).toBe("rgb(255, 0, 0)");
     expect(window.getComputedStyle(label).fontSize).toBe("20px");
 
     panelRule.style.setProperty("color", "red");
     label.setAttribute("data-step", "2");
-    expect(window.getComputedStyle(label).color).toBe("green");
+    expect(window.getComputedStyle(label).color).toBe("rgb(0, 128, 0)");
 
     labelRule.selectorText = ".missing";
     label.setAttribute("data-step", "3");
-    expect(window.getComputedStyle(label).color).toBe("red");
+    expect(window.getComputedStyle(label).color).toBe("rgb(255, 0, 0)");
     expect(window.getComputedStyle(label).fontSize).toBe("16px");
   });
 
@@ -1419,7 +1486,7 @@ describe("runtime elements", () => {
     `;
     window.document.head.appendChild(style);
 
-    expect(window.getComputedStyle(element).color).toBe("green");
+    expect(window.getComputedStyle(element).color).toBe("rgb(0, 128, 0)");
     expect(window.getComputedStyle(element).backgroundColor).toBe("");
     expect(window.getComputedStyle(element).width).toBe("");
     element.id = "main";

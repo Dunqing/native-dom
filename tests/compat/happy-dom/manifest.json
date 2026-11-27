@@ -602,6 +602,111 @@
       "file": "packages/happy-dom/test/query-selector/QuerySelector.test.ts",
       "test": "QuerySelector matches() Returns true for selector with CSS pseudo \":focus\" and \":focus-visible\"",
       "reason": "focus() on an element that is not a focusable area (a div, span, or svg without tabindex) does nothing in browsers and jsdom; happy-dom focuses it. Follows browsers since d07799f."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-link-element/HTMLLinkElement.test.ts",
+      "test": "HTMLLinkElement set isConnected() Preloads style and async script when \"rel\" is set to \"preload\"",
+      "reason": "Computed <color> values serialize as rgb()/rgba(), as in Chromium: named and hex colors, hsl(), transparent and currentcolor resolve. happy-dom returns them as written."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-link-element/HTMLLinkElement.test.ts",
+      "test": "HTMLLinkElement set isConnected() Preloads style and sync script when \"rel\" is set to \"preload\"",
+      "reason": "Computed <color> values serialize as rgb()/rgba(), as in Chromium: named and hex colors, hsl(), transparent and currentcolor resolve. happy-dom returns them as written."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-style-element/HTMLStyleElement.test.ts",
+      "test": "HTMLStyleElement get sheet() Updates rules editing data of a child Text node.",
+      "reason": "Computed <color> values serialize as rgb()/rgba(), as in Chromium: named and hex colors, hsl(), transparent and currentcolor resolve. happy-dom returns them as written."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-style-element/SVGStyleElement.test.ts",
+      "test": "SVGStyleElement get sheet() Updates rules editing data of a child Text node.",
+      "reason": "Computed <color> values serialize as rgb()/rgba(), as in Chromium: named and hex colors, hsl(), transparent and currentcolor resolve. happy-dom returns them as written."
+    },
+    {
+      "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
+      "test": "BrowserWindow getComputedStyle() Returns a CSSStyleDeclaration object with computed styles that are live updated whenever the element styles are changed.",
+      "reason": "Computed <color> values serialize as rgb()/rgba(), as in Chromium: named and hex colors, hsl(), transparent and currentcolor resolve. happy-dom returns them as written."
+    },
+    {
+      "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
+      "test": "BrowserWindow getComputedStyle() Returns a CSSStyleDeclaration object with computed styles from style sheets.",
+      "reason": "Computed <color> values serialize as rgb()/rgba(), as in Chromium: named and hex colors, hsl(), transparent and currentcolor resolve. happy-dom returns them as written."
+    },
+    {
+      "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
+      "test": "BrowserWindow getComputedStyle() Returns a CSSStyleDeclaration object with computed styles from style sheets for elements in a HTMLShadowRoot.",
+      "reason": "Computed <color> values serialize as rgb()/rgba(), as in Chromium: named and hex colors, hsl(), transparent and currentcolor resolve. happy-dom returns them as written."
+    },
+    {
+      "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
+      "test": "BrowserWindow getComputedStyle() Returns a CSSStyleDeclaration object with computed styles from adopted style sheets for elements in a HTMLShadowRoot.",
+      "reason": "Computed <color> values serialize as rgb()/rgba(), as in Chromium: named and hex colors, hsl(), transparent and currentcolor resolve. happy-dom returns them as written."
+    },
+    {
+      "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
+      "test": "BrowserWindow getComputedStyle() Returns values defined by a CSS variables.",
+      "reason": "Computed <color> values serialize as rgb()/rgba(), as in Chromium: named and hex colors, hsl(), transparent and currentcolor resolve. happy-dom returns them as written."
+    },
+    {
+      "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
+      "test": "BrowserWindow getComputedStyle() Returns values defined by a CSS variables when a fallback is used.",
+      "reason": "Computed <color> values serialize as rgb()/rgba(), as in Chromium: named and hex colors, hsl(), transparent and currentcolor resolve. happy-dom returns them as written."
+    },
+    {
+      "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
+      "test": "BrowserWindow getComputedStyle() Returns values defined by a CSS variables when multiple fallbacks are used",
+      "reason": "Computed <color> values serialize as rgb()/rgba(), as in Chromium: named and hex colors, hsl(), transparent and currentcolor resolve. happy-dom returns them as written."
+    },
+    {
+      "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
+      "test": "BrowserWindow getComputedStyle() Returns a CSSStyleDeclaration object with computed styles from style sheets using :is() and where().",
+      "reason": "Computed <color> values serialize as rgb()/rgba(), as in Chromium: named and hex colors, hsl(), transparent and currentcolor resolve. happy-dom returns them as written."
+    },
+    {
+      "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
+      "test": "BrowserWindow getComputedStyle() Handles variables in style attributes.",
+      "reason": "Computed <color> values serialize as rgb()/rgba(), as in Chromium: named and hex colors, hsl(), transparent and currentcolor resolve. happy-dom returns them as written."
+    },
+    {
+      "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
+      "test": "BrowserWindow getComputedStyle() Handles variables in root pseudo element (:root).",
+      "reason": "Computed <color> values serialize as rgb()/rgba(), as in Chromium: named and hex colors, hsl(), transparent and currentcolor resolve. happy-dom returns them as written."
+    },
+    {
+      "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
+      "test": "BrowserWindow getComputedStyle() Handles CSS in root pseudo element (:root).",
+      "reason": "Computed <color> values serialize as rgb()/rgba(), as in Chromium: named and hex colors, hsl(), transparent and currentcolor resolve. happy-dom returns them as written."
+    },
+    {
+      "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
+      "test": "BrowserWindow getComputedStyle() Handles CSS in scope pseudo element (:scope).",
+      "reason": "Computed <color> values serialize as rgb()/rgba(), as in Chromium: named and hex colors, hsl(), transparent and currentcolor resolve. happy-dom returns them as written."
+    },
+    {
+      "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
+      "test": "BrowserWindow getComputedStyle() Handles CSS in a defined scope pseudo element (@scope).",
+      "reason": "Computed <color> values serialize as rgb()/rgba(), as in Chromium: named and hex colors, hsl(), transparent and currentcolor resolve. happy-dom returns them as written."
+    },
+    {
+      "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
+      "test": "BrowserWindow getComputedStyle() Handles CSS in a defined :host element with selector (\":host(:root .class1.class2)\").",
+      "reason": "Computed <color> values serialize as rgb()/rgba(), as in Chromium: named and hex colors, hsl(), transparent and currentcolor resolve. happy-dom returns them as written."
+    },
+    {
+      "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
+      "test": "BrowserWindow getComputedStyle() Handles CSS in a defined :host-context element with selector (\":host-context(:root .class1.class2)\").",
+      "reason": "Computed <color> values serialize as rgb()/rgba(), as in Chromium: named and hex colors, hsl(), transparent and currentcolor resolve. happy-dom returns them as written."
+    },
+    {
+      "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
+      "test": "BrowserWindow getComputedStyle() Handles CSS in a defined :host-context element with selector (\":host-context(:root .class1.class2) span\").",
+      "reason": "Computed <color> values serialize as rgb()/rgba(), as in Chromium: named and hex colors, hsl(), transparent and currentcolor resolve. happy-dom returns them as written."
+    },
+    {
+      "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
+      "test": "BrowserWindow getComputedStyle() Ignores invalid selectors in parsed CSS.",
+      "reason": "Computed <color> values serialize as rgb()/rgba(), as in Chromium: named and hex colors, hsl(), transparent and currentcolor resolve. happy-dom returns them as written."
     }
   ],
   "knownGaps": [

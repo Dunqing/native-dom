@@ -6,7 +6,10 @@ import {
   CSSStyleRule,
   CSSStyleSheet,
   cssMutationVersion,
-  recordSelectorAttributeNames
+  hexColorProperties,
+  recordSelectorAttributeNames,
+  resolveComputedColor,
+  resolveComputedColorTokens
 } from "./css.js";
 import { Element, SVGElement, type HTMLElement, type Node } from "./index.js";
 
@@ -1023,13 +1026,17 @@ function normalizeComputedStyleValues(style: CSSStyleDeclaration, element: Eleme
       Symbol.for("native-dom.disableComputedStyleRendering")
     ]
   );
+  // `color` resolves first: `currentcolor` in the other properties refers to it.
+  const color = resolveCssVariables(style.getPropertyValue("color"), style);
+  const currentColor =
+    resolveComputedColor(color, "") || parentComputedColor(element) || "rgb(0, 0, 0)";
   for (let index = 0; index < style.length; index++) {
     const property = style.item(index);
     let value = resolveCssVariables(style.getPropertyValue(property), style);
     if (!disableRendering) {
       value = convertCssMeasurements(value, element, style);
     }
-    value = normalizeComputedValue(property, value);
+    value = normalizeComputedValue(property, value, currentColor);
     style.setProperty(property, value);
   }
   if (style.font && style.fontSize) {
@@ -1162,7 +1169,40 @@ function trimPixelValue(value: number): string {
   return Number.isInteger(value) ? String(value) : String(Number(value.toFixed(4)));
 }
 
-function normalizeComputedValue(name: string, value: string): string {
+// The computed `color` of the element's parent, which `color: currentcolor`
+// takes.
+function parentComputedColor(element: Element): string {
+  const parent = element.parentElement;
+  return parent?.isConnected ? computedStyleFor(parent).color : "";
+}
+
+// Shorthands whose computed value serializes their color component
+// resolved. `background` is left alone: its url() and image tokens would
+// need a full parse.
+const colorShorthandProperties = new Set([
+  "border",
+  "border-top",
+  "border-right",
+  "border-bottom",
+  "border-left",
+  "border-block",
+  "border-block-start",
+  "border-block-end",
+  "border-inline",
+  "border-inline-start",
+  "border-inline-end",
+  "outline",
+  "column-rule",
+  "text-decoration"
+]);
+
+function normalizeComputedValue(name: string, value: string, currentColor = ""): string {
+  if (currentColor && hexColorProperties.has(name)) {
+    return resolveComputedColor(value, currentColor) ?? value;
+  }
+  if (currentColor && colorShorthandProperties.has(name)) {
+    return resolveComputedColorTokens(value, currentColor);
+  }
   if (name === "font") {
     return value
       .replace(/\s*\/\s*/g, " / ")

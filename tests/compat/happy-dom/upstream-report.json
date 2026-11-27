@@ -4,7 +4,7 @@
     "license": "MIT",
     "commit": "cd6f87ff6bcf9636294272e49c8265d12d8439ec"
   },
-  "generatedAt": "2026-11-27T13:36:01.664Z",
+  "generatedAt": "2026-11-27T13:51:06.046Z",
   "runner": {
     "command": "scripts/happy-dom-upstream-compat.mjs",
     "areas": [
@@ -40,9 +40,9 @@
     "areas": 21,
     "files": 211,
     "total": 5463,
-    "pass": 5429,
-    "expectedFail": 29,
-    "outOfScope": 5,
+    "pass": 5408,
+    "expectedFail": 31,
+    "outOfScope": 24,
     "unexpectedFail": 0,
     "skipped": 0
   },
@@ -53,9 +53,9 @@
       "files": 167,
       "tests": {
         "total": 4020,
-        "pass": 3998,
-        "expectedFail": 18,
-        "outOfScope": 4,
+        "pass": 3994,
+        "expectedFail": 20,
+        "outOfScope": 6,
         "unexpectedFail": 0,
         "skipped": 0
       }
@@ -144,9 +144,9 @@
       "files": 4,
       "tests": {
         "total": 449,
-        "pass": 447,
+        "pass": 430,
         "expectedFail": 1,
-        "outOfScope": 1,
+        "outOfScope": 18,
         "unexpectedFail": 0,
         "skipped": 0
       }
@@ -324,10 +324,16 @@
   "gapSummary": {
     "byCategory": [
       {
+        "area": "packages/happy-dom/test/window",
+        "status": "out-of-scope",
+        "category": "behavior-mismatch",
+        "count": 17
+      },
+      {
         "area": "packages/happy-dom/test/nodes",
         "status": "expected-fail",
         "category": "behavior-mismatch",
-        "count": 12
+        "count": 14
       },
       {
         "area": "packages/happy-dom/test/event",
@@ -342,16 +348,16 @@
         "count": 6
       },
       {
+        "area": "packages/happy-dom/test/nodes",
+        "status": "out-of-scope",
+        "category": "behavior-mismatch",
+        "count": 5
+      },
+      {
         "area": "packages/happy-dom/test/query-selector",
         "status": "expected-fail",
         "category": "behavior-mismatch",
         "count": 4
-      },
-      {
-        "area": "packages/happy-dom/test/nodes",
-        "status": "out-of-scope",
-        "category": "behavior-mismatch",
-        "count": 3
       },
       {
         "area": "packages/happy-dom/test/nodes",
@@ -373,6 +379,12 @@
       }
     ],
     "byFile": [
+      {
+        "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
+        "status": "out-of-scope",
+        "category": "behavior-mismatch",
+        "count": 17
+      },
       {
         "file": "packages/happy-dom/test/nodes/shadow-root/ShadowRoot.test.ts",
         "status": "expected-fail",
@@ -422,6 +434,12 @@
         "count": 2
       },
       {
+        "file": "packages/happy-dom/test/nodes/html-link-element/HTMLLinkElement.test.ts",
+        "status": "out-of-scope",
+        "category": "behavior-mismatch",
+        "count": 2
+      },
+      {
         "file": "packages/happy-dom/test/nodes/document/Document.test.ts",
         "status": "expected-fail",
         "category": "missing-api",
@@ -449,6 +467,18 @@
         "file": "packages/happy-dom/test/nodes/html-script-element/HTMLScriptElement.test.ts",
         "status": "out-of-scope",
         "category": "runtime-error",
+        "count": 1
+      },
+      {
+        "file": "packages/happy-dom/test/nodes/html-style-element/HTMLStyleElement.test.ts",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 1
+      },
+      {
+        "file": "packages/happy-dom/test/nodes/svg-style-element/SVGStyleElement.test.ts",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
         "count": 1
       },
       {
@@ -1747,14 +1777,27 @@
       "status": "pass",
       "tests": {
         "total": 40,
-        "pass": 40,
+        "pass": 38,
         "expectedFail": 0,
-        "outOfScope": 0,
+        "outOfScope": 2,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 0,
-      "failureSamples": []
+      "failureCount": 2,
+      "failureSamples": [
+        {
+          "fullName": "HTMLLinkElement set isConnected() Preloads style and async script when \"rel\" is set to \"preload\"",
+          "status": "out-of-scope",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected 'rgb(255, 0, 0)' to be 'red' // Object.is equality"
+        },
+        {
+          "fullName": "HTMLLinkElement set isConnected() Preloads style and sync script when \"rel\" is set to \"preload\"",
+          "status": "out-of-scope",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected 'rgb(255, 0, 0)' to be 'red' // Object.is equality"
+        }
+      ]
     },
     {
       "path": "packages/happy-dom/test/nodes/html-map-element/HTMLMapElement.test.ts",
@@ -2246,17 +2289,24 @@
     {
       "path": "packages/happy-dom/test/nodes/html-style-element/HTMLStyleElement.test.ts",
       "area": "packages/happy-dom/test/nodes",
-      "status": "pass",
+      "status": "expected-fail",
       "tests": {
         "total": 16,
-        "pass": 16,
-        "expectedFail": 0,
+        "pass": 15,
+        "expectedFail": 1,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 0,
-      "failureSamples": []
+      "failureCount": 1,
+      "failureSamples": [
+        {
+          "fullName": "HTMLStyleElement get sheet() Updates rules editing data of a child Text node.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected 'rgb(0, 0, 255)' to be 'blue' // Object.is equality"
+        }
+      ]
     },
     {
       "path": "packages/happy-dom/test/nodes/html-table-caption-element/HTMLTableCaptionElement.test.ts",
@@ -3417,17 +3467,24 @@
     {
       "path": "packages/happy-dom/test/nodes/svg-style-element/SVGStyleElement.test.ts",
       "area": "packages/happy-dom/test/nodes",
-      "status": "pass",
+      "status": "expected-fail",
       "tests": {
         "total": 20,
-        "pass": 20,
-        "expectedFail": 0,
+        "pass": 19,
+        "expectedFail": 1,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 0,
-      "failureSamples": []
+      "failureCount": 1,
+      "failureSamples": [
+        {
+          "fullName": "SVGStyleElement get sheet() Updates rules editing data of a child Text node.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected 'rgb(0, 0, 255)' to be 'blue' // Object.is equality"
+        }
+      ]
     },
     {
       "path": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
@@ -3745,19 +3802,43 @@
       "status": "pass",
       "tests": {
         "total": 408,
-        "pass": 407,
+        "pass": 390,
         "expectedFail": 0,
-        "outOfScope": 1,
+        "outOfScope": 18,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 1,
+      "failureCount": 18,
       "failureSamples": [
         {
           "fullName": "BrowserWindow get Function() Does not execute unsafe code using import",
           "status": "out-of-scope",
           "category": "runtime-error",
           "message": "Error: Promise returned by `expect(actual).rejects.toThrow()` was not awaited. This assertion is asynchronous and must be awaited; otherwise, it is not guaranteed to complete before the test finishes:"
+        },
+        {
+          "fullName": "BrowserWindow getComputedStyle() Returns a CSSStyleDeclaration object with computed styles that are live updated whenever the element styles are changed.",
+          "status": "out-of-scope",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected 'rgb(255, 0, 0)' to be 'red' // Object.is equality"
+        },
+        {
+          "fullName": "BrowserWindow getComputedStyle() Returns a CSSStyleDeclaration object with computed styles from style sheets.",
+          "status": "out-of-scope",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected '1px solid rgb(0, 0, 0)' to be '1px solid #000' // Object.is equality"
+        },
+        {
+          "fullName": "BrowserWindow getComputedStyle() Returns a CSSStyleDeclaration object with computed styles from style sheets for elements in a HTMLShadowRoot.",
+          "status": "out-of-scope",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected 'rgb(0, 128, 0)' to be 'green' // Object.is equality"
+        },
+        {
+          "fullName": "BrowserWindow getComputedStyle() Returns a CSSStyleDeclaration object with computed styles from adopted style sheets for elements in a HTMLShadowRoot.",
+          "status": "out-of-scope",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected 'rgb(0, 128, 0)' to be 'green' // Object.is equality"
         }
       ]
     },
@@ -3991,6 +4072,14 @@
     },
     {
       "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-style-element/HTMLStyleElement.test.ts",
+      "test": "HTMLStyleElement get sheet() Updates rules editing data of a child Text node.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 'rgb(0, 0, 255)' to be 'blue' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
       "file": "packages/happy-dom/test/nodes/shadow-root/ShadowRoot.test.ts",
       "test": "ShadowRoot get delegatesFocus() Returns the delegatesFocus of the shadow root.",
       "status": "expected-fail",
@@ -4036,6 +4125,14 @@
       "status": "expected-fail",
       "category": "behavior-mismatch",
       "message": "AssertionError: expected false to be true // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-style-element/SVGStyleElement.test.ts",
+      "test": "SVGStyleElement get sheet() Updates rules editing data of a child Text node.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 'rgb(0, 0, 255)' to be 'blue' // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/query-selector",

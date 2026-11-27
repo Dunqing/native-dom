@@ -24,6 +24,15 @@ these:
   others) serialize as `rgb()` or `rgba()`, as in Chromium and jsdom.
   happy-dom keeps them as written. Values containing `var()` or `env()`,
   named colors, and shorthands such as `box-shadow` are unchanged.
+- [o] Computed colors from `getComputedStyle()` serialize as `rgb()` or
+  `rgba()`, as in Chromium and jsdom: named and hex colors, `rgb()`,
+  `hsl()`, `transparent` (`rgba(0, 0, 0, 0)`) and `currentcolor` resolve in
+  color properties and in the color part of `border` and `outline`
+  shorthands.
+  Inline styles keep named colors as written, as Chromium does. happy-dom
+  returns computed colors as written, so `color: blue` reads back as
+  `blue` rather than `rgb(0, 0, 255)`. `color-mix()`, `oklch()` and other
+  color spaces are left as written.
 - [o] `Element.prototype.toString()` and `ShadowRoot.prototype.toString()`
   return `[object HTMLDivElement]`, `[object ShadowRoot]`, and so on, as in
   browsers and jsdom; happy-dom returns `outerHTML` and `innerHTML`.
@@ -72,13 +81,15 @@ these:
       upstream runner remains limited to the green target folders until each
       additional area has a classified report.
 - [x] Last default target-folder upstream report (2026-11-27):
-      211 files, 5,463 tests, 5,429 passing, 29 expected failures,
-      5 out-of-scope, and 0 unexpected failures. Each expected failure is
-      listed in `manifest.json`: 24 under `deliberateDifferences`, where
-      native-dom follows browsers, and 4 under `knownGaps`.
+      211 files, 5,463 tests, 5,408 passing, 31 expected failures,
+      24 out-of-scope, and 0 unexpected failures. Each expected failure is
+      listed in `manifest.json`: 45 under `deliberateDifferences`, where
+      native-dom follows browsers, and 4 under `knownGaps`. 19 of the
+      deliberate differences, computed-color tests whose names mention
+      a browser, preload or script, count as out-of-scope in the report.
 - [x] Upstream `nodes` folder runs fully:
-      167 files, 4,020 tests, 3,998 passing, 18 expected failures,
-      and 4 out-of-scope.
+      167 files, 4,020 tests, 3,994 passing, 20 expected failures,
+      and 6 out-of-scope.
 - [x] Upstream `html-parser` folder is green for in-scope tests:
       2 files, 94 tests, 94 passing, 0 expected failures, and 0
       out-of-scope.
@@ -94,9 +105,9 @@ these:
       8 files, 259 tests, 259 passing, 0 expected failures, and 0 out-of-scope.
 - [x] Upstream `mutation-observer` folder now passes completely:
       1 file, 14 tests, 14 passing, 0 expected failures, and 0 out-of-scope.
-- [x] Upstream `window` folder now passes completely:
-      4 files, 449 tests, 449 passing, 0 expected failures, and 0
-      out-of-scope.
+- [x] Upstream `window` folder runs fully:
+      4 files, 449 tests, 430 passing, 1 expected failure, and 18
+      out-of-scope (17 of them computed-color differences).
 - [x] Upstream `range` folder now passes completely:
       1 file, 34 tests, 34 passing, 0 expected failures, and 0 out-of-scope.
 - [x] Upstream `selection` folder now passes completely:
