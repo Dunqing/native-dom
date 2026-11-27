@@ -339,6 +339,112 @@ describe("runtime observers", () => {
     observer.disconnect();
   });
 
+  it("keeps attribute record order and old values while skipping unneeded reads", async () => {
+    const window = new Window();
+    const document = window.document;
+    document.body.innerHTML =
+      '<section id="outer"><div id="target"></div></section><aside></aside>';
+    const outer = document.getElementById("outer")!;
+    const target = document.getElementById("target")!;
+    const aside = document.querySelector("aside")!;
+    let reads = 0;
+    const getAttribute = target.getAttribute.bind(target);
+    target.getAttribute = (name: string) => {
+      reads++;
+      return getAttribute(name);
+    };
+    const plain: NativeMutationRecord[] = [];
+    const withOld: NativeMutationRecord[] = [];
+    const filtered: NativeMutationRecord[] = [];
+    const elsewhere: NativeMutationRecord[] = [];
+    const plainObserver = new window.MutationObserver((batch) => plain.push(...batch));
+    plainObserver.observe(target, { attributes: true, childList: true });
+    const filteredObserver = new window.MutationObserver((batch) => filtered.push(...batch));
+    filteredObserver.observe(outer, { subtree: true, attributeFilter: ["data-b"] });
+    const elsewhereObserver = new window.MutationObserver((batch) => elsewhere.push(...batch));
+    elsewhereObserver.observe(aside, { subtree: true, attributes: true, attributeOldValue: true });
+
+    // No interested observer asks for old values: none are read.
+    target.setAttribute("data-a", "1");
+    target.setAttribute("data-b", "1");
+    expect(reads).toBe(0);
+
+    const withOldObserver = new window.MutationObserver((batch) => withOld.push(...batch));
+    withOldObserver.observe(outer, { subtree: true, attributes: true, attributeOldValue: true });
+    target.setAttribute("data-a", "2");
+    target.appendChild(document.createElement("i"));
+    target.setAttribute("data-b", "2");
+    target.setAttribute("data-a", "3");
+    expect(reads).toBe(3);
+    await Promise.resolve();
+
+    const summary = (records: NativeMutationRecord[]) =>
+      records.map((record) => `${record.type}:${record.attributeName ?? ""}:${record.oldValue}`);
+    expect(summary(plain)).toEqual([
+      "attributes:data-a:null",
+      "attributes:data-b:null",
+      "attributes:data-a:null",
+      "childList::null",
+      "attributes:data-b:null",
+      "attributes:data-a:null"
+    ]);
+    expect(summary(withOld)).toEqual([
+      "attributes:data-a:1",
+      "attributes:data-b:1",
+      "attributes:data-a:2"
+    ]);
+    expect(summary(filtered)).toEqual(["attributes:data-b:null", "attributes:data-b:null"]);
+    expect(elsewhere).toEqual([]);
+    // Each observer gets records of its own.
+    expect(plain[2]).not.toBe(withOld[0]);
+    expect(plain[2].target).toBe(target);
+
+    // After a move, subtree observers follow the target's new ancestors.
+    aside.appendChild(target);
+    plain.length = 0;
+    withOld.length = 0;
+    target.setAttribute("data-a", "4");
+    await Promise.resolve();
+    expect(summary(withOld)).toEqual([]);
+    expect(summary(elsewhere)).toEqual(["attributes:data-a:3"]);
+    expect(summary(plain)).toEqual(["attributes:data-a:null"]);
+    for (const observer of [plainObserver, filteredObserver, elsewhereObserver, withOldObserver]) {
+      observer.disconnect();
+    }
+  });
+
+  it("keeps tree caches across attribute changes and refreshes them on tree changes", () => {
+    const window = new Window();
+    const document = window.document;
+    document.body.innerHTML = "<ul><li>a</li><li>b</li></ul><p></p>";
+    const list = document.querySelector("ul")!;
+    const [first, second] = list.children;
+    const paragraph = document.querySelector("p")!;
+    const childNodes = list.childNodes;
+    expect(childNodes.length).toBe(2);
+    expect(list.textContent).toBe("ab");
+    expect(list.contains(second)).toBe(true);
+    expect(first.compareDocumentPosition(second)).toBe(4);
+
+    first.setAttribute("data-x", "1");
+    second.setAttribute("class", "y");
+    expect(childNodes.length).toBe(2);
+    expect(list.textContent).toBe("ab");
+    expect(list.contains(second)).toBe(true);
+    expect(first.compareDocumentPosition(second)).toBe(4);
+
+    paragraph.appendChild(second);
+    expect(childNodes.length).toBe(1);
+    expect(list.textContent).toBe("a");
+    expect(list.contains(second)).toBe(false);
+    expect(first.compareDocumentPosition(second)).toBe(4);
+    list.insertBefore(second, first);
+    expect(first.compareDocumentPosition(second)).toBe(2);
+    second.firstChild!.nodeValue = "c";
+    expect(list.textContent).toBe("ca");
+    expect([...childNodes]).toEqual([second, first]);
+  });
+
   it("records the removal from the old parent when a node is moved", async () => {
     const window = new Window();
     const document = window.document;

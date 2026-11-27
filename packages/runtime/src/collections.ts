@@ -12,6 +12,8 @@ type NativeNodeListNamedItemMode = "none" | "first" | "radio";
 
 interface NativeNodeListOptions {
   namedItemMode?: NativeNodeListNamedItemMode;
+  /** The list depends on tree structure only, so attribute changes keep it. */
+  treeOnly?: boolean;
 }
 
 export class NativeNodeList<T extends Node = Node> {
@@ -23,6 +25,7 @@ export class NativeNodeList<T extends Node = Node> {
   #proxy: NativeNodeList<T> | null = null;
   #cachedIds: readonly NodeId[] | null = null;
   #cachedVersion = -1;
+  readonly #treeOnly: boolean;
 
   constructor(
     document: Document,
@@ -39,9 +42,10 @@ export class NativeNodeList<T extends Node = Node> {
       this.#ids = ids;
     }
     this.#namedItemMode = options?.namedItemMode ?? "first";
+    this.#treeOnly = options?.treeOnly ?? false;
     if (typeof ids === "function" && initialIds) {
       this.#cachedIds = initialIds;
-      this.#cachedVersion = document._mutationVersion();
+      this.#cachedVersion = this.#version();
     }
     const proxy = new Proxy(this, {
       get(target, property): unknown {
@@ -168,11 +172,15 @@ export class NativeNodeList<T extends Node = Node> {
     };
   }
 
+  #version(): number {
+    return this.#treeOnly ? this.#document._treeVersion() : this.#document._mutationVersion();
+  }
+
   #currentIds(): readonly NodeId[] {
     if (typeof this.#ids !== "function") {
       return this.#ids;
     }
-    const version = this.#document._mutationVersion();
+    const version = this.#version();
     if (this.#cachedVersion !== version) {
       this.#cachedIds = this.#ids();
       this.#cachedVersion = version;

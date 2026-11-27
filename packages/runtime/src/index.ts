@@ -245,11 +245,13 @@ import {
 } from "./media-helpers.js";
 import { RemotePlayback, TimeRanges } from "./media-primitives.js";
 import {
+  deliverAttributeMutation,
   disconnectMutationObserversForDocument,
   hasMutationObservers,
   MutationObserver,
   MutationRecord,
-  notifyMutation
+  notifyMutation,
+  planAttributeMutation
 } from "./mutation.js";
 import { installNumericElementAccessors } from "./numeric-elements.js";
 import {
@@ -2688,7 +2690,7 @@ export class Node extends EventTarget {
     if (pendingInit?.hasTextContent) {
       return pendingInit.textContent;
     }
-    const mutationVersion = this._document._mutationVersion();
+    const mutationVersion = this._document._treeVersion();
     if (this.#textContentCacheVersion === mutationVersion) {
       return this.#textContentCache;
     }
@@ -2740,7 +2742,7 @@ export class Node extends EventTarget {
       setPendingElementTextContent(this as unknown as Element, nextValue);
       this._document._bumpMutationVersion();
       this.#textContentCache = nextValue;
-      this.#textContentCacheVersion = this._document._mutationVersion();
+      this.#textContentCacheVersion = this._document._treeVersion();
       return;
     }
 
@@ -2812,7 +2814,7 @@ export class Node extends EventTarget {
         return this._document._native.childNodes(this._id);
       },
       undefined,
-      { namedItemMode: "none" }
+      { namedItemMode: "none", treeOnly: true }
     );
     return this.#childNodesList;
   }
@@ -3606,6 +3608,7 @@ export class Document extends Node {
   #treeRootsVersion = -1;
   #mutationVersion = 0;
   #styleVersion = 0;
+  #treeVersion = 0;
   #eventHandlerAttributesVersion = -1;
   #mayHaveEventHandlerAttributes = true;
   /** Element namespaces; null for elements in no namespace. */
@@ -3700,7 +3703,7 @@ export class Document extends Node {
    * `<body>` must not leave these pointing at detached nodes.
    */
   #refreshTreeRoots(): void {
-    const version = this.#mutationVersion;
+    const version = this.#treeVersion;
     if (this.#treeRootsVersion === version) {
       return;
     }
@@ -4468,6 +4471,7 @@ export class Document extends Node {
     this.#readyState = "interactive";
     this.#mutationVersion++;
     this.#styleVersion++;
+    this.#treeVersion++;
     this.#queryAllCache.clear();
     this.#queryOneCache.clear();
     this.#classNameCache.clear();
@@ -4529,6 +4533,7 @@ export class Document extends Node {
     this.#readyState = "interactive";
     this.#mutationVersion++;
     this.#styleVersion++;
+    this.#treeVersion++;
     this.#queryAllCache.clear();
     this.#queryOneCache.clear();
     this.#classNameCache.clear();
@@ -4556,6 +4561,11 @@ export class Document extends Node {
   /** Advances on every mutation that can change some element's computed style. */
   _styleVersion(): number {
     return this.#styleVersion;
+  }
+
+  /** Advances on every mutation except attribute changes. */
+  _treeVersion(): number {
+    return this.#treeVersion;
   }
 
   /**
@@ -4867,14 +4877,19 @@ export class Document extends Node {
    * Advances the mutation version. `styleRelevant` is false only for
    * attribute changes that cannot affect computed style (see
    * isStyleRelevantAttribute), which then keep cached computed styles.
+   * `treeChanged` is false for attribute changes, which keep caches of tree
+   * structure and text such as childNodes, contains, and textContent.
    */
-  _bumpMutationVersion(styleRelevant = true): void {
+  _bumpMutationVersion(styleRelevant = true, treeChanged = true): void {
     if (runtimeStats.enabled) {
       recordOperation("mutationBumps");
     }
     this.#mutationVersion++;
     if (styleRelevant) {
       this.#styleVersion++;
+    }
+    if (treeChanged) {
+      this.#treeVersion++;
     }
     // Cache entries are version-tagged, so hot mutation loops only need to
     // advance the version. Periodic pruning bounds stale entries; the
@@ -5227,7 +5242,7 @@ export class Document extends Node {
 
   _contains(ancestorId: NodeId, nodeId: NodeId): boolean {
     if (
-      this.#lastContainsVersion === this.#mutationVersion &&
+      this.#lastContainsVersion === this.#treeVersion &&
       this.#lastContainsAncestorId === ancestorId &&
       this.#lastContainsNodeId === nodeId
     ) {
@@ -5236,14 +5251,14 @@ export class Document extends Node {
     const result = this._native.contains(ancestorId, nodeId);
     this.#lastContainsAncestorId = ancestorId;
     this.#lastContainsNodeId = nodeId;
-    this.#lastContainsVersion = this.#mutationVersion;
+    this.#lastContainsVersion = this.#treeVersion;
     this.#lastContainsResult = result;
     return result;
   }
 
   _compareDocumentPosition(leftId: NodeId, rightId: NodeId): number {
     if (
-      this.#lastCompareVersion === this.#mutationVersion &&
+      this.#lastCompareVersion === this.#treeVersion &&
       this.#lastCompareLeftId === leftId &&
       this.#lastCompareRightId === rightId
     ) {
@@ -5252,7 +5267,7 @@ export class Document extends Node {
     const result = this._native.compareDocumentPosition(leftId, rightId);
     this.#lastCompareLeftId = leftId;
     this.#lastCompareRightId = rightId;
-    this.#lastCompareVersion = this.#mutationVersion;
+    this.#lastCompareVersion = this.#treeVersion;
     this.#lastCompareResult = result;
     return result;
   }
@@ -5745,7 +5760,8 @@ export class Element extends Node {
         setPendingElementAttribute(this, normalizedName, stringValue);
         this.#syncStyleObjectFromAttribute(normalizedName, stringValue);
         this._document._bumpMutationVersion(
-          isStyleRelevantAttribute(normalizedName) && this._document._isRenderedForStyle(this)
+          isStyleRelevantAttribute(normalizedName) && this._document._isRenderedForStyle(this),
+          false
         );
         notifyResizeObserversForAttribute(this, normalizedName);
         notifySlotChanges(slotSnapshot);
@@ -5755,7 +5771,8 @@ export class Element extends Node {
       this._document._native.setAttribute(this._id, normalizedName, stringValue);
       this.#syncStyleObjectFromAttribute(normalizedName, stringValue);
       this._document._bumpMutationVersion(
-        isStyleRelevantAttribute(normalizedName) && this._document._isRenderedForStyle(this)
+        isStyleRelevantAttribute(normalizedName) && this._document._isRenderedForStyle(this),
+        false
       );
       notifyResizeObserversForAttribute(this, normalizedName);
       if (shouldSyncWindowName && this.isConnected) {
@@ -5769,11 +5786,17 @@ export class Element extends Node {
     }
 
     flushPendingElementInit(this);
-    const oldValue = this.getAttribute(normalizedName);
+    // Read the old value only for a custom element callback or an observer
+    // that asked for it; decide which observers are interested before the
+    // change, as the DOM queues their records.
+    const mutationPlan = hasObservers ? planAttributeMutation(this, normalizedName) : null;
+    const oldValue =
+      hasCustomElements || mutationPlan?.needsOldValue ? this.getAttribute(normalizedName) : null;
     this._document._native.setAttribute(this._id, normalizedName, stringValue);
     this.#syncStyleObjectFromAttribute(normalizedName, stringValue);
     this._document._bumpMutationVersion(
-      isStyleRelevantAttribute(normalizedName) && this._document._isRenderedForStyle(this)
+      isStyleRelevantAttribute(normalizedName) && this._document._isRenderedForStyle(this),
+      false
     );
     notifyResizeObserversForAttribute(this, normalizedName);
     if (shouldSyncWindowName && this.isConnected) {
@@ -5785,15 +5808,8 @@ export class Element extends Node {
     if (hasCustomElements) {
       notifyCustomElementAttributeChanged(this, normalizedName, oldValue, stringValue);
     }
-    if (hasObservers) {
-      notifyMutation({
-        type: "attributes",
-        target: this,
-        addedNodes: [],
-        removedNodes: [],
-        attributeName: normalizedName,
-        oldValue
-      });
+    if (mutationPlan) {
+      deliverAttributeMutation(mutationPlan, this, normalizedName, oldValue);
     }
     notifySlotChanges(slotSnapshot);
   }
@@ -6070,7 +6086,8 @@ export class Element extends Node {
         setPendingElementAttribute(this, normalizedName, null);
         this.#syncStyleObjectFromAttribute(normalizedName, null);
         this._document._bumpMutationVersion(
-          isStyleRelevantAttribute(normalizedName) && this._document._isRenderedForStyle(this)
+          isStyleRelevantAttribute(normalizedName) && this._document._isRenderedForStyle(this),
+          false
         );
         notifyResizeObserversForAttribute(this, normalizedName);
         if (shouldSyncFormNames) {
@@ -6083,7 +6100,8 @@ export class Element extends Node {
       this._document._native.removeAttribute(this._id, normalizedName);
       this.#syncStyleObjectFromAttribute(normalizedName, null);
       this._document._bumpMutationVersion(
-        isStyleRelevantAttribute(normalizedName) && this._document._isRenderedForStyle(this)
+        isStyleRelevantAttribute(normalizedName) && this._document._isRenderedForStyle(this),
+        false
       );
       notifyResizeObserversForAttribute(this, normalizedName);
       if (shouldSyncFormNames) {
@@ -6098,7 +6116,8 @@ export class Element extends Node {
       this._document._native.removeAttribute(this._id, normalizedName);
       this.#syncStyleObjectFromAttribute(normalizedName, null);
       this._document._bumpMutationVersion(
-        isStyleRelevantAttribute(normalizedName) && this._document._isRenderedForStyle(this)
+        isStyleRelevantAttribute(normalizedName) && this._document._isRenderedForStyle(this),
+        false
       );
       notifyResizeObserversForAttribute(this, normalizedName);
       if (shouldSyncFormNames) {
@@ -6112,7 +6131,8 @@ export class Element extends Node {
     this._document._native.removeAttribute(this._id, normalizedName);
     this.#syncStyleObjectFromAttribute(normalizedName, null);
     this._document._bumpMutationVersion(
-      isStyleRelevantAttribute(normalizedName) && this._document._isRenderedForStyle(this)
+      isStyleRelevantAttribute(normalizedName) && this._document._isRenderedForStyle(this),
+      false
     );
     notifyResizeObserversForAttribute(this, normalizedName);
     if (shouldSyncFormNames) {

@@ -100,17 +100,15 @@ export class MutationObserver {
       return;
     }
 
-    this.#records.push(
-      new MutationRecord({
-        ...record,
-        oldValue:
-          (record.type === "attributes" && matched.attributeOldValue) ||
-          (record.type === "characterData" && matched.characterDataOldValue)
-            ? record.oldValue
-            : null
-      })
-    );
+    const keepsOldValue =
+      (record.type === "attributes" && matched.attributeOldValue) ||
+      (record.type === "characterData" && matched.characterDataOldValue);
+    this._push(copyRecord(record, keepsOldValue ? record.oldValue : null));
+  }
 
+  /** Queues a record for this observer's next callback. */
+  _push(record: MutationRecord): void {
+    this.#records.push(record);
     if (!this.#scheduled) {
       this.#scheduled = true;
       queueMicrotask(() => {
@@ -123,8 +121,17 @@ export class MutationObserver {
     }
   }
 
+  /** The registration that an attribute change on `target` would match. */
+  _attributeOptions(
+    target: Node,
+    attributeName: string,
+    ancestryMatcher: MutationAncestryMatcher
+  ): MutationObserverInit | null {
+    return this.#matchingOptions({ type: "attributes", target, attributeName }, ancestryMatcher);
+  }
+
   #matchingOptions(
-    record: MutationRecord,
+    record: Pick<MutationRecord, "type" | "target" | "attributeName">,
     ancestryMatcher?: MutationAncestryMatcher
   ): MutationObserverInit | null {
     for (const [target, options] of this.#observed) {
@@ -210,6 +217,81 @@ function normalizeMutationObserverOptions(options?: MutationObserverInit): Mutat
   return normalized;
 }
 
+/** A record of its own for one observer, as each observer gets per the DOM. */
+function copyRecord(record: MutationRecord, oldValue: string | null): MutationRecord {
+  return new MutationRecord({
+    type: record.type,
+    target: record.target,
+    addedNodes: record.addedNodes,
+    removedNodes: record.removedNodes,
+    attributeName: record.attributeName,
+    attributeNamespace: record.attributeNamespace,
+    oldValue,
+    previousSibling: record.previousSibling,
+    nextSibling: record.nextSibling
+  });
+}
+
+/**
+ * The observers an attribute change would notify, found before the change so
+ * that the old value is read only when one of them asks for it.
+ */
+export interface AttributeMutationPlan {
+  readonly observers: MutationObserver[];
+  readonly keepsOldValue: boolean[];
+  readonly needsOldValue: boolean;
+}
+
+/** Plans the records for changing attribute `attributeName` on `target`, or null if none. */
+export function planAttributeMutation(
+  target: Node,
+  attributeName: string
+): AttributeMutationPlan | null {
+  if (mutationObservers.size === 0) {
+    return null;
+  }
+  const ancestryMatcher = createMutationAncestryMatcher(target);
+  let observers: MutationObserver[] | null = null;
+  let keepsOldValue: boolean[] = [];
+  let needsOldValue = false;
+  for (const observer of mutationObservers) {
+    const options = observer._attributeOptions(target, attributeName, ancestryMatcher);
+    if (!options) {
+      continue;
+    }
+    if (!observers) {
+      observers = [];
+      keepsOldValue = [];
+    }
+    observers.push(observer);
+    const keeps = Boolean(options.attributeOldValue);
+    keepsOldValue.push(keeps);
+    needsOldValue ||= keeps;
+  }
+  return observers ? { observers, keepsOldValue, needsOldValue } : null;
+}
+
+/** Queues the planned attribute records, in observer order. */
+export function deliverAttributeMutation(
+  plan: AttributeMutationPlan,
+  target: Node,
+  attributeName: string,
+  oldValue: string | null
+): void {
+  for (let index = 0; index < plan.observers.length; index++) {
+    plan.observers[index]._push(
+      new MutationRecord({
+        type: "attributes",
+        target,
+        addedNodes: [],
+        removedNodes: [],
+        attributeName,
+        oldValue: plan.keepsOldValue[index] ? oldValue : null
+      })
+    );
+  }
+}
+
 export function notifyMutation(record: {
   type: MutationRecordType;
   target: Node;
@@ -248,7 +330,7 @@ function createMutationAncestryMatcher(target: Node): MutationAncestryMatcher {
         return candidate.contains(target);
       }
       try {
-        ancestorIds = new Set(document._native.ancestorPathIds(target._nativeId));
+        ancestorIds = ancestorIdSetFor(document, target);
       } catch {
         canUseNativePath = false;
         return candidate.contains(target);
@@ -256,6 +338,21 @@ function createMutationAncestryMatcher(target: Node): MutationAncestryMatcher {
     }
     return ancestorIds.has(candidate._nativeId);
   };
+}
+
+// Mutation records for the same target, such as a run of attribute writes,
+// share one ancestor set until the tree changes.
+const ancestorIdSets = new WeakMap<Node, { version: number; ids: Set<number> }>();
+
+function ancestorIdSetFor(document: Document, target: Node): Set<number> {
+  const version = document._treeVersion();
+  const cached = ancestorIdSets.get(target);
+  if (cached?.version === version) {
+    return cached.ids;
+  }
+  const ids = new Set(document._native.ancestorPathIds(target._nativeId));
+  ancestorIdSets.set(target, { version, ids });
+  return ids;
 }
 
 function nativeDocumentForMutationTarget(target: Node): Document | null {
