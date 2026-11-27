@@ -150,7 +150,7 @@ impl NativeDocument {
         let Some(engine) = self.stylo.as_mut() else {
             return Ok(None);
         };
-        engine.flush(&self.store, version);
+        engine.flush(&mut self.store, version);
         Ok(engine.value(&self.store, id, &property))
     }
 
@@ -165,7 +165,7 @@ impl NativeDocument {
         let Some(engine) = self.stylo.as_mut() else {
             return Ok(None);
         };
-        engine.flush(&self.store, version);
+        engine.flush(&mut self.store, version);
         Ok(engine.all_values(&self.store, id))
     }
 

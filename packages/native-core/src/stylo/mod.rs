@@ -50,7 +50,25 @@ use style::Atom;
 use style_traits::CssStringWriter;
 use stylo_dom::ElementState;
 
+use crate::document::StyleChange;
 use crate::{DocumentStore, ElementNamespace, NodeId, NodeKind};
+
+struct Synced {
+    children: Vec<NodeId>,
+    added: Vec<NodeId>,
+}
+
+fn is_connected(store: &DocumentStore, id: NodeId) -> bool {
+    let document = store.document_node();
+    let mut current = Some(id);
+    while let Some(c) = current {
+        if c == document {
+            return true;
+        }
+        current = store.node(c).ok().and_then(|n| n.parent);
+    }
+    false
+}
 use dom::{Entry, Shared, StyNode, SN};
 
 const UA_CSS: &str = include_str!("ua.css");
@@ -141,7 +159,10 @@ pub struct StyleEngine {
     nodes: Vec<Option<Box<Entry>>>,
     snapshots: SnapshotMap,
     animations: DocumentAnimationSet,
-    synced_version: Option<f64>,
+    epoch: Option<u64>,
+    sheets_dirty: bool,
+    /// `:has()` invalidation on DOM insertion is not wired up; restyle conservatively.
+    sheets_have_relative_selectors: bool,
     /// Elements whose state had FOCUS_WITHIN set on the last sync.
     pub stats: EngineStats,
 }
@@ -188,7 +209,9 @@ impl StyleEngine {
             nodes: Vec::new(),
             snapshots: SnapshotMap::new(),
             animations: DocumentAnimationSet::default(),
-            synced_version: None,
+            epoch: None,
+            sheets_dirty: true,
+            sheets_have_relative_selectors: false,
             stats: EngineStats::default(),
         }
     }
@@ -223,23 +246,61 @@ impl StyleEngine {
             self.author_sheets.push(sheet);
         }
         drop(guard);
+        self.sheets_have_relative_selectors = sources.iter().any(|css| css.contains(":has("));
         self.author_sources = sources;
-        self.synced_version = None;
+        self.sheets_dirty = true;
     }
 
-    /// Brings styles up to date with the store unless `version` was already synced.
-    pub fn flush(&mut self, store: &DocumentStore, version: f64) {
-        if self.synced_version == Some(version) {
+    /// Brings styles up to date with the store: re-syncs the nodes its style log names
+    /// (or the whole document when the log cannot be trusted) and runs Stylo.
+    pub fn flush(&mut self, store: &mut DocumentStore, _version: f64) {
+        let changes = std::mem::take(&mut store.style_log.changes);
+        let overflowed = std::mem::take(&mut store.style_log.overflowed);
+        let full = overflowed || self.epoch != Some(store.style_log.epoch);
+        if !full && changes.is_empty() && !self.sheets_dirty {
             return;
         }
+        self.epoch = Some(store.style_log.epoch);
+        self.sheets_dirty = false;
+        let store = &*store;
         self.stats.flushes += 1;
         let start = std::time::Instant::now();
         let root = store.document_element();
         if !matches!(store.node(root).map(|n| &n.kind), Ok(NodeKind::Element(_))) {
-            self.synced_version = Some(version);
             return;
         }
-        self.sync(store, root);
+        let focus_within = focus_within_set(store);
+        if full {
+            self.ensure_entry(store.document_node());
+            self.sync_subtree(store, root, &focus_within);
+        } else {
+            for change in changes {
+                match change {
+                    StyleChange::Attributes(id) | StyleChange::State(id) => {
+                        if is_connected(store, id) {
+                            self.sync_node(store, id, &focus_within);
+                        }
+                    }
+                    StyleChange::Children(id) => {
+                        if !is_connected(store, id) {
+                            continue;
+                        }
+                        let Some(synced) = self.sync_node(store, id, &focus_within) else {
+                            if store
+                                .node(id)
+                                .is_ok_and(|n| matches!(n.kind, NodeKind::Document))
+                            {
+                                self.sync_subtree(store, root, &focus_within);
+                            }
+                            continue;
+                        };
+                        for child in synced.added {
+                            self.sync_subtree(store, child, &focus_within);
+                        }
+                    }
+                }
+            }
+        }
         let synced = std::time::Instant::now();
         self.stats.sync_ns += (synced - start).as_nanos() as u64;
 
@@ -280,7 +341,6 @@ impl StyleEngine {
         self.snapshots.clear();
         thread_state::exit(ThreadState::LAYOUT);
         self.stats.traverse_ns += synced.elapsed().as_nanos() as u64;
-        self.synced_version = Some(version);
     }
 
     fn ensure_entry(&mut self, id: NodeId) {
@@ -300,112 +360,145 @@ impl StyleEngine {
         }
     }
 
-    fn sync(&mut self, store: &DocumentStore, root: NodeId) {
-        let focus_within = focus_within_set(store);
-        self.ensure_entry(store.document_node());
+    /// Syncs `root` and everything below it.
+    fn sync_subtree(&mut self, store: &DocumentStore, root: NodeId, focus_within: &[NodeId]) {
         let mut stack = vec![root];
         while let Some(id) = stack.pop() {
-            let Ok(node) = store.node(id) else { continue };
-            let NodeKind::Element(element) = &node.kind else {
-                self.ensure_entry(id);
-                continue;
-            };
-            let index = id.index();
-            if self.nodes.len() <= index {
-                self.nodes.resize_with(index + 1, || None);
+            match self.sync_node(store, id, focus_within) {
+                Some(synced) => stack.extend(synced.children.into_iter().rev()),
+                None => self.ensure_entry(id),
             }
-            let local = LocalName::from(element.local_name.as_str());
-            let ns = namespace(element.namespace);
-            let mut children = Vec::new();
-            let mut child = node.first_child;
-            while let Some(c) = child {
-                children.push(c);
-                child = store.node(c).ok().and_then(|n| n.next_sibling);
-            }
-            let attrs: Vec<(LocalName, String)> = element
-                .attributes
-                .iter()
-                .map(|(n, v)| (LocalName::from(n), v.to_owned()))
-                .collect();
-            let state = element_state(store, id, &local, &ns, &attrs, &focus_within);
+        }
+    }
 
-            let fresh = match self.nodes[index].as_deref() {
-                Some(Entry {
-                    id: existing,
-                    el: Some(sty),
-                    ..
-                }) => *existing != id || sty.local != local,
-                _ => true,
-            };
-            let mut dirty = false;
-            if fresh {
-                let mut sty = StyNode::new(local, ns);
-                apply_attrs(&mut sty, attrs, &self.shared.lock, &self.url);
-                sty.state = state;
-                sty.children = children.clone();
-                self.nodes[index] = Some(Box::new(Entry {
-                    id,
-                    shared: &*self.shared,
-                    el: Some(sty),
-                }));
+    /// Syncs one element's attributes, state and child list with the store, recording
+    /// what Stylo needs to invalidate. Returns `None` for non-elements.
+    fn sync_node(
+        &mut self,
+        store: &DocumentStore,
+        id: NodeId,
+        focus_within: &[NodeId],
+    ) -> Option<Synced> {
+        let node = store.node(id).ok()?;
+        let NodeKind::Element(element) = &node.kind else {
+            return None;
+        };
+        let index = id.index();
+        if self.nodes.len() <= index {
+            self.nodes.resize_with(index + 1, || None);
+        }
+        let local = LocalName::from(element.local_name.as_str());
+        let ns = namespace(element.namespace);
+        let mut children = Vec::new();
+        let mut child = node.first_child;
+        while let Some(c) = child {
+            children.push(c);
+            child = store.node(c).ok().and_then(|n| n.next_sibling);
+        }
+        let attrs: Vec<(LocalName, String)> = element
+            .attributes
+            .iter()
+            .map(|(n, v)| (LocalName::from(n), v.to_owned()))
+            .collect();
+        let state = element_state(store, id, &local, &ns, &attrs, focus_within);
+
+        let fresh = match self.nodes[index].as_deref() {
+            Some(Entry {
+                id: existing,
+                el: Some(sty),
+                ..
+            }) => *existing != id || sty.local != local,
+            _ => true,
+        };
+        let mut dirty = false;
+        let added;
+        if fresh {
+            let mut sty = StyNode::new(local, ns);
+            apply_attrs(&mut sty, attrs, &self.shared.lock, &self.url);
+            sty.state = state;
+            sty.children = children.clone();
+            self.nodes[index] = Some(Box::new(Entry {
+                id,
+                shared: &*self.shared,
+                el: Some(sty),
+            }));
+            added = children.clone();
+            dirty = true;
+        } else {
+            let conservative_children = self.sheets_have_relative_selectors;
+            let sty = self.nodes[index].as_mut().unwrap().el.as_mut().unwrap();
+            let attrs_changed = sty.attrs != attrs;
+            let state_changed = sty.state != state;
+            if (attrs_changed || state_changed) && sty.is_styled() {
+                let snapshot = ServoElementSnapshot {
+                    state: Some(sty.state),
+                    attrs: attrs_changed.then(|| snapshot_attrs(&sty.attrs)),
+                    changed_attrs: if attrs_changed {
+                        changed_attr_names(&sty.attrs, &attrs)
+                    } else {
+                        Vec::new()
+                    },
+                    class_changed: attrs_changed,
+                    id_changed: attrs_changed,
+                    other_attributes_changed: attrs_changed,
+                };
+                self.snapshots
+                    .insert(style::dom::OpaqueNode(index + 1), snapshot);
+                sty.has_snapshot.store(true, Ordering::Relaxed);
+                sty.snapshot_handled.store(false, Ordering::Relaxed);
                 dirty = true;
-            } else {
-                let sty = self.nodes[index].as_mut().unwrap().el.as_mut().unwrap();
-                let attrs_changed = sty.attrs != attrs;
-                let state_changed = sty.state != state;
-                if (attrs_changed || state_changed) && sty.is_styled() {
-                    let snapshot = ServoElementSnapshot {
-                        state: Some(sty.state),
-                        attrs: attrs_changed.then(|| snapshot_attrs(&sty.attrs)),
-                        changed_attrs: if attrs_changed {
-                            changed_attr_names(&sty.attrs, &attrs)
-                        } else {
-                            Vec::new()
-                        },
-                        class_changed: attrs_changed,
-                        id_changed: attrs_changed,
-                        other_attributes_changed: attrs_changed,
-                    };
-                    self.snapshots
-                        .insert(style::dom::OpaqueNode(index + 1), snapshot);
-                    sty.has_snapshot.store(true, Ordering::Relaxed);
-                    sty.snapshot_handled.store(false, Ordering::Relaxed);
+            }
+            if attrs_changed {
+                let style_of = |list: &[(LocalName, String)]| {
+                    list.iter()
+                        .find(|(n, _)| *n == local_name!("style"))
+                        .map(|(_, v)| v.clone())
+                };
+                let style_changed = style_of(&sty.attrs) != style_of(&attrs);
+                apply_attrs(sty, attrs, &self.shared.lock, &self.url);
+                // Snapshots only drive selector invalidation; a new style attribute
+                // needs its own hint, as in Servo.
+                if style_changed {
+                    if let Some(mut data) = sty.element_data_mut() {
+                        data.hint.insert(RestyleHint::RESTYLE_STYLE_ATTRIBUTE);
+                    }
                     dirty = true;
                 }
-                if attrs_changed {
-                    let style_of = |list: &[(LocalName, String)]| {
-                        list.iter()
-                            .find(|(n, _)| *n == local_name!("style"))
-                            .map(|(_, v)| v.clone())
-                    };
-                    let style_changed = style_of(&sty.attrs) != style_of(&attrs);
-                    apply_attrs(sty, attrs, &self.shared.lock, &self.url);
-                    // Snapshots only drive selector invalidation; a new style attribute
-                    // needs its own hint, as in Servo.
-                    if style_changed {
-                        if let Some(mut data) = sty.element_data_mut() {
-                            data.hint.insert(RestyleHint::RESTYLE_STYLE_ATTRIBUTE);
-                        }
-                        dirty = true;
-                    }
-                }
-                sty.state = state;
-                if sty.children != children {
+            }
+            sty.state = state;
+            if sty.children != children {
+                added = children
+                    .iter()
+                    .copied()
+                    .filter(|c| !sty.children.contains(c))
+                    .collect();
+                // New children are styled because they have no data. Existing children
+                // only need restyling when a selector depends on sibling position or
+                // emptiness, which Stylo records as selector flags on this element.
+                let flags = selectors::matching::ElementSelectorFlags::from_bits_retain(
+                    sty.selector_flags.load(Ordering::Relaxed),
+                );
+                if conservative_children || !flags.is_empty() {
                     if let Some(mut data) = sty.element_data_mut() {
                         data.hint.insert(RestyleHint::restyle_subtree());
                     }
-                    sty.children = children.clone();
-                    sty.dirty_descendants.store(true, Ordering::Relaxed);
-                    dirty = true;
                 }
-            }
-            if dirty {
-                self.mark_ancestors_dirty(store, id);
-            }
-            for c in children.into_iter().rev() {
-                stack.push(c);
+                sty.children = children.clone();
+                sty.dirty_descendants.store(true, Ordering::Relaxed);
+                dirty = true;
+            } else {
+                added = Vec::new();
             }
         }
+        if dirty {
+            self.mark_ancestors_dirty(store, id);
+        }
+        for c in &children {
+            if !matches!(store.node(*c).map(|n| &n.kind), Ok(NodeKind::Element(_))) {
+                self.ensure_entry(*c);
+            }
+        }
+        Some(Synced { children, added })
     }
 
     fn mark_ancestors_dirty(&self, store: &DocumentStore, id: NodeId) {
@@ -743,5 +836,130 @@ impl<'dom> DomTraversal<SN<'dom>> for RecalcStyle<'_> {
 
     fn shared_context(&self) -> &SharedStyleContext<'_> {
         &self.context
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::StyleEngine;
+    use crate::{parse_html_document, DocumentStore, NodeId, NodeKind};
+
+    const CSS: &str = "
+        .a { color: rgb(1, 0, 0) } .a > .b { color: rgb(2, 0, 0) }
+        li:nth-child(2n) { margin-left: 3px } p:empty { width: 4px }
+        .x ~ .y { height: 5px } [data-on] span { padding-left: 6px }
+        :focus { outline-width: 7px } div:has(> .z) { border-left-width: 8px; border-left-style: solid }";
+
+    fn elements(store: &DocumentStore) -> Vec<NodeId> {
+        let mut out = Vec::new();
+        let mut stack = vec![store.document_element()];
+        while let Some(id) = stack.pop() {
+            let node = store.node(id).unwrap();
+            if matches!(node.kind, NodeKind::Element(_)) {
+                out.push(id);
+            }
+            let mut child = node.first_child;
+            while let Some(c) = child {
+                stack.push(c);
+                child = store.node(c).unwrap().next_sibling;
+            }
+        }
+        out
+    }
+
+    const PROPS: [&str; 7] = [
+        "color",
+        "margin-left",
+        "width",
+        "height",
+        "padding-left",
+        "outline-width",
+        "border-left-width",
+    ];
+
+    /// The incrementally maintained engine agrees with a fresh engine after each mutation.
+    fn assert_matches_fresh(store: &mut DocumentStore, engine: &mut StyleEngine, step: &str) {
+        engine.flush(store, 0.0);
+        let mut fresh = StyleEngine::new(1024, 768);
+        fresh.set_author_sheets(vec![CSS.to_owned()]);
+        let mut copy = store.clone();
+        fresh.flush(&mut copy, 0.0);
+        for id in elements(store) {
+            for prop in PROPS {
+                assert_eq!(
+                    engine.value(store, id, prop),
+                    fresh.value(&copy, id, prop),
+                    "{step}: {prop} of {id:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn incremental_sync_matches_full_sync() {
+        let mut store = parse_html_document(
+            "<div class=a><span class=b>t</span><p></p><ul><li>1</li><li>2</li><li>3</li></ul>\
+             <i class=x></i><i></i><i class=y></i><div id=h></div></div>",
+        )
+        .unwrap();
+        let mut engine = StyleEngine::new(1024, 768);
+        engine.set_author_sheets(vec![CSS.to_owned()]);
+        assert_matches_fresh(&mut store, &mut engine, "initial");
+
+        let find = |store: &DocumentStore, tag: &str, nth: usize| {
+            elements(store)
+                .into_iter()
+                .filter(|id| store.is_element_named(*id, tag))
+                .nth(nth)
+                .unwrap()
+        };
+        let div = find(&store, "div", 0);
+        store.set_attribute(div, "class", "").unwrap();
+        assert_matches_fresh(&mut store, &mut engine, "class removed");
+        store.set_attribute(div, "class", "a").unwrap();
+        store.set_attribute(div, "data-on", "").unwrap();
+        assert_matches_fresh(&mut store, &mut engine, "attribute added");
+
+        let ul = find(&store, "ul", 0);
+        let first_li = find(&store, "li", 0);
+        store.remove_child(ul, first_li).unwrap();
+        assert_matches_fresh(&mut store, &mut engine, "li removed");
+        store.append_child(ul, first_li).unwrap();
+        assert_matches_fresh(&mut store, &mut engine, "li moved to end");
+
+        let p = find(&store, "p", 0);
+        let text = store.create_text("x");
+        store.append_child(p, text).unwrap();
+        assert_matches_fresh(&mut store, &mut engine, "p no longer empty");
+
+        let detached = store.create_element("span");
+        let inner = store.create_element("b");
+        store.set_attribute(inner, "class", "z").unwrap();
+        store.append_child(detached, inner).unwrap();
+        let h = find(&store, "div", 1);
+        store.append_child(h, detached).unwrap();
+        assert_matches_fresh(&mut store, &mut engine, "subtree inserted");
+        let z = elements(&store)
+            .into_iter()
+            .find(|id| store.is_element_named(*id, "b"))
+            .unwrap();
+        let hd = find(&store, "div", 1);
+        store.append_child(hd, z).unwrap();
+        assert_matches_fresh(&mut store, &mut engine, ":has child appended");
+
+        let i_first = find(&store, "i", 0);
+        store.set_attribute(i_first, "class", "").unwrap();
+        assert_matches_fresh(&mut store, &mut engine, "sibling combinator source removed");
+
+        let span = find(&store, "span", 0);
+        store
+            .set_attribute(span, "style", "color: rgb(9, 9, 9)")
+            .unwrap();
+        assert_matches_fresh(&mut store, &mut engine, "style attribute");
+
+        store.set_selector_focus(vec![span]);
+        assert_matches_fresh(&mut store, &mut engine, "focus moved");
+        store.set_selector_focus(Vec::new());
+        assert_matches_fresh(&mut store, &mut engine, "focus cleared");
     }
 }

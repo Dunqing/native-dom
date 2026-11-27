@@ -87,6 +87,66 @@ pub struct DocumentStore {
     /// removed nodes, so zero means none exist anywhere.
     event_handler_attributes: usize,
     stats: StoreStats,
+    /// Style-relevant changes since Stylo last flushed.
+    #[cfg(feature = "stylo")]
+    pub(crate) style_log: StyleLog,
+}
+
+/// What changed since the style engine's last flush, recorded as mutations happen so
+/// the engine can re-sync only those nodes. A clone gets a new epoch, so an engine
+/// that sees a different store falls back to a full sync.
+#[cfg(feature = "stylo")]
+#[derive(Debug)]
+pub(crate) struct StyleLog {
+    pub(crate) epoch: u64,
+    pub(crate) changes: Vec<StyleChange>,
+    pub(crate) overflowed: bool,
+}
+
+#[cfg(feature = "stylo")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum StyleChange {
+    /// An element's attributes or namespace changed.
+    Attributes(NodeId),
+    /// A node's child list (or a child text's data) changed.
+    Children(NodeId),
+    /// Element state the selectors read (focus, checkedness, target) changed.
+    State(NodeId),
+}
+
+#[cfg(feature = "stylo")]
+impl StyleLog {
+    const LIMIT: usize = 16 * 1024;
+
+    fn new() -> Self {
+        static NEXT_EPOCH: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+        Self {
+            epoch: NEXT_EPOCH.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
+            changes: Vec::new(),
+            overflowed: false,
+        }
+    }
+
+    pub(crate) fn push(&mut self, change: StyleChange) {
+        if self.overflowed {
+            return;
+        }
+        if self.changes.len() >= Self::LIMIT {
+            self.overflowed = true;
+            self.changes = Vec::new();
+            return;
+        }
+        if self.changes.last() != Some(&change) {
+            self.changes.push(change);
+        }
+    }
+}
+
+#[cfg(feature = "stylo")]
+impl Clone for StyleLog {
+    fn clone(&self) -> Self {
+        Self::new()
+    }
 }
 
 impl Default for DocumentStore {
@@ -112,6 +172,8 @@ impl DocumentStore {
             is_html_document: true,
             event_handler_attributes: 0,
             stats: StoreStats::default(),
+            #[cfg(feature = "stylo")]
+            style_log: StyleLog::new(),
         };
 
         let document = store.insert_node(NodeKind::Document);
@@ -148,6 +210,8 @@ impl DocumentStore {
             is_html_document: true,
             event_handler_attributes: 0,
             stats: StoreStats::default(),
+            #[cfg(feature = "stylo")]
+            style_log: StyleLog::new(),
         };
         let document = store.insert_node(NodeKind::Document);
         store.document_node = document;
@@ -223,11 +287,48 @@ impl DocumentStore {
         } else {
             self.selector_form_states.insert(id, state);
         }
+        #[cfg(feature = "stylo")]
+        self.note_style_state(id);
         Ok(true)
     }
 
     pub(crate) fn set_selector_focus(&mut self, focus: Vec<NodeId>) {
+        #[cfg(feature = "stylo")]
+        if self.selector_focus != focus {
+            // :focus and :focus-within change on the old and new focus chains.
+            for id in self
+                .selector_focus_ids()
+                .into_iter()
+                .chain(focus.iter().copied())
+            {
+                let mut current = Some(id);
+                while let Some(node) = current {
+                    self.note_style_state(node);
+                    current = self.node(node).ok().and_then(|n| n.parent);
+                }
+            }
+        }
         self.selector_focus = focus;
+        #[cfg(feature = "stylo")]
+        if self.selector_focus.is_empty() {
+            let body = self.body();
+            self.note_style_state(body);
+        }
+    }
+
+    #[cfg(feature = "stylo")]
+    pub(crate) fn note_style_state(&mut self, id: NodeId) {
+        self.style_log.push(StyleChange::State(id));
+    }
+
+    #[cfg(feature = "stylo")]
+    pub(crate) fn note_style_children(&mut self, parent: NodeId) {
+        self.style_log.push(StyleChange::Children(parent));
+    }
+
+    #[cfg(feature = "stylo")]
+    pub(crate) fn note_style_attributes(&mut self, id: NodeId) {
+        self.style_log.push(StyleChange::Attributes(id));
     }
 
     #[cfg(feature = "stylo")]
@@ -266,6 +367,10 @@ impl DocumentStore {
     }
 
     pub(crate) fn set_selector_target(&mut self, target: Option<NodeId>) {
+        #[cfg(feature = "stylo")]
+        for id in [self.selector_target, target].into_iter().flatten() {
+            self.note_style_state(id);
+        }
         self.selector_target = target;
     }
 
@@ -361,6 +466,11 @@ impl DocumentStore {
             NodeKind::Text(text) | NodeKind::Comment(text) => {
                 *text = value.into();
                 self.bump_mutation();
+                // :empty reads child text.
+                #[cfg(feature = "stylo")]
+                if let Some(parent) = self.node(id)?.parent {
+                    self.note_style_children(parent);
+                }
                 Ok(())
             }
             NodeKind::Document
@@ -418,6 +528,8 @@ impl DocumentStore {
         match &mut self.node_mut(id)?.kind {
             NodeKind::Element(element) => {
                 element.namespace = namespace;
+                #[cfg(feature = "stylo")]
+                self.note_style_attributes(id);
                 Ok(())
             }
             _ => Err(StoreError::InvalidNode(id)),
