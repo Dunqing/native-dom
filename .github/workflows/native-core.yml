@@ -189,7 +189,7 @@ jobs:
 
       - name: Build native binding
         run: |
-          vp exec --filter @native-dom/native-core -- napi build --platform --release ${{ matrix.settings.args }}
+          vp exec --filter @native-dom/native-core -- napi build --platform --profile dist ${{ matrix.settings.args }}
         env:
           # mimalloc's C sources need stdatomic.h, which the GCC in napi's aarch64 cross
           # toolchain lacks. Windows doesn't build mimalloc, so leave cc-rs's default there.
