@@ -1,0 +1,15 @@
+# Agent notes
+
+## Changes
+
+This repository does not use pull requests yet. Once a change passes
+`pnpm -w check`, `pnpm -w typecheck`, and `pnpm -w test`, push it directly
+to `main` instead of opening a pull request.
+
+## Performance measurements
+
+`pnpm -w check` and `pnpm -w test` rebuild the native binding in debug mode,
+which replaces any release build in `packages/native-core`. Before timing
+anything, rebuild the release binding with
+`pnpm --filter @native-dom/native-core build:native` and confirm it: the
+release `.node` file is about 2.5 MB, the debug one over 20 MB.
