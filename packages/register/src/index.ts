@@ -446,6 +446,8 @@ export const nativeDomGlobalNames = [
   "requestIdleCallback",
   "cancelIdleCallback",
   "IdleDeadline",
+  "visualViewport",
+  "VisualViewport",
   "self",
   "location",
   "history",
@@ -618,6 +620,8 @@ export function register(): Window {
   installGlobal("requestIdleCallback", window.requestIdleCallback.bind(window));
   installGlobal("cancelIdleCallback", window.cancelIdleCallback.bind(window));
   installGlobal("IdleDeadline", window.IdleDeadline);
+  installGlobal("visualViewport", window.visualViewport);
+  installGlobal("VisualViewport", window.VisualViewport);
   installGlobal("self", window.self);
   installGlobal("location", window.location);
   installGlobal("history", window.history);

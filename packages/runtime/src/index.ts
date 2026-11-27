@@ -168,6 +168,7 @@ import {
   WebGLContextEvent,
   WheelEvent
 } from "./events.js";
+import { VisualViewport } from "./visual-viewport.js";
 import { asciiLowercase } from "./element-names.js";
 import { SelectorResultCache } from "./selector-cache.js";
 import {
@@ -555,6 +556,7 @@ export {
 
 export { inputDateIsoWeek, inputIsoWeekDate } from "./input-values.js";
 export { FileReader } from "./file-reader.js";
+export { VisualViewport } from "./visual-viewport.js";
 export {
   XMLHttpRequest,
   XMLHttpRequestEventTarget,
@@ -2011,6 +2013,13 @@ export class Window extends EventTarget {
   readonly VTTCue = VTTCue;
   readonly ResizeObserver = ResizeObserver;
   readonly IdleDeadline = IdleDeadline;
+  readonly VisualViewport = VisualViewport;
+  #visualViewport: VisualViewport | null = null;
+
+  get visualViewport(): VisualViewport {
+    this.#visualViewport ??= new VisualViewport(this);
+    return this.#visualViewport;
+  }
   readonly ResizeObserverEntry = ResizeObserverEntry;
   readonly ResizeObserverSize = ResizeObserverSize;
   readonly IntersectionObserver = IntersectionObserver;

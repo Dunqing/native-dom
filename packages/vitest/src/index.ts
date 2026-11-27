@@ -349,6 +349,8 @@ const additionalKeys = [
   "requestIdleCallback",
   "cancelIdleCallback",
   "IdleDeadline",
+  "visualViewport",
+  "VisualViewport",
   "getSelection",
   "matchMedia"
 ];
