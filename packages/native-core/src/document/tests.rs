@@ -326,6 +326,73 @@ fn reports_native_tree_relation_helpers() {
 }
 
 #[test]
+fn compare_document_position_matches_tree_order_for_every_pair() {
+    use super::DOCUMENT_POSITION_CONTAINS;
+    use crate::NodeId;
+
+    // A branching tree with uneven depth and sibling counts, built in
+    // pre-order so each node's index in `nodes` is its document position.
+    let mut store = DocumentStore::new();
+    let mut nodes: Vec<NodeId> = Vec::new();
+    let mut ancestors: Vec<Vec<NodeId>> = Vec::new();
+    fn build(
+        store: &mut DocumentStore,
+        parent: NodeId,
+        depth: usize,
+        path: &mut Vec<NodeId>,
+        nodes: &mut Vec<NodeId>,
+        ancestors: &mut Vec<Vec<NodeId>>,
+    ) {
+        for index in 0..(4 - depth.min(3)) {
+            let node = if (index + depth) % 3 == 2 {
+                store.create_text("t")
+            } else {
+                store.create_element("div")
+            };
+            store.append_child(parent, node).unwrap();
+            nodes.push(node);
+            ancestors.push(path.clone());
+            if depth < 3 && (index + depth) % 3 != 2 {
+                path.push(node);
+                build(store, node, depth + 1, path, nodes, ancestors);
+                path.pop();
+            }
+        }
+    }
+    let body = store.body();
+    build(
+        &mut store,
+        body,
+        0,
+        &mut vec![body],
+        &mut nodes,
+        &mut ancestors,
+    );
+    assert!(nodes.len() > 30);
+
+    for (left_index, &left) in nodes.iter().enumerate() {
+        for (right_index, &right) in nodes.iter().enumerate() {
+            let expected = if left == right {
+                0
+            } else if ancestors[right_index].contains(&left) {
+                DOCUMENT_POSITION_FOLLOWING | DOCUMENT_POSITION_CONTAINED_BY
+            } else if ancestors[left_index].contains(&right) {
+                DOCUMENT_POSITION_PRECEDING | DOCUMENT_POSITION_CONTAINS
+            } else if left_index < right_index {
+                DOCUMENT_POSITION_FOLLOWING
+            } else {
+                DOCUMENT_POSITION_PRECEDING
+            };
+            assert_eq!(
+                store.compare_document_position(left, right).unwrap(),
+                expected,
+                "compare_document_position({left_index}, {right_index})"
+            );
+        }
+    }
+}
+
+#[test]
 fn indexes_id_class_and_tag_attributes() {
     let mut store = DocumentStore::new();
     let element = store.create_element("article");
