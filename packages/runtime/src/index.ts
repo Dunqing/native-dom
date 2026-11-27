@@ -1076,6 +1076,27 @@ function selectorReceiverName(element: Element): string {
     : element.constructor.name;
 }
 
+/**
+ * The childList record for taking `child` out of its current parent, which
+ * inserting it elsewhere does first. Read before the move, queued after it.
+ */
+function removalRecordForMove(child: Node): Parameters<typeof notifyMutation>[0] | null {
+  const oldParent = child.parentNode;
+  if (!oldParent) {
+    return null;
+  }
+  return {
+    type: "childList",
+    target: oldParent,
+    addedNodes: [],
+    removedNodes: [child],
+    attributeName: null,
+    oldValue: null,
+    previousSibling: child.previousSibling,
+    nextSibling: child.nextSibling
+  };
+}
+
 function notifyResizeObserversForAttribute(element: Element, name: string): void {
   if (
     name === "style" ||
@@ -2835,6 +2856,7 @@ export class Node extends EventTarget {
     flushPendingElementInit(child);
     const oldParent = hasCustomElements ? child.parentNode : null;
     const wasConnected = hasCustomElements && child.isConnected;
+    const removal = hasObservers ? removalRecordForMove(child) : null;
     try {
       this._document._native.appendChild(this._id, child._nativeId);
     } catch (error) {
@@ -2850,6 +2872,9 @@ export class Node extends EventTarget {
       markCustomElementCandidateSubtree(this);
     }
     if (hasObservers) {
+      if (removal) {
+        notifyMutation(removal);
+      }
       notifyMutation({
         type: "childList",
         target: this,
@@ -2977,6 +3002,7 @@ export class Node extends EventTarget {
     }
     const oldParent = hasCustomElements ? child.parentNode : null;
     const wasConnected = hasCustomElements && child.isConnected;
+    const removal = hasObservers ? removalRecordForMove(child) : null;
     this._document._native.insertBefore(
       this._id,
       child._nativeId,
@@ -2989,6 +3015,9 @@ export class Node extends EventTarget {
       notifyCustomElementReparented(child, oldParent, wasConnected);
     }
     if (hasObservers) {
+      if (removal) {
+        notifyMutation(removal);
+      }
       notifyMutation({
         type: "childList",
         target: this,

@@ -339,6 +339,53 @@ describe("runtime observers", () => {
     observer.disconnect();
   });
 
+  it("records the removal from the old parent when a node is moved", async () => {
+    const window = new Window();
+    const document = window.document;
+    document.body.innerHTML =
+      '<section><i id="before"></i><p id="moved"></p><b id="after"></b></section>';
+    const section = document.querySelector("section")!;
+    const moved = document.getElementById("moved")!;
+    const before = document.getElementById("before")!;
+    const after = document.getElementById("after")!;
+    const records: NativeMutationRecord[] = [];
+    const observer = new window.MutationObserver((batch) => records.push(...batch));
+    observer.observe(document, { childList: true, subtree: true });
+
+    // Moving into a detached container, as Vue's KeepAlive does, leaves only
+    // the removal in the observed tree.
+    const storage = document.createElement("div");
+    storage.insertBefore(moved, null);
+    await Promise.resolve();
+    expect(records).toHaveLength(1);
+    expect(records[0].target).toBe(section);
+    expect(records[0].removedNodes[0]).toBe(moved);
+    expect(records[0].addedNodes).toHaveLength(0);
+    expect(records[0].previousSibling).toBe(before);
+    expect(records[0].nextSibling).toBe(after);
+
+    // Moving within the observed tree records the removal, then the insertion.
+    records.length = 0;
+    section.insertBefore(moved, after);
+    section.appendChild(before);
+    await Promise.resolve();
+    expect(
+      records.map((record) => [
+        record.removedNodes.length,
+        record.addedNodes.length,
+        (record.removedNodes[0] as unknown as Element | undefined)?.id ?? null,
+        (record.previousSibling as Element | null)?.id ?? null,
+        (record.nextSibling as Element | null)?.id ?? null
+      ])
+    ).toEqual([
+      [0, 1, null, null, null],
+      [1, 0, "before", null, "moved"],
+      [0, 1, null, null, null]
+    ]);
+    expect(records.every((record) => record.target === section)).toBe(true);
+    observer.disconnect();
+  });
+
   it("sizes ResizeObserver entries without calling a mocked getComputedStyle", async () => {
     const window = new Window();
     const element = window.document.createElement("div");
