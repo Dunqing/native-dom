@@ -781,6 +781,26 @@ impl StyleEngine {
         Some(styles.primary().clone())
     }
 
+    /// The children of `id` in the flat tree as of the last flush, as Stylo traverses
+    /// it: a shadow host's shadow root children, a slot's assigned nodes (its own
+    /// children when none are assigned), else its children. For layout.
+    pub fn flat_children(&self, store: &DocumentStore, id: NodeId, out: &mut Vec<NodeId>) {
+        let first = if let Some(root) = store.shadow_root_of(id) {
+            store.node(root).ok().and_then(|n| n.first_child)
+        } else {
+            if let Some(assigned) = self.shadow.slots.get(&id).filter(|a| !a.is_empty()) {
+                out.extend_from_slice(assigned);
+                return;
+            }
+            store.node(id).ok().and_then(|n| n.first_child)
+        };
+        let mut child = first;
+        while let Some(c) = child {
+            out.push(c);
+            child = store.node(c).ok().and_then(|n| n.next_sibling);
+        }
+    }
+
     /// The style of an anonymous block box whose parent box has `parent`'s style.
     pub fn anonymous_box_style(&self, parent: &ComputedValues) -> Arc<ComputedValues> {
         let guard = self.shared.lock.read();

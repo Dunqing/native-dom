@@ -4481,12 +4481,30 @@ export class Document extends Node {
 
   elementFromPoint(x: number, y: number): Element | null {
     const ids = layoutHitTest(this, Number(x), Number(y), false);
-    return ids?.length ? (this._wrap(ids[0] as NodeId) as Element) : null;
+    return ids?.length ? this.#retargetHit(ids[0]) : null;
   }
 
   elementsFromPoint(x: number, y: number): Element[] {
-    const ids = layoutHitTest(this, Number(x), Number(y), true);
-    return ids ? ids.map((id) => this._wrap(id as NodeId) as Element) : [];
+    const ids = layoutHitTest(this, Number(x), Number(y), true) ?? [];
+    const elements: Element[] = [];
+    for (const id of ids) {
+      const element = this.#retargetHit(id);
+      if (!elements.includes(element)) {
+        elements.push(element);
+      }
+    }
+    return elements;
+  }
+
+  /** A hit element, retargeted against this document: shadow trees report their host. */
+  #retargetHit(id: number): Element {
+    let element = this._wrap(id as NodeId) as Element;
+    let root = element.getRootNode();
+    while (root instanceof ShadowRoot) {
+      element = root.host;
+      root = element.getRootNode();
+    }
+    return element;
   }
 
   open(): Document {

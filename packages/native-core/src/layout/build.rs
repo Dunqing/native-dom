@@ -33,7 +33,8 @@ pub(super) fn build(engine: &mut LayoutEngine, store: &DocumentStore, styles: &S
 }
 
 enum Child {
-    Text(NodeId),
+    /// A text node and its parent in the flat tree, whose style it inherits.
+    Text(NodeId, NodeId),
     Element(NodeId, Arc<ComputedValues>),
 }
 
@@ -97,14 +98,14 @@ impl Builder<'_> {
     /// The children of `id` that generate boxes, with `display: contents` elements replaced
     /// by their children.
     fn collect(&self, id: NodeId, out: &mut Vec<Child>) {
-        let Ok(node) = self.store.node(id) else {
-            return;
-        };
-        let mut child = node.first_child;
-        while let Some(c) = child {
-            let Ok(data) = self.store.node(c) else { break };
+        let mut children = Vec::new();
+        self.styles.flat_children(self.store, id, &mut children);
+        for c in children {
+            let Ok(data) = self.store.node(c) else {
+                continue;
+            };
             match &data.kind {
-                NodeKind::Text(text) if !text.is_empty() => out.push(Child::Text(c)),
+                NodeKind::Text(text) if !text.is_empty() => out.push(Child::Text(c, id)),
                 NodeKind::Element(_) => {
                     if let Some(style) = self.styles.computed_values(self.store, c) {
                         let display = style.clone_display();
@@ -117,7 +118,6 @@ impl Builder<'_> {
                 }
                 _ => {}
             }
-            child = data.next_sibling;
         }
     }
 
@@ -217,7 +217,7 @@ impl Builder<'_> {
     fn flow_children(&mut self, index: u32, id: NodeId) {
         let children = self.children_of(id);
         let all_inline = children.iter().all(|c| match c {
-            Child::Text(_) => true,
+            Child::Text(..) => true,
             Child::Element(e, s) => self.level(*e, s) != Level::Block,
         });
         if all_inline {
@@ -228,7 +228,7 @@ impl Builder<'_> {
         let mut run: Vec<Child> = Vec::new();
         for child in children {
             let level = match &child {
-                Child::Text(_) => Level::Inline,
+                Child::Text(..) => Level::Inline,
                 Child::Element(e, s) => self.level(*e, s),
             };
             match (level, child) {
@@ -254,7 +254,7 @@ impl Builder<'_> {
         let mut run: Vec<Child> = Vec::new();
         for child in children {
             match child {
-                Child::Text(_) => run.push(child),
+                Child::Text(..) => run.push(child),
                 Child::Element(e, s) => {
                     self.flush_run(index, &mut run);
                     let b = self.element_box(e, s, index);
@@ -276,7 +276,7 @@ impl Builder<'_> {
                 | style::computed_values::white_space_collapse::T::PreserveBreaks
         );
         let only_space = run.iter().all(|c| match c {
-            Child::Text(t) => {
+            Child::Text(t, _) => {
                 !preserves
                     && matches!(&self.store.node(*t).map(|n| &n.kind), Ok(NodeKind::Text(text))
                         if text.chars().all(|c| matches!(c, ' ' | '\t' | '\n' | '\r' | '\u{c}')))
@@ -304,16 +304,16 @@ impl Builder<'_> {
     fn inline_walk(&mut self, root: u32, content: &mut ContentBuilder, children: &[Child]) {
         for child in children {
             match child {
-                Child::Text(t) => {
+                Child::Text(t, parent) => {
                     let Ok(node) = self.store.node(*t) else {
                         continue;
                     };
                     let NodeKind::Text(text) = &node.kind else {
                         continue;
                     };
-                    let parent_style = node
-                        .parent
-                        .and_then(|p| self.styles.computed_values(self.store, p))
+                    let parent_style = self
+                        .styles
+                        .computed_values(self.store, *parent)
                         .unwrap_or_else(|| self.box_style(root));
                     content.push_text(text, &parent_style);
                 }

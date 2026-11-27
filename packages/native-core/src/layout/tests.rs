@@ -145,3 +145,34 @@ fn hit_testing_follows_paint_order_and_clipping() {
     let all = doc.layout.hit_test(10.0, 10.0, (0.0, 0.0), true);
     assert_eq!(&all[..3], &[doc.id("high"), doc.id("low"), doc.id("base")]);
 }
+
+#[test]
+fn lays_out_the_flat_tree_through_shadow_roots_and_slots() {
+    let mut store = parse_html_document("<div id=host><span id=light>light</span></div>").unwrap();
+    let host = crate::query_selector(&store, store.document_node(), "#host")
+        .unwrap()
+        .unwrap();
+    let light = crate::query_selector(&store, store.document_node(), "#light")
+        .unwrap()
+        .unwrap();
+    let root = store.create_document_fragment();
+    store.attach_shadow_root(host, root).unwrap();
+    let wrapper = store.create_element("div");
+    store
+        .set_attribute(wrapper, "style", "display: flex; padding-left: 30px")
+        .unwrap();
+    let slot = store.create_element("slot");
+    store.append_child(root, wrapper).unwrap();
+    store.append_child(wrapper, slot).unwrap();
+    let mut styles = StyleEngine::new(800, 600);
+    styles.set_author_sheets(vec![
+        "body { margin: 0 } #light { width: 40px; height: 9px; display: block }".to_owned(),
+    ]);
+    styles.flush(&mut store, 1.0);
+    let mut layout = LayoutEngine::new();
+    layout.update(&store, &styles, 1.0, (800, 600));
+    let g = layout.geometry(light).expect("slotted box");
+    assert_eq!((g.x, g.y, g.width, g.height), (30.0, 0.0, 40.0, 9.0));
+    let w = layout.geometry(wrapper).expect("shadow box");
+    assert_eq!(w.height, 9.0);
+}

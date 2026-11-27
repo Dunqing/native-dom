@@ -173,3 +173,25 @@ describe.skipIf(!hasLayout)("layout-driven observers", () => {
     ro.disconnect();
   });
 });
+
+describe.skipIf(!hasLayout)("native layout in shadow trees", () => {
+  it("lays out shadow content and retargets hits to the host", () => {
+    const window = page("body { margin: 0 }", `<div id=host><span id=light>light</span></div>`);
+    const { document } = window;
+    const host = document.getElementById("host")!;
+    const shadow = host.attachShadow({ mode: "open" });
+    shadow.innerHTML =
+      "<style>.w { display: flex; padding-left: 30px } ::slotted(span) { display: block; width: 40px; height: 9px }</style>" +
+      "<div class=w><b id=inner style='display: block; width: 20px; height: 9px'></b><slot></slot></div>";
+    const light = document.getElementById("light")!;
+    expect(light.getBoundingClientRect().toJSON()).toMatchObject({
+      x: 50,
+      y: 0,
+      width: 40,
+      height: 9
+    });
+    expect((shadow.getElementById("inner") as HTMLElement).offsetWidth).toBe(20);
+    expect(document.elementFromPoint(35, 4)).toBe(host);
+    expect(document.elementFromPoint(55, 4)).toBe(light);
+  });
+});
