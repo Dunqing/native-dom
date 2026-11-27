@@ -318,7 +318,6 @@ export class CSSStyleDeclaration {
   readonly #priorities = new Map<string, string>();
   readonly #element: Element | null;
   readonly #computedResolver: (() => CSSStyleDeclaration) | null;
-  #outlineNone = false;
   // Bumped on every change to the declarations; see `_declarationVersion`.
   #version = 0;
   // Indexed property names (`item()`/`length`). They depend only on which
@@ -368,10 +367,9 @@ export class CSSStyleDeclaration {
       return this.#computedResolver().cssText;
     }
     return this.#orderedProperties()
-      .map(([name, value]) => {
-        const priority = this.#priorities.get(name);
-        return priority ? `${name}: ${value} !${priority};` : `${name}: ${value};`;
-      })
+      .map(([name, value, priority]) =>
+        priority ? `${name}: ${value} !${priority};` : `${name}: ${value};`
+      )
       .join(" ");
   }
 
@@ -386,7 +384,6 @@ export class CSSStyleDeclaration {
   #setCssText(value: string, sync: boolean): void {
     this.#properties.clear();
     this.#priorities.clear();
-    this.#outlineNone = false;
     for (const declaration of value.split(";")) {
       const [name, ...rest] = declaration.split(":");
       if (!name || rest.length === 0) {
@@ -394,9 +391,19 @@ export class CSSStyleDeclaration {
       }
       const normalized = normalizeStyleName(name);
       const parsed = parseCssDeclarationValue(rest.join(":").trim());
-      this.#properties.set(normalized, normalizeStyleValue(normalized, parsed.value));
+      if (isOutlineLonghand(normalized)) {
+        this.#expandOutline();
+      }
+      this.#properties.set(
+        normalized,
+        normalized === "outline"
+          ? normalizeOutline(parsed.value)
+          : normalizeStyleValue(normalized, parsed.value)
+      );
       if (parsed.priority) {
         this.#priorities.set(normalized, parsed.priority);
+      } else {
+        this.#priorities.delete(normalized);
       }
     }
     this.#changed(true);
@@ -538,20 +545,6 @@ export class CSSStyleDeclaration {
   }
 
   set outline(value: string) {
-    if (String(value).trim() === "none") {
-      this.#properties.delete("outline");
-      this.#properties.delete("outline-color");
-      this.#properties.delete("outline-style");
-      this.#properties.delete("outline-width");
-      this.#priorities.delete("outline");
-      this.#priorities.delete("outline-color");
-      this.#priorities.delete("outline-style");
-      this.#priorities.delete("outline-width");
-      this.#outlineNone = true;
-      this.#changed(true);
-      this.#sync();
-      return;
-    }
     this.setProperty("outline", value);
   }
 
@@ -855,13 +848,8 @@ export class CSSStyleDeclaration {
       return this.#computedResolver().getPropertyValue(name);
     }
     const normalized = normalizeStyleName(name);
-    if (this.#outlineNone) {
-      if (normalized === "outline-color" || normalized === "outline-style") {
-        return "none";
-      }
-      if (normalized === "outline-width") {
-        return "initial";
-      }
+    if (isOutlineProperty(normalized)) {
+      return this.#outlineValue(normalized);
     }
     if (normalized === "border-radius" && !this.#properties.has("border-radius")) {
       const topLeft = this.#properties.get("border-top-left-radius") ?? "";
@@ -887,7 +875,15 @@ export class CSSStyleDeclaration {
     if (this.#computedResolver) {
       return this.#computedResolver().getPropertyPriority(name);
     }
-    return this.#priorities.get(normalizeStyleName(name)) ?? "";
+    const normalized = normalizeStyleName(name);
+    if (isOutlineLonghand(normalized) && !this.#properties.has(normalized)) {
+      return this.#properties.has("outline") ? (this.#priorities.get("outline") ?? "") : "";
+    }
+    if (normalized === "outline" && !this.#properties.has("outline")) {
+      const priorities = outlineLonghands.map((longhand) => this.#priorities.get(longhand) ?? "");
+      return priorities.every((priority) => priority === priorities[0]) ? priorities[0] : "";
+    }
+    return this.#priorities.get(normalized) ?? "";
   }
 
   setProperty(name: string, value: string | number | null, priority = ""): void {
@@ -899,20 +895,20 @@ export class CSSStyleDeclaration {
     if (value != null && /!\s*important\s*$/i.test(String(value))) {
       return;
     }
-    if (normalized === "outline" && String(value).trim() === "none") {
-      this.outline = "none";
-      return;
-    }
     let structural = false;
-    if (isOutlineProperty(normalized)) {
-      structural = this.#outlineNone;
-      this.#outlineNone = false;
+    if (normalized === "outline") {
+      structural = this.#removeOutlineLonghands();
+    } else if (isOutlineLonghand(normalized)) {
+      structural = this.#expandOutline();
     }
     if (value == null || String(value).trim() === "") {
       structural = this.#properties.delete(normalized) || structural;
       this.#priorities.delete(normalized);
     } else {
-      const normalizedValue = normalizeStyleValue(normalized, value);
+      const normalizedValue =
+        normalized === "outline"
+          ? normalizeOutline(String(value))
+          : normalizeStyleValue(normalized, value);
       structural = !this.#properties.has(normalized) || structural;
       this.#properties.set(normalized, normalizedValue);
       if (normalizedPriority) {
@@ -929,9 +925,10 @@ export class CSSStyleDeclaration {
     const normalized = normalizeStyleName(name);
     const previous = this.getPropertyValue(normalized);
     let structural = false;
-    if (isOutlineProperty(normalized)) {
-      structural = this.#outlineNone;
-      this.#outlineNone = false;
+    if (normalized === "outline") {
+      structural = this.#removeOutlineLonghands();
+    } else if (isOutlineLonghand(normalized)) {
+      structural = this.#expandOutline();
     }
     structural = this.#properties.delete(normalized) || structural;
     this.#priorities.delete(normalized);
@@ -952,14 +949,81 @@ export class CSSStyleDeclaration {
     }
   }
 
-  #orderedProperties(): [string, string][] {
-    const entries: [string, string][] = [...this.#properties];
-    if (this.#outlineNone) {
-      entries.push(["outline-color", "none"]);
-      entries.push(["outline-style", "none"]);
-      entries.push(["outline-width", "initial"]);
+  #orderedProperties(): [string, string, string][] {
+    const entries: [string, string, string][] = [...this.#properties].map(([name, value]) => [
+      name,
+      value,
+      this.#priorities.get(name) ?? ""
+    ]);
+    // Like Chromium, serialize the three outline longhands as the shorthand,
+    // where the first of them was, once all three are set with one priority.
+    const longhands = outlineLonghands.map((name) => this.#properties.get(name));
+    const priority = this.#priorities.get("outline-color") ?? "";
+    if (
+      longhands.every((value) => value !== undefined) &&
+      outlineLonghands.every((name) => (this.#priorities.get(name) ?? "") === priority)
+    ) {
+      const first = entries.findIndex(([name]) => isOutlineLonghand(name));
+      const combined = combineOutline(longhands as string[]);
+      const result = entries.filter(([name]) => !isOutlineLonghand(name));
+      result.splice(first, 0, ["outline", combined, priority]);
+      return result;
     }
     return entries;
+  }
+
+  /** The outline shorthand or longhand value, from whichever form is stored. */
+  #outlineValue(name: string): string {
+    const shorthand = this.#properties.get("outline");
+    if (name === "outline") {
+      if (shorthand !== undefined) {
+        return shorthand;
+      }
+      const longhands = outlineLonghands.map((longhand) => this.#properties.get(longhand));
+      return longhands.every((value) => value !== undefined)
+        ? combineOutline(longhands as string[])
+        : "";
+    }
+    const own = this.#properties.get(name);
+    if (own !== undefined) {
+      return own;
+    }
+    return shorthand === undefined ? "" : parseOutline(shorthand)[name as OutlineLonghand];
+  }
+
+  /** Replaces a stored outline shorthand with its three longhands, in place. */
+  #expandOutline(): boolean {
+    const shorthand = this.#properties.get("outline");
+    if (shorthand === undefined) {
+      return false;
+    }
+    const parts = parseOutline(shorthand);
+    const priority = this.#priorities.get("outline");
+    const entries = [...this.#properties];
+    this.#properties.clear();
+    for (const [name, value] of entries) {
+      if (name === "outline") {
+        for (const longhand of outlineLonghands) {
+          this.#properties.set(longhand, parts[longhand]);
+          if (priority) {
+            this.#priorities.set(longhand, priority);
+          }
+        }
+      } else {
+        this.#properties.set(name, value);
+      }
+    }
+    this.#priorities.delete("outline");
+    return true;
+  }
+
+  #removeOutlineLonghands(): boolean {
+    let removed = false;
+    for (const longhand of outlineLonghands) {
+      removed = this.#properties.delete(longhand) || removed;
+      this.#priorities.delete(longhand);
+    }
+    return removed;
   }
 
   #indexedPropertyNames(): string[] {
@@ -974,9 +1038,6 @@ export class CSSStyleDeclaration {
       } else {
         names.push(name);
       }
-    }
-    if (this.#outlineNone) {
-      names.push("outline-color", "outline-style", "outline-width");
     }
     this.#indexedNames = names;
     return names;
@@ -1625,6 +1686,93 @@ function stripCssComments(cssText: string): string {
   return cssText.replace(/\/\*[\s\S]*?\*\//g, "");
 }
 
+type OutlineLonghand = "outline-color" | "outline-style" | "outline-width";
+const outlineLonghands: OutlineLonghand[] = ["outline-color", "outline-style", "outline-width"];
+const outlineStyles = new Set([
+  "auto",
+  "none",
+  "hidden",
+  "dotted",
+  "dashed",
+  "solid",
+  "double",
+  "groove",
+  "ridge",
+  "inset",
+  "outset"
+]);
+const cssWideKeywords = new Set(["initial", "inherit", "unset", "revert", "revert-layer"]);
+
+function isOutlineLonghand(name: string): name is OutlineLonghand {
+  return name === "outline-color" || name === "outline-style" || name === "outline-width";
+}
+
+/** Splits an outline shorthand into its longhands; missing parts are `initial`. */
+function parseOutline(value: string): Record<OutlineLonghand, string> {
+  const text = value.trim();
+  if (cssWideKeywords.has(text.toLowerCase()) || /\b(?:var|env)\(/i.test(text)) {
+    return { "outline-color": text, "outline-style": text, "outline-width": text };
+  }
+  const parts: Record<OutlineLonghand, string> = {
+    "outline-color": "initial",
+    "outline-style": "initial",
+    "outline-width": "initial"
+  };
+  for (const token of splitCssTokens(text)) {
+    const lower = token.toLowerCase();
+    if (outlineStyles.has(lower)) {
+      parts["outline-style"] = lower;
+    } else if (
+      /^(?:thin|medium|thick)$/.test(lower) ||
+      /^-?(?:\d+\.?\d*|\.\d+)[a-z%]*$/.test(lower)
+    ) {
+      parts["outline-width"] = normalizeStyleValue("outline-width", lower === "0" ? "0px" : token);
+    } else {
+      parts["outline-color"] = normalizeStyleValue("outline-color", token);
+    }
+  }
+  return parts;
+}
+
+/** Serializes outline longhands as Chromium does: color style width, without `initial`. */
+function combineOutline([color, style, width]: string[]): string {
+  if (color === style && style === width && (cssWideKeywords.has(color) || /\(/.test(color))) {
+    return color;
+  }
+  const parts = [color, style, width].filter((part) => part !== "initial");
+  return parts.length > 0 ? parts.join(" ") : "initial";
+}
+
+function normalizeOutline(value: string): string {
+  return combineOutline(outlineLonghands.map((name) => parseOutline(value)[name]));
+}
+
+/** Whitespace-separated tokens, keeping parenthesized groups such as rgb(...) whole. */
+function splitCssTokens(text: string): string[] {
+  const tokens: string[] = [];
+  let depth = 0;
+  let current = "";
+  for (const character of text) {
+    if (character === "(") {
+      depth++;
+    } else if (character === ")") {
+      depth--;
+    }
+    if (/\s/.test(character) && depth === 0) {
+      if (current) {
+        tokens.push(current);
+      }
+      current = "";
+    } else {
+      current += character;
+    }
+  }
+  if (current) {
+    tokens.push(current);
+  }
+  return tokens;
+}
+
 function isOutlineProperty(name: string): boolean {
   return (
     name === "outline" ||
@@ -1668,7 +1816,8 @@ const shorthandIndexProperties = new Map<string, string[]>([
       "border-bottom-left-radius"
     ]
   ],
-  ["padding", ["padding-top", "padding-right", "padding-bottom", "padding-left"]]
+  ["padding", ["padding-top", "padding-right", "padding-bottom", "padding-left"]],
+  ["outline", ["outline-color", "outline-style", "outline-width"]]
 ]);
 
 // Reads `length` only for index-like keys: every proxied property access

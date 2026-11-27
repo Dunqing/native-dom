@@ -666,17 +666,19 @@ describe("runtime elements", () => {
     (element.style as unknown as { top: number }).top = 0;
 
     expect(element.getAttribute("style")).toBe(
-      "display: none; flex-direction: column; background-color: red; left: 12px; width: 140px; inline-size: 100%; animation: none; min-width: max-content; border: 0px; word-wrap: normal; clip-path: inset(50%); caret-color: transparent; transition-duration: 0s; animation-duration: 0s; animation-name: none; block-size: 300px; top: 0px; outline-color: none; outline-style: none; outline-width: initial;"
+      "display: none; flex-direction: column; background-color: red; left: 12px; width: 140px; inline-size: 100%; outline: none; animation: none; min-width: max-content; border: 0px; word-wrap: normal; clip-path: inset(50%); caret-color: transparent; transition-duration: 0s; animation-duration: 0s; animation-name: none; block-size: 300px; top: 0px;"
     );
-    expect(element.style.item(element.style.length - 1)).toBe("outline-width");
+    // As in Chromium, the outline shorthand serializes in place.
+    expect(element.style.item(element.style.length - 1)).toBe("top");
+    expect(element.style.outlineStyle).toBe("none");
     expect(element.style.getPropertyValue("backgroundColor")).toBe("red");
-    expect(element.style.getPropertyValue("outline-color")).toBe("none");
+    expect(element.style.getPropertyValue("outline-color")).toBe("initial");
     const styleAttribute = element.getAttributeNode("style");
     expect(styleAttribute).toBeInstanceOf(Attr);
     expect(styleAttribute?.localName).toBe("style");
     expect(styleAttribute?.name).toBe("style");
     expect(styleAttribute?.value).toBe(
-      "display: none; flex-direction: column; background-color: red; left: 12px; width: 140px; inline-size: 100%; animation: none; min-width: max-content; border: 0px; word-wrap: normal; clip-path: inset(50%); caret-color: transparent; transition-duration: 0s; animation-duration: 0s; animation-name: none; block-size: 300px; top: 0px; outline-color: none; outline-style: none; outline-width: initial;"
+      "display: none; flex-direction: column; background-color: red; left: 12px; width: 140px; inline-size: 100%; outline: none; animation: none; min-width: max-content; border: 0px; word-wrap: normal; clip-path: inset(50%); caret-color: transparent; transition-duration: 0s; animation-duration: 0s; animation-name: none; block-size: 300px; top: 0px;"
     );
     expect(window.getComputedStyle(element).display).toBe("none");
     expect(window.getComputedStyle(window.document.createElement("div")).display).toBe("block");
@@ -1426,6 +1428,80 @@ describe("runtime elements", () => {
     expect(window.getComputedStyle(element).color).toBe("");
   });
 
+  it("serializes the outline shorthand as Chromium does", () => {
+    // Expected values recorded from Chromium.
+    const cases: Array<[(style: CSSStyleDeclaration) => void, string, string[]]> = [
+      [(style) => (style.outline = "none"), "outline: none;", ["none", "initial", "initial"]],
+      [(style) => (style.outline = "0"), "outline: 0px;", ["initial", "0px", "initial"]],
+      [
+        (style) => (style.outline = "1px solid red"),
+        "outline: red solid 1px;",
+        ["solid", "1px", "red"]
+      ],
+      [
+        (style) => (style.outline = "2px dotted"),
+        "outline: dotted 2px;",
+        ["dotted", "2px", "initial"]
+      ],
+      [(style) => (style.outline = "none 0"), "outline: none 0px;", ["none", "0px", "initial"]],
+      [
+        (style) => style.setProperty("outline", "none", "important"),
+        "outline: none !important;",
+        ["none", "initial", "initial"]
+      ],
+      [(style) => (style.outlineColor = "red"), "outline-color: red;", ["", "", "red"]],
+      [
+        (style) => {
+          style.outlineStyle = "solid";
+          style.outlineWidth = "2px";
+          style.outlineColor = "red";
+        },
+        "outline: red solid 2px;",
+        ["solid", "2px", "red"]
+      ],
+      [
+        (style) => {
+          style.outline = "none";
+          style.outlineWidth = "3px";
+        },
+        "outline: none 3px;",
+        ["none", "3px", "initial"]
+      ],
+      [
+        (style) => {
+          style.outline = "none";
+          style.removeProperty("outline-style");
+        },
+        "outline-color: initial; outline-width: initial;",
+        ["", "initial", "initial"]
+      ],
+      [
+        (style) => {
+          style.outline = "none";
+          style.removeProperty("outline");
+        },
+        "",
+        ["", "", ""]
+      ]
+    ];
+    for (const [apply, cssText, [outlineStyle, outlineWidth, outlineColor]] of cases) {
+      const style = new CSSStyleDeclaration("");
+      apply(style);
+      expect(style.cssText).toBe(cssText);
+      expect([style.outlineStyle, style.outlineWidth, style.outlineColor]).toEqual([
+        outlineStyle,
+        outlineWidth,
+        outlineColor
+      ]);
+    }
+    const window = new Window();
+    const element = window.document.createElement("div");
+    element.setAttribute("style", "color: red; outline: none; top: 0");
+    expect(element.style.cssText).toBe("color: red; outline: none; top: 0px;");
+    expect(element.style.length).toBe(5);
+    expect(element.style.getPropertyPriority("outline-style")).toBe("");
+  });
+
   it("keeps declaration indexes in sync with property updates", () => {
     const style = new CSSStyleDeclaration("color: red; padding: 1px;") as CSSStyleDeclaration &
       Record<number, string | undefined>;
@@ -1445,7 +1521,8 @@ describe("runtime elements", () => {
     style.outline = "none";
     expect(names()).toEqual([...padding, "outline-color", "outline-style", "outline-width"]);
     style.setProperty("outline-color", "red");
-    expect(names()).toEqual([...padding, "outline-color"]);
+    expect(names()).toEqual([...padding, "outline-color", "outline-style", "outline-width"]);
+    expect(style.cssText).toContain("outline: red none;");
     style.cssText = "display: block";
     expect(names()).toEqual(["display"]);
     expect(style[1]).toBeUndefined();

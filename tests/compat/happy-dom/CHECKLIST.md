@@ -32,6 +32,13 @@ these:
   for every HTML tag name. Upstream `Element.test.ts` "toString() Returns
   the same as outerHTML." and `ShadowRoot.test.ts` "toString() Returns the
   innerHTML of the shadow root." fail on purpose.
+- [o] The `outline` shorthand in inline styles serializes as Chromium does:
+  `outline: none` stays `outline: none` in place, values reorder to color,
+  style, width without `initial` parts (`1px solid red` becomes
+  `red solid 1px`), and the three longhands recombine into the shorthand
+  once all are set. Its longhands read `initial` where the shorthand leaves
+  them out. happy-dom writes `outline: none` as `outline-color: none;
+  outline-style: none; outline-width: initial;` at the end.
 
 ## Current Baseline
 
