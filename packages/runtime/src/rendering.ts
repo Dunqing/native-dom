@@ -126,7 +126,8 @@ function pushShadowSheets(binding: StyloBinding, document: object, treeKey: stri
 
 // Properties Stylo implements only when built for Gecko, so the Servo build used here
 // drops their declarations. Chromium supports them, and the TypeScript cascade reports
-// their declared values, so their computed values still come from it.
+// their declared values, so their computed values still come from it. user-select is
+// here too: Stylo does not inherit it, and Chromium does.
 const styloUnsupportedProperties = new Set(
   (
     "accent-color animation-range break-after break-before break-inside clip-rule column-fill " +
@@ -148,7 +149,7 @@ const styloUnsupportedProperties = new Set(
     "shape-rendering stop-color stop-opacity text-anchor text-decoration-skip-ink " +
     "timeline-scope transform-box vector-effect view-timeline view-timeline-axis " +
     "view-timeline-inset view-timeline-name -webkit-line-clamp -webkit-text-stroke " +
-    "-webkit-text-stroke-color -webkit-text-stroke-width"
+    "-webkit-text-stroke-color -webkit-text-stroke-width user-select"
   ).split(" ")
 );
 
