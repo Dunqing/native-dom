@@ -1,5 +1,5 @@
 import { Transform, Writable } from "node:stream";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import {
   CSSMediaRule,
   CSSStyleRule,
@@ -1463,6 +1463,21 @@ describe("runtime platform", () => {
       "[object IdleDeadline]"
     );
     expect(() => window.requestIdleCallback("x" as never)).toThrow(TypeError);
+
+    // Fake timers drive idle periods.
+    vi.useFakeTimers();
+    try {
+      const faked: string[] = [];
+      window.requestIdleCallback(() => faked.push("idle"));
+      window.requestIdleCallback((deadline) => faked.push(`timeout ${deadline.didTimeout}`), {
+        timeout: 5
+      });
+      expect(faked).toEqual([]);
+      vi.advanceTimersByTime(0);
+      expect(faked).toEqual(["idle", "timeout false"]);
+    } finally {
+      vi.useRealTimers();
+    }
 
     // Closing the window drops pending callbacks.
     window.requestIdleCallback(() => calls.push("after close"));

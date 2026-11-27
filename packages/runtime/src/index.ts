@@ -665,6 +665,18 @@ const hostQueueMicrotask = globalThis.queueMicrotask.bind(globalThis);
  * scheduled still runs first, as it does before an animation frame in
  * browsers.
  */
+// Idle callbacks follow whatever global timers are installed when they are
+// requested, which are fake timers while a test has them on.
+function idleSetTimeout(callback: () => void, delay: number): unknown {
+  return globalThis.setTimeout(callback, delay);
+}
+function idleClearTimeout(handle: unknown): void {
+  globalThis.clearTimeout(handle as Parameters<typeof globalThis.clearTimeout>[0]);
+}
+function idleScheduleTask(callback: () => void): () => void {
+  const handle = idleSetTimeout(callback, 0);
+  return () => idleClearTimeout(handle);
+}
 function hostScheduleTask(callback: () => void): () => void {
   const handle = hostSetTimeout(callback, 0);
   return () => hostClearTimeout(handle);
@@ -1656,6 +1668,7 @@ export class Window extends EventTarget {
     { callback: IdleRequestCallback; cancelTimeout: (() => void) | null }
   >();
   #cancelIdlePeriodTask: (() => void) | null = null;
+  #idlePeriodAfterFrame = false;
   readonly #timeouts = new Set<TimerHandle>();
   readonly #intervals = new Set<TimerHandle>();
   readonly #asyncTasks = new Set<Promise<unknown>>();
@@ -2253,6 +2266,13 @@ export class Window extends EventTarget {
     if (this.#closed) {
       return;
     }
+    if (this.#idlePeriodAfterFrame) {
+      this.#idlePeriodAfterFrame = false;
+      // After this frame's callbacks, which run synchronously below.
+      hostQueueMicrotask(() => {
+        this.#cancelIdlePeriodTask ??= idleScheduleTask(() => this.#runIdlePeriod());
+      });
+    }
     const handles = [...this.#animationFrames.keys()];
     const time = this.performance.now();
     for (const handle of handles) {
@@ -2273,9 +2293,10 @@ export class Window extends EventTarget {
   // frame, as browsers run idle callbacks after rendering. Callbacks
   // requested before the period starts share its 50 ms deadline; callbacks
   // requested during it wait for the next one. With `timeout`, a callback
-  // that has not run by then runs with `didTimeout` true. Like animation
-  // frames, idle periods use the host's timers, so fake timers do not hold
-  // them back.
+  // that has not run by then runs with `didTimeout` true. Idle periods use
+  // the global timers as they are when requested, so a test's fake timers
+  // drive them, as fake-timer libraries drive requestIdleCallback in
+  // browsers.
   requestIdleCallback(callback: IdleRequestCallback, options?: IdleRequestOptions): number {
     if (typeof callback !== "function") {
       throw new TypeError(
@@ -2289,7 +2310,7 @@ export class Window extends EventTarget {
     const timeout = Math.max(0, Number(options?.timeout ?? 0) || 0);
     let cancelTimeout: (() => void) | null = null;
     if (timeout > 0) {
-      const handle = hostSetTimeout(() => {
+      const handle = idleSetTimeout(() => {
         const entry = this.#idleCallbacks.get(id);
         if (!entry || this.#closed) {
           return;
@@ -2298,10 +2319,10 @@ export class Window extends EventTarget {
         const now = this.performance.now();
         this.#runTimerHandler(entry.callback, [new IdleDeadline(now, true, this.performance)]);
       }, timeout);
-      cancelTimeout = () => hostClearTimeout(handle);
+      cancelTimeout = () => idleClearTimeout(handle);
     }
     this.#idleCallbacks.set(id, { callback, cancelTimeout });
-    this.#cancelIdlePeriodTask ??= hostScheduleTask(() => this.#runIdlePeriod());
+    this.#cancelIdlePeriodTask ??= idleScheduleTask(() => this.#runIdlePeriod());
     return id;
   }
 
@@ -2323,9 +2344,10 @@ export class Window extends EventTarget {
     if (this.#closed) {
       return;
     }
-    // Wait for an animation frame requested before this period.
+    // Wait for an animation frame requested before this period; the frame
+    // starts the period when it ends.
     if (this.#cancelAnimationFrameTask) {
-      this.#cancelIdlePeriodTask = hostScheduleTask(() => this.#runIdlePeriod());
+      this.#idlePeriodAfterFrame = true;
       return;
     }
     const handles = [...this.#idleCallbacks.keys()];
