@@ -270,6 +270,13 @@ describe("runtime elements", () => {
     expect(canvas.getContext("webgl")).toBeNull();
     expect(context?.measureText("abc")).toBeInstanceOf(window.TextMetrics);
     expect(context?.measureText("abc").width).toBe(30);
+    expect(context?.getLineDash()).toEqual([]);
+    context?.setLineDash([4, 2]);
+    expect(context?.getLineDash()).toEqual([4, 2]);
+    context?.setLineDash([5]);
+    expect(context?.getLineDash()).toEqual([5, 5]);
+    context?.setLineDash([1, -1]);
+    expect(context?.getLineDash()).toEqual([5, 5]);
     const imageData = context?.createImageData(2, 3);
     expect(imageData).toBeInstanceOf(window.ImageData);
     expect(imageData?.data).toHaveLength(24);

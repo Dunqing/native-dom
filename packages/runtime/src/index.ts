@@ -7805,11 +7805,27 @@ export class CanvasRenderingContext2D {
   strokeStyle: string | CanvasGradient | CanvasPattern = "#000000";
   font = "10px sans-serif";
   globalAlpha = 1;
+  lineDashOffset = 0;
   lineWidth = 1;
   textAlign = "start";
   textBaseline = "alphabetic";
+  #lineDash: number[] = [];
 
   constructor(readonly canvas: CanvasOwner) {}
+
+  getLineDash(): number[] {
+    return [...this.#lineDash];
+  }
+
+  setLineDash(segments: Iterable<number>): void {
+    const values = Array.from(segments, Number);
+    // The spec ignores lists with a negative or non-finite entry, and
+    // repeats an odd-length list so it has an even number of entries.
+    if (values.some((value) => !Number.isFinite(value) || value < 0)) {
+      return;
+    }
+    this.#lineDash = values.length % 2 === 1 ? [...values, ...values] : values;
+  }
 
   arc(_x: number, _y: number, _radius: number, _startAngle: number, _endAngle: number): void {}
   beginPath(): void {}
