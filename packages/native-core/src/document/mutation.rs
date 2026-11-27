@@ -301,6 +301,10 @@ impl DocumentStore {
         let clone = self.insert_node(kind);
         if matches!(self.node(clone)?.kind, NodeKind::Element(_)) {
             self.index_node(clone);
+            // Cloning copies an element's is value.
+            if let Some(value) = self.is_value(source).map(str::to_owned) {
+                self.set_is_value(clone, value);
+            }
         }
         if let Some(source_content) = source_template_content {
             let clone_content = self.create_document_fragment();

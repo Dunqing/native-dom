@@ -81,6 +81,15 @@ fn serialize_node_into(
                 push_escaped(output, value, true);
                 output.push('"');
             }
+            // A customized built-in without an `is` attribute serializes its
+            // is value as one, per the HTML fragment serialization algorithm.
+            if let Some(is_value) = store.is_value(node_id) {
+                if element.attributes.iter().all(|(name, _)| name != "is") {
+                    output.push_str(" is=\"");
+                    push_escaped(output, is_value, true);
+                    output.push('"');
+                }
+            }
             output.push('>');
             let raw_text = match content_kind(element) {
                 ContentKind::Void => return Ok(()),

@@ -1074,6 +1074,15 @@ describe("runtime platform", () => {
     expect((button as unknown as Record<symbol, unknown>)[Symbol.for("isValue")]).toBe(
       "fancy-button"
     );
+    // The is value serializes as an attribute, as in browsers, and clones keep it.
+    expect(button.outerHTML).toBe('<button is="fancy-button"></button>');
+    expect((button.cloneNode() as typeof button).outerHTML).toBe(
+      '<button is="fancy-button"></button>'
+    );
+    const created = document.createElement("div", { is: "x-div" });
+    expect(created.outerHTML).toBe('<div is="x-div"></div>');
+    created.setAttribute("is", "other");
+    expect(created.outerHTML).toBe('<div is="other"></div>');
   });
 
   it("notifies custom elements when moved between connected and detached parents", () => {

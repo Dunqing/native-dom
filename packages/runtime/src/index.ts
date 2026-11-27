@@ -1114,6 +1114,7 @@ function storeElementIsValue(element: Element, value: unknown): Element {
       configurable: true,
       value: String(value)
     });
+    element.ownerDocument?._native.setIsValue(element._nativeId, String(value));
   }
   return element;
 }
@@ -6940,6 +6941,7 @@ export class HTMLElement extends Element {
     active._storeWrapper(elementId, this);
     if (definition?.extends !== undefined) {
       (this as unknown as Record<symbol, unknown>)[Symbol.for("isValue")] = definition.name;
+      active._native.setIsValue(elementId, definition.name);
     }
   }
 

@@ -688,6 +688,15 @@ impl NativeDocument {
         Ok(())
     }
 
+    /// Sets the is value of a customized built-in element, which serialization
+    /// writes as an `is` attribute when the element has none.
+    #[napi]
+    pub fn set_is_value(&mut self, node_id: i64, value: String) -> Result<()> {
+        let id = decode_node_id(node_id)?;
+        self.store.set_is_value(id, value);
+        Ok(())
+    }
+
     /// Records a custom element name defined in this document's registry, which
     /// `:defined` matches.
     #[napi]

@@ -99,6 +99,9 @@ pub struct DocumentStore {
     shadow_hosts: FxHashMap<NodeId, NodeId>,
     /// Custom element names defined in the registry of this document's window.
     defined_custom_elements: FxHashSet<String>,
+    /// The `is` value of customized built-in elements, which serialization
+    /// writes as an `is` attribute when the element has none.
+    is_values: FxHashMap<NodeId, String>,
     pub(crate) is_html_document: bool,
     /// Upper bound on the `on*` attributes in the store; it is never decremented for
     /// removed nodes, so zero means none exist anywhere.
@@ -190,6 +193,7 @@ impl DocumentStore {
             shadow_roots: FxHashMap::default(),
             shadow_hosts: FxHashMap::default(),
             defined_custom_elements: FxHashSet::default(),
+            is_values: FxHashMap::default(),
             is_html_document: true,
             event_handler_attributes: 0,
             stats: StoreStats::default(),
@@ -232,6 +236,7 @@ impl DocumentStore {
             shadow_roots: FxHashMap::default(),
             shadow_hosts: FxHashMap::default(),
             defined_custom_elements: FxHashSet::default(),
+            is_values: FxHashMap::default(),
             is_html_document: true,
             event_handler_attributes: 0,
             stats: StoreStats::default(),
@@ -416,6 +421,14 @@ impl DocumentStore {
             }
             false
         })
+    }
+
+    pub(crate) fn set_is_value(&mut self, id: NodeId, value: String) {
+        self.is_values.insert(id, value);
+    }
+
+    pub(crate) fn is_value(&self, id: NodeId) -> Option<&str> {
+        self.is_values.get(&id).map(String::as_str)
     }
 
     pub(crate) fn define_custom_element(&mut self, name: String) {
