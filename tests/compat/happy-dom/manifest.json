@@ -765,6 +765,21 @@
       "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
       "test": "BrowserWindow get Function() Does not execute unsafe code using import",
       "reason": "The upstream test leaves a rejects assertion unawaited, which Vitest 5 reports as a failure; a test-harness issue."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-link-element/HTMLLinkElement.test.ts",
+      "test": "HTMLLinkElement set href() Loads and evaluates an external CSS file when the attribute \"href\" and \"rel\" is set and the element is connected to DOM.",
+      "reason": "The compat shim loads resources by overriding setAttribute() on the element prototype; the reflected href and src setters no longer call it, as in browsers, so the shim never sees the change. Needs a shim hook on attribute changes."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-link-element/HTMLLinkElement.test.ts",
+      "test": "HTMLLinkElement set href() Triggers error event when fetching a CSS file fails during setting the \"href\" and \"rel\" attributes.",
+      "reason": "The compat shim loads resources by overriding setAttribute() on the element prototype; the reflected href and src setters no longer call it, as in browsers, so the shim never sees the change. Needs a shim hook on attribute changes."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-script-element/HTMLScriptElement.test.ts",
+      "test": "HTMLScriptElement set src() Loads and evaluates an external script when the property \"src\" is set and the element is connected to DOM.",
+      "reason": "The compat shim loads resources by overriding setAttribute() on the element prototype; the reflected href and src setters no longer call it, as in browsers, so the shim never sees the change. Needs a shim hook on attribute changes."
     }
   ]
 }

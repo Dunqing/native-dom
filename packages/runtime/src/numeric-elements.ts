@@ -1,3 +1,4 @@
+import { hasAttributeOf, setAttributeOf } from "./attribute-access.js";
 import type { Element } from "./index.js";
 
 type NumericElement = Element & {
@@ -29,7 +30,7 @@ export function installNumericElementAccessors(
       },
       set(this: NumericElement, value: unknown): void {
         const number = finiteReflectedDouble("HTMLMeterElement", property, value);
-        this.setAttribute(property, String(Math.min(1, Math.max(0, number))));
+        setAttributeOf(this, property, String(Math.min(1, Math.max(0, number))));
       }
     };
   }
@@ -44,14 +45,14 @@ export function installNumericElementAccessors(
       },
       set(this: NumericElement, value: unknown): void {
         const number = finiteReflectedDouble("HTMLProgressElement", "max", value);
-        this.setAttribute("max", String(number >= 0 ? number : 1));
+        setAttributeOf(this, "max", String(number >= 0 ? number : 1));
       }
     },
     position: {
       configurable: true,
       enumerable: true,
       get(this: NumericElement): number {
-        if (!this.hasAttribute("value")) {
+        if (!hasAttributeOf(this, "value")) {
           return -1;
         }
         return parseProgressValue(this) / parseProgressMax(this);
@@ -65,7 +66,7 @@ export function installNumericElementAccessors(
       },
       set(this: NumericElement, value: unknown): void {
         const number = finiteReflectedDouble("HTMLProgressElement", "value", value);
-        this.setAttribute("value", String(number >= 0 ? number : 0));
+        setAttributeOf(this, "value", String(number >= 0 ? number : 0));
       }
     }
   });

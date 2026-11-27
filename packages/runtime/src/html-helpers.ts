@@ -1,3 +1,4 @@
+import { removeAttributeOf, setAttributeOf } from "./attribute-access.js";
 import type { NativeNodeList } from "./collections.js";
 import type { Element, HTMLElement } from "./index.js";
 
@@ -18,8 +19,8 @@ export function installIndexedCollectionAccessors(
 
 export function toggleBooleanAttribute(element: Element, name: string, value: boolean): void {
   if (value) {
-    element.setAttribute(name, "");
+    setAttributeOf(element, name, "");
   } else {
-    element.removeAttribute(name);
+    removeAttributeOf(element, name);
   }
 }

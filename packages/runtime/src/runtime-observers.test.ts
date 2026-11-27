@@ -347,11 +347,17 @@ describe("runtime observers", () => {
     const outer = document.getElementById("outer")!;
     const target = document.getElementById("target")!;
     const aside = document.querySelector("aside")!;
+    // Count old-value reads of the target's attributes in the native store,
+    // which internal reads reach without the overridable getAttribute().
     let reads = 0;
-    const getAttribute = target.getAttribute.bind(target);
-    target.getAttribute = (name: string) => {
-      reads++;
-      return getAttribute(name);
+    const native = (document as unknown as { _native: { getAttribute: Function } })._native;
+    const nativeGetAttribute = native.getAttribute.bind(native);
+    const targetId = (target as unknown as { _nativeId: number })._nativeId;
+    native.getAttribute = (id: number, name: string) => {
+      if (id === targetId) {
+        reads++;
+      }
+      return nativeGetAttribute(id, name);
     };
     const plain: NativeMutationRecord[] = [];
     const withOld: NativeMutationRecord[] = [];

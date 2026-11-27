@@ -170,6 +170,13 @@ import {
 } from "./events.js";
 import { VisualViewport } from "./visual-viewport.js";
 import {
+  captureAttributeMethods,
+  getAttributeOf,
+  hasAttributeOf,
+  removeAttributeOf,
+  setAttributeOf
+} from "./attribute-access.js";
+import {
   Animation,
   AnimationEffect,
   AnimationPlaybackEvent,
@@ -3506,7 +3513,7 @@ export class Node extends EventTarget {
         return false;
       }
       for (const name of attributeNames) {
-        if (this.getAttribute(name) !== other.getAttribute(name)) {
+        if (getAttributeOf(this, name) !== other.getAttribute(name)) {
           return false;
         }
       }
@@ -5912,27 +5919,27 @@ export class Element extends Node {
   }
 
   get id(): string {
-    return this.getAttribute("id") ?? "";
+    return getAttributeOf(this, "id") ?? "";
   }
 
   set id(value: string) {
-    this.setAttribute("id", value);
+    setAttributeOf(this, "id", value);
   }
 
   get slot(): string {
-    return this.getAttribute("slot") ?? "";
+    return getAttributeOf(this, "slot") ?? "";
   }
 
   set slot(value: string) {
-    this.setAttribute("slot", String(value));
+    setAttributeOf(this, "slot", String(value));
   }
 
   get className(): string {
-    return this.getAttribute("class") ?? "";
+    return getAttributeOf(this, "class") ?? "";
   }
 
   set className(value: string) {
-    this.setAttribute("class", value);
+    setAttributeOf(this, "class", value);
   }
 
   get classList(): DOMTokenList {
@@ -5945,15 +5952,15 @@ export class Element extends Node {
   }
 
   get role(): string | null {
-    return this.getAttribute("role");
+    return getAttributeOf(this, "role");
   }
 
   set role(value: string | null) {
     if (value == null) {
-      this.removeAttribute("role");
+      removeAttributeOf(this, "role");
       return;
     }
-    this.setAttribute("role", String(value));
+    setAttributeOf(this, "role", String(value));
   }
 
   get dataset(): DOMStringMap {
@@ -5962,7 +5969,7 @@ export class Element extends Node {
   }
 
   get style(): CSSStyleDeclaration {
-    this.#style ??= new CSSStyleDeclaration(this.getAttribute("style") ?? "", this);
+    this.#style ??= new CSSStyleDeclaration(getAttributeOf(this, "style") ?? "", this);
     return this.#style;
   }
 
@@ -5970,7 +5977,7 @@ export class Element extends Node {
     const cssText = value == null ? "" : String(value);
     this.style.cssText = cssText;
     if (cssText === "") {
-      this.setAttribute("style", "");
+      setAttributeOf(this, "style", "");
     }
   }
 
@@ -6182,7 +6189,9 @@ export class Element extends Node {
     // change, as the DOM queues their records.
     const mutationPlan = hasObservers ? planAttributeMutation(this, normalizedName) : null;
     const oldValue =
-      hasCustomElements || mutationPlan?.needsOldValue ? this.getAttribute(normalizedName) : null;
+      hasCustomElements || mutationPlan?.needsOldValue
+        ? getAttributeOf(this, normalizedName)
+        : null;
     this._document._native.setAttribute(this._id, normalizedName, stringValue);
     this.#syncStyleObjectFromAttribute(normalizedName, stringValue);
     this._document._bumpMutationVersion(
@@ -6231,7 +6240,7 @@ export class Element extends Node {
     if (stored) {
       return stored[attrValueSymbol];
     }
-    return normalizedNamespace === null ? this.getAttribute(normalizedLocalName) : null;
+    return normalizedNamespace === null ? getAttributeOf(this, normalizedLocalName) : null;
   }
 
   setAttributeNS(namespaceURI: string | null, qualifiedName: string, value: string): void {
@@ -6242,7 +6251,7 @@ export class Element extends Node {
         ? this.#normalizeAttributeName(qualifiedName)
         : String(qualifiedName);
     const previousNullNamespaceValue =
-      normalizedNamespace === null ? null : this.getAttribute(normalizedName);
+      normalizedNamespace === null ? null : getAttributeOf(this, normalizedName);
     const storedAttributes = elementAttributeNodes.get(this);
     const hasStoredNonNullNamespaceAttribute =
       normalizedNamespace !== null &&
@@ -6273,9 +6282,9 @@ export class Element extends Node {
     }
     suppressedAttributeNodeSync.add(this);
     try {
-      this.setAttribute(normalizedName, value);
+      setAttributeOf(this, normalizedName, value);
       if (shouldPreserveNullNamespaceAttribute && previousNullNamespaceValue !== null) {
-        this.setAttribute(normalizedName, previousNullNamespaceValue);
+        setAttributeOf(this, normalizedName, previousNullNamespaceValue);
       }
     } finally {
       suppressedAttributeNodeSync.delete(this);
@@ -6294,14 +6303,14 @@ export class Element extends Node {
       detachStoredAttributeNode(this, normalizedNamespace, normalizedLocalName);
       suppressedAttributeNodeSync.add(this);
       try {
-        this.removeAttribute(stored.name);
+        removeAttributeOf(this, stored.name);
       } finally {
         suppressedAttributeNodeSync.delete(this);
       }
       return;
     }
     if (normalizedNamespace === null) {
-      this.removeAttribute(normalizedLocalName);
+      removeAttributeOf(this, normalizedLocalName);
     }
   }
 
@@ -6361,7 +6370,7 @@ export class Element extends Node {
   }
 
   hasAttribute(name: string): boolean {
-    return this.getAttribute(name) !== null;
+    return getAttributeOf(this, name) !== null;
   }
 
   hasAttributes(): boolean {
@@ -6457,7 +6466,7 @@ export class Element extends Node {
       this instanceof HTMLElement &&
       isFormAssociatedElement(this) &&
       (normalizedName === "id" || normalizedName === "name" || normalizedName === "form");
-    const oldValue = this.getAttribute(normalizedName);
+    const oldValue = getAttributeOf(this, normalizedName);
     if (oldValue === null) {
       return;
     }
@@ -6543,18 +6552,18 @@ export class Element extends Node {
 
   toggleAttribute(name: string, force?: boolean): boolean {
     if (force === true) {
-      this.setAttribute(name, "");
+      setAttributeOf(this, name, "");
       return true;
     }
     if (force === false) {
-      this.removeAttribute(name);
+      removeAttributeOf(this, name);
       return false;
     }
-    if (this.hasAttribute(name)) {
-      this.removeAttribute(name);
+    if (hasAttributeOf(this, name)) {
+      removeAttributeOf(this, name);
       return false;
     }
-    this.setAttribute(name, "");
+    setAttributeOf(this, name, "");
     return true;
   }
 
@@ -6753,6 +6762,8 @@ export class Element extends Node {
   }
 }
 
+captureAttributeMethods(Element.prototype);
+
 export class SVGElement extends Element {
   static SVG_CHANNEL_UNKNOWN = 0;
   static SVG_CHANNEL_R = 1;
@@ -6836,27 +6847,27 @@ export class SVGStyleElement extends SVGElement {
   }
 
   get media(): string {
-    return this.getAttribute("media") ?? "all";
+    return getAttributeOf(this, "media") ?? "all";
   }
 
   set media(value: string) {
-    this.setAttribute("media", String(value));
+    setAttributeOf(this, "media", String(value));
   }
 
   get type(): string {
-    return this.getAttribute("type") ?? "text/css";
+    return getAttributeOf(this, "type") ?? "text/css";
   }
 
   set type(value: string) {
-    this.setAttribute("type", String(value));
+    setAttributeOf(this, "type", String(value));
   }
 
   get title(): string {
-    return this.getAttribute("title") ?? "";
+    return getAttributeOf(this, "title") ?? "";
   }
 
   set title(value: string) {
-    this.setAttribute("title", String(value));
+    setAttributeOf(this, "title", String(value));
   }
 
   get disabled(): boolean {
@@ -6887,11 +6898,11 @@ export class SVGScriptElement extends SVGElement {
   }
 
   get type(): string {
-    return this.getAttribute("type") ?? "";
+    return getAttributeOf(this, "type") ?? "";
   }
 
   set type(value: string) {
-    this.setAttribute("type", String(value));
+    setAttributeOf(this, "type", String(value));
   }
 }
 
@@ -6984,15 +6995,15 @@ export class HTMLElement extends Element {
   }
 
   get accessKey(): string {
-    return this.getAttribute("accesskey") ?? "";
+    return getAttributeOf(this, "accesskey") ?? "";
   }
 
   set accessKey(value: string) {
-    this.setAttribute("accesskey", String(value));
+    setAttributeOf(this, "accesskey", String(value));
   }
 
   get contentEditable(): string {
-    const value = (this.getAttribute("contenteditable") ?? "inherit").toLowerCase();
+    const value = (getAttributeOf(this, "contenteditable") ?? "inherit").toLowerCase();
     return isValidContentEditableValue(value) ? value : "inherit";
   }
 
@@ -7005,7 +7016,7 @@ export class HTMLElement extends Element {
         )}') is not one of 'true', 'false', 'plaintext-only', or 'inherit'.`
       );
     }
-    this.setAttribute("contenteditable", normalized);
+    setAttributeOf(this, "contenteditable", normalized);
   }
 
   get isContentEditable(): boolean {
@@ -7021,27 +7032,27 @@ export class HTMLElement extends Element {
   }
 
   get dir(): string {
-    return this.getAttribute("dir") ?? "";
+    return getAttributeOf(this, "dir") ?? "";
   }
 
   set dir(value: string) {
-    this.setAttribute("dir", String(value));
+    setAttributeOf(this, "dir", String(value));
   }
 
   get hidden(): boolean {
-    return this.hasAttribute("hidden");
+    return hasAttributeOf(this, "hidden");
   }
 
   set hidden(value: boolean) {
     if (value) {
-      this.setAttribute("hidden", "");
+      setAttributeOf(this, "hidden", "");
     } else {
-      this.removeAttribute("hidden");
+      removeAttributeOf(this, "hidden");
     }
   }
 
   get inert(): boolean {
-    return this.hasAttribute("inert");
+    return hasAttributeOf(this, "inert");
   }
 
   set inert(value: boolean) {
@@ -7049,23 +7060,23 @@ export class HTMLElement extends Element {
   }
 
   get lang(): string {
-    return this.getAttribute("lang") ?? "";
+    return getAttributeOf(this, "lang") ?? "";
   }
 
   set lang(value: string) {
-    this.setAttribute("lang", String(value));
+    setAttributeOf(this, "lang", String(value));
   }
 
   get title(): string {
-    return this.getAttribute("title") ?? "";
+    return getAttributeOf(this, "title") ?? "";
   }
 
   set title(value: string) {
-    this.setAttribute("title", String(value));
+    setAttributeOf(this, "title", String(value));
   }
 
   get popover(): string | null {
-    const value = this.getAttribute("popover");
+    const value = getAttributeOf(this, "popover");
     if (value === null) {
       return null;
     }
@@ -7077,10 +7088,10 @@ export class HTMLElement extends Element {
 
   set popover(value: string | null) {
     if (value === null) {
-      this.removeAttribute("popover");
+      removeAttributeOf(this, "popover");
       return;
     }
-    this.setAttribute("popover", String(value));
+    setAttributeOf(this, "popover", String(value));
   }
 
   get popoverTargetElement(): HTMLElement | null {
@@ -7097,16 +7108,16 @@ export class HTMLElement extends Element {
   }
 
   get popoverTargetAction(): string {
-    const value = this.getAttribute("popovertargetaction");
+    const value = getAttributeOf(this, "popovertargetaction");
     return value === "hide" || value === "show" || value === "toggle" ? value : "toggle";
   }
 
   set popoverTargetAction(value: string) {
-    this.setAttribute("popovertargetaction", String(value));
+    setAttributeOf(this, "popovertargetaction", String(value));
   }
 
   get open(): boolean {
-    return this.hasAttribute("open");
+    return hasAttributeOf(this, "open");
   }
 
   set open(value: boolean) {
@@ -7145,39 +7156,39 @@ export class HTMLElement extends Element {
   }
 
   get type(): string {
-    return this.getAttribute("type") ?? (this.localName === "input" ? "text" : "");
+    return getAttributeOf(this, "type") ?? (this.localName === "input" ? "text" : "");
   }
 
   set type(value: string) {
-    this.setAttribute("type", String(value));
+    setAttributeOf(this, "type", String(value));
   }
 
   get name(): string {
-    return this.getAttribute("name") ?? "";
+    return getAttributeOf(this, "name") ?? "";
   }
 
   set name(value: string) {
-    this.setAttribute("name", String(value));
+    setAttributeOf(this, "name", String(value));
   }
 
   get placeholder(): string {
-    return this.getAttribute("placeholder") ?? "";
+    return getAttributeOf(this, "placeholder") ?? "";
   }
 
   set placeholder(value: string) {
-    this.setAttribute("placeholder", String(value));
+    setAttributeOf(this, "placeholder", String(value));
   }
 
   get autocomplete(): string {
-    return this.getAttribute("autocomplete") ?? "";
+    return getAttributeOf(this, "autocomplete") ?? "";
   }
 
   set autocomplete(value: string) {
-    this.setAttribute("autocomplete", String(value));
+    setAttributeOf(this, "autocomplete", String(value));
   }
 
   get autofocus(): boolean {
-    return this.hasAttribute("autofocus");
+    return hasAttributeOf(this, "autofocus");
   }
 
   set autofocus(value: boolean) {
@@ -7185,15 +7196,15 @@ export class HTMLElement extends Element {
   }
 
   get htmlFor(): string {
-    return this.getAttribute("for") ?? "";
+    return getAttributeOf(this, "for") ?? "";
   }
 
   set htmlFor(value: string) {
-    this.setAttribute("for", String(value));
+    setAttributeOf(this, "for", String(value));
   }
 
   get formAction(): string {
-    const value = this.getAttribute("formaction");
+    const value = getAttributeOf(this, "formaction");
     if (value === null) {
       return this.ownerDocument?.URL ?? "";
     }
@@ -7206,27 +7217,27 @@ export class HTMLElement extends Element {
   }
 
   set formAction(value: string) {
-    this.setAttribute("formaction", String(value));
+    setAttributeOf(this, "formaction", String(value));
   }
 
   get formEnctype(): string {
-    return this.getAttribute("formenctype") ?? "";
+    return getAttributeOf(this, "formenctype") ?? "";
   }
 
   set formEnctype(value: string) {
-    this.setAttribute("formenctype", String(value));
+    setAttributeOf(this, "formenctype", String(value));
   }
 
   get formMethod(): string {
-    return this.getAttribute("formmethod") ?? "";
+    return getAttributeOf(this, "formmethod") ?? "";
   }
 
   set formMethod(value: string) {
-    this.setAttribute("formmethod", String(value));
+    setAttributeOf(this, "formmethod", String(value));
   }
 
   get formNoValidate(): boolean {
-    return this.hasAttribute("formnovalidate");
+    return hasAttributeOf(this, "formnovalidate");
   }
 
   set formNoValidate(value: boolean) {
@@ -7234,59 +7245,59 @@ export class HTMLElement extends Element {
   }
 
   get formTarget(): string {
-    return this.getAttribute("formtarget") ?? "";
+    return getAttributeOf(this, "formtarget") ?? "";
   }
 
   set formTarget(value: string) {
-    this.setAttribute("formtarget", String(value));
+    setAttributeOf(this, "formtarget", String(value));
   }
 
   get inputMode(): string {
-    return this.getAttribute("inputmode") ?? "";
+    return getAttributeOf(this, "inputmode") ?? "";
   }
 
   set inputMode(value: string) {
-    this.setAttribute("inputmode", String(value));
+    setAttributeOf(this, "inputmode", String(value));
   }
 
   get min(): string {
-    return this.getAttribute("min") ?? "";
+    return getAttributeOf(this, "min") ?? "";
   }
 
   set min(value: string) {
-    this.setAttribute("min", String(value));
+    setAttributeOf(this, "min", String(value));
   }
 
   get max(): string {
-    return this.getAttribute("max") ?? "";
+    return getAttributeOf(this, "max") ?? "";
   }
 
   set max(value: string) {
-    this.setAttribute("max", String(value));
+    setAttributeOf(this, "max", String(value));
   }
 
   get minLength(): number {
-    return parseReflectedInteger(this.getAttribute("minlength"), -1);
+    return parseReflectedInteger(getAttributeOf(this, "minlength"), -1);
   }
 
   set minLength(value: number) {
-    this.setAttribute("minlength", String(normalizeReflectedInteger(value, 0)));
+    setAttributeOf(this, "minlength", String(normalizeReflectedInteger(value, 0)));
   }
 
   get maxLength(): number {
-    return parseReflectedInteger(this.getAttribute("maxlength"), -1);
+    return parseReflectedInteger(getAttributeOf(this, "maxlength"), -1);
   }
 
   set maxLength(value: number) {
-    this.setAttribute("maxlength", String(normalizeReflectedInteger(value, 0)));
+    setAttributeOf(this, "maxlength", String(normalizeReflectedInteger(value, 0)));
   }
 
   get tabIndex(): number {
-    return parseReflectedInteger(this.getAttribute("tabindex"), defaultTabIndexFor(this));
+    return parseReflectedInteger(getAttributeOf(this, "tabindex"), defaultTabIndexFor(this));
   }
 
   set tabIndex(value: number) {
-    this.setAttribute("tabindex", String(normalizeReflectedInteger(value, 0)));
+    setAttributeOf(this, "tabindex", String(normalizeReflectedInteger(value, 0)));
   }
 
   get value(): string {
@@ -7295,7 +7306,7 @@ export class HTMLElement extends Element {
       return option?.value ?? "";
     }
     if (this.localName === "option") {
-      return this.getAttribute("value") ?? this.textContent;
+      return getAttributeOf(this, "value") ?? this.textContent;
     }
     if (this.localName === "textarea") {
       return htmlElementState.get(this)?.value ?? this.defaultValue;
@@ -7312,7 +7323,7 @@ export class HTMLElement extends Element {
         return stateValue;
       }
       const type = this.type.toLowerCase();
-      if ((type === "checkbox" || type === "radio") && !this.hasAttribute("value")) {
+      if ((type === "checkbox" || type === "radio") && !hasAttributeOf(this, "value")) {
         return "on";
       }
     }
@@ -7330,13 +7341,13 @@ export class HTMLElement extends Element {
     }
     const nextValue = value === null ? "" : String(value);
     if (this.localName === "option") {
-      this.setAttribute("value", nextValue);
+      setAttributeOf(this, "value", nextValue);
       return;
     }
     if (this.localName === "input") {
       const type = this.type.toLowerCase();
       if (isAttributeBackedInputType(type)) {
-        this.setAttribute("value", nextValue);
+        setAttributeOf(this, "value", nextValue);
         return;
       }
       if (type === "file") {
@@ -7392,7 +7403,7 @@ export class HTMLElement extends Element {
     if (this.localName === "textarea") {
       return this.textContent;
     }
-    return this.getAttribute("value") ?? "";
+    return getAttributeOf(this, "value") ?? "";
   }
 
   set defaultValue(value: string) {
@@ -7400,7 +7411,7 @@ export class HTMLElement extends Element {
       this.textContent = String(value);
       return;
     }
-    this.setAttribute("value", String(value));
+    setAttributeOf(this, "value", String(value));
   }
 
   get checked(): boolean {
@@ -7412,7 +7423,7 @@ export class HTMLElement extends Element {
   }
 
   get defaultChecked(): boolean {
-    return this.hasAttribute("checked");
+    return hasAttributeOf(this, "checked");
   }
 
   set defaultChecked(value: boolean) {
@@ -7428,7 +7439,7 @@ export class HTMLElement extends Element {
   }
 
   get readOnly(): boolean {
-    return this.hasAttribute("readonly");
+    return hasAttributeOf(this, "readonly");
   }
 
   set readOnly(value: boolean) {
@@ -7436,7 +7447,7 @@ export class HTMLElement extends Element {
   }
 
   get multiple(): boolean {
-    return this.hasAttribute("multiple");
+    return hasAttributeOf(this, "multiple");
   }
 
   set multiple(value: boolean) {
@@ -7756,7 +7767,7 @@ export class HTMLElement extends Element {
     if (this.#formOwnerCacheVersion === mutationVersion) {
       return this.#formOwnerCache;
     }
-    const formId = this.getAttribute("form");
+    const formId = getAttributeOf(this, "form");
     let form: HTMLElement | null;
     if (formId) {
       if (!this.isConnected) {
@@ -7952,7 +7963,8 @@ export class HTMLElement extends Element {
       return;
     }
     const effectiveSubmitter = submitter ?? this;
-    const skipsValidation = this.hasAttribute("novalidate") || Boolean(submitter?.formNoValidate);
+    const skipsValidation =
+      hasAttributeOf(this, "novalidate") || Boolean(submitter?.formNoValidate);
     if (!skipsValidation && !this.checkValidity()) {
       return;
     }
@@ -7964,7 +7976,7 @@ export class HTMLElement extends Element {
     if (!this.dispatchEvent(event)) {
       return;
     }
-    if ((this.getAttribute("method") ?? "get").toLowerCase() === "dialog") {
+    if ((getAttributeOf(this, "method") ?? "get").toLowerCase() === "dialog") {
       const dialog = this.closest("dialog") as HTMLElement | null;
       dialog?.close(submitter?.value ?? "");
       return;
@@ -7995,9 +8007,9 @@ export class HTMLElement extends Element {
 
   #toggleBooleanAttribute(name: string, value: boolean): void {
     if (value) {
-      this.setAttribute(name, "");
+      setAttributeOf(this, name, "");
     } else {
-      this.removeAttribute(name);
+      removeAttributeOf(this, name);
     }
   }
 
@@ -8030,7 +8042,7 @@ export class HTMLElement extends Element {
     if (!["input", "select", "textarea"].includes(this.localName)) {
       return false;
     }
-    if (!this.hasAttribute("required")) {
+    if (!hasAttributeOf(this, "required")) {
       return false;
     }
     if (this.localName === "input") {
@@ -8065,7 +8077,7 @@ export class HTMLElement extends Element {
     if (this.localName !== "input" || this.value === "") {
       return false;
     }
-    const pattern = this.getAttribute("pattern");
+    const pattern = getAttributeOf(this, "pattern");
     if (!pattern) {
       return false;
     }
@@ -8084,7 +8096,7 @@ export class HTMLElement extends Element {
     if (!Number.isFinite(value)) {
       return false;
     }
-    const min = Number.parseFloat(this.getAttribute("min") ?? "");
+    const min = Number.parseFloat(getAttributeOf(this, "min") ?? "");
     return Number.isFinite(min) && value < min;
   }
 
@@ -8096,7 +8108,7 @@ export class HTMLElement extends Element {
     if (!Number.isFinite(value)) {
       return false;
     }
-    const max = Number.parseFloat(this.getAttribute("max") ?? "");
+    const max = Number.parseFloat(getAttributeOf(this, "max") ?? "");
     return Number.isFinite(max) && value > max;
   }
 
@@ -8115,7 +8127,7 @@ export class HTMLElement extends Element {
     if (!Number.isFinite(value)) {
       return false;
     }
-    const stepValue = this.getAttribute("step");
+    const stepValue = getAttributeOf(this, "step");
     if (!stepValue || stepValue.toLowerCase() === "any") {
       return false;
     }
@@ -8123,7 +8135,7 @@ export class HTMLElement extends Element {
     if (!Number.isFinite(step) || step <= 0) {
       return false;
     }
-    const min = Number.parseFloat(this.getAttribute("min") ?? "");
+    const min = Number.parseFloat(getAttributeOf(this, "min") ?? "");
     const base = Number.isFinite(min) ? min : 0;
     const remainder = Math.abs((value - base) % step);
     return remainder > Number.EPSILON && Math.abs(remainder - step) > Number.EPSILON;
@@ -8141,7 +8153,7 @@ export class HTMLElement extends Element {
     if (!["input", "textarea"].includes(this.localName) || this.value === "") {
       return false;
     }
-    const minLength = Number.parseInt(this.getAttribute("minlength") ?? "", 10);
+    const minLength = Number.parseInt(getAttributeOf(this, "minlength") ?? "", 10);
     return Number.isFinite(minLength) && this.value.length < minLength;
   }
 
@@ -8149,7 +8161,7 @@ export class HTMLElement extends Element {
     if (!["input", "textarea"].includes(this.localName) || this.value === "") {
       return false;
     }
-    const maxLength = Number.parseInt(this.getAttribute("maxlength") ?? "", 10);
+    const maxLength = Number.parseInt(getAttributeOf(this, "maxlength") ?? "", 10);
     return Number.isFinite(maxLength) && this.value.length > maxLength;
   }
 }
@@ -8292,7 +8304,7 @@ export class HTMLButtonElement extends HTMLElement {
   #typeCache = "submit";
 
   get disabled(): boolean {
-    return this.hasAttribute("disabled");
+    return hasAttributeOf(this, "disabled");
   }
 
   set disabled(value: boolean) {
@@ -8304,22 +8316,22 @@ export class HTMLButtonElement extends HTMLElement {
     if (this.#typeCacheVersion === mutationVersion) {
       return this.#typeCache;
     }
-    const type = this.getAttribute("type") ?? "submit";
+    const type = getAttributeOf(this, "type") ?? "submit";
     this.#typeCache = ["button", "menu", "reset", "submit"].includes(type) ? type : "submit";
     this.#typeCacheVersion = mutationVersion;
     return this.#typeCache;
   }
 
   set type(value: string) {
-    this.setAttribute("type", String(value));
+    setAttributeOf(this, "type", String(value));
   }
 
   get value(): string {
-    return this.getAttribute("value") ?? "";
+    return getAttributeOf(this, "value") ?? "";
   }
 
   set value(value: string) {
-    this.setAttribute("value", String(value));
+    setAttributeOf(this, "value", String(value));
   }
 }
 
@@ -8517,19 +8529,19 @@ export class HTMLCanvasElement extends HTMLElement {
   #context2d: CanvasRenderingContext2D | null = null;
 
   get width(): number {
-    return normalizeCanvasDimension(this.getAttribute("width"), 300);
+    return normalizeCanvasDimension(getAttributeOf(this, "width"), 300);
   }
 
   set width(value: number) {
-    this.setAttribute("width", String(normalizeCanvasDimension(value, 0)));
+    setAttributeOf(this, "width", String(normalizeCanvasDimension(value, 0)));
   }
 
   get height(): number {
-    return normalizeCanvasDimension(this.getAttribute("height"), 150);
+    return normalizeCanvasDimension(getAttributeOf(this, "height"), 150);
   }
 
   set height(value: number) {
-    this.setAttribute("height", String(normalizeCanvasDimension(value, 0)));
+    setAttributeOf(this, "height", String(normalizeCanvasDimension(value, 0)));
   }
 
   getContext(contextId: string, ..._arguments_: unknown[]): CanvasRenderingContext2D | null {
@@ -8688,11 +8700,11 @@ export class HTMLSlotElement extends HTMLElement {
   #manualAssignedNodes: Node[] = [];
 
   get name(): string {
-    return this.getAttribute("name") ?? "";
+    return getAttributeOf(this, "name") ?? "";
   }
 
   set name(value: string) {
-    this.setAttribute("name", String(value));
+    setAttributeOf(this, "name", String(value));
   }
 
   assign(...nodes: Node[]): void {
@@ -8766,7 +8778,7 @@ defineEventHandlerAttributes(HTMLSlotElement.prototype, ["slotchange"]);
 
 export class HTMLFieldSetElement extends HTMLElement {
   get disabled(): boolean {
-    return this.hasAttribute("disabled");
+    return hasAttributeOf(this, "disabled");
   }
 
   set disabled(value: boolean) {
@@ -8802,15 +8814,15 @@ defineHTMLElementForwarders(HTMLFieldSetElement.prototype, [
 
 export class HTMLFormElement extends HTMLElement {
   get acceptCharset(): string {
-    return this.getAttribute("acceptcharset") ?? "";
+    return getAttributeOf(this, "acceptcharset") ?? "";
   }
 
   set acceptCharset(value: string) {
-    this.setAttribute("acceptcharset", String(value));
+    setAttributeOf(this, "acceptcharset", String(value));
   }
 
   get action(): string {
-    const value = this.getAttribute("action");
+    const value = getAttributeOf(this, "action");
     if (value === null) {
       return this.ownerDocument?.URL ?? "";
     }
@@ -8823,23 +8835,23 @@ export class HTMLFormElement extends HTMLElement {
   }
 
   set action(value: string) {
-    this.setAttribute("action", String(value));
+    setAttributeOf(this, "action", String(value));
   }
 
   get encoding(): string {
-    return this.getAttribute("encoding") ?? "";
+    return getAttributeOf(this, "encoding") ?? "";
   }
 
   set encoding(value: string) {
-    this.setAttribute("encoding", String(value));
+    setAttributeOf(this, "encoding", String(value));
   }
 
   get enctype(): string {
-    return this.getAttribute("enctype") ?? "";
+    return getAttributeOf(this, "enctype") ?? "";
   }
 
   set enctype(value: string) {
-    this.setAttribute("enctype", String(value));
+    setAttributeOf(this, "enctype", String(value));
   }
 
   get length(): number {
@@ -8847,15 +8859,15 @@ export class HTMLFormElement extends HTMLElement {
   }
 
   get method(): string {
-    return this.getAttribute("method") ?? "get";
+    return getAttributeOf(this, "method") ?? "get";
   }
 
   set method(value: string) {
-    this.setAttribute("method", String(value));
+    setAttributeOf(this, "method", String(value));
   }
 
   get noValidate(): boolean {
-    return this.hasAttribute("novalidate");
+    return hasAttributeOf(this, "novalidate");
   }
 
   set noValidate(value: boolean) {
@@ -8863,11 +8875,11 @@ export class HTMLFormElement extends HTMLElement {
   }
 
   get target(): string {
-    return this.getAttribute("target") ?? "";
+    return getAttributeOf(this, "target") ?? "";
   }
 
   set target(value: string) {
-    this.setAttribute("target", String(value));
+    setAttributeOf(this, "target", String(value));
   }
 }
 
@@ -8920,11 +8932,11 @@ export class HTMLBodyElement extends HTMLElement {
   declare onunload: ((event: Event) => unknown) | null;
 
   get text(): string {
-    return this.getAttribute("text") ?? "";
+    return getAttributeOf(this, "text") ?? "";
   }
 
   set text(value: string) {
-    this.setAttribute("text", String(value));
+    setAttributeOf(this, "text", String(value));
   }
 }
 
@@ -8967,19 +8979,19 @@ export class HTMLSpanElement extends HTMLElement {}
 
 export class HTMLBaseElement extends HTMLElement {
   get href(): string {
-    return resolveElementUrl(this, this.getAttribute("href") ?? this.ownerDocument?.URL ?? "");
+    return resolveElementUrl(this, getAttributeOf(this, "href") ?? this.ownerDocument?.URL ?? "");
   }
 
   set href(value: string) {
-    this.setAttribute("href", String(value));
+    setAttributeOf(this, "href", String(value));
   }
 
   get target(): string {
-    return this.getAttribute("target") ?? "";
+    return getAttributeOf(this, "target") ?? "";
   }
 
   set target(value: string) {
-    this.setAttribute("target", String(value));
+    setAttributeOf(this, "target", String(value));
   }
 }
 
@@ -8991,51 +9003,51 @@ export class HTMLAnchorElement extends HTMLElement {
   }
 
   get download(): string {
-    return this.getAttribute("download") ?? "";
+    return getAttributeOf(this, "download") ?? "";
   }
 
   set download(value: string) {
-    this.setAttribute("download", String(value));
+    setAttributeOf(this, "download", String(value));
   }
 
   get href(): string {
-    return resolveElementUrl(this, this.getAttribute("href") ?? "");
+    return resolveElementUrl(this, getAttributeOf(this, "href") ?? "");
   }
 
   set href(value: string) {
-    this.setAttribute("href", String(value));
+    setAttributeOf(this, "href", String(value));
   }
 
   get hreflang(): string {
-    return this.getAttribute("hreflang") ?? "";
+    return getAttributeOf(this, "hreflang") ?? "";
   }
 
   set hreflang(value: string) {
-    this.setAttribute("hreflang", String(value));
+    setAttributeOf(this, "hreflang", String(value));
   }
 
   get ping(): string {
-    return this.getAttribute("ping") ?? "";
+    return getAttributeOf(this, "ping") ?? "";
   }
 
   set ping(value: string) {
-    this.setAttribute("ping", String(value));
+    setAttributeOf(this, "ping", String(value));
   }
 
   get referrerPolicy(): string {
-    return this.getAttribute("referrerpolicy") ?? "";
+    return getAttributeOf(this, "referrerpolicy") ?? "";
   }
 
   set referrerPolicy(value: string) {
-    this.setAttribute("referrerpolicy", String(value));
+    setAttributeOf(this, "referrerpolicy", String(value));
   }
 
   get rel(): string {
-    return this.getAttribute("rel") ?? "";
+    return getAttributeOf(this, "rel") ?? "";
   }
 
   set rel(value: string) {
-    this.setAttribute("rel", String(value));
+    setAttributeOf(this, "rel", String(value));
   }
 
   get relList(): DOMTokenList {
@@ -9048,19 +9060,19 @@ export class HTMLAnchorElement extends HTMLElement {
   }
 
   get target(): string {
-    return this.getAttribute("target") ?? "";
+    return getAttributeOf(this, "target") ?? "";
   }
 
   set target(value: string) {
-    this.setAttribute("target", String(value));
+    setAttributeOf(this, "target", String(value));
   }
 
   get type(): string {
-    return this.getAttribute("type") ?? "";
+    return getAttributeOf(this, "type") ?? "";
   }
 
   set type(value: string) {
-    this.setAttribute("type", String(value));
+    setAttributeOf(this, "type", String(value));
   }
 
   get text(): string {
@@ -9190,27 +9202,27 @@ export class HTMLAreaElement extends HTMLAnchorElement {
   }
 
   get alt(): string {
-    return this.getAttribute("alt") ?? "";
+    return getAttributeOf(this, "alt") ?? "";
   }
 
   set alt(value: string) {
-    this.setAttribute("alt", String(value));
+    setAttributeOf(this, "alt", String(value));
   }
 
   get coords(): string {
-    return this.getAttribute("coords") ?? "";
+    return getAttributeOf(this, "coords") ?? "";
   }
 
   set coords(value: string) {
-    this.setAttribute("coords", String(value));
+    setAttributeOf(this, "coords", String(value));
   }
 
   get shape(): string {
-    return this.getAttribute("shape") ?? "";
+    return getAttributeOf(this, "shape") ?? "";
   }
 
   set shape(value: string) {
-    this.setAttribute("shape", String(value));
+    setAttributeOf(this, "shape", String(value));
   }
 
   get download(): string {
@@ -9370,43 +9382,43 @@ export class HTMLIFrameElement extends HTMLElement {
   #sandbox: DOMTokenList | null = null;
 
   get allow(): string {
-    return this.getAttribute("allow") ?? "";
+    return getAttributeOf(this, "allow") ?? "";
   }
 
   set allow(value: string) {
-    this.setAttribute("allow", String(value));
+    setAttributeOf(this, "allow", String(value));
   }
 
   get height(): string {
-    return this.getAttribute("height") ?? "";
+    return getAttributeOf(this, "height") ?? "";
   }
 
   set height(value: string) {
-    this.setAttribute("height", String(value));
+    setAttributeOf(this, "height", String(value));
   }
 
   get width(): string {
-    return this.getAttribute("width") ?? "";
+    return getAttributeOf(this, "width") ?? "";
   }
 
   set width(value: string) {
-    this.setAttribute("width", String(value));
+    setAttributeOf(this, "width", String(value));
   }
 
   get name(): string {
-    return this.getAttribute("name") ?? "";
+    return getAttributeOf(this, "name") ?? "";
   }
 
   set name(value: string) {
-    this.setAttribute("name", String(value));
+    setAttributeOf(this, "name", String(value));
   }
 
   get referrerPolicy(): string {
-    return this.getAttribute("referrerpolicy") ?? "";
+    return getAttributeOf(this, "referrerpolicy") ?? "";
   }
 
   set referrerPolicy(value: string) {
-    this.setAttribute("referrerpolicy", String(value));
+    setAttributeOf(this, "referrerpolicy", String(value));
   }
 
   get tabIndex(): number {
@@ -9418,11 +9430,11 @@ export class HTMLIFrameElement extends HTMLElement {
   }
 
   get src(): string {
-    return resolveElementUrl(this, this.getAttribute("src") ?? "");
+    return resolveElementUrl(this, getAttributeOf(this, "src") ?? "");
   }
 
   set src(value: string) {
-    this.setAttribute("src", String(value));
+    setAttributeOf(this, "src", String(value));
     this.#contentWindow = null;
   }
 
@@ -9432,15 +9444,15 @@ export class HTMLIFrameElement extends HTMLElement {
   }
 
   set sandbox(value: string | DOMTokenList) {
-    this.setAttribute("sandbox", String(value));
+    setAttributeOf(this, "sandbox", String(value));
   }
 
   get srcdoc(): string {
-    return this.getAttribute("srcdoc") ?? "";
+    return getAttributeOf(this, "srcdoc") ?? "";
   }
 
   set srcdoc(value: string) {
-    this.setAttribute("srcdoc", String(value));
+    setAttributeOf(this, "srcdoc", String(value));
     this.#contentWindow = null;
   }
 
@@ -9461,19 +9473,19 @@ defineEventHandlerAttributes(HTMLIFrameElement.prototype, ["error", "load"]);
 
 export class HTMLImageElement extends HTMLElement {
   get alt(): string {
-    return this.getAttribute("alt") ?? "";
+    return getAttributeOf(this, "alt") ?? "";
   }
 
   set alt(value: string) {
-    this.setAttribute("alt", String(value));
+    setAttributeOf(this, "alt", String(value));
   }
 
   get src(): string {
-    return resolveElementUrl(this, this.getAttribute("src") ?? "");
+    return resolveElementUrl(this, getAttributeOf(this, "src") ?? "");
   }
 
   set src(value: string) {
-    this.setAttribute("src", String(value));
+    setAttributeOf(this, "src", String(value));
   }
 
   get currentSrc(): string {
@@ -9481,31 +9493,31 @@ export class HTMLImageElement extends HTMLElement {
   }
 
   get srcset(): string {
-    return this.getAttribute("srcset") ?? "";
+    return getAttributeOf(this, "srcset") ?? "";
   }
 
   set srcset(value: string) {
-    this.setAttribute("srcset", String(value));
+    setAttributeOf(this, "srcset", String(value));
   }
 
   get sizes(): string {
-    return this.getAttribute("sizes") ?? "";
+    return getAttributeOf(this, "sizes") ?? "";
   }
 
   set sizes(value: string) {
-    this.setAttribute("sizes", String(value));
+    setAttributeOf(this, "sizes", String(value));
   }
 
   get useMap(): string {
-    return this.getAttribute("useMap") ?? "";
+    return getAttributeOf(this, "useMap") ?? "";
   }
 
   set useMap(value: string) {
-    this.setAttribute("useMap", String(value));
+    setAttributeOf(this, "useMap", String(value));
   }
 
   get isMap(): boolean {
-    return this.hasAttribute("isMap");
+    return hasAttributeOf(this, "isMap");
   }
 
   set isMap(value: boolean) {
@@ -9513,19 +9525,19 @@ export class HTMLImageElement extends HTMLElement {
   }
 
   get width(): number {
-    return parseNonNegativeInteger(this.getAttribute("width"), 0);
+    return parseNonNegativeInteger(getAttributeOf(this, "width"), 0);
   }
 
   set width(value: number) {
-    this.setAttribute("width", String(Math.max(0, Number(value) || 0)));
+    setAttributeOf(this, "width", String(Math.max(0, Number(value) || 0)));
   }
 
   get height(): number {
-    return parseNonNegativeInteger(this.getAttribute("height"), 0);
+    return parseNonNegativeInteger(getAttributeOf(this, "height"), 0);
   }
 
   set height(value: number) {
-    this.setAttribute("height", String(Math.max(0, Number(value) || 0)));
+    setAttributeOf(this, "height", String(Math.max(0, Number(value) || 0)));
   }
 
   get naturalWidth(): number {
@@ -9541,40 +9553,40 @@ export class HTMLImageElement extends HTMLElement {
   }
 
   get loading(): string {
-    const value = this.getAttribute("loading");
+    const value = getAttributeOf(this, "loading");
     return value === "eager" || value === "lazy" ? value : "auto";
   }
 
   set loading(value: string) {
-    this.setAttribute("loading", String(value));
+    setAttributeOf(this, "loading", String(value));
   }
 
   get decoding(): string {
-    return this.getAttribute("decoding") ?? "auto";
+    return getAttributeOf(this, "decoding") ?? "auto";
   }
 
   set decoding(value: string) {
-    this.setAttribute("decoding", String(value));
+    setAttributeOf(this, "decoding", String(value));
   }
 
   get crossOrigin(): string | null {
-    return this.getAttribute("crossorigin");
+    return getAttributeOf(this, "crossorigin");
   }
 
   set crossOrigin(value: string | null) {
     if (value === null) {
-      this.removeAttribute("crossorigin");
+      removeAttributeOf(this, "crossorigin");
       return;
     }
-    this.setAttribute("crossorigin", String(value));
+    setAttributeOf(this, "crossorigin", String(value));
   }
 
   get referrerPolicy(): string {
-    return this.getAttribute("referrerpolicy") ?? "";
+    return getAttributeOf(this, "referrerpolicy") ?? "";
   }
 
   set referrerPolicy(value: string) {
-    this.setAttribute("referrerpolicy", String(value));
+    setAttributeOf(this, "referrerpolicy", String(value));
   }
 
   get x(): number {
@@ -9674,7 +9686,7 @@ export class HTMLMediaElement extends HTMLElement {
   }
 
   get autoplay(): boolean {
-    return this.hasAttribute("autoplay");
+    return hasAttributeOf(this, "autoplay");
   }
 
   set autoplay(value: boolean) {
@@ -9682,7 +9694,7 @@ export class HTMLMediaElement extends HTMLElement {
   }
 
   get controls(): boolean {
-    return this.hasAttribute("controls");
+    return hasAttributeOf(this, "controls");
   }
 
   set controls(value: boolean) {
@@ -9690,7 +9702,7 @@ export class HTMLMediaElement extends HTMLElement {
   }
 
   get loop(): boolean {
-    return this.hasAttribute("loop");
+    return hasAttributeOf(this, "loop");
   }
 
   set loop(value: boolean) {
@@ -9698,20 +9710,20 @@ export class HTMLMediaElement extends HTMLElement {
   }
 
   get preload(): string {
-    return this.getAttribute("preload") ?? "";
+    return getAttributeOf(this, "preload") ?? "";
   }
 
   set preload(value: string) {
-    this.setAttribute("preload", String(value));
+    setAttributeOf(this, "preload", String(value));
   }
 
   get src(): string {
-    return resolveElementUrl(this, this.getAttribute("src") ?? "");
+    return resolveElementUrl(this, getAttributeOf(this, "src") ?? "");
   }
 
   set src(value: string) {
     const serialized = String(value);
-    this.setAttribute("src", serialized);
+    setAttributeOf(this, "src", serialized);
     if (serialized) {
       this.dispatchEvent(mediaEvent("canplay"));
     }
@@ -9723,7 +9735,7 @@ export class HTMLMediaElement extends HTMLElement {
   }
 
   set controlsList(value: string | DOMTokenList) {
-    this.setAttribute("controlslist", String(value));
+    setAttributeOf(this, "controlslist", String(value));
   }
 
   get mediaKeys(): unknown {
@@ -9731,20 +9743,20 @@ export class HTMLMediaElement extends HTMLElement {
   }
 
   get muted(): boolean {
-    return this.#muted ?? this.hasAttribute("muted");
+    return this.#muted ?? hasAttributeOf(this, "muted");
   }
 
   set muted(value: boolean) {
     this.#muted = Boolean(value);
     if (this.#muted) {
-      this.setAttribute("muted", "");
+      setAttributeOf(this, "muted", "");
     } else if (!this.#defaultMutedPreserve) {
-      this.removeAttribute("muted");
+      removeAttributeOf(this, "muted");
     }
   }
 
   get defaultMuted(): boolean {
-    return this.hasAttribute("muted");
+    return hasAttributeOf(this, "muted");
   }
 
   set defaultMuted(value: boolean) {
@@ -9753,7 +9765,7 @@ export class HTMLMediaElement extends HTMLElement {
   }
 
   get disableRemotePlayback(): boolean {
-    return this.hasAttribute("disableremoteplayback");
+    return hasAttributeOf(this, "disableremoteplayback");
   }
 
   set disableRemotePlayback(value: boolean) {
@@ -9807,17 +9819,19 @@ export class HTMLMediaElement extends HTMLElement {
   }
 
   get crossOrigin(): string | null {
-    if (!this.hasAttribute("crossorigin")) {
+    if (!hasAttributeOf(this, "crossorigin")) {
       return null;
     }
-    return this.getAttribute("crossorigin") === "use-credentials" ? "use-credentials" : "anonymous";
+    return getAttributeOf(this, "crossorigin") === "use-credentials"
+      ? "use-credentials"
+      : "anonymous";
   }
 
   set crossOrigin(value: string | null) {
     if (value === null) {
-      this.removeAttribute("crossorigin");
+      removeAttributeOf(this, "crossorigin");
     } else {
-      this.setAttribute("crossorigin", String(value));
+      setAttributeOf(this, "crossorigin", String(value));
     }
   }
 
@@ -9926,19 +9940,19 @@ export class HTMLAudioElement extends HTMLMediaElement {}
 
 export class HTMLVideoElement extends HTMLMediaElement {
   get height(): number {
-    return parseNonNegativeInteger(this.getAttribute("height"), 0);
+    return parseNonNegativeInteger(getAttributeOf(this, "height"), 0);
   }
 
   set height(value: number) {
-    this.setAttribute("height", serializeNonNegativeNumber(value));
+    setAttributeOf(this, "height", serializeNonNegativeNumber(value));
   }
 
   get width(): number {
-    return parseNonNegativeInteger(this.getAttribute("width"), 0);
+    return parseNonNegativeInteger(getAttributeOf(this, "width"), 0);
   }
 
   set width(value: number) {
-    this.setAttribute("width", serializeNonNegativeNumber(value));
+    setAttributeOf(this, "width", serializeNonNegativeNumber(value));
   }
 
   get videoHeight(): number {
@@ -9950,15 +9964,15 @@ export class HTMLVideoElement extends HTMLMediaElement {
   }
 
   get poster(): string {
-    return resolveElementUrl(this, this.getAttribute("poster") ?? "");
+    return resolveElementUrl(this, getAttributeOf(this, "poster") ?? "");
   }
 
   set poster(value: string) {
-    this.setAttribute("poster", String(value));
+    setAttributeOf(this, "poster", String(value));
   }
 
   get playsInline(): boolean {
-    return this.hasAttribute("playsinline");
+    return hasAttributeOf(this, "playsinline");
   }
 
   set playsInline(value: boolean) {
@@ -9968,59 +9982,59 @@ export class HTMLVideoElement extends HTMLMediaElement {
 
 export class HTMLSourceElement extends HTMLElement {
   get height(): number {
-    return parseNonNegativeInteger(this.getAttribute("height"), 0);
+    return parseNonNegativeInteger(getAttributeOf(this, "height"), 0);
   }
 
   set height(value: number) {
-    this.setAttribute("height", serializeNonNegativeNumber(value));
+    setAttributeOf(this, "height", serializeNonNegativeNumber(value));
   }
 
   get media(): string {
-    return this.getAttribute("media") ?? "";
+    return getAttributeOf(this, "media") ?? "";
   }
 
   set media(value: string) {
-    this.setAttribute("media", String(value));
+    setAttributeOf(this, "media", String(value));
   }
 
   get sizes(): string {
-    return this.getAttribute("sizes") ?? "";
+    return getAttributeOf(this, "sizes") ?? "";
   }
 
   set sizes(value: string) {
-    this.setAttribute("sizes", String(value));
+    setAttributeOf(this, "sizes", String(value));
   }
 
   get src(): string {
-    return resolveElementUrl(this, this.getAttribute("src") ?? "");
+    return resolveElementUrl(this, getAttributeOf(this, "src") ?? "");
   }
 
   set src(value: string) {
-    this.setAttribute("src", String(value));
+    setAttributeOf(this, "src", String(value));
   }
 
   get srcset(): string {
-    return this.getAttribute("srcset") ?? "";
+    return getAttributeOf(this, "srcset") ?? "";
   }
 
   set srcset(value: string) {
-    this.setAttribute("srcset", String(value));
+    setAttributeOf(this, "srcset", String(value));
   }
 
   get type(): string {
-    return this.getAttribute("type") ?? "";
+    return getAttributeOf(this, "type") ?? "";
   }
 
   set type(value: string) {
-    this.setAttribute("type", String(value));
+    setAttributeOf(this, "type", String(value));
   }
 
   get width(): number {
-    return parseNonNegativeInteger(this.getAttribute("width"), 0);
+    return parseNonNegativeInteger(getAttributeOf(this, "width"), 0);
   }
 
   set width(value: number) {
-    this.setAttribute("width", serializeNonNegativeNumber(value));
+    setAttributeOf(this, "width", serializeNonNegativeNumber(value));
   }
 }
 
@@ -10450,39 +10464,39 @@ export class HTMLTrackElement extends HTMLElement {
   #track: TextTrack | null = null;
 
   get kind(): string {
-    return normalizeTrackKind(this.getAttribute("kind"));
+    return normalizeTrackKind(getAttributeOf(this, "kind"));
   }
 
   set kind(value: string) {
-    this.setAttribute("kind", normalizeTrackKind(String(value)));
+    setAttributeOf(this, "kind", normalizeTrackKind(String(value)));
   }
 
   get src(): string {
-    return resolveElementUrl(this, this.getAttribute("src") ?? "");
+    return resolveElementUrl(this, getAttributeOf(this, "src") ?? "");
   }
 
   set src(value: string) {
-    this.setAttribute("src", String(value));
+    setAttributeOf(this, "src", String(value));
   }
 
   get srclang(): string {
-    return this.getAttribute("srclang") ?? "";
+    return getAttributeOf(this, "srclang") ?? "";
   }
 
   set srclang(value: string) {
-    this.setAttribute("srclang", String(value));
+    setAttributeOf(this, "srclang", String(value));
   }
 
   get label(): string {
-    return this.getAttribute("label") ?? "";
+    return getAttributeOf(this, "label") ?? "";
   }
 
   set label(value: string) {
-    this.setAttribute("label", String(value));
+    setAttributeOf(this, "label", String(value));
   }
 
   get default(): boolean {
-    return this.hasAttribute("default");
+    return hasAttributeOf(this, "default");
   }
 
   set default(value: boolean) {
@@ -10503,35 +10517,35 @@ defineEventHandlerAttributes(HTMLTrackElement.prototype, ["cuechange"]);
 
 export class HTMLEmbedElement extends HTMLElement {
   get height(): string {
-    return this.getAttribute("height") ?? "";
+    return getAttributeOf(this, "height") ?? "";
   }
 
   set height(value: string) {
-    this.setAttribute("height", String(value));
+    setAttributeOf(this, "height", String(value));
   }
 
   get src(): string {
-    return resolveElementUrl(this, this.getAttribute("src") ?? "");
+    return resolveElementUrl(this, getAttributeOf(this, "src") ?? "");
   }
 
   set src(value: string) {
-    this.setAttribute("src", String(value));
+    setAttributeOf(this, "src", String(value));
   }
 
   get type(): string {
-    return this.getAttribute("type") ?? "";
+    return getAttributeOf(this, "type") ?? "";
   }
 
   set type(value: string) {
-    this.setAttribute("type", String(value));
+    setAttributeOf(this, "type", String(value));
   }
 
   get width(): string {
-    return this.getAttribute("width") ?? "";
+    return getAttributeOf(this, "width") ?? "";
   }
 
   set width(value: string) {
-    this.setAttribute("width", String(value));
+    setAttributeOf(this, "width", String(value));
   }
 }
 
@@ -10547,35 +10561,35 @@ export class HTMLObjectElement extends HTMLElement {
   }
 
   get data(): string {
-    return resolveElementUrl(this, this.getAttribute("data") ?? "");
+    return resolveElementUrl(this, getAttributeOf(this, "data") ?? "");
   }
 
   set data(value: string) {
-    this.setAttribute("data", String(value));
+    setAttributeOf(this, "data", String(value));
   }
 
   get height(): string {
-    return this.getAttribute("height") ?? "";
+    return getAttributeOf(this, "height") ?? "";
   }
 
   set height(value: string) {
-    this.setAttribute("height", String(value));
+    setAttributeOf(this, "height", String(value));
   }
 
   get type(): string {
-    return this.getAttribute("type") ?? "";
+    return getAttributeOf(this, "type") ?? "";
   }
 
   set type(value: string) {
-    this.setAttribute("type", String(value));
+    setAttributeOf(this, "type", String(value));
   }
 
   get width(): string {
-    return this.getAttribute("width") ?? "";
+    return getAttributeOf(this, "width") ?? "";
   }
 
   set width(value: string) {
-    this.setAttribute("width", String(value));
+    setAttributeOf(this, "width", String(value));
   }
 }
 
@@ -10593,11 +10607,11 @@ defineHTMLElementForwarders(HTMLObjectElement.prototype, [
 
 export class HTMLParamElement extends HTMLElement {
   get value(): string {
-    return this.getAttribute("value") ?? "";
+    return getAttributeOf(this, "value") ?? "";
   }
 
   set value(value: string) {
-    this.setAttribute("value", String(value));
+    setAttributeOf(this, "value", String(value));
   }
 }
 
@@ -10605,27 +10619,27 @@ defineHTMLElementForwarders(HTMLParamElement.prototype, ["name", "type"]);
 
 export class HTMLMetaElement extends HTMLElement {
   get content(): string {
-    return this.getAttribute("content") ?? "";
+    return getAttributeOf(this, "content") ?? "";
   }
 
   set content(value: string) {
-    this.setAttribute("content", String(value));
+    setAttributeOf(this, "content", String(value));
   }
 
   get httpEquiv(): string {
-    return this.getAttribute("http-equiv") ?? "";
+    return getAttributeOf(this, "http-equiv") ?? "";
   }
 
   set httpEquiv(value: string) {
-    this.setAttribute("http-equiv", String(value));
+    setAttributeOf(this, "http-equiv", String(value));
   }
 
   get scheme(): string {
-    return this.getAttribute("scheme") ?? "";
+    return getAttributeOf(this, "scheme") ?? "";
   }
 
   set scheme(value: string) {
-    this.setAttribute("scheme", String(value));
+    setAttributeOf(this, "scheme", String(value));
   }
 }
 
@@ -10633,21 +10647,21 @@ defineHTMLElementForwarders(HTMLMetaElement.prototype, ["name"]);
 
 export class HTMLDataElement extends HTMLElement {
   get value(): string {
-    return this.getAttribute("value") ?? "";
+    return getAttributeOf(this, "value") ?? "";
   }
 
   set value(value: string) {
-    this.setAttribute("value", String(value));
+    setAttributeOf(this, "value", String(value));
   }
 }
 
 export class HTMLTimeElement extends HTMLElement {
   get dateTime(): string {
-    return this.getAttribute("datetime") ?? "";
+    return getAttributeOf(this, "datetime") ?? "";
   }
 
   set dateTime(value: string) {
-    this.setAttribute("datetime", String(value));
+    setAttributeOf(this, "datetime", String(value));
   }
 }
 
@@ -10680,29 +10694,29 @@ export class HTMLTitleElement extends HTMLElement {
 
 export class HTMLModElement extends HTMLElement {
   get cite(): string {
-    return resolveElementUrl(this, this.getAttribute("cite") ?? "");
+    return resolveElementUrl(this, getAttributeOf(this, "cite") ?? "");
   }
 
   set cite(value: string) {
-    this.setAttribute("cite", String(value));
+    setAttributeOf(this, "cite", String(value));
   }
 
   get dateTime(): string {
-    return this.getAttribute("datetime") ?? "";
+    return getAttributeOf(this, "datetime") ?? "";
   }
 
   set dateTime(value: string) {
-    this.setAttribute("datetime", String(value));
+    setAttributeOf(this, "datetime", String(value));
   }
 }
 
 export class HTMLQuoteElement extends HTMLElement {
   get cite(): string {
-    return resolveElementUrl(this, this.getAttribute("cite") ?? "");
+    return resolveElementUrl(this, getAttributeOf(this, "cite") ?? "");
   }
 
   set cite(value: string) {
-    this.setAttribute("cite", String(value));
+    setAttributeOf(this, "cite", String(value));
   }
 }
 
@@ -10714,17 +10728,17 @@ export class HTMLMapElement extends HTMLElement {
   }
 
   get name(): string {
-    return this.getAttribute("name") ?? "";
+    return getAttributeOf(this, "name") ?? "";
   }
 
   set name(value: string) {
-    this.setAttribute("name", String(value));
+    setAttributeOf(this, "name", String(value));
   }
 }
 
 export class HTMLOListElement extends HTMLElement {
   get reversed(): boolean {
-    return this.hasAttribute("reversed");
+    return hasAttributeOf(this, "reversed");
   }
 
   set reversed(value: boolean) {
@@ -10732,19 +10746,19 @@ export class HTMLOListElement extends HTMLElement {
   }
 
   get start(): number {
-    return parseReflectedInteger(this.getAttribute("start"), 1);
+    return parseReflectedInteger(getAttributeOf(this, "start"), 1);
   }
 
   set start(value: number) {
-    this.setAttribute("start", String(normalizeReflectedInteger(value, 0)));
+    setAttributeOf(this, "start", String(normalizeReflectedInteger(value, 0)));
   }
 
   get type(): string {
-    return this.getAttribute("type") ?? "";
+    return getAttributeOf(this, "type") ?? "";
   }
 
   set type(value: string) {
-    this.setAttribute("type", String(value));
+    setAttributeOf(this, "type", String(value));
   }
 }
 
@@ -10760,10 +10774,10 @@ Object.defineProperty(HTMLLIElement.prototype, "value", {
   configurable: true,
   enumerable: true,
   get(this: HTMLElement): number {
-    return parseReflectedInteger(this.getAttribute("value"), 0);
+    return parseReflectedInteger(getAttributeOf(this, "value"), 0);
   },
   set(this: HTMLElement, value: unknown): void {
-    this.setAttribute("value", String(normalizeReflectedInteger(value, 0)));
+    setAttributeOf(this, "value", String(normalizeReflectedInteger(value, 0)));
   }
 });
 
@@ -10775,27 +10789,27 @@ export class HTMLLinkElement extends HTMLElement {
   #relList: DOMTokenList | null = null;
 
   get href(): string {
-    return resolveElementUrl(this, this.getAttribute("href") ?? "");
+    return resolveElementUrl(this, getAttributeOf(this, "href") ?? "");
   }
 
   set href(value: string) {
-    this.setAttribute("href", String(value));
+    setAttributeOf(this, "href", String(value));
   }
 
   get hreflang(): string {
-    return this.getAttribute("hreflang") ?? "";
+    return getAttributeOf(this, "hreflang") ?? "";
   }
 
   set hreflang(value: string) {
-    this.setAttribute("hreflang", String(value));
+    setAttributeOf(this, "hreflang", String(value));
   }
 
   get rel(): string {
-    return this.getAttribute("rel") ?? "";
+    return getAttributeOf(this, "rel") ?? "";
   }
 
   set rel(value: string) {
-    this.setAttribute("rel", String(value));
+    setAttributeOf(this, "rel", String(value));
   }
 
   get relList(): DOMTokenList {
@@ -10804,47 +10818,47 @@ export class HTMLLinkElement extends HTMLElement {
   }
 
   set relList(value: string | DOMTokenList) {
-    this.setAttribute("rel", String(value));
+    setAttributeOf(this, "rel", String(value));
   }
 
   get as(): string {
-    return this.getAttribute("as") ?? "";
+    return getAttributeOf(this, "as") ?? "";
   }
 
   set as(value: string) {
-    this.setAttribute("as", String(value));
+    setAttributeOf(this, "as", String(value));
   }
 
   get type(): string {
-    return this.getAttribute("type") ?? "";
+    return getAttributeOf(this, "type") ?? "";
   }
 
   set type(value: string) {
-    this.setAttribute("type", String(value));
+    setAttributeOf(this, "type", String(value));
   }
 
   get media(): string {
-    return this.getAttribute("media") ?? "";
+    return getAttributeOf(this, "media") ?? "";
   }
 
   set media(value: string) {
-    this.setAttribute("media", String(value));
+    setAttributeOf(this, "media", String(value));
   }
 
   get crossOrigin(): string {
-    return this.getAttribute("crossorigin") ?? "";
+    return getAttributeOf(this, "crossorigin") ?? "";
   }
 
   set crossOrigin(value: string) {
-    this.setAttribute("crossorigin", String(value));
+    setAttributeOf(this, "crossorigin", String(value));
   }
 
   get referrerPolicy(): string {
-    return this.getAttribute("referrerpolicy") ?? "";
+    return getAttributeOf(this, "referrerpolicy") ?? "";
   }
 
   set referrerPolicy(value: string) {
-    this.setAttribute("referrerpolicy", String(value));
+    setAttributeOf(this, "referrerpolicy", String(value));
   }
 
   get disabled(): boolean | undefined {
@@ -10873,39 +10887,39 @@ export class HTMLScriptElement extends HTMLElement {
   #blocking: DOMTokenList | null = null;
 
   get src(): string {
-    return resolveElementUrl(this, this.getAttribute("src") ?? "");
+    return resolveElementUrl(this, getAttributeOf(this, "src") ?? "");
   }
 
   set src(value: string) {
-    this.setAttribute("src", String(value));
+    setAttributeOf(this, "src", String(value));
   }
 
   get type(): string {
-    return this.getAttribute("type") ?? "";
+    return getAttributeOf(this, "type") ?? "";
   }
 
   set type(value: string) {
-    this.setAttribute("type", String(value));
+    setAttributeOf(this, "type", String(value));
   }
 
   get charset(): string {
-    return this.getAttribute("charset") ?? "";
+    return getAttributeOf(this, "charset") ?? "";
   }
 
   set charset(value: string) {
-    this.setAttribute("charset", String(value));
+    setAttributeOf(this, "charset", String(value));
   }
 
   get lang(): string {
-    return this.getAttribute("lang") ?? "";
+    return getAttributeOf(this, "lang") ?? "";
   }
 
   set lang(value: string) {
-    this.setAttribute("lang", String(value));
+    setAttributeOf(this, "lang", String(value));
   }
 
   get async(): boolean {
-    return this.hasAttribute("async");
+    return hasAttributeOf(this, "async");
   }
 
   set async(value: boolean) {
@@ -10913,7 +10927,7 @@ export class HTMLScriptElement extends HTMLElement {
   }
 
   get defer(): boolean {
-    return this.hasAttribute("defer");
+    return hasAttributeOf(this, "defer");
   }
 
   set defer(value: boolean) {
@@ -10921,7 +10935,7 @@ export class HTMLScriptElement extends HTMLElement {
   }
 
   get noModule(): boolean {
-    return this.hasAttribute("nomodule");
+    return hasAttributeOf(this, "nomodule");
   }
 
   set noModule(value: boolean) {
@@ -10934,43 +10948,43 @@ export class HTMLScriptElement extends HTMLElement {
   }
 
   set blocking(value: string | DOMTokenList) {
-    this.setAttribute("blocking", String(value));
+    setAttributeOf(this, "blocking", String(value));
   }
 
   get fetchPriority(): string {
-    const value = this.getAttribute("fetchpriority");
+    const value = getAttributeOf(this, "fetchpriority");
     return value === "high" || value === "low" || value === "normal" || value === "auto"
       ? value
       : "auto";
   }
 
   set fetchPriority(value: string) {
-    this.setAttribute("fetchpriority", String(value));
+    setAttributeOf(this, "fetchpriority", String(value));
   }
 
   get crossOrigin(): string {
-    return this.getAttribute("crossorigin") ?? "";
+    return getAttributeOf(this, "crossorigin") ?? "";
   }
 
   set crossOrigin(value: string) {
-    this.setAttribute("crossorigin", String(value));
+    setAttributeOf(this, "crossorigin", String(value));
   }
 
   get integrity(): string {
-    return this.getAttribute("integrity") ?? "";
+    return getAttributeOf(this, "integrity") ?? "";
   }
 
   set integrity(value: string) {
-    this.setAttribute("integrity", String(value));
+    setAttributeOf(this, "integrity", String(value));
   }
 
   get referrerPolicy(): string {
-    const value = this.getAttribute("referrerpolicy");
+    const value = getAttributeOf(this, "referrerpolicy");
     return value && VALID_REFERRER_POLICIES.has(value) ? value : "";
   }
 
   set referrerPolicy(value: string) {
-    this.setAttribute("referrerpolicy", String(value));
+    setAttributeOf(this, "referrerpolicy", String(value));
   }
 
   get text(): string {
@@ -11348,11 +11362,11 @@ export class HTMLTableRowElement extends HTMLElement {
 
 export class HTMLTableCellElement extends HTMLElement {
   get abbr(): string {
-    return this.getAttribute("abbr") ?? "";
+    return getAttributeOf(this, "abbr") ?? "";
   }
 
   set abbr(value: string) {
-    this.setAttribute("abbr", String(value));
+    setAttributeOf(this, "abbr", String(value));
   }
 
   get cellIndex(): number {
@@ -11364,35 +11378,35 @@ export class HTMLTableCellElement extends HTMLElement {
   }
 
   get colSpan(): number {
-    return parseNonNegativeInteger(this.getAttribute("colspan"), 1) || 1;
+    return parseNonNegativeInteger(getAttributeOf(this, "colspan"), 1) || 1;
   }
 
   set colSpan(value: number) {
-    this.setAttribute("colspan", String(Math.max(1, Number(value) || 1)));
+    setAttributeOf(this, "colspan", String(Math.max(1, Number(value) || 1)));
   }
 
   get rowSpan(): number {
-    return parseNonNegativeInteger(this.getAttribute("rowspan"), 1) || 1;
+    return parseNonNegativeInteger(getAttributeOf(this, "rowspan"), 1) || 1;
   }
 
   set rowSpan(value: number) {
-    this.setAttribute("rowspan", String(Math.max(1, Number(value) || 1)));
+    setAttributeOf(this, "rowspan", String(Math.max(1, Number(value) || 1)));
   }
 
   get headers(): string {
-    return this.getAttribute("headers") ?? "";
+    return getAttributeOf(this, "headers") ?? "";
   }
 
   set headers(value: string) {
-    this.setAttribute("headers", String(value));
+    setAttributeOf(this, "headers", String(value));
   }
 
   get scope(): string {
-    return this.getAttribute("scope") ?? "";
+    return getAttributeOf(this, "scope") ?? "";
   }
 
   set scope(value: string) {
-    this.setAttribute("scope", String(value));
+    setAttributeOf(this, "scope", String(value));
   }
 }
 
@@ -11477,19 +11491,19 @@ installNumericElementAccessors(HTMLMeterElement, HTMLProgressElement);
 
 export class HTMLInputElement extends HTMLElement {
   get accept(): string {
-    return this.getAttribute("accept") ?? "";
+    return getAttributeOf(this, "accept") ?? "";
   }
 
   set accept(value: string) {
-    this.setAttribute("accept", String(value));
+    setAttributeOf(this, "accept", String(value));
   }
 
   get alt(): string {
-    return this.getAttribute("alt") ?? "";
+    return getAttributeOf(this, "alt") ?? "";
   }
 
   set alt(value: string) {
-    this.setAttribute("alt", String(value));
+    setAttributeOf(this, "alt", String(value));
   }
 
   get files(): FileList {
@@ -11499,7 +11513,7 @@ export class HTMLInputElement extends HTMLElement {
   }
 
   get list(): HTMLElement | null {
-    const id = this.getAttribute("list");
+    const id = getAttributeOf(this, "list");
     if (!id) {
       return null;
     }
@@ -11517,20 +11531,20 @@ export class HTMLInputElement extends HTMLElement {
   }
 
   get type(): string {
-    const type = (this.getAttribute("type") ?? "text").toLowerCase();
+    const type = (getAttributeOf(this, "type") ?? "text").toLowerCase();
     return VALID_INPUT_TYPES.has(type) ? type : "text";
   }
 
   set type(value: string) {
-    this.setAttribute("type", String(value));
+    setAttributeOf(this, "type", String(value));
   }
 
   get allowdirs(): string {
-    return this.getAttribute("allowdirs") ?? "";
+    return getAttributeOf(this, "allowdirs") ?? "";
   }
 
   set allowdirs(value: string) {
-    this.setAttribute("allowdirs", String(value));
+    setAttributeOf(this, "allowdirs", String(value));
   }
 
   get height(): number {
@@ -11540,40 +11554,40 @@ export class HTMLInputElement extends HTMLElement {
   set height(value: number) {
     const number = Number(value);
     getHTMLElementState(this).height = Number.isFinite(number) ? Math.max(0, number) : 0;
-    this.setAttribute("height", String(value));
+    setAttributeOf(this, "height", String(value));
   }
 
   get pattern(): string {
-    return this.getAttribute("pattern") ?? "";
+    return getAttributeOf(this, "pattern") ?? "";
   }
 
   set pattern(value: string) {
-    this.setAttribute("pattern", String(value));
+    setAttributeOf(this, "pattern", String(value));
   }
 
   get size(): number {
-    return parseNonNegativeInteger(this.getAttribute("size"), 20);
+    return parseNonNegativeInteger(getAttributeOf(this, "size"), 20);
   }
 
   set size(value: number) {
     const number = Number(value);
-    this.setAttribute("size", String(Number.isFinite(number) && number >= 0 ? number : 20));
+    setAttributeOf(this, "size", String(Number.isFinite(number) && number >= 0 ? number : 20));
   }
 
   get src(): string {
-    return this.getAttribute("src") ?? "";
+    return getAttributeOf(this, "src") ?? "";
   }
 
   set src(value: string) {
-    this.setAttribute("src", String(value));
+    setAttributeOf(this, "src", String(value));
   }
 
   get step(): string {
-    return this.getAttribute("step") ?? "";
+    return getAttributeOf(this, "step") ?? "";
   }
 
   set step(value: string) {
-    this.setAttribute("step", String(value));
+    setAttributeOf(this, "step", String(value));
   }
 
   get width(): number {
@@ -11583,11 +11597,11 @@ export class HTMLInputElement extends HTMLElement {
   set width(value: number) {
     const number = Number(value);
     getHTMLElementState(this).width = Number.isFinite(number) ? Math.max(0, number) : 0;
-    this.setAttribute("width", String(value));
+    setAttributeOf(this, "width", String(value));
   }
 
   get disabled(): boolean {
-    return this.hasAttribute("disabled");
+    return hasAttributeOf(this, "disabled");
   }
 
   set disabled(value: boolean) {
@@ -11595,7 +11609,7 @@ export class HTMLInputElement extends HTMLElement {
   }
 
   get required(): boolean {
-    return this.hasAttribute("required");
+    return hasAttributeOf(this, "required");
   }
 
   set required(value: boolean) {
@@ -11652,7 +11666,7 @@ defineEventHandlerAttributes(HTMLInputElement.prototype, ["input", "invalid", "s
 
 export class HTMLOptGroupElement extends HTMLElement {
   get disabled(): boolean {
-    return this.hasAttribute("disabled");
+    return hasAttributeOf(this, "disabled");
   }
 
   set disabled(value: boolean) {
@@ -11660,17 +11674,17 @@ export class HTMLOptGroupElement extends HTMLElement {
   }
 
   get label(): string {
-    return this.getAttribute("label") ?? "";
+    return getAttributeOf(this, "label") ?? "";
   }
 
   set label(value: string) {
-    this.setAttribute("label", String(value));
+    setAttributeOf(this, "label", String(value));
   }
 }
 
 export class HTMLOptionElement extends HTMLElement {
   get disabled(): boolean {
-    return this.hasAttribute("disabled");
+    return hasAttributeOf(this, "disabled");
   }
 
   set disabled(value: boolean) {
@@ -11694,11 +11708,11 @@ export class HTMLOutputElement extends HTMLElement {
   }
 
   get defaultValue(): string {
-    return this.getAttribute("value") ?? "";
+    return getAttributeOf(this, "value") ?? "";
   }
 
   set defaultValue(value: string) {
-    this.setAttribute("value", String(value));
+    setAttributeOf(this, "value", String(value));
   }
 
   get value(): string {
@@ -11769,7 +11783,7 @@ export class HTMLSelectElement extends HTMLElement {
   }
 
   get disabled(): boolean {
-    return this.hasAttribute("disabled");
+    return hasAttributeOf(this, "disabled");
   }
 
   set disabled(value: boolean) {
@@ -11777,7 +11791,7 @@ export class HTMLSelectElement extends HTMLElement {
   }
 
   get required(): boolean {
-    return this.hasAttribute("required");
+    return hasAttributeOf(this, "required");
   }
 
   set required(value: boolean) {
@@ -11820,19 +11834,19 @@ export class HTMLStyleElement extends HTMLElement {
   }
 
   get media(): string {
-    return this.getAttribute("media") ?? "";
+    return getAttributeOf(this, "media") ?? "";
   }
 
   set media(value: string) {
-    this.setAttribute("media", String(value));
+    setAttributeOf(this, "media", String(value));
   }
 
   get type(): string {
-    return this.getAttribute("type") ?? "";
+    return getAttributeOf(this, "type") ?? "";
   }
 
   set type(value: string) {
-    this.setAttribute("type", String(value));
+    setAttributeOf(this, "type", String(value));
   }
 
   get sheet(): CSSStyleSheet | null {
@@ -11855,15 +11869,15 @@ export class HTMLTextAreaElement extends HTMLElement {
   }
 
   get cols(): string {
-    return this.getAttribute("cols") ?? "";
+    return getAttributeOf(this, "cols") ?? "";
   }
 
   set cols(value: string) {
-    this.setAttribute("cols", String(value));
+    setAttributeOf(this, "cols", String(value));
   }
 
   get disabled(): boolean {
-    return this.hasAttribute("disabled");
+    return hasAttributeOf(this, "disabled");
   }
 
   set disabled(value: boolean) {
@@ -11871,7 +11885,7 @@ export class HTMLTextAreaElement extends HTMLElement {
   }
 
   get required(): boolean {
-    return this.hasAttribute("required");
+    return hasAttributeOf(this, "required");
   }
 
   set required(value: boolean) {
@@ -11879,11 +11893,11 @@ export class HTMLTextAreaElement extends HTMLElement {
   }
 
   get rows(): string {
-    return this.getAttribute("rows") ?? "";
+    return getAttributeOf(this, "rows") ?? "";
   }
 
   set rows(value: string) {
-    this.setAttribute("rows", String(value));
+    setAttributeOf(this, "rows", String(value));
   }
 
   get textContent(): string {
