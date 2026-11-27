@@ -20,7 +20,7 @@ The runner makes a sparse checkout of the pinned commit in `.cache/wpt`, with th
 
 With 4 jobs on 4 cores, the full selection takes about 16 minutes for native-dom and 20 for jsdom. `--dom` also takes `jsdom` and `happy-dom`, which run through the same runner. Neither has layout or navigation, so their numbers show what is reachable without them. happy-dom runs with its own script evaluation and file loading turned off, as the runner executes the scripts.
 
-`report.json` keeps per-folder and per-file totals and the first failures of each native-dom file. The run also writes every failure to `tmp/wpt-raw-report.json`, which `--reclassify` re-reads to apply manifest changes without running the tests.
+`report.json` keeps per-folder and per-file totals and the first failures of each native-dom file. The run also writes every failure to `tmp/wpt-raw-report.json`, which `--reclassify` re-reads to apply manifest changes without running the tests. With `--report=<path>`, for example on a focused run, the raw failures go next to that report as `<name>.raw.json` instead, so the full run's file is kept.
 
 ## Classification
 

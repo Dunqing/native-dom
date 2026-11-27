@@ -46,9 +46,15 @@ interface Manifest {
 const projectRoot = fileURLToPath(new URL("../../../..", import.meta.url));
 const compatRoot = join(projectRoot, "tests", "compat", "wpt");
 const manifest = JSON.parse(readFileSync(join(compatRoot, "manifest.json"), "utf8")) as Manifest;
+const defaultReportPath = join(compatRoot, "report.json");
 const options = parseArguments(process.argv.slice(2));
 const wptRoot = join(projectRoot, ".cache", "wpt");
-const rawReportPath = join(projectRoot, "tmp", "wpt-raw-report.json");
+// The committed report keeps its raw failures out of the tree; any other
+// report gets them next to it, so a focused run keeps the full run's file.
+const rawReportPath =
+  options.report === defaultReportPath
+    ? join(projectRoot, "tmp", "wpt-raw-report.json")
+    : options.report.replace(/(\.json)?$/, ".raw.json");
 const failureSampleLimit = 3;
 
 interface SummaryFile {
@@ -486,7 +492,7 @@ function parseArguments(args: string[]) {
     folders: [] as string[],
     jobs: availableParallelism(),
     timeoutMs: 10_000,
-    report: join(compatRoot, "report.json"),
+    report: defaultReportPath,
     reclassify: undefined as string | undefined,
     fetch: true
   };
