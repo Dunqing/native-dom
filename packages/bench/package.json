@@ -12,7 +12,7 @@
     "bench:real": "pnpm run bench:real:prepare && tsx src/realworld.ts",
     "bench:real:extended": "pnpm run bench:real:prepare && tsx src/realworld.ts --extended",
     "bench:real:list": "tsx src/realworld.ts --list",
-    "bench:real:prepare": "vp run --filter @native-dom/native-core build:native:debug && vp run --filter @native-dom/runtime build && vp run --filter @native-dom/vitest build",
+    "bench:real:prepare": "vp run --filter @native-dom/native-core build:native && vp run --filter @native-dom/runtime build && vp run --filter @native-dom/vitest build",
     "bench:real:guard": "node ../../scripts/check-realworld-baseline.mjs",
     "bench:real:raw": "tsx src/realworld.ts",
     "build:native:release": "vp run --filter @native-dom/native-core build:native",
