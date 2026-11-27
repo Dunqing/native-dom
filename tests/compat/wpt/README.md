@@ -16,7 +16,7 @@ pnpm --filter @native-dom/bench wpt -- --folders=dom/nodes --dom=native-dom
 pnpm --filter @native-dom/bench wpt -- --reclassify=tmp/wpt-raw-report.json
 ```
 
-The runner makes a sparse checkout of the pinned commit in `.cache/wpt`, with the selected folders, `resources/`, and the helper scripts tests load by absolute path. Each testharness.js test (`.html`, `.any.js` and `.window.js`) runs in its own worker: the test page becomes a DOM window, its properties are installed on the worker's global as Vitest environments do, and the page's scripts run in that global in document order. Results come from testharness.js's completion callbacks. A file that does not finish in 10 s counts as a timeout.
+The runner makes a sparse checkout of the pinned commit in `.cache/wpt`, with the selected folders, `resources/`, and the helper scripts tests load by absolute path. Each testharness.js test (`.html`, `.any.js` and `.window.js`) runs in its own child process: the test page becomes a DOM window, its properties are installed on the process's global as Vitest environments do, and the page's scripts run in that global in document order. Results come from testharness.js's completion callbacks. A file that does not finish in 10 s counts as a timeout, and a process that crashes counts as a harness error for that file only.
 
 With 4 jobs on 4 cores, the full selection takes about 16 minutes for native-dom and 20 for jsdom. `--dom` also takes `jsdom` and `happy-dom`, which run through the same runner. Neither has layout or navigation, so their numbers show what is reachable without them. happy-dom runs with its own script evaluation and file loading turned off, as the runner executes the scripts.
 

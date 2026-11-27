@@ -1,11 +1,10 @@
-// Runs one WPT testharness.js test file in a fresh worker and posts its
-// results. The test's markup becomes a DOM window whose properties are
+// Runs one WPT testharness.js test file in a fresh child process and sends
+// its results. The test's markup becomes a DOM window whose properties are
 // installed on the worker's global, as Vitest environments do, and the
 // test's scripts run in that global in document order.
 import { readFileSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { runInThisContext } from "node:vm";
-import { parentPort, workerData } from "node:worker_threads";
 import { populateGlobal } from "vitest/runtime";
 
 export interface WorkerInput {
@@ -29,7 +28,7 @@ export interface FileResult {
   durationMs: number;
 }
 
-const input = workerData as WorkerInput;
+const input = JSON.parse(process.env.WPT_WORKER_INPUT!) as WorkerInput;
 const statusNames = ["PASS", "FAIL", "TIMEOUT", "NOTRUN", "PRECONDITION_FAILED"];
 const harnessNames = ["OK", "ERROR", "TIMEOUT", "PRECONDITION_FAILED"];
 const start = performance.now();
@@ -40,7 +39,7 @@ function post(result: Omit<FileResult, "file" | "durationMs">): void {
     return;
   }
   posted = true;
-  parentPort!.postMessage({ ...result, file: input.file, durationMs: performance.now() - start });
+  process.send!({ ...result, file: input.file, durationMs: performance.now() - start });
 }
 
 // Errors that escape a script reach testharness.js the way a browser

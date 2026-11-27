@@ -4,15 +4,15 @@
 //   pnpm --filter @native-dom/bench wpt [--dom native-dom,jsdom,happy-dom] [--folders dom/nodes]
 //     [--jobs 4] [--timeout 10000] [--report path] [--no-fetch]
 //
-// Each test file runs in its own worker (see worker.ts). Failures are
+// Each test file runs in its own child process (see worker.ts), so a native
+// crash or abort loses only that file. Failures are
 // classified by tests/compat/wpt/manifest.json; anything it does not list is
 // reported as unexpected.
-import { execFileSync } from "node:child_process";
+import { execFileSync, fork } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { Worker } from "node:worker_threads";
 import type { FileResult, WorkerInput } from "./worker.ts";
 
 type Dom = WorkerInput["dom"];
@@ -204,11 +204,12 @@ function runPool(dom: Dom): Promise<FileResult[]> {
 function runFile(dom: Dom, file: string): Promise<FileResult> {
   return new Promise((resolve) => {
     const started = performance.now();
-    const worker = new Worker(new URL("./worker.ts", import.meta.url), {
+    const input: WorkerInput = { wptRoot, file, dom, timeoutMs: options.timeoutMs };
+    const child = fork(fileURLToPath(new URL("./worker.ts", import.meta.url)), [], {
       execArgv: ["--import", "tsx"],
-      workerData: { wptRoot, file, dom, timeoutMs: options.timeoutMs } satisfies WorkerInput,
-      stdout: true,
-      stderr: true
+      env: { ...process.env, WPT_WORKER_INPUT: JSON.stringify(input) },
+      serialization: "advanced",
+      stdio: ["ignore", "ignore", "ignore", "ipc"]
     });
     let settled = false;
     const finish = (result: FileResult): void => {
@@ -217,40 +218,33 @@ function runFile(dom: Dom, file: string): Promise<FileResult> {
       }
       settled = true;
       clearTimeout(kill);
-      void worker.terminate();
+      child.kill("SIGKILL");
       resolve(result);
     };
-    // The worker posts a TIMEOUT itself; this catches a worker that never
+    const failure = (harness: string, message: string): FileResult => ({
+      file,
+      harness,
+      message,
+      subtests: [],
+      durationMs: performance.now() - started
+    });
+    // The worker reports a TIMEOUT itself; this catches one that never
     // yields, such as an infinite loop.
     const kill = setTimeout(
-      () =>
-        finish({
-          file,
-          harness: "TIMEOUT",
-          message: "worker did not finish",
-          subtests: [],
-          durationMs: performance.now() - started
-        }),
+      () => finish(failure("TIMEOUT", "worker did not finish")),
       options.timeoutMs + 5000
     );
-    worker.on("message", (result: FileResult) => finish(result));
-    worker.on("error", (error) =>
-      finish({
-        file,
-        harness: "ERROR",
-        message: `worker error: ${String(error).slice(0, 300)}`,
-        subtests: [],
-        durationMs: performance.now() - started
-      })
+    child.on("message", (result: FileResult) => finish(result));
+    child.on("error", (error) =>
+      finish(failure("ERROR", `worker error: ${String(error).slice(0, 300)}`))
     );
-    worker.on("exit", () =>
-      finish({
-        file,
-        harness: "ERROR",
-        message: "worker exited without results",
-        subtests: [],
-        durationMs: performance.now() - started
-      })
+    child.on("exit", (code, signal) =>
+      finish(
+        failure(
+          "ERROR",
+          signal ? `worker crashed (${signal})` : `worker exited without results (code ${code})`
+        )
+      )
     );
   });
 }
