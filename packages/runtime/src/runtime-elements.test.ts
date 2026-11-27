@@ -757,6 +757,49 @@ describe("runtime elements", () => {
     expect(style.getPropertyValue("content")).toBe('"#fff"');
   });
 
+  it("finds head and body in the current tree after they are replaced", () => {
+    const window = new Window();
+    const document = window.document;
+    const html = document.documentElement;
+    const originalBody = document.body;
+
+    // The fragment parser creates a new head and body for an <html> context.
+    html.innerHTML = "";
+    expect(html.outerHTML).toBe("<html><head></head><body></body></html>");
+    expect(originalBody.isConnected).toBe(false);
+    expect(document.body).not.toBe(originalBody);
+    expect(document.body).toBe(html.lastElementChild);
+    expect(document.head).toBe(html.firstElementChild);
+    const container = document.createElement("div");
+    container.id = "popper-container";
+    document.body.appendChild(container);
+    expect(document.querySelector("#popper-container")).toBe(container);
+    expect(document.getElementById("popper-container")).toBe(container);
+
+    document.body.remove();
+    expect(document.body).toBeNull();
+    const frameset = document.createElement("frameset");
+    const body = document.createElement("body");
+    html.append(frameset, body);
+    expect(document.body).toBe(frameset);
+    frameset.remove();
+    expect(document.body).toBe(body);
+
+    document.head.remove();
+    expect(document.head).toBeNull();
+    const head = document.createElement("head");
+    html.prepend(head);
+    expect(document.head).toBe(head);
+
+    html.remove();
+    expect(document.documentElement).toBeNull();
+    expect(document.body).toBeNull();
+    expect(document.head).toBeNull();
+    document.appendChild(html);
+    expect(document.documentElement).toBe(html);
+    expect(document.body).toBe(body);
+  });
+
   it("gives each simple HTML element interface its own class", () => {
     const window = new Window();
     const document = window.document;

@@ -628,6 +628,8 @@ interface WindowOpenFeatures {
   width?: number;
 }
 const HTML_NAMESPACE = "http://www.w3.org/1999/xhtml";
+/** Stands for "no node" in cached node ids; native ids are never negative. */
+const NO_NODE: NodeId = -1;
 const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
 const MATHML_NAMESPACE = "http://www.w3.org/1998/Math/MathML";
 const XML_NAMESPACE = "http://www.w3.org/XML/1998/namespace";
@@ -3524,6 +3526,7 @@ export class Document extends Node {
   #documentElementId: NodeId;
   #headId: NodeId;
   #bodyId: NodeId;
+  #treeRootsVersion = -1;
   #mutationVersion = 0;
   #eventHandlerAttributesVersion = -1;
   #mayHaveEventHandlerAttributes = true;
@@ -3606,7 +3609,47 @@ export class Document extends Node {
   }
 
   get documentElement(): Element {
-    return this._wrap(this.#documentElementId, "HTML") as Element;
+    this.#refreshTreeRoots();
+    return this.#documentElementId === NO_NODE
+      ? (null as unknown as Element)
+      : (this._wrap(this.#documentElementId) as Element);
+  }
+
+  /**
+   * Re-derives the document element, the head element, and the body element
+   * from the tree once it has changed: replacing `<html>`'s children (for
+   * example `documentElement.innerHTML = ""`) or removing and re-adding
+   * `<body>` must not leave these pointing at detached nodes.
+   */
+  #refreshTreeRoots(): void {
+    const version = this.#mutationVersion;
+    if (this.#treeRootsVersion === version) {
+      return;
+    }
+    this.#treeRootsVersion = version;
+    if (this.#contentType !== "text/html") {
+      return;
+    }
+    const native = this._native;
+    const root = native.firstElementChild(this.#documentNodeId);
+    this.#documentElementId = root ?? NO_NODE;
+    this.#headId = NO_NODE;
+    this.#bodyId = NO_NODE;
+    if (root == null || native.nodeName(root) !== "HTML") {
+      return;
+    }
+    for (let child = native.firstElementChild(root); child != null; ) {
+      const name = native.nodeName(child);
+      if (name === "HEAD" && this.#headId === NO_NODE) {
+        this.#headId = child;
+      } else if ((name === "BODY" || name === "FRAMESET") && this.#bodyId === NO_NODE) {
+        this.#bodyId = child;
+      }
+      if (this.#headId !== NO_NODE && this.#bodyId !== NO_NODE) {
+        return;
+      }
+      child = native.nextElementSibling(child);
+    }
   }
 
   get children(): NativeNodeList<Element> {
@@ -3633,11 +3676,17 @@ export class Document extends Node {
   }
 
   get head(): Element {
-    return this._wrap(this.#headId, "HEAD") as Element;
+    this.#refreshTreeRoots();
+    return this.#headId === NO_NODE
+      ? (null as unknown as Element)
+      : (this._wrap(this.#headId, "HEAD") as Element);
   }
 
   get body(): HTMLElement {
-    return this._wrap(this.#bodyId, "BODY") as HTMLElement;
+    this.#refreshTreeRoots();
+    return this.#bodyId === NO_NODE
+      ? (null as unknown as HTMLElement)
+      : (this._wrap(this.#bodyId) as HTMLElement);
   }
 
   get URL(): string {
