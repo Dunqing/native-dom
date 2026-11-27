@@ -3763,6 +3763,26 @@ describe("runtime elements", () => {
     }
   });
 
+  it("activates the button whose content is clicked", () => {
+    const window = new Window();
+    window.document.body.innerHTML =
+      "<form><button id=submit><span id=label>Send</span></button><button type=reset id=reset><b>Reset</b></button><input name=q value=a></form>";
+    const form = window.document.querySelector("form")!;
+    const events: string[] = [];
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      events.push(`submit:${(event as unknown as { submitter: Element | null }).submitter?.id}`);
+    });
+    form.addEventListener("reset", () => events.push("reset"));
+    window.document
+      .getElementById("label")!
+      .dispatchEvent(new window.MouseEvent("click", { bubbles: true, cancelable: true }));
+    window.document
+      .querySelector("#reset b")!
+      .dispatchEvent(new window.MouseEvent("click", { bubbles: true, cancelable: true }));
+    expect(events).toEqual(["submit:submit", "reset"]);
+  });
+
   it("includes only the activated submit control in a GET form submission", () => {
     const window = new Window(
       '<form action="/next"><input name="action" value="first"><button name="action" value="save">Save</button><input type="submit" name="action" value=""><input name="action" value="last"></form>',

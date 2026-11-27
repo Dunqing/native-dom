@@ -102,8 +102,17 @@ export function activateDetailsForClick(target: HTMLElement): void {
   details.open = !details.open;
 }
 
-export function activateFormControlForClick(target: HTMLElement): void {
+export function activateFormControlForClick(clicked: HTMLElement): void {
+  // The activation target is the nearest element on the event path with activation
+  // behavior: a click on a button's content activates the button.
+  const target =
+    clicked instanceof HTMLButtonElement || clicked instanceof HTMLInputElement
+      ? clicked
+      : clicked.closest("button");
   if (!(target instanceof HTMLButtonElement || target instanceof HTMLInputElement)) {
+    return;
+  }
+  if (target.disabled) {
     return;
   }
   const type = target.type.toLowerCase();
