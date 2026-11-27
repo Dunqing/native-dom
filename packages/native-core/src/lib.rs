@@ -209,6 +209,41 @@ impl NativeDocument {
         vec![w as f64, h as f64]
     }
 
+    /// The elements under the client point `(x, y)`, topmost first (only the topmost
+    /// unless `all`), given the document's scroll offset.
+    #[napi]
+    pub fn layout_hit_test(
+        &mut self,
+        x: f64,
+        y: f64,
+        scroll_x: f64,
+        scroll_y: f64,
+        all: bool,
+        version: f64,
+    ) -> Option<Vec<i64>> {
+        if !self.layout_flush(version) {
+            return None;
+        }
+        let engine = self.layout.as_ref().unwrap();
+        Some(
+            engine
+                .hit_test(x as f32, y as f32, (scroll_x as f32, scroll_y as f32), all)
+                .into_iter()
+                .map(encode_node_id)
+                .collect(),
+        )
+    }
+
+    /// Records an element's scroll offset for client rects and hit testing.
+    #[napi]
+    pub fn layout_set_scroll(&mut self, element_id: i64, x: f64, y: f64) -> Result<()> {
+        let id = decode_node_id(element_id)?;
+        self.layout
+            .get_or_insert_with(|| Box::new(layout::LayoutEngine::new()))
+            .set_scroll(id, x as f32, y as f32);
+        Ok(())
+    }
+
     /// `[layouts, build ms, layout ms]`.
     #[napi]
     pub fn layout_stats(&self) -> Vec<f64> {

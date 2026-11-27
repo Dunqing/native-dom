@@ -10,6 +10,7 @@
 //! MIT OR Apache-2.0).
 
 mod build;
+mod hit;
 mod inline;
 mod replaced;
 mod table;
@@ -138,6 +139,15 @@ pub struct LayoutEngine {
     origins: Vec<Point<f32>>,
     /// The accumulated transform of each box (its own and its ancestors').
     transforms: Vec<Affine>,
+    /// The clip rect that applies to each box, in the space of its transformed rect:
+    /// the padding boxes of the scroll containers and `overflow: hidden|clip` boxes
+    /// around it.
+    clips: Vec<Rect<f32>>,
+    /// Scroll offsets of scroll containers, set by the runtime.
+    scroll: rustc_hash::FxHashMap<NodeId, (f32, f32)>,
+    origins_dirty: bool,
+    /// Boxes in painting order, built on the first hit test after a layout.
+    paint_order: std::cell::RefCell<Option<Vec<u32>>>,
     key: Option<LayoutKey>,
     pub stats: LayoutStats,
 }
@@ -162,6 +172,10 @@ impl LayoutEngine {
             node_box: Vec::new(),
             origins: Vec::new(),
             transforms: Vec::new(),
+            clips: Vec::new(),
+            scroll: Default::default(),
+            origins_dirty: false,
+            paint_order: Default::default(),
             key: None,
             stats: LayoutStats::default(),
         }
@@ -183,9 +197,13 @@ impl LayoutEngine {
             viewport,
         };
         if self.key == Some(key) {
+            if self.origins_dirty {
+                self.compute_origins();
+            }
             return;
         }
         self.key = Some(key);
+        self.paint_order.replace(None);
         self.stats.layouts += 1;
         let start = std::time::Instant::now();
         build::build(self, store, styles);
@@ -211,11 +229,20 @@ impl LayoutEngine {
         self.origins.resize(self.boxes.len(), Point::ZERO);
         self.transforms.clear();
         self.transforms.resize(self.boxes.len(), Affine::IDENTITY);
+        const UNCLIPPED: Rect<f32> = Rect {
+            left: f32::NEG_INFINITY,
+            right: f32::INFINITY,
+            top: f32::NEG_INFINITY,
+            bottom: f32::INFINITY,
+        };
+        self.clips.clear();
+        self.clips.resize(self.boxes.len(), UNCLIPPED);
+        self.origins_dirty = false;
         if self.boxes.is_empty() {
             return;
         }
-        let mut stack = vec![(0u32, Point::ZERO, Affine::IDENTITY)];
-        while let Some((index, parent_origin, parent_transform)) = stack.pop() {
+        let mut stack = vec![(0u32, Point::ZERO, Affine::IDENTITY, UNCLIPPED)];
+        while let Some((index, parent_origin, parent_transform, clip)) = stack.pop() {
             let b = &self.boxes[index as usize];
             let origin = Point {
                 x: parent_origin.x + b.layout.location.x,
@@ -233,16 +260,49 @@ impl LayoutEngine {
                 None => parent_transform,
             };
             self.transforms[index as usize] = transform;
+            self.clips[index as usize] = clip;
+            // Descendants scroll with the box and are clipped to its padding box.
+            let mut child_transform = transform;
+            let mut child_clip = clip;
+            if clips_overflow(&b.style) {
+                let padding_box = Rect {
+                    left: rect.left + b.layout.border.left,
+                    top: rect.top + b.layout.border.top,
+                    right: rect.right - b.layout.border.right,
+                    bottom: rect.bottom - b.layout.border.bottom,
+                };
+                let visible = transform.bounds(padding_box);
+                child_clip = Rect {
+                    left: clip.left.max(visible.left),
+                    top: clip.top.max(visible.top),
+                    right: clip.right.min(visible.right),
+                    bottom: clip.bottom.min(visible.bottom),
+                };
+                if let Some((sx, sy)) = b.node.and_then(|n| self.scroll.get(&n)) {
+                    child_transform = transform.compose(&Affine([1.0, 0.0, 0.0, 1.0, -sx, -sy]));
+                }
+            }
             // Out-of-flow boxes are positioned against the containing block that hoisted
             // them (the root claims every box no nearer containing block claimed).
             for &child in b.children.iter().rev() {
                 if !self.boxes[child as usize].out_of_flow {
-                    stack.push((child, origin, transform));
+                    stack.push((child, origin, child_transform, child_clip));
                 }
             }
             for &hoisted in b.hoisted.iter().rev() {
-                stack.push((hoisted, origin, transform));
+                stack.push((hoisted, origin, child_transform, child_clip));
             }
+        }
+    }
+
+    /// Records the scroll offset of `id`; client rects and hit tests below it follow.
+    pub fn set_scroll(&mut self, id: NodeId, x: f32, y: f32) {
+        if x == 0.0 && y == 0.0 {
+            if self.scroll.remove(&id).is_some() {
+                self.origins_dirty = true;
+            }
+        } else if self.scroll.insert(id, (x, y)) != Some((x, y)) {
+            self.origins_dirty = true;
         }
     }
 
@@ -370,6 +430,14 @@ impl LayoutEngine {
         }
         false
     }
+}
+
+/// Whether a box with `style` clips its descendants to its padding box.
+fn clips_overflow(style: &ComputedValues) -> bool {
+    use style::computed_values::overflow_x::T as Overflow;
+    use stylo_taffy::CopyStyleGetters as _;
+    !matches!(style.clone_overflow_x(), Overflow::Visible)
+        || !matches!(style.clone_overflow_y(), Overflow::Visible)
 }
 
 fn union(rects: &[Rect<f32>]) -> Option<Rect<f32>> {

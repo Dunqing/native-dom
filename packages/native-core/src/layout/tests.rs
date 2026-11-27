@@ -123,3 +123,25 @@ fn display_none_has_no_box_and_relayout_follows_mutations() {
     doc.layout.update(&doc.store, &doc.styles, 2.0, (800, 600));
     assert_eq!(doc.rect("a").3, 30.0);
 }
+
+#[test]
+fn hit_testing_follows_paint_order_and_clipping() {
+    let doc = layout(
+        "<div id=base style='position:relative; width:200px; height:200px'>\
+           <div id=low style='position:absolute; inset:0; z-index:1'></div>\
+           <div id=high style='position:absolute; left:0; top:0; width:50px; height:50px; z-index:2'></div>\
+           <div id=ghost style='position:absolute; left:0; top:0; width:80px; height:80px; z-index:3; pointer-events:none'></div>\
+         </div>\
+         <div id=clip style='overflow:hidden; width:20px; height:20px'><div id=wide style='width:100px; height:10px'></div></div>",
+        "body { margin: 0 }",
+    );
+    let top = |x, y| doc.layout.hit_test(x, y, (0.0, 0.0), false);
+    assert_eq!(top(10.0, 10.0), vec![doc.id("high")]);
+    assert_eq!(top(60.0, 60.0), vec![doc.id("low")]);
+    assert_eq!(top(10.0, 205.0), vec![doc.id("wide")]);
+    // Outside the clip the wide child is not hit; the body is.
+    let body = doc.store.body();
+    assert_eq!(top(50.0, 205.0), vec![body]);
+    let all = doc.layout.hit_test(10.0, 10.0, (0.0, 0.0), true);
+    assert_eq!(&all[..3], &[doc.id("high"), doc.id("low"), doc.id("base")]);
+}
