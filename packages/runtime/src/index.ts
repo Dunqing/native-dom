@@ -5593,22 +5593,6 @@ export class Element extends Node {
     this.#scrollTop = normalizeScrollValue(value);
   }
 
-  get offsetWidth(): number {
-    return elementBox(this).width;
-  }
-
-  get offsetHeight(): number {
-    return elementBox(this).height;
-  }
-
-  get offsetLeft(): number {
-    return 0;
-  }
-
-  get offsetTop(): number {
-    return 0;
-  }
-
   getBoundingClientRect(): DOMRect {
     const box = elementBox(this);
     return new DOMRect(box.left, box.top, box.width, box.height);
@@ -6415,6 +6399,23 @@ export class HTMLElement extends Element {
 
   get [Symbol.toStringTag](): string {
     return htmlElementToStringTag(this.localName) ?? this.constructor.name;
+  }
+
+  // CSSOM View defines the offset* members on HTMLElement only.
+  get offsetWidth(): number {
+    return elementBox(this).width;
+  }
+
+  get offsetHeight(): number {
+    return elementBox(this).height;
+  }
+
+  get offsetLeft(): number {
+    return 0;
+  }
+
+  get offsetTop(): number {
+    return 0;
   }
 
   attachInternals(): ElementInternals {

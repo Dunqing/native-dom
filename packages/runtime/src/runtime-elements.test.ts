@@ -757,6 +757,36 @@ describe("runtime elements", () => {
     expect(style.getPropertyValue("content")).toBe('"#fff"');
   });
 
+  it("defines the offset members on HTMLElement.prototype", () => {
+    const window = new Window();
+    const names = ["offsetWidth", "offsetHeight", "offsetLeft", "offsetTop"];
+    for (const name of names) {
+      expect(Object.getOwnPropertyDescriptor(window.HTMLElement.prototype, name)?.get).toBeTypeOf(
+        "function"
+      );
+      expect(Object.getOwnPropertyDescriptor(window.Element.prototype, name)).toBeUndefined();
+    }
+
+    const div = window.document.createElement("div");
+    div.style.width = "40px";
+    div.style.height = "12px";
+    window.document.body.appendChild(div);
+    expect(div.offsetWidth).toBe(40);
+    expect(div.offsetHeight).toBe(12);
+    const svg = window.document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    expect("offsetWidth" in svg).toBe(false);
+
+    // Tests commonly patch and restore the HTMLElement descriptor.
+    const original = Object.getOwnPropertyDescriptor(window.HTMLElement.prototype, "offsetHeight")!;
+    Object.defineProperty(window.HTMLElement.prototype, "offsetHeight", {
+      configurable: true,
+      get: () => 99
+    });
+    expect(div.offsetHeight).toBe(99);
+    Object.defineProperty(window.HTMLElement.prototype, "offsetHeight", original);
+    expect(div.offsetHeight).toBe(12);
+  });
+
   it("finds head and body in the current tree after they are replaced", () => {
     const window = new Window();
     const document = window.document;
