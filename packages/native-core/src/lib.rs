@@ -61,6 +61,15 @@ pub fn compile_selector(selector: String) -> Result<i64> {
         .map_err(to_napi_error)
 }
 
+/// The specificity of the most specific complex selector in `selector`, per
+/// Selectors Level 4, packed as `ids << 20 | classes << 10 | types` so packed
+/// values compare as specificities do. Unknown pseudo-classes and
+/// pseudo-elements count as such. Returns -1 when `selector` does not parse.
+#[napi]
+pub fn selector_specificity(selector: String) -> i64 {
+    query::selector_specificity(&selector).map_or(-1, i64::from)
+}
+
 /// Frees a compiled selector. Returns false when the handle was not live.
 #[napi]
 pub fn release_selector(handle: i64) -> bool {

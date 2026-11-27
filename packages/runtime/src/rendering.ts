@@ -11,7 +11,13 @@ import {
   resolveComputedColor,
   resolveComputedColorTokens
 } from "./css.js";
+import { createRequire } from "node:module";
 import { Element, SVGElement, type HTMLElement, type Node } from "./index.js";
+
+// Keep the CommonJS addon loader in Node when Vite evaluates a linked runtime.
+const { selectorSpecificity: nativeSelectorSpecificity } = createRequire(import.meta.url)(
+  "@native-dom/native-core"
+) as typeof import("@native-dom/native-core");
 
 const computedStyleCache = new WeakMap<
   Element,
@@ -505,7 +511,7 @@ function applyInlineDeclarations(
   cssText: string,
   order: number
 ): number {
-  return applyRuleDeclarations(target, new CSSStyleDeclaration(cssText), 10_000, order);
+  return applyRuleDeclarations(target, new CSSStyleDeclaration(cssText), inlineSpecificity, order);
 }
 
 function applyRuleDeclarations(
@@ -916,49 +922,26 @@ function normalizeComputedSelector(selector: string): string {
     .replace(/:scope/g, ":root");
 }
 
+// Specificity per Selectors Level 4, from Servo's `selectors` crate, packed
+// as `ids << 20 | classes << 10 | types` so packed values compare as
+// specificities do. A selector that does not parse counts as 0.
 function selectorSpecificity(selector: string): number {
-  // :where() adds nothing; :is(), :not(), and :has() add the specificity of
-  // their most specific argument, not that of a pseudo-class of their own.
-  let rest = selector;
-  let nested = 0;
-  for (;;) {
-    const match = /:(where|is|not|has)\(/i.exec(rest);
-    if (!match) {
-      break;
+  let specificity = selectorSpecificities.get(selector);
+  if (specificity === undefined) {
+    specificity = Math.max(0, nativeSelectorSpecificity(selector));
+    if (selectorSpecificities.size >= parsedSelectorListLimit) {
+      selectorSpecificities.clear();
     }
-    const open = match.index + match[0].length - 1;
-    const close = matchingParenthesis(rest, open);
-    if (close === -1) {
-      break;
-    }
-    if (match[1].toLowerCase() !== "where") {
-      nested += Math.max(
-        0,
-        ...splitTopLevelSelectorList(rest.slice(open + 1, close)).map(selectorSpecificity)
-      );
-    }
-    rest = `${rest.slice(0, match.index)} ${rest.slice(close + 1)}`;
+    selectorSpecificities.set(selector, specificity);
   }
-  const idCount = (rest.match(/#[\w-]+/g) ?? []).length;
-  const classLikeCount = (rest.match(/(\.[\w-]+|\[[^\]]+\]|:(?!:)[\w-]+)/g) ?? []).length;
-  const typeCount = (rest.match(/(^|[\s>+~])([a-zA-Z][\w-]*)/g) ?? []).length;
-  return idCount * 100 + classLikeCount * 10 + typeCount + nested;
+  return specificity;
 }
 
-function matchingParenthesis(source: string, open: number): number {
-  let depth = 0;
-  for (let index = open; index < source.length; index++) {
-    if (source[index] === "(") {
-      depth++;
-    } else if (source[index] === ")") {
-      depth--;
-      if (depth === 0) {
-        return index;
-      }
-    }
-  }
-  return -1;
-}
+const selectorSpecificities = new Map<string, number>();
+
+// Inline declarations win over every selector: packed specificities stay
+// below 2 ** 30.
+const inlineSpecificity = 2 ** 30;
 
 function splitTopLevelSelectorList(list: string): string[] {
   const parts: string[] = [];

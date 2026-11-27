@@ -1440,6 +1440,26 @@ describe("runtime elements", () => {
     expect(window.getComputedStyle(italic).height).toBe("4px");
   });
 
+  it("does not let selector counts carry into a higher specificity", () => {
+    const window = new Window();
+    const document = window.document;
+    const depth = 11;
+    document.body.innerHTML = `${"<div>".repeat(depth)}<p class="x" id="p"></p>${"</div>".repeat(depth)}`;
+    const sheet = document.createElement("style");
+    // 0,1,0 beats 0,0,12 and 1,0,0 beats 0,11,0.
+    sheet.textContent = [
+      `.x { color: green; }`,
+      `${"div ".repeat(depth)}p { color: red; }`,
+      `#p { width: 1px; }`,
+      `${".x".repeat(11)} { width: 2px; }`
+    ].join("\n");
+    document.head.appendChild(sheet);
+    const paragraph = document.getElementById("p") as HTMLElement;
+    const style = window.getComputedStyle(paragraph);
+    expect(style.color).toBe("rgb(0, 128, 0)");
+    expect(style.width).toBe("1px");
+  });
+
   it("applies in-place rule edits to computed styles", () => {
     const window = new Window();
     const panel = window.document.createElement("section");

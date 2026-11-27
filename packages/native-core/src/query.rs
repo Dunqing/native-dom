@@ -5,8 +5,10 @@ use std::{cmp::Ordering, fmt};
 mod compiled;
 mod parser;
 mod servo;
+mod specificity;
 pub use compiled::{SelectorHandle, SelectorRegistry};
 pub use parser::parse_selector_list;
+pub use specificity::selector_specificity;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum SelectorError {

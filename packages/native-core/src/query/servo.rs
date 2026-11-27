@@ -17,7 +17,7 @@ use std::fmt;
 use std::hash::{BuildHasher, Hasher};
 
 #[derive(Clone, Debug, Default, Eq, Hash, PartialEq)]
-struct Atom(String);
+pub(super) struct Atom(String);
 impl ToCss for Atom {
     fn to_css<W: fmt::Write>(&self, dest: &mut W) -> fmt::Result {
         serialize_identifier(&self.0, dest)
@@ -42,7 +42,7 @@ impl PrecomputedHash for Atom {
 }
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
-struct AttrValue(String);
+pub(super) struct AttrValue(String);
 impl ToCss for AttrValue {
     fn to_css<W: fmt::Write>(&self, dest: &mut W) -> fmt::Result {
         cssparser::serialize_string(&self.0, dest)

@@ -555,3 +555,50 @@ fn rejects_attribute_names_that_are_not_identifiers() {
         );
     }
 }
+
+#[test]
+fn computes_selector_specificity_per_selectors_level_4() {
+    use super::selector_specificity;
+    let packed = |ids: u32, classes: u32, types: u32| Some(ids << 20 | classes << 10 | types);
+    let cases = [
+        ("*", packed(0, 0, 0)),
+        ("div", packed(0, 0, 1)),
+        ("div p", packed(0, 0, 2)),
+        (".a.b", packed(0, 2, 0)),
+        ("#x .a > span", packed(1, 1, 1)),
+        ("[type=text]", packed(0, 1, 0)),
+        ("a:hover", packed(0, 1, 1)),
+        ("input::placeholder", packed(0, 0, 2)),
+        ("p:before", packed(0, 0, 2)),
+        ("::-webkit-scrollbar-thumb:hover", packed(0, 1, 1)),
+        ("svg|rect", packed(0, 0, 1)),
+        ("li:nth-child(2n of .a)", packed(0, 2, 1)),
+        ("li:lang(en)", packed(0, 1, 1)),
+        // :is(), :not() and :has() take their most specific argument;
+        // :where() adds nothing.
+        (":is(#a, .b) span", packed(1, 0, 1)),
+        ("div:not(.a, #b)", packed(1, 0, 1)),
+        ("div:has(> .a .b)", packed(0, 2, 1)),
+        (":where(#a .b) span", packed(0, 0, 1)),
+        (":is(span) :where(span)", packed(0, 0, 1)),
+        // Forgiving lists drop invalid arguments.
+        (":is(.a, :::bad)", packed(0, 1, 0)),
+        (":host", packed(0, 1, 0)),
+        (":host(.a)", packed(0, 2, 0)),
+        ("::slotted(span)", packed(0, 0, 2)),
+        // The most specific selector of a list.
+        ("a, #b, .c", packed(1, 0, 0)),
+        // Blocks left open at the end are closed, as CSS Syntax does.
+        ("button:not([type]", packed(0, 1, 1)),
+        ("", None),
+        ("a..b", None),
+    ];
+    for (selector, expected) in cases {
+        assert_eq!(selector_specificity(selector), expected, "{selector}");
+    }
+    // Counts do not carry into the next component: 12 type selectors lose
+    // to one class, and 12 classes to one id.
+    let many_types = "div ".repeat(12);
+    assert!(selector_specificity(&many_types) < selector_specificity(".a"));
+    assert!(selector_specificity(&".a".repeat(12)) < selector_specificity("#a"));
+}
