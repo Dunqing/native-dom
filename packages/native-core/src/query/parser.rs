@@ -997,7 +997,21 @@ fn attr_with_value(
 
 fn normalize_attribute_name(name: &str, full_selector: &str) -> Result<String, SelectorError> {
     non_empty(name, full_selector)?;
+    if !starts_like_identifier(name) {
+        return Err(SelectorError::Unsupported(full_selector.to_string()));
+    }
     Ok(unescape_identifier(name).to_ascii_lowercase())
+}
+
+/// Whether `name` can start a CSS identifier: not a digit, and not a hyphen
+/// followed by a digit, so `[1]` is not taken for an attribute selector.
+fn starts_like_identifier(name: &str) -> bool {
+    let mut characters = name.chars();
+    match characters.next() {
+        Some('-') => !matches!(characters.next(), Some(next) if next.is_ascii_digit()),
+        Some(first) => !first.is_ascii_digit(),
+        None => false,
+    }
 }
 
 fn parse_attribute_value(value: &str, full_selector: &str) -> Result<String, SelectorError> {

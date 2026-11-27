@@ -392,7 +392,8 @@ describe("querySelectorAll result storage", () => {
     expect(nested.id).toBe("nested");
     expect(nested.matches("[data-kind$=x i] > span")).toBe(true);
     expect(nested.closest("[data-kind$=x i]")).toBe(nested.parentNode);
-    expect(() => document.querySelectorAll("button:not([type]")).toThrow();
+    // CSS Syntax closes an unterminated block at the end of input, as in Chromium.
+    expect(() => document.querySelectorAll("button:not([type]")).not.toThrow();
   });
 
   it("evaluates checkedness inside selector branches and invalidates all query caches", () => {
@@ -428,6 +429,32 @@ describe("querySelectorAll result storage", () => {
     expect(document.querySelector(":checked")).toBeNull();
     form.reset();
     expect(document.querySelector(":checked")).toBe(a);
+  });
+
+  it("closes unterminated strings and blocks at the end of a selector", () => {
+    const window = new Window();
+    const document = window.document;
+    document.body.innerHTML = '<nav><a data-type="page" class="x">1</a><b>2</b></nav>';
+    const link = document.querySelector("a")!;
+    // Each accepted by Chromium.
+    for (const selector of [
+      '[data-type="page"',
+      "[data-type=page",
+      "[data-type",
+      '[data-type="page',
+      ":is(a",
+      "a:not(.y",
+      "nav [data-type"
+    ]) {
+      expect(link.matches(selector)).toBe(true);
+      expect(document.querySelector(selector)).toBe(link);
+      expect(link.closest(selector)).toBe(link);
+    }
+    // Still invalid once closed: attribute names must be identifiers.
+    for (const selector of ["[1", "[1]", "[-1]", "[", "("]) {
+      expect(() => document.querySelectorAll(selector)).toThrow("is not a valid selector");
+    }
+    expect(document.querySelectorAll("[-a], [_a], [data-type]").length).toBe(1);
   });
 
   it("sees radio activation inside callbacks and rolls selector state back on cancellation", () => {

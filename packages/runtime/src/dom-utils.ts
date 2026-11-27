@@ -11,6 +11,41 @@ export function normalizeSelectorInput(selector: unknown): string {
   return String(selector);
 }
 
+/**
+ * Closes what CSS Syntax closes at the end of input without an error: an
+ * unterminated string, then open `[` and `(` blocks. Browsers accept
+ * `[data-type="page"` and `:is(a` this way.
+ */
+export function closeUnterminatedSelector(selector: string): string {
+  if (!/[[("']/.test(selector)) {
+    return selector;
+  }
+  const closers: string[] = [];
+  let quote: string | null = null;
+  for (let index = 0; index < selector.length; index++) {
+    const character = selector[index];
+    if (character === "\\") {
+      index++;
+    } else if (quote) {
+      if (character === quote) {
+        quote = null;
+      }
+    } else if (character === '"' || character === "'") {
+      quote = character;
+    } else if (character === "[") {
+      closers.push("]");
+    } else if (character === "(") {
+      closers.push(")");
+    } else if ((character === "]" || character === ")") && closers.at(-1) === character) {
+      closers.pop();
+    }
+  }
+  if (!quote && closers.length === 0) {
+    return selector;
+  }
+  return `${selector}${quote ?? ""}${closers.reverse().join("")}`;
+}
+
 function normalizeFunctionSelector(value: string): string {
   return value === "() => {}" || value === "()=>{}" ? "() => {\n      }" : value;
 }

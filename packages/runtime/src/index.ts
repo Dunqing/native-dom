@@ -85,6 +85,7 @@ import {
   XMLSerializer
 } from "./document-io.js";
 import {
+  closeUnterminatedSelector,
   normalizeSelectorInput,
   parseNonNegativeInteger,
   resolveElementUrl,
@@ -1034,8 +1035,13 @@ function selectorMayMatchTarget(selector: string): boolean {
 function invalidSelectorError(
   method: string,
   receiverName: string,
-  selector: string
+  normalizedSelector: string
 ): DOMException | SyntaxError {
+  // Report the selector as written, before its unterminated parts were closed.
+  const selector =
+    normalizedSelector === lastClosedSelector.closed
+      ? lastClosedSelector.written
+      : normalizedSelector;
   if (shouldUseSyntaxSelectorError(selector)) {
     return new SyntaxError(
       `Failed to execute '${method}' on '${syntaxSelectorReceiverName(selector, receiverName)}': '${normalizeSyntaxSelectorForError(selector)}' is not a valid selector.`
@@ -1046,13 +1052,21 @@ function invalidSelectorError(
   );
 }
 
+/** The last selector whose unterminated parts were closed, for error messages. */
+let lastClosedSelector = { closed: "", written: "" };
+
 function normalizeSelectorForMethod(
   selector: unknown,
   method: string,
   receiverName: string
 ): string {
   try {
-    return normalizeSelectorInput(selector);
+    const written = normalizeSelectorInput(selector);
+    const closed = closeUnterminatedSelector(written);
+    if (closed !== written) {
+      lastClosedSelector = { closed, written };
+    }
+    return closed;
   } catch (error) {
     if (error instanceof TypeError) {
       if (method === "matches" && typeof selector === "symbol") {

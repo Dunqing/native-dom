@@ -536,3 +536,22 @@ fn rejects_unsupported_pseudo_selectors() {
         Err(SelectorError::Unsupported(_))
     ));
 }
+
+#[test]
+fn rejects_attribute_names_that_are_not_identifiers() {
+    let store =
+        parse_html_document("<main><button data-1x=1 -a=2 _b=3>Save</button></main>").unwrap();
+    let body = store.body();
+    for selector in ["[1]", "[-1]", "[1=x]", "[2^=x]"] {
+        assert!(
+            query_selector(&store, body, selector).is_err(),
+            "{selector} should be invalid"
+        );
+    }
+    for selector in ["[data-1x]", "[-a]", "[_b]", "[data-1x=\"1\"]"] {
+        assert!(
+            query_selector(&store, body, selector).unwrap().is_some(),
+            "{selector} should match"
+        );
+    }
+}
