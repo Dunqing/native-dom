@@ -4,6 +4,8 @@ const ignoredPaths = [
   "**/dist/**",
   "**/node_modules/**",
   "benchmarks/history/**",
+  // Copied into external repositories, whose modules they import.
+  "benchmarks/realworld-configs/**",
   "coverage/**",
   "packages/native-core/npm/**",
   "target/**",
