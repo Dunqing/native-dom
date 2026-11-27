@@ -413,6 +413,16 @@ impl StyloStyleSheet {
         self.inner.rule_kind(&path).to_owned()
     }
 
+    /// `[kind, prelude, child rule count]` for the rule at `path`, in one call.
+    #[napi]
+    pub fn rule_info(&self, path: Vec<u32>) -> Vec<String> {
+        vec![
+            self.inner.rule_kind(&path).to_owned(),
+            self.inner.rule_prelude(&path),
+            self.inner.rule_count(&path).to_string(),
+        ]
+    }
+
     #[napi]
     pub fn rule_css_text(&self, path: Vec<u32>) -> String {
         self.inner.rule_css_text(&path)

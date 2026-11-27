@@ -172,32 +172,57 @@ fn normalize_rule_fonts(rules: &[CssRule], lock: &SharedRwLock) {
     }
 }
 
-/// The byte offset of `location` (a 0-based line and a 1-based column in UTF-16 code
-/// units, as cssparser reports them) in `text`.
-fn byte_offset(text: &str, location: cssparser::SourceLocation) -> Option<usize> {
-    let bytes = text.as_bytes();
-    let mut offset = 0;
-    let mut line = 0;
-    while line < location.line {
-        let next = bytes[offset..]
-            .iter()
-            .position(|b| matches!(b, b'\n' | b'\r' | b'\x0c'))?;
-        offset += next;
-        offset += if bytes[offset] == b'\r' && bytes.get(offset + 1) == Some(&b'\n') {
-            2
-        } else {
-            1
-        };
-        line += 1;
-    }
-    let mut units = 1;
-    for (index, character) in text[offset..].char_indices() {
-        if units >= location.column {
-            return Some(offset + index);
+/// Text rules were parsed from, indexed to turn cssparser's source locations into byte
+/// offsets without rescanning it for every rule.
+pub(super) struct SourceText {
+    text: Box<str>,
+    /// The byte offset where each line starts.
+    line_starts: Vec<usize>,
+    /// Whether the text is ASCII, so a UTF-16 column is a byte count.
+    ascii: bool,
+}
+
+impl SourceText {
+    fn new(text: &str) -> Self {
+        let bytes = text.as_bytes();
+        let mut line_starts = vec![0];
+        let mut index = 0;
+        while index < bytes.len() {
+            match bytes[index] {
+                b'\r' if bytes.get(index + 1) == Some(&b'\n') => {
+                    index += 2;
+                    line_starts.push(index);
+                    continue;
+                }
+                b'\n' | b'\r' | b'\x0c' => line_starts.push(index + 1),
+                _ => {}
+            }
+            index += 1;
         }
-        units += character.len_utf16() as u32;
+        Self {
+            text: text.into(),
+            line_starts,
+            ascii: text.is_ascii(),
+        }
     }
-    (units >= location.column).then_some(text.len())
+
+    /// The byte offset of `location`: a 0-based line and a 1-based column in UTF-16 code
+    /// units, as cssparser reports them.
+    fn byte_offset(&self, location: cssparser::SourceLocation) -> Option<usize> {
+        let start = *self.line_starts.get(location.line as usize)?;
+        let column = location.column.checked_sub(1)? as usize;
+        if self.ascii {
+            return (start + column <= self.text.len()).then_some(start + column);
+        }
+        let mut units = 0;
+        for (index, character) in self.text[start..].char_indices() {
+            if units >= column {
+                return Some(start + index);
+            }
+            units += character.len_utf16();
+        }
+        (units >= column).then_some(self.text.len())
+    }
 }
 
 /// The text inside the first `{}` block at or after `offset` in `text`.
@@ -301,7 +326,7 @@ pub struct CssomSheet {
     /// selectors crate does not parse.
     uses_host_context: bool,
     /// The (carried) text each style rule was parsed from, by rule.
-    sources: rustc_hash::FxHashMap<usize, std::rc::Rc<str>>,
+    sources: rustc_hash::FxHashMap<usize, std::rc::Rc<SourceText>>,
 }
 
 impl CssomSheet {
@@ -328,12 +353,12 @@ impl CssomSheet {
             .state
             .has_relative_selectors
             .set(css.contains(":has("));
-        sheet.register_all(std::rc::Rc::from(&*carried));
+        sheet.register_all(std::rc::Rc::new(SourceText::new(&carried)));
         sheet.normalize_fonts();
         sheet
     }
 
-    fn register_all(&mut self, text: std::rc::Rc<str>) {
+    fn register_all(&mut self, text: std::rc::Rc<SourceText>) {
         let lock = self.lock().clone();
         let guard = lock.read();
         let rules = self.top_rules(&guard).read_with(&guard).0.clone();
@@ -353,8 +378,8 @@ impl CssomSheet {
             return String::new();
         };
         let location = rule.read_with(&guard).source_location;
-        byte_offset(text, location)
-            .and_then(|offset| block_body(text, offset))
+        text.byte_offset(location)
+            .and_then(|offset| block_body(&text.text, offset))
             .unwrap_or_default()
             .to_owned()
     }
@@ -455,7 +480,7 @@ impl CssomSheet {
         self.state.bump();
         self.uses_host_context = css.contains(":host-context(");
         self.sources.clear();
-        self.register_all(std::rc::Rc::from(&*carried));
+        self.register_all(std::rc::Rc::new(SourceText::new(&carried)));
         self.normalize_fonts();
     }
 
@@ -633,7 +658,8 @@ impl CssomSheet {
         text: &str,
     ) -> Result<u32, MutateError> {
         let lock = self.lock().clone();
-        let carried: std::rc::Rc<str> = std::rc::Rc::from(&*carry_svg_pointer_events(text));
+        let carried = carry_svg_pointer_events(text);
+        let source = std::rc::Rc::new(SourceText::new(&carried));
         let rule = {
             let guard = lock.read();
             let (rules, containing, relative) = self
@@ -659,7 +685,7 @@ impl CssomSheet {
         {
             let guard = lock.read();
             for style_rule in style_rules(std::slice::from_ref(&rule), &guard) {
-                self.sources.insert(style_rule, carried.clone());
+                self.sources.insert(style_rule, source.clone());
             }
         }
         normalize_rule_fonts(std::slice::from_ref(&rule), &lock);

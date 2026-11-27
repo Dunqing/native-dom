@@ -488,6 +488,8 @@ export interface NativeStyleSheet {
   replace(css: string): void;
   ruleCount(path: number[]): number;
   ruleKind(path: number[]): string;
+  /** [kind, prelude, child rule count] for the rule at `path`. */
+  ruleInfo(path: number[]): string[];
   ruleCssText(path: number[]): string;
   rulePrelude(path: number[]): string;
   ruleBodySource(path: number[]): string;
@@ -505,6 +507,14 @@ export interface NativeStyleSheet {
 }
 
 let createNativeSheet: (() => NativeStyleSheet) | null = null;
+
+/** A Stylo stylesheet rule's declarations, read on first use. */
+interface StyloRuleBlock {
+  /** The block the stylesheet holds. */
+  block(): NativeDeclarations | null;
+  /** The declarations as written, for the ones Stylo drops. */
+  declared(): string;
+}
 
 function newNativeSheet(): NativeStyleSheet | null {
   return createNativeSheet?.() ?? null;
@@ -553,6 +563,8 @@ export class CSSStyleDeclaration {
   #styloBlock: NativeDeclarations | null = null;
   // Text set since the last parse; most style rules are never read through CSSOM.
   #pendingText: string | null = null;
+  // A stylesheet rule's block, until first use.
+  #ruleBlock: StyloRuleBlock | null = null;
   // Values read from #native, valid while #version is #nativeReadVersion.
   readonly #nativeReads = new Map<string, string>();
   #nativeReadVersion = -1;
@@ -568,9 +580,8 @@ export class CSSStyleDeclaration {
     computedResolver: (() => CSSStyleDeclaration) | null = null,
     computedDefault: ((name: string) => string) | null = null,
     // A style rule's declarations: true to parse `cssText` into a Stylo block of their
-    // own, or the block a Stylo stylesheet holds, with `cssText` the declarations as
-    // written (read for the ones Stylo drops).
-    styleRule: boolean | NativeDeclarations = false
+    // own, or the block a Stylo stylesheet holds (`cssText` is then ignored).
+    styleRule: boolean | StyloRuleBlock = false
   ) {
     this.#element = element;
     this.#computedResolver = computedResolver;
@@ -579,8 +590,7 @@ export class CSSStyleDeclaration {
     this.#usesStylo =
       this.#sharesRuleBlock || Boolean((element || styleRule) && createNativeDeclarations);
     if (typeof styleRule === "object") {
-      this.#styloBlock = styleRule;
-      this.#parseIntoProperties(cssText, true);
+      this.#ruleBlock = styleRule;
     } else {
       this.#setCssText(cssText, false);
     }
@@ -633,6 +643,12 @@ export class CSSStyleDeclaration {
   #stylo(): NativeDeclarations | null {
     if (!this.#usesStylo) {
       return null;
+    }
+    const ruleBlock = this.#ruleBlock;
+    if (ruleBlock) {
+      this.#ruleBlock = null;
+      this.#styloBlock = ruleBlock.block();
+      this.#parseIntoProperties(ruleBlock.declared(), true);
     }
     this.#styloBlock ??= createNativeDeclarations!();
     const text = this.#pendingText;
@@ -723,6 +739,11 @@ export class CSSStyleDeclaration {
         this.#priorities.delete(normalized);
       }
     }
+  }
+
+  /** Internal: reads a stylesheet rule's declarations now, while its rule is in place. */
+  _styloResolve(): void {
+    this.#stylo();
   }
 
   get length(): number {
@@ -1576,6 +1597,17 @@ export class CSSRule {
   _styloSheet(): NativeStyleSheet | null {
     return this.parentStyleSheet?._styloNativeSheet() ?? null;
   }
+
+  /**
+   * Internal: reads, while the rule is still in its sheet, the declarations of this rule
+   * and the rules in it that a Stylo stylesheet otherwise reads on first use.
+   */
+  _styloResolve(): void {
+    (this as unknown as { style?: CSSStyleDeclaration }).style?._styloResolve();
+    for (const child of (this as unknown as { cssRules?: CSSRule[] }).cssRules ?? []) {
+      child._styloResolve();
+    }
+  }
 }
 
 export class CSSGroupingRule extends CSSRule {
@@ -1593,6 +1625,7 @@ export class CSSGroupingRule extends CSSRule {
     const normalizedIndex = Number(index);
     const native = this._styloSheet();
     if (native) {
+      this.cssRules[normalizedIndex]?._styloResolve();
       throwStyloMutateError(
         Number.isInteger(normalizedIndex) && normalizedIndex >= 0
           ? native.deleteRule(this._styloPath(), normalizedIndex)
@@ -1668,9 +1701,8 @@ export class CSSStyleRule extends CSSRule {
   /** Rules nested in this one (CSS nesting), for Stylo-backed sheets. */
   readonly cssRules: CSSRule[] = [];
 
-  /** `native` is the rule's block in a Stylo stylesheet, with `styleText` its
-   *  declarations as written. */
-  constructor(selectorText: string, styleText: string, native?: NativeDeclarations) {
+  /** `native` reads the rule's block in a Stylo stylesheet (`styleText` is then ignored). */
+  constructor(selectorText: string, styleText: string, native?: StyloRuleBlock) {
     super(CSSRule.STYLE_RULE);
     this.#selectorText = selectorText.trim();
     recordSelectorAttributeNames(this.#selectorText);
@@ -1855,8 +1887,8 @@ export class CSSKeyframeRule extends CSSRule {
   keyText: string;
   readonly style: CSSStyleDeclaration;
 
-  /** `native` is the keyframe's block in a Stylo stylesheet. */
-  constructor(keyText = "", styleText = "", native?: NativeDeclarations) {
+  /** `native` reads the keyframe's block in a Stylo stylesheet. */
+  constructor(keyText = "", styleText = "", native?: StyloRuleBlock) {
     super(CSSRule.KEYFRAME_RULE);
     this.keyText = keyText.trim();
     this.style = new CSSStyleDeclaration(styleText, null, null, null, native ?? false);
@@ -1910,6 +1942,7 @@ export class CSSKeyframesRule extends CSSRule {
     if (native) {
       const path = this._styloPath();
       const index = native.findKeyframe(path, String(key));
+      this.cssRules[index]?._styloResolve();
       if (index !== -1 && native.deleteKeyframe(path, index)) {
         this.cssRules.splice(index, 1);
         this.parentStyleSheet!._styloInvalidate();
@@ -2041,6 +2074,7 @@ export class CSSStyleSheet {
   deleteRule(index = 0): void {
     const normalizedIndex = Number(index);
     if (this.#stylo) {
+      this.cssRules[normalizedIndex]?._styloResolve();
       throwStyloMutateError(
         Number.isInteger(normalizedIndex) && normalizedIndex >= 0
           ? this.#stylo.deleteRule([], normalizedIndex)
@@ -2154,40 +2188,45 @@ const styloRuleTypes: Record<string, number> = {
 /** The CSSOM object for the rule at `path` in `sheet`'s Stylo stylesheet. */
 function buildStyloRule(sheet: CSSStyleSheet, parent: CSSRule | null, path: number[]): CSSRule {
   const native = sheet._styloNativeSheet()!;
-  const kind = native.ruleKind(path);
+  const [kind, prelude, count] = native.ruleInfo(path);
   const children = (): CSSRule[] => buildStyloRules(sheet, null, path);
   let rule: CSSRule;
   switch (kind) {
     case "style": {
-      const styleRule = new CSSStyleRule(
-        native.rulePrelude(path),
-        native.ruleBodySource(path),
-        native.ruleStyle(path) ?? undefined
-      );
+      // The declarations are read on first use, at the rule's path then.
+      const styleRule: CSSStyleRule = new CSSStyleRule(prelude, "", {
+        block: () => native.ruleStyle(styleRule._styloPath()),
+        declared: () => native.ruleBodySource(styleRule._styloPath())
+      });
       // Nested rules (CSS nesting).
-      if (native.ruleCount(path) > 0) {
+      if (Number(count) > 0) {
         styleRule.cssRules.push(...children());
       }
       rule = styleRule;
       break;
     }
-    case "keyframe":
-      rule = new CSSKeyframeRule(native.rulePrelude(path), "", native.ruleStyle(path) ?? undefined);
+    case "keyframe": {
+      const keyframe: CSSKeyframeRule = new CSSKeyframeRule(prelude, "", {
+        block: () => native.ruleStyle(keyframe._styloPath()),
+        declared: () => ""
+      });
+      rule = keyframe;
       break;
+    }
     case "media":
-      rule = new CSSMediaRule(native.rulePrelude(path), children());
+      rule = new CSSMediaRule(prelude, children());
       break;
     case "supports":
-      rule = new CSSSupportsRule(native.rulePrelude(path), children());
+      rule = new CSSSupportsRule(prelude, children());
       break;
     case "container":
-      rule = new CSSContainerRule(native.rulePrelude(path), children());
+      rule = new CSSContainerRule(prelude, children());
       break;
     case "scope":
-      rule = new CSSScopeRule(native.rulePrelude(path), children());
+      rule = new CSSScopeRule(prelude, children());
       break;
     case "keyframes": {
-      const keyframes = new CSSKeyframesRule(native.rulePrelude(path));
+      const keyframes = new CSSKeyframesRule(prelude);
       // Keyframes need their parent set to build their paths.
       keyframes.parentRule = parent;
       keyframes.parentStyleSheet = sheet;
@@ -2203,12 +2242,11 @@ function buildStyloRule(sheet: CSSStyleSheet, parent: CSSRule | null, path: numb
       break;
     }
     case "layer-block":
-      rule = new CSSLayerBlockRule(native.rulePrelude(path), children());
+      rule = new CSSLayerBlockRule(prelude, children());
       break;
     case "layer-statement":
       rule = new CSSLayerStatementRule(
-        native
-          .rulePrelude(path)
+        prelude
           .split(",")
           .map((name) => name.trim())
           .filter(Boolean)
@@ -2248,6 +2286,8 @@ function notConstructedError(method: string): DOMException {
 
 /** A rule taken out of its sheet: it and its descendants lose their sheet. */
 function detachRule(rule: CSSRule): void {
+  // A Stylo-backed rule reads its declarations by its place in the sheet.
+  rule._styloResolve();
   rule.parentStyleSheet = null;
   const children = (rule as { cssRules?: unknown }).cssRules;
   if (Array.isArray(children)) {
