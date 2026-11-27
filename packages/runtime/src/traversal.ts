@@ -6,7 +6,7 @@ export const NodeFilter = {
   FILTER_ACCEPT: 1,
   FILTER_REJECT: 2,
   FILTER_SKIP: 3,
-  SHOW_ALL: -1,
+  SHOW_ALL: 0xffffffff,
   SHOW_ELEMENT: 0x1,
   SHOW_ATTRIBUTE: 0x2,
   SHOW_TEXT: 0x4,
@@ -22,9 +22,10 @@ export const NodeFilter = {
 } as const;
 
 export class TreeWalker {
-  readonly root: Node;
-  readonly whatToShow: number;
-  readonly filter: NodeFilterCallback | null;
+  // Readonly attributes, as accessors on the prototype like Web IDL's.
+  readonly #root: Node;
+  readonly #whatToShow: number;
+  readonly #filter: NodeFilterCallback | null;
   #currentNode: Node;
 
   constructor(
@@ -35,10 +36,22 @@ export class TreeWalker {
     if (!isNode(root)) {
       throw new TypeError("Parameter 1 was not of type Node.");
     }
-    this.root = root;
+    this.#root = root;
     this.#currentNode = root;
-    this.whatToShow = whatToShow;
-    this.filter = filter;
+    this.#whatToShow = whatToShow >>> 0;
+    this.#filter = filter;
+  }
+
+  get root(): Node {
+    return this.#root;
+  }
+
+  get whatToShow(): number {
+    return this.#whatToShow;
+  }
+
+  get filter(): NodeFilterCallback | null {
+    return this.#filter;
   }
 
   get currentNode(): Node {
@@ -257,9 +270,10 @@ function isNode(value: unknown): value is Node {
 }
 
 export class NodeIterator {
-  readonly root: Node;
-  readonly whatToShow: number;
-  readonly filter: NodeFilterCallback | null;
+  // Readonly attributes, as accessors on the prototype like Web IDL's.
+  readonly #root: Node;
+  readonly #whatToShow: number;
+  readonly #filter: NodeFilterCallback | null;
   readonly #document: Document;
   readonly #nodeIds: readonly NodeId[];
   #index = -1;
@@ -269,12 +283,24 @@ export class NodeIterator {
     whatToShow: number = NodeFilter.SHOW_ALL,
     filter: NodeFilterCallback | null = null
   ) {
-    this.root = root;
-    this.whatToShow = whatToShow;
-    this.filter = filter;
-    const order = nativeDocumentOrder(root, whatToShow);
+    this.#root = root;
+    this.#whatToShow = whatToShow >>> 0;
+    this.#filter = filter;
+    const order = nativeDocumentOrder(root, this.#whatToShow);
     this.#document = order.document;
     this.#nodeIds = order.ids;
+  }
+
+  get root(): Node {
+    return this.#root;
+  }
+
+  get whatToShow(): number {
+    return this.#whatToShow;
+  }
+
+  get filter(): NodeFilterCallback | null {
+    return this.#filter;
   }
 
   nextNode(): Node | null {

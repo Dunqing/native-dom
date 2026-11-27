@@ -1938,10 +1938,6 @@
       "reason": "42 of 49 subtests fail; first: assert_throws_dom: function \"function() { document.createProcessingInstruction(invalid[i][0], invalid[i][1]) }\" threw object \"Error: Failed to execute 'createPr"
     },
     {
-      "file": "dom/nodes/Document-createTreeWalker.html",
-      "reason": "1 of 5 subtests fail; first: assert_equals: expected 4294967295 but got -1"
-    },
-    {
       "file": "dom/nodes/Document-doctype.html",
       "reason": "1 of 2 subtests fail; first: Cannot read properties of undefined (reading 'customElements')"
     },
@@ -2802,10 +2798,6 @@
       "reason": "2 of 2 subtests fail; first: assert_throws_dom: function \"() => textarea.createValueRange(10, 15)\" threw object \"TypeError: textarea.createValueRange is not a function\" that is not a DOMExc"
     },
     {
-      "file": "dom/traversal/NodeFilter-constants.html",
-      "reason": "1 of 2 subtests fail; first: assert_equals: Object [object Object] value for SHOW_ALL is wrong expected 4294967295 but got -1"
-    },
-    {
       "file": "dom/traversal/NodeIterator-removal-during-filtering.html",
       "reason": "4 of 4 subtests fail; first: assert_equals: referenceNode retargeted to a expected (object) Element node <a-el></a-el> but got (undefined) undefined"
     },
@@ -2820,10 +2812,6 @@
     {
       "file": "dom/traversal/TreeWalker-acceptNode-filter.html",
       "reason": "2 of 14 subtests fail; first: assert_equals: expected object \"[object global]\" but got object \"[object Object]\""
-    },
-    {
-      "file": "dom/traversal/TreeWalker-basic.html",
-      "reason": "3 of 6 subtests fail; first: assert_equals: toString expected \"[object TreeWalker]\" but got \"[object Object]\""
     },
     {
       "file": "dom/traversal/TreeWalker-currentNode.html",

@@ -2038,7 +2038,7 @@ describe("runtime platform", () => {
     expect(walker.nextNode()).toBeNull();
 
     const defaultWalker = window.document.createTreeWalker(main);
-    expect(defaultWalker.whatToShow).toBe(-1);
+    expect(defaultWalker.whatToShow).toBe(0xffffffff);
 
     const rejectingWalker = window.document.createTreeWalker(main, window.NodeFilter.SHOW_ALL, {
       acceptNode: (node) =>
