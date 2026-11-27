@@ -19,6 +19,121 @@ const { selectorSpecificity: nativeSelectorSpecificity } = createRequire(import.
   "@native-dom/native-core"
 ) as typeof import("@native-dom/native-core");
 
+// Spike: when the native core is built with the `stylo` feature, Stylo computes the
+// styles of elements in the document tree. NATIVE_DOM_STYLO=0 keeps the TypeScript cascade.
+interface StyloBinding {
+  styloSetSheets(sheets: string[], width: number, height: number): void;
+  styloComputedValue(id: number, property: string, version: number): string | null;
+  styloComputedAll(id: number, version: number): string[] | null;
+}
+const styloEnabled = process.env.NATIVE_DOM_STYLO !== "0";
+const styloPushedSheets = new WeakMap<object, { version: string; sheets: CSSStyleSheet[] }>();
+
+class StyloComputedStyle extends CSSStyleDeclaration {
+  _styloNative!: StyloBinding;
+  _styloId!: number;
+  _styloVersion!: number;
+  _styloValues!: Map<string, string>;
+  _styloAll!: string[] | null;
+
+  _styloInit(native: StyloBinding, id: number, version: number, display: string): this {
+    this._styloNative = native;
+    this._styloId = id;
+    this._styloVersion = version;
+    this._styloValues = new Map([["display", display]]);
+    this._styloAll = null;
+    return this;
+  }
+
+  override getPropertyValue(name: string): string {
+    const property = name.startsWith("--") ? name : cssPropertyName(name);
+    let value = this._styloValues.get(property);
+    if (value === undefined) {
+      value =
+        this._styloNative.styloComputedValue(this._styloId, property, this._styloVersion) ?? "";
+      this._styloValues.set(property, value);
+    }
+    return value;
+  }
+
+  override getPropertyPriority(): string {
+    return "";
+  }
+
+  _styloAllValues(): string[] {
+    this._styloAll ??= this._styloNative.styloComputedAll(this._styloId, this._styloVersion) ?? [];
+    return this._styloAll;
+  }
+
+  override get length(): number {
+    return this._styloAllValues().length / 2;
+  }
+
+  override item(index: number): string {
+    return this._styloAllValues()[index * 2] ?? "";
+  }
+
+  override get cssText(): string {
+    return "";
+  }
+}
+
+function cssPropertyName(name: string): string {
+  return name.includes("-")
+    ? name.toLowerCase()
+    : name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+}
+
+function styloComputedStyleFor(element: Element, version: number): CSSStyleDeclaration | null {
+  const document = element.ownerDocument;
+  // Shadow trees are not styled by the spike: elements in them, and shadow hosts, fall back.
+  if (
+    !styloEnabled ||
+    !document ||
+    !element.isConnected ||
+    element.getRootNode() !== document ||
+    (element as unknown as { shadowRoot?: unknown }).shadowRoot
+  ) {
+    return null;
+  }
+  const native = document._native as unknown as Partial<StyloBinding>;
+  if (typeof native.styloComputedValue !== "function") {
+    return null;
+  }
+  const binding = native as StyloBinding;
+  const view = document.defaultView as { innerWidth?: number; innerHeight?: number } | null;
+  const width = view?.innerWidth ?? 1024;
+  const height = view?.innerHeight ?? 768;
+  const docWithSheets = document as unknown as {
+    styleSheets: readonly CSSStyleSheet[];
+    adoptedStyleSheets?: CSSStyleSheet[];
+  };
+  const sheets = [...docWithSheets.styleSheets, ...(docWithSheets.adoptedStyleSheets ?? [])].filter(
+    (sheet) => !sheet.disabled
+  );
+  const sheetsKey = `${cssMutationVersion()}:${width}x${height}`;
+  const pushed = styloPushedSheets.get(document);
+  if (
+    !pushed ||
+    pushed.version !== sheetsKey ||
+    pushed.sheets.length !== sheets.length ||
+    pushed.sheets.some((sheet, index) => sheet !== sheets[index])
+  ) {
+    binding.styloSetSheets(
+      sheets.map((sheet) => sheet._styloSource()),
+      Math.round(width),
+      Math.round(height)
+    );
+    styloPushedSheets.set(document, { version: sheetsKey, sheets });
+  }
+  const id = (element as unknown as { _nativeId: number })._nativeId;
+  const display = binding.styloComputedValue(id, "display", version);
+  if (display === null) {
+    return null;
+  }
+  return new StyloComputedStyle()._styloInit(binding, id, version, display);
+}
+
 const computedStyleCache = new WeakMap<
   Element,
   { cssVersion: number; documentVersion: number; rendered: boolean; style: CSSStyleDeclaration }
@@ -171,7 +286,8 @@ export function computedStyleFor(element: Element): CSSStyleDeclaration {
     return cached.style;
   }
 
-  const style = computeStyleFor(element);
+  const style =
+    (rendered && styloComputedStyleFor(element, documentVersion)) || computeStyleFor(element);
   computedStyleCache.set(element, { cssVersion, documentVersion, rendered, style });
   return style;
 }

@@ -1,0 +1,663 @@
+//! Stylo's DOM traits over `DocumentStore`.
+//!
+//! The handle pairs a node id with a `Ctx` that borrows the store and the engine's
+//! per-element side table (`StyNode`): atomized names and classes, the cached
+//! attributes Stylo matched against, the parsed `style` attribute, element state,
+//! Stylo's element data and the traversal bits. Tree links come straight from the
+//! store. Adapted from Blitz's `blitz-dom/src/stylo/dom.rs` (MIT OR Apache-2.0).
+
+use std::cell::{Cell, UnsafeCell};
+use std::ptr::NonNull;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+
+use html5ever::{local_name, ns, LocalName, LocalNameStaticSet, Namespace, NamespaceStaticSet};
+use selectors::attr::{AttrSelectorOperation, CaseSensitivity, NamespaceConstraint};
+use selectors::bloom::{BloomFilter, BLOOM_HASH_MASK};
+use selectors::matching::{ElementSelectorFlags, MatchingContext, VisitedHandlingMode};
+use selectors::sink::Push;
+use selectors::OpaqueElement;
+use style::applicable_declarations::ApplicableDeclarationBlock;
+use style::bloom::each_relevant_element_hash;
+use style::context::{QuirksMode, SharedStyleContext};
+use style::data::{ElementDataMut, ElementDataRef, ElementDataWrapper};
+use style::dom::{LayoutIterator, NodeInfo, OpaqueNode, TDocument, TElement, TNode, TShadowRoot};
+use style::properties::{ComputedValues, PropertyDeclarationBlock};
+use style::selector_parser::{NonTSPseudoClass, PseudoElement, RestyleDamage, SelectorImpl};
+use style::servo_arc::{Arc, ArcBorrow};
+use style::shared_lock::{Locked, SharedRwLock};
+use style::stylesheets::scope_rule::ImplicitScopeRoot;
+use style::values::{AtomIdent, AtomString, GenericAtomIdent};
+use style::{Atom, CaseSensitivityExt};
+use stylo_dom::ElementState;
+
+use crate::{DocumentStore, NodeData, NodeId, NodeKind};
+
+/// Per-element style state, kept by the engine in a table indexed by node slot.
+pub(crate) struct StyNode {
+    pub(crate) local: LocalName,
+    pub(crate) ns: Namespace,
+    pub(crate) id: Option<Atom>,
+    pub(crate) classes: Vec<Atom>,
+    /// The attributes as of the last sync; Stylo matches against these.
+    pub(crate) attrs: Vec<(LocalName, String)>,
+    pub(crate) style_attr: Option<Arc<Locked<PropertyDeclarationBlock>>>,
+    pub(crate) state: ElementState,
+    pub(crate) children: Vec<NodeId>,
+    pub(crate) data: UnsafeCell<Option<ElementDataWrapper>>,
+    pub(crate) dirty_descendants: AtomicBool,
+    pub(crate) has_snapshot: AtomicBool,
+    pub(crate) snapshot_handled: AtomicBool,
+    pub(crate) selector_flags: AtomicUsize,
+}
+
+// SAFETY: the engine runs Stylo's traversal sequentially, and Stylo only mutates
+// `data` through `ensure_data`/`mutate_data` while it has exclusive access to the element.
+unsafe impl Sync for StyNode {}
+unsafe impl Send for StyNode {}
+
+impl StyNode {
+    pub(crate) fn new(local: LocalName, ns: Namespace) -> Self {
+        Self {
+            local,
+            ns,
+            id: None,
+            classes: Vec::new(),
+            attrs: Vec::new(),
+            style_attr: None,
+            state: ElementState::empty(),
+            children: Vec::new(),
+            data: UnsafeCell::new(None),
+            dirty_descendants: AtomicBool::new(false),
+            has_snapshot: AtomicBool::new(false),
+            snapshot_handled: AtomicBool::new(false),
+            selector_flags: AtomicUsize::new(0),
+        }
+    }
+
+    pub(crate) fn element_data(&self) -> Option<ElementDataRef<'_>> {
+        // SAFETY: shared borrow; Stylo's own borrow tracking guards conflicts.
+        unsafe { &*self.data.get() }.as_ref().map(|w| w.borrow())
+    }
+
+    pub(crate) fn element_data_mut(&self) -> Option<ElementDataMut<'_>> {
+        // SAFETY: called only outside traversal, or by Stylo with exclusive access.
+        unsafe { &mut *self.data.get() }
+            .as_mut()
+            .map(|w| w.borrow_mut())
+    }
+
+    pub(crate) fn is_styled(&self) -> bool {
+        self.element_data()
+            .is_some_and(|d| d.styles.get_primary().is_some())
+    }
+}
+
+/// State shared by every entry, pointed to from each entry so handles stay one pointer wide
+/// (Stylo's style-sharing cache requires that).
+pub(crate) struct Shared {
+    pub(crate) store: Cell<*const DocumentStore>,
+    pub(crate) nodes: Cell<*const Vec<Option<Box<Entry>>>>,
+    pub(crate) lock: SharedRwLock,
+}
+
+/// One per node in the synced tree (elements, text, comments and the document).
+pub(crate) struct Entry {
+    pub(crate) id: NodeId,
+    pub(crate) shared: *const Shared,
+    pub(crate) el: Option<StyNode>,
+}
+
+// SAFETY: see `StyNode`; the traversal is sequential, and the pointers are refreshed before
+// every flush or query while the store and table are borrowed.
+unsafe impl Sync for Entry {}
+unsafe impl Send for Entry {}
+
+#[derive(Clone, Copy)]
+pub(crate) struct SN<'a>(pub(crate) &'a Entry);
+
+impl PartialEq for SN<'_> {
+    fn eq(&self, other: &Self) -> bool {
+        std::ptr::eq(self.0, other.0)
+    }
+}
+impl Eq for SN<'_> {}
+impl std::hash::Hash for SN<'_> {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        self.0.id.hash(state)
+    }
+}
+impl std::fmt::Debug for SN<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "SN({:?})", self.0.id)
+    }
+}
+
+impl<'a> SN<'a> {
+    fn shared(&self) -> &'a Shared {
+        unsafe { &*self.0.shared }
+    }
+    pub(crate) fn store(&self) -> &'a DocumentStore {
+        unsafe { &*self.shared().store.get() }
+    }
+    fn node(&self) -> &'a NodeData {
+        self.store().node(self.0.id).expect("stale node id")
+    }
+    pub(crate) fn lookup(&self, id: Option<NodeId>) -> Option<Self> {
+        let id = id?;
+        let nodes = unsafe { &*self.shared().nodes.get() };
+        nodes
+            .get(id.index())
+            .and_then(|n| n.as_deref())
+            .filter(|n| n.id == id)
+            .map(SN)
+    }
+    pub(crate) fn sty(&self) -> &'a StyNode {
+        self.0.el.as_ref().expect("element has no style node")
+    }
+    fn is_elem(&self) -> bool {
+        self.0.el.is_some()
+    }
+    fn attr(&self, name: &str) -> Option<&'a str> {
+        self.sty()
+            .attrs
+            .iter()
+            .find(|(n, _)| &**n == name)
+            .map(|(_, v)| v.as_str())
+    }
+}
+
+impl<'a> TDocument for SN<'a> {
+    type ConcreteNode = SN<'a>;
+    fn as_node(&self) -> Self::ConcreteNode {
+        *self
+    }
+    fn is_html_document(&self) -> bool {
+        self.store().is_html_document
+    }
+    fn quirks_mode(&self) -> QuirksMode {
+        QuirksMode::NoQuirks
+    }
+    fn shared_lock(&self) -> &SharedRwLock {
+        &self.shared().lock
+    }
+}
+
+impl NodeInfo for SN<'_> {
+    fn is_element(&self) -> bool {
+        self.is_elem()
+    }
+    fn is_text_node(&self) -> bool {
+        matches!(self.node().kind, NodeKind::Text(_))
+    }
+}
+
+impl<'a> TShadowRoot for SN<'a> {
+    type ConcreteNode = SN<'a>;
+    fn as_node(&self) -> Self::ConcreteNode {
+        *self
+    }
+    fn host(&self) -> <Self::ConcreteNode as TNode>::ConcreteElement {
+        unreachable!("shadow roots are not styled by Stylo in this spike")
+    }
+    fn style_data<'b>(&self) -> Option<&'b style::stylist::CascadeData>
+    where
+        Self: 'b,
+    {
+        None
+    }
+}
+
+impl<'a> TNode for SN<'a> {
+    type ConcreteElement = SN<'a>;
+    type ConcreteDocument = SN<'a>;
+    type ConcreteShadowRoot = SN<'a>;
+
+    fn parent_node(&self) -> Option<Self> {
+        self.lookup(self.node().parent)
+    }
+    fn first_child(&self) -> Option<Self> {
+        self.lookup(self.node().first_child)
+    }
+    fn last_child(&self) -> Option<Self> {
+        self.lookup(self.node().last_child)
+    }
+    fn prev_sibling(&self) -> Option<Self> {
+        self.lookup(self.node().previous_sibling)
+    }
+    fn next_sibling(&self) -> Option<Self> {
+        self.lookup(self.node().next_sibling)
+    }
+    fn owner_doc(&self) -> Self::ConcreteDocument {
+        self.lookup(Some(self.store().document_node()))
+            .expect("document entry")
+    }
+    fn is_in_document(&self) -> bool {
+        true
+    }
+    fn traversal_parent(&self) -> Option<Self::ConcreteElement> {
+        self.parent_node().and_then(|n| n.as_element())
+    }
+    fn opaque(&self) -> OpaqueNode {
+        OpaqueNode(self.0.id.index() + 1)
+    }
+    fn debug_id(self) -> usize {
+        self.0.id.index()
+    }
+    fn as_element(&self) -> Option<Self::ConcreteElement> {
+        self.is_elem().then_some(*self)
+    }
+    fn as_document(&self) -> Option<Self::ConcreteDocument> {
+        matches!(self.node().kind, NodeKind::Document).then_some(*self)
+    }
+    fn as_shadow_root(&self) -> Option<Self::ConcreteShadowRoot> {
+        None
+    }
+}
+
+impl selectors::Element for SN<'_> {
+    type Impl = SelectorImpl;
+
+    fn opaque(&self) -> OpaqueElement {
+        OpaqueElement::from_ptr(NonNull::new((self.0.id.index() + 1) as *mut ()).unwrap())
+    }
+    fn parent_element(&self) -> Option<Self> {
+        TElement::traversal_parent(self)
+    }
+    fn parent_node_is_shadow_root(&self) -> bool {
+        false
+    }
+    fn containing_shadow_host(&self) -> Option<Self> {
+        None
+    }
+    fn is_pseudo_element(&self) -> bool {
+        false
+    }
+    fn prev_sibling_element(&self) -> Option<Self> {
+        let mut node = self.prev_sibling();
+        while let Some(n) = node {
+            if n.is_elem() {
+                return Some(n);
+            }
+            node = n.prev_sibling();
+        }
+        None
+    }
+    fn next_sibling_element(&self) -> Option<Self> {
+        let mut node = self.next_sibling();
+        while let Some(n) = node {
+            if n.is_elem() {
+                return Some(n);
+            }
+            node = n.next_sibling();
+        }
+        None
+    }
+    fn first_element_child(&self) -> Option<Self> {
+        let mut node = self.first_child();
+        while let Some(n) = node {
+            if n.is_elem() {
+                return Some(n);
+            }
+            node = n.next_sibling();
+        }
+        None
+    }
+    fn is_html_element_in_html_document(&self) -> bool {
+        self.sty().ns == ns!(html) && self.store().is_html_document
+    }
+    fn has_local_name(&self, local_name: &LocalName) -> bool {
+        self.sty().local == *local_name
+    }
+    fn has_namespace(&self, ns: &Namespace) -> bool {
+        self.sty().ns == *ns
+    }
+    fn is_same_type(&self, other: &Self) -> bool {
+        self.sty().local == other.sty().local && self.sty().ns == other.sty().ns
+    }
+    fn attr_matches(
+        &self,
+        ns: &NamespaceConstraint<&GenericAtomIdent<NamespaceStaticSet>>,
+        local_name: &GenericAtomIdent<LocalNameStaticSet>,
+        operation: &AttrSelectorOperation<&AtomString>,
+    ) -> bool {
+        if let NamespaceConstraint::Specific(ns) = ns {
+            if ns.0 != ns!() {
+                return false;
+            }
+        }
+        self.sty()
+            .attrs
+            .iter()
+            .any(|(name, value)| *name == local_name.0 && operation.eval_str(value))
+    }
+    fn match_non_ts_pseudo_class(
+        &self,
+        pseudo_class: &NonTSPseudoClass,
+        _context: &mut MatchingContext<Self::Impl>,
+    ) -> bool {
+        let state = self.sty().state;
+        match *pseudo_class {
+            NonTSPseudoClass::Active => state.contains(ElementState::ACTIVE),
+            NonTSPseudoClass::AnyLink => state.intersects(ElementState::VISITED_OR_UNVISITED),
+            NonTSPseudoClass::Checked => state.contains(ElementState::CHECKED),
+            NonTSPseudoClass::Disabled => state.contains(ElementState::DISABLED),
+            NonTSPseudoClass::Enabled => state.contains(ElementState::ENABLED),
+            NonTSPseudoClass::Focus => state.contains(ElementState::FOCUS),
+            NonTSPseudoClass::FocusWithin => state.contains(ElementState::FOCUS_WITHIN),
+            NonTSPseudoClass::FocusVisible => state.contains(ElementState::FOCUS),
+            NonTSPseudoClass::Hover => state.contains(ElementState::HOVER),
+            NonTSPseudoClass::Link => state.contains(ElementState::UNVISITED),
+            NonTSPseudoClass::Target => self.store().selector_target_matches(self.0.id),
+            NonTSPseudoClass::Open => state.contains(ElementState::OPEN),
+            NonTSPseudoClass::MozInert => state.contains(ElementState::INERT),
+            _ => false,
+        }
+    }
+    fn match_pseudo_element(
+        &self,
+        _pe: &PseudoElement,
+        _context: &mut MatchingContext<Self::Impl>,
+    ) -> bool {
+        false
+    }
+    fn apply_selector_flags(&self, flags: ElementSelectorFlags) {
+        let self_flags = flags.for_self();
+        if !self_flags.is_empty() {
+            self.sty()
+                .selector_flags
+                .fetch_or(self_flags.bits(), Ordering::Relaxed);
+        }
+        let parent_flags = flags.for_parent();
+        if !parent_flags.is_empty() {
+            if let Some(parent) = selectors::Element::parent_element(self) {
+                parent
+                    .sty()
+                    .selector_flags
+                    .fetch_or(parent_flags.bits(), Ordering::Relaxed);
+            }
+        }
+    }
+    fn is_link(&self) -> bool {
+        self.sty().ns == ns!(html)
+            && matches!(self.sty().local, local_name!("a") | local_name!("area"))
+            && self.attr("href").is_some()
+    }
+    fn is_html_slot_element(&self) -> bool {
+        false
+    }
+    fn has_id(&self, id: &AtomIdent, case_sensitivity: CaseSensitivity) -> bool {
+        self.sty()
+            .id
+            .as_ref()
+            .is_some_and(|own| case_sensitivity.eq_atom(own, id))
+    }
+    fn has_class(&self, name: &AtomIdent, case_sensitivity: CaseSensitivity) -> bool {
+        self.sty()
+            .classes
+            .iter()
+            .any(|class| case_sensitivity.eq_atom(class, name))
+    }
+    fn imported_part(&self, _name: &AtomIdent) -> Option<AtomIdent> {
+        None
+    }
+    fn is_part(&self, _name: &AtomIdent) -> bool {
+        false
+    }
+    fn is_empty(&self) -> bool {
+        let mut child = self.node().first_child;
+        while let Some(id) = child {
+            let node = self.store().node(id).unwrap();
+            match &node.kind {
+                NodeKind::Element(_) => return false,
+                NodeKind::Text(text) if !text.is_empty() => return false,
+                _ => {}
+            }
+            child = node.next_sibling;
+        }
+        true
+    }
+    fn is_root(&self) -> bool {
+        self.node()
+            .parent
+            .is_some_and(|p| matches!(self.store().node(p).unwrap().kind, NodeKind::Document))
+    }
+    fn has_custom_state(&self, _name: &AtomIdent) -> bool {
+        false
+    }
+    fn add_element_unique_hashes(&self, filter: &mut BloomFilter) -> bool {
+        each_relevant_element_hash(*self, |hash| filter.insert_hash(hash & BLOOM_HASH_MASK));
+        true
+    }
+}
+
+pub(crate) struct Children<'a> {
+    next: Option<SN<'a>>,
+}
+
+impl<'a> Iterator for Children<'a> {
+    type Item = SN<'a>;
+    fn next(&mut self) -> Option<SN<'a>> {
+        let current = self.next?;
+        self.next = current.next_sibling();
+        Some(current)
+    }
+}
+
+impl<'a> TElement for SN<'a> {
+    type ConcreteNode = SN<'a>;
+    type TraversalChildrenIterator = Children<'a>;
+
+    fn as_node(&self) -> Self::ConcreteNode {
+        *self
+    }
+    fn implicit_scope_for_sheet_in_shadow_root(
+        _opaque_host: OpaqueElement,
+        _sheet_index: usize,
+    ) -> Option<ImplicitScopeRoot> {
+        None
+    }
+    fn traversal_children(&self) -> LayoutIterator<Self::TraversalChildrenIterator> {
+        LayoutIterator(Children {
+            next: self.first_child(),
+        })
+    }
+    fn is_html_element(&self) -> bool {
+        self.sty().ns == ns!(html)
+    }
+    fn is_mathml_element(&self) -> bool {
+        self.sty().ns == ns!(mathml)
+    }
+    fn is_svg_element(&self) -> bool {
+        self.sty().ns == ns!(svg)
+    }
+    fn style_attribute(&self) -> Option<ArcBorrow<'_, Locked<PropertyDeclarationBlock>>> {
+        self.sty().style_attr.as_ref().map(|a| a.borrow_arc())
+    }
+    fn state(&self) -> ElementState {
+        self.sty().state
+    }
+    fn has_part_attr(&self) -> bool {
+        false
+    }
+    fn exports_any_part(&self) -> bool {
+        false
+    }
+    fn id(&self) -> Option<&Atom> {
+        self.sty().id.as_ref()
+    }
+    fn each_class<F>(&self, mut callback: F)
+    where
+        F: FnMut(&AtomIdent),
+    {
+        for class in &self.sty().classes {
+            callback(AtomIdent::cast(class));
+        }
+    }
+    fn each_attr_name<F>(&self, mut callback: F)
+    where
+        F: FnMut(&style::LocalName),
+    {
+        for (name, _) in &self.sty().attrs {
+            callback(GenericAtomIdent::cast(name));
+        }
+    }
+    fn has_dirty_descendants(&self) -> bool {
+        self.sty().dirty_descendants.load(Ordering::Relaxed)
+    }
+    fn has_snapshot(&self) -> bool {
+        self.sty().has_snapshot.load(Ordering::Relaxed)
+    }
+    fn handled_snapshot(&self) -> bool {
+        self.sty().snapshot_handled.load(Ordering::Relaxed)
+    }
+    unsafe fn set_handled_snapshot(&self) {
+        self.sty().snapshot_handled.store(true, Ordering::Relaxed);
+    }
+    unsafe fn set_dirty_descendants(&self) {
+        self.sty().dirty_descendants.store(true, Ordering::Relaxed);
+    }
+    unsafe fn unset_dirty_descendants(&self) {
+        self.sty().dirty_descendants.store(false, Ordering::Relaxed);
+    }
+    fn store_children_to_process(&self, _n: isize) {
+        unimplemented!("parallel traversal is not used")
+    }
+    fn did_process_child(&self) -> isize {
+        unimplemented!("parallel traversal is not used")
+    }
+    unsafe fn ensure_data(&self) -> ElementDataMut<'_> {
+        let slot = unsafe { &mut *self.sty().data.get() };
+        if slot.is_none() {
+            *slot = Some(ElementDataWrapper::default());
+        }
+        slot.as_mut().unwrap().borrow_mut()
+    }
+    unsafe fn clear_data(&self) {
+        unsafe { *self.sty().data.get() = None };
+    }
+    fn has_data(&self) -> bool {
+        unsafe { &*self.sty().data.get() }.is_some()
+    }
+    fn borrow_data(&self) -> Option<ElementDataRef<'_>> {
+        self.sty().element_data()
+    }
+    fn mutate_data(&self) -> Option<ElementDataMut<'_>> {
+        self.sty().element_data_mut()
+    }
+    fn skip_item_display_fixup(&self) -> bool {
+        false
+    }
+    fn may_have_animations(&self) -> bool {
+        false
+    }
+    fn set_may_have_animations(&self) {}
+    fn has_animations(&self, _context: &SharedStyleContext) -> bool {
+        false
+    }
+    fn has_css_animations(
+        &self,
+        _context: &SharedStyleContext,
+        _pseudo_element: Option<PseudoElement>,
+    ) -> bool {
+        false
+    }
+    fn has_css_transitions(
+        &self,
+        _context: &SharedStyleContext,
+        _pseudo_element: Option<PseudoElement>,
+    ) -> bool {
+        false
+    }
+    fn animation_rule(
+        &self,
+        _context: &SharedStyleContext,
+    ) -> Option<Arc<Locked<PropertyDeclarationBlock>>> {
+        None
+    }
+    fn transition_rule(
+        &self,
+        _context: &SharedStyleContext,
+    ) -> Option<Arc<Locked<PropertyDeclarationBlock>>> {
+        None
+    }
+    fn shadow_root(&self) -> Option<<Self::ConcreteNode as TNode>::ConcreteShadowRoot> {
+        None
+    }
+    fn containing_shadow(&self) -> Option<<Self::ConcreteNode as TNode>::ConcreteShadowRoot> {
+        None
+    }
+    fn get_attr(&self, attr: &style::LocalName, ns: &style::Namespace) -> Option<String> {
+        if ns.0 != ns!() {
+            return None;
+        }
+        self.sty()
+            .attrs
+            .iter()
+            .find(|(name, _)| *name == attr.0)
+            .map(|(_, value)| value.clone())
+    }
+    fn lang_attr(&self) -> Option<style::selector_parser::AttrValue> {
+        None
+    }
+    fn match_element_lang(
+        &self,
+        _override_lang: Option<Option<style::selector_parser::AttrValue>>,
+        _value: &style::selector_parser::Lang,
+    ) -> bool {
+        false
+    }
+    fn is_html_document_body_element(&self) -> bool {
+        self.sty().local == local_name!("body")
+            && self.sty().ns == ns!(html)
+            && self.node().parent == Some(self.store().document_element())
+    }
+    fn synthesize_presentational_hints_for_legacy_attributes<'h, V>(
+        &self,
+        _visited_handling: VisitedHandlingMode,
+        _hints: &mut V,
+    ) where
+        V: Push<ApplicableDeclarationBlock<'h>>,
+        Self: 'h,
+    {
+    }
+    fn local_name(&self) -> &LocalName {
+        &self.sty().local
+    }
+    fn namespace(&self) -> &Namespace {
+        &self.sty().ns
+    }
+    fn query_container_size(
+        &self,
+        _display: &style::values::specified::Display,
+    ) -> euclid::default::Size2D<Option<app_units::Au>> {
+        Default::default()
+    }
+    fn each_custom_state<F>(&self, _callback: F)
+    where
+        F: FnMut(&AtomIdent),
+    {
+    }
+    fn has_selector_flags(&self, flags: ElementSelectorFlags) -> bool {
+        ElementSelectorFlags::from_bits_retain(self.sty().selector_flags.load(Ordering::Relaxed))
+            .contains(flags)
+    }
+    fn relative_selector_search_direction(&self) -> ElementSelectorFlags {
+        let flags = ElementSelectorFlags::from_bits_retain(
+            self.sty().selector_flags.load(Ordering::Relaxed),
+        );
+        if flags.contains(ElementSelectorFlags::RELATIVE_SELECTOR_SEARCH_DIRECTION_ANCESTOR_SIBLING)
+        {
+            ElementSelectorFlags::RELATIVE_SELECTOR_SEARCH_DIRECTION_ANCESTOR_SIBLING
+        } else if flags.contains(ElementSelectorFlags::RELATIVE_SELECTOR_SEARCH_DIRECTION_ANCESTOR)
+        {
+            ElementSelectorFlags::RELATIVE_SELECTOR_SEARCH_DIRECTION_ANCESTOR
+        } else if flags.contains(ElementSelectorFlags::RELATIVE_SELECTOR_SEARCH_DIRECTION_SIBLING) {
+            ElementSelectorFlags::RELATIVE_SELECTOR_SEARCH_DIRECTION_SIBLING
+        } else {
+            ElementSelectorFlags::empty()
+        }
+    }
+    fn compute_layout_damage(_old: &ComputedValues, _new: &ComputedValues) -> RestyleDamage {
+        RestyleDamage::empty()
+    }
+}

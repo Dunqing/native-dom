@@ -18,6 +18,8 @@ mod node;
 mod parser;
 mod query;
 mod serializer;
+#[cfg(feature = "stylo")]
+mod stylo;
 
 use napi::bindgen_prelude::Result;
 use napi_derive::napi;
@@ -121,6 +123,78 @@ pub struct WindowNamedProperties {
 pub struct NativeDocument {
     store: DocumentStore,
     selector_cache: RefCell<HashMap<String, query::ParsedSelector>>,
+    #[cfg(feature = "stylo")]
+    stylo: Option<Box<stylo::StyleEngine>>,
+}
+
+#[cfg(feature = "stylo")]
+#[napi]
+impl NativeDocument {
+    /// Spike: replaces the author stylesheets Stylo cascades.
+    #[napi]
+    pub fn stylo_set_sheets(&mut self, sheets: Vec<String>, width: u32, height: u32) {
+        self.stylo_engine(width, height).set_author_sheets(sheets);
+    }
+
+    /// Spike: the computed value of `property` on `element_id`, computed by Stylo after
+    /// syncing with the store unless `version` was synced already. `null` means the
+    /// element is not in the styled document tree, so the runtime falls back.
+    #[napi]
+    pub fn stylo_computed_value(
+        &mut self,
+        element_id: i64,
+        property: String,
+        version: f64,
+    ) -> Result<Option<String>> {
+        let id = decode_node_id(element_id)?;
+        let Some(engine) = self.stylo.as_mut() else {
+            return Ok(None);
+        };
+        engine.flush(&self.store, version);
+        Ok(engine.value(&self.store, id, &property))
+    }
+
+    /// Spike: every longhand of `element_id` as `[name, value, ...]`.
+    #[napi]
+    pub fn stylo_computed_all(
+        &mut self,
+        element_id: i64,
+        version: f64,
+    ) -> Result<Option<Vec<String>>> {
+        let id = decode_node_id(element_id)?;
+        let Some(engine) = self.stylo.as_mut() else {
+            return Ok(None);
+        };
+        engine.flush(&self.store, version);
+        Ok(engine.all_values(&self.store, id))
+    }
+
+    /// Spike: `[flushes, sync ms, traversal ms]`.
+    #[napi]
+    pub fn stylo_stats(&self) -> Vec<f64> {
+        self.stylo.as_ref().map_or_else(Vec::new, |e| {
+            vec![
+                e.stats.flushes as f64,
+                e.stats.sync_ns as f64 / 1e6,
+                e.stats.traverse_ns as f64 / 1e6,
+            ]
+        })
+    }
+}
+
+#[cfg(feature = "stylo")]
+impl NativeDocument {
+    fn stylo_engine(&mut self, width: u32, height: u32) -> &mut stylo::StyleEngine {
+        if self
+            .stylo
+            .as_ref()
+            .is_some_and(|e| e.viewport() != (width, height))
+        {
+            self.stylo = None;
+        }
+        self.stylo
+            .get_or_insert_with(|| Box::new(stylo::StyleEngine::new(width, height)))
+    }
 }
 
 #[napi]
@@ -130,6 +204,8 @@ impl NativeDocument {
         Self {
             store: DocumentStore::new(),
             selector_cache: RefCell::new(HashMap::new()),
+            #[cfg(feature = "stylo")]
+            stylo: None,
         }
     }
 
@@ -1045,6 +1121,8 @@ pub fn parse_html_document_native(html: String) -> Result<NativeDocument> {
     Ok(NativeDocument {
         store: parse_html_document_cached(&html).map_err(to_napi_error)?,
         selector_cache: RefCell::new(HashMap::new()),
+        #[cfg(feature = "stylo")]
+        stylo: None,
     })
 }
 

@@ -947,6 +947,7 @@ export class CSSStyleDeclaration {
     // A rule's declarations feed computed styles, which are cached by the
     // CSS version; inline styles go through the style attribute instead.
     if (this.parentRule) {
+      this.parentRule.parentStyleSheet?._styloInvalidate();
       bumpCssMutationVersion();
     }
     if (structural) {
@@ -1197,6 +1198,7 @@ export class CSSGroupingRule extends CSSRule {
       normalizedIndex < this.cssRules.length
     ) {
       this.cssRules.splice(normalizedIndex, 1);
+      this.parentStyleSheet?._styloInvalidate();
     }
   }
 
@@ -1217,6 +1219,7 @@ export class CSSGroupingRule extends CSSRule {
     rules[0].parentRule = this;
     rules[0].parentStyleSheet = this.parentStyleSheet;
     this.cssRules.splice(normalizedIndex, 0, rules[0]);
+    this.parentStyleSheet?._styloInvalidate();
     bumpCssMutationVersion();
     return normalizedIndex;
   }
@@ -1411,6 +1414,7 @@ export class CSSKeyframesRule extends CSSRule {
     rule.parentRule = this;
     rule.parentStyleSheet = this.parentStyleSheet;
     this.cssRules.push(rule);
+    this.parentStyleSheet?._styloInvalidate();
     bumpCssMutationVersion();
   }
 
@@ -1419,6 +1423,7 @@ export class CSSKeyframesRule extends CSSRule {
     const index = this.cssRules.findIndex((rule) => rule.keyText === normalizedKey);
     if (index !== -1) {
       this.cssRules.splice(index, 1);
+      this.parentStyleSheet?._styloInvalidate();
       bumpCssMutationVersion();
     }
   }
@@ -1440,6 +1445,8 @@ export class CSSStyleSheet {
   href: string | null = null;
   ownerRule: CSSRule | null = null;
   title: string | null = null;
+  // The text the rules were parsed from, until CSSOM edits them; Stylo reparses it.
+  #source: string | null = "";
 
   constructor(cssText = "") {
     if (cssText) {
@@ -1473,6 +1480,7 @@ export class CSSStyleSheet {
       normalizedIndex < this.cssRules.length
     ) {
       this.cssRules.splice(normalizedIndex, 1);
+      this.#source = null;
       bumpCssMutationVersion();
     }
   }
@@ -1483,7 +1491,17 @@ export class CSSStyleSheet {
       this.cssRules.length,
       ...parseCssRules(String(cssText), this, { tolerant: true })
     );
+    this.#source = String(cssText);
     bumpCssMutationVersion();
+  }
+
+  _styloInvalidate(): void {
+    this.#source = null;
+  }
+
+  /** The sheet's CSS text for the Stylo spike: its source, or its rules once CSSOM edited them. */
+  _styloSource(): string {
+    return this.#source ?? this.cssRules.map((rule) => rule.cssText).join("\n");
   }
 }
 

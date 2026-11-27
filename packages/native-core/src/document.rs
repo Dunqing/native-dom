@@ -230,6 +230,15 @@ impl DocumentStore {
         self.selector_focus = focus;
     }
 
+    #[cfg(feature = "stylo")]
+    pub(crate) fn selector_focus_ids(&self) -> Vec<NodeId> {
+        if self.selector_focus.is_empty() {
+            vec![self.body()]
+        } else {
+            self.selector_focus.clone()
+        }
+    }
+
     pub(crate) fn selector_focus_matches(&self, id: NodeId) -> bool {
         if self.selector_focus.is_empty() {
             // Preserve the runtime's body fallback when nothing is explicitly focused.
