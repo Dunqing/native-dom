@@ -673,7 +673,8 @@ function parsedSelectorList(selectorText: string): ParsedSelector[] {
     return parsed;
   }
   recordSelectorAttributeNames(selectorText);
-  parsed = selectorText.split(",").map((source) => {
+  // Split on top-level commas only: `:is(a, b)` and `:not(.x, #y)` keep theirs.
+  parsed = splitTopLevelSelectorList(selectorText).map((source) => {
     const normalized = normalizeComputedSelector(source);
     return {
       source,
@@ -913,15 +914,66 @@ function normalizeComputedSelector(selector: string): string {
 }
 
 function selectorSpecificity(selector: string): number {
-  const withoutWhere = selector.replace(/:where\([^)]*\)/g, "");
-  const idCount = (withoutWhere.match(/#[\w-]+/g) ?? []).length;
-  // :not(), :is(), and :has() add only their arguments' specificity, which
-  // the other patterns count; they are not pseudo-classes of their own.
-  const classLikeCount = (
-    withoutWhere.match(/(\.[\w-]+|\[[^\]]+\]|:(?!:)(?!(?:not|is|has)\()[\w-]+)/g) ?? []
-  ).length;
-  const typeCount = (withoutWhere.match(/(^|[\s>+~])([a-zA-Z][\w-]*)/g) ?? []).length;
-  return idCount * 100 + classLikeCount * 10 + typeCount;
+  // :where() adds nothing; :is(), :not(), and :has() add the specificity of
+  // their most specific argument, not that of a pseudo-class of their own.
+  let rest = selector;
+  let nested = 0;
+  for (;;) {
+    const match = /:(where|is|not|has)\(/i.exec(rest);
+    if (!match) {
+      break;
+    }
+    const open = match.index + match[0].length - 1;
+    const close = matchingParenthesis(rest, open);
+    if (close === -1) {
+      break;
+    }
+    if (match[1].toLowerCase() !== "where") {
+      nested += Math.max(
+        0,
+        ...splitTopLevelSelectorList(rest.slice(open + 1, close)).map(selectorSpecificity)
+      );
+    }
+    rest = `${rest.slice(0, match.index)} ${rest.slice(close + 1)}`;
+  }
+  const idCount = (rest.match(/#[\w-]+/g) ?? []).length;
+  const classLikeCount = (rest.match(/(\.[\w-]+|\[[^\]]+\]|:(?!:)[\w-]+)/g) ?? []).length;
+  const typeCount = (rest.match(/(^|[\s>+~])([a-zA-Z][\w-]*)/g) ?? []).length;
+  return idCount * 100 + classLikeCount * 10 + typeCount + nested;
+}
+
+function matchingParenthesis(source: string, open: number): number {
+  let depth = 0;
+  for (let index = open; index < source.length; index++) {
+    if (source[index] === "(") {
+      depth++;
+    } else if (source[index] === ")") {
+      depth--;
+      if (depth === 0) {
+        return index;
+      }
+    }
+  }
+  return -1;
+}
+
+function splitTopLevelSelectorList(list: string): string[] {
+  const parts: string[] = [];
+  let depth = 0;
+  let start = 0;
+  for (let index = 0; index < list.length; index++) {
+    const character = list[index];
+    if (character === "(" || character === "[") {
+      depth++;
+    } else if (character === ")" || character === "]") {
+      depth--;
+    } else if (character === "," && depth === 0) {
+      parts.push(list.slice(start, index));
+      start = index + 1;
+    }
+  }
+  parts.push(list.slice(start));
+  return parts.map((part) => part.trim()).filter(Boolean);
 }
 
 function mediaRuleMatches(rule: CSSMediaRule, element: Element): boolean {

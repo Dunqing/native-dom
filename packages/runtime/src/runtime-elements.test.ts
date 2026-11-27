@@ -1349,6 +1349,26 @@ describe("runtime elements", () => {
     expect(window.getComputedStyle(box).width).toBe("2px");
     expect(window.getComputedStyle(card).height).toBe("2px");
 
+    // Arguments count by their most specific selector, type selectors
+    // included, and :where() counts nothing.
+    const more = document.createElement("style");
+    more.textContent = [
+      ":is(span) { color: green; }",
+      ":where(span) { color: red; }",
+      "em:not(.x, #y) { width: 5px; }",
+      "#z em { width: 6px; }",
+      ":is(.a, b) i { height: 3px; }",
+      ".page i { height: 4px; }"
+    ].join("\n");
+    document.head.appendChild(more);
+    document.body.innerHTML =
+      '<div class="page"><b class="a"><i></i></b><span></span><em></em></div>';
+    const span = document.querySelector("span") as HTMLElement;
+    const em = document.querySelector("em") as HTMLElement;
+    const italic = document.querySelector("i") as HTMLElement;
+    expect(window.getComputedStyle(span).color).toBe("green");
+    expect(window.getComputedStyle(em).width).toBe("5px");
+    expect(window.getComputedStyle(italic).height).toBe("4px");
   });
 
   it("applies in-place rule edits to computed styles", () => {
