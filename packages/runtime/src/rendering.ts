@@ -72,7 +72,7 @@ function flushStyloControls(): void {
 const styloPushedSheets = new WeakMap<object, { version: string; sheets: CSSStyleSheet[] }>();
 // Shadow roots by document, and the stylesheet key last pushed for each.
 const styloShadowRoots = new WeakMap<object, Set<ShadowRoot>>();
-const styloPushedShadowSheets = new WeakMap<ShadowRoot, { key: string; sheets: CSSStyleSheet[] }>();
+const styloPushedShadowSheets = new WeakMap<ShadowRoot, { key: string; sources: string[] }>();
 
 /** Called when a shadow root is attached, so Stylo can cascade its stylesheets. */
 export function noteShadowRootForStyle(root: ShadowRoot): void {
@@ -108,18 +108,17 @@ function pushShadowSheets(binding: StyloBinding, document: object, treeKey: stri
     const adopted = (root as unknown as { adoptedStyleSheets?: CSSStyleSheet[] })
       .adoptedStyleSheets;
     sheets.push(...(adopted ?? []).filter((sheet) => !sheet.disabled));
+    // Compare the sources read just now: reading a <style> element's sheet can reparse
+    // it, so versions taken before this point may already be stale.
+    const sources = sheets.map((sheet) => sheet._styloSource());
     if (
       !pushed ||
-      pushed.sheets.length !== sheets.length ||
-      pushed.sheets.some((sheet, index) => sheet !== sheets[index]) ||
-      pushed.key.split(":")[0] !== treeKey.split(":")[0]
+      pushed.sources.length !== sources.length ||
+      pushed.sources.some((source, index) => source !== sources[index])
     ) {
-      binding.styloSetShadowSheets(
-        (root as unknown as { _nativeId: number })._nativeId,
-        sheets.map((sheet) => sheet._styloSource())
-      );
+      binding.styloSetShadowSheets((root as unknown as { _nativeId: number })._nativeId, sources);
     }
-    styloPushedShadowSheets.set(root, { key: treeKey, sheets });
+    styloPushedShadowSheets.set(root, { key: treeKey, sources });
   }
 }
 
