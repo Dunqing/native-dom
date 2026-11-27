@@ -41,6 +41,10 @@ pub(crate) struct StyNode {
     /// The attributes as of the last sync; Stylo matches against these.
     pub(crate) attrs: Vec<(LocalName, String)>,
     pub(crate) style_attr: Option<Arc<Locked<PropertyDeclarationBlock>>>,
+    /// Declarations from presentational attributes, and for a table those it gives its
+    /// cells (`cellpadding`, `border`, `rules`).
+    pub(crate) hints: Option<Arc<Locked<PropertyDeclarationBlock>>>,
+    pub(crate) cell_style: Option<Arc<Locked<PropertyDeclarationBlock>>>,
     pub(crate) state: ElementState,
     pub(crate) children: Vec<NodeId>,
     pub(crate) shadow_root: Option<NodeId>,
@@ -67,6 +71,8 @@ impl StyNode {
             classes: Vec::new(),
             attrs: Vec::new(),
             style_attr: None,
+            hints: None,
+            cell_style: None,
             state: ElementState::empty(),
             children: Vec::new(),
             shadow_root: None,
@@ -704,11 +710,38 @@ impl<'a> TElement for SN<'a> {
     fn synthesize_presentational_hints_for_legacy_attributes<'h, V>(
         &self,
         _visited_handling: VisitedHandlingMode,
-        _hints: &mut V,
+        hints: &mut V,
     ) where
         V: Push<ApplicableDeclarationBlock<'h>>,
         Self: 'h,
     {
+        use style::rule_tree::{CascadeLevel, CascadeOrigin, StyleSourceBorrow};
+        use style::stylesheets::layer_rule::LayerOrder;
+        let mut push = |block: &'h Arc<Locked<PropertyDeclarationBlock>>| {
+            hints.push(ApplicableDeclarationBlock::from_declarations(
+                StyleSourceBorrow::from_declarations(block.borrow_arc()),
+                CascadeLevel::new(CascadeOrigin::PresHints),
+                LayerOrder::root(),
+            ));
+        };
+        let sty = self.sty();
+        if let Some(block) = &sty.hints {
+            push(block);
+        }
+        // A table's cellpadding, border and rules style its cells.
+        if sty.ns == ns!(html) && matches!(&*sty.local, "td" | "th") {
+            let mut ancestor = self.parent_element();
+            while let Some(element) = ancestor {
+                let table = element.sty();
+                if table.ns == ns!(html) && &*table.local == "table" {
+                    if let Some(block) = &table.cell_style {
+                        push(block);
+                    }
+                    break;
+                }
+                ancestor = element.parent_element();
+            }
+        }
     }
     fn local_name(&self) -> &LocalName {
         &self.sty().local

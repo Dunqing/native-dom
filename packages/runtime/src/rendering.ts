@@ -6,6 +6,7 @@ import {
   CSSStyleRule,
   CSSStyleSheet,
   cssMutationVersion,
+  enablePresentationalHintAttributes,
   recordSelectorAttributeNames,
   resolveComputedColor,
   resolveComputedColorTokens
@@ -36,6 +37,7 @@ if (
     ?.styloComputedValue === "function"
 ) {
   enableStyloControlTracking();
+  enablePresentationalHintAttributes();
 }
 
 /** Mirrors runtime-only form-control state into the store, for :placeholder-shown,

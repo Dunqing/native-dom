@@ -231,6 +231,95 @@ const alwaysStyleRelevantAttributes = new Set([
 ]);
 
 /**
+ * Attributes Stylo maps to presentational hints (legacy HTML attributes and SVG
+ * presentation attributes). The TypeScript cascade ignores them, so they count as
+ * style-relevant only once `enablePresentationalHintAttributes` runs.
+ */
+const presentationalHintAttributes = [
+  "align",
+  "valign",
+  "width",
+  "height",
+  "hspace",
+  "vspace",
+  "border",
+  "bordercolor",
+  "frameborder",
+  "rules",
+  "color",
+  "face",
+  "size",
+  "noshade",
+  "marginwidth",
+  "marginheight",
+  "leftmargin",
+  "topmargin",
+  "text",
+  "background",
+  "bgcolor",
+  "cellspacing",
+  "cellpadding",
+  "nowrap",
+  "wrap",
+  "alignment-baseline",
+  "baseline-shift",
+  "clip-path",
+  "cursor",
+  "direction",
+  "display",
+  "fill",
+  "fill-opacity",
+  "fill-rule",
+  "filter",
+  "font-family",
+  "font-size",
+  "font-size-adjust",
+  "font-stretch",
+  "font-style",
+  "font-variant",
+  "font-weight",
+  "image-rendering",
+  "letter-spacing",
+  "mask",
+  "mask-type",
+  "opacity",
+  "overflow",
+  "pointer-events",
+  "stroke",
+  "stroke-dasharray",
+  "stroke-dashoffset",
+  "stroke-linecap",
+  "stroke-linejoin",
+  "stroke-miterlimit",
+  "stroke-opacity",
+  "stroke-width",
+  "text-decoration",
+  "text-overflow",
+  "text-rendering",
+  "transform-origin",
+  "unicode-bidi",
+  "visibility",
+  "white-space",
+  "word-spacing",
+  "writing-mode",
+  "cx",
+  "cy",
+  "r",
+  "rx",
+  "ry",
+  "x",
+  "y",
+  "d"
+];
+
+/** Treats presentational hint attributes as style-relevant (Stylo computes their hints). */
+export function enablePresentationalHintAttributes(): void {
+  for (const name of presentationalHintAttributes) {
+    alwaysStyleRelevantAttributes.add(name);
+  }
+}
+
+/**
  * Attribute names that appear in any selector seen so far, lowercased. It only
  * grows, so an attribute is treated as style-relevant once any style sheet has
  * selected on it.

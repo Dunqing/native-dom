@@ -8,6 +8,7 @@
 
 mod dom;
 mod forms;
+mod hints;
 
 use std::sync::atomic::Ordering;
 use std::sync::Once;
@@ -58,8 +59,8 @@ use crate::{DocumentStore, ElementNamespace, NodeId, NodeKind};
 struct Synced {
     children: Vec<NodeId>,
     added: Vec<NodeId>,
-    /// An attribute that descendants' styles or states read (lang, dir, contenteditable)
-    /// changed.
+    /// An attribute that descendants' styles or states read changed (lang, dir,
+    /// contenteditable, a table's cellpadding, border or rules).
     affects_descendants: bool,
 }
 
@@ -571,9 +572,21 @@ impl StyleEngine {
                 affects_descendants = changed_attr_names(&sty.attrs, &attrs)
                     .iter()
                     .any(|n| matches!(&*n.0, "lang" | "dir" | "contenteditable"));
+                let had_hints = sty.hints.is_some();
+                let had_cell_style = sty.cell_style.is_some();
                 apply_attrs(sty, attrs, &self.shared.lock, &self.url);
-                // Snapshots only drive selector invalidation; a new style attribute
-                // needs its own hint, as in Servo.
+                // Snapshots only drive selector invalidation; a new style attribute or
+                // presentational attribute needs its own hint, as in Servo.
+                if had_hints || sty.hints.is_some() {
+                    if let Some(mut data) = sty.element_data_mut() {
+                        data.hint.insert(RestyleHint::RESTYLE_SELF);
+                    }
+                    dirty = true;
+                }
+                if had_cell_style || sty.cell_style.is_some() {
+                    // The cells under this table cascade its padding.
+                    affects_descendants = true;
+                }
                 if style_changed {
                     if let Some(mut data) = sty.element_data_mut() {
                         data.hint.insert(RestyleHint::RESTYLE_STYLE_ATTRIBUTE);
@@ -940,6 +953,9 @@ fn apply_attrs(
     sty.id = None;
     sty.classes.clear();
     sty.style_attr = None;
+    let (hints, cell_style) = hints::compute(&sty.local, &sty.ns, &attrs, url);
+    sty.hints = hints.map(|block| Arc::new(lock.wrap(block)));
+    sty.cell_style = cell_style.map(|block| Arc::new(lock.wrap(block)));
     for (name, value) in &attrs {
         if *name == local_name!("id") {
             sty.id = Some(Atom::from(value.as_str()));
@@ -1182,6 +1198,11 @@ fn patch_chromium(name: &str, css: String) -> String {
     match name {
         // Chromium quotes family names that contain spaces.
         "font-family" | "font" => quote_font_families(&css),
+        // Chromium names the legacy alignment keywords -webkit-left/center/right.
+        "text-align" => match css.strip_prefix("-moz-") {
+            Some(keyword) => format!("-webkit-{keyword}"),
+            None => css,
+        },
         _ => css,
     }
 }
@@ -1364,6 +1385,54 @@ mod tests {
         assert_matches_fresh(&mut store, &mut engine, "focus moved");
         store.set_selector_focus(Vec::new());
         assert_matches_fresh(&mut store, &mut engine, "focus cleared");
+    }
+
+    #[test]
+    fn restyles_when_presentational_attributes_change() {
+        let mut store = parse_html_document("<table><tr><td>x</td></tr></table><img>").unwrap();
+        let mut engine = StyleEngine::new(1024, 768);
+        engine.set_author_sheets(Vec::new());
+        engine.flush(&mut store, 0.0);
+        let find = |store: &DocumentStore, tag: &str| {
+            elements(store)
+                .into_iter()
+                .find(|id| store.is_element_named(*id, tag))
+                .unwrap()
+        };
+        let (table, td, img) = (
+            find(&store, "table"),
+            find(&store, "td"),
+            find(&store, "img"),
+        );
+        assert_eq!(
+            engine.value(&store, td, "padding-top").as_deref(),
+            Some("1px")
+        );
+
+        store.set_attribute(td, "bgcolor", "#abcdef").unwrap();
+        store.set_attribute(img, "width", "40").unwrap();
+        store.set_attribute(table, "cellpadding", "7").unwrap();
+        store.set_attribute(table, "border", "1").unwrap();
+        engine.flush(&mut store, 0.0);
+        let value = |engine: &StyleEngine, store: &DocumentStore, id, prop| {
+            engine.value(store, id, prop).unwrap()
+        };
+        assert_eq!(
+            value(&engine, &store, td, "background-color"),
+            "rgb(171, 205, 239)"
+        );
+        assert_eq!(value(&engine, &store, img, "width"), "40px");
+        assert_eq!(value(&engine, &store, td, "padding-top"), "7px");
+        assert_eq!(value(&engine, &store, td, "border-top-style"), "inset");
+
+        store.remove_attribute(table, "cellpadding").unwrap();
+        store.remove_attribute(td, "bgcolor").unwrap();
+        engine.flush(&mut store, 0.0);
+        assert_eq!(value(&engine, &store, td, "padding-top"), "1px");
+        assert_eq!(
+            value(&engine, &store, td, "background-color"),
+            "rgba(0, 0, 0, 0)"
+        );
     }
 
     #[test]

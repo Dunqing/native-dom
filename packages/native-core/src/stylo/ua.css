@@ -638,7 +638,7 @@ table[rules][rules="groups"] > tbody {
 /* caption inherits from table not table-outer */
 caption {
   display: table-caption;
-  text-align: center;
+  text-align: -webkit-center;
 }
 
 table[align="center"] > caption {
@@ -829,9 +829,11 @@ ol {
   padding-inline-start: 40px;
 }
 
+/* Chromium reports match-parent as the parent's value; Stylo resolves it to left or
+   right. */
 li {
   display: list-item;
-  text-align: match-parent;
+  text-align: inherit;
 }
 
 /* nested lists have no top/bottom margins */
