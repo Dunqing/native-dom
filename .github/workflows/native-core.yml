@@ -74,10 +74,6 @@ jobs:
         run: vp exec napi build --platform --release --features layout
 
       - name: Runtime tests
-        # Some runtime tests still assert values that differ from Chromium's (Stylo's
-        # computed values, and geometry stubs that native layout replaces); they are
-        # updated when Stylo and layout become the default.
-        continue-on-error: true
         run: vp run --filter @native-dom/runtime build && vp run --filter @native-dom/runtime test
 
   check:

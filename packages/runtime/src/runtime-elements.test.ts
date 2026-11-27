@@ -84,6 +84,16 @@ const hasNativeLayout =
     }
   ).NativeDocument.prototype.layoutBox === "function";
 
+// With a `stylo` binding (unless NATIVE_DOM_STYLO=0), Stylo computes styles and holds
+// CSSOM declarations and stylesheets, which then serialize as Chromium's do.
+const hasStylo =
+  process.env.NATIVE_DOM_STYLO !== "0" &&
+  typeof (
+    createRequire(import.meta.url)("@native-dom/native-core") as {
+      NativeDocument: { prototype: Record<string, unknown> };
+    }
+  ).NativeDocument.prototype.styloComputedValue === "function";
+
 describe("runtime elements", () => {
   it("adopts nodes into the target document", () => {
     const sourceWindow = new Window();
@@ -683,9 +693,13 @@ describe("runtime elements", () => {
     (element.style as unknown as { blockSize: number }).blockSize = 300;
     (element.style as unknown as { top: number }).top = 0;
 
-    expect(element.getAttribute("style")).toBe(
-      "display: none; flex-direction: column; background-color: red; left: 12px; width: 140px; inline-size: 100%; outline: none; animation: none; min-width: max-content; border: 0px; word-wrap: normal; clip-path: inset(50%); caret-color: transparent; transition-duration: 0s; animation-duration: 0s; animation-name: none; block-size: 300px; top: 0px;"
-    );
+    const expectedStyle = hasStylo
+      ? // Chromium: the animation longhands set later fold into the shorthand, which
+        // lists every component; word-wrap is an alias of overflow-wrap; a unitless
+        // block-size is invalid.
+        "display: none; flex-direction: column; background-color: red; left: 12px; width: 140px; inline-size: 100%; outline: none; animation: 0s ease 0s 1 normal none running none; min-width: max-content; border: 0px; overflow-wrap: normal; clip-path: inset(50%); caret-color: transparent; transition-duration: 0s; top: 0px;"
+      : "display: none; flex-direction: column; background-color: red; left: 12px; width: 140px; inline-size: 100%; outline: none; animation: none; min-width: max-content; border: 0px; word-wrap: normal; clip-path: inset(50%); caret-color: transparent; transition-duration: 0s; animation-duration: 0s; animation-name: none; block-size: 300px; top: 0px;";
+    expect(element.getAttribute("style")).toBe(expectedStyle);
     // As in Chromium, the outline shorthand serializes in place.
     expect(element.style.item(element.style.length - 1)).toBe("top");
     expect(element.style.outlineStyle).toBe("none");
@@ -695,9 +709,7 @@ describe("runtime elements", () => {
     expect(styleAttribute).toBeInstanceOf(Attr);
     expect(styleAttribute?.localName).toBe("style");
     expect(styleAttribute?.name).toBe("style");
-    expect(styleAttribute?.value).toBe(
-      "display: none; flex-direction: column; background-color: red; left: 12px; width: 140px; inline-size: 100%; outline: none; animation: none; min-width: max-content; border: 0px; word-wrap: normal; clip-path: inset(50%); caret-color: transparent; transition-duration: 0s; animation-duration: 0s; animation-name: none; block-size: 300px; top: 0px;"
-    );
+    expect(styleAttribute?.value).toBe(expectedStyle);
     expect(window.getComputedStyle(element).display).toBe("none");
     expect(window.getComputedStyle(window.document.createElement("div")).display).toBe("block");
     expect(window.getComputedStyle(window.document.createElement("input")).display).toBe(
@@ -734,7 +746,10 @@ describe("runtime elements", () => {
     (style as unknown as { aspectRatio: number }).aspectRatio = 2;
 
     expect(element.getAttribute("style")).toBe(
-      "flex-basis: 0px; flex-grow: 30; flex-shrink: 1; line-height: 1.5; margin-top: 0px; padding-left: 0px; border-top-width: 0px; aspect-ratio: 2 / 1;"
+      hasStylo
+        ? // Chromium folds the three flex longhands into the shorthand.
+          "flex: 30 1 0px; line-height: 1.5; margin-top: 0px; padding-left: 0px; border-top-width: 0px; aspect-ratio: 2 / 1;"
+        : "flex-basis: 0px; flex-grow: 30; flex-shrink: 1; line-height: 1.5; margin-top: 0px; padding-left: 0px; border-top-width: 0px; aspect-ratio: 2 / 1;"
     );
 
     style.setProperty("aspect-ratio", "16/9");
@@ -772,7 +787,10 @@ describe("runtime elements", () => {
     style.setProperty("outline-color", "var(--ring, #fff)");
     expect(style.getPropertyValue("outline-color")).toBe("var(--ring, #fff)");
     style.setProperty("box-shadow", "0 0 1px #fff");
-    expect(style.getPropertyValue("box-shadow")).toBe("0 0 1px #fff");
+    // Chromium serializes a shadow with its color first, as rgb().
+    expect(style.getPropertyValue("box-shadow")).toBe(
+      hasStylo ? "rgb(255, 255, 255) 0px 0px 1px" : "0 0 1px #fff"
+    );
     style.setProperty("content", '"#fff"');
     expect(style.getPropertyValue("content")).toBe('"#fff"');
   });
@@ -1063,7 +1081,10 @@ describe("runtime elements", () => {
     window.document.head.appendChild(style);
 
     expect(window.getComputedStyle(button).color).toBe("rgb(0, 128, 0)");
-    expect(window.getComputedStyle(button).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+    // Chromium's UA sheet gives buttons a background; the TypeScript cascade has none.
+    expect(window.getComputedStyle(button).backgroundColor).toBe(
+      hasStylo ? "rgb(239, 239, 239)" : "rgba(0, 0, 0, 0)"
+    );
     parent.setAttribute("data-panel", "");
     expect(window.getComputedStyle(button).backgroundColor).toBe("rgb(0, 0, 255)");
   });
@@ -1446,7 +1467,8 @@ describe("runtime elements", () => {
     expect(style().width).toBe("10px");
     expect(box.offsetWidth).toBe(10);
 
-    // Unread attributes leave the cached style in place: no style sheet lookup.
+    // Unread attributes leave the cached style in place: no style sheet lookup. The
+    // lookups are the TypeScript cascade's; Stylo pushes sheets to the engine instead.
     const querySelectorAll = document.querySelectorAll.bind(document);
     let lookups = 0;
     document.querySelectorAll = ((selectors: string) => {
@@ -1457,32 +1479,41 @@ describe("runtime elements", () => {
     box.setAttribute("data-other", "1");
     box.setAttribute("title", "t");
     expect(box.offsetWidth).toBe(10);
-    expect(lookups).toBe(0);
+    if (!hasStylo) {
+      expect(lookups).toBe(0);
+    }
     // Class changes in a detached tree cannot affect the document either.
     const detached = document.createElement("div");
     detached.className = "box";
     detached.setAttribute("style", "height: 2px");
     expect(box.offsetWidth).toBe(10);
-    expect(lookups).toBe(0);
+    if (!hasStylo) {
+      expect(lookups).toBe(0);
+    }
     box.setAttribute("data-state", "open");
     expect(box.offsetWidth).toBe(30);
-    expect(lookups).toBeGreaterThan(0);
+    if (!hasStylo) {
+      expect(lookups).toBeGreaterThan(0);
+    }
     document.querySelectorAll = querySelectorAll;
 
-    // The detached element's own style still follows its changes.
-    expect(detached.offsetHeight).toBe(2);
+    // The detached element's own style still follows its changes. Native layout, like
+    // Chromium, gives detached elements no box, and a block without a width fills the
+    // body; the geometry stubs read the element's own style.
+    const detachedHeight = (height: number) => (hasNativeLayout ? 0 : height);
+    expect(detached.offsetHeight).toBe(detachedHeight(2));
     detached.setAttribute("style", "height: 4px");
-    expect(detached.offsetHeight).toBe(4);
+    expect(detached.offsetHeight).toBe(detachedHeight(4));
     detached.style.height = "6px";
-    expect(detached.offsetHeight).toBe(6);
+    expect(detached.offsetHeight).toBe(detachedHeight(6));
     document.body.appendChild(detached);
     expect(detached.offsetWidth).toBe(10);
     expect(detached.offsetHeight).toBe(6);
     detached.className = "";
-    expect(detached.offsetWidth).toBe(0);
+    expect(detached.offsetWidth).toBe(hasNativeLayout ? 1008 : 0);
     detached.remove();
     detached.style.height = "8px";
-    expect(detached.offsetHeight).toBe(8);
+    expect(detached.offsetHeight).toBe(detachedHeight(8));
 
     // Shadow trees count as rendered: their attribute changes still apply.
     const host = document.createElement("div");
@@ -1490,7 +1521,7 @@ describe("runtime elements", () => {
     const shadowRoot = host.attachShadow({ mode: "open" });
     shadowRoot.innerHTML = '<style>.wide { width: 50px; }</style><div id="inner"></div>';
     const inner = shadowRoot.getElementById("inner") as HTMLElement;
-    expect(inner.offsetWidth).toBe(0);
+    expect(inner.offsetWidth).toBe(hasNativeLayout ? 1008 : 0);
     inner.className = "wide";
     expect(inner.offsetWidth).toBe(50);
 
@@ -1609,7 +1640,12 @@ describe("runtime elements", () => {
     labelRule.style.setProperty("font", "20px serif");
     // Each read follows a DOM write so the cached computed style is resolved again.
     label.setAttribute("data-step", "1");
-    expect(window.getComputedStyle(label).color).toBe("rgb(255, 0, 0)");
+    // In Chromium the parent's !important color does not beat the label's own color:
+    // importance orders declarations for one element, and inheritance only fills in
+    // what the element does not declare.
+    expect(window.getComputedStyle(label).color).toBe(
+      hasStylo ? "rgb(0, 128, 0)" : "rgb(255, 0, 0)"
+    );
     expect(window.getComputedStyle(label).fontSize).toBe("20px");
 
     panelRule.style.setProperty("color", "red");
@@ -1759,13 +1795,24 @@ describe("runtime elements", () => {
       `)
     ).not.toThrow();
 
-    expect(sheet.cssRules.map((rule) => rule.cssText)).toEqual([
-      ".card { color: red; }",
-      "@keyframes fadeIn {\n  from { opacity: 0; }\n  to { opacity: 1; }\n}",
-      "@media screen {\n  .card { display: block; }\n  @keyframes slide {\n  to { opacity: 1; }\n}\n}"
-    ]);
+    expect(sheet.cssRules.map((rule) => rule.cssText)).toEqual(
+      hasStylo
+        ? // Chromium writes keyframe selectors as percentages, and a space after a
+          // @keyframes rule's brace.
+          [
+            ".card { color: red; }",
+            "@keyframes fadeIn { \n  0% { opacity: 0; }\n  100% { opacity: 1; }\n}",
+            "@media screen {\n  .card { display: block; }\n  @keyframes slide { \n  100% { opacity: 1; }\n}\n}"
+          ]
+        : [
+            ".card { color: red; }",
+            "@keyframes fadeIn {\n  from { opacity: 0; }\n  to { opacity: 1; }\n}",
+            "@media screen {\n  .card { display: block; }\n  @keyframes slide {\n  to { opacity: 1; }\n}\n}"
+          ]
+    );
+    // Chromium inserts at the start when insertRule has no index.
     const index = sheet.insertRule("@supports (display: grid) { .grid { display: grid; } }");
-    expect(index).toBe(3);
+    expect(index).toBe(hasStylo ? 0 : 3);
     expect(sheet.cssRules[index]).toBeInstanceOf(window.CSSSupportsRule);
   });
 
@@ -2519,7 +2566,8 @@ describe("runtime elements", () => {
     expect(indexedStyle.getPropertyPriority("color")).toBe("important");
     expect(indexedStyle.cssText).toContain("color: red !important;");
     indexedStyle.setProperty("background-color", "blue", "IMPORTANT");
-    expect(indexedStyle.getPropertyValue("background-color")).toBe("");
+    // Chromium matches the priority case-insensitively.
+    expect(indexedStyle.getPropertyValue("background-color")).toBe(hasStylo ? "blue" : "");
     styleSurface.color = "blue !important";
     expect(indexedStyle.getPropertyValue("color")).toBe("red");
     element.setAttribute("style", "border-radius: 4px; padding: 4px;");
