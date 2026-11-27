@@ -1556,10 +1556,12 @@ function isOutlineProperty(name: string): boolean {
 }
 
 function normalizeStyleName(name: string): string {
-  return name
-    .trim()
-    .replace(/[A-Z]/g, (character) => `-${character.toLowerCase()}`)
-    .toLowerCase();
+  const trimmed = name.trim();
+  // Custom property names are case-sensitive and never camel-cased.
+  if (trimmed.startsWith("--")) {
+    return trimmed;
+  }
+  return trimmed.replace(/[A-Z]/g, (character) => `-${character.toLowerCase()}`).toLowerCase();
 }
 
 function cssPropertyNameForIDLAttribute(name: string): string {

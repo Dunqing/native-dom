@@ -757,6 +757,38 @@ describe("runtime elements", () => {
     expect(style.getPropertyValue("content")).toBe('"#fff"');
   });
 
+  it("keeps custom property names case-sensitive", () => {
+    const window = new Window();
+    const element = window.document.createElement("div");
+    const style = element.style;
+
+    style.setProperty("--ui-pointerEvents", "all");
+    style.setProperty("--Foo", "1");
+    expect(element.getAttribute("style")).toBe("--ui-pointerEvents: all; --Foo: 1;");
+    expect(style.getPropertyValue("--ui-pointerEvents")).toBe("all");
+    expect(style.getPropertyValue("--ui-pointer-events")).toBe("");
+    expect(style.getPropertyValue("--foo")).toBe("");
+    expect(style.item(1)).toBe("--Foo");
+    expect(style.removeProperty("--Foo")).toBe("1");
+    expect(style.length).toBe(1);
+
+    element.setAttribute("style", "--myVar: red; --myvar: blue; color: var(--myVar)");
+    expect(style.getPropertyValue("--myVar")).toBe("red");
+    expect(style.getPropertyValue("--myvar")).toBe("blue");
+    window.document.body.appendChild(element);
+    expect(window.getComputedStyle(element).getPropertyValue("--myVar")).toBe("red");
+    expect(window.getComputedStyle(element).color).toBe("red");
+
+    const sheet = window.document.createElement("style");
+    sheet.textContent = ".themed { --Accent: green; background-color: var(--Accent); }";
+    window.document.head.appendChild(sheet);
+    const themed = window.document.createElement("span");
+    themed.className = "themed";
+    window.document.body.appendChild(themed);
+    expect(window.getComputedStyle(themed).getPropertyValue("--Accent")).toBe("green");
+    expect(window.getComputedStyle(themed).backgroundColor).toBe("green");
+  });
+
   it("supports basic CSSStyleSheet and style elements", () => {
     const window = new Window();
     const sheet = new window.CSSStyleSheet();
