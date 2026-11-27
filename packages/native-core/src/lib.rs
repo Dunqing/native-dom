@@ -338,6 +338,72 @@ impl NativeDocument {
     }
 }
 
+/// A CSSOM declaration block (an inline style or a style rule's declarations) parsed and
+/// serialized by Stylo.
+#[cfg(feature = "stylo")]
+#[napi]
+pub struct StyloDeclarations {
+    inner: stylo::declarations::Declarations,
+}
+
+#[cfg(feature = "stylo")]
+#[napi]
+impl StyloDeclarations {
+    #[napi(constructor)]
+    #[allow(clippy::new_without_default)]
+    pub fn new() -> Self {
+        Self {
+            inner: stylo::declarations::Declarations::new(),
+        }
+    }
+
+    #[napi]
+    pub fn set_css_text(&mut self, css: String) {
+        self.inner.set_css_text(&css);
+    }
+
+    #[napi]
+    pub fn css_text(&self) -> String {
+        self.inner.css_text()
+    }
+
+    #[napi]
+    pub fn get_property_value(&self, name: String) -> String {
+        self.inner.property_value(&name)
+    }
+
+    #[napi]
+    pub fn get_property_priority(&self, name: String) -> String {
+        self.inner.property_priority(&name).to_owned()
+    }
+
+    /// Sets a non-empty value: -1 when the property or value is invalid, 0 when nothing
+    /// changed, 1 when the declarations changed.
+    #[napi]
+    pub fn set_property(&mut self, name: String, value: String, important: bool) -> i32 {
+        match self.inner.set_property(&name, &value, important) {
+            stylo::declarations::SetResult::Invalid => -1,
+            stylo::declarations::SetResult::Unchanged => 0,
+            stylo::declarations::SetResult::Changed => 1,
+        }
+    }
+
+    #[napi]
+    pub fn remove_property(&mut self, name: String) -> String {
+        self.inner.remove_property(&name)
+    }
+
+    #[napi]
+    pub fn length(&self) -> u32 {
+        self.inner.length() as u32
+    }
+
+    #[napi]
+    pub fn item(&self, index: u32) -> String {
+        self.inner.item(index as usize)
+    }
+}
+
 #[cfg(feature = "stylo")]
 impl NativeDocument {
     fn stylo_engine(&mut self, width: u32, height: u32) -> &mut stylo::StyleEngine {

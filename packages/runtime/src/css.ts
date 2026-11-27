@@ -405,6 +405,81 @@ function normalizeStyleMapValues(value: StyleMapInput | StyleMapInput[]): CSSSty
   );
 }
 
+/**
+ * Properties Stylo implements only when built for Gecko, so the Servo build used here
+ * drops their declarations. Chromium supports them, so declaration blocks keep them in
+ * TypeScript and computed styles read them from the TypeScript cascade.
+ */
+export const styloGeckoOnlyProperties: ReadonlySet<string> = new Set(
+  (
+    "accent-color animation-range break-after break-before break-inside clip-rule " +
+    "column-fill column-rule column-rule-color column-rule-style column-rule-width " +
+    "color-interpolation color-interpolation-filters contain-intrinsic-block-size " +
+    "contain-intrinsic-height contain-intrinsic-inline-size contain-intrinsic-size " +
+    "contain-intrinsic-width container content-visibility field-sizing flood-color " +
+    "flood-opacity font-palette image-orientation lighting-color marker marker-end " +
+    "marker-mid marker-start math-shift offset offset-anchor offset-distance " +
+    "offset-position offset-rotate overflow-anchor page page-break-after page-break-before " +
+    "page-break-inside paint-order print-color-adjust resize scroll-margin " +
+    "scroll-margin-block scroll-margin-block-end scroll-margin-block-start " +
+    "scroll-margin-bottom scroll-margin-inline scroll-margin-inline-end " +
+    "scroll-margin-inline-start scroll-margin-left scroll-margin-right scroll-margin-top " +
+    "scroll-padding scroll-padding-block scroll-padding-block-end " +
+    "scroll-padding-block-start scroll-padding-bottom scroll-padding-inline " +
+    "scroll-padding-inline-end scroll-padding-inline-start scroll-padding-left " +
+    "scroll-padding-right scroll-padding-top scroll-snap-align scroll-snap-stop " +
+    "scroll-snap-type scroll-timeline scroll-timeline-axis scroll-timeline-name " +
+    "scrollbar-gutter shape-image-threshold shape-margin shape-outside shape-rendering " +
+    "stop-color stop-opacity text-anchor text-decoration-skip-ink timeline-scope " +
+    "transform-box vector-effect view-timeline view-timeline-axis view-timeline-inset " +
+    "view-timeline-name -webkit-line-clamp -webkit-text-stroke -webkit-text-stroke-color " +
+    "-webkit-text-stroke-width"
+  ).split(" ")
+);
+
+/** Whether a declaration of `name` can be one that #keptInTypeScript keeps. */
+function mayKeepInTypeScript(name: string): boolean {
+  return (
+    styloGeckoOnlyProperties.has(name) ||
+    name.startsWith("-webkit-box-") ||
+    name === "pointer-events" ||
+    name === "display"
+  );
+}
+
+/** SVG pointer-events keywords, which Stylo's Servo build rejects. */
+const svgPointerEventsKeywords = new Set([
+  "visiblepainted",
+  "visiblefill",
+  "visiblestroke",
+  "visible",
+  "painted",
+  "fill",
+  "stroke",
+  "all",
+  "bounding-box"
+]);
+
+/** A Stylo declaration block: native-core's StyloDeclarations. */
+export interface NativeDeclarations {
+  setCssText(css: string): void;
+  cssText(): string;
+  getPropertyValue(name: string): string;
+  getPropertyPriority(name: string): string;
+  /** -1 for an invalid property or value, 0 when nothing changed, 1 when changed. */
+  setProperty(name: string, value: string, important: boolean): number;
+  removeProperty(name: string): string;
+  length(): number;
+  item(index: number): string;
+}
+
+let createNativeDeclarations: (() => NativeDeclarations) | null = null;
+
+/** Backs inline styles and style rules' declarations with Stylo declaration blocks. */
+export function enableStyloDeclarations(create: () => NativeDeclarations): void {
+  createNativeDeclarations = create;
+}
+
 export class CSSStyleDeclaration {
   parentRule: CSSRule | null = null;
 
@@ -413,6 +488,17 @@ export class CSSStyleDeclaration {
   readonly #element: Element | null;
   readonly #computedResolver: (() => CSSStyleDeclaration) | null;
   readonly #computedDefault: ((name: string) => string) | null;
+  // Whether Stylo holds the declarations: an inline style or a style rule's, when the
+  // binding has Stylo. #properties then holds only the declarations Stylo cannot
+  // represent (see #keptInTypeScript).
+  readonly #usesStylo: boolean;
+  // Stylo's declaration block, created and parsed on first use (see #stylo).
+  #styloBlock: NativeDeclarations | null = null;
+  // Text set since the last parse; most style rules are never read through CSSOM.
+  #pendingText: string | null = null;
+  // Values read from #native, valid while #version is #nativeReadVersion.
+  readonly #nativeReads = new Map<string, string>();
+  #nativeReadVersion = -1;
   // Bumped on every change to the declarations; see `_declarationVersion`.
   #version = 0;
   // Indexed property names (`item()`/`length`). They depend only on which
@@ -423,11 +509,13 @@ export class CSSStyleDeclaration {
     cssText = "",
     element: Element | null = null,
     computedResolver: (() => CSSStyleDeclaration) | null = null,
-    computedDefault: ((name: string) => string) | null = null
+    computedDefault: ((name: string) => string) | null = null,
+    styleRule = false
   ) {
     this.#element = element;
     this.#computedResolver = computedResolver;
     this.#computedDefault = computedDefault;
+    this.#usesStylo = Boolean((element || styleRule) && createNativeDeclarations);
     this.#setCssText(cssText, false);
     return new Proxy(this, {
       get(target, property): unknown {
@@ -463,6 +551,48 @@ export class CSSStyleDeclaration {
     if (this.#computedResolver) {
       return this.#computedResolver().cssText;
     }
+    const stylo = this.#stylo();
+    if (stylo) {
+      return this.#nativeRead("", () => {
+        const native = stylo.cssText();
+        const kept = this.#keptCssText();
+        return native && kept ? `${native} ${kept}` : native || kept;
+      });
+    }
+    return this.#keptCssText();
+  }
+
+  /** Stylo's declaration block, after parsing any pending text, or null. */
+  #stylo(): NativeDeclarations | null {
+    if (!this.#usesStylo) {
+      return null;
+    }
+    this.#styloBlock ??= createNativeDeclarations!();
+    const text = this.#pendingText;
+    if (text !== null) {
+      this.#pendingText = null;
+      this.#styloBlock.setCssText(text);
+      this.#parseIntoProperties(text, true);
+    }
+    return this.#styloBlock;
+  }
+
+  /** A read from #native, cached until the declarations change ("" keys cssText). */
+  #nativeRead(key: string, read: () => string): string {
+    if (this.#nativeReadVersion !== this.#version) {
+      this.#nativeReads.clear();
+      this.#nativeReadVersion = this.#version;
+    }
+    let value = this.#nativeReads.get(key);
+    if (value === undefined) {
+      value = read();
+      this.#nativeReads.set(key, value);
+    }
+    return value;
+  }
+
+  /** The cssText of #properties. */
+  #keptCssText(): string {
     return this.#orderedProperties()
       .map(([name, value, priority]) =>
         priority ? `${name}: ${value} !${priority};` : `${name}: ${value};`
@@ -481,13 +611,32 @@ export class CSSStyleDeclaration {
   #setCssText(value: string, sync: boolean): void {
     this.#properties.clear();
     this.#priorities.clear();
+    if (this.#usesStylo) {
+      this.#pendingText = value;
+    } else {
+      this.#parseIntoProperties(value, false);
+    }
+    this.#changed(true);
+    if (sync) {
+      this.#sync();
+    }
+  }
+
+  /** Parses declarations into #properties: all of them, or only those Stylo can't hold. */
+  #parseIntoProperties(value: string, keptOnly: boolean): void {
     for (const declaration of value.split(";")) {
       const [name, ...rest] = declaration.split(":");
       if (!name || rest.length === 0) {
         continue;
       }
       const normalized = normalizeStyleName(name);
+      if (keptOnly && !mayKeepInTypeScript(normalized)) {
+        continue;
+      }
       const parsed = parseCssDeclarationValue(rest.join(":").trim());
+      if (keptOnly && !this.#keptInTypeScript(normalized, parsed.value)) {
+        continue;
+      }
       if (isOutlineLonghand(normalized)) {
         this.#expandOutline();
       }
@@ -503,17 +652,13 @@ export class CSSStyleDeclaration {
         this.#priorities.delete(normalized);
       }
     }
-    this.#changed(true);
-    if (sync) {
-      this.#sync();
-    }
   }
 
   get length(): number {
     if (this.#computedResolver) {
       return this.#computedResolver().length;
     }
-    return this.#indexedPropertyNames().length;
+    return (this.#stylo()?.length() ?? 0) + this.#indexedPropertyNames().length;
   }
 
   /**
@@ -937,6 +1082,14 @@ export class CSSStyleDeclaration {
     if (this.#computedResolver) {
       return this.#computedResolver().item(index);
     }
+    const stylo = this.#stylo();
+    if (stylo) {
+      const nativeLength = stylo.length();
+      if (index < nativeLength) {
+        return stylo.item(index);
+      }
+      return this.#indexedPropertyNames()[index - nativeLength] ?? "";
+    }
     return this.#indexedPropertyNames()[index] ?? "";
   }
 
@@ -946,6 +1099,12 @@ export class CSSStyleDeclaration {
       return value === "" && this.#computedDefault ? this.#computedDefault(name) : value;
     }
     const normalized = normalizeStyleName(name);
+    const stylo = this.#stylo();
+    if (stylo && !this.#properties.has(normalized)) {
+      return styloGeckoOnlyProperties.has(normalized)
+        ? ""
+        : this.#nativeRead(normalized, () => stylo.getPropertyValue(normalized));
+    }
     if (isOutlineProperty(normalized)) {
       return this.#outlineValue(normalized);
     }
@@ -974,6 +1133,10 @@ export class CSSStyleDeclaration {
       return this.#computedResolver().getPropertyPriority(name);
     }
     const normalized = normalizeStyleName(name);
+    const stylo = this.#stylo();
+    if (stylo && !this.#properties.has(normalized)) {
+      return styloGeckoOnlyProperties.has(normalized) ? "" : stylo.getPropertyPriority(normalized);
+    }
     if (isOutlineLonghand(normalized) && !this.#properties.has(normalized)) {
       return this.#properties.has("outline") ? (this.#priorities.get("outline") ?? "") : "";
     }
@@ -986,6 +1149,30 @@ export class CSSStyleDeclaration {
 
   setProperty(name: string, value: string | number | null, priority = ""): void {
     const normalized = normalizeStyleName(name);
+    const stylo = this.#stylo();
+    if (stylo) {
+      const lowerPriority = String(priority).toLowerCase();
+      if (lowerPriority !== "" && lowerPriority !== "important") {
+        return;
+      }
+      const text = value == null ? "" : String(value);
+      if (text.trim() === "") {
+        this.removeProperty(normalized);
+        return;
+      }
+      if (!this.#keptInTypeScript(normalized, text)) {
+        const result = stylo.setProperty(normalized, text, lowerPriority === "important");
+        // A valid value replaces one only TypeScript could hold (SVG pointer-events).
+        const replacedKept = result !== -1 && this.#properties.delete(normalized);
+        if (result === 1 || replacedKept) {
+          this.#priorities.delete(normalized);
+          this.#changed(true);
+          this.#sync();
+        }
+        return;
+      }
+      stylo.removeProperty(normalized);
+    }
     const normalizedPriority = String(priority);
     if (normalizedPriority !== "" && normalizedPriority !== "important") {
       return;
@@ -1021,6 +1208,16 @@ export class CSSStyleDeclaration {
 
   removeProperty(name: string): string {
     const normalized = normalizeStyleName(name);
+    const stylo = this.#stylo();
+    if (stylo && !this.#properties.has(normalized)) {
+      const length = stylo.length();
+      const previous = stylo.removeProperty(normalized);
+      if (stylo.length() !== length) {
+        this.#changed(true);
+        this.#sync();
+      }
+      return previous;
+    }
     const previous = this.getPropertyValue(normalized);
     let structural = false;
     if (normalized === "outline") {
@@ -1033,6 +1230,25 @@ export class CSSStyleDeclaration {
     this.#changed(structural);
     this.#sync();
     return previous;
+  }
+
+  /**
+   * Whether a declaration stays in #properties rather than Stylo's block: what Stylo's
+   * Servo build drops and Chromium keeps (properties Stylo implements only for Gecko,
+   * the legacy -webkit-box layout, SVG pointer-events keywords).
+   */
+  #keptInTypeScript(name: string, value: string): boolean {
+    if (styloGeckoOnlyProperties.has(name) || name.startsWith("-webkit-box-")) {
+      return true;
+    }
+    const keyword = value
+      .replace(/!\s*important\s*$/i, "")
+      .trim()
+      .toLowerCase();
+    return (
+      (name === "pointer-events" && svgPointerEventsKeywords.has(keyword)) ||
+      (name === "display" && (keyword === "-webkit-box" || keyword === "-webkit-inline-box"))
+    );
   }
 
   #changed(structural: boolean): void {
@@ -1221,7 +1437,11 @@ textIndent textOrientation textOverflow textRendering textShadow textSizeAdjust
 textTransform textUnderlinePosition transformBox transformStyle transition
 transitionDelay transitionProperty transitionTimingFunction unicodeBidi
 unicodeRange userZoom vectorEffect verticalAlign widows willChange wordBreak
-wordSpacing writingMode x y zoom
+wordSpacing writingMode x y zoom webkitAlignItems webkitAnimation webkitAppearance
+webkitBackdropFilter webkitBackgroundClip webkitBoxFlex webkitBoxOrient webkitBoxPack
+webkitBoxShadow webkitFilter webkitFlex webkitFontSmoothing webkitJustifyContent
+webkitLineClamp webkitMaskImage webkitTapHighlightColor webkitTextFillColor webkitTextStroke
+webkitTransform webkitTransformOrigin webkitTransition webkitUserSelect
 `
   .trim()
   .split(/\s+/);
@@ -1335,7 +1555,7 @@ export class CSSStyleRule extends CSSRule {
     super(CSSRule.STYLE_RULE);
     this.#selectorText = selectorText.trim();
     recordSelectorAttributeNames(this.#selectorText);
-    this.style = new CSSStyleDeclaration(styleText);
+    this.style = new CSSStyleDeclaration(styleText, null, null, null, true);
     this.style.parentRule = this;
   }
 
@@ -1909,7 +2129,11 @@ function normalizeStyleName(name: string): string {
 }
 
 function cssPropertyNameForIDLAttribute(name: string): string {
-  return name === "cssFloat" ? "float" : normalizeStyleName(name);
+  if (name === "cssFloat") {
+    return "float";
+  }
+  // Chromium also names -webkit- properties with a lowercase `webkit` prefix.
+  return /^webkit[A-Z]/.test(name) ? `-${normalizeStyleName(name)}` : normalizeStyleName(name);
 }
 
 function parseCssDeclarationValue(value: string): { priority: string; value: string } {
@@ -1977,6 +2201,10 @@ function normalizeStyleValue(name: string, value: string | number): string {
     return `${value}px`;
   }
   const text = String(value).trim();
+  if (name === "pointer-events") {
+    // Keywords serialize lowercased.
+    return text.toLowerCase();
+  }
   if (numericLengthProperties.has(name) && /^-?\d+(?:\.\d+)?$/.test(text)) {
     return `${text}px`;
   }

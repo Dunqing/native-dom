@@ -6,6 +6,7 @@
 //! snapshots for what changed so Stylo's invalidation can compute restyle hints, and
 //! runs Stylo's sequential traversal. Shadow trees are not supported.
 
+pub mod declarations;
 mod dom;
 mod forms;
 mod hints;

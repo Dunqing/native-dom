@@ -1,0 +1,776 @@
+//! CSSOM declaration blocks (an element's inline style, a style rule's declarations) held
+//! as Stylo property declaration blocks, so parsing and serialization follow Stylo, with
+//! Chromium's differences patched in:
+//!
+//! - Font family names serialize as identifiers when they are one identifier, otherwise
+//!   as strings, whichever form they were written in.
+//! - Longhands that an `outline`, `list-style` or `text-decoration` shorthand left out
+//!   report `initial`.
+
+use cssparser::{
+    parse_important, AtRuleParser, CowRcStr, DeclarationParser, Delimiter, Parser, ParserState,
+    QualifiedRuleParser, RuleBodyItemParser, RuleBodyParser,
+};
+use selectors::matching::QuirksMode;
+use style::parser::ParserContext;
+use style::properties::declaration_block::parse_one_declaration_into;
+use style::properties::{
+    Importance, LonghandId, PropertyDeclaration, PropertyDeclarationBlock, PropertyDeclarationId,
+    PropertyId, ShorthandId, SourcePropertyDeclaration,
+};
+use style::stylesheets::{CssRuleType, Origin, UrlExtraData};
+use style::values::computed::font::{FamilyName, FontFamilyNameSyntax, SingleFontFamily};
+use style::values::specified::font::FontFamily;
+use style_traits::{CssStringWriter, ParseError, ParsingMode, StyleParseErrorKind};
+
+fn url_data() -> UrlExtraData {
+    thread_local! {
+        static URL: UrlExtraData =
+            UrlExtraData(style::servo_arc::Arc::new(url::Url::parse("about:blank").expect("valid URL")));
+    }
+    URL.with(Clone::clone)
+}
+
+fn with_context<R>(url: &UrlExtraData, f: impl FnOnce(&mut ParserContext) -> R) -> R {
+    let mut context = ParserContext::new(
+        Origin::Author,
+        url,
+        Some(CssRuleType::Style),
+        ParsingMode::DEFAULT,
+        QuirksMode::NoQuirks,
+        Default::default(),
+        None,
+        None,
+        Default::default(),
+    );
+    f(&mut context)
+}
+
+/// Whether `name` serializes as a single CSS identifier.
+fn is_identifier(name: &str) -> bool {
+    let mut parser = Parser::new(name);
+    matches!(parser.next_including_whitespace(), Ok(cssparser::Token::Ident(ident)) if &**ident == name)
+        && parser.is_exhausted()
+}
+
+/// Rewrites font family names to the syntax Chromium serializes them in.
+fn normalize_font_families(declaration: &mut PropertyDeclaration) {
+    let PropertyDeclaration::FontFamily(FontFamily::Values(list)) = declaration else {
+        return;
+    };
+    let wanted = |name: &FamilyName| {
+        if is_identifier(&name.name) {
+            FontFamilyNameSyntax::Identifiers
+        } else {
+            FontFamilyNameSyntax::Quoted
+        }
+    };
+    if list.iter().all(|family| match family {
+        SingleFontFamily::FamilyName(name) => name.syntax == wanted(name),
+        SingleFontFamily::Generic(_) => true,
+    }) {
+        return;
+    }
+    let families: Vec<SingleFontFamily> = list
+        .iter()
+        .map(|family| match family {
+            SingleFontFamily::FamilyName(name) => SingleFontFamily::FamilyName(FamilyName {
+                name: name.name.clone(),
+                syntax: wanted(name),
+            }),
+            generic => generic.clone(),
+        })
+        .collect();
+    list.list = style::ArcSlice::from_iter(families.into_iter());
+}
+
+/// Shorthands whose omitted longhands Chromium reports as `initial`.
+fn reports_implicit_initial(shorthand: ShorthandId) -> bool {
+    matches!(
+        shorthand,
+        ShorthandId::Outline
+            | ShorthandId::ListStyle
+            | ShorthandId::TextDecoration
+            | ShorthandId::Background
+    )
+}
+
+/// The top-level components of `value`, or `None` when it has `var()` or is a CSS-wide
+/// keyword. A comma is its own component.
+fn components(value: &str) -> Option<Vec<&str>> {
+    let mut components = Vec::new();
+    let mut parser = Parser::new(value);
+    loop {
+        parser.skip_whitespace();
+        let start = parser.position();
+        let token = match parser.next() {
+            Ok(token) => token.clone(),
+            Err(_) => break,
+        };
+        match token {
+            cssparser::Token::Function(ref name) if name.eq_ignore_ascii_case("var") => {
+                return None;
+            }
+            cssparser::Token::Function(_)
+            | cssparser::Token::ParenthesisBlock
+            | cssparser::Token::SquareBracketBlock
+            | cssparser::Token::CurlyBracketBlock => {
+                let _ = parser.parse_nested_block(|nested| {
+                    while nested.next().is_ok() {}
+                    Ok::<(), cssparser::ParseError<()>>(())
+                });
+            }
+            cssparser::Token::Ident(ref ident)
+                if ["initial", "inherit", "unset", "revert", "revert-layer"]
+                    .iter()
+                    .any(|k| ident.eq_ignore_ascii_case(k)) =>
+            {
+                return None;
+            }
+            _ => {}
+        }
+        components.push(parser.slice_from(start).trim());
+    }
+    Some(components)
+}
+
+fn parses_as(longhand: LonghandId, text: &str, url: &UrlExtraData) -> bool {
+    let mut scratch = SourcePropertyDeclaration::default();
+    parse_one_declaration_into(
+        &mut scratch,
+        PropertyId::NonCustom(longhand.into()),
+        text,
+        Origin::Author,
+        url,
+        None,
+        ParsingMode::DEFAULT,
+        QuirksMode::NoQuirks,
+        CssRuleType::Style,
+    )
+    .is_ok()
+}
+
+/// The longhands of `shorthand` that `value` sets explicitly, matching its components to
+/// longhands greedily as Chromium's parser does, or `None` when that doesn't apply
+/// (`var()`, CSS-wide keywords, several background layers, components that match no
+/// longhand).
+fn explicit_longhands(
+    shorthand: ShorthandId,
+    value: &str,
+    url: &UrlExtraData,
+) -> Option<Vec<LonghandId>> {
+    use LonghandId as L;
+    let components = components(value)?;
+    let order: Vec<LonghandId> = match shorthand {
+        ShorthandId::Background => vec![
+            L::BackgroundImage,
+            L::BackgroundPositionX,
+            L::BackgroundPositionY,
+            L::BackgroundSize,
+            L::BackgroundRepeat,
+            L::BackgroundAttachment,
+            L::BackgroundOrigin,
+            L::BackgroundClip,
+            L::BackgroundColor,
+        ],
+        _ => shorthand.longhands().collect(),
+    };
+    let mut assigned: Vec<(LonghandId, String)> = Vec::new();
+    // list-style: a `none` goes to list-style-type unless another component is the type,
+    // then to list-style-image.
+    let mut nones = 0;
+    for component in components {
+        if component == "," {
+            return None;
+        }
+        if shorthand == ShorthandId::Background && component == "/" {
+            assigned.push((L::BackgroundSize, String::new()));
+            continue;
+        }
+        if shorthand == ShorthandId::ListStyle && component.eq_ignore_ascii_case("none") {
+            nones += 1;
+            continue;
+        }
+        if let Some(longhand) = order
+            .iter()
+            .copied()
+            .find(|l| !assigned.iter().any(|(a, _)| a == l) && parses_as(*l, component, url))
+        {
+            assigned.push((longhand, component.to_owned()));
+            continue;
+        }
+        // A component that continues the previous longhand's value (`underline overline`).
+        let (last, text) = assigned.last_mut()?;
+        let joined = format!("{text} {component}");
+        if !parses_as(*last, joined.trim(), url) {
+            return None;
+        }
+        *text = joined;
+    }
+    let mut explicit: Vec<LonghandId> = assigned.into_iter().map(|(l, _)| l).collect();
+    for _ in 0..nones {
+        let target = [L::ListStyleType, L::ListStyleImage]
+            .into_iter()
+            .find(|l| !explicit.contains(l))?;
+        explicit.push(target);
+    }
+    // One position or box component sets both of its longhands.
+    for pair in [
+        [L::BackgroundPositionX, L::BackgroundPositionY],
+        [L::BackgroundOrigin, L::BackgroundClip],
+    ] {
+        if pair.iter().any(|l| explicit.contains(l)) {
+            for l in pair {
+                if !explicit.contains(&l) {
+                    explicit.push(l);
+                }
+            }
+        }
+    }
+    Some(explicit)
+}
+
+/// Chromium's order for the longhands a shorthand expands to, where it differs from
+/// Stylo's (`item()` lists them in this order).
+fn chromium_longhand_rank(shorthand: ShorthandId, longhand: LonghandId) -> Option<usize> {
+    use LonghandId as L;
+    const BORDER: [LonghandId; 17] = [
+        L::BorderTopWidth,
+        L::BorderRightWidth,
+        L::BorderBottomWidth,
+        L::BorderLeftWidth,
+        L::BorderTopStyle,
+        L::BorderRightStyle,
+        L::BorderBottomStyle,
+        L::BorderLeftStyle,
+        L::BorderTopColor,
+        L::BorderRightColor,
+        L::BorderBottomColor,
+        L::BorderLeftColor,
+        L::BorderImageSource,
+        L::BorderImageSlice,
+        L::BorderImageWidth,
+        L::BorderImageOutset,
+        L::BorderImageRepeat,
+    ];
+    match shorthand {
+        ShorthandId::Border | ShorthandId::BorderImage => {
+            BORDER.iter().position(|l| *l == longhand)
+        }
+        _ => None,
+    }
+}
+
+/// Splits a serialized list at its top-level commas.
+fn split_list(list: &str) -> Vec<&str> {
+    let mut parser = Parser::new(list);
+    parser
+        .parse_comma_separated(|item| {
+            let start = item.position();
+            while item.next().is_ok() {}
+            Ok::<&str, cssparser::ParseError<()>>(item.slice_from(start).trim())
+        })
+        .unwrap_or_default()
+}
+
+/// For each layer of an `animation` value, whether it leaves the duration out.
+fn animation_durations_omitted(value: &str, url: &UrlExtraData) -> Option<Vec<bool>> {
+    let mut layers = vec![true];
+    for component in components(value)? {
+        if component == "," {
+            layers.push(true);
+        } else if parses_as(LonghandId::AnimationDuration, component, url) {
+            *layers.last_mut()? = false;
+        }
+    }
+    Some(layers)
+}
+
+/// A CSSOM declaration block.
+#[derive(Default)]
+pub struct Declarations {
+    block: PropertyDeclarationBlock,
+    /// Longhands set implicitly by a shorthand that Chromium reports as `initial`.
+    implicit: Vec<LonghandId>,
+    /// The layers of an `animation` shorthand that left out the duration, which
+    /// Chromium serializes as `auto`.
+    auto_durations: Vec<bool>,
+}
+
+/// The outcome of `set_property`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SetResult {
+    /// The property or value did not parse; nothing changed.
+    Invalid,
+    Unchanged,
+    Changed,
+}
+
+impl Declarations {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Prepares `source` (parsed from `property: value`) for the block: Chromium's font
+    /// family syntax and longhand order, and which longhands it sets implicitly.
+    fn note_source(
+        &mut self,
+        property: &PropertyId,
+        value: &str,
+        source: &mut SourcePropertyDeclaration,
+        url: &UrlExtraData,
+    ) {
+        for declaration in source.declarations.iter_mut() {
+            normalize_font_families(declaration);
+        }
+        if let Ok(shorthand) = property.as_shorthand() {
+            if chromium_longhand_rank(shorthand, LonghandId::BorderTopWidth).is_some() {
+                source
+                    .declarations
+                    .sort_by_key(|declaration| match declaration.id() {
+                        PropertyDeclarationId::Longhand(l) => {
+                            chromium_longhand_rank(shorthand, l).unwrap_or(usize::MAX)
+                        }
+                        PropertyDeclarationId::Custom(_) => usize::MAX,
+                    });
+            }
+        }
+        let sets_duration = source.declarations.iter().any(|declaration| {
+            declaration.id() == PropertyDeclarationId::Longhand(LonghandId::AnimationDuration)
+        });
+        if sets_duration {
+            self.auto_durations = match property.as_shorthand() {
+                Ok(ShorthandId::Animation) => {
+                    animation_durations_omitted(value, url).unwrap_or_default()
+                }
+                _ => Vec::new(),
+            };
+        }
+        let explicit = match property.as_shorthand() {
+            Ok(shorthand) if reports_implicit_initial(shorthand) => {
+                explicit_longhands(shorthand, value, url)
+            }
+            _ => None,
+        };
+        for declaration in &source.declarations {
+            let PropertyDeclarationId::Longhand(longhand) = declaration.id() else {
+                continue;
+            };
+            let implicit = explicit.as_ref().is_some_and(|e| !e.contains(&longhand));
+            let position = self.implicit.iter().position(|l| *l == longhand);
+            match (implicit, position) {
+                (true, None) => self.implicit.push(longhand),
+                (false, Some(index)) => {
+                    self.implicit.swap_remove(index);
+                }
+                _ => {}
+            }
+        }
+    }
+
+    /// Replaces the declarations with those parsed from `css`, dropping invalid ones.
+    pub fn set_css_text(&mut self, css: &str) {
+        self.block = PropertyDeclarationBlock::new();
+        self.implicit.clear();
+        self.auto_durations.clear();
+        let url = url_data();
+        let mut input = Parser::new(css);
+        with_context(&url, |context| {
+            let mut parser = ListParser {
+                context,
+                declarations: self,
+                source: SourcePropertyDeclaration::default(),
+                url: &url,
+            };
+            let mut iter = RuleBodyParser::new(&mut input, &mut parser);
+            while iter.next().is_some() {}
+        });
+    }
+
+    pub fn css_text(&self) -> String {
+        let mut css = CssStringWriter::new();
+        let _ = self.block.to_css(&mut css);
+        let stylo = self.stylo_value(&PropertyId::NonCustom(ShorthandId::Animation.into()));
+        if !stylo.is_empty() {
+            if let Some(chromium) = self.chromium_animation() {
+                css = css.replacen(
+                    &format!("animation: {stylo}"),
+                    &format!("animation: {chromium}"),
+                    1,
+                );
+            }
+        }
+        css
+    }
+
+    fn stylo_value(&self, id: &PropertyId) -> String {
+        let mut value = CssStringWriter::new();
+        let _ = self.block.property_value_to_css(id, &mut value);
+        value
+    }
+
+    /// The `animation-duration` list, with `auto` for the layers that left it out.
+    fn chromium_animation_durations(&self) -> Option<Vec<String>> {
+        let durations =
+            self.stylo_value(&PropertyId::NonCustom(LonghandId::AnimationDuration.into()));
+        let durations = split_list(&durations);
+        if durations.is_empty() {
+            return None;
+        }
+        Some(
+            durations
+                .iter()
+                .enumerate()
+                .map(|(i, d)| {
+                    if self.auto_durations.get(i) == Some(&true) {
+                        "auto".to_owned()
+                    } else {
+                        (*d).to_owned()
+                    }
+                })
+                .collect(),
+        )
+    }
+
+    /// The `animation` shorthand as Chromium serializes it: every component of every
+    /// layer, in Chromium's order.
+    fn chromium_animation(&self) -> Option<String> {
+        use LonghandId as L;
+        let durations = self.chromium_animation_durations()?;
+        let others = [
+            L::AnimationTimingFunction,
+            L::AnimationDelay,
+            L::AnimationIterationCount,
+            L::AnimationDirection,
+            L::AnimationFillMode,
+            L::AnimationPlayState,
+            L::AnimationName,
+        ]
+        .map(|l| self.stylo_value(&PropertyId::NonCustom(l.into())));
+        let others: Vec<Vec<&str>> = others.iter().map(|list| split_list(list)).collect();
+        if others.iter().any(|list| list.len() != durations.len()) {
+            return None;
+        }
+        let layers: Vec<String> = (0..durations.len())
+            .map(|i| {
+                std::iter::once(durations[i].as_str())
+                    .chain(others.iter().map(|list| list[i]))
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            })
+            .collect();
+        Some(layers.join(", "))
+    }
+
+    fn property_id(name: &str) -> Option<PropertyId> {
+        PropertyId::parse_enabled_for_all_content(name).ok()
+    }
+
+    pub fn property_value(&self, name: &str) -> String {
+        let Some(id) = Self::property_id(name) else {
+            return String::new();
+        };
+        if let PropertyId::NonCustom(non_custom) = &id {
+            let implicit = |longhand: LonghandId| {
+                self.implicit.contains(&longhand)
+                    && self
+                        .block
+                        .contains(PropertyDeclarationId::Longhand(longhand))
+            };
+            let all_implicit = match (non_custom.as_longhand(), non_custom.as_shorthand()) {
+                (Some(longhand), _) => implicit(longhand),
+                (None, Some(shorthand)) => shorthand.longhands().all(implicit),
+                (None, None) => false,
+            };
+            if all_implicit {
+                return "initial".to_owned();
+            }
+        }
+        let value = self.stylo_value(&id);
+        if value.is_empty() {
+            return value;
+        }
+        match &id {
+            PropertyId::NonCustom(non_custom)
+                if non_custom.as_shorthand() == Some(ShorthandId::Animation) =>
+            {
+                self.chromium_animation().unwrap_or(value)
+            }
+            PropertyId::NonCustom(non_custom)
+                if non_custom.as_longhand() == Some(LonghandId::AnimationDuration) =>
+            {
+                self.chromium_animation_durations()
+                    .map_or(value, |durations| durations.join(", "))
+            }
+            _ => value,
+        }
+    }
+
+    pub fn property_priority(&self, name: &str) -> &'static str {
+        match Self::property_id(name) {
+            Some(id) if self.block.property_priority(&id).important() => "important",
+            _ => "",
+        }
+    }
+
+    /// CSSOM setProperty with a non-empty value: an existing declaration keeps its
+    /// position.
+    pub fn set_property(&mut self, name: &str, value: &str, important: bool) -> SetResult {
+        let Some(id) = Self::property_id(name) else {
+            return SetResult::Invalid;
+        };
+        let url = url_data();
+        let mut source = SourcePropertyDeclaration::default();
+        if parse_one_declaration_into(
+            &mut source,
+            id.clone(),
+            value,
+            Origin::Author,
+            &url,
+            None,
+            ParsingMode::DEFAULT,
+            QuirksMode::NoQuirks,
+            CssRuleType::Style,
+        )
+        .is_err()
+        {
+            return SetResult::Invalid;
+        }
+        self.note_source(&id, value, &mut source, &url);
+        let importance = if important {
+            Importance::Important
+        } else {
+            Importance::Normal
+        };
+        let mut updates = Default::default();
+        if !self
+            .block
+            .prepare_for_update(&source, importance, &mut updates)
+        {
+            return SetResult::Unchanged;
+        }
+        self.block.update(source.drain(), importance, &mut updates);
+        SetResult::Changed
+    }
+
+    /// CSSOM removeProperty: the removed value, or "". Like Chromium, removing a
+    /// shorthand returns "".
+    pub fn remove_property(&mut self, name: &str) -> String {
+        let Some(id) = Self::property_id(name) else {
+            return String::new();
+        };
+        let previous = if id.is_shorthand() {
+            String::new()
+        } else {
+            self.property_value(name)
+        };
+        if let Some(first) = self.block.first_declaration_to_remove(&id) {
+            self.block.remove_property(&id, first);
+        }
+        let block = &self.block;
+        self.implicit
+            .retain(|l| block.contains(PropertyDeclarationId::Longhand(*l)));
+        if !block.contains(PropertyDeclarationId::Longhand(
+            LonghandId::AnimationDuration,
+        )) {
+            self.auto_durations.clear();
+        }
+        previous
+    }
+
+    /// The number of longhand and custom property declarations (CSSOM `length`).
+    pub fn length(&self) -> usize {
+        self.block.declarations().len()
+    }
+
+    pub fn item(&self, index: usize) -> String {
+        self.block
+            .declarations()
+            .get(index)
+            .map(|d| d.id().name().into_owned())
+            .unwrap_or_default()
+    }
+}
+
+/// Parses a declaration list into `Declarations`, one declaration at a time, the way
+/// Stylo's own declaration list parser does.
+struct ListParser<'a, 'b> {
+    context: &'a mut ParserContext<'b>,
+    declarations: &'a mut Declarations,
+    source: SourcePropertyDeclaration,
+    url: &'a UrlExtraData,
+}
+
+impl<'i> DeclarationParser<'i> for ListParser<'_, '_> {
+    type Declaration = ();
+    type Error = StyleParseErrorKind;
+
+    fn parse_value(
+        &mut self,
+        name: CowRcStr<'i>,
+        input: &mut Parser<'i>,
+        _declaration_start: &ParserState,
+    ) -> Result<(), ParseError> {
+        let id = PropertyId::parse(&name, self.context)
+            .map_err(|()| ParseError::custom(StyleParseErrorKind::UnknownProperty))?;
+        let start = input.position();
+        input.parse_until_before(Delimiter::Bang, |input| {
+            PropertyDeclaration::parse_into(&mut self.source, id.clone(), self.context, input)
+        })?;
+        let value = input.slice_from(start).trim().to_owned();
+        let importance = match input.try_parse(parse_important) {
+            Ok(()) => Importance::Important,
+            Err(_) => Importance::Normal,
+        };
+        if let Err(error) = input.expect_exhausted() {
+            self.source.clear();
+            return Err(error.into());
+        }
+        self.declarations
+            .note_source(&id, &value, &mut self.source, self.url);
+        self.declarations
+            .block
+            .extend(self.source.drain(), importance);
+        Ok(())
+    }
+}
+
+impl<'i> AtRuleParser<'i> for ListParser<'_, '_> {
+    type Prelude = ();
+    type AtRule = ();
+    type Error = StyleParseErrorKind;
+}
+
+impl<'i> QualifiedRuleParser<'i> for ListParser<'_, '_> {
+    type Prelude = ();
+    type QualifiedRule = ();
+    type Error = StyleParseErrorKind;
+}
+
+impl<'i> RuleBodyItemParser<'i, (), StyleParseErrorKind> for ListParser<'_, '_> {
+    fn parse_declarations(&self) -> bool {
+        true
+    }
+    fn parse_qualified(&self) -> bool {
+        false
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn parsed(css: &str) -> Declarations {
+        let mut declarations = Declarations::new();
+        declarations.set_css_text(css);
+        declarations
+    }
+
+    #[test]
+    fn serializes_like_chromium() {
+        let cases = [
+            ("color: #FF0000", "color: rgb(255, 0, 0);"),
+            ("margin: 0px 0px 0px 0px", "margin: 0px;"),
+            ("color: notacolor; width: 5px", "width: 5px;"),
+            ("COLOR: RED", "color: red;"),
+            (
+                "font-family: Helvetica Neue, 'Segoe UI', sans-serif",
+                "font-family: \"Helvetica Neue\", \"Segoe UI\", sans-serif;",
+            ),
+            ("font-family: 'Arial'", "font-family: Arial;"),
+            ("outline: 2px solid", "outline: solid 2px;"),
+            ("}{ color: red; width: 1px", ""),
+        ];
+        for (input, expected) in cases {
+            assert_eq!(parsed(input).css_text(), expected, "{input}");
+        }
+    }
+
+    #[test]
+    fn reports_omitted_longhands_as_initial() {
+        let outline = parsed("outline: 2px solid");
+        assert_eq!(outline.property_value("outline-color"), "initial");
+        assert_eq!(outline.property_value("outline-style"), "solid");
+        assert_eq!(outline.property_value("outline-width"), "2px");
+        let none = parsed("outline: none");
+        assert_eq!(none.property_value("outline-style"), "none");
+        assert_eq!(none.property_value("outline-width"), "initial");
+        let decoration = parsed("text-decoration: underline overline");
+        assert_eq!(
+            decoration.property_value("text-decoration-color"),
+            "initial"
+        );
+        assert_eq!(
+            decoration.property_value("text-decoration-line"),
+            "underline overline"
+        );
+        let border = parsed("border: 1px solid");
+        assert_eq!(border.property_value("border-top-color"), "currentcolor");
+
+        let mut explicit = parsed("outline: 2px solid");
+        explicit.set_property("outline-color", "red", false);
+        assert_eq!(explicit.property_value("outline-color"), "red");
+    }
+
+    #[test]
+    fn serializes_animation_and_background_like_chromium() {
+        let animation = parsed("animation: spin 1s, fade infinite");
+        assert_eq!(
+            animation.css_text(),
+            "animation: 1s ease 0s 1 normal none running spin, auto ease 0s infinite normal none running fade;"
+        );
+        assert_eq!(animation.property_value("animation-duration"), "1s, auto");
+        assert_eq!(
+            parsed("background: red").property_value("background-position"),
+            "initial"
+        );
+        let background = parsed("background: url(a.png) center / cover");
+        assert_eq!(background.property_value("background-color"), "initial");
+        assert_eq!(background.property_value("background-position-y"), "center");
+        assert_eq!(background.property_value("background-size"), "cover");
+        assert_eq!(background.property_value("background-repeat"), "initial");
+        let boxes = parsed("background: padding-box");
+        assert_eq!(boxes.property_value("background-clip"), "padding-box");
+        let list = parsed("list-style: none square");
+        assert_eq!(list.property_value("list-style-image"), "none");
+        assert_eq!(list.property_value("list-style-type"), "square");
+        assert_eq!(
+            parsed("list-style: none").property_value("list-style-image"),
+            "initial"
+        );
+        let border = parsed("border: 1px solid red");
+        assert_eq!(
+            (0..4).map(|i| border.item(i)).collect::<Vec<_>>(),
+            [
+                "border-top-width",
+                "border-right-width",
+                "border-bottom-width",
+                "border-left-width"
+            ]
+        );
+        let mut margin = parsed("margin: 1px; color: red");
+        assert_eq!(margin.remove_property("margin"), "");
+        assert_eq!(margin.css_text(), "color: red;");
+    }
+
+    #[test]
+    fn set_property_keeps_position_and_reports_validity() {
+        let mut declarations = parsed("color: red; width: 1px");
+        assert_eq!(
+            declarations.set_property("color", "blue", false),
+            SetResult::Changed
+        );
+        assert_eq!(
+            declarations.set_property("color", "blue", false),
+            SetResult::Unchanged
+        );
+        assert_eq!(
+            declarations.set_property("color", "nope", false),
+            SetResult::Invalid
+        );
+        assert_eq!(declarations.css_text(), "color: blue; width: 1px;");
+        assert_eq!(declarations.remove_property("color"), "blue");
+        assert_eq!(declarations.css_text(), "width: 1px;");
+        assert_eq!(declarations.item(0), "width");
+    }
+}
