@@ -738,6 +738,36 @@
       "file": "packages/happy-dom/test/nodes/html-slot-element/HTMLSlotElement.test.ts",
       "test": "HTMLSlotElement assignedNodes() Returns assigned nodes.",
       "reason": "Only elements and text nodes are slottables, per the DOM Standard and Chromium, so a slot is never assigned a comment; happy-dom assigns comments too."
+    },
+    {
+      "file": "packages/happy-dom/test/query-selector/QuerySelector.test.ts",
+      "test": "QuerySelector querySelectorAll() Throws an error for invalid selectors.",
+      "reason": "Invalid selectors throw a DOMException named SyntaxError, per the DOM Standard and Chromium; happy-dom expects a DOMException named Error or a JavaScript SyntaxError."
+    },
+    {
+      "file": "packages/happy-dom/test/query-selector/QuerySelector.test.ts",
+      "test": "QuerySelector querySelectorAll() Returns all elements with class name \"before:after\".",
+      "reason": "Invalid selectors throw a DOMException named SyntaxError, per the DOM Standard and Chromium; happy-dom expects a DOMException named Error or a JavaScript SyntaxError."
+    },
+    {
+      "file": "packages/happy-dom/test/query-selector/QuerySelector.test.ts",
+      "test": "QuerySelector querySelectorAll() Should throw error when ending with \",\"",
+      "reason": "Invalid selectors throw a DOMException named SyntaxError, per the DOM Standard and Chromium; happy-dom expects a DOMException named Error or a JavaScript SyntaxError."
+    },
+    {
+      "file": "packages/happy-dom/test/query-selector/QuerySelector.test.ts",
+      "test": "QuerySelector querySelector() Throws an error for invalid selectors.",
+      "reason": "Invalid selectors throw a DOMException named SyntaxError, per the DOM Standard and Chromium; happy-dom expects a DOMException named Error or a JavaScript SyntaxError."
+    },
+    {
+      "file": "packages/happy-dom/test/query-selector/QuerySelector.test.ts",
+      "test": "QuerySelector matches() Throws an error for invalid selectors.",
+      "reason": "Invalid selectors throw a DOMException named SyntaxError, per the DOM Standard and Chromium; happy-dom expects a DOMException named Error or a JavaScript SyntaxError."
+    },
+    {
+      "file": "packages/happy-dom/test/query-selector/QuerySelector.test.ts",
+      "test": "QuerySelector matches() Throws an error when providing an invalid selector",
+      "reason": "Invalid selectors throw a DOMException named SyntaxError, per the DOM Standard and Chromium; happy-dom expects a DOMException named Error or a JavaScript SyntaxError."
     }
   ],
   "knownGaps": [

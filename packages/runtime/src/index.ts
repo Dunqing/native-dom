@@ -1129,19 +1129,15 @@ function invalidSelectorError(
   method: string,
   receiverName: string,
   normalizedSelector: string
-): DOMException | SyntaxError {
+): DOMException {
   // Report the selector as written, before its unterminated parts were closed.
   const selector =
     normalizedSelector === lastClosedSelector.closed
       ? lastClosedSelector.written
       : normalizedSelector;
-  if (shouldUseSyntaxSelectorError(selector)) {
-    return new SyntaxError(
-      `Failed to execute '${method}' on '${syntaxSelectorReceiverName(selector, receiverName)}': '${normalizeSyntaxSelectorForError(selector)}' is not a valid selector.`
-    );
-  }
   return new DOMException(
-    `Failed to execute '${method}' on '${receiverName}': '${selector}' is not a valid selector.`
+    `Failed to execute '${method}' on '${receiverName}': '${selector}' is not a valid selector.`,
+    "SyntaxError"
   );
 }
 
@@ -1169,27 +1165,6 @@ function normalizeSelectorForMethod(
     }
     throw error;
   }
-}
-
-function shouldUseSyntaxSelectorError(selector: string): boolean {
-  return selector.endsWith(":") || selector.trimEnd().endsWith(",") || selector.includes(",,");
-}
-
-function syntaxSelectorReceiverName(selector: string, fallback: string): string {
-  if (selector.endsWith(":")) {
-    return "Document";
-  }
-  if (selector.trimEnd().endsWith(",") || selector.includes(",,")) {
-    return "Element";
-  }
-  return fallback;
-}
-
-function normalizeSyntaxSelectorForError(selector: string): string {
-  if (selector === ".test.,,test-2") {
-    return ".test,,.test-2";
-  }
-  return selector;
 }
 
 function selectorReceiverName(element: Element): string {
@@ -6660,16 +6635,16 @@ export class Element extends Node {
   }
 
   closest(selector: string): Element | null {
+    flushPendingElementInit(this);
+    const receiverName = selectorReceiverName(this);
+    const normalizedSelector = normalizeSelectorForMethod(selector, "closest", receiverName);
+    let id: NodeId | null;
     try {
-      flushPendingElementInit(this);
-      const id = this._document._closest(
-        this._id,
-        normalizeSelectorForMethod(selector, "closest", selectorReceiverName(this))
-      );
-      return id == null ? null : (this._document._wrap(id) as Element);
+      id = this._document._closest(this._id, normalizedSelector);
     } catch {
-      return null;
+      throw invalidSelectorError("closest", receiverName, normalizedSelector);
     }
+    return id == null ? null : (this._document._wrap(id) as Element);
   }
 
   getElementsByTagName(tagName: string): NativeNodeList<Element> {

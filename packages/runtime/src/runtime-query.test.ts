@@ -373,7 +373,15 @@ describe("querySelectorAll result storage", () => {
     expect(() => document.querySelectorAll("[1")).toThrow("'[1' is not a valid selector");
     expect(() => document.body.querySelector("1")).toThrow("'1' is not a valid selector");
     expect(() => document.body.matches("..x")).toThrow("'..x' is not a valid selector");
-    expect(document.body.closest("[1")).toBeNull();
+    expect(() => document.body.closest("[1")).toThrow("'[1' is not a valid selector");
+    for (const query of [
+      () => document.querySelector("[1"),
+      () => document.body.querySelectorAll("1"),
+      () => document.body.matches("..x"),
+      () => document.body.closest("[1")
+    ]) {
+      expect(query).toThrow(expect.objectContaining({ name: "SyntaxError" }));
+    }
   });
 
   it("matches structural pseudos, links and attribute flags in their selector branches", () => {
