@@ -1207,6 +1207,22 @@ describe("runtime elements", () => {
     expect(choices.value).toBe("a");
   });
 
+  it("inherits every property the CSS specs define as inherited", () => {
+    const window = new Window();
+    const { document } = window;
+    document.body.innerHTML =
+      '<div style="cursor: pointer; font-family: Arial; text-align: center; white-space: nowrap; ' +
+      'pointer-events: none; list-style-type: square; margin-top: 4px">' +
+      "<span></span></div>";
+    const style = window.getComputedStyle(document.querySelector("span") as Element);
+    expect(style.getPropertyValue("cursor")).toBe("pointer");
+    expect(style.getPropertyValue("font-family")).toBe("Arial");
+    expect(style.getPropertyValue("text-align")).toBe("center");
+    expect(style.getPropertyValue("pointer-events")).toBe("none");
+    expect(style.getPropertyValue("list-style-type")).toBe("square");
+    expect(style.getPropertyValue("margin-top")).not.toBe("4px");
+  });
+
   it("serializes lengths, numbers, and colors in inline styles as Chromium does", () => {
     const window = new Window();
     const element = window.document.createElement("div");

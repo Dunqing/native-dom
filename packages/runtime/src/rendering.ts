@@ -11,7 +11,7 @@ import {
   resolveComputedColorTokens
 } from "./css.js";
 import { createRequire } from "node:module";
-import { colorProperties } from "./css-properties.generated.js";
+import { colorProperties, inheritedProperties } from "./css-properties.generated.js";
 import { Element, SVGElement, type HTMLElement, type Node } from "./index.js";
 
 // Keep the CommonJS addon loader in Node when Vite evaluates a linked runtime.
@@ -344,22 +344,16 @@ function seedInheritedDeclarations(
     return;
   }
   const parentStyle = computedStyleFor(parent);
-  for (const property of inheritedComputedProperties) {
-    const value = parentStyle.getPropertyValue(property);
-    if (value) {
-      target.set(property, { important: false, order: -1, specificity: -1, value });
-    }
-  }
   for (let index = 0; index < parentStyle.length; index++) {
     const property = parentStyle.item(index);
-    if (property.startsWith("--")) {
+    if (inheritedProperties.has(property) || property.startsWith("--")) {
       const value = parentStyle.getPropertyValue(property);
-      target.set(property, { important: false, order: -1, specificity: -1, value });
+      if (value) {
+        target.set(property, { important: false, order: -1, specificity: -1, value });
+      }
     }
   }
 }
-
-const inheritedComputedProperties = ["color", "direction", "font", "font-size", "visibility"];
 
 function isConnectedForStyle(element: Element): boolean {
   return (
@@ -577,8 +571,7 @@ function parsedDeclarationsFor(declarations: CSSStyleDeclaration): ParsedDeclara
     const name = rawName.trim();
     const parsed = parseDeclarationValue(rawValue.join(":").trim());
     const inheritedImportant =
-      parsed.important &&
-      (inheritedComputedProperties.includes(name) || name.trim().startsWith("--"));
+      parsed.important && (inheritedProperties.has(name) || name.trim().startsWith("--"));
     hasInheritedImportant ||= inheritedImportant;
     entries.push({
       name,
