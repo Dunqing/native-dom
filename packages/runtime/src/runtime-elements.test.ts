@@ -990,6 +990,74 @@ describe("runtime elements", () => {
     expect(form.checkValidity()).toBe(true);
   });
 
+  it("groups radios only by a non-empty name within one form owner and tree", () => {
+    const window = new Window();
+    const document = window.document;
+    const radio = (name?: string) => {
+      const input = document.createElement("input") as HTMLInputElement;
+      input.type = "radio";
+      if (name !== undefined) {
+        input.name = name;
+      }
+      return input;
+    };
+
+    // Radios without a name, or with an empty one, are in no group.
+    const unnamed = [radio(), radio(), radio("")];
+    document.body.append(...unnamed);
+    for (const input of unnamed) {
+      input.checked = true;
+    }
+    expect(unnamed.map((input) => input.checked)).toEqual([true, true, true]);
+    unnamed[1].dispatchEvent(new window.MouseEvent("click", { bubbles: true, cancelable: true }));
+    expect(unnamed.map((input) => input.checked)).toEqual([true, true, true]);
+
+    // Checking an unnamed radio does not search the document for a group.
+    const querySelectorAll = document.querySelectorAll.bind(document);
+    let documentQueries = 0;
+    document.querySelectorAll = ((selectors: string) => {
+      documentQueries++;
+      return querySelectorAll(selectors);
+    }) as typeof document.querySelectorAll;
+    unnamed[0].checked = false;
+    unnamed[0].checked = true;
+    expect(documentQueries).toBe(0);
+
+    // A named group spans one tree: a detached radio or one in a shadow root
+    // does not uncheck connected radios with the same name.
+    const connected = radio("pick");
+    document.body.append(connected);
+    connected.checked = true;
+    const detachedHost = document.createElement("div");
+    const detached = [radio("pick"), radio("pick")];
+    detachedHost.append(...detached);
+    detached[0].checked = true;
+    expect(connected.checked).toBe(true);
+    detached[1].checked = true;
+    expect(detached[0].checked).toBe(false);
+    expect(connected.checked).toBe(true);
+    const lone = radio("pick");
+    lone.checked = true;
+    expect(connected.checked).toBe(true);
+
+    const shadowHost = document.createElement("div");
+    document.body.append(shadowHost);
+    const shadowRoot = shadowHost.attachShadow({ mode: "open" });
+    const shadowed = [radio("pick"), radio("pick")];
+    shadowRoot.append(...shadowed);
+    shadowed[0].checked = true;
+    expect(connected.checked).toBe(true);
+    shadowed[1].checked = true;
+    expect(shadowed[0].checked).toBe(false);
+    expect(connected.checked).toBe(true);
+
+    const sibling = radio("pick");
+    document.body.append(sibling);
+    sibling.checked = true;
+    expect(connected.checked).toBe(false);
+    expect(shadowed[1].checked).toBe(true);
+  });
+
   it("selects only radios through RadioNodeList.value", () => {
     const { document } = new Window();
     const form = document.createElement("form");

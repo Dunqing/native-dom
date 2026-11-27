@@ -19,22 +19,43 @@ import {
 
 const HTML_NAMESPACE = "http://www.w3.org/1999/xhtml";
 
+/**
+ * Returns the radio button group `input` belongs to, `input` included. As in
+ * browsers, a radio without a name, or with an empty one, is in no group, and
+ * a group only spans one form owner and one tree (document, shadow root, or
+ * detached subtree).
+ */
 export function radioGroupElementsFor(input: HTMLElement): HTMLElement[] {
-  const form = input.form;
   const name = input.name;
-  const document = input.ownerDocument;
-  const candidates = form
-    ? [...(form.elements ?? [])]
-    : name
-      ? [...(document?.getElementsByName(name) ?? [])]
-      : [...(document?.querySelectorAll('input[type="radio"]') ?? [])];
-  return candidates.filter(
-    (element): element is HTMLElement =>
+  if (!name) {
+    return [input];
+  }
+  const form = input.form;
+  const root = input.getRootNode();
+  let candidates: Iterable<Element>;
+  if (form) {
+    candidates = form.elements ?? [];
+  } else if (root === input.ownerDocument) {
+    candidates = input.ownerDocument.getElementsByName(name);
+  } else if (root instanceof Element) {
+    candidates = [root, ...root.querySelectorAll("input")];
+  } else {
+    const scope = root as unknown as { querySelectorAll?(selectors: string): Iterable<Element> };
+    candidates = scope.querySelectorAll?.("input") ?? [input];
+  }
+  const group: HTMLElement[] = [];
+  for (const element of candidates) {
+    if (
       element instanceof HTMLInputElement &&
       element.type.toLowerCase() === "radio" &&
       element.name === name &&
-      element.form === form
-  );
+      element.form === form &&
+      (element === input || element.getRootNode() === root)
+    ) {
+      group.push(element);
+    }
+  }
+  return group;
 }
 
 /**
