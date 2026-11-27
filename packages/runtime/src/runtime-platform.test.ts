@@ -1348,6 +1348,20 @@ describe("runtime platform", () => {
     expect(calls).toEqual(["connected"]);
   });
 
+  it("creates object URLs while its URL is the global URL", () => {
+    const window = new Window();
+    const hostURL = globalThis.URL;
+    // The Vitest environment installs the window's URL as the global one.
+    globalThis.URL = window.URL as unknown as typeof globalThis.URL;
+    try {
+      const url = window.URL.createObjectURL(new window.Blob(["x"]));
+      expect(url.startsWith("blob:")).toBe(true);
+      expect(() => window.URL.revokeObjectURL(url)).not.toThrow();
+    } finally {
+      globalThis.URL = hostURL;
+    }
+  });
+
   it("exposes the visual viewport, tied to the window size and scroll", () => {
     const window = new Window();
     const viewport = window.visualViewport;

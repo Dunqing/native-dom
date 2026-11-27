@@ -154,8 +154,11 @@ export class Location {
 
 const objectUrlRegistry = new Map<string, Blob>();
 let objectUrlCounter = 0;
+// Captured before an environment installs this class as the global URL;
+// reading globalThis.URL later would find this class and recurse.
+const HostURL = globalThis.URL;
 
-export class URL extends globalThis.URL {
+export class URL extends HostURL {
   constructor(url: string | globalThis.URL, base?: string | globalThis.URL) {
     try {
       super(url, base);
@@ -165,9 +168,9 @@ export class URL extends globalThis.URL {
   }
 
   static createObjectURL(object: Blob): string {
-    const createObjectURL = globalThis.URL.createObjectURL;
+    const createObjectURL = HostURL.createObjectURL;
     if (typeof createObjectURL === "function") {
-      return createObjectURL.call(globalThis.URL, object);
+      return createObjectURL.call(HostURL, object);
     }
     const random =
       typeof globalThis.crypto?.randomUUID === "function"
@@ -179,9 +182,9 @@ export class URL extends globalThis.URL {
   }
 
   static revokeObjectURL(url: string): void {
-    const revokeObjectURL = globalThis.URL.revokeObjectURL;
+    const revokeObjectURL = HostURL.revokeObjectURL;
     if (typeof revokeObjectURL === "function") {
-      revokeObjectURL.call(globalThis.URL, String(url));
+      revokeObjectURL.call(HostURL, String(url));
       return;
     }
     objectUrlRegistry.delete(String(url));
