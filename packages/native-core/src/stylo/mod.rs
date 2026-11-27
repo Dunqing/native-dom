@@ -516,7 +516,15 @@ impl StyleEngine {
         }
     }
 
-    fn styled(&self, store: &DocumentStore, id: NodeId) -> Option<Arc<ComputedValues>> {
+    /// Stylo's computed values for an element in the styled document tree, as of the last
+    /// `flush`; `None` for non-elements and elements outside it. Elements inside
+    /// `display: none` subtrees are resolved on demand. This is the read API for
+    /// consumers such as layout; call `flush` first.
+    pub fn computed_values(
+        &self,
+        store: &DocumentStore,
+        id: NodeId,
+    ) -> Option<Arc<ComputedValues>> {
         let entry = self.nodes.get(id.index())?.as_deref()?;
         if entry.id != id {
             return None;
@@ -560,16 +568,59 @@ impl StyleEngine {
     /// The resolved value of `property` for an element synced by the last flush, or
     /// `None` when the element is not in the styled tree.
     pub fn value(&self, store: &DocumentStore, id: NodeId, property: &str) -> Option<String> {
-        let styles = self.styled(store, id)?;
+        let styles = self.computed_values(store, id)?;
         let Ok(property_id) = PropertyId::parse_enabled_for_all_content(property) else {
             return Some(String::new());
         };
+        if let Some(value) = self.resolved_min_size(store, id, &styles, property) {
+            return Some(value);
+        }
         Some(serialize_property(&styles, property, &property_id))
+    }
+
+    /// `min-width`/`min-height: auto` resolve to `0px` except on boxes with a preferred
+    /// aspect ratio and on flex and grid items (CSSOM resolved values; as in Blitz).
+    fn resolved_min_size(
+        &self,
+        store: &DocumentStore,
+        id: NodeId,
+        styles: &ComputedValues,
+        property: &str,
+    ) -> Option<String> {
+        use style::values::generics::position::PreferredRatio;
+        use style::values::specified::box_::DisplayInside;
+        let position = styles.get_position();
+        let is_auto = match property {
+            "min-width" => position.min_width.is_auto(),
+            "min-height" => position.min_height.is_auto(),
+            _ => return None,
+        };
+        if !is_auto || !matches!(position.aspect_ratio.ratio, PreferredRatio::None) {
+            return None;
+        }
+        let mut parent = store.node(id).ok()?.parent;
+        while let Some(p) = parent {
+            let Some(parent_styles) = self.computed_values(store, p) else {
+                break;
+            };
+            let display = parent_styles.get_box().display;
+            if display.is_contents() {
+                parent = store.node(p).ok()?.parent;
+                continue;
+            }
+            if matches!(display.inside(), DisplayInside::Flex | DisplayInside::Grid)
+                && !styles.get_box().display.is_none()
+            {
+                return None;
+            }
+            break;
+        }
+        Some("0px".to_owned())
     }
 
     /// Every enabled longhand and its value, as `[name, value, name, value, ...]`.
     pub fn all_values(&self, store: &DocumentStore, id: NodeId) -> Option<Vec<String>> {
-        let styles = self.styled(store, id)?;
+        let styles = self.computed_values(store, id)?;
         let mut out = Vec::new();
         for name in property_names() {
             if let Ok(pid) = PropertyId::parse_enabled_for_all_content(name) {
@@ -961,5 +1012,34 @@ mod tests {
         assert_matches_fresh(&mut store, &mut engine, "focus moved");
         store.set_selector_focus(Vec::new());
         assert_matches_fresh(&mut store, &mut engine, "focus cleared");
+    }
+
+    #[test]
+    fn min_size_auto_resolves_like_chromium() {
+        let mut store = parse_html_document(
+            "<div id=block><p></p></div><div style='display:flex'><span></span></div>",
+        )
+        .unwrap();
+        let mut engine = StyleEngine::new(1024, 768);
+        engine.set_author_sheets(Vec::new());
+        engine.flush(&mut store, 0.0);
+        let all = elements(&store);
+        let p = *all
+            .iter()
+            .find(|id| store.is_element_named(**id, "p"))
+            .unwrap();
+        let span = *all
+            .iter()
+            .find(|id| store.is_element_named(**id, "span"))
+            .unwrap();
+        assert_eq!(engine.value(&store, p, "min-width").as_deref(), Some("0px"));
+        assert_eq!(
+            engine.value(&store, span, "min-width").as_deref(),
+            Some("auto")
+        );
+        assert_eq!(
+            engine.value(&store, span, "min-height").as_deref(),
+            Some("auto")
+        );
     }
 }
