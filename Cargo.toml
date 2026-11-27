@@ -13,6 +13,9 @@ repository = "https://github.com/Dunqing/native-dom"
 inherits = "release"
 lto = "fat"
 codegen-units = 1
+# The symbol table is not needed to load the addon (Node resolves its exports through
+# the dynamic symbol table), and it is a fifth of the binary.
+strip = "symbols"
 
 # napi-rs asserts that throwing a JS error succeeded only in debug builds. Throwing fails
 # while a worker thread terminates (Vitest's `threads` pool on a timeout or cancellation),
