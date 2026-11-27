@@ -13,3 +13,10 @@ repository = "https://github.com/Dunqing/native-dom"
 inherits = "release"
 lto = "fat"
 codegen-units = 1
+
+# napi-rs asserts that throwing a JS error succeeded only in debug builds. Throwing fails
+# while a worker thread terminates (Vitest's `threads` pool on a timeout or cancellation),
+# so the assertion would abort the whole process mid-call. Release builds skip it and
+# return to the terminating thread, so debug builds do the same.
+[profile.dev.package.napi]
+debug-assertions = false
