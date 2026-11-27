@@ -297,6 +297,7 @@ import {
   elementBox,
   elementDisplay,
   normalizeScrollValue,
+  noteShadowRootForStyle,
   renderedInnerText
 } from "./rendering.js";
 import {
@@ -5690,6 +5691,8 @@ export class Element extends Node {
       init
     );
     this._document._storeWrapper(root._nativeId, root);
+    this._document._native.attachShadowRoot(this._id, root._nativeId);
+    noteShadowRootForStyle(root);
     this.#shadowRoot = root;
     Object.defineProperty(this, elementShadowRootSymbol, {
       configurable: true,

@@ -43,6 +43,9 @@ pub(crate) struct StyNode {
     pub(crate) style_attr: Option<Arc<Locked<PropertyDeclarationBlock>>>,
     pub(crate) state: ElementState,
     pub(crate) children: Vec<NodeId>,
+    pub(crate) shadow_root: Option<NodeId>,
+    /// The shadow root whose tree contains this element, set at sync time.
+    pub(crate) containing_shadow: Option<NodeId>,
     pub(crate) data: UnsafeCell<Option<ElementDataWrapper>>,
     pub(crate) dirty_descendants: AtomicBool,
     pub(crate) has_snapshot: AtomicBool,
@@ -66,6 +69,8 @@ impl StyNode {
             style_attr: None,
             state: ElementState::empty(),
             children: Vec::new(),
+            shadow_root: None,
+            containing_shadow: None,
             data: UnsafeCell::new(None),
             dirty_descendants: AtomicBool::new(false),
             has_snapshot: AtomicBool::new(false),
@@ -97,7 +102,22 @@ impl StyNode {
 pub(crate) struct Shared {
     pub(crate) store: Cell<*const DocumentStore>,
     pub(crate) nodes: Cell<*const Vec<Option<Box<Entry>>>>,
+    pub(crate) shadow: Cell<*const ShadowState>,
     pub(crate) lock: SharedRwLock,
+}
+
+/// Slot assignment and shadow-root cascade data, owned by the engine.
+#[derive(Default)]
+pub(crate) struct ShadowState {
+    /// The slot each slotted node is assigned to.
+    pub(crate) assigned: rustc_hash::FxHashMap<NodeId, NodeId>,
+    /// The nodes assigned to each slot, in tree order.
+    pub(crate) slots: rustc_hash::FxHashMap<NodeId, Vec<NodeId>>,
+    /// Cascade data for each shadow root's stylesheets.
+    pub(crate) styles: rustc_hash::FxHashMap<
+        NodeId,
+        style::author_styles::AuthorStyles<style::stylesheets::DocumentStyleSheet>,
+    >,
 }
 
 /// One per node in the synced tree (elements, text, comments and the document).
@@ -138,6 +158,15 @@ impl<'a> SN<'a> {
     }
     pub(crate) fn store(&self) -> &'a DocumentStore {
         unsafe { &*self.shared().store.get() }
+    }
+    fn shadow_state(&self) -> &'a ShadowState {
+        unsafe { &*self.shared().shadow.get() }
+    }
+    fn is_shadow_root(&self) -> bool {
+        self.store().shadow_host_of(self.0.id).is_some()
+    }
+    fn dom_parent(&self) -> Option<Self> {
+        self.lookup(self.node().parent)
     }
     fn node(&self) -> &'a NodeData {
         self.store().node(self.0.id).expect("stale node id")
@@ -197,13 +226,17 @@ impl<'a> TShadowRoot for SN<'a> {
         *self
     }
     fn host(&self) -> <Self::ConcreteNode as TNode>::ConcreteElement {
-        unreachable!("shadow roots are not styled by Stylo in this spike")
+        self.lookup(self.store().shadow_host_of(self.0.id))
+            .expect("shadow root without a synced host")
     }
     fn style_data<'b>(&self) -> Option<&'b style::stylist::CascadeData>
     where
         Self: 'b,
     {
-        None
+        self.shadow_state()
+            .styles
+            .get(&self.0.id)
+            .map(|styles| &*styles.data)
     }
 }
 
@@ -235,7 +268,19 @@ impl<'a> TNode for SN<'a> {
         true
     }
     fn traversal_parent(&self) -> Option<Self::ConcreteElement> {
-        self.parent_node().and_then(|n| n.as_element())
+        // The flat tree: slotted nodes hang off their slot, a shadow root's children off
+        // its host.
+        let assigned = &self.shadow_state().assigned;
+        if !assigned.is_empty() {
+            if let Some(slot) = assigned.get(&self.0.id) {
+                return self.lookup(Some(*slot));
+            }
+        }
+        let parent = self.dom_parent()?;
+        if let Some(host) = self.store().shadow_host_of(parent.0.id) {
+            return self.lookup(Some(host));
+        }
+        parent.as_element()
     }
     fn opaque(&self) -> OpaqueNode {
         OpaqueNode(self.0.id.index() + 1)
@@ -250,7 +295,7 @@ impl<'a> TNode for SN<'a> {
         matches!(self.node().kind, NodeKind::Document).then_some(*self)
     }
     fn as_shadow_root(&self) -> Option<Self::ConcreteShadowRoot> {
-        None
+        self.is_shadow_root().then_some(*self)
     }
 }
 
@@ -261,13 +306,22 @@ impl selectors::Element for SN<'_> {
         OpaqueElement::from_ptr(NonNull::new((self.0.id.index() + 1) as *mut ()).unwrap())
     }
     fn parent_element(&self) -> Option<Self> {
-        TElement::traversal_parent(self)
+        // Combinators walk the DOM tree, stopping at shadow roots.
+        self.dom_parent().and_then(|p| p.as_element())
     }
     fn parent_node_is_shadow_root(&self) -> bool {
-        false
+        self.dom_parent().is_some_and(|p| p.is_shadow_root())
     }
     fn containing_shadow_host(&self) -> Option<Self> {
-        None
+        TElement::containing_shadow(self).map(|root| TShadowRoot::host(&root))
+    }
+    fn assigned_slot(&self) -> Option<Self> {
+        let assigned = &self.shadow_state().assigned;
+        if assigned.is_empty() {
+            return None;
+        }
+        let slot = assigned.get(&self.0.id)?;
+        self.lookup(Some(*slot))
     }
     fn is_pseudo_element(&self) -> bool {
         false
@@ -383,7 +437,7 @@ impl selectors::Element for SN<'_> {
             && self.attr("href").is_some()
     }
     fn is_html_slot_element(&self) -> bool {
-        false
+        self.sty().ns == ns!(html) && self.sty().local == local_name!("slot")
     }
     fn has_id(&self, id: &AtomIdent, case_sensitivity: CaseSensitivity) -> bool {
         self.sty()
@@ -430,16 +484,29 @@ impl selectors::Element for SN<'_> {
     }
 }
 
-pub(crate) struct Children<'a> {
-    next: Option<SN<'a>>,
+pub(crate) enum Children<'a> {
+    Siblings(Option<SN<'a>>),
+    Assigned(SN<'a>, std::slice::Iter<'a, NodeId>),
 }
 
 impl<'a> Iterator for Children<'a> {
     type Item = SN<'a>;
     fn next(&mut self) -> Option<SN<'a>> {
-        let current = self.next?;
-        self.next = current.next_sibling();
-        Some(current)
+        match self {
+            Children::Siblings(next) => {
+                let current = (*next)?;
+                *next = current.next_sibling();
+                Some(current)
+            }
+            Children::Assigned(slot, ids) => {
+                for id in ids.by_ref() {
+                    if let Some(node) = slot.lookup(Some(*id)) {
+                        return Some(node);
+                    }
+                }
+                None
+            }
+        }
     }
 }
 
@@ -456,10 +523,22 @@ impl<'a> TElement for SN<'a> {
     ) -> Option<ImplicitScopeRoot> {
         None
     }
+    /// Styles inherit along the flat tree (slot, host), not the DOM tree that
+    /// `parent_element` follows for combinators.
+    fn inheritance_parent(&self) -> Option<Self> {
+        TElement::traversal_parent(self)
+    }
     fn traversal_children(&self) -> LayoutIterator<Self::TraversalChildrenIterator> {
-        LayoutIterator(Children {
-            next: self.first_child(),
-        })
+        if let Some(root) = self.lookup(self.store().shadow_root_of(self.0.id)) {
+            return LayoutIterator(Children::Siblings(root.first_child()));
+        }
+        let slots = &self.shadow_state().slots;
+        if let Some(assigned) = (!slots.is_empty()).then(|| slots.get(&self.0.id)).flatten() {
+            if !assigned.is_empty() {
+                return LayoutIterator(Children::Assigned(*self, assigned.iter()));
+            }
+        }
+        LayoutIterator(Children::Siblings(self.first_child()))
     }
     fn is_html_element(&self) -> bool {
         self.sty().ns == ns!(html)
@@ -581,10 +660,10 @@ impl<'a> TElement for SN<'a> {
         None
     }
     fn shadow_root(&self) -> Option<<Self::ConcreteNode as TNode>::ConcreteShadowRoot> {
-        None
+        self.lookup(self.store().shadow_root_of(self.0.id))
     }
     fn containing_shadow(&self) -> Option<<Self::ConcreteNode as TNode>::ConcreteShadowRoot> {
-        None
+        self.lookup(self.sty().containing_shadow)
     }
     fn get_attr(&self, attr: &style::LocalName, ns: &style::Namespace) -> Option<String> {
         if ns.0 != ns!() {

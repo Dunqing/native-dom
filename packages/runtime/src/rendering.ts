@@ -12,7 +12,7 @@ import {
 } from "./css.js";
 import { createRequire } from "node:module";
 import { colorProperties, inheritedProperties, initialValues } from "./css-properties.generated.js";
-import { Element, SVGElement, type HTMLElement, type Node } from "./index.js";
+import { Element, SVGElement, type HTMLElement, type Node, type ShadowRoot } from "./index.js";
 
 // Keep the CommonJS addon loader in Node when Vite evaluates a linked runtime.
 const { selectorSpecificity: nativeSelectorSpecificity } = createRequire(import.meta.url)(
@@ -23,11 +23,64 @@ const { selectorSpecificity: nativeSelectorSpecificity } = createRequire(import.
 // styles of elements in the document tree. NATIVE_DOM_STYLO=0 keeps the TypeScript cascade.
 export interface StyloBinding {
   styloSetSheets(sheets: string[], width: number, height: number): void;
+  styloSetShadowSheets(rootId: number, sheets: string[]): void;
   styloComputedValue(id: number, property: string, version: number): string | null;
   styloComputedAll(id: number, version: number): string[] | null;
 }
 const styloEnabled = process.env.NATIVE_DOM_STYLO !== "0";
 const styloPushedSheets = new WeakMap<object, { version: string; sheets: CSSStyleSheet[] }>();
+// Shadow roots by document, and the stylesheet key last pushed for each.
+const styloShadowRoots = new WeakMap<object, Set<ShadowRoot>>();
+const styloPushedShadowSheets = new WeakMap<ShadowRoot, { key: string; sheets: CSSStyleSheet[] }>();
+
+/** Called when a shadow root is attached, so Stylo can cascade its stylesheets. */
+export function noteShadowRootForStyle(root: ShadowRoot): void {
+  const document = root.ownerDocument;
+  if (!document) {
+    return;
+  }
+  let roots = styloShadowRoots.get(document);
+  if (!roots) {
+    roots = new Set();
+    styloShadowRoots.set(document, roots);
+  }
+  roots.add(root);
+}
+
+function pushShadowSheets(binding: StyloBinding, document: object, treeKey: string): void {
+  const roots = styloShadowRoots.get(document);
+  if (!roots) {
+    return;
+  }
+  for (const root of roots) {
+    const pushed = styloPushedShadowSheets.get(root);
+    if (pushed?.key === treeKey) {
+      continue;
+    }
+    const sheets: CSSStyleSheet[] = [];
+    for (const element of root.querySelectorAll("style,link")) {
+      const sheet = styleSheetForElement(element);
+      if (sheet && !sheet.disabled) {
+        sheets.push(sheet);
+      }
+    }
+    const adopted = (root as unknown as { adoptedStyleSheets?: CSSStyleSheet[] })
+      .adoptedStyleSheets;
+    sheets.push(...(adopted ?? []).filter((sheet) => !sheet.disabled));
+    if (
+      !pushed ||
+      pushed.sheets.length !== sheets.length ||
+      pushed.sheets.some((sheet, index) => sheet !== sheets[index]) ||
+      pushed.key.split(":")[0] !== treeKey.split(":")[0]
+    ) {
+      binding.styloSetShadowSheets(
+        (root as unknown as { _nativeId: number })._nativeId,
+        sheets.map((sheet) => sheet._styloSource())
+      );
+    }
+    styloPushedShadowSheets.set(root, { key: treeKey, sheets });
+  }
+}
 
 class StyloComputedStyle extends CSSStyleDeclaration {
   _styloNative!: StyloBinding;
@@ -87,18 +140,12 @@ function cssPropertyName(name: string): string {
 /**
  * The native binding with the document's style sheets pushed to Stylo, or null when
  * Stylo does not style `element`: no `stylo` feature, NATIVE_DOM_STYLO=0, or an element
- * outside the document tree. Shadow trees are not styled: elements in them, and shadow
- * hosts, fall back.
+ * that is not connected. Shadow trees are styled too: each shadow root's sheets are pushed
+ * along with the document's.
  */
 export function styloBindingFor(element: Element): StyloBinding | null {
   const document = element.ownerDocument;
-  if (
-    !styloEnabled ||
-    !document ||
-    !element.isConnected ||
-    element.getRootNode() !== document ||
-    (element as unknown as { shadowRoot?: unknown }).shadowRoot
-  ) {
+  if (!styloEnabled || !document || !element.isConnected) {
     return null;
   }
   const native = document._native as unknown as Partial<StyloBinding>;
@@ -131,6 +178,11 @@ export function styloBindingFor(element: Element): StyloBinding | null {
     );
     styloPushedSheets.set(document, { version: sheetsKey, sheets });
   }
+  pushShadowSheets(
+    binding,
+    document,
+    `${cssMutationVersion()}:${(document as unknown as { _treeVersion(): number })._treeVersion()}`
+  );
   return binding;
 }
 

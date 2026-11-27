@@ -247,6 +247,16 @@ impl NativeDocument {
         self.stylo_engine(width, height).set_author_sheets(sheets);
     }
 
+    /// Spike: replaces the stylesheets of shadow root `root_id`.
+    #[napi]
+    pub fn stylo_set_shadow_sheets(&mut self, root_id: i64, sheets: Vec<String>) -> Result<()> {
+        let root = decode_node_id(root_id)?;
+        if let Some(engine) = self.stylo.as_mut() {
+            engine.set_shadow_sheets(root, sheets);
+        }
+        Ok(())
+    }
+
     /// Spike: the computed value of `property` on `element_id`, computed by Stylo after
     /// syncing with the store unless `version` was synced already. `null` means the
     /// element is not in the styled document tree, so the runtime falls back.
@@ -600,6 +610,16 @@ impl NativeDocument {
                     no_selected_option,
                 },
             )
+            .map_err(to_napi_error)
+    }
+
+    /// Records the document fragment `root_id` as the shadow root of `host_id`.
+    #[napi]
+    pub fn attach_shadow_root(&mut self, host_id: i64, root_id: i64) -> Result<()> {
+        let host = decode_node_id(host_id)?;
+        let root = decode_node_id(root_id)?;
+        self.store
+            .attach_shadow_root(host, root)
             .map_err(to_napi_error)
     }
 

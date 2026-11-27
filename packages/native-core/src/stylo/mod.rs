@@ -58,6 +58,7 @@ struct Synced {
     added: Vec<NodeId>,
 }
 
+/// Whether `id` is in the document, counting shadow trees whose host is.
 fn is_connected(store: &DocumentStore, id: NodeId) -> bool {
     let document = store.document_node();
     let mut current = Some(id);
@@ -65,11 +66,15 @@ fn is_connected(store: &DocumentStore, id: NodeId) -> bool {
         if c == document {
             return true;
         }
-        current = store.node(c).ok().and_then(|n| n.parent);
+        current = store
+            .node(c)
+            .ok()
+            .and_then(|n| n.parent)
+            .or_else(|| store.shadow_host_of(c));
     }
     false
 }
-use dom::{Entry, Shared, StyNode, SN};
+use dom::{Entry, ShadowState, Shared, StyNode, SN};
 
 const UA_CSS: &str = include_str!("ua.css");
 
@@ -163,7 +168,10 @@ pub struct StyleEngine {
     sheets_dirty: bool,
     /// `:has()` invalidation on DOM insertion is not wired up; restyle conservatively.
     sheets_have_relative_selectors: bool,
-    /// Elements whose state had FOCUS_WITHIN set on the last sync.
+    shadow: Box<ShadowState>,
+    shadow_sources: rustc_hash::FxHashMap<NodeId, Vec<String>>,
+    /// Shadow roots whose stylesheets changed since the last flush.
+    shadow_sheets_changed: Vec<NodeId>,
     pub stats: EngineStats,
 }
 
@@ -199,6 +207,7 @@ impl StyleEngine {
             shared: Box::new(Shared {
                 store: std::cell::Cell::new(std::ptr::null()),
                 nodes: std::cell::Cell::new(std::ptr::null()),
+                shadow: std::cell::Cell::new(std::ptr::null()),
                 lock,
             }),
             stylist,
@@ -212,6 +221,9 @@ impl StyleEngine {
             epoch: None,
             sheets_dirty: true,
             sheets_have_relative_selectors: false,
+            shadow: Box::default(),
+            shadow_sources: rustc_hash::FxHashMap::default(),
+            shadow_sheets_changed: Vec::new(),
             stats: EngineStats::default(),
         }
     }
@@ -248,6 +260,40 @@ impl StyleEngine {
         drop(guard);
         self.sheets_have_relative_selectors = sources.iter().any(|css| css.contains(":has("));
         self.author_sources = sources;
+        self.sheets_dirty = true;
+    }
+
+    /// Replaces the stylesheets of the shadow root `root` if their text changed.
+    pub fn set_shadow_sheets(&mut self, root: NodeId, sources: Vec<String>) {
+        if self.shadow_sources.get(&root) == Some(&sources) {
+            return;
+        }
+        let guard = self.shared.lock.read();
+        let mut styles = style::author_styles::AuthorStyles::new();
+        for css in &sources {
+            let sheet = Stylesheet::from_str(
+                css,
+                self.url.clone(),
+                Origin::Author,
+                Arc::new(self.shared.lock.wrap(MediaList::empty())),
+                self.shared.lock.clone(),
+                None,
+                None,
+                QuirksMode::NoQuirks,
+                AllowImportRules::No,
+            );
+            styles
+                .stylesheets
+                .append_stylesheet(DocumentStyleSheet(Arc::new(sheet)), &guard);
+        }
+        styles.flush(&mut self.stylist, &guard);
+        drop(guard);
+        if sources.iter().any(|css| css.contains(":has(")) {
+            self.sheets_have_relative_selectors = true;
+        }
+        self.shadow.styles.insert(root, styles);
+        self.shadow_sources.insert(root, sources);
+        self.shadow_sheets_changed.push(root);
         self.sheets_dirty = true;
     }
 
@@ -291,6 +337,11 @@ impl StyleEngine {
                                 .is_ok_and(|n| matches!(n.kind, NodeKind::Document))
                             {
                                 self.sync_subtree(store, root, &focus_within);
+                            } else if let Some(host) = store.shadow_host_of(id) {
+                                // A shadow root's children changed: resync its tree and
+                                // restyle the host's flat subtree.
+                                self.sync_subtree(store, id, &focus_within);
+                                self.restyle_subtree(store, host);
                             }
                             continue;
                         };
@@ -301,11 +352,18 @@ impl StyleEngine {
                 }
             }
         }
+        for root in std::mem::take(&mut self.shadow_sheets_changed) {
+            if let Some(host) = store.shadow_host_of(root) {
+                self.restyle_subtree(store, host);
+            }
+        }
+        self.assign_slots(store);
         let synced = std::time::Instant::now();
         self.stats.sync_ns += (synced - start).as_nanos() as u64;
 
         self.shared.store.set(store);
         self.shared.nodes.set(&self.nodes);
+        self.shared.shadow.set(&*self.shadow);
         thread_state::enter(ThreadState::LAYOUT);
         {
             let guard = self.shared.lock.read();
@@ -365,8 +423,22 @@ impl StyleEngine {
         let mut stack = vec![root];
         while let Some(id) = stack.pop() {
             match self.sync_node(store, id, focus_within) {
-                Some(synced) => stack.extend(synced.children.into_iter().rev()),
-                None => self.ensure_entry(id),
+                Some(synced) => {
+                    stack.extend(synced.children.into_iter().rev());
+                    if let Some(shadow_root) = store.shadow_root_of(id) {
+                        stack.push(shadow_root);
+                    }
+                }
+                None => {
+                    self.ensure_entry(id);
+                    if store.shadow_host_of(id).is_some() {
+                        let mut child = store.node(id).ok().and_then(|n| n.first_child);
+                        while let Some(c) = child {
+                            stack.push(c);
+                            child = store.node(c).ok().and_then(|n| n.next_sibling);
+                        }
+                    }
+                }
             }
         }
     }
@@ -411,12 +483,14 @@ impl StyleEngine {
             _ => true,
         };
         let mut dirty = false;
-        let added;
+        let mut added;
         if fresh {
             let mut sty = StyNode::new(local, ns);
+            sty.containing_shadow = self.containing_shadow_of(store, node.parent);
             apply_attrs(&mut sty, attrs, &self.shared.lock, &self.url);
             sty.state = state;
             sty.children = children.clone();
+            sty.shadow_root = store.shadow_root_of(id);
             self.nodes[index] = Some(Box::new(Entry {
                 id,
                 shared: &*self.shared,
@@ -426,7 +500,9 @@ impl StyleEngine {
             dirty = true;
         } else {
             let conservative_children = self.sheets_have_relative_selectors;
+            let containing_shadow = self.containing_shadow_of(store, node.parent);
             let sty = self.nodes[index].as_mut().unwrap().el.as_mut().unwrap();
+            sty.containing_shadow = containing_shadow;
             let attrs_changed = sty.attrs != attrs;
             let state_changed = sty.state != state;
             if (attrs_changed || state_changed) && sty.is_styled() {
@@ -466,6 +542,16 @@ impl StyleEngine {
                 }
             }
             sty.state = state;
+            let shadow_root = store.shadow_root_of(id);
+            let shadow_attached = sty.shadow_root != shadow_root;
+            sty.shadow_root = shadow_root;
+            if shadow_attached {
+                if let Some(mut data) = sty.element_data_mut() {
+                    data.hint.insert(RestyleHint::restyle_subtree());
+                }
+                sty.dirty_descendants.store(true, Ordering::Relaxed);
+                dirty = true;
+            }
             if sty.children != children {
                 added = children
                     .iter()
@@ -489,6 +575,9 @@ impl StyleEngine {
             } else {
                 added = Vec::new();
             }
+            if shadow_attached {
+                added.extend(shadow_root);
+            }
         }
         if dirty {
             self.mark_ancestors_dirty(store, id);
@@ -501,8 +590,37 @@ impl StyleEngine {
         Some(Synced { children, added })
     }
 
+    /// The shadow root containing a node whose DOM parent is `parent`, from the
+    /// parent's synced entry (parents sync before their children).
+    fn containing_shadow_of(
+        &self,
+        store: &DocumentStore,
+        parent: Option<NodeId>,
+    ) -> Option<NodeId> {
+        let parent = parent?;
+        if store.shadow_host_of(parent).is_some() {
+            return Some(parent);
+        }
+        match self.nodes.get(parent.index()).and_then(|e| e.as_deref()) {
+            Some(Entry {
+                id, el: Some(sty), ..
+            }) if *id == parent => sty.containing_shadow,
+            _ => None,
+        }
+    }
+
+    /// The parent in the flat tree Stylo traverses: a slotted node's slot, a shadow
+    /// root's host, otherwise the DOM parent.
+    fn flat_parent(&self, store: &DocumentStore, id: NodeId) -> Option<NodeId> {
+        if let Some(slot) = self.shadow.assigned.get(&id) {
+            return Some(*slot);
+        }
+        let parent = store.node(id).ok()?.parent?;
+        Some(store.shadow_host_of(parent).unwrap_or(parent))
+    }
+
     fn mark_ancestors_dirty(&self, store: &DocumentStore, id: NodeId) {
-        let mut parent = store.node(id).ok().and_then(|n| n.parent);
+        let mut parent = self.flat_parent(store, id);
         while let Some(p) = parent {
             if let Some(Some(Entry {
                 id, el: Some(sty), ..
@@ -512,7 +630,104 @@ impl StyleEngine {
                     sty.dirty_descendants.store(true, Ordering::Relaxed);
                 }
             }
-            parent = store.node(p).ok().and_then(|n| n.parent);
+            parent = self.flat_parent(store, p);
+        }
+    }
+
+    fn restyle_subtree(&self, store: &DocumentStore, id: NodeId) {
+        if let Some(Some(Entry {
+            id: entry_id,
+            el: Some(sty),
+            ..
+        })) = self.nodes.get(id.index()).map(|e| e.as_deref())
+        {
+            if *entry_id == id {
+                if let Some(mut data) = sty.element_data_mut() {
+                    data.hint.insert(RestyleHint::restyle_subtree());
+                }
+                sty.dirty_descendants.store(true, Ordering::Relaxed);
+            }
+        }
+        self.mark_ancestors_dirty(store, id);
+    }
+
+    /// Assigns each host's children to its shadow tree's slots by name, and restyles
+    /// whatever moved. Manual slot assignment is not supported.
+    fn assign_slots(&mut self, store: &DocumentStore) {
+        let mut assigned = rustc_hash::FxHashMap::default();
+        let mut slots: rustc_hash::FxHashMap<NodeId, Vec<NodeId>> =
+            rustc_hash::FxHashMap::default();
+        for (host, root) in store.shadow_hosts() {
+            if !is_connected(store, host) {
+                continue;
+            }
+            // Slots of this shadow tree in tree order (not descending into nested trees,
+            // which are separate fragments), first slot per name.
+            let mut by_name: Vec<(String, NodeId)> = Vec::new();
+            let mut stack = vec![root];
+            while let Some(id) = stack.pop() {
+                let Ok(node) = store.node(id) else { continue };
+                if let NodeKind::Element(element) = &node.kind {
+                    if element.namespace == ElementNamespace::Html && element.local_name == "slot" {
+                        let name = element.attributes.get("name").cloned().unwrap_or_default();
+                        if !by_name.iter().any(|(n, _)| *n == name) {
+                            by_name.push((name, id));
+                        }
+                        slots.entry(id).or_default();
+                    }
+                }
+                let mut children = Vec::new();
+                let mut child = node.first_child;
+                while let Some(c) = child {
+                    children.push(c);
+                    child = store.node(c).ok().and_then(|n| n.next_sibling);
+                }
+                stack.extend(children.into_iter().rev());
+            }
+            let mut child = store.node(host).ok().and_then(|n| n.first_child);
+            while let Some(c) = child {
+                let node = store.node(c).unwrap();
+                let name = match &node.kind {
+                    NodeKind::Element(element) => {
+                        Some(element.attributes.get("slot").cloned().unwrap_or_default())
+                    }
+                    NodeKind::Text(_) => Some(String::new()),
+                    _ => None,
+                };
+                if let Some(slot) = name.and_then(|name| {
+                    by_name
+                        .iter()
+                        .find(|(n, _)| *n == name)
+                        .map(|(_, slot)| *slot)
+                }) {
+                    assigned.insert(c, slot);
+                    slots.entry(slot).or_default().push(c);
+                }
+                child = node.next_sibling;
+            }
+        }
+        let mut moved: Vec<NodeId> = Vec::new();
+        for (node, slot) in &assigned {
+            if self.shadow.assigned.get(node) != Some(slot) {
+                moved.push(*node);
+            }
+        }
+        for node in self.shadow.assigned.keys() {
+            if !assigned.contains_key(node) {
+                moved.push(*node);
+            }
+        }
+        let changed_slots: Vec<NodeId> = slots
+            .iter()
+            .filter(|(slot, nodes)| self.shadow.slots.get(slot) != Some(nodes))
+            .map(|(slot, _)| *slot)
+            .collect();
+        self.shadow.assigned = assigned;
+        self.shadow.slots = slots;
+        for node in moved.into_iter().chain(changed_slots) {
+            if is_connected(store, node) {
+                self.restyle_subtree(store, node);
+            }
         }
     }
 
@@ -532,6 +747,7 @@ impl StyleEngine {
         let sty = entry.el.as_ref()?;
         self.shared.store.set(store);
         self.shared.nodes.set(&self.nodes);
+        self.shared.shadow.set(&*self.shadow);
         if let Some(primary) = sty
             .element_data()
             .and_then(|d| d.styles.get_primary().cloned())
@@ -1051,5 +1267,78 @@ mod tests {
             engine.value(&store, span, "min-height").as_deref(),
             Some("auto")
         );
+    }
+
+    #[test]
+    fn styles_shadow_trees_through_slots() {
+        let mut store = parse_html_document(
+            "<div id=host><span id=a>a</span><span slot=named id=b>b</span><em>unslotted?</em></div>",
+        )
+        .unwrap();
+        let all = elements(&store);
+        let by_id = |store: &DocumentStore, id: &str| {
+            elements(store)
+                .into_iter()
+                .find(|n| {
+                    matches!(&store.node(*n).unwrap().kind, NodeKind::Element(e)
+                        if e.attributes.get("id").map(String::as_str) == Some(id))
+                })
+                .unwrap()
+        };
+        let host = by_id(&store, "host");
+        let _ = all;
+        let root = store.create_document_fragment();
+        let wrapper = store.create_element("p");
+        store.set_attribute(wrapper, "class", "in").unwrap();
+        let default_slot = store.create_element("slot");
+        let named_slot = store.create_element("slot");
+        store.set_attribute(named_slot, "name", "named").unwrap();
+        store.append_child(wrapper, default_slot).unwrap();
+        store.append_child(wrapper, named_slot).unwrap();
+        store.append_child(root, wrapper).unwrap();
+        store.attach_shadow_root(host, root).unwrap();
+
+        let mut engine = StyleEngine::new(1024, 768);
+        engine.set_author_sheets(vec!["span { margin-left: 1px }".to_owned()]);
+        engine.set_shadow_sheets(
+            root,
+            vec![":host { color: rgb(1, 2, 3) } .in { height: 4px } \
+                  ::slotted(span) { width: 5px } slot[name=named] { color: rgb(7, 8, 9) }"
+                .to_owned()],
+        );
+        engine.flush(&mut store, 0.0);
+        let a = by_id(&store, "a");
+        let b = by_id(&store, "b");
+        let value = |engine: &StyleEngine, store: &DocumentStore, id, p| {
+            engine.value(store, id, p).unwrap_or_default()
+        };
+        assert_eq!(value(&engine, &store, host, "color"), "rgb(1, 2, 3)");
+        assert_eq!(value(&engine, &store, wrapper, "height"), "4px");
+        assert_eq!(value(&engine, &store, a, "width"), "5px");
+        assert_eq!(value(&engine, &store, a, "margin-left"), "1px");
+        // Slotted nodes inherit from their slot.
+        assert_eq!(value(&engine, &store, a, "color"), "rgb(1, 2, 3)");
+        assert_eq!(
+            value(&engine, &store, named_slot, "color"),
+            "rgb(7, 8, 9)",
+            "named slot"
+        );
+        assert_eq!(
+            engine.shadow.assigned.get(&b),
+            Some(&named_slot),
+            "b assigned"
+        );
+        assert_eq!(value(&engine, &store, b, "color"), "rgb(7, 8, 9)");
+
+        // Reassigning a node restyles it.
+        store.set_attribute(b, "slot", "").unwrap();
+        engine.flush(&mut store, 0.0);
+        assert_eq!(value(&engine, &store, b, "color"), "rgb(1, 2, 3)");
+
+        // Changing the shadow sheets restyles the shadow tree.
+        engine.set_shadow_sheets(root, vec![".in { height: 6px }".to_owned()]);
+        engine.flush(&mut store, 0.0);
+        assert_eq!(value(&engine, &store, wrapper, "height"), "6px");
+        assert_eq!(value(&engine, &store, a, "width"), "auto");
     }
 }

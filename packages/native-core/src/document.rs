@@ -82,6 +82,10 @@ pub struct DocumentStore {
     selector_focus: Vec<NodeId>,
     /// The element `:target` matches, as resolved by the runtime from the URL fragment.
     selector_target: Option<NodeId>,
+    /// Shadow roots by host, and hosts by shadow root. A shadow root is a document
+    /// fragment the runtime attached with `attach_shadow_root`.
+    shadow_roots: FxHashMap<NodeId, NodeId>,
+    shadow_hosts: FxHashMap<NodeId, NodeId>,
     pub(crate) is_html_document: bool,
     /// Upper bound on the `on*` attributes in the store; it is never decremented for
     /// removed nodes, so zero means none exist anywhere.
@@ -169,6 +173,8 @@ impl DocumentStore {
             selector_form_states: FxHashMap::default(),
             selector_focus: Vec::new(),
             selector_target: None,
+            shadow_roots: FxHashMap::default(),
+            shadow_hosts: FxHashMap::default(),
             is_html_document: true,
             event_handler_attributes: 0,
             stats: StoreStats::default(),
@@ -207,6 +213,8 @@ impl DocumentStore {
             selector_form_states: FxHashMap::default(),
             selector_focus: Vec::new(),
             selector_target: None,
+            shadow_roots: FxHashMap::default(),
+            shadow_hosts: FxHashMap::default(),
             is_html_document: true,
             event_handler_attributes: 0,
             stats: StoreStats::default(),
@@ -372,6 +380,39 @@ impl DocumentStore {
             self.note_style_state(id);
         }
         self.selector_target = target;
+    }
+
+    /// Records `root`, a document fragment, as the shadow root of element `host`.
+    pub fn attach_shadow_root(&mut self, host: NodeId, root: NodeId) -> Result<(), StoreError> {
+        if !matches!(self.node(host)?.kind, NodeKind::Element(_)) {
+            return Err(StoreError::InvalidNode(host));
+        }
+        if !matches!(self.node(root)?.kind, NodeKind::DocumentFragment) {
+            return Err(StoreError::InvalidNode(root));
+        }
+        self.shadow_roots.insert(host, root);
+        self.shadow_hosts.insert(root, host);
+        #[cfg(feature = "stylo")]
+        self.note_style_children(host);
+        Ok(())
+    }
+
+    pub fn shadow_root_of(&self, host: NodeId) -> Option<NodeId> {
+        if self.shadow_roots.is_empty() {
+            return None;
+        }
+        self.shadow_roots.get(&host).copied()
+    }
+
+    pub fn shadow_host_of(&self, root: NodeId) -> Option<NodeId> {
+        if self.shadow_hosts.is_empty() {
+            return None;
+        }
+        self.shadow_hosts.get(&root).copied()
+    }
+
+    pub(crate) fn shadow_hosts(&self) -> impl Iterator<Item = (NodeId, NodeId)> + '_ {
+        self.shadow_roots.iter().map(|(host, root)| (*host, *root))
     }
 
     pub(crate) fn selector_target_matches(&self, id: NodeId) -> bool {
