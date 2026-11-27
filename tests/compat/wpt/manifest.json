@@ -330,10 +330,6 @@
       "reason": "9 of 10 subtests fail; first: assert_equals: expected (number) 1 but got (undefined) undefined"
     },
     {
-      "file": "css/cssom/CSSStyleSheet-constructable-cssRules.html",
-      "reason": "1 of 1 subtests fail; first: promise_test: Unhandled rejection with value: object \"TypeError: sheet.replace is not a function\""
-    },
-    {
       "file": "css/cssom/CSSStyleSheet-constructable-disabled-regular-sheet-insertion.html",
       "reason": "1 of 1 subtests fail; first: assert_equals: Should insert the sheet at the right position and not crash expected \"rgb(0, 128, 0)\" but got \"red\""
     },
@@ -356,14 +352,6 @@
     {
       "file": "css/cssom/CSSStyleSheet-constructable-replace-on-regular-sheet.html",
       "reason": "3 of 3 subtests fail; first: harness TIMEOUT: runner timeout"
-    },
-    {
-      "file": "css/cssom/CSSStyleSheet-constructable-replace-thenable.html",
-      "reason": "1 of 1 subtests fail; first: promise_test: Unhandled rejection with value: object \"TypeError: sheet.replace is not a function\""
-    },
-    {
-      "file": "css/cssom/CSSStyleSheet-replace-detach-old-rules.html",
-      "reason": "4 of 4 subtests fail; first: assert_equals: old rule's parentStyleSheet should be null after replacement expected null but got object \"[object Object]\""
     },
     {
       "file": "css/cssom/CSSStyleSheet-replace-parse-errors.html",
@@ -2242,14 +2230,6 @@
       "reason": "7 of 7 subtests fail; first: assert_equals: expected Element node <button autofocus=\"\">Focus target</button> but got Element node <body> <script> function createDialogWithButton() { con..."
     },
     {
-      "file": "dom/nodes/moveBefore/fieldset-child-blur-event.html",
-      "reason": "1 of 1 subtests fail; first: fs.moveBefore is not a function"
-    },
-    {
-      "file": "dom/nodes/moveBefore/fieldset-child-date-input-blur-event.html",
-      "reason": "1 of 1 subtests fail; first: fs.moveBefore is not a function"
-    },
-    {
       "file": "dom/nodes/moveBefore/fire-focusin-focusout.html",
       "reason": "5 of 5 subtests fail; first: new_parent.moveBefore is not a function"
     },
@@ -2278,10 +2258,6 @@
       "reason": "1 of 1 subtests fail; first: promise_test: Unhandled rejection with value: object \"Error: Failed to execute 'matches' on 'HTMLDialogElement': ':modal' is not a valid selector.\""
     },
     {
-      "file": "dom/nodes/moveBefore/moveBefore-child-list-selector-invalidation.html",
-      "reason": "9 of 9 subtests fail; first: assert_equals: expected \"rgb(0, 128, 0)\" but got \"green\""
-    },
-    {
       "file": "dom/nodes/moveBefore/moveBefore-custom-element-registry.html",
       "reason": "4 of 4 subtests fail; first: assert_equals: global registry before the move expected (object) object \"[object Object]\" but got (undefined) undefined"
     },
@@ -2306,10 +2282,6 @@
       "reason": "3 of 3 subtests fail; first: div.moveBefore is not a function"
     },
     {
-      "file": "dom/nodes/moveBefore/moveBefore-nodeiterator.html",
-      "reason": "1 of 1 subtests fail; first: newParent.moveBefore is not a function"
-    },
-    {
       "file": "dom/nodes/moveBefore/moveBefore-radio-groups.html",
       "reason": "8 of 8 subtests fail; first: shadowRoot.moveBefore is not a function"
     },
@@ -2326,20 +2298,12 @@
       "reason": "1 of 1 subtests fail; first: promise_test: Unhandled rejection with value: object \"TypeError: newParent.moveBefore is not a function\""
     },
     {
-      "file": "dom/nodes/moveBefore/mutation-observer.html",
-      "reason": "2 of 2 subtests fail; first: promise_test: Unhandled rejection with value: object \"TypeError: newParent.moveBefore is not a function\""
-    },
-    {
       "file": "dom/nodes/moveBefore/nonce.html",
       "reason": "1 of 1 subtests fail; first: new_parent.moveBefore is not a function"
     },
     {
       "file": "dom/nodes/moveBefore/popover-preserve.html",
       "reason": "1 of 1 subtests fail; first: promise_test: Unhandled rejection with value: object \"TypeError: popover.showPopover is not a function\""
-    },
-    {
-      "file": "dom/nodes/moveBefore/preserve-render-blocking-script.html",
-      "reason": "1 of 1 subtests fail; first: document.head.moveBefore is not a function"
     },
     {
       "file": "dom/nodes/moveBefore/preserve-render-blocking-style.html",
@@ -2350,20 +2314,12 @@
       "reason": "1 of 1 subtests fail; first: runner timeout"
     },
     {
-      "file": "dom/nodes/moveBefore/script-move-before.html",
-      "reason": "2 of 2 subtests fail; first: htmlScript.moveBefore is not a function"
-    },
-    {
       "file": "dom/nodes/moveBefore/select-option-optgroup.html",
       "reason": "2 of 2 subtests fail; first: document.body.moveBefore is not a function"
     },
     {
       "file": "dom/nodes/moveBefore/slotchange-events.html",
       "reason": "4 of 4 subtests fail; first: promise_test: Unhandled rejection with value: object \"TypeError: slot.moveBefore is not a function\""
-    },
-    {
-      "file": "dom/nodes/moveBefore/style-applies.html",
-      "reason": "1 of 1 subtests fail; first: promise_test: Unhandled rejection with value: object \"TypeError: document.body.moveBefore is not a function\""
     },
     {
       "file": "dom/nodes/moveBefore/stylesheet-cascade-order.html",
@@ -3366,18 +3322,6 @@
       "reason": "2 of 3 subtests fail; first: assert_array_equals: expected property 0 to be 10 but got 0 (expected array [10, 20] got [0, 0])"
     },
     {
-      "file": "html/semantics/forms/the-input-element/input-stepdown-02.html",
-      "reason": "1 of 6 subtests fail; first: assert_equals: expected \"3\" but got \"7\""
-    },
-    {
-      "file": "html/semantics/forms/the-input-element/input-stepdown-weekmonth.html",
-      "reason": "2 of 2 subtests fail; first: This form element is not steppable."
-    },
-    {
-      "file": "html/semantics/forms/the-input-element/input-stepdown.html",
-      "reason": "4 of 5 subtests fail; first: assert_equals: value shouldn't change. expected \"200\" but got \"300\""
-    },
-    {
       "file": "html/semantics/forms/the-input-element/input-stepup.html",
       "reason": "42 of 53 subtests fail; first: assert_throws_dom: function \"() => { input.stepUp(); }\" threw object \"Error: This form element is not steppable.\" that is not a DOMException InvalidStateError: "
     },
@@ -3392,14 +3336,6 @@
     {
       "file": "html/semantics/forms/the-input-element/input-type-checkbox-switch.window.js",
       "reason": "4 of 4 subtests fail; first: assert_true: expected true got false"
-    },
-    {
-      "file": "html/semantics/forms/the-input-element/input-valueasdate-stepping.html",
-      "reason": "4 of 4 subtests fail; first: This form element is not steppable."
-    },
-    {
-      "file": "html/semantics/forms/the-input-element/input-valueasnumber-stepping.html",
-      "reason": "5 of 7 subtests fail; first: This form element is not steppable."
     },
     {
       "file": "html/semantics/forms/the-input-element/input-valueasnumber-typeerror.html",
@@ -3800,10 +3736,6 @@
     {
       "file": "html/semantics/forms/the-select-element/select-selectedOptions.html",
       "reason": "8 of 10 subtests fail; first: assert_array_equals: expected property 0 to be \"present\" but was \"missing\" (expected array [Element node <option>One</option>] got object \"[object Object]\")"
-    },
-    {
-      "file": "html/semantics/forms/the-select-element/select-setter-dirtiness.html",
-      "reason": "7 of 7 subtests fail; first: Option is not a constructor"
     },
     {
       "file": "html/semantics/forms/the-select-element/select-validity-option-descendants.html",
