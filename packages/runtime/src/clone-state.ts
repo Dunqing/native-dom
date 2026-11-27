@@ -59,12 +59,12 @@ function copyElementCloneState(source: Node, clone: Node, deep: boolean): void {
     cloneShadowRoot = clone.attachShadow({
       mode: sourceShadowRoot.mode,
       clonable: sourceShadowRoot.clonable,
-      delegateFocus: sourceShadowRoot.delegatesFocus,
+      delegatesFocus: sourceShadowRoot.delegatesFocus,
       serializable: sourceShadowRoot.serializable,
       slotAssignment: sourceShadowRoot.slotAssignment
     } as ShadowRootInit & {
       clonable?: boolean;
-      delegateFocus?: boolean;
+      delegatesFocus?: boolean;
       serializable?: boolean;
       slotAssignment?: "manual" | "named";
     });

@@ -1,19 +1,30 @@
 import { FocusEvent } from "./events.js";
 import { isDisabledFormElement } from "./forms.js";
 import { getHTMLElementState, htmlElementState } from "./html-state.js";
-import { Element, HTMLElement, ShadowRoot } from "./index.js";
+import { elementShadowRootSymbol } from "./element-symbols.js";
+import { Element, HTMLElement, ShadowRoot, type Node } from "./index.js";
 
 export function focusElement(target: Element): void {
   const document = target.ownerDocument;
   if (!document || !isConnectedForFocus(target)) {
     return;
   }
-  // As in browsers, focus() on an element that is not a focusable area does
-  // nothing.
-  if (!isFocusableArea(target)) {
+  // The HTML focusing steps: a shadow host that delegates focus passes it to
+  // its focus delegate, unless focus is already inside it; otherwise focus()
+  // on an element that is not a focusable area does nothing.
+  let element: Element | null = target;
+  if (delegatingShadowRoot(target)) {
+    const focused = document._activeElementRaw();
+    if (focused && isShadowIncludingInclusiveAncestor(target, focused)) {
+      return;
+    }
+    element = focusDelegateFor(target);
+    if (!element) {
+      return;
+    }
+  } else if (!isFocusableArea(target)) {
     return;
   }
-  const element = target;
   if (
     (element instanceof HTMLElement && isDisabledFormElement(element)) ||
     isInertElement(element)
@@ -108,6 +119,50 @@ function isEditingHost(element: HTMLElement): boolean {
   }
   const parent = element.parentElement;
   return !(parent instanceof HTMLElement && parent.isContentEditable);
+}
+
+function delegatingShadowRoot(host: Element): ShadowRoot | null {
+  const shadowRoot = (host as unknown as Record<symbol, unknown>)[elementShadowRootSymbol];
+  return shadowRoot instanceof ShadowRoot && shadowRoot.delegatesFocus ? shadowRoot : null;
+}
+
+/**
+ * A host's focus delegate: the first focusable area in its shadow tree, in
+ * tree order, where a nested host that delegates focus stands for its own
+ * delegate. Disabled and inert elements are skipped.
+ */
+function focusDelegateFor(host: Element): Element | null {
+  const shadowRoot = delegatingShadowRoot(host);
+  if (!shadowRoot) {
+    return null;
+  }
+  for (const candidate of shadowRoot.querySelectorAll("*")) {
+    if (
+      (candidate instanceof HTMLElement && isDisabledFormElement(candidate)) ||
+      isInertElement(candidate)
+    ) {
+      continue;
+    }
+    if (delegatingShadowRoot(candidate)) {
+      const nested = focusDelegateFor(candidate);
+      if (nested) {
+        return nested;
+      }
+    } else if (isFocusableArea(candidate)) {
+      return candidate;
+    }
+  }
+  return null;
+}
+
+function isShadowIncludingInclusiveAncestor(ancestor: Node, node: Node): boolean {
+  for (let current: Node | null = node; current;) {
+    if (current === ancestor) {
+      return true;
+    }
+    current = current instanceof ShadowRoot ? current.host : current.parentNode;
+  }
+  return false;
 }
 
 export function blurElement(element: Element): void {

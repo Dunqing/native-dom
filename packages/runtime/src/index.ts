@@ -11934,13 +11934,11 @@ export class ShadowRoot extends DocumentFragment {
 
   constructor(document: Document, id: NodeId, host: Element, init: ShadowRootInit) {
     super(document, id, "#document-fragment");
-    const options = init as ShadowRootInit & {
-      delegateFocus?: boolean;
-    };
+    const options = init;
     this.#host = host;
     this.#mode = init.mode;
     this.#clonable = Boolean(options.clonable);
-    this.#delegatesFocus = Boolean(options.delegateFocus);
+    this.#delegatesFocus = Boolean(options.delegatesFocus);
     this.#serializable = Boolean(options.serializable);
     this.#slotAssignment = options.slotAssignment === "manual" ? "manual" : "named";
   }
@@ -11992,21 +11990,18 @@ export class ShadowRoot extends DocumentFragment {
   }
 
   get activeElement(): Element | null {
-    if (!this.host.isConnected) {
+    if (!isConnectedForFocus(this.host)) {
       return null;
     }
-    const active = this._document._activeElementRaw();
-    if (!active) {
-      return null;
-    }
-    if (this.contains(active)) {
-      return active;
-    }
-    for (const child of this.querySelectorAll("*")) {
-      const nested = (child as unknown as Record<symbol, unknown>)[Symbol.for("shadowRoot")];
-      if (nested instanceof ShadowRoot && nested.contains(active)) {
-        return child;
+    // The focused element retargeted against this root: it, or the shadow
+    // host in this tree whose shadow tree, at any depth, holds it.
+    let node: Element | null = this._document._activeElementRaw();
+    while (node) {
+      const root = node.getRootNode();
+      if (root === this) {
+        return node;
       }
+      node = root instanceof ShadowRoot ? root.host : null;
     }
     return null;
   }
@@ -12039,12 +12034,12 @@ export class ShadowRoot extends DocumentFragment {
       {
         mode: this.mode,
         clonable: this.clonable,
-        delegateFocus: this.delegatesFocus,
+        delegatesFocus: this.delegatesFocus,
         serializable: this.serializable,
         slotAssignment: this.slotAssignment
       } as ShadowRootInit & {
         clonable?: boolean;
-        delegateFocus?: boolean;
+        delegatesFocus?: boolean;
         serializable?: boolean;
         slotAssignment?: "manual" | "named";
       }

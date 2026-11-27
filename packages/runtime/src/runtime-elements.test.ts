@@ -3046,6 +3046,61 @@ describe("runtime elements", () => {
     expect(events).toEqual([]);
   });
 
+  it("delegates focus from shadow hosts to their first focusable area", () => {
+    const window = new Window();
+    const document = window.document;
+    const outside = document.createElement("button");
+    const host = document.createElement("div");
+    document.body.append(outside, host);
+    const shadowRoot = host.attachShadow({ mode: "closed", delegatesFocus: true });
+    expect(shadowRoot.delegatesFocus).toBe(true);
+    shadowRoot.innerHTML =
+      "<span>label</span><button disabled>off</button><div inert><input></div>" +
+      '<div id="nested-host"></div><input id="second">';
+    const nestedHost = shadowRoot.getElementById("nested-host")!;
+    const nestedRoot = nestedHost.attachShadow({ mode: "open", delegatesFocus: true });
+    nestedRoot.innerHTML = '<p>text</p><input id="deep">';
+    const deep = nestedRoot.getElementById("deep")!;
+    const second = shadowRoot.getElementById("second") as HTMLElement;
+    const events: string[] = [];
+    deep.addEventListener("focus", () => events.push("deep:focus"));
+    host.addEventListener("focusin", () => events.push("host:focusin"));
+
+    outside.focus();
+    host.focus();
+    expect(document.activeElement).toBe(host);
+    expect(shadowRoot.activeElement).toBe(nestedHost);
+    expect(nestedRoot.activeElement).toBe(deep);
+    expect(events).toEqual(["deep:focus", "host:focusin"]);
+
+    // Focus already inside the host stays where it is.
+    second.focus();
+    expect(shadowRoot.activeElement).toBe(second);
+    host.focus();
+    expect(shadowRoot.activeElement).toBe(second);
+
+    // Without a focusable area there is nothing to focus.
+    const empty = document.createElement("div");
+    document.body.append(empty);
+    empty.attachShadow({ mode: "open", delegatesFocus: true }).innerHTML = "<span>x</span>";
+    outside.focus();
+    empty.focus();
+    expect(document.activeElement).toBe(outside);
+
+    // A host without delegatesFocus is not focusable by itself.
+    const plain = document.createElement("div");
+    document.body.append(plain);
+    plain.attachShadow({ mode: "open" }).innerHTML = "<input>";
+    plain.focus();
+    expect(document.activeElement).toBe(outside);
+
+    // Clones keep the setting.
+    const clonable = document.createElement("div");
+    clonable.attachShadow({ mode: "open", delegatesFocus: true, clonable: true });
+    const clone = clonable.cloneNode(true) as HTMLElement;
+    expect(clone.shadowRoot?.delegatesFocus).toBe(true);
+  });
+
   it("supports focus and blur on SVG elements with related targets", () => {
     const window = new Window();
     const svg = window.document.createElementNS("http://www.w3.org/2000/svg", "svg");

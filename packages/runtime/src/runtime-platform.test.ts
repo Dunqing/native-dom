@@ -1386,10 +1386,14 @@ describe("runtime platform", () => {
 
     expect(host.shadowRoot).toBeNull();
 
-    const root = host.attachShadow({
+    // Only the standard `delegatesFocus` name counts, as in browsers.
+    const misspelled = window.document.createElement("div").attachShadow({
       mode: "open",
       delegateFocus: true
     } as ShadowRootInit & { delegateFocus: true });
+    expect(misspelled.delegatesFocus).toBe(false);
+
+    const root = host.attachShadow({ mode: "open", delegatesFocus: true });
 
     expect(root).toBeInstanceOf(ShadowRoot);
     expect(root).toBeInstanceOf(window.ShadowRoot);

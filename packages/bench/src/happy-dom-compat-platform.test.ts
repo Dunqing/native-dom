@@ -149,7 +149,6 @@ describe("happy-dom selected platform compatibility", () => {
         rootInstance: root instanceof window.ShadowRoot,
         host: root.host === host,
         mode: root.mode,
-        delegatesFocus: root.delegatesFocus,
         openShadowRoot: host.shadowRoot === root,
         nodeType: root.nodeType,
         isConnected: root.isConnected,
@@ -163,6 +162,16 @@ describe("happy-dom selected platform compatibility", () => {
         closedShadowRoot: closedHost.shadowRoot
       };
     });
+  });
+
+  it("reports delegatesFocus as passed to attachShadow, as browsers do", () => {
+    // happy-dom ignores the option and reports false.
+    const window = createNativeWindow();
+    const root = window.document.createElement("div").attachShadow({
+      mode: "open",
+      delegatesFocus: true
+    });
+    expect(root.delegatesFocus).toBe(true);
   });
 
   it("matches basic image element behavior", () => {
