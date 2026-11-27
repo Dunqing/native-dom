@@ -907,11 +907,19 @@ impl NativeDocument {
         Ok(())
     }
 
-    /// Records a custom element name defined in this document's registry, which
-    /// `:defined` matches.
+    /// Records a custom element name defined in this document's registry.
+    /// Elements created with it afterwards match `:defined`.
     #[napi]
     pub fn define_custom_element(&mut self, name: String) {
         self.store.define_custom_element(name);
+    }
+
+    /// Records that a custom element constructor ran for the element, so
+    /// `:defined` matches it. Returns whether that changed.
+    #[napi]
+    pub fn set_custom_element_defined(&mut self, node_id: i64) -> Result<bool> {
+        let id = decode_node_id(node_id)?;
+        Ok(self.store.set_custom_element_defined(id))
     }
 
     /// The element `:target` matches, or null when the URL fragment indicates none.

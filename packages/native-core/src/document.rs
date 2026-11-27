@@ -99,9 +99,13 @@ pub struct DocumentStore {
     shadow_hosts: FxHashMap<NodeId, NodeId>,
     /// Custom element names defined in the registry of this document's window.
     defined_custom_elements: FxHashSet<String>,
+    /// Elements whose custom element state is "undefined" or "failed", which
+    /// `:defined` does not match: custom element candidates created while
+    /// their name had no definition, until a constructor runs for them.
+    pub(crate) undefined_custom_elements: FxHashSet<NodeId>,
     /// The `is` value of customized built-in elements, which serialization
     /// writes as an `is` attribute when the element has none.
-    is_values: FxHashMap<NodeId, String>,
+    pub(crate) is_values: FxHashMap<NodeId, String>,
     /// Text nodes that are CDATA sections. They are text in every algorithm
     /// but report node type 4 and the name `#cdata-section`.
     pub(crate) cdata_sections: FxHashSet<NodeId>,
@@ -196,6 +200,7 @@ impl DocumentStore {
             shadow_roots: FxHashMap::default(),
             shadow_hosts: FxHashMap::default(),
             defined_custom_elements: FxHashSet::default(),
+            undefined_custom_elements: FxHashSet::default(),
             is_values: FxHashMap::default(),
             cdata_sections: FxHashSet::default(),
             is_html_document: true,
@@ -240,6 +245,7 @@ impl DocumentStore {
             shadow_roots: FxHashMap::default(),
             shadow_hosts: FxHashMap::default(),
             defined_custom_elements: FxHashSet::default(),
+            undefined_custom_elements: FxHashSet::default(),
             is_values: FxHashMap::default(),
             cdata_sections: FxHashSet::default(),
             is_html_document: true,
@@ -429,6 +435,8 @@ impl DocumentStore {
     }
 
     pub(crate) fn set_is_value(&mut self, id: NodeId, value: String) {
+        // An element created with an `is` value looks that value up.
+        self.note_custom_element_candidate(id, &value);
         self.is_values.insert(id, value);
     }
 
@@ -436,14 +444,46 @@ impl DocumentStore {
         self.is_values.get(&id).map(String::as_str)
     }
 
+    /// Records a name defined in this document's registry. Elements created
+    /// with it afterwards count as defined, since the runtime constructs them
+    /// when it first wraps them; existing ones stay undefined until upgraded.
     pub(crate) fn define_custom_element(&mut self, name: String) {
         self.defined_custom_elements.insert(name);
     }
 
-    /// Whether `:defined` matches an element named `local_name`: every
-    /// element but a custom element whose name is not defined.
-    pub(crate) fn custom_element_is_defined(&self, local_name: &str) -> bool {
-        !local_name.contains('-') || self.defined_custom_elements.contains(local_name)
+    /// Records that a custom element constructor ran for `id`, which moves it
+    /// to the "custom" state. Returns whether `:defined` changed for it.
+    pub(crate) fn set_custom_element_defined(&mut self, id: NodeId) -> bool {
+        self.undefined_custom_elements.remove(&id)
+    }
+
+    /// Whether `:defined` matches the element `id`: every element but an HTML
+    /// custom element candidate that has no definition or whose upgrade failed.
+    pub(crate) fn element_is_defined(&self, id: NodeId) -> bool {
+        !self.undefined_custom_elements.contains(&id)
+    }
+
+    /// Marks a new HTML element whose definition name is `name` as undefined
+    /// when no definition of that name exists yet.
+    fn note_custom_element_candidate(&mut self, id: NodeId, name: &str) {
+        if self.defined_custom_elements.contains(name) {
+            self.undefined_custom_elements.remove(&id);
+        } else {
+            self.undefined_custom_elements.insert(id);
+        }
+    }
+
+    /// Whether a new HTML element named `local_name` starts undefined: it is a
+    /// custom element candidate (any `is` value, or a valid custom element
+    /// name) whose name has no definition yet.
+    pub(crate) fn starts_undefined(&self, local_name: &str, is: Option<&str>) -> bool {
+        match is {
+            Some(is) => !self.defined_custom_elements.contains(is),
+            None => {
+                is_valid_custom_element_name(local_name)
+                    && !self.defined_custom_elements.contains(local_name)
+            }
+        }
     }
 
     pub(crate) fn set_selector_target(&mut self, target: Option<NodeId>) {
@@ -493,7 +533,14 @@ impl DocumentStore {
     }
 
     pub fn create_element(&mut self, local_name: impl Into<String>) -> NodeId {
+        let local_name = local_name.into();
+        // An element starts in the HTML namespace; set_element_namespace
+        // clears the mark for any other.
+        let undefined = self.starts_undefined(&local_name, None);
         let id = self.insert_node(NodeKind::Element(ElementData::new(local_name)));
+        if undefined {
+            self.undefined_custom_elements.insert(id);
+        }
         self.index_node(id);
         self.ensure_template_content(id);
         id
@@ -515,8 +562,17 @@ impl DocumentStore {
         for (name, value) in attributes {
             element.attributes.insert(name.into(), value.into());
         }
+        // The parser takes the is value from the token's `is` attribute.
+        let undefined = namespace == ElementNamespace::Html
+            && self.starts_undefined(
+                &element.local_name,
+                element.attributes.get("is").map(String::as_str),
+            );
 
         let id = self.insert_node(NodeKind::Element(element));
+        if undefined {
+            self.undefined_custom_elements.insert(id);
+        }
         self.index_node(id);
         self.ensure_template_content(id);
         id
@@ -666,6 +722,9 @@ impl DocumentStore {
         match &mut self.node_mut(id)?.kind {
             NodeKind::Element(element) => {
                 element.namespace = namespace;
+                if namespace != ElementNamespace::Html {
+                    self.undefined_custom_elements.remove(&id);
+                }
                 #[cfg(feature = "stylo")]
                 self.note_style_attributes(id);
                 Ok(())
@@ -767,3 +826,44 @@ impl DocumentStore {
 
 #[cfg(test)]
 mod tests;
+
+/// Whether `name` is a valid custom element name: a lowercase ASCII letter,
+/// then PCENChars including a hyphen, and not one of the reserved names.
+pub(crate) fn is_valid_custom_element_name(name: &str) -> bool {
+    let mut chars = name.chars();
+    if !chars.next().is_some_and(|c| c.is_ascii_lowercase()) || !name.contains('-') {
+        return false;
+    }
+    if !chars.all(is_potential_custom_element_name_char) {
+        return false;
+    }
+    !matches!(
+        name,
+        "annotation-xml"
+            | "color-profile"
+            | "font-face"
+            | "font-face-src"
+            | "font-face-uri"
+            | "font-face-format"
+            | "font-face-name"
+            | "missing-glyph"
+    )
+}
+
+fn is_potential_custom_element_name_char(c: char) -> bool {
+    matches!(c,
+        '-' | '.' | '_' | '0'..='9' | 'a'..='z'
+        | '\u{B7}'
+        | '\u{C0}'..='\u{D6}'
+        | '\u{D8}'..='\u{F6}'
+        | '\u{F8}'..='\u{37D}'
+        | '\u{37F}'..='\u{1FFF}'
+        | '\u{200C}'..='\u{200D}'
+        | '\u{203F}'..='\u{2040}'
+        | '\u{2070}'..='\u{218F}'
+        | '\u{2C00}'..='\u{2FEF}'
+        | '\u{3001}'..='\u{D7FF}'
+        | '\u{F900}'..='\u{FDCF}'
+        | '\u{FDF0}'..='\u{FFFD}'
+        | '\u{10000}'..='\u{EFFFF}')
+}

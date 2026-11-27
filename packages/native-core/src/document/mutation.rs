@@ -302,11 +302,17 @@ impl DocumentStore {
         if self.is_cdata_section(source) {
             self.cdata_sections.insert(clone);
         }
-        if matches!(self.node(clone)?.kind, NodeKind::Element(_)) {
+        if let NodeKind::Element(element) = &self.node(clone)?.kind {
+            // A clone is created with the source's is value, so it starts
+            // undefined unless that name or its own is defined.
+            let undefined = element.namespace == ElementNamespace::Html
+                && self.starts_undefined(&element.local_name, self.is_value(source));
+            if undefined {
+                self.undefined_custom_elements.insert(clone);
+            }
             self.index_node(clone);
-            // Cloning copies an element's is value.
             if let Some(value) = self.is_value(source).map(str::to_owned) {
-                self.set_is_value(clone, value);
+                self.is_values.insert(clone, value);
             }
         }
         if let Some(source_content) = source_template_content {

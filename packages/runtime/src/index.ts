@@ -4556,6 +4556,7 @@ export class Document extends Node {
         if (runtimeStats.enabled) {
           recordWrapperCreated(nodeName);
         }
+        storeElementIsValue(element, options.is);
         if (name.includes("-") || options.is?.includes("-")) {
           markCustomElementCandidateSubtree(element);
         }
@@ -4563,6 +4564,9 @@ export class Document extends Node {
       }
     }
     const element = this._wrap(id, nodeName) as Element;
+    if (namespaceURI === HTML_NAMESPACE) {
+      storeElementIsValue(element, options.is);
+    }
     if (name.includes("-") || options.is?.includes("-")) {
       markCustomElementCandidateSubtree(element);
     }

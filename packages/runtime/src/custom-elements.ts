@@ -95,12 +95,9 @@ export class CustomElementRegistry {
     this.#definitions.set(normalizedName, definition);
     this.#constructorNames.set(constructor, normalizedName);
     constructorDefinitions.set(constructor, { definition, registry: this });
-    if (this.#document) {
-      this.#document._native.defineCustomElement(normalizedName);
-      // :defined now matches elements of this name; drop cached matches
-      // and styles.
-      this.#document._bumpMutationVersion(true, false);
-    }
+    // Elements created with this name from now on are defined; existing
+    // ones become defined as they are upgraded.
+    this.#document?._native.defineCustomElement(normalizedName);
     this.#version++;
     this.#whenDefined.get(normalizedName)?.resolve();
     const callbacks = this[callbacksSymbol].get(normalizedName) ?? [];

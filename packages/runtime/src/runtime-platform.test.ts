@@ -1060,6 +1060,34 @@ describe("runtime platform", () => {
     expect(matching()).toEqual(["div", "x-later", "svg", "x-svg"]);
   });
 
+  it("matches :defined by each element's custom element state, as Chromium does", () => {
+    const window = new Window();
+    const { document } = window;
+    document.body.innerHTML = '<button is="x-button"></button><div is="plain"></div>';
+    const defined = (element: { matches(selector: string): boolean }) =>
+      element.matches(":defined");
+    const loose = document.createElement("x-loose");
+    const withIs = document.createElement("div", { is: "x-div" });
+    const withIsNS = document.createElementNS("http://www.w3.org/1999/xhtml", "p", { is: "x-p" });
+    expect(Array.from(document.body.children, defined)).toEqual([false, false]);
+    expect([defined(loose), defined(withIs), defined(withIsNS)]).toEqual([false, false, false]);
+    // Reserved and uppercase names are not custom element names.
+    expect(defined(document.createElement("font-face"))).toBe(true);
+    expect(defined(document.createElementNS("http://www.w3.org/1999/xhtml", "X-LOOSE"))).toBe(true);
+
+    // define() upgrades connected elements only; a disconnected one stays
+    // undefined until it is upgraded, and so does its clone.
+    window.customElements.define("x-loose", class extends window.HTMLElement {});
+    expect(defined(loose)).toBe(false);
+    expect(defined(loose.cloneNode() as typeof loose)).toBe(true);
+    window.customElements.upgrade(loose);
+    expect(defined(loose)).toBe(true);
+    expect(defined(document.createElement("x-loose"))).toBe(true);
+    expect(document.querySelectorAll(":not(:defined)")).toHaveLength(2);
+    document.body.append(withIs);
+    expect(document.querySelectorAll(":not(:defined)")).toHaveLength(3);
+  });
+
   it("creates the defined element for new on a custom element constructor", () => {
     const window = new Window();
     const { document } = window;

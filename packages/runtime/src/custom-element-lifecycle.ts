@@ -39,6 +39,11 @@ export function constructCustomElement(
   try {
     const element = new definition.constructor();
     document._storeWrapper(id, element);
+    // The element is now in the "custom" state, which :defined matches. A
+    // constructor that throws leaves it undefined, as a failed upgrade does.
+    if (document._native.setCustomElementDefined(id)) {
+      document._bumpMutationVersion(true, false);
+    }
     return element;
   } finally {
     customElementConstruction = previousConstruction;

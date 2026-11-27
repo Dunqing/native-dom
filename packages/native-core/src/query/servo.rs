@@ -700,10 +700,7 @@ impl<'a> Element for El<'a> {
             PseudoClass::Hover | PseudoClass::Active | PseudoClass::Visited => false,
             // The runtime has no popover API, so no popover is showing.
             PseudoClass::PopoverOpen => false,
-            PseudoClass::Defined => {
-                data.namespace != ElementNamespace::Html
-                    || self.store.custom_element_is_defined(&data.local_name)
-            }
+            PseudoClass::Defined => self.store.element_is_defined(self.id),
         }
     }
     fn match_pseudo_element(

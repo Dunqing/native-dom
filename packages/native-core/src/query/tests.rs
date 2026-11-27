@@ -1,5 +1,5 @@
 use super::{closest, matches_selector, query_selector, query_selector_all, SelectorError};
-use crate::{parse_html_document, DocumentStore};
+use crate::{parse_html_document, DocumentStore, ElementNamespace};
 
 #[test]
 fn matches_id_class_tag_and_attribute_fast_paths() {
@@ -692,15 +692,51 @@ fn accepts_user_action_pseudo_classes() {
 }
 
 #[test]
-fn matches_defined_for_built_ins_and_defined_custom_elements() {
-    let mut store = parse_html_document("<div></div><x-a></x-a><x-b></x-b>").unwrap();
+fn matches_defined_by_each_elements_custom_element_state() {
+    let mut store = parse_html_document(
+        "<div></div><x-a></x-a><x-b></x-b><button is=x-c></button><font-face></font-face>",
+    )
+    .unwrap();
     let body = store.body();
-    let div = query_selector(&store, body, "div").unwrap().unwrap();
-    let a = query_selector(&store, body, "x-a").unwrap().unwrap();
-    let b = query_selector(&store, body, "x-b").unwrap().unwrap();
-    assert!(matches_selector(&store, div, ":defined").unwrap());
-    assert!(!matches_selector(&store, a, ":defined").unwrap());
+    let find =
+        |store: &DocumentStore, selector| query_selector(store, body, selector).unwrap().unwrap();
+    let (div, a, b) = (
+        find(&store, "div"),
+        find(&store, "x-a"),
+        find(&store, "x-b"),
+    );
+    let (button, font_face) = (find(&store, "button"), find(&store, "font-face"));
+    let defined = |store: &DocumentStore, id| matches_selector(store, id, ":defined").unwrap();
+    assert!(defined(&store, div));
+    assert!(
+        defined(&store, font_face),
+        "reserved names are not custom element names"
+    );
+    assert!(!defined(&store, a));
+    assert!(
+        !defined(&store, button),
+        "an is value without a definition is undefined"
+    );
+
+    // Defining a name changes elements created afterwards; existing ones
+    // stay undefined until their constructor runs.
     store.define_custom_element("x-a".to_owned());
-    assert!(matches_selector(&store, a, ":defined").unwrap());
-    assert!(!matches_selector(&store, b, ":defined").unwrap());
+    assert!(!defined(&store, a));
+    let created = store.create_element("x-a");
+    assert!(defined(&store, created));
+    assert!(store.set_custom_element_defined(a));
+    assert!(!store.set_custom_element_defined(a));
+    assert!(defined(&store, a));
+    assert!(!defined(&store, b));
+
+    let clone = store.clone_node(b, false).unwrap();
+    assert!(!defined(&store, clone));
+    let clone_of_defined = store.clone_node(a, false).unwrap();
+    assert!(defined(&store, clone_of_defined));
+
+    let svg = store.create_element("x-b");
+    store
+        .set_element_namespace(svg, ElementNamespace::Svg)
+        .unwrap();
+    assert!(defined(&store, svg));
 }
