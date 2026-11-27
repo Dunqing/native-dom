@@ -13,6 +13,10 @@ pub(super) struct ParseOutput {
 pub(super) struct HtmlSink {
     store: RefCell<DocumentStore>,
     document: NodeId,
+    /// Arena index of the first node this parse can create. The side tables
+    /// below are indexed from it, so their size follows the parsed markup
+    /// rather than every node the document has ever allocated.
+    first_new_index: usize,
     element_names: RefCell<Vec<Option<QualName>>>,
     template_contents: RefCell<Vec<Option<NodeId>>>,
     mathml_annotation_xml_integration_points: RefCell<Vec<bool>>,
@@ -23,9 +27,11 @@ pub(super) struct HtmlSink {
 
 impl HtmlSink {
     pub(super) fn new(store: DocumentStore, document: NodeId) -> Self {
+        let first_new_index = store.arena_len();
         Self {
             store: RefCell::new(store),
             document,
+            first_new_index,
             element_names: RefCell::new(Vec::new()),
             template_contents: RefCell::new(Vec::new()),
             mathml_annotation_xml_integration_points: RefCell::new(Vec::new()),
@@ -66,23 +72,38 @@ impl HtmlSink {
         if !self.has_ignored_nodes.get() {
             return false;
         }
-        self.ignored_nodes
-            .borrow()
-            .get(node.index())
-            .copied()
-            .unwrap_or(false)
+        self.slot(node).is_some_and(|slot| {
+            self.ignored_nodes
+                .borrow()
+                .get(slot)
+                .copied()
+                .unwrap_or(false)
+        })
+    }
+
+    /// The side-table slot of a node this parse created, or None for nodes
+    /// that existed before it, which have no entries.
+    fn slot(&self, node: NodeId) -> Option<usize> {
+        node.index().checked_sub(self.first_new_index)
+    }
+
+    fn new_node_slot(&self, node: NodeId) -> usize {
+        self.slot(node)
+            .expect("the parser only records nodes it created")
     }
 
     fn set_element_name(&self, node: NodeId, name: QualName) {
+        let slot = self.new_node_slot(node);
         let mut names = self.element_names.borrow_mut();
-        grow_options_to_node(&mut names, node);
-        names[node.index()] = Some(name);
+        grow_options_to_slot(&mut names, slot);
+        names[slot] = Some(name);
     }
 
     fn set_template_contents(&self, node: NodeId, contents: NodeId) {
+        let slot = self.new_node_slot(node);
         let mut template_contents = self.template_contents.borrow_mut();
-        grow_options_to_node(&mut template_contents, node);
-        template_contents[node.index()] = Some(contents);
+        grow_options_to_slot(&mut template_contents, slot);
+        template_contents[slot] = Some(contents);
     }
 
     fn template_contents_for(&self, node: NodeId) -> NodeId {
@@ -101,15 +122,17 @@ impl HtmlSink {
     }
 
     fn set_mathml_annotation_xml_integration_point(&self, node: NodeId) {
+        let slot = self.new_node_slot(node);
         let mut points = self.mathml_annotation_xml_integration_points.borrow_mut();
-        grow_bools_to_node(&mut points, node);
-        points[node.index()] = true;
+        grow_bools_to_slot(&mut points, slot);
+        points[slot] = true;
     }
 
     fn mark_ignored(&self, node: NodeId) {
+        let slot = self.new_node_slot(node);
         let mut ignored_nodes = self.ignored_nodes.borrow_mut();
-        grow_bools_to_node(&mut ignored_nodes, node);
-        ignored_nodes[node.index()] = true;
+        grow_bools_to_slot(&mut ignored_nodes, slot);
+        ignored_nodes[slot] = true;
         self.has_ignored_nodes.set(true);
     }
 
@@ -216,15 +239,15 @@ impl HtmlSink {
     }
 }
 
-fn grow_options_to_node<T>(values: &mut Vec<Option<T>>, node: NodeId) {
-    if values.len() <= node.index() {
-        values.resize_with(node.index() + 1, || None);
+fn grow_options_to_slot<T>(values: &mut Vec<Option<T>>, slot: usize) {
+    if values.len() <= slot {
+        values.resize_with(slot + 1, || None);
     }
 }
 
-fn grow_bools_to_node(values: &mut Vec<bool>, node: NodeId) {
-    if values.len() <= node.index() {
-        values.resize(node.index() + 1, false);
+fn grow_bools_to_slot(values: &mut Vec<bool>, slot: usize) {
+    if values.len() <= slot {
+        values.resize(slot + 1, false);
     }
 }
 
@@ -273,9 +296,9 @@ impl TreeSink for HtmlSink {
     }
 
     fn elem_name<'a>(&'a self, target: &'a Self::Handle) -> Self::ElemName<'a> {
+        let slot = self.slot(*target);
         Ref::map(self.element_names.borrow(), |names| {
-            names
-                .get(target.index())
+            slot.and_then(|slot| names.get(slot))
                 .and_then(Option::as_ref)
                 .expect("html5ever requested a name for a non-element node")
         })
@@ -369,9 +392,10 @@ impl TreeSink for HtmlSink {
     fn pop(&self, _node: &Self::Handle) {}
 
     fn get_template_contents(&self, target: &Self::Handle) -> Self::Handle {
+        let slot = self.slot(*target);
         self.template_contents
             .borrow()
-            .get(target.index())
+            .get(slot.expect("html5ever requested template contents for a non-template node"))
             .and_then(|contents| *contents)
             .expect("html5ever requested template contents for a non-template node")
     }
@@ -467,10 +491,12 @@ impl TreeSink for HtmlSink {
     }
 
     fn is_mathml_annotation_xml_integration_point(&self, handle: &Self::Handle) -> bool {
-        self.mathml_annotation_xml_integration_points
-            .borrow()
-            .get(handle.index())
-            .copied()
-            .unwrap_or(false)
+        self.slot(*handle).is_some_and(|slot| {
+            self.mathml_annotation_xml_integration_points
+                .borrow()
+                .get(slot)
+                .copied()
+                .unwrap_or(false)
+        })
     }
 }

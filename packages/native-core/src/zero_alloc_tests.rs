@@ -7,8 +7,8 @@
 
 use crate::{
     closest_with_parsed, matches_selector, matches_selector_with_parsed, parse_html_document,
-    parse_selector_list, query_selector_all_into, query_selector_first, DocumentStore, NodeId,
-    NodeIdSlot, NodeKind, SelectorRegistry,
+    parse_selector_list, query_selector_all_into, query_selector_first, serialize_children,
+    set_html_fragment, DocumentStore, NodeId, NodeIdSlot, NodeKind, SelectorRegistry,
 };
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
@@ -18,6 +18,7 @@ const ITERATIONS: usize = 100_000;
 thread_local! {
     static COUNTING: Cell<bool> = const { Cell::new(false) };
     static CALLS: Cell<u64> = const { Cell::new(0) };
+    static BYTES: Cell<u64> = const { Cell::new(0) };
 }
 
 struct CountingAllocator;
@@ -28,20 +29,29 @@ fn record_call() {
     }
 }
 
+fn record_bytes(bytes: usize) {
+    if COUNTING.try_with(Cell::get).unwrap_or(false) {
+        let _ = BYTES.try_with(|total| total.set(total.get() + bytes as u64));
+    }
+}
+
 // SAFETY: every call forwards to the system allocator unchanged.
 unsafe impl GlobalAlloc for CountingAllocator {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
         record_call();
+        record_bytes(layout.size());
         unsafe { System.alloc(layout) }
     }
 
     unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
         record_call();
+        record_bytes(layout.size());
         unsafe { System.alloc_zeroed(layout) }
     }
 
     unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
         record_call();
+        record_bytes(new_size.saturating_sub(layout.size()));
         unsafe { System.realloc(ptr, layout, new_size) }
     }
 
@@ -61,6 +71,15 @@ fn allocator_calls(run: impl FnOnce()) -> u64 {
     run();
     COUNTING.with(|counting| counting.set(false));
     CALLS.with(Cell::get)
+}
+
+/// Bytes requested from the allocator on this thread while `run` executes.
+fn allocated_bytes(run: impl FnOnce()) -> u64 {
+    BYTES.with(|total| total.set(0));
+    COUNTING.with(|counting| counting.set(true));
+    run();
+    COUNTING.with(|counting| counting.set(false));
+    BYTES.with(Cell::get)
 }
 
 /// The upstream turbo-dom suite component: a form with 30 rows.
@@ -276,4 +295,31 @@ fn allocator_counter_detects_allocations() {
         assert_eq!(ids.len(), 10);
     });
     assert!(calls > 0);
+}
+
+/// Setting innerHTML used to size the parser's side tables by arena index, so
+/// every fragment parse allocated memory for every node the document had ever
+/// created, detached ones included.
+#[test]
+fn fragment_parsing_allocates_independent_of_arena_size() {
+    let html = "<li>a</li><template><b>t</b></template><svg><foreignObject><p>x</p>\
+                </foreignObject></svg><math><annotation-xml encoding=\"text/html\"><i>y</i>\
+                </annotation-xml></math><?pi ignored?>";
+    let mut store =
+        parse_html_document("<!doctype html><html><body><ul></ul></body></html>").unwrap();
+    let list = store.body();
+    set_html_fragment(&mut store, list, html, "ul").unwrap();
+    let expected = serialize_children(&store, list).unwrap();
+    let small = allocated_bytes(|| set_html_fragment(&mut store, list, html, "ul").unwrap());
+
+    for _ in 0..200_000 {
+        store.create_element("span".to_string());
+    }
+    let large = allocated_bytes(|| set_html_fragment(&mut store, list, html, "ul").unwrap());
+
+    assert_eq!(serialize_children(&store, list).unwrap(), expected);
+    assert!(
+        large < small * 2 + 4096,
+        "a fragment parse allocated {large} bytes with 200,000 extra nodes, {small} without"
+    );
 }

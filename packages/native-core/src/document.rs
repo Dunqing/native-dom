@@ -157,6 +157,12 @@ impl DocumentStore {
         store
     }
 
+    /// Number of node slots ever allocated, live or not. Every node created
+    /// from now on gets an arena index at or past it.
+    pub(crate) fn arena_len(&self) -> usize {
+        self.nodes.len()
+    }
+
     pub fn document_node(&self) -> NodeId {
         self.document_node
     }
