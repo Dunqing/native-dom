@@ -52,6 +52,8 @@ import {
   CSSSupportsRule,
   CSSUnitValue,
   CSSScopeRule,
+  CSSLayerBlockRule,
+  CSSLayerStatementRule,
   MediaList,
   StylePropertyMap,
   StylePropertyMapReadOnly,
@@ -456,6 +458,8 @@ export {
   CSSSupportsRule,
   CSSUnitValue,
   CSSScopeRule,
+  CSSLayerBlockRule,
+  CSSLayerStatementRule,
   MediaList,
   Clipboard,
   ClipboardItem,
@@ -2072,6 +2076,8 @@ export class Window extends EventTarget {
   readonly CSSStyleSheet = CSSStyleSheet;
   readonly CSSStyleValue = CSSStyleValue;
   readonly CSSSupportsRule = CSSSupportsRule;
+  readonly CSSLayerBlockRule = CSSLayerBlockRule;
+  readonly CSSLayerStatementRule = CSSLayerStatementRule;
   readonly CSSUnitValue = CSSUnitValue;
   readonly MediaList = MediaList;
   readonly StylePropertyMap = StylePropertyMap;

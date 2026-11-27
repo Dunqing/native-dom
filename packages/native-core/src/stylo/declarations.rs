@@ -18,12 +18,15 @@ use style::properties::{
     Importance, LonghandId, PropertyDeclaration, PropertyDeclarationBlock, PropertyDeclarationId,
     PropertyId, ShorthandId, SourcePropertyDeclaration,
 };
+use style::servo_arc::Arc;
+use style::shared_lock::Locked;
 use style::stylesheets::{CssRuleType, Origin, UrlExtraData};
 use style::values::computed::font::{FamilyName, FontFamilyNameSyntax, SingleFontFamily};
 use style::values::specified::font::FontFamily;
 use style_traits::{CssStringWriter, ParseError, ParsingMode, StyleParseErrorKind};
 
 fn url_data() -> UrlExtraData {
+    super::init_prefs();
     thread_local! {
         static URL: UrlExtraData =
             UrlExtraData(style::servo_arc::Arc::new(url::Url::parse("about:blank").expect("valid URL")));
@@ -54,7 +57,7 @@ fn is_identifier(name: &str) -> bool {
 }
 
 /// Rewrites font family names to the syntax Chromium serializes them in.
-fn normalize_font_families(declaration: &mut PropertyDeclaration) {
+pub(super) fn normalize_font_families(declaration: &mut PropertyDeclaration) {
     let PropertyDeclaration::FontFamily(FontFamily::Values(list)) = declaration else {
         return;
     };
@@ -290,6 +293,12 @@ fn animation_durations_omitted(value: &str, url: &UrlExtraData) -> Option<Vec<bo
 #[derive(Default)]
 pub struct Declarations {
     block: PropertyDeclarationBlock,
+    /// For a style rule's or keyframe's declarations, the block the stylesheet holds:
+    /// `block` is a copy of it, written back after every change. These blocks carry SVG
+    /// pointer-events keywords (see `carry_svg_pointer_events`), which reads hide.
+    shared: Option<Arc<Locked<PropertyDeclarationBlock>>>,
+    /// The state of the sheet holding `shared`, whose generation changes count.
+    sheet: Option<std::rc::Rc<super::sheets::SheetState>>,
     /// Longhands set implicitly by a shorthand that Chromium reports as `initial`.
     implicit: Vec<LonghandId>,
     /// The layers of an `animation` shorthand that left out the duration, which
@@ -309,6 +318,42 @@ pub enum SetResult {
 impl Declarations {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// The declarations of a stylesheet's rule, edited in place.
+    pub fn shared(
+        block: Arc<Locked<PropertyDeclarationBlock>>,
+        sheet: std::rc::Rc<super::sheets::SheetState>,
+    ) -> Self {
+        let lock = super::sheets::lock();
+        let copy = block.read_with(&lock.read()).clone();
+        Self {
+            block: copy,
+            shared: Some(block),
+            sheet: Some(sheet),
+            ..Self::default()
+        }
+    }
+
+    fn write_back(&self) {
+        if let Some(shared) = &self.shared {
+            let lock = super::sheets::lock();
+            *shared.write_with(&mut lock.write()) = self.block.clone();
+        }
+        if let Some(sheet) = &self.sheet {
+            sheet.bump();
+        }
+    }
+
+    fn carrier_id() -> PropertyId {
+        PropertyId::Custom(style::custom_properties::Name::from(
+            &super::POINTER_EVENTS_CARRIER[2..],
+        ))
+    }
+
+    fn is_carrier(declaration: &PropertyDeclaration) -> bool {
+        matches!(declaration.id(), PropertyDeclarationId::Custom(name)
+            if **name == super::POINTER_EVENTS_CARRIER[2..])
     }
 
     /// Prepares `source` (parsed from `property: value`) for the block: Chromium's font
@@ -370,6 +415,13 @@ impl Declarations {
 
     /// Replaces the declarations with those parsed from `css`, dropping invalid ones.
     pub fn set_css_text(&mut self, css: &str) {
+        let carried;
+        let css = if self.shared.is_some() {
+            carried = super::carry_svg_pointer_events(css);
+            &*carried
+        } else {
+            css
+        };
         self.block = PropertyDeclarationBlock::new();
         self.implicit.clear();
         self.auto_durations.clear();
@@ -385,6 +437,7 @@ impl Declarations {
             let mut iter = RuleBodyParser::new(&mut input, &mut parser);
             while iter.next().is_some() {}
         });
+        self.write_back();
     }
 
     pub fn css_text(&self) -> String {
@@ -400,7 +453,7 @@ impl Declarations {
                 );
             }
         }
-        css
+        super::sheets::uncarry_svg_pointer_events(css)
     }
 
     fn stylo_value(&self, id: &PropertyId) -> String {
@@ -470,6 +523,15 @@ impl Declarations {
         let Some(id) = Self::property_id(name) else {
             return String::new();
         };
+        if id == Self::carrier_id() {
+            return String::new();
+        }
+        if name.eq_ignore_ascii_case("pointer-events") {
+            let carried = self.stylo_value(&Self::carrier_id());
+            if !carried.is_empty() {
+                return carried;
+            }
+        }
         if let PropertyId::NonCustom(non_custom) = &id {
             let implicit = |longhand: LonghandId| {
                 self.implicit.contains(&longhand)
@@ -516,6 +578,44 @@ impl Declarations {
     /// CSSOM setProperty with a non-empty value: an existing declaration keeps its
     /// position.
     pub fn set_property(&mut self, name: &str, value: &str, important: bool) -> SetResult {
+        if self.shared.is_some() && name.eq_ignore_ascii_case("pointer-events") {
+            // Stylo's Servo build parses only auto and none: keep the keyword in the
+            // carrier, as stylesheets do.
+            let keyword = value.trim().to_ascii_lowercase();
+            let svg = matches!(
+                keyword.as_str(),
+                "visiblepainted"
+                    | "visiblefill"
+                    | "visiblestroke"
+                    | "visible"
+                    | "painted"
+                    | "fill"
+                    | "stroke"
+                    | "all"
+                    | "bounding-box"
+            );
+            let value = if svg { "auto" } else { value };
+            let result = self.set_one(name, value, important);
+            if result == SetResult::Invalid {
+                return result;
+            }
+            let carrier = self.set_one(super::POINTER_EVENTS_CARRIER, &keyword, important);
+            let result = if carrier == SetResult::Changed {
+                SetResult::Changed
+            } else {
+                result
+            };
+            self.write_back();
+            return result;
+        }
+        let result = self.set_one(name, value, important);
+        if result == SetResult::Changed {
+            self.write_back();
+        }
+        result
+    }
+
+    fn set_one(&mut self, name: &str, value: &str, important: bool) -> SetResult {
         let Some(id) = Self::property_id(name) else {
             return SetResult::Invalid;
         };
@@ -567,6 +667,13 @@ impl Declarations {
         if let Some(first) = self.block.first_declaration_to_remove(&id) {
             self.block.remove_property(&id, first);
         }
+        if name.eq_ignore_ascii_case("pointer-events") {
+            let carrier = Self::carrier_id();
+            if let Some(first) = self.block.first_declaration_to_remove(&carrier) {
+                self.block.remove_property(&carrier, first);
+            }
+        }
+        self.write_back();
         let block = &self.block;
         self.implicit
             .retain(|l| block.contains(PropertyDeclarationId::Longhand(*l)));
@@ -580,13 +687,16 @@ impl Declarations {
 
     /// The number of longhand and custom property declarations (CSSOM `length`).
     pub fn length(&self) -> usize {
-        self.block.declarations().len()
+        let declarations = self.block.declarations();
+        declarations.len() - declarations.iter().filter(|d| Self::is_carrier(d)).count()
     }
 
     pub fn item(&self, index: usize) -> String {
         self.block
             .declarations()
-            .get(index)
+            .iter()
+            .filter(|d| !Self::is_carrier(d))
+            .nth(index)
             .map(|d| d.id().name().into_owned())
             .unwrap_or_default()
     }

@@ -7,6 +7,8 @@ import {
   CSSStyleSheet,
   cssMutationVersion,
   type NativeDeclarations,
+  type NativeStyleSheet,
+  enableStyloStyleSheets,
   enablePresentationalHintAttributes,
   enableStyloDeclarations,
   styloGeckoOnlyProperties,
@@ -30,6 +32,11 @@ const { selectorSpecificity: nativeSelectorSpecificity } = nativeCore;
 export interface StyloBinding {
   styloSetSheets(sheets: string[], width: number, height: number): void;
   styloSetShadowSheets(rootId: number, sheets: string[]): void;
+  // With Stylo-backed stylesheets: queue sheets, then apply them to the document or a
+  // shadow root.
+  styloQueueSheet?(sheet: NativeStyleSheet): void;
+  styloApplySheets?(width: number, height: number, keep: number): void;
+  styloApplyShadowSheets?(rootId: number): void;
   styloComputedValue(id: number, property: string, version: number): string | null;
   styloComputedAll(id: number, version: number): string[] | null;
 }
@@ -41,11 +48,15 @@ if (
 ) {
   enableStyloControlTracking();
   enablePresentationalHintAttributes();
-  const { StyloDeclarations } = nativeCore as unknown as {
+  const { StyloDeclarations, StyloStyleSheet } = nativeCore as unknown as {
     StyloDeclarations?: new () => NativeDeclarations;
+    StyloStyleSheet?: new (css: string) => NativeStyleSheet;
   };
   if (StyloDeclarations) {
     enableStyloDeclarations(() => new StyloDeclarations());
+  }
+  if (StyloStyleSheet) {
+    enableStyloStyleSheets(() => new StyloStyleSheet(""));
   }
 }
 
@@ -80,10 +91,45 @@ function flushStyloControls(): void {
   }
   styloDirtyControls.clear();
 }
-const styloPushedSheets = new WeakMap<object, { version: string; sheets: CSSStyleSheet[] }>();
+const styloPushedSheets = new WeakMap<
+  object,
+  { version: string; viewport: string; sheets: CSSStyleSheet[] }
+>();
 // Shadow roots by document, and the stylesheet key last pushed for each.
 const styloShadowRoots = new WeakMap<object, Set<ShadowRoot>>();
-const styloPushedShadowSheets = new WeakMap<ShadowRoot, { key: string; sources: string[] }>();
+const styloPushedShadowSheets = new WeakMap<
+  ShadowRoot,
+  { key: string; sheets: CSSStyleSheet[]; hostContext: boolean }
+>();
+
+/**
+ * Hands `sheets` to the engine: Stylo-backed sheets by handle, others as text
+ * (`setText`). With handles, the engine keeps the first `keep` sheets it has (the
+ * caller knows they are the same) and `apply(keep)` appends the queued rest.
+ */
+function pushSheetsTo(
+  binding: StyloBinding,
+  sheets: CSSStyleSheet[],
+  keep: number,
+  apply: (keep: number) => void,
+  setText: (sources: string[]) => void
+): void {
+  const natives = sheets.map((sheet) => sheet._styloNativeSheet());
+  if (binding.styloQueueSheet && natives.every((native) => native !== null)) {
+    for (const native of natives.slice(keep)) {
+      binding.styloQueueSheet(native!);
+    }
+    apply(keep);
+  } else {
+    setText(sheets.map((sheet) => sheet._styloSource()));
+  }
+}
+
+function sheetUsesHostContext(sheet: CSSStyleSheet): boolean {
+  return (
+    sheet._styloNativeSheet()?.usesHostContext() ?? sheet._styloSource().includes(":host-context")
+  );
+}
 
 /** Called when a shadow root is attached, so Stylo can cascade its stylesheets. */
 export function noteShadowRootForStyle(root: ShadowRoot): void {
@@ -99,16 +145,12 @@ export function noteShadowRootForStyle(root: ShadowRoot): void {
   roots.add(root);
 }
 
-function pushShadowSheets(binding: StyloBinding, document: object, treeKey: string): void {
+function pushShadowSheets(binding: StyloBinding, document: object, treeVersion: number): void {
   const roots = styloShadowRoots.get(document);
   if (!roots) {
     return;
   }
   for (const root of roots) {
-    const pushed = styloPushedShadowSheets.get(root);
-    if (pushed?.key === treeKey) {
-      continue;
-    }
     const sheets: CSSStyleSheet[] = [];
     for (const element of root.querySelectorAll("style,link")) {
       const sheet = styleSheetForElement(element);
@@ -119,17 +161,30 @@ function pushShadowSheets(binding: StyloBinding, document: object, treeKey: stri
     const adopted = (root as unknown as { adoptedStyleSheets?: CSSStyleSheet[] })
       .adoptedStyleSheets;
     sheets.push(...(adopted ?? []).filter((sheet) => !sheet.disabled));
-    // Compare the sources read just now: reading a <style> element's sheet can reparse
-    // it, so versions taken before this point may already be stale.
-    const sources = sheets.map((sheet) => sheet._styloSource());
+    // Take the key after reading the sheets: reading a <style> element's sheet can
+    // reparse it, which changes the CSS version.
+    const key = `${cssMutationVersion()}:${treeVersion}`;
+    const pushed = styloPushedShadowSheets.get(root);
     if (
-      !pushed ||
-      pushed.sources.length !== sources.length ||
-      pushed.sources.some((source, index) => source !== sources[index])
+      pushed?.key === key &&
+      pushed.sheets.length === sheets.length &&
+      pushed.sheets.every((sheet, index) => sheet === sheets[index])
     ) {
-      binding.styloSetShadowSheets((root as unknown as { _nativeId: number })._nativeId, sources);
+      continue;
     }
-    styloPushedShadowSheets.set(root, { key: treeKey, sources });
+    const rootId = (root as unknown as { _nativeId: number })._nativeId;
+    pushSheetsTo(
+      binding,
+      sheets,
+      0,
+      () => binding.styloApplyShadowSheets!(rootId),
+      (sources) => binding.styloSetShadowSheets(rootId, sources)
+    );
+    styloPushedShadowSheets.set(root, {
+      key,
+      sheets,
+      hostContext: sheets.some(sheetUsesHostContext)
+    });
   }
 }
 
@@ -232,7 +287,8 @@ export function styloBindingFor(element: Element): StyloBinding | null {
   const sheets = [...docWithSheets.styleSheets, ...(docWithSheets.adoptedStyleSheets ?? [])].filter(
     (sheet) => !sheet.disabled
   );
-  const sheetsKey = `${cssMutationVersion()}:${width}x${height}`;
+  const viewport = `${Math.round(width)}x${Math.round(height)}`;
+  const sheetsKey = `${cssMutationVersion()}:${viewport}`;
   const pushed = styloPushedSheets.get(document);
   if (
     !pushed ||
@@ -240,17 +296,31 @@ export function styloBindingFor(element: Element): StyloBinding | null {
     pushed.sheets.length !== sheets.length ||
     pushed.sheets.some((sheet, index) => sheet !== sheets[index])
   ) {
-    binding.styloSetSheets(
-      sheets.map((sheet) => sheet._styloSource()),
-      Math.round(width),
-      Math.round(height)
+    // The engine still has the sheets this document pushed for the same viewport (a
+    // new viewport starts a new engine): only the ones after the common prefix go.
+    let keep = 0;
+    if (pushed?.viewport === viewport) {
+      while (
+        keep < pushed.sheets.length &&
+        keep < sheets.length &&
+        pushed.sheets[keep] === sheets[keep]
+      ) {
+        keep++;
+      }
+    }
+    pushSheetsTo(
+      binding,
+      sheets,
+      keep,
+      (kept) => binding.styloApplySheets!(Math.round(width), Math.round(height), kept),
+      (sources) => binding.styloSetSheets(sources, Math.round(width), Math.round(height))
     );
-    styloPushedSheets.set(document, { version: sheetsKey, sheets });
+    styloPushedSheets.set(document, { version: sheetsKey, viewport, sheets });
   }
   pushShadowSheets(
     binding,
     document,
-    `${cssMutationVersion()}:${(document as unknown as { _treeVersion(): number })._treeVersion()}`
+    (document as unknown as { _treeVersion(): number })._treeVersion()
   );
   return binding;
 }
@@ -265,13 +335,7 @@ function usesHostContext(element: Element): boolean {
     element.getRootNode(),
     (element as unknown as { shadowRoot?: ShadowRoot | null }).shadowRoot
   ];
-  return roots.some(
-    (root) =>
-      root &&
-      styloPushedShadowSheets
-        .get(root as ShadowRoot)
-        ?.sources.some((source) => source.includes(":host-context"))
-  );
+  return roots.some((root) => root && styloPushedShadowSheets.get(root as ShadowRoot)?.hostContext);
 }
 
 function styloComputedStyleFor(element: Element, version: number): CSSStyleDeclaration | null {
@@ -507,7 +571,7 @@ function applyStyleSheetRules(
   order: number,
   facts: ElementFacts
 ): number {
-  for (const rule of sheet.cssRules) {
+  for (const rule of sheet._cascadeRules()) {
     if (rule instanceof CSSStyleRule) {
       try {
         const specificity = matchingSelectorSpecificity(element, rule.selectorText, facts);
@@ -666,7 +730,7 @@ function seedImportantInheritedDeclarations(
     for (const sheet of styleSheetsFor(ancestor)) {
       order = applyInheritedImportantRules(
         target,
-        sheet.cssRules,
+        sheet._cascadeRules(),
         ancestor,
         order,
         facts,

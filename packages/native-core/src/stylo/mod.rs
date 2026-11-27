@@ -10,6 +10,7 @@ pub mod declarations;
 mod dom;
 mod forms;
 mod hints;
+pub mod sheets;
 
 use std::sync::atomic::Ordering;
 use std::sync::Once;
@@ -85,10 +86,15 @@ use dom::{Entry, ShadowState, Shared, StyNode, SN};
 
 const UA_CSS: &str = include_str!("ua.css");
 
-fn init_prefs() {
+/// Enables the Stylo features Chromium has. Parsing depends on these, so every parse
+/// (stylesheets, declarations, the engine) runs this first.
+pub(super) fn init_prefs() {
     static INIT: Once = Once::new();
     INIT.call_once(|| {
         stylo_static_prefs::set_pref!("layout.css.has-selector.enabled", true);
+        stylo_static_prefs::set_pref!("layout.css.container-queries.enabled", true);
+        stylo_static_prefs::set_pref!("layout.css.at-scope.enabled", true);
+        stylo_static_prefs::set_pref!("layout.css.starting-style-at-rules.enabled", true);
         stylo_static_prefs::set_pref!("layout.css.columns.enabled", true);
         stylo_static_prefs::set_pref!("layout.css.contain.enabled", true);
         stylo_static_prefs::set_pref!("layout.css.backdrop-filter.enabled", true);
@@ -138,7 +144,7 @@ impl RegisteredSpeculativePainters for NoPainters {
     }
 }
 
-fn url_data() -> UrlExtraData {
+pub(super) fn url_data() -> UrlExtraData {
     UrlExtraData(Arc::new(url::Url::parse("about:blank").unwrap()))
 }
 
@@ -167,7 +173,7 @@ pub struct StyleEngine {
     url: UrlExtraData,
     viewport: (u32, u32),
     author_sources: Vec<String>,
-    author_sheets: Vec<DocumentStyleSheet>,
+    author_sheets: Vec<EngineSheet>,
     nodes: Vec<Option<Box<Entry>>>,
     snapshots: SnapshotMap,
     animations: DocumentAnimationSet,
@@ -194,7 +200,7 @@ pub struct EngineStats {
 impl StyleEngine {
     pub fn new(width: u32, height: u32) -> Self {
         init_prefs();
-        let lock = SharedRwLock::new();
+        let lock = sheets::lock();
         let url = url_data();
         let mut stylist = Stylist::new(
             make_device(width as f32, height as f32),
@@ -242,67 +248,95 @@ impl StyleEngine {
         self.viewport
     }
 
-    /// Replaces the author stylesheets if their text changed.
+    /// Replaces the author stylesheets with sheets parsed from `sources`, if their text
+    /// changed.
     pub fn set_author_sheets(&mut self, sources: Vec<String>) {
         if sources == self.author_sources {
             return;
         }
-        let guard = self.shared.lock.read();
-        for sheet in self.author_sheets.drain(..) {
-            self.stylist.remove_stylesheet(sheet, &guard);
+        let sheets = sources
+            .iter()
+            .map(|css| sheets::CssomSheet::new(css))
+            .collect::<Vec<_>>();
+        self.set_author_stylesheets(sheets.iter().map(sheet_handle).collect(), 0);
+        self.author_sources = sources;
+    }
+
+    /// Makes the author stylesheets the first `keep` current ones followed by `added`.
+    /// CSSOM sheets change in place, so a sheet that stays may have new rules.
+    pub fn set_author_stylesheets(&mut self, added: Vec<SheetHandle>, keep: usize) {
+        let keep = keep.min(self.author_sheets.len());
+        let truncated = keep < self.author_sheets.len();
+        let kept_changed = self.author_sheets[..keep]
+            .iter()
+            .any(|sheet| sheet.state.generation.get() != sheet.seen);
+        if !truncated && !kept_changed && added.is_empty() {
+            return;
         }
-        for css in &sources {
-            let sheet = Stylesheet::from_str(
-                &carry_svg_pointer_events(css),
-                self.url.clone(),
-                Origin::Author,
-                Arc::new(self.shared.lock.wrap(MediaList::empty())),
-                self.shared.lock.clone(),
-                None,
-                None,
-                QuirksMode::NoQuirks,
-                AllowImportRules::No,
-            );
-            let sheet = DocumentStyleSheet(Arc::new(sheet));
+        let guard = self.shared.lock.read();
+        if truncated {
+            for sheet in self.author_sheets.drain(keep..) {
+                self.stylist.remove_stylesheet(sheet.sheet, &guard);
+            }
+        }
+        if kept_changed {
+            // Rules changed in place: rebuild the author cascade data, without the
+            // invalidation scans that removing and re-adding the sheets would cost.
+            self.stylist
+                .force_stylesheet_origins_dirty(style::stylesheets::OriginSet::ORIGIN_AUTHOR);
+            for sheet in &mut self.author_sheets {
+                sheet.seen = sheet.state.generation.get();
+            }
+        }
+        // Appended sheets are added to the cascade data incrementally.
+        for (sheet, state) in added {
+            let sheet = DocumentStyleSheet(sheet);
             self.stylist.append_stylesheet(sheet.clone(), &guard);
-            self.author_sheets.push(sheet);
+            self.author_sheets.push(EngineSheet {
+                sheet,
+                seen: state.generation.get(),
+                state,
+            });
         }
         drop(guard);
-        self.sheets_have_relative_selectors = sources.iter().any(|css| css.contains(":has("));
-        self.author_sources = sources;
+        self.sheets_have_relative_selectors = self
+            .author_sheets
+            .iter()
+            .any(|sheet| sheet.state.has_relative_selectors.get());
+        self.author_sources.clear();
         self.sheets_dirty = true;
     }
 
-    /// Replaces the stylesheets of the shadow root `root` if their text changed.
+    /// Replaces the stylesheets of the shadow root `root` with sheets parsed from
+    /// `sources`, if their text changed.
     pub fn set_shadow_sheets(&mut self, root: NodeId, sources: Vec<String>) {
         if self.shadow_sources.get(&root) == Some(&sources) {
             return;
         }
+        let sheets = sources
+            .iter()
+            .map(|css| sheets::CssomSheet::new(css))
+            .collect::<Vec<_>>();
+        self.set_shadow_stylesheets(root, sheets.iter().map(sheet_handle).collect());
+        self.shadow_sources.insert(root, sources);
+    }
+
+    /// Replaces the stylesheets of the shadow root `root` with CSSOM sheets.
+    pub fn set_shadow_stylesheets(&mut self, root: NodeId, sheets: Vec<SheetHandle>) {
         let guard = self.shared.lock.read();
         let mut styles = style::author_styles::AuthorStyles::new();
-        for css in &sources {
-            let sheet = Stylesheet::from_str(
-                &carry_svg_pointer_events(css),
-                self.url.clone(),
-                Origin::Author,
-                Arc::new(self.shared.lock.wrap(MediaList::empty())),
-                self.shared.lock.clone(),
-                None,
-                None,
-                QuirksMode::NoQuirks,
-                AllowImportRules::No,
-            );
+        for (sheet, state) in sheets {
+            if state.has_relative_selectors.get() {
+                self.sheets_have_relative_selectors = true;
+            }
             styles
                 .stylesheets
-                .append_stylesheet(DocumentStyleSheet(Arc::new(sheet)), &guard);
+                .append_stylesheet(DocumentStyleSheet(sheet), &guard);
         }
         styles.flush(&mut self.stylist, &guard);
         drop(guard);
-        if sources.iter().any(|css| css.contains(":has(")) {
-            self.sheets_have_relative_selectors = true;
-        }
         self.shadow.styles.insert(root, styles);
-        self.shadow_sources.insert(root, sources);
+        self.shadow_sources.remove(&root);
         self.shadow_sheets_changed.push(root);
         self.sheets_dirty = true;
     }
@@ -968,6 +1002,20 @@ impl StyleEngine {
     }
 }
 
+/// A CSSOM sheet as the engine cascades it: the Stylo sheet and its shared state.
+pub type SheetHandle = (Arc<Stylesheet>, std::rc::Rc<sheets::SheetState>);
+
+/// An author sheet the engine cascades, with the generation it last built from.
+struct EngineSheet {
+    sheet: DocumentStyleSheet,
+    state: std::rc::Rc<sheets::SheetState>,
+    seen: u64,
+}
+
+pub fn sheet_handle(sheet: &sheets::CssomSheet) -> SheetHandle {
+    (sheet.stylesheet().clone(), sheet.state().clone())
+}
+
 fn namespace(ns: ElementNamespace) -> Namespace {
     match ns {
         ElementNamespace::Html => ns!(html),
@@ -1116,7 +1164,7 @@ fn property_names() -> &'static [&'static str] {
 
 /// The custom property that carries each `pointer-events` keyword; see
 /// `carry_svg_pointer_events`.
-const POINTER_EVENTS_CARRIER: &str = "--_nd-pointer-events";
+pub(super) const POINTER_EVENTS_CARRIER: &str = "--_nd-pointer-events";
 
 /// Stylo built for Servo parses only `auto` and `none` for `pointer-events`, and drops
 /// declarations of the SVG keywords (`all`, `visiblePainted`, ...) that Chromium accepts
@@ -1124,7 +1172,7 @@ const POINTER_EVENTS_CARRIER: &str = "--_nd-pointer-events";
 /// (how Chromium hit-tests them on HTML elements) and carries the original keyword in a
 /// custom property, which cascades and inherits as `pointer-events` does and is what
 /// getComputedStyle reports.
-fn carry_svg_pointer_events(css: &str) -> std::borrow::Cow<'_, str> {
+pub(super) fn carry_svg_pointer_events(css: &str) -> std::borrow::Cow<'_, str> {
     const NAME: &str = "pointer-events";
     if !css.contains(NAME) {
         return std::borrow::Cow::Borrowed(css);

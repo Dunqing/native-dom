@@ -127,6 +127,9 @@ pub struct NativeDocument {
     selector_cache: RefCell<HashMap<String, query::ParsedSelector>>,
     #[cfg(feature = "stylo")]
     stylo: Option<Box<stylo::StyleEngine>>,
+    /// CSSOM sheets queued by `stylo_queue_sheet` for the next `stylo_apply_*` call.
+    #[cfg(feature = "stylo")]
+    stylo_queued_sheets: Vec<stylo::SheetHandle>,
     #[cfg(feature = "layout")]
     layout: Option<Box<layout::LayoutEngine>>,
 }
@@ -282,6 +285,34 @@ impl NativeDocument {
         self.stylo_engine(width, height).set_author_sheets(sheets);
     }
 
+    /// Queues a CSSOM sheet for the next `stylo_apply_sheets` or
+    /// `stylo_apply_shadow_sheets`.
+    #[napi]
+    pub fn stylo_queue_sheet(&mut self, sheet: &StyloStyleSheet) {
+        self.stylo_queued_sheets
+            .push(stylo::sheet_handle(&sheet.inner));
+    }
+
+    /// Makes the document's author stylesheets its first `keep` current ones followed by
+    /// the queued sheets.
+    #[napi]
+    pub fn stylo_apply_sheets(&mut self, width: u32, height: u32, keep: u32) {
+        let sheets = std::mem::take(&mut self.stylo_queued_sheets);
+        self.stylo_engine(width, height)
+            .set_author_stylesheets(sheets, keep as usize);
+    }
+
+    /// Makes the queued sheets the stylesheets of shadow root `root_id`.
+    #[napi]
+    pub fn stylo_apply_shadow_sheets(&mut self, root_id: i64) -> Result<()> {
+        let root = decode_node_id(root_id)?;
+        let sheets = std::mem::take(&mut self.stylo_queued_sheets);
+        if let Some(engine) = self.stylo.as_mut() {
+            engine.set_shadow_stylesheets(root, sheets);
+        }
+        Ok(())
+    }
+
     /// Spike: replaces the stylesheets of shadow root `root_id`.
     #[napi]
     pub fn stylo_set_shadow_sheets(&mut self, root_id: i64, sheets: Vec<String>) -> Result<()> {
@@ -335,6 +366,118 @@ impl NativeDocument {
                 e.stats.traverse_ns as f64 / 1e6,
             ]
         })
+    }
+}
+
+/// A CSSOM stylesheet held as a Stylo stylesheet. Rules are addressed by index path; see
+/// `stylo::sheets`.
+#[cfg(feature = "stylo")]
+#[napi]
+pub struct StyloStyleSheet {
+    inner: stylo::sheets::CssomSheet,
+}
+
+#[cfg(feature = "stylo")]
+fn mutate_code(error: stylo::sheets::MutateError) -> i32 {
+    match error {
+        stylo::sheets::MutateError::Syntax => -1,
+        stylo::sheets::MutateError::IndexSize => -2,
+        stylo::sheets::MutateError::HierarchyRequest => -3,
+        stylo::sheets::MutateError::InvalidState => -4,
+    }
+}
+
+#[cfg(feature = "stylo")]
+#[napi]
+impl StyloStyleSheet {
+    #[napi(constructor)]
+    pub fn new(css: String) -> Self {
+        Self {
+            inner: stylo::sheets::CssomSheet::new(&css),
+        }
+    }
+
+    #[napi]
+    pub fn replace(&mut self, css: String) {
+        self.inner.replace(&css);
+    }
+
+    /// The number of rules under `path` (top-level rules for `[]`), or -1.
+    #[napi]
+    pub fn rule_count(&self, path: Vec<u32>) -> i32 {
+        self.inner.rule_count(&path)
+    }
+
+    #[napi]
+    pub fn rule_kind(&self, path: Vec<u32>) -> String {
+        self.inner.rule_kind(&path).to_owned()
+    }
+
+    #[napi]
+    pub fn rule_css_text(&self, path: Vec<u32>) -> String {
+        self.inner.rule_css_text(&path)
+    }
+
+    #[napi]
+    pub fn rule_prelude(&self, path: Vec<u32>) -> String {
+        self.inner.rule_prelude(&path)
+    }
+
+    #[napi]
+    pub fn rule_body_source(&self, path: Vec<u32>) -> String {
+        self.inner.rule_body_source(&path)
+    }
+
+    #[napi]
+    pub fn set_selector_text(&mut self, path: Vec<u32>, text: String) -> bool {
+        self.inner.set_selector_text(&path, &text)
+    }
+
+    /// The inserted rule's index, or -1 (SyntaxError), -2 (IndexSizeError), -3
+    /// (HierarchyRequestError) or -4 (InvalidStateError).
+    #[napi]
+    pub fn insert_rule(&mut self, path: Vec<u32>, index: u32, text: String) -> i32 {
+        match self.inner.insert_rule(&path, index, &text) {
+            Ok(index) => index as i32,
+            Err(error) => mutate_code(error),
+        }
+    }
+
+    /// 0, or an error code as for `insert_rule`.
+    #[napi]
+    pub fn delete_rule(&mut self, path: Vec<u32>, index: u32) -> i32 {
+        match self.inner.delete_rule(&path, index) {
+            Ok(()) => 0,
+            Err(error) => mutate_code(error),
+        }
+    }
+
+    #[napi]
+    pub fn append_keyframe(&mut self, path: Vec<u32>, text: String) -> bool {
+        self.inner.append_keyframe(&path, &text)
+    }
+
+    #[napi]
+    pub fn find_keyframe(&self, path: Vec<u32>, key: String) -> i32 {
+        self.inner.find_keyframe(&path, &key)
+    }
+
+    #[napi]
+    pub fn delete_keyframe(&mut self, path: Vec<u32>, index: u32) -> bool {
+        self.inner.delete_keyframe(&path, index)
+    }
+
+    /// The declarations of the style rule or keyframe at `path`, shared with the sheet.
+    #[napi]
+    pub fn rule_style(&self, path: Vec<u32>) -> Option<StyloDeclarations> {
+        self.inner.rule_block(&path).map(|block| StyloDeclarations {
+            inner: stylo::declarations::Declarations::shared(block, self.inner.state().clone()),
+        })
+    }
+
+    #[napi]
+    pub fn uses_host_context(&self) -> bool {
+        self.inner.uses_host_context()
     }
 }
 
@@ -428,6 +571,8 @@ impl NativeDocument {
             selector_cache: RefCell::new(HashMap::new()),
             #[cfg(feature = "stylo")]
             stylo: None,
+            #[cfg(feature = "stylo")]
+            stylo_queued_sheets: Vec::new(),
             #[cfg(feature = "layout")]
             layout: None,
         }
@@ -1400,6 +1545,8 @@ pub fn parse_html_document_native(html: String) -> Result<NativeDocument> {
         selector_cache: RefCell::new(HashMap::new()),
         #[cfg(feature = "stylo")]
         stylo: None,
+        #[cfg(feature = "stylo")]
+        stylo_queued_sheets: Vec::new(),
         #[cfg(feature = "layout")]
         layout: None,
     })
