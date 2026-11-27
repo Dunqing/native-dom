@@ -176,3 +176,17 @@ fn lays_out_the_flat_tree_through_shadow_roots_and_slots() {
     let w = layout.geometry(wrapper).expect("shadow box");
     assert_eq!(w.height, 9.0);
 }
+
+#[test]
+fn root_overflow_applies_to_the_viewport_not_the_root_box() {
+    // A scroll lock on the root element (overflow: hidden) must not clip fixed content
+    // out of hit testing, although the root box itself is 0px tall.
+    let doc = layout(
+        "<div id=f style='position:fixed; left:10px; top:10px; width:50px; height:50px'></div>",
+        "html { overflow: hidden } body { margin: 0 }",
+    );
+    assert_eq!(
+        doc.layout.hit_test(20.0, 20.0, (0.0, 0.0), false),
+        vec![doc.id("f")]
+    );
+}

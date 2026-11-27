@@ -146,6 +146,8 @@ pub struct LayoutEngine {
     /// Scroll offsets of scroll containers, set by the runtime.
     scroll: rustc_hash::FxHashMap<NodeId, (f32, f32)>,
     origins_dirty: bool,
+    /// The document's body element, whose `overflow` can propagate to the viewport.
+    body: Option<NodeId>,
     /// Boxes in painting order, built on the first hit test after a layout.
     paint_order: std::cell::RefCell<Option<Vec<u32>>>,
     key: Option<LayoutKey>,
@@ -175,6 +177,7 @@ impl LayoutEngine {
             clips: Vec::new(),
             scroll: Default::default(),
             origins_dirty: false,
+            body: None,
             paint_order: Default::default(),
             key: None,
             stats: LayoutStats::default(),
@@ -206,6 +209,7 @@ impl LayoutEngine {
         self.paint_order.replace(None);
         self.stats.layouts += 1;
         let start = std::time::Instant::now();
+        self.body = Some(store.body());
         build::build(self, store, styles);
         let built = std::time::Instant::now();
         self.stats.build_ns += (built - start).as_nanos() as u64;
@@ -241,6 +245,16 @@ impl LayoutEngine {
         if self.boxes.is_empty() {
             return;
         }
+        // The root element's `overflow`, or the body's when the root's is `visible`,
+        // applies to the viewport rather than clipping that box (CSS Overflow 3 §3.3).
+        let root_propagates = !clips_overflow(&self.boxes[0].style);
+        let body = self
+            .body
+            .filter(|&body| {
+                self.box_of(body)
+                    .is_some_and(|b| self.boxes[b as usize].parent == 0)
+            })
+            .and_then(|body| self.box_of(body));
         let mut stack = vec![(0u32, Point::ZERO, Affine::IDENTITY, UNCLIPPED)];
         while let Some((index, parent_origin, parent_transform, clip)) = stack.pop() {
             let b = &self.boxes[index as usize];
@@ -264,7 +278,8 @@ impl LayoutEngine {
             // Descendants scroll with the box and are clipped to its padding box.
             let mut child_transform = transform;
             let mut child_clip = clip;
-            if clips_overflow(&b.style) {
+            let propagated = index == 0 || (root_propagates && Some(index) == body);
+            if clips_overflow(&b.style) && !propagated {
                 let padding_box = Rect {
                     left: rect.left + b.layout.border.left,
                     top: rect.top + b.layout.border.top,
