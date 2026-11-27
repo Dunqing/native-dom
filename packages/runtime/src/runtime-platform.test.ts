@@ -418,6 +418,10 @@ describe("runtime platform", () => {
     expect(createdXml).toBeInstanceOf(HTMLDocument);
     expect(createdXml.defaultView).toBe(null);
     expect(createdSvg.defaultView).toBe(null);
+    // A null name, as WPT's dom/common.js passes, creates no document element.
+    const doctypeOnly = window.document.implementation.createDocument(null, null, createdType);
+    expect([...doctypeOnly.childNodes]).toEqual([createdType]);
+    expect(doctypeOnly.documentElement).toBeNull();
     expect(createdSvg.doctype?.ownerDocument).toBe(createdSvg);
     expect(createdSvg.doctype?.name).toBe("svg");
     expect(createdSvg.doctype?.publicId).toBe("-//W3C//DTD SVG 1.1//EN");

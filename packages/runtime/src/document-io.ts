@@ -30,11 +30,12 @@ export class DOMImplementation {
 
   createDocument(
     namespaceURI: string | null = "",
-    qualifiedName = "",
+    qualifiedName: string | null = "",
     docType: DocumentType | null = null
   ): Document {
     const document = createDetachedDocument();
-    const name = String(qualifiedName);
+    // [LegacyNullToEmptyString]: a null name creates no document element.
+    const name = qualifiedName === null ? "" : String(qualifiedName);
     if (name || docType) {
       document._replaceWithCreatedDocument(namespaceURI, name, docType);
     }
