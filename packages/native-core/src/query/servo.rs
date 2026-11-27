@@ -74,6 +74,7 @@ enum PseudoClass {
     Active,
     Visited,
     Defined,
+    PopoverOpen,
 }
 impl ToCss for PseudoClass {
     fn to_css<W: fmt::Write>(&self, dest: &mut W) -> fmt::Result {
@@ -91,6 +92,7 @@ impl ToCss for PseudoClass {
             Self::Active => ":active",
             Self::Visited => ":visited",
             Self::Defined => ":defined",
+            Self::PopoverOpen => ":popover-open",
         })
     }
 }
@@ -106,20 +108,86 @@ impl selectors::parser::NonTSPseudoClass for PseudoClass {
     }
 }
 
+/// The pseudo-elements Chromium parses. A query never matches one, as
+/// pseudo-elements are not elements, but each must parse so that a valid
+/// selector does not throw.
 #[derive(Clone, Debug, Eq, PartialEq)]
 enum PseudoElement {
     Before,
     After,
+    Marker,
+    /// Another tree-abiding or highlight pseudo-element, such as ::placeholder.
+    Named(&'static str),
+    /// Chromium: an unknown `-webkit-` pseudo-element parses and never matches.
+    Webkit(Atom),
+    /// A functional pseudo-element, such as ::highlight(name), and its
+    /// argument as written.
+    Functional(&'static str, String),
 }
 impl ToCss for PseudoElement {
     fn to_css<W: fmt::Write>(&self, dest: &mut W) -> fmt::Result {
-        dest.write_str(match self {
-            Self::Before => "::before",
-            Self::After => "::after",
-        })
+        match self {
+            Self::Before => dest.write_str("::before"),
+            Self::After => dest.write_str("::after"),
+            Self::Marker => dest.write_str("::marker"),
+            Self::Named(name) => write!(dest, "::{name}"),
+            Self::Webkit(name) => {
+                dest.write_str("::")?;
+                name.to_css(dest)
+            }
+            Self::Functional(name, argument) => write!(dest, "::{name}({argument})"),
+        }
     }
 }
-impl selectors::parser::PseudoElement for PseudoElement {}
+impl selectors::parser::PseudoElement for PseudoElement {
+    fn accepts_state_pseudo_classes(&self) -> bool {
+        // Chromium styles scrollbar parts by state, as in ::-webkit-scrollbar:hover.
+        matches!(self, Self::Webkit(_))
+    }
+    fn valid_after_slotted(&self) -> bool {
+        matches!(self, Self::Before | Self::After | Self::Marker)
+            || matches!(self, Self::Named(name) if *name == "placeholder" || *name == "file-selector-button")
+    }
+    fn valid_after_before_or_after(&self) -> bool {
+        matches!(self, Self::Marker)
+    }
+    fn is_before_or_after(&self) -> bool {
+        matches!(self, Self::Before | Self::After)
+    }
+}
+
+const NAMED_PSEUDO_ELEMENTS: &[&str] = &[
+    "backdrop",
+    "checkmark",
+    "column",
+    "cue",
+    "details-content",
+    "file-selector-button",
+    "first-letter",
+    "first-line",
+    "grammar-error",
+    "picker-icon",
+    "placeholder",
+    "scroll-marker",
+    "scroll-marker-group",
+    "search-text",
+    "selection",
+    "spelling-error",
+    "target-text",
+    "view-transition",
+];
+
+/// Functional pseudo-elements whose argument is one identifier.
+const FUNCTIONAL_PSEUDO_ELEMENTS: &[&str] = &["highlight", "picker"];
+
+/// View transition pseudo-elements, which take a name, `*`, or a class
+/// selector such as `*.card`.
+const VIEW_TRANSITION_PSEUDO_ELEMENTS: &[&str] = &[
+    "view-transition-group",
+    "view-transition-image-pair",
+    "view-transition-old",
+    "view-transition-new",
+];
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 struct Impl;
@@ -149,6 +217,15 @@ impl<'i> selectors::Parser<'i> for DomParser {
     fn parse_has(&self) -> bool {
         true
     }
+    fn parse_slotted(&self) -> bool {
+        true
+    }
+    fn parse_part(&self) -> bool {
+        true
+    }
+    fn parse_host(&self) -> bool {
+        true
+    }
     fn parse_non_ts_pseudo_class(&self, name: &str) -> Result<PseudoClass, SelectorParseError> {
         match_ignore_ascii_case! { name,
             "checked" => return Ok(PseudoClass::Checked),
@@ -164,6 +241,7 @@ impl<'i> selectors::Parser<'i> for DomParser {
             "active" => return Ok(PseudoClass::Active),
             "visited" => return Ok(PseudoClass::Visited),
             "defined" => return Ok(PseudoClass::Defined),
+            "popover-open" => return Ok(PseudoClass::PopoverOpen),
             _ => {}
         }
         Err(SelectorParseError::custom(
@@ -174,10 +252,57 @@ impl<'i> selectors::Parser<'i> for DomParser {
         match_ignore_ascii_case! { name,
             "before" => return Ok(PseudoElement::Before),
             "after" => return Ok(PseudoElement::After),
+            "marker" => return Ok(PseudoElement::Marker),
             _ => {}
+        }
+        if let Some(known) = NAMED_PSEUDO_ELEMENTS
+            .iter()
+            .find(|known| known.eq_ignore_ascii_case(name))
+        {
+            return Ok(PseudoElement::Named(known));
+        }
+        if name.len() > "-webkit-".len()
+            && name.as_bytes()[.."-webkit-".len()].eq_ignore_ascii_case(b"-webkit-")
+        {
+            return Ok(PseudoElement::Webkit(Atom::from(name)));
         }
         Err(SelectorParseError::custom(
             SelectorParseErrorKind::UnsupportedPseudoClassOrElement,
+        ))
+    }
+    fn parse_functional_pseudo_element(
+        &self,
+        name: &str,
+        arguments: &mut CssParser<'i>,
+    ) -> Result<PseudoElement, SelectorParseError> {
+        let unsupported =
+            || SelectorParseError::custom(SelectorParseErrorKind::UnsupportedPseudoClassOrElement);
+        if let Some(known) = FUNCTIONAL_PSEUDO_ELEMENTS
+            .iter()
+            .find(|known| known.eq_ignore_ascii_case(name))
+        {
+            let ident = arguments.expect_ident()?.as_ref().to_owned();
+            arguments.expect_exhausted()?;
+            return Ok(PseudoElement::Functional(known, ident));
+        }
+        let known = VIEW_TRANSITION_PSEUDO_ELEMENTS
+            .iter()
+            .find(|known| known.eq_ignore_ascii_case(name))
+            .ok_or_else(unsupported)?;
+        let start = arguments.position();
+        if arguments
+            .try_parse(|input| input.expect_delim('*'))
+            .is_err()
+        {
+            arguments.expect_ident()?;
+        }
+        while !arguments.is_exhausted() {
+            arguments.expect_delim('.')?;
+            arguments.expect_ident()?;
+        }
+        Ok(PseudoElement::Functional(
+            known,
+            arguments.slice_from(start).trim().to_owned(),
         ))
     }
 }
@@ -220,6 +345,45 @@ pub(super) fn requires_servo_attributes(source: &str) -> bool {
                 }),
                 _ => continue,
             };
+            if found == Ok(true) {
+                return true;
+            }
+        }
+        false
+    }
+
+    scan(&mut CssParser::new(source), 0)
+}
+
+/// Whether `source` uses `:has()` anywhere, which may not nest inside another `:has()`.
+pub(super) fn contains_has(source: &str) -> bool {
+    use cssparser::Token;
+
+    fn scan(input: &mut CssParser<'_>, depth: u8) -> bool {
+        if depth == 32 {
+            return true;
+        }
+        let mut after_colon = false;
+        while let Ok(token) = input.next_including_whitespace() {
+            let colon = matches!(token, Token::Colon);
+            let block = match token {
+                Token::Function(name) if after_colon && name.eq_ignore_ascii_case("has") => {
+                    return true;
+                }
+                Token::Function(_) | Token::ParenthesisBlock => Some(false),
+                Token::SquareBracketBlock => Some(true),
+                _ => None,
+            };
+            after_colon = colon;
+            let Some(attribute) = block else {
+                continue;
+            };
+            let found = input.parse_nested_block(|input| {
+                // Attribute values are strings or identifiers, never selectors.
+                let found = !attribute && scan(input, depth + 1);
+                while input.next().is_ok() {}
+                Ok::<_, cssparser::ParseError<()>>(found)
+            });
             if found == Ok(true) {
                 return true;
             }
@@ -534,6 +698,8 @@ impl<'a> Element for El<'a> {
             // There is no pointer, so nothing is hovered or active, and no
             // link has been visited.
             PseudoClass::Hover | PseudoClass::Active | PseudoClass::Visited => false,
+            // The runtime has no popover API, so no popover is showing.
+            PseudoClass::PopoverOpen => false,
             PseudoClass::Defined => {
                 data.namespace != ElementNamespace::Html
                     || self.store.custom_element_is_defined(&data.local_name)

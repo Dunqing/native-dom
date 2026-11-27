@@ -913,9 +913,17 @@ function matchingSelectorSpecificity(
 ): number | null {
   let best: number | null = null;
   for (const selector of parsedSelectorList(selectorText)) {
-    if (selector.host && shadowSelectorMatches(element, selector.source)) {
-      best = best === null ? selector.specificity : Math.max(best, selector.specificity);
-      continue;
+    if (selector.host) {
+      if (shadowSelectorMatches(element, selector.source)) {
+        best = best === null ? selector.specificity : Math.max(best, selector.specificity);
+        continue;
+      }
+      // A shadow host is featureless to its shadow tree's rules, which only
+      // :host can match. The native matcher has no shadow tree context and
+      // would match `:not(:host)` there, so leave hosts to the matcher above.
+      if (ownShadowRoot(element)) {
+        continue;
+      }
     }
     if (!selector.normalized || selector.pseudoElement) {
       continue;
@@ -1128,11 +1136,19 @@ function shadowSelectorMatches(element: Element, selector: string): boolean {
 
 function shadowHostForElement(element: Element): Element | null {
   const root = element.getRootNode() as { host?: Element } | null;
-  const ownShadowRoot =
+  const shadowRoot = ownShadowRoot(element);
+  return root?.host ?? shadowRoot?.host ?? (shadowRoot ? element : null);
+}
+
+/** The element's shadow root, open or closed. */
+function ownShadowRoot(element: Element): { host?: Element } | null {
+  return (
     (element as unknown as Record<symbol, { host?: Element } | undefined>)[
       Symbol.for("shadowRoot")
-    ] ?? (element as unknown as { shadowRoot?: { host?: Element } }).shadowRoot;
-  return root?.host ?? ownShadowRoot?.host ?? (ownShadowRoot ? element : null);
+    ] ??
+    (element as unknown as { shadowRoot?: { host?: Element } | null }).shadowRoot ??
+    null
+  );
 }
 
 function shadowHostTailMatches(element: Element, host: Element, tail: string): boolean {

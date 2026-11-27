@@ -528,13 +528,68 @@ fn matches_combinators_and_selector_groups() {
 }
 
 #[test]
-fn rejects_unsupported_pseudo_selectors() {
-    let store = parse_html_document("<div><span></span></div>").unwrap();
+fn parses_pseudo_elements_and_popover_open_without_matching() {
+    let store = parse_html_document("<div popover><span></span></div><p></p>").unwrap();
+    let body = store.body();
 
-    assert!(matches!(
-        query_selector(&store, store.body(), "div:popover-open"),
-        Err(SelectorError::Unsupported(_))
-    ));
+    for selector in [
+        "div:popover-open",
+        "div::before",
+        "div:after",
+        "::marker",
+        "input::placeholder",
+        "::-webkit-scrollbar",
+        "::-webkit-scrollbar:hover",
+        "::highlight(name)",
+        "::view-transition-group(*.card)",
+        "::slotted(span)",
+        "::slotted(span)::before",
+        "::part(label)",
+        ":host",
+        ":host(.x) span",
+        ":is(:popover-open) span",
+        // :is() forgives the nested :has() by dropping it.
+        "div:has(:is(:has(span)))",
+    ] {
+        assert_eq!(
+            query_selector(&store, body, selector),
+            Ok(None),
+            "{selector} should parse and match nothing"
+        );
+    }
+    let p = query_selector(&store, body, "p").unwrap();
+    assert_eq!(query_selector(&store, body, "div::before, p"), Ok(p));
+    // No popover is showing.
+    assert!(query_selector(&store, body, "[popover]:not(:popover-open)")
+        .unwrap()
+        .is_some());
+
+    for selector in [
+        "::foo",
+        "::slotted",
+        "::slotted()",
+        "::slotted(0)",
+        "::-internal-loading-auto-fill-button",
+        "::-apple-attachment-controls-container",
+        ":not(::before)",
+        "::before span",
+        "::highlight()",
+        ".a:has(.b:has(.c))",
+    ] {
+        assert!(
+            matches!(
+                query_selector(&store, body, selector),
+                Err(SelectorError::Unsupported(_))
+            ),
+            "{selector} should be invalid"
+        );
+    }
+    assert!(query_selector(&store, body, "div:has(span)")
+        .unwrap()
+        .is_some());
+    assert!(query_selector(&store, body, "div:has([title=':has(x)'])")
+        .unwrap()
+        .is_none());
 }
 
 #[test]

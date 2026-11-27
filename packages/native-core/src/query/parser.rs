@@ -443,7 +443,8 @@ fn parse_has_selector(
     full_selector: &str,
 ) -> Result<PseudoClassSelector, SelectorError> {
     let inner = inner.trim();
-    if inner.is_empty() {
+    // :has() may not nest. Servo rejects it, or drops it inside a forgiving :is().
+    if inner.is_empty() || servo::contains_has(inner) {
         return Err(SelectorError::Unsupported(full_selector.to_string()));
     }
     if let Some(relative_selector) = inner.strip_prefix('+') {

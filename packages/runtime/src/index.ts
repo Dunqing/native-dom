@@ -790,80 +790,6 @@ function resolveWindowOpenUrl(url: unknown, baseUrl: string): string {
   return input;
 }
 
-function selectorNeedsRuntimeFiltering(selector: string): boolean {
-  return selectorHasPseudoElement(selector);
-}
-
-function selectorHasPseudoElement(selector: string): boolean {
-  for (let index = 0; index < selector.length; index++) {
-    const character = selector[index];
-    if (character === "\\") {
-      index++;
-      continue;
-    }
-    if (character !== ":") {
-      continue;
-    }
-    if (selector[index + 1] === ":") {
-      return true;
-    }
-    if (
-      selectorStartsWithPseudoName(selector, index, "before") ||
-      selectorStartsWithPseudoName(selector, index, "after")
-    ) {
-      return true;
-    }
-  }
-  return false;
-}
-
-function selectorStartsWithPseudoName(selector: string, colonIndex: number, name: string): boolean {
-  if (!selector.startsWith(`:${name}`, colonIndex)) {
-    return false;
-  }
-  const next = selector[colonIndex + name.length + 1];
-  return next === undefined || !/[-\w]/.test(next);
-}
-
-function splitSelectorGroupsForRuntimeFilter(selector: string): string[] {
-  const groups: string[] = [];
-  let start = 0;
-  let bracketDepth = 0;
-  let parenDepth = 0;
-  let quote: string | null = null;
-  for (let index = 0; index < selector.length; index++) {
-    const character = selector[index];
-    if (character === "\\") {
-      index++;
-      continue;
-    }
-    if (quote) {
-      if (character === quote) {
-        quote = null;
-      }
-      continue;
-    }
-    if (character === '"' || character === "'") {
-      quote = character;
-      continue;
-    }
-    if (character === "[") {
-      bracketDepth++;
-    } else if (character === "]") {
-      bracketDepth--;
-    } else if (character === "(" && bracketDepth === 0) {
-      parenDepth++;
-    } else if (character === ")" && bracketDepth === 0) {
-      parenDepth--;
-    } else if (character === "," && bracketDepth === 0 && parenDepth === 0) {
-      groups.push(selector.slice(start, index).trim());
-      start = index + 1;
-    }
-  }
-  groups.push(selector.slice(start).trim());
-  return groups;
-}
-
 function parseXmlIntoDocument(document: Document, markup: string): Element | null {
   const stack: Element[] = [];
   const topLevel: Node[] = [];
@@ -5337,9 +5263,6 @@ export class Document extends Node {
    */
   _querySelectorAllResult(rootId: NodeId, selector: string): NodeIdRange | readonly NodeId[] {
     this.#syncSelectorState(selector);
-    if (selectorNeedsRuntimeFiltering(selector)) {
-      return this.#querySelectorAllWithRuntimeFiltering(rootId, selector);
-    }
 
     const last = this.#lastQueryAllRange;
     if (
@@ -5372,17 +5295,11 @@ export class Document extends Node {
   /** The matching ids in a new array, for internal callers; this uses no result page. */
   _querySelectorAll(rootId: NodeId, selector: string): readonly NodeId[] {
     this.#syncSelectorState(selector);
-    if (selectorNeedsRuntimeFiltering(selector)) {
-      return this.#querySelectorAllWithRuntimeFiltering(rootId, selector);
-    }
     return querySelectorAllIds(this._native, rootId, compiledSelector(selector));
   }
 
   _querySelector(rootId: NodeId, selector: string): NodeId | null {
     this.#syncSelectorState(selector);
-    if (selectorNeedsRuntimeFiltering(selector)) {
-      return this.#querySelectorAllWithRuntimeFiltering(rootId, selector)[0] ?? null;
-    }
 
     if (
       this.#lastQueryOneVersion === this.#mutationVersion &&
@@ -5510,9 +5427,6 @@ export class Document extends Node {
 
   _matchesSelector(id: NodeId, selector: string): boolean {
     this.#syncSelectorState(selector);
-    if (selectorNeedsRuntimeFiltering(selector)) {
-      return this.#matchesSelectorWithRuntimeFiltering(id, selector);
-    }
 
     if (
       this.#lastMatchesVersion === this.#mutationVersion &&
@@ -5541,20 +5455,6 @@ export class Document extends Node {
 
   _closest(id: NodeId, selector: string): NodeId | null {
     this.#syncSelectorState(selector);
-    if (selectorNeedsRuntimeFiltering(selector)) {
-      let current: NodeId | null = id;
-      while (current != null) {
-        const node = this._wrap(current);
-        if (
-          node instanceof Element &&
-          this.#matchesSelectorWithRuntimeFiltering(current, selector)
-        ) {
-          return current;
-        }
-        current = this._native.parentNode(current) ?? null;
-      }
-      return null;
-    }
 
     if (
       this.#lastClosestVersion === this.#mutationVersion &&
@@ -5611,39 +5511,6 @@ export class Document extends Node {
     this.#lastCompareVersion = this.#treeVersion;
     this.#lastCompareResult = result;
     return result;
-  }
-
-  #querySelectorAllWithRuntimeFiltering(rootId: NodeId, selector: string): readonly NodeId[] {
-    const ids: NodeId[] = [];
-    const seen = new Set<NodeId>();
-    for (const group of splitSelectorGroupsForRuntimeFilter(selector)) {
-      if (!group || selectorHasPseudoElement(group)) {
-        continue;
-      }
-      for (const id of this._native.querySelectorAll(rootId, group)) {
-        if (!seen.has(id)) {
-          seen.add(id);
-          ids.push(id);
-        }
-      }
-    }
-    return ids;
-  }
-
-  #matchesSelectorWithRuntimeFiltering(id: NodeId, selector: string): boolean {
-    const node = this._wrap(id);
-    if (!(node instanceof Element)) {
-      return false;
-    }
-    for (const group of splitSelectorGroupsForRuntimeFilter(selector)) {
-      if (!group || selectorHasPseudoElement(group)) {
-        continue;
-      }
-      if (this._native.matchesSelector(id, group)) {
-        return true;
-      }
-    }
-    return false;
   }
 
   _wrapCreatedHTMLElement(id: NodeId, nodeName: string): HTMLElement {
