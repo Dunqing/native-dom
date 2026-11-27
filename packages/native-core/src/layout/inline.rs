@@ -257,11 +257,7 @@ fn break_lines(atoms: &[Atom], measured: &[Measured], limit: f32) -> Vec<LineRan
             }
             let is_content = matches!(atom.kind, AtomKind::Word | AtomKind::Space { .. })
                 || (atom.kind == AtomKind::Atomic && !m.out_of_flow);
-            if is_content
-                && !collapsible
-                && has_content
-                && x + m.advance > limit + 0.01
-            {
+            if is_content && !collapsible && has_content && x + m.advance > limit + 0.01 {
                 if let Some(at) = last_break {
                     j = at + 1;
                     break;
