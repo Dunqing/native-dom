@@ -3714,7 +3714,7 @@ export class Document extends Node {
     if (root == null || native.nodeName(root) !== "HTML") {
       return;
     }
-    for (let child = native.firstElementChild(root); child != null; ) {
+    for (let child = native.firstElementChild(root); child != null;) {
       const name = native.nodeName(child);
       if (name === "HEAD" && this.#headId === NO_NODE) {
         this.#headId = child;

@@ -34,7 +34,6 @@
   "devDependencies": {
     "@types/node": "catalog:",
     "@voidzero-dev/vite-plus-core": "catalog:",
-    "@voidzero-dev/vite-plus-test": "catalog:",
     "bumpp": "catalog:",
     "tsx": "catalog:",
     "vite-plus": "catalog:",

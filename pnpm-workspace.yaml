@@ -5,7 +5,7 @@ catalogMode: strict
 cleanupUnusedCatalogs: true
 
 catalog:
-  "@codspeed/vitest-plugin": 5.4.0
+  "@codspeed/vitest-plugin": 6.1.1
   "@napi-rs/cli": 3.11.1
   "@testing-library/dom": 10.4.1
   "@testing-library/react": 16.3.2
@@ -13,8 +13,7 @@ catalog:
   "@types/node": 25.6.2
   "@types/react": 19.2.14
   "@types/react-dom": 19.2.3
-  "@voidzero-dev/vite-plus-core": 0.1.20
-  "@voidzero-dev/vite-plus-test": 0.1.20
+  "@voidzero-dev/vite-plus-core": 8.3.8001
   bumpp: 11.1.0
   happy-dom: 20.9.0
   jest-environment-node: 30.4.1
@@ -22,12 +21,12 @@ catalog:
   react: 19.2.6
   react-dom: 19.2.6
   tsx: 4.21.0
-  vite-plus: 0.1.20
-  vitest: 4.1.6
+  vite-plus: 1.8.0
+  vitest: 5.1.1
 
 catalogs:
   peer:
     vitest: ">=4.0.0 <5"
 
 overrides:
-  vite: npm:@voidzero-dev/vite-plus-core@0.1.20
+  vite: npm:@voidzero-dev/vite-plus-core@8.3.8001
