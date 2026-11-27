@@ -2250,6 +2250,18 @@ export class Window extends EventTarget {
 
   blur(): void {}
 
+  // There is no user to answer simple dialogs, so they return at once with
+  // the value browsers give when a dialog is dismissed, as jsdom's do.
+  alert(_message?: unknown): void {}
+
+  confirm(_message?: unknown): boolean {
+    return false;
+  }
+
+  prompt(_message?: unknown, _defaultValue?: unknown): string | null {
+    return null;
+  }
+
   get closed(): boolean {
     return this.#closed;
   }

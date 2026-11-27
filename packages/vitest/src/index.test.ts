@@ -184,6 +184,17 @@ describe("native-dom Vitest environment", () => {
     }
   });
 
+  it("installs the simple dialog functions on the Vitest global", async () => {
+    const { global, teardown } = await setupEnvironment();
+    try {
+      expect(global.alert("hi")).toBeUndefined();
+      expect(global.confirm("ok?")).toBe(false);
+      expect(global.prompt("name?")).toBeNull();
+    } finally {
+      await teardown();
+    }
+  });
+
   it("removes ResizeObserver when NATIVE_DOM_VITEST_DISABLE_RESIZE_OBSERVER is set", async () => {
     const previous = process.env.NATIVE_DOM_VITEST_DISABLE_RESIZE_OBSERVER;
     process.env.NATIVE_DOM_VITEST_DISABLE_RESIZE_OBSERVER = "1";

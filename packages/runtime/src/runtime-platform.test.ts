@@ -1315,6 +1315,17 @@ describe("runtime platform", () => {
     expect(calls).toEqual(["connected"]);
   });
 
+  it("defines alert, confirm, and prompt as dismissed dialogs", () => {
+    const window = new Window();
+    expect(typeof window.alert).toBe("function");
+    expect(window.alert("hello")).toBeUndefined();
+    expect(window.confirm("sure?")).toBe(false);
+    expect(window.prompt("name?", "default")).toBeNull();
+    expect(Object.getOwnPropertyNames(Object.getPrototypeOf(window))).toEqual(
+      expect.arrayContaining(["alert", "confirm", "prompt"])
+    );
+  });
+
   it("supports basic shadow roots", () => {
     const window = new Window();
     const host = window.document.createElement("div");
