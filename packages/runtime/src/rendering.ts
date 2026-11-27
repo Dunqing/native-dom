@@ -82,14 +82,52 @@ function pushShadowSheets(binding: StyloBinding, document: object, treeKey: stri
   }
 }
 
+// Properties Stylo implements only when built for Gecko, so the Servo build used here
+// drops their declarations. Chromium supports them, and the TypeScript cascade reports
+// their declared values, so their computed values still come from it.
+const styloUnsupportedProperties = new Set(
+  (
+    "accent-color animation-range break-after break-before break-inside clip-rule column-fill " +
+    "column-rule column-rule-color column-rule-style column-rule-width color-interpolation " +
+    "color-interpolation-filters contain-intrinsic-block-size contain-intrinsic-height " +
+    "contain-intrinsic-inline-size contain-intrinsic-size contain-intrinsic-width container " +
+    "content-visibility field-sizing flood-color flood-opacity font-palette image-orientation " +
+    "lighting-color marker marker-end marker-mid marker-start math-shift offset offset-anchor " +
+    "offset-distance offset-position offset-rotate overflow-anchor page page-break-after " +
+    "page-break-before page-break-inside paint-order print-color-adjust resize " +
+    "scroll-margin scroll-margin-block scroll-margin-block-end scroll-margin-block-start " +
+    "scroll-margin-bottom scroll-margin-inline scroll-margin-inline-end " +
+    "scroll-margin-inline-start scroll-margin-left scroll-margin-right scroll-margin-top " +
+    "scroll-padding scroll-padding-block scroll-padding-block-end scroll-padding-block-start " +
+    "scroll-padding-bottom scroll-padding-inline scroll-padding-inline-end " +
+    "scroll-padding-inline-start scroll-padding-left scroll-padding-right scroll-padding-top " +
+    "scroll-snap-align scroll-snap-stop scroll-snap-type scroll-timeline scroll-timeline-axis " +
+    "scroll-timeline-name scrollbar-gutter shape-image-threshold shape-margin shape-outside " +
+    "shape-rendering stop-color stop-opacity text-anchor text-decoration-skip-ink " +
+    "timeline-scope transform-box vector-effect view-timeline view-timeline-axis " +
+    "view-timeline-inset view-timeline-name -webkit-line-clamp -webkit-text-stroke " +
+    "-webkit-text-stroke-color -webkit-text-stroke-width"
+  ).split(" ")
+);
+
 class StyloComputedStyle extends CSSStyleDeclaration {
+  _styloElement!: Element;
+  _styloFallback!: CSSStyleDeclaration | null;
   _styloNative!: StyloBinding;
   _styloId!: number;
   _styloVersion!: number;
   _styloValues!: Map<string, string>;
   _styloAll!: string[] | null;
 
-  _styloInit(native: StyloBinding, id: number, version: number, display: string): this {
+  _styloInit(
+    native: StyloBinding,
+    id: number,
+    version: number,
+    display: string,
+    element: Element
+  ): this {
+    this._styloElement = element;
+    this._styloFallback = null;
     this._styloNative = native;
     this._styloId = id;
     this._styloVersion = version;
@@ -100,6 +138,10 @@ class StyloComputedStyle extends CSSStyleDeclaration {
 
   override getPropertyValue(name: string): string {
     const property = name.startsWith("--") ? name : cssPropertyName(name);
+    if (styloUnsupportedProperties.has(property)) {
+      this._styloFallback ??= computeStyleFor(this._styloElement);
+      return this._styloFallback.getPropertyValue(property);
+    }
     let value = this._styloValues.get(property);
     if (value === undefined) {
       value =
@@ -196,7 +238,7 @@ function styloComputedStyleFor(element: Element, version: number): CSSStyleDecla
   if (display === null) {
     return null;
   }
-  return new StyloComputedStyle()._styloInit(binding, id, version, display);
+  return new StyloComputedStyle()._styloInit(binding, id, version, display, element);
 }
 
 const computedStyleCache = new WeakMap<
