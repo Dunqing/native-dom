@@ -11,7 +11,7 @@ import { populateGlobal } from "vitest/runtime";
 export interface WorkerInput {
   wptRoot: string;
   file: string;
-  dom: "native-dom" | "jsdom";
+  dom: "native-dom" | "jsdom" | "happy-dom";
   timeoutMs: number;
 }
 
@@ -182,6 +182,22 @@ function scriptTestMarkup(source: string): string {
 }
 
 async function createWindow(html: string, href: string): Promise<Window> {
+  if (input.dom === "happy-dom") {
+    const { Window: HappyWindow } = await import("happy-dom");
+    // happy-dom's own script evaluation and file loading stay off: the runner
+    // executes the page's scripts itself, as for the other DOMs.
+    const happyWindow = new HappyWindow({
+      url: href,
+      settings: {
+        disableJavaScriptEvaluation: true,
+        disableJavaScriptFileLoading: true,
+        disableCSSFileLoading: true,
+        disableIframePageLoading: true
+      }
+    });
+    happyWindow.document.write(html);
+    return happyWindow as unknown as Window;
+  }
   if (input.dom === "jsdom") {
     const { JSDOM } = await import("jsdom");
     return new JSDOM(html, { url: href, pretendToBeVisual: true }).window as unknown as Window;

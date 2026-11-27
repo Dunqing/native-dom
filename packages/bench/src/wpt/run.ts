@@ -1,7 +1,7 @@
 // Runs selected web-platform-tests folders against native-dom, and optionally
-// jsdom, in Node, and writes tests/compat/wpt/report.json.
+// jsdom and happy-dom, in Node, and writes tests/compat/wpt/report.json.
 //
-//   pnpm --filter @native-dom/bench wpt [--dom native-dom,jsdom] [--folders dom/nodes]
+//   pnpm --filter @native-dom/bench wpt [--dom native-dom,jsdom,happy-dom] [--folders dom/nodes]
 //     [--jobs 4] [--timeout 10000] [--report path] [--no-fetch]
 //
 // Each test file runs in its own worker (see worker.ts). Failures are
@@ -503,7 +503,8 @@ function parseArguments(args: string[]) {
           .split(",")
           .filter(Boolean)
           .map((dom) => {
-            if (dom !== "native-dom" && dom !== "jsdom") throw new Error(`Unknown DOM: ${dom}`);
+            if (dom !== "native-dom" && dom !== "jsdom" && dom !== "happy-dom")
+              throw new Error(`Unknown DOM: ${dom}`);
             return dom;
           });
         break;
