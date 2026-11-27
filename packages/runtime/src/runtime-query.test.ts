@@ -144,7 +144,7 @@ describe("compiled selector binding", () => {
     const lenient = compileSelector("a >");
     expect(native.querySelectorCompiled(root, lenient)).toBe(native.querySelector(root, "a >"));
     releaseSelector(lenient);
-    for (const selector of ["", "[1", "1", "a,,b", ":hover"]) {
+    for (const selector of ["", "[1", "1", "a,,b", ":popover-open"]) {
       let expected: unknown;
       try {
         native.querySelectorAll(root, selector);

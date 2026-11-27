@@ -532,7 +532,7 @@ fn rejects_unsupported_pseudo_selectors() {
     let store = parse_html_document("<div><span></span></div>").unwrap();
 
     assert!(matches!(
-        query_selector(&store, store.body(), "div:hover"),
+        query_selector(&store, store.body(), "div:popover-open"),
         Err(SelectorError::Unsupported(_))
     ));
 }
@@ -601,4 +601,37 @@ fn computes_selector_specificity_per_selectors_level_4() {
     let many_types = "div ".repeat(12);
     assert!(selector_specificity(&many_types) < selector_specificity(".a"));
     assert!(selector_specificity(&".a".repeat(12)) < selector_specificity("#a"));
+}
+
+#[test]
+fn accepts_user_action_pseudo_classes() {
+    let mut store =
+        parse_html_document("<main id=outer><a href=#>x</a><button id=b>b</button></main><p></p>")
+            .unwrap();
+    let body = store.body();
+    let button = query_selector(&store, body, "#b").unwrap().unwrap();
+    let main = query_selector(&store, body, "#outer").unwrap().unwrap();
+    let paragraph = query_selector(&store, body, "p").unwrap().unwrap();
+    // No pointer exists, so nothing is hovered, active, or visited.
+    for selector in [
+        "a:hover",
+        ":hover",
+        "button:active",
+        ":visited",
+        "a:hover, p:active",
+    ] {
+        assert_eq!(
+            query_selector(&store, body, selector).unwrap(),
+            None,
+            "{selector}"
+        );
+    }
+    assert!(matches_selector(&store, button, "button:not(:hover)").unwrap());
+    // :focus-within matches nothing until something is focused, then the
+    // focused element and its ancestors.
+    assert!(!matches_selector(&store, main, ":focus-within").unwrap());
+    store.set_selector_focus(vec![button]);
+    assert!(matches_selector(&store, button, ":focus-within").unwrap());
+    assert!(matches_selector(&store, main, ":focus-within").unwrap());
+    assert!(!matches_selector(&store, paragraph, ":focus-within").unwrap());
 }

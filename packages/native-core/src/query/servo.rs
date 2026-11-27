@@ -69,6 +69,10 @@ enum PseudoClass {
     Enabled,
     Link,
     AnyLink,
+    FocusWithin,
+    Hover,
+    Active,
+    Visited,
 }
 impl ToCss for PseudoClass {
     fn to_css<W: fmt::Write>(&self, dest: &mut W) -> fmt::Result {
@@ -81,15 +85,22 @@ impl ToCss for PseudoClass {
             Self::Enabled => ":enabled",
             Self::Link => ":link",
             Self::AnyLink => ":any-link",
+            Self::FocusWithin => ":focus-within",
+            Self::Hover => ":hover",
+            Self::Active => ":active",
+            Self::Visited => ":visited",
         })
     }
 }
 impl selectors::parser::NonTSPseudoClass for PseudoClass {
     fn is_active_or_hover(&self) -> bool {
-        false
+        matches!(self, Self::Hover | Self::Active)
     }
     fn is_user_action_state(&self) -> bool {
-        false
+        matches!(
+            self,
+            Self::Hover | Self::Active | Self::Focus | Self::FocusWithin
+        )
     }
 }
 
@@ -146,6 +157,10 @@ impl<'i> selectors::Parser<'i> for DomParser {
             "enabled" => return Ok(PseudoClass::Enabled),
             "link" => return Ok(PseudoClass::Link),
             "any-link" => return Ok(PseudoClass::AnyLink),
+            "focus-within" => return Ok(PseudoClass::FocusWithin),
+            "hover" => return Ok(PseudoClass::Hover),
+            "active" => return Ok(PseudoClass::Active),
+            "visited" => return Ok(PseudoClass::Visited),
             _ => {}
         }
         Err(SelectorParseError::custom(
@@ -512,6 +527,10 @@ impl<'a> Element for El<'a> {
             PseudoClass::Disabled => self.attr("disabled").is_some(),
             PseudoClass::Enabled => form_control && self.attr("disabled").is_none(),
             PseudoClass::Link | PseudoClass::AnyLink => self.is_link(),
+            PseudoClass::FocusWithin => self.store.selector_focus_within_matches(self.id),
+            // There is no pointer, so nothing is hovered or active, and no
+            // link has been visited.
+            PseudoClass::Hover | PseudoClass::Active | PseudoClass::Visited => false,
         }
     }
     fn match_pseudo_element(

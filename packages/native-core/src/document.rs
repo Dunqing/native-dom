@@ -248,6 +248,23 @@ impl DocumentStore {
         }
     }
 
+    /// Whether `id` is the focused element or a shadow-including ancestor of
+    /// it. The focus list holds the focused element and each shadow host
+    /// above it, so walking parents from each entry covers the flat tree.
+    /// Unlike `:focus`, nothing matches when nothing is focused.
+    pub(crate) fn selector_focus_within_matches(&self, id: NodeId) -> bool {
+        self.selector_focus.iter().any(|&focused| {
+            let mut current = Some(focused);
+            while let Some(node) = current {
+                if node == id {
+                    return true;
+                }
+                current = self.node(node).ok().and_then(|node| node.parent);
+            }
+            false
+        })
+    }
+
     pub(crate) fn set_selector_target(&mut self, target: Option<NodeId>) {
         self.selector_target = target;
     }
