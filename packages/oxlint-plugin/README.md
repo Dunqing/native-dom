@@ -1,16 +1,25 @@
 # @native-dom/oxlint-plugin
 
-An [Oxlint JS plugin](https://oxc.rs/docs/guide/usage/linter/js-plugins.html) with one rule, `native-dom/require-browser-reason`, that makes every browser test say why it needs a real browser.
+An [Oxlint JS plugin](https://oxc.rs/docs/guide/usage/linter/js-plugins.html) with rules that keep test suites fast and their tests meaningful:
+
+| Rule                                                           | Reports                                                                                |
+| -------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| [`native-dom/require-browser-reason`](#require-browser-reason) | browser tests that use no browser-only API and do not say why they need a real browser |
+| [`native-dom/no-real-delay`](#no-real-delay)                   | tests and hooks that wait for real time                                                |
 
 This package is private and not published yet.
 
 ## Why
 
+Coding agents write a large share of new tests, and they repeat a few patterns that make suites slow or tests weak. Agents read lint output and act on it, so a lint rule with a message that says what to do instead is a cheap guardrail. Each rule here targets a pattern that a survey of seven large repositories with heavy agent history (about 29,000 test files) found common and precise to detect.
+
+## require-browser-reason
+
 Browser tests (Playwright end-to-end or component tests, Vitest browser mode) start a browser engine and are much slower than tests in a DOM environment such as native-dom or happy-dom. Coding agents tend to write browser tests for behavior a DOM environment covers, such as rendering markup, clicking buttons, or checking text, and the suite gets slower with every one.
 
-Agents read lint output and act on it. This rule reports each browser test that uses no browser-only API, with a message that tells the reader to move the test to a DOM environment or to state the reason it needs a browser. A test that needs a browser keeps one, with its reason next to it.
+This rule reports each browser test that uses no browser-only API, with a message that tells the reader to move the test to a DOM environment or to state the reason it needs a browser. A test that needs a browser keeps one, with its reason next to it.
 
-## The rule
+### Scope
 
 By default the rule checks only component-level browser test files, where a DOM environment is the usual alternative:
 
@@ -54,7 +63,7 @@ test("copies the link", async ({ mount }) => {
 });
 ```
 
-### Browser-only signals
+#### Browser-only signals
 
 Member property names or identifiers, exported as `BROWSER_ONLY_SIGNALS`:
 
@@ -69,12 +78,12 @@ Member property names or identifiers, exported as `BROWSER_ONLY_SIGNALS`:
 
 A name counts as a member property (`page.mouse`, `el["scrollTop"]`), an object key or destructured property (`test.use({ viewport })`), or an identifier that the file does not declare, so a global (`new ResizeObserver(...)`, `matchMedia(...)`). Local bindings that share a name, such as `const viewport = "desktop"` or an imported `ResizeObserver` polyfill, and names in type positions, such as `let r: ResizeObserver`, do not count. Add your own with `additionalSignals`.
 
-### Deliberate non-signals
+#### Deliberate non-signals
 
 - `page.goto`: every end-to-end test calls it, so counting it would let every Playwright test pass under `e2e: true`. A test that exercises the whole app, its server, routing, or network should say so in a `browser-required:` comment.
 - `toBeVisible`: agents use it in nearly every browser test, and DOM environments support a CSS-based version of the check. Visibility that depends on layout, such as clipping or scrolling out of view, has `toBeInViewport` or the layout APIs above.
 
-### Options
+#### Options
 
 ```ts
 {
@@ -89,6 +98,45 @@ A name counts as a member property (`page.mouse`, `el["scrollTop"]`), an object 
 }
 ```
 
+## no-real-delay
+
+A test that sleeps for real time is slow every run and flaky when the machine is busy. The rule reports these waits when they are inside a test or a hook (`beforeEach` and the others, also as `test.beforeEach`):
+
+- `await new Promise((resolve) => setTimeout(resolve, ms))` and equivalent forms: any name for `resolve`, a `function` executor, a block body, `setTimeout(() => resolve(), ms)`, and `window.setTimeout` or `globalThis.setTimeout`. The executor must do nothing but schedule the resolve, so promises that also settle on an event, reject on a timeout (`setTimeout(() => reject(...))`), or race another promise (`Promise.race([work, timeout])`, not awaited directly) are not reported.
+- `await setTimeout(ms)` with `setTimeout` imported from `node:timers/promises` or `timers/promises`, under any local name, or as `timers.setTimeout(ms)` through a namespace or default import.
+- Awaited calls to a function named `sleep`, `delay`, `wait`, or `pause` (`DELAY_FUNCTION_NAMES`) that is declared or imported in the file, with a single numeric argument: `await sleep(500)`. Calls with other arguments, such as `wait(() => ...)`, globals of those names, and methods such as `queue.delay(500)` are not reported.
+- `page.waitForTimeout(ms)`, awaited or not.
+
+A delay is a number literal, arithmetic on numbers (`2 * 1000`), or a `const` in the file bound to one. Delays shorter than `minMs` (default 50) are allowed, since a short tick is often how a test lets pending callbacks run. A delay the rule cannot compute, such as `setTimeout(resolve, ms)` with a parameter `ms`, is reported, except in the `sleep`-style form, which needs a number.
+
+Delays inside a fake-timer region are not reported, since fake timers make them instant (`page.waitForTimeout` is always reported: it runs in the browser). The rule tracks `vi.useFakeTimers()`, `vitest.useFakeTimers()`, `jest.useFakeTimers()`, and their `useRealTimers()` counterparts:
+
+- in the same test or hook, the last switch before the delay decides;
+- otherwise a `beforeEach` or `beforeAll` hook of the nearest enclosing `describe` (or the file) that switches timers decides, then top-level calls;
+- `useFakeTimers({ toFake: [...] })` without `"setTimeout"` in the list leaves timeouts real and does not count.
+
+Fake timers turned on elsewhere, such as Jest's `fakeTimers` config, a setup file, or a helper function, are not seen, and delays in those suites are reported. Delays in helpers outside tests and hooks are not reported where the helper is defined; the call in the test is, when it has the `sleep` form.
+
+To keep a wait that must be real, put a `// real-delay: <reason>` comment (line or block, with a non-empty reason) directly above the statement:
+
+```ts
+test("retries after the server's Retry-After", async () => {
+  // real-delay: the server under test enforces the 1 s delay with its own clock
+  await new Promise((resolve) => setTimeout(resolve, 1000));
+});
+```
+
+The message points to the alternatives: fake timers, waiting for the condition itself (`vi.waitFor`, Testing Library's `findBy*` queries, Playwright's web-first assertions), or awaiting the event the test depends on.
+
+### Options
+
+```ts
+{
+  // Delays shorter than this many milliseconds are allowed. Default 50.
+  minMs?: number;
+}
+```
+
 ## Configuration
 
 JS plugins need Oxlint 1.61 or later. Oxlint resolves the package name from the `node_modules` next to the config file, like a Node import.
@@ -97,7 +145,8 @@ JS plugins need Oxlint 1.61 or later. Oxlint resolves the package name from the 
 {
   "jsPlugins": ["@native-dom/oxlint-plugin"],
   "rules": {
-    "native-dom/require-browser-reason": "error"
+    "native-dom/require-browser-reason": "error",
+    "native-dom/no-real-delay": "error"
   },
   "overrides": [
     {

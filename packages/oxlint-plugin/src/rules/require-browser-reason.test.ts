@@ -1,6 +1,6 @@
 import { RuleTester } from "oxlint/plugins-dev";
 import { describe, expect, it } from "vite-plus/test";
-import plugin, { BROWSER_ONLY_SIGNALS, requireBrowserReason } from "./index.js";
+import plugin, { BROWSER_ONLY_SIGNALS, requireBrowserReason } from "../index.ts";
 
 RuleTester.describe = describe;
 RuleTester.it = it;

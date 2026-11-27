@@ -31,7 +31,12 @@ const files: Record<string, string> = {
     `import { test } from "@playwright/test";`,
     `test("plain", async ({ page }) => { await page.goto("/"); });`
   ].join("\n"),
-  "unit.test.ts": [`import { test } from "vitest";`, `test("plain", () => {});`].join("\n")
+  "unit.test.ts": [
+    `import { test } from "vitest";`,
+    `test("plain", () => {});`,
+    `test("sleeps", async () => { await new Promise((r) => setTimeout(r, 500)); });`,
+    `test("short", async () => { await new Promise((r) => setTimeout(r, 10)); });`
+  ].join("\n")
 };
 
 interface Diagnostic {
@@ -43,6 +48,8 @@ interface Diagnostic {
 
 describe("oxlint CLI", () => {
   let dir: string;
+  let status: number | null;
+  let diagnostics: Diagnostic[];
 
   beforeAll(() => {
     dir = mkdtempSync(join(tmpdir(), "native-dom-oxlint-"));
@@ -54,7 +61,10 @@ describe("oxlint CLI", () => {
       join(dir, ".oxlintrc.json"),
       JSON.stringify({
         jsPlugins: [pluginEntry],
-        rules: { "native-dom/require-browser-reason": "error" },
+        rules: {
+          "native-dom/require-browser-reason": "error",
+          "native-dom/no-real-delay": "error"
+        },
         overrides: [
           {
             files: ["e2e/**"],
@@ -63,33 +73,43 @@ describe("oxlint CLI", () => {
         ]
       })
     );
+    const result = spawnSync(process.execPath, [oxlintBin, "--format", "json", "."], {
+      cwd: dir,
+      encoding: "utf8"
+    });
+    expect(result.stderr).toBe("");
+    status = result.status;
+    diagnostics = (JSON.parse(result.stdout) as { diagnostics: Diagnostic[] }).diagnostics;
   });
 
   afterAll(() => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  it("loads the plugin and reports browser tests without a reason", () => {
-    const result = spawnSync(process.execPath, [oxlintBin, "--format", "json", "."], {
-      cwd: dir,
-      encoding: "utf8"
-    });
-    expect(result.stderr).toBe("");
-    const { diagnostics } = JSON.parse(result.stdout) as { diagnostics: Diagnostic[] };
-    const reports = diagnostics
-      .filter((diagnostic) => diagnostic.code === "native-dom(require-browser-reason)")
-      .map((diagnostic) => ({
-        file: diagnostic.filename,
-        line: diagnostic.labels[0]?.span.line,
-        kind: diagnostic.message.startsWith("`browser-required:`") ? "short" : "missing"
-      }))
-      .sort((a, b) => `${a.file}:${a.line}`.localeCompare(`${b.file}:${b.line}`));
+  /** The rule's reports as `file:line`, sorted. */
+  const reportsOf = (rule: string) =>
+    diagnostics
+      .filter((diagnostic) => diagnostic.code === `native-dom(${rule})`)
+      .map((diagnostic) => `${diagnostic.filename}:${diagnostic.labels[0]?.span.line}`)
+      .sort();
 
-    expect(reports).toEqual([
-      { file: "ct.spec.ts", line: 2, kind: "missing" },
-      { file: "ct.spec.ts", line: 4, kind: "short" },
-      { file: "e2e/app.spec.ts", line: 2, kind: "missing" }
+  it("loads the plugin and fails the run", () => {
+    expect(status).toBe(1);
+  });
+
+  it("reports browser tests without a reason", () => {
+    expect(reportsOf("require-browser-reason")).toEqual([
+      "ct.spec.ts:2",
+      "ct.spec.ts:4",
+      "e2e/app.spec.ts:2"
     ]);
-    expect(result.status).toBe(1);
+    const short = diagnostics.find(
+      (diagnostic) => diagnostic.filename === "ct.spec.ts" && diagnostic.labels[0]?.span.line === 4
+    );
+    expect(short?.message).toMatch(/^`browser-required:` needs a reason/);
+  });
+
+  it("reports real delays", () => {
+    expect(reportsOf("no-real-delay")).toEqual(["unit.test.ts:3"]);
   });
 });
