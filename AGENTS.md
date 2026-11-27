@@ -4,7 +4,8 @@
 
 This repository does not use pull requests yet. Once a change passes
 `pnpm -w check`, `pnpm -w typecheck`, and `pnpm -w test`, push it directly
-to `main` instead of opening a pull request.
+to `main` instead of opening a pull request. For Rust changes, also run
+`cargo fmt --all -- --check`, which `pnpm -w check` does not cover but CI does.
 
 ## Supported versions
 
