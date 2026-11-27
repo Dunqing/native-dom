@@ -1270,6 +1270,29 @@ describe("runtime elements", () => {
     expect(style().getPropertyValue("margin-top")).not.toBe("4px");
   });
 
+  it("gives :not(), :is(), and :has() only their arguments' specificity", () => {
+    const window = new Window();
+    const document = window.document;
+    const sheet = document.createElement("style");
+    // Each pair has equal specificity, so the later rule wins.
+    sheet.textContent = [
+      ".box:not([aria-hidden]) { color: blue; }",
+      "[data-theme] .box { color: white; }",
+      ".box:is(.wide) { width: 1px; }",
+      ".card .box { width: 2px; }",
+      ".card:has(.box) { height: 1px; }",
+      ".page .card { height: 2px; }"
+    ].join("\n");
+    document.head.appendChild(sheet);
+    document.body.innerHTML =
+      '<div class="page" data-theme="dark"><div class="card"><div class="box wide"></div></div></div>';
+    const box = document.querySelector(".box") as HTMLElement;
+    const card = document.querySelector(".card") as HTMLElement;
+    expect(window.getComputedStyle(box).color).toBe("white");
+    expect(window.getComputedStyle(box).width).toBe("2px");
+    expect(window.getComputedStyle(card).height).toBe("2px");
+  });
+
   it("applies in-place rule edits to computed styles", () => {
     const window = new Window();
     const panel = window.document.createElement("section");

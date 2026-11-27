@@ -915,7 +915,11 @@ function normalizeComputedSelector(selector: string): string {
 function selectorSpecificity(selector: string): number {
   const withoutWhere = selector.replace(/:where\([^)]*\)/g, "");
   const idCount = (withoutWhere.match(/#[\w-]+/g) ?? []).length;
-  const classLikeCount = (withoutWhere.match(/(\.[\w-]+|\[[^\]]+\]|:(?!:)[\w-]+)/g) ?? []).length;
+  // :not(), :is(), and :has() add only their arguments' specificity, which
+  // the other patterns count; they are not pseudo-classes of their own.
+  const classLikeCount = (
+    withoutWhere.match(/(\.[\w-]+|\[[^\]]+\]|:(?!:)(?!(?:not|is|has)\()[\w-]+)/g) ?? []
+  ).length;
   const typeCount = (withoutWhere.match(/(^|[\s>+~])([a-zA-Z][\w-]*)/g) ?? []).length;
   return idCount * 100 + classLikeCount * 10 + typeCount;
 }
