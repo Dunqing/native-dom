@@ -648,6 +648,28 @@ impl NativeDocument {
             .map_err(to_napi_error)
     }
 
+    /// Mirrors a form control's runtime-only state (current value when dirty,
+    /// `indeterminate`, a custom validity message) for selector matching.
+    #[napi]
+    pub fn set_control_state(
+        &mut self,
+        element_id: i64,
+        value: Option<String>,
+        indeterminate: bool,
+        custom_error: bool,
+    ) -> Result<bool> {
+        self.store
+            .set_control_state(
+                decode_node_id(element_id)?,
+                document::ControlState {
+                    value,
+                    indeterminate,
+                    custom_error,
+                },
+            )
+            .map_err(to_napi_error)
+    }
+
     /// Records the document fragment `root_id` as the shadow root of `host_id`.
     #[napi]
     pub fn attach_shadow_root(&mut self, host_id: i64, root_id: i64) -> Result<()> {

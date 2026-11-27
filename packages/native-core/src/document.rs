@@ -68,6 +68,16 @@ pub(crate) struct SelectorFormState {
     pub(crate) no_selected_option: bool,
 }
 
+/// Form-control state only the runtime knows, mirrored for selector matching.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub(crate) struct ControlState {
+    /// The control's current value when it differs from its default (`None` follows the
+    /// `value` attribute or, for textarea, its text).
+    pub(crate) value: Option<String>,
+    pub(crate) indeterminate: bool,
+    pub(crate) custom_error: bool,
+}
+
 #[derive(Clone, Debug)]
 pub struct DocumentStore {
     nodes: Vec<NodeSlot>,
@@ -79,6 +89,7 @@ pub struct DocumentStore {
     class_index: NodeIndex,
     tag_index: NodeIndex,
     selector_form_states: FxHashMap<NodeId, SelectorFormState>,
+    control_states: FxHashMap<NodeId, ControlState>,
     selector_focus: Vec<NodeId>,
     /// The element `:target` matches, as resolved by the runtime from the URL fragment.
     selector_target: Option<NodeId>,
@@ -171,6 +182,7 @@ impl DocumentStore {
             class_index: NodeIndex::default(),
             tag_index: NodeIndex::default(),
             selector_form_states: FxHashMap::default(),
+            control_states: FxHashMap::default(),
             selector_focus: Vec::new(),
             selector_target: None,
             shadow_roots: FxHashMap::default(),
@@ -211,6 +223,7 @@ impl DocumentStore {
             class_index: NodeIndex::default(),
             tag_index: NodeIndex::default(),
             selector_form_states: FxHashMap::default(),
+            control_states: FxHashMap::default(),
             selector_focus: Vec::new(),
             selector_target: None,
             shadow_roots: FxHashMap::default(),
@@ -294,6 +307,33 @@ impl DocumentStore {
             self.selector_form_states.remove(&id);
         } else {
             self.selector_form_states.insert(id, state);
+        }
+        #[cfg(feature = "stylo")]
+        self.note_style_state(id);
+        Ok(true)
+    }
+
+    #[cfg(feature = "stylo")]
+    pub(crate) fn control_state(&self, id: NodeId) -> Option<&ControlState> {
+        self.control_states.get(&id)
+    }
+
+    /// Mirrors runtime-only control state; returns whether it changed.
+    pub(crate) fn set_control_state(
+        &mut self,
+        id: NodeId,
+        state: ControlState,
+    ) -> Result<bool, StoreError> {
+        if !matches!(self.node(id)?.kind, NodeKind::Element(_)) {
+            return Err(StoreError::InvalidNode(id));
+        }
+        if self.control_states.get(&id).cloned().unwrap_or_default() == state {
+            return Ok(false);
+        }
+        if state == ControlState::default() {
+            self.control_states.remove(&id);
+        } else {
+            self.control_states.insert(id, state);
         }
         #[cfg(feature = "stylo")]
         self.note_style_state(id);
@@ -411,6 +451,7 @@ impl DocumentStore {
         self.shadow_hosts.get(&root).copied()
     }
 
+    #[cfg(feature = "stylo")]
     pub(crate) fn shadow_hosts(&self) -> impl Iterator<Item = (NodeId, NodeId)> + '_ {
         self.shadow_roots.iter().map(|(host, root)| (*host, *root))
     }

@@ -11,13 +11,15 @@ import {
   resolveComputedColorTokens
 } from "./css.js";
 import { createRequire } from "node:module";
+import { enableStyloControlTracking, htmlElementState, styloDirtyControls } from "./html-state.js";
 import { colorProperties, inheritedProperties, initialValues } from "./css-properties.generated.js";
 import { Element, SVGElement, type HTMLElement, type Node, type ShadowRoot } from "./index.js";
 
 // Keep the CommonJS addon loader in Node when Vite evaluates a linked runtime.
-const { selectorSpecificity: nativeSelectorSpecificity } = createRequire(import.meta.url)(
+const nativeCore = createRequire(import.meta.url)(
   "@native-dom/native-core"
 ) as typeof import("@native-dom/native-core");
+const { selectorSpecificity: nativeSelectorSpecificity } = nativeCore;
 
 // Spike: when the native core is built with the `stylo` feature, Stylo computes the
 // styles of elements in the document tree. NATIVE_DOM_STYLO=0 keeps the TypeScript cascade.
@@ -28,6 +30,45 @@ export interface StyloBinding {
   styloComputedAll(id: number, version: number): string[] | null;
 }
 const styloEnabled = process.env.NATIVE_DOM_STYLO !== "0";
+if (
+  styloEnabled &&
+  typeof (nativeCore.NativeDocument?.prototype as Partial<StyloBinding> | undefined)
+    ?.styloComputedValue === "function"
+) {
+  enableStyloControlTracking();
+}
+
+/** Mirrors runtime-only form-control state into the store, for :placeholder-shown,
+ *  :invalid, :indeterminate and friends. */
+function flushStyloControls(): void {
+  for (const element of styloDirtyControls) {
+    const document = element.ownerDocument;
+    if (!document?._ownsWrapper(element)) {
+      continue;
+    }
+    const state = htmlElementState.get(element);
+    const value = state?.files ? (state.files.length > 0 ? "file" : null) : (state?.value ?? null);
+    const native = document._native as unknown as {
+      setControlState?(
+        id: number,
+        value: string | null,
+        indeterminate: boolean,
+        customError: boolean
+      ): boolean;
+    };
+    if (
+      native.setControlState?.(
+        element._nativeId,
+        value,
+        Boolean(state?.indeterminate),
+        Boolean(state?.customValidityMessage)
+      )
+    ) {
+      document._bumpMutationVersion(true, false);
+    }
+  }
+  styloDirtyControls.clear();
+}
 const styloPushedSheets = new WeakMap<object, { version: string; sheets: CSSStyleSheet[] }>();
 // Shadow roots by document, and the stylesheet key last pushed for each.
 const styloShadowRoots = new WeakMap<object, Set<ShadowRoot>>();
@@ -373,6 +414,9 @@ export function elementDisplay(element: Element): string {
 }
 
 export function computedStyleFor(element: Element): CSSStyleDeclaration {
+  if (styloDirtyControls.size > 0) {
+    flushStyloControls();
+  }
   // Elements in the document or a shadow tree keep their styles across
   // attribute changes that no selector or UA rule reads. Detached trees skip
   // those version bumps, so their styles follow every mutation instead.

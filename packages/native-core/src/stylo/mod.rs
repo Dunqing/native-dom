@@ -7,6 +7,7 @@
 //! runs Stylo's sequential traversal. Shadow trees are not supported.
 
 mod dom;
+mod forms;
 
 use std::sync::atomic::Ordering;
 use std::sync::Once;
@@ -57,6 +58,9 @@ use crate::{DocumentStore, ElementNamespace, NodeId, NodeKind};
 struct Synced {
     children: Vec<NodeId>,
     added: Vec<NodeId>,
+    /// An attribute that descendants' styles or states read (lang, dir, contenteditable)
+    /// changed.
+    affects_descendants: bool,
 }
 
 /// Whether `id` is in the document, counting shadow trees whose host is.
@@ -170,6 +174,8 @@ pub struct StyleEngine {
     /// `:has()` invalidation on DOM insertion is not wired up; restyle conservatively.
     sheets_have_relative_selectors: bool,
     shadow: Box<ShadowState>,
+    /// Elements with form states that depend on other elements.
+    stateful: rustc_hash::FxHashSet<NodeId>,
     shadow_sources: rustc_hash::FxHashMap<NodeId, Vec<String>>,
     /// Shadow roots whose stylesheets changed since the last flush.
     shadow_sheets_changed: Vec<NodeId>,
@@ -223,6 +229,7 @@ impl StyleEngine {
             sheets_dirty: true,
             sheets_have_relative_selectors: false,
             shadow: Box::default(),
+            stateful: rustc_hash::FxHashSet::default(),
             shadow_sources: rustc_hash::FxHashMap::default(),
             shadow_sheets_changed: Vec::new(),
             stats: EngineStats::default(),
@@ -317,15 +324,28 @@ impl StyleEngine {
             return;
         }
         let focus_within = focus_within_set(store);
+        let mut form_changed = false;
         if full {
             self.ensure_entry(store.document_node());
             self.sync_subtree(store, root, &focus_within);
         } else {
+            form_changed = changes.iter().any(|change| {
+                let (StyleChange::Attributes(id)
+                | StyleChange::State(id)
+                | StyleChange::Children(id)) = *change;
+                self.stateful.contains(&id) || forms::in_form_context(store, id)
+            });
             for change in changes {
                 match change {
                     StyleChange::Attributes(id) | StyleChange::State(id) => {
-                        if is_connected(store, id) {
-                            self.sync_node(store, id, &focus_within);
+                        if !is_connected(store, id) {
+                            continue;
+                        }
+                        if let Some(synced) = self.sync_node(store, id, &focus_within) {
+                            if synced.affects_descendants {
+                                self.sync_subtree(store, id, &focus_within);
+                                self.restyle_subtree(store, id);
+                            }
                         }
                     }
                     StyleChange::Children(id) => {
@@ -350,6 +370,18 @@ impl StyleEngine {
                             self.sync_subtree(store, child, &focus_within);
                         }
                     }
+                }
+            }
+        }
+        // Form states depend on other elements (fieldsets, radio groups, a form's
+        // controls, a select's options), so recompute them all after any change.
+        if form_changed {
+            let stateful: Vec<NodeId> = self.stateful.iter().copied().collect();
+            for id in stateful {
+                if is_connected(store, id) {
+                    self.sync_node(store, id, &focus_within);
+                } else {
+                    self.stateful.remove(&id);
                 }
             }
         }
@@ -474,6 +506,10 @@ impl StyleEngine {
             .map(|(n, v)| (LocalName::from(n), v.to_owned()))
             .collect();
         let state = element_state(store, id, &local, &ns, &attrs, focus_within);
+        if ns == ns!(html) && forms::has_dependent_state(&local) {
+            self.stateful.insert(id);
+        }
+        let mut affects_descendants = false;
 
         let fresh = match self.nodes[index].as_deref() {
             Some(Entry {
@@ -532,6 +568,9 @@ impl StyleEngine {
                         .map(|(_, v)| v.clone())
                 };
                 let style_changed = style_of(&sty.attrs) != style_of(&attrs);
+                affects_descendants = changed_attr_names(&sty.attrs, &attrs)
+                    .iter()
+                    .any(|n| matches!(&*n.0, "lang" | "dir" | "contenteditable"));
                 apply_attrs(sty, attrs, &self.shared.lock, &self.url);
                 // Snapshots only drive selector invalidation; a new style attribute
                 // needs its own hint, as in Servo.
@@ -588,7 +627,11 @@ impl StyleEngine {
                 self.ensure_entry(*c);
             }
         }
-        Some(Synced { children, added })
+        Some(Synced {
+            children,
+            added,
+            affects_descendants,
+        })
     }
 
     /// The shadow root containing a node whose DOM parent is `parent`, from the
@@ -996,36 +1039,10 @@ fn element_state(
     if focus_within.contains(&id) {
         state |= ElementState::FOCUS_WITHIN;
     }
-    let form_control = matches!(
-        &**local,
-        "button" | "input" | "select" | "textarea" | "optgroup" | "option" | "fieldset"
-    );
-    if form_control {
-        state |= if attr("disabled").is_some() {
-            ElementState::DISABLED
-        } else {
-            ElementState::ENABLED
-        };
-    }
-    if *local == local_name!("input") {
-        let kind = attr("type").unwrap_or("");
-        if (kind.eq_ignore_ascii_case("checkbox") || kind.eq_ignore_ascii_case("radio"))
-            && store
-                .selector_form_state(id)
-                .checked
-                .unwrap_or_else(|| attr("checked").is_some())
-        {
-            state |= ElementState::CHECKED;
-        }
-    }
-    if *local == local_name!("option")
-        && store
-            .selector_form_state(id)
-            .selected
-            .unwrap_or_else(|| attr("selected").is_some())
-    {
-        state |= ElementState::CHECKED;
-    }
+    state |= forms::form_states(store, id, local);
+    // Definitions of custom elements are not mirrored yet, so every element counts as
+    // defined (`:not(:defined)` never matches, as before Stylo).
+    state |= ElementState::DEFINED;
     if matches!(&**local, "a" | "area") && attr("href").is_some() {
         state |= ElementState::UNVISITED;
     }
@@ -1486,5 +1503,77 @@ mod tests {
             super::carry_svg_pointer_events("a{--pointer-events:all;x-pointer-events:all}"),
             "a{--pointer-events:all;x-pointer-events:all}"
         );
+    }
+
+    #[test]
+    fn computes_form_states() {
+        let mut store = parse_html_document(
+            "<form id=f><fieldset id=fs><input id=a required placeholder=p>\
+             <input id=r1 type=radio name=g><input id=r2 type=radio name=g></fieldset></form>\
+             <div lang=fr-CA><p id=l>x</p></div>",
+        )
+        .unwrap();
+        let mut engine = StyleEngine::new(1024, 768);
+        engine.set_author_sheets(vec![
+            "input:invalid { margin-left: 1px } input:placeholder-shown { margin-top: 2px } \
+             input:disabled { margin-right: 3px } input:indeterminate { margin-bottom: 4px } \
+             form:invalid { padding-left: 5px } p:lang(fr) { padding-top: 6px }"
+                .to_owned(),
+        ]);
+        let find = |store: &DocumentStore, name: &str| {
+            elements(store)
+                .into_iter()
+                .find(|n| {
+                    matches!(&store.node(*n).unwrap().kind, NodeKind::Element(e)
+                        if e.attributes.get("id").map(String::as_str) == Some(name))
+                })
+                .unwrap()
+        };
+        let (a, r1, r2, f, fs) = (
+            find(&store, "a"),
+            find(&store, "r1"),
+            find(&store, "r2"),
+            find(&store, "f"),
+            find(&store, "fs"),
+        );
+        let l = find(&store, "l");
+        engine.flush(&mut store, 0.0);
+        let v = |e: &StyleEngine, s: &DocumentStore, id, p| e.value(s, id, p).unwrap();
+        assert_eq!(v(&engine, &store, a, "margin-left"), "1px");
+        assert_eq!(v(&engine, &store, a, "margin-top"), "2px");
+        assert_eq!(v(&engine, &store, r1, "margin-bottom"), "4px");
+        assert_eq!(v(&engine, &store, f, "padding-left"), "5px");
+        assert_eq!(v(&engine, &store, l, "padding-top"), "6px");
+
+        // A dirty value mirrored from the runtime fills the input.
+        store
+            .set_control_state(
+                a,
+                crate::document::ControlState {
+                    value: Some("x".into()),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        // Checking another radio in the group clears both radios' indeterminate state.
+        store
+            .set_selector_form_state(
+                r2,
+                crate::document::SelectorFormState {
+                    checked: Some(true),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        engine.flush(&mut store, 0.0);
+        assert_eq!(v(&engine, &store, a, "margin-left"), "0px");
+        assert_eq!(v(&engine, &store, a, "margin-top"), "0px");
+        assert_eq!(v(&engine, &store, f, "padding-left"), "0px");
+        assert_eq!(v(&engine, &store, r1, "margin-bottom"), "0px");
+
+        // Disabling the fieldset disables its controls.
+        store.set_attribute(fs, "disabled", "").unwrap();
+        engine.flush(&mut store, 0.0);
+        assert_eq!(v(&engine, &store, a, "margin-right"), "3px");
     }
 }

@@ -25,7 +25,22 @@ export type SelectionDirection = "backward" | "forward" | "none";
 
 export const htmlElementState = new WeakMap<HTMLElement, HTMLElementState>();
 
+/**
+ * Elements whose state may have changed since Stylo last mirrored it (values,
+ * indeterminate, custom validity). Tracked only when the binding computes styles with
+ * Stylo; see `enableStyloControlTracking`.
+ */
+export const styloDirtyControls = new Set<HTMLElement>();
+let styloTracksControls = false;
+
+export function enableStyloControlTracking(): void {
+  styloTracksControls = true;
+}
+
 export function getHTMLElementState(element: HTMLElement): HTMLElementState {
+  if (styloTracksControls) {
+    styloDirtyControls.add(element);
+  }
   let state = htmlElementState.get(element);
   if (!state) {
     state = {};

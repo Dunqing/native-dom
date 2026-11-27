@@ -390,21 +390,13 @@ impl selectors::Element for SN<'_> {
         _context: &mut MatchingContext<Self::Impl>,
     ) -> bool {
         let state = self.sty().state;
-        match *pseudo_class {
-            NonTSPseudoClass::Active => state.contains(ElementState::ACTIVE),
-            NonTSPseudoClass::AnyLink => state.intersects(ElementState::VISITED_OR_UNVISITED),
-            NonTSPseudoClass::Checked => state.contains(ElementState::CHECKED),
-            NonTSPseudoClass::Disabled => state.contains(ElementState::DISABLED),
-            NonTSPseudoClass::Enabled => state.contains(ElementState::ENABLED),
-            NonTSPseudoClass::Focus => state.contains(ElementState::FOCUS),
-            NonTSPseudoClass::FocusWithin => state.contains(ElementState::FOCUS_WITHIN),
-            NonTSPseudoClass::FocusVisible => state.contains(ElementState::FOCUS),
-            NonTSPseudoClass::Hover => state.contains(ElementState::HOVER),
-            NonTSPseudoClass::Link => state.contains(ElementState::UNVISITED),
+        match pseudo_class {
+            NonTSPseudoClass::Lang(lang) => self.match_element_lang(None, lang),
             NonTSPseudoClass::Target => self.store().selector_target_matches(self.0.id),
-            NonTSPseudoClass::Open => state.contains(ElementState::OPEN),
-            NonTSPseudoClass::MozInert => state.contains(ElementState::INERT),
-            _ => false,
+            // Keyboard focus is not distinguished from pointer focus.
+            NonTSPseudoClass::FocusVisible => state.contains(ElementState::FOCUS),
+            NonTSPseudoClass::CustomState(_) | NonTSPseudoClass::ServoNonZeroBorder => false,
+            other => state.intersects(other.state_flag()),
         }
     }
     fn match_pseudo_element(
@@ -676,14 +668,33 @@ impl<'a> TElement for SN<'a> {
             .map(|(_, value)| value.clone())
     }
     fn lang_attr(&self) -> Option<style::selector_parser::AttrValue> {
-        None
+        self.attr("lang").map(Into::into)
     }
     fn match_element_lang(
         &self,
-        _override_lang: Option<Option<style::selector_parser::AttrValue>>,
-        _value: &style::selector_parser::Lang,
+        override_lang: Option<Option<style::selector_parser::AttrValue>>,
+        value: &style::selector_parser::Lang,
     ) -> bool {
-        false
+        // The language of the nearest element with a lang attribute.
+        let own = match override_lang {
+            Some(lang) => lang.map(|l| l.to_string()),
+            None => {
+                let mut found = None;
+                let mut current = Some(*self);
+                while let Some(el) = current {
+                    if let Some(lang) = el.attr("lang") {
+                        found = Some(lang.to_owned());
+                        break;
+                    }
+                    current = TElement::traversal_parent(&el);
+                }
+                found
+            }
+        };
+        let Some(own) = own else { return false };
+        let (own, wanted) = (own.to_ascii_lowercase(), value.to_ascii_lowercase());
+        own == wanted
+            || (own.starts_with(&wanted) && own.as_bytes().get(wanted.len()) == Some(&b'-'))
     }
     fn is_html_document_body_element(&self) -> bool {
         self.sty().local == local_name!("body")
