@@ -1561,6 +1561,7 @@ export class CSSStyleSheet {
       throw new DOMException(`Failed to parse the rule '${String(ruleText)}'.`, "SyntaxError");
     }
     this.cssRules.splice(normalizedIndex, 0, rules[0]);
+    this.#source = null;
     bumpCssMutationVersion();
     return normalizedIndex;
   }
