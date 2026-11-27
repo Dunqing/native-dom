@@ -8,7 +8,8 @@ RuleTester.it = it;
 const tester = new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } });
 const rule = requireBrowserReason as unknown as Parameters<RuleTester["run"]>[1];
 
-const PW = `import { test, expect } from "@playwright/test";\n`;
+const PW = `import { test, expect } from "@playwright/experimental-ct-react";\n`;
+const E2E = `import { test, expect } from "@playwright/test";\n`;
 const VB = `import { page } from "vitest/browser";\nimport { test, expect } from "vitest";\n`;
 const missing = { messageId: "missingReason" };
 const short = { messageId: "shortReason" };
@@ -28,6 +29,36 @@ tester.run("require-browser-reason", rule, {
     {
       name: "non-browser file is ignored",
       code: `import { test, expect } from "vitest";\ntest("adds", () => { expect(1 + 1).toBe(2); });`
+    },
+    {
+      name: "end-to-end file is ignored by default",
+      code: `${E2E}test("nav", async ({ page }) => { await page.goto("/"); });`
+    },
+    {
+      name: "end-to-end file with a signal under e2e",
+      code: `${E2E}test("box", async ({ page }) => { await page.locator("a").boundingBox(); });`,
+      options: [{ e2e: true }]
+    },
+    {
+      name: "mount fixture with a signal",
+      code: `import { test } from "./fixtures";\ntest("w", async ({ mount }) => { const c = await mount("x"); await c.screenshot(); });`
+    },
+    {
+      name: "lowercase SVG geometry in Vitest browser mode",
+      code: `${VB}test("icon", () => { const box = document.querySelector("svg").getBBox(); expect(box.width).toBe(16); });`
+    },
+    {
+      name: "SVG path length",
+      code: `${VB}test("path", () => { expect(path.getTotalLength()).toBeGreaterThan(0); });`
+    },
+    {
+      name: "call body whose arguments use a signal",
+      code: `${VB}test("w", run({ check: () => document.body.offsetWidth }));`
+    },
+    {
+      name: "call body whose function in the file uses a signal",
+      code: `${PW}function measured(opts) { return async ({ page }) => { await page.mouse.click(opts.x, 0); }; }
+      test("clicks", measured({ x: 1 }));`
     },
     {
       name: "type-only Playwright import does not make a browser file",
@@ -194,6 +225,34 @@ tester.run("require-browser-reason", rule, {
       name: "Playwright component testing import",
       code: `import { test } from "@playwright/experimental-ct-react";\ntest("mounts", async ({ mount }) => { await mount("x"); });`,
       errors: [missing]
+    },
+    {
+      name: "end-to-end file under e2e",
+      code: `${E2E}test("nav", async ({ page }) => { await page.goto("/"); });`,
+      options: [{ e2e: true }],
+      errors: [{ ...missing, line: 2 }]
+    },
+    {
+      name: "mount fixture makes a component test file without a browser import",
+      code: `import { test, expect } from "./fixtures";
+test("mounts", async ({ mount }) => { const c = await mount("x"); await expect(c).toHaveText("x"); });`,
+      errors: [{ ...missing, line: 2 }]
+    },
+    {
+      name: "mount fixture in a plain @playwright/test file",
+      code: `${E2E}test("mounts", async ({ mount }) => { await mount("x"); });`,
+      errors: [missing]
+    },
+    {
+      name: "call body without a signal",
+      code: `${VB}test("renders", run({ html: "<p>x</p>" }));`,
+      errors: [{ ...missing, line: 3 }]
+    },
+    {
+      name: "call body whose function in the file uses no signal",
+      code: `${PW}function navigates(url) { return async ({ page }) => { await page.goto(url); }; }
+test("home", navigates("/"));`,
+      errors: [{ ...missing, line: 3 }]
     },
     {
       name: "assumeBrowser applies without a browser import",

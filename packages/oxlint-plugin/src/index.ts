@@ -1,9 +1,10 @@
 /**
  * Oxlint JS plugin for native-dom.
  *
- * `native-dom/require-browser-reason` asks every test in a browser test file
- * (Playwright, Vitest browser mode) to either use a browser-only API or say
- * why it needs a real browser in a `browser-required: <reason>` comment.
+ * `native-dom/require-browser-reason` asks every test in a component-level
+ * browser test file (Vitest browser mode, Playwright component testing) to
+ * either use a browser-only API or say why it needs a real browser in a
+ * `browser-required: <reason>` comment. End-to-end files are opt-in.
  */
 
 // Minimal ESLint-shaped AST and rule types. Oxlint does not export its
@@ -67,6 +68,11 @@ export interface Rule {
 export interface RequireBrowserReasonOptions {
   /** Treat every linted file as a browser test file. Set it in `overrides`. */
   assumeBrowser?: boolean;
+  /**
+   * Also check end-to-end files: files that import `@playwright/test`
+   * without using Playwright component testing's `mount` fixture.
+   */
+  e2e?: boolean;
   /** Minimum length of a `browser-required:` reason after trimming. Default 10. */
   minReasonLength?: number;
   /** Extra member names or identifiers that count as browser-only signals. */
@@ -74,16 +80,19 @@ export interface RequireBrowserReasonOptions {
 }
 
 /**
- * Module specifiers whose import marks a file as a browser test file.
- * Entries ending in `*` match by prefix.
+ * Module specifiers whose import marks a file as a component-level browser
+ * test file, which the rule checks by default. Entries ending in `*` match
+ * by prefix.
  */
 export const BROWSER_TEST_MODULES: readonly string[] = [
-  "@playwright/test",
   "@playwright/experimental-ct-*",
   "vitest/browser",
   "@vitest/browser",
   "@vitest/browser/*"
 ];
+
+/** Module specifiers whose import marks an end-to-end file (`e2e: true`). */
+export const E2E_TEST_MODULES: readonly string[] = ["@playwright/test"];
 
 /**
  * Member property names and identifiers that need a real browser engine:
@@ -116,6 +125,13 @@ export const BROWSER_ONLY_SIGNALS: readonly string[] = [
   "elementsFromPoint",
   // Canvas.
   "getContext",
+  // SVG geometry.
+  "getBBox",
+  "getCTM",
+  "getScreenCTM",
+  "getTotalLength",
+  "getPointAtLength",
+  "getComputedTextLength",
   // Playwright locator geometry and visual comparison.
   "boundingBox",
   "screenshot",
@@ -178,6 +194,7 @@ export const requireBrowserReason: Rule = {
         type: "object",
         properties: {
           assumeBrowser: { type: "boolean" },
+          e2e: { type: "boolean" },
           minReasonLength: { type: "integer", minimum: 0 },
           additionalSignals: { type: "array", items: { type: "string" }, uniqueItems: true }
         },
@@ -192,7 +209,11 @@ export const requireBrowserReason: Rule = {
     const signals = new Set([...BROWSER_ONLY_SIGNALS, ...(options.additionalSignals ?? [])]);
     const sourceCode = context.sourceCode;
 
-    let enabled = false;
+    // Whether the file's imports make it a browser test file. A file can
+    // also be one by using the `mount` fixture, which is known only after
+    // the whole file has been visited, so every file is collected.
+    let importsBrowser = false;
+    let usesMount = false;
     const tests: Node[] = [];
     const testSet = new Set<Node>();
     // Hooks and `test.use(...)` calls; they cover the tests in their
@@ -216,22 +237,29 @@ export const requireBrowserReason: Rule = {
     return {
       Program(node) {
         const program = node as SourceCode["ast"];
-        enabled = options.assumeBrowser === true || program.body.some(isBrowserImport);
+        const modules =
+          options.e2e === true
+            ? [...BROWSER_TEST_MODULES, ...E2E_TEST_MODULES]
+            : BROWSER_TEST_MODULES;
+        importsBrowser =
+          options.assumeBrowser === true ||
+          program.body.some((statement) => importsModule(statement, modules));
       },
 
       CallExpression(node) {
-        if (!enabled) return;
         if (isTestCall(node)) {
           tests.push(node);
           testSet.add(node);
+          if (!usesMount && destructuresMount(node)) usesMount = true;
         } else if (isHookCall(node)) {
           hookSet.add(node);
+          if (!usesMount && destructuresMount(node)) usesMount = true;
         }
       },
 
       FunctionDeclaration(node) {
         const id = node.id as Identifier | null;
-        if (enabled && id) {
+        if (id) {
           helpers.add(node);
           helperByFunction.set(node, node);
           helperNames.add(id.name);
@@ -241,7 +269,7 @@ export const requireBrowserReason: Rule = {
       VariableDeclarator(node) {
         const id = node.id as Identifier;
         const init = node.init as Node | null;
-        if (enabled && id.type === "Identifier" && init && isFunction(init)) {
+        if (id.type === "Identifier" && init && isFunction(init)) {
           helpers.add(node);
           helperByFunction.set(init, node);
           helperNames.add(id.name);
@@ -249,7 +277,6 @@ export const requireBrowserReason: Rule = {
       },
 
       Identifier(node) {
-        if (!enabled) return;
         const identifier = node as Identifier;
         const parent = node.parent as Node;
         const isMemberName =
@@ -267,7 +294,6 @@ export const requireBrowserReason: Rule = {
       MemberExpression(node) {
         const property = node.property as Node;
         if (
-          enabled &&
           node.computed === true &&
           property.type === "Literal" &&
           typeof property.value === "string" &&
@@ -278,7 +304,7 @@ export const requireBrowserReason: Rule = {
       },
 
       "Program:exit"(node) {
-        if (!enabled) return;
+        if (!importsBrowser && !usesMount) return;
         const program = node as SourceCode["ast"];
 
         const reasonComments = new Set<Comment>();
@@ -394,13 +420,32 @@ const plugin = {
 
 export default plugin;
 
-function isBrowserImport(statement: Node): boolean {
+function importsModule(statement: Node, modules: readonly string[]): boolean {
   if (statement.type !== "ImportDeclaration" || statement.importKind === "type") return false;
   const source = (statement.source as Node).value;
   if (typeof source !== "string") return false;
-  return BROWSER_TEST_MODULES.some((module) =>
+  return modules.some((module) =>
     module.endsWith("*") ? source.startsWith(module.slice(0, -1)) : source === module
   );
+}
+
+/**
+ * Whether a test or hook's function takes Playwright component testing's
+ * `mount` fixture: `async ({ mount }) => {}`.
+ */
+function destructuresMount(call: Node): boolean {
+  const body = (call.arguments as Node[]).find(isFunction);
+  const param = (body?.params as Node[] | undefined)?.[0];
+  if (param?.type !== "ObjectPattern") return false;
+  return (param.properties as Node[]).some((property) => {
+    const key = property.key as Node | undefined;
+    return (
+      property.type === "Property" &&
+      property.computed !== true &&
+      key?.type === "Identifier" &&
+      key.name === "mount"
+    );
+  });
 }
 
 /** Returns the trimmed reason of a `browser-required:` comment, or undefined. */
@@ -480,7 +525,8 @@ function isFunction(node: Node): boolean {
  * Whether a call's arguments include a test body: a function after the
  * title, as in `test(name, fn)`, `test(name, fn, timeout)`, or
  * `test(name, options, fn)`, or, with a string title and no function, a
- * function reference as the last argument: `test(name, body)`.
+ * function reference or a call that returns the body as the last
+ * argument: `test(name, body)` or `test(name, makeBody({ ... }))`.
  */
 function hasTestBody(call: Node): boolean {
   const args = call.arguments as Node[];
@@ -489,7 +535,7 @@ function hasTestBody(call: Node): boolean {
   const last = args[args.length - 1];
   return (
     args.length >= 2 &&
-    last?.type === "Identifier" &&
+    (last?.type === "Identifier" || last?.type === "CallExpression") &&
     (title?.type === "TemplateLiteral" ||
       (title?.type === "Literal" && typeof title.value === "string"))
   );

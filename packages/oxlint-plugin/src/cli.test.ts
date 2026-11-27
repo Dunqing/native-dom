@@ -13,17 +13,22 @@ const oxlintBin = join(dirname(require.resolve("oxlint/package.json")), "bin", "
 const pluginEntry = fileURLToPath(new URL("./index.ts", import.meta.url));
 
 const files: Record<string, string> = {
-  "pw.spec.ts": [
-    `import { test, expect } from "@playwright/test";`,
-    `test("plain", async ({ page }) => { await page.goto("/"); });`,
-    `test("layout", async ({ page }) => { await expect(page.locator("a")).toBeInViewport(); });`,
+  "ct.spec.ts": [
+    `import { test, expect } from "@playwright/experimental-ct-react";`,
+    `test("plain", async ({ mount }) => { await mount("x"); });`,
+    `test("layout", async ({ mount }) => { await expect(await mount("x")).toBeInViewport(); });`,
     `// browser-required: x`,
-    `test("short", async ({ page }) => { await page.goto("/"); });`,
-    `// browser-required: full checkout flow against the dev server`,
-    `test("reasoned", async ({ page }) => { await page.goto("/"); });`
+    `test("short", async ({ mount }) => { await mount("x"); });`,
+    `// browser-required: real focus order across shadow roots`,
+    `test("reasoned", async ({ mount }) => { await mount("x"); });`
+  ].join("\n"),
+  // End-to-end files are checked only with `e2e: true`.
+  "pw.spec.ts": [
+    `import { test } from "@playwright/test";`,
+    `test("plain", async ({ page }) => { await page.goto("/"); });`
   ].join("\n"),
   "e2e/app.spec.ts": [
-    `import { test } from "./fixtures";`,
+    `import { test } from "@playwright/test";`,
     `test("plain", async ({ page }) => { await page.goto("/"); });`
   ].join("\n"),
   "unit.test.ts": [`import { test } from "vitest";`, `test("plain", () => {});`].join("\n")
@@ -53,7 +58,7 @@ describe("oxlint CLI", () => {
         overrides: [
           {
             files: ["e2e/**"],
-            rules: { "native-dom/require-browser-reason": ["error", { assumeBrowser: true }] }
+            rules: { "native-dom/require-browser-reason": ["error", { e2e: true }] }
           }
         ]
       })
@@ -81,9 +86,9 @@ describe("oxlint CLI", () => {
       .sort((a, b) => `${a.file}:${a.line}`.localeCompare(`${b.file}:${b.line}`));
 
     expect(reports).toEqual([
-      { file: "e2e/app.spec.ts", line: 2, kind: "missing" },
-      { file: "pw.spec.ts", line: 2, kind: "missing" },
-      { file: "pw.spec.ts", line: 4, kind: "short" }
+      { file: "ct.spec.ts", line: 2, kind: "missing" },
+      { file: "ct.spec.ts", line: 4, kind: "short" },
+      { file: "e2e/app.spec.ts", line: 2, kind: "missing" }
     ]);
     expect(result.status).toBe(1);
   });
