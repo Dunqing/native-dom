@@ -1,4 +1,9 @@
 import { DOMException } from "./errors.js";
+import {
+  colorProperties,
+  numberProperties,
+  zeroLengthProperties
+} from "./css-properties.generated.js";
 import type { Element } from "./index.js";
 
 const cssUnitNames = new Set([
@@ -1846,30 +1851,6 @@ const numericLengthProperties = new Set([
   "width"
 ]);
 
-// Length properties whose unitless `0` serializes as `0px`, as browsers and
-// happy-dom do. Unlike `numericLengthProperties`, other unitless numbers are
-// left alone.
-const zeroLengthProperties = new Set([
-  "flex-basis",
-  "margin-top",
-  "margin-right",
-  "margin-bottom",
-  "margin-left",
-  "padding-top",
-  "padding-right",
-  "padding-bottom",
-  "padding-left",
-  "border-width",
-  "border-top-width",
-  "border-right-width",
-  "border-bottom-width",
-  "border-left-width"
-]);
-
-// Properties whose plain-number values serialize in canonical form
-// (`30.0` as `30`, `1.50` as `1.5`).
-const canonicalNumberProperties = new Set(["flex-grow", "flex-shrink", "line-height"]);
-
 const cssNumberPattern = /^[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?$/i;
 const cssRatioPattern =
   /^([-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?)(?:\s*\/\s*([-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?))?$/i;
@@ -1890,7 +1871,7 @@ function normalizeStyleValue(name: string, value: string | number): string {
   if (zeroLengthProperties.has(name) && cssNumberPattern.test(text) && Number(text) === 0) {
     return "0px";
   }
-  if (canonicalNumberProperties.has(name) && cssNumberPattern.test(text)) {
+  if (numberProperties.has(name) && cssNumberPattern.test(text)) {
     return canonicalCssNumber(text);
   }
   if (name === "aspect-ratio") {
@@ -1902,41 +1883,11 @@ function normalizeStyleValue(name: string, value: string | number): string {
   }
   // Values with var() or env() stay as written: browsers keep them unparsed
   // until computed-value time.
-  if (hexColorProperties.has(name) && text.includes("#") && !/\b(?:var|env)\(/i.test(text)) {
+  if (colorProperties.has(name) && text.includes("#") && !/\b(?:var|env)\(/i.test(text)) {
     return text.replace(hexColorPattern, (_match, digits: string) => hexColorToRgb(digits));
   }
   return text;
 }
-
-// Properties whose hex colors serialize as rgb()/rgba(), as browsers and
-// jsdom do. Shorthands that browsers also reorder, such as box-shadow, are
-// left as written.
-export const hexColorProperties = new Set([
-  "color",
-  "background-color",
-  "border-color",
-  "border-top-color",
-  "border-right-color",
-  "border-bottom-color",
-  "border-left-color",
-  "border-block-start-color",
-  "border-block-end-color",
-  "border-inline-start-color",
-  "border-inline-end-color",
-  "outline-color",
-  "column-rule-color",
-  "text-decoration-color",
-  "text-emphasis-color",
-  "caret-color",
-  "accent-color",
-  "fill",
-  "stroke",
-  "stop-color",
-  "flood-color",
-  "lighting-color",
-  "-webkit-text-fill-color",
-  "-webkit-text-stroke-color"
-]);
 
 const hexColorPattern = /#([\da-f]{8}|[\da-f]{6}|[\da-f]{4}|[\da-f]{3})(?![\w-])/gi;
 

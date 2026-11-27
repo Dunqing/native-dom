@@ -6,12 +6,12 @@ import {
   CSSStyleRule,
   CSSStyleSheet,
   cssMutationVersion,
-  hexColorProperties,
   recordSelectorAttributeNames,
   resolveComputedColor,
   resolveComputedColorTokens
 } from "./css.js";
 import { createRequire } from "node:module";
+import { colorProperties } from "./css-properties.generated.js";
 import { Element, SVGElement, type HTMLElement, type Node } from "./index.js";
 
 // Keep the CommonJS addon loader in Node when Vite evaluates a linked runtime.
@@ -1180,7 +1180,7 @@ const colorShorthandProperties = new Set([
 ]);
 
 function normalizeComputedValue(name: string, value: string, currentColor = ""): string {
-  if (currentColor && hexColorProperties.has(name)) {
+  if (currentColor && colorProperties.has(name)) {
     return resolveComputedColor(value, currentColor) ?? value;
   }
   if (currentColor && colorShorthandProperties.has(name)) {

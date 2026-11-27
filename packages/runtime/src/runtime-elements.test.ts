@@ -1,3 +1,5 @@
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vite-plus/test";
 import {
   Attr,
@@ -1203,6 +1205,38 @@ describe("runtime elements", () => {
     expect(radio.checked).toBe(true);
     expect(Object.hasOwn(textarea, "checked")).toBe(false);
     expect(choices.value).toBe("a");
+  });
+
+  it("serializes lengths, numbers, and colors in inline styles as Chromium does", () => {
+    const window = new Window();
+    const element = window.document.createElement("div");
+    // Expected values were read from Chromium's element.style.
+    const cases: Array<[string, string, string]> = [
+      ["gap", "0", "0px"],
+      ["border-top-left-radius", "0", "0px"],
+      ["letter-spacing", "0", "0px"],
+      ["max-width", "0", "0px"],
+      ["line-height", "0", "0"],
+      ["opacity", "0.50", "0.5"],
+      ["font-weight", "700.0", "700"],
+      ["z-index", "02", "2"],
+      ["border-color", "#f00", "rgb(255, 0, 0)"],
+      ["caret-color", "#00f", "rgb(0, 0, 255)"],
+      ["border-block-color", "#0f0", "rgb(0, 255, 0)"]
+    ];
+    for (const [property, value, expected] of cases) {
+      element.style.setProperty(property, value);
+      expect([property, element.style.getPropertyValue(property)]).toEqual([property, expected]);
+    }
+  });
+
+  it("keeps the generated CSS property tables in sync with @webref/css", () => {
+    const script = fileURLToPath(
+      new URL("../../../scripts/generate-css-properties.mjs", import.meta.url)
+    );
+    expect(() =>
+      execFileSync(process.execPath, [script, "--check"], { stdio: "pipe" })
+    ).not.toThrow();
   });
 
   it("serializes computed colors as rgb() the way Chromium does", () => {

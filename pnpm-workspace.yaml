@@ -13,6 +13,7 @@ catalog:
   "@types/node": 25.6.2
   "@types/react": 19.2.14
   "@types/react-dom": 19.2.3
+  "@webref/css": 8.7.9
   "@voidzero-dev/vite-plus-core": 8.3.8001
   bumpp: 11.1.0
   happy-dom: 20.9.0
