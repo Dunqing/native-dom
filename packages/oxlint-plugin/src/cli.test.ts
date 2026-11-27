@@ -32,10 +32,12 @@ const files: Record<string, string> = {
     `test("plain", async ({ page }) => { await page.goto("/"); });`
   ].join("\n"),
   "unit.test.ts": [
-    `import { test } from "vitest";`,
+    `import { test, expect } from "vitest";`,
     `test("plain", () => {});`,
     `test("sleeps", async () => { await new Promise((r) => setTimeout(r, 500)); });`,
-    `test("short", async () => { await new Promise((r) => setTimeout(r, 10)); });`
+    `test("short", async () => { await new Promise((r) => setTimeout(r, 10)); });`,
+    `test("weak", () => { expect(parse("x")).toBeDefined(); });`,
+    `test("strong", () => { expect(parse("x")).toEqual({ name: "x" }); });`
   ].join("\n")
 };
 
@@ -63,7 +65,8 @@ describe("oxlint CLI", () => {
         jsPlugins: [pluginEntry],
         rules: {
           "native-dom/require-browser-reason": "error",
-          "native-dom/no-real-delay": "error"
+          "native-dom/no-real-delay": "error",
+          "native-dom/weak-assertions-only": "error"
         },
         overrides: [
           {
@@ -111,5 +114,9 @@ describe("oxlint CLI", () => {
 
   it("reports real delays", () => {
     expect(reportsOf("no-real-delay")).toEqual(["unit.test.ts:3"]);
+  });
+
+  it("reports tests with only weak assertions", () => {
+    expect(reportsOf("weak-assertions-only")).toEqual(["unit.test.ts:5"]);
   });
 });

@@ -1,11 +1,10 @@
 # @native-dom/oxlint-plugin
 
-An [Oxlint JS plugin](https://oxc.rs/docs/guide/usage/linter/js-plugins.html) with rules that keep test suites fast and their tests meaningful:
+An [Oxlint JS plugin](https://oxc.rs/docs/guide/usage/linter/js-plugins.html) with rules that keep test suites fast and their tests meaningful. Each reports:
 
-| Rule                                                           | Reports                                                                                |
-| -------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| [`native-dom/require-browser-reason`](#require-browser-reason) | browser tests that use no browser-only API and do not say why they need a real browser |
-| [`native-dom/no-real-delay`](#no-real-delay)                   | tests and hooks that wait for real time                                                |
+- [`native-dom/require-browser-reason`](#require-browser-reason): browser tests that use no browser-only API and do not say why they need a real browser.
+- [`native-dom/no-real-delay`](#no-real-delay): tests and hooks that wait for real time.
+- [`native-dom/weak-assertions-only`](#weak-assertions-only): tests whose every assertion only checks that a value exists or has a type.
 
 This package is private and not published yet.
 
@@ -137,6 +136,50 @@ The message points to the alternatives: fake timers, waiting for the condition i
 }
 ```
 
+## weak-assertions-only
+
+A test such as `expect(result).toBeDefined()` passes for almost any result, including a wrong one. The rule reports a test when it has at least one assertion and every assertion is one of:
+
+- `toBeDefined()`, `toBeTruthy()`, `not.toBeNull()`, `not.toBeUndefined()`, `not.toThrow()`, or `toBeInstanceOf(...)`, also after `.resolves` or `.rejects`;
+- a `typeof` check: `expect(typeof x).toBe("function")`, or `expect(typeof x === "function").toBe(true)`.
+
+Assertions are `expect(...)`, `expect.soft(...)`, and `expect.poll(...)` chains anywhere in the test body, including nested callbacks. Any other matcher, including custom matchers and chai-style chains such as `expect(x).to.be.empty`, counts as a real check. So do these forms of the matchers above, which check more than they seem to:
+
+- an existence check on a lookup by text, role, selector, key, or predicate: Testing Library queries (`getBy*`, `findBy*`, `queryBy*`, and their `All` forms), `querySelector` and the other DOM lookups, and methods called with an argument named `find`, `findLast`, `get`, or `get*` (`map.get(key)`, `registry.getScorer(id)`). `expect(screen.getByText("Saved")).toBeDefined()` checks that this text was rendered;
+- `toBeTruthy()` on a comparison (`expect(a === b).toBeTruthy()`), a bit test (`flags & MASK`), or a predicate method (`expect(list.includes(x)).toBeTruthy()`);
+- `.rejects.toBeInstanceOf(NotFoundError)`, which checks the error like `toThrow(NotFoundError)`.
+
+A test whose only assertions are `not.toThrow()` is not reported either: it usually states a contract, such as a validator accepting valid input or a no-op that stays silent. `not.toThrow()` still counts as weak next to other weak matchers. Tests without assertions are left to `jest/expect-expect` or `vitest/expect-expect`.
+
+The rule also leaves a test alone when its real check may sit in a helper:
+
+- it calls a function whose name matches `assertFunctionNames`. The patterns are globs matched against the callee's dotted name, with calls in the chain skipped (`request.get("/").expect(200)` is `request.get.expect`); `*` matches any characters except `.`, and `**` matches any characters. The default, `DEFAULT_ASSERT_FUNCTION_NAMES`, is `["assert*", "assert*.**", "expect*", "**.assert*", "**.expect*"]`, which covers `assert(x)`, `assert.equal(...)`, helpers such as `expectValidUser(user)`, and methods such as `editor.expectToBeIn("select.idle")`. `expect` and its members are never helpers. Setting the option replaces the default;
+- it calls, directly or through other functions, a function declared in the file that contains an assertion or a helper call.
+
+```ts
+// Reported: passes whatever parse returns, as long as it returns something.
+test("parses the header", () => {
+  const header = parse(input);
+  expect(header).toBeDefined();
+  expect(typeof header.size).toBe("number");
+});
+
+// Passes: checks the values.
+test("parses the header", () => {
+  expect(parse(input)).toEqual({ version: 2, size: 128 });
+});
+```
+
+### Options
+
+```ts
+{
+  // Glob patterns for assertion helpers.
+  // Default ["assert*", "assert*.**", "expect*", "**.assert*", "**.expect*"].
+  assertFunctionNames?: string[];
+}
+```
+
 ## Configuration
 
 JS plugins need Oxlint 1.61 or later. Oxlint resolves the package name from the `node_modules` next to the config file, like a Node import.
@@ -146,7 +189,8 @@ JS plugins need Oxlint 1.61 or later. Oxlint resolves the package name from the 
   "jsPlugins": ["@native-dom/oxlint-plugin"],
   "rules": {
     "native-dom/require-browser-reason": "error",
-    "native-dom/no-real-delay": "error"
+    "native-dom/no-real-delay": "error",
+    "native-dom/weak-assertions-only": "error"
   },
   "overrides": [
     {

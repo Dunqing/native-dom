@@ -5,6 +5,7 @@
 
 import { noRealDelay } from "./rules/no-real-delay.ts";
 import { requireBrowserReason } from "./rules/require-browser-reason.ts";
+import { weakAssertionsOnly } from "./rules/weak-assertions-only.ts";
 
 export {
   DELAY_FUNCTION_NAMES,
@@ -18,13 +19,19 @@ export {
   requireBrowserReason,
   type RequireBrowserReasonOptions
 } from "./rules/require-browser-reason.ts";
+export {
+  DEFAULT_ASSERT_FUNCTION_NAMES,
+  weakAssertionsOnly,
+  type WeakAssertionsOnlyOptions
+} from "./rules/weak-assertions-only.ts";
 export type { Rule } from "./shared.ts";
 
 const plugin = {
   meta: { name: "native-dom" },
   rules: {
     "no-real-delay": noRealDelay,
-    "require-browser-reason": requireBrowserReason
+    "require-browser-reason": requireBrowserReason,
+    "weak-assertions-only": weakAssertionsOnly
   }
 };
 
