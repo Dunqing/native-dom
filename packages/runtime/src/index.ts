@@ -276,6 +276,19 @@ import {
   ResizeObserverEntry,
   ResizeObserverSize
 } from "./observers.js";
+import {
+  ancestorScrollOffset,
+  clampScroll,
+  hasNativeLayout,
+  isInlineBox,
+  layoutBoxOf,
+  layoutClientSize,
+  layoutFragmentsOf,
+  layoutOffset,
+  layoutOffsetParent,
+  layoutScrollSize,
+  snapSize
+} from "./layout.js";
 import { Range, Selection } from "./range.js";
 import {
   applyElementScroll,
@@ -5858,26 +5871,44 @@ export class Element extends Node {
   }
 
   get clientWidth(): number {
+    const box = layoutBoxOf(this);
+    if (box !== undefined) {
+      return layoutClientSize(this, box, "width");
+    }
     return elementBox(this).width;
   }
 
   get clientHeight(): number {
+    const box = layoutBoxOf(this);
+    if (box !== undefined) {
+      return layoutClientSize(this, box, "height");
+    }
     return elementBox(this).height;
   }
 
   get clientLeft(): number {
-    return 0;
+    const box = layoutBoxOf(this);
+    return box && !isInlineBox(this) ? Math.round(box.borderLeft) : 0;
   }
 
   get clientTop(): number {
-    return 0;
+    const box = layoutBoxOf(this);
+    return box && !isInlineBox(this) ? Math.round(box.borderTop) : 0;
   }
 
   get scrollWidth(): number {
+    const box = layoutBoxOf(this);
+    if (box !== undefined) {
+      return layoutScrollSize(this, box, "width");
+    }
     return this.clientWidth;
   }
 
   get scrollHeight(): number {
+    const box = layoutBoxOf(this);
+    if (box !== undefined) {
+      return layoutScrollSize(this, box, "height");
+    }
     return this.clientHeight;
   }
 
@@ -5886,7 +5917,7 @@ export class Element extends Node {
   }
 
   set scrollLeft(value: number) {
-    this.#scrollLeft = normalizeScrollValue(value);
+    this.#scrollLeft = clampScroll(this, normalizeScrollValue(value), "width");
   }
 
   get scrollTop(): number {
@@ -5894,7 +5925,7 @@ export class Element extends Node {
   }
 
   set scrollTop(value: number) {
-    this.#scrollTop = normalizeScrollValue(value);
+    this.#scrollTop = clampScroll(this, normalizeScrollValue(value), "height");
   }
 
   animate(
@@ -5917,11 +5948,40 @@ export class Element extends Node {
   }
 
   getBoundingClientRect(): DOMRect {
-    const box = elementBox(this);
-    return new DOMRect(box.left, box.top, box.width, box.height);
+    const box = layoutBoxOf(this);
+    if (box !== undefined) {
+      if (box === null) {
+        return new DOMRect(0, 0, 0, 0);
+      }
+      const scroll = ancestorScrollOffset(this, box);
+      const [left, top, right, bottom] = box.transformed;
+      return new DOMRect(left - scroll.x, top - scroll.y, right - left, bottom - top);
+    }
+    const stub = elementBox(this);
+    return new DOMRect(stub.left, stub.top, stub.width, stub.height);
   }
 
   getClientRects(): DOMRectList {
+    const fragments = layoutFragmentsOf(this);
+    if (fragments !== undefined) {
+      const box = layoutBoxOf(this);
+      if (!box) {
+        return new DOMRectList(ILLEGAL_CONSTRUCTOR_SYMBOL);
+      }
+      const scroll = ancestorScrollOffset(this, box);
+      const rects: DOMRect[] = [];
+      for (let i = 0; i + 3 < fragments.length; i += 4) {
+        rects.push(
+          new DOMRect(
+            fragments[i] - scroll.x,
+            fragments[i + 1] - scroll.y,
+            fragments[i + 2] - fragments[i],
+            fragments[i + 3] - fragments[i + 1]
+          )
+        );
+      }
+      return new DOMRectList(ILLEGAL_CONSTRUCTOR_SYMBOL, rects);
+    }
     if (this.ownerDocument && this.isConnected && elementDisplay(this) !== "none") {
       return new DOMRectList(ILLEGAL_CONSTRUCTOR_SYMBOL, [this.getBoundingClientRect()]);
     }
@@ -6757,19 +6817,32 @@ export class HTMLElement extends Element {
 
   // CSSOM View defines the offset* members on HTMLElement only.
   get offsetWidth(): number {
+    const box = layoutBoxOf(this);
+    if (box !== undefined) {
+      return box ? snapSize(box.width, box.x) : 0;
+    }
     return elementBox(this).width;
   }
 
   get offsetHeight(): number {
+    const box = layoutBoxOf(this);
+    if (box !== undefined) {
+      return box ? snapSize(box.height, box.y) : 0;
+    }
     return elementBox(this).height;
   }
 
   get offsetLeft(): number {
-    return 0;
+    return layoutOffset(this, "x");
   }
 
   get offsetTop(): number {
-    return 0;
+    return layoutOffset(this, "y");
+  }
+
+  get offsetParent(): Element | null {
+    // Without native layout the property keeps its earlier value, undefined.
+    return hasNativeLayout(this) ? layoutOffsetParent(this) : (undefined as unknown as null);
   }
 
   attachInternals(): ElementInternals {

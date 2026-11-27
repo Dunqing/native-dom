@@ -1,0 +1,310 @@
+// Geometry from the native layout engine, when the binding is built with the `layout`
+// cargo feature. Elements Stylo does not style (shadow trees) keep the inline-style
+// stubs in rendering.ts. NATIVE_DOM_LAYOUT=0 turns the native layout off.
+import { computedStyleFor, styloBindingFor, type StyloBinding } from "./rendering.js";
+import type { Element } from "./index.js";
+
+interface LayoutBinding extends StyloBinding {
+  layoutBox(id: number, version: number): number[] | null;
+  layoutFragments(id: number, version: number): number[] | null;
+  layoutDocumentSize(version: number): number[];
+}
+
+const layoutEnabled = process.env.NATIVE_DOM_LAYOUT !== "0";
+
+/** An element's principal box: the border box relative to the initial containing block. */
+export interface LayoutBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  borderLeft: number;
+  borderTop: number;
+  borderRight: number;
+  borderBottom: number;
+  paddingLeft: number;
+  paddingTop: number;
+  paddingRight: number;
+  paddingBottom: number;
+  scrollWidth: number;
+  scrollHeight: number;
+  fixed: boolean;
+  /** The bounding box of the transformed border box: left, top, right, bottom. */
+  transformed: [number, number, number, number];
+}
+
+interface Native {
+  binding: LayoutBinding;
+  id: number;
+  version: number;
+}
+
+function nativeFor(element: Element): Native | null {
+  if (!layoutEnabled) {
+    return null;
+  }
+  const binding = styloBindingFor(element) as Partial<LayoutBinding> | null;
+  if (!binding || typeof binding.layoutBox !== "function") {
+    return null;
+  }
+  const document = element.ownerDocument as unknown as { _styleVersion(): number };
+  return {
+    binding: binding as LayoutBinding,
+    id: (element as unknown as { _nativeId: number })._nativeId,
+    version: document._styleVersion()
+  };
+}
+
+/** Whether the binding lays the document out (false: geometry stays stubbed). */
+export function hasNativeLayout(element: Element): boolean {
+  if (!layoutEnabled) {
+    return false;
+  }
+  const native = element.ownerDocument?._native as unknown as Partial<LayoutBinding> | undefined;
+  return typeof native?.layoutBox === "function";
+}
+
+/**
+ * The layout box of `element`: `undefined` when native layout does not cover it (the
+ * caller falls back to the stubs), `null` when it generates no box.
+ */
+export function layoutBoxOf(element: Element): LayoutBox | null | undefined {
+  const native = nativeFor(element);
+  if (!native) {
+    // Detached elements have no box once layout is native.
+    return hasNativeLayout(element) && !element.isConnected ? null : undefined;
+  }
+  const values = native.binding.layoutBox(native.id, native.version);
+  if (values === null) {
+    return undefined;
+  }
+  if (values.length === 0) {
+    return null;
+  }
+  return {
+    x: values[0],
+    y: values[1],
+    width: values[2],
+    height: values[3],
+    borderLeft: values[4],
+    borderTop: values[5],
+    borderRight: values[6],
+    borderBottom: values[7],
+    paddingLeft: values[8],
+    paddingTop: values[9],
+    paddingRight: values[10],
+    paddingBottom: values[11],
+    scrollWidth: values[12],
+    scrollHeight: values[13],
+    fixed: values[14] === 1,
+    transformed: [values[15], values[16], values[17], values[18]]
+  };
+}
+
+/** The border boxes of `element`'s fragments, `[left, top, right, bottom, ...]`. */
+export function layoutFragmentsOf(element: Element): number[] | undefined {
+  const native = nativeFor(element);
+  if (!native) {
+    return hasNativeLayout(element) && !element.isConnected ? [] : undefined;
+  }
+  return native.binding.layoutFragments(native.id, native.version) ?? undefined;
+}
+
+/** The document's scrollable overflow size, or undefined without native layout. */
+export function documentScrollSize(element: Element): [number, number] | undefined {
+  const native = nativeFor(element);
+  if (!native) {
+    return undefined;
+  }
+  const size = native.binding.layoutDocumentSize(native.version);
+  return size.length === 2 ? [size[0], size[1]] : undefined;
+}
+
+/** Chromium's pixel snapping of a size at an offset: round both edges. */
+export function snapSize(size: number, offset: number): number {
+  return Math.round(offset + size) - Math.round(offset);
+}
+
+/** The sum of the scroll offsets of the scroll containers around `element`. */
+export function ancestorScrollOffset(element: Element, box: LayoutBox): { x: number; y: number } {
+  let x = 0;
+  let y = 0;
+  const root = element.ownerDocument?.documentElement ?? null;
+  let current = element.parentElement;
+  while (current && current !== root) {
+    x += current.scrollLeft;
+    y += current.scrollTop;
+    current = current.parentElement;
+  }
+  if (!box.fixed && root) {
+    x += root.scrollLeft;
+    y += root.scrollTop;
+  }
+  return { x, y };
+}
+
+/** Whether `element`'s offsetParent search stops at `ancestor`. */
+function isOffsetParentCandidate(ancestor: Element, position: string, element: Element): boolean {
+  if (position !== "static") {
+    return true;
+  }
+  const name = ancestor.localName;
+  if (name === "body") {
+    return true;
+  }
+  const own = computedStyle(element).position ?? "static";
+  return own === "static" && (name === "td" || name === "th" || name === "table");
+}
+
+const replacedNames = new Set([
+  "img",
+  "svg",
+  "canvas",
+  "video",
+  "iframe",
+  "embed",
+  "object",
+  "input",
+  "select",
+  "textarea",
+  "button"
+]);
+
+function computedStyle(element: Element): {
+  display: string;
+  position: string;
+  overflowX: string;
+  overflowY: string;
+} {
+  const style = computedStyleFor(element);
+  return {
+    display: style.display,
+    position: style.position,
+    overflowX: style.getPropertyValue("overflow-x"),
+    overflowY: style.getPropertyValue("overflow-y")
+  };
+}
+
+/** Whether `element` is a non-replaced inline box, whose client and scroll sizes are 0. */
+export function isInlineBox(element: Element): boolean {
+  return !replacedNames.has(element.localName) && computedStyle(element).display === "inline";
+}
+
+function viewportSize(element: Element): { width: number; height: number } {
+  const view = element.ownerDocument?.defaultView as
+    | { innerWidth?: number; innerHeight?: number }
+    | null
+    | undefined;
+  return { width: view?.innerWidth ?? 1024, height: view?.innerHeight ?? 768 };
+}
+
+export function layoutClientSize(
+  element: Element,
+  box: LayoutBox | null,
+  axis: "width" | "height"
+): number {
+  if (!box) {
+    return 0;
+  }
+  if (element === element.ownerDocument?.documentElement) {
+    return viewportSize(element)[axis];
+  }
+  if (isInlineBox(element)) {
+    return 0;
+  }
+  return axis === "width"
+    ? snapSize(box.width - box.borderLeft - box.borderRight, box.x + box.borderLeft)
+    : snapSize(box.height - box.borderTop - box.borderBottom, box.y + box.borderTop);
+}
+
+export function layoutScrollSize(
+  element: Element,
+  box: LayoutBox | null,
+  axis: "width" | "height"
+): number {
+  if (!box) {
+    return 0;
+  }
+  if (element === element.ownerDocument?.documentElement) {
+    const size = documentScrollSize(element);
+    return size ? Math.round(axis === "width" ? size[0] : size[1]) : 0;
+  }
+  if (isInlineBox(element)) {
+    return 0;
+  }
+  return axis === "width"
+    ? snapSize(box.scrollWidth, box.x + box.borderLeft)
+    : snapSize(box.scrollHeight, box.y + box.borderTop);
+}
+
+/** Clamps a scroll offset as Chromium does: to 0 for boxes that do not scroll. */
+export function clampScroll(element: Element, value: number, axis: "width" | "height"): number {
+  if (!hasNativeLayout(element)) {
+    return value;
+  }
+  const box = layoutBoxOf(element);
+  if (box === undefined) {
+    return value;
+  }
+  if (box === null) {
+    return 0;
+  }
+  const document = element.ownerDocument;
+  if (element === document?.documentElement) {
+    const size = documentScrollSize(element);
+    const viewport = viewportSize(element);
+    const max = size
+      ? axis === "width"
+        ? size[0] - viewport.width
+        : size[1] - viewport.height
+      : 0;
+    return Math.min(Math.max(value, 0), Math.max(max, 0));
+  }
+  const style = computedStyle(element);
+  const overflow = axis === "width" ? style.overflowX : style.overflowY;
+  if (!overflow || overflow === "visible" || overflow === "clip") {
+    return 0;
+  }
+  const max = layoutScrollSize(element, box, axis) - layoutClientSize(element, box, axis);
+  return Math.min(Math.max(value, 0), Math.max(max, 0));
+}
+
+export function layoutOffsetParent(element: Element): Element | null {
+  const box = layoutBoxOf(element);
+  if (!box) {
+    return null;
+  }
+  const document = element.ownerDocument;
+  if (element === document?.documentElement || element === document?.body) {
+    return null;
+  }
+  const own = computedStyle(element).position ?? "static";
+  if (own === "fixed") {
+    return null;
+  }
+  for (let ancestor = element.parentElement; ancestor; ancestor = ancestor.parentElement) {
+    const position = computedStyle(ancestor).position ?? "static";
+    if (isOffsetParentCandidate(ancestor, position, element)) {
+      return ancestor;
+    }
+  }
+  return null;
+}
+
+export function layoutOffset(element: Element, axis: "x" | "y"): number {
+  const box = layoutBoxOf(element);
+  if (!box) {
+    return 0;
+  }
+  const parent = layoutOffsetParent(element);
+  if (!parent || parent === element.ownerDocument?.body) {
+    return Math.round(box[axis]);
+  }
+  const parentBox = layoutBoxOf(parent);
+  if (!parentBox) {
+    return Math.round(box[axis]);
+  }
+  const origin =
+    axis === "x" ? parentBox.x + parentBox.borderLeft : parentBox.y + parentBox.borderTop;
+  return Math.round(box[axis] - origin);
+}

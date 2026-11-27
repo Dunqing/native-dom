@@ -1,5 +1,6 @@
 import { DOMRectReadOnly } from "./geometry.js";
 import { computedStyleFor } from "./rendering.js";
+import { isInlineBox, layoutBoxOf } from "./layout.js";
 import type { Document, Element } from "./index.js";
 
 export type IntersectionObserverCallback = (
@@ -163,6 +164,37 @@ export function notifyResizeObservers(target: Element): void {
 }
 
 function resizeBoxFor(target: Element): ResizeBoxSnapshot {
+  const devicePixelRatio = target.ownerDocument?.defaultView?.devicePixelRatio ?? 1;
+  const box = layoutBoxOf(target);
+  if (box !== undefined) {
+    // Native layout: sizes come from the laid-out box. Non-replaced inline boxes have
+    // no content box size.
+    const inline = box ? isInlineBox(target) : true;
+    const borderWidth = box && !inline ? box.width : 0;
+    const borderHeight = box && !inline ? box.height : 0;
+    const contentWidth =
+      box && !inline
+        ? Math.max(
+            0,
+            box.width - box.borderLeft - box.borderRight - box.paddingLeft - box.paddingRight
+          )
+        : 0;
+    const contentHeight =
+      box && !inline
+        ? Math.max(
+            0,
+            box.height - box.borderTop - box.borderBottom - box.paddingTop - box.paddingBottom
+          )
+        : 0;
+    return {
+      borderHeight,
+      borderWidth,
+      contentHeight,
+      contentWidth,
+      devicePixelContentHeight: contentHeight * devicePixelRatio,
+      devicePixelContentWidth: contentWidth * devicePixelRatio
+    };
+  }
   const rect =
     typeof target.getBoundingClientRect === "function"
       ? target.getBoundingClientRect()
@@ -187,7 +219,6 @@ function resizeBoxFor(target: Element): ResizeBoxSnapshot {
   const borderHeight = borderBoxSizing
     ? rect.height
     : rect.height + verticalPadding + verticalBorder;
-  const devicePixelRatio = target.ownerDocument?.defaultView?.devicePixelRatio ?? 1;
   return {
     borderHeight,
     borderWidth,

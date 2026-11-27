@@ -21,7 +21,7 @@ const { selectorSpecificity: nativeSelectorSpecificity } = createRequire(import.
 
 // Spike: when the native core is built with the `stylo` feature, Stylo computes the
 // styles of elements in the document tree. NATIVE_DOM_STYLO=0 keeps the TypeScript cascade.
-interface StyloBinding {
+export interface StyloBinding {
   styloSetSheets(sheets: string[], width: number, height: number): void;
   styloComputedValue(id: number, property: string, version: number): string | null;
   styloComputedAll(id: number, version: number): string[] | null;
@@ -84,9 +84,14 @@ function cssPropertyName(name: string): string {
     : name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 }
 
-function styloComputedStyleFor(element: Element, version: number): CSSStyleDeclaration | null {
+/**
+ * The native binding with the document's style sheets pushed to Stylo, or null when
+ * Stylo does not style `element`: no `stylo` feature, NATIVE_DOM_STYLO=0, or an element
+ * outside the document tree. Shadow trees are not styled: elements in them, and shadow
+ * hosts, fall back.
+ */
+export function styloBindingFor(element: Element): StyloBinding | null {
   const document = element.ownerDocument;
-  // Shadow trees are not styled by the spike: elements in them, and shadow hosts, fall back.
   if (
     !styloEnabled ||
     !document ||
@@ -125,6 +130,14 @@ function styloComputedStyleFor(element: Element, version: number): CSSStyleDecla
       Math.round(height)
     );
     styloPushedSheets.set(document, { version: sheetsKey, sheets });
+  }
+  return binding;
+}
+
+function styloComputedStyleFor(element: Element, version: number): CSSStyleDeclaration | null {
+  const binding = styloBindingFor(element);
+  if (!binding) {
+    return null;
   }
   const id = (element as unknown as { _nativeId: number })._nativeId;
   const display = binding.styloComputedValue(id, "display", version);
