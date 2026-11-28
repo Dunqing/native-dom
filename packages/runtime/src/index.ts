@@ -65,7 +65,8 @@ import {
   createOwnedStyleSheet,
   cssEscape,
   enableComputedDeclarations,
-  isStyleRelevantAttribute
+  isStyleRelevantAttribute,
+  bumpCssMutationVersion
 } from "./css.js";
 import {
   CustomElementRegistry,
@@ -4781,6 +4782,8 @@ export class Document extends Node {
 
   set adoptedStyleSheets(value: CSSStyleSheet[]) {
     this.#adoptedStyleSheets = Array.isArray(value) ? [...value] : [];
+    // Cached computed styles are keyed by the CSS version.
+    bumpCssMutationVersion();
   }
 
   get links(): HTMLCollection<Element> {
@@ -13962,6 +13965,8 @@ export class ShadowRoot extends DocumentFragment {
 
   set adoptedStyleSheets(value: CSSStyleSheet[]) {
     this.#adoptedStyleSheets = Array.isArray(value) ? [...value] : [];
+    // Cached computed styles are keyed by the CSS version.
+    bumpCssMutationVersion();
   }
 
   get isConnected(): boolean {

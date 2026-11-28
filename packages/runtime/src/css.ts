@@ -355,7 +355,7 @@ export function cssMutationVersion(): number {
   return cssMutationVersionCounter;
 }
 
-function bumpCssMutationVersion(): void {
+export function bumpCssMutationVersion(): void {
   cssMutationVersionCounter++;
 }
 

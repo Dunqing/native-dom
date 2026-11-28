@@ -4608,6 +4608,31 @@ describe("style sheets that apply", () => {
       "rgb(0, 128, 0)"
     );
   });
+
+  // Duplicates are legal; the debug binding used to abort on a Stylo assertion here.
+  it("apply a sheet adopted more than once at its last position", () => {
+    const window = new Window("<div id=box></div>");
+    const { document } = window;
+    const box = document.getElementById("box")!;
+    const red = new window.CSSStyleSheet();
+    red.replaceSync("#box { color: red; }");
+    const blue = new window.CSSStyleSheet();
+    blue.replaceSync("#box { color: blue; }");
+    document.adoptedStyleSheets = [red, blue, red];
+    expect(document.adoptedStyleSheets).toEqual([red, blue, red]);
+    expect(window.getComputedStyle(box).color).toBe("rgb(255, 0, 0)");
+    document.adoptedStyleSheets = [blue, red, blue];
+    expect(window.getComputedStyle(box).color).toBe("rgb(0, 0, 255)");
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, red];
+    expect(window.getComputedStyle(box).color).toBe("rgb(255, 0, 0)");
+
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = host.attachShadow({ mode: "open" });
+    root.innerHTML = "<span id=box></span>";
+    root.adoptedStyleSheets = [red, blue, red, red];
+    expect(window.getComputedStyle(root.getElementById("box")!).color).toBe("rgb(255, 0, 0)");
+  });
 });
 
 describe("Element.checkVisibility", () => {

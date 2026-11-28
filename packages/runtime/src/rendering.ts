@@ -243,9 +243,16 @@ function activeSheets(
       sheets.push(sheet);
     }
   }
-  for (const sheet of adopted ?? []) {
-    if (sheetApplies(sheet, view)) {
-      sheets.push(sheet);
+  if (adopted) {
+    for (let index = 0; index < adopted.length; index++) {
+      const sheet = adopted[index];
+      // A sheet may be adopted more than once. Stylo takes each sheet once, so keep its
+      // last occurrence: every rule there outranks the same rule at an earlier one, so
+      // the cascade is Chromium's, which applies every occurrence. (Cascade layer order
+      // still follows the first, so this can differ for sheets declaring shared layers.)
+      if (sheetApplies(sheet, view) && adopted.indexOf(sheet, index + 1) === -1) {
+        sheets.push(sheet);
+      }
     }
   }
   return sheets;
