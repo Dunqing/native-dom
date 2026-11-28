@@ -1,3 +1,4 @@
 # Progress for perf-2
 
 - 2026-11-28 coordinator: board written at main 75111f1. Conversation-mode worker session_018ogydc3XnS4dF8xHV8KB8p (own-cost table, packages/bench) is still running under the coordinator, not this board.
+- 2026-11-28 14:57 dispatcher session_018ogydb5Z3NuRfdXWQKk599: started t01 (session_018ogydZVBo8sskdA3bn9JPt), t02 (session_018ogydYe8Hgztf54tdr5Vnr), t03 (session_018ogydcuqTJG6qjrLQSx3XK). t04 waits on t02; t05 on t02-t04. Nothing blocked; no decisions needed. Check trig_01WpK5tRRyomGXnpwHk8a1ws at 16:12Z.
