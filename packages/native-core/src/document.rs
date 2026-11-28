@@ -454,7 +454,12 @@ impl DocumentStore {
     /// Records that a custom element constructor ran for `id`, which moves it
     /// to the "custom" state. Returns whether `:defined` changed for it.
     pub(crate) fn set_custom_element_defined(&mut self, id: NodeId) -> bool {
-        self.undefined_custom_elements.remove(&id)
+        let changed = self.undefined_custom_elements.remove(&id);
+        #[cfg(feature = "stylo")]
+        if changed {
+            self.note_style_state(id);
+        }
+        changed
     }
 
     /// Whether `:defined` matches the element `id`: every element but an HTML

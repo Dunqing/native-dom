@@ -1254,6 +1254,9 @@ fn element_state(
     focus_within: &[NodeId],
 ) -> ElementState {
     let mut state = ElementState::empty();
+    if store.element_is_defined(id) {
+        state |= ElementState::DEFINED;
+    }
     let attr = |name: &str| {
         attrs
             .iter()
@@ -1270,9 +1273,6 @@ fn element_state(
         state |= ElementState::FOCUS_WITHIN;
     }
     state |= forms::form_states(store, id, local);
-    // Definitions of custom elements are not mirrored yet, so every element counts as
-    // defined (`:not(:defined)` never matches, as before Stylo).
-    state |= ElementState::DEFINED;
     if matches!(&**local, "a" | "area") && attr("href").is_some() {
         state |= ElementState::UNVISITED;
     }
@@ -1864,6 +1864,39 @@ mod tests {
         assert_eq!(get("e"), "text");
         assert_eq!(get("f"), "auto");
         assert_eq!(get("g"), "none");
+    }
+
+    #[test]
+    fn matches_defined_by_custom_element_state() {
+        let mut store = parse_html_document(
+            "<x-a id=a></x-a><button id=b is=x-b></button><svg><g id=c></g></svg><p id=d></p>",
+        )
+        .unwrap();
+        let mut engine = StyleEngine::new(1024, 768);
+        engine.set_author_sheets(vec![":not(:defined) { width: 1px }".to_owned()]);
+        engine.flush(&mut store, 0.0);
+        let all = elements(&store);
+        let find = |store: &DocumentStore, name: &str| {
+            *all.iter()
+                .find(|n| {
+                    matches!(&store.node(**n).unwrap().kind, NodeKind::Element(e)
+                        if e.attributes.get("id").map(String::as_str) == Some(name))
+                })
+                .unwrap()
+        };
+        let width = |engine: &StyleEngine, store: &DocumentStore, name: &str| {
+            engine.value(store, find(store, name), "width").unwrap()
+        };
+        assert_eq!(width(&engine, &store, "a"), "1px");
+        assert_eq!(width(&engine, &store, "b"), "1px");
+        assert_eq!(width(&engine, &store, "c"), "auto");
+        assert_eq!(width(&engine, &store, "d"), "auto");
+        // A constructor ran for the element: it now matches :defined.
+        let a = find(&store, "a");
+        assert!(store.set_custom_element_defined(a));
+        engine.flush(&mut store, 0.0);
+        assert_eq!(width(&engine, &store, "a"), "auto");
+        assert_eq!(width(&engine, &store, "b"), "1px");
     }
 
     #[test]
