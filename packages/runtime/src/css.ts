@@ -1462,15 +1462,12 @@ export class CSSStyleDeclaration {
     return names;
   }
 
+  /**
+   * Writes the declarations back to the style attribute after a change. Emptying them
+   * leaves `style=""`, as in Chromium.
+   */
   #sync(): void {
-    if (this.#element) {
-      const cssText = this.cssText;
-      if (cssText) {
-        this.#element.setAttribute("style", cssText);
-      } else {
-        this.#element.removeAttribute("style");
-      }
-    }
+    this.#element?.setAttribute("style", this.cssText);
   }
 }
 
