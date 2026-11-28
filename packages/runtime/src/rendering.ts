@@ -159,7 +159,8 @@ function pushShadowSheets(
   binding: StyloBinding,
   document: object,
   treeVersion: number,
-  inputs: StyloSheetInputs
+  inputs: StyloSheetInputs,
+  view: MediaView | null
 ): void {
   const roots = styloShadowRoots.get(document);
   if (!roots) {
@@ -175,8 +176,8 @@ function pushShadowSheets(
     }
     const adopted = (root as unknown as { adoptedStyleSheets?: CSSStyleSheet[] })
       .adoptedStyleSheets;
-    noteSheetInputs(inputs, root, candidates, adopted);
-    const sheets = [...candidates, ...(adopted ?? [])].filter((sheet) => !sheet.disabled);
+    noteSheetInputs(inputs, root, adopted);
+    const sheets = activeSheets(candidates, adopted, view, null);
     // Take the key after reading the sheets: reading a <style> element's sheet can
     // reparse it, which changes the CSS version.
     const key = `${cssMutationVersion()}:${treeVersion}`;
@@ -195,11 +196,74 @@ function pushShadowSheets(
   }
 }
 
+type MediaView = { matchMedia?(query: string): { matches: boolean } };
+
+// Each document's preferred style sheet set name: as in Chromium, the title of the first
+// titled sheet added to it, kept once set.
+const preferredSheetSetNames = new WeakMap<object, string>();
+
+/**
+ * The sheets that apply, as Chromium activates them: enabled, matching their media
+ * list, and, in a document (`preferredOf`), without a title or with the preferred one; a
+ * shadow tree ignores titles. Adopted sheets have no title.
+ */
+function activeSheets(
+  owned: readonly CSSStyleSheet[],
+  adopted: readonly CSSStyleSheet[] | undefined,
+  view: MediaView | null,
+  preferredOf: object | null
+): CSSStyleSheet[] {
+  let preferred: string | null = null;
+  if (preferredOf) {
+    preferred = preferredSheetSetNames.get(preferredOf) ?? null;
+    if (preferred === null) {
+      // Sheets are read lazily, so the first added is the one whose owner was created
+      // first: node ids follow creation order.
+      let first = Infinity;
+      for (const sheet of owned) {
+        const id =
+          (sheet.ownerNode as unknown as { _nativeId?: number } | null)?._nativeId ?? Infinity;
+        if (sheet.title !== null && (preferred === null || id < first)) {
+          preferred = sheet.title;
+          first = id;
+        }
+      }
+      if (preferred !== null) {
+        preferredSheetSetNames.set(preferredOf, preferred);
+      }
+    }
+  }
+  const sheets: CSSStyleSheet[] = [];
+  for (const sheet of owned) {
+    if (
+      sheetApplies(sheet, view) &&
+      (preferredOf === null || sheet.title === null || sheet.title === preferred)
+    ) {
+      sheets.push(sheet);
+    }
+  }
+  for (const sheet of adopted ?? []) {
+    if (sheetApplies(sheet, view)) {
+      sheets.push(sheet);
+    }
+  }
+  return sheets;
+}
+
+function sheetApplies(sheet: CSSStyleSheet, view: MediaView | null): boolean {
+  if (sheet.disabled) {
+    return false;
+  }
+  const media = sheet._mediaText();
+  return media === "" || !view?.matchMedia || view.matchMedia(media).matches;
+}
+
 /**
  * What the sheets last pushed for a document were read from. Until one of these changes,
  * the document and its shadow roots have the same sheets, so styloBindingFor skips
- * collecting them: owner elements change only with a mutation, sheet contents with the CSS
- * version, and `disabled` and adopted sheet lists are checked one by one.
+ * collecting them: owner elements change only with a mutation, sheet contents and whether
+ * a sheet applies (`disabled`, media, title) with the CSS version, media queries with the
+ * viewport, and adopted sheet lists are checked one by one.
  */
 interface StyloSheetInputs {
   binding: StyloBinding;
@@ -207,9 +271,6 @@ interface StyloSheetInputs {
   cssVersion: number;
   viewport: string;
   shadowRoots: number;
-  // Every sheet read, enabled or not, with its `disabled` flag then.
-  sheets: CSSStyleSheet[];
-  disabled: boolean[];
   // Each owner of adopted sheets, the list it returned and that list's contents then.
   adoptedOwners: object[];
   adoptedLists: (CSSStyleSheet[] | undefined)[];
@@ -221,17 +282,8 @@ const styloSheetInputs = new WeakMap<object, StyloSheetInputs>();
 function noteSheetInputs(
   inputs: StyloSheetInputs,
   owner: object,
-  sheets: readonly CSSStyleSheet[],
   adopted: CSSStyleSheet[] | undefined
 ): void {
-  for (const sheet of sheets) {
-    inputs.sheets.push(sheet);
-    inputs.disabled.push(sheet.disabled);
-  }
-  for (const sheet of adopted ?? []) {
-    inputs.sheets.push(sheet);
-    inputs.disabled.push(sheet.disabled);
-  }
   inputs.adoptedOwners.push(owner);
   inputs.adoptedLists.push(adopted);
   inputs.adoptedSheets.push(adopted ? [...adopted] : []);
@@ -251,11 +303,6 @@ function sheetInputsCurrent(
     inputs.shadowRoots !== (styloShadowRoots.get(document)?.size ?? 0)
   ) {
     return false;
-  }
-  for (let index = 0; index < inputs.sheets.length; index++) {
-    if (inputs.sheets[index].disabled !== inputs.disabled[index]) {
-      return false;
-    }
   }
   for (let index = 0; index < inputs.adoptedOwners.length; index++) {
     const list = (inputs.adoptedOwners[index] as { adoptedStyleSheets?: CSSStyleSheet[] })
@@ -383,8 +430,6 @@ export function styloBindingFor(element: Element): StyloBinding | null {
     cssVersion: 0,
     viewport,
     shadowRoots: styloShadowRoots.get(document)?.size ?? 0,
-    sheets: [],
-    disabled: [],
     adoptedOwners: [],
     adoptedLists: [],
     adoptedSheets: []
@@ -395,8 +440,8 @@ export function styloBindingFor(element: Element): StyloBinding | null {
   };
   const owned = docWithSheets.styleSheets;
   const adopted = docWithSheets.adoptedStyleSheets;
-  noteSheetInputs(inputs, document, owned, adopted);
-  const sheets = [...owned, ...(adopted ?? [])].filter((sheet) => !sheet.disabled);
+  noteSheetInputs(inputs, document, adopted);
+  const sheets = activeSheets(owned, adopted, view as MediaView | null, document);
   const sheetsKey = `${cssMutationVersion()}:${viewport}`;
   const pushed = styloPushedSheets.get(document);
   if (
@@ -427,7 +472,8 @@ export function styloBindingFor(element: Element): StyloBinding | null {
     binding,
     document,
     (document as unknown as { _treeVersion(): number })._treeVersion(),
-    inputs
+    inputs,
+    view as MediaView | null
   );
   // Reading the sheets can reparse a <style> element's text, so take the versions after.
   inputs.mutationVersion = document._mutationVersion();
@@ -816,7 +862,7 @@ function runAnimationTick(document: Document): void {
 function styleSheetForElement(element: Element): CSSStyleSheet | null {
   return (
     (element as unknown as { sheet?: CSSStyleSheet | null }).sheet ??
-    (element.localName === "style" ? createOwnedStyleSheet(element.textContent) : null)
+    (element.localName === "style" ? createOwnedStyleSheet(element.textContent, element) : null)
   );
 }
 

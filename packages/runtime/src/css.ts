@@ -4,7 +4,7 @@ import {
   numberProperties,
   zeroLengthProperties
 } from "./css-properties.generated.js";
-import type { Element } from "./index.js";
+import type { Element, Node } from "./index.js";
 
 const cssUnitNames = new Set([
   "Hz",
@@ -341,9 +341,14 @@ export function recordSelectorAttributeNames(selectorText: string): void {
  * Whether changing attribute `name` can change any element's computed style:
  * attributes the cascade always reads, and those some selector tests.
  */
-export function isStyleRelevantAttribute(name: string): boolean {
+export function isStyleRelevantAttribute(name: string, element?: object): boolean {
   const lower = name.toLowerCase();
-  return alwaysStyleRelevantAttributes.has(lower) || selectorAttributeNames.has(lower);
+  return (
+    alwaysStyleRelevantAttributes.has(lower) ||
+    selectorAttributeNames.has(lower) ||
+    // A style sheet owner's media and title decide whether its sheet applies.
+    ((lower === "media" || lower === "title") && element !== undefined && "sheet" in element)
+  );
 }
 
 export function cssMutationVersion(): number {
@@ -1513,6 +1518,9 @@ export class CSSStyleRule extends CSSRule {
   }
 }
 
+// Called when a sheet's media list changes, so its sheet re-evaluates where it applies.
+const mediaListChangeListeners = new WeakMap<MediaList, () => void>();
+
 export class MediaList extends Array<string> {
   static get [Symbol.species](): ArrayConstructor {
     return Array;
@@ -1530,12 +1538,14 @@ export class MediaList extends Array<string> {
 
   set mediaText(value: string) {
     this.splice(0, this.length, ...parseMediaList(String(value)));
+    mediaListChangeListeners.get(this)?.();
   }
 
   appendMedium(medium: string): void {
     const normalizedMedium = String(medium).trim();
     if (normalizedMedium && !this.includes(normalizedMedium)) {
       this.push(normalizedMedium);
+      mediaListChangeListeners.get(this)?.();
     }
   }
 
@@ -1546,6 +1556,7 @@ export class MediaList extends Array<string> {
       throw new DOMException("The medium was not found.", "NotFoundError");
     }
     this.splice(index, 1);
+    mediaListChangeListeners.get(this)?.();
   }
 
   item(index: number): string | null {
@@ -1723,7 +1734,7 @@ export class CSSKeyframesRule extends CSSRule {
 let creatingOwnedSheet = false;
 
 /** A sheet for a style or link element, which replace() and replaceSync() refuse. */
-export function createOwnedStyleSheet(cssText = ""): CSSStyleSheet {
+export function createOwnedStyleSheet(cssText = "", owner: Node | null = null): CSSStyleSheet {
   creatingOwnedSheet = true;
   let sheet: CSSStyleSheet;
   try {
@@ -1731,6 +1742,7 @@ export function createOwnedStyleSheet(cssText = ""): CSSStyleSheet {
   } finally {
     creatingOwnedSheet = false;
   }
+  sheet._setOwnerNode(owner);
   if (cssText) {
     sheet._replaceText(cssText);
   }
@@ -1739,6 +1751,7 @@ export function createOwnedStyleSheet(cssText = ""): CSSStyleSheet {
 
 export interface CSSStyleSheetInit {
   disabled?: boolean;
+  media?: string | MediaList;
 }
 
 export class CSSStyleSheet {
@@ -1746,10 +1759,14 @@ export class CSSStyleSheet {
   // (null until then): the engine cascades the native sheet, and most <style> sheets
   // are never inspected through CSSOM.
   #rules: CSSRule[] | null = null;
-  disabled = false;
+  #disabled = false;
+  #media: MediaList | null = null;
+  #title: string | null = null;
+  // The owner's media attribute last synced (undefined before the first sync).
+  #ownerMedia: string | null | undefined = undefined;
+  #ownerNode: Node | null = null;
   href: string | null = null;
   ownerRule: CSSRule | null = null;
-  title: string | null = null;
   // The Stylo stylesheet holding the rules: cssRules mirror its rules, and edits go to
   // it.
   readonly #stylo: NativeStyleSheet = newNativeSheet();
@@ -1758,8 +1775,78 @@ export class CSSStyleSheet {
 
   constructor(options: CSSStyleSheetInit = {}) {
     this.#constructed = !creatingOwnedSheet;
-    if (options !== null && typeof options === "object" && options.disabled) {
-      this.disabled = true;
+    if (options !== null && typeof options === "object") {
+      if (options.disabled) {
+        this.#disabled = true;
+      }
+      if (options.media !== undefined) {
+        this.media.mediaText =
+          options.media instanceof MediaList ? options.media.mediaText : String(options.media);
+      }
+    }
+  }
+
+  // Whether a sheet applies (disabled, media, title) changes the cascade like an edit
+  // does, so each change advances the CSS version that keys cached computed styles.
+  get disabled(): boolean {
+    return this.#disabled;
+  }
+
+  set disabled(value: boolean) {
+    const disabled = Boolean(value);
+    if (disabled !== this.#disabled) {
+      this.#disabled = disabled;
+      bumpCssMutationVersion();
+    }
+  }
+
+  get media(): MediaList {
+    if (!this.#media) {
+      this.#media = new MediaList();
+      mediaListChangeListeners.set(this.#media, bumpCssMutationVersion);
+    }
+    return this.#media;
+  }
+
+  set media(value: string) {
+    this.media.mediaText = String(value);
+  }
+
+  get title(): string | null {
+    return this.#title;
+  }
+
+  get ownerNode(): Node | null {
+    return this.#ownerNode;
+  }
+
+  /** Internal: the style element that owns this sheet. */
+  _setOwnerNode(owner: Node | null): void {
+    this.#ownerNode = owner;
+  }
+
+  /** The owner element's media query list, or "" for all media. */
+  _mediaText(): string {
+    return this.#media?.mediaText ?? "";
+  }
+
+  /**
+   * Internal: an owner element's `media` and `title` attributes (null when absent). The
+   * sheet's media list follows the attribute when it changes, as in Chromium, so an edit
+   * through `sheet.media` lasts until then.
+   */
+  _syncOwnerAttributes(media: string | null, title: string | null): void {
+    if (media !== this.#ownerMedia) {
+      this.#ownerMedia = media;
+      if ((media ?? "") !== this._mediaText()) {
+        this.media.mediaText = media ?? "";
+      }
+    }
+    // An empty title is no title.
+    const sheetTitle = title || null;
+    if (sheetTitle !== this.#title) {
+      this.#title = sheetTitle;
+      bumpCssMutationVersion();
     }
   }
 

@@ -7178,7 +7178,8 @@ export class Element extends Node {
         setPendingElementAttribute(this, normalizedName, stringValue);
         this.#syncStyleObjectFromAttribute(normalizedName, stringValue);
         this._document._bumpMutationVersion(
-          isStyleRelevantAttribute(normalizedName) && this._document._isRenderedForStyle(this),
+          isStyleRelevantAttribute(normalizedName, this) &&
+            this._document._isRenderedForStyle(this),
           false
         );
         notifyResizeObserversForAttribute(this, normalizedName);
@@ -7189,7 +7190,7 @@ export class Element extends Node {
       this._document._native.setAttribute(this._id, normalizedName, stringValue);
       this.#syncStyleObjectFromAttribute(normalizedName, stringValue);
       this._document._bumpMutationVersion(
-        isStyleRelevantAttribute(normalizedName) && this._document._isRenderedForStyle(this),
+        isStyleRelevantAttribute(normalizedName, this) && this._document._isRenderedForStyle(this),
         false
       );
       notifyResizeObserversForAttribute(this, normalizedName);
@@ -7215,7 +7216,7 @@ export class Element extends Node {
     this._document._native.setAttribute(this._id, normalizedName, stringValue);
     this.#syncStyleObjectFromAttribute(normalizedName, stringValue);
     this._document._bumpMutationVersion(
-      isStyleRelevantAttribute(normalizedName) && this._document._isRenderedForStyle(this),
+      isStyleRelevantAttribute(normalizedName, this) && this._document._isRenderedForStyle(this),
       false
     );
     notifyResizeObserversForAttribute(this, normalizedName);
@@ -7543,7 +7544,8 @@ export class Element extends Node {
         setPendingElementAttribute(this, normalizedName, null);
         this.#syncStyleObjectFromAttribute(normalizedName, null);
         this._document._bumpMutationVersion(
-          isStyleRelevantAttribute(normalizedName) && this._document._isRenderedForStyle(this),
+          isStyleRelevantAttribute(normalizedName, this) &&
+            this._document._isRenderedForStyle(this),
           false
         );
         notifyResizeObserversForAttribute(this, normalizedName);
@@ -7557,7 +7559,7 @@ export class Element extends Node {
       this._document._native.removeAttribute(this._id, normalizedName);
       this.#syncStyleObjectFromAttribute(normalizedName, null);
       this._document._bumpMutationVersion(
-        isStyleRelevantAttribute(normalizedName) && this._document._isRenderedForStyle(this),
+        isStyleRelevantAttribute(normalizedName, this) && this._document._isRenderedForStyle(this),
         false
       );
       notifyResizeObserversForAttribute(this, normalizedName);
@@ -7573,7 +7575,7 @@ export class Element extends Node {
       this._document._native.removeAttribute(this._id, normalizedName);
       this.#syncStyleObjectFromAttribute(normalizedName, null);
       this._document._bumpMutationVersion(
-        isStyleRelevantAttribute(normalizedName) && this._document._isRenderedForStyle(this),
+        isStyleRelevantAttribute(normalizedName, this) && this._document._isRenderedForStyle(this),
         false
       );
       notifyResizeObserversForAttribute(this, normalizedName);
@@ -7588,7 +7590,7 @@ export class Element extends Node {
     this._document._native.removeAttribute(this._id, normalizedName);
     this.#syncStyleObjectFromAttribute(normalizedName, null);
     this._document._bumpMutationVersion(
-      isStyleRelevantAttribute(normalizedName) && this._document._isRenderedForStyle(this),
+      isStyleRelevantAttribute(normalizedName, this) && this._document._isRenderedForStyle(this),
       false
     );
     notifyResizeObserversForAttribute(this, normalizedName);
@@ -7923,7 +7925,6 @@ export class SVGSVGElement extends SVGElement {}
 export class SVGPathElement extends SVGElement {}
 
 export class SVGStyleElement extends SVGElement {
-  #disabled = false;
   #sheet: CSSStyleSheet | null = null;
   #sheetText = "";
   #sheetStamp = -1;
@@ -7957,19 +7958,23 @@ export class SVGStyleElement extends SVGElement {
     setAttributeOf(this, "title", String(value));
   }
 
+  // As in Chromium, `disabled` is the sheet's flag: false and ignored without a sheet.
   get disabled(): boolean {
-    return this.#disabled;
+    return this.sheet?.disabled ?? false;
   }
 
   set disabled(value: boolean) {
-    this.#disabled = Boolean(value);
+    const sheet = this.sheet;
+    if (sheet) {
+      sheet.disabled = Boolean(value);
+    }
   }
 
   get sheet(): CSSStyleSheet | null {
     if (!this.isConnected) {
       return null;
     }
-    this.#sheet ??= createOwnedStyleSheet();
+    this.#sheet ??= createOwnedStyleSheet("", this);
     // The text changes only with the element's children, so skip reading it
     // (all of a framework's stylesheet, often) after unrelated mutations.
     flushPendingElementInit(this);
@@ -7984,6 +7989,7 @@ export class SVGStyleElement extends SVGElement {
         this.#sheetText = text;
       }
     }
+    this.#sheet._syncOwnerAttributes(getAttributeOf(this, "media"), getAttributeOf(this, "title"));
     return this.#sheet;
   }
 }
@@ -13118,12 +13124,16 @@ export class HTMLStyleElement extends HTMLElement {
   #sheetStamp = -1;
   #sheetStore: NativeDocumentBinding | null = null;
 
+  // As in Chromium, `disabled` is the sheet's flag: false and ignored without a sheet.
   get disabled(): boolean {
-    return htmlElementState.get(this)?.styleDisabled ?? false;
+    return this.sheet?.disabled ?? false;
   }
 
   set disabled(value: boolean) {
-    getHTMLElementState(this).styleDisabled = Boolean(value);
+    const sheet = this.sheet;
+    if (sheet) {
+      sheet.disabled = Boolean(value);
+    }
   }
 
   get media(): string {
@@ -13146,7 +13156,7 @@ export class HTMLStyleElement extends HTMLElement {
     if (!this.isConnected) {
       return null;
     }
-    this.#sheet ??= createOwnedStyleSheet();
+    this.#sheet ??= createOwnedStyleSheet("", this);
     // The text changes only with the element's children, so skip reading it
     // (all of a framework's stylesheet, often) after unrelated mutations.
     flushPendingElementInit(this);
@@ -13161,6 +13171,7 @@ export class HTMLStyleElement extends HTMLElement {
         this.#sheetText = text;
       }
     }
+    this.#sheet._syncOwnerAttributes(getAttributeOf(this, "media"), getAttributeOf(this, "title"));
     return this.#sheet;
   }
 }

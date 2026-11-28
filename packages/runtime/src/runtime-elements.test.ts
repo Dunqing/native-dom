@@ -1046,6 +1046,7 @@ describe("runtime elements", () => {
       "section { visibility: hidden; }"
     ]);
     style.textContent = "html { background-color: blue; }";
+    style.disabled = false;
     const documentElementStyle = window.getComputedStyle(window.document.documentElement);
     expect(documentElementStyle.backgroundColor).toBe("rgb(0, 0, 255)");
     const textNode = style.firstChild as Text;
@@ -4488,6 +4489,109 @@ describe("constructed style sheets", () => {
     );
     await expect(sheet.replace(".b {}")).rejects.toMatchObject({ name: "NotAllowedError" });
     expect([...sheet.cssRules].map((rule) => rule.cssText)).toEqual([".a { color: red; }"]);
+  });
+});
+
+describe("style sheets that apply", () => {
+  const setup = () => {
+    const window = new Window("<div id=box></div>");
+    const box = window.document.getElementById("box")!;
+    const style = window.document.createElement("style") as HTMLStyleElement;
+    style.textContent = "#box { color: red; }";
+    window.document.head.append(style);
+    const color = () => window.getComputedStyle(box).color;
+    return { window, style, color };
+  };
+
+  it("follow the disabled flag of a sheet and its style element", () => {
+    const { window, style, color } = setup();
+    expect(color()).toBe("rgb(255, 0, 0)");
+    style.sheet!.disabled = true;
+    expect(color()).toBe("rgb(0, 0, 0)");
+    style.sheet!.disabled = false;
+    expect(color()).toBe("rgb(255, 0, 0)");
+    style.disabled = true;
+    expect(style.sheet!.disabled).toBe(true);
+    expect(color()).toBe("rgb(0, 0, 0)");
+    style.disabled = false;
+    expect(color()).toBe("rgb(255, 0, 0)");
+
+    const adopted = new window.CSSStyleSheet();
+    adopted.replaceSync("#box { color: blue; }");
+    window.document.adoptedStyleSheets = [adopted];
+    expect(color()).toBe("rgb(0, 0, 255)");
+    adopted.disabled = true;
+    expect(color()).toBe("rgb(255, 0, 0)");
+    adopted.disabled = false;
+    expect(color()).toBe("rgb(0, 0, 255)");
+
+    // Without a sheet, a style element is not disabled and ignores the setter.
+    const detached = window.document.createElement("style") as HTMLStyleElement;
+    detached.disabled = true;
+    expect(detached.disabled).toBe(false);
+  });
+
+  it("follow media lists from the media attribute and the sheet", () => {
+    const { window, style, color } = setup();
+    style.media = "print";
+    expect(style.sheet!.media.mediaText).toBe("print");
+    expect(color()).toBe("rgb(0, 0, 0)");
+    style.media = "screen";
+    expect(color()).toBe("rgb(255, 0, 0)");
+    style.media = "(max-width: 500px)";
+    expect(color()).toBe("rgb(0, 0, 0)");
+    window.resizeTo(400, 300);
+    expect(color()).toBe("rgb(255, 0, 0)");
+    style.removeAttribute("media");
+    expect(style.sheet!.media.mediaText).toBe("");
+    style.sheet!.media.mediaText = "print";
+    expect(color()).toBe("rgb(0, 0, 0)");
+    style.sheet!.media.deleteMedium("print");
+    expect(color()).toBe("rgb(255, 0, 0)");
+
+    const constructed = new window.CSSStyleSheet({ media: "print" });
+    expect(constructed.media.mediaText).toBe("print");
+  });
+
+  it("apply titled sheets of the preferred set only", () => {
+    const { window, style, color } = setup();
+    style.title = "preferred";
+    expect(style.sheet!.title).toBe("preferred");
+    const alternate = window.document.createElement("style") as HTMLStyleElement;
+    alternate.title = "alternate";
+    alternate.textContent = "#box { color: blue; }";
+    window.document.head.append(alternate);
+    expect(color()).toBe("rgb(255, 0, 0)");
+    const persistent = window.document.createElement("style") as HTMLStyleElement;
+    persistent.textContent = "#box { background-color: green; }";
+    window.document.head.append(persistent);
+    expect(window.getComputedStyle(window.document.getElementById("box")!).backgroundColor).toBe(
+      "rgb(0, 128, 0)"
+    );
+    alternate.title = "preferred";
+    expect(color()).toBe("rgb(0, 0, 255)");
+    // The preferred name stays once set.
+    style.remove();
+    alternate.title = "other";
+    expect(color()).toBe("rgb(0, 0, 0)");
+  });
+
+  it("take the preferred set from the first titled sheet added, not tree order", () => {
+    const window = new Window("<div id=box></div>");
+    const { head } = window.document;
+    const titled = (title: string, css: string) => {
+      const style = window.document.createElement("style") as HTMLStyleElement;
+      style.title = title;
+      style.textContent = css;
+      return style;
+    };
+    const preferred = titled("preferred", "#box { color: green; }");
+    head.prepend(preferred);
+    head.prepend(titled("not preferred", "#box { color: red; }"));
+    expect(preferred.sheet!.ownerNode).toBe(preferred);
+    expect(window.getComputedStyle(window.document.getElementById("box")!).color).toBe(
+      "rgb(0, 128, 0)"
+    );
   });
 });
 
