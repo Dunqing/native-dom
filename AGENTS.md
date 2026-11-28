@@ -33,13 +33,14 @@ cargo test -p native_dom_native_core --features layout
 cargo clippy -p native_dom_native_core --features layout -- -D warnings
 (cd packages/native-core && pnpm exec napi build --platform --release --features layout)
 pnpm --filter @native-dom/runtime build && pnpm --filter @native-dom/runtime test
+pnpm --filter @native-dom/native-core build   # the default build, as CI's check job uses
 pnpm --filter @native-dom/native-core typecheck:dts
 pnpm --filter @native-dom/native-core pack --dry-run
 ```
 
 When a change touches a published package (`packages/runtime`, `register`,
-`vitest`, `vitest-environment`, or `jest-environment`) or those configuration
-files, `.github/workflows/packages.yml` also runs `pnpm -w release:packages:pack`.
+`vitest`, `vitest-environment`, or `jest-environment`), `packages/native-core`, or
+those configuration files, `.github/workflows/packages.yml` also runs `pnpm -w release:packages:pack`.
 
 ## Expensive suites
 
