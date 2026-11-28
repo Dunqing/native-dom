@@ -4,7 +4,7 @@
     "license": "MIT",
     "commit": "cd6f87ff6bcf9636294272e49c8265d12d8439ec"
   },
-  "generatedAt": "2026-11-28T10:12:09.478Z",
+  "generatedAt": "2026-11-28T18:21:08.381Z",
   "runner": {
     "command": "scripts/happy-dom-upstream-compat.mjs",
     "areas": [
@@ -40,8 +40,8 @@
     "areas": 21,
     "files": 211,
     "total": 5463,
-    "pass": 5350,
-    "expectedFail": 113,
+    "pass": 5348,
+    "expectedFail": 115,
     "outOfScope": 0,
     "unexpectedFail": 0,
     "skipped": 0
@@ -53,8 +53,8 @@
       "files": 167,
       "tests": {
         "total": 4020,
-        "pass": 3969,
-        "expectedFail": 51,
+        "pass": 3967,
+        "expectedFail": 53,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
@@ -327,7 +327,7 @@
         "area": "packages/happy-dom/test/nodes",
         "status": "expected-fail",
         "category": "behavior-mismatch",
-        "count": 39
+        "count": 41
       },
       {
         "area": "packages/happy-dom/test/window",
@@ -476,6 +476,12 @@
         "count": 2
       },
       {
+        "file": "packages/happy-dom/test/nodes/html-style-element/HTMLStyleElement.test.ts",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 2
+      },
+      {
         "file": "packages/happy-dom/test/nodes/html-text-area-element/HTMLTextAreaElement.test.ts",
         "status": "expected-fail",
         "category": "missing-api",
@@ -489,6 +495,12 @@
       },
       {
         "file": "packages/happy-dom/test/nodes/node/Node.test.ts",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 2
+      },
+      {
+        "file": "packages/happy-dom/test/nodes/svg-style-element/SVGStyleElement.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
         "count": 2
@@ -537,18 +549,6 @@
       },
       {
         "file": "packages/happy-dom/test/nodes/html-slot-element/HTMLSlotElement.test.ts",
-        "status": "expected-fail",
-        "category": "behavior-mismatch",
-        "count": 1
-      },
-      {
-        "file": "packages/happy-dom/test/nodes/html-style-element/HTMLStyleElement.test.ts",
-        "status": "expected-fail",
-        "category": "behavior-mismatch",
-        "count": 1
-      },
-      {
-        "file": "packages/happy-dom/test/nodes/svg-style-element/SVGStyleElement.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
         "count": 1
@@ -2452,14 +2452,20 @@
       "status": "expected-fail",
       "tests": {
         "total": 16,
-        "pass": 15,
-        "expectedFail": 1,
+        "pass": 14,
+        "expectedFail": 2,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 1,
+      "failureCount": 2,
       "failureSamples": [
+        {
+          "fullName": "HTMLStyleElement get disabled() Returns disabled state.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected false to be true // Object.is equality"
+        },
         {
           "fullName": "HTMLStyleElement get sheet() Updates rules editing data of a child Text node.",
           "status": "expected-fail",
@@ -3668,14 +3674,20 @@
       "status": "expected-fail",
       "tests": {
         "total": 20,
-        "pass": 19,
-        "expectedFail": 1,
+        "pass": 18,
+        "expectedFail": 2,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 1,
+      "failureCount": 2,
       "failureSamples": [
+        {
+          "fullName": "SVGStyleElement get disabled() Returns disabled state.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected false to be true // Object.is equality"
+        },
         {
           "fullName": "SVGStyleElement get sheet() Updates rules editing data of a child Text node.",
           "status": "expected-fail",
@@ -4593,6 +4605,14 @@
     {
       "area": "packages/happy-dom/test/nodes",
       "file": "packages/happy-dom/test/nodes/html-style-element/HTMLStyleElement.test.ts",
+      "test": "HTMLStyleElement get disabled() Returns disabled state.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected false to be true // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-style-element/HTMLStyleElement.test.ts",
       "test": "HTMLStyleElement get sheet() Updates rules editing data of a child Text node.",
       "status": "expected-fail",
       "category": "behavior-mismatch",
@@ -4690,6 +4710,14 @@
       "area": "packages/happy-dom/test/nodes",
       "file": "packages/happy-dom/test/nodes/shadow-root/ShadowRoot.test.ts",
       "test": "ShadowRoot cloneNode() Clones the value of the \"mode\" property when cloned.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected false to be true // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-style-element/SVGStyleElement.test.ts",
+      "test": "SVGStyleElement get disabled() Returns disabled state.",
       "status": "expected-fail",
       "category": "behavior-mismatch",
       "message": "AssertionError: expected false to be true // Object.is equality"

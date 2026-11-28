@@ -1028,6 +1028,16 @@
       "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
       "test": "HTMLInputElement get value() Returns \"/fake/path/[filename]\" if type is \"file\".",
       "reason": "A file input's value is C:\\fakepath\\<name>, per the HTML Standard and Chromium; happy-dom uses /fake/path/<name>."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-style-element/HTMLStyleElement.test.ts",
+      "test": "HTMLStyleElement get disabled() Returns disabled state.",
+      "reason": "disabled reads and writes the element's style sheet, which a disconnected element has none of, so setting it is ignored and it stays false, as in Chromium; happy-dom keeps a flag on the element."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-style-element/SVGStyleElement.test.ts",
+      "test": "SVGStyleElement get disabled() Returns disabled state.",
+      "reason": "disabled reads and writes the element's style sheet, which a disconnected element has none of, so setting it is ignored and it stays false, as in Chromium; happy-dom keeps a flag on the element."
     }
   ],
   "knownGaps": [
