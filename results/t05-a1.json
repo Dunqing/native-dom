@@ -1,0 +1,13 @@
+{
+  "status": "landed",
+  "sha": "e2746ed",
+  "gate": "docs/test-data only: pnpm -w fmt passed before and after rebasing onto 51afbaa; WPT --reclassify gives 0 unexpected. No packages/bench code changed, so the full gate was not run. CI not checked.",
+  "summary": "Three-way WPT over the full 2,140-file selection, measured at main b2a9dd4 with the release binding (16 MB, no overflow-check strings), jsdom 29.1.1, happy-dom 20.9.0, 4 jobs on 4 cores. native-dom 63,765/72,221 (88.3%, 772 files fully passing, 0 unexpected, 21.5 min); jsdom 58,908/73,757 (79.9%, 765 files, 20.8 min); happy-dom 7,955/72,275 (11.0%, 337 files, 19.4 min). On 9ebd7b7's 1,936 files: native-dom 48.7% -> 88.9%, jsdom and happy-dom unchanged (55,487 and 7,210 passes). Per-folder table in tests/compat/wpt/README.md. native-dom still trails jsdom in dom/events, dom/nodes fully-passing files, html/interaction/focus and html/semantics/forms (63.3% vs 74.3%). Two manifest entries added: NodeIterator-removal.html (real gap: createDocument(null, null, doctype) doesn't append the doctype, so a subtest is skipped; a possible t07/runtime fix task) and defaultSelection.html (runner artifact: happy-dom stringifies the element in subtest names differently). No timing targets apply to this task.",
+  "gotchas": [
+    "Added to AGENTS.md: rebuild the release binding before WPT (debug binding aborts on duplicate adopted sheets); WPT's --report and --reclassify paths are joined to packages/bench, even when absolute (run.ts uses join(process.cwd(), value)).",
+    "Three-way runs count another environment's subtest names as not run, so subtests whose names depend on the environment show up as unexpected for native-dom; single-environment runs hide such skipped subtests."
+  ],
+  "wip_branch": "wip/perf-2-t05",
+  "question": null,
+  "plan": null
+}
