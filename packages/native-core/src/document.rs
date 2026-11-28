@@ -969,8 +969,9 @@ pub(crate) fn is_valid_custom_element_name(name: &str) -> bool {
 }
 
 /// The attributes `layout` reads directly rather than through computed styles: replaced
-/// and form-control sizes (`layout/replaced.rs`), table cell spans (`layout/build.rs`) and
-/// slot assignment, which shapes the flat tree. Keep it in step with those reads.
+/// and form-control sizes (`layout/replaced.rs`), table cell spans (`layout/build.rs`), slot
+/// assignment, which shapes the flat tree, and `hidden` and `dir`, which layout also reads
+/// outside styles. Keep it in step with those reads.
 fn layout_reads_attribute(name: &str) -> bool {
     matches!(
         name,
@@ -985,5 +986,7 @@ fn layout_reads_attribute(name: &str) -> bool {
             | "colspan"
             | "slot"
             | "name"
+            | "hidden"
+            | "dir"
     )
 }
