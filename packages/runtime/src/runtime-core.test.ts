@@ -1139,3 +1139,34 @@ describe("attribute reactions", () => {
     expect(div.hasAttribute("aria-label")).toBe(false);
   });
 });
+
+describe("customElements.define", () => {
+  it("validates its arguments and reads the definition once, in order", async () => {
+    const window = new Window();
+    const { customElements } = window;
+    expect(() => (customElements.define as (...args: unknown[]) => void)()).toThrow(TypeError);
+    expect(() => customElements.define("x-arrow", (() => {}) as never)).toThrow(TypeError);
+    const badCallback = class extends window.HTMLElement {};
+    Object.defineProperty(badCallback.prototype, "connectedCallback", { value: 1 });
+    expect(() => customElements.define("x-bad", badCallback)).toThrow(TypeError);
+
+    const reads: string[] = [];
+    const prototype = new Proxy(window.HTMLElement.prototype, {
+      get(target, key, receiver) {
+        reads.push(String(key));
+        return Reflect.get(target, key, receiver);
+      }
+    });
+    function Logged() {}
+    Logged.prototype = prototype;
+    customElements.define("x-logged", Logged as never);
+    expect(reads).toEqual([
+      "connectedCallback",
+      "disconnectedCallback",
+      "connectedMoveCallback",
+      "adoptedCallback",
+      "attributeChangedCallback"
+    ]);
+    await expect(customElements.whenDefined("x-logged")).resolves.toBe(Logged);
+  });
+});

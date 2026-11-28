@@ -1544,10 +1544,6 @@
       "reason": "27 of 27 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
     },
     {
-      "file": "custom-elements/registries/scoped-registry-registry-define-get-etc.html",
-      "reason": "2 of 7 subtests fail; first: assert_equals: expected (function) function \"class extends HTMLElement { constructor() { super(); log.push(this.id); } }\" but got (undefined) undefine…"
-    },
-    {
       "file": "custom-elements/registries/template.window.js",
       "reason": "10 of 10 subtests fail; first: assert_equals: expected (string) \"\" but got (undefined) undefined"
     },

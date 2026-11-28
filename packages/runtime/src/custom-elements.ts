@@ -32,11 +32,85 @@ export interface CustomElementDefinition {
   ) => void;
   readonly connectedCallback?: (this: HTMLElement) => unknown;
   readonly connectedMoveCallback?: (this: HTMLElement) => void;
+  readonly adoptedCallback?: (
+    this: HTMLElement,
+    oldDocument: Document,
+    newDocument: Document
+  ) => void;
   readonly constructor: CustomElementConstructor;
   readonly disconnectedCallback?: (this: HTMLElement) => void;
   readonly extends?: string;
   readonly name: string;
   readonly observedAttributes: readonly string[];
+  readonly disabledFeatures: readonly string[];
+  readonly formAssociated: boolean;
+  /** formAssociatedCallback and the other form callbacks, when formAssociated. */
+  readonly formCallbacks: Readonly<Record<string, ((...args: unknown[]) => unknown) | undefined>>;
+}
+
+const lifecycleCallbackNames = [
+  "connectedCallback",
+  "disconnectedCallback",
+  "connectedMoveCallback",
+  "adoptedCallback",
+  "attributeChangedCallback"
+] as const;
+
+const formCallbackNames = [
+  "formAssociatedCallback",
+  "formResetCallback",
+  "formDisabledCallback",
+  "formStateRestoreCallback"
+] as const;
+
+// Whether `value` has [[Construct]], without calling it or reading its
+// prototype: a proxy only has [[Construct]] when its target does, and the
+// trap answers instead of the target.
+const constructTrap = { construct: () => ({}) };
+function isConstructor(value: unknown): value is CustomElementConstructor {
+  if (typeof value !== "function") {
+    return false;
+  }
+  try {
+    new new Proxy(value as new () => object, constructTrap)();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// Web IDL's conversion to a Function callback: undefined stays undefined.
+function toCallback(value: unknown, name: string): ((...args: unknown[]) => unknown) | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  if (typeof value !== "function") {
+    throw new TypeError(
+      `Failed to execute 'define' on 'CustomElementRegistry': The "${name}" callback is not a function.`
+    );
+  }
+  return value as (...args: unknown[]) => unknown;
+}
+
+// Web IDL's conversion to sequence<DOMString>, iterating as JavaScript does.
+function toStringSequence(value: unknown, name: string): string[] {
+  if (value === null || (typeof value !== "object" && typeof value !== "function")) {
+    throw new TypeError(
+      `Failed to execute 'define' on 'CustomElementRegistry': The "${name}" property is not iterable.`
+    );
+  }
+  const iterator = (value as { [Symbol.iterator]?: unknown })[Symbol.iterator];
+  if (typeof iterator !== "function") {
+    throw new TypeError(
+      `Failed to execute 'define' on 'CustomElementRegistry': The "${name}" property is not iterable.`
+    );
+  }
+  return Array.from(value as Iterable<unknown>, (item) => {
+    if (typeof item === "symbol") {
+      throw new TypeError("Cannot convert a Symbol value to a string");
+    }
+    return String(item);
+  });
 }
 
 const callbacksSymbol = Symbol.for("callbacks");
@@ -62,16 +136,34 @@ export function definitionForConstructor(
 export class CustomElementRegistry {
   readonly #definitions = new Map<string, CustomElementDefinition>();
   readonly #constructorNames = new Map<CustomElementConstructor, string>();
-  readonly #whenDefined = new Map<string, { promise: Promise<void>; resolve: () => void }>();
+  readonly #whenDefined = new Map<
+    string,
+    {
+      promise: Promise<CustomElementConstructor>;
+      resolve: (constructor: CustomElementConstructor) => void;
+    }
+  >();
+  #definitionRunning = false;
   readonly [callbacksSymbol] = new Map<string, Array<() => void>>();
   #document: Document | null = null;
   #version = 0;
 
+  /** The HTML Standard's define(), in Chromium's order of checks and reads. */
   define(
     name: string,
     constructor: CustomElementConstructor,
-    options: { extends?: string } = {}
+    options?: { extends?: string }
   ): void {
+    if (arguments.length < 2) {
+      throw new TypeError(
+        `Failed to execute 'define' on 'CustomElementRegistry': 2 arguments required, but only ${arguments.length} present.`
+      );
+    }
+    if (!isConstructor(constructor)) {
+      throw new TypeError(
+        "Failed to execute 'define' on 'CustomElementRegistry': The provided value is not a constructor."
+      );
+    }
     const normalizedName = validateCustomElementName(name);
     if (this.#definitions.has(normalizedName) || this.#constructorNames.has(constructor)) {
       throw new DOMException(
@@ -79,18 +171,76 @@ export class CustomElementRegistry {
         "NotSupportedError"
       );
     }
-    const definition = {
-      attributeChangedCallback: constructor.prototype.attributeChangedCallback,
-      connectedCallback: constructor.prototype.connectedCallback,
-      connectedMoveCallback: constructor.prototype.connectedMoveCallback,
-      constructor,
-      disconnectedCallback: constructor.prototype.disconnectedCallback,
-      extends: options.extends === undefined ? undefined : asciiLowercase(options.extends),
-      name: normalizedName,
-      observedAttributes: [...(constructor.observedAttributes ?? [])].map((attribute) =>
-        String(attribute).toLowerCase()
-      )
-    };
+    const extendsName =
+      options?.extends === undefined || options.extends === null
+        ? undefined
+        : asciiLowercase(String(options.extends));
+    if (this.#definitionRunning) {
+      throw new DOMException(
+        "Failed to execute 'define' on 'CustomElementRegistry': This registry is already defining an element.",
+        "NotSupportedError"
+      );
+    }
+    this.#definitionRunning = true;
+    let definition: CustomElementDefinition;
+    try {
+      const prototype: unknown = constructor.prototype;
+      if (
+        prototype === null ||
+        (typeof prototype !== "object" && typeof prototype !== "function")
+      ) {
+        throw new TypeError(
+          "Failed to execute 'define' on 'CustomElementRegistry': The prototype of the constructor is not an object."
+        );
+      }
+      const callbacks: Record<string, ((...args: unknown[]) => unknown) | undefined> = {};
+      for (const callbackName of lifecycleCallbackNames) {
+        callbacks[callbackName] = toCallback(
+          (prototype as Record<string, unknown>)[callbackName],
+          callbackName
+        );
+      }
+      let observedAttributes: string[] = [];
+      if (callbacks.attributeChangedCallback !== undefined) {
+        const observed: unknown = constructor.observedAttributes;
+        if (observed !== undefined) {
+          observedAttributes = toStringSequence(observed, "observedAttributes");
+        }
+      }
+      const disabled: unknown = (constructor as { disabledFeatures?: unknown }).disabledFeatures;
+      const disabledFeatures =
+        disabled === undefined ? [] : toStringSequence(disabled, "disabledFeatures");
+      const formAssociated = Boolean(constructor.formAssociated);
+      const formCallbacks: Record<string, ((...args: unknown[]) => unknown) | undefined> = {};
+      if (formAssociated) {
+        for (const callbackName of formCallbackNames) {
+          formCallbacks[callbackName] = toCallback(
+            (prototype as Record<string, unknown>)[callbackName],
+            callbackName
+          );
+        }
+      }
+      definition = {
+        attributeChangedCallback:
+          callbacks.attributeChangedCallback as CustomElementDefinition["attributeChangedCallback"],
+        connectedCallback:
+          callbacks.connectedCallback as CustomElementDefinition["connectedCallback"],
+        connectedMoveCallback:
+          callbacks.connectedMoveCallback as CustomElementDefinition["connectedMoveCallback"],
+        adoptedCallback: callbacks.adoptedCallback as CustomElementDefinition["adoptedCallback"],
+        constructor,
+        disconnectedCallback:
+          callbacks.disconnectedCallback as CustomElementDefinition["disconnectedCallback"],
+        extends: extendsName,
+        name: normalizedName,
+        observedAttributes,
+        disabledFeatures,
+        formAssociated,
+        formCallbacks
+      };
+    } finally {
+      this.#definitionRunning = false;
+    }
     this.#definitions.set(normalizedName, definition);
     this.#constructorNames.set(constructor, normalizedName);
     constructorDefinitions.set(constructor, { definition, registry: this });
@@ -98,7 +248,8 @@ export class CustomElementRegistry {
     // ones become defined as they are upgraded.
     this.#document?._native.defineCustomElement(normalizedName);
     this.#version++;
-    this.#whenDefined.get(normalizedName)?.resolve();
+    this.#whenDefined.get(normalizedName)?.resolve(constructor);
+    this.#whenDefined.delete(normalizedName);
     const callbacks = this[callbacksSymbol].get(normalizedName) ?? [];
     this[callbacksSymbol].delete(normalizedName);
     for (const callback of callbacks) {
@@ -117,20 +268,21 @@ export class CustomElementRegistry {
     return this.#constructorNames.get(constructor) ?? null;
   }
 
-  whenDefined(name: string): Promise<void> {
+  whenDefined(name: string): Promise<CustomElementConstructor> {
     let normalizedName: string;
     try {
       normalizedName = validateCustomElementName(name);
     } catch (error) {
       return Promise.reject(error);
     }
-    if (this.#definitions.has(normalizedName)) {
-      return Promise.resolve();
+    const defined = this.#definitions.get(normalizedName);
+    if (defined) {
+      return Promise.resolve(defined.constructor);
     }
     let pending = this.#whenDefined.get(normalizedName);
     if (!pending) {
-      let resolve!: () => void;
-      const promise = new Promise<void>((resolver) => {
+      let resolve!: (constructor: CustomElementConstructor) => void;
+      const promise = new Promise<CustomElementConstructor>((resolver) => {
         resolve = resolver;
       });
       pending = { promise, resolve };

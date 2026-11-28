@@ -1016,7 +1016,7 @@ describe("runtime platform", () => {
     expect(window.customElements).toBeInstanceOf(window.CustomElementRegistry);
     expect(window.customElements.get("x-el")).toBeUndefined();
     expect(window.customElements.define("x-el", CustomElement)).toBeUndefined();
-    await expect(whenDefined).resolves.toBeUndefined();
+    await expect(whenDefined).resolves.toBe(CustomElement);
     expect(window.customElements.get("x-el")).toBe(CustomElement);
     expect(window.customElements.getName(CustomElement)).toBe("x-el");
     expect(() => window.customElements.define("x-el", CustomElement)).toThrow(window.DOMException);
