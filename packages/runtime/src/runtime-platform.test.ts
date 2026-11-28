@@ -1625,16 +1625,23 @@ describe("runtime platform", () => {
   it("runs idle callbacks after animation frames with a deadline", async () => {
     const window = new Window();
     const calls: string[] = [];
+    // Resolved by the last callback, so the check below does not depend on
+    // how many timer turns the frame and both idle periods take.
+    let nextPeriod!: () => void;
+    const ranNextPeriod = new Promise<void>((resolve) => (nextPeriod = resolve));
     window.requestAnimationFrame(() => calls.push("frame"));
     const cancelled = window.requestIdleCallback(() => calls.push("cancelled"));
     window.requestIdleCallback((deadline) => {
       calls.push(`idle ${deadline.didTimeout} ${deadline.timeRemaining() > 0}`);
       // Requested during an idle period, so it waits for the next one.
-      window.requestIdleCallback(() => calls.push("next period"));
+      window.requestIdleCallback(() => {
+        calls.push("next period");
+        nextPeriod();
+      });
     });
     window.cancelIdleCallback(cancelled);
     expect(calls).toEqual([]);
-    await new Promise((resolve) => setTimeout(resolve, 5));
+    await ranNextPeriod;
     expect(calls).toEqual(["frame", "idle false true", "next period"]);
     expect(Object.prototype.toString.call(new window.IdleDeadline(0, false, performance))).toBe(
       "[object IdleDeadline]"
