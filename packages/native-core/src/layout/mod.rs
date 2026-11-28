@@ -75,6 +75,8 @@ pub(crate) struct LBox {
     pub col_span: u16,
     /// For a text field or textarea: its value, laid out as its scrollable content.
     pub control_text: Option<Box<str>>,
+    /// A text control's placeholder, which `field-sizing: content` sizes an empty one to.
+    pub control_placeholder: Option<Box<str>>,
 }
 
 impl LBox {
@@ -103,6 +105,7 @@ impl LBox {
             fragments: Vec::new(),
             col_span: 1,
             control_text: None,
+            control_placeholder: None,
         }
     }
 }

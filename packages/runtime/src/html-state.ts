@@ -35,12 +35,18 @@ export const htmlElementState = new WeakMap<HTMLElement, HTMLElementState>();
 export const styloDirtyControls = new Set<HTMLElement>();
 let styloTracksControls = false;
 
-export function enableStyloControlTracking(): void {
+let onFirstDirtyControl: (() => void) | null = null;
+
+export function enableStyloControlTracking(firstDirty?: () => void): void {
   styloTracksControls = true;
+  onFirstDirtyControl = firstDirty ?? null;
 }
 
 export function getHTMLElementState(element: HTMLElement): HTMLElementState {
   if (styloTracksControls) {
+    if (styloDirtyControls.size === 0) {
+      onFirstDirtyControl?.();
+    }
     styloDirtyControls.add(element);
   }
   let state = htmlElementState.get(element);

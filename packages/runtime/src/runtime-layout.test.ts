@@ -333,6 +333,44 @@ describe.skipIf(!hasLayout)("calc() lengths", () => {
   });
 });
 
+describe.skipIf(!hasLayout)("field-sizing: content", () => {
+  // Values checked against Chromium (widths within its glyph rounding).
+  it("sizes text controls to their value or placeholder", async () => {
+    const window = page(
+      "body { margin: 0 } .c { field-sizing: content; font: 16px Arial; padding: 0; border: 0; line-height: 20px }",
+      `<input id=i1 class=c value="hi"><input id=i2 class=c><input id=i3 class=c placeholder="hi">` +
+        `<textarea id=t1 class=c style="width: 200px">one\ntwo\nthree</textarea>` +
+        `<textarea id=t2 class=c style="width: 100px">a long line that wraps around</textarea>` +
+        `<textarea id=t3 class=c rows=4 style="width: 200px"></textarea>` +
+        `<textarea id=t4 class=c style="width: 200px; min-height: 60px; max-height: 80px">1\n2\n3\n4\n5</textarea>`
+    );
+    const { document } = window;
+    const size = (id: string) => {
+      const rect = document.getElementById(id)!.getBoundingClientRect();
+      return [rect.width, rect.height];
+    };
+    expect(["i1", "i2", "i3", "t1", "t2", "t3", "t4"].map(size)).toEqual([
+      [12.453125, 20],
+      [1, 20],
+      [12.453125, 20],
+      [200, 60],
+      [100, 60],
+      [200, 20],
+      [200, 80]
+    ]);
+    // Typing grows a textarea, and resize observers see it without a layout read.
+    const textarea = document.getElementById("t3") as unknown as { value: string };
+    const heights: number[] = [];
+    new window.ResizeObserver((entries) => heights.push(entries[0].contentRect.height)).observe(
+      document.getElementById("t3")!
+    );
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    textarea.value = "a\nb";
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(heights).toEqual([20, 40]);
+  });
+});
+
 describe.skipIf(!hasLayout)("native hit testing", () => {
   it("finds the topmost element under a point and mouse offsets", () => {
     const window = page(

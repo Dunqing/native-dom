@@ -193,6 +193,7 @@ impl Builder<'_> {
             Some(replaced::Replaced::TextField { .. } | replaced::Replaced::TextArea { .. })
         ) {
             b.control_text = Some(replaced::control_text(self.store, id).into());
+            b.control_placeholder = self.attr(id, "placeholder").map(Into::into);
         }
         if inside == DisplayInside::TableCell {
             b.col_span = self

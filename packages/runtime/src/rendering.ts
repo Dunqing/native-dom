@@ -52,7 +52,10 @@ export interface StyloBinding {
   if (!StyloDeclarations || !StyloStyleSheet) {
     throw new Error("@native-dom/native-core was built without the stylo feature");
   }
-  enableStyloControlTracking();
+  // A changed value can change a text control's laid-out size (field-sizing: content),
+  // which observers see once the change reaches the engine. Without a style or layout read
+  // that would not happen before the next one, so flush in a microtask.
+  enableStyloControlTracking(() => queueMicrotask(flushStyloControls));
   enablePresentationalHintAttributes();
   enableStyloDeclarations(() => new StyloDeclarations());
   enableStyloStyleSheets(() => new StyloStyleSheet(""));

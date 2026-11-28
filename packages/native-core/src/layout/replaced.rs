@@ -262,8 +262,23 @@ pub(crate) fn compute(
             .resolve_or_zero(inputs.parent_size.width, resolve_calc);
         p.top + p.bottom + b.top + b.bottom
     };
+    let content_sized = matches!(
+        replaced,
+        Replaced::TextField { .. } | Replaced::TextArea { .. }
+    ) && field_sizing_content(&b.style);
+    // `field-sizing: content` sizes a text control to its value, or to its placeholder
+    // while the value is empty.
+    let sizing_text: &str = match (b.control_text.as_deref(), b.control_placeholder.as_deref()) {
+        (Some(text), _) if !text.is_empty() => text,
+        (_, Some(placeholder)) => placeholder,
+        _ => "",
+    };
     let mut output = compute_leaf_layout(inputs, &style, resolve_calc, |known, available| {
-        let intrinsic = intrinsic_size(replaced, &font, line, &b.style);
+        let intrinsic = if content_sized {
+            content_size(replaced, sizing_text, known, available, &font, line)
+        } else {
+            intrinsic_size(replaced, &font, line, &b.style)
+        };
         let ratio = match replaced {
             Replaced::Image {
                 width: Some(w),
@@ -341,6 +356,48 @@ pub(crate) fn compute(
         output.baselines.last = Some(baseline);
     }
     output
+}
+
+/// Whether a box's (carried) `field-sizing` is `content`.
+fn field_sizing_content(style: &style::properties::ComputedValues) -> bool {
+    use style::properties::PropertyDeclarationId;
+    let name = style::custom_properties::Name::from("_nd-field-sizing");
+    style.computed_value_to_string(PropertyDeclarationId::Custom(&name)) == "content"
+}
+
+/// The content-box size of a text control with `field-sizing: content`, as Chromium sizes
+/// it: a text field is as wide as its text (1px, the caret, when empty) and one line tall;
+/// a textarea is as tall as its text's lines (at least one) laid out at its width, and,
+/// when its width is not set, as wide as its longest line, within the available width.
+fn content_size(
+    replaced: Replaced,
+    text: &str,
+    known: Size<Option<f32>>,
+    available: Size<taffy::AvailableSpace>,
+    font: &FontMetrics,
+    line: f32,
+) -> Size<f32> {
+    let layout_units = |v: f32| (v * 64.0).ceil() / 64.0;
+    if !matches!(replaced, Replaced::TextArea { .. }) {
+        let width = if text.is_empty() {
+            1.0
+        } else {
+            layout_units(font.measure(text))
+        };
+        return Size {
+            width,
+            height: line,
+        };
+    }
+    let wrap = known.width.unwrap_or(match available.width {
+        taffy::AvailableSpace::Definite(w) => w,
+        _ => f32::INFINITY,
+    });
+    let laid_out = control_text_size(text, true, wrap, font, line);
+    Size {
+        width: known.width.unwrap_or(layout_units(laid_out.width)),
+        height: laid_out.height.max(line),
+    }
 }
 
 /// The content-box size of a replaced box that has no specified size.
