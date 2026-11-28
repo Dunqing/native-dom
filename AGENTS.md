@@ -8,26 +8,38 @@ below, push it directly to `main` instead of opening a pull request.
 ## Gate
 
 Run before every push. It mirrors the `workspace` job in
-`.github/workflows/ci.yml`:
+`.github/workflows/ci.yml`, which runs on every push to `main`:
 
 ```sh
 cargo fmt --all -- --check   # pnpm -w check doesn't cover Rust formatting; CI does
 pnpm -w check
 pnpm -w typecheck
 pnpm -w test
+pnpm -w build
+pnpm -w pack:js:check
+pnpm -w test:consumer
 ```
 
-CI also runs `pnpm -w build`, `pnpm -w pack:js:check`, and
-`pnpm -w test:consumer`. Run them too when a change touches package entry
-points, exports, build configuration, or the Vitest environment.
+For a docs-only change, `pnpm -w fmt` is the gate: it checks Markdown formatting
+without rebuilding the native binding.
 
-When a change touches `packages/native-core/**`, the Cargo files, or the
-workspace configuration, `.github/workflows/native-core.yml` also runs:
+The workspace configuration files are `package.json`, `pnpm-lock.yaml`,
+`pnpm-workspace.yaml`, `tsconfig.base.json`, and `vite.config.ts`. When a change
+touches `packages/native-core/**`, `Cargo.toml`, `Cargo.lock`, or those files,
+also run what `.github/workflows/native-core.yml` runs:
 
 ```sh
 cargo test -p native_dom_native_core --features layout
 cargo clippy -p native_dom_native_core --features layout -- -D warnings
+(cd packages/native-core && pnpm exec napi build --platform --release --features layout)
+pnpm --filter @native-dom/runtime build && pnpm --filter @native-dom/runtime test
+pnpm --filter @native-dom/native-core typecheck:dts
+pnpm --filter @native-dom/native-core pack --dry-run
 ```
+
+When a change touches a published package (`packages/runtime`, `register`,
+`vitest`, `vitest-environment`, or `jest-environment`) or those configuration
+files, `.github/workflows/packages.yml` also runs `pnpm -w release:packages:pack`.
 
 ## Expensive suites
 
@@ -38,10 +50,15 @@ once per batch of related fixes, and before pushing, not after:
   CSS behavior.
 - happy-dom upstream compatibility: `pnpm -w compat:happy-dom:upstream`, for
   changes to runtime DOM APIs.
-- Real-world harness: `pnpm --filter @native-dom/bench bench:real` (see the
-  README), for behavior that real test suites can observe. For performance,
-  compare with `bench:real:raw -- --compare` and check the result with
-  `pnpm bench:real:guard` against `benchmarks/realworld-baselines.json`.
+- Real-world harness: `pnpm --filter @native-dom/bench bench:real` (see
+  `packages/bench/README.md`), for behavior that real test suites can observe.
+  For performance, rebuild the release binding and run `bench:real:install`,
+  then check the timings against `benchmarks/realworld-baselines.json`:
+
+  ```sh
+  pnpm --filter @native-dom/bench bench:real:raw -- --suite=<suites> --compare --runs=3 --warmup=1 --json > /tmp/realworld.json
+  pnpm bench:real:guard -- --report /tmp/realworld.json
+  ```
 
 Report pass counts and timings with the commit they were measured on.
 
