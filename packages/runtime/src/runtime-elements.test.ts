@@ -4690,6 +4690,102 @@ describe("style sheets that apply", () => {
     root.adoptedStyleSheets = [red, blue, red, red];
     expect(window.getComputedStyle(root.getElementById("box")!).color).toBe("rgb(255, 0, 0)");
   });
+
+  // Chromium's adoptedStyleSheets is an ObservableArray: changing it in place restyles.
+  it("restyle when adoptedStyleSheets changes in place", () => {
+    const window = new Window("<div id=box></div>");
+    const { document } = window;
+    const red = new window.CSSStyleSheet();
+    red.replaceSync("#box { color: red; }");
+    const blue = new window.CSSStyleSheet();
+    blue.replaceSync("#box { color: blue; }");
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = host.attachShadow({ mode: "open" });
+    root.innerHTML = "<span id=box></span>";
+    for (const [owner, box] of [
+      [document, document.getElementById("box")!],
+      [root, root.getElementById("box")!]
+    ] as const) {
+      const color = () => window.getComputedStyle(box).color;
+      const list = owner.adoptedStyleSheets;
+      expect(owner.adoptedStyleSheets).toBe(list);
+      expect(Array.isArray(list)).toBe(true);
+      expect(color()).toBe("rgb(0, 0, 0)");
+      list.push(red);
+      expect(color()).toBe("rgb(255, 0, 0)");
+      list.push(blue);
+      expect(color()).toBe("rgb(0, 0, 255)");
+      list.pop();
+      expect(color()).toBe("rgb(255, 0, 0)");
+      list.splice(0, 1, blue);
+      expect(color()).toBe("rgb(0, 0, 255)");
+      list[1] = red;
+      expect(color()).toBe("rgb(255, 0, 0)");
+      list.length = 1;
+      expect(color()).toBe("rgb(0, 0, 255)");
+      list.unshift(red);
+      list.reverse();
+      expect(color()).toBe("rgb(255, 0, 0)");
+      expect(Reflect.deleteProperty(list, "0")).toBe(false);
+      expect(Reflect.deleteProperty(list, "1")).toBe(true);
+      expect([...list]).toEqual([blue]);
+      list.shift();
+      expect(color()).toBe("rgb(0, 0, 0)");
+      // Assigning keeps the same array.
+      owner.adoptedStyleSheets = [red];
+      expect(list).toEqual([red]);
+      expect(color()).toBe("rgb(255, 0, 0)");
+      owner.adoptedStyleSheets = [];
+    }
+  });
+
+  it("check what adoptedStyleSheets is given as Chromium does", () => {
+    const window = new Window("<style>#box { color: red; }</style><div id=box></div>");
+    const { document } = window;
+    const sheet = new window.CSSStyleSheet();
+    const owned = (document.querySelector("style") as unknown as { sheet: typeof sheet }).sheet;
+    const list = document.adoptedStyleSheets;
+    expect(() => list.push({} as never)).toThrow(TypeError);
+    expect(() => {
+      list[0] = null as never;
+    }).toThrow(TypeError);
+    expect(() => list.push(owned)).toThrow(expect.objectContaining({ name: "NotAllowedError" }));
+    expect(() => {
+      document.adoptedStyleSheets = [sheet, owned];
+    }).toThrow(expect.objectContaining({ name: "NotAllowedError" }));
+    expect(() => {
+      document.adoptedStyleSheets = null as never;
+    }).toThrow(TypeError);
+    expect(list).toHaveLength(0);
+    // Indices past the end and a longer length are refused rather than leaving holes.
+    expect(Reflect.set(list, "1", sheet)).toBe(false);
+    expect(Reflect.set(list, "length", 2)).toBe(false);
+    expect(() => {
+      list.length = 1.5;
+    }).toThrow(RangeError);
+    expect(Object.isExtensible(list)).toBe(true);
+    expect(Reflect.preventExtensions(list)).toBe(false);
+    list.push(sheet);
+    expect(list).toHaveLength(1);
+
+    // An Array.prototype setter never sees the backing list.
+    let seen: unknown = null;
+    Object.defineProperty(Array.prototype, "1", {
+      configurable: true,
+      set(this: unknown) {
+        seen = this;
+      }
+    });
+    try {
+      document.adoptedStyleSheets = [sheet, new window.CSSStyleSheet()];
+      list.push(new window.CSSStyleSheet());
+    } finally {
+      delete (Array.prototype as unknown as Record<string, unknown>)["1"];
+    }
+    expect(seen).toBeNull();
+    expect(list).toHaveLength(3);
+  });
 });
 
 describe("<link rel=stylesheet>", () => {

@@ -176,24 +176,12 @@
       "reason": "9 of 10 subtests fail; first: assert_equals: expected (number) 1 but got (undefined) undefined"
     },
     {
-      "file": "css/cssom/CSSStyleSheet-constructable-disabled-regular-sheet-insertion.html",
-      "reason": "1 of 1 subtests fail; first: assert_equals: Should insert the sheet at the right position and not crash expected \"rgb(0, 128, 0)\" but got \"rgb(255, 0, 0)\""
-    },
-    {
       "file": "css/cssom/CSSStyleSheet-constructable-disallow-import.tentative.html",
       "reason": "2 of 4 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
     },
     {
-      "file": "css/cssom/CSSStyleSheet-constructable-duplicate.html",
-      "reason": "2 of 4 subtests fail; first: assert_equals: duplicate stylesheet should take the right position in the cascade expected \"1\" but got \"0\""
-    },
-    {
       "file": "css/cssom/CSSStyleSheet-constructable-invalidation.html",
       "reason": "3 of 3 subtests fail; first: promise_test: Unhandled rejection with value: object \"TypeError: Cannot read properties of undefined (reading '0')\""
-    },
-    {
-      "file": "css/cssom/CSSStyleSheet-constructable-replace-cssRules.html",
-      "reason": "2 of 2 subtests fail; first: assert_not_equals: Sheet should stop applying got disallowed value \"rgb(0, 128, 0)\""
     },
     {
       "file": "css/cssom/CSSStyleSheet-constructable-replace-on-regular-sheet.html",
@@ -270,18 +258,6 @@
     {
       "file": "css/cssom/StyleSheetList.html",
       "reason": "1 of 1 subtests fail; first: styleSheets.item is not a function"
-    },
-    {
-      "file": "css/cssom/adoptedstylesheets-cascade-order.html",
-      "reason": "11 of 13 subtests fail; first: assert_equals: expected \"rgb(255, 0, 0)\" but got \"rgb(0, 128, 0)\""
-    },
-    {
-      "file": "css/cssom/adoptedstylesheets-observablearray-removal.html",
-      "reason": "4 of 12 subtests fail; first: assert_equals: expected \"rgb(0, 0, 0)\" but got \"rgb(255, 0, 0)\""
-    },
-    {
-      "file": "css/cssom/adoptedstylesheets-observablearray.html",
-      "reason": "3 of 5 subtests fail; first: assert_equals: expected \"rgb(0, 0, 255)\" but got \"rgb(0, 255, 0)\""
     },
     {
       "file": "css/cssom/at-namespace.html",

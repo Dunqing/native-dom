@@ -70,7 +70,8 @@ import {
   cssEscape,
   enableComputedDeclarations,
   isStyleRelevantAttribute,
-  bumpCssMutationVersion
+  observeAdoptedStyleSheets,
+  replaceAdoptedStyleSheets
 } from "./css.js";
 import {
   CustomElementRegistry,
@@ -4524,6 +4525,7 @@ export class Document extends Node {
   #tagNameCache = new Map<string, { version: number; ids: readonly NodeId[] }>();
   #cookies = new Map<string, CookieEntry>();
   #adoptedStyleSheets: CSSStyleSheet[] = [];
+  #adoptedStyleSheetList: CSSStyleSheet[] | null = null;
   #queryAllCache = new Map<string, NodeIdRange>();
   #lastQueryAllRootId: NodeId | null = null;
   #lastQueryAllSelector = "";
@@ -4802,13 +4804,16 @@ export class Document extends Node {
   }
 
   get adoptedStyleSheets(): CSSStyleSheet[] {
-    return this.#adoptedStyleSheets;
+    return (this.#adoptedStyleSheetList ??= observeAdoptedStyleSheets(this.#adoptedStyleSheets));
   }
 
   set adoptedStyleSheets(value: CSSStyleSheet[]) {
-    this.#adoptedStyleSheets = Array.isArray(value) ? [...value] : [];
-    // Cached computed styles are keyed by the CSS version.
-    bumpCssMutationVersion();
+    replaceAdoptedStyleSheets(this.#adoptedStyleSheets, value);
+  }
+
+  /** The adopted sheets, read without the Proxy scripts see. */
+  _adoptedSheets(): readonly CSSStyleSheet[] {
+    return this.#adoptedStyleSheets;
   }
 
   get links(): HTMLCollection<Element> {
@@ -14154,6 +14159,7 @@ function isShadowIncludingInclusiveAncestor(ancestor: Node, node: Node): boolean
 
 export class ShadowRoot extends DocumentFragment {
   #adoptedStyleSheets: CSSStyleSheet[] = [];
+  #adoptedStyleSheetList: CSSStyleSheet[] | null = null;
   readonly #clonable: boolean;
   readonly #delegatesFocus: boolean;
   #host: Element;
@@ -14221,13 +14227,16 @@ export class ShadowRoot extends DocumentFragment {
   }
 
   get adoptedStyleSheets(): CSSStyleSheet[] {
-    return this.#adoptedStyleSheets;
+    return (this.#adoptedStyleSheetList ??= observeAdoptedStyleSheets(this.#adoptedStyleSheets));
   }
 
   set adoptedStyleSheets(value: CSSStyleSheet[]) {
-    this.#adoptedStyleSheets = Array.isArray(value) ? [...value] : [];
-    // Cached computed styles are keyed by the CSS version.
-    bumpCssMutationVersion();
+    replaceAdoptedStyleSheets(this.#adoptedStyleSheets, value);
+  }
+
+  /** The adopted sheets, read without the Proxy scripts see. */
+  _adoptedSheets(): readonly CSSStyleSheet[] {
+    return this.#adoptedStyleSheets;
   }
 
   get isConnected(): boolean {

@@ -1889,6 +1889,11 @@ export class CSSStyleSheet {
     }
   }
 
+  /** Made with `new CSSStyleSheet()`, so it can be adopted. */
+  _isConstructed(): boolean {
+    return this.#constructed;
+  }
+
   // Whether a sheet applies (disabled, media, title) changes the cascade like an edit
   // does, so each change advances the CSS version that keys cached computed styles.
   get disabled(): boolean {
@@ -2185,6 +2190,163 @@ function setParentStyleSheet(rule: CSSRule, sheet: CSSStyleSheet): void {
     child.parentRule = rule;
     setParentStyleSheet(child, sheet);
   }
+}
+
+// adoptedStyleSheets is an ObservableArray<CSSStyleSheet> (WebIDL), as in Chromium: the
+// owner returns one array-like Proxy over its backing list, and assigning to it or
+// changing it in place (push, splice, an index, length) checks each sheet and restyles.
+// The traps follow WebIDL's observable array exotic object.
+
+function adoptedSheetIndex(key: string | symbol): number {
+  if (typeof key !== "string") {
+    return -1;
+  }
+  const index = Number(key);
+  return index >>> 0 === index && index !== 0xffffffff && String(index) === key ? index : -1;
+}
+
+function adoptedSheetTypeError(): TypeError {
+  return new TypeError(
+    "Failed to set an indexed property on 'ObservableArray<CSSStyleSheet>': Failed to convert value to 'CSSStyleSheet'."
+  );
+}
+
+// Chromium's checks when a sheet is added. It also requires the sheet's constructor
+// document to be the owner's document; constructors are shared between windows here,
+// so a sheet has no constructor document to check.
+function checkAdoptedSheet(sheet: CSSStyleSheet): void {
+  if (!sheet._isConstructed()) {
+    throw new DOMException("Can't adopt non-constructed stylesheets.", "NotAllowedError");
+  }
+}
+
+// Defines rather than assigns, so an Array.prototype setter for an index never sees the
+// backing list.
+function defineAdoptedSheet(list: CSSStyleSheet[], index: number, sheet: CSSStyleSheet): void {
+  Object.defineProperty(list, index, {
+    value: sheet,
+    writable: true,
+    enumerable: true,
+    configurable: true
+  });
+}
+
+function setAdoptedSheet(list: CSSStyleSheet[], index: number, value: unknown): boolean {
+  if (index > list.length) {
+    return false;
+  }
+  if (!(value instanceof CSSStyleSheet)) {
+    throw adoptedSheetTypeError();
+  }
+  checkAdoptedSheet(value);
+  defineAdoptedSheet(list, index, value);
+  bumpCssMutationVersion();
+  return true;
+}
+
+function setAdoptedSheetsLength(list: CSSStyleSheet[], value: unknown): boolean {
+  const number = Number(value);
+  const length = number >>> 0;
+  if (length !== number) {
+    throw new RangeError("Invalid array length");
+  }
+  if (length > list.length) {
+    return false;
+  }
+  if (length < list.length) {
+    list.length = length;
+    bumpCssMutationVersion();
+  }
+  return true;
+}
+
+const adoptedSheetsHandler: ProxyHandler<CSSStyleSheet[]> = {
+  set(list, key, value) {
+    const index = adoptedSheetIndex(key);
+    if (index !== -1) {
+      return setAdoptedSheet(list, index, value);
+    }
+    if (key === "length") {
+      return setAdoptedSheetsLength(list, value);
+    }
+    return Reflect.set(list, key, value);
+  },
+  defineProperty(list, key, descriptor) {
+    const index = adoptedSheetIndex(key);
+    const isLength = key === "length";
+    if (index === -1 && !isLength) {
+      return Reflect.defineProperty(list, key, descriptor);
+    }
+    if (
+      "get" in descriptor ||
+      "set" in descriptor ||
+      descriptor.writable === false ||
+      descriptor.configurable === isLength ||
+      descriptor.enumerable === isLength
+    ) {
+      return false;
+    }
+    if (!("value" in descriptor)) {
+      return true;
+    }
+    return isLength
+      ? setAdoptedSheetsLength(list, descriptor.value)
+      : setAdoptedSheet(list, index, descriptor.value);
+  },
+  deleteProperty(list, key) {
+    const index = adoptedSheetIndex(key);
+    if (index !== -1) {
+      if (index !== list.length - 1) {
+        return false;
+      }
+      list.length = index;
+      bumpCssMutationVersion();
+      return true;
+    }
+    if (key === "length") {
+      return false;
+    }
+    return Reflect.deleteProperty(list, key);
+  },
+  preventExtensions() {
+    return false;
+  }
+};
+
+/** The `adoptedStyleSheets` scripts see for the backing list `sheets`. */
+export function observeAdoptedStyleSheets(sheets: CSSStyleSheet[]): CSSStyleSheet[] {
+  return new Proxy(sheets, adoptedSheetsHandler);
+}
+
+/** Assigning `value` to `adoptedStyleSheets`, whose backing list is `sheets`. */
+export function replaceAdoptedStyleSheets(sheets: CSSStyleSheet[], value: unknown): void {
+  // Convert to sequence<CSSStyleSheet> first, then check each sheet, as WebIDL does.
+  if (value === null || (typeof value !== "object" && typeof value !== "function")) {
+    throw new TypeError(
+      "Failed to set the 'adoptedStyleSheets' property: The provided value cannot be converted to a sequence."
+    );
+  }
+  if (typeof (value as Iterable<unknown>)[Symbol.iterator] !== "function") {
+    throw new TypeError(
+      "Failed to set the 'adoptedStyleSheets' property: The object must have a callable @@iterator property."
+    );
+  }
+  // Array.from defines its elements, so no Array.prototype setter sees them.
+  const next = Array.from(value as Iterable<unknown>);
+  for (let index = 0; index < next.length; index++) {
+    if (!(next[index] instanceof CSSStyleSheet)) {
+      throw adoptedSheetTypeError();
+    }
+  }
+  for (let index = 0; index < next.length; index++) {
+    checkAdoptedSheet(next[index] as CSSStyleSheet);
+  }
+  sheets.length = 0;
+  for (let index = 0; index < next.length; index++) {
+    defineAdoptedSheet(sheets, index, next[index] as CSSStyleSheet);
+  }
+  // Cached computed styles are keyed by the CSS version.
+  bumpCssMutationVersion();
 }
 
 function notConstructedError(method: string): DOMException {

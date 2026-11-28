@@ -156,11 +156,15 @@ export function noteShadowRootForStyle(root: ShadowRoot): void {
   roots.add(root);
 }
 
+/** A Document or ShadowRoot: its adopted sheets, without the Proxy scripts see. */
+interface AdoptedSheetsOwner {
+  _adoptedSheets(): readonly CSSStyleSheet[];
+}
+
 function pushShadowSheets(
   binding: StyloBinding,
   document: object,
   treeVersion: number,
-  inputs: StyloSheetInputs,
   view: MediaView | null
 ): void {
   const roots = styloShadowRoots.get(document);
@@ -175,9 +179,7 @@ function pushShadowSheets(
         candidates.push(sheet);
       }
     }
-    const adopted = (root as unknown as { adoptedStyleSheets?: CSSStyleSheet[] })
-      .adoptedStyleSheets;
-    noteSheetInputs(inputs, root, adopted);
+    const adopted = (root as unknown as AdoptedSheetsOwner)._adoptedSheets();
     const sheets = activeSheets(candidates, adopted, view, null);
     // Take the key after reading the sheets: reading a <style> element's sheet can
     // reparse it, which changes the CSS version.
@@ -275,7 +277,7 @@ function sheetApplies(sheet: CSSStyleSheet, view: MediaView | null): boolean {
  * the document and its shadow roots have the same sheets, so styloBindingFor skips
  * collecting them: owner elements change only with a mutation, sheet contents and whether
  * a sheet applies (`disabled`, media, title) with the CSS version, media queries with the
- * viewport, and adopted sheet lists are checked one by one.
+ * viewport. Assigning or changing an adoptedStyleSheets list also bumps the CSS version.
  */
 interface StyloSheetInputs {
   binding: StyloBinding;
@@ -283,23 +285,9 @@ interface StyloSheetInputs {
   cssVersion: number;
   viewport: string;
   shadowRoots: number;
-  // Each owner of adopted sheets, the list it returned and that list's contents then.
-  adoptedOwners: object[];
-  adoptedLists: (CSSStyleSheet[] | undefined)[];
-  adoptedSheets: CSSStyleSheet[][];
 }
 
 const styloSheetInputs = new WeakMap<object, StyloSheetInputs>();
-
-function noteSheetInputs(
-  inputs: StyloSheetInputs,
-  owner: object,
-  adopted: CSSStyleSheet[] | undefined
-): void {
-  inputs.adoptedOwners.push(owner);
-  inputs.adoptedLists.push(adopted);
-  inputs.adoptedSheets.push(adopted ? [...adopted] : []);
-}
 
 function sheetInputsCurrent(
   inputs: StyloSheetInputs,
@@ -315,18 +303,6 @@ function sheetInputsCurrent(
     inputs.shadowRoots !== (styloShadowRoots.get(document)?.size ?? 0)
   ) {
     return false;
-  }
-  for (let index = 0; index < inputs.adoptedOwners.length; index++) {
-    const list = (inputs.adoptedOwners[index] as { adoptedStyleSheets?: CSSStyleSheet[] })
-      .adoptedStyleSheets;
-    const before = inputs.adoptedSheets[index];
-    if (
-      list !== inputs.adoptedLists[index] ||
-      (list?.length ?? 0) !== before.length ||
-      (list !== undefined && list.some((sheet, at) => sheet !== before[at]))
-    ) {
-      return false;
-    }
   }
   return true;
 }
@@ -454,18 +430,13 @@ export function styloBindingFor(element: Element): StyloBinding | null {
     mutationVersion: 0,
     cssVersion: 0,
     viewport,
-    shadowRoots: styloShadowRoots.get(document)?.size ?? 0,
-    adoptedOwners: [],
-    adoptedLists: [],
-    adoptedSheets: []
+    shadowRoots: styloShadowRoots.get(document)?.size ?? 0
   };
-  const docWithSheets = document as unknown as {
+  const docWithSheets = document as unknown as AdoptedSheetsOwner & {
     styleSheets: readonly CSSStyleSheet[];
-    adoptedStyleSheets?: CSSStyleSheet[];
   };
   const owned = docWithSheets.styleSheets;
-  const adopted = docWithSheets.adoptedStyleSheets;
-  noteSheetInputs(inputs, document, adopted);
+  const adopted = docWithSheets._adoptedSheets();
   const sheets = activeSheets(owned, adopted, view as MediaView | null, document);
   const sheetsKey = `${cssMutationVersion()}:${viewport}`;
   const pushed = styloPushedSheets.get(document);
@@ -497,7 +468,6 @@ export function styloBindingFor(element: Element): StyloBinding | null {
     binding,
     document,
     (document as unknown as { _treeVersion(): number })._treeVersion(),
-    inputs,
     view as MediaView | null
   );
   // Reading the sheets can reparse a <style> element's text, so take the versions after.
