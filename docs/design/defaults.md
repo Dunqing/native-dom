@@ -68,6 +68,9 @@ Set on 2026-11-28; the real-world target was restated the same day. Measured wit
   native-dom gets (research branch,
   `research/browser-mode/data/2026-11-28-timing-d8e3211/`). The wall-time
   budgets in `realworld-baselines.json` still guard against regressions.
+  The harness measures own cost with `--own-cost`, and `bench:real:guard`
+  prints each suite's gap to the target without failing on it (see
+  `packages/bench/README.md`, "Own cost").
 - Browser mode: native-dom with layout is at least 1.5x faster than Chromium
   on the Vuetify and bits-ui suites, timed by the interleaved method in the
   research branch's `research/browser-mode/data/*-timing/`.
