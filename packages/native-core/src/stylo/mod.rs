@@ -437,6 +437,12 @@ impl StyleEngine {
                             if synced.affects_descendants {
                                 self.sync_subtree(store, id, &focus_within);
                                 self.restyle_subtree(store, id);
+                            } else {
+                                // Children added since the last flush, which a later
+                                // Children change for this element no longer reports.
+                                for child in synced.added {
+                                    self.sync_subtree(store, child, &focus_within);
+                                }
                             }
                         }
                     }
@@ -2467,6 +2473,32 @@ mod tests {
                 "{transform}"
             );
         }
+    }
+
+    #[test]
+    fn styles_children_added_with_an_attribute_change() {
+        let mut store = parse_html_document("<div id=a style='display: none'></div>").unwrap();
+        let mut engine = StyleEngine::new(1024, 768);
+        engine.set_author_sheets(Vec::new());
+        engine.flush(&mut store, 0.0);
+        let a = elements(&store)
+            .into_iter()
+            .find(|n| {
+                matches!(&store.node(*n).unwrap().kind, NodeKind::Element(e)
+                    if e.attributes.get("id").map(String::as_str) == Some("a"))
+            })
+            .unwrap();
+        // The attribute and the child change before one flush.
+        store
+            .set_attribute(a, "style".to_owned(), "visibility: hidden".to_owned())
+            .unwrap();
+        let child = store.create_element("span");
+        store.append_child(a, child).unwrap();
+        engine.flush(&mut store, 1.0);
+        assert_eq!(
+            engine.value(&store, child, "visibility").as_deref(),
+            Some("hidden")
+        );
     }
 
     #[test]
