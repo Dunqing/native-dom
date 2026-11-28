@@ -22,7 +22,15 @@ import { createRequire } from "node:module";
 import { nativeScrolling, scrollDestination, scrollElement } from "./scrolling.js";
 import { enableStyloControlTracking, htmlElementState, styloDirtyControls } from "./html-state.js";
 import { colorProperties, inheritedProperties, initialValues } from "./css-properties.generated.js";
-import { Element, SVGElement, type HTMLElement, type Node, type ShadowRoot } from "./index.js";
+import {
+  Element,
+  SVGElement,
+  type Document,
+  type HTMLElement,
+  type Node,
+  type ShadowRoot
+} from "./index.js";
+import { AnimationEvent, TransitionEvent } from "./events.js";
 
 // Keep the CommonJS addon loader in Node when Vite evaluates a linked runtime.
 const nativeCore = createRequire(import.meta.url)(
@@ -42,6 +50,13 @@ export interface StyloBinding {
   styloApplyShadowSheets?(rootId: number): void;
   styloComputedValue(id: number, property: string, version: number): string | null;
   styloComputedAll(id: number, version: number): string[] | null;
+  // CSS animations and transitions: the timeline time, in milliseconds; a restyle that
+  // returns their events as [type, element id, name, elapsed seconds, pseudo, ...].
+  styloSetAnimationTime?(time: number): void;
+  styloTickAnimations?(): string[];
+  styloAnimating?(): boolean;
+  styloNeedsAnimationTicks?(): boolean;
+  styloMayAnimate?(): boolean;
 }
 const styloEnabled = process.env.NATIVE_DOM_STYLO !== "0";
 if (
@@ -356,7 +371,13 @@ function styloComputedStyleFor(element: Element, version: number): CSSStyleDecla
 
 const computedStyleCache = new WeakMap<
   Element,
-  { cssVersion: number; documentVersion: number; rendered: boolean; style: CSSStyleDeclaration }
+  {
+    animationTime: number;
+    cssVersion: number;
+    documentVersion: number;
+    rendered: boolean;
+    style: CSSStyleDeclaration;
+  }
 >();
 
 export function inheritedVisibility(element: Element): string {
@@ -513,19 +534,135 @@ export function computedStyleFor(element: Element): CSSStyleDeclaration {
       ? document._styleVersion()
       : document._mutationVersion();
   const cssVersion = cssMutationVersion();
+  // While CSS animations or transitions run, styles also follow the timeline.
+  const animationTime = rendered && document ? styloAnimationTime(document) : 0;
   const cached = computedStyleCache.get(element);
   if (
     cached?.documentVersion === documentVersion &&
     cached.cssVersion === cssVersion &&
-    cached.rendered === rendered
+    cached.rendered === rendered &&
+    cached.animationTime === animationTime
   ) {
     return cached.style;
   }
 
   const style =
     (rendered && styloComputedStyleFor(element, documentVersion)) || computeStyleFor(element);
-  computedStyleCache.set(element, { cssVersion, documentVersion, rendered, style });
+  computedStyleCache.set(element, { animationTime, cssVersion, documentVersion, rendered, style });
   return style;
+}
+
+/**
+ * Moves the document's Stylo animation timeline to now, so a style change starts its
+ * transitions now and running ones apply their current values. Returns the time while
+ * animations or transitions run (which then key cached styles), else 0.
+ */
+function styloAnimationTime(document: Document): number {
+  const binding = document._native as unknown as Partial<StyloBinding>;
+  if (!styloEnabled || typeof binding.styloSetAnimationTime !== "function") {
+    return 0;
+  }
+  const now = documentTime(document);
+  binding.styloSetAnimationTime(now);
+  return binding.styloAnimating!() ? now : 0;
+}
+
+// The timeline time of the current task. Like a browser frame's, it stays the same
+// for reads in one task, unless the clock moved by a millisecond or more since (fake
+// timers advanced, or the task ran long).
+let taskTime: number | null = null;
+
+/** The document timeline's time: the window's performance.now(), which fake timers drive. */
+function documentTime(document: Document): number {
+  const view = document.defaultView as { performance?: { now(): number } } | null;
+  const now = view?.performance?.now() ?? globalThis.performance.now();
+  if (taskTime === null) {
+    queueMicrotask(() => {
+      taskTime = null;
+    });
+  } else if (now - taskTime < 1) {
+    return taskTime;
+  }
+  taskTime = now;
+  return now;
+}
+
+// Documents with an animation frame scheduled.
+const animationTicks = new WeakSet<object>();
+
+/**
+ * Called after style-relevant mutations: when the document's styles mention CSS
+ * transitions or animations, the next animation frame restyles it, so transitions and
+ * animations start and fire their events even if nothing reads a computed style.
+ */
+export function noteStyleMutation(document: Document): void {
+  const binding = document._native as unknown as Partial<StyloBinding>;
+  if (styloEnabled && binding.styloMayAnimate?.()) {
+    scheduleAnimationTick(document);
+  }
+}
+
+// Frames run on the global timers as they are when scheduled, so a test's fake timers
+// advance CSS animations and transitions (as they drive requestAnimationFrame in
+// browsers). Real timers are unreferenced: an infinite animation keeps no process alive.
+function scheduleAnimationTick(document: Document): void {
+  if (animationTicks.has(document)) {
+    return;
+  }
+  animationTicks.add(document);
+  const timer = globalThis.setTimeout(() => {
+    animationTicks.delete(document);
+    runAnimationTick(document);
+  }, 16) as unknown as { unref?(): void };
+  timer?.unref?.();
+}
+
+const transitionEventTypes = new Set([
+  "transitionrun",
+  "transitionstart",
+  "transitionend",
+  "transitioncancel"
+]);
+
+/** One animation frame: restyles at the current time and fires the events it found. */
+function runAnimationTick(document: Document): void {
+  const root = document.documentElement as Element | null;
+  if (!root || !document.defaultView) {
+    return;
+  }
+  if (styloDirtyControls.size > 0) {
+    flushStyloControls();
+  }
+  const binding = styloBindingFor(root) as Partial<StyloBinding> | null;
+  if (!binding?.styloTickAnimations) {
+    return;
+  }
+  binding.styloSetAnimationTime!(documentTime(document));
+  const events = binding.styloTickAnimations();
+  for (let index = 0; index < events.length; index += 5) {
+    const [type, id, name, elapsed, pseudo] = events.slice(index, index + 5);
+    const target = document._wrap(Number(id)) as Element;
+    if (!target.isConnected) {
+      continue;
+    }
+    // As in Chromium, these events bubble and are cancelable.
+    const init = {
+      bubbles: true,
+      cancelable: true,
+      elapsedTime: Number(elapsed),
+      pseudoElement: pseudo
+    };
+    target.dispatchEvent(
+      transitionEventTypes.has(type)
+        ? new TransitionEvent(type, { ...init, propertyName: name })
+        : new AnimationEvent(type, { ...init, animationName: name })
+    );
+  }
+  // Frames continue while events are due: an infinite animation alone schedules none, so
+  // vi.runAllTimers() still ends.
+  if (binding.styloNeedsAnimationTicks!()) {
+    scheduleAnimationTick(document);
+  }
 }
 
 function computeStyleFor(element: Element): CSSStyleDeclaration {

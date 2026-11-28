@@ -17,7 +17,7 @@ use std::sync::Once;
 
 use html5ever::{local_name, ns, LocalName, Namespace};
 use selectors::matching::QuirksMode;
-use style::animation::DocumentAnimationSet;
+use style::animation::{AnimationState, DocumentAnimationSet, KeyframesIterationState};
 use style::attr::{AttrIdentifier, AttrValue};
 use style::context::{
     RegisteredSpeculativePainter, RegisteredSpeculativePainters, SharedStyleContext, StyleContext,
@@ -179,6 +179,20 @@ pub struct StyleEngine {
     nodes: Vec<Option<Box<Entry>>>,
     snapshots: SnapshotMap,
     animations: DocumentAnimationSet,
+    /// The document timeline's time in seconds, which CSS animations and transitions
+    /// run on (see `set_time`).
+    now: f64,
+    /// Whether animations or transitions are running, so time passing restyles.
+    animating: bool,
+    /// Whether a running transition or finite animation has events still to fire.
+    needs_ticks: bool,
+    /// Whether time passed since the last flush while `animating`.
+    time_dirty: bool,
+    /// Whether the stylesheets or an inline style mention transitions or animations.
+    sheets_may_animate: bool,
+    inline_may_animate: bool,
+    /// Animation and transition events the flushes found, for the runtime to fire.
+    animation_events: Vec<AnimationEvent>,
     epoch: Option<u64>,
     sheets_dirty: bool,
     /// `:has()` invalidation on DOM insertion is not wired up; restyle conservatively.
@@ -236,6 +250,13 @@ impl StyleEngine {
             nodes: Vec::new(),
             snapshots: SnapshotMap::new(),
             animations: DocumentAnimationSet::default(),
+            now: 0.0,
+            animating: false,
+            needs_ticks: false,
+            time_dirty: false,
+            sheets_may_animate: false,
+            inline_may_animate: false,
+            animation_events: Vec::new(),
             epoch: None,
             sheets_dirty: true,
             sheets_have_relative_selectors: false,
@@ -319,6 +340,7 @@ impl StyleEngine {
         self.sheets_have_relative_selectors = wanted
             .iter()
             .any(|sheet| sheet.state.has_relative_selectors.get());
+        self.sheets_may_animate = wanted.iter().any(|sheet| sheet.state.may_animate.get());
         self.author_sheets = wanted;
         self.author_sources.clear();
         self.sheets_dirty = true;
@@ -346,6 +368,9 @@ impl StyleEngine {
             if state.has_relative_selectors.get() {
                 self.sheets_have_relative_selectors = true;
             }
+            if state.may_animate.get() {
+                self.sheets_may_animate = true;
+            }
             for sheet in state.segments.borrow().iter() {
                 styles
                     .stylesheets
@@ -366,9 +391,10 @@ impl StyleEngine {
         let changes = std::mem::take(&mut store.style_log.changes);
         let overflowed = std::mem::take(&mut store.style_log.overflowed);
         let full = overflowed || self.epoch != Some(store.style_log.epoch);
-        if !full && changes.is_empty() && !self.sheets_dirty {
+        if !full && changes.is_empty() && !self.sheets_dirty && !self.time_dirty {
             return;
         }
+        self.time_dirty = false;
         self.epoch = Some(store.style_log.epoch);
         self.sheets_dirty = false;
         let store = &*store;
@@ -453,6 +479,7 @@ impl StyleEngine {
         self.shared.nodes.set(&self.nodes);
         self.shared.shadow.set(&*self.shadow);
         thread_state::enter(ThreadState::LAYOUT);
+        self.tick_animations(store);
         {
             let guard = self.shared.lock.read();
             let guards = StylesheetGuards::same(&guard);
@@ -470,7 +497,7 @@ impl StyleEngine {
                 guards,
                 visited_styles_enabled: false,
                 animations: self.animations.clone(),
-                current_time_for_animations: 0.0,
+                current_time_for_animations: self.now,
                 snapshot_map: &self.snapshots,
                 registered_speculative_painters: &NoPainters,
             };
@@ -488,8 +515,258 @@ impl StyleEngine {
             }
         }
         self.snapshots.clear();
+        self.settle_animations();
         thread_state::exit(ThreadState::LAYOUT);
         self.stats.traverse_ns += synced.elapsed().as_nanos() as u64;
+    }
+
+    /// Sets the document timeline's time, in seconds. Time only moves forward; when
+    /// animations or transitions run, the next flush restyles their elements.
+    pub fn set_time(&mut self, seconds: f64) {
+        if seconds > self.now {
+            self.now = seconds;
+            self.time_dirty |= self.animating;
+        }
+    }
+
+    /// Whether CSS animations or transitions are running or waiting to start.
+    pub fn animating(&self) -> bool {
+        self.animating
+    }
+
+    /// Whether animation frames are needed for events: a transition runs or waits, or a
+    /// finite keyframe animation does. Infinite animations take their values on each
+    /// read but fire no `animationiteration` without other restyles.
+    pub fn needs_ticks(&self) -> bool {
+        self.needs_ticks
+    }
+
+    /// Whether a style change may start a transition or animation: some stylesheet or
+    /// inline style mentions them, or one runs.
+    pub fn may_animate(&self) -> bool {
+        self.animating || self.sheets_may_animate || self.inline_may_animate
+    }
+
+    /// The animation and transition events found since the last call.
+    pub fn take_animation_events(&mut self) -> Vec<AnimationEvent> {
+        std::mem::take(&mut self.animation_events)
+    }
+
+    /// Advances the running animations and transitions to `now` before a traversal, as
+    /// Servo's script thread does: starts the ones whose delay ended, iterates and
+    /// finishes keyframe animations, finishes transitions, and marks their elements for
+    /// restyling so the traversal applies their values at `now`.
+    fn tick_animations(&mut self, store: &DocumentStore) {
+        let now = self.now;
+        let mut animated = Vec::new();
+        let mut events = Vec::new();
+        let mut sets = self.animations.sets.write();
+        for (key, set) in sets.iter_mut() {
+            let entry = self
+                .nodes
+                .get(key.node.0 - 1)
+                .and_then(|e| e.as_deref())
+                .filter(|entry| is_connected(store, entry.id));
+            let Some(entry) = entry else {
+                // The element left the document: it is never restyled to cancel them.
+                set.animations.clear();
+                set.transitions.clear();
+                continue;
+            };
+            // Each event with the time it happened, which orders the tick's events.
+            let mut event = |kind, name: String, elapsed: f64, at: f64| {
+                events.push((
+                    at,
+                    AnimationEvent {
+                        kind,
+                        target: entry.id,
+                        name,
+                        elapsed,
+                        pseudo: key.pseudo_element,
+                    },
+                ))
+            };
+            for animation in set.animations.iter_mut() {
+                if animation.state == AnimationState::Pending && animation.started_at <= now {
+                    animation.state = AnimationState::Running;
+                    event(
+                        AnimationEventKind::AnimationStart,
+                        animation.name.to_string(),
+                        0.0,
+                        animation.started_at,
+                    );
+                }
+                if animation.iterate_if_necessary(now) {
+                    let iteration = match animation.iteration_state {
+                        KeyframesIterationState::Infinite(current)
+                        | KeyframesIterationState::Finite(current, _) => current,
+                    };
+                    event(
+                        AnimationEventKind::AnimationIteration,
+                        animation.name.to_string(),
+                        iteration * animation.duration,
+                        animation.started_at,
+                    );
+                }
+                if animation.state == AnimationState::Running && animation.has_ended(now) {
+                    animation.state = AnimationState::Finished;
+                    let iterations = match animation.iteration_state {
+                        KeyframesIterationState::Finite(_, max) => max,
+                        KeyframesIterationState::Infinite(current) => current,
+                    };
+                    event(
+                        AnimationEventKind::AnimationEnd,
+                        animation.name.to_string(),
+                        iterations * animation.duration,
+                        animation.started_at + animation.duration,
+                    );
+                }
+            }
+            for transition in set.transitions.iter_mut() {
+                let name = transition
+                    .property_animation
+                    .property_id()
+                    .name()
+                    .into_owned();
+                if transition.state == AnimationState::Pending && transition.start_time <= now {
+                    transition.state = AnimationState::Running;
+                    event(
+                        AnimationEventKind::TransitionStart,
+                        name.clone(),
+                        0.0,
+                        transition.start_time,
+                    );
+                }
+                if transition.state == AnimationState::Running && transition.has_ended(now) {
+                    transition.state = AnimationState::Finished;
+                    event(
+                        AnimationEventKind::TransitionEnd,
+                        name,
+                        transition.property_animation.duration,
+                        transition.start_time + transition.property_animation.duration,
+                    );
+                }
+            }
+            animated.push(entry.id);
+        }
+        drop(sets);
+        events.sort_by(|(a_at, a), (b_at, b)| {
+            a_at.total_cmp(b_at)
+                .then(a.target.index().cmp(&b.target.index()))
+        });
+        self.animation_events
+            .extend(events.into_iter().map(|(_, event)| event));
+        for id in animated {
+            if let Some(sty) = self.nodes[id.index()].as_ref().and_then(|e| e.el.as_ref()) {
+                if let Some(mut data) = sty.element_data_mut() {
+                    data.hint.insert(RestyleHint::RESTYLE_SELF);
+                }
+            }
+            self.mark_ancestors_dirty(store, id);
+        }
+    }
+
+    /// After a traversal: reports the transitions it started (`transitionrun`, and
+    /// `transitionstart` when they have no delay, as Chromium fires both in one frame)
+    /// and the animations and transitions it canceled, then drops finished ones.
+    fn settle_animations(&mut self) {
+        let now = self.now;
+        let mut events = Vec::new();
+        let mut sets = self.animations.sets.write();
+        for (key, set) in sets.iter_mut() {
+            let Some(target) = self
+                .nodes
+                .get(key.node.0 - 1)
+                .and_then(|e| e.as_deref())
+                .map(|entry| entry.id)
+            else {
+                continue;
+            };
+            let mut event = |kind, name: String, elapsed: f64| {
+                events.push(AnimationEvent {
+                    kind,
+                    target,
+                    name,
+                    elapsed,
+                    pseudo: key.pseudo_element,
+                })
+            };
+            for transition in set.transitions.iter_mut() {
+                let name = transition
+                    .property_animation
+                    .property_id()
+                    .name()
+                    .into_owned();
+                if transition.state == AnimationState::Canceled {
+                    let elapsed = (now - transition.start_time)
+                        .clamp(0.0, transition.property_animation.duration);
+                    event(AnimationEventKind::TransitionCancel, name, elapsed);
+                } else if transition.is_new {
+                    event(AnimationEventKind::TransitionRun, name.clone(), 0.0);
+                    if transition.state == AnimationState::Pending && transition.start_time <= now {
+                        transition.state = AnimationState::Running;
+                        event(AnimationEventKind::TransitionStart, name, 0.0);
+                    }
+                }
+                transition.is_new = false;
+            }
+            for animation in set.animations.iter_mut() {
+                if animation.state == AnimationState::Canceled {
+                    event(
+                        AnimationEventKind::AnimationCancel,
+                        animation.name.to_string(),
+                        0.0,
+                    );
+                } else if animation.is_new
+                    && animation.state == AnimationState::Pending
+                    && animation.started_at <= now
+                {
+                    animation.state = AnimationState::Running;
+                    event(
+                        AnimationEventKind::AnimationStart,
+                        animation.name.to_string(),
+                        0.0,
+                    );
+                }
+                animation.is_new = false;
+            }
+            set.clear_canceled_animations();
+        }
+        let mut finished = Vec::new();
+        sets.retain(|key, set| {
+            let keep = !set.is_empty();
+            if !keep {
+                finished.push(key.node);
+            }
+            keep
+        });
+        for node in finished {
+            if sets.keys().any(|key| key.node == node) {
+                continue;
+            }
+            if let Some(sty) = self
+                .nodes
+                .get(node.0 - 1)
+                .and_then(|e| e.as_deref())
+                .and_then(|e| e.el.as_ref())
+            {
+                sty.may_have_animations.store(false, Ordering::Relaxed);
+            }
+        }
+        self.animating = sets.values().any(|set| set.needs_animation_ticks());
+        let ticking = |state: &AnimationState| {
+            matches!(state, AnimationState::Pending | AnimationState::Running)
+        };
+        self.needs_ticks = sets.values().any(|set| {
+            set.transitions.iter().any(|t| ticking(&t.state))
+                || set.animations.iter().any(|a| {
+                    ticking(&a.state)
+                        && matches!(a.iteration_state, KeyframesIterationState::Finite(..))
+                })
+        });
+        drop(sets);
+        events.sort_by_key(|event| event.target.index());
+        self.animation_events.extend(events);
     }
 
     /// Invalidates the subjects of `:has()` selectors whose arguments the changes recorded
@@ -660,6 +937,13 @@ impl StyleEngine {
             .iter()
             .map(|(n, v)| (LocalName::from(n), v.to_owned()))
             .collect();
+        if !self.inline_may_animate
+            && attrs
+                .iter()
+                .any(|(n, v)| *n == local_name!("style") && sheets::mentions_animation(v))
+        {
+            self.inline_may_animate = true;
+        }
         let state = element_state(store, id, &local, &ns, &attrs, focus_within);
         if ns == ns!(html) && forms::has_dependent_state(&local) {
             self.stateful.insert(id);
@@ -975,7 +1259,7 @@ impl StyleEngine {
             guards: StylesheetGuards::same(&guard),
             visited_styles_enabled: false,
             animations: self.animations.clone(),
-            current_time_for_animations: 0.0,
+            current_time_for_animations: self.now,
             snapshot_map: &self.snapshots,
             registered_speculative_painters: &NoPainters,
         };
@@ -1120,6 +1404,47 @@ impl StyleEngine {
             }
         }
         Some(out)
+    }
+}
+
+/// A CSS animation or transition event, for the runtime to fire at `target` (or its
+/// `pseudo` element).
+#[derive(Clone, Debug, PartialEq)]
+pub struct AnimationEvent {
+    pub kind: AnimationEventKind,
+    pub target: NodeId,
+    /// The animation's name, or the transition's property.
+    pub name: String,
+    /// The event's `elapsedTime`, in seconds.
+    pub elapsed: f64,
+    pub pseudo: Option<style::selector_parser::PseudoElement>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AnimationEventKind {
+    AnimationStart,
+    AnimationIteration,
+    AnimationEnd,
+    AnimationCancel,
+    TransitionRun,
+    TransitionStart,
+    TransitionEnd,
+    TransitionCancel,
+}
+
+impl AnimationEventKind {
+    /// The DOM event type.
+    pub fn event_type(self) -> &'static str {
+        match self {
+            Self::AnimationStart => "animationstart",
+            Self::AnimationIteration => "animationiteration",
+            Self::AnimationEnd => "animationend",
+            Self::AnimationCancel => "animationcancel",
+            Self::TransitionRun => "transitionrun",
+            Self::TransitionStart => "transitionstart",
+            Self::TransitionEnd => "transitionend",
+            Self::TransitionCancel => "transitioncancel",
+        }
     }
 }
 
@@ -1379,11 +1704,79 @@ fn serialize_property(styles: &ComputedValues, name: &str, property_id: &Propert
             return carried.to_owned();
         }
     }
+    if name == "transform" {
+        if let Some(matrix) = chromium_transform(styles) {
+            return matrix;
+        }
+    }
     let css = match property_id.as_shorthand() {
         Ok(shorthand) => serialize_shorthand(styles, shorthand),
         Err(declaration_id) => styles.computed_value_to_string(declaration_id),
     };
     patch_chromium(name, css)
+}
+
+/// The computed `transform` as Chromium serializes it: one `matrix()`, or `matrix3d()`
+/// when the result is not 2D, with six significant digits. Percentages resolve against
+/// the computed width and height when they are lengths (there is no layout box), else
+/// zero. `None` for `none`.
+fn chromium_transform(styles: &ComputedValues) -> Option<String> {
+    let transform = &styles.get_box().transform;
+    if transform.0.is_empty() {
+        return None;
+    }
+    let pixels = |longhand: LonghandId| {
+        styles
+            .computed_value_to_string(PropertyDeclarationId::Longhand(longhand))
+            .strip_suffix("px")
+            .and_then(|n| n.parse::<f32>().ok())
+            .unwrap_or(0.0)
+    };
+    let reference = euclid::default::Rect::new(
+        euclid::default::Point2D::new(
+            style::values::computed::Length::new(0.0),
+            style::values::computed::Length::new(0.0),
+        ),
+        euclid::default::Size2D::new(
+            style::values::computed::Length::new(pixels(LonghandId::Width)),
+            style::values::computed::Length::new(pixels(LonghandId::Height)),
+        ),
+    );
+    let (m, _) = transform.to_transform_3d_matrix(Some(&reference)).ok()?;
+    let number = |value: f32| chromium_number(value as f64);
+    let values: Vec<String> = if m.is_2d() {
+        [m.m11, m.m12, m.m21, m.m22, m.m41, m.m42]
+            .into_iter()
+            .map(number)
+            .collect()
+    } else {
+        m.to_array().into_iter().map(number).collect()
+    };
+    let function = if m.is_2d() { "matrix" } else { "matrix3d" };
+    Some(format!("{function}({})", values.join(", ")))
+}
+
+/// A number with at most six significant digits and no exponent, as Chromium
+/// serializes matrix components.
+fn chromium_number(value: f64) -> String {
+    if value == 0.0 || !value.is_finite() {
+        return "0".to_owned();
+    }
+    let magnitude = value.abs().log10().floor() as i32;
+    let decimals = (5 - magnitude).max(0) as usize;
+    let scale = 10f64.powi(5 - magnitude);
+    let rounded = (value * scale).round() / scale;
+    let text = format!("{rounded:.decimals$}");
+    let text = if text.contains('.') {
+        text.trim_end_matches('0').trim_end_matches('.')
+    } else {
+        &text
+    };
+    if text == "-0" {
+        "0".to_owned()
+    } else {
+        text.to_owned()
+    }
 }
 
 fn serialize_shorthand(styles: &ComputedValues, shorthand: ShorthandId) -> String {
@@ -1897,6 +2290,142 @@ mod tests {
         engine.flush(&mut store, 0.0);
         assert_eq!(width(&engine, &store, "a"), "auto");
         assert_eq!(width(&engine, &store, "b"), "1px");
+    }
+
+    #[test]
+    fn runs_css_transitions_and_animations_on_the_timeline() {
+        let mut store = parse_html_document(
+            "<div id=a style='width: 100px; transition: width 1s linear'></div><p id=b></p>",
+        )
+        .unwrap();
+        let mut engine = StyleEngine::new(1024, 768);
+        engine.set_author_sheets(vec![
+            "@keyframes grow { from { height: 0px } to { height: 100px } } \
+             .anim { animation: grow 2s linear 2 }"
+                .to_owned(),
+        ]);
+        engine.flush(&mut store, 0.0);
+        let all = elements(&store);
+        let find = |store: &DocumentStore, name: &str| {
+            *all.iter()
+                .find(|n| {
+                    matches!(&store.node(**n).unwrap().kind, NodeKind::Element(e)
+                        if e.attributes.get("id").map(String::as_str) == Some(name))
+                })
+                .unwrap()
+        };
+        let (a, b) = (find(&store, "a"), find(&store, "b"));
+        let value = |engine: &StyleEngine, store: &DocumentStore, id, property| {
+            engine.value(store, id, property).unwrap()
+        };
+        let events = |engine: &mut StyleEngine| -> Vec<(&'static str, String, f64)> {
+            engine
+                .take_animation_events()
+                .into_iter()
+                .map(|e| (e.kind.event_type(), e.name, e.elapsed))
+                .collect()
+        };
+        assert_eq!(value(&engine, &store, a, "width"), "100px");
+        assert!(!engine.animating());
+
+        store
+            .set_attribute(a, "style", "width: 200px; transition: width 1s linear")
+            .unwrap();
+        store.set_attribute(b, "class", "anim").unwrap();
+        engine.flush(&mut store, 1.0);
+        assert!(engine.animating());
+        assert_eq!(value(&engine, &store, a, "width"), "100px");
+        assert_eq!(value(&engine, &store, b, "height"), "0px");
+        assert_eq!(
+            events(&mut engine),
+            [
+                ("transitionrun", "width".to_owned(), 0.0),
+                ("transitionstart", "width".to_owned(), 0.0),
+                ("animationstart", "grow".to_owned(), 0.0),
+            ]
+        );
+
+        engine.set_time(0.5);
+        engine.flush(&mut store, 1.0);
+        assert_eq!(value(&engine, &store, a, "width"), "150px");
+        assert_eq!(value(&engine, &store, b, "height"), "25px");
+        assert!(events(&mut engine).is_empty());
+
+        engine.set_time(2.5);
+        engine.flush(&mut store, 1.0);
+        assert_eq!(value(&engine, &store, a, "width"), "200px");
+        assert_eq!(value(&engine, &store, b, "height"), "25px");
+        assert_eq!(
+            events(&mut engine),
+            [
+                ("transitionend", "width".to_owned(), 1.0),
+                ("animationiteration", "grow".to_owned(), 2.0),
+            ]
+        );
+
+        engine.set_time(4.5);
+        engine.flush(&mut store, 1.0);
+        assert_eq!(
+            events(&mut engine),
+            [("animationend", "grow".to_owned(), 4.0)]
+        );
+        assert!(!engine.animating());
+        assert_eq!(value(&engine, &store, b, "height"), "auto");
+    }
+
+    #[test]
+    fn serializes_computed_transforms_as_chromium_matrices() {
+        // Expected values recorded from Chromium.
+        let cases = [
+            ("none", "none"),
+            ("translateY(-50px)", "matrix(1, 0, 0, 1, 0, -50)"),
+            (
+                "rotate(45deg)",
+                "matrix(0.707107, 0.707107, -0.707107, 0.707107, 0, 0)",
+            ),
+            (
+                "scale(1.5) translate(10.123456px, 3px)",
+                "matrix(1.5, 0, 0, 1.5, 15.1852, 4.5)",
+            ),
+            ("translate(50%, 10px)", "matrix(1, 0, 0, 1, 100, 10)"),
+            (
+                "rotateX(30deg)",
+                "matrix3d(1, 0, 0, 0, 0, 0.866025, 0.5, 0, 0, -0.5, 0.866025, 0, 0, 0, 0, 1)",
+            ),
+            (
+                "translate3d(1px,2px,3px)",
+                "matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 1, 2, 3, 1)",
+            ),
+            ("skewX(10deg)", "matrix(1, 0, 0.176327, 1, 0, 0)"),
+            ("translateZ(0)", "matrix(1, 0, 0, 1, 0, 0)"),
+        ];
+        let html: String = cases
+            .iter()
+            .enumerate()
+            .map(|(i, (transform, _))| {
+                format!("<div id=t{i} style='width: 200px; height: 100px; transform: {transform}'></div>")
+            })
+            .collect();
+        let mut store = parse_html_document(&html).unwrap();
+        let mut engine = StyleEngine::new(1024, 768);
+        engine.set_author_sheets(Vec::new());
+        engine.flush(&mut store, 0.0);
+        let all = elements(&store);
+        for (i, (transform, expected)) in cases.iter().enumerate() {
+            let name = format!("t{i}");
+            let id = *all
+                .iter()
+                .find(|n| {
+                    matches!(&store.node(**n).unwrap().kind, NodeKind::Element(e)
+                        if e.attributes.get("id") == Some(&name))
+                })
+                .unwrap();
+            assert_eq!(
+                engine.value(&store, id, "transform").unwrap(),
+                *expected,
+                "{transform}"
+            );
+        }
     }
 
     #[test]

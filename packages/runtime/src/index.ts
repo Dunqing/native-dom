@@ -329,6 +329,7 @@ import {
   elementDisplay,
   normalizeScrollValue,
   noteShadowRootForStyle,
+  noteStyleMutation,
   renderedInnerText
 } from "./rendering.js";
 import {
@@ -5612,6 +5613,7 @@ export class Document extends Node {
     if (styleRelevant) {
       this.#styleVersion++;
       notifyIntersectionObservers();
+      noteStyleMutation(this);
     }
     if (treeChanged) {
       this.#treeVersion++;

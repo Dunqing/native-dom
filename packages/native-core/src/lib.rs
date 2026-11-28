@@ -326,6 +326,63 @@ impl NativeDocument {
         Ok(())
     }
 
+    /// Sets the document timeline's time, in milliseconds, that CSS animations and
+    /// transitions run on. The next computed-style read or animation tick applies it.
+    #[napi]
+    pub fn stylo_set_animation_time(&mut self, time: f64) {
+        if let Some(engine) = self.stylo.as_mut() {
+            engine.set_time(time / 1000.0);
+        }
+    }
+
+    /// Restyles for the current animation time and returns the CSS animation and
+    /// transition events found since the last tick, as `[type, element id, animation
+    /// name or property, elapsed seconds, pseudo-element, ...]`.
+    #[napi]
+    pub fn stylo_tick_animations(&mut self) -> Vec<String> {
+        let Some(engine) = self.stylo.as_mut() else {
+            return Vec::new();
+        };
+        engine.flush(&mut self.store, 0.0);
+        let mut out = Vec::new();
+        for event in engine.take_animation_events() {
+            out.push(event.kind.event_type().to_owned());
+            out.push(encode_node_id(event.target).to_string());
+            out.push(event.name);
+            // Stylo times are f32: print the f32 so 0.2 stays 0.2.
+            out.push((event.elapsed as f32).to_string());
+            out.push(
+                event
+                    .pseudo
+                    .map(|pseudo| cssparser::ToCss::to_css_string(&pseudo))
+                    .unwrap_or_default(),
+            );
+        }
+        out
+    }
+
+    /// Whether CSS animations or transitions are running or waiting to start.
+    #[napi]
+    pub fn stylo_animating(&self) -> bool {
+        self.stylo.as_ref().is_some_and(|engine| engine.animating())
+    }
+
+    /// Whether animation frames are needed to fire CSS animation or transition events.
+    #[napi]
+    pub fn stylo_needs_animation_ticks(&self) -> bool {
+        self.stylo
+            .as_ref()
+            .is_some_and(|engine| engine.needs_ticks())
+    }
+
+    /// Whether a style change may start a CSS animation or transition.
+    #[napi]
+    pub fn stylo_may_animate(&self) -> bool {
+        self.stylo
+            .as_ref()
+            .is_some_and(|engine| engine.may_animate())
+    }
+
     /// Spike: the computed value of `property` on `element_id`, computed by Stylo after
     /// syncing with the store unless `version` was synced already. `null` means the
     /// element is not in the styled document tree, so the runtime falls back.

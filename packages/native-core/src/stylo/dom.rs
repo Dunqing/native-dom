@@ -16,6 +16,7 @@ use selectors::bloom::{BloomFilter, BLOOM_HASH_MASK};
 use selectors::matching::{ElementSelectorFlags, MatchingContext, VisitedHandlingMode};
 use selectors::sink::Push;
 use selectors::OpaqueElement;
+use style::animation::AnimationSetKey;
 use style::applicable_declarations::ApplicableDeclarationBlock;
 use style::bloom::each_relevant_element_hash;
 use style::context::{QuirksMode, SharedStyleContext};
@@ -55,6 +56,9 @@ pub(crate) struct StyNode {
     pub(crate) has_snapshot: AtomicBool,
     pub(crate) snapshot_handled: AtomicBool,
     pub(crate) selector_flags: AtomicUsize,
+    /// Whether Stylo may have started CSS animations or transitions for this element,
+    /// so the animation hooks below look it up in the document's animation set.
+    pub(crate) may_have_animations: AtomicBool,
 }
 
 // SAFETY: the engine runs Stylo's traversal sequentially, and Stylo only mutates
@@ -108,6 +112,7 @@ impl StyNode {
             has_snapshot: AtomicBool::new(false),
             snapshot_handled: AtomicBool::new(false),
             selector_flags: AtomicUsize::new(0),
+            may_have_animations: AtomicBool::new(false),
         }
     }
 
@@ -651,37 +656,58 @@ impl<'a> TElement for SN<'a> {
         false
     }
     fn may_have_animations(&self) -> bool {
-        false
+        self.sty().may_have_animations.load(Ordering::Relaxed)
     }
-    fn set_may_have_animations(&self) {}
-    fn has_animations(&self, _context: &SharedStyleContext) -> bool {
-        false
+    fn set_may_have_animations(&self) {
+        self.sty()
+            .may_have_animations
+            .store(true, Ordering::Relaxed);
+    }
+    fn has_animations(&self, context: &SharedStyleContext) -> bool {
+        self.may_have_animations()
+            && context.animations.has_active_animations_or_transitions(
+                &AnimationSetKey::new_for_non_pseudo(TNode::opaque(self)),
+            )
     }
     fn has_css_animations(
         &self,
-        _context: &SharedStyleContext,
-        _pseudo_element: Option<PseudoElement>,
+        context: &SharedStyleContext,
+        pseudo_element: Option<PseudoElement>,
     ) -> bool {
-        false
+        self.may_have_animations()
+            && context
+                .animations
+                .has_active_animations(&AnimationSetKey::new(TNode::opaque(self), pseudo_element))
     }
     fn has_css_transitions(
         &self,
-        _context: &SharedStyleContext,
-        _pseudo_element: Option<PseudoElement>,
+        context: &SharedStyleContext,
+        pseudo_element: Option<PseudoElement>,
     ) -> bool {
-        false
+        self.may_have_animations()
+            && context
+                .animations
+                .has_active_transitions(&AnimationSetKey::new(TNode::opaque(self), pseudo_element))
     }
     fn animation_rule(
         &self,
-        _context: &SharedStyleContext,
+        context: &SharedStyleContext,
     ) -> Option<Arc<Locked<PropertyDeclarationBlock>>> {
-        None
+        context.animations.get_animation_declarations(
+            &AnimationSetKey::new_for_non_pseudo(TNode::opaque(self)),
+            context.current_time_for_animations,
+            &self.shared().lock,
+        )
     }
     fn transition_rule(
         &self,
-        _context: &SharedStyleContext,
+        context: &SharedStyleContext,
     ) -> Option<Arc<Locked<PropertyDeclarationBlock>>> {
-        None
+        context.animations.get_transition_declarations(
+            &AnimationSetKey::new_for_non_pseudo(TNode::opaque(self)),
+            context.current_time_for_animations,
+            &self.shared().lock,
+        )
     }
     fn shadow_root(&self) -> Option<<Self::ConcreteNode as TNode>::ConcreteShadowRoot> {
         self.lookup(self.store().shadow_root_of(self.0.id))

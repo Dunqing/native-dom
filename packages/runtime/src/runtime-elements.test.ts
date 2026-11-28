@@ -1,7 +1,7 @@
 import { createRequire } from "node:module";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import {
   Attr,
   CSSMediaRule,
@@ -1919,6 +1919,94 @@ describe("runtime elements", () => {
     const index = sheet.insertRule("@supports (display: grid) { .grid { display: grid; } }");
     expect(index).toBe(hasStylo ? 0 : 3);
     expect(sheet.cssRules[index]).toBeInstanceOf(window.CSSSupportsRule);
+  });
+
+  it.skipIf(!hasStylo)("runs CSS transitions and animations on the timeline", () => {
+    // Expected values recorded from Chromium.
+    vi.useFakeTimers();
+    try {
+      const window = new Window({ width: 800, height: 600 });
+      const { document } = window;
+      document.head.innerHTML =
+        "<style>#a { transition: width 200ms linear, transform 200ms linear } " +
+        "@keyframes grow { to { height: 100px } } .anim { animation: grow 100ms linear 2 }</style>";
+      document.body.innerHTML = '<div id="a" style="width: 100px; height: 0px"></div>';
+      const element = document.getElementById("a") as HTMLElement;
+      const events: string[] = [];
+      for (const type of [
+        "transitionrun",
+        "transitionstart",
+        "transitionend",
+        "animationstart",
+        "animationiteration",
+        "animationend"
+      ]) {
+        element.addEventListener(type, (event) => {
+          const { propertyName, animationName, elapsedTime } = event as Event & {
+            propertyName?: string;
+            animationName?: string;
+            elapsedTime: number;
+          };
+          events.push(`${type} ${propertyName ?? animationName} ${elapsedTime}`);
+        });
+      }
+      const style = window.getComputedStyle(element);
+      expect(style.width).toBe("100px");
+
+      element.style.width = "200px";
+      element.style.transform = "translateY(-50px)";
+      element.className = "anim";
+      // In the task that changed it, the style starts the transition from its old value.
+      expect(style.width).toBe("100px");
+      expect(style.transform).toBe("matrix(1, 0, 0, 1, 0, 0)");
+
+      vi.advanceTimersByTime(50);
+      expect(style.width).toBe("125px");
+      expect(style.transform).toBe("matrix(1, 0, 0, 1, 0, -12.5)");
+      expect(style.height).toBe("50px");
+      // Chromium orders the events of different properties by its own rules; compare
+      // each frame's events as a set.
+      expect([...events].sort()).toEqual([
+        "animationstart grow 0",
+        "transitionrun transform 0",
+        "transitionrun width 0",
+        "transitionstart transform 0",
+        "transitionstart width 0"
+      ]);
+
+      vi.advanceTimersByTime(250);
+      expect(style.width).toBe("200px");
+      expect(style.transform).toBe("matrix(1, 0, 0, 1, 0, -50)");
+      expect(style.height).toBe("0px");
+      expect(events.slice(5).sort()).toEqual([
+        "animationend grow 0.2",
+        "animationiteration grow 0.1",
+        "transitionend transform 0.2",
+        "transitionend width 0.2"
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.skipIf(!hasStylo)("keeps fake timers finite under an infinite CSS animation", () => {
+    vi.useFakeTimers();
+    try {
+      const window = new Window();
+      const { document } = window;
+      document.head.innerHTML =
+        "<style>@keyframes spin { to { opacity: 0 } } .spin { animation: spin 100ms linear infinite }</style>";
+      document.body.innerHTML = '<div class="spin"></div>';
+      const style = window.getComputedStyle(document.querySelector(".spin")!);
+      expect(style.opacity).toBe("1");
+      // No frame keeps rescheduling itself for an animation that never ends.
+      expect(() => vi.runAllTimers()).not.toThrow();
+      vi.advanceTimersByTime(125);
+      // Its value still follows the timeline when read.
+      expect(Number(style.opacity)).toBeCloseTo(0.75, 2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("edits a stylesheet's rules before its cssRules are first read", () => {

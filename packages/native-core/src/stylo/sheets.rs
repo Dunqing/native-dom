@@ -274,6 +274,11 @@ fn parse_contents(
     )
 }
 
+/// Whether CSS text may declare a transition or animation.
+pub(super) fn mentions_animation(css: &str) -> bool {
+    css.contains("transition") || css.contains("animation")
+}
+
 /// Why a CSSOM rule edit failed, as the DOMException the runtime throws.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MutateError {
@@ -303,6 +308,9 @@ pub struct SheetState {
     /// Whether any text parsed into the sheet used `:has(`, which needs broader
     /// invalidation (sticky until the sheet is replaced).
     pub has_relative_selectors: std::cell::Cell<bool>,
+    /// Whether any text parsed into the sheet mentioned transitions or animations, so
+    /// style changes may start some (sticky until the sheet is replaced).
+    pub may_animate: std::cell::Cell<bool>,
     /// The Stylo sheets the engine cascades for this sheet, in order: the sheet itself,
     /// or after rules were inserted at its end, a sheet of the rules before them followed
     /// by one sheet per inserted rule. Stylo adds an appended sheet to its cascade data
@@ -353,6 +361,7 @@ impl CssomSheet {
             .state
             .has_relative_selectors
             .set(css.contains(":has("));
+        sheet.state.may_animate.set(mentions_animation(css));
         sheet.register_all(std::rc::Rc::new(SourceText::new(&carried)));
         sheet.normalize_fonts();
         sheet
@@ -396,6 +405,9 @@ impl CssomSheet {
     fn note_text(&mut self, text: &str) {
         if text.contains(":has(") {
             self.state.has_relative_selectors.set(true);
+        }
+        if mentions_animation(text) {
+            self.state.may_animate.set(true);
         }
         self.state.bump();
     }
@@ -477,6 +489,7 @@ impl CssomSheet {
         }
         self.unsegment();
         self.state.has_relative_selectors.set(css.contains(":has("));
+        self.state.may_animate.set(mentions_animation(css));
         self.state.bump();
         self.uses_host_context = css.contains(":host-context(");
         self.sources.clear();
@@ -700,6 +713,9 @@ impl CssomSheet {
             self.segment_appended(rule);
             if text.contains(":has(") {
                 self.state.has_relative_selectors.set(true);
+            }
+            if mentions_animation(text) {
+                self.state.may_animate.set(true);
             }
         } else {
             if path.is_empty() {
