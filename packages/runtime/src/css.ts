@@ -1736,7 +1736,7 @@ export class CSSStyleSheet {
   // The CSSOM rule objects, built on the first read of cssRules
   // (null until then): the engine cascades the native sheet, and most <style> sheets
   // are never inspected through CSSOM.
-  #rules: CSSRule[] | null = [];
+  #rules: CSSRule[] | null = null;
   disabled = false;
   href: string | null = null;
   ownerRule: CSSRule | null = null;
