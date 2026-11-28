@@ -9910,7 +9910,16 @@ export class HTMLIFrameElement extends HTMLElement {
       // A frame's documents lay out like its parent's.
       this.#contentWindow._nativeLayout = this._document._associatedWindow?._nativeLayout ?? false;
     }
-    return this.#contentWindow;
+    // With layout, the frame's viewport is the iframe's content box (300x150 by default).
+    const frame = this.#contentWindow;
+    if (frame._nativeLayout && hasNativeLayout(this) && layoutBoxOf(this)) {
+      const width = this.clientWidth;
+      const height = this.clientHeight;
+      if (width !== frame.innerWidth || height !== frame.innerHeight) {
+        frame.happyDOM.setViewport({ width, height });
+      }
+    }
+    return frame;
   }
 
   get contentDocument(): Document | null {

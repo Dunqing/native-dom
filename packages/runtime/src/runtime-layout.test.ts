@@ -34,15 +34,19 @@ describe.skipIf(!hasLayout)("the layout option", () => {
     const frame = (window: Window) =>
       (window.document.querySelector("iframe") as unknown as { contentWindow: Window })
         .contentWindow;
-    // A frame's viewport is the default 1024 px, not the iframe's size (not modeled yet).
+    // With layout, a frame's viewport is the iframe's content box: 300x150 by default.
     for (const [window, width] of [
       [off, 0],
-      [on, 1024 - 16]
+      [on, 300 - 16]
     ] as const) {
       const document = frame(window).document;
       document.body.innerHTML = "<p id=p>x</p>";
       expect((document.getElementById("p") as HTMLElement).offsetWidth).toBe(width);
     }
+    const iframe = on.document.querySelector("iframe") as unknown as HTMLElement;
+    iframe.style.width = "500px";
+    expect(frame(on).innerWidth).toBe(500);
+    expect(frame(off).innerWidth).toBe(1024);
   });
 });
 
