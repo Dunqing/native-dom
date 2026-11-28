@@ -61,8 +61,10 @@ Set on 2026-11-28; the real-world target was restated the same day. Measured wit
 
 - Real-world suites: native-dom's own cost is at least 2x lower than
   happy-dom's on every suite in `benchmarks/realworld-baselines.json`. Own
-  cost is Vitest's environment setup time plus the on-CPU time of samples with
-  a DOM-library frame on the stack, summed over workers. Wall time is not the
+  cost is Vitest's environment setup time plus the on-CPU time the library
+  spends itself (samples whose nearest JavaScript frame is the library's,
+  with the native code it calls, not the test callbacks it runs), summed over
+  workers. Wall time is not the
   target: in these suites Vitest's module loading is 45–63% of CPU under both
   libraries, which caps the wall-time ratio near 1.2–1.35x however fast
   native-dom gets (research branch,
