@@ -126,6 +126,11 @@ pub struct DocumentStore {
     /// changed. Style elements use it to skip re-reading their text.
     children_stamps: FxHashMap<NodeId, u64>,
     children_stamp_counter: u64,
+    /// Advances on changes layout reads outside computed styles: child lists, text
+    /// data, control values, element namespaces and the attributes in
+    /// `layout_reads_attribute`. Attribute writes no style or layout reads (`aria-*`,
+    /// `data-*`) leave it, so they keep the last layout.
+    layout_version: u64,
     /// Style-relevant changes since Stylo last flushed.
     #[cfg(feature = "stylo")]
     pub(crate) style_log: StyleLog,
@@ -223,6 +228,7 @@ impl DocumentStore {
             stats: StoreStats::default(),
             children_stamps: FxHashMap::default(),
             children_stamp_counter: 0,
+            layout_version: 0,
             #[cfg(feature = "stylo")]
             style_log: StyleLog::new(),
         };
@@ -273,6 +279,7 @@ impl DocumentStore {
             stats: StoreStats::default(),
             children_stamps: FxHashMap::default(),
             children_stamp_counter: 0,
+            layout_version: 0,
             #[cfg(feature = "stylo")]
             style_log: StyleLog::new(),
         };
@@ -377,6 +384,7 @@ impl DocumentStore {
         } else {
             self.control_states.insert(id, state);
         }
+        self.layout_version += 1;
         #[cfg(feature = "stylo")]
         self.note_style_state(id);
         Ok(true)
@@ -413,6 +421,7 @@ impl DocumentStore {
 
     /// Records that `parent`'s child list, or the data of one of its child texts, changed.
     pub(crate) fn note_children_changed(&mut self, parent: NodeId) {
+        self.layout_version += 1;
         #[cfg(feature = "stylo")]
         self.note_style_children(parent);
         if !self.children_stamps.is_empty() {
@@ -420,6 +429,19 @@ impl DocumentStore {
                 self.children_stamp_counter += 1;
                 *stamp = self.children_stamp_counter;
             }
+        }
+    }
+
+    /// The version layout keys its cache on, with the style version (see the field).
+    pub fn layout_version(&self) -> u64 {
+        self.layout_version
+    }
+
+    /// Records an attribute change, which layout sees only through styles unless it
+    /// reads the attribute itself.
+    pub(crate) fn note_attribute_changed(&mut self, name: &str) {
+        if layout_reads_attribute(name) {
+            self.layout_version += 1;
         }
     }
 
@@ -800,6 +822,7 @@ impl DocumentStore {
         match &mut self.node_mut(id)?.kind {
             NodeKind::Element(element) => {
                 element.namespace = namespace;
+                self.layout_version += 1;
                 if namespace != ElementNamespace::Html {
                     self.undefined_custom_elements.remove(&id);
                 }
@@ -942,5 +965,25 @@ pub(crate) fn is_valid_custom_element_name(name: &str) -> bool {
             | "font-face-format"
             | "font-face-name"
             | "missing-glyph"
+    )
+}
+
+/// The attributes `layout` reads directly rather than through computed styles: replaced
+/// and form-control sizes (`layout/replaced.rs`), table cell spans (`layout/build.rs`) and
+/// slot assignment, which shapes the flat tree. Keep it in step with those reads.
+fn layout_reads_attribute(name: &str) -> bool {
+    matches!(
+        name,
+        "width"
+            | "height"
+            | "viewBox"
+            | "cols"
+            | "rows"
+            | "size"
+            | "type"
+            | "value"
+            | "colspan"
+            | "slot"
+            | "name"
     )
 }

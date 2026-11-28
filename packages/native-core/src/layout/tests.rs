@@ -190,3 +190,79 @@ fn root_overflow_applies_to_the_viewport_not_the_root_box() {
         vec![doc.id("f")]
     );
 }
+
+#[test]
+fn relayout_skips_attribute_writes_that_neither_styles_nor_layout_read() {
+    let mut doc = layout(
+        "<img id=img width=20 height=10><table><tr><td id=a colspan=1>x</td><td>y</td></tr>\
+         <tr><td id=wide>w</td><td>z</td></tr></table><div id=box></div>",
+        "body { margin: 0 }",
+    );
+    let relayout = |doc: &mut Doc, version: f64| {
+        let before = doc.layout.stats.layouts;
+        doc.styles.flush(&mut doc.store, version);
+        doc.layout
+            .update(&doc.store, &doc.styles, version, (800, 600));
+        doc.layout.stats.layouts - before
+    };
+    let (img, a, boxed) = (doc.id("img"), doc.id("a"), doc.id("box"));
+
+    // Unread attributes keep the layout; the style version is unchanged too.
+    doc.store
+        .set_attribute(boxed, "data-state", "open")
+        .unwrap();
+    doc.store.set_attribute(boxed, "aria-label", "x").unwrap();
+    doc.store.remove_attribute(boxed, "data-state").unwrap();
+    assert_eq!(relayout(&mut doc, 1.0), 0);
+
+    // Attributes layout reads itself, and child changes, re-lay out at the same style version.
+    doc.store.set_attribute(img, "width", "40").unwrap();
+    assert_eq!(relayout(&mut doc, 1.0), 1);
+    assert_eq!(doc.rect("img").2, 40.0);
+    doc.store.set_attribute(a, "colspan", "2").unwrap();
+    assert_eq!(relayout(&mut doc, 1.0), 1);
+    let child = doc.store.create_element("div");
+    doc.store.append_child(boxed, child).unwrap();
+    assert_eq!(relayout(&mut doc, 1.0), 1);
+}
+
+#[test]
+fn animation_ticks_re_lay_out_only_for_properties_that_move_boxes() {
+    let mut doc = layout(
+        "<div id=box style='width: 100px; height: 10px; color: red'></div>",
+        "body { margin: 0 }",
+    );
+    let boxed = doc.id("box");
+    let mut tick = |doc: &mut Doc, version: f64, time: Option<f64>| {
+        if let Some(time) = time {
+            doc.styles.set_time(time);
+        }
+        let before = doc.layout.stats.layouts;
+        doc.styles.flush(&mut doc.store, version);
+        doc.layout
+            .update(&doc.store, &doc.styles, version, (800, 600));
+        doc.layout.stats.layouts - before
+    };
+
+    doc.store
+        .set_attribute(
+            boxed,
+            "style",
+            "width: 100px; height: 10px; color: blue; transition: color 1s linear",
+        )
+        .unwrap();
+    assert_eq!(tick(&mut doc, 2.0, None), 1);
+    assert!(doc.styles.animating());
+    assert_eq!(tick(&mut doc, 2.0, Some(0.5)), 0);
+
+    doc.store
+        .set_attribute(
+            boxed,
+            "style",
+            "width: 200px; height: 10px; color: blue; transition: width 1s linear",
+        )
+        .unwrap();
+    assert_eq!(tick(&mut doc, 3.0, None), 1);
+    assert_eq!(tick(&mut doc, 3.0, Some(1.0)), 1);
+    assert_eq!(doc.rect("box").2, 150.0);
+}

@@ -24,6 +24,7 @@ impl DocumentStore {
         }
 
         self.bump_mutation();
+        self.note_attribute_changed(&name);
         #[cfg(feature = "stylo")]
         self.note_style_attributes(element_id);
         Ok(())
@@ -70,6 +71,7 @@ impl DocumentStore {
         }
 
         self.bump_mutation();
+        self.note_attribute_changed(&name);
         #[cfg(feature = "stylo")]
         self.note_style_attributes(element_id);
         Ok(())

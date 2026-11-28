@@ -209,6 +209,10 @@ pub struct StyleEngine {
 #[derive(Default, Clone, Copy, Debug)]
 pub struct EngineStats {
     pub flushes: u64,
+    /// Flushes that restyle for reasons the runtime's style version does not track:
+    /// a full sync, sheet changes and animation time. Layout keys its cache on it with
+    /// that version, so syncing an attribute no selector reads does not re-lay out.
+    pub restyles: u64,
     pub sync_ns: u64,
     pub traverse_ns: u64,
 }
@@ -394,6 +398,13 @@ impl StyleEngine {
         if !full && changes.is_empty() && !self.sheets_dirty && !self.time_dirty {
             return;
         }
+        if full
+            || self.sheets_dirty
+            || !self.shadow_sheets_changed.is_empty()
+            || (self.time_dirty && self.animating_layout())
+        {
+            self.stats.restyles += 1;
+        }
         self.time_dirty = false;
         self.epoch = Some(store.style_log.epoch);
         self.sheets_dirty = false;
@@ -527,6 +538,36 @@ impl StyleEngine {
             self.now = seconds;
             self.time_dirty |= self.animating;
         }
+    }
+
+    /// Whether a running animation can move or resize a box: any keyframe animation, or a
+    /// transition of a property outside the paint-only ones (colors, shadows, opacity,
+    /// filters). Button hover and focus transitions then do not re-run layout per frame.
+    fn animating_layout(&self) -> bool {
+        let sets = self.animations.sets.read();
+        sets.values().any(|set| {
+            set.animations
+                .iter()
+                .any(|a| !matches!(a.state, AnimationState::Finished | AnimationState::Canceled))
+                || set.transitions.iter().any(|t| {
+                    !matches!(t.state, AnimationState::Finished | AnimationState::Canceled)
+                        && !matches!(
+                            t.property_animation.property_id(),
+                            PropertyDeclarationId::Longhand(
+                                LonghandId::Color
+                                    | LonghandId::BackgroundColor
+                                    | LonghandId::BorderTopColor
+                                    | LonghandId::BorderRightColor
+                                    | LonghandId::BorderBottomColor
+                                    | LonghandId::BorderLeftColor
+                                    | LonghandId::OutlineColor
+                                    | LonghandId::BoxShadow
+                                    | LonghandId::Opacity
+                                    | LonghandId::Filter
+                            )
+                        )
+                })
+        })
     }
 
     /// Whether CSS animations or transitions are running or waiting to start.

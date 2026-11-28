@@ -110,9 +110,10 @@ impl LBox {
 #[derive(Clone, Copy, PartialEq, Debug)]
 struct LayoutKey {
     style_version: f64,
-    /// Stylo's flush count: advances when restyling ran, including after sheet changes.
+    /// Stylo's count of flushes that could restyle, including after sheet changes.
     style_flushes: u64,
-    mutation_version: u64,
+    /// The store's changes layout reads directly (`DocumentStore::layout_version`).
+    layout_version: u64,
     viewport: (u32, u32),
 }
 
@@ -202,8 +203,8 @@ impl LayoutEngine {
     ) {
         let key = LayoutKey {
             style_version,
-            style_flushes: styles.stats.flushes,
-            mutation_version: store.stats().mutation_version,
+            style_flushes: styles.stats.restyles,
+            layout_version: store.layout_version(),
             viewport,
         };
         if self.key == Some(key) {
