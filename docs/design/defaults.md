@@ -57,10 +57,10 @@ a doctype; documents created by script (`createHTMLDocument()`,
 
 ## Performance targets
 
-Set on 2026-11-28. Measured with a release binding as `AGENTS.md` describes:
+Set on 2026-11-28 and raised the same day. Measured with a release binding as `AGENTS.md` describes:
 
-- Real-world suites: native-dom's wall time is at least 1.5x faster than
+- Real-world suites: native-dom's wall time is at least 2x faster than
   happy-dom's on every suite in `benchmarks/realworld-baselines.json`.
-- Browser mode: native-dom with layout is at least 1.2x faster than Chromium
+- Browser mode: native-dom with layout is at least 1.5x faster than Chromium
   on the Vuetify and bits-ui suites, timed by the interleaved method in the
   research branch's `research/browser-mode/data/*-timing/`.
