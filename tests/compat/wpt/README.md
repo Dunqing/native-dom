@@ -34,22 +34,21 @@ A file that throws before it defines its tests reports one harness error. When s
 
 ## Results
 
-`report.json` was last regenerated for native-dom alone, with every folder above plus `custom-elements` (2,140 files): 63,745 of 71,517 subtests pass (89.1%), with 0 unexpected failures. The table below is the earlier three-environment run.
-
-Pinned commit, measured against native-dom at 9ebd7b7 with the release binding, 4 cores:
+Pinned commit, measured against native-dom at b2a9dd4 with the release binding, jsdom 29.1.1 and happy-dom 20.9.0, 4 jobs on 4 cores. The selection is every folder above, including `custom-elements` (2,140 files). The runs took 21.5 minutes for native-dom, 20.8 for jsdom and 19.4 for happy-dom.
 
 | Folder                 | Files | native-dom subtests | jsdom subtests      | happy-dom subtests | native-dom fully passing | jsdom fully passing | happy-dom fully passing |
 | ---------------------- | ----- | ------------------- | ------------------- | ------------------ | ------------------------ | ------------------- | ----------------------- |
-| css/cssom              | 271   | 1078/2093 (51.5%)   | 1483/2099 (70.7%)   | 1046/2099 (49.8%)  | 62                       | 117                 | 44                      |
-| css/selectors          | 300   | 3298/5462 (60.4%)   | 1930/7435 (26.0%)   | 943/5959 (15.8%)   | 119                      | 36                  | 17                      |
-| dom/events             | 182   | 342/855 (40.0%)     | 461/860 (53.6%)     | 260/860 (30.2%)    | 30                       | 54                  | 20                      |
-| dom/nodes              | 369   | 5265/10103 (52.1%)  | 7045/10103 (69.7%)  | 2435/10103 (24.1%) | 122                      | 210                 | 108                     |
-| dom/ranges             | 68    | 18948/40584 (46.7%) | 39300/40584 (96.8%) | 141/40584 (0.3%)   | 13                       | 32                  | 9                       |
-| dom/traversal          | 18    | 742/1610 (46.1%)    | 1582/1610 (98.3%)   | 36/1610 (2.2%)     | 9                        | 14                  | 7                       |
-| html/interaction/focus | 206   | 191/829 (23.0%)     | 231/867 (26.6%)     | 200/860 (23.3%)    | 11                       | 20                  | 14                      |
-| html/semantics/forms   | 522   | 2358/4646 (50.8%)   | 3455/4647 (74.3%)   | 2149/4647 (46.2%)  | 114                      | 208                 | 100                     |
-| total                  | 1936  | 32222/66182 (48.7%) | 55487/68205 (81.4%) | 7210/66722 (10.8%) | 480                      | 691                 | 319                     |
+| css/cssom              | 271   | 1565/2093 (74.8%)   | 1483/2099 (70.7%)   | 1046/2099 (49.8%)  | 119                      | 117                 | 44                      |
+| css/selectors          | 300   | 4681/5951 (78.7%)   | 1930/7435 (26.0%)   | 943/5959 (15.8%)   | 173                      | 36                  | 17                      |
+| custom-elements        | 204   | 3865/4876 (79.3%)   | 3421/4878 (70.1%)   | 745/4879 (15.3%)   | 69                       | 76                  | 18                      |
+| dom/events             | 182   | 445/873 (51.0%)     | 461/878 (52.5%)     | 260/878 (29.6%)    | 34                       | 53                  | 20                      |
+| dom/nodes              | 369   | 8143/10795 (75.4%)  | 7045/10795 (65.3%)  | 2435/10795 (22.6%) | 177                      | 209                 | 108                     |
+| dom/ranges             | 68    | 40326/40548 (99.5%) | 39300/40548 (96.9%) | 141/40548 (0.3%)   | 41                       | 32                  | 9                       |
+| dom/traversal          | 18    | 1603/1610 (99.6%)   | 1582/1610 (98.3%)   | 36/1610 (2.2%)     | 15                       | 14                  | 7                       |
+| html/interaction/focus | 206   | 195/829 (23.5%)     | 231/867 (26.6%)     | 200/860 (23.3%)    | 12                       | 20                  | 14                      |
+| html/semantics/forms   | 522   | 2942/4646 (63.3%)   | 3455/4647 (74.3%)   | 2149/4647 (46.2%)  | 132                      | 208                 | 100                     |
+| total                  | 2140  | 63765/72221 (88.3%) | 58908/73757 (79.9%) | 7955/72275 (11.0%) | 772                      | 765                 | 337                     |
 
-Of native-dom's 33,960 failing subtests, 30,727 are `real-gap` (in 845 files), 1,965 `needs-navigation`, 242 `needs-layout` and 1,026 `harness-limitation`. "Fully passing" counts files whose every subtest passes, including subtests only another environment ran. Subtest totals are dominated by a few generated files in `dom/ranges`: native-dom does not finish `Range-set.html` (10,920 subtests) within the runner's timeout, which jsdom does. happy-dom lacks `createCDATASection()`, so its `dom/ranges` and `dom/traversal` files fail during setup.
+Of native-dom's 8,456 failing subtests, 5,303 are `real-gap` (in 758 files), 1,863 `needs-navigation`, 193 `needs-layout` and 1,097 `harness-limitation`, with 0 unexpected. "Fully passing" counts files whose every subtest passes, including subtests only another environment ran. Totals differ between environments because a file's subtest count is the union of the names each environment ran. Subtest totals are dominated by a few generated files in `dom/ranges`, which native-dom now finishes, `Range-set.html` included. happy-dom lacks `createCDATASection()`, so its `dom/ranges` and `dom/traversal` files fail during setup. In `defaultSelection.html` the subtest names interpolate the element, which happy-dom stringifies as its markup, so its six names count as not run for the other two.
 
-`custom-elements` (204 files) joined the selection after that run, so `report.json` does not cover it yet. Run on its own at 14e6530: native-dom passes 746 of 4,864 subtests (15.3%) and 20 files fully, jsdom 3,421 of 4,866 (70.3%) and 76 files, happy-dom 745 of 4,867 (15.3%) and 18 files. Its 152 failing native-dom files are in `realGaps`.
+The previous three-environment run, at 9ebd7b7 without `custom-elements` (1,936 files), had native-dom at 32,222 of 66,182 subtests (48.7%), jsdom 55,487 of 68,205 (81.4%) and happy-dom 7,210 of 66,722 (10.8%). On those same 1,936 files, native-dom now passes 59,900 of 67,345 (88.9%), while jsdom (55,487 of 68,879) and happy-dom (7,210 of 67,396) pass the same number of subtests as before.
