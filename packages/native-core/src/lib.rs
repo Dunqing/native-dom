@@ -273,6 +273,14 @@ impl NativeDocument {
         )
     }
 
+    /// Records the viewport's (the document's) scroll offset, which sticky boxes follow.
+    #[napi]
+    pub fn layout_set_viewport_scroll(&mut self, x: f64, y: f64) {
+        self.layout
+            .get_or_insert_with(|| Box::new(layout::LayoutEngine::new()))
+            .set_viewport_scroll(x as f32, y as f32);
+    }
+
     /// Records an element's scroll offset for client rects and hit testing.
     #[napi]
     pub fn layout_set_scroll(&mut self, element_id: i64, x: f64, y: f64) -> Result<()> {

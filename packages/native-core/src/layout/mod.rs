@@ -158,6 +158,9 @@ pub struct LayoutEngine {
     clips: Vec<Rect<f32>>,
     /// Scroll offsets of scroll containers, set by the runtime.
     scroll: rustc_hash::FxHashMap<NodeId, (f32, f32)>,
+    /// The viewport's scroll offset (the document's, which the runtime keeps); sticky
+    /// boxes whose scrollport is the viewport follow it.
+    viewport_scroll: (f32, f32),
     origins_dirty: bool,
     /// The document's body element, whose `overflow` can propagate to the viewport.
     body: Option<NodeId>,
@@ -189,6 +192,7 @@ impl LayoutEngine {
             transforms: Vec::new(),
             clips: Vec::new(),
             scroll: Default::default(),
+            viewport_scroll: (0.0, 0.0),
             origins_dirty: false,
             body: None,
             paint_order: Default::default(),
@@ -271,10 +275,15 @@ impl LayoutEngine {
         let mut stack = vec![(0u32, Point::ZERO, Affine::IDENTITY, UNCLIPPED)];
         while let Some((index, parent_origin, parent_transform, clip)) = stack.pop() {
             let b = &self.boxes[index as usize];
-            let origin = Point {
+            let mut origin = Point {
                 x: parent_origin.x + b.layout.location.x,
                 y: parent_origin.y + b.layout.location.y,
             };
+            if is_sticky(&b.style) {
+                let shift = self.sticky_shift(index, origin, root_propagates, body);
+                origin.x += shift.x;
+                origin.y += shift.y;
+            }
             self.origins[index as usize] = origin;
             let rect = Rect {
                 left: origin.x,
@@ -323,6 +332,136 @@ impl LayoutEngine {
             for &hoisted in b.hoisted.iter().rev() {
                 stack.push((hoisted, origin, child_transform, child_clip));
             }
+        }
+    }
+
+    /// Records the viewport's scroll offset, which sticky boxes against it follow.
+    pub fn set_viewport_scroll(&mut self, x: f32, y: f32) {
+        if self.viewport_scroll != (x, y) {
+            self.viewport_scroll = (x, y);
+            self.origins_dirty = true;
+        }
+    }
+
+    /// The offset of the sticky box at `index` from its in-flow position at `origin` (CSS
+    /// Positioned Layout 3 §3.4): it moves to keep its `top`, `right`, `bottom` and `left`
+    /// insets inside its nearest scrollport (the viewport when no ancestor scrolls), but
+    /// never outside its containing block's content box. Origins are unscrolled, so the
+    /// scrollport is offset by its scroll position instead.
+    fn sticky_shift(
+        &self,
+        index: u32,
+        origin: Point<f32>,
+        root_propagates: bool,
+        body: Option<u32>,
+    ) -> Point<f32> {
+        use taffy::{CoreStyle as _, MaybeResolve as _};
+        let b = &self.boxes[index as usize];
+        // The nearest ancestor scroll container, or the viewport.
+        let mut scrollport = None;
+        let mut ancestor = b.parent;
+        while ancestor != NONE && ancestor != 0 {
+            let a = &self.boxes[ancestor as usize];
+            let propagated = root_propagates && Some(ancestor) == body;
+            if !propagated && is_scroll_container(&a.style) {
+                let o = self.origins[ancestor as usize];
+                let (sx, sy) = a
+                    .node
+                    .and_then(|n| self.scroll.get(&n))
+                    .map(|&(x, y)| clamp_scroll_offset(&a.layout, x, y))
+                    .unwrap_or((0.0, 0.0));
+                let l = &a.layout;
+                scrollport = Some(Rect {
+                    left: o.x + l.border.left + sx,
+                    top: o.y + l.border.top + sy,
+                    right: o.x + l.size.width - l.border.right + sx,
+                    bottom: o.y + l.size.height - l.border.bottom + sy,
+                });
+                break;
+            }
+            ancestor = a.parent;
+        }
+        let scrollport = scrollport.unwrap_or_else(|| {
+            let (width, height) = self.key.map_or((0, 0), |k| k.viewport);
+            let (sx, sy) = self.viewport_scroll;
+            Rect {
+                left: sx,
+                top: sy,
+                right: sx + width as f32,
+                bottom: sy + height as f32,
+            }
+        });
+        let style = tree::BoxStyle::new(&*b.style, b.flags);
+        let inset = style.inset();
+        let width = scrollport.right - scrollport.left;
+        let height = scrollport.bottom - scrollport.top;
+        let top = inset.top.maybe_resolve(Some(height), tree::resolve_calc);
+        let bottom = inset.bottom.maybe_resolve(Some(height), tree::resolve_calc);
+        let left = inset.left.maybe_resolve(Some(width), tree::resolve_calc);
+        let right = inset.right.maybe_resolve(Some(width), tree::resolve_calc);
+        // The containing block's content box limits the movement, less the box's margins.
+        // When the containing block is the scroll container, its whole scrollable content
+        // does, as in Chromium.
+        let parent = &self.boxes[b.parent as usize];
+        let p = self.origins[b.parent as usize];
+        let pl = &parent.layout;
+        let m = b.layout.margin;
+        let (extra_x, extra_y) = if ancestor == b.parent {
+            (pl.scroll_width(), pl.scroll_height())
+        } else {
+            (0.0, 0.0)
+        };
+        let limit = Rect {
+            left: p.x + pl.border.left + pl.padding.left + m.left,
+            top: p.y + pl.border.top + pl.padding.top + m.top,
+            right: p.x + pl.size.width - pl.border.right - pl.padding.right - m.right + extra_x,
+            bottom: p.y + pl.size.height - pl.border.bottom - pl.padding.bottom - m.bottom
+                + extra_y,
+        };
+        let axis = |start: f32,
+                    size: f32,
+                    view_start: f32,
+                    view_end: f32,
+                    inset_start: Option<f32>,
+                    inset_end: Option<f32>,
+                    limit_start: f32,
+                    limit_end: f32| {
+            let mut shift = 0.0f32;
+            if let Some(inset) = inset_end {
+                let over = start + size - (view_end - inset);
+                if over > 0.0 {
+                    shift = -over.min((start - limit_start).max(0.0));
+                }
+            }
+            if let Some(inset) = inset_start {
+                let under = view_start + inset - start;
+                if under > 0.0 {
+                    shift = under.min((limit_end - (start + size)).max(0.0));
+                }
+            }
+            shift
+        };
+        Point {
+            x: axis(
+                origin.x,
+                b.layout.size.width,
+                scrollport.left,
+                scrollport.right,
+                left,
+                right,
+                limit.left,
+                limit.right,
+            ),
+            y: axis(
+                origin.y,
+                b.layout.size.height,
+                scrollport.top,
+                scrollport.bottom,
+                top,
+                bottom,
+                limit.top,
+                limit.bottom,
+            ),
         }
     }
 
@@ -469,6 +608,22 @@ impl LayoutEngine {
         }
         false
     }
+}
+
+fn is_sticky(style: &ComputedValues) -> bool {
+    matches!(
+        stylo_taffy::CopyStyleGetters::clone_position(style),
+        style::computed_values::position::T::Sticky
+    )
+}
+
+/// Whether a box with `style` is a scroll container: `overflow` other than `visible` or
+/// `clip` on either axis.
+fn is_scroll_container(style: &ComputedValues) -> bool {
+    use style::computed_values::overflow_x::T as Overflow;
+    use stylo_taffy::CopyStyleGetters as _;
+    let scrolls = |o| matches!(o, Overflow::Hidden | Overflow::Auto | Overflow::Scroll);
+    scrolls(style.clone_overflow_x()) || scrolls(style.clone_overflow_y())
 }
 
 /// Whether a box with `style` clips its descendants to its padding box.

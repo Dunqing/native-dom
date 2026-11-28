@@ -24,6 +24,7 @@ interface LayoutBinding extends StyloBinding {
     version: number
   ): number[] | null;
   layoutSetScroll(id: number, x: number, y: number): void;
+  layoutSetViewportScroll?(x: number, y: number): void;
   layoutFragments(id: number, version: number): number[] | null;
   layoutDocumentSize(version: number): number[];
   layoutTextMetrics(id: number, text: string, version: number): number[] | null;
@@ -277,10 +278,16 @@ export function ancestorScrollOffset(element: Element, box: LayoutBox): { x: num
 
 /** Tells native layout an element's scroll offset (the root's is the window's). */
 export function pushScrollOffset(element: Element, x: number, y: number): void {
-  if (!hasNativeLayout(element) || element === element.ownerDocument?.documentElement) {
+  if (!hasNativeLayout(element)) {
     return;
   }
   const native = element.ownerDocument?._native as unknown as LayoutBinding;
+  // The document's scroll offset stays out of layout's transforms (client rects subtract
+  // it here), but sticky boxes against the viewport follow it.
+  if (element === element.ownerDocument?.documentElement) {
+    native.layoutSetViewportScroll?.(x, y);
+    return;
+  }
   native.layoutSetScroll((element as unknown as { _nativeId: number })._nativeId, x, y);
 }
 

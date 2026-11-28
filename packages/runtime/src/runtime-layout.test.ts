@@ -252,6 +252,34 @@ describe.skipIf(!hasLayout)("size containment", () => {
   });
 });
 
+describe.skipIf(!hasLayout)("sticky positioning", () => {
+  // Values checked against Chromium.
+  it("keeps sticky boxes inside their scrollport and containing block", () => {
+    const window = page(
+      "body { margin: 0 }",
+      `<div id=sc style="height: 200px; overflow: auto"><div style="height: 100px"></div>` +
+        `<div id=s1 style="position: sticky; top: 10px; height: 20px"></div><div style="height: 1000px"></div></div>` +
+        `<div style="height: 300px"><div id=s2 style="position: sticky; top: 0; height: 30px"></div></div>` +
+        `<div style="height: 150px"><div style="height: 120px"></div>` +
+        `<div id=s3 style="position: sticky; bottom: 5px; height: 20px; margin-bottom: 3px"></div></div>` +
+        `<div style="height: 3000px"></div>`
+    );
+    const { document } = window;
+    const top = (id: string) => document.getElementById(id)!.getBoundingClientRect().top;
+    const scroller = document.getElementById("sc")!;
+    expect([top("s1"), top("s2"), top("s3")]).toEqual([100, 200, 575]);
+    scroller.scrollTop = 150;
+    expect(top("s1")).toBe(10);
+    scroller.scrollTop = 900;
+    expect(top("s1")).toBe(10);
+    window.scrollTo(0, 250);
+    expect([top("s1"), top("s2"), top("s3")]).toEqual([-240, 0, 370]);
+    window.scrollTo(0, 450);
+    expect([top("s2"), top("s3")]).toEqual([0, 170]);
+    expect(document.elementFromPoint(5, 5)?.id).toBe("s2");
+  });
+});
+
 describe.skipIf(!hasLayout)("native hit testing", () => {
   it("finds the topmost element under a point and mouse offsets", () => {
     const window = page(
