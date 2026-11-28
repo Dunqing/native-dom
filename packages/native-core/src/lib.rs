@@ -23,7 +23,7 @@ mod serializer;
 #[cfg(feature = "stylo")]
 mod stylo;
 
-use document::BoundaryPoint;
+use document::{BoundaryPoint, IteratorPointer};
 use napi::bindgen_prelude::Result;
 use napi_derive::napi;
 use napi_helpers::{
@@ -839,6 +839,68 @@ impl NativeDocument {
     #[napi]
     pub fn live_ranges_in_subtree(&self, root: i64) -> Result<Vec<u32>> {
         Ok(self.store.live_ranges_in_subtree(decode_node_id(root)?))
+    }
+
+    /// Registers a NodeIterator rooted at `root`, with its reference at root and the pointer before it.
+    #[napi]
+    pub fn create_node_iterator(&mut self, root: i64) -> Result<u32> {
+        Ok(self.store.create_node_iterator(decode_node_id(root)?))
+    }
+
+    /// The iterator's reference (`which` 0) or traversal candidate (1), as `[node, pointerBefore]`.
+    #[napi]
+    pub fn node_iterator_pointer(&mut self, handle: u32, which: u32) -> Result<Vec<i64>> {
+        let pointer = self
+            .store
+            .node_iterator_pointer(handle, which as usize)
+            .map_err(to_napi_error)?;
+        Ok(vec![encode_node_id(pointer.node), pointer.before as i64])
+    }
+
+    #[napi]
+    pub fn set_node_iterator_pointer(
+        &mut self,
+        handle: u32,
+        which: u32,
+        node: i64,
+        before: bool,
+    ) -> Result<()> {
+        let pointer = IteratorPointer {
+            node: decode_node_id(node)?,
+            before,
+        };
+        self.store
+            .set_node_iterator_pointer(handle, which as usize, pointer)
+            .map_err(to_napi_error)
+    }
+
+    /// One traverse step to the next node `what_to_show` shows; see `DocumentStore::node_iterator_step`.
+    #[napi]
+    pub fn node_iterator_step(
+        &mut self,
+        handle: u32,
+        next: bool,
+        what_to_show: u32,
+        from_candidate: bool,
+        accept: bool,
+    ) -> Result<Option<i64>> {
+        Ok(self
+            .store
+            .node_iterator_step(handle, next, what_to_show, from_candidate, accept)
+            .map_err(to_napi_error)?
+            .map(encode_node_id))
+    }
+
+    #[napi]
+    pub fn accept_node_iterator_candidate(&mut self, handle: u32) -> Result<()> {
+        self.store
+            .accept_node_iterator_candidate(handle)
+            .map_err(to_napi_error)
+    }
+
+    #[napi]
+    pub fn release_node_iterator(&mut self, handle: u32) {
+        self.store.release_node_iterator(handle);
     }
 
     /// The live range steps of splitting `node` at `offset`, once `new_node` is inserted after it.

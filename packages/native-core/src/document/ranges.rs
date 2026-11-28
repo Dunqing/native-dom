@@ -205,7 +205,7 @@ impl DocumentStore {
         }
     }
 
-    fn is_inclusive_ancestor_of(&self, ancestor: NodeId, node: NodeId) -> bool {
+    pub(super) fn is_inclusive_ancestor_of(&self, ancestor: NodeId, node: NodeId) -> bool {
         let mut current = Some(node);
         while let Some(id) = current {
             if id == ancestor {

@@ -2752,34 +2752,6 @@
       "reason": "2 of 2 subtests fail; first: assert_throws_dom: function \"() => textarea.createValueRange(10, 15)\" threw object \"TypeError: textarea.createValueRange is not a function\" that is not a DOMExc"
     },
     {
-      "file": "dom/traversal/NodeIterator-removal-during-filtering.html",
-      "reason": "4 of 4 subtests fail; first: assert_equals: referenceNode retargeted to a expected (object) Element node <a-el></a-el> but got (undefined) undefined"
-    },
-    {
-      "file": "dom/traversal/NodeIterator-removal.html",
-      "reason": "2 of 24 subtests fail; first: assert_equals: advanced reference expected (object) Element node <b1></b1> but got (undefined) undefined"
-    },
-    {
-      "file": "dom/traversal/NodeIterator.html",
-      "reason": "764 of 766 subtests fail; first: assert_equals: referenceNode expected (object) Document node with 2 children but got (undefined) undefined"
-    },
-    {
-      "file": "dom/traversal/TreeWalker-acceptNode-filter.html",
-      "reason": "2 of 14 subtests fail; first: assert_equals: expected object \"[object global]\" but got object \"[object TreeWalker]\""
-    },
-    {
-      "file": "dom/traversal/TreeWalker-currentNode.html",
-      "reason": "2 of 4 subtests fail; first: assert_equals: expected Comment node <!--"
-    },
-    {
-      "file": "dom/traversal/TreeWalker-traversal-skip-most.html",
-      "reason": "2 of 2 subtests fail; first: Cannot read properties of null (reading 'nodeType')"
-    },
-    {
-      "file": "dom/traversal/TreeWalker.html",
-      "reason": "43 of 761 subtests fail; first: assert_throws_dom: function \"function() { walker.parentNode() }\" did not throw"
-    },
-    {
       "file": "html/interaction/focus/focus-management/focus-events.html",
       "reason": "2 of 2 subtests fail; first: assert_true: blur event is trusted expected true got undefined"
     },

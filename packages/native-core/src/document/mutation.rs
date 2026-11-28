@@ -174,6 +174,13 @@ impl DocumentStore {
         };
 
         self.ranges_empty_fragment(fragment);
+        if self.has_node_iterators() {
+            let mut child = Some(first_child);
+            while let Some(id) = child {
+                child = self.node(id)?.next_sibling;
+                self.node_iterators_before_remove(id);
+            }
+        }
         {
             let fragment_node = self.node_mut(fragment)?;
             fragment_node.first_child = None;
@@ -547,6 +554,7 @@ impl DocumentStore {
             (parent, node.previous_sibling, node.next_sibling)
         };
         self.ranges_before_remove(parent, child);
+        self.node_iterators_before_remove(child);
 
         if let Some(previous) = previous_sibling {
             self.node_mut(previous)?.next_sibling = next_sibling;

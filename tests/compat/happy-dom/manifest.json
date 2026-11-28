@@ -4,7 +4,12 @@
     "license": "MIT",
     "commit": "cd6f87ff6bcf9636294272e49c8265d12d8439ec"
   },
-  "statusValues": ["pass", "expected-fail", "out-of-scope", "not-yet-run"],
+  "statusValues": [
+    "pass",
+    "expected-fail",
+    "out-of-scope",
+    "not-yet-run"
+  ],
   "upstreamRunner": {
     "name": "upstream-target-folders",
     "status": "pass",
@@ -983,6 +988,11 @@
       "file": "packages/happy-dom/test/validity-state/ValidityState.test.ts",
       "test": "ValidityState get valid() Returns \"false\" for an invalid field.",
       "reason": "tooLong and tooShort apply only to a value the user edited, as in Chromium; a value set by script reports neither, where happy-dom reports both."
+    },
+    {
+      "file": "packages/happy-dom/test/tree-walker/TreeWalker.test.ts",
+      "test": "TreeWalker constructor() Throws an error when trying to create a TreeWalker with a non-Node root.",
+      "reason": "createTreeWalker() throws Chromium's TypeError, \"Failed to execute 'createTreeWalker' on 'Document': parameter 1 is not of type 'Node'.\"; happy-dom's test expects its own message."
     }
   ],
   "knownGaps": [

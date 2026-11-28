@@ -8,9 +8,11 @@ pub(crate) type NodeIndex = FxHashMap<String, Vec<NodeId>>;
 mod attributes;
 mod language;
 mod mutation;
+mod node_iterators;
 mod ranges;
 mod traversal;
 
+pub use node_iterators::{IteratorPointer, NodeIterators};
 pub use ranges::{BoundaryPoint, LiveRanges};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -19,6 +21,7 @@ pub enum StoreError {
     InvalidParent(NodeId),
     HierarchyRequest,
     InvalidLiveRange(u32),
+    InvalidNodeIterator(u32),
 }
 
 impl fmt::Display for StoreError {
@@ -28,6 +31,7 @@ impl fmt::Display for StoreError {
             Self::InvalidParent(id) => write!(f, "invalid parent node id {id:?}"),
             Self::HierarchyRequest => write!(f, "operation would create an invalid DOM hierarchy"),
             Self::InvalidLiveRange(handle) => write!(f, "invalid live range handle {handle}"),
+            Self::InvalidNodeIterator(handle) => write!(f, "invalid node iterator handle {handle}"),
         }
     }
 }
@@ -128,6 +132,8 @@ pub struct DocumentStore {
     stats: StoreStats,
     /// Ranges the runtime keeps live, updated by every mutation.
     live_ranges: LiveRanges,
+    /// NodeIterator positions, updated when nodes are removed.
+    node_iterators: NodeIterators,
     /// For nodes the runtime watches (`children_stamp`), the value of
     /// `children_stamp_counter` when their child list or a child text's data last
     /// changed. Style elements use it to skip re-reading their text.
@@ -234,6 +240,7 @@ impl DocumentStore {
             event_handler_attributes: 0,
             stats: StoreStats::default(),
             live_ranges: LiveRanges::default(),
+            node_iterators: NodeIterators::default(),
             children_stamps: FxHashMap::default(),
             children_stamp_counter: 0,
             layout_version: 0,
@@ -286,6 +293,7 @@ impl DocumentStore {
             event_handler_attributes: 0,
             stats: StoreStats::default(),
             live_ranges: LiveRanges::default(),
+            node_iterators: NodeIterators::default(),
             children_stamps: FxHashMap::default(),
             children_stamp_counter: 0,
             layout_version: 0,

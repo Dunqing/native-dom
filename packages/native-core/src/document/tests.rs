@@ -871,3 +871,47 @@ fn normalize_merges_live_range_points_into_the_first_text() {
         [point(first, 3), point(parent, 1)]
     );
 }
+
+#[test]
+fn node_iterator_reference_moves_when_its_node_is_removed() {
+    use super::IteratorPointer;
+    let mut store = DocumentStore::new();
+    let root = store.create_element("div");
+    let first = store.create_element("a");
+    let second = store.create_element("b");
+    let child = store.create_element("i");
+    store.append_child(store.body(), root).unwrap();
+    store.append_child(root, first).unwrap();
+    store.append_child(root, second).unwrap();
+    store.append_child(second, child).unwrap();
+    let iterator = store.create_node_iterator(root);
+    for _ in 0..4 {
+        store
+            .node_iterator_step(iterator, true, 0x1, false, true)
+            .unwrap();
+    }
+    let reference = |store: &mut DocumentStore| store.node_iterator_pointer(iterator, 0).unwrap();
+    assert_eq!(
+        reference(&mut store),
+        IteratorPointer {
+            node: child,
+            before: false
+        }
+    );
+
+    // Removing an ancestor of the reference moves it to the last node before it.
+    store.remove_child(root, second).unwrap();
+    assert_eq!(
+        reference(&mut store),
+        IteratorPointer {
+            node: first,
+            before: false
+        }
+    );
+    assert_eq!(
+        store
+            .node_iterator_step(iterator, true, 0x1, false, true)
+            .unwrap(),
+        None
+    );
+}

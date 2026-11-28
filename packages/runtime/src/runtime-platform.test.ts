@@ -2296,6 +2296,22 @@ describe("runtime platform", () => {
     expect(main.scrollIntoView()).toBeUndefined();
   });
 
+  it("moves a NodeIterator's reference when its node is removed", () => {
+    const window = new Window("<main><p>A</p><p>B</p><p>C</p></main>");
+    const main = window.document.querySelector("main") as HTMLElement;
+    const [first, second, third] = main.children;
+    const iterator = window.document.createNodeIterator(main, window.NodeFilter.SHOW_ELEMENT);
+    iterator.nextNode();
+    iterator.nextNode();
+    expect(iterator.nextNode()).toBe(second);
+
+    second.remove();
+    // The last node before the removed one, which is the first paragraph's text.
+    expect(iterator.referenceNode).toBe(first.firstChild);
+    expect(iterator.pointerBeforeReferenceNode).toBe(false);
+    expect(iterator.nextNode()).toBe(third);
+  });
+
   it("supports NodeIterator basics", () => {
     const window = new Window("<main><p>A</p><p>B</p><!--note--></main>");
     const main = window.document.querySelector("main") as HTMLElement;
@@ -2307,6 +2323,8 @@ describe("runtime platform", () => {
     expect(iterator.nextNode()).toBe(main.firstElementChild);
     expect(iterator.nextNode()).toBe(main.lastElementChild);
     expect(iterator.nextNode()).toBeNull();
+    // The pointer is after the last node, so going back returns it first.
+    expect(iterator.previousNode()).toBe(main.lastElementChild);
     expect(iterator.previousNode()).toBe(main.firstElementChild);
 
     const filtered = window.document.createNodeIterator(main, window.NodeFilter.SHOW_ALL, {
