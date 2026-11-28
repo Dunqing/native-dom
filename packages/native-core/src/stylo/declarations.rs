@@ -350,6 +350,11 @@ impl Declarations {
         }
     }
 
+    /// The id of the custom property `name` (with its leading `--`).
+    fn custom_id(name: &str) -> PropertyId {
+        PropertyId::Custom(style::custom_properties::Name::from(&name[2..]))
+    }
+
     fn carrier_id() -> PropertyId {
         PropertyId::Custom(style::custom_properties::Name::from(
             &super::POINTER_EVENTS_CARRIER[2..],
@@ -435,13 +440,8 @@ impl Declarations {
 
     /// Replaces the declarations with those parsed from `css`, dropping invalid ones.
     pub fn set_css_text(&mut self, css: &str) {
-        let carried;
-        let css = if self.shared.is_some() {
-            carried = super::carry_svg_pointer_events(css);
-            &*carried
-        } else {
-            css
-        };
+        let carried = super::carry_unsupported(css);
+        let css = &*carried;
         self.block = PropertyDeclarationBlock::new();
         self.implicit.clear();
         self.auto_durations.clear();
@@ -511,8 +511,9 @@ impl Declarations {
                 }
             }
         }
-        super::sheets::uncarry_svg_pointer_events(css)
+        super::uncarry_unsupported(css)
     }
+
     /// The `outline` shorthand as Chromium serializes it: the components the source gave
     /// (Stylo leaves out the ones with their initial value), in color, style, width
     /// order. `None` when the block does not hold the whole shorthand.
@@ -614,6 +615,22 @@ impl Declarations {
     }
 
     pub fn property_value(&self, name: &str) -> String {
+        if let Some(longhands) = super::carried::longhands(name) {
+            let values: Vec<String> = longhands
+                .iter()
+                .map(|longhand| {
+                    self.stylo_value(&Self::custom_id(&super::carried::carrier(longhand)))
+                })
+                .map(|value| value.trim().to_owned())
+                .collect();
+            return match values.as_slice() {
+                [value] => value.clone(),
+                [top, right, bottom, left] if values.iter().all(|v| !v.is_empty()) => {
+                    super::carried::combine_box([top, right, bottom, left])
+                }
+                _ => String::new(),
+            };
+        }
         let Some(id) = Self::property_id(name) else {
             return String::new();
         };
@@ -673,6 +690,14 @@ impl Declarations {
     }
 
     pub fn property_priority(&self, name: &str) -> &'static str {
+        if let Some(longhands) = super::carried::longhands(name) {
+            let important = longhands.iter().all(|longhand| {
+                self.block
+                    .property_priority(&Self::custom_id(&super::carried::carrier(longhand)))
+                    .important()
+            });
+            return if important { "important" } else { "" };
+        }
         match Self::property_id(name) {
             Some(id) if self.block.property_priority(&id).important() => "important",
             _ => "",
@@ -682,7 +707,24 @@ impl Declarations {
     /// CSSOM setProperty with a non-empty value: an existing declaration keeps its
     /// position.
     pub fn set_property(&mut self, name: &str, value: &str, important: bool) -> SetResult {
-        if self.shared.is_some() && name.eq_ignore_ascii_case("pointer-events") {
+        if super::carried::is_carried(name) {
+            let Some(sides) = super::carried::expand(name, value) else {
+                return SetResult::Invalid;
+            };
+            let mut result = SetResult::Unchanged;
+            for (longhand, side) in sides {
+                match self.set_one(&super::carried::carrier(longhand), &side, important) {
+                    SetResult::Invalid => return SetResult::Invalid,
+                    SetResult::Changed => result = SetResult::Changed,
+                    SetResult::Unchanged => {}
+                }
+            }
+            if result == SetResult::Changed {
+                self.write_back();
+            }
+            return result;
+        }
+        if name.eq_ignore_ascii_case("pointer-events") {
             // Stylo's Servo build parses only auto and none: keep the keyword in the
             // carrier, as stylesheets do.
             let keyword = value.trim().to_ascii_lowercase();
@@ -760,6 +802,25 @@ impl Declarations {
     /// CSSOM removeProperty: the removed value, or "". Like Chromium, removing a
     /// shorthand returns "".
     pub fn remove_property(&mut self, name: &str) -> String {
+        if let Some(longhands) = super::carried::longhands(name) {
+            let previous = if longhands.len() == 1 {
+                self.property_value(name)
+            } else {
+                String::new()
+            };
+            let mut removed = false;
+            for longhand in longhands {
+                let id = Self::custom_id(&super::carried::carrier(longhand));
+                if let Some(first) = self.block.first_declaration_to_remove(&id) {
+                    self.block.remove_property(&id, first);
+                    removed = true;
+                }
+            }
+            if removed {
+                self.write_back();
+            }
+            return previous;
+        }
         let Some(id) = Self::property_id(name) else {
             return String::new();
         };
@@ -801,7 +862,14 @@ impl Declarations {
             .iter()
             .filter(|d| !Self::is_carrier(d))
             .nth(index)
-            .map(|d| d.id().name().into_owned())
+            .map(|d| {
+                let name = d.id().name();
+                match &d.id() {
+                    PropertyDeclarationId::Custom(_) => super::carried::carried_name(&name)
+                        .map_or_else(|| name.into_owned(), str::to_owned),
+                    _ => name.into_owned(),
+                }
+            })
             .unwrap_or_default()
     }
 }
@@ -911,6 +979,37 @@ mod tests {
         for (input, expected) in cases {
             assert_eq!(parsed(input).css_text(), expected, "{input}");
         }
+    }
+
+    #[test]
+    fn holds_carried_gecko_only_properties() {
+        let mut block =
+            parsed("scroll-margin: 4px; color: red; scrollbar-gutter: stable both-edges");
+        assert_eq!(
+            block.css_text(),
+            "scroll-margin: 4px; color: red; scrollbar-gutter: stable both-edges;"
+        );
+        assert_eq!(block.property_value("scroll-margin-top"), "4px");
+        assert_eq!(block.property_value("scroll-margin"), "4px");
+        assert_eq!(block.length(), 6);
+        assert_eq!(block.item(0), "scroll-margin-top");
+        assert_eq!(block.item(5), "scrollbar-gutter");
+        assert_eq!(
+            block.set_property("scroll-margin-left", "1px", false),
+            SetResult::Changed
+        );
+        assert_eq!(block.property_value("scroll-margin"), "4px 4px 4px 1px");
+        assert_eq!(block.remove_property("scroll-margin"), "");
+        assert_eq!(block.property_value("scroll-margin-top"), "");
+        assert_eq!(
+            block.set_property("content-visibility", "auto", true),
+            SetResult::Changed
+        );
+        assert_eq!(block.property_priority("content-visibility"), "important");
+        assert_eq!(
+            block.css_text(),
+            "color: red; scrollbar-gutter: stable both-edges; content-visibility: auto !important;"
+        );
     }
 
     #[test]

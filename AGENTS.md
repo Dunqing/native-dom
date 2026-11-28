@@ -25,4 +25,6 @@ profile can be added later; see `docs/design/browser-profiles.md`.
 which replaces any release build in `packages/native-core`. Before timing
 anything, rebuild the release binding with
 `pnpm --filter @native-dom/native-core build:native` and confirm it: the
-release `.node` file is about 2.5 MB, the debug one over 20 MB.
+release `.node` file is about 15 MB, the debug one about 25 MB. Size alone is a
+weak check now that the two are close; the bench harness checks the build
+profile itself (see `packages/bench/README.md`).

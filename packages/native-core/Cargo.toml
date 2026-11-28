@@ -63,10 +63,11 @@ mimalloc-safe = { version = "0.1.70", features = [
 ] }
 
 [features]
+default = ["stylo"]
 # Counts Rust allocator calls for the zero-allocation binding check.
 alloc-counter = []
-# Spike: computes getComputedStyle with Stylo (Servo's style engine) instead of the
-# runtime's TypeScript cascade.
+# Computes styles with Stylo (Servo's style engine): getComputedStyle, CSSOM
+# declarations and stylesheets. The runtime requires it.
 stylo = [
   "dep:stylo",
   "dep:stylo_traits",

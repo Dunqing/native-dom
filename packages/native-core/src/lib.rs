@@ -324,12 +324,6 @@ impl NativeDocument {
 #[cfg(feature = "stylo")]
 #[napi]
 impl NativeDocument {
-    /// Spike: replaces the author stylesheets Stylo cascades.
-    #[napi]
-    pub fn stylo_set_sheets(&mut self, sheets: Vec<String>, width: u32, height: u32) {
-        self.stylo_engine(width, height).set_author_sheets(sheets);
-    }
-
     /// Queues a CSSOM sheet for the next `stylo_apply_sheets` or
     /// `stylo_apply_shadow_sheets`.
     #[napi]
@@ -354,16 +348,6 @@ impl NativeDocument {
         let sheets = std::mem::take(&mut self.stylo_queued_sheets);
         if let Some(engine) = self.stylo.as_mut() {
             engine.set_shadow_stylesheets(root, sheets);
-        }
-        Ok(())
-    }
-
-    /// Spike: replaces the stylesheets of shadow root `root_id`.
-    #[napi]
-    pub fn stylo_set_shadow_sheets(&mut self, root_id: i64, sheets: Vec<String>) -> Result<()> {
-        let root = decode_node_id(root_id)?;
-        if let Some(engine) = self.stylo.as_mut() {
-            engine.set_shadow_sheets(root, sheets);
         }
         Ok(())
     }
@@ -536,11 +520,6 @@ impl StyloStyleSheet {
     }
 
     #[napi]
-    pub fn rule_body_source(&self, path: Vec<u32>) -> String {
-        self.inner.rule_body_source(&path)
-    }
-
-    #[napi]
     pub fn set_selector_text(&mut self, path: Vec<u32>, text: String) -> bool {
         self.inner.set_selector_text(&path, &text)
     }
@@ -585,11 +564,6 @@ impl StyloStyleSheet {
         self.inner.rule_block(&path).map(|block| StyloDeclarations {
             inner: stylo::declarations::Declarations::shared(block, self.inner.state().clone()),
         })
-    }
-
-    #[napi]
-    pub fn uses_host_context(&self) -> bool {
-        self.inner.uses_host_context()
     }
 }
 

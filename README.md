@@ -153,6 +153,11 @@ The detailed compatibility checklist lives in [`tests/compat/happy-dom/CHECKLIST
 
 The practical migration path is not "replace every jsdom use". Start with component tests, Testing Library tests, and suites already using happy-dom.
 
+Coming from jsdom, two style differences show up most, both of which follow Chromium:
+
+- `getComputedStyle()` on an element outside the document returns an empty style, as in Chromium and happy-dom; jsdom computes one. Tests that mount components without attaching them (for example `@vue/test-utils`' `mount()` without `attachTo`) and then read computed styles or call `isVisible()` see the difference. Attach the component, or read `element.style`.
+- Inline styles and CSSOM serialize as Chromium does: shorthands fold (`flex: 1 1 0px`), lengths get units (`translate(0px, …)`), colors read `rgb()`. Snapshots recorded under jsdom or happy-dom may need updating.
+
 ## Benchmarks
 
 Run the local microbenchmarks:
@@ -214,7 +219,8 @@ Benchmark notes:
 The split is deliberate:
 
 - Rust owns the compact DOM tree: generational node ids, arena storage, parent/child/sibling links, text, comments, fragments, attributes, indexes, parser output, serializer output, and selector matching.
-- TypeScript owns browser-facing behavior: wrappers, prototypes, `instanceof`, events, observers, custom elements, forms, style, timers, storage, and test-runner integration.
+- Rust also owns style: [Stylo](https://github.com/servo/stylo), Servo's style engine, computes `getComputedStyle` and parses and serializes CSSOM declarations and stylesheets, patched to match Chromium. [`docs/design/stylo-servo-gaps.md`](docs/design/stylo-servo-gaps.md) lists what Stylo's Servo build does not support.
+- TypeScript owns browser-facing behavior: wrappers, prototypes, `instanceof`, events, observers, custom elements, forms, the CSSOM objects, timers, storage, and test-runner integration.
 - Wrapper identity is cached by native node id, so repeated JS lookups return stable objects.
 - Reads that depend on native state go through the binding. Common write paths call native helpers when compatibility allows it.
 

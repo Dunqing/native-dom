@@ -6,6 +6,7 @@
 //! snapshots for what changed so Stylo's invalidation can compute restyle hints, and
 //! runs Stylo's sequential traversal. Shadow trees are not supported.
 
+mod carried;
 pub mod declarations;
 mod dom;
 mod forms;
@@ -102,6 +103,9 @@ pub(super) fn init_prefs() {
         stylo_static_prefs::set_pref!("layout.css.masking.enabled", true);
         stylo_static_prefs::set_pref!("layout.css.overscroll-behavior.enabled", true);
         stylo_static_prefs::set_pref!("layout.css.scroll-behavior.enabled", true);
+        // @property, which Chromium supports and the carriers of unsupported
+        // properties use (see `carried`).
+        stylo_static_prefs::set_pref!("layout.css.properties-and-values.enabled", true);
     });
 }
 
@@ -226,8 +230,9 @@ impl StyleEngine {
             make_device(width as f32, height as f32),
             QuirksMode::NoQuirks,
         );
+        let ua_css = format!("{UA_CSS}\n{}", carried::registrations());
         let ua = Stylesheet::from_str(
-            UA_CSS,
+            &ua_css,
             url.clone(),
             Origin::UserAgent,
             Arc::new(lock.wrap(MediaList::empty())),
@@ -278,6 +283,8 @@ impl StyleEngine {
 
     /// Replaces the author stylesheets with sheets parsed from `sources`, if their text
     /// changed.
+    /// For tests, which style from CSS text (the runtime pushes CSSOM sheets).
+    #[cfg(test)]
     pub fn set_author_sheets(&mut self, sources: Vec<String>) {
         if sources == self.author_sources {
             return;
@@ -352,6 +359,8 @@ impl StyleEngine {
 
     /// Replaces the stylesheets of the shadow root `root` with sheets parsed from
     /// `sources`, if their text changed.
+    /// For tests, which style from CSS text (the runtime pushes CSSOM sheets).
+    #[cfg(test)]
     pub fn set_shadow_sheets(&mut self, root: NodeId, sources: Vec<String>) {
         if self.shadow_sources.get(&root) == Some(&sources) {
             return;
@@ -1359,6 +1368,9 @@ impl StyleEngine {
     /// `None` when the element is not in the styled tree.
     pub fn value(&self, store: &DocumentStore, id: NodeId, property: &str) -> Option<String> {
         let styles = self.computed_values(store, id)?;
+        if let Some(value) = Self::carried_value(&styles, property) {
+            return Some(value);
+        }
         let Ok(property_id) = PropertyId::parse_enabled_for_all_content(property) else {
             return Some(String::new());
         };
@@ -1369,6 +1381,27 @@ impl StyleEngine {
             return self.inherited_user_select(store, id);
         }
         Some(serialize_property(&styles, property, &property_id))
+    }
+
+    /// getComputedStyle's value of a carried property (see `carried`), or `None` for
+    /// another property.
+    fn carried_value(styles: &ComputedValues, property: &str) -> Option<String> {
+        let longhands = carried::longhands(property)?;
+        let values: Vec<String> = longhands
+            .iter()
+            .map(|longhand| {
+                let carrier = carried::carrier(longhand);
+                let value = styles.computed_value_to_string(PropertyDeclarationId::Custom(
+                    &style::custom_properties::Name::from(&carrier[2..]),
+                ));
+                carried::computed(longhand, &value).unwrap_or_default()
+            })
+            .collect();
+        Some(match values.as_slice() {
+            [value] => value.clone(),
+            [top, right, bottom, left] => carried::combine_box([top, right, bottom, left]),
+            _ => String::new(),
+        })
     }
 
     /// Chromium inherits user-select and Stylo does not: an element whose rules don't
@@ -1449,6 +1482,10 @@ impl StyleEngine {
                     serialize_property(&styles, name, &pid)
                 });
             }
+        }
+        for name in carried::computed_names() {
+            out.push(name.to_owned());
+            out.push(Self::carried_value(&styles, name).unwrap_or_default());
         }
         Some(out)
     }
@@ -1549,7 +1586,7 @@ fn apply_attrs(
             sty.classes = value.split_ascii_whitespace().map(Atom::from).collect();
         } else if *name == local_name!("style") {
             let block = parse_style_attribute(
-                &carry_svg_pointer_events(value),
+                &carry_unsupported(value),
                 url,
                 None,
                 QuirksMode::NoQuirks,
@@ -1665,6 +1702,24 @@ fn property_names() -> &'static [&'static str] {
         names.sort_unstable();
         names
     })
+}
+
+/// Rewrites declarations Stylo's Servo build drops into ones it keeps: SVG
+/// `pointer-events` keywords (`carry_svg_pointer_events`) and the carried Gecko-only
+/// properties (`carried`). `uncarry_unsupported` reverses it for serialization.
+pub(super) fn carry_unsupported(css: &str) -> std::borrow::Cow<'_, str> {
+    match carried::carry(css) {
+        std::borrow::Cow::Borrowed(_) => carry_svg_pointer_events(css),
+        std::borrow::Cow::Owned(carried) => {
+            std::borrow::Cow::Owned(carry_svg_pointer_events(&carried).into_owned())
+        }
+    }
+}
+
+/// Serialized CSS with the carriers `carry_unsupported` adds turned back into the
+/// declarations they carry.
+pub(super) fn uncarry_unsupported(css: String) -> String {
+    carried::uncarry(sheets::uncarry_svg_pointer_events(css))
 }
 
 /// The custom property that carries each `pointer-events` keyword; see
@@ -2499,6 +2554,44 @@ mod tests {
             engine.value(&store, child, "visibility").as_deref(),
             Some("hidden")
         );
+    }
+
+    #[test]
+    fn computes_carried_gecko_only_properties_like_chromium() {
+        let mut store = parse_html_document(
+            "<div id=a style='font-size: 10px; scroll-margin-top: 1em; scrollbar-gutter: stable; \
+             -webkit-text-stroke-width: 2px'><p id=b></p></div>\
+             <section id=c class=pad></section>",
+        )
+        .unwrap();
+        let mut engine = StyleEngine::new(1024, 768);
+        engine.set_author_sheets(vec![
+            ".pad { scroll-padding: 1px 2px; content-visibility: hidden }".to_owned(),
+        ]);
+        engine.flush(&mut store, 0.0);
+        let all = elements(&store);
+        let get = |name: &str, property: &str| {
+            let id = *all
+                .iter()
+                .find(|n| {
+                    matches!(&store.node(**n).unwrap().kind, NodeKind::Element(e)
+                        if e.attributes.get("id").map(String::as_str) == Some(name))
+                })
+                .unwrap();
+            engine.value(&store, id, property).unwrap()
+        };
+        assert_eq!(get("a", "scroll-margin-top"), "10px");
+        assert_eq!(get("a", "scroll-margin"), "10px 0px 0px");
+        assert_eq!(get("a", "scrollbar-gutter"), "stable");
+        // Not inherited, except -webkit-text-stroke-width.
+        assert_eq!(get("b", "scroll-margin-top"), "0px");
+        assert_eq!(get("b", "scrollbar-gutter"), "auto");
+        assert_eq!(get("b", "-webkit-text-stroke-width"), "2px");
+        assert_eq!(get("c", "scroll-padding-left"), "2px");
+        assert_eq!(get("c", "scroll-padding"), "1px 2px");
+        assert_eq!(get("c", "content-visibility"), "hidden");
+        assert_eq!(get("b", "content-visibility"), "visible");
+        assert_eq!(get("b", "scroll-padding-top"), "auto");
     }
 
     #[test]

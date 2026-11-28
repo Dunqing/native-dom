@@ -20,7 +20,7 @@ use style::stylesheets::{
 use style_traits::{CssStringWriter, ToCss};
 
 use super::declarations::normalize_font_families;
-use super::{carry_svg_pointer_events, url_data, POINTER_EVENTS_CARRIER};
+use super::{carry_unsupported, uncarry_unsupported, url_data, POINTER_EVENTS_CARRIER};
 
 thread_local! {
     static LOCK: SharedRwLock = SharedRwLock::new();
@@ -172,90 +172,6 @@ fn normalize_rule_fonts(rules: &[CssRule], lock: &SharedRwLock) {
     }
 }
 
-/// Text rules were parsed from, indexed to turn cssparser's source locations into byte
-/// offsets without rescanning it for every rule.
-pub(super) struct SourceText {
-    text: Box<str>,
-    /// The byte offset where each line starts.
-    line_starts: Vec<usize>,
-    /// Whether the text is ASCII, so a UTF-16 column is a byte count.
-    ascii: bool,
-}
-
-impl SourceText {
-    fn new(text: &str) -> Self {
-        let bytes = text.as_bytes();
-        let mut line_starts = vec![0];
-        let mut index = 0;
-        while index < bytes.len() {
-            match bytes[index] {
-                b'\r' if bytes.get(index + 1) == Some(&b'\n') => {
-                    index += 2;
-                    line_starts.push(index);
-                    continue;
-                }
-                b'\n' | b'\r' | b'\x0c' => line_starts.push(index + 1),
-                _ => {}
-            }
-            index += 1;
-        }
-        Self {
-            text: text.into(),
-            line_starts,
-            ascii: text.is_ascii(),
-        }
-    }
-
-    /// The byte offset of `location`: a 0-based line and a 1-based column in UTF-16 code
-    /// units, as cssparser reports them.
-    fn byte_offset(&self, location: cssparser::SourceLocation) -> Option<usize> {
-        let start = *self.line_starts.get(location.line as usize)?;
-        let column = location.column.checked_sub(1)? as usize;
-        if self.ascii {
-            return (start + column <= self.text.len()).then_some(start + column);
-        }
-        let mut units = 0;
-        for (index, character) in self.text[start..].char_indices() {
-            if units >= column {
-                return Some(start + index);
-            }
-            units += character.len_utf16();
-        }
-        (units >= column).then_some(self.text.len())
-    }
-}
-
-/// The text inside the first `{}` block at or after `offset` in `text`.
-fn block_body(text: &str, offset: usize) -> Option<&str> {
-    let mut parser = cssparser::Parser::new(text.get(offset..)?);
-    loop {
-        if matches!(parser.next().ok()?, cssparser::Token::CurlyBracketBlock) {
-            return parser
-                .parse_nested_block(|block| {
-                    let start = block.position();
-                    while block.next_including_whitespace_and_comments().is_ok() {}
-                    Ok::<&str, cssparser::ParseError<()>>(block.slice_from(start))
-                })
-                .ok();
-        }
-    }
-}
-
-/// The style rules under `rules` (as pointers to their locks), for the source registry.
-fn style_rules(rules: &[CssRule], guard: &SharedRwLockReadGuard) -> Vec<usize> {
-    let mut out = Vec::new();
-    let mut stack: Vec<CssRule> = rules.to_vec();
-    while let Some(rule) = stack.pop() {
-        if let CssRule::Style(r) = &rule {
-            out.push(r.heap_ptr() as usize);
-        }
-        if let Some(children) = child_rules(&rule, guard) {
-            stack.extend(children.read_with(guard).0.iter().cloned());
-        }
-    }
-    out
-}
-
 fn parse_contents(
     carried: &str,
     url: UrlExtraData,
@@ -330,17 +246,12 @@ impl SheetState {
 pub struct CssomSheet {
     sheet: Arc<Stylesheet>,
     state: std::rc::Rc<SheetState>,
-    /// Whether any text parsed into the sheet used `:host-context(`, which the
-    /// selectors crate does not parse.
-    uses_host_context: bool,
-    /// The (carried) text each style rule was parsed from, by rule.
-    sources: rustc_hash::FxHashMap<usize, std::rc::Rc<SourceText>>,
 }
 
 impl CssomSheet {
     pub fn new(css: &str) -> Self {
         let lock = lock();
-        let carried = carry_svg_pointer_events(css);
+        let carried = carry_unsupported(css);
         let contents = parse_contents(&carried, url_data(), &lock);
         let sheet = Stylesheet {
             contents: lock.wrap(contents),
@@ -351,54 +262,21 @@ impl CssomSheet {
         let sheet = Arc::new(sheet);
         let state = SheetState::default();
         state.segments.replace(vec![sheet.clone()]);
-        let mut sheet = Self {
+        let sheet = Self {
             sheet,
             state: std::rc::Rc::new(state),
-            uses_host_context: css.contains(":host-context("),
-            sources: Default::default(),
         };
         sheet
             .state
             .has_relative_selectors
             .set(css.contains(":has("));
         sheet.state.may_animate.set(mentions_animation(css));
-        sheet.register_all(std::rc::Rc::new(SourceText::new(&carried)));
         sheet.normalize_fonts();
         sheet
     }
 
-    fn register_all(&mut self, text: std::rc::Rc<SourceText>) {
-        let lock = self.lock().clone();
-        let guard = lock.read();
-        let rules = self.top_rules(&guard).read_with(&guard).0.clone();
-        for rule in style_rules(&rules, &guard) {
-            self.sources.insert(rule, text.clone());
-        }
-    }
-
-    /// The declarations of the style rule at `path` as written (with SVG pointer-events
-    /// carried), or "": the runtime reads the ones Stylo dropped from it.
-    pub fn rule_body_source(&self, path: &[u32]) -> String {
-        let guard = self.lock().read();
-        let Some(RuleRef::Rule(CssRule::Style(rule))) = self.resolve(path, &guard) else {
-            return String::new();
-        };
-        let Some(text) = self.sources.get(&(rule.heap_ptr() as usize)) else {
-            return String::new();
-        };
-        let location = rule.read_with(&guard).source_location;
-        text.byte_offset(location)
-            .and_then(|offset| block_body(&text.text, offset))
-            .unwrap_or_default()
-            .to_owned()
-    }
-
     pub fn state(&self) -> &std::rc::Rc<SheetState> {
         &self.state
-    }
-
-    pub fn uses_host_context(&self) -> bool {
-        self.uses_host_context
     }
 
     /// Records a change made with `text`.
@@ -481,7 +359,7 @@ impl CssomSheet {
 
     /// CSSOM replaceSync: the sheet keeps its identity, with new rules.
     pub fn replace(&mut self, css: &str) {
-        let carried = carry_svg_pointer_events(css);
+        let carried = carry_unsupported(css);
         let contents = parse_contents(&carried, url_data(), self.lock());
         {
             let mut guard = self.lock().write();
@@ -491,9 +369,6 @@ impl CssomSheet {
         self.state.has_relative_selectors.set(css.contains(":has("));
         self.state.may_animate.set(mentions_animation(css));
         self.state.bump();
-        self.uses_host_context = css.contains(":host-context(");
-        self.sources.clear();
-        self.register_all(std::rc::Rc::new(SourceText::new(&carried)));
         self.normalize_fonts();
     }
 
@@ -583,7 +458,7 @@ impl CssomSheet {
             }
             None => {}
         }
-        uncarry_svg_pointer_events(css)
+        uncarry_unsupported(css)
     }
 
     /// A style rule's selectorText, a keyframe's keyText, a @keyframes or @layer rule's
@@ -659,7 +534,6 @@ impl CssomSheet {
             rule.write_with(&mut guard).selectors = selectors;
         }
         self.note_text(text);
-        self.uses_host_context |= text.contains(":host-context(");
         true
     }
 
@@ -671,8 +545,7 @@ impl CssomSheet {
         text: &str,
     ) -> Result<u32, MutateError> {
         let lock = self.lock().clone();
-        let carried = carry_svg_pointer_events(text);
-        let source = std::rc::Rc::new(SourceText::new(&carried));
+        let carried = carry_unsupported(text);
         let rule = {
             let guard = lock.read();
             let (rules, containing, relative) = self
@@ -695,12 +568,6 @@ impl CssomSheet {
             (rules, rule)
         };
         let (rules, rule) = rule;
-        {
-            let guard = lock.read();
-            for style_rule in style_rules(std::slice::from_ref(&rule), &guard) {
-                self.sources.insert(style_rule, source.clone());
-            }
-        }
         normalize_rule_fonts(std::slice::from_ref(&rule), &lock);
         let appended = {
             let mut guard = lock.write();
@@ -723,7 +590,6 @@ impl CssomSheet {
             }
             self.note_text(text);
         }
-        self.uses_host_context |= text.contains(":host-context(");
         Ok(index)
     }
 
@@ -760,7 +626,7 @@ impl CssomSheet {
                 return false;
             };
             let contents = self.sheet.contents.read_with(&guard).clone();
-            match Keyframe::parse(&carry_svg_pointer_events(text), &contents, &lock) {
+            match Keyframe::parse(&carry_unsupported(text), &contents, &lock) {
                 Ok(keyframe) => (keyframes, keyframe),
                 Err(_) => return false,
             }
@@ -840,11 +706,6 @@ mod tests {
         assert_eq!(sheet.rule_prelude(&[1]), "(max-width: 600px)");
         assert_eq!(sheet.rule_count(&[1]), 1);
         assert_eq!(sheet.rule_prelude(&[1, 0]), "p");
-        assert_eq!(
-            sheet.rule_body_source(&[1, 0]),
-            " margin: 0 ",
-            "a nested rule's declarations as written"
-        );
         assert_eq!(sheet.rule_kind(&[2]), "keyframes");
         assert_eq!(sheet.rule_count(&[2]), 2);
         assert_eq!(sheet.rule_kind(&[2, 1]), "keyframe");
@@ -875,14 +736,11 @@ mod tests {
         assert!(sheet.delete_keyframe(&[3], 0));
         assert_eq!(sheet.rule_count(&[3]), 2);
 
-        assert_eq!(sheet.rule_body_source(&[1]), " width: 1px ");
-        assert_eq!(sheet.rule_body_source(&[2, 0]), " top: 0 ");
-        let unicode =
-            CssomSheet::new("/* é😀 */\r\n.é { a: 1 }\n.u { scroll-margin: 4px; color: red }");
-        assert_eq!(unicode.rule_body_source(&[0]), " a: 1 ");
+        let carried = CssomSheet::new(".u { scroll-margin: 4px; color: red }");
         assert_eq!(
-            unicode.rule_body_source(&[1]),
-            " scroll-margin: 4px; color: red "
+            carried.rule_css_text(&[0]),
+            ".u { scroll-margin: 4px; color: red; }",
+            "carried Gecko-only declarations serialize under their own names"
         );
 
         let segments = |sheet: &CssomSheet| sheet.state().segments.borrow().len();

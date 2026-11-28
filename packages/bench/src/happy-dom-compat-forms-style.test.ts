@@ -238,7 +238,9 @@ describe("happy-dom selected forms and style compatibility", () => {
 
       sheet.deleteRule(0);
 
-      const mediaIndex = sheet.insertRule("@media screen { p { display: none; } }");
+      // With an index: without one, Chromium (and native-dom) insert at the start and
+      // happy-dom appends.
+      const mediaIndex = sheet.insertRule("@media screen { p { display: none; } }", 1);
       const mediaRule = sheet.cssRules[mediaIndex];
       const style = window.document.createElement("style");
       const detachedSheet = style.sheet;

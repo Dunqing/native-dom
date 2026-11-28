@@ -1,0 +1,113 @@
+# Stylo's Servo build: gaps and workarounds
+
+Status: describes the code as it is.
+
+native-dom computes styles and parses CSSOM with Stylo built for Servo (the
+`servo` feature of the `stylo` crate). Some CSS that Chromium supports exists in
+Stylo only for Gecko, Firefox's engine, and the Servo build drops it. This note
+lists those gaps and what native-dom does about each. There is no TypeScript
+fallback: what Stylo drops is either carried in Rust or unsupported.
+
+## Gecko-only properties
+
+Stylo implements these properties only when built for Gecko, so the Servo build
+drops their declarations from inline styles and stylesheets.
+
+### Carried in Rust
+
+The properties real test suites read are carried in custom properties
+(`stylo/carried.rs`). A declaration of `name` is rewritten to `--_nd-name` before
+Stylo parses it, and serialization turns it back. Each carrier is registered with
+`@property` in the UA sheet, so it inherits the way the real property does and
+Stylo computes its value (`1em` becomes pixels). getComputedStyle reports
+Chromium's initial value when nothing declares the property.
+
+| Property                                                    | Read by                                                                     |
+| ----------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `scrollbar-gutter`                                          | floating-ui's `getViewportRect`                                             |
+| `content-visibility`                                        | axe-core's hidden-element check                                             |
+| `-webkit-text-stroke-width`                                 | axe-core's color-contrast check                                             |
+| `scroll-margin`, `scroll-margin-top/right/bottom/left`      | nuxt-ui's chat scrolling, declared through Tailwind                         |
+| `scroll-padding`, `scroll-padding-top/right/bottom/left`    | nuxt-ui's chat scrolling, reka-ui's Drawer                                  |
+| `resize`                                                    | element-plus's Input (inline style read back)                               |
+| `scroll-snap-type`, `scroll-snap-align`, `scroll-snap-stop` | reka-ui's Carousel (inline styles read back)                                |
+| `overflow-anchor`                                           | reka-ui's Drawer (saved and restored inline)                                |
+| `field-sizing`                                              | Vuetify's VTextarea auto-grow (layout sizes text controls to their content) |
+
+The list came from instrumenting the realworld suites (nuxt-ui, reka-ui-core,
+element-plus, tldraw, TanStack Query): these were the only Gecko-only
+properties they read or declared. Carrying another property takes an entry in
+`CARRIED` (and in `SHORTHANDS` for a box shorthand) with its `@property` syntax,
+whether it inherits, and its initial value.
+
+Limits of carrying: the logical longhands (`scroll-margin-block-start`, …) are
+not carried; a carried declaration's value is checked against its syntax only
+when it is computed, so CSSOM accepts values Chromium rejects; and
+`scrollbar-gutter`, `scroll-snap-type` and `scroll-snap-align` take any value,
+since their multi-keyword forms have no `@property` syntax.
+
+### Unsupported
+
+Declarations of these properties are dropped: CSSOM does not keep them and
+getComputedStyle reads "". Each can be carried as above once a suite needs it.
+
+`accent-color`, `animation-range`, `break-after`, `break-before`, `break-inside`,
+`clip-rule`, `color-interpolation`, `color-interpolation-filters`, `column-fill`,
+`column-rule` and its longhands, `contain-intrinsic-size` and its longhands,
+`container`, `flood-color`, `flood-opacity`, `font-palette`,
+`image-orientation`, `lighting-color`, `marker`, `marker-start`, `marker-mid`,
+`marker-end`, `math-shift`, `offset` and its longhands,
+`page`, `page-break-after`, `page-break-before`, `page-break-inside`,
+`paint-order`, `print-color-adjust`, the logical `scroll-margin-*` and
+`scroll-padding-*` longhands, `scroll-timeline` and its longhands,
+`shape-image-threshold`,
+`shape-margin`, `shape-outside`, `shape-rendering`, `stop-color`,
+`stop-opacity`, `text-anchor`, `text-decoration-skip-ink`, `timeline-scope`,
+`transform-box`, `vector-effect`, `view-timeline` and its longhands,
+`-webkit-line-clamp`, `-webkit-text-stroke`, `-webkit-text-stroke-color`.
+
+The legacy flexbox values `display: -webkit-box` and `-webkit-inline-box`, and
+the `-webkit-box-*` properties, are dropped too, so Tailwind's `line-clamp-*`
+utilities do not apply.
+
+## `pointer-events`
+
+Stylo's Servo build parses only `auto` and `none`. Chromium accepts the SVG
+keywords (`visiblePainted`, `all`, …) on any element. A declaration with one of
+them is rewritten to `pointer-events: auto` (how Chromium hit-tests them on HTML
+elements) plus a carrier holding the keyword, which getComputedStyle and CSSOM
+report (`carry_svg_pointer_events` in `stylo/mod.rs`).
+
+## Selectors
+
+- `:host-context()` is not parsed by the `selectors` crate, so rules that use it
+  are dropped. It is unsupported until there is a Rust implementation.
+- `:dir()` is Gecko-only in Stylo's cascade, so stylesheet rules that use it are
+  dropped. querySelector() and matches() support it (the native selector path).
+- Vendor pseudo-elements such as `::-webkit-scrollbar` do not parse, so their
+  rules are dropped (Chromium keeps them; they only style scrollbars).
+
+## `zoom`
+
+The Servo build computes `zoom` as 1 (`style="zoom: 2"` and `html { zoom: 1.25 }`
+both compute 1), so layout never applies it. Chromium's standardized zoom also
+needs lengths scaled by the effective zoom and `currentCSSZoom`. Three Vuetify
+util/box tests depend on it.
+
+## At-rules
+
+- `@container` and `@page` are parsed only by Stylo's Gecko build
+  (`cfg(feature = "gecko")` in its rule parser). Their rules are dropped from
+  stylesheets, so they appear in neither `cssRules` nor the cascade.
+- `@property` is enabled (`layout.css.properties-and-values.enabled`), as in
+  Chromium.
+
+## Behavior that follows Chromium rather than the old TypeScript path
+
+- An element outside a document or shadow tree has no computed style: every
+  property reads "" and `length` is 0, as in Chromium. The TypeScript cascade
+  used to compute styles for detached elements from their own declarations.
+- CSSOM serializes the way Chromium does (shorthands folded, colors as `rgb()`,
+  lengths with units, `animation` with every component), so snapshots recorded
+  under happy-dom or jsdom can differ. The realworld suites record those
+  differences as known failures with the reason.

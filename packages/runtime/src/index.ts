@@ -336,7 +336,6 @@ import {
 import { Range, Selection, StaticRange } from "./range.js";
 import {
   applyElementScroll,
-  computedDefaultValue,
   computedStyleFor,
   elementBox,
   elementDisplay,
@@ -2571,7 +2570,6 @@ export class Window extends EventTarget {
       "",
       null,
       () => computedStyleFor(element),
-      (name) => computedDefaultValue(element, name),
       false,
       _pseudoElement ? null : (name) => usedStyleValue(element, String(name).toLowerCase())
     );
