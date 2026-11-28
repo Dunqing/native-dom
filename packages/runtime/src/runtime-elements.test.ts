@@ -4529,3 +4529,33 @@ describe("constructed style sheets", () => {
     expect([...sheet.cssRules].map((rule) => rule.cssText)).toEqual([".a { color: red; }"]);
   });
 });
+
+describe("Element.checkVisibility", () => {
+  // Values checked against Chromium.
+  it("reports elements without a box, under content-visibility: hidden, or hidden by request", () => {
+    const window = new Window();
+    const { document } = window;
+    document.body.innerHTML =
+      `<div id=a>a</div><div style="display: none"><div id=b>b</div></div>` +
+      `<div id=c style="display: contents">c</div><div style="opacity: 0"><div id=d>d</div></div>` +
+      `<div id=e style="visibility: hidden">e</div>` +
+      `<div style="content-visibility: hidden"><div id=f>f</div></div>`;
+    const check = (id: string) => {
+      const element = document.getElementById(id)!;
+      return [
+        element.checkVisibility(),
+        element.checkVisibility({ checkOpacity: true }),
+        element.checkVisibility({ visibilityProperty: true })
+      ];
+    };
+    expect(["a", "b", "c", "d", "e", "f"].map(check)).toEqual([
+      [true, true, true],
+      [false, false, false],
+      [false, false, false],
+      [true, false, true],
+      [true, true, false],
+      [false, false, false]
+    ]);
+    expect(document.createElement("div").checkVisibility()).toBe(false);
+  });
+});

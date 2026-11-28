@@ -187,6 +187,7 @@ import {
   nativeScrolling,
   noteScrolled,
   runScrollSteps,
+  flatParent,
   scrollElement,
   scrollForWheel,
   scrollIntoView,
@@ -6770,6 +6771,50 @@ export class Element extends Node {
     }
     const stub = elementBox(this);
     return new DOMRect(stub.left, stub.top, stub.width, stub.height);
+  }
+
+  /**
+   * CSSOM View's checkVisibility(): false without a box (not connected, display: none on
+   * it or a flat-tree ancestor, display: contents) or under content-visibility: hidden,
+   * and, when asked, for opacity: 0 on it or an ancestor or a visibility other than
+   * visible.
+   */
+  checkVisibility(options?: {
+    checkOpacity?: boolean;
+    checkVisibilityCSS?: boolean;
+    opacityProperty?: boolean;
+    visibilityProperty?: boolean;
+    contentVisibilityAuto?: boolean;
+  }): boolean {
+    if (!this.isConnected) {
+      return false;
+    }
+    const box = layoutBoxOf(this);
+    if (box === null && !svgClientRect(this)) {
+      return false;
+    }
+    const checkOpacity = Boolean(options?.checkOpacity || options?.opacityProperty);
+    const own = computedStyleFor(this);
+    if (box === undefined && own.display === "contents") {
+      return false;
+    }
+    for (let element: Element | null = this; element; element = flatParent(element)) {
+      const style = element === this ? own : computedStyleFor(element);
+      if (box === undefined && style.display === "none") {
+        return false;
+      }
+      const contentVisibility = style.getPropertyValue("content-visibility");
+      if (element !== this && contentVisibility === "hidden") {
+        return false;
+      }
+      if (checkOpacity && style.opacity === "0") {
+        return false;
+      }
+    }
+    if (options?.checkVisibilityCSS || options?.visibilityProperty) {
+      return own.visibility !== "hidden" && own.visibility !== "collapse";
+    }
+    return true;
   }
 
   getClientRects(): DOMRectList {
