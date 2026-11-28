@@ -4,7 +4,14 @@ import {
   elementTagNameSymbol
 } from "./element-symbols.js";
 import { htmlElementState, syncSelectorFormState } from "./html-state.js";
-import { Element, HTMLElement, Node, ShadowRoot, type ShadowRootInit } from "./index.js";
+import {
+  Element,
+  HTMLElement,
+  Node,
+  type NodeId,
+  ShadowRoot,
+  type ShadowRootInit
+} from "./index.js";
 import { FileList } from "./platform.js";
 
 const elementIsValueSymbol = Symbol.for("isValue");
@@ -25,20 +32,49 @@ export function copyHTMLElementState(source: Node, clone: Node): void {
 }
 
 export function copyCloneState(source: Node, clone: Node, deep: boolean): void {
-  copyHTMLElementState(source, clone);
-  copyElementCloneState(source, clone, deep);
+  copyNodeCloneState(source, clone, deep);
   if (!deep) {
     return;
   }
-  const sourceChildren = [...source.childNodes];
-  const cloneChildren = [...clone.childNodes];
-  for (let index = 0; index < sourceChildren.length; index++) {
-    const sourceChild = sourceChildren[index];
-    const cloneChild = cloneChildren[index];
-    if (sourceChild && cloneChild) {
-      copyCloneState(sourceChild, cloneChild, true);
-    }
+  // State lives on wrappers, so a descendant without a wrapper has none to copy. Walk the
+  // source subtree by id and wrap only the clone nodes whose source has state; the rest are
+  // wrapped on first access, as parsed nodes are. Native clones keep tree order, so the two
+  // id lists line up.
+  const document = source.ownerDocument;
+  if (document === null) {
+    return;
   }
+  const sourceIds = document._native.documentOrderIds(source._nativeId);
+  let cloneIds: readonly NodeId[] | null = null;
+  for (let index = 1; index < sourceIds.length; index++) {
+    const sourceChild = document._existingWrapper(sourceIds[index]);
+    if (sourceChild === undefined || !hasCloneState(sourceChild)) {
+      continue;
+    }
+    cloneIds ??= document._native.documentOrderIds(clone._nativeId);
+    copyNodeCloneState(sourceChild, document._wrap(cloneIds[index]), true);
+  }
+}
+
+function copyNodeCloneState(source: Node, clone: Node, deep: boolean): void {
+  copyHTMLElementState(source, clone);
+  copyElementCloneState(source, clone, deep);
+}
+
+function hasCloneState(node: Node): boolean {
+  if (!(node instanceof Element)) {
+    return false;
+  }
+  if (node instanceof HTMLElement && htmlElementState.has(node)) {
+    return true;
+  }
+  const record = node as unknown as Record<symbol, unknown>;
+  return (
+    Object.hasOwn(record, elementTagNameSymbol) ||
+    Object.hasOwn(record, elementNamespaceURISymbol) ||
+    Object.hasOwn(record, elementIsValueSymbol) ||
+    record[elementShadowRootSymbol] instanceof ShadowRoot
+  );
 }
 
 function copyElementCloneState(source: Node, clone: Node, deep: boolean): void {

@@ -1277,6 +1277,21 @@ impl NativeDocument {
         encode_node_id(self.store.create_element(local_name))
     }
 
+    /// The namespace of element `element_id` as a code: 0 HTML, 1 SVG, 2 MathML, 3 another
+    /// namespace or none, 4 not an element.
+    #[napi]
+    pub fn element_namespace_code(&self, element_id: i64) -> Result<u32> {
+        Ok(
+            match self.store.element_namespace(decode_node_id(element_id)?) {
+                Ok(ElementNamespace::Html) => 0,
+                Ok(ElementNamespace::Svg) => 1,
+                Ok(ElementNamespace::MathMl) => 2,
+                Ok(ElementNamespace::Other) => 3,
+                Err(_) => 4,
+            },
+        )
+    }
+
     /// Sets the namespace of an element created by `createElementNS`. Elements are
     /// HTML by default; `null` or an empty string means no namespace.
     #[napi]

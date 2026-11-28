@@ -219,6 +219,15 @@ function customElementDefinitionNameFor(element: Element): string | null {
 }
 
 const pendingCustomElementUpgrades = new WeakMap<HTMLElement, () => void>();
+// Entries in `pendingCustomElementUpgrades`, so removal can skip its subtree walk when there
+// are none. A queued callback holds its element, so entries leave only by these deletes.
+let pendingCustomElementUpgradeCount = 0;
+
+function deletePendingCustomElementUpgrade(element: HTMLElement): void {
+  if (pendingCustomElementUpgrades.delete(element)) {
+    pendingCustomElementUpgradeCount--;
+  }
+}
 const elementIsValueSymbol = Symbol.for("isValue");
 
 export function queueCustomElementUpgradesInSubtree(node: Node, forceScan = false): void {
@@ -278,10 +287,14 @@ function queueCustomElementUpgrade(node: Node): void {
   }
   const callback = () => upgradeCustomElement(node);
   pendingCustomElementUpgrades.set(node, callback);
+  pendingCustomElementUpgradeCount++;
   registry._enqueueUpgrade(definitionName, callback);
 }
 
 export function cancelCustomElementUpgradesInSubtree(node: Node): void {
+  if (pendingCustomElementUpgradeCount === 0) {
+    return;
+  }
   cancelCustomElementUpgrade(node);
   for (const child of node.childNodes) {
     cancelCustomElementUpgradesInSubtree(child);
@@ -296,7 +309,7 @@ function cancelCustomElementUpgrade(node: Node): void {
   if (!callback) {
     return;
   }
-  pendingCustomElementUpgrades.delete(node);
+  deletePendingCustomElementUpgrade(node);
   const registry = node.ownerDocument?._associatedWindow.customElements;
   if (typeof registry?._cancelUpgrade === "function") {
     const definitionName = customElementDefinitionNameFor(node);
@@ -333,7 +346,7 @@ function ownerDocumentForCustomElementScan(node: Node): Document | null {
 }
 
 function upgradeCustomElement(element: HTMLElement, requireConnected = true): void {
-  pendingCustomElementUpgrades.delete(element);
+  deletePendingCustomElementUpgrade(element);
   if (requireConnected && !element.isConnected) {
     return;
   }

@@ -949,6 +949,12 @@ const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
 const MATHML_NAMESPACE = "http://www.w3.org/1998/Math/MathML";
 const XML_NAMESPACE = "http://www.w3.org/XML/1998/namespace";
 const XMLNS_NAMESPACE = "http://www.w3.org/2000/xmlns/";
+// `elementNamespaceCode` results 0 to 2; other codes have no entry.
+const NATIVE_NAMESPACE_URIS: readonly (string | undefined)[] = [
+  HTML_NAMESPACE,
+  SVG_NAMESPACE,
+  MATHML_NAMESPACE
+];
 const elementIsValueSymbol = Symbol.for("isValue");
 const processingInstructionDataSymbol = Symbol.for("nativeDom.processingInstructionData");
 const MATHML_ANNOTATION_XML_HTML_ENCODINGS = new Set(["application/xhtml+xml", "text/html"]);
@@ -4119,6 +4125,21 @@ export class Node extends EventTarget {
   // is not among the nodes, as the DOM Standard has it, so passing the
   // context node's own siblings works.
   before(...nodes: NodeInput[]): void {
+    const only = nodes.length === 1 ? nodes[0] : undefined;
+    if (only instanceof Node) {
+      // One node, the common case: its viable previous sibling is this node's previous
+      // sibling unless that is the node itself, so it goes right before this node. Compare
+      // ids rather than wrap the sibling.
+      const parent = this.parentNode;
+      if (!parent) {
+        return;
+      }
+      if (this._document._native.previousSibling(this._id) !== only._nativeId) {
+        parent.#assertInsertable(only, "before");
+        parent.insertBefore(only, this);
+        return;
+      }
+    }
     nodes = nodesOrStrings(nodes);
     const parent = this.parentNode;
     if (!parent) {
@@ -6120,6 +6141,10 @@ export class Document extends Node {
     return this.#inferNamespaceFor(id, this._native.nodeName(id));
   }
 
+  _hasRecordedNamespace(id: NodeId): boolean {
+    return this.#namespaces.has(id);
+  }
+
   _localNameFor(id: NodeId, nodeName: string): string {
     return this.#localNames.get(id) ?? nodeName.toLowerCase();
   }
@@ -6180,6 +6205,14 @@ export class Document extends Node {
     }
     if (parentId != null) {
       this.#namespaces.set(id, HTML_NAMESPACE);
+    } else if (this.#contentType === "text/html") {
+      // A parentless element has nothing to infer from, so read the namespace its creator
+      // gave it (the parser or a clone of it) and keep it, as an element's namespace is fixed.
+      const namespace = NATIVE_NAMESPACE_URIS[this._native.elementNamespaceCode(id)];
+      if (namespace !== undefined) {
+        this.#namespaces.set(id, namespace);
+        return namespace;
+      }
     }
     return HTML_NAMESPACE;
   }
@@ -6566,6 +6599,8 @@ export class Element extends Node {
   #classList: DOMTokenList | null = null;
   #dataset: DOMStringMap | null = null;
   #localName: string | null = null;
+  // Whether this HTML document lowercases this element's attribute names, once known.
+  #lowercasesAttributeNames: boolean | null = null;
   #shadowRoot: ShadowRoot | null = null;
   #style: CSSStyleDeclaration | null = null;
   #scrollLeft = 0;
@@ -7112,14 +7147,14 @@ export class Element extends Node {
     }
     const normalizedName = this.#normalizeAttributeName(name);
     const shouldSyncFormNames =
+      (normalizedName === "id" || normalizedName === "name") &&
       this instanceof HTMLElement &&
-      isFormAssociatedElement(this) &&
-      (normalizedName === "id" || normalizedName === "name");
+      isFormAssociatedElement(this);
     const stringValue = String(value);
     if (
+      normalizedName === "sandbox" &&
       this instanceof HTMLElement &&
-      this.localName === "iframe" &&
-      normalizedName === "sandbox"
+      this.localName === "iframe"
     ) {
       reportInvalidIframeSandboxFlags(this, stringValue);
     }
@@ -7485,9 +7520,9 @@ export class Element extends Node {
     }
     const normalizedName = this.#normalizeAttributeName(name);
     const shouldSyncFormNames =
+      (normalizedName === "id" || normalizedName === "name" || normalizedName === "form") &&
       this instanceof HTMLElement &&
-      isFormAssociatedElement(this) &&
-      (normalizedName === "id" || normalizedName === "name" || normalizedName === "form");
+      isFormAssociatedElement(this);
     const oldValue = getAttributeOf(this, normalizedName);
     if (oldValue === null) {
       return;
@@ -7780,9 +7815,20 @@ export class Element extends Node {
 
   #normalizeAttributeName(name: string): string {
     const value = String(name);
-    return this._document.contentType === "text/html" && this.namespaceURI === HTML_NAMESPACE
-      ? value.toLowerCase()
-      : value;
+    let lowercase = this.#lowercasesAttributeNames;
+    if (lowercase === null) {
+      lowercase =
+        this._document.contentType === "text/html" && this.namespaceURI === HTML_NAMESPACE;
+      // An element's namespace is fixed once it is recorded; until then it may still be
+      // inferred from a future parent, so the answer is not kept.
+      if (
+        this._document._hasRecordedNamespace(this._id) &&
+        !Object.hasOwn(this, elementNamespaceURISymbol)
+      ) {
+        this.#lowercasesAttributeNames = lowercase;
+      }
+    }
+    return lowercase ? value.toLowerCase() : value;
   }
 }
 

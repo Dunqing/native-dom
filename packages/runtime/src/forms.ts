@@ -321,14 +321,18 @@ export function isBarredFromConstraintValidation(element: HTMLElement): boolean 
 
 export const hasValidityState = isFormAssociatedElement;
 
+const FORM_ASSOCIATED_LOCAL_NAMES = new Set(["fieldset", "object", "output", "select", "textarea"]);
+
 export function isFormAssociatedElement(element: Element): element is HTMLElement {
+  // The kind checks come first: they are cheaper than the namespace lookup, and most
+  // elements fail them.
   return (
     element instanceof HTMLElement &&
-    element.namespaceURI === HTML_NAMESPACE &&
-    (isFormAssociatedCustomElement(element) ||
-      element instanceof HTMLInputElement ||
+    (element instanceof HTMLInputElement ||
       element instanceof HTMLButtonElement ||
-      ["fieldset", "object", "output", "select", "textarea"].includes(element.localName))
+      FORM_ASSOCIATED_LOCAL_NAMES.has(element.localName) ||
+      isFormAssociatedCustomElement(element)) &&
+    element.namespaceURI === HTML_NAMESPACE
   );
 }
 
