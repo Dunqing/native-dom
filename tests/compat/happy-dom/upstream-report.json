@@ -4,7 +4,7 @@
     "license": "MIT",
     "commit": "cd6f87ff6bcf9636294272e49c8265d12d8439ec"
   },
-  "generatedAt": "2026-11-28T05:50:03.231Z",
+  "generatedAt": "2026-11-28T10:12:09.478Z",
   "runner": {
     "command": "scripts/happy-dom-upstream-compat.mjs",
     "areas": [
@@ -40,8 +40,8 @@
     "areas": 21,
     "files": 211,
     "total": 5463,
-    "pass": 5358,
-    "expectedFail": 105,
+    "pass": 5350,
+    "expectedFail": 113,
     "outOfScope": 0,
     "unexpectedFail": 0,
     "skipped": 0
@@ -53,8 +53,8 @@
       "files": 167,
       "tests": {
         "total": 4020,
-        "pass": 3970,
-        "expectedFail": 50,
+        "pass": 3969,
+        "expectedFail": 51,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
@@ -144,8 +144,8 @@
       "files": 4,
       "tests": {
         "total": 449,
-        "pass": 429,
-        "expectedFail": 20,
+        "pass": 423,
+        "expectedFail": 26,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
@@ -183,8 +183,8 @@
       "files": 2,
       "tests": {
         "total": 25,
-        "pass": 24,
-        "expectedFail": 1,
+        "pass": 23,
+        "expectedFail": 2,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
@@ -333,13 +333,13 @@
         "area": "packages/happy-dom/test/window",
         "status": "expected-fail",
         "category": "behavior-mismatch",
-        "count": 18
+        "count": 24
       },
       {
         "area": "packages/happy-dom/test/nodes",
         "status": "expected-fail",
         "category": "missing-api",
-        "count": 10
+        "count": 11
       },
       {
         "area": "packages/happy-dom/test/query-selector",
@@ -366,6 +366,12 @@
         "count": 6
       },
       {
+        "area": "packages/happy-dom/test/tree-walker",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 2
+      },
+      {
         "area": "packages/happy-dom/test/window",
         "status": "expected-fail",
         "category": "runtime-error",
@@ -382,12 +388,6 @@
         "status": "expected-fail",
         "category": "runtime-error",
         "count": 1
-      },
-      {
-        "area": "packages/happy-dom/test/tree-walker",
-        "status": "expected-fail",
-        "category": "behavior-mismatch",
-        "count": 1
       }
     ],
     "byFile": [
@@ -395,13 +395,13 @@
         "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
-        "count": 18
+        "count": 24
       },
       {
         "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
-        "count": 13
+        "count": 14
       },
       {
         "file": "packages/happy-dom/test/query-selector/QuerySelector.test.ts",
@@ -494,6 +494,12 @@
         "count": 2
       },
       {
+        "file": "packages/happy-dom/test/tree-walker/TreeWalker.test.ts",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 2
+      },
+      {
         "file": "packages/happy-dom/test/dom-implementation/DOMImplementation.test.ts",
         "status": "expected-fail",
         "category": "runtime-error",
@@ -518,9 +524,9 @@
         "count": 1
       },
       {
-        "file": "packages/happy-dom/test/nodes/html-element/HTMLElement.test.ts",
+        "file": "packages/happy-dom/test/nodes/html-input-element/FileList.test.ts",
         "status": "expected-fail",
-        "category": "behavior-mismatch",
+        "category": "missing-api",
         "count": 1
       },
       {
@@ -543,12 +549,6 @@
       },
       {
         "file": "packages/happy-dom/test/nodes/svg-style-element/SVGStyleElement.test.ts",
-        "status": "expected-fail",
-        "category": "behavior-mismatch",
-        "count": 1
-      },
-      {
-        "file": "packages/happy-dom/test/tree-walker/TreeWalker.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
         "count": 1
@@ -1560,24 +1560,17 @@
     {
       "path": "packages/happy-dom/test/nodes/html-element/HTMLElement.test.ts",
       "area": "packages/happy-dom/test/nodes",
-      "status": "expected-fail",
+      "status": "pass",
       "tests": {
         "total": 174,
-        "pass": 173,
-        "expectedFail": 1,
+        "pass": 174,
+        "expectedFail": 0,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 1,
-      "failureSamples": [
-        {
-          "fullName": "HTMLElement [PropertySymbol.connectNode]() Copies all properties from the unknown element to the new instance.",
-          "status": "expected-fail",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected false to be true // Object.is equality"
-        }
-      ]
+      "failureCount": 0,
+      "failureSamples": []
     },
     {
       "path": "packages/happy-dom/test/nodes/html-element/HTMLElementUtility.test.ts",
@@ -1791,17 +1784,24 @@
     {
       "path": "packages/happy-dom/test/nodes/html-input-element/FileList.test.ts",
       "area": "packages/happy-dom/test/nodes",
-      "status": "pass",
+      "status": "expected-fail",
       "tests": {
         "total": 1,
-        "pass": 1,
-        "expectedFail": 0,
+        "pass": 0,
+        "expectedFail": 1,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 0,
-      "failureSamples": []
+      "failureCount": 1,
+      "failureSamples": [
+        {
+          "fullName": "FileList item() Returns file at index.",
+          "status": "expected-fail",
+          "category": "missing-api",
+          "message": "TypeError: Cannot read properties of null (reading 'push')"
+        }
+      ]
     },
     {
       "path": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
@@ -1809,13 +1809,13 @@
       "status": "expected-fail",
       "tests": {
         "total": 348,
-        "pass": 333,
-        "expectedFail": 15,
+        "pass": 332,
+        "expectedFail": 16,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 15,
+      "failureCount": 16,
       "failureSamples": [
         {
           "fullName": "HTMLInputElement get value() Returns the attribute \"value\" if type is \"text\".",
@@ -3900,7 +3900,7 @@
           "fullName": "QuerySelector querySelectorAll() Returns true for selector with CSS pseudo \":focus\" and \":focus-visible\"",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected HTMLBodyElement{ …(2) } to be HTMLSpanElement{ …(2) } // Object.is equality"
+          "message": "AssertionError: expected undefined to be HTMLBodyElement{ …(2) } // Object.is equality"
         },
         {
           "fullName": "QuerySelector querySelectorAll() Should throw error when ending with \",\"",
@@ -3961,19 +3961,25 @@
       "status": "expected-fail",
       "tests": {
         "total": 19,
-        "pass": 18,
-        "expectedFail": 1,
+        "pass": 17,
+        "expectedFail": 2,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 1,
+      "failureCount": 2,
       "failureSamples": [
         {
           "fullName": "TreeWalker constructor() Creates a new TreeWalker instance.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
           "message": "AssertionError: expected 4294967295 to be -1 // Object.is equality"
+        },
+        {
+          "fullName": "TreeWalker constructor() Throws an error when trying to create a TreeWalker with a non-Node root.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected [Function] to throw error including 'Parameter 1 was not of type Node.' but got 'Failed to execute \\'createTreeWalker\\…'"
         }
       ]
     },
@@ -4044,13 +4050,13 @@
       "status": "expected-fail",
       "tests": {
         "total": 408,
-        "pass": 389,
-        "expectedFail": 19,
+        "pass": 383,
+        "expectedFail": 25,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 19,
+      "failureCount": 25,
       "failureSamples": [
         {
           "fullName": "BrowserWindow get Function() Does not execute unsafe code using import",
@@ -4074,13 +4080,13 @@
           "fullName": "BrowserWindow getComputedStyle() Returns a CSSStyleDeclaration object with computed styles from style sheets.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected '1px solid rgb(0, 0, 0)' to be '1px solid #000' // Object.is equality"
+          "message": "AssertionError: expected '\"14px / 21px \"Helvetica Neue\"\", Helve…' to be '14px / 1.5 \"Helvetica Neue\", Helvetic…' // Object.is equality"
         },
         {
           "fullName": "BrowserWindow getComputedStyle() Returns a CSSStyleDeclaration object with computed styles from style sheets for elements in a HTMLShadowRoot.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected 'rgb(0, 128, 0)' to be 'green' // Object.is equality"
+          "message": "AssertionError: expected '\"16px Times New Roman\"' to be '16px \"Times New Roman\"' // Object.is equality"
         }
       ]
     },
@@ -4362,14 +4368,6 @@
     },
     {
       "area": "packages/happy-dom/test/nodes",
-      "file": "packages/happy-dom/test/nodes/html-element/HTMLElement.test.ts",
-      "test": "HTMLElement [PropertySymbol.connectNode]() Copies all properties from the unknown element to the new instance.",
-      "status": "expected-fail",
-      "category": "behavior-mismatch",
-      "message": "AssertionError: expected false to be true // Object.is equality"
-    },
-    {
-      "area": "packages/happy-dom/test/nodes",
       "file": "packages/happy-dom/test/nodes/html-element/HTMLElementUtility.test.ts",
       "test": "HTMLElementUtility blur() Dispatches \"blur\" and \"focusout\" event.",
       "status": "expected-fail",
@@ -4426,6 +4424,14 @@
     },
     {
       "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-input-element/FileList.test.ts",
+      "test": "FileList item() Returns file at index.",
+      "status": "expected-fail",
+      "category": "missing-api",
+      "message": "TypeError: Cannot read properties of null (reading 'push')"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
       "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
       "test": "HTMLInputElement get value() Returns the attribute \"value\" if type is \"text\".",
       "status": "expected-fail",
@@ -4463,6 +4469,14 @@
       "status": "expected-fail",
       "category": "behavior-mismatch",
       "message": "AssertionError: expected +0 to be 5 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
+      "test": "HTMLInputElement get value() Returns \"/fake/path/[filename]\" if type is \"file\".",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 'C:\\fakepath\\filename.jpg' to be '/fake/path/filename.jpg' // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/nodes",
@@ -4718,7 +4732,7 @@
       "test": "QuerySelector querySelectorAll() Returns true for selector with CSS pseudo \":focus\" and \":focus-visible\"",
       "status": "expected-fail",
       "category": "behavior-mismatch",
-      "message": "AssertionError: expected HTMLBodyElement{ …(2) } to be HTMLSpanElement{ …(2) } // Object.is equality"
+      "message": "AssertionError: expected undefined to be HTMLBodyElement{ …(2) } // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/query-selector",
@@ -4742,7 +4756,7 @@
       "test": "QuerySelector querySelector() Returns true for selector with CSS pseudo \":focus\" and \":focus-visible\"",
       "status": "expected-fail",
       "category": "behavior-mismatch",
-      "message": "AssertionError: expected HTMLBodyElement{ …(2) } to be HTMLSpanElement{ …(2) } // Object.is equality"
+      "message": "AssertionError: expected null to be HTMLBodyElement{ …(2) } // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/query-selector",
@@ -4775,6 +4789,14 @@
       "status": "expected-fail",
       "category": "behavior-mismatch",
       "message": "AssertionError: expected 4294967295 to be -1 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/tree-walker",
+      "file": "packages/happy-dom/test/tree-walker/TreeWalker.test.ts",
+      "test": "TreeWalker constructor() Throws an error when trying to create a TreeWalker with a non-Node root.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected [Function] to throw error including 'Parameter 1 was not of type Node.' but got 'Failed to execute \\'createTreeWalker\\…'"
     },
     {
       "area": "packages/happy-dom/test/validity-state",
@@ -4878,7 +4900,7 @@
       "test": "BrowserWindow getComputedStyle() Returns a CSSStyleDeclaration object with computed styles from style sheets.",
       "status": "expected-fail",
       "category": "behavior-mismatch",
-      "message": "AssertionError: expected '1px solid rgb(0, 0, 0)' to be '1px solid #000' // Object.is equality"
+      "message": "AssertionError: expected '\"14px / 21px \"Helvetica Neue\"\", Helve…' to be '14px / 1.5 \"Helvetica Neue\", Helvetic…' // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/window",
@@ -4886,7 +4908,7 @@
       "test": "BrowserWindow getComputedStyle() Returns a CSSStyleDeclaration object with computed styles from style sheets for elements in a HTMLShadowRoot.",
       "status": "expected-fail",
       "category": "behavior-mismatch",
-      "message": "AssertionError: expected 'rgb(0, 128, 0)' to be 'green' // Object.is equality"
+      "message": "AssertionError: expected '\"16px Times New Roman\"' to be '16px \"Times New Roman\"' // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/window",
@@ -4894,7 +4916,7 @@
       "test": "BrowserWindow getComputedStyle() Returns a CSSStyleDeclaration object with computed styles from adopted style sheets for elements in a HTMLShadowRoot.",
       "status": "expected-fail",
       "category": "behavior-mismatch",
-      "message": "AssertionError: expected 'rgb(0, 128, 0)' to be 'green' // Object.is equality"
+      "message": "AssertionError: expected '\"16px Times New Roman\"' to be '16px \"Times New Roman\"' // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/window",
@@ -4919,6 +4941,22 @@
       "status": "expected-fail",
       "category": "behavior-mismatch",
       "message": "AssertionError: expected 'rgb(255, 192, 203)' to be 'pink' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/window",
+      "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
+      "test": "BrowserWindow getComputedStyle() Resolves rgb values defined by a CSS variable in head when used in a rgb color.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 'rgb(255, 255, 255)' to be 'rgb(255 255 255)' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/window",
+      "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
+      "test": "BrowserWindow getComputedStyle() Returns a CSSStyleDeclaration object with computed styles containing \"rem\" and \"em\" measurement values that has not been converted to pixels if the Happy DOM setting \"disableComputedStyleRendering\" is set to \"true\".",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected '100px' to be '10rem' // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/window",
@@ -4999,6 +5037,38 @@
       "status": "expected-fail",
       "category": "behavior-mismatch",
       "message": "AssertionError: expected 'rgb(0, 128, 0)' to be 'green' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/window",
+      "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
+      "test": "BrowserWindow getComputedStyle() Returns a CSSStyleDeclaration object with computed styles for a \"1cm\" measurement value converted to pixels.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected '37.7953px' to be '37.7812px' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/window",
+      "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
+      "test": "BrowserWindow getComputedStyle() Returns a CSSStyleDeclaration object with computed styles for a \"1mm\" measurement value converted to pixels.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected '3.77953px' to be '3.7781px' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/window",
+      "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
+      "test": "BrowserWindow getComputedStyle() Returns a CSSStyleDeclaration object with computed styles for a \"1pt\" measurement value converted to pixels.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected '1.33333px' to be '1.3281px' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/window",
+      "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
+      "test": "BrowserWindow getComputedStyle() Returns a CSSStyleDeclaration object with computed styles for a \"1Q\" measurement value converted to pixels.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected '0.944882px' to be '0.945px' // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/window",

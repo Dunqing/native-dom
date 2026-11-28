@@ -2345,6 +2345,20 @@ Runtime.HTMLIFrameElement.prototype.removeAttribute = function removeAttribute(
   }
 };
 
+// The runtime fires load in a task for a src or srcdoc iframe without loading
+// anything; the shim loads those documents as happy-dom does and fires load
+// itself, so only the runtime's synchronous about:blank load is kept.
+const shimNativeIFrameLoadInitialDocument = Runtime.HTMLIFrameElement.prototype._loadInitialDocument;
+Runtime.HTMLIFrameElement.prototype._loadInitialDocument = function _loadInitialDocument(
+  this: Runtime.HTMLIFrameElement
+): void {
+  const src = this.getAttribute("src");
+  if (this.hasAttribute("srcdoc") || (src !== null && src !== "" && src !== "about:blank")) {
+    return;
+  }
+  shimNativeIFrameLoadInitialDocument.call(this);
+};
+
 const shimNativeIFrameContentWindow = Object.getOwnPropertyDescriptor(
   Runtime.HTMLIFrameElement.prototype,
   "contentWindow"
