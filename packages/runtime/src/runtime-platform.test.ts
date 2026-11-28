@@ -2169,7 +2169,7 @@ describe("runtime platform", () => {
     expect(link.media).toBe("");
     expect(link.crossOrigin).toBe("");
     expect(link.referrerPolicy).toBe("");
-    expect(link.disabled).toBeUndefined();
+    expect(link.disabled).toBe(false);
     expect(link.sheet).toBeNull();
 
     link.href = "/style.css";
@@ -2179,13 +2179,14 @@ describe("runtime platform", () => {
     link.media = "screen";
     link.crossOrigin = "use-credentials";
     link.referrerPolicy = "origin";
+    // As in Chromium, disabled reflects the attribute.
     link.disabled = true;
 
     expect(link.href).toBe("https://example.test/style.css");
     expect(link.getAttribute("href")).toBe("/style.css");
     expect(link.disabled).toBe(true);
     expect(link.outerHTML).toBe(
-      '<link href="/style.css" rel="stylesheet" as="style" type="text/css" media="screen" crossorigin="use-credentials" referrerpolicy="origin">'
+      '<link href="/style.css" rel="stylesheet" as="style" type="text/css" media="screen" crossorigin="use-credentials" referrerpolicy="origin" disabled="">'
     );
   });
 

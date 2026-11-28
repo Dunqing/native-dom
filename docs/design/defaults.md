@@ -55,6 +55,33 @@ a doctype, is in quirks mode (`"BackCompat"`), as Chromium puts a page without
 a doctype; documents created by script (`createHTMLDocument()`,
 `createDocument()`, `new Document()`) are in no-quirks mode.
 
+## Linked style sheets
+
+`<link rel="stylesheet">` gets a sheet, as in Chromium: `link.sheet` exists
+and joins `document.styleSheets` (or its shadow tree's sheets) once the link is
+connected to a document with a browsing context. A change of `href`, `rel` or
+`type`, or removal, drops the old sheet, and `load` or `error` fires in a task.
+`media`, `title`, alternate sheets (which need a title and start disabled) and
+the `disabled` attribute behave as in Chromium.
+
+native-dom loads only what it can read without the network, and reads it
+synchronously, so styles never wait on the `load` event:
+
+- `data:` URLs.
+- `file:` URLs in a `file:` document (same origin).
+- As in Chromium's no-quirks mode, a resource that isn't CSS (a `data:` URL
+  without `text/css`, a file without a `.css` extension) is refused.
+
+Anything else, including every `http:` and `https:` URL, gets no sheet and
+fires `error`; happy-dom's `disableCSSFileLoading` turns off all loading and
+`handleDisabledFileLoadingAsSuccess` fires `load` instead. There is no network
+fetching. Adding it is the user's decision and would be opt-in: jsdom fetches
+only with `resources: "usable"`; happy-dom fetches by default.
+
+Known gaps: a link inside an inserted subtree (rather than inserted itself or
+present in the initial markup) loads when the document's sheets are next read,
+so its event waits for that. `@import` in a linked sheet doesn't load.
+
 ## Performance targets
 
 Set on 2026-11-28; the real-world target was restated the same day. Measured with a release binding as `AGENTS.md` describes:

@@ -331,7 +331,8 @@ describe("happy-dom selected platform compatibility", () => {
         media: link.media,
         crossOrigin: link.crossOrigin,
         referrerPolicy: link.referrerPolicy,
-        disabled: link.disabled,
+        // disabled is left out: it reflects the attribute as in Chromium, which happy-dom
+        // doesn't implement (runtime-platform.test.ts covers it).
         sheet: link.sheet
       };
 
@@ -354,7 +355,6 @@ describe("happy-dom selected platform compatibility", () => {
       link.media = "screen";
       link.crossOrigin = "use-credentials";
       link.referrerPolicy = "origin";
-      link.disabled = true;
 
       return {
         scriptDefaults,
@@ -384,7 +384,6 @@ describe("happy-dom selected platform compatibility", () => {
           media: link.media,
           crossOrigin: link.crossOrigin,
           referrerPolicy: link.referrerPolicy,
-          disabled: link.disabled,
           outerHTML: link.outerHTML
         }
       };

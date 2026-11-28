@@ -347,7 +347,10 @@ export function isStyleRelevantAttribute(name: string, element?: object): boolea
     alwaysStyleRelevantAttributes.has(lower) ||
     selectorAttributeNames.has(lower) ||
     // A style sheet owner's media and title decide whether its sheet applies.
-    ((lower === "media" || lower === "title") && element !== undefined && "sheet" in element)
+    ((lower === "media" || lower === "title") && element !== undefined && "sheet" in element) ||
+    // A link's href and rel decide which sheet it has.
+    ((lower === "href" || lower === "rel") &&
+      (element as { localName?: string } | undefined)?.localName === "link")
   );
 }
 
@@ -1865,6 +1868,8 @@ export class CSSStyleSheet {
   #ownerNode: Node | null = null;
   href: string | null = null;
   ownerRule: CSSRule | null = null;
+  // A `<link rel="alternate stylesheet">` sheet: it doesn't set the preferred set name.
+  #alternate = false;
   // The Stylo stylesheet holding the rules: cssRules mirror its rules, and edits go to
   // it.
   readonly #stylo: NativeStyleSheet = newNativeSheet();
@@ -1921,6 +1926,15 @@ export class CSSStyleSheet {
   /** Internal: the style element that owns this sheet. */
   _setOwnerNode(owner: Node | null): void {
     this.#ownerNode = owner;
+  }
+
+  /** Internal: marks a sheet as an alternate style sheet (see `#alternate`). */
+  _markAlternate(): void {
+    this.#alternate = true;
+  }
+
+  _isAlternate(): boolean {
+    return this.#alternate;
   }
 
   /** The owner element's media query list, or "" for all media. */

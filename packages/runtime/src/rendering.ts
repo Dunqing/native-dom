@@ -224,7 +224,7 @@ function activeSheets(
       for (const sheet of owned) {
         const id =
           (sheet.ownerNode as unknown as { _nativeId?: number } | null)?._nativeId ?? Infinity;
-        if (sheet.title !== null && (preferred === null || id < first)) {
+        if (sheet.title !== null && !sheet._isAlternate() && (preferred === null || id < first)) {
           preferred = sheet.title;
           first = id;
         }
@@ -238,7 +238,11 @@ function activeSheets(
   for (const sheet of owned) {
     if (
       sheetApplies(sheet, view) &&
-      (preferredOf === null || sheet.title === null || sheet.title === preferred)
+      // An alternate sheet starts disabled and applies once script enables it.
+      (preferredOf === null ||
+        sheet.title === null ||
+        sheet.title === preferred ||
+        sheet._isAlternate())
     ) {
       sheets.push(sheet);
     }

@@ -2687,6 +2687,10 @@ shimAfterSet(Runtime.HTMLScriptElement.prototype, ["src"], (script: Runtime.HTML
   shimMaybeRunScript(script)
 );
 
+// The shim loads stylesheet links as happy-dom does (fetching them), so the runtime's
+// own loader, which reads only data: and same-origin file: URLs, stays out of the way.
+Runtime.HTMLLinkElement.prototype._processStylesheet = function _processStylesheet(): void {};
+
 Object.defineProperty(Runtime.HTMLLinkElement.prototype, "sheet", {
   configurable: true,
   get(this: Runtime.HTMLLinkElement) {

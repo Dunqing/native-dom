@@ -2549,6 +2549,12 @@ export class Window extends EventTarget {
     Object.defineProperties(this, windowOwnScrollProperties);
     installInterfaceTags(this);
     this.document._installWindowNamedPropertiesForSubtree(this.document);
+    // Style sheet links in the initial markup load as the parser inserts them.
+    // (Internal: the public method can be patched, as the happy-dom compat shim does.)
+    const document = this.document;
+    for (const link of document._elementsByQualifiedName(document._documentNodeId(), "link")) {
+      (link as HTMLLinkElement)._processStylesheet();
+    }
   }
 
   setTimeout(handler: TimerHandler, timeout?: number, ...arguments_: unknown[]): TimerHandle {
@@ -4436,6 +4442,8 @@ export class Node extends EventTarget {
       runConnectedScriptsInSubtree(node);
       if (node instanceof HTMLIFrameElement) {
         node._loadInitialDocument();
+      } else if (node instanceof HTMLLinkElement) {
+        node._processStylesheet();
       }
     }
   }
@@ -12084,8 +12092,14 @@ export class HTMLLinkElement extends HTMLElement {
   declare onerror: ((event: Event) => unknown) | null;
   declare onload: ((event: Event) => unknown) | null;
 
-  #disabled: boolean | undefined;
   #relList: DOMTokenList | null = null;
+  // The style sheet (see _processStylesheet): what it was loaded from, the document and
+  // mutation version last checked, and the disabled attribute then.
+  #sheet: CSSStyleSheet | null = null;
+  #sheetSource: string | null = null;
+  #sheetCheckedIn: Document | null = null;
+  #sheetCheckedAt = -1;
+  #sheetDisabledAttribute = false;
 
   get href(): string {
     return resolveElementUrl(this, getAttributeOf(this, "href") ?? "");
@@ -12160,17 +12174,187 @@ export class HTMLLinkElement extends HTMLElement {
     setAttributeOf(this, "referrerpolicy", String(value));
   }
 
-  get disabled(): boolean | undefined {
-    return this.#disabled;
+  get disabled(): boolean {
+    return hasAttributeOf(this, "disabled");
   }
 
   set disabled(value: boolean) {
-    this.#disabled = Boolean(value);
+    toggleBooleanAttribute(this, "disabled", value);
   }
 
   get sheet(): CSSStyleSheet | null {
-    return null;
+    this._processStylesheet();
+    this.#sheet?._syncOwnerAttributes(getAttributeOf(this, "media"), getAttributeOf(this, "title"));
+    return this.#sheet;
   }
+
+  /**
+   * Brings the link's style sheet up to date, as Chromium does when a
+   * `rel="stylesheet"` link is connected or its href, rel or type changes: the old sheet
+   * goes, the new resource loads, and load or error fires in a task. Only resources the
+   * environment can read without the network load (see `readLinkedStylesheet`), and
+   * synchronously, so styles don't wait for the event. Runs when the link is inserted
+   * and whenever its sheet is read (the document's sheets are collected for styles).
+   */
+  _processStylesheet(): void {
+    const document = this._document;
+    const version = document._mutationVersion();
+    if (document === this.#sheetCheckedIn && version === this.#sheetCheckedAt) {
+      return;
+    }
+    this.#sheetCheckedIn = document;
+    this.#sheetCheckedAt = version;
+    const disabledAttribute = hasAttributeOf(this, "disabled");
+    let source = this.#stylesheetSource();
+    if (source !== null && source === this.#sheetSource) {
+      // As in Chromium, the disabled attribute disables a loaded sheet in place.
+      if (disabledAttribute !== this.#sheetDisabledAttribute) {
+        this.#sheetDisabledAttribute = disabledAttribute;
+        if (this.#sheet) {
+          this.#sheet.disabled = disabledAttribute;
+        }
+      }
+      return;
+    }
+    // A link disabled before it loads doesn't load.
+    if (disabledAttribute) {
+      source = null;
+    }
+    if (source === this.#sheetSource) {
+      return;
+    }
+    this.#sheetSource = source;
+    this.#sheetDisabledAttribute = disabledAttribute;
+    this.#sheet?._setOwnerNode(null);
+    this.#sheet = null;
+    if (source === null) {
+      return;
+    }
+    const window = document.defaultView!;
+    const settings = window.happyDOM?.settings as
+      | { disableCSSFileLoading?: boolean; handleDisabledFileLoadingAsSuccess?: boolean }
+      | undefined;
+    const url = source.slice(1);
+    const text = settings?.disableCSSFileLoading
+      ? null
+      : readLinkedStylesheet(url, document.URL, document.compatMode === "BackCompat");
+    if (text !== null) {
+      const sheet = createOwnedStyleSheet(text, this);
+      sheet.href = url;
+      if (source[0] === "a") {
+        // Chromium disables an alternate style sheet until script enables it.
+        sheet._markAlternate();
+        sheet.disabled = true;
+      }
+      this.#sheet = sheet;
+    }
+    const event = text !== null || settings?.handleDisabledFileLoadingAsSuccess ? "load" : "error";
+    window.setTimeout(() => {
+      if (this.#sheetSource === source && this.isConnected) {
+        this.dispatchEvent(new Event(event));
+      }
+    }, 0);
+  }
+
+  /**
+   * What the link's sheet loads from: "s" or (for an alternate sheet) "a" and the URL;
+   * null when it has none: not connected to a document with a browsing context, not a
+   * stylesheet link, an alternate one without a title, a type other than text/css, or no
+   * href.
+   */
+  #stylesheetSource(): string | null {
+    if (!this.isConnected || !this._document.defaultView) {
+      return null;
+    }
+    const rel = getAttributeOf(this, "rel");
+    if (rel === null) {
+      return null;
+    }
+    const tokens = rel.toLowerCase().split(/[\t\n\f\r ]+/);
+    if (!tokens.includes("stylesheet")) {
+      return null;
+    }
+    const alternate = tokens.includes("alternate");
+    if (alternate && !getAttributeOf(this, "title")) {
+      return null;
+    }
+    const type = getAttributeOf(this, "type");
+    if (type && type.trim().toLowerCase() !== "text/css") {
+      return null;
+    }
+    if (!getAttributeOf(this, "href")) {
+      return null;
+    }
+    return (alternate ? "a" : "s") + this.href;
+  }
+}
+
+/**
+ * The text of a linked style sheet the environment can read without the network:
+ * a `data:` URL, or a `file:` URL in a `file:` document (same origin). Like Chromium in
+ * no-quirks mode, a resource that isn't text/css (a `data:` URL's type, a file's `.css`
+ * extension) is refused. Null when it can't be read; network URLs never are.
+ */
+function readLinkedStylesheet(url: string, documentUrl: string, quirks: boolean): string | null {
+  if (url.startsWith("data:")) {
+    const comma = url.indexOf(",");
+    if (comma === -1) {
+      return null;
+    }
+    const meta = url
+      .slice(5, comma)
+      .split(";")
+      .map((part) => part.trim().toLowerCase());
+    if (!quirks && meta[0] !== "text/css") {
+      return null;
+    }
+    const bytes = percentDecode(url.slice(comma + 1));
+    if (meta.includes("base64")) {
+      return Buffer.from(bytes.toString("latin1").replace(/[\t\n\f\r ]/g, ""), "base64").toString(
+        "utf8"
+      );
+    }
+    return bytes.toString("utf8");
+  }
+  if (url.startsWith("file:") && documentUrl.startsWith("file:")) {
+    if (!quirks && !/\.css$/i.test(new URL(url).pathname)) {
+      return null;
+    }
+    try {
+      const fs = require("node:fs") as typeof import("node:fs");
+      return fs.readFileSync(new URL(url), "utf8");
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+function percentDecode(text: string): Buffer {
+  const encoded = Buffer.from(text, "utf8");
+  const bytes: number[] = [];
+  for (let index = 0; index < encoded.length; index++) {
+    const high = hexDigit(encoded[index + 1]);
+    const low = hexDigit(encoded[index + 2]);
+    if (encoded[index] === 0x25 && high !== -1 && low !== -1) {
+      bytes.push(high * 16 + low);
+      index += 2;
+    } else {
+      bytes.push(encoded[index]);
+    }
+  }
+  return Buffer.from(bytes);
+}
+
+function hexDigit(byte: number | undefined): number {
+  if (byte === undefined) {
+    return -1;
+  }
+  if (byte >= 0x30 && byte <= 0x39) {
+    return byte - 0x30;
+  }
+  const lower = byte | 0x20;
+  return lower >= 0x61 && lower <= 0x66 ? lower - 0x61 + 10 : -1;
 }
 
 defineEventHandlerAttributes(HTMLLinkElement.prototype, ["error", "load"]);
