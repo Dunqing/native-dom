@@ -120,15 +120,31 @@ export class Event {
   [eventImmediatePropagationStoppedSymbol] = false;
   [eventPropagationStoppedSymbol] = false;
 
-  constructor(type: string, init: EventInit = {}) {
-    this.#type = type;
-    this.#bubbles = init.bubbles ?? false;
-    this.#cancelable = init.cancelable ?? false;
-    this.#composed = init.composed ?? false;
+  constructor(type: string, init?: EventInit | null) {
+    // A subclass called with no arguments passes an undefined type and init.
+    if (
+      arguments.length === 0 ||
+      (new.target !== Event && type === undefined && init === undefined)
+    ) {
+      throw new TypeError(
+        `Failed to construct '${new.target.name}': 1 argument required, but only 0 present.`
+      );
+    }
+    // A null or undefined dictionary takes the defaults.
+    const options: EventInit = init ?? {};
+    this.#type = String(type);
+    this.#bubbles = Boolean(options.bubbles);
+    this.#cancelable = Boolean(options.cancelable);
+    this.#composed = Boolean(options.composed);
   }
 
   get type(): string {
     return this.#type;
+  }
+
+  /** False: native-dom dispatches no events from real user input. */
+  get isTrusted(): boolean {
+    return false;
   }
 
   get bubbles(): boolean {
@@ -288,9 +304,10 @@ for (const [name, value] of [
 export class CustomEvent<T = unknown> extends Event {
   readonly detail: T | null;
 
-  constructor(type: string, init: CustomEventInit<T> = {}) {
+  constructor(type: string, init?: CustomEventInit<T> | null) {
     super(type, init);
-    this.detail = init.detail ?? null;
+    const options = init ?? ({} as CustomEventInit<T>);
+    this.detail = options.detail ?? null;
   }
 
   initCustomEvent(
@@ -309,11 +326,12 @@ export class CloseEvent extends Event {
   readonly reason: string;
   readonly wasClean: boolean;
 
-  constructor(type: string, init: CloseEventInit = {}) {
+  constructor(type: string, init?: CloseEventInit | null) {
     super(type, init);
-    this.wasClean = init.wasClean ?? false;
-    this.code = init.code ?? 0;
-    this.reason = init.reason ?? "";
+    const options = init ?? ({} as CloseEventInit);
+    this.wasClean = options.wasClean ?? false;
+    this.code = options.code ?? 0;
+    this.reason = options.reason ?? "";
   }
 }
 
@@ -321,19 +339,21 @@ export class BlobEvent extends Event {
   readonly data: Blob;
   readonly timecode: number;
 
-  constructor(type: string, init: BlobEventInit) {
+  constructor(type: string, init?: BlobEventInit | null) {
     super(type, init);
-    this.data = init.data;
-    this.timecode = init.timecode ?? 0;
+    const options = init ?? ({} as BlobEventInit);
+    this.data = options.data;
+    this.timecode = options.timecode ?? 0;
   }
 }
 
 export class BeforeUnloadEvent extends Event {
   returnValue: string;
 
-  constructor(type: string, init: BeforeUnloadEventInit = {}) {
+  constructor(type: string, init?: BeforeUnloadEventInit | null) {
     super(type, init);
-    this.returnValue = init.returnValue ?? "";
+    const options = init ?? ({} as BeforeUnloadEventInit);
+    this.returnValue = options.returnValue ?? "";
   }
 }
 
@@ -352,13 +372,14 @@ export class ErrorEvent extends Event {
   readonly lineno: number;
   readonly message: string;
 
-  constructor(type: string, init: ErrorEventInit = {}) {
+  constructor(type: string, init?: ErrorEventInit | null) {
     super(type, init);
-    this.message = init.message ?? "";
-    this.filename = init.filename ?? "";
-    this.lineno = init.lineno ?? 0;
-    this.colno = init.colno ?? 0;
-    this.error = init.error ?? null;
+    const options = init ?? ({} as ErrorEventInit);
+    this.message = options.message ?? "";
+    this.filename = options.filename ?? "";
+    this.lineno = options.lineno ?? 0;
+    this.colno = options.colno ?? 0;
+    this.error = options.error ?? null;
   }
 }
 
@@ -366,19 +387,21 @@ export class HashChangeEvent extends Event {
   readonly newURL: string;
   readonly oldURL: string;
 
-  constructor(type: string, init: HashChangeEventInit = {}) {
+  constructor(type: string, init?: HashChangeEventInit | null) {
     super(type, init);
-    this.oldURL = init.oldURL ?? "";
-    this.newURL = init.newURL ?? "";
+    const options = init ?? ({} as HashChangeEventInit);
+    this.oldURL = options.oldURL ?? "";
+    this.newURL = options.newURL ?? "";
   }
 }
 
 export class PageTransitionEvent extends Event {
   readonly persisted: boolean;
 
-  constructor(type: string, init: PageTransitionEventInit = {}) {
+  constructor(type: string, init?: PageTransitionEventInit | null) {
     super(type, init);
-    this.persisted = init.persisted ?? false;
+    const options = init ?? ({} as PageTransitionEventInit);
+    this.persisted = options.persisted ?? false;
   }
 }
 
@@ -389,13 +412,14 @@ export class StorageEvent extends Event {
   readonly storageArea: Storage | null;
   readonly url: string;
 
-  constructor(type: string, init: StorageEventInit = {}) {
+  constructor(type: string, init?: StorageEventInit | null) {
     super(type, init);
-    this.key = init.key ?? null;
-    this.oldValue = init.oldValue ?? null;
-    this.newValue = init.newValue ?? null;
-    this.url = init.url ?? "";
-    this.storageArea = init.storageArea ?? null;
+    const options = init ?? ({} as StorageEventInit);
+    this.key = options.key ?? null;
+    this.oldValue = options.oldValue ?? null;
+    this.newValue = options.newValue ?? null;
+    this.url = options.url ?? "";
+    this.storageArea = options.storageArea ?? null;
   }
 
   initStorageEvent(
@@ -422,11 +446,12 @@ export class AnimationEvent extends Event {
   readonly elapsedTime: number;
   readonly pseudoElement: string;
 
-  constructor(type: string, init: AnimationEventInit = {}) {
+  constructor(type: string, init?: AnimationEventInit | null) {
     super(type, init);
-    this.animationName = init.animationName ?? "";
-    this.elapsedTime = init.elapsedTime ?? 0;
-    this.pseudoElement = init.pseudoElement ?? "";
+    const options = init ?? ({} as AnimationEventInit);
+    this.animationName = options.animationName ?? "";
+    this.elapsedTime = options.elapsedTime ?? 0;
+    this.pseudoElement = options.pseudoElement ?? "";
   }
 }
 
@@ -435,11 +460,12 @@ export class TransitionEvent extends Event {
   readonly propertyName: string;
   readonly pseudoElement: string;
 
-  constructor(type: string, init: TransitionEventInit = {}) {
+  constructor(type: string, init?: TransitionEventInit | null) {
     super(type, init);
-    this.propertyName = init.propertyName ?? "";
-    this.elapsedTime = init.elapsedTime ?? 0;
-    this.pseudoElement = init.pseudoElement ?? "";
+    const options = init ?? ({} as TransitionEventInit);
+    this.propertyName = options.propertyName ?? "";
+    this.elapsedTime = options.elapsedTime ?? 0;
+    this.pseudoElement = options.pseudoElement ?? "";
   }
 }
 
@@ -452,9 +478,10 @@ function isWindowLike(value: unknown): boolean {
 export class PopStateEvent extends Event {
   readonly state: unknown;
 
-  constructor(type: string, init: PopStateEventInit = {}) {
+  constructor(type: string, init?: PopStateEventInit | null) {
     super(type, init);
-    this.state = init.state ?? null;
+    const options = init ?? ({} as PopStateEventInit);
+    this.state = options.state ?? null;
   }
 }
 
@@ -465,15 +492,16 @@ export class MessageEvent<T = unknown> extends Event {
   readonly ports: readonly unknown[];
   readonly source: Window | null;
 
-  constructor(type: string, init: MessageEventInit<T> = {}) {
+  constructor(type: string, init?: MessageEventInit<T> | null) {
     super(type, init);
-    this.data = Object.prototype.hasOwnProperty.call(init, "data")
-      ? (init as { data: T }).data
+    const options = init ?? ({} as MessageEventInit<T>);
+    this.data = Object.prototype.hasOwnProperty.call(options, "data")
+      ? (options as { data: T }).data
       : null;
-    this.origin = init.origin ?? "";
-    this.lastEventId = init.lastEventId ?? "";
-    this.source = init.source ?? null;
-    this.ports = init.ports ? [...init.ports] : [];
+    this.origin = options.origin ?? "";
+    this.lastEventId = options.lastEventId ?? "";
+    this.source = options.source ?? null;
+    this.ports = options.ports ? [...options.ports] : [];
   }
 
   initMessageEvent(
@@ -499,19 +527,21 @@ export class UIEvent extends Event {
   readonly detail: number;
   readonly view: Window | null;
 
-  constructor(type: string, init: UIEventInit = {}) {
+  constructor(type: string, init?: UIEventInit | null) {
     super(type, init);
-    this.detail = init.detail ?? 0;
-    this.view = init.view ?? null;
+    const options = init ?? ({} as UIEventInit);
+    this.detail = options.detail ?? 0;
+    this.view = options.view ?? null;
   }
 }
 
 export class CompositionEvent extends UIEvent {
   readonly data: string;
 
-  constructor(type: string, init: CompositionEventInit = {}) {
+  constructor(type: string, init?: CompositionEventInit | null) {
     super(type, init);
-    this.data = init.data ?? "";
+    const options = init ?? ({} as CompositionEventInit);
+    this.data = options.data ?? "";
   }
 }
 
@@ -528,19 +558,20 @@ export class MouseEvent extends UIEvent {
   readonly screenY: number;
   readonly shiftKey: boolean;
 
-  constructor(type: string, init: MouseEventInit = {}) {
+  constructor(type: string, init?: MouseEventInit | null) {
     super(type, init);
-    this.altKey = init.altKey ?? false;
-    this.relatedTarget = init.relatedTarget ?? null;
-    this.button = init.button ?? 0;
-    this.buttons = init.buttons ?? 0;
-    this.clientX = init.clientX ?? 0;
-    this.clientY = init.clientY ?? 0;
-    this.ctrlKey = init.ctrlKey ?? false;
-    this.metaKey = init.metaKey ?? false;
-    this.screenX = init.screenX ?? 0;
-    this.screenY = init.screenY ?? 0;
-    this.shiftKey = init.shiftKey ?? false;
+    const options = init ?? ({} as MouseEventInit);
+    this.altKey = options.altKey ?? false;
+    this.relatedTarget = options.relatedTarget ?? null;
+    this.button = options.button ?? 0;
+    this.buttons = options.buttons ?? 0;
+    this.clientX = options.clientX ?? 0;
+    this.clientY = options.clientY ?? 0;
+    this.ctrlKey = options.ctrlKey ?? false;
+    this.metaKey = options.metaKey ?? false;
+    this.screenX = options.screenX ?? 0;
+    this.screenY = options.screenY ?? 0;
+    this.shiftKey = options.shiftKey ?? false;
   }
 
   get x(): number {
@@ -602,9 +633,10 @@ function mouseEventView(event: MouseEvent): { scrollX: number; scrollY: number }
 export class DragEvent extends MouseEvent {
   readonly dataTransfer: DataTransfer | null;
 
-  constructor(type: string, init: DragEventInit = {}) {
+  constructor(type: string, init?: DragEventInit | null) {
     super(type, init);
-    this.dataTransfer = init.dataTransfer ?? null;
+    const options = init ?? ({} as DragEventInit);
+    this.dataTransfer = options.dataTransfer ?? null;
   }
 }
 
@@ -622,12 +654,13 @@ export class WheelEvent extends MouseEvent {
   readonly deltaY: number;
   readonly deltaZ: number;
 
-  constructor(type: string, init: WheelEventInit = {}) {
+  constructor(type: string, init?: WheelEventInit | null) {
     super(type, init);
-    this.deltaX = init.deltaX ?? 0;
-    this.deltaY = init.deltaY ?? 0;
-    this.deltaZ = init.deltaZ ?? 0;
-    this.deltaMode = init.deltaMode ?? WheelEvent.DOM_DELTA_PIXEL;
+    const options = init ?? ({} as WheelEventInit);
+    this.deltaX = options.deltaX ?? 0;
+    this.deltaY = options.deltaY ?? 0;
+    this.deltaZ = options.deltaZ ?? 0;
+    this.deltaMode = options.deltaMode ?? WheelEvent.DOM_DELTA_PIXEL;
   }
 }
 
@@ -643,18 +676,19 @@ export class PointerEvent extends MouseEvent {
   readonly twist: number;
   readonly width: number;
 
-  constructor(type: string, init: PointerEventInit = {}) {
+  constructor(type: string, init?: PointerEventInit | null) {
     super(type, init);
-    this.height = init.height ?? 1;
-    this.isPrimary = init.isPrimary ?? false;
-    this.pointerId = init.pointerId ?? 0;
-    this.pointerType = init.pointerType ?? "";
-    this.pressure = init.pressure ?? 0;
-    this.tangentialPressure = init.tangentialPressure ?? 0;
-    this.tiltX = init.tiltX ?? 0;
-    this.tiltY = init.tiltY ?? 0;
-    this.twist = init.twist ?? 0;
-    this.width = init.width ?? 1;
+    const options = init ?? ({} as PointerEventInit);
+    this.height = options.height ?? 1;
+    this.isPrimary = options.isPrimary ?? false;
+    this.pointerId = options.pointerId ?? 0;
+    this.pointerType = options.pointerType ?? "";
+    this.pressure = options.pressure ?? 0;
+    this.tangentialPressure = options.tangentialPressure ?? 0;
+    this.tiltX = options.tiltX ?? 0;
+    this.tiltY = options.tiltY ?? 0;
+    this.twist = options.twist ?? 0;
+    this.width = options.width ?? 1;
   }
 }
 
@@ -671,19 +705,20 @@ export class KeyboardEvent extends UIEvent {
   readonly shiftKey: boolean;
   readonly which: number;
 
-  constructor(type: string, init: KeyboardEventInit = {}) {
+  constructor(type: string, init?: KeyboardEventInit | null) {
     super(type, init);
-    this.altKey = init.altKey ?? false;
-    this.code = init.code ?? "";
-    this.ctrlKey = init.ctrlKey ?? false;
-    this.isComposing = init.isComposing ?? false;
-    this.key = init.key ?? "";
-    this.keyCode = init.keyCode ?? 0;
-    this.location = init.location ?? 0;
-    this.metaKey = init.metaKey ?? false;
-    this.repeat = init.repeat ?? false;
-    this.shiftKey = init.shiftKey ?? false;
-    this.which = init.which ?? this.keyCode;
+    const options = init ?? ({} as KeyboardEventInit);
+    this.altKey = options.altKey ?? false;
+    this.code = options.code ?? "";
+    this.ctrlKey = options.ctrlKey ?? false;
+    this.isComposing = options.isComposing ?? false;
+    this.key = options.key ?? "";
+    this.keyCode = options.keyCode ?? 0;
+    this.location = options.location ?? 0;
+    this.metaKey = options.metaKey ?? false;
+    this.repeat = options.repeat ?? false;
+    this.shiftKey = options.shiftKey ?? false;
+    this.which = options.which ?? this.keyCode;
   }
 
   getModifierState(keyArg: string): boolean {
@@ -714,17 +749,18 @@ export class InputEvent extends UIEvent {
   readonly inputType: string;
   readonly isComposing: boolean;
 
-  constructor(type: string, init: InputEventInit = {}) {
+  constructor(type: string, init?: InputEventInit | null) {
     super(type, init);
-    this.data = init.data ?? null;
-    this.dataTransfer = init.dataTransfer ?? null;
-    this.inputType = init.inputType ?? "";
-    this.isComposing = init.isComposing ?? false;
+    const options = init ?? ({} as InputEventInit);
+    this.data = options.data ?? null;
+    this.dataTransfer = options.dataTransfer ?? null;
+    this.inputType = options.inputType ?? "";
+    this.isComposing = options.isComposing ?? false;
   }
 }
 
 export class BeforeInputEvent extends InputEvent {
-  constructor(type: string, init: BeforeInputEventInit = {}) {
+  constructor(type: string, init?: BeforeInputEventInit | null) {
     super(type, init);
   }
 }
@@ -732,9 +768,10 @@ export class BeforeInputEvent extends InputEvent {
 export class FocusEvent extends UIEvent {
   readonly relatedTarget: EventTarget | null;
 
-  constructor(type: string, init: FocusEventInit = {}) {
+  constructor(type: string, init?: FocusEventInit | null) {
     super(type, init);
-    this.relatedTarget = init.relatedTarget ?? null;
+    const options = init ?? ({} as FocusEventInit);
+    this.relatedTarget = options.relatedTarget ?? null;
   }
 }
 
@@ -743,29 +780,32 @@ export class ProgressEvent extends Event {
   readonly loaded: number;
   readonly total: number;
 
-  constructor(type: string, init: ProgressEventInit = {}) {
+  constructor(type: string, init?: ProgressEventInit | null) {
     super(type, init);
-    this.lengthComputable = init.lengthComputable ?? false;
-    this.loaded = init.loaded ?? 0;
-    this.total = init.total ?? 0;
+    const options = init ?? ({} as ProgressEventInit);
+    this.lengthComputable = options.lengthComputable ?? false;
+    this.loaded = options.loaded ?? 0;
+    this.total = options.total ?? 0;
   }
 }
 
 export class SubmitEvent extends Event {
   readonly submitter: HTMLElement | null;
 
-  constructor(type: string, init: SubmitEventInit = {}) {
+  constructor(type: string, init?: SubmitEventInit | null) {
     super(type, init);
-    this.submitter = init.submitter ?? null;
+    const options = init ?? ({} as SubmitEventInit);
+    this.submitter = options.submitter ?? null;
   }
 }
 
 export class ClipboardEvent extends Event {
   readonly clipboardData: DataTransfer | null;
 
-  constructor(type: string, init: ClipboardEventInit = {}) {
+  constructor(type: string, init?: ClipboardEventInit | null) {
     super(type, init);
-    this.clipboardData = init.clipboardData ?? null;
+    const options = init ?? ({} as ClipboardEventInit);
+    this.clipboardData = options.clipboardData ?? null;
   }
 }
 
@@ -784,13 +824,14 @@ export class MutationEvent extends Event {
   readonly prevValue: string;
   readonly relatedNode: EventTarget | null;
 
-  constructor(type: string, init: MutationEventInit = {}) {
+  constructor(type: string, init?: MutationEventInit | null) {
     super(type, init);
-    this.relatedNode = init.relatedNode ?? null;
-    this.prevValue = init.prevValue ?? "";
-    this.newValue = init.newValue ?? "";
-    this.attrName = init.attrName ?? "";
-    this.attrChange = init.attrChange ?? 0;
+    const options = init ?? ({} as MutationEventInit);
+    this.relatedNode = options.relatedNode ?? null;
+    this.prevValue = options.prevValue ?? "";
+    this.newValue = options.newValue ?? "";
+    this.attrName = options.attrName ?? "";
+    this.attrChange = options.attrChange ?? 0;
   }
 
   initMutationEvent(
@@ -815,9 +856,10 @@ export class MutationEvent extends Event {
 export class TextEvent extends UIEvent {
   readonly data: string;
 
-  constructor(type: string, init: TextEventInit = {}) {
+  constructor(type: string, init?: TextEventInit | null) {
     super(type, init);
-    this.data = init.data ?? "";
+    const options = init ?? ({} as TextEventInit);
+    this.data = options.data ?? "";
   }
 
   initTextEvent(
@@ -837,10 +879,11 @@ export class TimeEvent extends Event {
   readonly detail: number;
   readonly view: Window | null;
 
-  constructor(type: string, init: TimeEventInit = {}) {
+  constructor(type: string, init?: TimeEventInit | null) {
     super(type, init);
-    this.view = init.view ?? null;
-    this.detail = init.detail ?? 0;
+    const options = init ?? ({} as TimeEventInit);
+    this.view = options.view ?? null;
+    this.detail = options.detail ?? 0;
   }
 
   initTimeEvent(type: string, view: Window | null = null, detail = 0): void {
@@ -853,18 +896,20 @@ export class TimeEvent extends Event {
 export class TrackEvent extends Event {
   readonly track: unknown | null;
 
-  constructor(type: string, init: TrackEventInit = {}) {
+  constructor(type: string, init?: TrackEventInit | null) {
     super(type, init);
-    this.track = init.track ?? null;
+    const options = init ?? ({} as TrackEventInit);
+    this.track = options.track ?? null;
   }
 }
 
 export class WebGLContextEvent extends Event {
   readonly statusMessage: string;
 
-  constructor(type: string, init: WebGLContextEventInit = {}) {
+  constructor(type: string, init?: WebGLContextEventInit | null) {
     super(type, init);
-    this.statusMessage = init.statusMessage ?? "";
+    const options = init ?? ({} as WebGLContextEventInit);
+    this.statusMessage = options.statusMessage ?? "";
   }
 }
 
@@ -907,15 +952,16 @@ export class TouchEvent extends UIEvent {
   readonly targetTouches: readonly Touch[];
   readonly touches: readonly Touch[];
 
-  constructor(type: string, init: TouchEventInit = {}) {
+  constructor(type: string, init?: TouchEventInit | null) {
     super(type, init);
-    this.altKey = init.altKey ?? false;
-    this.changedTouches = init.changedTouches ?? [];
-    this.ctrlKey = init.ctrlKey ?? false;
-    this.metaKey = init.metaKey ?? false;
-    this.shiftKey = init.shiftKey ?? false;
-    this.targetTouches = init.targetTouches ?? [];
-    this.touches = init.touches ?? [];
+    const options = init ?? ({} as TouchEventInit);
+    this.altKey = options.altKey ?? false;
+    this.changedTouches = options.changedTouches ?? [];
+    this.ctrlKey = options.ctrlKey ?? false;
+    this.metaKey = options.metaKey ?? false;
+    this.shiftKey = options.shiftKey ?? false;
+    this.targetTouches = options.targetTouches ?? [];
+    this.touches = options.touches ?? [];
   }
 }
 
@@ -1138,11 +1184,13 @@ export class EventTarget {
     if (isObject) {
       registeredListenerCallbacks.add(listener);
     }
+    const passiveGiven =
+      typeof options === "object" && options !== null && options.passive !== undefined;
     listeners.push({
       callback: listener,
       capture: normalized.capture,
       once: normalized.once,
-      passive: normalized.passive
+      passive: passiveGiven ? normalized.passive : defaultPassive(this, type)
     });
   }
 
@@ -1500,6 +1548,29 @@ function eventListenersFor(
     });
   }
   return withListeners[eventListenersKey];
+}
+
+const defaultPassiveTypes = new Set(["touchstart", "touchmove", "wheel", "mousewheel"]);
+
+/**
+ * The DOM Standard's default passive value: true for touch and wheel
+ * listeners on the window, the document, its document element and body,
+ * which Chromium also follows.
+ */
+function defaultPassive(target: EventTarget, type: string): boolean {
+  if (!defaultPassiveTypes.has(type)) {
+    return false;
+  }
+  const candidate = target as EventTarget & {
+    document?: { defaultView?: unknown };
+    nodeType?: number;
+    ownerDocument?: { documentElement?: unknown; body?: unknown } | null;
+  };
+  if (candidate.document?.defaultView === target || candidate.nodeType === 9) {
+    return true;
+  }
+  const document = candidate.ownerDocument;
+  return Boolean(document && (document.documentElement === target || document.body === target));
 }
 
 function normalizeListenerOptions(
