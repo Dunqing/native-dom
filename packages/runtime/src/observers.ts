@@ -618,11 +618,21 @@ function layoutIntersectionEntry(
     box !== null && target.isConnected && (!rootElement || rootElement.contains(target));
   let area: Box = { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom };
   if (connected) {
-    for (let a = target.parentElement; a && a !== rootElement; a = a.parentElement) {
-      const style = computedStyleForElement(a);
+    const clips = (element: Element) => {
+      const style = computedStyleForElement(element);
       const overflowX = style?.getPropertyValue("overflow-x") ?? "visible";
       const overflowY = style?.getPropertyValue("overflow-y") ?? "visible";
-      if (overflowX !== "visible" || overflowY !== "visible") {
+      return overflowX !== "visible" || overflowY !== "visible";
+    };
+    // The root element's overflow, or the body's when the root's is visible, applies to
+    // the viewport (CSS Overflow 3 §3.3), which `bounds` already is for an implicit root.
+    const html = document?.documentElement ?? null;
+    const viewportOverflow = html && clips(html) ? html : (document?.body ?? null);
+    for (let a = target.parentElement; a && a !== rootElement; a = a.parentElement) {
+      if (a === html || (a === viewportOverflow && a.parentElement === html)) {
+        continue;
+      }
+      if (clips(a)) {
         area = intersect(area, paddingBox(a));
       }
     }

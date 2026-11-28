@@ -280,6 +280,28 @@ describe.skipIf(!hasLayout)("sticky positioning", () => {
   });
 });
 
+describe.skipIf(!hasLayout)("intersection observers", () => {
+  // Checked against Chromium: the root element's overflow applies to the viewport.
+  it("does not clip to the root element when its overflow scrolls the viewport", async () => {
+    const window = page(
+      "html { overflow-y: auto; height: 100% } body { margin: 0 }",
+      `<div style="height: 900px"></div><div id=t style="height: 20px"></div><div style="height: 3000px"></div>`
+    );
+    window.scrollTo(0, 890);
+    const target = window.document.getElementById("t")!;
+    const entry = await new Promise<{ isIntersecting: boolean; intersectionRatio: number }>(
+      (resolve) => {
+        const observer = new window.IntersectionObserver((entries) => {
+          observer.disconnect();
+          resolve(entries[0]);
+        });
+        observer.observe(target);
+      }
+    );
+    expect([entry.isIntersecting, entry.intersectionRatio]).toEqual([true, 1]);
+  });
+});
+
 describe.skipIf(!hasLayout)("native hit testing", () => {
   it("finds the topmost element under a point and mouse offsets", () => {
     const window = page(
