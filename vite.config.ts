@@ -64,8 +64,9 @@ export default defineConfig({
     dts: true,
     fixedExtension: false,
     root: "src",
-    sourcemap: true,
-    unbundle: true
+    // Bundled: unbundled, the runtime's 65 modules cost each worker about
+    // 12 ms of module resolution on import.
+    sourcemap: true
   },
   run: {
     cache: {

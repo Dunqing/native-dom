@@ -1338,6 +1338,15 @@ webkitUserModify webkitUserSelect webkitWritingMode
   .trim()
   .split(/\s+/);
 
+// V8 keeps a class prototype in fast mode and copies its property table on
+// every addition, so adding ~750 accessors one by one costs about 13 ms per
+// import. Deleting a property first switches the prototype to dictionary mode,
+// where each addition is cheap; V8 makes it fast again once it is used as a
+// prototype, so lookups are unaffected.
+(CSSStyleDeclaration.prototype as unknown as Record<string, unknown>).__nativeDomDictionaryMode =
+  true;
+delete (CSSStyleDeclaration.prototype as unknown as Record<string, unknown>)
+  .__nativeDomDictionaryMode;
 for (const property of cssStyleDeclarationPropertyNames) {
   if (Object.prototype.hasOwnProperty.call(CSSStyleDeclaration.prototype, property)) {
     continue;
