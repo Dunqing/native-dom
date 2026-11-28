@@ -532,9 +532,17 @@ impl Declarations {
             || !LONGHANDS
                 .iter()
                 .all(|l| self.block.contains(PropertyDeclarationId::Longhand(*l)))
-            || self
-                .stylo_value(&PropertyId::NonCustom(ShorthandId::Outline.into()))
-                .is_empty()
+        {
+            return None;
+        }
+        // Stylo's value is right when it is empty (the longhands differ in priority) or
+        // a CSS-wide keyword (`outline: initial`).
+        let stylo = self.stylo_value(&PropertyId::NonCustom(ShorthandId::Outline.into()));
+        if stylo.is_empty()
+            || matches!(
+                &*stylo,
+                "initial" | "inherit" | "unset" | "revert" | "revert-layer"
+            )
         {
             return None;
         }
@@ -1021,6 +1029,7 @@ mod tests {
     fn serializes_outline_like_chromium() {
         let cases = [
             ("outline: none 0", "outline: none 0px;", "none 0px"),
+            ("outline: initial", "outline: initial;", "initial"),
             (
                 "outline: none; outline-width: 3px",
                 "outline: none 3px;",
