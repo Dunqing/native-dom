@@ -1,0 +1,383 @@
+//! Live ranges: boundary points the store keeps up to date as the tree and
+//! character data change, following the DOM Standard's live range steps for
+//! insertion, removal, replace data, split text and normalize.
+//!
+//! Offsets into character data count UTF-16 code units, as the runtime
+//! reports them; the store never converts them, it only shifts them by the
+//! amounts the runtime passes.
+//!
+//! Boundary points are indexed by node, so a mutation only visits the points in
+//! the nodes it changes. Ranges the runtime has dropped stay until their
+//! wrappers are collected, and the index keeps them from slowing mutations
+//! elsewhere in the tree.
+
+use super::*;
+
+/// A node and an offset into it.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct BoundaryPoint {
+    pub node: NodeId,
+    pub offset: u32,
+}
+
+/// A boundary point of a live range: its handle times two, plus one for the end.
+type PointKey = u32;
+
+/// The store's live ranges, by handle. A clone of the store starts with none,
+/// as ranges belong to the runtime objects that created them.
+#[derive(Debug, Default)]
+pub struct LiveRanges {
+    points: Vec<BoundaryPoint>,
+    in_use: Vec<bool>,
+    free: Vec<u32>,
+    by_node: FxHashMap<NodeId, Vec<PointKey>>,
+}
+
+impl Clone for LiveRanges {
+    fn clone(&self) -> Self {
+        Self::default()
+    }
+}
+
+impl LiveRanges {
+    fn attach(&mut self, key: PointKey) {
+        let node = self.points[key as usize].node;
+        self.by_node.entry(node).or_default().push(key);
+    }
+
+    fn detach(&mut self, key: PointKey) {
+        let node = self.points[key as usize].node;
+        if let Some(keys) = self.by_node.get_mut(&node) {
+            if let Some(position) = keys.iter().position(|&candidate| candidate == key) {
+                keys.swap_remove(position);
+            }
+            if keys.is_empty() {
+                self.by_node.remove(&node);
+            }
+        }
+    }
+
+    fn set(&mut self, key: PointKey, point: BoundaryPoint) {
+        if self.points[key as usize].node == point.node {
+            self.points[key as usize].offset = point.offset;
+            return;
+        }
+        self.detach(key);
+        self.points[key as usize] = point;
+        self.attach(key);
+    }
+
+    /// The point keys in `node`, copied so the points can be moved.
+    fn keys_in(&self, node: NodeId) -> Vec<PointKey> {
+        self.by_node.get(&node).cloned().unwrap_or_default()
+    }
+
+    fn shift_offsets_in(&mut self, node: NodeId, mut f: impl FnMut(u32) -> u32) {
+        if let Some(keys) = self.by_node.get(&node) {
+            for &key in keys {
+                let point = &mut self.points[key as usize];
+                point.offset = f(point.offset);
+            }
+        }
+    }
+}
+
+impl DocumentStore {
+    pub fn create_live_range(&mut self, start: BoundaryPoint, end: BoundaryPoint) -> u32 {
+        let ranges = &mut self.live_ranges;
+        let handle = match ranges.free.pop() {
+            Some(handle) => {
+                ranges.points[handle as usize * 2] = start;
+                ranges.points[handle as usize * 2 + 1] = end;
+                ranges.in_use[handle as usize] = true;
+                handle
+            }
+            None => {
+                ranges.points.push(start);
+                ranges.points.push(end);
+                ranges.in_use.push(true);
+                (ranges.in_use.len() - 1) as u32
+            }
+        };
+        ranges.attach(handle * 2);
+        ranges.attach(handle * 2 + 1);
+        handle
+    }
+
+    fn ensure_live_range(&self, handle: u32) -> Result<(), StoreError> {
+        match self.live_ranges.in_use.get(handle as usize) {
+            Some(true) => Ok(()),
+            _ => Err(StoreError::InvalidLiveRange(handle)),
+        }
+    }
+
+    pub fn set_live_range(
+        &mut self,
+        handle: u32,
+        start: BoundaryPoint,
+        end: BoundaryPoint,
+    ) -> Result<(), StoreError> {
+        self.ensure_live_range(handle)?;
+        self.live_ranges.set(handle * 2, start);
+        self.live_ranges.set(handle * 2 + 1, end);
+        Ok(())
+    }
+
+    pub fn live_range(&self, handle: u32) -> Result<[BoundaryPoint; 2], StoreError> {
+        self.ensure_live_range(handle)?;
+        let points = &self.live_ranges.points;
+        Ok([points[handle as usize * 2], points[handle as usize * 2 + 1]])
+    }
+
+    pub fn release_live_range(&mut self, handle: u32) {
+        if self.ensure_live_range(handle).is_err() {
+            return;
+        }
+        let ranges = &mut self.live_ranges;
+        ranges.detach(handle * 2);
+        ranges.detach(handle * 2 + 1);
+        ranges.in_use[handle as usize] = false;
+        ranges.free.push(handle);
+    }
+
+    pub fn live_range_count(&self) -> usize {
+        self.live_ranges.in_use.len() - self.live_ranges.free.len()
+    }
+
+    /// Handles of the ranges with a boundary point in `root`'s subtree, which
+    /// move with it when it is adopted into another document.
+    pub fn live_ranges_in_subtree(&self, root: NodeId) -> Vec<u32> {
+        let mut handles: Vec<u32> = self
+            .point_keys_in_subtree(root)
+            .into_iter()
+            .map(|key| key / 2)
+            .collect();
+        handles.sort_unstable();
+        handles.dedup();
+        handles
+    }
+
+    /// The point keys in `root`'s inclusive subtree. It walks whichever is
+    /// smaller: the subtree, or the nodes that hold boundary points.
+    fn point_keys_in_subtree(&self, root: NodeId) -> Vec<PointKey> {
+        let by_node = &self.live_ranges.by_node;
+        if by_node.is_empty() {
+            return Vec::new();
+        }
+        let budget = by_node.len().saturating_mul(8).max(64);
+        let mut keys = Vec::new();
+        let mut visited = 0;
+        let mut current = Some(root);
+        while let Some(id) = current {
+            visited += 1;
+            if visited > budget {
+                keys.clear();
+                for (&node, node_keys) in by_node {
+                    if self.is_inclusive_ancestor_of(root, node) {
+                        keys.extend_from_slice(node_keys);
+                    }
+                }
+                return keys;
+            }
+            if let Some(node_keys) = by_node.get(&id) {
+                keys.extend_from_slice(node_keys);
+            }
+            current = self.next_in_subtree(id, root);
+        }
+        keys
+    }
+
+    fn next_in_subtree(&self, id: NodeId, root: NodeId) -> Option<NodeId> {
+        let node = self.node(id).ok()?;
+        if let Some(first) = node.first_child {
+            return Some(first);
+        }
+        let mut current = id;
+        loop {
+            if current == root {
+                return None;
+            }
+            let node = self.node(current).ok()?;
+            if let Some(next) = node.next_sibling {
+                return Some(next);
+            }
+            current = node.parent?;
+        }
+    }
+
+    fn is_inclusive_ancestor_of(&self, ancestor: NodeId, node: NodeId) -> bool {
+        let mut current = Some(node);
+        while let Some(id) = current {
+            if id == ancestor {
+                return true;
+            }
+            current = self.node(id).ok().and_then(|node| node.parent);
+        }
+        false
+    }
+
+    fn child_index(&self, child: NodeId) -> u32 {
+        let mut index = 0;
+        let mut current = self.node(child).ok().and_then(|node| node.previous_sibling);
+        while let Some(id) = current {
+            index += 1;
+            current = self.node(id).ok().and_then(|node| node.previous_sibling);
+        }
+        index
+    }
+
+    /// The live range steps for removing `child` from `parent`, run before it is
+    /// detached.
+    pub(super) fn ranges_before_remove(&mut self, parent: NodeId, child: NodeId) {
+        if self.live_ranges.by_node.is_empty() {
+            return;
+        }
+        let inside = self.point_keys_in_subtree(child);
+        let has_parent_points = self.live_ranges.by_node.contains_key(&parent);
+        if inside.is_empty() && !has_parent_points {
+            return;
+        }
+        let index = self.child_index(child);
+        self.live_ranges.shift_offsets_in(
+            parent,
+            |offset| {
+                if offset > index {
+                    offset - 1
+                } else {
+                    offset
+                }
+            },
+        );
+        for key in inside {
+            self.live_ranges.set(
+                key,
+                BoundaryPoint {
+                    node: parent,
+                    offset: index,
+                },
+            );
+        }
+    }
+
+    /// The live range steps for inserting `count` nodes into `parent` before
+    /// `reference`, run before they are inserted. Inserting at the end moves no
+    /// boundary point, so appends need not call this.
+    pub(super) fn ranges_before_insert(&mut self, parent: NodeId, reference: NodeId, count: u32) {
+        if !self.live_ranges.by_node.contains_key(&parent) {
+            return;
+        }
+        let index = self.child_index(reference);
+        self.live_ranges.shift_offsets_in(parent, |offset| {
+            if offset > index {
+                offset + count
+            } else {
+                offset
+            }
+        });
+    }
+
+    /// The removal steps for a fragment's children when they are inserted
+    /// elsewhere: every boundary point in the fragment ends at its start.
+    pub(super) fn ranges_empty_fragment(&mut self, fragment: NodeId) {
+        for key in self.point_keys_in_subtree(fragment) {
+            self.live_ranges.set(
+                key,
+                BoundaryPoint {
+                    node: fragment,
+                    offset: 0,
+                },
+            );
+        }
+    }
+
+    /// The live range steps of replace data: `count` code units at `offset` of
+    /// `node`'s data were replaced by `added` code units.
+    pub(super) fn ranges_replace_data(
+        &mut self,
+        node: NodeId,
+        offset: u32,
+        count: u32,
+        added: u32,
+    ) {
+        let end = offset as u64 + count as u64;
+        self.live_ranges.shift_offsets_in(node, |current| {
+            let current = current as u64;
+            if current > offset as u64 && current <= end {
+                offset
+            } else if current > end {
+                (current + added as u64 - count as u64) as u32
+            } else {
+                current as u32
+            }
+        });
+    }
+
+    /// The live range steps of splitting `node` at `offset` once `new_node`
+    /// has been inserted after it. The runtime then deletes the moved data with
+    /// replace data.
+    pub fn ranges_split_text(&mut self, node: NodeId, new_node: NodeId, offset: u32) {
+        if self.live_ranges.by_node.is_empty() {
+            return;
+        }
+        let Some(parent) = self.node(node).ok().and_then(|node| node.parent) else {
+            return;
+        };
+        for key in self.live_ranges.keys_in(node) {
+            let point = self.live_ranges.points[key as usize];
+            if point.offset > offset {
+                self.live_ranges.set(
+                    key,
+                    BoundaryPoint {
+                        node: new_node,
+                        offset: point.offset - offset,
+                    },
+                );
+            }
+        }
+        if self.live_ranges.by_node.contains_key(&parent) {
+            let after = self.child_index(node) + 1;
+            self.live_ranges.shift_offsets_in(parent, |current| {
+                if current == after {
+                    current + 1
+                } else {
+                    current
+                }
+            });
+        }
+    }
+
+    /// The live range steps of normalize for `current`, a text sibling merged
+    /// into `node`, whose data was `length` code units long before it.
+    pub fn ranges_merge_text(&mut self, node: NodeId, current: NodeId, length: u32) {
+        if self.live_ranges.by_node.is_empty() {
+            return;
+        }
+        for key in self.live_ranges.keys_in(current) {
+            let point = self.live_ranges.points[key as usize];
+            self.live_ranges.set(
+                key,
+                BoundaryPoint {
+                    node,
+                    offset: point.offset + length,
+                },
+            );
+        }
+        let Some(parent) = self.node(current).ok().and_then(|node| node.parent) else {
+            return;
+        };
+        if self.live_ranges.by_node.contains_key(&parent) {
+            let index = self.child_index(current);
+            for key in self.live_ranges.keys_in(parent) {
+                if self.live_ranges.points[key as usize].offset == index {
+                    self.live_ranges.set(
+                        key,
+                        BoundaryPoint {
+                            node,
+                            offset: length,
+                        },
+                    );
+                }
+            }
+        }
+    }
+}

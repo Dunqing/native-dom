@@ -159,11 +159,21 @@ impl DocumentStore {
             if self.node(reference)?.parent != Some(parent) {
                 return Err(StoreError::HierarchyRequest);
             }
+            if self.live_range_count() > 0 {
+                let mut count = 0;
+                let mut child = Some(first_child);
+                while let Some(id) = child {
+                    count += 1;
+                    child = self.node(id)?.next_sibling;
+                }
+                self.ranges_before_insert(parent, reference, count);
+            }
             self.node(reference)?.previous_sibling
         } else {
             self.node(parent)?.last_child
         };
 
+        self.ranges_empty_fragment(fragment);
         {
             let fragment_node = self.node_mut(fragment)?;
             fragment_node.first_child = None;
@@ -220,6 +230,7 @@ impl DocumentStore {
             self.detach(child)?;
         }
 
+        self.ranges_before_insert(parent, reference, 1);
         let previous = self.node(reference)?.previous_sibling;
         {
             let child_node = self.node_mut(child)?;
@@ -263,9 +274,21 @@ impl DocumentStore {
         if self.node(old_child)?.parent != Some(parent) {
             return Err(StoreError::HierarchyRequest);
         }
+        self.ensure_not_ancestor(new_child, parent)?;
 
-        self.insert_before(parent, new_child, Some(old_child))?;
-        self.remove_child(parent, old_child)
+        // As the DOM Standard replaces: the new child leaves its parent, the old
+        // child is removed, then the new child is inserted where it was, which
+        // live ranges observe in that order.
+        let mut reference = self.node(old_child)?.next_sibling;
+        if reference == Some(new_child) {
+            reference = self.node(new_child)?.next_sibling;
+        }
+        if self.node(new_child)?.parent.is_some() {
+            self.detach(new_child)?;
+        }
+        self.detach(old_child)?;
+        self.insert_before(parent, new_child, reference)?;
+        Ok(old_child)
     }
 
     pub fn replace_children(
@@ -523,6 +546,7 @@ impl DocumentStore {
             };
             (parent, node.previous_sibling, node.next_sibling)
         };
+        self.ranges_before_remove(parent, child);
 
         if let Some(previous) = previous_sibling {
             self.node_mut(previous)?.next_sibling = next_sibling;
@@ -544,51 +568,65 @@ impl DocumentStore {
         Ok(true)
     }
 
+    /// Normalize as the DOM Standard defines it: an empty exclusive Text node is
+    /// removed, and the exclusive Text siblings after one are merged into it
+    /// with their live range boundary points.
     fn normalize_children(&mut self, parent: NodeId, changed: &mut bool) -> Result<(), StoreError> {
         let mut child = self.node(parent)?.first_child;
         while let Some(child_id) = child {
             let next = self.node(child_id)?.next_sibling;
-            if !matches!(self.node(child_id)?.kind, NodeKind::Text(_)) {
+            let Some(length) = self.exclusive_text_length(child_id)? else {
                 self.normalize_children(child_id, changed)?;
+                child = next;
+                continue;
+            };
+            if length == 0 {
+                self.detach_without_bump(child_id)?;
+                *changed = true;
                 child = next;
                 continue;
             }
 
-            let mut data = match &self.node(child_id)?.kind {
-                NodeKind::Text(text) => text.clone(),
-                _ => unreachable!(),
-            };
+            let mut data = String::new();
+            let mut merged_length = length;
             let mut sibling = next;
             while let Some(sibling_id) = sibling {
-                let next_sibling = self.node(sibling_id)?.next_sibling;
-                let sibling_text = match &self.node(sibling_id)?.kind {
-                    NodeKind::Text(text) => text.clone(),
-                    _ => break,
+                let Some(sibling_length) = self.exclusive_text_length(sibling_id)? else {
+                    break;
                 };
-                data.push_str(&sibling_text);
-                self.detach_without_bump(sibling_id)?;
-                *changed = true;
-                sibling = next_sibling;
-            }
-
-            if data.is_empty() {
-                let next_after_removed_run = self.node(child_id)?.next_sibling;
-                self.detach_without_bump(child_id)?;
-                *changed = true;
-                child = next_after_removed_run;
-                continue;
-            }
-
-            match &mut self.node_mut(child_id)?.kind {
-                NodeKind::Text(text) if *text != data => {
-                    *text = data;
-                    *changed = true;
+                if let NodeKind::Text(text) = &self.node(sibling_id)?.kind {
+                    data.push_str(text);
                 }
-                _ => {}
+                self.ranges_merge_text(child_id, sibling_id, merged_length);
+                merged_length += sibling_length;
+                sibling = self.node(sibling_id)?.next_sibling;
+            }
+            if !data.is_empty() {
+                if let NodeKind::Text(text) = &mut self.node_mut(child_id)?.kind {
+                    text.push_str(&data);
+                }
+                *changed = true;
+            }
+            let mut merged = next;
+            while merged != sibling {
+                let Some(merged_id) = merged else { break };
+                merged = self.node(merged_id)?.next_sibling;
+                self.detach_without_bump(merged_id)?;
+                *changed = true;
             }
             child = sibling;
         }
         Ok(())
+    }
+
+    /// The UTF-16 length of an exclusive Text node (a Text node that is not a
+    /// CDATA section), or `None` for any other node.
+    fn exclusive_text_length(&self, id: NodeId) -> Result<Option<u32>, StoreError> {
+        match &self.node(id)?.kind {
+            NodeKind::Text(_) if self.cdata_sections.contains(&id) => Ok(None),
+            NodeKind::Text(text) => Ok(Some(text.encode_utf16().count() as u32)),
+            _ => Ok(None),
+        }
     }
 
     pub(super) fn bump_mutation(&mut self) {

@@ -2236,10 +2236,6 @@
       "reason": "75 of 75 subtests fail; first: node.lookupNamespaceURI is not a function"
     },
     {
-      "file": "dom/nodes/Node-normalize-2.html",
-      "reason": "2 of 2 subtests fail; first: assert_equals: expected \"Hello\" but got \"Hello, world\""
-    },
-    {
       "file": "dom/nodes/Node-normalize.html",
       "reason": "3 of 4 subtests fail; first: assert_array_equals: expected property 0 to be \"present\" but was \"missing\" (expected array [Text node \"\", Text node \"a\", Text node \"\"] got object \"[ob…"
     },
@@ -2688,44 +2684,12 @@
       "reason": "6 of 6 subtests fail; first: Cannot read properties of undefined (reading 'before')"
     },
     {
-      "file": "dom/ranges/Range-adopt-test.html",
-      "reason": "4 of 4 subtests fail; first: assert_equals: expected 0 but got 1"
-    },
-    {
-      "file": "dom/ranges/Range-attribute-nodes.html",
-      "reason": "18 of 26 subtests fail; first: Cannot read properties of undefined (reading 'length')"
-    },
-    {
       "file": "dom/ranges/Range-cloneContents-around-shadow.html",
       "reason": "8 of 25 subtests fail; first: assert_equals: expected null but got DocumentFragment node with 0 children"
     },
     {
       "file": "dom/ranges/Range-cloneContents-around-shadow.tentative.html",
       "reason": "1 of 5 subtests fail; first: assert_equals: expected \"<span>InnerText</span>\" but got \"\""
-    },
-    {
-      "file": "dom/ranges/Range-cloneRange.html",
-      "reason": "4 of 62 subtests fail; first: assert_equals: Sanity check on setStart() expected 0 but got 1"
-    },
-    {
-      "file": "dom/ranges/Range-collapse.html",
-      "reason": "3 of 186 subtests fail; first: Offset out of bound."
-    },
-    {
-      "file": "dom/ranges/Range-commonAncestorContainer.html",
-      "reason": "1 of 63 subtests fail; first: Offset out of bound."
-    },
-    {
-      "file": "dom/ranges/Range-compareBoundaryPoints.html",
-      "reason": "5798 of 9313 subtests fail; first: Unsupported boundary comparison."
-    },
-    {
-      "file": "dom/ranges/Range-comparePoint.html",
-      "reason": "1364 of 5580 subtests fail; first: assert_throws_dom: Must throw IndexSizeError if offset is greater than length function \"function() { range.comparePoint(node, offset); }\" did not thro…"
-    },
-    {
-      "file": "dom/ranges/Range-constructor.html",
-      "reason": "1 of 1 subtests fail; first: assert_equals: startContainer expected (object) Document node with 2 children but got (undefined) undefined"
     },
     {
       "file": "dom/ranges/Range-deleteContents-around-shadow.tentative.html",
@@ -2748,80 +2712,8 @@
       "reason": "2 of 2 subtests fail; first: Shadow root mode must be \"open\" or \"closed\"."
     },
     {
-      "file": "dom/ranges/Range-intersectsNode-2.html",
-      "reason": "1 of 1 subtests fail; first: assert_true: [s0] range.intersectsNode(s0) expected true got false"
-    },
-    {
-      "file": "dom/ranges/Range-intersectsNode-binding.html",
-      "reason": "1 of 1 subtests fail; first: assert_throws_js: function \"function() { r.intersectsNode(42); }\" did not throw"
-    },
-    {
-      "file": "dom/ranges/Range-intersectsNode-shadow.html",
-      "reason": "1 of 1 subtests fail; first: assert_false: Should not intersect shadow root expected false got true"
-    },
-    {
-      "file": "dom/ranges/Range-intersectsNode.html",
-      "reason": "434 of 2356 subtests fail; first: assert_equals: Must return true if node's parent is null expected true but got false"
-    },
-    {
-      "file": "dom/ranges/Range-isPointInRange.html",
-      "reason": "540 of 5733 subtests fail; first: Offset out of bound."
-    },
-    {
-      "file": "dom/ranges/Range-mutations-appendChild.html",
-      "reason": "29 of 70 subtests fail; first: assert_equals: Wrong start container expected Element node <div id=\"test\"><p id=\"a\">Äb̈c̈d̈ëf̈g̈ḧ </p><p id=\"b\" s... but got Comment node <!--Alpha…"
-    },
-    {
-      "file": "dom/ranges/Range-mutations-dataChange.html",
-      "reason": "1620 of 2808 subtests fail; first: assert_equals: Wrong end offset expected 0 but got 1"
-    },
-    {
-      "file": "dom/ranges/Range-mutations-deleteData.html",
-      "reason": "76 of 564 subtests fail; first: assert_equals: Wrong end offset expected 1 but got 3"
-    },
-    {
-      "file": "dom/ranges/Range-mutations-insertBefore.html",
-      "reason": "32 of 76 subtests fail; first: assert_equals: Wrong start container expected Element node <div id=\"test\"><p id=\"a\">Äb̈c̈d̈ëf̈g̈ḧ </p><p id=\"b\" s... but got Element node <p id=\"a\"…"
-    },
-    {
-      "file": "dom/ranges/Range-mutations-insertData.html",
-      "reason": "40 of 382 subtests fail; first: assert_equals: Wrong end offset expected 6 but got 3"
-    },
-    {
-      "file": "dom/ranges/Range-mutations-normalize.html",
-      "reason": "4 of 4 subtests fail; first: assert_equals: expected Text node \"ABBCCCDDDD\" but got Text node \"DDDD\""
-    },
-    {
-      "file": "dom/ranges/Range-mutations-removeChild.html",
-      "reason": "17 of 20 subtests fail; first: assert_equals: Wrong start container expected Element node <div id=\"test\"><p id=\"b\" style=\"display:none\">Ijklmnop </... but got Element node <p id=\"a\"…"
-    },
-    {
       "file": "dom/ranges/Range-mutations-replaceChild.html",
-      "reason": "29 of 60 subtests fail; first: assert_equals: Wrong start container expected Element node <div id=\"test\"><p id=\"a\">Äb̈c̈d̈ëf̈g̈ḧ </p><p id=\"b\" s... but got Element node <p id=\"a\"…"
-    },
-    {
-      "file": "dom/ranges/Range-mutations-replaceData.html",
-      "reason": "192 of 1146 subtests fail; first: assert_equals: Wrong end offset expected 6 but got 3"
-    },
-    {
-      "file": "dom/ranges/Range-mutations-splitText.html",
-      "reason": "34 of 116 subtests fail; first: assert_equals: Wrong end container expected Text node \"̈b̈c̈d̈ëf̈g̈ḧ \" but got Text node \"A\""
-    },
-    {
-      "file": "dom/ranges/Range-selectNode.html",
-      "reason": "225 of 332 subtests fail; first: assert_equals: After selectNodeContents(), startOffset must equal 0 expected 0 but got 2"
-    },
-    {
-      "file": "dom/ranges/Range-set.html",
-      "reason": "10920 of 10920 subtests fail; first: not run: harness TIMEOUT (worker did not finish)"
-    },
-    {
-      "file": "dom/ranges/Range-stringifier.html",
-      "reason": "4 of 5 subtests fail; first: assert_equals: expected false but got true"
-    },
-    {
-      "file": "dom/ranges/StaticRange-constructor.html",
-      "reason": "16 of 17 subtests fail; first: StaticRange is not a constructor"
+      "reason": "10 of 60 subtests fail, all replaceChild(node, node): Chromium's ContainerNode::ReplaceChild returns early when the old and new child are the same node, so live ranges stay put, where the DOM Standard removes and reinserts the node."
     },
     {
       "file": "dom/ranges/tentative/OpaqueRange-auto-disconnect.html",
@@ -2841,7 +2733,7 @@
     },
     {
       "file": "dom/ranges/tentative/OpaqueRange-programmatic-updates.html",
-      "reason": "28 of 28 subtests fail; first: assert_equals: DOM shorter: start collapsed to 0 expected 0 but got 2"
+      "reason": "28 of 28 subtests fail; first: element.createValueRange is not a function"
     },
     {
       "file": "dom/ranges/tentative/OpaqueRange-range-updates.html",
@@ -2853,11 +2745,11 @@
     },
     {
       "file": "dom/ranges/tentative/OpaqueRange-unsupported-elements.html",
-      "reason": "1 of 1 subtests fail; first: assert_throws_dom: createValueRange should throw NotSupportedError for <input type=\"hidden\" value=\"test\"> function \"() => { input.createValueRange(0, …"
+      "reason": "1 of 1 subtests fail; first: assert_throws_dom: createValueRange should throw NotSupportedError for <input type=\"hidden\" value=\"test\"> function \"() => {"
     },
     {
       "file": "dom/ranges/tentative/OpaqueRange-validation.html",
-      "reason": "2 of 2 subtests fail; first: assert_throws_dom: function \"() => textarea.createValueRange(10, 15)\" threw object \"TypeError: textarea.createValueRange is not a function\" that is no…"
+      "reason": "2 of 2 subtests fail; first: assert_throws_dom: function \"() => textarea.createValueRange(10, 15)\" threw object \"TypeError: textarea.createValueRange is not a function\" that is not a DOMExc"
     },
     {
       "file": "dom/traversal/NodeIterator-removal-during-filtering.html",
@@ -2865,7 +2757,7 @@
     },
     {
       "file": "dom/traversal/NodeIterator-removal.html",
-      "reason": "25 of 25 subtests fail; first: Cannot read properties of null (reading 'nodeType')"
+      "reason": "2 of 24 subtests fail; first: assert_equals: advanced reference expected (object) Element node <b1></b1> but got (undefined) undefined"
     },
     {
       "file": "dom/traversal/NodeIterator.html",
@@ -2877,7 +2769,7 @@
     },
     {
       "file": "dom/traversal/TreeWalker-currentNode.html",
-      "reason": "2 of 4 subtests fail; first: assert_equals: expected Comment node <!-- Test adapted from chromium/source/src/third_party/WebKit...--> but got null"
+      "reason": "2 of 4 subtests fail; first: assert_equals: expected Comment node <!--"
     },
     {
       "file": "dom/traversal/TreeWalker-traversal-skip-most.html",
@@ -2885,7 +2777,7 @@
     },
     {
       "file": "dom/traversal/TreeWalker.html",
-      "reason": "63 of 761 subtests fail; first: assert_throws_dom: function \"function() { walker.parentNode() }\" did not throw"
+      "reason": "43 of 761 subtests fail; first: assert_throws_dom: function \"function() { walker.parentNode() }\" did not throw"
     },
     {
       "file": "html/interaction/focus/focus-management/focus-events.html",

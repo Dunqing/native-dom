@@ -1,4 +1,5 @@
 import { notifyCustomElementAdopted } from "./custom-element-lifecycle.js";
+import { captureLiveRanges, restoreLiveRanges } from "./range.js";
 import { syncSelectorFormState } from "./html-state.js";
 import {
   DocumentType,
@@ -96,8 +97,11 @@ function importNodeTree(document: Document, node: Node, deep: boolean): Node {
 export function adoptNodeIntoDocument<T extends Node>(document: Document, node: T): T {
   node.parentNode?.removeChild(node);
   const oldDocument = node.ownerDocument;
+  // Live ranges in the subtree move with it to the new document's store.
+  const ranges = captureLiveRanges(node);
   const adopted = importNodeIntoDocument(document, node, true);
   adoptWrapperIdentity(document, node, adopted);
+  restoreLiveRanges(ranges);
   if (oldDocument?._mayRunCustomElementReactions()) {
     document._hasAdoptedCustomElements = true;
     notifyCustomElementAdopted(node, oldDocument, document);

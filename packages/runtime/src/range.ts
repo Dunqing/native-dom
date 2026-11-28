@@ -2,6 +2,7 @@ import { DOMException } from "./errors.js";
 import { Event } from "./events.js";
 import { DOMRect, DOMRectList } from "./geometry.js";
 import { fragmentFromHtml } from "./html-fragment.js";
+import { activeDocument } from "./character-data-utils.js";
 import { ILLEGAL_CONSTRUCTOR_SYMBOL } from "./internal-symbols.js";
 import type { Document, DocumentFragment, Node } from "./index.js";
 
@@ -18,6 +19,16 @@ const SELECTION_DIRECTION_BACKWARDS = -1;
 const SELECTION_DIRECTION_DIRECTIONLESS = 0;
 const SELECTION_DIRECTION_FORWARDS = 1;
 const ownerDocumentSymbol = Symbol.for("ownerDocument");
+
+// Set by Range's static block, for Selection and adoption.
+let setRangeBoundaries: (
+  range: Range,
+  startNode: Node,
+  startOffset: number,
+  endNode: Node,
+  endOffset: number
+) => void;
+let readRangeBoundaries: (range: Range) => RangePoints;
 
 export class Selection {
   readonly #ownerDocument: Document;
@@ -142,10 +153,7 @@ export class Selection {
     }
 
     const range = new Range(this.#ownerDocument);
-    range.startContainer = node;
-    range.startOffset = offset;
-    range.endContainer = node;
-    range.endOffset = offset;
+    setRangeBoundaries(range, node, offset, node, offset);
     this.#associateRange(range);
   }
 
@@ -158,10 +166,13 @@ export class Selection {
       throw new DOMException("There is no selection to collapse.", "InvalidStateError");
     }
     const range = new Range(this.#ownerDocument);
-    range.startContainer = this.#range.endContainer;
-    range.startOffset = this.#range.endOffset;
-    range.endContainer = this.#range.endContainer;
-    range.endOffset = this.#range.endOffset;
+    setRangeBoundaries(
+      range,
+      this.#range.endContainer,
+      this.#range.endOffset,
+      this.#range.endContainer,
+      this.#range.endOffset
+    );
     this.#associateRange(range);
   }
 
@@ -170,10 +181,13 @@ export class Selection {
       throw new DOMException("There is no selection to collapse.", "InvalidStateError");
     }
     const range = new Range(this.#ownerDocument);
-    range.startContainer = this.#range.startContainer;
-    range.startOffset = this.#range.startOffset;
-    range.endContainer = this.#range.startContainer;
-    range.endOffset = this.#range.startOffset;
+    setRangeBoundaries(
+      range,
+      this.#range.startContainer,
+      this.#range.startOffset,
+      this.#range.startContainer,
+      this.#range.startOffset
+    );
     this.#associateRange(range);
   }
 
@@ -216,15 +230,9 @@ export class Selection {
     const range = new Range(this.#ownerDocument);
 
     if (compareBoundaryPointsPosition(anchor, focus) <= 0) {
-      range.startContainer = anchor.node;
-      range.startOffset = anchor.offset;
-      range.endContainer = focus.node;
-      range.endOffset = focus.offset;
+      setRangeBoundaries(range, anchor.node, anchor.offset, focus.node, focus.offset);
     } else {
-      range.startContainer = focus.node;
-      range.startOffset = focus.offset;
-      range.endContainer = anchor.node;
-      range.endOffset = anchor.offset;
+      setRangeBoundaries(range, focus.node, focus.offset, anchor.node, anchor.offset);
     }
 
     this.#associateRange(range);
@@ -246,10 +254,7 @@ export class Selection {
     }
 
     const range = new Range(this.#ownerDocument);
-    range.startContainer = node;
-    range.startOffset = 0;
-    range.endContainer = node;
-    range.endOffset = node.childNodes.length;
+    setRangeBoundaries(range, node, 0, node, node.childNodes.length);
     this.#associateRange(range);
   }
 
@@ -273,15 +278,9 @@ export class Selection {
     const focus = { node: focusNode, offset: focusOffset };
     const range = new Range(this.#ownerDocument);
     if (compareBoundaryPointsPosition(anchor, focus) === -1) {
-      range.startContainer = anchor.node;
-      range.startOffset = anchor.offset;
-      range.endContainer = focus.node;
-      range.endOffset = focus.offset;
+      setRangeBoundaries(range, anchor.node, anchor.offset, focus.node, focus.offset);
     } else {
-      range.startContainer = focus.node;
-      range.startOffset = focus.offset;
-      range.endContainer = anchor.node;
-      range.endOffset = anchor.offset;
+      setRangeBoundaries(range, focus.node, focus.offset, anchor.node, anchor.offset);
     }
     this.#associateRange(range);
     this.#direction =
@@ -315,66 +314,100 @@ export class Range {
   readonly END_TO_END = Range.END_TO_END;
   readonly END_TO_START = Range.END_TO_START;
 
-  startContainer: Node;
-  startOffset = 0;
-  endContainer: Node;
-  endOffset = 0;
   readonly #document: Document;
+  readonly #slot: LiveRangeSlot;
+  // Whether collecting the range releases its native live range.
+  #finalized = false;
 
-  constructor(document: Document) {
+  constructor(document: Document = activeDocument()) {
     this.#document = document;
-    (this as unknown as Record<symbol, Document>)[Symbol.for("ownerDocument")] = document;
-    this.startContainer = document;
-    this.endContainer = document;
+    (this as unknown as Record<symbol, Document>)[ownerDocumentSymbol] = document;
+    this.#slot = { store: null, handle: -1, points: [document, 0, document, 0], version: -1 };
+  }
+
+  get startContainer(): Node {
+    return this.#read()[0];
+  }
+
+  get startOffset(): number {
+    return this.#read()[1];
+  }
+
+  get endContainer(): Node {
+    return this.#read()[2];
+  }
+
+  get endOffset(): number {
+    return this.#read()[3];
   }
 
   get collapsed(): boolean {
-    return this.startContainer === this.endContainer && this.startOffset === this.endOffset;
+    const [startNode, startOffset, endNode, endOffset] = this.#read();
+    return startNode === endNode && startOffset === endOffset;
   }
 
   get commonAncestorContainer(): Node {
-    let current: Node | null = this.startContainer;
+    const [startNode, , endNode] = this.#read();
+    let current: Node | null = startNode;
     while (current) {
-      if (isInclusiveAncestor(current, this.endContainer)) {
+      if (isInclusiveAncestor(current, endNode)) {
         return current;
       }
       current = current.parentNode;
     }
-    return this.endContainer;
+    return endNode;
   }
 
+  // Set the start: when the point is after the end, or in another tree, the
+  // end moves to it too.
   setStart(node: Node, offset: number): void {
+    offset = toUnsignedLong(offset);
     validateBoundaryPoint(node, offset);
-    const point = { node, offset };
+    const [, , endNode, endOffset] = this.#read();
     if (
-      node.ownerDocument !== this.#document ||
-      compareBoundaryPointsPosition(point, {
-        node: this.endContainer,
-        offset: this.endOffset
-      }) === 1
+      !inSameTree(node, endNode) ||
+      compareBoundaryPointsPosition({ node, offset }, { node: endNode, offset: endOffset }) === 1
     ) {
-      this.endContainer = node;
-      this.endOffset = offset;
+      this.#write(node, offset, node, offset);
+    } else {
+      this.#write(node, offset, endNode, endOffset);
     }
-    this.startContainer = node;
-    this.startOffset = offset;
   }
 
+  // Set the end: when the point is before the start, or in another tree, the
+  // start moves to it too.
   setEnd(node: Node, offset: number): void {
+    offset = toUnsignedLong(offset);
     validateBoundaryPoint(node, offset);
-    const point = { node, offset };
+    const [startNode, startOffset] = this.#read();
     if (
-      node.ownerDocument !== this.#document ||
-      compareBoundaryPointsPosition(point, {
-        node: this.startContainer,
-        offset: this.startOffset
-      }) === -1
+      !inSameTree(node, startNode) ||
+      compareBoundaryPointsPosition({ node, offset }, { node: startNode, offset: startOffset }) ===
+        -1
     ) {
-      this.startContainer = node;
-      this.startOffset = offset;
+      this.#write(node, offset, node, offset);
+    } else {
+      this.#write(startNode, startOffset, node, offset);
     }
-    this.endContainer = node;
-    this.endOffset = offset;
+  }
+
+  #read(): RangePoints {
+    return readSlot(this.#slot);
+  }
+
+  #write(startNode: Node, startOffset: number, endNode: Node, endOffset: number): void {
+    const slot = this.#slot;
+    writeSlot(slot, [startNode, startOffset, endNode, endOffset]);
+    if (!this.#finalized && slot.store) {
+      this.#finalized = true;
+      liveRangeFinalizer.register(this, slot);
+    }
+  }
+
+  static {
+    setRangeBoundaries = (range, startNode, startOffset, endNode, endOffset) =>
+      range.#write(startNode, startOffset, endNode, endOffset);
+    readRangeBoundaries = (range) => range.#read();
   }
 
   setStartBefore(node: Node): void {
@@ -440,51 +473,43 @@ export class Range {
   }
 
   compareBoundaryPoints(how: number, sourceRange: Range): number {
-    let thisPoint: BoundaryPoint;
-    let sourcePoint: BoundaryPoint;
-    switch (how) {
-      case Range.START_TO_START:
-        thisPoint = { node: this.startContainer, offset: this.startOffset };
-        sourcePoint = { node: sourceRange.startContainer, offset: sourceRange.startOffset };
-        break;
-      case Range.START_TO_END:
-        thisPoint = { node: this.endContainer, offset: this.endOffset };
-        sourcePoint = { node: sourceRange.startContainer, offset: sourceRange.startOffset };
-        break;
-      case Range.END_TO_END:
-        thisPoint = { node: this.endContainer, offset: this.endOffset };
-        sourcePoint = { node: sourceRange.endContainer, offset: sourceRange.endOffset };
-        break;
-      case Range.END_TO_START:
-        thisPoint = { node: this.startContainer, offset: this.startOffset };
-        sourcePoint = { node: sourceRange.endContainer, offset: sourceRange.endOffset };
-        break;
-      default:
-        throw new DOMException("Unsupported boundary comparison.", "NotSupportedError");
+    // WebIDL's unsigned short conversion.
+    const type = toUnsignedLong(how) % 65536;
+    if (type > Range.END_TO_START) {
+      throw new DOMException("Unsupported boundary comparison.", "NotSupportedError");
     }
+    const [startNode, startOffset, endNode, endOffset] = readRangeBoundaries(this);
+    const source = readRangeBoundaries(sourceRange);
+    if (!inSameTree(startNode, source[0])) {
+      throw new DOMException("The two Ranges are not in the same tree.", "WrongDocumentError");
+    }
+    const thisPoint =
+      type === Range.START_TO_START || type === Range.END_TO_START
+        ? { node: startNode, offset: startOffset }
+        : { node: endNode, offset: endOffset };
+    const sourcePoint =
+      type === Range.START_TO_START || type === Range.START_TO_END
+        ? { node: source[0], offset: source[1] }
+        : { node: source[2], offset: source[3] };
     return compareBoundaryPointsPosition(thisPoint, sourcePoint);
   }
 
   comparePoint(node: Node, offset: number): number {
-    if (node.ownerDocument !== this.#document) {
-      throw new DOMException("The two Ranges are not in the same tree.", "WrongDocumentError");
+    assertNode(node, "comparePoint");
+    offset = toUnsignedLong(offset);
+    const [startNode, startOffset, endNode, endOffset] = readRangeBoundaries(this);
+    if (!inSameTree(node, startNode)) {
+      throw new DOMException(
+        "The node provided and the Range are not in the same tree.",
+        "WrongDocumentError"
+      );
     }
     validateBoundaryPoint(node, offset);
     const point = { node, offset };
-    if (
-      compareBoundaryPointsPosition(point, {
-        node: this.startContainer,
-        offset: this.startOffset
-      }) === -1
-    ) {
+    if (compareBoundaryPointsPosition(point, { node: startNode, offset: startOffset }) === -1) {
       return -1;
     }
-    if (
-      compareBoundaryPointsPosition(point, {
-        node: this.endContainer,
-        offset: this.endOffset
-      }) === 1
-    ) {
+    if (compareBoundaryPointsPosition(point, { node: endNode, offset: endOffset }) === 1) {
       return 1;
     }
     return 0;
@@ -557,10 +582,7 @@ export class Range {
       replaceCharacterData(this.endContainer, 0, this.endOffset, "");
     }
 
-    this.startContainer = newNode;
-    this.startOffset = newOffset;
-    this.endContainer = newNode;
-    this.endOffset = newOffset;
+    setRangeBoundaries(this, newNode, newOffset, newNode, newOffset);
   }
 
   extractContents(): DocumentFragment {
@@ -586,37 +608,46 @@ export class Range {
 
     const collapsedPoint = this.#collapsedPointAfterDelete();
     this.#copyRangeContents(fragment, true);
-    this.startContainer = collapsedPoint.node;
-    this.startOffset = collapsedPoint.offset;
-    this.endContainer = collapsedPoint.node;
-    this.endOffset = collapsedPoint.offset;
+    setRangeBoundaries(
+      this,
+      collapsedPoint.node,
+      collapsedPoint.offset,
+      collapsedPoint.node,
+      collapsedPoint.offset
+    );
     return fragment;
   }
 
   insertNode(node: Node): void {
+    assertNode(node, "insertNode");
+    const [startNode, startOffset] = readRangeBoundaries(this);
     if (
-      this.startContainer.nodeType === PROCESSING_INSTRUCTION_NODE ||
-      this.startContainer.nodeType === COMMENT_NODE ||
-      (isTextNode(this.startContainer) && !this.startContainer.parentNode) ||
-      node === this.startContainer
+      startNode.nodeType === PROCESSING_INSTRUCTION_NODE ||
+      startNode.nodeType === COMMENT_NODE ||
+      (isTextNode(startNode) && !startNode.parentNode) ||
+      node === startNode
     ) {
-      throw new DOMException("Invalid start node.", "HierarchyRequestError");
+      throw new DOMException(
+        "Failed to execute 'insertNode' on 'Range': The range start is in a node that cannot contain the inserted node.",
+        "HierarchyRequestError"
+      );
     }
 
-    let referenceNode = isTextNode(this.startContainer)
-      ? this.startContainer
-      : (this.startContainer.childNodes.item(this.startOffset) ?? null);
-    const parent = referenceNode ? referenceNode.parentNode : this.startContainer;
-    if (!parent) {
-      throw new DOMException("Invalid start node.", "HierarchyRequestError");
-    }
+    let referenceNode = isTextNode(startNode)
+      ? startNode
+      : startNode.nodeType === ATTRIBUTE_NODE
+        ? null
+        : (startNode.childNodes.item(startOffset) ?? null);
+    const parent = referenceNode ? referenceNode.parentNode! : startNode;
+    assertPreInsertValidity(node, parent);
 
-    if (isTextNode(this.startContainer)) {
-      referenceNode = splitTextNode(this.startContainer, this.startOffset);
+    if (isTextNode(startNode)) {
+      referenceNode = splitTextNode(startNode, startOffset);
     }
     if (node === referenceNode) {
       referenceNode = referenceNode.nextSibling;
     }
+    node.parentNode?.removeChild(node);
 
     const newOffset =
       (referenceNode ? nodeIndex(referenceNode) : nodeLength(parent)) +
@@ -625,9 +656,44 @@ export class Range {
     parent.insertBefore(node, referenceNode);
 
     if (this.collapsed) {
-      this.endContainer = parent;
-      this.endOffset = newOffset;
+      const [collapsedNode, collapsedOffset] = readRangeBoundaries(this);
+      setRangeBoundaries(this, collapsedNode, collapsedOffset, parent, newOffset);
     }
+  }
+
+  surroundContents(newParent: Node): void {
+    assertNode(newParent, "surroundContents");
+    const [startNode, , endNode] = readRangeBoundaries(this);
+    for (const [from, other] of [
+      [startNode, endNode],
+      [endNode, startNode]
+    ] as const) {
+      for (let node: Node | null = from; node; node = node.parentNode) {
+        if (isInclusiveAncestor(node, other)) {
+          break;
+        }
+        if (!isTextNode(node)) {
+          throw new DOMException(
+            "Failed to execute 'surroundContents' on 'Range': The Range has partially selected a non-Text node.",
+            "InvalidStateError"
+          );
+        }
+      }
+    }
+    const type = newParent.nodeType;
+    if (type === 9 || type === DOCUMENT_TYPE_NODE || type === DOCUMENT_FRAGMENT_NODE) {
+      throw new DOMException(
+        "Failed to execute 'surroundContents' on 'Range': The node provided is of a type that may not be used to surround a Range.",
+        "InvalidNodeTypeError"
+      );
+    }
+    const fragment = this.extractContents();
+    while (newParent.firstChild) {
+      newParent.removeChild(newParent.firstChild);
+    }
+    this.insertNode(newParent);
+    newParent.appendChild(fragment);
+    this.selectNode(newParent);
   }
 
   createContextualFragment(html: string): DocumentFragment {
@@ -643,25 +709,24 @@ export class Range {
   }
 
   isPointInRange(node: Node, offset = 0): boolean {
-    if (node.ownerDocument !== this.#document) {
+    assertNode(node, "isPointInRange");
+    offset = toUnsignedLong(offset);
+    const [startNode, startOffset, endNode, endOffset] = readRangeBoundaries(this);
+    if (!inSameTree(node, startNode)) {
       return false;
     }
     validateBoundaryPoint(node, offset);
     const point = { node, offset };
     return (
-      compareBoundaryPointsPosition(point, {
-        node: this.startContainer,
-        offset: this.startOffset
-      }) !== -1 &&
-      compareBoundaryPointsPosition(point, {
-        node: this.endContainer,
-        offset: this.endOffset
-      }) !== 1
+      compareBoundaryPointsPosition(point, { node: startNode, offset: startOffset }) !== -1 &&
+      compareBoundaryPointsPosition(point, { node: endNode, offset: endOffset }) !== 1
     );
   }
 
   intersectsNode(node: Node): boolean {
-    if (node.ownerDocument !== this.#document) {
+    assertNode(node, "intersectsNode");
+    const [startNode, startOffset, endNode, endOffset] = readRangeBoundaries(this);
+    if (!inSameTree(node, startNode)) {
       return false;
     }
     const parent = node.parentNode;
@@ -672,11 +737,11 @@ export class Range {
     return (
       compareBoundaryPointsPosition(
         { node: parent, offset },
-        { node: this.endContainer, offset: this.endOffset }
+        { node: endNode, offset: endOffset }
       ) === -1 &&
       compareBoundaryPointsPosition(
         { node: parent, offset: offset + 1 },
-        { node: this.startContainer, offset: this.startOffset }
+        { node: startNode, offset: startOffset }
       ) === 1
     );
   }
@@ -740,10 +805,13 @@ export class Range {
       const clone = firstPartialContainedChild.cloneNode(false);
       fragment.appendChild(clone);
       const subRange = new Range(this.#document);
-      subRange.startContainer = this.startContainer;
-      subRange.startOffset = this.startOffset;
-      subRange.endContainer = firstPartialContainedChild;
-      subRange.endOffset = nodeLength(firstPartialContainedChild);
+      setRangeBoundaries(
+        subRange,
+        this.startContainer,
+        this.startOffset,
+        firstPartialContainedChild,
+        nodeLength(firstPartialContainedChild)
+      );
       clone.appendChild(extract ? subRange.extractContents() : subRange.cloneContents());
     }
 
@@ -765,10 +833,7 @@ export class Range {
       const clone = lastPartialContainedChild.cloneNode(false);
       fragment.appendChild(clone);
       const subRange = new Range(this.#document);
-      subRange.startContainer = lastPartialContainedChild;
-      subRange.startOffset = 0;
-      subRange.endContainer = this.endContainer;
-      subRange.endOffset = this.endOffset;
+      setRangeBoundaries(subRange, lastPartialContainedChild, 0, this.endContainer, this.endOffset);
       clone.appendChild(extract ? subRange.extractContents() : subRange.cloneContents());
     }
   }
@@ -797,6 +862,9 @@ interface BoundaryPoint {
 }
 
 function rangeNodeLength(node: Node): number {
+  if (node.nodeType === ATTRIBUTE_NODE) {
+    return 0;
+  }
   return isCharacterData(node) ? (node.nodeValue ?? "").length : node.childNodes.length;
 }
 
@@ -1006,4 +1074,241 @@ function findPartialChild(
     candidate = direction === "first" ? candidate.nextSibling : candidate.previousSibling;
   }
   return null;
+}
+
+interface StaticRangeInit {
+  startContainer: Node;
+  startOffset: number;
+  endContainer: Node;
+  endOffset: number;
+}
+
+/** A range that does not follow DOM mutations; its boundary points are not validated. */
+export class StaticRange {
+  readonly #startContainer: Node;
+  readonly #startOffset: number;
+  readonly #endContainer: Node;
+  readonly #endOffset: number;
+
+  constructor(init: StaticRangeInit) {
+    if (arguments.length === 0) {
+      throw new TypeError(
+        "Failed to construct 'StaticRange': 1 argument required, but only 0 present."
+      );
+    }
+    for (const key of ["startContainer", "startOffset", "endContainer", "endOffset"] as const) {
+      if (init?.[key] === undefined) {
+        throw new TypeError(
+          `Failed to construct 'StaticRange': Failed to read the '${key}' property from 'StaticRangeInit': Required member is undefined.`
+        );
+      }
+    }
+    assertNode(init.startContainer, "constructor");
+    assertNode(init.endContainer, "constructor");
+    for (const container of [init.startContainer, init.endContainer]) {
+      if (container.nodeType === DOCUMENT_TYPE_NODE || container.nodeType === ATTRIBUTE_NODE) {
+        throw new DOMException(
+          "Failed to construct 'StaticRange': The supplied node is a DocumentType or Attr node.",
+          "InvalidNodeTypeError"
+        );
+      }
+    }
+    this.#startContainer = init.startContainer;
+    this.#startOffset = toUnsignedLong(init.startOffset);
+    this.#endContainer = init.endContainer;
+    this.#endOffset = toUnsignedLong(init.endOffset);
+  }
+
+  get startContainer(): Node {
+    return this.#startContainer;
+  }
+
+  get startOffset(): number {
+    return this.#startOffset;
+  }
+
+  get endContainer(): Node {
+    return this.#endContainer;
+  }
+
+  get endOffset(): number {
+    return this.#endOffset;
+  }
+
+  get collapsed(): boolean {
+    return this.#startContainer === this.#endContainer && this.#startOffset === this.#endOffset;
+  }
+}
+
+type RangePoints = [startNode: Node, startOffset: number, endNode: Node, endOffset: number];
+
+// A range's boundary points. With a store, they are a live range in that
+// document's native store, which moves them on every mutation, and `points`
+// is a cache that holds while the store's tree version is `version`. A range
+// has no store while it is at (document, 0), where no mutation moves it, or
+// while a boundary point is in a node no store holds (an Attr node).
+interface LiveRangeSlot {
+  store: Document | null;
+  handle: number;
+  points: RangePoints;
+  version: number;
+}
+
+// Live ranges by store and handle, so a range can follow its nodes when they
+// are adopted into another document. A range the program drops releases its
+// native live range when it is collected.
+const liveRangesByStore = new WeakMap<Document, Map<number, LiveRangeSlot>>();
+const liveRangeFinalizer = new FinalizationRegistry<LiveRangeSlot>(releaseSlot);
+
+function readSlot(slot: LiveRangeSlot): RangePoints {
+  const store = slot.store;
+  if (!store) {
+    return slot.points;
+  }
+  const version = store._treeVersion();
+  if (version !== slot.version) {
+    const [startId, startOffset, endId, endOffset] = store._native.liveRange(slot.handle) as [
+      number,
+      number,
+      number,
+      number
+    ];
+    slot.points = [store._wrap(startId), startOffset, store._wrap(endId), endOffset];
+    slot.version = version;
+  }
+  return slot.points;
+}
+
+function writeSlot(slot: LiveRangeSlot, points: RangePoints): void {
+  const [startNode, startOffset, endNode, endOffset] = points;
+  slot.points = points;
+  const store = storeOf(startNode);
+  if (!store || store !== storeOf(endNode)) {
+    releaseSlot(slot);
+    slot.version = 0;
+    return;
+  }
+  slot.version = store._treeVersion();
+  if (slot.store === store) {
+    store._native.setLiveRange(
+      slot.handle,
+      startNode._nativeId,
+      startOffset,
+      endNode._nativeId,
+      endOffset
+    );
+    return;
+  }
+  releaseSlot(slot);
+  slot.store = store;
+  slot.handle = store._native.createLiveRange(
+    startNode._nativeId,
+    startOffset,
+    endNode._nativeId,
+    endOffset
+  );
+  let slots = liveRangesByStore.get(store);
+  if (!slots) {
+    slots = new Map();
+    liveRangesByStore.set(store, slots);
+  }
+  slots.set(slot.handle, slot);
+}
+
+function releaseSlot(slot: LiveRangeSlot): void {
+  const store = slot.store;
+  if (!store) {
+    return;
+  }
+  liveRangesByStore.get(store)?.delete(slot.handle);
+  store._native.releaseLiveRange(slot.handle);
+  slot.store = null;
+}
+
+/**
+ * The live ranges with a boundary point in `root`'s subtree and their
+ * boundary points, read before `root` is adopted into another document;
+ * `restoreLiveRanges` moves them to its new store afterwards.
+ */
+export function captureLiveRanges(root: Node): Array<[LiveRangeSlot, RangePoints]> {
+  const store = storeOf(root);
+  const slots = store && liveRangesByStore.get(store);
+  if (!slots || slots.size === 0) {
+    return [];
+  }
+  const captured: Array<[LiveRangeSlot, RangePoints]> = [];
+  for (const handle of store._native.liveRangesInSubtree(root._nativeId)) {
+    const slot = slots.get(handle);
+    if (slot) {
+      captured.push([slot, readSlot(slot)]);
+    }
+  }
+  return captured;
+}
+
+export function restoreLiveRanges(captured: Array<[LiveRangeSlot, RangePoints]>): void {
+  for (const [slot, points] of captured) {
+    writeSlot(slot, points);
+  }
+}
+
+// The document whose native store holds `node`, or null for nodes outside any
+// store (Attr nodes).
+function storeOf(node: Node): Document | null {
+  if (node.nodeType === ATTRIBUTE_NODE) {
+    return null;
+  }
+  return (node as unknown as { _document: Document })._document;
+}
+
+function inSameTree(nodeA: Node, nodeB: Node): boolean {
+  if (nodeA === nodeB) {
+    return true;
+  }
+  if (nodeA.nodeType === ATTRIBUTE_NODE || nodeB.nodeType === ATTRIBUTE_NODE) {
+    return rootOf(nodeA) === rootOf(nodeB);
+  }
+  return (nodeB.compareDocumentPosition(nodeA) & DOCUMENT_POSITION_DISCONNECTED) === 0;
+}
+
+function rootOf(node: Node): Node {
+  let current = node;
+  while (current.parentNode) {
+    current = current.parentNode;
+  }
+  return current;
+}
+
+// The pre-insert validity checks insertNode() must run before it splits text.
+function assertPreInsertValidity(node: Node, parent: Node): void {
+  const parentType = parent.nodeType;
+  const nodeType = node.nodeType;
+  if (
+    (parentType !== 1 && parentType !== 9 && parentType !== DOCUMENT_FRAGMENT_NODE) ||
+    nodeType === ATTRIBUTE_NODE ||
+    nodeType === 9 ||
+    isInclusiveAncestor(node, parent)
+  ) {
+    throw new DOMException(
+      "Failed to execute 'insertNode' on 'Range': The node cannot be inserted here.",
+      "HierarchyRequestError"
+    );
+  }
+}
+
+function assertNode(node: unknown, method: string): asserts node is Node {
+  if (typeof (node as { nodeType?: unknown } | null)?.nodeType !== "number") {
+    throw new TypeError(
+      `Failed to execute '${method}' on 'Range': parameter 1 is not of type 'Node'.`
+    );
+  }
+}
+
+// WebIDL's conversion to unsigned long.
+function toUnsignedLong(value: unknown): number {
+  const number = Number(value);
+  if (!Number.isFinite(number)) {
+    return 0;
+  }
+  return ((Math.trunc(number) % 2 ** 32) + 2 ** 32) % 2 ** 32;
 }

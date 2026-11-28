@@ -1,5 +1,5 @@
 use super::{
-    DocumentStore, DOCUMENT_POSITION_CONTAINED_BY, DOCUMENT_POSITION_FOLLOWING,
+    BoundaryPoint, DocumentStore, DOCUMENT_POSITION_CONTAINED_BY, DOCUMENT_POSITION_FOLLOWING,
     DOCUMENT_POSITION_PRECEDING,
 };
 
@@ -808,4 +808,66 @@ fn children_stamp_changes_with_child_list_and_child_text() {
     assert!(changed(&mut store));
     store.normalize_subtree(style).unwrap();
     assert!(!changed(&mut store));
+}
+
+#[test]
+fn live_ranges_follow_removal_insertion_and_data_changes() {
+    let mut store = DocumentStore::new();
+    let parent = store.create_element("div");
+    let first = store.create_element("span");
+    let text = store.create_text("abcdef");
+    store.append_child(store.body(), parent).unwrap();
+    store.append_child(parent, first).unwrap();
+    store.append_child(parent, text).unwrap();
+    let point = |node, offset| BoundaryPoint { node, offset };
+    let in_first = store.create_live_range(point(first, 0), point(parent, 2));
+    let in_text = store.create_live_range(point(text, 2), point(text, 5));
+
+    // Inserting before the text moves the end after it; removing the span
+    // moves the point inside it to the span's place.
+    let inserted = store.create_element("b");
+    store.insert_before(parent, inserted, Some(text)).unwrap();
+    assert_eq!(
+        store.live_range(in_first).unwrap(),
+        [point(first, 0), point(parent, 3)]
+    );
+    store.remove_child(parent, first).unwrap();
+    assert_eq!(
+        store.live_range(in_first).unwrap(),
+        [point(parent, 0), point(parent, 2)]
+    );
+
+    // Replacing "bcd" with "X": the start inside it collapses to the offset,
+    // the end after it shifts by the change in length.
+    store.replace_node_data(text, "aXef", 1, 3, 1).unwrap();
+    assert_eq!(
+        store.live_range(in_text).unwrap(),
+        [point(text, 1), point(text, 3)]
+    );
+
+    store.release_live_range(in_text);
+    assert!(store.live_range(in_text).is_err());
+    assert_eq!(store.live_range_count(), 1);
+}
+
+#[test]
+fn normalize_merges_live_range_points_into_the_first_text() {
+    let mut store = DocumentStore::new();
+    let parent = store.create_element("p");
+    let first = store.create_text("ab");
+    let empty = store.create_text("");
+    let second = store.create_text("cd");
+    store.append_child(store.body(), parent).unwrap();
+    for child in [first, empty, second] {
+        store.append_child(parent, child).unwrap();
+    }
+    let point = |node, offset| BoundaryPoint { node, offset };
+    let range = store.create_live_range(point(second, 1), point(parent, 3));
+
+    store.normalize_subtree(parent).unwrap();
+    assert_eq!(store.children(parent).unwrap(), vec![first]);
+    assert_eq!(
+        store.live_range(range).unwrap(),
+        [point(first, 3), point(parent, 1)]
+    );
 }

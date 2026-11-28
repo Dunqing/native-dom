@@ -23,6 +23,7 @@ mod serializer;
 #[cfg(feature = "stylo")]
 mod stylo;
 
+use document::BoundaryPoint;
 use napi::bindgen_prelude::Result;
 use napi_derive::napi;
 use napi_helpers::{
@@ -757,6 +758,103 @@ impl NativeDocument {
         self.store
             .set_node_value(decode_node_id(node_id)?, value)
             .map_err(to_napi_error)
+    }
+
+    /// Sets character data replacing `count` UTF-16 code units at `offset` with
+    /// `added` code units, moving live range boundary points as replace data does.
+    #[napi]
+    pub fn replace_node_data(
+        &mut self,
+        node_id: i64,
+        value: String,
+        offset: u32,
+        count: u32,
+        added: u32,
+    ) -> Result<()> {
+        self.store
+            .replace_node_data(decode_node_id(node_id)?, value, offset, count, added)
+            .map_err(to_napi_error)
+    }
+
+    /// Registers a live range and returns its handle.
+    #[napi]
+    pub fn create_live_range(
+        &mut self,
+        start_node: i64,
+        start_offset: u32,
+        end_node: i64,
+        end_offset: u32,
+    ) -> Result<u32> {
+        let start = BoundaryPoint {
+            node: decode_node_id(start_node)?,
+            offset: start_offset,
+        };
+        let end = BoundaryPoint {
+            node: decode_node_id(end_node)?,
+            offset: end_offset,
+        };
+        Ok(self.store.create_live_range(start, end))
+    }
+
+    #[napi]
+    pub fn set_live_range(
+        &mut self,
+        handle: u32,
+        start_node: i64,
+        start_offset: u32,
+        end_node: i64,
+        end_offset: u32,
+    ) -> Result<()> {
+        let start = BoundaryPoint {
+            node: decode_node_id(start_node)?,
+            offset: start_offset,
+        };
+        let end = BoundaryPoint {
+            node: decode_node_id(end_node)?,
+            offset: end_offset,
+        };
+        self.store
+            .set_live_range(handle, start, end)
+            .map_err(to_napi_error)
+    }
+
+    /// The live range's boundary points as `[startNode, startOffset, endNode, endOffset]`.
+    #[napi]
+    pub fn live_range(&self, handle: u32) -> Result<Vec<i64>> {
+        let [start, end] = self.store.live_range(handle).map_err(to_napi_error)?;
+        Ok(vec![
+            encode_node_id(start.node),
+            start.offset as i64,
+            encode_node_id(end.node),
+            end.offset as i64,
+        ])
+    }
+
+    #[napi]
+    pub fn release_live_range(&mut self, handle: u32) {
+        self.store.release_live_range(handle);
+    }
+
+    /// Handles of the live ranges with a boundary point in `root`'s subtree.
+    #[napi]
+    pub fn live_ranges_in_subtree(&self, root: i64) -> Result<Vec<u32>> {
+        Ok(self.store.live_ranges_in_subtree(decode_node_id(root)?))
+    }
+
+    /// The live range steps of splitting `node` at `offset`, once `new_node` is inserted after it.
+    #[napi]
+    pub fn split_text_ranges(&mut self, node: i64, new_node: i64, offset: u32) -> Result<()> {
+        self.store
+            .ranges_split_text(decode_node_id(node)?, decode_node_id(new_node)?, offset);
+        Ok(())
+    }
+
+    /// The live range steps of normalize for `current`, merged into `node` whose data was `length` long.
+    #[napi]
+    pub fn merge_text_ranges(&mut self, node: i64, current: i64, length: u32) -> Result<()> {
+        self.store
+            .ranges_merge_text(decode_node_id(node)?, decode_node_id(current)?, length);
+        Ok(())
     }
 
     #[napi]

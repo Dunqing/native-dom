@@ -331,7 +331,7 @@ import {
   snapSize,
   usedStyleValue
 } from "./layout.js";
-import { Range, Selection } from "./range.js";
+import { Range, Selection, StaticRange } from "./range.js";
 import {
   applyElementScroll,
   computedDefaultValue,
@@ -567,6 +567,7 @@ export {
   Selection,
   sanitizeInputValue,
   setRuntimeStatsEnabled,
+  StaticRange,
   Storage,
   StylePropertyMap,
   StylePropertyMapReadOnly,
@@ -2425,6 +2426,7 @@ export class Window extends EventTarget {
   readonly MutationRecord = MutationRecord;
   readonly DOMException = DOMException;
   readonly Range = Range;
+  readonly StaticRange = StaticRange;
   readonly TreeWalker = TreeWalker;
   readonly NodeIterator = NodeIterator;
   readonly ValidityState = ValidityState;
@@ -3279,17 +3281,26 @@ export class Node extends EventTarget {
       recordOperation("nodeValueSet");
     }
     const nextValue = value == null ? "" : String(value);
+    this._replaceData(nextValue, 0, 0xffffffff, nextValue.length);
+  }
+
+  /**
+   * Sets character data to `nextValue`, the result of replacing `count` code
+   * units at `offset` with `added` code units; the native store moves live
+   * range boundary points as replace data does.
+   */
+  _replaceData(nextValue: string, offset: number, count: number, added: number): void {
     if (!hasMutationObservers()) {
-      this._document._native.setNodeValue(this._id, nextValue);
-      if (this.nodeType === 3 || this.nodeType === 8) {
+      this._document._native.replaceNodeData(this._id, nextValue, offset, count, added);
+      if (isCharacterDataNodeType(this.nodeType)) {
         this._document._bumpMutationVersion();
       }
       return;
     }
 
     const oldValue = this.nodeValue;
-    this._document._native.setNodeValue(this._id, nextValue);
-    if (this.nodeType === 3 || this.nodeType === 8) {
+    this._document._native.replaceNodeData(this._id, nextValue, offset, count, added);
+    if (isCharacterDataNodeType(this.nodeType)) {
       this._document._bumpMutationVersion();
       notifyMutation({
         type: "characterData",
@@ -4022,28 +4033,41 @@ export class Node extends EventTarget {
       return;
     }
 
+    // As the DOM Standard has it, so observers see its records in order.
     let child = this.firstChild;
     while (child) {
-      const next = child.nextSibling;
       if (child.nodeType !== Node.TEXT_NODE) {
         child.normalize();
+        child = child.nextSibling;
+        continue;
+      }
+      const length = (child.nodeValue ?? "").length;
+      if (length === 0) {
+        const next = child.nextSibling;
+        this.removeChild(child);
         child = next;
         continue;
       }
-
-      let data = child.nodeValue ?? "";
-      let sibling = next;
+      const merged: Node[] = [];
+      let data = "";
+      let sibling = child.nextSibling;
       while (sibling?.nodeType === Node.TEXT_NODE) {
+        merged.push(sibling);
         data += sibling.nodeValue ?? "";
-        const siblingToRemove = sibling;
         sibling = sibling.nextSibling;
-        this.removeChild(siblingToRemove);
       }
-
-      if (data === "") {
-        this.removeChild(child);
-      } else if (child.nodeValue !== data) {
-        child.nodeValue = data;
+      if (merged.length === 0) {
+        child = sibling;
+        continue;
+      }
+      replaceCharacterData(child, length, 0, data);
+      let mergedLength = length;
+      for (const node of merged) {
+        this._document._native.mergeTextRanges(child._nativeId, node._nativeId, mergedLength);
+        mergedLength += (node.nodeValue ?? "").length;
+      }
+      for (const node of merged) {
+        this.removeChild(node);
       }
       child = sibling;
     }
@@ -12941,6 +12965,30 @@ export interface ScrollIntoViewOptions {
   inline?: "start" | "center" | "end" | "nearest";
 }
 
+// Text, CDATA section, processing instruction and comment nodes.
+function isCharacterDataNodeType(nodeType: number): boolean {
+  return nodeType === 3 || nodeType === 4 || nodeType === 7 || nodeType === 8;
+}
+
+// Replace data, the algorithm behind every CharacterData edit.
+function replaceCharacterData(node: Node, offset: number, count: number, data: string): void {
+  const value = node.nodeValue ?? "";
+  const start = normalizeCharacterDataOffset(value, offset);
+  const replaced = Math.min(normalizeCharacterDataCount(count), value.length - start);
+  node._replaceData(
+    `${value.slice(0, start)}${data}${value.slice(start + replaced)}`,
+    start,
+    replaced,
+    data.length
+  );
+  if (node.nodeType === Node.TEXT_NODE) {
+    const parent = node.parentElement;
+    if (parent instanceof HTMLTextAreaElement) {
+      setSelectionToEnd(parent);
+    }
+  }
+}
+
 export class CharacterData extends Node {
   constructor(document: Document, id: NodeId, nodeName: string | null = null) {
     if (arguments.length === 0) {
@@ -12962,23 +13010,19 @@ export class CharacterData extends Node {
   }
 
   appendData(data: string): void {
-    this.data += String(data);
+    replaceCharacterData(this, this.data.length, 0, String(data));
   }
 
   deleteData(offset: number, count: number): void {
-    this.replaceData(offset, count, "");
+    replaceCharacterData(this, offset, count, "");
   }
 
   insertData(offset: number, data: string): void {
-    this.replaceData(offset, 0, String(data));
+    replaceCharacterData(this, offset, 0, String(data));
   }
 
   replaceData(offset: number, count: number, data: string): void {
-    const start = normalizeCharacterDataOffset(this.data, offset);
-    const normalizedCount = normalizeCharacterDataCount(count);
-    this.data = `${this.data.slice(0, start)}${String(data)}${this.data.slice(
-      start + normalizedCount
-    )}`;
+    replaceCharacterData(this, offset, count, String(data));
   }
 
   substringData(offset: number, count: number): string {
@@ -13039,35 +13083,38 @@ export class Text extends CharacterData {
   }
 
   appendData(data: string): void {
-    this.data += String(data);
+    replaceCharacterData(this, this.data.length, 0, String(data));
   }
 
   deleteData(offset: number, count: number): void {
-    this.replaceData(offset, count, "");
+    replaceCharacterData(this, offset, count, "");
   }
 
   insertData(offset: number, data: string): void {
-    this.replaceData(offset, 0, String(data));
+    replaceCharacterData(this, offset, 0, String(data));
   }
 
   replaceData(offset: number, count: number, data: string): void {
-    const start = normalizeCharacterDataOffset(this.data, offset);
-    const normalizedCount = normalizeCharacterDataCount(count);
-    this.data = `${this.data.slice(0, start)}${String(data)}${this.data.slice(
-      start + normalizedCount
-    )}`;
+    replaceCharacterData(this, offset, count, String(data));
   }
 
   substringData(offset: number, count: number): string {
     return substringCharacterData(this.data, offset, count);
   }
 
+  // Split a Text node as the DOM Standard has it: insert the new node, move
+  // the live range boundary points after `offset` into it, then delete the
+  // moved data.
   splitText(offset: number): Text {
-    const start = normalizeCharacterDataOffset(this.data, offset);
-    const nextData = this.data.slice(start);
-    this.data = this.data.slice(0, start);
-    const nextText = this._document.createTextNode(nextData);
-    this.parentNode?.insertBefore(nextText, this.nextSibling);
+    const data = this.data;
+    const start = normalizeCharacterDataOffset(data, offset);
+    const nextText = this._document.createTextNode(data.slice(start));
+    const parent = this.parentNode;
+    if (parent) {
+      parent.insertBefore(nextText, this.nextSibling);
+      this._document._native.splitTextRanges(this._id, nextText._nativeId, start);
+    }
+    replaceCharacterData(this, start, data.length - start, "");
     return nextText;
   }
 }
@@ -13101,23 +13148,19 @@ export class Comment extends CharacterData {
   }
 
   appendData(data: string): void {
-    this.data += String(data);
+    replaceCharacterData(this, this.data.length, 0, String(data));
   }
 
   deleteData(offset: number, count: number): void {
-    this.replaceData(offset, count, "");
+    replaceCharacterData(this, offset, count, "");
   }
 
   insertData(offset: number, data: string): void {
-    this.replaceData(offset, 0, String(data));
+    replaceCharacterData(this, offset, 0, String(data));
   }
 
   replaceData(offset: number, count: number, data: string): void {
-    const start = normalizeCharacterDataOffset(this.data, offset);
-    const normalizedCount = normalizeCharacterDataCount(count);
-    this.data = `${this.data.slice(0, start)}${String(data)}${this.data.slice(
-      start + normalizedCount
-    )}`;
+    replaceCharacterData(this, offset, count, String(data));
   }
 
   substringData(offset: number, count: number): string {
@@ -13190,23 +13233,19 @@ export class ProcessingInstruction extends CharacterData {
   }
 
   appendData(data: string): void {
-    this.data += String(data);
+    replaceCharacterData(this, this.data.length, 0, String(data));
   }
 
   deleteData(offset: number, count: number): void {
-    this.replaceData(offset, count, "");
+    replaceCharacterData(this, offset, count, "");
   }
 
   insertData(offset: number, data: string): void {
-    this.replaceData(offset, 0, String(data));
+    replaceCharacterData(this, offset, 0, String(data));
   }
 
   replaceData(offset: number, count: number, data: string): void {
-    const start = normalizeCharacterDataOffset(this.data, offset);
-    const normalizedCount = normalizeCharacterDataCount(count);
-    this.data = `${this.data.slice(0, start)}${String(data)}${this.data.slice(
-      start + normalizedCount
-    )}`;
+    replaceCharacterData(this, offset, count, String(data));
   }
 
   substringData(offset: number, count: number): string {

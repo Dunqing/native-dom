@@ -99,6 +99,7 @@ import {
   PopStateEvent,
   ProgressEvent,
   Range,
+  StaticRange,
   RadioNodeList,
   ResizeObserver,
   ResizeObserverEntry,
@@ -488,6 +489,7 @@ export const nativeDomGlobalNames = [
   "NodeFilter",
   "NodeIterator",
   "Range",
+  "StaticRange",
   "TreeWalker",
   "ValidityState",
   "HTMLElement",
@@ -677,6 +679,7 @@ export function register(options: RegisterOptions = {}): Window {
   installGlobal("NodeFilter", NodeFilter);
   installGlobal("NodeIterator", NodeIterator);
   installGlobal("Range", Range);
+  installGlobal("StaticRange", StaticRange);
   installGlobal("TreeWalker", TreeWalker);
   installGlobal("ValidityState", ValidityState);
   installGlobal("HTMLElement", HTMLElement);

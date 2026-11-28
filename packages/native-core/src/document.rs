@@ -8,13 +8,17 @@ pub(crate) type NodeIndex = FxHashMap<String, Vec<NodeId>>;
 mod attributes;
 mod language;
 mod mutation;
+mod ranges;
 mod traversal;
+
+pub use ranges::{BoundaryPoint, LiveRanges};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum StoreError {
     InvalidNode(NodeId),
     InvalidParent(NodeId),
     HierarchyRequest,
+    InvalidLiveRange(u32),
 }
 
 impl fmt::Display for StoreError {
@@ -23,6 +27,7 @@ impl fmt::Display for StoreError {
             Self::InvalidNode(id) => write!(f, "invalid node id {id:?}"),
             Self::InvalidParent(id) => write!(f, "invalid parent node id {id:?}"),
             Self::HierarchyRequest => write!(f, "operation would create an invalid DOM hierarchy"),
+            Self::InvalidLiveRange(handle) => write!(f, "invalid live range handle {handle}"),
         }
     }
 }
@@ -121,6 +126,8 @@ pub struct DocumentStore {
     /// removed nodes, so zero means none exist anywhere.
     event_handler_attributes: usize,
     stats: StoreStats,
+    /// Ranges the runtime keeps live, updated by every mutation.
+    live_ranges: LiveRanges,
     /// For nodes the runtime watches (`children_stamp`), the value of
     /// `children_stamp_counter` when their child list or a child text's data last
     /// changed. Style elements use it to skip re-reading their text.
@@ -226,6 +233,7 @@ impl DocumentStore {
             is_html_document: true,
             event_handler_attributes: 0,
             stats: StoreStats::default(),
+            live_ranges: LiveRanges::default(),
             children_stamps: FxHashMap::default(),
             children_stamp_counter: 0,
             layout_version: 0,
@@ -277,6 +285,7 @@ impl DocumentStore {
             is_html_document: true,
             event_handler_attributes: 0,
             stats: StoreStats::default(),
+            live_ranges: LiveRanges::default(),
             children_stamps: FxHashMap::default(),
             children_stamp_counter: 0,
             layout_version: 0,
@@ -757,6 +766,27 @@ impl DocumentStore {
         id: NodeId,
         value: impl Into<String>,
     ) -> Result<(), StoreError> {
+        // Setting the data replaces all of it.
+        self.replace_node_data(id, value, 0, u32::MAX, 0)
+    }
+
+    /// Sets character data to `value`, the result of replacing `count` UTF-16
+    /// code units at `offset` with `added` code units, and moves live range
+    /// boundary points in the node as replace data does.
+    pub fn replace_node_data(
+        &mut self,
+        id: NodeId,
+        value: impl Into<String>,
+        offset: u32,
+        count: u32,
+        added: u32,
+    ) -> Result<(), StoreError> {
+        if matches!(
+            self.node(id)?.kind,
+            NodeKind::Text(_) | NodeKind::Comment(_)
+        ) {
+            self.ranges_replace_data(id, offset, count, added);
+        }
         match &mut self.node_mut(id)?.kind {
             NodeKind::Text(text) | NodeKind::Comment(text) => {
                 *text = value.into();

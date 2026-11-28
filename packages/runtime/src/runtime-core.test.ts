@@ -1227,3 +1227,84 @@ describe("customElements.define", () => {
     await expect(customElements.whenDefined("x-logged")).resolves.toBe(Logged);
   });
 });
+
+describe("live ranges", () => {
+  function points(range: {
+    startContainer: unknown;
+    startOffset: number;
+    endContainer: unknown;
+    endOffset: number;
+  }): unknown[] {
+    return [range.startContainer, range.startOffset, range.endContainer, range.endOffset];
+  }
+
+  it("follow insertion, removal and character data changes", () => {
+    const { document } = new Window();
+    document.body.innerHTML = "<p><b>x</b>abcdef</p>";
+    const paragraph = document.querySelector("p")!;
+    const bold = paragraph.firstChild!;
+    const text = paragraph.lastChild as Text;
+    const range = document.createRange();
+    range.setStart(bold.firstChild!, 1);
+    range.setEnd(text, 4);
+
+    paragraph.insertBefore(document.createElement("i"), bold);
+    expect(points(range)).toEqual([bold.firstChild, 1, text, 4]);
+    bold.remove();
+    expect(points(range)).toEqual([paragraph, 1, text, 4]);
+
+    text.replaceData(1, 2, "X");
+    expect(points(range)).toEqual([paragraph, 1, text, 3]);
+    text.data = "new";
+    expect(points(range)).toEqual([paragraph, 1, text, 0]);
+  });
+
+  it("move into the new node on splitText and back on normalize", () => {
+    const { document } = new Window();
+    document.body.innerHTML = "<p>abcdef</p>";
+    const paragraph = document.querySelector("p")!;
+    const text = paragraph.firstChild as Text;
+    const range = document.createRange();
+    range.setStart(text, 2);
+    range.setEnd(text, 5);
+
+    const tail = text.splitText(3);
+    expect(points(range)).toEqual([text, 2, tail, 2]);
+    paragraph.normalize();
+    expect(points(range)).toEqual([text, 2, text, 5]);
+    expect(paragraph.childNodes.length).toBe(1);
+  });
+
+  it("move with their nodes into another document", () => {
+    const { document } = new Window();
+    const container = document.createElement("div");
+    const child = container.appendChild(document.createElement("span"));
+    const range = document.createRange();
+    range.selectNode(child);
+
+    const other = document.implementation.createHTMLDocument("");
+    other.body.append(container);
+    child.remove();
+    expect(points(range)).toEqual([container, 0, container, 0]);
+  });
+
+  it("surround contents and keep StaticRange points as given", () => {
+    const { document, StaticRange } = new Window();
+    document.body.innerHTML = "<p>abc</p>";
+    const text = document.querySelector("p")!.firstChild!;
+    const range = document.createRange();
+    range.setStart(text, 1);
+    range.setEnd(text, 2);
+    range.surroundContents(document.createElement("em"));
+    expect(document.body.innerHTML).toBe("<p>a<em>b</em>c</p>");
+
+    const fixed = new StaticRange({
+      startContainer: text,
+      startOffset: 5,
+      endContainer: text,
+      endOffset: 5
+    });
+    text.remove();
+    expect([fixed.startContainer, fixed.startOffset, fixed.collapsed]).toEqual([text, 5, true]);
+  });
+});
