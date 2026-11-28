@@ -10,6 +10,7 @@
     "css/cssom",
     "html/semantics/forms",
     "html/interaction/focus",
+    "html/semantics/document-metadata",
     "custom-elements"
   ],
   "rules": [
@@ -2646,6 +2647,246 @@
     {
       "file": "html/interaction/focus/the-autofocus-attribute/spin-by-blocking-style-sheet.html",
       "reason": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+    },
+    {
+      "file": "html/semantics/document-metadata/interactions-of-styling-and-scripting/conditionally-block-rendering-on-link-media-attr.html",
+      "reason": "2 of 2 subtests fail; first: assert_equals: expected \"rgb(128, 0, 128)\" but got \"rgb(0, 0, 0)\" Loads resources from the WPT HTTP server, which the runner does not run."
+    },
+    {
+      "file": "html/semantics/document-metadata/interactions-of-styling-and-scripting/style-element-media-match-block-script.html",
+      "reason": "1 of 1 subtests fail; first: assert_true: script should be blocked until the stylesheet is loaded expected true got false Loads resources from the WPT HTTP server, which the runner does not run."
+    },
+    {
+      "file": "html/semantics/document-metadata/styling/LinkStyle.html",
+      "reason": "2 of 5 subtests fail; first: assert_equals: The sheet attribute of style4 should be null. expected null but got object \"[object CSSStyleSheet]\" Loads resources from the WPT HTTP server, which the runner does not run. Chromium also fails some (wpt.fyi: 4 of 5 pass)."
+    },
+    {
+      "file": "html/semantics/document-metadata/the-base-element/base-data.html",
+      "reason": "1 of 3 subtests fail; first: assert_equals: expected \"https://example.com/blah\" but got \"http://web-platform.test:8000/html/semantics/document-metadata/the-base-element/blah\""
+    },
+    {
+      "file": "html/semantics/document-metadata/the-base-element/base-javascript.html",
+      "reason": "1 of 3 subtests fail; first: assert_equals: expected \"https://example.com/blah\" but got \"http://web-platform.test:8000/html/semantics/document-metadata/the-base-element/blah\""
+    },
+    {
+      "file": "html/semantics/document-metadata/the-base-element/base_href_specified.html",
+      "reason": "2 of 2 subtests fail; first: assert_equals: The href attribute of the base element is incorrect. expected \"http://www1.{{host}}:{{ports[http][0]}}/\" but got \"http://www1.{{host}}:… Loads resources from the WPT HTTP server, which the runner does not run."
+    },
+    {
+      "file": "html/semantics/document-metadata/the-link-element/attr-link-fetchpriority.html",
+      "reason": "2 of 2 subtests fail; first: assert_equals: high fetchPriority is a valid IDL value on the link element expected (string) \"high\" but got (undefined) undefined"
+    },
+    {
+      "file": "html/semantics/document-metadata/the-link-element/document-without-browsing-context.html",
+      "reason": "1 of 1 subtests fail; first: assert_unreached: Reached unreachable code Loads resources from the WPT HTTP server, which the runner does not run."
+    },
+    {
+      "file": "html/semantics/document-metadata/the-link-element/link-error-fired-before-scripting-unblocked.html",
+      "reason": "1 of 1 subtests fail; first: assert_true: The pending parsing-blocking script should only run after the last element that contributes a script-blocking style sheet's error event i… Loads resources from the WPT HTTP server, which the runner does not run. Chromium also fails some (wpt.fyi: 0 of 1 pass)."
+    },
+    {
+      "file": "html/semantics/document-metadata/the-link-element/link-load-error-events.html",
+      "reason": "1 of 1 subtests fail; first: harness ERROR (Unexpected token '{') Chromium also fails some (wpt.fyi: 13 of 17 pass)."
+    },
+    {
+      "file": "html/semantics/document-metadata/the-link-element/link-load-error-events.https.html",
+      "reason": "1 of 1 subtests fail; first: harness ERROR (Unexpected token '{') Chromium also fails some (wpt.fyi: 12 of 17 pass)."
+    },
+    {
+      "file": "html/semantics/document-metadata/the-link-element/link-load-event-alt-001.html",
+      "reason": "1 of 1 subtests fail; first: assert_unreached: Shouldn't error Reached unreachable code Loads resources from the WPT HTTP server, which the runner does not run."
+    },
+    {
+      "file": "html/semantics/document-metadata/the-link-element/link-load-event.html",
+      "reason": "1 of 1 subtests fail; first: assert_true: expected true got false Loads resources from the WPT HTTP server, which the runner does not run."
+    },
+    {
+      "file": "html/semantics/document-metadata/the-link-element/link-load-fired-before-scripting-unblocked.html",
+      "reason": "1 of 1 subtests fail; first: assert_true: The pending parsing-blocking script should only run after the last element that contributes a script-blocking style sheet's load event is… Loads resources from the WPT HTTP server, which the runner does not run. Chromium also fails some (wpt.fyi: 0 of 1 pass)."
+    },
+    {
+      "file": "html/semantics/document-metadata/the-link-element/link-rel-attribute-tokenization.html",
+      "reason": "1 of 1 subtests fail; first: assert_equals: expected \"rgb(0, 128, 0)\" but got \"rgb(0, 0, 0)\" Loads resources from the WPT HTTP server, which the runner does not run."
+    },
+    {
+      "file": "html/semantics/document-metadata/the-link-element/link-rel-attribute.html",
+      "reason": "2 of 2 subtests fail; first: assert_equals: expected \"rgb(0, 128, 0)\" but got \"rgb(0, 0, 0)\" Loads resources from the WPT HTTP server, which the runner does not run."
+    },
+    {
+      "file": "html/semantics/document-metadata/the-link-element/link-style-error-01.html",
+      "reason": "18 of 26 subtests fail; first: Invalid URL Loads resources from the WPT HTTP server, which the runner does not run. Chromium also fails some (wpt.fyi: 22 of 26 pass)."
+    },
+    {
+      "file": "html/semantics/document-metadata/the-link-element/link-style-error-limited-quirks.html",
+      "reason": "18 of 24 subtests fail; first: Invalid URL Loads resources from the WPT HTTP server, which the runner does not run. Chromium also fails some (wpt.fyi: 20 of 24 pass)."
+    },
+    {
+      "file": "html/semantics/document-metadata/the-link-element/link-style-error-quirks.html",
+      "reason": "18 of 24 subtests fail; first: Invalid URL Loads resources from the WPT HTTP server, which the runner does not run. Chromium also fails some (wpt.fyi: 22 of 24 pass)."
+    },
+    {
+      "file": "html/semantics/document-metadata/the-link-element/link-style-quirks-crossorigin.html",
+      "reason": "4 of 6 subtests fail; first: assert_equals: same-origin with wrong MIME type should fire load expected \"load\" but got \"error\" Loads resources from the WPT HTTP server, which the runner does not run. Chromium also fails some (wpt.fyi: 4 of 6 pass)."
+    },
+    {
+      "file": "html/semantics/document-metadata/the-link-element/stylesheet-appropriate-time-to-obtain.html",
+      "reason": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout) Loads resources from the WPT HTTP server, which the runner does not run."
+    },
+    {
+      "file": "html/semantics/document-metadata/the-link-element/stylesheet-encoding-parse.html",
+      "reason": "1 of 1 subtests fail; first: assert_unreached: link stylesheet should not fail to load Reached unreachable code Loads resources from the WPT HTTP server, which the runner does not run."
+    },
+    {
+      "file": "html/semantics/document-metadata/the-link-element/stylesheet-media-change-no-fetch.html",
+      "reason": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout) Loads resources from the WPT HTTP server, which the runner does not run."
+    },
+    {
+      "file": "html/semantics/document-metadata/the-link-element/stylesheet-not-removed-until-next-stylesheet-loads.html",
+      "reason": "1 of 1 subtests fail; first: assert_true: The style sheet 'style.css' must be available to scripts expected true got false Loads resources from the WPT HTTP server, which the runner does not run."
+    },
+    {
+      "file": "html/semantics/document-metadata/the-link-element/tentative/module-stylesheet-basic.html",
+      "reason": "1 of 1 subtests fail; first: harness ERROR (Unexpected token ':')"
+    },
+    {
+      "file": "html/semantics/document-metadata/the-link-element/tentative/module-stylesheet-classic-sharing.html",
+      "reason": "1 of 1 subtests fail; first: harness ERROR (Unexpected token ':')"
+    },
+    {
+      "file": "html/semantics/document-metadata/the-link-element/tentative/module-stylesheet-implicit-scope.html",
+      "reason": "1 of 1 subtests fail; first: harness ERROR (Unexpected token ':') Loads resources from the WPT HTTP server, which the runner does not run."
+    },
+    {
+      "file": "html/semantics/document-metadata/the-link-element/tentative/module-stylesheet-shared-identity.html",
+      "reason": "1 of 1 subtests fail; first: harness ERROR (Unexpected token ':')"
+    },
+    {
+      "file": "html/semantics/document-metadata/the-meta-element/color-scheme/meta-color-scheme-attribute-changes.html",
+      "reason": "3 of 8 subtests fail; first: assert_equals: expected \"dark\" but got \"light\""
+    },
+    {
+      "file": "html/semantics/document-metadata/the-meta-element/color-scheme/meta-color-scheme-first-valid-applies.html",
+      "reason": "1 of 1 subtests fail; first: assert_equals: expected \"dark\" but got \"light\""
+    },
+    {
+      "file": "html/semantics/document-metadata/the-meta-element/color-scheme/meta-color-scheme-insert.html",
+      "reason": "1 of 3 subtests fail; first: assert_equals: expected \"dark\" but got \"light\""
+    },
+    {
+      "file": "html/semantics/document-metadata/the-meta-element/color-scheme/meta-color-scheme-normal-descendant-change.html",
+      "reason": "1 of 2 subtests fail; first: assert_equals: expected \"rgb(0, 0, 0)\" but got \"rgb(232, 232, 232)\""
+    },
+    {
+      "file": "html/semantics/document-metadata/the-meta-element/color-scheme/meta-color-scheme-remove-head.html",
+      "reason": "1 of 2 subtests fail; first: assert_equals: expected \"dark\" but got \"light\""
+    },
+    {
+      "file": "html/semantics/document-metadata/the-meta-element/color-scheme/meta-color-scheme-remove.html",
+      "reason": "1 of 3 subtests fail; first: assert_equals: expected \"dark\" but got \"light\""
+    },
+    {
+      "file": "html/semantics/document-metadata/the-meta-element/color-scheme/meta-color-scheme-single-value-in-body.html",
+      "reason": "1 of 1 subtests fail; first: assert_equals: expected \"dark\" but got \"light\""
+    },
+    {
+      "file": "html/semantics/document-metadata/the-meta-element/color-scheme/meta-color-scheme-single-value-in-head.html",
+      "reason": "1 of 1 subtests fail; first: assert_equals: expected \"dark\" but got \"light\""
+    },
+    {
+      "file": "html/semantics/document-metadata/the-meta-element/http-equiv-and-name-1.html",
+      "reason": "1 of 1 subtests fail; first: assert_equals: expected \"dark\" but got \"light\""
+    },
+    {
+      "file": "html/semantics/document-metadata/the-meta-element/http-equiv-and-name-2.html",
+      "reason": "1 of 1 subtests fail; first: assert_equals: expected Element node <html><head><title>Setting both http-equiv and name attri... but got null"
+    },
+    {
+      "file": "html/semantics/document-metadata/the-meta-element/pragma-directives/http-equiv-lang-removal.html",
+      "reason": "1 of 1 subtests fail; first: assert_equals: expected Element node <html><head><title>Removal of meta element with content-l... but got null"
+    },
+    {
+      "file": "html/semantics/document-metadata/the-meta-element/pragma-directives/http-equiv-lang-whitespace-end.html",
+      "reason": "1 of 1 subtests fail; first: assert_equals: expected Element node <html><head><title>Whitespace at end of content attribute... but got null Chromium also fails some (wpt.fyi: 0 of 1 pass)."
+    },
+    {
+      "file": "html/semantics/document-metadata/the-meta-element/pragma-directives/http-equiv-lang-whitespace-start.html",
+      "reason": "1 of 1 subtests fail; first: assert_equals: expected Element node <html><head><title>Whitespace at start of content attribu... but got null Chromium also fails some (wpt.fyi: 0 of 1 pass)."
+    },
+    {
+      "file": "html/semantics/document-metadata/the-style-element/mutations.window.js",
+      "reason": "4 of 5 subtests fail; first: assert_not_equals: got disallowed value object \"[object CSSStyleSheet]\""
+    },
+    {
+      "file": "html/semantics/document-metadata/the-style-element/no-browsing-context-import.html",
+      "reason": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+    },
+    {
+      "file": "html/semantics/document-metadata/the-style-element/no-browsing-context.html",
+      "reason": "1 of 2 subtests fail; first: assert_equals: expected \"\" but got \"rgb(255, 0, 0)\""
+    },
+    {
+      "file": "html/semantics/document-metadata/the-style-element/style-error-01.html",
+      "reason": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout) Chromium also fails some (wpt.fyi: 0 of 1 pass)."
+    },
+    {
+      "file": "html/semantics/document-metadata/the-style-element/style-load-after-mutate.html",
+      "reason": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+    },
+    {
+      "file": "html/semantics/document-metadata/the-style-element/style_events.html",
+      "reason": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+    },
+    {
+      "file": "html/semantics/document-metadata/the-style-element/style_load_async.html",
+      "reason": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+    },
+    {
+      "file": "html/semantics/document-metadata/the-style-element/style_load_event.html",
+      "reason": "1 of 1 subtests fail; first: assert_equals: Style element should have loaded once by now expected 1 but got 0"
+    },
+    {
+      "file": "html/semantics/document-metadata/the-style-element/style_type_change.html",
+      "reason": "3 of 3 subtests fail; first: assert_equals: expected 0 but got 1"
+    },
+    {
+      "file": "html/semantics/document-metadata/the-style-element/style_type_html.html",
+      "reason": "2 of 5 subtests fail; first: assert_not_equals: got disallowed value \"rgb(0, 128, 0)\""
+    },
+    {
+      "file": "html/semantics/document-metadata/the-style-element/tentative/style-element-csp-allowed.html",
+      "reason": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+    },
+    {
+      "file": "html/semantics/document-metadata/the-style-element/tentative/style-element-csp-blocked.html",
+      "reason": "1 of 2 subtests fail; first: assert_equals: Declarative styles were blocked via CSP. expected \"rgb(0, 0, 0)\" but got \"rgb(0, 0, 255)\""
+    },
+    {
+      "file": "html/semantics/document-metadata/the-style-element/tentative/style-element-csp-both-blocked.html",
+      "reason": "1 of 1 subtests fail; first: assert_equals: Declarative styles were blocked when both style-src and script-src CSP deny. expected \"rgb(0, 0, 0)\" but got \"rgb(0, 0, 255)\""
+    },
+    {
+      "file": "html/semantics/document-metadata/the-style-element/tentative/style-element-csp-nonce-allowed.html",
+      "reason": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+    },
+    {
+      "file": "html/semantics/document-metadata/the-style-element/tentative/style-element-csp-nonce-script-only.html",
+      "reason": "1 of 1 subtests fail; first: assert_equals: Declarative styles were blocked when nonce only satisfies script-src. expected \"rgb(0, 0, 0)\" but got \"rgb(0, 0, 255)\""
+    },
+    {
+      "file": "html/semantics/document-metadata/the-style-element/tentative/style-element-csp-nonce-style-only.html",
+      "reason": "1 of 1 subtests fail; first: assert_equals: Declarative styles were blocked when nonce only satisfies style-src. expected \"rgb(0, 0, 0)\" but got \"rgb(0, 0, 255)\""
+    },
+    {
+      "file": "html/semantics/document-metadata/the-style-element/tentative/style-element-csp-script-src-allowed.html",
+      "reason": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+    },
+    {
+      "file": "html/semantics/document-metadata/the-style-element/tentative/style-element-csp-script-src-blocked.html",
+      "reason": "1 of 1 subtests fail; first: assert_equals: Declarative styles were blocked via script-src CSP. expected \"rgb(0, 0, 0)\" but got \"rgb(0, 0, 255)\""
+    },
+    {
+      "file": "html/semantics/document-metadata/the-style-element/tentative/style-element-csp-style-src-blocked-script-src-allowed.html",
+      "reason": "1 of 1 subtests fail; first: assert_equals: Declarative styles were blocked via style-src CSP even though script-src allows. expected \"rgb(0, 0, 0)\" but got \"rgb(0, 0, 255)\""
     },
     {
       "file": "html/semantics/forms/attributes-common-to-form-controls/disabled-elements-01.html",
