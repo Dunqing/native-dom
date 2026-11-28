@@ -1140,10 +1140,6 @@
       "reason": "28 of 36 subtests fail; first: Cannot read properties of null (reading 'name')"
     },
     {
-      "file": "custom-elements/Document-createElementNS-customized-builtins.html",
-      "reason": "1 of 3 subtests fail; first: assert_true: expected true got false"
-    },
-    {
       "file": "custom-elements/Document-createElementNS-prefix-timing.html",
       "reason": "3 of 3 subtests fail; first: assert_equals: prefix should be null during constructor (set after construction per step 5.1.3.9) expected (object) null but got (undefined) undefined"
     },
@@ -1174,10 +1170,6 @@
     {
       "file": "custom-elements/attribute-changed-callback.html",
       "reason": "13 of 13 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
-    },
-    {
-      "file": "custom-elements/builtin-coverage.html",
-      "reason": "223 of 444 subtests fail; first: assert_equals: Cloning a customized built-in element should succeed. expected function \"class extends HTMLAnchorElement {}\" but got function \"class ex…"
     },
     {
       "file": "custom-elements/connected-callback-before-insertion-steps.html",
@@ -1314,10 +1306,6 @@
     {
       "file": "custom-elements/parser/parser-constructs-custom-element-synchronously.html",
       "reason": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
-    },
-    {
-      "file": "custom-elements/parser/parser-constructs-custom-elements-with-is.html",
-      "reason": "2 of 2 subtests fail; first: assert_true: A resolved custom element must be an instance of that custom element expected true got false"
     },
     {
       "file": "custom-elements/parser/parser-fallsback-to-unknown-element.html",
@@ -1521,7 +1509,7 @@
     },
     {
       "file": "custom-elements/registries/per-document.html",
-      "reason": "2 of 3 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "1 of 3 subtests fail; first: navigating an iframe from about:blank must replace window.customElements"
     },
     {
       "file": "custom-elements/registries/pseudo-class-defined.window.js",

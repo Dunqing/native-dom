@@ -1,10 +1,13 @@
 import { attrOwnerElementSymbol, elementAttributeNodes } from "./attribute-nodes.js";
 import { copyHTMLElementState } from "./clone-state.js";
-import type { CustomElementDefinition } from "./custom-elements.js";
+import { DOMException } from "./errors.js";
+import { definitionForConstructor, type CustomElementDefinition } from "./custom-elements.js";
+import { elementShadowRootSymbol } from "./element-symbols.js";
 import {
   DocumentFragment,
   Element,
   HTMLElement,
+  HTMLTemplateElement,
   Node,
   type Document,
   type NodeId
@@ -17,7 +20,22 @@ interface CustomElementConstruction {
   readonly document: Document;
   readonly id: NodeId;
   readonly nodeName: string;
+  readonly definition: CustomElementDefinition;
+  /**
+   * Whether this upgrades an existing element. Creating an autonomous custom
+   * element runs the constructor as `new` would, without the construction stack.
+   */
+  readonly upgrade: boolean;
+  /** The construction stack's AlreadyConstructed marker: super() already ran. */
+  element: HTMLElement | null;
 }
+
+/**
+ * How an element's custom element constructor runs: "upgrade" for an existing
+ * element, "create" for createElement(), which checks and returns what the
+ * constructor returned, and "wrap" for a parsed element getting its wrapper.
+ */
+export type CustomElementConstructionKind = "upgrade" | "create" | "wrap";
 
 let customElementConstruction: CustomElementConstruction | null = null;
 
@@ -29,16 +47,36 @@ export function constructCustomElement(
   document: Document,
   id: NodeId,
   nodeName: string,
-  definition: CustomElementDefinition
+  definition: CustomElementDefinition,
+  kind: CustomElementConstructionKind = "wrap"
 ): HTMLElement {
   const previousConstruction = customElementConstruction;
-  customElementConstruction = {
+  const construction: CustomElementConstruction = {
     document,
     id,
-    nodeName
+    nodeName,
+    definition,
+    // A customized built-in is created by upgrading the built-in element.
+    upgrade: kind === "upgrade" || definition.extends !== undefined,
+    element: null
   };
+  customElementConstruction = construction;
   try {
-    const element = new definition.constructor();
+    const result: unknown = new definition.constructor();
+    if (construction.upgrade) {
+      if (construction.element === null || result !== construction.element) {
+        throw new TypeError(
+          `The constructor of custom element "${definition.name}" did not return the element being constructed.`
+        );
+      }
+    } else if (kind === "create") {
+      checkCreatedCustomElement(result, document, definition);
+      // createElement() returns what the constructor returned.
+      if (result !== construction.element) {
+        return result;
+      }
+    }
+    const element = construction.element ?? (result as HTMLElement);
     document._storeWrapper(id, element);
     // The element is now in the "custom" state, which :defined matches. A
     // constructor that throws leaves it undefined, as a failed upgrade does.
@@ -48,6 +86,39 @@ export function constructCustomElement(
     return element;
   } finally {
     customElementConstruction = previousConstruction;
+  }
+}
+
+/**
+ * The HTML Standard's checks on what an autonomous custom element's
+ * constructor returned when an element is created synchronously.
+ */
+function checkCreatedCustomElement(
+  result: unknown,
+  document: Document,
+  definition: CustomElementDefinition
+): asserts result is HTMLElement {
+  if (!(result instanceof HTMLElement)) {
+    throw new TypeError(
+      `The constructor of custom element "${definition.name}" did not return an HTMLElement.`
+    );
+  }
+  const problem = result.hasAttributes()
+    ? "has attributes"
+    : result.hasChildNodes()
+      ? "has children"
+      : result.parentNode !== null
+        ? "has a parent"
+        : result.ownerDocument !== document
+          ? "belongs to another document"
+          : result.localName !== definition.name
+            ? "has a different local name"
+            : null;
+  if (problem !== null) {
+    throw new DOMException(
+      `The result of constructing custom element "${definition.name}" ${problem}.`,
+      "NotSupportedError"
+    );
   }
 }
 
@@ -68,10 +139,11 @@ export function constructCustomElementOrReport(
   document: Document,
   id: NodeId,
   nodeName: string,
-  definition: CustomElementDefinition
+  definition: CustomElementDefinition,
+  kind: CustomElementConstructionKind = "wrap"
 ): HTMLElement | null {
   try {
-    return constructCustomElement(document, id, nodeName, definition);
+    return constructCustomElement(document, id, nodeName, definition, kind);
   } catch (error) {
     let failed = failedCustomElements.get(document);
     if (!failed) {
@@ -105,6 +177,14 @@ function customElementDefinitionFor(element: Element): CustomElementDefinition |
   if (typeof registry?._definitionFor !== "function") {
     return undefined;
   }
+  // Look up a custom element definition: an autonomous definition named by the
+  // local name wins over a customized built-in named by the is value.
+  if (element.localName.includes("-")) {
+    const autonomous = registry._definitionFor(element.localName);
+    if (autonomous && autonomous.extends === undefined) {
+      return autonomous;
+    }
+  }
   const definitionName = customElementDefinitionNameFor(element);
   if (!definitionName) {
     return undefined;
@@ -113,9 +193,7 @@ function customElementDefinitionFor(element: Element): CustomElementDefinition |
   if (!definition) {
     return undefined;
   }
-  return definition.extends === undefined || definition.extends === element.localName
-    ? definition
-    : undefined;
+  return definition.extends === element.localName ? definition : undefined;
 }
 
 function customElementDefinitionNameFor(element: Element): string | null {
@@ -268,9 +346,12 @@ function upgradeCustomElement(element: HTMLElement, requireConnected = true): vo
     element.ownerDocument!,
     element._nativeId,
     element.nodeName,
-    definition
+    definition,
+    "upgrade"
   );
   if (!upgraded) {
+    // A failed upgrade leaves the element as it was, wrapper included.
+    element.ownerDocument!._storeWrapper(element._nativeId, element);
     return;
   }
   transferUpgradedElementState(element, upgraded);
@@ -380,6 +461,23 @@ function notifyElementCallback(node: Element, kind: "connected" | "disconnected"
   }
 }
 
+/** Calls `visit` for `node`'s shadow-including children: its shadow root, then its children. */
+function forEachShadowIncludingChild(node: Node, visit: (child: Node) => void): void {
+  if (node instanceof Element) {
+    const shadowRoot = (node as unknown as Record<symbol, unknown>)[elementShadowRootSymbol];
+    if (shadowRoot instanceof Node) {
+      visit(shadowRoot);
+    }
+    // Template contents are not descendants.
+    if (node instanceof HTMLTemplateElement) {
+      return;
+    }
+  }
+  for (const child of node.childNodes) {
+    visit(child);
+  }
+}
+
 export function notifyCustomElementConnected(node: Node): void {
   if (node instanceof Element) {
     const callback =
@@ -394,9 +492,7 @@ export function notifyCustomElementConnected(node: Node): void {
       }
     }
   }
-  for (const child of node.childNodes) {
-    notifyCustomElementConnected(child);
-  }
+  forEachShadowIncludingChild(node, notifyCustomElementConnected);
 }
 
 export function notifyCustomElementDisconnected(node: Node): void {
@@ -408,9 +504,32 @@ export function notifyCustomElementDisconnected(node: Node): void {
       callback.call(node as HTMLElement);
     }
   }
-  for (const child of node.childNodes) {
-    notifyCustomElementDisconnected(child);
+  forEachShadowIncludingChild(node, notifyCustomElementDisconnected);
+}
+
+/**
+ * Runs adoptedCallback(oldDocument, newDocument) for the custom elements among
+ * `node`'s shadow-including inclusive descendants, in tree order, as adopting
+ * a node does. Only elements in the "custom" state have callbacks.
+ */
+export function notifyCustomElementAdopted(
+  node: Node,
+  oldDocument: Document,
+  newDocument: Document
+): void {
+  if (node instanceof Element) {
+    const callback = definitionForConstructor(node.constructor)?.definition.adoptedCallback;
+    if (typeof callback === "function") {
+      try {
+        callback.call(node as HTMLElement, oldDocument, newDocument);
+      } catch (error) {
+        reportException(newDocument._associatedWindow, error);
+      }
+    }
   }
+  forEachShadowIncludingChild(node, (child) =>
+    notifyCustomElementAdopted(child, oldDocument, newDocument)
+  );
 }
 
 /** Runs attributeChangedCallback(localName, oldValue, newValue, namespace). */

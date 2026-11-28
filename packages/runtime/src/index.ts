@@ -3450,7 +3450,9 @@ export class Node extends EventTarget {
     const childMayHaveCustomElementCandidates = customElementSubtreeMayHaveCandidates(child);
     const slotSnapshot = slotChangeSnapshotForHost(this, child);
     const hasObservers = hasMutationObservers();
-    const hasCustomElements = this._document._hasCustomElementDefinitions();
+    const hasCustomElements =
+      this._document._mayRunCustomElementReactions() ||
+      child._document._mayRunCustomElementReactions();
     if (child instanceof DocumentFragment) {
       if (!hasObservers && !hasCustomElements) {
         const scripts =
@@ -3677,7 +3679,9 @@ export class Node extends EventTarget {
       }
     }
     const hasObservers = hasMutationObservers();
-    const hasCustomElements = this._document._hasCustomElementDefinitions();
+    const hasCustomElements =
+      this._document._mayRunCustomElementReactions() ||
+      child._document._mayRunCustomElementReactions();
     if (child instanceof DocumentFragment) {
       if (!hasObservers && !hasCustomElements) {
         const scripts =
@@ -3771,7 +3775,7 @@ export class Node extends EventTarget {
     flushPendingElementInit(child);
     this.#assertSameDocument(child);
     const slotSnapshot = slotChangeSnapshotForHost(this, child);
-    const hasCustomElements = this._document._hasCustomElementDefinitions();
+    const hasCustomElements = this._document._mayRunCustomElementReactions();
     const wasConnected = hasCustomElements && child.isConnected;
     const hasObservers = hasMutationObservers();
     if (!hasObservers) {
@@ -3831,7 +3835,9 @@ export class Node extends EventTarget {
       return oldChild;
     }
     if (!hasMutationObservers()) {
-      const hasCustomElements = this._document._hasCustomElementDefinitions();
+      const hasCustomElements =
+        this._document._mayRunCustomElementReactions() ||
+        newChild._document._mayRunCustomElementReactions();
       const oldWasConnected = hasCustomElements && oldChild.isConnected;
       const newOldParent = hasCustomElements ? newChild.parentNode : null;
       const newWasConnected = hasCustomElements && newChild.isConnected;
@@ -3898,12 +3904,25 @@ export class Node extends EventTarget {
     flushPendingElementInit(this);
     const cloneId = this._document._native.cloneNode(this._id, deep);
     this._document._copyClonedElementNames(this._id, cloneId, Boolean(deep));
-    const clone = this._document._wrap(cloneId);
-    copyCloneState(this, clone, Boolean(deep));
+    const document = this._document;
+    // The copy's custom elements are created un-upgraded, then upgraded by
+    // clone's upgrade reactions before cloneNode() returns.
+    document._customElementConstructionSuppressed++;
+    let clone: Node;
+    try {
+      clone = document._wrap(cloneId);
+      copyCloneState(this, clone, Boolean(deep));
+    } finally {
+      document._customElementConstructionSuppressed--;
+    }
     if (deep && customElementSubtreeMayHaveCandidates(this)) {
       markCustomElementCandidateSubtree(clone);
     }
-    return clone;
+    if (!document._hasCustomElementDefinitions()) {
+      return clone;
+    }
+    upgradeCustomElementsInSubtree(clone);
+    return document._wrap(cloneId);
   }
 
   contains(other: Node | null): boolean {
@@ -4277,6 +4296,9 @@ export class Node extends EventTarget {
     if (this.isConnected) {
       this._document._installWindowNamedPropertiesForSubtree(node);
       runConnectedScriptsInSubtree(node);
+      if (node instanceof HTMLIFrameElement) {
+        node._loadInitialDocument();
+      }
     }
   }
 }
@@ -4825,7 +4847,7 @@ export class Document extends Node {
       this.#prefixes.set(id, prefix);
     }
     if (namespaceURI === HTML_NAMESPACE) {
-      const definition = this.#customElementDefinitionForCreation(asciiLowercase(name), options);
+      const definition = this.#customElementDefinitionForCreation(localName, options);
       if (definition) {
         const element = storeElementIsValue(
           this.#constructCreatedCustomElement(id, nodeName, definition),
@@ -5533,6 +5555,17 @@ export class Document extends Node {
   /** Above zero while nodes are copied, when custom elements are not constructed. */
   _customElementConstructionSuppressed = 0;
 
+  /** Set once a node is adopted from a document with custom element definitions. */
+  _hasAdoptedCustomElements = false;
+
+  /**
+   * Whether mutations here may run custom element reactions: the document has
+   * definitions, or custom elements were adopted into it from one that does.
+   */
+  _mayRunCustomElementReactions(): boolean {
+    return this._hasAdoptedCustomElements || this._hasCustomElementDefinitions();
+  }
+
   _hasCustomElementDefinitions(): boolean {
     if (runtimeStats.enabled) {
       recordOperation("customElementCheckCalls");
@@ -5568,7 +5601,7 @@ export class Document extends Node {
     nodeName: string,
     definition: CustomElementDefinition
   ): HTMLElement {
-    const element = constructCustomElementOrReport(this, id, nodeName, definition);
+    const element = constructCustomElementOrReport(this, id, nodeName, definition, "create");
     if (element) {
       return element;
     }
@@ -7652,19 +7685,26 @@ export class HTMLElement extends Element {
       super(document, id, nodeName);
       return;
     }
-    const customElementConstruction = currentCustomElementConstruction();
-    if (customElementConstruction) {
-      super(
-        customElementConstruction.document,
-        customElementConstruction.id,
-        customElementConstruction.nodeName
-      );
-      return;
+    const defined = definitionForConstructor(new.target);
+    const construction = currentCustomElementConstruction();
+    if (construction && construction.definition === defined?.definition) {
+      if (construction.element === null) {
+        super(construction.document, construction.id, construction.nodeName);
+        construction.element = this;
+        // The node's wrapper from here on, so the constructor's own DOM calls see it.
+        construction.document._storeWrapper(construction.id, this);
+        return;
+      }
+      // An upgrade's construction stack top is AlreadyConstructed once super() ran.
+      if (construction.upgrade) {
+        throw new TypeError(
+          "Failed to construct 'HTMLElement': this instance is already constructed"
+        );
+      }
     }
     // `new MyElement()` for a defined custom element creates an element
     // with the defined name, already in the custom state, as the HTML
     // Standard's HTMLElement constructor does.
-    const defined = definitionForConstructor(new.target);
     const definition = defined?.definition;
     const active = defined?.document ?? activeDocument();
     const localName = definition?.extends ?? definition?.name ?? "div";
@@ -10297,6 +10337,25 @@ export class HTMLIFrameElement extends HTMLElement {
   get contentDocument(): Document | null {
     return this.contentWindow?.document ?? null;
   }
+
+  /**
+   * The iframe's insertion steps: it gets a browsing context and loads its
+   * document. Chromium fires load synchronously for the initial about:blank
+   * document, and in a task for srcdoc and src documents.
+   */
+  _loadInitialDocument(): void {
+    const fireLoad = (): void => {
+      if (this.isConnected && this.contentWindow) {
+        this.dispatchEvent(new Event("load"));
+      }
+    };
+    const src = getAttributeOf(this, "src");
+    if (!this.hasAttribute("srcdoc") && (src === null || src === "" || src === "about:blank")) {
+      fireLoad();
+      return;
+    }
+    this._document._associatedWindow.setTimeout(fireLoad, 0);
+  }
 }
 
 defineEventHandlerAttributes(HTMLIFrameElement.prototype, ["error", "load"]);
@@ -12243,9 +12302,11 @@ export class HTMLTableCellElement extends HTMLElement {
 export class HTMLTemplateElement extends HTMLElement {
   readonly #content: DocumentFragment;
 
-  constructor(document: Document, id: NodeId, nodeName: string) {
+  constructor(document?: Document, id?: NodeId, nodeName: string | null = null) {
     super(document, id, nodeName);
-    const contentId = document._native.templateContent(id);
+    // `new` on a customized built-in passes no arguments; the node comes from the HTMLElement constructor.
+    document = this._document;
+    const contentId = document._native.templateContent(this._id);
     this.#content =
       contentId == null
         ? document.createDocumentFragment()

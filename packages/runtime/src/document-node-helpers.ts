@@ -1,3 +1,4 @@
+import { notifyCustomElementAdopted } from "./custom-element-lifecycle.js";
 import { syncSelectorFormState } from "./html-state.js";
 import {
   DocumentType,
@@ -9,6 +10,8 @@ import {
   type NodeId,
   type ProcessingInstruction
 } from "./index.js";
+
+const elementIsValueSymbol = Symbol.for("isValue");
 
 /**
  * Copies `node` into `document`. Custom elements in the copy are created
@@ -29,10 +32,13 @@ function importNodeTree(document: Document, node: Node, deep: boolean): Node {
   switch (node.nodeType) {
     case Node.ELEMENT_NODE: {
       const element = node as Element;
+      // The copy keeps the source's is value, so customized built-ins upgrade.
+      const isValue = (element as unknown as Record<symbol, unknown>)[elementIsValueSymbol];
       const clone = document._createElementNSUnchecked(
         element.namespaceURI,
         element.prefix,
-        element.localName
+        element.localName,
+        isValue === undefined ? undefined : { is: String(isValue) }
       );
       for (const attribute of element.attributes) {
         if (attribute.namespaceURI === null) {
@@ -89,8 +95,13 @@ function importNodeTree(document: Document, node: Node, deep: boolean): Node {
 
 export function adoptNodeIntoDocument<T extends Node>(document: Document, node: T): T {
   node.parentNode?.removeChild(node);
+  const oldDocument = node.ownerDocument;
   const adopted = importNodeIntoDocument(document, node, true);
   adoptWrapperIdentity(document, node, adopted);
+  if (oldDocument?._mayRunCustomElementReactions()) {
+    document._hasAdoptedCustomElements = true;
+    notifyCustomElementAdopted(node, oldDocument, document);
+  }
   return node;
 }
 

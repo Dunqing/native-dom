@@ -1186,6 +1186,70 @@ describe("runtime platform", () => {
     expect(constructed).toEqual(["g", "t", "t"]);
   });
 
+  it("upgrades clones of custom elements before cloneNode() and importNode() return", () => {
+    const window = new Window();
+    const { document } = window;
+    class FancyTemplate extends window.HTMLTemplateElement {}
+    class FancyButton extends window.HTMLButtonElement {}
+    class Autonomous extends window.HTMLElement {}
+    class Other extends window.HTMLElement {}
+    window.customElements.define("fancy-template", FancyTemplate, { extends: "template" });
+    window.customElements.define("fancy-button", FancyButton, { extends: "button" });
+    window.customElements.define("x-autonomous", Autonomous);
+    window.customElements.define("x-other", Other);
+
+    const template = new FancyTemplate();
+    expect(template.content).toBeInstanceOf(window.DocumentFragment);
+    expect(template.cloneNode()).toBeInstanceOf(FancyTemplate);
+    // The is value is not an attribute, yet clones and imports keep it.
+    const button = document.createElement("button", { is: "fancy-button" });
+    expect(button.cloneNode()).toBeInstanceOf(FancyButton);
+    expect(document.importNode(button)).toBeInstanceOf(FancyButton);
+    const host = document.createElement("div");
+    host.append(button);
+    const hostClone = host.cloneNode(true) as unknown as InstanceType<typeof window.Element>;
+    expect(hostClone.firstElementChild).toBeInstanceOf(FancyButton);
+    // An autonomous definition for the local name wins over the is value.
+    const autonomous = document.createElement("x-autonomous", { is: "x-other" });
+    expect(autonomous.cloneNode()).toBeInstanceOf(Autonomous);
+    const prefixed = document.createElementNS("http://www.w3.org/1999/xhtml", "p:x-autonomous");
+    expect(prefixed).toBeInstanceOf(Autonomous);
+    expect(prefixed.cloneNode()).toBeInstanceOf(Autonomous);
+  });
+
+  it("reports a TypeError when an upgrade's constructor misuses the construction stack", () => {
+    const window = new Window();
+    const errors: unknown[] = [];
+    window.addEventListener("error", (event) =>
+      errors.push((event as InstanceType<typeof window.ErrorEvent>).error)
+    );
+    let mode = "";
+    class Element extends window.HTMLElement {
+      constructor(nested = false) {
+        if (mode === "before" && !nested) {
+          new Element(true);
+        }
+        super();
+        if (mode === "after" && !nested) {
+          new Element(true);
+        }
+        if (mode === "other") {
+          return window.document.createElement("span") as unknown as Element;
+        }
+      }
+    }
+    window.customElements.define("x-stack", Element);
+    const instance = new Element();
+    for (mode of ["before", "after", "other"]) {
+      expect(instance.cloneNode()).not.toBeInstanceOf(Element);
+    }
+    expect(errors.map((error) => (error as Error).name)).toEqual([
+      "TypeError",
+      "TypeError",
+      "TypeError"
+    ]);
+  });
+
   it("creates the defined element for new on a custom element constructor", () => {
     const window = new Window();
     const { document } = window;

@@ -817,6 +817,33 @@ describe("runtime events", () => {
     expect(window.happyDOM.virtualConsolePrinter.readAsString()).toContain("Error: sync");
   });
 
+  it("calls window.onerror with the error's fields and cancels on true", () => {
+    const window = new Window();
+    const button = window.document.createElement("button");
+    const thrown = new Error("sync");
+    const calls: unknown[][] = [];
+    const defaultPrevented: boolean[] = [];
+    window.addEventListener("error", (event) => {
+      queueMicrotask(() => defaultPrevented.push(event.defaultPrevented));
+    });
+    (window as unknown as { onerror: unknown }).onerror = (...args: unknown[]) => {
+      calls.push(args);
+      return true;
+    };
+    button.addEventListener("click", () => {
+      throw thrown;
+    });
+    button.dispatchEvent(new window.Event("click"));
+    expect(calls).toEqual([["sync", "", 0, 0, thrown]]);
+
+    // Other targets' onerror handlers still get the event.
+    const seen: unknown[] = [];
+    (button as unknown as { onerror: unknown }).onerror = (event: Event) => seen.push(event);
+    const event = new window.ErrorEvent("error", { message: "m" });
+    button.dispatchEvent(event);
+    expect(seen).toEqual([event]);
+  });
+
   it("reports timer and microtask callback errors to window error events", async () => {
     const window = new Window();
     const events: InstanceType<typeof window.ErrorEvent>[] = [];

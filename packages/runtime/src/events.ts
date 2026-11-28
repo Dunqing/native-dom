@@ -1333,7 +1333,23 @@ export class EventTarget {
     if (!capture && !event._immediatePropagationStopped && this.constructor !== EventTarget) {
       const handler = (this as Record<string, unknown>)[eventHandlerPropertyName(event.type)];
       if (typeof handler === "function") {
-        handler.call(this, event);
+        // A window's onerror is an OnErrorEventHandler: it gets the error's
+        // fields as arguments, and returning true cancels the event.
+        if (event instanceof ErrorEvent && event.type === "error" && isWindowTarget(this)) {
+          const result: unknown = handler.call(
+            this,
+            event.message,
+            event.filename,
+            event.lineno,
+            event.colno,
+            event.error
+          );
+          if (result === true) {
+            event.preventDefault();
+          }
+        } else {
+          handler.call(this, event);
+        }
       }
     }
   }
@@ -1531,6 +1547,10 @@ function reportListenerError(target: EventTarget, error: unknown): void {
   const errorEvent = new ErrorEvent("error", { error, message });
   window.happyDOM.virtualConsolePrinter._write(error);
   window.dispatchEvent(errorEvent);
+}
+
+function isWindowTarget(target: EventTarget): boolean {
+  return (target as { window?: unknown }).window === target;
 }
 
 function windowForEventTarget(target: EventTarget): Window | null {

@@ -526,6 +526,30 @@ function installGlobalEventTarget(
     });
   }
 
+  // The window's event handler attributes live on its prototypes, which
+  // Vitest's key list skips: forward them so `window.onerror = …` reaches the
+  // window that dispatches the events.
+  for (let proto = Object.getPrototypeOf(window); proto; proto = Object.getPrototypeOf(proto)) {
+    for (const key of Object.getOwnPropertyNames(proto)) {
+      if (!key.startsWith("on") || keys.includes(key) || Object.hasOwn(global, key)) {
+        continue;
+      }
+      const descriptor = Object.getOwnPropertyDescriptor(proto, key);
+      if (!descriptor?.get || !descriptor.set) {
+        continue;
+      }
+      Object.defineProperty(global, key, {
+        configurable: true,
+        enumerable: true,
+        get: () => target[key],
+        set: (value: unknown) => {
+          target[key] = value;
+        }
+      });
+      keys.push(key);
+    }
+  }
+
   return keys;
 }
 

@@ -7,6 +7,8 @@ import { htmlElementState, syncSelectorFormState } from "./html-state.js";
 import { Element, HTMLElement, Node, ShadowRoot, type ShadowRootInit } from "./index.js";
 import { FileList } from "./platform.js";
 
+const elementIsValueSymbol = Symbol.for("isValue");
+
 export function copyHTMLElementState(source: Node, clone: Node): void {
   if (!(source instanceof HTMLElement) || !(clone instanceof HTMLElement)) {
     return;
@@ -45,6 +47,7 @@ function copyElementCloneState(source: Node, clone: Node, deep: boolean): void {
   }
   copyElementSymbolProperty(source, clone, elementTagNameSymbol);
   copyElementSymbolProperty(source, clone, elementNamespaceURISymbol);
+  copyElementSymbolProperty(source, clone, elementIsValueSymbol);
   const sourceShadowRoot = (source as unknown as Record<symbol, unknown>)[elementShadowRootSymbol];
   if (!(sourceShadowRoot instanceof ShadowRoot)) {
     return;

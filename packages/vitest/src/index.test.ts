@@ -43,6 +43,22 @@ describe("native-dom Vitest environment", () => {
     }
   });
 
+  it("forwards the window's event handler attributes from the Vitest global", async () => {
+    const { global, teardown } = await setupEnvironment();
+    const calls: string[] = [];
+
+    try {
+      const handler = (event: Event) => calls.push(event.type);
+      global.window.onmessage = handler;
+      expect(global.window.onmessage).toBe(handler);
+      (global.dispatchEvent as typeof globalThis.dispatchEvent)(new global.Event("message"));
+      expect(calls).toEqual(["message"]);
+    } finally {
+      await teardown();
+    }
+    expect(Object.hasOwn(global, "onmessage")).toBe(false);
+  });
+
   it("dispatches window.postMessage events through the Vitest global", async () => {
     const { global, teardown } = await setupEnvironment();
     const seen: unknown[] = [];
