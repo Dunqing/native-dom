@@ -304,6 +304,8 @@ pub struct Declarations {
     /// The layers of an `animation` shorthand that left out the duration, which
     /// Chromium serializes as `auto`.
     auto_durations: Vec<bool>,
+    /// Whether `transform-origin` left out its z offset, which Chromium then omits.
+    origin_without_depth: bool,
 }
 
 /// The outcome of `set_property`.
@@ -380,6 +382,11 @@ impl Declarations {
                     });
             }
         }
+        if source.declarations.iter().any(|declaration| {
+            declaration.id() == PropertyDeclarationId::Longhand(LonghandId::TransformOrigin)
+        }) {
+            self.origin_without_depth = components(value).is_some_and(|c| c.len() < 3);
+        }
         let sets_duration = source.declarations.iter().any(|declaration| {
             declaration.id() == PropertyDeclarationId::Longhand(LonghandId::AnimationDuration)
         });
@@ -425,6 +432,7 @@ impl Declarations {
         self.block = PropertyDeclarationBlock::new();
         self.implicit.clear();
         self.auto_durations.clear();
+        self.origin_without_depth = false;
         let url = url_data();
         let mut input = Parser::new(css);
         with_context(&url, |context| {
@@ -453,7 +461,26 @@ impl Declarations {
                 );
             }
         }
+        if let Some(origin) = self.transform_origin_without_depth() {
+            let stylo =
+                self.stylo_value(&PropertyId::NonCustom(LonghandId::TransformOrigin.into()));
+            css = css.replacen(
+                &format!("transform-origin: {stylo}"),
+                &format!("transform-origin: {origin}"),
+                1,
+            );
+        }
         super::sheets::uncarry_svg_pointer_events(css)
+    }
+
+    /// `transform-origin` without the zero z offset Stylo always serializes, when the
+    /// source left it out.
+    fn transform_origin_without_depth(&self) -> Option<String> {
+        if !self.origin_without_depth {
+            return None;
+        }
+        let value = self.stylo_value(&PropertyId::NonCustom(LonghandId::TransformOrigin.into()));
+        value.strip_suffix(" 0px").map(str::to_owned)
     }
 
     fn stylo_value(&self, id: &PropertyId) -> String {
@@ -563,6 +590,11 @@ impl Declarations {
             {
                 self.chromium_animation_durations()
                     .map_or(value, |durations| durations.join(", "))
+            }
+            PropertyId::NonCustom(non_custom)
+                if non_custom.as_longhand() == Some(LonghandId::TransformOrigin) =>
+            {
+                self.transform_origin_without_depth().unwrap_or(value)
             }
             _ => value,
         }
@@ -790,6 +822,19 @@ mod tests {
             ("font-family: 'Arial'", "font-family: Arial;"),
             ("outline: 2px solid", "outline: solid 2px;"),
             ("}{ color: red; width: 1px", ""),
+            (
+                "transform-origin: center 0",
+                "transform-origin: center 0px;",
+            ),
+            ("transform-origin: left", "transform-origin: left center;"),
+            (
+                "transform-origin: center 0 0",
+                "transform-origin: center 0px 0px;",
+            ),
+            (
+                "transform-origin: center 0 1px",
+                "transform-origin: center 0px 1px;",
+            ),
         ];
         for (input, expected) in cases {
             assert_eq!(parsed(input).css_text(), expected, "{input}");
