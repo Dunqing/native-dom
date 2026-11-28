@@ -1383,6 +1383,9 @@ impl StyleEngine {
         if property == "user-select" {
             return self.inherited_user_select(store, id);
         }
+        if let Some(value) = textarea_overflow(store, id, &styles, property) {
+            return Some(value);
+        }
         Some(serialize_property(&styles, property, &property_id))
     }
 
@@ -1481,6 +1484,8 @@ impl StyleEngine {
                 out.push((*name).to_owned());
                 out.push(if *name == "user-select" {
                     self.inherited_user_select(store, id).unwrap_or_default()
+                } else if let Some(value) = textarea_overflow(store, id, &styles, name) {
+                    value
                 } else {
                     serialize_property(&styles, name, &pid)
                 });
@@ -1792,6 +1797,52 @@ pub(super) fn carry_svg_pointer_events(css: &str) -> std::borrow::Cow<'_, str> {
     }
     out.push_str(&css[copied..]);
     std::borrow::Cow::Owned(out)
+}
+
+/// getComputedStyle's `overflow` (or a longhand of it) for an HTML textarea, or `None`
+/// for another element or property. Chromium's style adjuster computes a textarea's
+/// `visible` as `auto` on each axis, and Stylo's Servo build has no such adjustment.
+/// Layout makes the same adjustment itself (`layout/replaced.rs`).
+fn textarea_overflow(
+    store: &DocumentStore,
+    id: NodeId,
+    styles: &ComputedValues,
+    property: &str,
+) -> Option<String> {
+    use style::computed_values::overflow_x::T as Overflow;
+    if !matches!(
+        property,
+        "overflow" | "overflow-x" | "overflow-y" | "overflow-inline" | "overflow-block"
+    ) || !forms::is(store, id, "textarea")
+    {
+        return None;
+    }
+    let adjust = |o: Overflow| {
+        if o == Overflow::Visible {
+            Overflow::Auto
+        } else {
+            o
+        }
+    };
+    // Stylo has already made a visible axis next to a scrolling one auto.
+    let x = adjust(*styles.get_box().get_overflow_x());
+    let y = adjust(*styles.get_box().get_overflow_y());
+    let keyword = |o: Overflow| match o {
+        Overflow::Visible => "visible",
+        Overflow::Hidden => "hidden",
+        Overflow::Scroll => "scroll",
+        Overflow::Auto => "auto",
+        Overflow::Clip => "clip",
+    };
+    let vertical = styles.writing_mode.is_vertical();
+    Some(match property {
+        "overflow-x" => keyword(x).to_owned(),
+        "overflow-y" => keyword(y).to_owned(),
+        "overflow-inline" => keyword(if vertical { y } else { x }).to_owned(),
+        "overflow-block" => keyword(if vertical { x } else { y }).to_owned(),
+        _ if x == y => keyword(x).to_owned(),
+        _ => format!("{} {}", keyword(x), keyword(y)),
+    })
 }
 
 fn serialize_property(styles: &ComputedValues, name: &str, property_id: &PropertyId) -> String {
@@ -2708,5 +2759,33 @@ mod tests {
                 .starts_with("@media (prefers-reduced-motion: reduce) {"));
         }
         super::set_prefers_reduced_motion(false);
+    }
+
+    #[test]
+    fn textarea_overflow_computes_visible_as_auto() {
+        let mut store = parse_html_document(
+            "<textarea id=a></textarea><textarea id=b style='overflow: visible'></textarea>\
+             <textarea id=c style='overflow-y: hidden'></textarea>\
+             <textarea id=d style='overflow-x: clip'></textarea><div id=e></div>",
+        )
+        .unwrap();
+        let mut engine = StyleEngine::new(1024, 768);
+        engine.flush(&mut store, 0.0);
+        let by_id = |id: &str| {
+            elements(&store)
+                .into_iter()
+                .find(|n| {
+                    matches!(&store.node(*n).unwrap().kind, NodeKind::Element(e)
+                        if e.attributes.get("id").map(String::as_str) == Some(id))
+                })
+                .unwrap()
+        };
+        let value = |id, p| engine.value(&store, by_id(id), p).unwrap_or_default();
+        assert_eq!(value("a", "overflow"), "auto");
+        assert_eq!(value("b", "overflow-x"), "auto");
+        assert_eq!(value("c", "overflow"), "auto hidden");
+        assert_eq!(value("c", "overflow-block"), "hidden");
+        assert_eq!(value("d", "overflow"), "clip auto");
+        assert_eq!(value("e", "overflow"), "visible");
     }
 }

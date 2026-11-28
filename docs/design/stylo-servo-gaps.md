@@ -123,3 +123,10 @@ util/box tests depend on it.
   lengths with units, `animation` with every component), so snapshots recorded
   under happy-dom or jsdom can differ. The realworld suites record those
   differences as known failures with the reason.
+
+## Style adjustments
+
+Chromium's style adjuster computes a textarea's `overflow: visible` as `auto` on
+each axis. Stylo has no such adjustment, so getComputedStyle applies it
+(`textarea_overflow` in `stylo/mod.rs`), and layout adds a textarea's scrollbar
+for `visible` as for `auto`.

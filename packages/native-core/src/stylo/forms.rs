@@ -14,7 +14,7 @@ fn element(store: &DocumentStore, id: NodeId) -> Option<&ElementData> {
     }
 }
 
-fn is(store: &DocumentStore, id: NodeId, name: &str) -> bool {
+pub(super) fn is(store: &DocumentStore, id: NodeId, name: &str) -> bool {
     element(store, id).is_some_and(|e| e.local_name == name)
 }
 
