@@ -80,6 +80,14 @@ if (options.fetch) {
   ensureCheckout();
 }
 
+const unknownFolders = options.folders.filter((folder) => !manifest.folders.includes(folder));
+if (unknownFolders.length > 0) {
+  console.error(
+    `Unknown WPT folders: ${unknownFolders.join(", ")}. Add them to tests/compat/wpt/manifest.json; it selects ${manifest.folders.join(", ")}.`
+  );
+  process.exit(1);
+}
+
 const files = manifest.folders
   .filter((folder) => options.folders.length === 0 || options.folders.includes(folder))
   .flatMap((folder) => findTests(folder).map((file) => ({ folder, file })));
@@ -178,6 +186,11 @@ function runPool(dom: Dom): Promise<FileResult[]> {
   const results: FileResult[] = [];
   let done = 0;
   return new Promise((resolve) => {
+    // With no files no worker starts, so nothing would ever resolve.
+    if (files.length === 0) {
+      resolve(results);
+      return;
+    }
     const next = (): void => {
       const item = queue.shift();
       if (!item) {
