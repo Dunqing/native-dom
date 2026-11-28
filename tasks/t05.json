@@ -12,9 +12,9 @@
   ],
   "brief": "The last three-way WPT comparison is at 9ebd7b7: native-dom 48.7%, jsdom 81.4%, happy-dom 10.8% (tests/compat/wpt/README.md). Since then native-dom's own report is at 63,745/71,517 with 0 unexpected (6dfc03a), measured on a different selection, so the two can't be compared. Rerun the three-way comparison on current main over the same selection for all three libraries, and update the README table with commit, versions, and per-folder numbers. Note in AGENTS.md's gotchas: pnpm -w build first, and --folders=a,b. Done when: the refreshed three-way table lands on main (docs/test-data only: pnpm -w fmt plus whatever the WPT files' own checks need). Read native-dom's AGENTS.md (full gate, expensive suites, gotchas) and docs/design/defaults.md ('Performance targets'). Before timing: release binding, confirmed; nothing else heavy running; interleaved rounds, enough to judge noise; state the commit and build. Browser-mode method and scripts: research/browser-mode-on-native-dom, research/browser-mode/data/2026-11-28-timing-d8e3211/ and 2026-11-28-read-cache/ READMEs. Put timing data under research/browser-mode/data/<date>-<topic>/ on that branch. Report against the targets: browser mode >= 1.5x Chromium, real-world own cost >= 2x lower than happy-dom (bench:real --own-cost, cb4449d). Check that %an/%cn are Dunqing before your first commit and after any rebase; git config names an agent, so set GIT_AUTHOR_*/GIT_COMMITTER_* to the identity on recent main commits. Skills: none beyond the global guide.",
   "model": null,
-  "status": "todo",
+  "status": "running",
   "session": null,
-  "attempts": 0,
+  "attempts": 1,
   "wip_branch": null,
   "approval": null,
   "blocked_by": null
