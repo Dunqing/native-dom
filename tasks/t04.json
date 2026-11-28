@@ -10,9 +10,9 @@
   ],
   "brief": "Pre-existing bug found by the read-cache worker: toggling sheet.disabled, or <link>/<style> disabled, doesn't invalidate the computed-style cache, so getComputedStyle returns stale values. Fix it as Chromium behaves, and check media-attribute changes and alternate stylesheets on the same path. Done when: landed on main with regression tests, the full gate, and WPT css/cssom showing 0 unexpected. Depends on t02 only because both touch css.ts; rebase on it. Read native-dom's AGENTS.md (full gate, expensive suites, gotchas) and docs/design/defaults.md ('Performance targets'). Before timing: release binding, confirmed; nothing else heavy running; interleaved rounds, enough to judge noise; state the commit and build. Browser-mode method and scripts: research/browser-mode-on-native-dom, research/browser-mode/data/2026-11-28-timing-d8e3211/ and 2026-11-28-read-cache/ READMEs. Put timing data under research/browser-mode/data/<date>-<topic>/ on that branch. Report against the targets: browser mode >= 1.5x Chromium, real-world own cost >= 2x lower than happy-dom (bench:real --own-cost, cb4449d). Check that %an/%cn are Dunqing before your first commit and after any rebase; git config names an agent, so set GIT_AUTHOR_*/GIT_COMMITTER_* to the identity on recent main commits. Skills: none beyond the global guide.",
   "model": null,
-  "status": "todo",
+  "status": "running",
   "session": null,
-  "attempts": 0,
+  "attempts": 1,
   "wip_branch": null,
   "approval": null,
   "blocked_by": null
