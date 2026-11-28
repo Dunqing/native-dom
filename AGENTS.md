@@ -69,6 +69,11 @@ Gotchas:
 - The WPT runner needs `pnpm -w build` first. Without `dist`, every worker
   crashes, yet the run exits 0 and reports "0/N pass, 0 unexpected". Pass
   folders as `--folders=a,b`, using the manifest's folder names.
+- A napi build in progress leaves `.napi-rs-*` temporary files that break
+  `git add -A`; stage paths explicitly.
+- Don't run a full real-world or browser-mode suite while the gate runs: the
+  CPU contention makes timing-sensitive tests flake. Run them one after the
+  other.
 - `bench:real` stops at the first failing suite, so when several suites may
   fail, run them one at a time to see every failure.
 
