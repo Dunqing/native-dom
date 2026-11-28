@@ -414,7 +414,9 @@ describe("runtime platform", () => {
     expect(created).toBeInstanceOf(HTMLDocument);
     expect(created.defaultView).toBe(null);
     expect(created.doctype?.name).toBe("html");
-    expect(created.documentElement.outerHTML).toBe("<html><head></head><body></body></html>");
+    expect(created.documentElement.outerHTML).toBe(
+      "<html><head><title>Title</title></head><body></body></html>"
+    );
     expect(createdXml).toBeInstanceOf(HTMLDocument);
     expect(createdXml.defaultView).toBe(null);
     expect(createdSvg.defaultView).toBe(null);

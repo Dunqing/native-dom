@@ -309,7 +309,7 @@ describe("happy-dom selected core compatibility", () => {
   it("matches basic window and document metadata", () => {
     compareWithHappyDom((window) => {
       window.document.title = "Native DOM";
-      const created = window.document.implementation.createHTMLDocument("Ignored");
+      const created = window.document.implementation.createHTMLDocument("Created");
 
       return {
         href: window.document.URL,
@@ -326,11 +326,21 @@ describe("happy-dom selected core compatibility", () => {
         self: (window as any).self === window,
         top: (window as any).top === window,
         parent: (window as any).parent === window,
-        createdDocument: created.documentElement.outerHTML,
-        createdTitle: created.title,
         createdWindow: created.defaultView === window
       };
     });
+  });
+
+  // Chromium adds a <title> holding the given title; happy-dom adds none.
+  it("adds a title to createHTMLDocument as Chromium does", () => {
+    const created = createNativeWindow().document.implementation.createHTMLDocument("Created");
+    expect(created.documentElement.outerHTML).toBe(
+      "<html><head><title>Created</title></head><body></body></html>"
+    );
+    expect(created.title).toBe("Created");
+    expect(createNativeWindow().document.implementation.createHTMLDocument().head.innerHTML).toBe(
+      ""
+    );
   });
 
   it("matches basic Range behavior", () => {

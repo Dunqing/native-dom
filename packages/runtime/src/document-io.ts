@@ -50,8 +50,8 @@ export class DOMImplementation {
     return true;
   }
 
-  // A doctype, then html with head and body, as the DOM Standard creates
-  // them.
+  // A doctype, then html with head and body, and a <title> when `title` is
+  // given, as the DOM Standard creates them.
   createHTMLDocument(title?: string): Document {
     const document = createDetachedDocument();
     if (!document.doctype) {
@@ -60,9 +60,11 @@ export class DOMImplementation {
         document.firstChild
       );
     }
-    // Chromium also adds a <title> with `title`; kept out until the
-    // happy-dom comparison in packages/bench expects it.
-    void title;
+    if (title !== undefined) {
+      const element = document.createElement("title");
+      element.append(document.createTextNode(String(title)));
+      document.head.append(element);
+    }
     return document;
   }
 
