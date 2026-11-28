@@ -1,0 +1,15 @@
+{
+  "status": "landed",
+  "sha": "b2a9dd4",
+  "gate": "Full AGENTS.md gate plus native-core.yml and packages.yml steps passed on b2a9dd4 after rebasing onto 0c02b1f (cargo test/clippy --features layout, release layout napi build, runtime tests, dts, pack, release:packages:pack). Vuetify 423/423 and bits-ui 792/792 browser-mode tests pass with NATIVE_DOM_LAYOUT_VERIFY=1 (every incremental layout compared against a full one) on the rebased build. CI not checked.",
+  "summary": "Native layout now carries Taffy results over for unchanged box subtrees (layout/reuse.rs), using an exact per-box cache (layout/cache.rs) because Taffy's approximate, baseline-dropping cache made incremental results differ from full ones. A layoutGeneration napi call lets ResizeObserver skip targets whose document laid out no box differently. Taffy time: Vuetify 1.2 s -> 0.5 s (82% of boxes reused), bits-ui 0.33 s -> 0.17 s (67%); the tree build stays a full rebuild (~0.4 s) plus ~50-80 ms matching. Wall time unchanged within noise (native-only, 8 rounds: Vuetify B/A 0.978, B faster 5/8; bits-ui 1.013, 3/8). Against Chromium (8 rounds): Vuetify 1.26x -> 1.29x, bits-ui 1.31x -> 1.43x, but the bits-ui gain did not repeat native-only, so both stay below the 1.5x target. Most remaining native time behind layoutBoxOf is the Stylo flush, not layout. Real-world own cost: not affected (real-world suites run without layout), not measured. Data: research/browser-mode-on-native-dom b703ac2, research/browser-mode/data/2026-11-28-incremental-layout/.",
+  "gotchas": [
+    "Taffy's Cache matches measurements heuristically and returns only sizes (baselines lost), so its results depend on request order; any cross-pass cache reuse must use exact keys (now ExactCache).",
+    "Keep a single cached final layout per box: descendants' layouts come from the last PerformLayout; table cells are laid out more than once per pass.",
+    "taffy DetailedGridInfo areas are a HashMap: compare with ==, not Debug strings.",
+    "The browser-mode suites need bits-ui's svelte-kit sync via pnpm exec (npx fails) and both chromium-headless-shell builds (Playwright 1.62.1 and 1.64.1)."
+  ],
+  "wip_branch": "wip/perf-2-t03 (at b2a9dd4, same as main; can be deleted)",
+  "question": null,
+  "plan": null
+}
