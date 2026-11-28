@@ -79,6 +79,8 @@ Gotchas:
   `bindingFeatures: ["stylo"]` tag from known failures on that side. Its
   binding has no `stylo` feature, so those entries aren't skipped, the two
   sides run different tests, and the comparison is meaningless.
+- A fresh worktree needs `index.js`/`index.d.ts` from a napi build in
+  `packages/native-core` before `bench:real:install`.
 - `bench:real` stops at the first failing suite, so when several suites may
   fail, run them one at a time to see every failure.
 
