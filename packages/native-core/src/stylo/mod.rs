@@ -56,7 +56,7 @@ use style::traversal::{recalc_style_at, resolve_style, DomTraversal};
 use style::traversal_flags::TraversalFlags;
 use style::values::computed::font::{GenericFontFamily, QueryFontMetricsFlags};
 use style::values::computed::{CSSPixelLength, Length};
-use style::values::{resolved, GenericAtomIdent};
+use style::values::{resolved, AtomIdent, GenericAtomIdent};
 use style::Atom;
 use style_traits::CssStringWriter;
 use stylo_dom::ElementState;
@@ -98,6 +98,7 @@ pub(super) fn init_prefs() {
     static INIT: Once = Once::new();
     INIT.call_once(|| {
         stylo_static_prefs::set_pref!("layout.css.has-selector.enabled", true);
+        stylo_static_prefs::set_pref!("layout.css.nth-child-of.enabled", true);
         stylo_static_prefs::set_pref!("layout.css.container-queries.enabled", true);
         stylo_static_prefs::set_pref!("layout.css.at-scope.enabled", true);
         stylo_static_prefs::set_pref!("layout.css.starting-style-at-rules.enabled", true);
@@ -206,8 +207,14 @@ pub struct StyleEngine {
     animation_events: Vec<AnimationEvent>,
     epoch: Option<u64>,
     sheets_dirty: bool,
-    /// `:has()` invalidation on DOM insertion is not wired up; restyle conservatively.
+    /// Whether a sheet uses `:has()`, which child-list changes must then invalidate.
     sheets_have_relative_selectors: bool,
+    /// Styled elements whose child lists changed since the last flush, with their old
+    /// children, for `:has()` invalidation.
+    child_lists: Vec<(NodeId, Vec<NodeId>)>,
+    /// Elements whose custom states changed since the last flush, with the states
+    /// added or removed, for `:has()` invalidation.
+    custom_states_changed: Vec<(NodeId, Vec<Atom>)>,
     shadow: Box<ShadowState>,
     /// Elements with form states that depend on other elements.
     stateful: rustc_hash::FxHashSet<NodeId>,
@@ -256,6 +263,7 @@ impl StyleEngine {
                 nodes: std::cell::Cell::new(std::ptr::null()),
                 shadow: std::cell::Cell::new(std::ptr::null()),
                 lock,
+                removed: std::cell::Cell::new(std::ptr::null()),
             }),
             stylist,
             url,
@@ -277,6 +285,8 @@ impl StyleEngine {
             epoch: None,
             sheets_dirty: true,
             sheets_have_relative_selectors: false,
+            child_lists: Vec::new(),
+            custom_states_changed: Vec::new(),
             shadow: Box::default(),
             stateful: rustc_hash::FxHashSet::default(),
             shadow_sources: rustc_hash::FxHashMap::default(),
@@ -521,6 +531,8 @@ impl StyleEngine {
         thread_state::enter(ThreadState::LAYOUT);
         self.tick_animations(store);
         self.apply_web_effects_before_traversal(store);
+        let child_lists = std::mem::take(&mut self.child_lists);
+        let custom_states_changed = std::mem::take(&mut self.custom_states_changed);
         // A second pass restyles elements whose Web Animations keyframes had to be
         // computed against the base style the first one gave them.
         for pass in 0..2 {
@@ -534,6 +546,8 @@ impl StyleEngine {
                 .flush(&guards)
                 .process_style(root_el, Some(&self.snapshots));
             if pass == 0 && self.sheets_have_relative_selectors {
+                self.invalidate_relative_selectors_for_child_lists(store, &child_lists);
+                self.invalidate_relative_selectors_for_custom_states(&custom_states_changed);
                 self.invalidate_relative_selectors();
             }
             let context = SharedStyleContext {
@@ -859,10 +873,7 @@ impl StyleEngine {
             let Some(Some(entry)) = self.nodes.get(opaque.0 - 1).map(|e| e.as_deref()) else {
                 continue;
             };
-            let Some(sty) = entry.el.as_ref() else {
-                continue;
-            };
-            if !sty.is_styled() {
+            if entry.el.is_none() {
                 continue;
             }
             let element = dom::SN(entry);
@@ -936,6 +947,317 @@ impl StyleEngine {
                                 true
                             },
                         );
+                    }
+                },
+            );
+        }
+    }
+
+    /// Invalidates the subjects of `:has()` selectors that elements inserted into or
+    /// removed from `child_lists` may affect, along with the `:empty`, `:first-child`,
+    /// `:last-child` and `:nth-*()` arguments the changes may flip. This follows Gecko's
+    /// `RestyleManager` and its `Servo_StyleSet_MaybeInvalidateRelativeSelectorFor*`
+    /// glue, run once per changed child list at flush time instead of per mutation.
+    fn invalidate_relative_selectors_for_child_lists(
+        &self,
+        store: &DocumentStore,
+        child_lists: &[(NodeId, Vec<NodeId>)],
+    ) {
+        use selectors::matching::ElementSelectorFlags as Flags;
+        use selectors::Element as _;
+        use style::invalidation::element::invalidation_map::TSStateForInvalidation as Ts;
+        use style::invalidation::element::invalidator::SiblingTraversalMap;
+        use style::invalidation::element::relative_selector::{
+            DomMutationOperation, RelativeSelectorInvalidator,
+        };
+        if child_lists.is_empty() {
+            return;
+        }
+        let stylist = &self.stylist;
+        let quirks_mode = stylist.quirks_mode();
+        let entry = |id: NodeId| -> Option<dom::SN<'_>> {
+            store.node(id).ok()?;
+            self.nodes
+                .get(id.index())
+                .and_then(|e| e.as_deref())
+                .filter(|e| e.id == id)
+                .map(dom::SN)
+        };
+        let element = |id: NodeId| entry(id).filter(|e| e.as_element().is_some());
+        let invalidator = |element, sibling_traversal_map| RelativeSelectorInvalidator {
+            element,
+            quirks_mode,
+            snapshots: None,
+            invalidated: dom::relative_selector_invalidated,
+            sibling_traversal_map,
+        };
+        let mutation = |e, map, subtree, inherited, operation| {
+            invalidator(e, map).invalidate_relative_selectors_for_dom_mutation(
+                subtree, stylist, inherited, operation,
+            );
+        };
+        let inherit = |parent: Option<dom::SN<'_>>, prev: Option<dom::SN<'_>>| {
+            let mut inherited = Flags::empty();
+            if let Some(parent) = parent {
+                inherited |= parent
+                    .relative_selector_search_direction()
+                    .intersection(Flags::RELATIVE_SELECTOR_SEARCH_DIRECTION_ANCESTOR);
+            }
+            if let Some(prev) = prev {
+                inherited |= prev
+                    .relative_selector_search_direction()
+                    .intersection(Flags::RELATIVE_SELECTOR_SEARCH_DIRECTION_ANCESTOR_SIBLING);
+            }
+            inherited
+        };
+        let tree_structural = |e, state: Ts| {
+            invalidator(e, SiblingTraversalMap::default()).invalidate_relative_selectors_for_this(
+                stylist,
+                |element, scope, data, quirks_mode, collector| {
+                    data.relative_invalidation_map_attributes()
+                        .ts_state_to_selector
+                        .lookup_with_additional(
+                            *element,
+                            quirks_mode,
+                            None,
+                            &[],
+                            ElementState::empty(),
+                            |dependency| {
+                                if dependency.state.intersects(state) {
+                                    collector.add_dependency(&dependency.dep, *element, scope);
+                                }
+                                true
+                            },
+                        );
+                },
+            );
+        };
+
+        // What each list lost and gained. A kept element whose order changed counts as
+        // removed and inserted again.
+        let mut removed_links = rustc_hash::FxHashMap::default();
+        let mut lists = Vec::with_capacity(child_lists.len());
+        for (parent, old) in child_lists {
+            let Some(parent_el) = element(*parent) else {
+                continue;
+            };
+            let new = &parent_el.sty().children;
+            let new_set: rustc_hash::FxHashSet<NodeId> = new.iter().copied().collect();
+            let old_set: rustc_hash::FxHashSet<NodeId> = old.iter().copied().collect();
+            let reordered = !old
+                .iter()
+                .filter(|c| new_set.contains(c))
+                .eq(new.iter().filter(|c| old_set.contains(c)));
+            let mut removed = Vec::new();
+            for (i, &child) in old.iter().enumerate() {
+                if reordered || !new_set.contains(&child) {
+                    let alive = |id: &NodeId| store.node(*id).is_ok();
+                    removed_links.insert(
+                        child,
+                        dom::OldLinks {
+                            parent: *parent,
+                            prev: i.checked_sub(1).map(|j| old[j]).filter(alive),
+                            next: old.get(i + 1).copied().filter(alive),
+                        },
+                    );
+                    removed.push(child);
+                }
+            }
+            let inserted: Vec<NodeId> = new
+                .iter()
+                .copied()
+                .filter(|c| reordered || !old_set.contains(c))
+                .collect();
+            lists.push((parent_el, old, removed, inserted));
+        }
+
+        // Removals, with each removed node back in its old place.
+        self.shared.removed.set(&removed_links);
+        for (_, _, removed, _) in &lists {
+            for &id in removed {
+                let Some(e) = element(id) else {
+                    continue;
+                };
+                let search_direction = e.relative_selector_search_direction();
+                if search_direction.is_empty() {
+                    continue;
+                }
+                let (prev, next) = (e.prev_sibling_element(), e.next_sibling_element());
+                let inherited = inherit(selectors::Element::parent_element(&e), prev);
+                if inherited.is_empty() {
+                    continue;
+                }
+                if let Some(next) = next {
+                    // The removed element may have been the one the search matched, so
+                    // the next sibling continues the search path.
+                    next.apply_selector_flags(search_direction);
+                }
+                if let (Some(prev), Some(next)) = (prev, next) {
+                    let map =
+                        SiblingTraversalMap::new(prev, prev.prev_sibling_element(), Some(next));
+                    mutation(
+                        prev,
+                        map,
+                        false,
+                        Flags::empty(),
+                        DomMutationOperation::SideEffectPrevSibling,
+                    );
+                    let map =
+                        SiblingTraversalMap::new(next, Some(prev), next.next_sibling_element());
+                    mutation(
+                        next,
+                        map,
+                        false,
+                        Flags::empty(),
+                        DomMutationOperation::SideEffectNextSibling,
+                    );
+                }
+                let map = SiblingTraversalMap::default();
+                mutation(e, map, true, inherited, DomMutationOperation::Remove);
+            }
+        }
+        self.shared.removed.set(std::ptr::null());
+
+        for (parent, old, _, inserted) in &lists {
+            for &id in inserted {
+                let Some(e) = element(id) else {
+                    continue;
+                };
+                let inherited = inherit(
+                    selectors::Element::parent_element(&e),
+                    e.prev_sibling_element(),
+                );
+                if inherited.is_empty() {
+                    continue;
+                }
+                if let (Some(prev), Some(next)) =
+                    (e.prev_sibling_element(), e.next_sibling_element())
+                {
+                    if !prev.relative_selector_search_direction().is_empty() {
+                        // The inserted element may bridge a gap in a sibling search path.
+                        e.apply_selector_flags(Flags::RELATIVE_SELECTOR_SEARCH_DIRECTION_SIBLING);
+                        // Pretend the inserted element is not there.
+                        let map =
+                            SiblingTraversalMap::new(prev, prev.prev_sibling_element(), Some(next));
+                        mutation(
+                            prev,
+                            map,
+                            false,
+                            Flags::empty(),
+                            DomMutationOperation::SideEffectPrevSibling,
+                        );
+                        let map =
+                            SiblingTraversalMap::new(next, Some(prev), next.next_sibling_element());
+                        mutation(
+                            next,
+                            map,
+                            false,
+                            Flags::empty(),
+                            DomMutationOperation::SideEffectNextSibling,
+                        );
+                    }
+                }
+                mutation(
+                    e,
+                    SiblingTraversalMap::default(),
+                    true,
+                    inherited,
+                    DomMutationOperation::Insert,
+                );
+            }
+
+            // Tree-structural pseudo-classes in `:has()` arguments.
+            let elements_of = |list: &[NodeId]| -> Vec<dom::SN<'_>> {
+                list.iter().filter_map(|&c| element(c)).collect()
+            };
+            let old_elements: Vec<NodeId> = old
+                .iter()
+                .copied()
+                .filter(|&c| element(c).is_some())
+                .collect();
+            let new_elements = elements_of(&parent.sty().children);
+            if old_elements.is_empty() || new_elements.is_empty() {
+                // Conservatively: text children are not compared.
+                tree_structural(*parent, Ts::EMPTY);
+            }
+            let ids = |e: &dom::SN<'_>| e.0.id;
+            let old_first = old_elements.first().copied();
+            let old_last = old_elements.last().copied();
+            let new_first = new_elements.first().map(ids);
+            let new_last = new_elements.last().map(ids);
+            if old_first != new_first {
+                // The new edge element, and the old one if it is still a child.
+                let old_first = old_first.filter(|e| parent.sty().children.contains(e));
+                for e in [new_first, old_first]
+                    .into_iter()
+                    .flatten()
+                    .filter_map(element)
+                {
+                    tree_structural(e, Ts::NTH_EDGE_FIRST);
+                }
+            }
+            if old_last != new_last {
+                // The new edge element, and the old one if it is still a child.
+                let old_last = old_last.filter(|e| parent.sty().children.contains(e));
+                for e in [new_last, old_last]
+                    .into_iter()
+                    .flatten()
+                    .filter_map(element)
+                {
+                    tree_structural(e, Ts::NTH_EDGE_LAST);
+                }
+            }
+            let flags =
+                Flags::from_bits_retain(parent.sty().selector_flags.load(Ordering::Relaxed));
+            if flags.intersects(Flags::HAS_SLOW_SELECTOR_NTH | Flags::HAS_SLOW_SELECTOR_NTH_OF) {
+                for e in new_elements {
+                    tree_structural(e, Ts::NTH);
+                }
+            }
+        }
+    }
+
+    /// A styled element's style node.
+    fn styled_element_mut(&mut self, id: NodeId) -> Option<&mut StyNode> {
+        let entry = self.nodes.get_mut(id.index())?.as_deref_mut()?;
+        if entry.id != id {
+            return None;
+        }
+        entry.el.as_mut().filter(|sty| sty.is_styled())
+    }
+
+    /// Invalidates the subjects of `:has()` selectors whose arguments test custom states
+    /// that changed, as Gecko's `MaybeInvalidateRelativeSelectorCustomStateDependency`.
+    fn invalidate_relative_selectors_for_custom_states(&self, changes: &[(NodeId, Vec<Atom>)]) {
+        use style::invalidation::element::invalidator::SiblingTraversalMap;
+        use style::invalidation::element::relative_selector::RelativeSelectorInvalidator;
+        for (id, states) in changes {
+            let Some(Some(entry)) = self.nodes.get(id.index()).map(|e| e.as_deref()) else {
+                continue;
+            };
+            if entry.id != *id || entry.el.as_ref().is_none_or(|sty| !sty.is_styled()) {
+                continue;
+            }
+            let invalidator = RelativeSelectorInvalidator {
+                element: dom::SN(entry),
+                quirks_mode: self.stylist.quirks_mode(),
+                snapshots: None,
+                invalidated: dom::relative_selector_invalidated,
+                sibling_traversal_map: SiblingTraversalMap::default(),
+            };
+            invalidator.invalidate_relative_selectors_for_this(
+                &self.stylist,
+                |element, scope, data, _, collector| {
+                    let map = data.relative_selector_invalidation_map();
+                    for state in states {
+                        if let Some(dependencies) = map
+                            .custom_state_affecting_selectors
+                            .get(AtomIdent::cast(state))
+                        {
+                            for dependency in dependencies {
+                                collector.add_dependency(dependency, *element, scope);
+                            }
+                        }
                     }
                 },
             );
@@ -1034,13 +1356,20 @@ impl StyleEngine {
             }) => *existing != id || sty.local != local,
             _ => true,
         };
+        let custom_states: Vec<Atom> = store
+            .custom_states(id)
+            .iter()
+            .map(|state| Atom::from(state.as_str()))
+            .collect();
         let mut dirty = false;
         let mut added;
+        let mut custom_states_changed = Vec::new();
         if fresh {
             let mut sty = StyNode::new(local, ns);
             sty.containing_shadow = self.containing_shadow_of(store, node.parent);
             apply_attrs(&mut sty, attrs, &self.shared.lock, &self.url);
             sty.state = state;
+            sty.custom_states = custom_states;
             sty.children = children.clone();
             sty.shadow_root = store.shadow_root_of(id);
             self.nodes[index] = Some(Box::new(Entry {
@@ -1057,7 +1386,9 @@ impl StyleEngine {
             sty.containing_shadow = containing_shadow;
             let attrs_changed = sty.attrs != attrs;
             let state_changed = sty.state != state;
-            if (attrs_changed || state_changed) && sty.is_styled() {
+            // An unstyled element (under `display: none`) can still match a `:has()`
+            // argument, so it needs a snapshot when a sheet uses `:has()`.
+            if (attrs_changed || state_changed) && (sty.is_styled() || conservative_children) {
                 let snapshot = ServoElementSnapshot {
                     state: Some(sty.state),
                     attrs: attrs_changed.then(|| snapshot_attrs(&sty.attrs)),
@@ -1119,7 +1450,33 @@ impl StyleEngine {
                 sty.dirty_descendants.store(true, Ordering::Relaxed);
                 dirty = true;
             }
+            if sty.custom_states != custom_states {
+                if sty.is_styled() {
+                    // Servo's snapshots do not record custom states, so restyle what
+                    // `:state()` can reach outside `:has()`: the element, its
+                    // descendants and its siblings (`:state(a) ~ b`, `:nth-child(of)`).
+                    custom_states_changed = sty
+                        .custom_states
+                        .iter()
+                        .filter(|s| !custom_states.contains(s))
+                        .chain(
+                            custom_states
+                                .iter()
+                                .filter(|s| !sty.custom_states.contains(s)),
+                        )
+                        .cloned()
+                        .collect();
+                    if let Some(mut data) = sty.element_data_mut() {
+                        data.hint.insert(RestyleHint::restyle_subtree());
+                    }
+                    dirty = true;
+                }
+                sty.custom_states = custom_states;
+            }
             if sty.children != children {
+                if conservative_children && sty.is_styled() {
+                    self.child_lists.push((id, sty.children.clone()));
+                }
                 added = children
                     .iter()
                     .copied()
@@ -1144,6 +1501,17 @@ impl StyleEngine {
             }
             if shadow_attached {
                 added.extend(shadow_root);
+            }
+        }
+        if !custom_states_changed.is_empty() {
+            if let Some(parent) = node.parent.and_then(|p| self.styled_element_mut(p)) {
+                if let Some(mut data) = parent.element_data_mut() {
+                    data.hint.insert(RestyleHint::restyle_subtree());
+                }
+                parent.dirty_descendants.store(true, Ordering::Relaxed);
+            }
+            if self.sheets_have_relative_selectors {
+                self.custom_states_changed.push((id, custom_states_changed));
             }
         }
         if dirty {
@@ -1815,6 +2183,10 @@ fn element_state(
     if store.selector_focus_matches(id) {
         state |= ElementState::FOCUS;
     }
+    // `:focus-visible`, as a state so focus changes invalidate it.
+    if store.selector_focus_visible_matches(id) {
+        state |= ElementState::FOCUSRING;
+    }
     if focus_within.contains(&id) {
         state |= ElementState::FOCUS_WITHIN;
     }
@@ -2215,9 +2587,18 @@ mod tests {
 
     /// The incrementally maintained engine agrees with a fresh engine after each mutation.
     fn assert_matches_fresh(store: &mut DocumentStore, engine: &mut StyleEngine, step: &str) {
+        assert_matches_fresh_with(store, engine, CSS, step);
+    }
+
+    fn assert_matches_fresh_with(
+        store: &mut DocumentStore,
+        engine: &mut StyleEngine,
+        css: &str,
+        step: &str,
+    ) {
         engine.flush(store, 0.0);
         let mut fresh = StyleEngine::new(1024, 768);
-        fresh.set_author_sheets(vec![CSS.to_owned()]);
+        fresh.set_author_sheets(vec![css.to_owned()]);
         let mut copy = store.clone();
         fresh.flush(&mut copy, 0.0);
         for id in elements(store) {
@@ -2229,6 +2610,160 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// Inserting and removing elements invalidates the `:has()` subjects they affect:
+    /// ancestors, earlier siblings, and tree-structural pseudo-classes in the argument.
+    #[test]
+    fn has_invalidation_on_child_list_changes() {
+        const HAS_CSS: &str = "
+            .anc:has(.t) { color: rgb(1, 0, 0) } .sib:has(~ .t) { margin-left: 2px }
+            .adj:has(+ .t) { width: 3px } .e:has(:empty) { height: 4px }
+            .f:has(> .t:first-child) { padding-left: 5px }
+            .n:has(> :nth-child(3)) { outline-width: 6px; outline-style: solid }
+            .anc:has(.t) + .after { border-left-width: 7px; border-left-style: solid }";
+        let mut store = parse_html_document(
+            "<div class=anc id=anc><section><div id=deep></div></section></div><p class=after></p>\
+             <div class=sib></div><div class=adj id=adj></div><div id=mid></div>\
+             <div class='e f n' id=e><i>x</i><i>y</i></div>",
+        )
+        .unwrap();
+        let mut engine = StyleEngine::new(1024, 768);
+        engine.set_author_sheets(vec![HAS_CSS.to_owned()]);
+        assert_matches_fresh_with(&mut store, &mut engine, HAS_CSS, "initial");
+        let by_id = |store: &DocumentStore, id: &str| {
+            store
+                .element_by_id(store.document_node(), id)
+                .unwrap()
+                .unwrap()
+        };
+        let make_t = |store: &mut DocumentStore| {
+            let t = store.create_element("div");
+            store.set_attribute(t, "class", "t").unwrap();
+            t
+        };
+
+        let deep = by_id(&store, "deep");
+        let t = make_t(&mut store);
+        store.append_child(deep, t).unwrap();
+        assert_matches_fresh_with(&mut store, &mut engine, HAS_CSS, "descendant inserted");
+        store.remove_child(deep, t).unwrap();
+        assert_matches_fresh_with(&mut store, &mut engine, HAS_CSS, "descendant removed");
+
+        let body = store.node(by_id(&store, "mid")).unwrap().parent.unwrap();
+        let mid = by_id(&store, "mid");
+        let t = make_t(&mut store);
+        store.insert_before(body, t, Some(mid)).unwrap();
+        assert_matches_fresh_with(&mut store, &mut engine, HAS_CSS, "sibling inserted");
+        store.remove_child(body, t).unwrap();
+        assert_matches_fresh_with(&mut store, &mut engine, HAS_CSS, "sibling removed");
+        store.remove_child(body, mid).unwrap();
+        let t = make_t(&mut store);
+        store.append_child(body, t).unwrap();
+        assert_matches_fresh_with(&mut store, &mut engine, HAS_CSS, "later sibling appended");
+
+        let e = by_id(&store, "e");
+        let empty = store.create_element("b");
+        store.append_child(e, empty).unwrap();
+        assert_matches_fresh_with(&mut store, &mut engine, HAS_CSS, "empty child appended");
+        let first = store.node(e).unwrap().first_child.unwrap();
+        let t = make_t(&mut store);
+        store.insert_before(e, t, Some(first)).unwrap();
+        assert_matches_fresh_with(&mut store, &mut engine, HAS_CSS, "first child inserted");
+        store.remove_child(e, t).unwrap();
+        store.remove_child(e, empty).unwrap();
+        assert_matches_fresh_with(&mut store, &mut engine, HAS_CSS, "children removed");
+    }
+
+    /// A tree inserted into a later sibling's subtree, then a class changed inside it,
+    /// as in WPT's has-in-adjacent-position.html.
+    #[test]
+    fn has_invalidation_in_inserted_sibling_subtree() {
+        const HAS_CSS: &str = "div:has(~ div .test) + #subject { color: rgb(1, 0, 0) }";
+        let mut store = parse_html_document(
+            "<main><div id=prev><div><div></div></div></div><div id=subject></div>\
+             <div id=next><div id=next_child><div></div></div></div></main>",
+        )
+        .unwrap();
+        let mut engine = StyleEngine::new(1024, 768);
+        engine.set_author_sheets(vec![HAS_CSS.to_owned()]);
+        assert_matches_fresh_with(&mut store, &mut engine, HAS_CSS, "initial");
+        let by_id = |store: &DocumentStore, id: &str| {
+            store
+                .element_by_id(store.document_node(), id)
+                .unwrap()
+                .unwrap()
+        };
+        let next = by_id(&store, "next");
+        let new_element = store.create_element("div");
+        let new_child = store.create_element("div");
+        store.set_attribute(new_child, "class", "test").unwrap();
+        store.append_child(new_element, new_child).unwrap();
+        store.append_child(next, new_element).unwrap();
+        assert_matches_fresh_with(&mut store, &mut engine, HAS_CSS, "tree inserted");
+        store.set_attribute(new_child, "class", "").unwrap();
+        assert_matches_fresh_with(&mut store, &mut engine, HAS_CSS, "class removed");
+        store.set_attribute(new_child, "class", "test").unwrap();
+        assert_matches_fresh_with(&mut store, &mut engine, HAS_CSS, "class added");
+    }
+
+    /// A state change matched through `:is()` with a never-matching alternative, as in
+    /// WPT's is-where-pseudo-containing-hard-pseudo-and-never-matching.html.
+    #[test]
+    fn is_with_has_and_focus_within() {
+        const IS_CSS: &str = ".c { color: rgb(1, 0, 0) }
+            #s1:is(.c:has(.d):focus-within, .never) { color: rgb(2, 0, 0) }
+            #s3:is(:nth-child(1 of .c):focus-within, .never) { color: rgb(3, 0, 0) }";
+        let mut store = parse_html_document(
+            "<div id=s1 class=c><div class=d></div><a id=a1 href=#>x</a></div>\
+             <div><div id=s3 class=c><div class=d></div><a id=a3 href=#>x</a></div></div>",
+        )
+        .unwrap();
+        let mut engine = StyleEngine::new(1024, 768);
+        engine.set_author_sheets(vec![IS_CSS.to_owned()]);
+        assert_matches_fresh_with(&mut store, &mut engine, IS_CSS, "initial");
+        for anchor in ["a1", "a3"] {
+            let a = store
+                .element_by_id(store.document_node(), anchor)
+                .unwrap()
+                .unwrap();
+            store.set_selector_focus(vec![a]);
+            assert_matches_fresh_with(&mut store, &mut engine, IS_CSS, "focused");
+            store.set_selector_focus(Vec::new());
+            assert_matches_fresh_with(&mut store, &mut engine, IS_CSS, "blurred");
+        }
+    }
+
+    /// Custom states restyle what `:state()` reaches: the element, later siblings and
+    /// `:nth-child(of)` among the siblings.
+    #[test]
+    fn custom_state_changes_restyle() {
+        const STATE_CSS: &str = ":state(--a) { color: rgb(1, 0, 0) }
+            :state(--a) + p { width: 2px }
+            :nth-child(2 of :state(--a)) { height: 3px }";
+        let mut store =
+            parse_html_document("<x-a id=a></x-a><p></p><x-a id=b></x-a><p></p>").unwrap();
+        let mut engine = StyleEngine::new(1024, 768);
+        engine.set_author_sheets(vec![STATE_CSS.to_owned()]);
+        assert_matches_fresh_with(&mut store, &mut engine, STATE_CSS, "initial");
+        let by_id = |store: &DocumentStore, id: &str| {
+            store
+                .element_by_id(store.document_node(), id)
+                .unwrap()
+                .unwrap()
+        };
+        let (a, b) = (by_id(&store, "a"), by_id(&store, "b"));
+        store.set_custom_states(a, vec!["--a".into()]);
+        assert_matches_fresh_with(&mut store, &mut engine, STATE_CSS, "first state");
+        store.set_custom_states(b, vec!["--a".into()]);
+        assert_matches_fresh_with(&mut store, &mut engine, STATE_CSS, "second state");
+        assert_eq!(engine.value(&store, b, "height").as_deref(), Some("3px"));
+        assert_eq!(
+            engine.value(&store, a, "color").as_deref(),
+            Some("rgb(1, 0, 0)")
+        );
+        store.set_custom_states(a, Vec::new());
+        assert_matches_fresh_with(&mut store, &mut engine, STATE_CSS, "first cleared");
     }
 
     #[test]

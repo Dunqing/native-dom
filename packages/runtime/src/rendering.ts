@@ -524,6 +524,7 @@ export function computedStyleFor(element: Element, pseudo?: string): CSSStyleDec
   // attribute changes that no selector or UA rule reads. Detached trees skip
   // those version bumps, so their styles follow every mutation instead.
   const document = element.ownerDocument;
+  document?._syncSelectorFocusForStyle();
   const rendered = document ? document._isRenderedForStyle(element) : false;
   const documentVersion = !document
     ? -1

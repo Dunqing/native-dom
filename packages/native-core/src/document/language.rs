@@ -103,11 +103,21 @@ fn first_strong_direction(text: &str) -> Option<Direction> {
 
 impl DocumentStore {
     pub(crate) fn set_custom_states(&mut self, id: NodeId, states: Vec<String>) {
+        if self.custom_states(id) == states.as_slice() {
+            return;
+        }
+        #[cfg(feature = "stylo")]
+        self.note_style_state(id);
         if states.is_empty() {
             self.custom_states.remove(&id);
         } else {
             self.custom_states.insert(id, states);
         }
+    }
+
+    /// The element's custom state set, which `:state()` matches.
+    pub(crate) fn custom_states(&self, id: NodeId) -> &[String] {
+        self.custom_states.get(&id).map_or(&[], Vec::as_slice)
     }
 
     /// Whether `:state(name)` matches: `name` is in the element's custom

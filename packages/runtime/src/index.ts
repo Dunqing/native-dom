@@ -5361,6 +5361,14 @@ export class Document extends Node {
     this._bumpMutationVersion();
   }
 
+  /**
+   * Internal: mirrors the focus into the native store before styles are computed, as
+   * selector queries do before matching.
+   */
+  _syncSelectorFocusForStyle(): void {
+    this.#syncSelectorFocus(":focus");
+  }
+
   #syncSelectorState(selector: string, subject?: NodeId): void {
     // Syncing the target can bump the mutation version, which the focus sync records.
     this.#syncSelectorTarget(selector);

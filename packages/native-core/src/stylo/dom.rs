@@ -47,6 +47,8 @@ pub(crate) struct StyNode {
     pub(crate) hints: Option<Arc<Locked<PropertyDeclarationBlock>>>,
     pub(crate) cell_style: Option<Arc<Locked<PropertyDeclarationBlock>>>,
     pub(crate) state: ElementState,
+    /// The custom state set as of the last sync, which `:state()` matches.
+    pub(crate) custom_states: Vec<Atom>,
     pub(crate) children: Vec<NodeId>,
     pub(crate) shadow_root: Option<NodeId>,
     /// The shadow root whose tree contains this element, set at sync time.
@@ -116,6 +118,7 @@ impl StyNode {
             selector_flags: AtomicUsize::new(0),
             may_have_animations: AtomicBool::new(false),
             web_effects: None,
+            custom_states: Vec::new(),
         }
     }
 
@@ -144,6 +147,18 @@ pub(crate) struct Shared {
     pub(crate) nodes: Cell<*const Vec<Option<Box<Entry>>>>,
     pub(crate) shadow: Cell<*const ShadowState>,
     pub(crate) lock: SharedRwLock,
+    /// While `:has()` invalidation for removals runs, where each removed node used to
+    /// be; null otherwise (`StyleEngine::invalidate_relative_selectors_for_child_lists`).
+    pub(crate) removed: Cell<*const rustc_hash::FxHashMap<NodeId, OldLinks>>,
+}
+
+/// A removed node's parent and siblings before the removal, which Gecko still has when
+/// it invalidates `:has()` for a removal but the store no longer does at flush time.
+#[derive(Clone, Copy)]
+pub(crate) struct OldLinks {
+    pub(crate) parent: NodeId,
+    pub(crate) prev: Option<NodeId>,
+    pub(crate) next: Option<NodeId>,
 }
 
 /// Slot assignment and shadow-root cascade data, owned by the engine.
@@ -206,7 +221,19 @@ impl<'a> SN<'a> {
         self.store().shadow_host_of(self.0.id).is_some()
     }
     fn dom_parent(&self) -> Option<Self> {
+        if let Some(links) = self.old_links() {
+            return self.lookup(Some(links.parent));
+        }
         self.lookup(self.node().parent)
+    }
+    /// Where this node was before a removal, while removals are being invalidated.
+    fn old_links(&self) -> Option<&'a OldLinks> {
+        let removed = self.shared().removed.get();
+        if removed.is_null() {
+            return None;
+        }
+        // SAFETY: set only while the map outlives the invalidation that reads it.
+        unsafe { &*removed }.get(&self.0.id)
     }
     fn node(&self) -> &'a NodeData {
         self.store().node(self.0.id).expect("stale node id")
@@ -286,7 +313,7 @@ impl<'a> TNode for SN<'a> {
     type ConcreteShadowRoot = SN<'a>;
 
     fn parent_node(&self) -> Option<Self> {
-        self.lookup(self.node().parent)
+        self.dom_parent()
     }
     fn first_child(&self) -> Option<Self> {
         self.lookup(self.node().first_child)
@@ -295,9 +322,15 @@ impl<'a> TNode for SN<'a> {
         self.lookup(self.node().last_child)
     }
     fn prev_sibling(&self) -> Option<Self> {
+        if let Some(links) = self.old_links() {
+            return self.lookup(links.prev);
+        }
         self.lookup(self.node().previous_sibling)
     }
     fn next_sibling(&self) -> Option<Self> {
+        if let Some(links) = self.old_links() {
+            return self.lookup(links.next);
+        }
         self.lookup(self.node().next_sibling)
     }
     fn owner_doc(&self) -> Self::ConcreteDocument {
@@ -433,9 +466,8 @@ impl selectors::Element for SN<'_> {
         match pseudo_class {
             NonTSPseudoClass::Lang(lang) => self.match_element_lang(None, lang),
             NonTSPseudoClass::Target => self.store().selector_target_matches(self.0.id),
-            // Keyboard focus is not distinguished from pointer focus.
-            NonTSPseudoClass::FocusVisible => state.contains(ElementState::FOCUS),
-            NonTSPseudoClass::CustomState(_) | NonTSPseudoClass::ServoNonZeroBorder => false,
+            NonTSPseudoClass::CustomState(state) => self.has_custom_state(&state.0),
+            NonTSPseudoClass::ServoNonZeroBorder => false,
             other => state.intersects(other.state_flag()),
         }
     }
@@ -507,8 +539,8 @@ impl selectors::Element for SN<'_> {
             .parent
             .is_some_and(|p| matches!(self.store().node(p).unwrap().kind, NodeKind::Document))
     }
-    fn has_custom_state(&self, _name: &AtomIdent) -> bool {
-        false
+    fn has_custom_state(&self, name: &AtomIdent) -> bool {
+        self.sty().custom_states.contains(&name.0)
     }
     fn add_element_unique_hashes(&self, filter: &mut BloomFilter) -> bool {
         each_relevant_element_hash(*self, |hash| filter.insert_hash(hash & BLOOM_HASH_MASK));
@@ -829,10 +861,13 @@ impl<'a> TElement for SN<'a> {
     ) -> euclid::default::Size2D<Option<app_units::Au>> {
         Default::default()
     }
-    fn each_custom_state<F>(&self, _callback: F)
+    fn each_custom_state<F>(&self, mut callback: F)
     where
         F: FnMut(&AtomIdent),
     {
+        for state in &self.sty().custom_states {
+            callback(AtomIdent::cast(state));
+        }
     }
     fn has_selector_flags(&self, flags: ElementSelectorFlags) -> bool {
         ElementSelectorFlags::from_bits_retain(self.sty().selector_flags.load(Ordering::Relaxed))
@@ -842,12 +877,15 @@ impl<'a> TElement for SN<'a> {
         let flags = ElementSelectorFlags::from_bits_retain(
             self.sty().selector_flags.load(Ordering::Relaxed),
         );
-        if flags.contains(ElementSelectorFlags::RELATIVE_SELECTOR_SEARCH_DIRECTION_ANCESTOR_SIBLING)
-        {
+        // An element on an ancestor search path also reports the sibling direction.
+        // Stylo 0.24's `AncestorEarlierSibling` walk gives up at the first earlier
+        // sibling that is not on a sibling search path, which misses the anchor of
+        // `.a:has(~ div .b)` when `.b` sits after another child of the `div`. Firefox
+        // fixed the walk to move up to the next ancestor instead; reporting both
+        // directions here makes 0.24 walk at least as far. Drop this with a Stylo that
+        // has the fix.
+        if flags.intersects(ElementSelectorFlags::RELATIVE_SELECTOR_SEARCH_DIRECTION_ANCESTOR) {
             ElementSelectorFlags::RELATIVE_SELECTOR_SEARCH_DIRECTION_ANCESTOR_SIBLING
-        } else if flags.contains(ElementSelectorFlags::RELATIVE_SELECTOR_SEARCH_DIRECTION_ANCESTOR)
-        {
-            ElementSelectorFlags::RELATIVE_SELECTOR_SEARCH_DIRECTION_ANCESTOR
         } else if flags.contains(ElementSelectorFlags::RELATIVE_SELECTOR_SEARCH_DIRECTION_SIBLING) {
             ElementSelectorFlags::RELATIVE_SELECTOR_SEARCH_DIRECTION_SIBLING
         } else {
