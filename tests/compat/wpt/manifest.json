@@ -2056,10 +2056,6 @@
       "reason": "11 of 13 subtests fail; first: assert_equals: Document should have two child nodes expected 2 but got 1"
     },
     {
-      "file": "dom/nodes/DOMImplementation-hasFeature.html",
-      "reason": "136 of 137 subtests fail; first: Cannot read properties of undefined (reading 'apply')"
-    },
-    {
       "file": "dom/nodes/Document-adoptNode-DocumentFragment-with-host.window.js",
       "reason": "2 of 7 subtests fail; first: assert_throws_dom: function \"() => target.adoptNode(root)\" did not throw"
     },
@@ -2086,10 +2082,6 @@
     {
       "file": "dom/nodes/Document-contentType/contentType/contenttype_datauri_02.html",
       "reason": "1 of 1 subtests fail; first: runner timeout"
-    },
-    {
-      "file": "dom/nodes/Document-contentType/contentType/createDocument.html",
-      "reason": "1 of 1 subtests fail; first: assert_equals: expected \"application/xhtml+xml\" but got \"application/xml\""
     },
     {
       "file": "dom/nodes/Document-contentType/contentType/xhr_responseType_document.html",
@@ -2212,10 +2204,6 @@
       "reason": "2 of 3 subtests fail; first: assert_array_equals: expected property 0 to be \"first\" but got \"second\" (expected array [\"first\", \"second\"] got [\"second\", \"first\"])"
     },
     {
-      "file": "dom/nodes/MutationObserver-characterData.html",
-      "reason": "1 of 23 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
-    },
-    {
       "file": "dom/nodes/MutationObserver-childList.html",
       "reason": "18 of 40 subtests fail; first: r100.surroundContents is not a function"
     },
@@ -2260,10 +2248,6 @@
       "reason": "1 of 1 subtests fail; first: assert_true: expected true got false"
     },
     {
-      "file": "dom/nodes/Node-cloneNode-document-with-doctype.html",
-      "reason": "3 of 3 subtests fail; first: Cannot read properties of null (reading 'outerHTML')"
-    },
-    {
       "file": "dom/nodes/Node-cloneNode-svg.html",
       "reason": "2 of 4 subtests fail; first: assert_equals: expected \"svg\" but got \"SVG\""
     },
@@ -2274,10 +2258,6 @@
     {
       "file": "dom/nodes/Node-compareDocumentPosition.html",
       "reason": "1265 of 1444 subtests fail; first: assert_equals: expected 35 but got 37"
-    },
-    {
-      "file": "dom/nodes/Node-contains.html",
-      "reason": "39 of 1482 subtests fail; first: Cannot read properties of null (reading 'contains')"
     },
     {
       "file": "dom/nodes/Node-insertBefore.html",
@@ -2656,20 +2636,12 @@
       "reason": "4 of 4 subtests fail; first: assert_equals: global registry before the move expected (object) object \"[object CustomElementRegistry]\" but got (undefined) undefined"
     },
     {
-      "file": "dom/nodes/moveBefore/moveBefore-dir.html",
-      "reason": "1 of 1 subtests fail; first: Failed to execute 'matches' on 'HTMLSpanElement': ':dir(ltr)' is not a valid selector."
-    },
-    {
       "file": "dom/nodes/moveBefore/moveBefore-disconnected-id-map.html",
       "reason": "1 of 4 subtests fail; first: assert_equals: expected (object) Element node <img name=\"shared-name\" data-document=\"\"></img> but got (undefined) undefined"
     },
     {
       "file": "dom/nodes/moveBefore/moveBefore-id-map.html",
       "reason": "1 of 4 subtests fail; first: assert_equals: expected (undefined) undefined but got (object) Element node <div id=\"target2\"></div>"
-    },
-    {
-      "file": "dom/nodes/moveBefore/moveBefore-lang.html",
-      "reason": "1 of 1 subtests fail; first: Failed to execute 'matches' on 'HTMLSpanElement': ':lang(en)' is not a valid selector."
     },
     {
       "file": "dom/nodes/moveBefore/moveBefore-name-map.html",
@@ -3088,14 +3060,6 @@
       "reason": "8 of 28 subtests fail; first: assert_true: The validity.stepMismatch should be true. expected true got false"
     },
     {
-      "file": "html/semantics/forms/constraints/form-validation-validity-tooLong.html",
-      "reason": "21 of 63 subtests fail; first: assert_false: The validity.tooLong should be false. expected false got true"
-    },
-    {
-      "file": "html/semantics/forms/constraints/form-validation-validity-tooShort.html",
-      "reason": "14 of 63 subtests fail; first: assert_false: The validity.tooShort should be false. expected false got true"
-    },
-    {
       "file": "html/semantics/forms/constraints/form-validation-validity-typeMismatch.html",
       "reason": "1 of 11 subtests fail; first: assert_false: The validity.typeMismatch should be false. expected false got true"
     },
@@ -3106,10 +3070,6 @@
     {
       "file": "html/semantics/forms/constraints/form-validation-validity-valid.html",
       "reason": "20 of 35 subtests fail; first: assert_true: The validity.valid should be true, when control is disabled. expected true got false"
-    },
-    {
-      "file": "html/semantics/forms/constraints/form-validation-validity-valueMissing-weekmonth.html",
-      "reason": "12 of 19 subtests fail; first: assert_false: The validity.valueMissing should be false, when control is disabled. expected false got true"
     },
     {
       "file": "html/semantics/forms/constraints/form-validation-validity-valueMissing.html",
@@ -3292,20 +3252,8 @@
       "reason": "8 of 11 subtests fail; first: assert_equals: expected 0 but got 3"
     },
     {
-      "file": "html/semantics/forms/textfieldselection/selection-start-end.html",
-      "reason": "20 of 45 subtests fail; first: assert_equals: selectionStart setter on input-appended should convert -1 to 2^32-1 expected 10 but got 0"
-    },
-    {
-      "file": "html/semantics/forms/textfieldselection/selection-value-interactions.html",
-      "reason": "2 of 14 subtests fail; first: assert_equals: element.selectionStart should be unchanged expected 2 but got 6"
-    },
-    {
       "file": "html/semantics/forms/textfieldselection/setSelectionRange.html",
       "reason": "1 of 1 subtests fail; first: assert_equals: expected 0 but got 1"
-    },
-    {
-      "file": "html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html",
-      "reason": "63 of 88 subtests fail; first: assert_equals: expected 0 but got 7"
     },
     {
       "file": "html/semantics/forms/textfieldselection/textfieldselection-setSelectionRange.html",
@@ -3576,16 +3524,8 @@
       "reason": "1 of 32 subtests fail; first: assert_equals: expected \"12:00:00.000\" but got \"12:00\""
     },
     {
-      "file": "html/semantics/forms/the-input-element/type-change-state-weekmonth.html",
-      "reason": "38 of 82 subtests fail; first: assert_equals: input.value should be '' after change of state expected \"\" but got \" foo\\rbar \""
-    },
-    {
       "file": "html/semantics/forms/the-input-element/type-change-state.html",
       "reason": "168 of 380 subtests fail; first: assert_equals: input.value should be ' foobar ' after change of state expected \" foobar \" but got \" foo\\rbar \""
-    },
-    {
-      "file": "html/semantics/forms/the-input-element/type-change-text-to-file-to-text.html",
-      "reason": "3 of 3 subtests fail; first: assert_equals: expected \"\" but got \"foo\""
     },
     {
       "file": "html/semantics/forms/the-input-element/url.html",
