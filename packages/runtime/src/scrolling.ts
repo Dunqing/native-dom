@@ -1,0 +1,696 @@
+// Scrolling with native layout: scroll and scrollend events at animation frames, smooth
+// scrolling, scroll snapping and wheel input. Without native layout, scroll offsets are plain
+// stored numbers, as before (see applyElementScroll in rendering.ts).
+//
+// Chromium's behavior is the reference:
+// - Scroll events fire at the next frame, before animation frame callbacks: once per frame at
+//   each scrolled element (not bubbling) or at the document for the viewport (bubbling to the
+//   window). scrollend fires once a scroll completes, instant programmatic ones included.
+// - Programmatic scrolls snap to the snap position nearest the intended end position
+//   (`scrollBy` and wheel input to the nearest one in the scroll's direction).
+// - Smooth scrolls (`behavior: 'smooth'`, or `auto` under `scroll-behavior: smooth`) ease in and
+//   out over a duration that grows with the square root of the distance, as Chromium's
+//   programmatic smooth scroll curve does.
+import { computedStyleFor } from "./rendering.js";
+import { clampScroll, hasNativeLayout, layoutBoxOf } from "./layout.js";
+import { Event } from "./events.js";
+import type { Element } from "./index.js";
+
+interface Scrollable {
+  scrollLeft: number;
+  scrollTop: number;
+  _setScrollOffset(left: number, top: number): boolean;
+}
+
+interface FrameHost {
+  _scheduleRenderingFrame(delay?: number): void;
+}
+
+/** The frame interval of a 60 Hz display, for smooth scroll steps. */
+const FRAME_INTERVAL = 16;
+
+interface Animation {
+  element: Element;
+  from: [number, number];
+  to: [number, number];
+  start: number;
+  duration: number;
+}
+
+interface ScrollState {
+  scrolled: Set<Element>;
+  ended: Set<Element>;
+  animations: Map<Element, Animation>;
+}
+
+const states = new WeakMap<object, ScrollState>();
+
+function stateFor(window: object): ScrollState {
+  let state = states.get(window);
+  if (!state) {
+    state = { scrolled: new Set(), ended: new Set(), animations: new Map() };
+    states.set(window, state);
+  }
+  return state;
+}
+
+/** The runtime's Window of an element (`defaultView` can be a test environment's global). */
+function windowOf(element: Element): (FrameHost & { performance: Performance }) | null {
+  const document = element.ownerDocument as unknown as {
+    _associatedWindow?: FrameHost & { performance: Performance };
+  } | null;
+  const window = document?._associatedWindow;
+  return window && typeof window._scheduleRenderingFrame === "function" ? window : null;
+}
+
+/** Whether scrolling runs through this module (it needs native layout). */
+export function nativeScrolling(element: Element): boolean {
+  return hasNativeLayout(element) && windowOf(element) !== null;
+}
+
+export type ScrollIntent = "end" | "direction";
+
+/**
+ * Scrolls `element` (the root element for the viewport) towards `left`/`top` (undefined keeps
+ * an axis), snapping and animating as Chromium does.
+ */
+export function scrollElement(
+  element: Element,
+  left: number | undefined,
+  top: number | undefined,
+  behavior: ScrollBehavior | undefined,
+  intent: ScrollIntent = "end",
+  snap = true
+): void {
+  const window = windowOf(element)!;
+  const state = stateFor(window);
+  const scrollable = element as unknown as Scrollable;
+  const running = state.animations.get(element);
+  // Relative scrolls during a smooth scroll start from where it is headed.
+  const current: [number, number] = [scrollable.scrollLeft, scrollable.scrollTop];
+  let target: [number, number] = [
+    clampScroll(element, left ?? running?.to[0] ?? current[0], "width"),
+    clampScroll(element, top ?? running?.to[1] ?? current[1], "height")
+  ];
+  if (snap) {
+    target = snapTarget(element, current, target, intent);
+  }
+  if (isSmooth(element, behavior)) {
+    const distance = Math.max(Math.abs(target[0] - current[0]), Math.abs(target[1] - current[1]));
+    if (distance === 0) {
+      if (running) {
+        state.animations.delete(element);
+        state.ended.add(element);
+        window._scheduleRenderingFrame();
+      }
+      return;
+    }
+    state.animations.set(element, {
+      element,
+      from: current,
+      to: target,
+      start: window.performance.now(),
+      duration: smoothScrollDuration(distance)
+    });
+    window._scheduleRenderingFrame();
+    return;
+  }
+  if (running) {
+    state.animations.delete(element);
+  }
+  if (scrollable._setScrollOffset(target[0], target[1])) {
+    state.scrolled.add(element);
+    state.ended.add(element);
+    window._scheduleRenderingFrame();
+  } else if (running) {
+    state.ended.add(element);
+    window._scheduleRenderingFrame();
+  }
+}
+
+/** Chromium's programmatic smooth scroll duration: sqrt(distance) frames at 60 Hz. */
+function smoothScrollDuration(distance: number): number {
+  return (Math.sqrt(distance) / 60) * 1000;
+}
+
+/** Chromium's ease-in-out curve, cubic-bezier(0.42, 0, 0.58, 1). */
+function easeInOut(progress: number): number {
+  // Solve x(t) = progress for t by bisection, then return y(t).
+  const bezier = (t: number, p1: number, p2: number) =>
+    3 * (1 - t) * (1 - t) * t * p1 + 3 * (1 - t) * t * t * p2 + t * t * t;
+  let low = 0;
+  let high = 1;
+  for (let i = 0; i < 30; i++) {
+    const mid = (low + high) / 2;
+    if (bezier(mid, 0.42, 0.58) < progress) {
+      low = mid;
+    } else {
+      high = mid;
+    }
+  }
+  return bezier((low + high) / 2, 0, 1);
+}
+
+function isSmooth(element: Element, behavior: ScrollBehavior | undefined): boolean {
+  if (behavior === "smooth") {
+    return true;
+  }
+  if (behavior === "instant") {
+    return false;
+  }
+  return computedStyleFor(element).getPropertyValue("scroll-behavior") === "smooth";
+}
+
+/** Where `element` is scrolling to: a running smooth scroll's end, or where it is. */
+export function scrollDestination(element: Element): [number, number] {
+  const window = windowOf(element);
+  const running = window ? states.get(window)?.animations.get(element) : undefined;
+  const scrollable = element as unknown as Scrollable;
+  return running ? [...running.to] : [scrollable.scrollLeft, scrollable.scrollTop];
+}
+
+/** Whether a smooth scroll of `element` is running. */
+export function isScrollAnimating(element: Element): boolean {
+  const window = windowOf(element);
+  return window ? (states.get(window)?.animations.has(element) ?? false) : false;
+}
+
+/** Notes a scroll made outside this module (an instant offset change) for the next frame. */
+export function noteScrolled(element: Element): void {
+  const window = windowOf(element);
+  if (!window) {
+    return;
+  }
+  const state = stateFor(window);
+  state.animations.delete(element);
+  state.scrolled.add(element);
+  state.ended.add(element);
+  window._scheduleRenderingFrame();
+}
+
+/** Whether a frame still has scroll work to do (pending events or running animations). */
+export function hasPendingScrollWork(window: object): boolean {
+  const state = states.get(window);
+  return !!state && (state.scrolled.size > 0 || state.ended.size > 0 || state.animations.size > 0);
+}
+
+/**
+ * The scroll steps of a rendering update: advances smooth scrolls, then fires scroll and
+ * scrollend events. Runs at the start of each animation frame, before its callbacks.
+ */
+export function runScrollSteps(window: FrameHost & { performance: Performance }): void {
+  const state = states.get(window);
+  if (!state) {
+    return;
+  }
+  if (state.animations.size > 0) {
+    const now = window.performance.now();
+    for (const animation of state.animations.values()) {
+      const progress = Math.min((now - animation.start) / animation.duration, 1);
+      const eased = easeInOut(progress);
+      const position = [0, 1].map(
+        (axis) => animation.from[axis] + (animation.to[axis] - animation.from[axis]) * eased
+      );
+      const scrollable = animation.element as unknown as Scrollable;
+      if (scrollable._setScrollOffset(position[0], position[1])) {
+        state.scrolled.add(animation.element);
+      }
+      if (progress >= 1) {
+        state.animations.delete(animation.element);
+        state.ended.add(animation.element);
+      }
+    }
+    if (state.animations.size > 0) {
+      window._scheduleRenderingFrame(FRAME_INTERVAL);
+    }
+  }
+  const scrolled = [...state.scrolled];
+  state.scrolled.clear();
+  for (const element of scrolled) {
+    fireScrollEvent(element, "scroll");
+  }
+  // scrollend waits for the frame after a smooth scroll's last step.
+  const ended = [...state.ended].filter((element) => !state.animations.has(element));
+  for (const element of ended) {
+    state.ended.delete(element);
+  }
+  for (const element of ended) {
+    fireScrollEvent(element, "scrollend");
+  }
+}
+
+function fireScrollEvent(element: Element, type: "scroll" | "scrollend"): void {
+  const document = element.ownerDocument;
+  if (!document) {
+    return;
+  }
+  if (element === document.documentElement) {
+    // The viewport's events fire at the document and bubble to the window.
+    document.dispatchEvent(new Event(type, { bubbles: true }));
+  } else if (element.isConnected) {
+    element.dispatchEvent(new Event(type));
+  }
+}
+
+// Scroll snapping (CSS Scroll Snap 1), for the snap types and alignments Chromium supports.
+
+interface SnapType {
+  x: boolean;
+  y: boolean;
+  mandatory: boolean;
+}
+
+function snapTypeOf(element: Element): SnapType | null {
+  const value = computedStyleFor(element).getPropertyValue("scroll-snap-type").trim();
+  if (!value || value === "none") {
+    return null;
+  }
+  const [axis, strictness] = value.split(/\s+/);
+  const x = axis === "x" || axis === "both" || axis === "inline";
+  const y = axis === "y" || axis === "both" || axis === "block";
+  return x || y ? { x, y, mandatory: strictness === "mandatory" } : null;
+}
+
+function px(value: string): number {
+  const number = parseFloat(value);
+  return Number.isFinite(number) ? number : 0;
+}
+
+/** The scrollport of `element` in client coordinates: its padding box, or the viewport. */
+function scrollport(element: Element): {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+} {
+  const document = element.ownerDocument!;
+  if (element === document.documentElement) {
+    const window = (
+      document as unknown as {
+        _associatedWindow: { innerWidth: number; innerHeight: number };
+      }
+    )._associatedWindow;
+    return {
+      left: 0,
+      top: 0,
+      width: element.clientWidth || window.innerWidth,
+      height: element.clientHeight || window.innerHeight
+    };
+  }
+  const rect = element.getBoundingClientRect();
+  return {
+    left: rect.left + element.clientLeft,
+    top: rect.top + element.clientTop,
+    width: element.clientWidth,
+    height: element.clientHeight
+  };
+}
+
+function isScrollContainer(element: Element): boolean {
+  const style = computedStyleFor(element);
+  const scrolls = (value: string) => value === "auto" || value === "scroll" || value === "hidden";
+  return (
+    scrolls(style.getPropertyValue("overflow-x")) || scrolls(style.getPropertyValue("overflow-y"))
+  );
+}
+
+/** The element's parent in the flat tree (through slots and shadow hosts). */
+export function flatParent(element: Element): Element | null {
+  const node = element as unknown as {
+    assignedSlot: Element | null;
+    parentNode: { nodeType: number; host?: Element } | null;
+  };
+  const slot = node.assignedSlot;
+  if (slot) {
+    return slot;
+  }
+  const parent = node.parentNode;
+  if (!parent) {
+    return null;
+  }
+  if (parent.nodeType === 11) {
+    return parent.host ?? null;
+  }
+  return parent.nodeType === 1 ? (parent as unknown as Element) : null;
+}
+
+/** The nearest ancestor scroll container of `element`, or the root element (the viewport). */
+export function nearestScrollContainer(element: Element): Element | null {
+  const root = element.ownerDocument?.documentElement ?? null;
+  for (let ancestor = flatParent(element); ancestor; ancestor = flatParent(ancestor)) {
+    if (ancestor === root || ancestor === element.ownerDocument?.body) {
+      return root;
+    }
+    if (isScrollContainer(ancestor)) {
+      return ancestor;
+    }
+  }
+  return root;
+}
+
+function descendantsOf(container: Element): Element[] {
+  const out: Element[] = [];
+  const visit = (node: { children: ArrayLike<Element>; shadowRoot?: unknown }) => {
+    const shadow = (node as { shadowRoot?: { children: ArrayLike<Element> } | null }).shadowRoot;
+    for (const child of Array.from((shadow ?? node).children)) {
+      out.push(child);
+      visit(child as unknown as { children: ArrayLike<Element> });
+    }
+  };
+  visit(container as unknown as { children: ArrayLike<Element> });
+  return out;
+}
+
+/** The snap positions of `container` on one axis, in its scroll offset coordinates. */
+function snapPositions(container: Element, axis: "x" | "y", current: number): number[] {
+  const document = container.ownerDocument!;
+  const port = scrollport(container);
+  const style = computedStyleFor(container);
+  const rtl = style.getPropertyValue("direction") === "rtl";
+  const padStart = px(
+    style.getPropertyValue(axis === "x" ? "scroll-padding-left" : "scroll-padding-top")
+  );
+  const padEnd = px(
+    style.getPropertyValue(axis === "x" ? "scroll-padding-right" : "scroll-padding-bottom")
+  );
+  const portStart = axis === "x" ? port.left : port.top;
+  const portSize = axis === "x" ? port.width : port.height;
+  const positions: number[] = [];
+  const areas =
+    container === document.documentElement
+      ? descendantsOf(document.body ?? container)
+      : descendantsOf(container);
+  for (const area of areas) {
+    const align = computedStyleFor(area).getPropertyValue("scroll-snap-align").trim();
+    if (!align || align === "none") {
+      continue;
+    }
+    if (nearestScrollContainer(area) !== container) {
+      continue;
+    }
+    if (layoutBoxOf(area) === null) {
+      continue;
+    }
+    // The first value aligns the block axis (y), the second the inline axis (x).
+    const [blockAlign, inlineAlign = blockAlign] = align.split(/\s+/);
+    let value = axis === "x" ? inlineAlign : blockAlign;
+    if (value === "none") {
+      continue;
+    }
+    // The inline axis starts at the right in right-to-left content.
+    if (axis === "x" && rtl && value !== "center") {
+      value = value === "start" ? "end" : "start";
+    }
+    const areaStyle = computedStyleFor(area);
+    const rect = area.getBoundingClientRect();
+    const marginStart = px(
+      areaStyle.getPropertyValue(axis === "x" ? "scroll-margin-left" : "scroll-margin-top")
+    );
+    const marginEnd = px(
+      areaStyle.getPropertyValue(axis === "x" ? "scroll-margin-right" : "scroll-margin-bottom")
+    );
+    const start = (axis === "x" ? rect.left : rect.top) - marginStart - portStart + current;
+    const end = (axis === "x" ? rect.right : rect.bottom) + marginEnd - portStart + current;
+    if (value === "start") {
+      positions.push(start - padStart);
+    } else if (value === "end") {
+      positions.push(end - (portSize - padEnd));
+    } else {
+      positions.push((start + end) / 2 - (padStart + portSize - padEnd) / 2);
+    }
+  }
+  return positions;
+}
+
+/** Chromium's proximity range: a third of the snapport. */
+const PROXIMITY_RATIO = 1 / 3;
+
+function snapAxis(
+  container: Element,
+  axis: "x" | "y",
+  type: SnapType,
+  current: number,
+  target: number,
+  intent: ScrollIntent
+): number {
+  const dimension = axis === "x" ? "width" : "height";
+  const candidates = snapPositions(container, axis, current).map((p) =>
+    clampScroll(container, p, dimension)
+  );
+  if (candidates.length === 0) {
+    return target;
+  }
+  let pool = candidates;
+  if (intent === "direction" && target !== current) {
+    const forward = target > current;
+    const ahead = candidates.filter((p) => (forward ? p > current + 0.5 : p < current - 0.5));
+    if (ahead.length === 0) {
+      return type.mandatory ? nearest(candidates, current) : target;
+    }
+    pool = ahead;
+  }
+  const best = nearest(pool, target);
+  if (!type.mandatory) {
+    const size = axis === "x" ? container.clientWidth : container.clientHeight;
+    if (Math.abs(best - target) > size * PROXIMITY_RATIO) {
+      return target;
+    }
+  }
+  return best;
+}
+
+function nearest(positions: number[], to: number): number {
+  return positions.reduce((best, p) => (Math.abs(p - to) < Math.abs(best - to) ? p : best));
+}
+
+function snapTarget(
+  element: Element,
+  current: [number, number],
+  target: [number, number],
+  intent: ScrollIntent
+): [number, number] {
+  const type = snapTypeOf(element);
+  if (!type) {
+    return target;
+  }
+  return [
+    type.x ? snapAxis(element, "x", type, current[0], target[0], intent) : target[0],
+    type.y ? snapAxis(element, "y", type, current[1], target[1], intent) : target[1]
+  ];
+}
+
+// scrollIntoView (CSSOM View), for horizontal writing modes.
+
+type Alignment = "start" | "center" | "end" | "nearest" | "center-if-needed";
+
+/** Where to scroll one axis of a scrollport so that the box [start, end] aligns as asked. */
+function alignedOffset(
+  current: number,
+  start: number,
+  end: number,
+  portSize: number,
+  align: Alignment
+): number {
+  switch (align) {
+    case "start":
+      return current + start;
+    case "end":
+      return current + end - portSize;
+    case "center":
+      return current + (start + end) / 2 - portSize / 2;
+    case "center-if-needed": {
+      // Chromium's CenterIfNeeded: stay when visible, bring the nearer edge in when partly
+      // visible, center when hidden.
+      if (start >= 0 && end <= portSize) {
+        return current;
+      }
+      if (end <= 0 || start >= portSize) {
+        return current + (start + end) / 2 - portSize / 2;
+      }
+      return alignedOffset(current, start, end, portSize, "nearest");
+    }
+    default: {
+      // Already fully visible, or larger than the scrollport and covering it: stay.
+      if ((start >= 0 && end <= portSize) || (start <= 0 && end >= portSize)) {
+        return current;
+      }
+      // Bring the nearer edge in, preferring the start for boxes larger than the scrollport.
+      const size = end - start;
+      if (start < 0 !== size > portSize) {
+        return current + start;
+      }
+      return current + end - portSize;
+    }
+  }
+}
+
+function parseAlignment(value: unknown, fallback: Alignment): Alignment {
+  return value === "start" || value === "center" || value === "end" || value === "nearest"
+    ? value
+    : fallback;
+}
+
+/** Scrolls every scroll container around `element`, innermost first, to bring it into view. */
+export function scrollIntoView(
+  element: Element,
+  arg: boolean | ScrollIntoViewOptions | undefined
+): void {
+  let block: Alignment = "start";
+  let inline: Alignment = "nearest";
+  let behavior: ScrollBehavior = "auto";
+  if (arg === false) {
+    block = "end";
+  } else if (typeof arg === "object" && arg !== null) {
+    block = parseAlignment(arg.block, "start");
+    inline = parseAlignment(arg.inline, "nearest");
+    behavior = arg.behavior ?? "auto";
+  }
+  scrollIntoViewAligned(element, block, inline, behavior);
+}
+
+/**
+ * Chromium's scrolling for focus() without preventScroll and for its non-standard
+ * scrollIntoViewIfNeeded(): center if needed (or the nearest edge with `center` false).
+ */
+export function scrollIntoViewIfNeeded(element: Element, center = true): void {
+  const align: Alignment = center ? "center-if-needed" : "nearest";
+  scrollIntoViewAligned(element, align, align, "auto");
+}
+
+function scrollIntoViewAligned(
+  element: Element,
+  block: Alignment,
+  inline: Alignment,
+  behavior: ScrollBehavior
+): void {
+  if (layoutBoxOf(element) == null) {
+    return;
+  }
+  const document = element.ownerDocument!;
+  const root = document.documentElement;
+  const rect = element.getBoundingClientRect();
+  const box = { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom };
+  const fixed = (() => {
+    for (let n: Element | null = element; n; n = flatParent(n)) {
+      if (computedStyleFor(n).getPropertyValue("position") === "fixed") {
+        return true;
+      }
+    }
+    return false;
+  })();
+  for (let container = nearestScrollContainer(element); container;) {
+    const isRoot = container === root;
+    if (isRoot && fixed) {
+      break;
+    }
+    const port = scrollport(container);
+    const scrollable = container as unknown as Scrollable;
+    const rtl = computedStyleFor(container).getPropertyValue("direction") === "rtl";
+    // In right-to-left content, inline start and end are the right and left edges.
+    const inlineAlign: Alignment =
+      rtl && (inline === "start" || inline === "end")
+        ? inline === "start"
+          ? "end"
+          : "start"
+        : inline;
+    const x = alignedOffset(
+      scrollable.scrollLeft,
+      box.left - port.left,
+      box.right - port.left,
+      port.width,
+      inlineAlign
+    );
+    const y = alignedOffset(
+      scrollable.scrollTop,
+      box.top - port.top,
+      box.bottom - port.top,
+      port.height,
+      block
+    );
+    const before = [scrollable.scrollLeft, scrollable.scrollTop];
+    const target = [clampScroll(container, x, "width"), clampScroll(container, y, "height")];
+    scrollElement(container, target[0], target[1], behavior, "end", true);
+    // Outer scrollports see the box where this scroll moves it.
+    const finalX = isScrollAnimating(container) ? target[0] : scrollable.scrollLeft;
+    const finalY = isScrollAnimating(container) ? target[1] : scrollable.scrollTop;
+    const dx = finalX - before[0];
+    const dy = finalY - before[1];
+    box.left -= dx;
+    box.right -= dx;
+    box.top -= dy;
+    box.bottom -= dy;
+    if (isRoot) {
+      break;
+    }
+    container = nearestScrollContainer(container);
+  }
+}
+
+// Wheel input.
+
+/** Whether `element` can scroll further by `delta` on an axis. */
+function canScroll(element: Element, axis: "x" | "y", delta: number): boolean {
+  if (delta === 0) {
+    return false;
+  }
+  const document = element.ownerDocument!;
+  if (element !== document.documentElement) {
+    const overflow = computedStyleFor(element).getPropertyValue(
+      axis === "x" ? "overflow-x" : "overflow-y"
+    );
+    if (overflow !== "auto" && overflow !== "scroll") {
+      return false;
+    }
+  }
+  const current = scrollDestination(element)[axis === "x" ? 0 : 1];
+  return clampScroll(element, current + delta, axis === "x" ? "width" : "height") !== current;
+}
+
+/** Chromium's pixels per wheel line and page. */
+const LINE_HEIGHT = 40;
+
+/**
+ * Scrolls for a wheel event the page did not cancel: the innermost scroll container under the
+ * target that can move in the wheel's direction, or the viewport (Chromium scroll chaining,
+ * ignoring overscroll-behavior). Wheel scrolls animate and then snap in their direction.
+ */
+export function scrollForWheel(
+  target: Element,
+  deltaX: number,
+  deltaY: number,
+  deltaMode: number
+): void {
+  const document = target.ownerDocument!;
+  const scale = deltaMode === 1 ? LINE_HEIGHT : deltaMode === 2 ? 0 : 1;
+  let dx = deltaX * scale;
+  let dy = deltaY * scale;
+  if (deltaMode === 2) {
+    dx = deltaX * (document.documentElement.clientWidth || 0);
+    dy = deltaY * (document.documentElement.clientHeight || 0);
+  }
+  for (let element: Element | null = target; element; element = flatParent(element)) {
+    const isRoot = element === document.documentElement;
+    if (!isRoot && element === document.body) {
+      continue;
+    }
+    if (canScroll(element, "x", dx) || canScroll(element, "y", dy)) {
+      const [left, top] = scrollDestination(element);
+      scrollElement(
+        element,
+        dx ? left + dx : undefined,
+        dy ? top + dy : undefined,
+        "smooth",
+        "direction"
+      );
+      return;
+    }
+    if (isRoot) {
+      return;
+    }
+  }
+  const root = document.documentElement;
+  if (canScroll(root, "x", dx) || canScroll(root, "y", dy)) {
+    const [left, top] = scrollDestination(root);
+    scrollElement(root, left + dx, top + dy, "smooth", "direction");
+  }
+}

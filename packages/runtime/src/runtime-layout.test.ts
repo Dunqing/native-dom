@@ -202,3 +202,162 @@ describe.skipIf(!hasLayout)("native layout in shadow trees", () => {
     ]);
   });
 });
+
+describe.skipIf(!hasLayout)("native scrolling", () => {
+  const frame = (window: Window) =>
+    new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
+  const row = (count: number) =>
+    `<div id=s style="width: 200px; height: 50px; overflow: auto; display: flex">${'<div style="flex: none; width: 70px; height: 40px"></div>'.repeat(count)}</div>`;
+
+  it("runs right-to-left scroll offsets from minus the overflow to 0", () => {
+    const window = page("body { margin: 0 }", row(10).replace("<div id=s", "<div id=s dir=rtl"));
+    const scroller = window.document.getElementById("s")!;
+    expect(scroller.scrollWidth).toBe(700);
+    scroller.scrollLeft = 100;
+    expect(scroller.scrollLeft).toBe(0);
+    scroller.scrollLeft = -1000;
+    expect(scroller.scrollLeft).toBe(-500);
+    expect(scroller.children.item(9)!.getBoundingClientRect().x).toBe(0);
+  });
+
+  it("fires scroll and scrollend once per frame, at the document for the viewport", async () => {
+    const window = page("body { margin: 0 }", row(10) + `<div style="height: 2000px"></div>`);
+    const { document } = window;
+    const scroller = document.getElementById("s")!;
+    const log: string[] = [];
+    scroller.addEventListener("scroll", (e) =>
+      log.push(`${e.type} ${e.bubbles} ${scroller.scrollLeft}`)
+    );
+    scroller.addEventListener("scrollend", (e) => log.push(e.type));
+    window.addEventListener("scroll", (e) => log.push(`window ${e.target === document}`));
+    window.addEventListener("scrollend", () => log.push("window scrollend"));
+    scroller.scrollLeft = 50;
+    scroller.scrollLeft = 60;
+    window.scrollTo(0, 100);
+    window.scrollTo(0, 100);
+    expect(log).toEqual([]);
+    window.requestAnimationFrame(() => log.push("frame callback"));
+    await frame(window);
+    expect(log).toEqual([
+      "scroll false 60",
+      "window true",
+      "scrollend",
+      "window scrollend",
+      "frame callback"
+    ]);
+  });
+
+  it("clamps scroll offsets when the content shrinks", async () => {
+    const window = page("body { margin: 0 }", `<div id=tall style="height: 2000px"></div>`);
+    const { document } = window;
+    window.scrollTo(0, 1000);
+    await frame(window);
+    let scrolled = 0;
+    window.addEventListener("scroll", () => scrolled++);
+    document.getElementById("tall")!.style.height = "700px";
+    expect(window.scrollY).toBe(100);
+    document.getElementById("tall")!.remove();
+    expect(window.scrollY).toBe(0);
+    await frame(window);
+    expect(scrolled).toBe(1);
+  });
+
+  it("snaps to the nearest snap position, or the next one in a relative scroll's direction", async () => {
+    const window = page(
+      "body { margin: 0 } #s { scroll-snap-type: x mandatory } #s > div { scroll-snap-align: start }",
+      row(10)
+    );
+    const scroller = window.document.getElementById("s")!;
+    scroller.scrollLeft = 100;
+    expect(scroller.scrollLeft).toBe(70);
+    scroller.scrollBy(10, 0);
+    expect(scroller.scrollLeft).toBe(140);
+    scroller.scrollBy({ left: -10 });
+    expect(scroller.scrollLeft).toBe(70);
+    // The last snap position, 630, lies past the end and clamps to it.
+    scroller.scrollLeft = 600;
+    expect(scroller.scrollLeft).toBe(500);
+  });
+
+  it("scrolls smoothly over frames and fires scrollend at the end", async () => {
+    const window = page("body { margin: 0 }", row(10));
+    const scroller = window.document.getElementById("s")!;
+    const positions: number[] = [];
+    scroller.addEventListener("scroll", () => positions.push(scroller.scrollLeft));
+    const ended = new Promise((resolve) => scroller.addEventListener("scrollend", resolve));
+    scroller.scrollTo({ left: 400, behavior: "smooth" });
+    expect(scroller.scrollLeft).toBe(0);
+    await ended;
+    expect(scroller.scrollLeft).toBe(400);
+    expect(positions.length).toBeGreaterThan(3);
+    expect(positions).toEqual([...positions].sort((a, b) => a - b));
+    // scroll-behavior: smooth applies to scrollLeft assignments.
+    scroller.style.setProperty("scroll-behavior", "smooth");
+    scroller.scrollLeft = 0;
+    expect(scroller.scrollLeft).toBe(400);
+    scroller.style.removeProperty("scroll-behavior");
+    scroller.scrollLeft = 0;
+    expect(scroller.scrollLeft).toBe(0);
+  });
+
+  it("scrolls elements into view with block and inline alignment", () => {
+    const window = page(
+      "body { margin: 0 }",
+      row(10) + `<div style="height: 2000px"></div><div id=end style="height: 10px"></div>`
+    );
+    const { document } = window;
+    const scroller = document.getElementById("s")!;
+    scroller.children.item(5)!.scrollIntoView({ inline: "center", block: "nearest" });
+    expect(scroller.scrollLeft).toBe(350 + 35 - 100);
+    expect(window.scrollY).toBe(0);
+    scroller.children.item(0)!.scrollIntoView({ inline: "nearest" });
+    expect(scroller.scrollLeft).toBe(0);
+    document.getElementById("end")!.scrollIntoView(false);
+    expect(window.scrollY).toBe(2060 - 600);
+    document.getElementById("end")!.scrollIntoView();
+    expect(window.scrollY).toBe(2060 - 600);
+    scroller.scrollIntoView({ block: "start" });
+    expect(window.scrollY).toBe(0);
+  });
+
+  it("scrolls a newly focused element into view, centered if hidden", () => {
+    const window = page(
+      "body { margin: 0 }",
+      row(10).replace(/<div style="flex/g, '<div tabindex=0 style="flex')
+    );
+    const scroller = window.document.getElementById("s")!;
+    const item = (i: number) => scroller.children.item(i) as HTMLElement;
+    item(1).focus();
+    expect(scroller.scrollLeft).toBe(0);
+    // Partly visible: the nearer edge comes in.
+    item(2).focus();
+    expect(scroller.scrollLeft).toBe(210 - 200);
+    // Hidden: centered.
+    item(8).focus();
+    expect(scroller.scrollLeft).toBe(560 + 35 - 100);
+    item(0).focus({ preventScroll: true });
+    expect(scroller.scrollLeft).toBe(495);
+  });
+
+  it("scrolls for user wheel input unless the page cancels it", async () => {
+    const window = page("body { margin: 0 }", row(10));
+    const scroller = window.document.getElementById("s")!;
+    const wheel = (window as unknown as Record<symbol, (t: unknown, i: object) => boolean>)[
+      Symbol.for("nativeDom.userWheel")
+    ].bind(window);
+    // Events a page dispatches are untrusted and do not scroll.
+    scroller.dispatchEvent(new window.WheelEvent("wheel", { deltaX: 100, bubbles: true }));
+    await frame(window);
+    expect(scroller.scrollLeft).toBe(0);
+    const cancel = (e: { preventDefault(): void }) => e.preventDefault();
+    scroller.addEventListener("wheel", cancel);
+    expect(wheel(scroller.children.item(0)!, { deltaX: 100 })).toBe(false);
+    await frame(window);
+    expect(scroller.scrollLeft).toBe(0);
+    scroller.removeEventListener("wheel", cancel);
+    const ended = new Promise((resolve) => scroller.addEventListener("scrollend", resolve));
+    expect(wheel(scroller.children.item(0)!, { deltaX: 100 })).toBe(true);
+    await ended;
+    expect(scroller.scrollLeft).toBe(100);
+  });
+});

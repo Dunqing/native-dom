@@ -1,3 +1,4 @@
+import { notifyIntersectionObservers } from "./observers.js";
 import { VirtualConsole, VirtualConsolePrinter } from "./virtual-console.js";
 
 export interface WindowOptions {
@@ -202,6 +203,8 @@ function syncViewportSetting(settings: Record<string, unknown>, window: HappyDOM
 }
 
 function dispatchResize(window: HappyDOMWindowLike): void {
+  // A new viewport can resize and move every box: re-check layout-driven observers.
+  notifyIntersectionObservers();
   if (typeof window.dispatchEvent !== "function" || typeof window.Event !== "function") {
     return;
   }

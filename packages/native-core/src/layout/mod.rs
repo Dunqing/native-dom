@@ -126,6 +126,10 @@ pub struct BoxGeometry {
     /// The scrollable overflow size (`scrollWidth`/`scrollHeight`).
     pub scroll_width: f32,
     pub scroll_height: f32,
+    /// Whether the scroll origin is at the right (bottom) edge, as in `direction: rtl` or
+    /// `flex-direction: row-reverse`: the scroll offset then runs from minus the overflow to 0.
+    pub scroll_reversed_x: bool,
+    pub scroll_reversed_y: bool,
     pub position_fixed: bool,
     /// The border box with transforms applied (its bounding box).
     pub transformed: Rect<f32>,
@@ -293,7 +297,10 @@ impl LayoutEngine {
                     right: clip.right.min(visible.right),
                     bottom: clip.bottom.min(visible.bottom),
                 };
-                if let Some((sx, sy)) = b.node.and_then(|n| self.scroll.get(&n)) {
+                if let Some(&(sx, sy)) = b.node.and_then(|n| self.scroll.get(&n)) {
+                    // Offsets stay within the scrollable overflow as it changes (Chromium
+                    // clamps them after layout).
+                    let (sx, sy) = clamp_scroll_offset(&b.layout, sx, sy);
                     child_transform = transform.compose(&Affine([1.0, 0.0, 0.0, 1.0, -sx, -sy]));
                 }
             }
@@ -356,6 +363,8 @@ impl LayoutEngine {
                 padding,
                 scroll_width: 0.0,
                 scroll_height: 0.0,
+                scroll_reversed_x: false,
+                scroll_reversed_y: false,
                 position_fixed: fixed,
                 transformed: self.transforms[root].bounds(rect),
             });
@@ -373,6 +382,8 @@ impl LayoutEngine {
             padding: layout.padding,
             scroll_width: client_width + layout.scroll_width(),
             scroll_height: client_height + layout.scroll_height(),
+            scroll_reversed_x: layout.scrollable_overflow_rect.is_reversed().x,
+            scroll_reversed_y: layout.scrollable_overflow_rect.is_reversed().y,
             position_fixed: fixed,
             transformed: self.transforms[index as usize].bounds(Rect {
                 left: origin.x,
@@ -475,4 +486,22 @@ fn resolve_rect(style: &ComputedValues, _kind: Kind, border: bool) -> Rect<f32> 
     } else {
         s.padding().resolve_or_zero(None, tree::resolve_calc)
     }
+}
+
+/// Clamps a scroll offset to the box's scroll range: `[0, overflow]`, or `[-overflow, 0]` on
+/// an axis whose scroll origin is at the end edge.
+fn clamp_scroll_offset(layout: &taffy::Layout, x: f32, y: f32) -> (f32, f32) {
+    let reversed = layout.scrollable_overflow_rect.is_reversed();
+    let clamp = |value: f32, max: f32, reversed: bool| {
+        let max = max.max(0.0);
+        if reversed {
+            value.clamp(-max, 0.0)
+        } else {
+            value.clamp(0.0, max)
+        }
+    };
+    (
+        clamp(x, layout.scroll_width(), reversed.x),
+        clamp(y, layout.scroll_height(), reversed.y),
+    )
 }

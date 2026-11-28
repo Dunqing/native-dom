@@ -19,6 +19,7 @@ import {
 } from "./css.js";
 import { expandShorthand, shorthandLonghandsOf } from "./css-shorthands.js";
 import { createRequire } from "node:module";
+import { nativeScrolling, scrollDestination, scrollElement } from "./scrolling.js";
 import { enableStyloControlTracking, htmlElementState, styloDirtyControls } from "./html-state.js";
 import { colorProperties, inheritedProperties, initialValues } from "./css-properties.generated.js";
 import { Element, SVGElement, type HTMLElement, type Node, type ShadowRoot } from "./index.js";
@@ -413,6 +414,19 @@ export function applyElementScroll(
   receiverName = "Element"
 ): void {
   const options = parseScrollArguments(functionName, first, second, receiverName);
+  if (nativeScrolling(element)) {
+    const base = scrollDestination(element);
+    const left =
+      options.left === undefined
+        ? undefined
+        : normalizeScrollValue(options.left) + (relative ? base[0] : 0);
+    const top =
+      options.top === undefined
+        ? undefined
+        : normalizeScrollValue(options.top) + (relative ? base[1] : 0);
+    scrollElement(element, left, top, options.behavior, relative ? "direction" : "end");
+    return;
+  }
   const commit = () => {
     if (options.left !== undefined) {
       element.scrollLeft = relative

@@ -172,7 +172,19 @@ import {
   WebGLContextEvent,
   WheelEvent
 } from "./events.js";
+import type { WheelEventInit as RuntimeWheelEventInit } from "./events.js";
 import { VisualViewport } from "./visual-viewport.js";
+import {
+  hasPendingScrollWork,
+  isScrollAnimating,
+  nativeScrolling,
+  noteScrolled,
+  runScrollSteps,
+  scrollElement,
+  scrollForWheel,
+  scrollIntoView,
+  scrollIntoViewIfNeeded
+} from "./scrolling.js";
 import {
   captureAttributeMethods,
   getAttributeOf,
@@ -251,7 +263,8 @@ import {
   LABEL_SYMBOL,
   LANGUAGE_SYMBOL,
   SETTINGS_SYMBOL,
-  TRACK_SYMBOL
+  TRACK_SYMBOL,
+  USER_WHEEL_SYMBOL
 } from "./internal-symbols.js";
 import {
   assertIllegalConstructor,
@@ -2408,9 +2421,50 @@ export class Window extends EventTarget {
     return id;
   }
 
+  /**
+   * Wheel input from automation (the browser-mode shim): fires `wheel` at `target` and,
+   * unless it is cancelled, scrolls the way Chromium does for a trusted wheel event.
+   * Events from `dispatchEvent` are untrusted and do not scroll, as in browsers.
+   */
+  [USER_WHEEL_SYMBOL](target: Element, init: RuntimeWheelEventInit = {}): boolean {
+    const event = new WheelEvent("wheel", {
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+      view: this,
+      ...init
+    });
+    const allowed = target.dispatchEvent(event);
+    if (allowed && nativeScrolling(target)) {
+      scrollForWheel(target, event.deltaX, event.deltaY, event.deltaMode);
+    }
+    return allowed;
+  }
+
+  /**
+   * Makes sure a frame runs, for rendering work such as scroll events: on the next macrotask,
+   * or after `delay` ms for animations that advance with time (smooth scrolls), so they step
+   * at about 60 Hz instead of spinning.
+   */
+  _scheduleRenderingFrame(delay = 0): void {
+    if (this.#closed || this.#cancelAnimationFrameTask) {
+      return;
+    }
+    if (delay === 0) {
+      this.#cancelAnimationFrameTask = hostScheduleTask(() => this.#runAnimationFrame());
+      return;
+    }
+    const handle = hostSetTimeout(() => this.#runAnimationFrame(), delay);
+    this.#cancelAnimationFrameTask = () => hostClearTimeout(handle);
+  }
+
   cancelAnimationFrame(id: number): void {
     this.#animationFrames.delete(id);
-    if (this.#animationFrames.size === 0 && this.#cancelAnimationFrameTask) {
+    if (
+      this.#animationFrames.size === 0 &&
+      this.#cancelAnimationFrameTask &&
+      !hasPendingScrollWork(this)
+    ) {
       this.#cancelAnimationFrameTask();
       this.#cancelAnimationFrameTask = null;
     }
@@ -2418,6 +2472,11 @@ export class Window extends EventTarget {
 
   #runAnimationFrame(): void {
     this.#cancelAnimationFrameTask = null;
+    if (this.#closed) {
+      return;
+    }
+    // The scroll steps of the rendering update run before the frame's callbacks.
+    runScrollSteps(this);
     if (this.#closed) {
       return;
     }
@@ -2715,6 +2774,7 @@ export class Window extends EventTarget {
       this.#timeouts.size +
       this.#intervals.size +
       this.#animationFrames.size +
+      (hasPendingScrollWork(this) ? 1 : 0) +
       this.#asyncTasks.size
     );
   }
@@ -6048,8 +6108,14 @@ export class Element extends Node {
     return root;
   }
 
-  focus(): void {
+  focus(options?: FocusOptions): void {
+    const before = this._document._activeElementRaw();
     focusElement(this);
+    // Chromium scrolls a newly focused element into view, centering it if needed.
+    const focused = this._document._activeElementRaw();
+    if (!options?.preventScroll && focused && focused !== before && nativeScrolling(focused)) {
+      scrollIntoViewIfNeeded(focused);
+    }
   }
 
   blur(): void {
@@ -6276,23 +6342,71 @@ export class Element extends Node {
   }
 
   get scrollLeft(): number {
+    this.#reclampScroll();
     return this.#scrollLeft;
   }
 
+  /**
+   * Keeps the stored offsets within the scroll range as content changes size, as Chromium
+   * clamps them after layout (firing scroll when that moves them).
+   */
+  #reclampScroll(): void {
+    if (
+      (this.#scrollLeft === 0 && this.#scrollTop === 0) ||
+      !nativeScrolling(this) ||
+      isScrollAnimating(this) ||
+      // Boxless elements keep their offsets, which Chromium restores when they are laid out.
+      layoutBoxOf(this) == null
+    ) {
+      return;
+    }
+    const x = clampScroll(this, this.#scrollLeft, "width");
+    const y = clampScroll(this, this.#scrollTop, "height");
+    if (x !== this.#scrollLeft || y !== this.#scrollTop) {
+      this.#scrollLeft = x;
+      this.#scrollTop = y;
+      pushScrollOffset(this, x, y);
+      noteScrolled(this);
+    }
+  }
+
   set scrollLeft(value: number) {
+    if (nativeScrolling(this)) {
+      scrollElement(this, normalizeScrollValue(value), undefined, "auto");
+      return;
+    }
     this.#scrollLeft = clampScroll(this, normalizeScrollValue(value), "width");
     pushScrollOffset(this, this.#scrollLeft, this.#scrollTop);
     notifyIntersectionObservers();
   }
 
   get scrollTop(): number {
+    this.#reclampScroll();
     return this.#scrollTop;
   }
 
   set scrollTop(value: number) {
+    if (nativeScrolling(this)) {
+      scrollElement(this, undefined, normalizeScrollValue(value), "auto");
+      return;
+    }
     this.#scrollTop = clampScroll(this, normalizeScrollValue(value), "height");
     pushScrollOffset(this, this.#scrollLeft, this.#scrollTop);
     notifyIntersectionObservers();
+  }
+
+  /** Moves the scroll offset (clamped) without events or snapping; true when it changed. */
+  _setScrollOffset(left: number, top: number): boolean {
+    const x = clampScroll(this, left, "width");
+    const y = clampScroll(this, top, "height");
+    if (x === this.#scrollLeft && y === this.#scrollTop) {
+      return false;
+    }
+    this.#scrollLeft = x;
+    this.#scrollTop = y;
+    pushScrollOffset(this, x, y);
+    notifyIntersectionObservers();
+    return true;
   }
 
   /** The slot this element is assigned to in an open shadow tree, or null. */
@@ -6694,7 +6808,18 @@ export class Element extends Node {
     }
   }
 
-  scrollIntoView(_arg?: boolean | ScrollIntoViewOptions): void {}
+  scrollIntoView(arg?: boolean | ScrollIntoViewOptions): void {
+    if (nativeScrolling(this)) {
+      scrollIntoView(this, arg);
+    }
+  }
+
+  /** Chromium's non-standard scrollIntoViewIfNeeded (centers by default). */
+  scrollIntoViewIfNeeded(centerIfNeeded = true): void {
+    if (nativeScrolling(this)) {
+      scrollIntoViewIfNeeded(this, centerIfNeeded !== false);
+    }
+  }
 
   removeAttribute(name: string): void {
     if (runtimeStats.enabled) {
@@ -8257,8 +8382,8 @@ export class HTMLElement extends Element {
     }
   }
 
-  focus(): void {
-    focusElement(this);
+  focus(options?: FocusOptions): void {
+    super.focus(options);
   }
 
   blur(): void {

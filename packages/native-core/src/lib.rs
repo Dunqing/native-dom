@@ -140,7 +140,8 @@ impl NativeDocument {
     /// The principal box of `element_id` after laying the document out (lazily: only when
     /// the document, its styles or the viewport changed since the last layout), as
     /// `[x, y, width, height, border left, top, right, bottom, padding left, top, right,
-    /// bottom, scrollWidth, scrollHeight, fixed, transformed left, top, right, bottom]`,
+    /// bottom, scrollWidth, scrollHeight, fixed, transformed left, top, right, bottom,
+    /// scroll origin reversed x, y]`,
     /// with the border box relative to the initial containing block, and the bounding box
     /// of the border box once transforms apply. Empty when the element generates no box; `null` when
     /// styles were never pushed, so the runtime keeps its fallback.
@@ -175,6 +176,8 @@ impl NativeDocument {
                 g.transformed.top,
                 g.transformed.right,
                 g.transformed.bottom,
+                if g.scroll_reversed_x { 1.0 } else { 0.0 },
+                if g.scroll_reversed_y { 1.0 } else { 0.0 },
             ]
             .iter()
             .map(|v| *v as f64)

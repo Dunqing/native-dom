@@ -37,6 +37,9 @@ export interface LayoutBox {
   paddingBottom: number;
   scrollWidth: number;
   scrollHeight: number;
+  /** Whether the scroll origin is at the right or bottom edge (`direction: rtl`, `*-reverse`). */
+  scrollReversedX: boolean;
+  scrollReversedY: boolean;
   fixed: boolean;
   /** The bounding box of the transformed border box: left, top, right, bottom. */
   transformed: [number, number, number, number];
@@ -105,6 +108,8 @@ export function layoutBoxOf(element: Element): LayoutBox | null | undefined {
     paddingBottom: values[11],
     scrollWidth: values[12],
     scrollHeight: values[13],
+    scrollReversedX: values[19] === 1,
+    scrollReversedY: values[20] === 1,
     fixed: values[14] === 1,
     transformed: [values[15], values[16], values[17], values[18]]
   };
@@ -306,8 +311,15 @@ export function clampScroll(element: Element, value: number, axis: "width" | "he
   if (!overflow || overflow === "visible" || overflow === "clip") {
     return 0;
   }
-  const max = layoutScrollSize(element, box, axis) - layoutClientSize(element, box, axis);
-  return Math.min(Math.max(value, 0), Math.max(max, 0));
+  const max = Math.max(
+    layoutScrollSize(element, box, axis) - layoutClientSize(element, box, axis),
+    0
+  );
+  // With the scroll origin at the end edge, offsets run from minus the overflow to 0.
+  if (axis === "width" ? box.scrollReversedX : box.scrollReversedY) {
+    return Math.min(Math.max(value, -max), 0);
+  }
+  return Math.min(Math.max(value, 0), max);
 }
 
 export function layoutOffsetParent(element: Element): Element | null {
