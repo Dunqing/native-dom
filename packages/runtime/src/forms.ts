@@ -102,6 +102,62 @@ export function activateDetailsForClick(target: HTMLElement): void {
   details.open = !details.open;
 }
 
+/**
+ * A link's activation behavior, for same-document URLs: a click on `<a href="#x">` (or
+ * `<area>`) that nothing canceled updates the URL's fragment, which fires hashchange, and
+ * scrolls to the element the fragment indicates (the top for `#` and `#top`). native-dom
+ * does not navigate to other documents, so other links do nothing.
+ */
+export function activateHyperlinkForClick(clicked: HTMLElement): void {
+  // The activation target is the nearest element with activation behavior.
+  const target = clicked.closest(
+    "a[href], area[href], button, input, label, select, summary, textarea"
+  );
+  if (!target || (target.localName !== "a" && target.localName !== "area")) {
+    return;
+  }
+  const browsingContext = (target.getAttribute("target") ?? "").trim().toLowerCase();
+  if (
+    target.hasAttribute("download") ||
+    !["", "_self", "_top", "_parent"].includes(browsingContext)
+  ) {
+    return;
+  }
+  const document = target.ownerDocument;
+  const window = (document as unknown as { _associatedWindow?: Window })._associatedWindow;
+  if (!document || !window) {
+    return;
+  }
+  let url: URL;
+  try {
+    url = new URL(target.getAttribute("href") ?? "", document.baseURI);
+  } catch {
+    return;
+  }
+  const current = new URL(window.location.href);
+  if (!url.href.includes("#") || url.href.split("#")[0] !== current.href.split("#")[0]) {
+    return;
+  }
+  window.location.hash = url.hash;
+  const fragment = url.hash.slice(1);
+  let decoded = fragment;
+  try {
+    decoded = decodeURIComponent(fragment);
+  } catch {
+    // Keep the raw fragment.
+  }
+  const indicated =
+    document.getElementById(fragment) ??
+    document.getElementById(decoded) ??
+    [...document.getElementsByName(decoded)].find((element) => element.localName === "a") ??
+    null;
+  if (indicated) {
+    indicated.scrollIntoView();
+  } else if (fragment === "" || decoded.toLowerCase() === "top") {
+    window.scrollTo(0, 0);
+  }
+}
+
 export function activateFormControlForClick(clicked: HTMLElement): void {
   // The activation target is the nearest element on the event path with activation
   // behavior: a click on a button's content activates the button.

@@ -123,6 +123,7 @@ import {
 import {
   activateDetailsForClick,
   activateFormControlForClick,
+  activateHyperlinkForClick,
   activateLabelControlForClick,
   addFormNamedProperties,
   hasValidityState,
@@ -8841,6 +8842,7 @@ export class HTMLElement extends Element {
         activateLabelControlForClick(this);
         activateDetailsForClick(this);
         activateFormControlForClick(this);
+        activateHyperlinkForClick(this);
       }
       return result;
     }
