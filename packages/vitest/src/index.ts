@@ -389,7 +389,13 @@ export const environment: Environment = {
     }
 
     const createWindowStart = mark(profile);
-    const window = new Window({ url: "http://localhost:3000", layout: layoutOption(options) });
+    // A doctype keeps the test document in standards mode, as app pages are
+    // (docs/design/defaults.md).
+    const window = new Window({
+      html: "<!DOCTYPE html>",
+      url: "http://localhost:3000",
+      layout: layoutOption(options)
+    });
     if (isMatchMediaDisabled()) {
       Object.defineProperty(window, "matchMedia", {
         configurable: true,

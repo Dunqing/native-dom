@@ -44,3 +44,13 @@ Chromium-passing browser tests pass in Node.
 It becomes a package once the Stylo flip lands and layout's scrolling work is
 in. Layout is always on there. The package keeps Chromium's input semantics:
 pointer boundary-event order, clicks at the hit element, and clipboard paste.
+
+## Default document
+
+The Vitest and Jest environments start every test with a `<!DOCTYPE html>`
+document, so `document.compatMode` is `"CSS1Compat"` and `document.doctype`
+is an `html` doctype, as on the app pages tests stand in for and as in
+Vitest's jsdom environment. A `new Window()` given no markup, or markup without
+a doctype, is in quirks mode (`"BackCompat"`), as Chromium puts a page without
+a doctype; documents created by script (`createHTMLDocument()`,
+`createDocument()`, `new Document()`) are in no-quirks mode.

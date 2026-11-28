@@ -17,6 +17,12 @@ describe("register", () => {
     }
   });
 
+  it("starts with a standards-mode document", () => {
+    const window = register();
+    expect(window.document.compatMode).toBe("CSS1Compat");
+    expect(window.document.doctype?.name).toBe("html");
+  });
+
   it("installs window, document, and DOM constructors", () => {
     const window = register();
 

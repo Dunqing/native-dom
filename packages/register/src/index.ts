@@ -530,7 +530,13 @@ export interface RegisterOptions {
 }
 
 export function register(options: RegisterOptions = {}): Window {
-  const window = new Window({ url: "http://localhost:3000", layout: options.layout === true });
+  // A doctype keeps the test document in standards mode, as app pages are
+  // (docs/design/defaults.md).
+  const window = new Window({
+    html: "<!DOCTYPE html>",
+    url: "http://localhost:3000",
+    layout: options.layout === true
+  });
   installGlobal("window", window);
   installGlobal("GLOBAL", window.GLOBAL);
   installGlobal("root", window.root);

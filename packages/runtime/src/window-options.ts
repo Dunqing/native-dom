@@ -4,6 +4,8 @@ import { VirtualConsole, VirtualConsolePrinter } from "./virtual-console.js";
 export interface WindowOptions {
   console?: typeof globalThis.console;
   height?: number;
+  /** The document's markup. Without a doctype the document is in quirks mode, as in Chromium. */
+  html?: string;
   innerHeight?: number;
   innerWidth?: number;
   /**
@@ -89,7 +91,7 @@ export function normalizeWindowOptions(
       console: htmlOrOptions.console ?? globalThis.console,
       consoleProvided: "console" in htmlOrOptions && htmlOrOptions.console !== undefined,
       height,
-      html: "",
+      html: htmlOrOptions.html ?? "",
       layout: htmlOrOptions.layout === true,
       navigatorUserAgent: htmlOrOptions.settings?.navigator?.userAgent,
       settings: htmlOrOptions.settings,

@@ -23,6 +23,19 @@ describe("native-dom Vitest environment", () => {
     }
   });
 
+  it("starts with a standards-mode document", async () => {
+    const { global, teardown } = await setupEnvironment();
+    try {
+      expect(global.document.compatMode).toBe("CSS1Compat");
+      expect(global.document.doctype?.name).toBe("html");
+      expect(global.document.documentElement.outerHTML).toBe(
+        "<html><head></head><body></body></html>"
+      );
+    } finally {
+      await teardown();
+    }
+  });
+
   it("binds global event target methods to the native-dom window", async () => {
     const { global, teardown } = await setupEnvironment();
     const calls: string[] = [];
