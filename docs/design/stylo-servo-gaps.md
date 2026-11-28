@@ -51,7 +51,8 @@ since their multi-keyword forms have no `@property` syntax.
 Declarations of these properties are dropped: CSSOM does not keep them and
 getComputedStyle reads "". Each can be carried as above once a suite needs it.
 
-`accent-color`, `animation-range`, `break-after`, `break-before`, `break-inside`,
+`accent-color`, `animation-range`, `appearance` (so `appearance: base-select`
+and customizable selects too), `break-after`, `break-before`, `break-inside`,
 `clip-rule`, `color-interpolation`, `color-interpolation-filters`, `column-fill`,
 `column-rule` and its longhands, `contain-intrinsic-size` and its longhands,
 `container`, `flood-color`, `flood-opacity`, `font-palette`,

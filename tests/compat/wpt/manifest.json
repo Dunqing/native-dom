@@ -3308,6 +3308,10 @@
       "reason": "4 of 5 subtests fail; first: Failed to execute 'matches' on 'HTMLSelectElement': ':invalid' is not a valid selector."
     },
     {
+      "file": "html/semantics/forms/the-select-element/customizable-select/select-ask-for-reset-base-appearance.html",
+      "reason": "Needs appearance: base-select, which Stylo's Servo build does not have (no appearance property, no ::picker(select)); Chromium passes, Firefox fails the same way"
+    },
+    {
       "file": "html/semantics/forms/the-select-element/customizable-select/select-base-appearance-computed-style.html",
       "reason": "10 of 11 subtests fail; first: assert_equals: background-color expected (string) \"rgba(0, 0, 0, 0)\" but got (undefined) undefined"
     },
