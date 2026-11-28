@@ -1058,6 +1058,18 @@ describe("runtime elements", () => {
     textNode.data = "html { background-color: green; }";
     expect(style.sheet?.cssRules[0].cssText).toBe("html { background-color: green; }");
     expect(documentElementStyle.backgroundColor).toBe("rgb(0, 128, 0)");
+    // Unrelated mutations keep the sheet; changes to its children replace it.
+    window.document.body.append("unrelated");
+    expect(style.sheet?.cssRules[0].cssText).toBe("html { background-color: green; }");
+    const appended = style.appendChild(window.document.createTextNode("p { color: red; }"));
+    expect(style.sheet?.cssRules.map((rule) => rule.cssText)).toEqual([
+      "html { background-color: green; }",
+      "p { color: red; }"
+    ]);
+    appended.appendData(" a { color: red; }");
+    expect(style.sheet?.cssRules).toHaveLength(3);
+    appended.remove();
+    expect(style.sheet?.cssRules).toHaveLength(1);
     style.remove();
     expect(window.document.styleSheets).toEqual([]);
     expect(style.sheet).toBeNull();
@@ -1554,12 +1566,18 @@ describe("runtime elements", () => {
 
     // Unread attributes leave the cached style in place: no style sheet lookup. The
     // lookups are the TypeScript cascade's; Stylo pushes sheets to the engine instead.
-    const querySelectorAll = document.querySelectorAll.bind(document);
+    const styleSheets = Object.getOwnPropertyDescriptor(
+      Object.getPrototypeOf(document),
+      "styleSheets"
+    )!.get!;
     let lookups = 0;
-    document.querySelectorAll = ((selectors: string) => {
-      lookups++;
-      return querySelectorAll(selectors);
-    }) as typeof document.querySelectorAll;
+    Object.defineProperty(document, "styleSheets", {
+      configurable: true,
+      get() {
+        lookups++;
+        return styleSheets.call(document);
+      }
+    });
     box.setAttribute("aria-label", "x");
     box.setAttribute("data-other", "1");
     box.setAttribute("title", "t");
@@ -1580,7 +1598,7 @@ describe("runtime elements", () => {
     if (!hasStylo) {
       expect(lookups).toBeGreaterThan(0);
     }
-    document.querySelectorAll = querySelectorAll;
+    delete (document as { styleSheets?: unknown }).styleSheets;
 
     // The detached element's own style still follows its changes. Native layout, like
     // Chromium, gives detached elements no box, and a block without a width fills the

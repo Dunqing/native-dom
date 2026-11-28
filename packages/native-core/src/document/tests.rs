@@ -767,3 +767,45 @@ fn tracks_whether_event_handler_attributes_may_exist() {
         .unwrap()
         .may_have_event_handler_attributes());
 }
+
+#[test]
+fn children_stamp_changes_with_child_list_and_child_text() {
+    let mut store = DocumentStore::new();
+    let style = store.create_element("style");
+    let other = store.create_element("div");
+    store.append_child(store.body(), style).unwrap();
+    store.append_child(store.body(), other).unwrap();
+    let text = store.create_text("a {}");
+    store.append_child(style, text).unwrap();
+
+    let mut stamp = store.children_stamp(style);
+    assert_eq!(store.children_stamp(style), stamp);
+    let mut changed = |store: &mut DocumentStore| {
+        let next = store.children_stamp(style);
+        let differs = next != stamp;
+        stamp = next;
+        differs
+    };
+
+    // Unrelated mutations, and changes deeper than the children, keep it.
+    let span = store.create_element("span");
+    store.append_child(other, span).unwrap();
+    store.set_text_content(other, "x").unwrap();
+    assert!(!changed(&mut store));
+
+    store.set_node_value(text, "b {}").unwrap();
+    assert!(changed(&mut store));
+    store.set_text_content(text, "c {}").unwrap();
+    assert!(changed(&mut store));
+    let second = store.create_text("d {}");
+    store.append_child(style, second).unwrap();
+    assert!(changed(&mut store));
+    store.remove_child(style, second).unwrap();
+    assert!(changed(&mut store));
+    store.insert_before(style, second, Some(text)).unwrap();
+    assert!(changed(&mut store));
+    store.set_text_content(style, "e {}").unwrap();
+    assert!(changed(&mut store));
+    store.normalize_subtree(style).unwrap();
+    assert!(!changed(&mut store));
+}

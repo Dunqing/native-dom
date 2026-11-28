@@ -25,8 +25,7 @@ impl DocumentStore {
         }
         self.node_mut(parent)?.last_child = Some(child);
         self.bump_mutation();
-        #[cfg(feature = "stylo")]
-        self.note_style_children(parent);
+        self.note_children_changed(parent);
         Ok(child)
     }
 
@@ -66,8 +65,7 @@ impl DocumentStore {
         }
 
         self.bump_mutation();
-        #[cfg(feature = "stylo")]
-        self.note_style_children(parent);
+        self.note_children_changed(parent);
         Ok(true)
     }
 
@@ -189,8 +187,7 @@ impl DocumentStore {
         }
 
         self.bump_mutation();
-        #[cfg(feature = "stylo")]
-        self.note_style_children(parent);
+        self.note_children_changed(parent);
         Ok(true)
     }
 
@@ -238,8 +235,7 @@ impl DocumentStore {
         }
         self.node_mut(reference)?.previous_sibling = Some(child);
         self.bump_mutation();
-        #[cfg(feature = "stylo")]
-        self.note_style_children(parent);
+        self.note_children_changed(parent);
         Ok(child)
     }
 
@@ -358,6 +354,9 @@ impl DocumentStore {
         if let NodeKind::Text(text) = &mut self.node_mut(node_id)?.kind {
             *text = value;
             self.bump_mutation();
+            if let Some(parent) = self.node(node_id)?.parent {
+                self.note_children_changed(parent);
+            }
             return Ok(());
         }
 
@@ -541,8 +540,7 @@ impl DocumentStore {
         child_node.parent = None;
         child_node.previous_sibling = None;
         child_node.next_sibling = None;
-        #[cfg(feature = "stylo")]
-        self.note_style_children(parent);
+        self.note_children_changed(parent);
         Ok(true)
     }
 

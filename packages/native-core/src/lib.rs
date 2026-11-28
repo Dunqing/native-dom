@@ -1347,6 +1347,14 @@ impl NativeDocument {
         serialize_children(&self.store, decode_node_id(node_id)?).map_err(to_napi_error)
     }
 
+    /// Changes whenever the node's child list or one of its child texts' data changes.
+    #[napi]
+    pub fn children_stamp(&mut self, node_id: i64) -> Result<f64> {
+        let id = decode_node_id(node_id)?;
+        self.store.node(id).map_err(to_napi_error)?;
+        Ok(self.store.children_stamp(id) as f64)
+    }
+
     #[napi]
     pub fn text_content(&self, node_id: i64) -> Result<String> {
         text_content(&self.store, decode_node_id(node_id)?).map_err(to_napi_error)

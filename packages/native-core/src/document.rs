@@ -117,6 +117,11 @@ pub struct DocumentStore {
     /// removed nodes, so zero means none exist anywhere.
     event_handler_attributes: usize,
     stats: StoreStats,
+    /// For nodes the runtime watches (`children_stamp`), the value of
+    /// `children_stamp_counter` when their child list or a child text's data last
+    /// changed. Style elements use it to skip re-reading their text.
+    children_stamps: FxHashMap<NodeId, u64>,
+    children_stamp_counter: u64,
     /// Style-relevant changes since Stylo last flushed.
     #[cfg(feature = "stylo")]
     pub(crate) style_log: StyleLog,
@@ -210,6 +215,8 @@ impl DocumentStore {
             is_html_document: true,
             event_handler_attributes: 0,
             stats: StoreStats::default(),
+            children_stamps: FxHashMap::default(),
+            children_stamp_counter: 0,
             #[cfg(feature = "stylo")]
             style_log: StyleLog::new(),
         };
@@ -256,6 +263,8 @@ impl DocumentStore {
             is_html_document: true,
             event_handler_attributes: 0,
             stats: StoreStats::default(),
+            children_stamps: FxHashMap::default(),
+            children_stamp_counter: 0,
             #[cfg(feature = "stylo")]
             style_log: StyleLog::new(),
         };
@@ -394,6 +403,29 @@ impl DocumentStore {
         self.style_log.push(StyleChange::State(id));
     }
 
+    /// Records that `parent`'s child list, or the data of one of its child texts, changed.
+    pub(crate) fn note_children_changed(&mut self, parent: NodeId) {
+        #[cfg(feature = "stylo")]
+        self.note_style_children(parent);
+        if !self.children_stamps.is_empty() {
+            if let Some(stamp) = self.children_stamps.get_mut(&parent) {
+                self.children_stamp_counter += 1;
+                *stamp = self.children_stamp_counter;
+            }
+        }
+    }
+
+    /// A value that changes whenever `id`'s child list or one of its child texts'
+    /// data changes, from the first call for `id` on.
+    pub fn children_stamp(&mut self, id: NodeId) -> u64 {
+        if let Some(stamp) = self.children_stamps.get(&id) {
+            return *stamp;
+        }
+        self.children_stamp_counter += 1;
+        self.children_stamps.insert(id, self.children_stamp_counter);
+        self.children_stamp_counter
+    }
+
     #[cfg(feature = "stylo")]
     pub(crate) fn note_style_children(&mut self, parent: NodeId) {
         self.style_log.push(StyleChange::Children(parent));
@@ -514,8 +546,7 @@ impl DocumentStore {
         }
         self.shadow_roots.insert(host, root);
         self.shadow_hosts.insert(root, host);
-        #[cfg(feature = "stylo")]
-        self.note_style_children(host);
+        self.note_children_changed(host);
         Ok(())
     }
 
@@ -670,10 +701,9 @@ impl DocumentStore {
             NodeKind::Text(text) | NodeKind::Comment(text) => {
                 *text = value.into();
                 self.bump_mutation();
-                // :empty reads child text.
-                #[cfg(feature = "stylo")]
+                // :empty and style elements read child text.
                 if let Some(parent) = self.node(id)?.parent {
-                    self.note_style_children(parent);
+                    self.note_children_changed(parent);
                 }
                 Ok(())
             }

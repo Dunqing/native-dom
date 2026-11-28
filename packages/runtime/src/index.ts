@@ -4158,6 +4158,8 @@ export class Document extends Node {
   #mutationVersion = 0;
   #styleVersion = 0;
   #treeVersion = 0;
+  #styleSheetOwners: Element[] = [];
+  #styleSheetOwnersVersion = -1;
   #eventHandlerAttributesVersion = -1;
   #mayHaveEventHandlerAttributes = true;
   /** Element namespaces; null for elements in no namespace. */
@@ -4405,7 +4407,13 @@ export class Document extends Node {
   }
 
   get styleSheets(): readonly CSSStyleSheet[] {
-    return [...this.querySelectorAll("style,link")]
+    // Which elements own sheets changes only with the tree.
+    const version = this._treeVersion();
+    if (version !== this.#styleSheetOwnersVersion) {
+      this.#styleSheetOwners = [...this.querySelectorAll("style,link")];
+      this.#styleSheetOwnersVersion = version;
+    }
+    return this.#styleSheetOwners
       .map((element) =>
         element instanceof HTMLStyleElement || element instanceof HTMLLinkElement
           ? element.sheet
@@ -7203,6 +7211,8 @@ export class SVGStyleElement extends SVGElement {
   #disabled = false;
   #sheet: CSSStyleSheet | null = null;
   #sheetText = "";
+  #sheetStamp = -1;
+  #sheetStore: NativeDocumentBinding | null = null;
 
   get [Symbol.toStringTag](): string {
     return "SVGStyleElement";
@@ -7245,10 +7255,19 @@ export class SVGStyleElement extends SVGElement {
       return null;
     }
     this.#sheet ??= createOwnedStyleSheet();
-    const text = this.textContent;
-    if (text !== this.#sheetText) {
-      this.#sheet._replaceText(text);
-      this.#sheetText = text;
+    // The text changes only with the element's children, so skip reading it
+    // (all of a framework's stylesheet, often) after unrelated mutations.
+    flushPendingElementInit(this);
+    const store = this._document._native;
+    const stamp = store.childrenStamp(this._id);
+    if (stamp !== this.#sheetStamp || store !== this.#sheetStore) {
+      this.#sheetStamp = stamp;
+      this.#sheetStore = store;
+      const text = this.textContent;
+      if (text !== this.#sheetText) {
+        this.#sheet._replaceText(text);
+        this.#sheetText = text;
+      }
     }
     return this.#sheet;
   }
@@ -12207,6 +12226,8 @@ defineEventHandlerAttributes(HTMLSelectElement.prototype, ["change", "input"]);
 export class HTMLStyleElement extends HTMLElement {
   #sheet: CSSStyleSheet | null = null;
   #sheetText = "";
+  #sheetStamp = -1;
+  #sheetStore: NativeDocumentBinding | null = null;
 
   get disabled(): boolean {
     return htmlElementState.get(this)?.styleDisabled ?? false;
@@ -12237,10 +12258,19 @@ export class HTMLStyleElement extends HTMLElement {
       return null;
     }
     this.#sheet ??= createOwnedStyleSheet();
-    const text = this.textContent;
-    if (text !== this.#sheetText) {
-      this.#sheet._replaceText(text);
-      this.#sheetText = text;
+    // The text changes only with the element's children, so skip reading it
+    // (all of a framework's stylesheet, often) after unrelated mutations.
+    flushPendingElementInit(this);
+    const store = this._document._native;
+    const stamp = store.childrenStamp(this._id);
+    if (stamp !== this.#sheetStamp || store !== this.#sheetStore) {
+      this.#sheetStamp = stamp;
+      this.#sheetStore = store;
+      const text = this.textContent;
+      if (text !== this.#sheetText) {
+        this.#sheet._replaceText(text);
+        this.#sheetText = text;
+      }
     }
     return this.#sheet;
   }
