@@ -312,6 +312,15 @@ fn reports_native_tree_relation_helpers() {
     assert!(store.contains(first, child).unwrap());
     assert!(store.contains(first, first).unwrap());
     assert!(!store.contains(second, child).unwrap());
+    // Through shadow hosts: `first` holds `detached`, whose shadow tree holds `inner`.
+    assert!(!store.contains(first, inner).unwrap());
+    assert!(store.host_including_contains(first, inner).unwrap());
+    assert!(store.host_including_contains(inner, inner).unwrap());
+    assert!(store
+        .host_including_contains(store.document_node(), inner)
+        .unwrap());
+    assert!(!store.host_including_contains(second, inner).unwrap());
+    assert!(!store.host_including_contains(inner, first).unwrap());
     assert_eq!(
         store.first_element_child(store.body()).unwrap(),
         Some(first)

@@ -22,6 +22,20 @@ profile says otherwise.
   `#setAttribute` doesn't ask whether it is rendered. Several reads that always
   go together belong in one native call; that is native-core work, so keep the
   JavaScript side able to take it.
+- **Walk the tree in Rust, not through wrappers.** A JavaScript loop over
+  `parentNode` or `getRootNode()` costs a napi call and a wrapper per
+  ancestor. Insertion's host-including ancestor check is one
+  `hostIncludingContains` call, and the window named-property lookup for an
+  inserted subtree is one `connectedWindowNamedProperties` call, which also
+  answers whether the parent is connected and returns null, allocating
+  nothing, when the subtree has no ids or forms.
+- **Keep one live object per node for collection getters.** `attributes`,
+  `children` and `childNodes` return the same object on every access, as the
+  DOM Standard requires, and refill it only when the document's version (and,
+  for attributes, the Attr-record counter in `attribute-nodes.ts`) says
+  something changed. A collection that belongs to a node passes it as
+  `owner`, so the collection follows the node when adoption gives it a new
+  document and native id.
 - **No per-call option objects or closures.** Read the fields of an options
   argument directly instead of normalizing it into a new object, and loop
   instead of passing a closure to `some` or `findIndex`. `addEventListener`

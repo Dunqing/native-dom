@@ -428,6 +428,63 @@ describe("runtime elements", () => {
     expect(clone.value).toBe("dialog");
   });
 
+  it("keeps one live NamedNodeMap and children collection per node", () => {
+    const window = new Window();
+    const document = window.document;
+    const element = document.createElement("div");
+    const attributes = element.attributes as NamedNodeMap & Record<string, Attr | undefined>;
+    const children = element.children;
+    expect(element.attributes).toBe(attributes);
+    expect(element.children).toBe(children);
+    expect(document.children).toBe(document.children);
+    const fragment = document.createDocumentFragment();
+    expect(fragment.children).toBe(fragment.children);
+
+    expect(attributes.length).toBe(0);
+    element.setAttribute("data-a", "1");
+    element.setAttribute("data-b", "2");
+    expect(attributes.length).toBe(2);
+    expect(attributes[1]?.name).toBe("data-b");
+    expect(attributes.getNamedItem("data-a")?.value).toBe("1");
+    expect(Object.getOwnPropertyNames(attributes)).toContain("data-b");
+    element.removeAttribute("data-b");
+    expect(attributes.length).toBe(1);
+    expect(attributes["data-b"]).toBeUndefined();
+    expect(Object.getOwnPropertyNames(attributes)).not.toContain("data-b");
+    expect(Array.from(attributes, (attribute) => attribute.name)).toEqual(["data-a"]);
+    // Namespaced attributes that share a qualified name change only the Attr records.
+    element.setAttributeNS("urn:a", "key", "1");
+    element.setAttributeNS("urn:b", "key", "2");
+    expect(attributes.getNamedItem("key")?.value).toBe("1");
+    expect(attributes.removeNamedItem("key").value).toBe("1");
+    expect(attributes.getNamedItem("key")?.value).toBe("2");
+    expect(attributes.removeNamedItem("key").value).toBe("2");
+    expect(attributes.length).toBe(1);
+
+    expect(children.length).toBe(0);
+    const first = element.appendChild(document.createElement("span"));
+    element.appendChild(document.createTextNode("text"));
+    const second = element.appendChild(document.createElement("b"));
+    expect(children.length).toBe(2);
+    expect([...children]).toEqual([first, second]);
+    first.remove();
+    expect(children.item(0)).toBe(second);
+
+    // The map and the collection follow their node into another document.
+    const other = document.implementation.createHTMLDocument("");
+    other.body.appendChild(element);
+    expect(element.ownerDocument).toBe(other);
+    expect(element.attributes).toBe(attributes);
+    expect(element.children).toBe(children);
+    element.setAttribute("data-c", "3");
+    expect(attributes.length).toBe(2);
+    expect(children.length).toBe(1);
+    expect(children.item(0)).toBe(second);
+    element.appendChild(other.createElement("i"));
+    expect(children.length).toBe(2);
+    expect(element.childNodes.length).toBe(3);
+  });
+
   it("exposes NamedNodeMap named properties as unenumerable own properties", () => {
     const window = new Window();
     const element = window.document.createElement("div");

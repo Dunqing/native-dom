@@ -1,6 +1,9 @@
 use super::*;
 use std::cmp::Ordering;
 
+/// The `id`s and the forms of a subtree, which `window_named_properties` returns.
+pub type NamedSubtree = (Vec<String>, Vec<NodeId>);
+
 /// The forms above an insertion point, nearest first, and the control names it adds to them.
 pub type FormInsertionNames = Option<(Vec<NodeId>, Vec<(NodeId, String)>)>;
 
@@ -193,15 +196,18 @@ impl DocumentStore {
 
     /// The non-empty `id` values and the `form` elements in `root`'s subtree, each in tree
     /// order: the window named properties and forms to update when the subtree is inserted.
+    /// The non-empty `id`s and the forms in `root`'s subtree, in tree order, or
+    /// `None` when it has neither, so the many insertions without named elements
+    /// allocate nothing.
     pub fn window_named_properties(
         &self,
         root: NodeId,
-    ) -> Result<(Vec<String>, Vec<NodeId>), StoreError> {
-        self.node(root)?;
+    ) -> Result<Option<NamedSubtree>, StoreError> {
         let mut names = Vec::new();
         let mut forms = Vec::new();
-        let mut stack = vec![root];
-        while let Some(id) = stack.pop() {
+        // A preorder walk through the sibling links, which needs no stack.
+        let mut id = root;
+        loop {
             let node = self.node(id)?;
             if let NodeKind::Element(element) = &node.kind {
                 if let Some(name) = element.attributes.get("id").filter(|name| !name.is_empty()) {
@@ -211,13 +217,23 @@ impl DocumentStore {
                     forms.push(id);
                 }
             }
-            let mut child = node.last_child;
-            while let Some(child_id) = child {
-                stack.push(child_id);
-                child = self.node(child_id)?.previous_sibling;
+            if let Some(child) = node.first_child {
+                id = child;
+                continue;
+            }
+            loop {
+                if id == root {
+                    return Ok((!names.is_empty() || !forms.is_empty()).then_some((names, forms)));
+                }
+                let node = self.node(id)?;
+                if let Some(next) = node.next_sibling {
+                    id = next;
+                    break;
+                }
+                // A node below `root` has a parent.
+                id = node.parent.ok_or(StoreError::InvalidParent(id))?;
             }
         }
-        Ok((names, forms))
     }
 
     pub fn root_node(&self, node_id: NodeId) -> Result<NodeId, StoreError> {
@@ -237,6 +253,30 @@ impl DocumentStore {
             root = self.root_node(host)?;
         }
         Ok(root == self.document_node)
+    }
+
+    /// Whether `ancestor_id` is a host-including inclusive ancestor of `node_id`:
+    /// an inclusive ancestor in its tree, or of the shadow host of a shadow root
+    /// it is in. Insertion checks this for every node that can have children.
+    pub fn host_including_contains(
+        &self,
+        ancestor_id: NodeId,
+        node_id: NodeId,
+    ) -> Result<bool, StoreError> {
+        self.node(ancestor_id)?;
+        let mut current = node_id;
+        loop {
+            if current == ancestor_id {
+                return Ok(true);
+            }
+            current = match self.node(current)?.parent {
+                Some(parent) => parent,
+                None => match self.shadow_host_of(current) {
+                    Some(host) => host,
+                    None => return Ok(false),
+                },
+            };
+        }
     }
 
     pub fn contains(&self, ancestor_id: NodeId, node_id: NodeId) -> Result<bool, StoreError> {

@@ -1,4 +1,8 @@
-import { attrOwnerElementSymbol, elementAttributeNodes } from "./attribute-nodes.js";
+import {
+  attrOwnerElementSymbol,
+  elementAttributeNodes,
+  noteAttributeNodesChanged
+} from "./attribute-nodes.js";
 import { copyHTMLElementState } from "./clone-state.js";
 import { DOMException } from "./errors.js";
 import { definitionForConstructor, type CustomElementDefinition } from "./custom-elements.js";
@@ -393,6 +397,7 @@ function transferUpgradedElementState(source: HTMLElement, target: HTMLElement):
     for (const attribute of attributes.values()) {
       attribute[attrOwnerElementSymbol] = target;
     }
+    noteAttributeNodesChanged();
   }
   for (const key of Reflect.ownKeys(source)) {
     const descriptor = Object.getOwnPropertyDescriptor(source, key);

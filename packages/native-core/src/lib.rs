@@ -1031,6 +1031,13 @@ impl NativeDocument {
     }
 
     #[napi]
+    pub fn host_including_contains(&self, ancestor_id: i64, node_id: i64) -> Result<bool> {
+        self.store
+            .host_including_contains(decode_node_id(ancestor_id)?, decode_node_id(node_id)?)
+            .map_err(to_napi_error)
+    }
+
+    #[napi]
     pub fn compare_document_position(&self, node_id: i64, other_id: i64) -> Result<i32> {
         self.store
             .compare_document_position(decode_node_id(node_id)?, decode_node_id(other_id)?)
@@ -1074,15 +1081,34 @@ impl NativeDocument {
     }
 
     #[napi]
-    pub fn window_named_properties(&self, root_id: i64) -> Result<WindowNamedProperties> {
-        let (names, forms) = self
+    pub fn window_named_properties(&self, root_id: i64) -> Result<Option<WindowNamedProperties>> {
+        let properties = self
             .store
             .window_named_properties(decode_node_id(root_id)?)
             .map_err(to_napi_error)?;
-        Ok(WindowNamedProperties {
+        Ok(properties.map(|(names, forms)| WindowNamedProperties {
             names,
             form_ids: forms.into_iter().map(encode_node_id).collect(),
-        })
+        }))
+    }
+
+    /// `windowNamedProperties(rootId)` for a subtree just inserted under
+    /// `parentId`, or null when `parentId` is not connected: an insertion asks
+    /// both in one call.
+    #[napi]
+    pub fn connected_window_named_properties(
+        &self,
+        parent_id: i64,
+        root_id: i64,
+    ) -> Result<Option<WindowNamedProperties>> {
+        if !self
+            .store
+            .is_connected(decode_node_id(parent_id)?)
+            .map_err(to_napi_error)?
+        {
+            return Ok(None);
+        }
+        self.window_named_properties(root_id)
     }
 
     #[napi]

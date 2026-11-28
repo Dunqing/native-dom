@@ -14,14 +14,23 @@ interface NativeNodeListOptions {
   namedItemMode?: NativeNodeListNamedItemMode;
   /** The list depends on tree structure only, so attribute changes keep it. */
   treeOnly?: boolean;
+  /**
+   * The node whose list this is: the list then follows it to the document it is adopted
+   * into, which gives it new native ids, so the node can keep one list for its lifetime.
+   */
+  owner?: Node;
 }
+
+/** A node's document, which `Node` keeps protected; a document's is itself. */
+type NodeWithDocument = { readonly _document: Document };
 
 /**
  * The live or static list of nodes behind NodeList and HTMLCollection, which
  * share it but are separate interfaces: neither is an instance of the other.
  */
 export class NodeCollection<T extends Node = Node> {
-  readonly #document: Document;
+  readonly #initialDocument: Document;
+  readonly #owner: NodeWithDocument | null;
   readonly #ids: readonly NodeId[] | (() => readonly NodeId[]);
   /** A static list over a published query result range. */
   readonly #range: NodeIdRange | null;
@@ -29,6 +38,7 @@ export class NodeCollection<T extends Node = Node> {
   #proxy: NodeCollection<T> | null = null;
   #cachedIds: readonly NodeId[] | null = null;
   #cachedVersion = -1;
+  #cachedDocument: Document | null = null;
   readonly #treeOnly: boolean;
 
   constructor(
@@ -37,7 +47,8 @@ export class NodeCollection<T extends Node = Node> {
     initialIds?: readonly NodeId[],
     options?: NativeNodeListOptions
   ) {
-    this.#document = document;
+    this.#initialDocument = document;
+    this.#owner = (options?.owner as NodeWithDocument | undefined) ?? null;
     if (ids instanceof NodeIdRange) {
       this.#range = ids;
       this.#ids = EMPTY_IDS;
@@ -49,7 +60,8 @@ export class NodeCollection<T extends Node = Node> {
     this.#treeOnly = options?.treeOnly ?? false;
     if (typeof ids === "function" && initialIds) {
       this.#cachedIds = initialIds;
-      this.#cachedVersion = this.#version();
+      this.#cachedDocument = document;
+      this.#cachedVersion = this.#version(document);
     }
     const proxy = new Proxy(this, {
       get(target, property): unknown {
@@ -128,10 +140,10 @@ export class NodeCollection<T extends Node = Node> {
     const range = this.#range;
     if (range !== null) {
       const position = rangePosition(index, range.length);
-      return position < 0 ? null : (this.#document._wrap(range.idAt(position)) as T);
+      return position < 0 ? null : (this.#document()._wrap(range.idAt(position)) as T);
     }
     const id = this.#currentIds()[index];
-    return id == null ? null : (this.#document._wrap(id) as T);
+    return id == null ? null : (this.#document()._wrap(id) as T);
   }
 
   namedItem(name: string): T | T[] | null {
@@ -162,7 +174,7 @@ export class NodeCollection<T extends Node = Node> {
     callback: (value: T, index: number, list: NodeCollection<T>) => void,
     thisArg?: unknown
   ): void {
-    const receiver = thisArg ?? this.#document.defaultView;
+    const receiver = thisArg ?? this.#document().defaultView;
     const list = this.#proxy ?? this;
     for (let index = 0; index < this.length; index++) {
       const value = this.item(index);
@@ -182,18 +194,25 @@ export class NodeCollection<T extends Node = Node> {
     };
   }
 
-  #version(): number {
-    return this.#treeOnly ? this.#document._treeVersion() : this.#document._mutationVersion();
+  #document(): Document {
+    return this.#owner === null ? this.#initialDocument : this.#owner._document;
+  }
+
+  #version(document: Document): number {
+    return this.#treeOnly ? document._treeVersion() : document._mutationVersion();
   }
 
   #currentIds(): readonly NodeId[] {
     if (typeof this.#ids !== "function") {
       return this.#ids;
     }
-    const version = this.#version();
-    if (this.#cachedVersion !== version) {
+    // Versions count per document, so a list whose owner was adopted reads its ids again.
+    const document = this.#document();
+    const version = this.#version(document);
+    if (this.#cachedVersion !== version || this.#cachedDocument !== document) {
       this.#cachedIds = this.#ids();
       this.#cachedVersion = version;
+      this.#cachedDocument = document;
     }
     return this.#cachedIds ?? [];
   }

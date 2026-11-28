@@ -1,5 +1,8 @@
 import { createRequire } from "node:module";
-import type { NativeDocument as NativeDocumentBinding } from "@native-dom/native-core";
+import type {
+  NativeDocument as NativeDocumentBinding,
+  WindowNamedProperties
+} from "@native-dom/native-core";
 import {
   Attr,
   NamedNodeMap,
@@ -12,6 +15,7 @@ import {
   elementAttributeNodes,
   inferredAttributeNamespace,
   normalizeAttributeNamespace,
+  noteAttributeNodesChanged,
   recordParsedAttributeNamespaces,
   setStoredAttributeNode,
   storedAttributeNode,
@@ -777,9 +781,9 @@ function ensurePreInsertionValidity(
   }
   const node = input;
   // The node must not be a host-including inclusive ancestor of the parent.
-  // Only nodes that can have children can be ancestors; the native contains()
-  // covers the parent's own tree, and each shadow host above it is checked
-  // the same way.
+  // Only nodes that can have children can be ancestors, and only in the
+  // parent's document. One native call walks up from the parent through its
+  // ancestors and the shadow hosts above them, without wrapping any of them.
   if (node === parent) {
     throw hierarchyRequestError(method, "The new child element contains the parent.");
   }
@@ -789,16 +793,14 @@ function ensurePreInsertionValidity(
     nodeType === Node.DOCUMENT_FRAGMENT_NODE ||
     nodeType === Node.DOCUMENT_NODE
   ) {
-    let target: Node = parent;
-    while (true) {
-      if (node.contains(target)) {
-        throw hierarchyRequestError(method, "The new child element contains the parent.");
-      }
-      const root = target.getRootNode();
-      if (!(root instanceof ShadowRoot)) {
-        break;
-      }
-      target = root.host;
+    const document = nodeType === Node.DOCUMENT_NODE ? (node as Document) : node.ownerDocument;
+    const parentDocument = parentType === Node.DOCUMENT_NODE ? parent : parent.ownerDocument;
+    if (
+      document !== null &&
+      document === parentDocument &&
+      document._native.hostIncludingContains(node._nativeId, parent._nativeId)
+    ) {
+      throw hierarchyRequestError(method, "The new child element contains the parent.");
     }
   }
   if (child && child.parentNode !== parent) {
@@ -3484,7 +3486,7 @@ export class Node extends EventTarget {
         return this._document._native.childNodes(this._id);
       },
       undefined,
-      { namedItemMode: "none", treeOnly: true }
+      { namedItemMode: "none", treeOnly: true, owner: this }
     );
     return this.#childNodesList;
   }
@@ -3512,11 +3514,10 @@ export class Node extends EventTarget {
       child._document._mayRunCustomElementReactions();
     if (child instanceof DocumentFragment) {
       if (!hasObservers && !hasCustomElements) {
+        const connected = this.isConnected;
         const scripts =
-          this.isConnected && scriptEvaluationEnabledForNode(this)
-            ? scriptElementsInSubtree(child)
-            : [];
-        if (this.isConnected) {
+          connected && scriptEvaluationEnabledForNode(this) ? scriptElementsInSubtree(child) : [];
+        if (connected) {
           this._document._installWindowNamedPropertiesForSubtree(child);
         }
         // Read the fragment's controls before the insertion empties it.
@@ -3743,11 +3744,10 @@ export class Node extends EventTarget {
       child._document._mayRunCustomElementReactions();
     if (child instanceof DocumentFragment) {
       if (!hasObservers && !hasCustomElements) {
+        const connected = this.isConnected;
         const scripts =
-          this.isConnected && scriptEvaluationEnabledForNode(this)
-            ? scriptElementsInSubtree(child)
-            : [];
-        if (this.isConnected) {
+          connected && scriptEvaluationEnabledForNode(this) ? scriptElementsInSubtree(child) : [];
+        if (connected) {
           this._document._installWindowNamedPropertiesForSubtree(child);
         }
         // Read the fragment's controls before the insertion empties it.
@@ -4437,14 +4437,29 @@ export class Node extends EventTarget {
     if (!(node instanceof Element) && !(node instanceof DocumentFragment)) {
       return;
     }
-    if (this.isConnected) {
-      this._document._installWindowNamedPropertiesForSubtree(node);
-      runConnectedScriptsInSubtree(node);
-      if (node instanceof HTMLIFrameElement) {
-        node._loadInitialDocument();
-      } else if (node instanceof HTMLLinkElement) {
-        node._processStylesheet();
-      }
+    const document = this._document;
+    const runsScripts = scriptEvaluationEnabledForDocument(document);
+    if (
+      !runsScripts &&
+      !(node instanceof HTMLIFrameElement) &&
+      !(node instanceof HTMLLinkElement)
+    ) {
+      // One native call, which also asks whether this node is connected and returns null,
+      // allocating nothing, for the many insertions with no ids or forms.
+      document._installWindowNamedPropertiesForInsertion(this._id, node._nativeId);
+      return;
+    }
+    if (!this.isConnected) {
+      return;
+    }
+    document._installWindowNamedPropertiesForSubtree(node);
+    if (runsScripts) {
+      runConnectedScripts(scriptElementsInSubtree(node));
+    }
+    if (node instanceof HTMLIFrameElement) {
+      node._loadInitialDocument();
+    } else if (node instanceof HTMLLinkElement) {
+      node._processStylesheet();
     }
   }
 }
@@ -4476,6 +4491,7 @@ Object.defineProperties(Node.prototype, {
 const wrapMetadata = new Float64Array(2);
 
 export class Document extends Node {
+  #children: HTMLCollection<Element> | null = null;
   readonly defaultView: Window;
   readonly _associatedWindow: Window;
   readonly implementation: DOMImplementation;
@@ -4638,7 +4654,8 @@ export class Document extends Node {
   }
 
   get children(): HTMLCollection<Element> {
-    return new HTMLCollection(this, this._native.elementChildren(this._id));
+    this.#children ??= liveElementChildren(this, () => this._native.elementChildren(this._id));
+    return this.#children;
   }
 
   get childElementCount(): number {
@@ -5843,14 +5860,34 @@ export class Document extends Node {
     this.#installWindowNamedPropertiesForSubtreeId(node._nativeId);
   }
 
-  #installWindowNamedPropertiesForSubtreeId(rootId: NodeId): void {
-    let names: readonly string[];
-    let formIds: readonly NodeId[];
+  /** `_installWindowNamedPropertiesForSubtree` for `rootId` just inserted under `parentId`. */
+  _installWindowNamedPropertiesForInsertion(parentId: NodeId, rootId: NodeId): void {
+    let properties: WindowNamedProperties | null;
     try {
-      ({ names, formIds } = this._native.windowNamedProperties(rootId));
+      // Null when the parent isn't connected.
+      properties = this._native.connectedWindowNamedProperties(parentId, rootId);
     } catch {
       return;
     }
+    if (properties !== null) {
+      this.#installWindowNamedProperties(properties);
+    }
+  }
+
+  #installWindowNamedPropertiesForSubtreeId(rootId: NodeId): void {
+    let properties: WindowNamedProperties | null;
+    try {
+      // Null, without allocating, when the subtree has no ids and no forms.
+      properties = this._native.windowNamedProperties(rootId);
+    } catch {
+      return;
+    }
+    if (properties !== null) {
+      this.#installWindowNamedProperties(properties);
+    }
+  }
+
+  #installWindowNamedProperties({ names, formIds }: WindowNamedProperties): void {
     for (const name of names) {
       this._installWindowNamedProperty(name);
     }
@@ -6634,6 +6671,8 @@ export const XMLDocument = Document;
 // Merges with the AriaReflectedProperties interface below.
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging
 export class Element extends Node {
+  #attributes: NamedNodeMap | null = null;
+  #children: HTMLCollection<Element> | null = null;
   #classList: DOMTokenList | null = null;
   #dataset: DOMStringMap | null = null;
   #localName: string | null = null;
@@ -6645,8 +6684,12 @@ export class Element extends Node {
   #scrollTop = 0;
 
   get children(): HTMLCollection<Element> {
-    flushPendingElementInit(this);
-    return new HTMLCollection(this._document, this._document._native.elementChildren(this._id));
+    // One live collection per element, as the DOM Standard requires: el.children === el.children.
+    this.#children ??= liveElementChildren(this, () => {
+      flushPendingElementInit(this);
+      return this._document._native.elementChildren(this._id);
+    });
+    return this.#children;
   }
 
   get childElementCount(): number {
@@ -7418,6 +7461,7 @@ export class Element extends Node {
     attribute[attrValueSymbol] = nextValue;
     attribute[attrOwnerElementSymbol] = this;
     storedAttributeNodesFor(this).set(key, attribute);
+    noteAttributeNodesChanged();
     this.setAttributeNS(attribute.namespaceURI, attribute.name, nextValue);
     if (previous && previous !== attribute) {
       previous[attrOwnerElementSymbol] = null;
@@ -7502,9 +7546,29 @@ export class Element extends Node {
   }
 
   get attributes(): NamedNodeMap {
+    // One live map per element, as the DOM Standard requires: el.attributes === el.attributes.
+    this.#attributes ??= new NamedNodeMap(this._attributeNodes(), this, true);
+    return this.#attributes;
+  }
+
+  /** The element's attributes as Attr nodes, in order, which its live NamedNodeMap holds. */
+  _attributeNodes(): Attr[] {
     recordParsedAttributeNamespaces(this);
+    const names = this.getAttributeNames();
+    const nodes: Attr[] = [];
+    const stored = elementAttributeNodes.get(this);
+    if (stored === undefined || stored.size === 0) {
+      for (const name of names) {
+        const attribute = attrForElement(this, name);
+        if (attribute !== null) {
+          nodes.push(attribute);
+        }
+      }
+      return nodes;
+    }
+    // Attributes in different namespaces can share a qualified name: each gets its own node.
     const storedByName = new Map<string, Attr[]>();
-    for (const attribute of elementAttributeNodes.get(this)?.values() ?? []) {
+    for (const attribute of stored.values()) {
       const attributes = storedByName.get(attribute.name);
       if (attributes) {
         attributes.push(attribute);
@@ -7512,10 +7576,13 @@ export class Element extends Node {
         storedByName.set(attribute.name, [attribute]);
       }
     }
-    const attributes = this.getAttributeNames()
-      .map((name) => storedByName.get(name)?.shift() ?? attrForElement(this, name))
-      .filter((attribute): attribute is Attr => attribute !== null);
-    return new NamedNodeMap(attributes, this);
+    for (const name of names) {
+      const attribute = storedByName.get(name)?.shift() ?? attrForElement(this, name);
+      if (attribute !== null) {
+        nodes.push(attribute);
+      }
+    }
+    return nodes;
   }
 
   matches(selector: string): boolean {
@@ -12485,11 +12552,15 @@ defineEventHandlerAttributes(HTMLScriptElement.prototype, ["error", "load"]);
 
 const evaluatedScriptElements = new WeakSet<HTMLScriptElement>();
 
-function runConnectedScriptsInSubtree(node: Node): void {
-  if (!node.isConnected || !scriptEvaluationEnabledForNode(node)) {
-    return;
-  }
-  runConnectedScripts(scriptElementsInSubtree(node));
+/** The live `children` collection of `owner`, which follows it if it is adopted. */
+function liveElementChildren(
+  owner: Element | Document | DocumentFragment,
+  ids: () => readonly NodeId[]
+): HTMLCollection<Element> {
+  return new HTMLCollection(owner.ownerDocument ?? (owner as Document), ids, undefined, {
+    treeOnly: true,
+    owner
+  });
 }
 
 function scriptElementsInSubtree(node: Node): HTMLScriptElement[] {
@@ -12516,9 +12587,10 @@ function runConnectedScripts(scripts: readonly HTMLScriptElement[]): void {
 
 function scriptEvaluationEnabledForNode(node: Node): boolean {
   const document = node instanceof Document ? node : node.ownerDocument;
-  if (!document) {
-    return false;
-  }
+  return document !== null && scriptEvaluationEnabledForDocument(document);
+}
+
+function scriptEvaluationEnabledForDocument(document: Document): boolean {
   const settings = document._associatedWindow.happyDOM?.settings;
   return Boolean(settings?.enableJavaScriptEvaluation) && !settings.disableJavaScriptEvaluation;
 }
@@ -13918,6 +13990,8 @@ export class DocumentType extends Node {
 }
 
 export class DocumentFragment extends Node {
+  #children: HTMLCollection<Element> | null = null;
+
   constructor(document?: Document, id?: NodeId, nodeName: string | null = "#document-fragment") {
     if (document instanceof Document && id !== undefined) {
       super(document, id, nodeName);
@@ -13930,7 +14004,10 @@ export class DocumentFragment extends Node {
   }
 
   get children(): HTMLCollection<Element> {
-    return new HTMLCollection(this._document, this._document._native.elementChildren(this._id));
+    this.#children ??= liveElementChildren(this, () =>
+      this._document._native.elementChildren(this._id)
+    );
+    return this.#children;
   }
 
   get childElementCount(): number {

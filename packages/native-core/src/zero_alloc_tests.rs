@@ -359,6 +359,32 @@ fn attribute_reads_and_value_updates_do_not_allocate() {
 }
 
 #[test]
+fn window_named_properties_of_unnamed_subtrees_do_not_allocate() {
+    let store = parse_html_document(
+        "<!doctype html><html><body><div><p><span></span>text</p><b></b></div>\
+         <section id=\"named\"><form><i id=\"inner\"></i></form></section></body></html>",
+    )
+    .unwrap();
+    let body = store.body();
+    let div = store.node(body).unwrap().first_child.unwrap();
+    let section = store.node(div).unwrap().next_sibling.unwrap();
+
+    let calls = allocator_calls(|| {
+        for _ in 0..ITERATIONS {
+            assert!(store.window_named_properties(div).unwrap().is_none());
+        }
+    });
+    assert_eq!(calls, 0);
+
+    let (names, forms) = store.window_named_properties(section).unwrap().unwrap();
+    assert_eq!(names, ["named", "inner"]);
+    assert_eq!(forms.len(), 1);
+    // The walk stays inside the root: `section`'s siblings and ancestors aren't visited.
+    let (names, _) = store.window_named_properties(body).unwrap().unwrap();
+    assert_eq!(names, ["named", "inner"]);
+}
+
+#[test]
 fn class_changes_reindex_only_changed_tokens() {
     let mut store = parse_html_document(
         "<!doctype html><html><body><div class=\"a b b c\"></div></body></html>",

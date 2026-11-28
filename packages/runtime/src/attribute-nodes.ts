@@ -169,18 +169,29 @@ export class NamedNodeMap extends Array<Attr> {
   readonly #byName = new Map<string, Attr>();
   readonly #lowercaseNames: boolean;
   #namedPropertiesDefined = false;
+  // The named properties #defineNamedProperties defined, which a refill removes.
+  #definedNames: string[] | null = null;
   #boundMethods: Map<Function, Function> | null = null;
+  // The owner's document and its mutation version when the map was last filled. The map is
+  // live: every access through the proxy refills it when an attribute has changed since.
+  #filledDocument: OwnerDocumentVersion | null = null;
+  #filledVersion = -1;
+  #filledNodesVersion = -1;
 
-  constructor(attributes: Iterable<Attr> = [], ownerElement: Element | null = null) {
+  /**
+   * A static map of `attributes`, or with `live`, the live map of `ownerElement`'s attributes,
+   * which reads them through `_attributeNodes()`; an element keeps one for its lifetime.
+   */
+  constructor(attributes: Iterable<Attr> = [], ownerElement: Element | null = null, live = false) {
     super();
     this.#ownerElement = ownerElement;
     this.#lowercaseNames = ownerElement?.namespaceURI === HTML_NAMESPACE;
-    for (const attribute of attributes) {
-      this.push(attribute);
-      if (!this.#byName.has(attribute.name)) {
-        this.#byName.set(attribute.name, attribute);
-      }
+    if (live && ownerElement) {
+      this.#filledDocument = ownerDocumentVersion(ownerElement);
+      this.#filledVersion = this.#filledDocument._mutationVersion();
+      this.#filledNodesVersion = attributeNodesVersion;
     }
+    this.#fill(attributes);
     // Named properties are defined only when something inspects own
     // properties; reads go through the get trap. Most maps are only indexed.
     const defineNamedProperties = (target: NamedNodeMap): void => {
@@ -191,6 +202,7 @@ export class NamedNodeMap extends Array<Attr> {
     };
     return new Proxy(this, {
       get(target, property, receiver) {
+        target.#sync();
         if (typeof property === "string" && !isArrayIndex(property)) {
           const attribute = target.getNamedItem(property);
           if (attribute) {
@@ -201,24 +213,29 @@ export class NamedNodeMap extends Array<Attr> {
         return typeof value === "function" ? target.#bound(value) : value;
       },
       has(target, property) {
+        target.#sync();
         return (
           (typeof property === "string" && target.getNamedItem(property) !== null) ||
           Reflect.has(target, property)
         );
       },
       ownKeys(target) {
+        target.#sync();
         defineNamedProperties(target);
         return Reflect.ownKeys(target);
       },
       getOwnPropertyDescriptor(target, property) {
+        target.#sync();
         defineNamedProperties(target);
         return Reflect.getOwnPropertyDescriptor(target, property);
       },
       defineProperty(target, property, descriptor) {
+        target.#sync();
         defineNamedProperties(target);
         return Reflect.defineProperty(target, property, descriptor);
       },
       deleteProperty(target, property) {
+        target.#sync();
         defineNamedProperties(target);
         return Reflect.deleteProperty(target, property);
       }
@@ -227,6 +244,49 @@ export class NamedNodeMap extends Array<Attr> {
 
   get [Symbol.toStringTag](): string {
     return "NamedNodeMap";
+  }
+
+  /** Refills a live map whose owner's attributes changed since it was last filled. */
+  #sync(): void {
+    const filledDocument = this.#filledDocument;
+    if (filledDocument === null) {
+      return;
+    }
+    const owner = this.#ownerElement!;
+    const document = ownerDocumentVersion(owner);
+    if (
+      document._mutationVersion() === this.#filledVersion &&
+      attributeNodesVersion === this.#filledNodesVersion &&
+      document === filledDocument
+    ) {
+      return;
+    }
+    // Reading them can flush the owner's deferred attributes, which advances the version.
+    const attributes = owner._attributeNodes();
+    this.#filledDocument = ownerDocumentVersion(owner);
+    this.#filledVersion = this.#filledDocument._mutationVersion();
+    this.#filledNodesVersion = attributeNodesVersion;
+    this.#fill(attributes);
+  }
+
+  #fill(attributes: Iterable<Attr>): void {
+    this.length = 0;
+    this.#byName.clear();
+    for (const attribute of attributes) {
+      this.push(attribute);
+      if (!this.#byName.has(attribute.name)) {
+        this.#byName.set(attribute.name, attribute);
+      }
+    }
+    const definedNames = this.#definedNames;
+    if (definedNames !== null) {
+      // Named properties come back on the next own-property inspection.
+      for (const name of definedNames) {
+        delete this[name as keyof this];
+      }
+      this.#definedNames = null;
+      this.#namedPropertiesDefined = false;
+    }
   }
 
   toString(): string {
@@ -310,6 +370,7 @@ export class NamedNodeMap extends Array<Attr> {
         enumerable: false,
         get: () => this.getNamedItem(attribute.name)
       });
+      (this.#definedNames ??= []).push(attribute.name);
     }
   }
 
@@ -322,6 +383,16 @@ export class NamedNodeMap extends Array<Attr> {
     }
     return bound!;
   }
+}
+
+/** The document whose mutation version says when a live map's attributes changed. */
+interface OwnerDocumentVersion {
+  _mutationVersion(): number;
+}
+
+/** An element's document, which `Node` keeps protected; adoption changes it. */
+function ownerDocumentVersion(element: Element): OwnerDocumentVersion {
+  return (element as unknown as { readonly _document: OwnerDocumentVersion })._document;
 }
 
 /** Whether `property` is an array index: a canonical non-negative integer. */
@@ -340,6 +411,17 @@ function isArrayIndex(property: string): boolean {
 }
 
 export const elementAttributeNodes = new WeakMap<Element, Map<string, Attr>>();
+
+/**
+ * Advances whenever some element's Attr records change. The native store keeps attributes by
+ * qualified name only, so a change to namespaced attributes that share a name can leave the
+ * document's mutation version alone; live NamedNodeMaps check both.
+ */
+let attributeNodesVersion = 0;
+
+export function noteAttributeNodesChanged(): void {
+  attributeNodesVersion++;
+}
 export const suppressedAttributeNodeSync = new WeakSet<Element>();
 const foreignElementsWithParsedNamespaces = new WeakSet<Element>();
 
@@ -415,6 +497,7 @@ export function detachStoredAttributeNode(
   if (attribute) {
     attribute[attrOwnerElementSymbol] = null;
     attributes?.delete(attributeNodeKey(namespaceURI, localName));
+    attributeNodesVersion++;
   }
 }
 
@@ -427,6 +510,7 @@ export function detachStoredAttributeNodesByName(element: Element, name: string)
     if (attribute.name === name) {
       attribute[attrOwnerElementSymbol] = null;
       attributes.delete(key);
+      attributeNodesVersion++;
     }
   }
 }
@@ -476,6 +560,7 @@ export function setStoredAttributeNode(
   attribute[attrPrefixSymbol] = prefix;
   attribute[attrValueSymbol] = value;
   attribute[attrOwnerElementSymbol] = element;
+  attributeNodesVersion++;
   return attribute;
 }
 
