@@ -75,6 +75,10 @@ Gotchas:
 - Don't run a full real-world or browser-mode suite while the gate runs: the
   CPU contention makes timing-sensitive tests flake. Run them one after the
   other.
+- When timing a commit from before the Stylo-only switch (411344f), strip the
+  `bindingFeatures: ["stylo"]` tag from known failures on that side. Its
+  binding has no `stylo` feature, so those entries aren't skipped, the two
+  sides run different tests, and the comparison is meaningless.
 - `bench:real` stops at the first failing suite, so when several suites may
   fail, run them one at a time to see every failure.
 
