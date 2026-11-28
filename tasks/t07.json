@@ -11,10 +11,10 @@
   ],
   "brief": "Using t01's profile, cut allocations and copies in native-core's hot paths and at the napi boundary. Examples: String/Vec allocations per call, clone instead of borrow, JS strings or objects created per return where a number or cached value would do, per-call HashMap lookups that could be indexed, and napi round trips that could be batched. Extend check-zero-alloc.mjs to cover the hot calls you fix, so they stay allocation-free. Gate: the full AGENTS.md gate, the native-core.yml steps, release:packages:pack and WPT. Done when: landed on main with a before/after on the allocation counter or a heap profile, plus an interleaved timing on Vuetify and bits-ui browser mode. May run in parallel with t06 (disjoint files); coordinate with t03 if a change crosses into layout. Read native-dom's AGENTS.md (full gate, expensive suites, gotchas) and docs/design/defaults.md ('Performance targets'). Before timing: release binding, confirmed; nothing else heavy running; interleaved rounds, enough to judge noise; state the commit and build. Browser-mode method and scripts: research/browser-mode-on-native-dom, research/browser-mode/data/2026-11-28-timing-d8e3211/ and 2026-11-28-read-cache/ READMEs. Put timing data under research/browser-mode/data/<date>-<topic>/ on that branch. Report against the targets: browser mode >= 1.5x Chromium, real-world own cost >= 2x lower than happy-dom (bench:real --own-cost, cb4449d). Check that %an/%cn are Dunqing before your first commit and after any rebase; git config names an agent, so set GIT_AUTHOR_*/GIT_COMMITTER_* to the identity on recent main commits. Skills: none beyond the global guide.",
   "model": null,
-  "status": "running",
+  "status": "blocked",
   "session": "session_018ogydcMBffLwftPzucVXq5",
   "attempts": 1,
-  "wip_branch": null,
+  "wip_branch": "wip/perf-2-t07",
   "approval": null,
   "blocked_by": null
 }
