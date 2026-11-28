@@ -674,14 +674,6 @@ const hostClearTimeout = globalThis.clearTimeout.bind(globalThis);
 const hostSetInterval = globalThis.setInterval.bind(globalThis);
 const hostClearInterval = globalThis.clearInterval.bind(globalThis);
 const hostQueueMicrotask = globalThis.queueMicrotask.bind(globalThis);
-/**
- * Runs `callback` on a later macrotask through the host's own timers, so that
- * fake timers installed by tests do not hold it back. A zero-delay timeout
- * rather than setImmediate: Node runs timeouts of equal delay in the order
- * they were set, so a page's `setTimeout(fn, 0)` set before the callback was
- * scheduled still runs first, as it does before an animation frame in
- * browsers.
- */
 const simpleElementNamePattern = /^[a-z][a-z0-9-]*$/i;
 const asciiAlphaStartedNamePattern = /^[a-z][^\t\n\f\r \0/>]*$/i;
 const otherElementNamePattern = /^[:_\u0080-\u{10ffff}][a-z0-9\-.:_\u0080-\u{10ffff}]*$/iu;
@@ -889,6 +881,14 @@ function idleScheduleTask(callback: () => void): () => void {
   const handle = idleSetTimeout(callback, 0);
   return () => idleClearTimeout(handle);
 }
+/**
+ * Runs `callback` on a later macrotask through the host's own timers, so that
+ * fake timers installed by tests do not hold it back. A zero-delay timeout
+ * rather than setImmediate: Node runs timeouts of equal delay in the order
+ * they were set, so a page's `setTimeout(fn, 0)` set before the callback was
+ * scheduled still runs first, as it does before an animation frame in
+ * browsers.
+ */
 function hostScheduleTask(callback: () => void): () => void {
   const handle = hostSetTimeout(callback, 0);
   return () => hostClearTimeout(handle);
