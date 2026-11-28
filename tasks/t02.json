@@ -1,0 +1,18 @@
+{
+  "id": "t02",
+  "title": "Bundle or trim the runtime import and the css.js accessor setup",
+  "depends_on": [],
+  "files": [
+    "packages/runtime build configuration and entry points",
+    "packages/runtime/src/css.ts: the CSSStyleDeclaration property accessor definitions only",
+    "packages/vitest, packages/vitest-environment, packages/register, packages/jest-environment: import wiring only"
+  ],
+  "brief": "The runtime import costs 50-70 ms per process (65 modules, 915 KB; about 29 ms compile, 12 ms resolve, 20 ms eval). css.js defines 754 CSSStyleDeclaration accessors (f63e0c3), costing 2.6-5 ms per file. Both are paid per test file in every suite. Make the runtime load faster: a single-file bundle of the published runtime, and/or lazy loading of rarely used modules, and/or defining the CSS accessors on the prototype once or lazily. Keep the package's public exports and types identical; pack:js:check, test:consumer and release:packages:pack must pass. Done when: landed on main with a standalone import-time A/B (enough runs), a per-file setup A/B on one real-world suite (tldraw-editor or nuxt-ui), and one browser-mode suite, all with unchanged test counts. Read native-dom's AGENTS.md (full gate, expensive suites, gotchas) and docs/design/defaults.md ('Performance targets'). Before timing: release binding, confirmed; nothing else heavy running; interleaved rounds, enough to judge noise; state the commit and build. Browser-mode method and scripts: research/browser-mode-on-native-dom, research/browser-mode/data/2026-11-28-timing-d8e3211/ and 2026-11-28-read-cache/ READMEs. Put timing data under research/browser-mode/data/<date>-<topic>/ on that branch. Report against the targets: browser mode >= 1.5x Chromium, real-world own cost >= 2x lower than happy-dom (bench:real --own-cost, cb4449d). Check that %an/%cn are Dunqing before your first commit and after any rebase; git config names an agent, so set GIT_AUTHOR_*/GIT_COMMITTER_* to the identity on recent main commits. Skills: none beyond the global guide.",
+  "model": null,
+  "status": "todo",
+  "session": null,
+  "attempts": 0,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null
+}
