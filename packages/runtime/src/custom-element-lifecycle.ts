@@ -413,11 +413,13 @@ export function notifyCustomElementDisconnected(node: Node): void {
   }
 }
 
+/** Runs attributeChangedCallback(localName, oldValue, newValue, namespace). */
 export function notifyCustomElementAttributeChanged(
   element: Element,
   name: string,
   oldValue: string | null,
-  newValue: string | null
+  newValue: string | null,
+  namespace: string | null = null
 ): void {
   const definition = customElementDefinitionFor(element);
   if (!definition?.observedAttributes.includes(name)) {
@@ -425,6 +427,6 @@ export function notifyCustomElementAttributeChanged(
   }
   const callback = definition.attributeChangedCallback;
   if (typeof callback === "function") {
-    callback.call(element as HTMLElement, name, oldValue, newValue);
+    callback.call(element as HTMLElement, name, oldValue, newValue, namespace);
   }
 }

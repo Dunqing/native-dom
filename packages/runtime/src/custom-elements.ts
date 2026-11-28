@@ -27,7 +27,8 @@ export interface CustomElementDefinition {
     this: HTMLElement,
     name: string,
     oldValue: string | null,
-    newValue: string | null
+    newValue: string | null,
+    namespace: string | null
   ) => void;
   readonly connectedCallback?: (this: HTMLElement) => unknown;
   readonly connectedMoveCallback?: (this: HTMLElement) => void;

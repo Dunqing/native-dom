@@ -1105,3 +1105,26 @@ describe("custom element names", () => {
     expect(customElements.get("X-É")).toBeUndefined();
   });
 });
+
+describe("attribute reactions", () => {
+  it("pass the namespace to attributeChangedCallback, including for setAttributeNS", () => {
+    const window = new Window();
+    const calls: unknown[][] = [];
+    class Observed extends window.HTMLElement {
+      static observedAttributes = ["title"];
+      attributeChangedCallback(...args: unknown[]) {
+        calls.push(args);
+      }
+    }
+    window.customElements.define("x-observed", Observed);
+    const element = new Observed();
+    element.title = "a";
+    element.setAttributeNS("urn:x", "p:title", "b");
+    element.removeAttribute("title");
+    expect(calls).toEqual([
+      ["title", null, "a", null],
+      ["title", null, "b", "urn:x"],
+      ["title", "a", null, null]
+    ]);
+  });
+});

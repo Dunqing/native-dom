@@ -6694,6 +6694,13 @@ export class Element extends Node {
     ) {
       setStoredAttributeNode(this, normalizedName, null, previousNullNamespaceValue);
     }
+    const previousNamespacedValue =
+      normalizedNamespace === null
+        ? null
+        : this.getAttributeNS(
+            normalizedNamespace,
+            normalizedName.slice(normalizedName.indexOf(":") + 1)
+          );
     setStoredAttributeNode(this, normalizedName, normalizedNamespace, String(value));
     if (normalizedNamespace !== null) {
       flushPendingElementInit(this);
@@ -6702,6 +6709,15 @@ export class Element extends Node {
         this._document._native.setAttribute(this._id, normalizedName, previousNullNamespaceValue);
       }
       this._document._bumpMutationVersion();
+      if (this._document._hasCustomElementDefinitions()) {
+        notifyCustomElementAttributeChanged(
+          this,
+          normalizedName.slice(normalizedName.indexOf(":") + 1),
+          previousNamespacedValue,
+          String(value),
+          normalizedNamespace
+        );
+      }
       return;
     }
     suppressedAttributeNodeSync.add(this);
