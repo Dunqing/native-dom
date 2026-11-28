@@ -1148,10 +1148,6 @@
       "reason": "2 of 4 subtests fail; first: assert_true: expected true got false"
     },
     {
-      "file": "custom-elements/ElementInternals-accessibility-values.html",
-      "reason": "7 of 49 subtests fail; first: assert_true: is frozen expected true got false"
-    },
-    {
       "file": "custom-elements/HTMLElement-attachInternals.html",
       "reason": "2 of 4 subtests fail; first: Failed to execute 'appendChild' on 'Node': Only one element on document allowed."
     },
@@ -1194,10 +1190,6 @@
     {
       "file": "custom-elements/disconnected-callbacks.html",
       "reason": "29 of 40 subtests fail; first: assert_array_equals: lengths differ, expected array [\"disconnected\", Element node <my-custom-element></my-custom-element>] length 2, got [] length 0"
-    },
-    {
-      "file": "custom-elements/element-internals-aria-element-reflection-shadow-including-root.tentative.html",
-      "reason": "3 of 7 subtests fail; first: assert_equals: disconnected element is not returned expected null but got Element node <div></div>"
     },
     {
       "file": "custom-elements/element-internals-aria-element-reflection.html",
@@ -1344,16 +1336,8 @@
       "reason": "2 of 3 subtests fail; first: assert_array_equals: lengths differ, expected array [\"attributeChanged\"] length 1, got [] length 0"
     },
     {
-      "file": "custom-elements/reactions/AriaMixin-element-attributes.html",
-      "reason": "16 of 16 subtests fail; first: assert_array_equals: lengths differ, expected array [\"attributeChanged\"] length 1, got [] length 0"
-    },
-    {
       "file": "custom-elements/reactions/CSSStyleDeclaration.html",
       "reason": "21 of 30 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
-    },
-    {
-      "file": "custom-elements/reactions/ChildNode.html",
-      "reason": "3 of 7 subtests fail; first: assert_array_equals: lengths differ, expected array [\"disconnected\", \"adopted\", \"connected\"] length 3, got [\"disconnected\"] length 1"
     },
     {
       "file": "custom-elements/reactions/Document.html",
@@ -1390,14 +1374,6 @@
     {
       "file": "custom-elements/reactions/HTMLTableElement.html",
       "reason": "10 of 10 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
-    },
-    {
-      "file": "custom-elements/reactions/HTMLTableRowElement.html",
-      "reason": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
-    },
-    {
-      "file": "custom-elements/reactions/HTMLTableSectionElement.html",
-      "reason": "2 of 2 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
     },
     {
       "file": "custom-elements/reactions/HTMLTitleElement.html",
@@ -1562,10 +1538,6 @@
     {
       "file": "custom-elements/upgrading.html",
       "reason": "23 of 28 subtests fail; first: assert_true: expected true got false"
-    },
-    {
-      "file": "custom-elements/upgrading/Document-importNode-customized-builtins.html",
-      "reason": "2 of 2 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
     },
     {
       "file": "custom-elements/upgrading/Document-importNode.html",

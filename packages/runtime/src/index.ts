@@ -102,6 +102,10 @@ import {
   adoptWrapperIdentity,
   importNodeIntoDocument
 } from "./document-node-helpers.js";
+import {
+  installAriaElementReferenceProperties,
+  type AriaElementReferenceProperty
+} from "./aria-element-references.js";
 import { DOMException } from "./errors.js";
 import {
   elementNamespaceURISymbol,
@@ -7648,6 +7652,12 @@ export class MathMLElement extends Element {}
 
 type AriaReflectedProperties = {
   [Property in Exclude<(typeof ariaPropertyNames)[number], "role">]: string | null;
+} & {
+  ariaActiveDescendantElement: Element | null;
+} & {
+  [Property in Exclude<AriaElementReferenceProperty, "ariaActiveDescendantElement">]:
+    | readonly Element[]
+    | null;
 };
 // The ARIA properties installed below.
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging
@@ -7675,6 +7685,7 @@ for (const property of ariaPropertyNames) {
     }
   });
 }
+installAriaElementReferenceProperties(Element.prototype);
 
 export class HTMLElement extends Element {
   #formOwnerCacheVersion = -1;

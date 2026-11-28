@@ -1411,6 +1411,8 @@ describe("runtime platform", () => {
     ).toBe("textbox");
     const label = window.document.createElement("span");
     const description = window.document.createElement("span");
+    // Explicitly set elements count while they share the field's tree.
+    form.append(label, description);
     const references = field.internals as unknown as {
       ariaActiveDescendantElement: HTMLElement | null;
       ariaDescribedByElements: HTMLElement[] | null;
@@ -1419,7 +1421,8 @@ describe("runtime platform", () => {
     references.ariaDescribedByElements = [label, description];
     expect(references.ariaActiveDescendantElement).toBe(label);
     expect(references.ariaDescribedByElements).toEqual([label, description]);
-    expect(references.ariaDescribedByElements).not.toBe(references.ariaDescribedByElements);
+    // The same frozen array while its contents stay the same.
+    expect(references.ariaDescribedByElements).toBe(references.ariaDescribedByElements);
     references.ariaDescribedByElements = null;
     expect(references.ariaDescribedByElements).toBeNull();
     expect(field.getAttribute("aria-label")).toBeNull();

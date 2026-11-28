@@ -1138,6 +1138,63 @@ describe("attribute reactions", () => {
     div.ariaLabel = null;
     expect(div.hasAttribute("aria-label")).toBe(false);
   });
+
+  it("reflect ARIA element references from IDs or explicitly set elements", () => {
+    const { document } = new Window();
+    document.body.innerHTML =
+      '<div id="host" aria-labelledby="a missing b" aria-activedescendant="b"></div>' +
+      '<span id="a"></span><span id="b"></span>';
+    const host = document.getElementById("host")!;
+    const a = document.getElementById("a")!;
+    const b = document.getElementById("b")!;
+    expect(host.ariaLabelledByElements).toEqual([a, b]);
+    expect(host.ariaActiveDescendantElement).toBe(b);
+    // The same frozen array while its contents stay the same.
+    const labelledBy = host.ariaLabelledByElements;
+    expect(Object.isFrozen(labelledBy)).toBe(true);
+    expect(host.ariaLabelledByElements).toBe(labelledBy);
+
+    // Setting elements sets the attribute to "" and keeps the elements while
+    // they are in scope; changing the attribute drops them.
+    host.ariaLabelledByElements = [b];
+    expect(host.getAttribute("aria-labelledby")).toBe("");
+    expect(host.ariaLabelledByElements).toEqual([b]);
+    b.remove();
+    expect(host.ariaLabelledByElements).toEqual([]);
+    document.body.append(b);
+    host.setAttribute("aria-labelledby", "a");
+    expect(host.ariaLabelledByElements).toEqual([a]);
+    host.ariaActiveDescendantElement = null;
+    expect(host.hasAttribute("aria-activedescendant")).toBe(false);
+    expect(host.ariaActiveDescendantElement).toBeNull();
+    expect(() => {
+      host.ariaControlsElements = [document.createTextNode("x")] as never;
+    }).toThrow(TypeError);
+  });
+
+  it("scope ElementInternals element references by shadow-including root", () => {
+    const window = new Window();
+    const { document } = window;
+    let internals!: { ariaLabelledByElements: readonly unknown[] | null };
+    class Custom extends window.HTMLElement {
+      constructor() {
+        super();
+        internals = this.attachInternals() as unknown as typeof internals;
+      }
+    }
+    window.customElements.define("x-internals", Custom);
+    const custom = document.createElement("x-internals");
+    document.body.append(custom);
+    const inShadow = document.createElement("div");
+    custom.attachShadow({ mode: "open" }).append(inShadow);
+    const detached = document.createElement("div");
+    internals.ariaLabelledByElements = [inShadow, detached] as never;
+    expect(internals.ariaLabelledByElements).toEqual([inShadow]);
+    expect(Object.isFrozen(internals.ariaLabelledByElements)).toBe(true);
+    expect(internals.ariaLabelledByElements).toBe(internals.ariaLabelledByElements);
+    document.body.append(detached);
+    expect(internals.ariaLabelledByElements).toEqual([inShadow, detached]);
+  });
 });
 
 describe("customElements.define", () => {
