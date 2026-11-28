@@ -247,11 +247,9 @@ pub(crate) fn compute(
             .maybe_resolve(None, resolve_calc)
             .unwrap_or(0.0);
         for &(cell, col, span) in &row.cells {
-            let out = pass.compute_child_layout(
-                node(cell),
-                cell_inputs(cell_width(col, span), None, RunMode::ComputeSize),
-            );
-            height = height.max(out.size.height);
+            height = height.max(cell_height(pass, node(cell), |known, mode| {
+                cell_inputs(cell_width(col, span), known, mode)
+            }));
         }
         heights.push(height);
     }
@@ -357,4 +355,30 @@ pub(crate) fn compute(
         width: size.width.max(pb.horizontal_axis_sum()),
         height: size.height.max(pb.vertical_axis_sum()),
     })
+}
+
+/// The height a cell asks of its row. Chromium takes a cell's `height` as its border-box
+/// height whatever its box-sizing, and never below the height of its content.
+fn cell_height(
+    pass: &mut LayoutPass<'_>,
+    cell: NodeId,
+    inputs: impl Fn(Option<f32>, RunMode) -> LayoutInput,
+) -> f32 {
+    use taffy::{CoreStyle as _, ResolveOrZero as _};
+    let style = pass.style(cell);
+    let specified = style.size().height.maybe_resolve(None, resolve_calc);
+    let Some(specified) = specified else {
+        return pass
+            .compute_child_layout(cell, inputs(None, RunMode::ComputeSize))
+            .size
+            .height;
+    };
+    let border_bottom = style.border().bottom.resolve_or_zero(None, resolve_calc);
+    // Laid out at no height, the cell's scrollable overflow is its content and padding.
+    let probe = pass.compute_child_layout(cell, inputs(Some(0.0), RunMode::PerformLayout));
+    let content = probe
+        .size
+        .height
+        .max(probe.scrollable_overflow_rect.bottom() + border_bottom);
+    specified.max(content)
 }

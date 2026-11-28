@@ -302,6 +302,21 @@ describe.skipIf(!hasLayout)("intersection observers", () => {
   });
 });
 
+describe.skipIf(!hasLayout)("table cells", () => {
+  // Values checked against Chromium.
+  it("take a cell's height as its border-box height, but no less than its content", () => {
+    const window = page(
+      "body { margin: 0 } table { border-collapse: collapse } td { padding: 4px 16px; border-bottom: 1px solid }",
+      `<table><tr><td style="height: 40px">a</td></tr><tr><td style="height: 40px; box-sizing: border-box">a</td></tr>` +
+        `<tr><td>plain</td></tr><tr style="height: 30px"><td>a</td></tr><tr><td style="height: 10px; padding: 10px">a</td></tr></table>`
+    );
+    const rows = [...window.document.querySelectorAll("tr")].map(
+      (row) => row.getBoundingClientRect().height
+    );
+    expect(rows).toEqual([40, 40, 27, 30, 39]);
+  });
+});
+
 describe.skipIf(!hasLayout)("native hit testing", () => {
   it("finds the topmost element under a point and mouse offsets", () => {
     const window = page(
