@@ -1,3 +1,4 @@
+import { DOMException } from "./errors.js";
 import type { Element } from "./index.js";
 
 export type DOMStringMap = Record<string, string>;
@@ -59,55 +60,66 @@ export class DOMTokenList {
   }
 
   contains(token: string): boolean {
-    validateToken(token);
-    return this.#tokens().includes(token);
+    return this.#tokens().includes(String(token));
   }
 
   add(...tokens: string[]): void {
-    tokens.forEach(validateToken);
+    const added = tokens.map(validatedToken);
     const next = this.#tokens();
-    for (const token of tokens) {
+    for (const token of added) {
       if (!next.includes(token)) {
         next.push(token);
       }
     }
-    this.#setTokens(next);
+    this.#update(next);
   }
 
   remove(...tokens: string[]): void {
-    tokens.forEach(validateToken);
-    const removals = new Set(tokens);
-    this.#setTokens(this.#tokens().filter((token) => !removals.has(token)));
+    const removals = new Set(tokens.map(validatedToken));
+    this.#update(this.#tokens().filter((token) => !removals.has(token)));
   }
 
   toggle(token: string, force?: boolean): boolean {
-    validateToken(token);
+    const validated = validatedToken(token);
     const tokens = this.#tokens();
-    const hasToken = tokens.includes(token);
-    if (force === true || (!hasToken && force !== false)) {
-      if (!hasToken) {
-        tokens.push(token);
-        this.#setTokens(tokens);
+    if (tokens.includes(validated)) {
+      if (force === true) {
+        return true;
       }
-      return true;
+      this.#update(tokens.filter((current) => current !== validated));
+      return false;
     }
-
-    if (hasToken) {
-      this.#setTokens(tokens.filter((current) => current !== token));
+    if (force === false) {
+      return false;
     }
-    return false;
+    tokens.push(validated);
+    this.#update(tokens);
+    return true;
   }
 
   replace(oldToken: string, newToken: string): boolean {
-    validateToken(oldToken);
-    validateToken(newToken);
-    const tokens = this.#tokens();
-    const index = tokens.indexOf(oldToken);
-    if (index === -1) {
+    // Both tokens are checked for emptiness before either for whitespace.
+    const tokens = [String(oldToken), String(newToken)];
+    if (tokens.some((token) => token === "")) {
+      throw emptyTokenError();
+    }
+    const [validOld, validNew] = tokens.map(validatedToken) as [string, string];
+    const current = this.#tokens();
+    if (!current.includes(validOld)) {
       return false;
     }
-    tokens[index] = newToken;
-    this.#setTokens([...new Set(tokens)]);
+    // The first of either token becomes the new token; the others go.
+    const next: string[] = [];
+    let placed = false;
+    for (const token of current) {
+      if (token !== validOld && token !== validNew) {
+        next.push(token);
+      } else if (!placed) {
+        next.push(validNew);
+        placed = true;
+      }
+    }
+    this.#update(next);
     return true;
   }
 
@@ -124,8 +136,12 @@ export class DOMTokenList {
   }
 
   supports(token: string): boolean {
-    validateToken(token);
-    return this.#supportedTokens?.has(token) ?? false;
+    if (!this.#supportedTokens) {
+      throw new TypeError(
+        `Failed to execute 'supports' on 'DOMTokenList': DOMTokenList has no supported tokens.`
+      );
+    }
+    return this.#supportedTokens.has(String(token).toLowerCase());
   }
 
   forEach(
@@ -149,7 +165,12 @@ export class DOMTokenList {
     return value === "" ? [] : [...new Set(value.split(/[\t\n\f\r ]+/))];
   }
 
-  #setTokens(tokens: string[]): void {
+  // The DOM Standard's update steps: an element without the attribute keeps
+  // none while the set is empty.
+  #update(tokens: string[]): void {
+    if (tokens.length === 0 && !this.#element.hasAttribute(this.#attributeName)) {
+      return;
+    }
     this.#element.setAttribute(this.#attributeName, tokens.join(" "));
     this.#syncIndexes(tokens);
   }
@@ -170,10 +191,22 @@ export class DOMTokenList {
   }
 }
 
-function validateToken(token: string): void {
-  if (token === "" || /[\t\n\f\r ]/.test(token)) {
-    throw new TypeError("The token provided must not be empty or contain whitespace");
+function emptyTokenError(): DOMException {
+  return new DOMException("The token provided must not be empty.", "SyntaxError");
+}
+
+function validatedToken(token: unknown): string {
+  const value = String(token);
+  if (value === "") {
+    throw emptyTokenError();
   }
+  if (/[\t\n\f\r ]/.test(value)) {
+    throw new DOMException(
+      `The token provided ('${value}') contains HTML space characters, which are not valid in tokens.`,
+      "InvalidCharacterError"
+    );
+  }
+  return value;
 }
 
 export function createDataset(element: Element): DOMStringMap {

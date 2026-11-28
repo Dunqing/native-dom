@@ -1113,6 +1113,46 @@ function parseXmlIntoDocument(document: Document, markup: string): Element | nul
 }
 
 /** Splits a qualified name into its prefix (null when unprefixed) and local name. */
+/**
+ * The DOM Standard's "validate and extract" for an element: the namespace
+ * (null for ""), prefix and local name of `qualifiedName`, throwing
+ * InvalidCharacterError for an invalid prefix or local name and
+ * NamespaceError for a prefix the namespace does not allow.
+ */
+function validateAndExtractElementName(
+  namespace: string | null,
+  qualifiedName: string,
+  method: string
+): { namespace: string | null; prefix: string | null; localName: string } {
+  const normalizedNamespace = namespace === "" ? null : namespace;
+  let [prefix, localName] = splitQualifiedName(qualifiedName);
+  const fail = (name: "InvalidCharacterError" | "NamespaceError", detail: string) =>
+    new DOMException(`Failed to execute '${method}' on 'Document': ${detail}`, name);
+  if (prefix !== null && (prefix === "" || /[\t\n\f\r \0/>]/.test(prefix))) {
+    throw fail("InvalidCharacterError", `The prefix '${prefix}' is not valid.`);
+  }
+  if (!isValidElementLocalName(localName)) {
+    throw fail("InvalidCharacterError", `The qualified name '${qualifiedName}' is not valid.`);
+  }
+  if (prefix !== null && normalizedNamespace === null) {
+    throw fail("NamespaceError", "A prefix requires a namespace.");
+  }
+  if (prefix === "xml" && normalizedNamespace !== XML_NAMESPACE) {
+    throw fail("NamespaceError", "The 'xml' prefix requires the XML namespace.");
+  }
+  const xmlns = qualifiedName === "xmlns" || prefix === "xmlns";
+  if (xmlns !== (normalizedNamespace === XMLNS_NAMESPACE)) {
+    throw fail(
+      "NamespaceError",
+      xmlns
+        ? "The 'xmlns' name or prefix requires the XMLNS namespace."
+        : "The XMLNS namespace requires the 'xmlns' name or prefix."
+    );
+  }
+  localName ??= qualifiedName;
+  return { namespace: normalizedNamespace, prefix, localName };
+}
+
 function splitQualifiedName(qualifiedName: string): [prefix: string | null, localName: string] {
   const colon = qualifiedName.indexOf(":");
   return colon === -1
@@ -4358,8 +4398,12 @@ export class Document extends Node {
     }
   }
 
-  get location(): Location {
-    return this._associatedWindow.location;
+  // Null for a document without a browsing context: one from
+  // createDocument(), createHTMLDocument(), cloneNode() or DOMParser.
+  get location(): Location | null {
+    return this.defaultView && !this._withoutBrowsingContext
+      ? this._associatedWindow.location
+      : null;
   }
 
   get baseURI(): string {
@@ -4367,11 +4411,11 @@ export class Document extends Node {
     if (base) {
       return resolveElementUrl(base, base.getAttribute("href") ?? "");
     }
-    return this.location.href;
+    return this.URL;
   }
 
   get characterSet(): string {
-    return this.head.querySelector("meta[charset]")?.getAttribute("charset") ?? "UTF-8";
+    return this.head?.querySelector("meta[charset]")?.getAttribute("charset") ?? "UTF-8";
   }
 
   get charset(): string {
@@ -4577,6 +4621,15 @@ export class Document extends Node {
         "InvalidCharacterError"
       );
     }
+    // In an XML document the name keeps its case, and the element is in the
+    // HTML namespace only for an XHTML document.
+    if (this.#contentType !== "text/html" && !String(localName).includes(":")) {
+      return this.createElementNS(
+        this.#contentType === "application/xhtml+xml" ? HTML_NAMESPACE : null,
+        String(localName),
+        options
+      ) as HTMLElement;
+    }
     const normalizedName = asciiLowercase(localName);
     const id = this._native.createElement(normalizedName);
     const nodeName = normalizedName.toUpperCase();
@@ -4606,17 +4659,43 @@ export class Document extends Node {
     qualifiedName: string,
     options: { is?: string } = {}
   ): Element {
+    const name = String(qualifiedName);
+    const validated = validateAndExtractElementName(
+      namespaceURI === null || namespaceURI === undefined ? null : String(namespaceURI),
+      name,
+      "createElementNS"
+    );
+    return this._createElementNSUnchecked(
+      validated.namespace,
+      validated.prefix,
+      validated.localName,
+      options
+    );
+  }
+
+  /**
+   * createElementNS() without validating the name: for copies of elements
+   * whose names were valid where they were made, such as a parsed
+   * `<:good:times:>` with no prefix, which importNode() and adoptNode() keep.
+   */
+  _createElementNSUnchecked(
+    namespaceURI: string | null,
+    elementPrefix: string | null,
+    elementLocalName: string,
+    options: { is?: string } = {}
+  ): Element {
     if (runtimeStats.enabled) {
       recordOperation("createElementNS");
     }
-    const name = String(qualifiedName);
+    const name = elementPrefix === null ? elementLocalName : `${elementPrefix}:${elementLocalName}`;
     const nodeName = namespaceURI === HTML_NAMESPACE ? name.toUpperCase() : name;
     const id = this._native.createElement(name);
     if (namespaceURI !== HTML_NAMESPACE) {
       this._native.setElementNamespace(id, namespaceURI || null);
     }
     // The qualified name keeps the prefix; the local name is the part after it.
-    const [prefix, localName] = splitQualifiedName(name);
+    const prefix = elementPrefix;
+    const localName = elementLocalName;
     this.#namespaces.set(id, namespaceURI || null);
     this.#localNames.set(id, localName);
     if (prefix !== null) {
@@ -5195,7 +5274,14 @@ export class Document extends Node {
     qualifiedName: string,
     docType: DocumentType | null
   ): void {
-    this.#resetDocumentForReplacement("application/xml");
+    // createDocument()'s content type follows the namespace.
+    this.#resetDocumentForReplacement(
+      namespaceURI === HTML_NAMESPACE
+        ? "application/xhtml+xml"
+        : namespaceURI === SVG_NAMESPACE
+          ? "image/svg+xml"
+          : "application/xml"
+    );
     // Without a root element the document has no document element, head or body.
     this.#documentElementId = NO_NODE;
     this.#headId = NO_NODE;
