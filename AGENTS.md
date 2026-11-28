@@ -45,6 +45,13 @@ once per batch of related fixes, and before pushing, not after:
 
 Report pass counts and timings with the commit they were measured on.
 
+Gotchas:
+
+- The happy-dom upstream comparison needs a real copy of its `.cache` in each
+  worktree; a symlinked `.cache` breaks it.
+- `bench:real` stops at the first failing suite, so when several suites may
+  fail, run them one at a time to see every failure.
+
 ## Supported versions
 
 Only the latest Vitest major is supported, currently Vitest 5. Do not add
