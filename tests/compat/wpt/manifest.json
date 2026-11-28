@@ -1360,18 +1360,6 @@
       "reason": "16 of 16 subtests fail; first: assert_array_equals: lengths differ, expected array [\"attributeChanged\"] length 1, got [] length 0"
     },
     {
-      "file": "custom-elements/reactions/AriaMixin-string-attributes.html",
-      "reason": "80 of 80 subtests fail; first: assert_array_equals: lengths differ, expected array [\"attributeChanged\"] length 1, got [] length 0"
-    },
-    {
-      "file": "custom-elements/reactions/AriaMixin-string-attributes.tentative.html",
-      "reason": "8 of 8 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
-    },
-    {
-      "file": "custom-elements/reactions/Attr.html",
-      "reason": "1 of 2 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
-    },
-    {
       "file": "custom-elements/reactions/CSSStyleDeclaration.html",
       "reason": "21 of 30 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
     },
@@ -1380,24 +1368,12 @@
       "reason": "3 of 7 subtests fail; first: assert_array_equals: lengths differ, expected array [\"disconnected\", \"adopted\", \"connected\"] length 3, got [\"disconnected\"] length 1"
     },
     {
-      "file": "custom-elements/reactions/DOMStringMap.html",
-      "reason": "4 of 8 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
-    },
-    {
-      "file": "custom-elements/reactions/DOMTokenList.html",
-      "reason": "12 of 19 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
-    },
-    {
       "file": "custom-elements/reactions/Document.html",
       "reason": "12 of 12 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
     },
     {
       "file": "custom-elements/reactions/Element.html",
       "reason": "23 of 47 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
-    },
-    {
-      "file": "custom-elements/reactions/ElementContentEditable.html",
-      "reason": "2 of 2 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
     },
     {
       "file": "custom-elements/reactions/HTMLAnchorElement.html",
@@ -1440,10 +1416,6 @@
       "reason": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
     },
     {
-      "file": "custom-elements/reactions/NamedNodeMap.html",
-      "reason": "6 of 14 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
-    },
-    {
       "file": "custom-elements/reactions/Node.html",
       "reason": "7 of 14 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
     },
@@ -1460,108 +1432,12 @@
       "reason": "3 of 3 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
     },
     {
-      "file": "custom-elements/reactions/customized-builtins/HTMLBaseElement.html",
-      "reason": "4 of 4 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
-    },
-    {
-      "file": "custom-elements/reactions/customized-builtins/HTMLButtonElement.html",
-      "reason": "20 of 20 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
-    },
-    {
-      "file": "custom-elements/reactions/customized-builtins/HTMLCanvasElement.html",
-      "reason": "4 of 4 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
-    },
-    {
-      "file": "custom-elements/reactions/customized-builtins/HTMLDataElement.html",
-      "reason": "2 of 2 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
-    },
-    {
-      "file": "custom-elements/reactions/customized-builtins/HTMLDetailsElement.html",
-      "reason": "2 of 2 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
-    },
-    {
-      "file": "custom-elements/reactions/customized-builtins/HTMLEmbedElement.html",
-      "reason": "8 of 8 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
-    },
-    {
-      "file": "custom-elements/reactions/customized-builtins/HTMLFieldSetElement.html",
-      "reason": "4 of 4 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
-    },
-    {
-      "file": "custom-elements/reactions/customized-builtins/HTMLImageElement.html",
-      "reason": "22 of 22 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
-    },
-    {
-      "file": "custom-elements/reactions/customized-builtins/HTMLLIElement.html",
-      "reason": "6 of 6 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
-    },
-    {
-      "file": "custom-elements/reactions/customized-builtins/HTMLLabelElement.html",
-      "reason": "2 of 2 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
-    },
-    {
-      "file": "custom-elements/reactions/customized-builtins/HTMLMapElement.html",
-      "reason": "2 of 2 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
-    },
-    {
-      "file": "custom-elements/reactions/customized-builtins/HTMLMediaElement.html",
-      "reason": "28 of 28 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
-    },
-    {
-      "file": "custom-elements/reactions/customized-builtins/HTMLMetaElement.html",
-      "reason": "6 of 6 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
-    },
-    {
       "file": "custom-elements/reactions/customized-builtins/HTMLMeterElement.html",
       "reason": "12 of 12 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
     },
     {
-      "file": "custom-elements/reactions/customized-builtins/HTMLModElement.html",
-      "reason": "8 of 8 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
-    },
-    {
-      "file": "custom-elements/reactions/customized-builtins/HTMLOListElement.html",
-      "reason": "6 of 6 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
-    },
-    {
-      "file": "custom-elements/reactions/customized-builtins/HTMLOptGroupElement.html",
-      "reason": "4 of 4 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
-    },
-    {
-      "file": "custom-elements/reactions/customized-builtins/HTMLParamElement.html",
-      "reason": "4 of 4 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
-    },
-    {
-      "file": "custom-elements/reactions/customized-builtins/HTMLProgressElement.html",
-      "reason": "4 of 4 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
-    },
-    {
-      "file": "custom-elements/reactions/customized-builtins/HTMLQuoteElement.html",
-      "reason": "4 of 4 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
-    },
-    {
-      "file": "custom-elements/reactions/customized-builtins/HTMLSlotElement.html",
-      "reason": "2 of 2 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
-    },
-    {
-      "file": "custom-elements/reactions/customized-builtins/HTMLSourceElement.html",
-      "reason": "10 of 10 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
-    },
-    {
-      "file": "custom-elements/reactions/customized-builtins/HTMLStyleElement.html",
-      "reason": "2 of 2 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
-    },
-    {
-      "file": "custom-elements/reactions/customized-builtins/HTMLTableCellElement.html",
-      "reason": "16 of 16 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
-    },
-    {
       "file": "custom-elements/reactions/customized-builtins/HTMLTableColElement.html",
       "reason": "2 of 2 subtests fail; first: assert_array_equals: lengths differ, expected array [\"attributeChanged\"] length 1, got [] length 0"
-    },
-    {
-      "file": "custom-elements/reactions/customized-builtins/HTMLTimeElement.html",
-      "reason": "2 of 2 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
     },
     {
       "file": "custom-elements/reactions/with-exceptions.html",
