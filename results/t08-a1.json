@@ -1,0 +1,224 @@
+{
+  "status": "landed",
+  "sha": "3ed8477",
+  "gate": "Full AGENTS.md gate passed on 3ed8477 (rebased on 72fe1b6): cargo fmt --check, check, typecheck, test, build, pack:js:check, test:consumer. bench:real passed on all five new suites with their known-failure lists at 35b076c + this change (one --own-cost round each; mantine rerun after adding EmojiPicker to its crash list); timed runs at e2746ed + this change. bench:real:guard passes for all five. Not rerun after the final rebase onto 72fe1b6 (one runtime allocation commit). CI not checked.",
+  "summary": {
+    "suites": [
+      {
+        "suite": "mui-material",
+        "commit": "mui/material-ui a26374c0ffa5e7e574ca2bea93fe6770d414bfe3 (packages/mui-material)",
+        "runner": "Vitest 5.0",
+        "tests": 6264,
+        "native": "5329 pass / 762 fail / 173 skip",
+        "jsdom": "5203 pass / 1 fail / 1060 skip (default; MUI skips browser-only tests on jsdom by userAgent)",
+        "happy": "5835 pass / 256 fail (not in harness)",
+        "wall_native_ms": 77000,
+        "wall_other_ms": {
+          "jsdom": 113370
+        },
+        "wall_ratio": "jsdom/native 1.47x",
+        "own_cost_ms": {
+          "native": 30400,
+          "jsdom": 130190
+        },
+        "own_cost_ratio": "jsdom/native 4.28x"
+      },
+      {
+        "suite": "lexical",
+        "commit": "facebook/lexical b753a6ad65674e06784459fb7e63bdd2b1850788 (unit project, minus lexical-y and lexical-devtools)",
+        "runner": "Vitest 5.0",
+        "tests": 11875,
+        "native": "11464 pass / 403 fail (one test hangs a worker past 9 GB; 1244 s)",
+        "jsdom": "11870 pass / 0 fail (default; 7 devtools files fail to transform, now excluded)",
+        "happy": "11558 pass / 304 fail, 1036 s (not in harness)",
+        "wall_native_ms": 149270,
+        "wall_other_ms": {
+          "jsdom": 231370
+        },
+        "wall_ratio": "jsdom/native 1.55x",
+        "own_cost_ms": {
+          "native": 49500,
+          "jsdom": 263700
+        },
+        "own_cost_ratio": "jsdom/native 5.33x"
+      },
+      {
+        "suite": "vueuse",
+        "commit": "vueuse/vueuse 6680e578f1499c2071dcbf2c8e94dd0aa235745c (unit project)",
+        "runner": "Vitest 5.1",
+        "tests": 966,
+        "native": "931 pass / 33 fail",
+        "jsdom": "964 pass / 0 fail (default)",
+        "happy": "935 pass / 29 fail",
+        "wall_native_ms": 24530,
+        "wall_other_ms": {
+          "happy": 33140,
+          "jsdom": 49540
+        },
+        "wall_ratio": "happy/native 1.35x, jsdom/native 2.02x",
+        "own_cost_ms": {
+          "native": 9710,
+          "happy": 31240,
+          "jsdom": 82630
+        },
+        "own_cost_ratio": "happy/native 3.22x (target met), jsdom/native 8.51x"
+      },
+      {
+        "suite": "ariakit",
+        "commit": "ariakit/ariakit 5ad09adbacaeedf770ff40c395d2e7285b28db7c (dom, react, solid projects)",
+        "runner": "Vitest 5.1",
+        "tests": 2261,
+        "native": "2175 pass / 86 fail",
+        "jsdom": "2065 pass / 196 fail (not in harness)",
+        "happy": "2261 pass / 0 fail (default)",
+        "wall_native_ms": 290020,
+        "wall_other_ms": {
+          "happy": 306810
+        },
+        "wall_ratio": "happy/native 1.06x",
+        "own_cost_ms": {
+          "native": 114420,
+          "happy": 203870
+        },
+        "own_cost_ratio": "happy/native 1.78x (below the 2x target)"
+      },
+      {
+        "suite": "mantine",
+        "commit": "mantinedev/mantine 49e2bcbfe10f2b231370cd7761d7e777dcca5f16 (all Jest tests)",
+        "runner": "Jest 30.5 via @native-dom/jest-environment",
+        "tests": 19975,
+        "native": "15311 pass / 2349 fail; 37 files crash the worker, so only 17676 run",
+        "jsdom": "19959 pass / 0 fail (default)",
+        "happy": "n/a (no @happy-dom/jest-environment in the project)",
+        "wall_native_ms": 106600,
+        "wall_other_ms": {
+          "jsdom": 113230
+        },
+        "wall_ratio": "jsdom/native 1.06x (the harness skips 39 crash files and 17 act-warning files)",
+        "own_cost_ms": null,
+        "own_cost_ratio": "not measured: the own-cost analysis recognizes Vitest workers only"
+      }
+    ],
+    "timing": "Release binding (stylo, layout off), 4-core machine, nothing else running. Wall times: e2746ed + t08 harness, 1 warmup + 3 interleaved runs (2 for lexical and ariakit); medians. Own cost: one --own-cost round at 35b076c + t08 (after 3c973a5's own-frames method). Wall budgets and own-cost baselines are in benchmarks/realworld-baselines.json. Against the targets (defaults.md): own cost >= 2x lower than happy-dom is met on vueuse (3.22x) and missed on ariakit (1.78x; native domCpu 76.2 s vs happy-dom 82.7 s, so the gap is DOM-library CPU; env setup is already 3.2x lower). Browser mode was not measured in this task.",
+    "not_onboarded": "React Spectrum/React Aria (adobe/react-spectrum aadf9e27, Jest 30): its tests need Node 24 (33 files fail on jsdom with 'Symbol.dispose is not defined', 13 on an unknown time zone), and native-dom cannot load 130 of 391 files (cause 13). Svelte: sveltejs/svelte, flowbite-svelte and melt-ui are on Vitest 3-4, and skeleton's Svelte tests are browser-mode only (29 files). Angular: angular/components runs Karma under Bazel, not feasible.",
+    "root_causes": [
+      {
+        "rank": 1,
+        "cause": "@native-dom/jest-environment: teardown deletes window/document while the test's queued tasks (React's scheduler setImmediate) still run, so they throw 'ReferenceError: window is not defined' and crash the Jest worker; and window is a separate object from the Jest global, so window.setTimeout and the other timers stay real under jest.useFakeTimers() and Object.defineProperty(window, ...)/jest.spyOn(window, ...) mocks never reach the globals",
+        "tests": "Mantine: 37 files (2,299 tests) crash and are excluded; 88 more tests fail on timers and window-level mocks. A scratch environment with window = the Jest global and no teardown delete ran all 19,975 tests, fixed the 88 and made the 37 files load (713 of their tests still fail, all style or act causes below)",
+        "example": "@mantine/hooks/use-timeout > callback should fire without calling start when autoInvoke is true; packages/@mantine/hooks/src/use-mask/use-mask.test.ts (worker crash)",
+        "fix_task": "packages/jest-environment/src/index.ts: make the Jest global the window (or install window/self/globalThis as the Jest global, with the window's members on it) and keep window/document defined after teardown, as jest-environment-jsdom does; add a test with jest fake timers through window.setTimeout and one that queues a task touching window after teardown. Would fix the 88 Mantine tests and un-exclude the 37 crashing files."
+      },
+      {
+        "rank": 2,
+        "cause": "Stylo drops the inline declaration word-break: break-word (CSS.supports says yes; Chromium keeps it in the style attribute and computes it)",
+        "tests": "Lexical: 245 tests (every test that compares the editor root's outerHTML)",
+        "example": "LexicalEditor tests > Synchronously runs three transforms, two of them depend on the other",
+        "fix_task": "native-core Stylo Chromium patch (stylo/patch_chromium, the word-break longhand): accept break-word as Chromium does; add a WPT-style check of style.cssText round-trip. Would fix 245 Lexical tests."
+      },
+      {
+        "rank": 3,
+        "cause": "selectionchange is dispatched synchronously inside Selection methods, and also when the selection did not change; Chromium queues it as a task and coalesces it. Lexical's handler re-reads and rewrites the selection mid-update; in one test this loops forever and grows the worker past 9 GB",
+        "tests": "Lexical: 67 tests (66 that pass when selectionchange is stopped in a capture listener, plus the hanging 'getDOMSlot tests > DOM selection uses getDOMSlot element for element selections')",
+        "example": "LexicalCodeNode tests > Tabs > testing tab: >|-line1| => >|--line1| (backwards)",
+        "fix_task": "packages/runtime selection code (Selection/Range mutation paths that fire selectionchange): queue selectionchange as a task per document and skip it when the selection is unchanged. Would fix 67 Lexical tests and the hang."
+      },
+      {
+        "rank": 4,
+        "cause": "Label activation runs the click on a disabled control: clicking a <label> whose input is disabled still toggles the input (Chromium skips disabled controls). @ariakit/test disables the input while it clicks the label, then clicks the input itself, so checkboxes toggle twice",
+        "tests": "Ariakit: 20 tests",
+        "example": "toggles each checkbox on its own (app/src/recipes/checkbox/test.ts)",
+        "fix_task": "packages/runtime HTML label activation behavior (html-interaction.ts): don't run the labeled control's activation when it is disabled. Would fix 20 Ariakit tests."
+      },
+      {
+        "rank": 5,
+        "cause": "validationMessage is always the empty string, even for invalid required/type controls (Chromium: 'Please fill out this field.' etc.)",
+        "tests": "Ariakit: 13 tests",
+        "example": "preserves native validation messages for input controls (packages/ariakit-test/src/shims.test.ts)",
+        "fix_task": "packages/runtime form validation (ValidityState / validationMessage): return Chromium's English messages for each validity flag. Would fix 13 Ariakit tests."
+      },
+      {
+        "rank": 6,
+        "cause": "appendChild/insertBefore on a <template> element inserts into its content fragment instead of its children (only the parser targets content). Vue's runtime-compiled templates with a <template> root then render nothing visible",
+        "tests": "VueUse: 10 tests (6 directive test files)",
+        "example": "vOnLongPress > given no options > should trigger longpress after 500ms",
+        "fix_task": "packages/runtime/src/index.ts node insertion for HTMLTemplateElement: append to the element itself, as the DOM spec and Chromium do. Would fix 10 VueUse tests."
+      },
+      {
+        "rank": 7,
+        "cause": "getModifierState: MouseEvent (and PointerEvent) have none, and KeyboardEvent ignores the EventModifierInit modifierAltGraph/CapsLock/Fn/FnLock/NumLock/ScrollLock/Symbol/SymbolLock keys",
+        "tests": "VueUse: 10 tests",
+        "example": "useKeyModifier > params > events > should allow event to be specified",
+        "fix_task": "packages/runtime/src/events.ts: move getModifierState to UIEvent-with-modifiers (MouseEvent, KeyboardEvent, TouchEvent) and read every modifier* init key. Would fix 10 VueUse tests."
+      },
+      {
+        "rank": 8,
+        "cause": "NamedNodeMap's Proxy get trap binds every function-valued property, constructor included, so element.attributes.constructor is a bound function named 'bound NamedNodeMap' and !== NamedNodeMap",
+        "tests": "VueUse: 6 snapshot tests",
+        "example": "useTextDirection > should have default value of ltr (snapshot 'bound NamedNodeMap {}')",
+        "fix_task": "packages/runtime/src/attribute-nodes.ts NamedNodeMap proxy: don't bind constructor (bind only prototype methods). Would fix 6 VueUse tests."
+      },
+      {
+        "rank": 9,
+        "cause": "Event.timeStamp reads the page's performance.now(), so under Vitest fake timers every event has timeStamp 0 (jsdom and Chromium use their own clock)",
+        "tests": "VueUse: 4 tests",
+        "example": "onLongPress > given argument is ref > given options > should trigger onMouseUp when pointer is released",
+        "fix_task": "packages/runtime/src/events.ts: capture the original performance.now (or a native clock) at load for Event.timeStamp. Would fix 4 VueUse tests."
+      },
+      {
+        "rank": 10,
+        "cause": "Enter on an image submitter submits the form twice",
+        "tests": "Ariakit: 3 tests",
+        "example": "press.Enter activates an image submitter for implicit submission",
+        "fix_task": "packages/runtime implicit submission (html-interaction.ts): fire one submit for an image-button default button. Would fix 3 Ariakit tests."
+      },
+      {
+        "rank": 11,
+        "cause": "@native-dom/vitest passes setTimeout/clearTimeout (and the other timers) to Vitest's populateGlobal, which installs them as accessors; sinon.spy(globalThis, 'clearTimeout') reads the descriptor value and fails",
+        "tests": "MUI: 2 tests",
+        "example": "<Transition /> timeout semantics > clears the fallback timeout when addEndListener completes synchronously",
+        "fix_task": "packages/vitest/src/index.ts: leave the timers out of the populateGlobal keys (Node's own timers stay as data properties, as with jsdom) or install them as data properties. Would fix 2 MUI tests."
+      },
+      {
+        "rank": 12,
+        "cause": "PointerEvent.getCoalescedEvents/getPredictedEvents are missing",
+        "tests": "Ariakit: 1 test",
+        "example": "packages/ariakit-utils/src/events.test.ts",
+        "fix_task": "packages/runtime/src/events.ts: add both, returning [] for synthetic events as Chromium does. Would fix 1 Ariakit test."
+      },
+      {
+        "rank": 13,
+        "cause": "screen.orientation is a plain {angle, type} object, not a ScreenOrientation EventTarget; React Aria adds a change listener at import time",
+        "tests": "React Spectrum (not onboarded): 130 of 391 test files fail to load",
+        "example": "packages/react-aria-components/test/Table.test.js: TypeError: eventTarget.addEventListener is not a function",
+        "fix_task": "packages/runtime screen/ScreenOrientation: make orientation an EventTarget with onchange, lock/unlock. Unblocks onboarding React Spectrum (also needs Node 24 for Symbol.dispose)."
+      },
+      {
+        "rank": 14,
+        "cause": "Removing the focused element fires blur/focusout synchronously (html-interaction.ts blurRemovedFocus); jsdom fires nothing, and React logs an act() warning for the state update",
+        "tests": "Mantine: seen in use-mask (an excluded crash file); not counted separately",
+        "example": "@mantine/hooks/use-mask > useMask hook > moves cursor to end of typed value when cursor lands before the first editable slot",
+        "fix_task": "Check Chromium's behavior on focused-node removal (the spec's focus fixup fires no events); if it fires none, drop the events in blurRemovedFocus."
+      },
+      {
+        "rank": 15,
+        "cause": "Needs triage: Ariakit role/accessible-name queries (19), Solid 'multiple instances' warning (6), combobox-select-renderer setup timeout (5); Lexical 31 selection/keyboard tests; Mantine 26 drag/scroll/geometry tests",
+        "tests": "87 tests",
+        "example": "Ariakit: keeps button slots accessible unless explicitly hidden; Lexical: Control+B pressed outside the editor acts at its selection; Mantine: use-scroll-into-view > animates to the target over the duration",
+        "fix_task": "One triage task per suite; the known-failure groups name each test."
+      }
+    ]
+  },
+  "gotchas": [
+    "Vitest's CLI --exclude does not reach projects; per-project excludes must go in the suite's realworld config (lexical-y and ariakit's *.jsdom.test files ran under every label until moved).",
+    "Ariakit needs happy-dom 21 (enableIframePageLoading); the harness's happy-dom is 20.9, so the suite uses ownHappyDom.",
+    "Mantine under @native-dom/jest-environment crashes random React test files (2 of 8 runs hit a file outside the excluded list); the harness can fail on mantine until cause 1 is fixed.",
+    "Lexical's 'DOM selection uses getDOMSlot element for element selections' loops forever under native-dom (selectionchange); a direct run without its known-failure skip grows a worker past 9 GB.",
+    "The own-cost analysis (realworld-own-cost.ts) recognizes Vitest workers only, so Jest suites get no own cost (t11's area).",
+    "The 30-minute default background limit killed a long count run; long serial runs need nohup or an explicit timeout.",
+    "In a Node script, String.replace with a replacement containing $` (a regex ending in $ in a template literal) inserts the whole prefix; that duplicated realworld.ts once. pnpm exec oxfmt is not installed: format with pnpm exec vp fmt."
+  ],
+  "wip_branch": "wip/perf-2-t08 (same content as 3ed8477; safe to delete)",
+  "question": null,
+  "plan": null
+}
