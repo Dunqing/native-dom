@@ -405,6 +405,40 @@ describe.skipIf(!hasLayout)("native scrolling", () => {
     expect(Number.isFinite(scroller.children.item(0)!.getBoundingClientRect().x)).toBe(true);
   });
 
+  it("focuses and scrolls from layout when a page mocks geometry getters", () => {
+    const window = page(
+      "body { margin: 0 }",
+      row(10).replace(/<div style="flex/g, '<div tabindex=0 style="flex')
+    );
+    const scroller = window.document.getElementById("s")!;
+    const element = window.Element.prototype as unknown as Record<string, unknown>;
+    const html = window.HTMLElement.prototype as unknown as object;
+    const saved = { rect: element.getBoundingClientRect, rects: element.getClientRects };
+    const getters = ["offsetWidth", "offsetHeight", "offsetParent", "clientWidth", "clientHeight"];
+    const descriptors = getters.map((name) => Object.getOwnPropertyDescriptor(html, name));
+    element.getBoundingClientRect = () => ({ top: 0, bottom: 10 });
+    element.getClientRects = () => [];
+    for (const name of getters) {
+      Object.defineProperty(html, name, { configurable: true, get: () => 0 });
+    }
+    try {
+      const item = scroller.children.item(8) as HTMLElement;
+      item.focus();
+      expect(window.document.activeElement).toBe(item);
+      expect(scroller.scrollLeft).toBe(560 + 35 - 100);
+    } finally {
+      element.getBoundingClientRect = saved.rect;
+      element.getClientRects = saved.rects;
+      getters.forEach((name, i) => {
+        if (descriptors[i]) {
+          Object.defineProperty(html, name, descriptors[i]!);
+        } else {
+          delete (html as Record<string, unknown>)[name];
+        }
+      });
+    }
+  });
+
   it("scrolls a newly focused element into view, centered if hidden", () => {
     const window = page(
       "body { margin: 0 }",
