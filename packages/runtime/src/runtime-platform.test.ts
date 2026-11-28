@@ -2064,6 +2064,42 @@ describe("runtime platform", () => {
     expect(printWindow.matchMedia("print and (prefers-color-scheme: dark)").matches).toBe(true);
   });
 
+  it("reports media query changes only relative to the last viewport change", () => {
+    const window = new Window({ width: 1024, height: 768 });
+    const late = window.matchMedia("(min-width: 1025px)");
+    const handled = window.matchMedia("(min-width: 1025px)");
+    const once = window.matchMedia("(min-width: 1025px)");
+    const lateChanges: boolean[] = [];
+    const handledChanges: boolean[] = [];
+    const onceChanges: boolean[] = [];
+
+    // No listener yet: the list still answers live, and the change to 1025
+    // happened before anyone listened, so it is not reported later.
+    window.happyDOM.setInnerWidth(1025);
+    expect(late.matches).toBe(true);
+    late.addEventListener("change", (event) =>
+      lateChanges.push((event as MediaQueryListEvent).matches)
+    );
+    handled.onchange = (event) => handledChanges.push(event.matches);
+    once.addEventListener(
+      "change",
+      (event) => onceChanges.push((event as MediaQueryListEvent).matches),
+      { once: true }
+    );
+    window.happyDOM.setInnerWidth(1030);
+    window.happyDOM.setInnerWidth(1000);
+    window.happyDOM.setInnerWidth(1100);
+
+    expect(lateChanges).toEqual([false, true]);
+    expect(handledChanges).toEqual([false, true]);
+    expect(onceChanges).toEqual([false]);
+
+    handled.onchange = null;
+    window.happyDOM.setInnerWidth(900);
+    expect(handledChanges).toEqual([false, true]);
+    expect(lateChanges).toEqual([false, true, false]);
+  });
+
   it("constructs text, comments, and fragments from the active document", () => {
     const window = new Window();
     const hadDocument = "document" in globalThis;

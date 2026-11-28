@@ -1620,11 +1620,12 @@ export class MediaQueryListEvent extends Event {
 }
 
 export class MediaQueryList extends EventTarget {
-  onchange: ((event: MediaQueryListEvent) => void) | null = null;
+  #onchange: ((event: MediaQueryListEvent) => void) | null = null;
   #media = "";
   #matches = false;
   readonly #evaluate?: () => boolean;
-  readonly #resizeListener?: EventListenerCallback;
+  readonly #window?: Window;
+  #resizeListener?: EventListenerCallback;
 
   constructor(
     media: string | { media: string; window: Window },
@@ -1638,10 +1639,7 @@ export class MediaQueryList extends EventTarget {
     this.#media = String(media);
     this.#evaluate = typeof matches === "function" ? matches : undefined;
     this.#matches = this.#currentMatches(matches);
-    if (window) {
-      this.#resizeListener = () => this.#handleResize();
-      window.addEventListener("resize", this.#resizeListener);
-    }
+    this.#window = window;
   }
 
   get media(): string {
@@ -1652,6 +1650,37 @@ export class MediaQueryList extends EventTarget {
     return this.#evaluate ? this.#evaluate() : this.#matches;
   }
 
+  get onchange(): ((event: MediaQueryListEvent) => void) | null {
+    return this.#onchange;
+  }
+
+  set onchange(handler: ((event: MediaQueryListEvent) => void) | null) {
+    this.#onchange = typeof handler === "function" ? handler : null;
+    this.#watchResize();
+  }
+
+  addEventListener(
+    type: string,
+    listener: EventListenerCallback | null,
+    options?: EventListenerOptions
+  ): void {
+    super.addEventListener(type, listener, options);
+    if (type === "change") {
+      this.#watchResize();
+    }
+  }
+
+  removeEventListener(
+    type: string,
+    listener: EventListenerCallback | null,
+    options?: EventListenerOptions
+  ): void {
+    super.removeEventListener(type, listener, options);
+    if (type === "change") {
+      this.#watchResize();
+    }
+  }
+
   addListener(listener: EventListenerCallback | null): void {
     this.addEventListener("change", listener);
   }
@@ -1660,19 +1689,39 @@ export class MediaQueryList extends EventTarget {
     this.removeEventListener("change", listener);
   }
 
-  dispatchEvent(event: Event): boolean {
-    const result = super.dispatchEvent(event);
-    if (event.type === "change" && this.onchange) {
-      this.onchange.call(this, event as MediaQueryListEvent);
-    }
-    return result;
-  }
-
   #currentMatches(fallback: boolean | (() => boolean) = this.#matches): boolean {
     if (this.#evaluate) {
       return this.#evaluate();
     }
     return typeof fallback === "function" ? fallback() : Boolean(fallback);
+  }
+
+  /**
+   * Re-evaluate on resize only while someone can observe a change. A list
+   * nobody listens to answers `matches` live, so it needs no resize listener,
+   * and leaving one on the window kept every list a page ever created alive
+   * and re-evaluated it on each resize. Taking the current value when the
+   * first listener arrives keeps `change` relative to the last media change,
+   * as in Chromium, which updates every list's value on each change.
+   */
+  #watchResize(): void {
+    const window = this.#window;
+    if (!window) {
+      return;
+    }
+    const observed =
+      this.#onchange !== null || (eventListenersFor(this, false)?.get("change")?.length ?? 0) > 0;
+    if (observed === (this.#resizeListener !== undefined)) {
+      return;
+    }
+    if (observed) {
+      this.#matches = this.#currentMatches();
+      this.#resizeListener = () => this.#handleResize();
+      window.addEventListener("resize", this.#resizeListener);
+    } else {
+      window.removeEventListener("resize", this.#resizeListener!);
+      this.#resizeListener = undefined;
+    }
   }
 
   #handleResize(): void {

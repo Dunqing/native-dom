@@ -1531,8 +1531,8 @@ function windowBtoa(data: unknown): string {
   return globalThis.Buffer.from(value, "latin1").toString("base64");
 }
 
-function evaluateMediaQuery(query: string, window: Window): boolean {
-  const normalized = normalizeMediaQuery(query);
+/** Evaluates a query that normalizeMediaQuery already normalized. */
+function evaluateMediaQuery(normalized: string, window: Window): boolean {
   return (
     Boolean(normalized) &&
     normalized.split(",").some((part) => evaluateMediaQueryPart(part, window))
@@ -1663,11 +1663,11 @@ function mediaDeviceSetting(window: Window, key: string, fallback: string): stri
   return fallback;
 }
 
+const leftMediaRange = /^(.+?)\s*(<=|<|>=|>)\s*(width|height)(?:\s*(<=|<|>=|>)\s*(.+))?$/;
+const rightMediaRange = /^(width|height)\s*(<=|<|>=|>)\s*(.+)$/;
+
 function evaluateMediaRangeCondition(condition: string, window: Window): boolean | null {
-  const featurePattern = "(width|height)";
-  const leftFeature = condition.match(
-    new RegExp("^(.+?)\\s*(<=|<|>=|>)\\s*" + featurePattern + "(?:\\s*(<=|<|>=|>)\\s*(.+))?$")
-  );
+  const leftFeature = condition.match(leftMediaRange);
   if (leftFeature) {
     const feature = leftFeature[3] as "width" | "height";
     const actual = mediaFeatureSize(window, feature);
@@ -1683,9 +1683,7 @@ function evaluateMediaRangeCondition(condition: string, window: Window): boolean
     }
     return matches;
   }
-  const rightFeature = condition.match(
-    new RegExp("^" + featurePattern + "\\s*(<=|<|>=|>)\\s*(.+)$")
-  );
+  const rightFeature = condition.match(rightMediaRange);
   if (rightFeature) {
     const feature = rightFeature[1] as "width" | "height";
     const actual = mediaFeatureSize(window, feature);
