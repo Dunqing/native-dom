@@ -215,6 +215,34 @@ impl NativeDocument {
         vec![w as f64, h as f64]
     }
 
+    /// Measures `text` in the computed font of `element_id` (for SVG text), as
+    /// `[advance width, ascent, normal line height]`; `null` without styles.
+    #[napi]
+    pub fn layout_text_metrics(
+        &mut self,
+        element_id: i64,
+        text: String,
+        version: f64,
+    ) -> Result<Option<Vec<f64>>> {
+        let id = decode_node_id(element_id)?;
+        if !self.layout_flush(version) {
+            return Ok(None);
+        }
+        let Some(style) = self
+            .stylo
+            .as_ref()
+            .and_then(|styles| styles.computed_values(&self.store, id))
+        else {
+            return Ok(None);
+        };
+        let font = layout::text::FontMetrics::from_style(&style);
+        Ok(Some(vec![
+            font.measure(&text) as f64,
+            font.ascent as f64,
+            font.normal_line_height() as f64,
+        ]))
+    }
+
     /// The elements under the client point `(x, y)`, topmost first (only the topmost
     /// unless `all`), given the document's scroll offset.
     #[napi]

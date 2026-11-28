@@ -1,4 +1,7 @@
 import { DOMMatrix } from "./dom-matrix.js";
+import { hasNativeLayout } from "./layout.js";
+import * as svgGeometry from "./svg-geometry.js";
+import type { Element as RuntimeElement } from "./index.js";
 import { DOMRect } from "./geometry.js";
 
 const ILLEGAL_CONSTRUCTOR_SYMBOL = Symbol.for("illegalConstructor");
@@ -2960,7 +2963,11 @@ function defineSVGMethods(prototype: object): void {
       return 0;
     },
     getComputedTextLength() {
-      return 0;
+      return withGeometry(
+        this,
+        () => 0,
+        (element) => svgGeometry.textLength(element)
+      );
     },
     getSubStringLength() {
       return 0;
@@ -2995,26 +3002,65 @@ function defineSVGMethods(prototype: object): void {
     checkEnclosure() {
       return false;
     },
-    isPointInFill() {
-      return false;
+    isPointInFill(point?: { x?: number; y?: number }) {
+      return withGeometry(
+        this,
+        () => false,
+        (element) => svgGeometry.pointInFill(element, Number(point?.x ?? 0), Number(point?.y ?? 0))
+      );
     },
-    isPointInStroke() {
-      return false;
+    isPointInStroke(point?: { x?: number; y?: number }) {
+      return withGeometry(
+        this,
+        () => false,
+        (element) =>
+          svgGeometry.pointInStroke(element, Number(point?.x ?? 0), Number(point?.y ?? 0))
+      );
     },
     getTotalLength() {
-      return 0;
+      return withGeometry(
+        this,
+        () => 0,
+        (element) => svgGeometry.totalLength(element)
+      );
     },
-    getPointAtLength() {
-      return new SVGPoint(ILLEGAL_CONSTRUCTOR_SYMBOL);
+    getPointAtLength(distance: number) {
+      const point = new SVGPoint(ILLEGAL_CONSTRUCTOR_SYMBOL);
+      withGeometry(
+        this,
+        () => undefined,
+        (element) => {
+          [point.x, point.y] = svgGeometry.pointAtLength(element, Number(distance));
+        }
+      );
+      return point;
     },
     getBBox() {
-      return new DOMRect();
+      return withGeometry(
+        this,
+        () => new DOMRect(),
+        (element) => {
+          const b = svgGeometry.bbox(element);
+          return b ? new DOMRect(b.minX, b.minY, b.maxX - b.minX, b.maxY - b.minY) : new DOMRect();
+        }
+      );
     },
     getCTM() {
-      return new DOMMatrix();
+      return withGeometry(
+        this,
+        () => new DOMMatrix(),
+        (element) => matrixOf(svgGeometry.ctm(element))
+      );
     },
     getScreenCTM() {
-      return new DOMMatrix();
+      return withGeometry(
+        this,
+        () => new DOMMatrix(),
+        (element) => {
+          const m = svgGeometry.screenCtm(element);
+          return m ? matrixOf(m) : new DOMMatrix();
+        }
+      );
     },
     deselectAll() {},
     decode() {
@@ -3136,4 +3182,14 @@ function alignName(value: number): string {
       "xMaxYMax"
     ][value] ?? "xMidYMid"
   );
+}
+
+/** Real SVG geometry needs native layout (for the outer <svg>'s box); stubs otherwise. */
+function withGeometry<T>(host: unknown, stub: () => T, real: (element: RuntimeElement) => T): T {
+  const element = host as RuntimeElement;
+  return element.isConnected && hasNativeLayout(element) ? real(element) : stub();
+}
+
+function matrixOf([a, b, c, d, e, f]: svgGeometry.Matrix): DOMMatrix {
+  return new DOMMatrix([a, b, c, d, e, f]);
 }

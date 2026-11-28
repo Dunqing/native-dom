@@ -176,6 +176,7 @@ import {
 } from "./events.js";
 import type { WheelEventInit as RuntimeWheelEventInit } from "./events.js";
 import { VisualViewport } from "./visual-viewport.js";
+import { svgClientRect, svgHitTest } from "./svg-geometry.js";
 import {
   hasPendingScrollWork,
   isScrollAnimating,
@@ -6511,7 +6512,11 @@ export class Element extends Node {
     const box = layoutBoxOf(this);
     if (box !== undefined) {
       if (box === null) {
-        return new DOMRect(0, 0, 0, 0);
+        // Elements inside an <svg> have no CSS box; their geometry comes from SVG.
+        const svg = svgClientRect(this);
+        return svg
+          ? new DOMRect(svg.minX, svg.minY, svg.maxX - svg.minX, svg.maxY - svg.minY)
+          : new DOMRect(0, 0, 0, 0);
       }
       const scroll = ancestorScrollOffset(this, box);
       const [left, top, right, bottom] = box.transformed;
@@ -6526,7 +6531,11 @@ export class Element extends Node {
     if (fragments !== undefined) {
       const box = layoutBoxOf(this);
       if (!box) {
-        return new DOMRectList(ILLEGAL_CONSTRUCTOR_SYMBOL);
+        const svg = svgClientRect(this);
+        return new DOMRectList(
+          ILLEGAL_CONSTRUCTOR_SYMBOL,
+          svg ? [new DOMRect(svg.minX, svg.minY, svg.maxX - svg.minX, svg.maxY - svg.minY)] : []
+        );
       }
       const scroll = ancestorScrollOffset(this, box);
       const rects: DOMRect[] = [];
@@ -12935,9 +12944,21 @@ function hitElements(
   all: boolean
 ): Element[] {
   const ids = layoutHitTest(document, Number(x), Number(y), all) ?? [];
-  const elements: Element[] = [];
+  const hits: Element[] = [];
   for (const id of ids) {
-    let element = document._wrap(id as NodeId) as Element;
+    const element = document._wrap(id as NodeId) as Element;
+    // Inside an <svg>, the shape painted at the point (and its SVG ancestors) come first.
+    if (element.namespaceURI === SVG_NAMESPACE && element.localName === "svg") {
+      const shape = svgHitTest(element, Number(x), Number(y));
+      for (let n: Element | null = shape; n && n !== element; n = n.parentElement) {
+        hits.push(n);
+      }
+    }
+    hits.push(element);
+  }
+  const elements: Element[] = [];
+  for (const hit of hits) {
+    let element = hit;
     let root = element.getRootNode();
     while (root instanceof ShadowRoot && !isShadowIncludingInclusiveAncestor(root, scope)) {
       element = root.host;

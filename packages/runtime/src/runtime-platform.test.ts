@@ -81,6 +81,11 @@ describe("runtime platform", () => {
     expect(point.x).toBe(10);
     expect(defaultPoint.toJSON()).toEqual({ x: 5, y: 0, z: 0, w: 1 });
     expect(matrix.transformPoint({ x: 10, y: 20 })).toEqual(new DOMPoint(75, 106, 0, 1));
+    expect(new DOMPoint(10, 20).matrixTransform(matrix)).toEqual(new DOMPoint(75, 106, 0, 1));
+    expect(new DOMPointReadOnly(1, 1).matrixTransform({ a: 2, d: 3, e: 1 })).toEqual(
+      new DOMPoint(3, 3, 0, 1)
+    );
+    expect(new DOMPoint(1, 2).matrixTransform()).toEqual(new DOMPoint(1, 2, 0, 1));
     expect(matrix.translate(10, 20).toString()).toBe("matrix(1, 2, 3, 4, 75, 106)");
     mutableMatrix.a = 10;
     expect(mutableMatrix.m11).toBe(10);

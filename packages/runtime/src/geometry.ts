@@ -82,6 +82,46 @@ export class DOMPointReadOnly {
     return new DOMPointReadOnly(point.x ?? 0, point.y ?? 0, point.z ?? 0, point.w ?? 1);
   }
 
+  /** The point transformed by `matrix` (a DOMMatrix or a 2D or 3D matrix init), as a DOMPoint. */
+  matrixTransform(matrix: object = {}): DOMPoint {
+    const values = matrix as Record<string, unknown>;
+    const get = (name: string, alias: string | null, fallback: number) => {
+      const value = values[name] ?? (alias ? values[alias] : undefined);
+      return value === undefined ? fallback : Number(value);
+    };
+    const [m11, m12, m13, m14] = [
+      get("m11", "a", 1),
+      get("m12", "b", 0),
+      get("m13", null, 0),
+      get("m14", null, 0)
+    ];
+    const [m21, m22, m23, m24] = [
+      get("m21", "c", 0),
+      get("m22", "d", 1),
+      get("m23", null, 0),
+      get("m24", null, 0)
+    ];
+    const [m31, m32, m33, m34] = [
+      get("m31", null, 0),
+      get("m32", null, 0),
+      get("m33", null, 1),
+      get("m34", null, 0)
+    ];
+    const [m41, m42, m43, m44] = [
+      get("m41", "e", 0),
+      get("m42", "f", 0),
+      get("m43", null, 0),
+      get("m44", null, 1)
+    ];
+    const { x, y, z, w } = this;
+    return new DOMPoint(
+      m11 * x + m21 * y + m31 * z + m41 * w,
+      m12 * x + m22 * y + m32 * z + m42 * w,
+      m13 * x + m23 * y + m33 * z + m43 * w,
+      m14 * x + m24 * y + m34 * z + m44 * w
+    );
+  }
+
   toJSON(): Record<string, number> {
     return {
       x: this.x,

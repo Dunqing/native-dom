@@ -14,6 +14,8 @@ pub(crate) enum Replaced {
         height: Option<f32>,
         default_width: f32,
         default_height: f32,
+        /// A natural aspect ratio without a natural size (an `<svg>`'s viewBox).
+        ratio: Option<f32>,
     },
     /// A single-line text field `size` characters wide.
     TextField {
@@ -65,15 +67,34 @@ pub(crate) fn classify(
         height: attr_px(store, id, "height"),
         default_width,
         default_height,
+        ratio: None,
     };
     Some(match local {
         "img" => image(0.0, 0.0),
-        "svg" => image(300.0, 150.0),
+        "svg" => {
+            // The viewBox gives an outer <svg> a natural aspect ratio.
+            let view_box: Vec<f32> = attr(store, id, "viewBox")
+                .unwrap_or("")
+                .split(|c: char| c.is_whitespace() || c == ',')
+                .filter(|s| !s.is_empty())
+                .filter_map(|s| s.parse().ok())
+                .collect();
+            let ratio = (view_box.len() == 4 && view_box[2] > 0.0 && view_box[3] > 0.0)
+                .then(|| view_box[2] / view_box[3]);
+            Replaced::Image {
+                width: attr_px(store, id, "width"),
+                height: attr_px(store, id, "height"),
+                default_width: 300.0,
+                default_height: 150.0,
+                ratio,
+            }
+        }
         "canvas" => Replaced::Image {
             width: Some(attr_px(store, id, "width").unwrap_or(300.0)),
             height: Some(attr_px(store, id, "height").unwrap_or(150.0)),
             default_width: 300.0,
             default_height: 150.0,
+            ratio: None,
         },
         "video" | "iframe" | "embed" | "object" => image(300.0, 150.0),
         "textarea" => Replaced::TextArea {
@@ -249,15 +270,30 @@ pub(crate) fn compute(
                 height: Some(h),
                 ..
             } if h > 0.0 => Some(w / h),
+            Replaced::Image { ratio, .. } => ratio,
             _ => None,
         };
-        let _ = available;
+        // With only a ratio, an auto width fills the available width, as Chromium sizes an
+        // <svg> that has a viewBox but no width or height.
+        let ratio_only = matches!(
+            replaced,
+            Replaced::Image {
+                width: None,
+                height: None,
+                ratio: Some(_),
+                ..
+            }
+        );
         let width = known.width.unwrap_or(match (known.height, ratio) {
             (Some(h), Some(r)) => h * r,
+            _ if ratio_only => match available.width {
+                taffy::AvailableSpace::Definite(w) => w,
+                _ => intrinsic.width,
+            },
             _ => intrinsic.width,
         });
         let height = known.height.unwrap_or_else(|| match ratio {
-            Some(r) if known.width.is_some() => width / r,
+            Some(r) if known.width.is_some() || ratio_only => width / r,
             _ => intrinsic.height,
         });
         Size { width, height }
@@ -315,9 +351,18 @@ fn intrinsic_size(replaced: Replaced, font: &FontMetrics, line: f32) -> Size<f32
             height,
             default_width,
             default_height,
+            ratio,
         } => match (width, height) {
             (Some(w), Some(h)) => Size {
                 width: w,
+                height: h,
+            },
+            (Some(w), None) if ratio.is_some() => Size {
+                width: w,
+                height: w / ratio.unwrap_or(1.0),
+            },
+            (None, Some(h)) if ratio.is_some() => Size {
+                width: h * ratio.unwrap_or(1.0),
                 height: h,
             },
             (Some(w), None) => Size {

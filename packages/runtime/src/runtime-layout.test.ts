@@ -446,3 +446,75 @@ describe.skipIf(!hasLayout)("native scrolling", () => {
     expect(scroller.scrollLeft).toBe(100);
   });
 });
+
+describe.skipIf(!hasLayout)("SVG geometry", () => {
+  // Values checked against Chromium.
+  const svg = () =>
+    page(
+      "body { margin: 0 } svg { display: block }",
+      `<div style="padding: 10px"><svg id=s width=200 height=100 viewBox="0 0 400 100" style="border: 2px solid; padding: 3px">` +
+        `<g id=g transform="translate(10,5)"><rect id=r x=10 y=10 width=50 height=20 stroke=black stroke-width=10 /><circle id=c cx=100 cy=50 r=20 transform="scale(2)" /></g>` +
+        `<path id=p d="M 10 10 C 40 -20 80 40 100 10 Q 120 0 130 30 A 20 10 0 0 1 170 30 Z" fill=none stroke=red />` +
+        `<polygon id=pg points="200,10 250,90 150,90" fill-rule=evenodd />` +
+        `<svg id=n x=300 y=10 width=50 height=50 viewBox="0 0 10 10" preserveAspectRatio="xMinYMin meet"><rect id=nr x=1 y=1 width=8 height=4 /></svg>` +
+        `</svg></div><svg id=v viewBox="0 0 20 10"><rect id=vr width=20 height=10 /></svg>`
+    );
+  type Geometry = {
+    getBBox(): { x: number; y: number; width: number; height: number };
+    getCTM(): { a: number; b: number; c: number; d: number; e: number; f: number };
+    getScreenCTM(): { a: number; b: number; c: number; d: number; e: number; f: number };
+    getBoundingClientRect(): { x: number; y: number; width: number; height: number };
+    isPointInFill(point: { x: number; y: number }): boolean;
+    isPointInStroke(point: { x: number; y: number }): boolean;
+    getTotalLength(): number;
+    getPointAtLength(distance: number): { x: number; y: number };
+  };
+  const round = (values: number[]) => values.map((v) => Math.round(v * 100) / 100);
+  const rect = (r: { x: number; y: number; width: number; height: number }) =>
+    round([r.x, r.y, r.width, r.height]);
+  const matrix = (m: { a: number; b: number; c: number; d: number; e: number; f: number }) =>
+    round([m.a, m.b, m.c, m.d, m.e, m.f]);
+
+  it("measures shapes, groups and nested viewports", () => {
+    const { document } = svg();
+    const get = (id: string) => document.getElementById(id) as unknown as Geometry;
+    // The union of its children in its user space (before its viewBox mapping).
+    expect(rect(get("s").getBBox())).toEqual([10, 1.34, 335, 143.66]);
+    expect(rect(get("s").getBoundingClientRect())).toEqual([10, 10, 210, 110]);
+    expect(matrix(get("s").getCTM())).toEqual([0.5, 0, 0, 0.5, 0, 25]);
+    expect(matrix(get("s").getScreenCTM())).toEqual([0.5, 0, 0, 0.5, 15, 40]);
+    expect(rect(get("g").getBBox())).toEqual([10, 10, 230, 130]);
+    // Client rects use the fill box, without the stroke.
+    expect(rect(get("r").getBoundingClientRect())).toEqual([25, 47.5, 25, 10]);
+    expect(rect(get("c").getBoundingClientRect())).toEqual([100, 72.5, 40, 40]);
+    expect(rect(get("p").getBBox())).toEqual([10, 1.34, 160, 28.66]);
+    expect(matrix(get("n").getCTM())).toEqual([2.5, 0, 0, 2.5, 150, 30]);
+    expect(matrix(get("nr").getCTM())).toEqual([5, 0, 0, 5, 300, 10]);
+    expect(rect(get("nr").getBoundingClientRect())).toEqual([167.5, 47.5, 20, 10]);
+    // An <svg> with only a viewBox fills its container's width, at the viewBox's ratio.
+    expect(rect(get("vr").getBoundingClientRect())).toEqual([0, 130, 800, 400]);
+  });
+
+  it("tests points, measures paths and hit tests shapes", () => {
+    const { document } = svg();
+    const get = (id: string) => document.getElementById(id) as unknown as Geometry;
+    const path = get("p");
+    expect(path.isPointInFill({ x: 60, y: 15 })).toBe(true);
+    expect(path.isPointInStroke({ x: 10, y: 10 })).toBe(true);
+    expect(get("pg").isPointInFill({ x: 200, y: 60 })).toBe(true);
+    expect(get("pg").isPointInFill({ x: 150, y: 20 })).toBe(false);
+    expect(path.getTotalLength()).toBeCloseTo(350.74, 0);
+    const point = path.getPointAtLength(50);
+    expect([point.x, point.y].map((v) => Math.round(v * 10) / 10)).toEqual([56.3, 8.9]);
+    const hit = (x: number, y: number) =>
+      document.elementFromPoint(x, y)?.id || document.elementFromPoint(x, y)?.localName;
+    // Inside the <svg> but on no shape; on the scaled rect; past the outer <svg>.
+    expect([hit(40, 30), hit(30, 50), hit(520, 160), hit(5, 5)]).toEqual(["s", "r", "vr", "div"]);
+    expect(
+      document
+        .elementsFromPoint(30, 50)
+        .map((e) => e.id || e.localName)
+        .slice(0, 3)
+    ).toEqual(["r", "g", "s"]);
+  });
+});

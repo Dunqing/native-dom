@@ -10,6 +10,7 @@ import {
   type StyloBinding
 } from "./rendering.js";
 import { styloDirtyControls } from "./html-state.js";
+import { svgClientRect } from "./svg-geometry.js";
 import type { Element } from "./index.js";
 
 interface LayoutBinding extends StyloBinding {
@@ -25,6 +26,7 @@ interface LayoutBinding extends StyloBinding {
   layoutSetScroll(id: number, x: number, y: number): void;
   layoutFragments(id: number, version: number): number[] | null;
   layoutDocumentSize(version: number): number[];
+  layoutTextMetrics(id: number, text: string, version: number): number[] | null;
 }
 
 const layoutOverride =
@@ -400,7 +402,9 @@ export function layoutClientRect(
 ): { left: number; top: number; right: number; bottom: number } | null {
   const box = layoutBoxOf(element);
   if (!box) {
-    return null;
+    // Elements inside an <svg> take their rects from SVG geometry.
+    const svg = box === null ? svgClientRect(element) : null;
+    return svg ? { left: svg.minX, top: svg.minY, right: svg.maxX, bottom: svg.maxY } : null;
   }
   const scroll = ancestorScrollOffset(element, box);
   const [left, top, right, bottom] = box.transformed;
@@ -422,4 +426,13 @@ export function layoutScrollportSize(element: Element): { width: number; height:
     width: layoutClientSize(element, box, "width"),
     height: layoutClientSize(element, box, "height")
   };
+}
+
+/** `[advance width, ascent, normal line height]` of `text` in the element's font. */
+export function layoutTextMetrics(element: Element, text: string): number[] | null {
+  const native = nativeFor(element);
+  if (!native || typeof native.binding.layoutTextMetrics !== "function") {
+    return null;
+  }
+  return native.binding.layoutTextMetrics(native.id, text, native.version);
 }
