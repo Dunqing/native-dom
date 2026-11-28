@@ -6,7 +6,7 @@ use super::text::{line_height, FontMetrics};
 use super::tree::{resolve_calc, LayoutPass};
 use crate::{DocumentStore, NodeId as DomId, NodeKind};
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Replaced {
     /// An image or other replaced content with an optional natural size.
     Image {

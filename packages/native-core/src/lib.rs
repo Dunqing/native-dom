@@ -292,7 +292,7 @@ impl NativeDocument {
         Ok(())
     }
 
-    /// `[layouts, build ms, layout ms]`.
+    /// `[layouts, build ms, layout ms, boxes reused, boxes built]`.
     #[napi]
     pub fn layout_stats(&self) -> Vec<f64> {
         self.layout.as_ref().map_or_else(Vec::new, |e| {
@@ -300,8 +300,21 @@ impl NativeDocument {
                 e.stats.layouts as f64,
                 e.stats.build_ns as f64 / 1e6,
                 e.stats.layout_ns as f64 / 1e6,
+                e.stats.reused_boxes as f64,
+                e.stats.built_boxes as f64,
             ]
         })
+    }
+
+    /// Lays the document out if needed and returns the layout generation, which stays the
+    /// same while no box's geometry can have changed; null when the runtime never pushed
+    /// style sheets.
+    #[napi]
+    pub fn layout_generation(&mut self, version: f64) -> Option<f64> {
+        if !self.layout_flush(version) {
+            return None;
+        }
+        Some(self.layout.as_ref().unwrap().generation() as f64)
     }
 }
 

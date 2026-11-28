@@ -1,0 +1,85 @@
+//! An exact layout cache per box.
+//!
+//! Taffy's own `Cache` answers a size request from an entry computed for different but
+//! compatible inputs, and keeps only the size of measurements, dropping their baselines.
+//! Its answers then depend on which requests came first, which is fine within one layout
+//! pass but not for entries carried over to the next one ([`super::reuse`]): an incremental
+//! layout would differ from a full one. This cache answers only a request whose inputs are
+//! bit for bit those of a stored one, with the whole output it stored, so a box's result is
+//! a function of its inputs and its subtree alone, whichever requests came first.
+
+use taffy::{AvailableSpace, LayoutInput, LayoutOutput, RunMode};
+
+/// Measurements per box, as in Taffy's cache.
+const MEASUREMENTS: usize = 8;
+
+#[derive(Default)]
+pub(crate) struct ExactCache {
+    /// The last full layout: the one the layouts of the box's descendants come from, so a
+    /// box answers only the last full layout request from the cache.
+    layout: Option<(LayoutInput, LayoutOutput)>,
+    measurements: Vec<(LayoutInput, LayoutOutput)>,
+    /// The measurement the next store replaces once the cache is full.
+    next: usize,
+}
+
+impl ExactCache {
+    pub(crate) fn get(&self, input: &LayoutInput) -> Option<LayoutOutput> {
+        match input.run_mode {
+            RunMode::PerformLayout => self.layout.as_ref(),
+            RunMode::ComputeSize => self
+                .measurements
+                .iter()
+                .find(|(key, _)| same_input(key, input)),
+            RunMode::PerformHiddenLayout => None,
+        }
+        .filter(|(key, _)| same_input(key, input))
+        .map(|(_, output)| output.clone())
+    }
+
+    pub(crate) fn store(&mut self, input: &LayoutInput, output: LayoutOutput) {
+        match input.run_mode {
+            RunMode::PerformLayout => self.layout = Some((*input, output)),
+            RunMode::ComputeSize => {
+                if let Some(entry) = self
+                    .measurements
+                    .iter_mut()
+                    .find(|(key, _)| same_input(key, input))
+                {
+                    entry.1 = output;
+                } else if self.measurements.len() < MEASUREMENTS {
+                    self.measurements.push((*input, output));
+                } else {
+                    self.measurements[self.next] = (*input, output);
+                    self.next = (self.next + 1) % MEASUREMENTS;
+                }
+            }
+            RunMode::PerformHiddenLayout => {}
+        }
+    }
+
+    pub(crate) fn clear(&mut self) {
+        self.layout = None;
+        self.measurements.clear();
+        self.next = 0;
+    }
+}
+
+fn same_input(a: &LayoutInput, b: &LayoutInput) -> bool {
+    let f = |x: Option<f32>, y: Option<f32>| x.map(f32::to_bits) == y.map(f32::to_bits);
+    let space = |x: AvailableSpace, y: AvailableSpace| match (x, y) {
+        (AvailableSpace::Definite(x), AvailableSpace::Definite(y)) => x.to_bits() == y.to_bits(),
+        (x, y) => x == y,
+    };
+    a.run_mode == b.run_mode
+        && a.sizing_mode == b.sizing_mode
+        && a.axis == b.axis
+        && f(a.known_dimensions.width, b.known_dimensions.width)
+        && f(a.known_dimensions.height, b.known_dimensions.height)
+        && a.known_dimensions_are_definite == b.known_dimensions_are_definite
+        && f(a.parent_size.width, b.parent_size.width)
+        && f(a.parent_size.height, b.parent_size.height)
+        && space(a.available_space.width, b.available_space.width)
+        && space(a.available_space.height, b.available_space.height)
+        && a.vertical_margins_are_collapsible == b.vertical_margins_are_collapsible
+}

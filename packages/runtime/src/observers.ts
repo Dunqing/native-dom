@@ -1,6 +1,12 @@
 import { DOMRectReadOnly } from "./geometry.js";
 import { computedStyleFor } from "./rendering.js";
-import { isInlineBox, layoutBoxOf, layoutClientRect, layoutClientSize } from "./layout.js";
+import {
+  isInlineBox,
+  layoutBoxOf,
+  layoutClientRect,
+  layoutClientSize,
+  layoutGenerationOf
+} from "./layout.js";
 import type { Document, Element } from "./index.js";
 
 export type IntersectionObserverCallback = (
@@ -19,6 +25,8 @@ type ResizeObserverBox = NonNullable<ResizeObserverOptions["box"]>;
 type ObservedBox = {
   box: ResizeObserverBox;
   snapshot: ResizeBoxSnapshot;
+  /** What the target's size was last checked against: its document's layout generation. */
+  checked?: { document: Document | null; generation: number; devicePixelRatio: number };
 };
 type ResizeBoxSnapshot = {
   borderHeight: number;
@@ -66,10 +74,35 @@ export class ResizeObserver {
     this.#queueRecord(target);
   }
 
-  /** Re-checks every target's size (native layout: any mutation can resize a box). */
+  /**
+   * Re-checks every target's size (native layout: any mutation can resize a box), skipping
+   * targets whose document laid no box out differently since their last check.
+   */
   _checkAllTargets(): void {
+    const generations = new Map<Document | null, number | undefined>();
     for (const target of [...this.#observed.keys()]) {
+      const document = target.ownerDocument as Document | null;
+      let generation = generations.get(document);
+      if (!generations.has(document)) {
+        generation = layoutGenerationOf(document?.documentElement ?? target);
+        generations.set(document, generation);
+      }
+      const devicePixelRatio = document?.defaultView?.devicePixelRatio ?? 1;
+      const checked = this.#observed.get(target)?.checked;
+      if (
+        generation !== undefined &&
+        checked?.document === document &&
+        checked.generation === generation &&
+        checked.devicePixelRatio === devicePixelRatio
+      ) {
+        continue;
+      }
       this._notifyTargetMayHaveResized(target);
+      // Only sizes native layout gave (the read above is cached) follow the generation.
+      const observed = this.#observed.get(target);
+      if (observed && generation !== undefined && layoutBoxOf(target) !== undefined) {
+        observed.checked = { document, generation, devicePixelRatio };
+      }
     }
   }
 

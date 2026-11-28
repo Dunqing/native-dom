@@ -30,6 +30,7 @@ interface LayoutBinding extends StyloBinding {
   layoutFragments(id: number, version: number): number[] | null;
   layoutDocumentSize(version: number): number[];
   layoutTextMetrics(id: number, text: string, version: number): number[] | null;
+  layoutGeneration?(version: number): number | null;
 }
 
 const layoutOverride =
@@ -106,6 +107,19 @@ function nativeFor(element: Element): Native | null {
     id: (element as unknown as { _nativeId: number })._nativeId,
     version: document._styleVersion()
   };
+}
+
+/**
+ * The layout generation of `element`'s document: it stays the same while no box's geometry
+ * can have changed, so geometry read at one generation still holds. `undefined` when native
+ * layout does not cover the element.
+ */
+export function layoutGenerationOf(element: Element): number | undefined {
+  const native = nativeFor(element);
+  if (!native || typeof native.binding.layoutGeneration !== "function") {
+    return undefined;
+  }
+  return native.binding.layoutGeneration(native.version) ?? undefined;
 }
 
 /** Whether the binding lays the document out (false: geometry stays stubbed). */

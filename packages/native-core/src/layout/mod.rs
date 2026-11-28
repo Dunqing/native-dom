@@ -10,9 +10,11 @@
 //! MIT OR Apache-2.0).
 
 mod build;
+mod cache;
 mod hit;
 mod inline;
 mod replaced;
+mod reuse;
 mod table;
 pub(crate) mod text;
 mod transform;
@@ -27,7 +29,7 @@ use style::Atom;
 #[allow(unused_imports)]
 use stylo_taffy::CopyStyleGetters as _;
 use stylo_taffy::StyleFlags;
-use taffy::{AvailableSpace, Cache, DetailedLayoutInfo, Layout, Point, Rect, Size};
+use taffy::{AvailableSpace, DetailedLayoutInfo, Layout, Point, Rect, Size};
 
 use crate::stylo::StyleEngine;
 use crate::{DocumentStore, NodeId};
@@ -61,7 +63,7 @@ pub(crate) struct LBox {
     pub inline: Option<Box<InlineContent>>,
     pub replaced: Option<Replaced>,
     pub out_of_flow: bool,
-    pub cache: Cache,
+    pub cache: cache::ExactCache,
     pub layout: Layout,
     pub hoisted: Vec<u32>,
     /// For a hoisted out-of-flow box, the containing block box it is positioned against.
@@ -96,7 +98,7 @@ impl LBox {
             inline: None,
             replaced: None,
             out_of_flow,
-            cache: Cache::new(),
+            cache: cache::ExactCache::default(),
             layout: Layout::new(),
             hoisted: Vec::new(),
             containing_block: NONE,
@@ -170,6 +172,11 @@ pub struct LayoutEngine {
     /// Boxes in painting order, built on the first hit test after a layout.
     paint_order: std::cell::RefCell<Option<Vec<u32>>>,
     key: Option<LayoutKey>,
+    /// Counts the layouts that could change any box's geometry: every one but those that
+    /// found the whole box tree unchanged and the viewport the same.
+    generation: u64,
+    /// Whether to check each incremental layout against a full one (see [`reuse`]).
+    verify: bool,
     pub stats: LayoutStats,
 }
 
@@ -178,6 +185,9 @@ pub struct LayoutStats {
     pub layouts: u64,
     pub build_ns: u64,
     pub layout_ns: u64,
+    /// Boxes that kept their previous layout and Taffy cache, and all boxes built.
+    pub reused_boxes: u64,
+    pub built_boxes: u64,
 }
 
 impl Default for LayoutEngine {
@@ -200,8 +210,17 @@ impl LayoutEngine {
             body: None,
             paint_order: Default::default(),
             key: None,
+            generation: 0,
+            verify: cfg!(debug_assertions)
+                || std::env::var_os("NATIVE_DOM_LAYOUT_VERIFY").is_some_and(|v| v != "0"),
             stats: LayoutStats::default(),
         }
+    }
+
+    /// The layout generation: unchanged while layouts keep every box's geometry, so a
+    /// caller that read geometry at one generation can skip reading it again.
+    pub fn generation(&self) -> u64 {
+        self.generation
     }
 
     /// Lays the document out again if the store, the styles (`style_version`, which the
@@ -225,12 +244,31 @@ impl LayoutEngine {
             }
             return;
         }
+        let same_viewport = self.key.is_some_and(|k| k.viewport == viewport);
         self.key = Some(key);
         self.paint_order.replace(None);
         self.stats.layouts += 1;
         let start = std::time::Instant::now();
         self.body = Some(store.body());
+        let mut old_boxes = std::mem::take(&mut self.boxes);
+        let old_node_box = std::mem::take(&mut self.node_box);
         build::build(self, store, styles);
+        // The viewport is the root's available space; a new one lays everything out again.
+        let reuse = if same_viewport {
+            reuse::carry_over(&mut self.boxes, &mut old_boxes, &old_node_box)
+        } else {
+            reuse::Reuse {
+                root_clean: false,
+                clean_boxes: 0,
+                clean: Vec::new(),
+            }
+        };
+        drop(old_boxes);
+        if !reuse.root_clean {
+            self.generation += 1;
+        }
+        self.stats.reused_boxes += reuse.clean_boxes as u64;
+        self.stats.built_boxes += self.boxes.len() as u64;
         let built = std::time::Instant::now();
         self.stats.build_ns += (built - start).as_nanos() as u64;
         if !self.boxes.is_empty() {
@@ -246,6 +284,68 @@ impl LayoutEngine {
         }
         self.compute_origins();
         self.stats.layout_ns += built.elapsed().as_nanos() as u64;
+        if self.verify && reuse.clean_boxes > 0 {
+            self.verify_full(store, styles, &reuse.clean);
+        }
+    }
+
+    /// Lays the document out again from scratch and panics where the result differs from
+    /// this (incremental) layout. The box trees are built the same way, so boxes compare
+    /// index by index.
+    fn verify_full(&self, store: &DocumentStore, styles: &StyleEngine, clean: &[bool]) {
+        let mut full = LayoutEngine::new();
+        full.verify = false;
+        full.scroll = self.scroll.clone();
+        full.viewport_scroll = self.viewport_scroll;
+        let key = self.key.expect("laid out");
+        full.update(store, styles, key.style_version, key.viewport);
+        assert_eq!(
+            full.boxes.len(),
+            self.boxes.len(),
+            "incremental layout: box count"
+        );
+        let mut report = String::new();
+        for (i, (a, b)) in self.boxes.iter().zip(&full.boxes).enumerate() {
+            let fields = [
+                ("node", a.node == b.node),
+                ("layout", a.layout == b.layout),
+                ("fragments", a.fragments == b.fragments),
+                ("hoisted", a.hoisted == b.hoisted),
+                ("containing block", a.containing_block == b.containing_block),
+                ("detailed", a.detailed == b.detailed),
+                ("origin", self.origins[i] == full.origins[i]),
+                ("transform", self.transforms[i] == full.transforms[i]),
+                ("clip", self.clips[i] == full.clips[i]),
+            ];
+            if let Some((field, _)) = fields.iter().find(|(_, same)| !same) {
+                use std::fmt::Write as _;
+                let _ = writeln!(
+                    report,
+                    "the {field} of box {i} ({:?} {:?} {:?}, parent {}, children {:?}, reused {}):\n  incremental {:?} {:?} {:?} {:?}\n  full        {:?} {:?} {:?} {:?}",
+                    a.kind,
+                    a.node,
+                    a.node.and_then(|n| match &store.node(n).ok()?.kind {
+                        crate::NodeKind::Element(e) => Some((e.local_name.clone(), e.attributes.get("style").cloned(), e.attributes.get("class").cloned())),
+                        _ => None,
+                    }),
+                    a.parent,
+                    a.children.iter().map(|&c| (c, clean.get(c as usize).copied().unwrap_or(false))).collect::<Vec<_>>(),
+                    clean.get(i).copied().unwrap_or(false),
+                    a.layout,
+                    a.fragments,
+                    a.hoisted,
+                    self.origins[i],
+                    b.layout,
+                    b.fragments,
+                    b.hoisted,
+                    full.origins[i],
+                );
+            }
+        }
+        assert!(
+            report.is_empty(),
+            "incremental layout differs from a full one in\n{report}"
+        );
     }
 
     fn compute_origins(&mut self) {

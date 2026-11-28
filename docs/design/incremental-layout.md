@@ -1,0 +1,51 @@
+# Incremental layout
+
+Status: in place since the commit that adds this file.
+
+Native layout rebuilds its box tree from the document on every layout, as before.
+What is incremental is the Taffy pass: each new box is matched to the box it
+replaces, and a box whose subtree is unchanged keeps its layout cache and the
+layout of its subtree from the previous pass
+(`packages/native-core/src/layout/reuse.rs`). Taffy then lays out again only the
+boxes on the paths from changed boxes to the root, and the unchanged subtrees
+whose inputs changed (a new available width, for example).
+
+## Decisions
+
+- **Rebuild the box tree, reuse layout results.** Taffy was about 75% of native
+  layout time on the Vuetify browser-mode suite (build 0.42 s, Taffy 1.28 s over
+  2,700 layouts), so the tree build stays a full rebuild. Its indices are then
+  those of a full rebuild, which keeps the comparison below index by index and
+  keeps Taffy's out-of-flow candidates (box indices inside cached outputs) valid.
+  Skipping the build for unchanged subtrees would need per-node dirty tracking
+  from the store and Stylo.
+- **A box is unchanged** when it has the same node (anonymous boxes: the same
+  position among their parent's anonymous children), the same parent, the same
+  computed style by pointer, the same replaced content, column span, control text
+  and inline content, and all its children are unchanged. Stylo keeps an
+  element's computed values when it does not restyle it, so pointer equality is
+  exact and cheap; a restyle that produces equal values counts as a change.
+- **Exact layout cache.** Taffy's `Cache` answers a request from an entry made
+  for different but compatible inputs and keeps only the size of measurements,
+  dropping their baselines. Its answers depend on which requests came first, so
+  carried-over entries made incremental layouts differ from full ones (an inline
+  formatting context lost its inline-block's baseline and grew 6 px on bits-ui).
+  Boxes use `ExactCache` instead (`layout/cache.rs`): a hit needs bit-identical
+  inputs and returns the whole stored output, with one final-layout entry (the
+  one the descendants' layouts come from) and eight measurements. A box's result
+  is then a function of its inputs and its subtree.
+- **What is never reused:** boxes between an out-of-flow box and its containing
+  block when the out-of-flow box's index changed, and boxes that lay out in a
+  block formatting context with floats (Taffy's cache does not key on the float
+  context), in the old tree or the new one. A new viewport lays everything out.
+- **Checked against full layouts.** Debug builds, and release builds with
+  `NATIVE_DOM_LAYOUT_VERIFY=1`, lay the document out again from scratch after
+  each incremental layout and panic where any box's layout, fragments, hoisted
+  boxes, grid info, origin, transform or clip differs. The Rust layout tests run
+  this way, and so did the Vuetify and bits-ui browser-mode suites (all 423 and
+  792 tests passing) before this landed.
+- **Layout generation.** `layoutGeneration(version)` returns a counter that
+  stays the same while a layout found the whole tree unchanged under the same
+  viewport. `ResizeObserver` checks after mutations skip targets whose
+  document's generation (and `devicePixelRatio`) is the one their size was last
+  checked at, when that size came from native layout.

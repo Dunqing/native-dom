@@ -296,3 +296,180 @@ fn flex_and_grid_items_follow_order() {
     let top = doc.layout.hit_test(10.0, 25.0, (0.0, 0.0), false);
     assert_eq!(top, vec![doc.id("over")]);
 }
+
+/// A page with each kind of box the layout builds, for the incremental layout tests.
+const MIXED: &str = "\
+<div id=page style='position:relative'>\
+  <div id=row style='display:flex; gap:4px'>\
+    <div id=a style='width:40px; height:10px'></div><div id=b style='flex:1'>b text</div>\
+  </div>\
+  <div style='display:grid; grid-template-columns:1fr 2fr'><div id=g1>one</div><div>two</div></div>\
+  <p id=para>Some <span id=s>inline <b>bold</b> text</span> and <span style='display:inline-block; width:30px; height:5px'></span> more.</p>\
+  <div id=abs style='position:absolute; right:0; top:0; width:20px; height:20px'></div>\
+  <div id=deep><div><div id=leaf style='height:7px'></div></div></div>\
+  <div id=floats><div class=float></div><div id=beside>beside the float</div></div>\
+  <table><tr><td id=cell>c</td><td colspan=2>d</td></tr></table>\
+  <input id=field value=x><div id=sticky style='position:sticky; top:0'>s</div>\
+  <div id=fixed style='position:fixed; bottom:0; left:0; width:10px; height:10px'></div>\
+</div>\
+<div id=tail>tail</div>";
+
+impl Doc {
+    /// Flushes and lays out at a new style version; debug builds check the incremental
+    /// layout against a full one.
+    fn relayout(&mut self, version: f64) {
+        self.styles.flush(&mut self.store, version);
+        self.layout
+            .update(&self.store, &self.styles, version, (800, 600));
+    }
+}
+
+#[test]
+fn incremental_layout_matches_a_full_one_across_mutations() {
+    let mut doc = layout(
+        MIXED,
+        "body { margin: 0 } .big { height: 50px } .float { float: left; width: 50px; height: 30px }",
+    );
+    assert!(doc.layout.verify, "tests check incremental layouts");
+    let leaf = doc.id("leaf");
+    let mut version = 1.0;
+    let mut step = |doc: &mut Doc, f: &dyn Fn(&mut Doc)| {
+        f(doc);
+        version += 1.0;
+        doc.relayout(version);
+    };
+    let reused = doc.layout.stats.reused_boxes;
+    step(&mut doc, &|d| {
+        d.store.set_attribute(leaf, "style", "height: 9px").unwrap();
+    });
+    assert!(
+        doc.layout.stats.reused_boxes > reused,
+        "unchanged subtrees are reused"
+    );
+    assert_eq!(doc.rect("leaf").3, 9.0);
+    for (id, value) in [
+        ("a", "width: 60px; height: 10px"),
+        ("b", "flex: 2"),
+        ("g1", "padding: 3px"),
+        (
+            "abs",
+            "position:absolute; left:5px; top:5px; width:20px; height:20px",
+        ),
+        ("beside", "height: 40px"),
+        ("cell", "width: 90px"),
+        ("sticky", "position:sticky; top:4px"),
+        (
+            "fixed",
+            "position:fixed; top:0; left:0; width:12px; height:12px",
+        ),
+    ] {
+        let id = doc.id(id);
+        step(&mut doc, &|d| {
+            d.store.set_attribute(id, "style", value).unwrap()
+        });
+    }
+    let s = doc.id("s");
+    step(&mut doc, &|d| {
+        d.store.set_attribute(s, "class", "big").unwrap()
+    });
+    step(&mut doc, &|d| {
+        d.store.set_attribute(s, "style", "display:block").unwrap()
+    });
+    let para = doc.id("para");
+    step(&mut doc, &|d| {
+        let t = d.store.create_text("appended words");
+        d.store.append_child(para, t).unwrap();
+    });
+    let deep = doc.id("deep");
+    step(&mut doc, &|d| {
+        let e = d.store.create_element("div");
+        d.store.set_attribute(e, "style", "height: 3px").unwrap();
+        d.store.append_child(deep, e).unwrap();
+    });
+    let floats = doc.id("floats");
+    step(&mut doc, &|d| {
+        let e = d.store.create_element("div");
+        d.store
+            .set_attribute(e, "style", "float:right; width:20px; height:20px")
+            .unwrap();
+        d.store.append_child(floats, e).unwrap();
+    });
+    let row = doc.id("row");
+    let a = doc.id("a");
+    step(&mut doc, &|d| {
+        d.store.remove_child(row, a).unwrap();
+    });
+    let page = doc.id("page");
+    step(&mut doc, &|d| {
+        d.store.append_child(page, a).unwrap();
+    });
+    let field = doc.id("field");
+    step(&mut doc, &|d| {
+        d.store.set_attribute(field, "size", "40").unwrap()
+    });
+    let abs = doc.id("abs");
+    step(&mut doc, &|d| {
+        d.store.remove_child(page, abs).unwrap();
+        d.store.append_child(deep, abs).unwrap();
+    });
+    step(&mut doc, &|d| {
+        d.store
+            .set_attribute(deep, "style", "position:relative")
+            .unwrap()
+    });
+    let tail = doc.id("tail");
+    step(&mut doc, &|d| {
+        d.store
+            .set_attribute(tail, "style", "display:none")
+            .unwrap()
+    });
+    step(&mut doc, &|d| {
+        d.store.set_attribute(tail, "style", "").unwrap()
+    });
+}
+
+#[test]
+fn layout_generation_stays_while_no_box_changes() {
+    // No floats, so boxes outside the changed one's path are reused.
+    let mut doc = layout(MIXED, "body { margin: 0 } [data-x] { color: red }");
+    let start = doc.layout.generation();
+    let leaf = doc.id("leaf");
+    // A change that restyles nothing layout reads keeps every box.
+    doc.store.set_attribute(leaf, "aria-label", "x").unwrap();
+    doc.relayout(2.0);
+    assert_eq!(doc.layout.generation(), start);
+    let reused = doc.layout.stats.reused_boxes;
+    doc.store
+        .set_attribute(leaf, "style", "height: 8px")
+        .unwrap();
+    doc.relayout(3.0);
+    assert_eq!(doc.layout.generation(), start + 1);
+    // All but the leaf and its ancestors.
+    assert!(doc.layout.stats.reused_boxes - reused > doc.layout.boxes.len() as u64 - 8);
+    // A new viewport lays everything out again.
+    doc.layout.update(&doc.store, &doc.styles, 3.0, (700, 600));
+    assert_eq!(doc.layout.generation(), start + 2);
+}
+
+#[test]
+fn reused_inline_blocks_keep_their_baselines() {
+    // A line of inline-blocks in a column flex item: the flex container measures the item,
+    // whose line height comes from the inline-blocks' baselines. Reused measurements must
+    // carry those baselines (Taffy's own cache keeps only sizes).
+    let mut doc = layout(
+        "<main id=main style='display:flex; flex-direction:column; gap:20px; padding:20px'>\
+           <div id=line><button id=a>trigger</button> <button id=b>close</button></div>\
+           <div style='padding:20px'>after</div>\
+         </main>",
+        "body { margin: 0 }",
+    );
+    let height = doc.rect("line").3;
+    let body = doc.store.body();
+    let b = doc.id("b");
+    doc.store
+        .set_attribute(body, "style", "user-select: none")
+        .unwrap();
+    doc.store.set_attribute(b, "style", "color: red").unwrap();
+    doc.relayout(2.0);
+    assert_eq!(doc.rect("line").3, height);
+}
