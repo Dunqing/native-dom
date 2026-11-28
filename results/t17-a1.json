@@ -1,0 +1,16 @@
+{
+  "status": "landed",
+  "sha": "cc7ffc6",
+  "gate": "Full AGENTS.md gate passed on the landed tree (cargo fmt --check, check, typecheck, test, build, pack:js:check, test:consumer, release:packages:pack); main had not moved from 3ed8477, so no rebase. native-core.yml not needed (no native-core or workspace config change). WPT on the release binding (16,055,680 B), working tree of 84d7deb+cc7ffc6 before squash: css/cssom 1604/2093 pass, 0 unexpected (committed report had 1565; t13's run 1593); html/semantics/document-metadata 94/315 pass, 0 unexpected after classification. happy-dom upstream: exit 0, 5348/5463 pass, 0 unexpected (unchanged). CI not checked.",
+  "summary": "84d7deb fix(runtime): document/shadowRoot adoptedStyleSheets is an ObservableArray as in Chromium: same Proxy each read, every in-place change (push/pop/splice/index/length/delete-last) and assignment restyles; TypeError for non-sheets, NotAllowedError for non-constructed sheets, no Array.prototype setter sees the backing list. rendering.ts reads backing lists via _adoptedSheets() and drops the per-list snapshot (every change bumps the CSS version). WPT: adoptedstylesheets-observablearray 2->5/5, -removal 8->12/12; 6 css/cssom realGaps entries removed.\ncc7ffc6 test(compat): html/semantics/document-metadata in the WPT manifest; 60 files recorded as realGaps with generated reasons, annotated where they load from the WPT HTTP server and where Chromium also fails (wpt.fyi chrome 160, latest run). report.json: native-dom css/cssom and document-metadata replaced from this run, others kept; README notes it.",
+  "gotchas": [
+    "Cross-document check (sheet's constructor document must match) is not implemented: CSSStyleSheet is shared across windows and records no constructor document. Those WPT subtests need iframes (needs-navigation) anyway.",
+    "WPT --reclassify always writes tests/compat/wpt/report.json (not the --report path); restore it after a reclassify of a partial run.",
+    "Remaining nearby cssom gaps, not fixed (outside adoptedStyleSheets): ShadowRoot.styleSheets is missing (StyleSheetList-constructable-shadow), CSSStyleSheet.rules alias is missing (CSSStyleSheet-constructable-invalidation).",
+    "document-metadata real gaps worth a task: meta color-scheme (11 files), content-language pragma, style type attribute and load events, link.fetchPriority, <base> removal, StyleSheet global. Many other css/cssom realGaps entries are stale (files now fully pass) and could be pruned in a full rerun.",
+    "The brief named css.ts, but the adoptedStyleSheets accessors live in index.ts (Document, ShadowRoot); the Proxy handler is in css.ts."
+  ],
+  "wip_branch": "wip/perf-2-t17 (can be deleted)",
+  "question": "Should <link> stylesheets be fetched over the network (opt-in)? Still open from t13; not acted on.",
+  "plan": null
+}
