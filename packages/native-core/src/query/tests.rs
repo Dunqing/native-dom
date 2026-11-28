@@ -818,3 +818,47 @@ fn template_contents_and_failed_custom_elements_do_not_match_defined() {
     store.set_custom_element_defined(created_inside);
     assert!(defined(&store, created_inside));
 }
+
+#[test]
+fn queries_a_small_subtree_among_many_indexed_elements() {
+    let mut store = DocumentStore::new();
+    let body = store.body();
+    // Many detached and attached elements share the tag and class the queries use.
+    for _ in 0..64 {
+        let detached = store.create_element("summary");
+        store.set_attribute(detached, "class", "row").unwrap();
+        let attached = store.create_element("summary");
+        store.set_attribute(attached, "class", "row").unwrap();
+        store.append_child(body, attached).unwrap();
+    }
+    let details = store.create_element("details");
+    let text = store.create_text("x");
+    let first = store.create_element("summary");
+    let second = store.create_element("summary");
+    store.set_attribute(second, "class", "row").unwrap();
+    store.append_child(details, text).unwrap();
+    store.append_child(details, first).unwrap();
+    store.append_child(details, second).unwrap();
+
+    assert_eq!(
+        query_selector(&store, details, "summary").unwrap(),
+        Some(first)
+    );
+    assert_eq!(
+        query_selector(&store, details, ".row").unwrap(),
+        Some(second)
+    );
+    assert_eq!(
+        query_selector(&store, details, "summary:not(.row)").unwrap(),
+        Some(first)
+    );
+    assert_eq!(
+        query_selector_all(&store, details, "summary").unwrap(),
+        vec![first, second]
+    );
+    assert_eq!(query_selector(&store, details, "table").unwrap(), None);
+    assert_eq!(
+        query_selector_all(&store, body, "summary").unwrap().len(),
+        64
+    );
+}

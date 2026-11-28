@@ -264,7 +264,11 @@ pub fn query_selector_first(
             return Ok(found);
         }
     };
-    if let Some((candidates, selector)) = indexed_single_step(store, chains) {
+    if let Some((candidates, selector)) =
+        indexed_single_step(store, chains).filter(|(candidates, _)| {
+            !subtree_smaller_than(store, root, candidates.len()).unwrap_or(false)
+        })
+    {
         // Index order is insertion order, so keep the earliest match in tree order.
         // While the candidates seen so far ascend in tree order, a later one can
         // never precede the current match; comparing neighbours keeps that check
@@ -436,7 +440,11 @@ fn for_each_match(
             });
         }
     };
-    if let Some((candidates, selector)) = indexed_single_step(store, chains) {
+    if let Some((candidates, selector)) =
+        indexed_single_step(store, chains).filter(|(candidates, _)| {
+            !subtree_smaller_than(store, root, candidates.len()).unwrap_or(false)
+        })
+    {
         for id in candidates.iter().copied() {
             if store.is_descendant_of(id, root)?
                 && matches_simple_selector(store, id, selector, Some(root))
@@ -464,7 +472,9 @@ fn visit_servo_matches(
     visit: &mut impl FnMut(NodeId, bool) -> bool,
 ) -> Result<bool, SelectorError> {
     selector.with_matcher(store, root, |matches| {
-        if let Some(candidates) = selector.candidates(store) {
+        if let Some(candidates) = selector.candidates(store).filter(|candidates| {
+            !subtree_smaller_than(store, root, candidates.len()).unwrap_or(false)
+        }) {
             for &id in candidates {
                 if store.is_descendant_of(id, root)? && matches(id) && !visit(id, false) {
                     break;
@@ -543,6 +553,27 @@ fn indexed_compound_candidate_slice<'a>(
 
 /// Visits the descendants of `root` in tree order until `visitor` returns false.
 /// The walk follows parent and sibling links, so it needs no stack or recursion.
+/// Whether `root` has fewer than `limit` descendants. The id, class and tag indexes hold
+/// every element in the store, detached ones included, so a query on a small subtree (a
+/// detached fragment a script is building, often) walks it rather than every candidate.
+fn subtree_smaller_than(
+    store: &DocumentStore,
+    root: NodeId,
+    limit: usize,
+) -> Result<bool, SelectorError> {
+    let mut remaining = limit;
+    let mut smaller = true;
+    visit_descendants(store, root, &mut |_| {
+        if remaining == 0 {
+            smaller = false;
+            return false;
+        }
+        remaining -= 1;
+        true
+    })?;
+    Ok(smaller)
+}
+
 fn visit_descendants(
     store: &DocumentStore,
     root: NodeId,
