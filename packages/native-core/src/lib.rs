@@ -927,6 +927,21 @@ impl NativeDocument {
         self.store.define_custom_element(name);
     }
 
+    /// Records that the element's custom element constructor threw, so
+    /// `:defined` does not match it. Returns whether that changed.
+    #[napi]
+    pub fn set_custom_element_failed(&mut self, node_id: i64) -> Result<bool> {
+        let id = decode_node_id(node_id)?;
+        Ok(self.store.set_custom_element_failed(id))
+    }
+
+    /// Whether the node is inside a template element's contents, where
+    /// custom elements are never upgraded.
+    #[napi]
+    pub fn is_in_template_contents(&self, node_id: i64) -> Result<bool> {
+        Ok(self.store.is_in_template_contents(decode_node_id(node_id)?))
+    }
+
     /// Mirrors the element's custom states (`ElementInternals.states`),
     /// which `:state()` matches.
     #[napi]

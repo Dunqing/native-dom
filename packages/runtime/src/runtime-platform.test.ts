@@ -1108,6 +1108,73 @@ describe("runtime platform", () => {
     expect(document.querySelector("input:dir(rtl)")).toBe(input);
   });
 
+  it("reports custom element constructor errors and leaves inert trees un-upgraded, as Chromium does", () => {
+    const window = new Window(
+      '<x-bad id="a"></x-bad><x-good id="g"></x-good><x-bad id="b"></x-bad>'
+    );
+    const { document } = window;
+    const errors: string[] = [];
+    window.addEventListener("error", (event) =>
+      errors.push((event as unknown as { message: string }).message)
+    );
+    let runs = 0;
+    const constructed: string[] = [];
+    class Bad extends window.HTMLElement {
+      constructor() {
+        super();
+        runs++;
+        throw new Error(`bad ${runs}`);
+      }
+    }
+    class Good extends window.HTMLElement {
+      constructor() {
+        super();
+        constructed.push(this.id);
+      }
+    }
+    window.customElements.define("x-good", Good);
+    // Each failed upgrade is reported; define() returns and the rest upgrade.
+    window.customElements.define("x-bad", Bad);
+    expect(errors).toEqual(["bad 1", "bad 2"]);
+    expect(constructed).toEqual(["g"]);
+    // A failed element is not constructed again.
+    window.customElements.define("x-other", class extends window.HTMLElement {});
+    window.customElements.upgrade(document.body);
+    document.body.append(document.getElementById("a")!);
+    expect(runs).toBe(2);
+    expect(document.querySelectorAll("x-bad:not(:defined)")).toHaveLength(2);
+    // createElement() reports and returns an HTMLUnknownElement that failed.
+    const created = document.createElement("x-bad");
+    expect(errors).toHaveLength(3);
+    expect(created).toBeInstanceOf(window.HTMLUnknownElement);
+    expect(created.localName).toBe("x-bad");
+    expect(created.matches(":defined")).toBe(false);
+    expect(() => new Bad()).toThrow("bad 4");
+
+    // Template contents and parsed documents have no registry.
+    const template = document.createElement("template") as unknown as {
+      innerHTML: string;
+      content: DocumentFragment;
+    };
+    template.innerHTML = '<x-good id="t"></x-good>';
+    const inTemplate = template.content.firstElementChild!;
+    expect(inTemplate).not.toBeInstanceOf(Good);
+    expect(inTemplate.matches(":defined")).toBe(false);
+    const parsed = new window.DOMParser()
+      .parseFromString("<x-good></x-good>", "text/html")
+      .querySelector("x-good")!;
+    expect(parsed).not.toBeInstanceOf(Good);
+    expect(parsed.matches(":defined")).toBe(false);
+    expect(constructed).toEqual(["g"]);
+    // importNode() upgrades its copy once the attributes are in place, and an
+    // element moved out of template contents is upgraded on insertion.
+    const imported = document.importNode(template.content, true).firstElementChild!;
+    expect(imported).toBeInstanceOf(Good);
+    document.body.append(inTemplate);
+    expect(document.getElementById("t")).toBeInstanceOf(Good);
+    expect(constructed).toEqual(["g", "t", "t"]);
+  });
+
   it("creates the defined element for new on a custom element constructor", () => {
     const window = new Window();
     const { document } = window;

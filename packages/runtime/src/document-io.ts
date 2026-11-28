@@ -75,6 +75,9 @@ export class DOMParser {
     const document = this.#window
       ? new Document(this.#window, String(markup))
       : new Window(String(markup)).document;
+    // A parsed document has no browsing context, so no custom element
+    // registry: its custom elements stay un-upgraded, as in Chromium.
+    document._withoutBrowsingContext = true;
     if (isXmlContentType(contentType)) {
       document._replaceWithXml(String(markup), contentType);
     }

@@ -789,3 +789,32 @@ fn matches_lang_dir_and_state_as_chromium_does() {
     store.set_custom_states(auto, Vec::new());
     assert!(ids(&store, ":state(open)").is_empty());
 }
+
+#[test]
+fn template_contents_and_failed_custom_elements_do_not_match_defined() {
+    let mut store =
+        parse_html_document("<x-a id=out></x-a><template><x-a id=in></x-a></template>").unwrap();
+    store.define_custom_element("x-a".to_owned());
+    let body = store.body();
+    let outside = query_selector(&store, body, "#out").unwrap().unwrap();
+    let template = query_selector(&store, store.document_node(), "template")
+        .unwrap()
+        .unwrap();
+    let content = store.template_content(template).unwrap().unwrap();
+    let inside = query_selector(&store, content, "#in").unwrap().unwrap();
+    assert!(store.is_in_template_contents(inside));
+    assert!(!store.is_in_template_contents(outside));
+    let defined = |store: &DocumentStore, id| matches_selector(store, id, ":defined").unwrap();
+    store.set_custom_element_defined(outside);
+    assert!(defined(&store, outside));
+    // Created where no definition can apply, so not constructed.
+    let created_inside = store.create_element("x-a");
+    store.append_child(content, created_inside).unwrap();
+    assert!(!defined(&store, inside));
+    assert!(!defined(&store, created_inside));
+    assert!(store.set_custom_element_failed(outside));
+    assert!(!defined(&store, outside));
+    // A constructed element keeps its state in template contents.
+    store.set_custom_element_defined(created_inside);
+    assert!(defined(&store, created_inside));
+}

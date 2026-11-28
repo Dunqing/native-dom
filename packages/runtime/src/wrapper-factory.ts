@@ -1,4 +1,9 @@
-import { constructCustomElement } from "./custom-element-lifecycle.js";
+import {
+  constructCustomElementOrReport,
+  customElementFailed,
+  customElementRegistryAt
+} from "./custom-element-lifecycle.js";
+import { markCustomElementCandidateSubtree } from "./custom-element-candidates.js";
 import type { CustomElementDefinition } from "./custom-elements.js";
 import { asciiLowercase, isKnownHTMLElementName } from "./element-names.js";
 import {
@@ -225,10 +230,18 @@ export function createHTMLElementWrapper(
       return new HTMLUListElement(document, id, nodeName);
     case "VIDEO":
       return new HTMLVideoElement(document, id, nodeName);
-    default:
-      return isKnownHTMLElementName(nodeName) || nodeName.includes("-")
-        ? new HTMLElement(document, id, nodeName)
-        : new HTMLUnknownElement(document, id, nodeName);
+    default: {
+      if (!nodeName.includes("-")) {
+        return isKnownHTMLElementName(nodeName)
+          ? new HTMLElement(document, id, nodeName)
+          : new HTMLUnknownElement(document, id, nodeName);
+      }
+      // A custom element not constructed here (undefined, in template
+      // contents, or failed) is upgraded once inserted where it can be.
+      const element = new HTMLElement(document, id, nodeName);
+      markCustomElementCandidateSubtree(element);
+      return element;
+    }
   }
 }
 
@@ -237,7 +250,10 @@ function createCustomElementWrapper(
   id: NodeId,
   nodeName: string
 ): HTMLElement | null {
-  if (!document._hasCustomElementDefinitions()) {
+  if (
+    document._customElementConstructionSuppressed > 0 ||
+    !document._hasCustomElementDefinitions()
+  ) {
     return null;
   }
   const localName = asciiLowercase(nodeName);
@@ -250,11 +266,13 @@ function createCustomElementWrapper(
     document._associatedWindow.customElements._definitionFor(definitionName);
   if (
     !definition ||
-    (isValue ? definition.extends !== localName : definition.extends !== undefined)
+    (isValue ? definition.extends !== localName : definition.extends !== undefined) ||
+    customElementFailed(document, id) ||
+    !customElementRegistryAt(document, id)
   ) {
     return null;
   }
-  return constructCustomElement(document, id, nodeName, definition);
+  return constructCustomElementOrReport(document, id, nodeName, definition);
 }
 
 export function createSVGElementWrapper(

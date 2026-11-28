@@ -10,6 +10,7 @@ import {
   type NodeId
 } from "./index.js";
 import { customElementSubtreeMayHaveCandidates } from "./custom-element-candidates.js";
+import { reportException } from "./events.js";
 import { isFormNamedPropertyDescriptor, syncFormNamedProperties } from "./forms.js";
 
 interface CustomElementConstruction {
@@ -50,8 +51,57 @@ export function constructCustomElement(
   }
 }
 
+// Elements whose constructor threw, by document: their custom element state
+// is "failed", so no later define(), upgrade() or insertion runs it again.
+const failedCustomElements = new WeakMap<Document, Set<NodeId>>();
+
+export function customElementFailed(document: Document, id: NodeId): boolean {
+  return failedCustomElements.get(document)?.has(id) ?? false;
+}
+
+/**
+ * Constructs the element for `definition`, or, when the constructor throws,
+ * reports the exception and marks the element failed, as the HTML Standard's
+ * upgrade and create-an-element do. Returns null then.
+ */
+export function constructCustomElementOrReport(
+  document: Document,
+  id: NodeId,
+  nodeName: string,
+  definition: CustomElementDefinition
+): HTMLElement | null {
+  try {
+    return constructCustomElement(document, id, nodeName, definition);
+  } catch (error) {
+    let failed = failedCustomElements.get(document);
+    if (!failed) {
+      failed = new Set();
+      failedCustomElements.set(document, failed);
+    }
+    failed.add(id);
+    if (document._native.setCustomElementFailed(id)) {
+      document._bumpMutationVersion(true, false);
+    }
+    reportException(document.defaultView ?? document._associatedWindow, error);
+    return null;
+  }
+}
+
+/**
+ * The registry custom elements at `id` are looked up in: none for a document
+ * without a browsing context (one from DOMParser) or inside template
+ * contents, as in Chromium, so nothing there is upgraded.
+ */
+export function customElementRegistryAt(document: Document, id: NodeId) {
+  if (!document._hasCustomElementDefinitions() || document._native.isInTemplateContents(id)) {
+    return null;
+  }
+  return document._associatedWindow.customElements;
+}
+
 function customElementDefinitionFor(element: Element): CustomElementDefinition | undefined {
-  const registry = element.ownerDocument?._associatedWindow.customElements;
+  const document = element.ownerDocument;
+  const registry = document && customElementRegistryAt(document, element._nativeId);
   if (typeof registry?._definitionFor !== "function") {
     return undefined;
   }
@@ -107,7 +157,15 @@ function queueCustomElementUpgrade(node: Node): void {
   if (!(node instanceof HTMLElement) || !node.isConnected) {
     return;
   }
-  const registry = node.ownerDocument?._associatedWindow.customElements;
+  const document = node.ownerDocument;
+  if (
+    !document ||
+    document._withoutBrowsingContext ||
+    customElementFailed(document, node._nativeId)
+  ) {
+    return;
+  }
+  const registry = document._associatedWindow.customElements;
   if (
     typeof registry?._definitionFor !== "function" ||
     typeof registry?._enqueueUpgrade !== "function"
@@ -190,6 +248,9 @@ function upgradeCustomElement(element: HTMLElement, requireConnected = true): vo
   if (requireConnected && !element.isConnected) {
     return;
   }
+  if (element.ownerDocument && customElementFailed(element.ownerDocument, element._nativeId)) {
+    return;
+  }
   const definition = customElementDefinitionFor(element);
   if (!definition) {
     return;
@@ -203,12 +264,15 @@ function upgradeCustomElement(element: HTMLElement, requireConnected = true): vo
   if (element instanceof definition.constructor) {
     return;
   }
-  const upgraded = constructCustomElement(
+  const upgraded = constructCustomElementOrReport(
     element.ownerDocument!,
     element._nativeId,
     element.nodeName,
     definition
   );
+  if (!upgraded) {
+    return;
+  }
   transferUpgradedElementState(element, upgraded);
   if (upgraded.isConnected) {
     notifyCustomElementConnected(upgraded);

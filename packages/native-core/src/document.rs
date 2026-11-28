@@ -106,6 +106,10 @@ pub struct DocumentStore {
     pub(crate) undefined_custom_elements: FxHashSet<NodeId>,
     /// Custom states from `ElementInternals.states`, which `:state()` matches.
     custom_states: FxHashMap<NodeId, Vec<String>>,
+    /// Document fragments that are a template element's contents.
+    template_contents: FxHashSet<NodeId>,
+    /// Custom elements a constructor ran for.
+    constructed_custom_elements: FxHashSet<NodeId>,
     /// The `is` value of customized built-in elements, which serialization
     /// writes as an `is` attribute when the element has none.
     pub(crate) is_values: FxHashMap<NodeId, String>,
@@ -210,6 +214,8 @@ impl DocumentStore {
             defined_custom_elements: FxHashSet::default(),
             undefined_custom_elements: FxHashSet::default(),
             custom_states: FxHashMap::default(),
+            template_contents: FxHashSet::default(),
+            constructed_custom_elements: FxHashSet::default(),
             is_values: FxHashMap::default(),
             cdata_sections: FxHashSet::default(),
             is_html_document: true,
@@ -258,6 +264,8 @@ impl DocumentStore {
             defined_custom_elements: FxHashSet::default(),
             undefined_custom_elements: FxHashSet::default(),
             custom_states: FxHashMap::default(),
+            template_contents: FxHashSet::default(),
+            constructed_custom_elements: FxHashSet::default(),
             is_values: FxHashMap::default(),
             cdata_sections: FxHashSet::default(),
             is_html_document: true,
@@ -491,7 +499,20 @@ impl DocumentStore {
     /// Records that a custom element constructor ran for `id`, which moves it
     /// to the "custom" state. Returns whether `:defined` changed for it.
     pub(crate) fn set_custom_element_defined(&mut self, id: NodeId) -> bool {
+        self.constructed_custom_elements.insert(id);
         let changed = self.undefined_custom_elements.remove(&id);
+        #[cfg(feature = "stylo")]
+        if changed {
+            self.note_style_state(id);
+        }
+        changed
+    }
+
+    /// Records that the element's constructor threw: its state is "failed",
+    /// which `:defined` does not match. Returns whether that changed.
+    pub(crate) fn set_custom_element_failed(&mut self, id: NodeId) -> bool {
+        self.constructed_custom_elements.remove(&id);
+        let changed = self.undefined_custom_elements.insert(id);
         #[cfg(feature = "stylo")]
         if changed {
             self.note_style_state(id);
@@ -501,8 +522,25 @@ impl DocumentStore {
 
     /// Whether `:defined` matches the element `id`: every element but an HTML
     /// custom element candidate that has no definition or whose upgrade failed.
+    /// A candidate in template contents, which has no registry, counts as
+    /// undefined unless a constructor ran for it before it moved there.
     pub(crate) fn element_is_defined(&self, id: NodeId) -> bool {
-        !self.undefined_custom_elements.contains(&id)
+        if self.undefined_custom_elements.contains(&id) {
+            return false;
+        }
+        if self.template_contents.is_empty() || self.constructed_custom_elements.contains(&id) {
+            return true;
+        }
+        let candidate = match self.node(id).map(|node| &node.kind) {
+            Ok(NodeKind::Element(element)) => {
+                element.namespace == ElementNamespace::Html
+                    && (self.is_value(id).is_some()
+                        || element.attributes.get("is").is_some()
+                        || is_valid_custom_element_name(&element.local_name))
+            }
+            _ => false,
+        };
+        !(candidate && self.is_in_template_contents(id))
     }
 
     /// Marks a new HTML element whose definition name is `name` as undefined
@@ -780,6 +818,16 @@ impl DocumentStore {
         }
     }
 
+    /// Whether `id` is inside a template element's contents, whose document
+    /// has no browsing context: custom elements there are never upgraded.
+    pub fn is_in_template_contents(&self, id: NodeId) -> bool {
+        let mut current = id;
+        while let Some(parent) = self.node(current).ok().and_then(|node| node.parent) {
+            current = parent;
+        }
+        self.template_contents.contains(&current)
+    }
+
     pub(crate) fn set_template_content(
         &mut self,
         element_id: NodeId,
@@ -789,6 +837,7 @@ impl DocumentStore {
         match &mut self.node_mut(element_id)?.kind {
             NodeKind::Element(element) => {
                 element.template_content = Some(content_id);
+                self.template_contents.insert(content_id);
                 Ok(())
             }
             _ => Err(StoreError::InvalidNode(element_id)),

@@ -10,7 +10,22 @@ import {
   type ProcessingInstruction
 } from "./index.js";
 
+/**
+ * Copies `node` into `document`. Custom elements in the copy are created
+ * un-upgraded, as cloning does, so their constructors run after the
+ * attributes and children are in place: importNode() upgrades the copy, and
+ * an adopted node is upgraded once it is inserted.
+ */
 export function importNodeIntoDocument(document: Document, node: Node, deep: boolean): Node {
+  document._customElementConstructionSuppressed++;
+  try {
+    return importNodeTree(document, node, deep);
+  } finally {
+    document._customElementConstructionSuppressed--;
+  }
+}
+
+function importNodeTree(document: Document, node: Node, deep: boolean): Node {
   switch (node.nodeType) {
     case Node.ELEMENT_NODE: {
       const element = node as Element;
@@ -79,7 +94,7 @@ export function adoptNodeIntoDocument<T extends Node>(document: Document, node: 
 
 function appendImportedChildren(document: Document, clone: Node, source: Node): void {
   for (const child of source.childNodes) {
-    clone.appendChild(importNodeIntoDocument(document, child, true));
+    clone.appendChild(importNodeTree(document, child, true));
   }
 }
 

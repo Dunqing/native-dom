@@ -1456,6 +1456,11 @@ function visibleComposedPath(
   return composed;
 }
 
+/** Reports `error` as an uncaught exception of the window `target` belongs to. */
+export function reportException(target: EventTarget, error: unknown): void {
+  reportListenerError(target, error);
+}
+
 function reportListenerError(target: EventTarget, error: unknown): void {
   const window = windowForEventTarget(target);
   if (!window) {

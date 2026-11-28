@@ -69,8 +69,9 @@ import {
 } from "./custom-elements.js";
 import {
   cancelCustomElementUpgradesInSubtree,
-  constructCustomElement,
+  constructCustomElementOrReport,
   currentCustomElementConstruction,
+  upgradeCustomElementsInSubtree,
   notifyCustomElementAttributeChanged,
   notifyCustomElementConnected,
   notifyCustomElementDisconnected,
@@ -4575,7 +4576,7 @@ export class Document extends Node {
     const definition = this.#customElementDefinitionForCreation(normalizedName, options);
     if (definition) {
       const element = storeElementIsValue(
-        constructCustomElement(this, id, nodeName, definition),
+        this.#constructCreatedCustomElement(id, nodeName, definition),
         options.is
       ) as HTMLElement;
       markCustomElementCandidateSubtree(element);
@@ -4616,7 +4617,7 @@ export class Document extends Node {
       const definition = this.#customElementDefinitionForCreation(asciiLowercase(name), options);
       if (definition) {
         const element = storeElementIsValue(
-          constructCustomElement(this, id, nodeName, definition),
+          this.#constructCreatedCustomElement(id, nodeName, definition),
           options.is
         ) as HTMLElement;
         markCustomElementCandidateSubtree(element);
@@ -4858,7 +4859,13 @@ export class Document extends Node {
   }
 
   importNode<T extends Node>(node: T, deep = false): T {
-    return importNodeIntoDocument(this, node, deep) as T;
+    const imported = importNodeIntoDocument(this, node, deep);
+    if (!this._hasCustomElementDefinitions()) {
+      return imported as T;
+    }
+    // Clone's upgrade reactions: the copy's custom elements, in tree order.
+    upgradeCustomElementsInSubtree(imported);
+    return this._wrap(imported._nativeId) as T;
   }
 
   adoptNode<T extends Node>(node: T): T {
@@ -5290,9 +5297,22 @@ export class Document extends Node {
     }
   }
 
+  /**
+   * Set for a document without a browsing context that shares a window, as
+   * DOMParser's do: it has no custom element registry, so nothing in it is
+   * upgraded.
+   */
+  _withoutBrowsingContext = false;
+
+  /** Above zero while nodes are copied, when custom elements are not constructed. */
+  _customElementConstructionSuppressed = 0;
+
   _hasCustomElementDefinitions(): boolean {
     if (runtimeStats.enabled) {
       recordOperation("customElementCheckCalls");
+    }
+    if (this._withoutBrowsingContext) {
+      return false;
     }
     const registry = this._associatedWindow.customElements;
     if (
@@ -5312,11 +5332,30 @@ export class Document extends Node {
     return this.#hasCustomElementDefinitions;
   }
 
+  /**
+   * createElement() of a defined custom element runs its constructor. When
+   * that throws, Chromium reports the exception and returns an
+   * HTMLUnknownElement in the "failed" state, as the HTML Standard says.
+   */
+  #constructCreatedCustomElement(
+    id: NodeId,
+    nodeName: string,
+    definition: CustomElementDefinition
+  ): HTMLElement {
+    const element = constructCustomElementOrReport(this, id, nodeName, definition);
+    if (element) {
+      return element;
+    }
+    const unknown = new HTMLUnknownElement(this, id, nodeName);
+    this.#wrappers.set(id, unknown);
+    return unknown;
+  }
+
   #customElementDefinitionForCreation(
     localName: string,
     options: { is?: string } | undefined
   ): CustomElementDefinition | undefined {
-    if (!this._hasCustomElementDefinitions()) {
+    if (this._customElementConstructionSuppressed > 0 || !this._hasCustomElementDefinitions()) {
       return undefined;
     }
     const registry = this._associatedWindow.customElements;
