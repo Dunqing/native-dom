@@ -317,6 +317,22 @@ describe.skipIf(!hasLayout)("table cells", () => {
   });
 });
 
+describe.skipIf(!hasLayout)("calc() lengths", () => {
+  // Values checked against Chromium, which truncates them to 1/64 px.
+  it("resolve to layout units, so widths that add up to their line fit on it", () => {
+    const window = page(
+      "body { margin: 0 }",
+      `<div style="display: flex; flex-wrap: wrap; column-gap: 8px; width: 500px">` +
+        `<div id=a style="flex: 0 0 calc(33.3333% - 5.33333px)"></div>` +
+        `<div id=b style="flex: 0 0 calc(66.6667% - 2.66667px)"></div></div>`
+    );
+    const rect = (id: string) => window.document.getElementById(id)!.getBoundingClientRect();
+    expect([rect("a").width, rect("b").x, rect("b").y, rect("b").width]).toEqual([
+      161.328125, 169.328125, 0, 330.65625
+    ]);
+  });
+});
+
 describe.skipIf(!hasLayout)("native hit testing", () => {
   it("finds the topmost element under a point and mouse offsets", () => {
     const window = page(

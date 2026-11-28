@@ -20,7 +20,10 @@ pub(crate) fn resolve_calc(calc: CalcHandle, basis: f32) -> f32 {
     // SAFETY: stylo_taffy stores pointers to the `CalcLengthPercentage` of a computed style
     // the box keeps alive.
     let calc = unsafe { &*(calc.ptr() as *const CalcLengthPercentage) };
-    calc.resolve(CSSPixelLength::new(basis)).px()
+    // Chromium resolves lengths to its 1/64 px layout units, truncating, so calc() widths
+    // that add up to their container fit in it instead of overflowing by float error.
+    let px = calc.resolve(CSSPixelLength::new(basis)).px();
+    (px * 64.0).trunc() / 64.0
 }
 
 pub(crate) struct LayoutPass<'a> {
