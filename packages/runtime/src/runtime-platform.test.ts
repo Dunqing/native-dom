@@ -2546,3 +2546,29 @@ describe("runtime platform", () => {
     expect(range.collapsed).toBe(true);
   });
 });
+
+describe("file inputs and DataTransfer", () => {
+  // Checked against Chromium.
+  it("assign a DataTransfer's files to a file input", () => {
+    const window = new Window();
+    const { document } = window;
+    const transfer = new window.DataTransfer();
+    transfer.items.add(new window.File(["x"], "a.txt"));
+    expect(transfer.items[0].webkitGetAsEntry()).toBe(null);
+    expect(transfer.files).toBe(transfer.files);
+    const text = document.createElement("input") as unknown as { files: unknown };
+    expect(text.files).toBe(null);
+    const input = document.createElement("input") as unknown as {
+      type: string;
+      files: unknown;
+      value: string;
+    };
+    input.type = "file";
+    input.files = transfer.files;
+    expect(input.files).toBe(transfer.files);
+    expect(input.value).toBe("C:\\fakepath\\a.txt");
+    input.files = null;
+    expect(input.files).toBe(transfer.files);
+    expect(() => (input.files = [1])).toThrow(TypeError);
+  });
+});

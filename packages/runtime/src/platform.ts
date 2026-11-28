@@ -889,15 +889,23 @@ export class DataTransfer {
     }
   }
 
+  // The FileList `files` returns, kept while the files it holds stay the same: browsers
+  // return one object, so `input.files = transfer.files` leaves them identical.
+  #files: FileList | null = null;
+
   get files(): FileList {
-    return new FileList(
-      ...this.items
-        .map((item) => item.getAsFile())
-        .filter(
-          (file): file is PlatformFile =>
-            file instanceof NativeDOMFile || file instanceof globalThis.File
-        )
-    );
+    const files = this.items
+      .map((item) => item.getAsFile())
+      .filter(
+        (file): file is PlatformFile =>
+          file instanceof NativeDOMFile || file instanceof globalThis.File
+      );
+    const cached = this.#files;
+    if (cached && cached.length === files.length && files.every((file, i) => cached[i] === file)) {
+      return cached;
+    }
+    this.#files = new FileList(...files);
+    return this.#files;
   }
 
   get types(): string[] {
@@ -987,6 +995,15 @@ export class DataTransferItem {
     if (this.kind === "string" && typeof callback === "function") {
       callback(this.#data as string);
     }
+  }
+
+  /**
+   * Chromium's file system entry for a dropped file or folder. Only a real drag from the
+   * operating system carries one, so items made by script, as all of native-dom's are,
+   * return null.
+   */
+  webkitGetAsEntry(): null {
+    return null;
   }
 }
 

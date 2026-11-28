@@ -8254,7 +8254,8 @@ export class HTMLElement extends Element {
         const file = getHTMLElementState(this).files?.[0];
         const name =
           typeof file === "object" && file !== null ? (file as { name?: unknown }).name : "";
-        return typeof name === "string" && name ? `/fake/path/${name}` : "";
+        // The HTML Standard's filename mode: browsers hide the real path.
+        return typeof name === "string" && name ? `C:\\fakepath\\${name}` : "";
       }
       const stateValue = htmlElementState.get(this)?.value;
       if (stateValue !== undefined && stateValue !== null) {
@@ -12564,10 +12565,29 @@ export class HTMLInputElement extends HTMLElement {
     setAttributeOf(this, "alt", String(value));
   }
 
-  get files(): FileList {
+  /** The selected files of a file input; null for other types, as in Chromium. */
+  get files(): FileList | null {
+    if (this.type.toLowerCase() !== "file") {
+      return null;
+    }
     const state = getHTMLElementState(this);
     state.files ??= new FileList();
     return state.files;
+  }
+
+  /** Replaces a file input's selection with `files` itself; null and other types are ignored. */
+  set files(files: FileList | null) {
+    if (files === null) {
+      return;
+    }
+    if (!(files instanceof FileList)) {
+      throw new TypeError(
+        "Failed to set the 'files' property on 'HTMLInputElement': The provided value is not of type 'FileList'."
+      );
+    }
+    if (this.type.toLowerCase() === "file") {
+      getHTMLElementState(this).files = files;
+    }
   }
 
   get list(): HTMLElement | null {

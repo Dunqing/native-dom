@@ -1018,6 +1018,16 @@
       "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
       "test": "BrowserWindow getComputedStyle() Returns a CSSStyleDeclaration object with computed styles for a \"1Q\" measurement value converted to pixels.",
       "reason": "Absolute lengths compute to pixels at Chromium's ratios (1in = 96px: 1cm = 37.7953px, 1mm = 3.77953px, 1pt = 1.33333px, 1Q = 0.944882px), serialized to six significant digits; happy-dom rounds the ratios."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-input-element/FileList.test.ts",
+      "test": "FileList item() Returns file at index.",
+      "reason": "HTMLInputElement.files is null unless the input's type is file, per the HTML Standard and Chromium; the test pushes onto the files of a text input."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
+      "test": "HTMLInputElement get value() Returns \"/fake/path/[filename]\" if type is \"file\".",
+      "reason": "A file input's value is C:\\fakepath\\<name>, per the HTML Standard and Chromium; happy-dom uses /fake/path/<name>."
     }
   ],
   "knownGaps": [
