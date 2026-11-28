@@ -70,6 +70,9 @@ Gotchas:
 - The WPT runner needs `pnpm -w build` first. Without `dist`, every worker
   crashes, yet the run exits 0 and reports "0/N pass, 0 unexpected". Pass
   folders as `--folders=a,b`, using the manifest's folder names.
+- Rebuild the release binding before WPT: the debug binding `pnpm -w test`
+  leaves behind aborts on duplicate adopted sheets.
+- WPT's `--report` is joined to `packages/bench`, even when absolute.
 - A napi build in progress leaves `.napi-rs-*` temporary files that break
   `git add -A`; stage paths explicitly.
 - Don't run a full real-world or browser-mode suite while the gate runs: the
