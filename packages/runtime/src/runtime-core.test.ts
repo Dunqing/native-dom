@@ -1127,4 +1127,15 @@ describe("attribute reactions", () => {
       ["title", "a", null, null]
     ]);
   });
+
+  it("reflect ARIA attributes as nullable strings", () => {
+    const div = new Window().document.createElement("div");
+    expect(div.ariaLabel).toBeNull();
+    div.ariaLabel = "Close";
+    div.ariaAutoComplete = "list";
+    expect(div.getAttribute("aria-label")).toBe("Close");
+    expect(div.getAttribute("aria-autocomplete")).toBe("list");
+    div.ariaLabel = null;
+    expect(div.hasAttribute("aria-label")).toBe(false);
+  });
 });

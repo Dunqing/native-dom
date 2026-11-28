@@ -109,6 +109,7 @@ import {
   elementTagNameSymbol
 } from "./element-symbols.js";
 import {
+  ariaPropertyNames,
   attachElementInternals,
   CustomStateSet,
   customElementValidationMessage,
@@ -6078,6 +6079,8 @@ export class Document extends Node {
 export const HTMLDocument = Document;
 export const XMLDocument = Document;
 
+// Merges with the AriaReflectedProperties interface below.
+// oxlint-disable-next-line typescript/no-unsafe-declaration-merging
 export class Element extends Node {
   #classList: DOMTokenList | null = null;
   #dataset: DOMStringMap | null = null;
@@ -7371,6 +7374,36 @@ export class SVGScriptElement extends SVGElement {
 installSVGElementAccessors(SVGElement.prototype);
 
 export class MathMLElement extends Element {}
+
+type AriaReflectedProperties = {
+  [Property in Exclude<(typeof ariaPropertyNames)[number], "role">]: string | null;
+};
+// The ARIA properties installed below.
+// oxlint-disable-next-line typescript/no-unsafe-declaration-merging
+export interface Element extends AriaReflectedProperties {}
+
+// ARIAMixin: each aria* property reflects its aria-* attribute as a nullable
+// string, as role does above; ariaAutoComplete reflects aria-autocomplete.
+for (const property of ariaPropertyNames) {
+  if (property === "role") {
+    continue;
+  }
+  const attribute = `aria-${property.slice(4).toLowerCase()}`;
+  Object.defineProperty(Element.prototype, property, {
+    configurable: true,
+    enumerable: true,
+    get(this: Element): string | null {
+      return getAttributeOf(this, attribute);
+    },
+    set(this: Element, value: string | null) {
+      if (value == null) {
+        removeAttributeOf(this, attribute);
+      } else {
+        setAttributeOf(this, attribute, String(value));
+      }
+    }
+  });
+}
 
 export class HTMLElement extends Element {
   #formOwnerCacheVersion = -1;

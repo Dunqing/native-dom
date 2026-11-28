@@ -24,7 +24,7 @@ interface ElementInternalsState {
 }
 
 const elementInternalsState = new WeakMap<HTMLElement, ElementInternalsState>();
-const ariaPropertyNames = [
+export const ariaPropertyNames = [
   "ariaAtomic",
   "ariaAutoComplete",
   "ariaBrailleLabel",
