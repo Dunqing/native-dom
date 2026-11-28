@@ -4,10 +4,12 @@ Status: decided, not all implemented yet.
 
 ## Style engine
 
-Stylo computes styles by default once it passes every realworld suite with no
-new failures and no wall-time regression (the step-10 flip). The TypeScript
-cascade remains only as the fallback for properties and selectors Stylo's
-Servo build drops (see the Stylo fallback notes).
+Stylo is the only style engine, built into every binding, once it passes every
+realworld suite with no unexplained failures and no wall-time regression (the
+step-10 flip). The TypeScript cascade and CSSOM are deleted at the flip, with no
+fallback. Properties Stylo's Servo build drops are carried in Rust where real
+suites read them (as `pointer-events` keywords are); the rest are documented as
+unsupported.
 
 ## Layout
 
