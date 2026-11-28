@@ -63,7 +63,12 @@ export class NativeNodeList<T extends Node = Node> {
           }
         }
         const value = Reflect.get(target, property, target);
-        return typeof value === "function" ? value.bind(target) : value;
+        // Object.prototype's methods, such as hasOwnProperty(), see the proxy, so
+        // index and named properties count as own; the class's own methods get
+        // the target, for its private fields.
+        return typeof value === "function" && !isObjectPrototypeMethod(property, value)
+          ? value.bind(target)
+          : value;
       },
       getOwnPropertyDescriptor(target, property): PropertyDescriptor | undefined {
         if (typeof property === "string" && isNodeListIndex(property, target.length)) {
@@ -274,4 +279,9 @@ export function isNodeListIndex(property: string, length: number): boolean {
   }
   const index = Number(property);
   return Number.isSafeInteger(index) && index >= 0 && index < length;
+}
+
+/** Whether `value` is the Object.prototype method named `property`, which a proxy must not bind. */
+export function isObjectPrototypeMethod(property: string | symbol, value: unknown): boolean {
+  return (Object.prototype as unknown as Record<string | symbol, unknown>)[property] === value;
 }

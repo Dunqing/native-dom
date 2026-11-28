@@ -1,3 +1,4 @@
+import { isObjectPrototypeMethod } from "./collections.js";
 import { DOMMatrix } from "./dom-matrix.js";
 import { hasNativeLayout } from "./layout.js";
 import * as svgGeometry from "./svg-geometry.js";
@@ -350,7 +351,12 @@ export class SVGLengthList extends Array<SVGLength> {
           target.#syncFromAttribute();
         }
         const value = Reflect.get(target, property, target);
-        return typeof value === "function" ? value.bind(target) : value;
+        // Object.prototype's methods, such as hasOwnProperty(), see the proxy, so
+        // index and named properties count as own; the class's own methods get
+        // the target, for its private fields.
+        return typeof value === "function" && !isObjectPrototypeMethod(property, value)
+          ? value.bind(target)
+          : value;
       }
     });
   }
@@ -770,7 +776,12 @@ export class SVGNumberList extends Array<SVGNumber> {
           target.#syncFromAttribute();
         }
         const value = Reflect.get(target, property, target);
-        return typeof value === "function" ? value.bind(target) : value;
+        // Object.prototype's methods, such as hasOwnProperty(), see the proxy, so
+        // index and named properties count as own; the class's own methods get
+        // the target, for its private fields.
+        return typeof value === "function" && !isObjectPrototypeMethod(property, value)
+          ? value.bind(target)
+          : value;
       }
     });
   }
@@ -953,7 +964,12 @@ export class SVGStringList extends Array<string> {
           target.#syncFromAttribute();
         }
         const value = Reflect.get(target, property, target);
-        return typeof value === "function" ? value.bind(target) : value;
+        // Object.prototype's methods, such as hasOwnProperty(), see the proxy, so
+        // index and named properties count as own; the class's own methods get
+        // the target, for its private fields.
+        return typeof value === "function" && !isObjectPrototypeMethod(property, value)
+          ? value.bind(target)
+          : value;
       }
     });
   }
@@ -1160,7 +1176,12 @@ export class SVGPointList extends Array<SVGPoint> {
           target.#syncFromAttribute();
         }
         const value = Reflect.get(target, property, target);
-        return typeof value === "function" ? value.bind(target) : value;
+        // Object.prototype's methods, such as hasOwnProperty(), see the proxy, so
+        // index and named properties count as own; the class's own methods get
+        // the target, for its private fields.
+        return typeof value === "function" && !isObjectPrototypeMethod(property, value)
+          ? value.bind(target)
+          : value;
       }
     });
   }
@@ -2123,7 +2144,12 @@ export class SVGTransformList extends Array<SVGTransform> {
           target.#syncFromAttribute();
         }
         const value = Reflect.get(target, property, target);
-        return typeof value === "function" ? value.bind(target) : value;
+        // Object.prototype's methods, such as hasOwnProperty(), see the proxy, so
+        // index and named properties count as own; the class's own methods get
+        // the target, for its private fields.
+        return typeof value === "function" && !isObjectPrototypeMethod(property, value)
+          ? value.bind(target)
+          : value;
       }
     });
   }

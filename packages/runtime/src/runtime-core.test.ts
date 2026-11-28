@@ -1308,3 +1308,53 @@ describe("live ranges", () => {
     expect([fixed.startContainer, fixed.startOffset, fixed.collapsed]).toEqual([text, 5, true]);
   });
 });
+
+describe("DOM Standard details", () => {
+  it("orders disconnected nodes consistently in compareDocumentPosition", () => {
+    const { document } = new Window();
+    const detached = document.createElement("div");
+    const other = document.implementation.createHTMLDocument("").body;
+    // DISCONNECTED (1) with PRECEDING (2) one way and FOLLOWING (4) the other.
+    for (const node of [detached, other]) {
+      const forward = document.body.compareDocumentPosition(node);
+      const backward = node.compareDocumentPosition(document.body);
+      expect(forward & 1).toBe(1);
+      expect(forward & 6).toBe((backward & 6) === 2 ? 4 : 2);
+    }
+  });
+
+  it("reports collection indices as own properties", () => {
+    const { document } = new Window();
+    document.body.innerHTML = "<p></p>";
+    expect(Object.prototype.hasOwnProperty.call(document.body.childNodes, 0)).toBe(true);
+    expect(document.body.childNodes.hasOwnProperty(0)).toBe(true);
+    expect(document.getElementsByTagName("p").hasOwnProperty(1)).toBe(false);
+  });
+
+  it("inserts next to the first sibling that is not among the nodes", () => {
+    const { document } = new Window();
+    document.body.innerHTML = "<!--c--><x></x><y></y>";
+    const [comment, x, y] = document.body.childNodes;
+    comment.after(y, x);
+    expect(document.body.innerHTML).toBe("<!--c--><y></y><x></x>");
+    x.replaceWith(x, "t");
+    expect(document.body.innerHTML).toBe("<!--c--><y></y><x></x>t");
+  });
+
+  it("reports compatMode from the doctype and converts CharacterData arguments", () => {
+    const { document, DOMParser, Comment } = new Window();
+    const parser = new DOMParser();
+    expect(parser.parseFromString("<p>", "text/html").compatMode).toBe("BackCompat");
+    expect(parser.parseFromString("<!doctype html>", "text/html").compatMode).toBe("CSS1Compat");
+    expect(document.implementation.createHTMLDocument("").compatMode).toBe("CSS1Compat");
+
+    const text = document.createTextNode("abc");
+    text.data = null as unknown as string;
+    expect(text.data).toBe("");
+    expect(new Comment(null as unknown as string).data).toBe("null");
+    text.data = "abc";
+    text.deleteData(1, -1);
+    expect(text.data).toBe("a");
+    expect(document.createProcessingInstruction("t", "d").textContent).toBe("d");
+  });
+});

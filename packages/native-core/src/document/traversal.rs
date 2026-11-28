@@ -277,9 +277,17 @@ impl DocumentStore {
         }
 
         let root = self.root_node(reference)?;
-        if root != self.root_node(other)? {
+        let other_root = self.root_node(other)?;
+        if root != other_root {
+            // Disconnected trees are ordered by their roots, so that comparing
+            // the other way gives the opposite answer, as the standard requires.
+            let order = if root.index() < other_root.index() {
+                DOCUMENT_POSITION_FOLLOWING
+            } else {
+                DOCUMENT_POSITION_PRECEDING
+            };
             return Ok(DOCUMENT_POSITION_DISCONNECTED
-                | DOCUMENT_POSITION_FOLLOWING
+                | order
                 | DOCUMENT_POSITION_IMPLEMENTATION_SPECIFIC);
         }
 

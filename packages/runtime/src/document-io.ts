@@ -54,6 +54,7 @@ export class DOMImplementation {
   // given, as the DOM Standard creates them.
   createHTMLDocument(title?: string): Document {
     const document = createDetachedDocument();
+    document._native.setQuirksMode(false);
     if (!document.doctype) {
       document.insertBefore(
         document.implementation.createDocumentType("html", "", ""),

@@ -133,6 +133,11 @@ export class Attr {
     return this.ownerElement?.ownerDocument ?? this[attrOwnerDocumentSymbol];
   }
 
+  /** The document's base URL, which an attribute's baseURI is. */
+  get baseURI(): string {
+    return this.ownerDocument?.baseURI ?? "about:blank";
+  }
+
   cloneNode(): Attr {
     const clone = new Attr(this.name, this.namespaceURI, this.value, this.ownerDocument);
     clone[attrLocalNameSymbol] = this.localName;

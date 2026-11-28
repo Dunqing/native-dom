@@ -27,7 +27,7 @@ import {
   substringCharacterData
 } from "./character-data-utils.js";
 import { copyCloneState } from "./clone-state.js";
-import { NativeNodeList, RadioNodeList } from "./collections.js";
+import { NativeNodeList, RadioNodeList, isObjectPrototypeMethod } from "./collections.js";
 import {
   compiledSelector,
   querySelectorAllIds,
@@ -3282,7 +3282,8 @@ export class Node extends EventTarget {
     if (runtimeStats.enabled) {
       recordOperation("nodeValueSet");
     }
-    const nextValue = value == null ? "" : String(value);
+    // [LegacyNullToEmptyString]
+    const nextValue = value === null ? "" : String(value);
     this._replaceData(nextValue, 0, 0xffffffff, nextValue.length);
   }
 
@@ -3316,7 +3317,7 @@ export class Node extends EventTarget {
   }
 
   get textContent(): string {
-    if (this.nodeType === 3 || this.nodeType === 8) {
+    if (isCharacterDataNodeType(this.nodeType)) {
       return this.nodeValue ?? "";
     }
     const pendingInit = pendingElementInits.get(this);
@@ -3337,11 +3338,13 @@ export class Node extends EventTarget {
     if (runtimeStats.enabled) {
       recordOperation("textContentSet");
     }
-    const nextValue = String(value);
-    if (this.nodeType !== 3 && this.nodeType !== 8 && this.nodeType !== 7) {
+    // [LegacyNullToEmptyString]
+    const nextValue = value === null ? "" : String(value);
+    const characterData = isCharacterDataNodeType(this.nodeType);
+    if (!characterData) {
       blurRemovedFocusInChildren(this);
     }
-    if (this.nodeType === 3 || this.nodeType === 8) {
+    if (characterData) {
       if (!hasMutationObservers()) {
         this._document._native.setNodeValue(this._id, nextValue);
         this._document._bumpMutationVersion();
@@ -4015,9 +4018,13 @@ export class Node extends EventTarget {
       return 0;
     }
     if (other._document !== this._document) {
+      // Nodes of different documents are in different trees, ordered by
+      // document so that comparing the other way gives the opposite answer.
       return (
         Node.DOCUMENT_POSITION_DISCONNECTED |
-        Node.DOCUMENT_POSITION_FOLLOWING |
+        (documentSerial(this._document) < documentSerial(other._document)
+          ? Node.DOCUMENT_POSITION_FOLLOWING
+          : Node.DOCUMENT_POSITION_PRECEDING) |
         Node.DOCUMENT_POSITION_IMPLEMENTATION_SPECIFIC
       );
     }
@@ -4079,15 +4086,21 @@ export class Node extends EventTarget {
     this.parentNode?.removeChild(this);
   }
 
+  // before(), after() and replaceWith() insert next to the first sibling that
+  // is not among the nodes, as the DOM Standard has it, so passing the
+  // context node's own siblings works.
   before(...nodes: NodeInput[]): void {
     const parent = this.parentNode;
     if (!parent) {
       return;
     }
     parent.#assertAllInsertable(nodes, "before");
-    for (const node of nodes) {
-      parent.insertBefore(this.#toNode(node), this);
+    let previous = this.previousSibling;
+    while (previous && nodes.includes(previous)) {
+      previous = previous.previousSibling;
     }
+    const node = parent.#convertNodesIntoNode(nodes);
+    parent.insertBefore(node, previous ? previous.nextSibling : parent.firstChild);
   }
 
   after(...nodes: NodeInput[]): void {
@@ -4096,10 +4109,8 @@ export class Node extends EventTarget {
       return;
     }
     parent.#assertAllInsertable(nodes, "after");
-    const reference = this.nextSibling;
-    for (const node of nodes) {
-      parent.insertBefore(this.#toNode(node), reference);
-    }
+    const next = this.#viableNextSibling(nodes);
+    parent.insertBefore(parent.#convertNodesIntoNode(nodes), next);
   }
 
   replaceWith(...nodes: NodeInput[]): void {
@@ -4108,10 +4119,34 @@ export class Node extends EventTarget {
       return;
     }
     parent.#assertAllInsertable(nodes, "replaceWith");
-    for (const node of nodes) {
-      parent.insertBefore(this.#toNode(node), this);
+    const next = this.#viableNextSibling(nodes);
+    const node = parent.#convertNodesIntoNode(nodes);
+    if (this.parentNode === parent) {
+      parent.replaceChild(node, this);
+    } else {
+      parent.insertBefore(node, next);
     }
-    parent.removeChild(this);
+  }
+
+  #viableNextSibling(nodes: readonly NodeInput[]): Node | null {
+    let next = this.nextSibling;
+    while (next && nodes.includes(next)) {
+      next = next.nextSibling;
+    }
+    return next;
+  }
+
+  // The DOM Standard's "convert nodes into a node": one node as is, several
+  // in a fragment, strings as Text nodes.
+  #convertNodesIntoNode(nodes: readonly NodeInput[]): Node {
+    if (nodes.length === 1) {
+      return this.#toNode(nodes[0]!);
+    }
+    const fragment = this._document.createDocumentFragment();
+    for (const node of nodes) {
+      fragment.appendChild(this.#toNode(node));
+    }
+    return fragment;
   }
 
   /**
@@ -4605,11 +4640,21 @@ export class Document extends Node {
   }
 
   get characterSet(): string {
-    return this.head?.querySelector("meta[charset]")?.getAttribute("charset") ?? "UTF-8";
+    const label = this.head?.querySelector("meta[charset]")?.getAttribute("charset");
+    // The Encoding Standard's labels for UTF-8 all name "UTF-8".
+    return label == null ||
+      /^\s*(utf-?8|unicode-1-1-utf-8|unicode11utf8|unicode20utf8|x-unicode20utf8)\s*$/i.test(label)
+      ? "UTF-8"
+      : label;
   }
 
   get charset(): string {
     return this.characterSet;
+  }
+
+  /** "BackCompat" in quirks mode, which the parser picks for a missing or legacy doctype. */
+  get compatMode(): string {
+    return this._native.isQuirksMode() ? "BackCompat" : "CSS1Compat";
   }
 
   get inputEncoding(): string {
@@ -5511,6 +5556,8 @@ export class Document extends Node {
     this._native.clearChildren(this.#documentNodeId);
     this.#contentType = contentType;
     this._native.setHtmlDocument(contentType === "text/html");
+    // A document created by script is in no-quirks mode.
+    this._native.setQuirksMode(false);
     this.#wrappers = new Map();
     this._setActiveElement(null);
     this.#namespaces.clear();
@@ -11150,7 +11197,12 @@ export class TextTrackList extends EventTarget {
           return target.#items[index];
         }
         const value = Reflect.get(target, property, target);
-        return typeof value === "function" ? value.bind(target) : value;
+        // Object.prototype's methods, such as hasOwnProperty(), see the proxy, so
+        // index and named properties count as own; the class's own methods get
+        // the target, for its private fields.
+        return typeof value === "function" && !isObjectPrototypeMethod(property, value)
+          ? value.bind(target)
+          : value;
       },
       has(target, property) {
         const index = numericProxyIndex(property);
@@ -12984,6 +13036,19 @@ export interface ScrollIntoViewOptions {
   inline?: "start" | "center" | "end" | "nearest";
 }
 
+// A number per document, in creation order of first comparison, which orders
+// nodes of different documents in compareDocumentPosition().
+const documentSerials = new WeakMap<Document, number>();
+let nextDocumentSerial = 0;
+function documentSerial(document: Document): number {
+  let serial = documentSerials.get(document);
+  if (serial === undefined) {
+    serial = nextDocumentSerial++;
+    documentSerials.set(document, serial);
+  }
+  return serial;
+}
+
 // Text, CDATA section, processing instruction and comment nodes.
 function isCharacterDataNodeType(nodeType: number): boolean {
   return nodeType === 3 || nodeType === 4 || nodeType === 7 || nodeType === 8;
@@ -13021,7 +13086,7 @@ export class CharacterData extends Node {
   }
 
   set data(value: string) {
-    this.nodeValue = String(value);
+    this.nodeValue = value;
   }
 
   get length(): number {
@@ -13067,7 +13132,8 @@ export class Text extends CharacterData {
       return;
     }
     const document = activeDocument();
-    super(document, document._native.createTextNode(String(documentOrData ?? "")), "#text");
+    const data = documentOrData === undefined ? "" : String(documentOrData);
+    super(document, document._native.createTextNode(data), "#text");
   }
 
   get data(): string {
@@ -13075,7 +13141,7 @@ export class Text extends CharacterData {
   }
 
   set data(value: string) {
-    this.nodeValue = String(value);
+    this.nodeValue = value;
     const parent = this.parentElement;
     if (parent instanceof HTMLTextAreaElement) {
       setSelectionToEnd(parent);
@@ -13151,7 +13217,8 @@ export class Comment extends CharacterData {
       return;
     }
     const document = activeDocument();
-    super(document, document._native.createComment(String(documentOrData ?? "")), "#comment");
+    const data = documentOrData === undefined ? "" : String(documentOrData);
+    super(document, document._native.createComment(data), "#comment");
   }
 
   get data(): string {
@@ -13159,7 +13226,7 @@ export class Comment extends CharacterData {
   }
 
   set data(value: string) {
-    this.nodeValue = String(value);
+    this.nodeValue = value;
   }
 
   get length(): number {
@@ -13244,7 +13311,7 @@ export class ProcessingInstruction extends CharacterData {
   }
 
   set data(value: string) {
-    this.nodeValue = String(value);
+    this.nodeValue = value;
   }
 
   get length(): number {

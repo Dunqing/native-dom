@@ -404,7 +404,9 @@ impl TreeSink for HtmlSink {
         x == y
     }
 
-    fn set_quirks_mode(&self, _mode: QuirksMode) {}
+    fn set_quirks_mode(&self, mode: QuirksMode) {
+        self.store_mut().quirks_mode = mode == QuirksMode::Quirks;
+    }
 
     fn append_before_sibling(&self, sibling: &Self::Handle, child: NodeOrText<Self::Handle>) {
         match child {

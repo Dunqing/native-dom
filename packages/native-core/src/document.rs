@@ -129,6 +129,10 @@ pub struct DocumentStore {
     /// but report node type 4 and the name `#cdata-section`.
     pub(crate) cdata_sections: FxHashSet<NodeId>,
     pub(crate) is_html_document: bool,
+    /// Whether the document is in quirks mode, as the HTML parser decides from
+    /// its doctype; `document.compatMode` reports it. Limited quirks counts as
+    /// no-quirks there.
+    pub(crate) quirks_mode: bool,
     /// Upper bound on the `on*` attributes in the store; it is never decremented for
     /// removed nodes, so zero means none exist anywhere.
     event_handler_attributes: usize,
@@ -241,6 +245,7 @@ impl DocumentStore {
             is_values: FxHashMap::default(),
             cdata_sections: FxHashSet::default(),
             is_html_document: true,
+            quirks_mode: false,
             event_handler_attributes: 0,
             stats: StoreStats::default(),
             live_ranges: LiveRanges::default(),
@@ -295,6 +300,7 @@ impl DocumentStore {
             is_values: FxHashMap::default(),
             cdata_sections: FxHashSet::default(),
             is_html_document: true,
+            quirks_mode: false,
             event_handler_attributes: 0,
             stats: StoreStats::default(),
             live_ranges: LiveRanges::default(),

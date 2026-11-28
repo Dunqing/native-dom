@@ -20,20 +20,22 @@ export function isValidXmlName(value: string): boolean {
   return xmlNamePattern.test(value);
 }
 
+// WebIDL's conversion to unsigned long, which offsets and counts use.
+function toUnsignedLong(value: number): number {
+  const number = Math.trunc(Number(value));
+  return Number.isFinite(number) ? ((number % 2 ** 32) + 2 ** 32) % 2 ** 32 : 0;
+}
+
 export function normalizeCharacterDataOffset(data: string, offset: number): number {
-  const normalized = Math.trunc(Number(offset));
-  if (!Number.isFinite(normalized) || normalized < 0 || normalized > data.length) {
+  const normalized = toUnsignedLong(offset);
+  if (normalized > data.length) {
     throw new DOMException("The index is outside the allowed range.", "IndexSizeError");
   }
   return normalized;
 }
 
 export function normalizeCharacterDataCount(count: number): number {
-  const normalized = Math.trunc(Number(count));
-  if (!Number.isFinite(normalized) || normalized < 0) {
-    throw new DOMException("The index is outside the allowed range.", "IndexSizeError");
-  }
-  return normalized;
+  return toUnsignedLong(count);
 }
 
 export function substringCharacterData(data: string, offset: number, count: number): string {

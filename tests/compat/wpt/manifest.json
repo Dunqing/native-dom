@@ -1652,10 +1652,6 @@
       "reason": "1 of 1 subtests fail; first: assert_array_equals: targets expected property 0 to be object \"[object global]\" but got object \"[object Window]\" (expected array [object \"[object glob…"
     },
     {
-      "file": "dom/events/Event-dispatch-throwing.html",
-      "reason": "2 of 2 subtests fail; first: assert_equals: expected 1 but got 0"
-    },
-    {
       "file": "dom/events/Event-init-while-dispatching.html",
       "reason": "4 of 5 subtests fail; first: ev.initKeyboardEvent is not a function"
     },
@@ -1960,26 +1956,6 @@
       "reason": "2 of 14 subtests fail; first: assert_throws_js: function \"function() { node.appendData() }\" did not throw"
     },
     {
-      "file": "dom/nodes/CharacterData-data.html",
-      "reason": "2 of 16 subtests fail; first: assert_equals: expected \"\" but got \"null\""
-    },
-    {
-      "file": "dom/nodes/CharacterData-deleteData.html",
-      "reason": "4 of 18 subtests fail; first: The index is outside the allowed range."
-    },
-    {
-      "file": "dom/nodes/CharacterData-insertData.html",
-      "reason": "2 of 18 subtests fail; first: The index is outside the allowed range."
-    },
-    {
-      "file": "dom/nodes/CharacterData-remove.html",
-      "reason": "3 of 12 subtests fail; first: assert_array_equals: Parent should have two children left expected property 0 to be \"present\" but was \"missing\" (expected array [Comment node <!--befo…"
-    },
-    {
-      "file": "dom/nodes/CharacterData-replaceData.html",
-      "reason": "2 of 34 subtests fail; first: The index is outside the allowed range."
-    },
-    {
       "file": "dom/nodes/CharacterData-substringData.html",
       "reason": "12 of 28 subtests fail; first: assert_throws_js: function \"function() { node.substringData() }\" threw object \"IndexSizeError: The index is outside the allowed range.\" (\"IndexSizeErr…"
     },
@@ -2010,10 +1986,6 @@
     {
       "file": "dom/nodes/DOMImplementation-createDocumentType.html",
       "reason": "2 of 82 subtests fail; first: assert_throws_dom: function \"function() { document.implementation.createDocumentType(qualifiedName, publicId, systemId) }\" did not throw"
-    },
-    {
-      "file": "dom/nodes/DOMImplementation-createHTMLDocument.html",
-      "reason": "11 of 13 subtests fail; first: assert_equals: Document should have two child nodes expected 2 but got 1"
     },
     {
       "file": "dom/nodes/Document-adoptNode-DocumentFragment-with-host.window.js",
@@ -2084,10 +2056,6 @@
       "reason": "1 of 5 subtests fail; first: assert_equals: Even if there is an element with an empty-string ID attribute, it must not be returned expected null but got Element node <div id=\"\"></…"
     },
     {
-      "file": "dom/nodes/DocumentType-remove.html",
-      "reason": "2 of 4 subtests fail; first: Failed to execute 'appendChild' on 'Node': Only one doctype on document allowed, before the element."
-    },
-    {
       "file": "dom/nodes/Element-children.html",
       "reason": "2 of 2 subtests fail; first: assert_true: Expected an Element. expected true got false"
     },
@@ -2122,14 +2090,6 @@
     {
       "file": "dom/nodes/Element-matches.html",
       "reason": "1 of 1 subtests fail; first: runner timeout"
-    },
-    {
-      "file": "dom/nodes/Element-querySelectorAll-context-element.html",
-      "reason": "3 of 3 subtests fail; first: assert_array_equals: expected property 0 to be \"present\" but was \"missing\" (expected array [Element node <tr id=\"row\"></tr>] got object \"[object Objec…"
-    },
-    {
-      "file": "dom/nodes/Element-remove.html",
-      "reason": "1 of 4 subtests fail; first: assert_array_equals: Parent should have two children left expected property 0 to be \"present\" but was \"missing\" (expected array [Comment node <!--befo…"
     },
     {
       "file": "dom/nodes/Element-removeAttribute.html",
@@ -2196,10 +2156,6 @@
       "reason": "1 of 1 subtests fail; first: assert_array_equals: lengths differ, expected array [\"s1\", \"s2\", \"ce connected s1\", \"ce connected s2\"] length 4, got [\"ce connected s1\", \"ce connected…"
     },
     {
-      "file": "dom/nodes/Node-baseURI.html",
-      "reason": "5 of 9 subtests fail; first: assert_equals: expected (string) \"http://web-platform.test:8000/dom/nodes/Node-baseURI.html\" but got (undefined) undefined"
-    },
-    {
       "file": "dom/nodes/Node-childNodes.html",
       "reason": "4 of 6 subtests fail; first: assert_array_equals: expected property 0 to be \"present\" but was \"missing\" (expected array [Element node <p></p>] got object \"[object Object]\")"
     },
@@ -2216,10 +2172,6 @@
       "reason": "7 of 135 subtests fail; first: Right-hand side of 'instanceof' is not an object"
     },
     {
-      "file": "dom/nodes/Node-compareDocumentPosition.html",
-      "reason": "1265 of 1444 subtests fail; first: assert_equals: expected 35 but got 37"
-    },
-    {
       "file": "dom/nodes/Node-insertBefore.html",
       "reason": "19 of 40 subtests fail; first: Failed to execute 'appendChild' on 'Node': Only one element on document allowed."
     },
@@ -2234,10 +2186,6 @@
     {
       "file": "dom/nodes/Node-lookupNamespaceURI.html",
       "reason": "75 of 75 subtests fail; first: node.lookupNamespaceURI is not a function"
-    },
-    {
-      "file": "dom/nodes/Node-normalize.html",
-      "reason": "3 of 4 subtests fail; first: assert_array_equals: expected property 0 to be \"present\" but was \"missing\" (expected array [Text node \"\", Text node \"a\", Text node \"\"] got object \"[ob…"
     },
     {
       "file": "dom/nodes/Node-properties.html",
@@ -2292,20 +2240,8 @@
       "reason": "10 of 22 subtests fail; first: assert_throws_dom: function \"() => insert(doc.createElement(\"a\"), doctype)\" did not throw"
     },
     {
-      "file": "dom/nodes/ParentNode-querySelector-All-scope.html",
-      "reason": "2 of 8 subtests fail; first: assert_array_equals: expected property 0 to be \"present\" but was \"missing\" (expected array [Element node <p><span>hello</span></p>, Element node <p id…"
-    },
-    {
-      "file": "dom/nodes/ParentNode-querySelector-case-insensitive.html",
-      "reason": "1 of 2 subtests fail; first: assert_array_equals: expected property 0 to be \"present\" but was \"missing\" (expected array [Element node <input name=\"User\" id=\"testInput\"></input>] g…"
-    },
-    {
       "file": "dom/nodes/ParentNode-querySelector-escapes.html",
       "reason": "20 of 68 subtests fail; first: assert_equals: expected Element node <span id=\"0nextIsWhiteSpace\"></span> but got null"
-    },
-    {
-      "file": "dom/nodes/ParentNode-querySelector-external-siblings.html",
-      "reason": "4 of 4 subtests fail; first: assert_array_equals: expected property 0 to be \"present\" but was \"missing\" (expected array [Element node <a class=\"avatar\" href=\"/inside\"></a>] got ob…"
     },
     {
       "file": "dom/nodes/ParentNode-querySelector-host-pseudo-class.html",
@@ -2320,14 +2256,6 @@
       "reason": "4 of 8 subtests fail; first: assert_equals: expected Element node <coreProperties xmlns:cp=\"http://schemas.openxmlformats.o... but got null"
     },
     {
-      "file": "dom/nodes/ParentNode-querySelector-scope.html",
-      "reason": "2 of 4 subtests fail; first: assert_array_equals: expected property 0 to be \"present\" but was \"missing\" (expected array [Element node <p><span>hello</span></p>] got object \"[objec…"
-    },
-    {
-      "file": "dom/nodes/ParentNode-querySelector-tag-case.html",
-      "reason": "1 of 6 subtests fail; first: assert_array_equals: Lowercase ul expected property 0 to be \"present\" but was \"missing\" (expected array [Element node <ul><li></li></ul>] got object \"…"
-    },
-    {
       "file": "dom/nodes/ParentNode-querySelector-xml-capitalization.window.js",
       "reason": "1 of 3 subtests fail; first: assert_equals: test expected null but got Element node <Test> content <my-tag>abc</my-tag> <..."
     },
@@ -2336,20 +2264,8 @@
       "reason": "1 of 1 subtests fail; first: assert_equals: entries length expected 2 but got 0"
     },
     {
-      "file": "dom/nodes/ParentNode-querySelectorAll-nested-not-has.html",
-      "reason": "1 of 1 subtests fail; first: assert_array_equals: dd:not(:has(dd)) expected property 0 to be \"present\" but was \"missing\" (expected array [Element node <dd class=\"a\" id=\"dd-a\">A</d…"
-    },
-    {
-      "file": "dom/nodes/ParentNode-querySelectorAll-scope-colon-id-class.html",
-      "reason": "1 of 2 subtests fail; first: assert_array_equals: expected property 0 to be \"present\" but was \"missing\" (expected array [Element node <span id=\"targetSpan\"></span>] got object \"[o…"
-    },
-    {
       "file": "dom/nodes/ParentNode-querySelectors-namespaces.html",
       "reason": "1 of 1 subtests fail; first: assert_equals: expected Element node <svg id=\"thesvg\" xlink:href=\"foo\"></svg> but got null"
-    },
-    {
-      "file": "dom/nodes/ParentNode-querySelectors-space-and-dash-attribute-value.html",
-      "reason": "1 of 2 subtests fail; first: assert_array_equals: expected property 0 to be \"present\" but was \"missing\" (expected array [Element node <a title=\"test with - dash and space\" id=\"tes…"
     },
     {
       "file": "dom/nodes/ParentNode-replaceChildren.html",
@@ -2362,10 +2278,6 @@
     {
       "file": "dom/nodes/adoption.window.js",
       "reason": "5 of 6 subtests fail; first: assert_not_equals: got disallowed value Document node with 2 children"
-    },
-    {
-      "file": "dom/nodes/append-on-Document.html",
-      "reason": "5 of 5 subtests fail; first: assert_array_equals: lengths differ, expected array [] length 0, got object \"[object Object]\" length 1"
     },
     {
       "file": "dom/nodes/attributes-namednodemap-cross-document.window.js",
@@ -2388,20 +2300,8 @@
       "reason": "1 of 4 subtests fail; first: assert_equals: expected Element node <form id=\"owner\"></form> but got null"
     },
     {
-      "file": "dom/nodes/getElementsByClassName-01.htm",
-      "reason": "1 of 1 subtests fail; first: assert_array_equals: expected property 0 to be \"present\" but was \"missing\" (expected array [Element node <html class=\"a\"><head> <title>document.getEle…"
-    },
-    {
-      "file": "dom/nodes/getElementsByClassName-02.htm",
-      "reason": "1 of 1 subtests fail; first: assert_array_equals: expected property 0 to be \"present\" but was \"missing\" (expected array [Element node <html class=\"a b\"><head> <title>document.getE…"
-    },
-    {
       "file": "dom/nodes/getElementsByClassName-03.htm",
       "reason": "1 of 1 subtests fail; first: assert_array_equals: lengths differ, expected array [Element node <html class=\"a\"><head> <title>document.getElementsByCla...] length 1, got object \"[o…"
-    },
-    {
-      "file": "dom/nodes/getElementsByClassName-04.htm",
-      "reason": "1 of 1 subtests fail; first: assert_array_equals: expected property 0 to be \"present\" but was \"missing\" (expected array [Element node <html class=\"a\"><head> <title>document.getEle…"
     },
     {
       "file": "dom/nodes/getElementsByClassName-05.htm",
@@ -2412,40 +2312,12 @@
       "reason": "1 of 1 subtests fail; first: assert_array_equals: lengths differ, expected array [Element node <body class=\"a\"> <div id=\"log\">Running, 0 complete, 1 r..., Element node <foo class=…"
     },
     {
-      "file": "dom/nodes/getElementsByClassName-07.htm",
-      "reason": "1 of 1 subtests fail; first: assert_array_equals: expected property 0 to be \"present\" but was \"missing\" (expected array [Element node <body class=\"a b\"> <div id=\"log\">Running, 0 c…"
-    },
-    {
-      "file": "dom/nodes/getElementsByClassName-08.htm",
-      "reason": "1 of 1 subtests fail; first: assert_array_equals: expected property 0 to be \"present\" but was \"missing\" (expected array [Element node <body class=\"a\"> <div id=\"log\">Running, 0 com…"
-    },
-    {
-      "file": "dom/nodes/getElementsByClassName-09.htm",
-      "reason": "1 of 1 subtests fail; first: assert_array_equals: expected property 0 to be \"present\" but was \"missing\" (expected array [Element node <html class=\"a A\"><head> <title>document.getE…"
-    },
-    {
       "file": "dom/nodes/getElementsByClassName-13.htm",
       "reason": "1 of 1 subtests fail; first: assert_array_equals: lengths differ, expected array [Element node <x-y-z class=\"a\"></x-y-z>] length 1, got object \"[object Object]\" length 0"
     },
     {
       "file": "dom/nodes/getElementsByClassName-14.htm",
       "reason": "2 of 2 subtests fail; first: assert_array_equals: lengths differ, expected array [Element node <html class=\"a A\"><head> <title>document.getElementsByC..., Element node <body class…"
-    },
-    {
-      "file": "dom/nodes/getElementsByClassName-15.htm",
-      "reason": "1 of 1 subtests fail; first: assert_array_equals: expected property 0 to be \"present\" but was \"missing\" (expected array [Element node <html class=\"a b\"><head> <title>document.getE…"
-    },
-    {
-      "file": "dom/nodes/getElementsByClassName-16.htm",
-      "reason": "1 of 1 subtests fail; first: assert_array_equals: expected property 0 to be \"present\" but was \"missing\" (expected array [Element node <body class=\"b,a\"> <div id=\"log\">Running, 0 c…"
-    },
-    {
-      "file": "dom/nodes/getElementsByClassName-17.htm",
-      "reason": "1 of 1 subtests fail; first: assert_array_equals: expected property 0 to be \"present\" but was \"missing\" (expected array [Element node <body class=\"a b\"> <div id=\"log\">Running, 0 c…"
-    },
-    {
-      "file": "dom/nodes/getElementsByClassName-18.htm",
-      "reason": "1 of 1 subtests fail; first: assert_array_equals: expected property 0 to be \"present\" but was \"missing\" (expected array [Element node <body class=\"a,b x\"> <div id=\"log\">Running, 0…"
     },
     {
       "file": "dom/nodes/getElementsByClassName-20.htm",
@@ -2462,14 +2334,6 @@
     {
       "file": "dom/nodes/getElementsByClassName-25.htm",
       "reason": "1 of 1 subtests fail; first: assert_equals: expected \"TABLE\" but got \"TD\""
-    },
-    {
-      "file": "dom/nodes/getElementsByClassName-32.html",
-      "reason": "2 of 4 subtests fail; first: assert_array_equals: expected property 0 to be \"present\" but was \"missing\" (expected array [Element node <p class=\"first-p\"></p>] got object \"[object …"
-    },
-    {
-      "file": "dom/nodes/getElementsByClassName-whitespace-class-names.html",
-      "reason": "26 of 26 subtests fail; first: assert_array_equals: expected property 0 to be \"present\" but was \"missing\" (expected array [Element node <span class=\" \">LINE TABULATION</span>] got o…"
     },
     {
       "file": "dom/nodes/insert-adjacent.html",
@@ -2526,6 +2390,10 @@
     {
       "file": "dom/nodes/insertion-removing-steps/Node-appendChild-three-scripts.html",
       "reason": "1 of 1 subtests fail; first: assert_array_equals: lengths differ, expected array [\"s3\", \"s1\", \"s2\"] length 3, got [] length 0"
+    },
+    {
+      "file": "dom/nodes/insertion-removing-steps/blur-event.window.js",
+      "reason": "2 of 3 subtests fail: removing a focused <input> or <button> fires blur and focusout, as in Chromium, which still blurs a focused element it removes; the DOM Standard's removing steps fire neither."
     },
     {
       "file": "dom/nodes/insertion-removing-steps/insertion-removing-steps-script.window.js",
@@ -2658,10 +2526,6 @@
     {
       "file": "dom/nodes/post-connection-steps-shadow-tree.html",
       "reason": "1 of 1 subtests fail; first: assert_equals: script runs when its shadow-including tree becomes connected expected 1 but got 0"
-    },
-    {
-      "file": "dom/nodes/prepend-on-Document.html",
-      "reason": "5 of 5 subtests fail; first: assert_array_equals: lengths differ, expected array [] length 0, got object \"[object Object]\" length 1"
     },
     {
       "file": "dom/nodes/processing-instruction-attributes-clone-and-range.html",

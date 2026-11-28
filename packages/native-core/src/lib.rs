@@ -1079,6 +1079,16 @@ impl NativeDocument {
     }
 
     #[napi]
+    pub fn is_quirks_mode(&self) -> bool {
+        self.store.quirks_mode
+    }
+
+    #[napi]
+    pub fn set_quirks_mode(&mut self, quirks: bool) {
+        self.store.quirks_mode = quirks;
+    }
+
+    #[napi]
     pub fn set_html_document(&mut self, is_html: bool) {
         self.store.is_html_document = is_html;
     }
