@@ -98,6 +98,8 @@ profile can be added later; see `docs/design/browser-profiles.md`.
 
 ## Performance measurements
 
+Runtime hot-path code follows the rules in `docs/design/performance.md`.
+
 `pnpm -w check` and `pnpm -w test` rebuild the native binding in debug mode,
 which replaces any release build in `packages/native-core`. Before timing
 anything, rebuild the release binding with

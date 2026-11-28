@@ -2,7 +2,10 @@ import { Element, Node } from "./index.js";
 import { hasMutationObservers } from "./mutation.js";
 
 export interface PendingElementInit {
-  attributes: Map<string, string | null>;
+  // Parallel arrays rather than a Map: most elements get a few attributes before insertion,
+  // and the arrays go to the native call as they are. A null value is a pending removal.
+  attributeNames: string[];
+  attributeValues: (string | null)[];
   hasTextContent: boolean;
   textContent: string;
 }
@@ -13,7 +16,8 @@ function pendingElementInitFor(element: Element): PendingElementInit {
   let init = pendingElementInits.get(element);
   if (!init) {
     init = {
-      attributes: new Map(),
+      attributeNames: [],
+      attributeValues: [],
       hasTextContent: false,
       textContent: ""
     };
@@ -48,31 +52,30 @@ export function setPendingElementAttribute(
   name: string,
   value: string | null
 ): void {
-  pendingElementInitFor(element).attributes.set(name, value);
+  const init = pendingElementInitFor(element);
+  const index = init.attributeNames.indexOf(name);
+  if (index === -1) {
+    init.attributeNames.push(name);
+    init.attributeValues.push(value);
+  } else {
+    init.attributeValues[index] = value;
+  }
 }
 
 export function pendingElementAttribute(element: Element, name: string): string | null | undefined {
   const init = pendingElementInits.get(element);
-  return init?.attributes.has(name) ? (init.attributes.get(name) ?? null) : undefined;
+  if (init === undefined) {
+    return undefined;
+  }
+  const index = init.attributeNames.indexOf(name);
+  return index === -1 ? undefined : init.attributeValues[index];
 }
 
 export function appendPendingElementInit(parent: Node, child: Node): boolean {
-  if (!(child instanceof Element)) {
-    return false;
-  }
+  // Only elements are keys.
   const init = pendingElementInits.get(child);
-  if (!init) {
+  if (!init || init.attributeValues.includes(null)) {
     return false;
-  }
-
-  const attributeNames: string[] = [];
-  const attributeValues: string[] = [];
-  for (const [name, value] of init.attributes) {
-    if (value === null) {
-      return false;
-    }
-    attributeNames.push(name);
-    attributeValues.push(value);
   }
 
   const textContent = init.hasTextContent ? init.textContent : undefined;
@@ -83,8 +86,8 @@ export function appendPendingElementInit(parent: Node, child: Node): boolean {
   document._native.appendChildWithElementInit(
     parent._nativeId,
     child._nativeId,
-    attributeNames,
-    attributeValues,
+    init.attributeNames,
+    init.attributeValues as string[],
     textContent
   );
   pendingElementInits.delete(child);
@@ -92,9 +95,7 @@ export function appendPendingElementInit(parent: Node, child: Node): boolean {
 }
 
 export function flushPendingElementInit(node: Node): void {
-  if (!(node instanceof Element)) {
-    return;
-  }
+  // Only elements are keys, so this needs no type check first; it runs on every tree read.
   const init = pendingElementInits.get(node);
   if (!init) {
     return;
@@ -104,7 +105,10 @@ export function flushPendingElementInit(node: Node): void {
     return;
   }
 
-  for (const [name, value] of init.attributes) {
+  const { attributeNames, attributeValues } = init;
+  for (let index = 0; index < attributeNames.length; index++) {
+    const name = attributeNames[index];
+    const value = attributeValues[index];
     if (value === null) {
       document._native.removeAttribute(node._nativeId, name);
     } else {

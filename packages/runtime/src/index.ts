@@ -713,6 +713,12 @@ const simpleElementNamePattern = /^[a-z][a-z0-9-]*$/i;
 const asciiAlphaStartedNamePattern = /^[a-z][^\t\n\f\r \0/>]*$/i;
 const otherElementNamePattern = /^[:_\u0080-\u{10ffff}][a-z0-9\-.:_\u0080-\u{10ffff}]*$/iu;
 
+/**
+ * Node names of valid, lowercase HTML tag names `createElement` has seen, so a repeated
+ * tag skips validation and allocates no uppercase copy. Bounded, as names come from callers.
+ */
+const htmlNodeNames = new Map<string, string>();
+
 /** The DOM Standard's "valid element local name". */
 function isValidElementLocalName(name: string): boolean {
   return (
@@ -4900,9 +4906,16 @@ export class Document extends Node {
     return new Attr(String(qualifiedName), namespaceURI, null, this);
   }
 
-  createElement(localName: string, options: { is?: string } = {}): HTMLElement {
+  createElement(localName: string, options?: { is?: string }): HTMLElement {
     if (runtimeStats.enabled) {
       recordOperation("createElement");
+    }
+    // The common case: a tag name seen before, which is valid and already lowercase.
+    if (this.#contentType === "text/html" && typeof localName === "string") {
+      const nodeName = htmlNodeNames.get(localName);
+      if (nodeName !== undefined) {
+        return this.#createHTMLElement(localName, nodeName, options);
+      }
     }
     if (!isValidElementLocalName(String(localName))) {
       throw new DOMException(
@@ -4920,24 +4933,35 @@ export class Document extends Node {
       ) as HTMLElement;
     }
     const normalizedName = asciiLowercase(localName);
-    const id = this._native.createElement(normalizedName);
     const nodeName = normalizedName.toUpperCase();
+    if (normalizedName === localName && htmlNodeNames.size < 512) {
+      htmlNodeNames.set(normalizedName, nodeName);
+    }
+    return this.#createHTMLElement(normalizedName, nodeName, options);
+  }
+
+  #createHTMLElement(
+    normalizedName: string,
+    nodeName: string,
+    options: { is?: string } | undefined
+  ): HTMLElement {
+    const id = this._native.createElement(normalizedName);
     this.#namespaces.set(id, HTML_NAMESPACE);
     this.#localNames.set(id, normalizedName);
     const definition = this.#customElementDefinitionForCreation(normalizedName, options);
     if (definition) {
       const element = storeElementIsValue(
         this.#constructCreatedCustomElement(id, nodeName, definition),
-        options.is
+        options?.is
       ) as HTMLElement;
       markCustomElementCandidateSubtree(element);
       return element;
     }
     const element = storeElementIsValue(
       this._wrapCreatedHTMLElement(id, nodeName),
-      options.is
+      options?.is
     ) as HTMLElement;
-    if (normalizedName.includes("-") || options.is?.includes("-")) {
+    if (normalizedName.includes("-") || options?.is?.includes("-")) {
       markCustomElementCandidateSubtree(element);
     }
     return element;
@@ -7177,11 +7201,8 @@ export class Element extends Node {
       if (canDeferElementInit(this, hasObservers, hasCustomElements)) {
         setPendingElementAttribute(this, normalizedName, stringValue);
         this.#syncStyleObjectFromAttribute(normalizedName, stringValue);
-        this._document._bumpMutationVersion(
-          isStyleRelevantAttribute(normalizedName, this) &&
-            this._document._isRenderedForStyle(this),
-          false
-        );
+        // A deferred element has no parent, so it is not rendered and asking costs a napi call.
+        this._document._bumpMutationVersion(false, false);
         notifyResizeObserversForAttribute(this, normalizedName);
         notifySlotChanges(slotSnapshot);
         return;
@@ -7417,13 +7438,15 @@ export class Element extends Node {
   getAttributeNames(): string[] {
     const names = this._document._native.attributeNames(this._id);
     const pendingInit = pendingElementInits.get(this);
-    const nextNames =
-      !pendingInit || pendingInit.attributes.size === 0
-        ? names
-        : names.filter((name) => pendingInit.attributes.get(name) !== null);
+    let nextNames = names;
     if (pendingInit) {
-      for (const [name, value] of pendingInit.attributes) {
-        if (value !== null && !nextNames.includes(name)) {
+      const { attributeNames, attributeValues } = pendingInit;
+      if (attributeValues.includes(null)) {
+        nextNames = names.filter((name) => attributeValues[attributeNames.indexOf(name)] !== null);
+      }
+      for (let index = 0; index < attributeNames.length; index++) {
+        const name = attributeNames[index];
+        if (attributeValues[index] !== null && !nextNames.includes(name)) {
           nextNames.push(name);
         }
       }
@@ -7543,11 +7566,8 @@ export class Element extends Node {
       if (canDeferElementInit(this, hasObservers, hasCustomElements)) {
         setPendingElementAttribute(this, normalizedName, null);
         this.#syncStyleObjectFromAttribute(normalizedName, null);
-        this._document._bumpMutationVersion(
-          isStyleRelevantAttribute(normalizedName, this) &&
-            this._document._isRenderedForStyle(this),
-          false
-        );
+        // Not rendered: a deferred element has no parent.
+        this._document._bumpMutationVersion(false, false);
         notifyResizeObserversForAttribute(this, normalizedName);
         if (shouldSyncFormNames) {
           syncAssociatedFormNamedProperties(this);

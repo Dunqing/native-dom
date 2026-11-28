@@ -985,7 +985,17 @@ interface ListenerRecord {
   passive: boolean;
 }
 
-const eventListenersKey = Symbol("NativeDOM.eventListeners");
+// Set by EventTarget's static block, which can read its private field.
+let eventListenersFor: (
+  target: EventTarget,
+  create?: boolean
+) => Map<string, ListenerRecord[]> | undefined;
+
+// Listener maps of objects that borrow EventTarget's methods without being constructed as one,
+// such as a global object the methods were copied onto, or a Proxy of a target, which defines
+// the property on the target it wraps. Targets look there only once some map was stored so.
+const foreignEventListenersKey = Symbol("NativeDOM.eventListeners");
+let hasForeignEventListeners = false;
 // Every callback object ever passed to `addEventListener`; see there.
 const registeredListenerCallbacks = new WeakSet<object>();
 const attributeEventHandlerCache = new WeakMap<
@@ -1144,9 +1154,6 @@ const eventHandlerAttributes = [
 ] as const;
 const eventHandlers = new WeakMap<EventTarget, Map<string, EventHandler | null>>();
 
-type EventTargetWithListeners = EventTarget & {
-  [eventListenersKey]?: Map<string, ListenerRecord[]>;
-};
 type EventPath = (EventTarget | null)[];
 /** A target whose event path may leave ancestors that cannot observe the event as null. */
 type EventTargetWithPath = EventTarget & {
@@ -1163,6 +1170,28 @@ type EventTargetWithAttributeHandler = EventTarget & {
 };
 
 export class EventTarget {
+  // Set in the constructor, so every target has the same shape whether or not it has
+  // listeners; adding a property to the first target that gets one changed its hidden class.
+  #listeners: Map<string, ListenerRecord[]> | null = null;
+
+  static {
+    eventListenersFor = (target, create = true) => {
+      if (!(#listeners in target)) {
+        return foreignEventListenersFor(target, create);
+      }
+      let listeners = target.#listeners;
+      if (hasForeignEventListeners) {
+        listeners = adoptForeignEventListeners(target, listeners);
+        target.#listeners = listeners;
+      }
+      if (listeners === null && create) {
+        listeners = new Map();
+        target.#listeners = listeners;
+      }
+      return listeners ?? undefined;
+    };
+  }
+
   get [Symbol.toStringTag](): string {
     return this.constructor.name;
   }
@@ -1175,7 +1204,17 @@ export class EventTarget {
     if (!listener) {
       return;
     }
-    const normalized = normalizeListenerOptions(options);
+    // Read the options without building a normalized copy: this runs for every listener.
+    let capture: boolean;
+    let once = false;
+    let passive: boolean | undefined;
+    if (typeof options === "object" && options !== null) {
+      capture = Boolean(options.capture);
+      once = Boolean(options.once);
+      passive = options.passive === undefined ? undefined : Boolean(options.passive);
+    } else {
+      capture = Boolean(options);
+    }
     const listenerMap = eventListenersFor(this)!;
     let listeners = listenerMap.get(type);
     if (!listeners) {
@@ -1188,22 +1227,18 @@ export class EventTarget {
     const isObject = typeof listener === "function" || typeof listener === "object";
     if (
       (!isObject || registeredListenerCallbacks.has(listener)) &&
-      listeners.some(
-        (record) => record.callback === listener && record.capture === normalized.capture
-      )
+      indexOfListener(listeners, listener, capture) !== -1
     ) {
       return;
     }
     if (isObject) {
       registeredListenerCallbacks.add(listener);
     }
-    const passiveGiven =
-      typeof options === "object" && options !== null && options.passive !== undefined;
     listeners.push({
       callback: listener,
-      capture: normalized.capture,
-      once: normalized.once,
-      passive: passiveGiven ? normalized.passive : defaultPassive(this, type)
+      capture,
+      once,
+      passive: passive ?? defaultPassive(this, type)
     });
   }
 
@@ -1215,14 +1250,13 @@ export class EventTarget {
     if (!listener) {
       return;
     }
-    const capture = normalizeListenerOptions(options).capture;
+    const capture =
+      typeof options === "object" && options !== null ? Boolean(options.capture) : Boolean(options);
     const listeners = eventListenersFor(this, false)?.get(type);
     if (!listeners) {
       return;
     }
-    const index = listeners.findIndex(
-      (record) => record.callback === listener && record.capture === capture
-    );
+    const index = indexOfListener(listeners, listener, capture);
     if (index !== -1) {
       listeners.splice(index, 1);
     }
@@ -1302,28 +1336,20 @@ export class EventTarget {
 
   _invoke(event: Event, capture: boolean): void {
     const listeners = eventListenersFor(this, false)?.get(event.type);
-    if (listeners) {
-      for (const record of listeners.slice()) {
-        if (record.capture !== capture) {
-          continue;
+    if (listeners !== undefined && listeners.length > 0) {
+      if (listeners.length === 1) {
+        // Nothing a lone listener adds or removes changes what runs, so it needs no copy.
+        const record = listeners[0];
+        if (record.capture === capture) {
+          runListener(this, event, record);
         }
-        if (record.once) {
-          this.removeEventListener(event.type, record.callback, { capture: record.capture });
-        }
-        event._setPassiveListener(record.passive);
-        try {
-          const result =
-            typeof record.callback === "function"
-              ? record.callback.call(this, event)
-              : record.callback.handleEvent(event);
-          if (isPromiseLike(result)) {
-            result.catch((error: unknown) => reportListenerError(this, error));
+      } else {
+        // The listeners registered when the phase starts run, even if one removes another.
+        for (const record of listeners.slice()) {
+          if (record.capture !== capture) {
+            continue;
           }
-        } catch (error) {
-          reportListenerError(this, error);
-        }
-        event._setPassiveListener(false);
-        if (event._propagationStopped) {
+          runListener(this, event, record);
           if (event._immediatePropagationStopped) {
             break;
           }
@@ -1569,18 +1595,83 @@ function windowForEventTarget(target: EventTarget): Window | null {
   );
 }
 
-function eventListenersFor(
-  target: EventTarget,
-  create = true
+function foreignEventListenersFor(
+  target: object,
+  create: boolean
 ): Map<string, ListenerRecord[]> | undefined {
-  const withListeners = target as EventTargetWithListeners;
-  if (!withListeners[eventListenersKey] && create) {
-    Object.defineProperty(withListeners, eventListenersKey, {
+  const withListeners = target as { [foreignEventListenersKey]?: Map<string, ListenerRecord[]> };
+  if (!withListeners[foreignEventListenersKey] && create) {
+    hasForeignEventListeners = true;
+    Object.defineProperty(withListeners, foreignEventListenersKey, {
       configurable: true,
       value: new Map<string, ListenerRecord[]>()
     });
   }
-  return withListeners[eventListenersKey];
+  return withListeners[foreignEventListenersKey];
+}
+
+/**
+ * Takes over the map a Proxy of `target` stored on it, merging it into the target's own, and
+ * leaves the merged map there so later registrations through the Proxy go to it as well.
+ */
+function adoptForeignEventListeners(
+  target: EventTarget,
+  own: Map<string, ListenerRecord[]> | null
+): Map<string, ListenerRecord[]> | null {
+  const foreign = foreignEventListenersFor(target, false);
+  if (foreign === undefined || foreign === own) {
+    return own;
+  }
+  if (own !== null) {
+    for (const [type, records] of foreign) {
+      const ownRecords = own.get(type);
+      if (!ownRecords) {
+        own.set(type, records);
+        continue;
+      }
+      for (const record of records) {
+        if (indexOfListener(ownRecords, record.callback, record.capture) === -1) {
+          ownRecords.push(record);
+        }
+      }
+    }
+  }
+  const merged = own ?? foreign;
+  Object.defineProperty(target, foreignEventListenersKey, { configurable: true, value: merged });
+  return merged;
+}
+
+function runListener(target: EventTarget, event: Event, record: ListenerRecord): void {
+  if (record.once) {
+    target.removeEventListener(event.type, record.callback, record.capture);
+  }
+  event._setPassiveListener(record.passive);
+  try {
+    const result =
+      typeof record.callback === "function"
+        ? record.callback.call(target, event)
+        : record.callback.handleEvent(event);
+    if (isPromiseLike(result)) {
+      result.catch((error: unknown) => reportListenerError(target, error));
+    }
+  } catch (error) {
+    reportListenerError(target, error);
+  }
+  event._setPassiveListener(false);
+}
+
+function indexOfListener(
+  listeners: readonly ListenerRecord[],
+  callback: EventListenerCallback,
+  capture: boolean
+): number {
+  for (let index = 0; index < listeners.length; index++) {
+    const record = listeners[index];
+    if (record.callback === callback && record.capture === capture) {
+      return index;
+    }
+  }
+  return -1;
 }
 
 const defaultPassiveTypes = new Set(["touchstart", "touchmove", "wheel", "mousewheel"]);
@@ -1604,23 +1695,6 @@ function defaultPassive(target: EventTarget, type: string): boolean {
   }
   const document = candidate.ownerDocument;
   return Boolean(document && (document.documentElement === target || document.body === target));
-}
-
-function normalizeListenerOptions(
-  options: EventListenerOptions
-): Required<AddEventListenerOptions> {
-  if (typeof options === "boolean") {
-    return {
-      capture: options,
-      once: false,
-      passive: false
-    };
-  }
-  return {
-    capture: options.capture ?? false,
-    once: options.once ?? false,
-    passive: options.passive ?? false
-  };
 }
 
 export function defineEventHandlerAttributes(

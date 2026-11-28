@@ -2171,6 +2171,21 @@ describe("runtime elements", () => {
     expect(calls).toEqual(["clicked"]);
   });
 
+  it("keeps a node's own listeners and those its proxy adds later", () => {
+    const window = new Window();
+    const element = window.document.createElement("button");
+    const proxy = new Proxy(element, {});
+    const calls: string[] = [];
+
+    element.addEventListener("click", () => calls.push("own"));
+    proxy.addEventListener("click", () => calls.push("proxied"));
+    element.dispatchEvent(new window.Event("click"));
+    proxy.addEventListener("click", () => calls.push("proxied again"));
+    element.dispatchEvent(new window.Event("click"));
+
+    expect(calls).toEqual(["own", "proxied", "own", "proxied", "proxied again"]);
+  });
+
   it("identifies wrappers as DOM host objects", () => {
     const window = new Window();
 

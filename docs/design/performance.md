@@ -1,0 +1,59 @@
+# Writing fast runtime code
+
+Fewer allocations, less GC and less work per call on the runtime's hot paths are
+a goal in themselves, not only for measured hot spots (2026-11-28). The targets
+are in `defaults.md` ("Performance targets"). These rules apply to
+`packages/runtime/src`; each comes from a measured case.
+
+## Hot paths
+
+A hot path runs per node, per attribute, per listener or per event: tree
+building and mutation, traversal getters, attribute access, listener
+registration and dispatch, and everything a `Window` does per test file. Code
+that runs once per module or per window may trade speed for clarity unless a
+profile says otherwise.
+
+## Rules
+
+- **Count napi calls first.** A napi call costs about 50 ns before it does any
+  work, more than most of the JavaScript around it (`parentNode` is about 85 ns,
+  55 of them the call). Don't make one to learn something the code already
+  knows: a deferred element (`pending-element-init.ts`) has no parent, so
+  `#setAttribute` doesn't ask whether it is rendered. Several reads that always
+  go together belong in one native call; that is native-core work, so keep the
+  JavaScript side able to take it.
+- **No per-call option objects or closures.** Read the fields of an options
+  argument directly instead of normalizing it into a new object, and loop
+  instead of passing a closure to `some` or `findIndex`. `addEventListener`
+  and `removeEventListener` do both.
+- **Don't copy to iterate.** Copy a list only when callbacks can change it
+  while it is iterated, and not when the copy can't differ: `_invoke` copies
+  its listeners only when there is more than one.
+- **Prefer arrays to a `Map` for a few entries.** A `Map` is several objects,
+  and iterating it allocates an iterator and an entry array per step. Pending
+  attributes are two parallel arrays, which go to the native call as they are.
+- **Give an object its shape up front.** Adding a property later changes the
+  object's hidden class, and `Object.defineProperty` on an instance is slow.
+  A class field set in the constructor (`EventTarget`'s `#listeners`) keeps
+  every instance on one shape; a fallback covers objects that borrow the
+  methods without the field, such as a `Proxy` of a node.
+- **Add many properties to a prototype in dictionary mode.** V8 copies a
+  fast-mode prototype's descriptor array on every new property, so a loop of
+  hundreds of `defineProperty` calls is quadratic; adding and deleting one
+  property first makes it cheap (`css.ts`, the `CSSStyleDeclaration`
+  accessors). Below about 200 properties it doesn't matter: the 150 event
+  handler attributes cost 0.4 ms per import.
+- **Cache derived strings.** Converting case allocates a new string on every
+  call; `createElement` keeps the node name of each tag it has seen, bounded,
+  since callers choose the names.
+- **Skip type checks a lookup already implies.** `flushPendingElementInit`
+  runs on every tree read; only elements are keys of its `WeakMap`, so it looks
+  up the node without an `instanceof Element` first.
+
+## Measuring
+
+Measure an allocation change with `scripts/perf/heap-sample.cjs` on the
+research branch (`research/browser-mode-on-native-dom`): it keeps samples of
+collected objects, which `node --heap-prof` drops. Time with interleaved runs
+of a release binding, as `AGENTS.md` describes, and report a microbenchmark as
+one, not as an end-to-end result.
