@@ -5,3 +5,4 @@
 - 2026-11-28 14:58 dispatcher: report session request applied: decision recorded, t06 and t07 added (depend on t01). Running t01-t03; nothing blocked.
 - 2026-11-28 15:19 dispatcher: added t08 (no deps; starts when a slot frees), decision recorded. Running t01-t03; nothing blocked.
 - 2026-11-28 15:20 dispatcher: own rate_limit_info shows seven_day allowed_warning (resets 2026-12-01T01:00:00Z). Per the report session's rule, new workers are paused; t01-t03 keep running. t04-t08 wait until the report session lifts the pause or the warning clears.
+- 2026-11-28 15:21 dispatcher: pause lifted per the user. t01-t03 still running (no results yet); t04-t08 start as slots free.
