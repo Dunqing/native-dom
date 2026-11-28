@@ -2639,6 +2639,40 @@ Runtime.HTMLScriptElement.prototype.setAttribute = function setAttribute(
   }
 };
 
+// The reflected href, rel, as and src setters change the attribute without
+// calling setAttribute(), as in browsers, so they get the same hooks.
+function shimAfterSet(
+  prototype: object,
+  names: readonly string[],
+  after: (element: never) => void
+): void {
+  for (const name of names) {
+    let owner: object | null = prototype;
+    let descriptor: PropertyDescriptor | undefined;
+    while (owner && !(descriptor = Object.getOwnPropertyDescriptor(owner, name))) {
+      owner = Object.getPrototypeOf(owner);
+    }
+    const set = descriptor?.set;
+    if (!descriptor || !set) {
+      continue;
+    }
+    Object.defineProperty(prototype, name, {
+      ...descriptor,
+      set(this: never, value: unknown) {
+        set.call(this, value);
+        after(this);
+      }
+    });
+  }
+}
+shimAfterSet(Runtime.HTMLLinkElement.prototype, ["href", "rel", "as"], (link: Runtime.HTMLLinkElement) => {
+  shimMaybePreloadLink(link);
+  shimMaybeLoadStylesheetLink(link);
+});
+shimAfterSet(Runtime.HTMLScriptElement.prototype, ["src"], (script: Runtime.HTMLScriptElement) =>
+  shimMaybeRunScript(script)
+);
+
 Object.defineProperty(Runtime.HTMLLinkElement.prototype, "sheet", {
   configurable: true,
   get(this: Runtime.HTMLLinkElement) {
