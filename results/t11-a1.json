@@ -1,0 +1,16 @@
+{
+  "status": "landed",
+  "sha": "3c973a5",
+  "gate": "Full AGENTS.md gate passed on 786655a (the same tree as 3c973a5, rebased onto e2746ed), and before that on 8aff13c. The change touches packages/bench (private), docs and README, none of the native-core or packages workflow paths. bench:real:guard passed on all four suites. CI not checked.",
+  "summary": "Confirmed: domCpuMs charged every sample with a DOM-library frame anywhere on the stack. A synthetic suite burns 3 x 400 ms in user callbacks run from setTimeout, a click listener and a MutationObserver. The old domCpuMs charged 1199 ms to native-dom and 796 ms to happy-dom. Fixed in 3c973a5: domCpuMs (own cost) now counts samples whose nearest JS frame is the library's, plus the native code and builtins it calls (4.5 / 1.2 ms on the synthetic suite). domSelfCpuMs is the library's JS frames alone. domStackCpuMs keeps the old figure (JSON only). README and docs/design/defaults.md are updated.\nOwn cost at main 8aff13c + the analyzer change, release binding 16,048,848 B, 3 timed + 3 profiled runs per DOM, alternating, one suite at a time. Happy/native, old (stack) -> new (self):\n  tanstack-solid-query 3.07x -> 3.17x (native 1.39 -> 1.33 s)\n  tanstack-react-query 2.81x -> 2.89x (2.63 -> 2.52 s)\n  tldraw-editor 3.08x -> 3.18x (6.15 -> 5.93 s)\n  nuxt-ui 1.89x -> 2.08x (29.56 -> 26.83 s; met by 0.9 s, 2.05-2.07x at the run extremes)\nCallbacks were charged to native-dom more than to happy-dom: nuxt-ui 2.73 s vs 0.20 s. Outside setup, native-dom's nuxt-ui DOM CPU is now 9% below happy-dom's (14.10 vs 15.56 s). Before the fix it looked 7% above. Real-world own-cost target (>= 2x lower than happy-dom): met on all four. Browser-mode target not measured here (no runtime change).\nData: research/browser-mode-on-native-dom edf128e, research/browser-mode/data/2026-11-28-own-cost-self-8aff13c/ (README, raw reports, guard output, ocsides.cjs, synthetic suite).",
+  "gotchas": [
+    "Earlier own-cost numbers (cb4449d, t01 at 75111f1, t02/t06 runs) used the stack definition and are not comparable to post-3c973a5 numbers. The old figure is still in each run's JSON as domStackCpuMs.",
+    "To run the synthetic suite against native-dom, install the env under node_modules (copies, not workspace symlinks). Loaded from packages/, Vite's module runner evaluates the runtime with an empty script URL, so no frame matches the library and domCpuMs reads 0.",
+    "Outside the brief's files: one sentence in docs/design/defaults.md ('Performance targets') that defines own cost, because the definition changed. realworld*.ts is untouched.",
+    "The first gate attempt failed in pnpm -w check: a test import ending in .ts (TS5097). The bench tests import ./x.js.",
+    "Fresh container: tanstack-query, tldraw and nuxt-ui cloned (--filter=tree:0) and installed without permission denials."
+  ],
+  "wip_branch": "wip/perf-2-t11 (same as main 3c973a5; can be deleted)",
+  "question": null,
+  "plan": null
+}
