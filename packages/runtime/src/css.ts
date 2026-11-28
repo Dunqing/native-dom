@@ -1835,7 +1835,14 @@ export class CSSStyleSheet {
     // The rule objects record their selectors' attribute names, which decide what
     // attribute changes restyle; without them, the text does.
     recordSelectorAttributeNames(cssText);
-    this.#rules = null;
+    const rules = this.#rules;
+    if (rules) {
+      // The rule list keeps its identity, as in Chromium.
+      rules.length = 0;
+      for (const rule of buildStyloRules(this, null, [])) {
+        rules.push(rule);
+      }
+    }
     bumpCssMutationVersion();
   }
 }
