@@ -313,11 +313,19 @@ export function layoutScrollSize(
     : snapSize(box.scrollHeight, box.y + box.borderTop);
 }
 
-/** Clamps a scroll offset as Chromium does: to 0 for boxes that do not scroll. */
+/**
+ * Clamps a scroll offset as Chromium does: to 0 for boxes that do not scroll, and to whole
+ * CSS pixels at any devicePixelRatio, rounding halves away from zero.
+ */
 export function clampScroll(element: Element, value: number, axis: "width" | "height"): number {
   if (!hasNativeLayout(element)) {
     return value;
   }
+  const clamped = clampScrollRange(element, value, axis);
+  return Math.sign(clamped) * Math.round(Math.abs(clamped)) || 0;
+}
+
+function clampScrollRange(element: Element, value: number, axis: "width" | "height"): number {
   const box = layoutBoxOf(element);
   if (box === undefined) {
     return value;

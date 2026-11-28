@@ -179,6 +179,28 @@ describe.skipIf(!hasLayout)("text control content", () => {
   });
 });
 
+describe.skipIf(!hasLayout)("scroll offsets", () => {
+  // Values checked against Chromium, which keeps whole CSS pixels at any devicePixelRatio.
+  it("rounds scroll offsets to whole pixels", () => {
+    const window = page(
+      "body { margin: 0 }",
+      `<div id=c style="height: 200px; overflow: auto"><div style="height: 3500px"></div></div>`
+    );
+    window.devicePixelRatio = 2;
+    const c = window.document.getElementById("c")!;
+    const offsets: number[] = [];
+    for (const value of [10.5, 10.4, 11.5]) {
+      c.scrollTop = value;
+      offsets.push(c.scrollTop);
+    }
+    c.scrollTo(0, 20.5);
+    offsets.push(c.scrollTop);
+    c.scrollBy(0, 0.3);
+    offsets.push(c.scrollTop);
+    expect(offsets).toEqual([11, 10, 12, 21, 21]);
+  });
+});
+
 describe.skipIf(!hasLayout)("native hit testing", () => {
   it("finds the topmost element under a point and mouse offsets", () => {
     const window = page(
