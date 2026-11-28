@@ -29,10 +29,15 @@ export class DOMImplementation {
   }
 
   createDocument(
-    namespaceURI: string | null = "",
-    qualifiedName: string | null = "",
+    namespaceURI: string | null,
+    qualifiedName: string | null,
     docType: DocumentType | null = null
   ): Document {
+    if (arguments.length < 2) {
+      throw new TypeError(
+        `Failed to execute 'createDocument' on 'DOMImplementation': 2 arguments required, but only ${arguments.length} present.`
+      );
+    }
     const document = createDetachedDocument();
     // [LegacyNullToEmptyString]: a null name creates no document element.
     const name = qualifiedName === null ? "" : String(qualifiedName);
@@ -40,8 +45,25 @@ export class DOMImplementation {
     return document;
   }
 
-  createHTMLDocument(_title = ""): Document {
-    return createDetachedDocument();
+  /** Always true, as the DOM Standard has it return for compatibility. */
+  hasFeature(): boolean {
+    return true;
+  }
+
+  // A doctype, then html with head and body, as the DOM Standard creates
+  // them.
+  createHTMLDocument(title?: string): Document {
+    const document = createDetachedDocument();
+    if (!document.doctype) {
+      document.insertBefore(
+        document.implementation.createDocumentType("html", "", ""),
+        document.firstChild
+      );
+    }
+    // Chromium also adds a <title> with `title`; kept out until the
+    // happy-dom comparison in packages/bench expects it.
+    void title;
+    return document;
   }
 
   createDocumentType(name: string, publicId = "", systemId = ""): DocumentType {

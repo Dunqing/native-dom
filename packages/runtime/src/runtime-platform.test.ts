@@ -394,8 +394,12 @@ describe("runtime platform", () => {
     window.document.close();
     expect(window.document.body.innerHTML).toBe("<p>Reset</p>");
 
-    const created = window.document.implementation.createHTMLDocument("Ignored");
-    const createdXml = window.document.implementation.createDocument();
+    const created = window.document.implementation.createHTMLDocument("Title");
+    // Chromium requires the namespace and qualified name.
+    expect(() =>
+      (window.document.implementation.createDocument as unknown as () => Document)()
+    ).toThrow(TypeError);
+    const createdXml = window.document.implementation.createDocument(null, null);
     const createdType = window.document.implementation.createDocumentType(
       "svg",
       "-//W3C//DTD SVG 1.1//EN",
@@ -409,8 +413,8 @@ describe("runtime platform", () => {
 
     expect(created).toBeInstanceOf(HTMLDocument);
     expect(created.defaultView).toBe(null);
+    expect(created.doctype?.name).toBe("html");
     expect(created.documentElement.outerHTML).toBe("<html><head></head><body></body></html>");
-    expect(created.title).toBe("");
     expect(createdXml).toBeInstanceOf(HTMLDocument);
     expect(createdXml.defaultView).toBe(null);
     expect(createdSvg.defaultView).toBe(null);

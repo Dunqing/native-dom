@@ -29,9 +29,11 @@ function importNodeTree(document: Document, node: Node, deep: boolean): Node {
   switch (node.nodeType) {
     case Node.ELEMENT_NODE: {
       const element = node as Element;
-      const name =
-        element.prefix === null ? element.localName : `${element.prefix}:${element.localName}`;
-      const clone = document.createElementNS(element.namespaceURI, name);
+      const clone = document._createElementNSUnchecked(
+        element.namespaceURI,
+        element.prefix,
+        element.localName
+      );
       for (const attribute of element.attributes) {
         if (attribute.namespaceURI === null) {
           clone.setAttribute(attribute.name, attribute.value ?? "");
