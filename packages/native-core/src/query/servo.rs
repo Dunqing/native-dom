@@ -75,6 +75,13 @@ enum PseudoClass {
     Visited,
     Defined,
     PopoverOpen,
+    /// `:lang(ident)`: Chromium takes one identifier, not a string or list.
+    Lang(String),
+    /// `:dir(ident)`: true for rtl, false for ltr, None for any other
+    /// identifier, which never matches.
+    Dir(Option<bool>),
+    /// `:state(ident)`, compared case-sensitively.
+    State(String),
 }
 impl ToCss for PseudoClass {
     fn to_css<W: fmt::Write>(&self, dest: &mut W) -> fmt::Result {
@@ -93,9 +100,20 @@ impl ToCss for PseudoClass {
             Self::Visited => ":visited",
             Self::Defined => ":defined",
             Self::PopoverOpen => ":popover-open",
+            Self::Lang(range) => return functional_to_css(dest, ":lang(", range),
+            Self::Dir(Some(true)) => ":dir(rtl)",
+            Self::Dir(Some(false)) => ":dir(ltr)",
+            Self::Dir(None) => ":dir(none)",
+            Self::State(name) => return functional_to_css(dest, ":state(", name),
         })
     }
 }
+fn functional_to_css<W: fmt::Write>(dest: &mut W, name: &str, argument: &str) -> fmt::Result {
+    dest.write_str(name)?;
+    serialize_identifier(argument, dest)?;
+    dest.write_char(')')
+}
+
 impl selectors::parser::NonTSPseudoClass for PseudoClass {
     fn is_active_or_hover(&self) -> bool {
         matches!(self, Self::Hover | Self::Active)
@@ -247,6 +265,30 @@ impl<'i> selectors::Parser<'i> for DomParser {
         Err(SelectorParseError::custom(
             SelectorParseErrorKind::UnsupportedPseudoClassOrElement,
         ))
+    }
+    fn parse_non_ts_functional_pseudo_class(
+        &self,
+        name: &str,
+        arguments: &mut CssParser<'i>,
+        _after_part: bool,
+    ) -> Result<PseudoClass, SelectorParseError> {
+        let pseudo_class = match_ignore_ascii_case! { name,
+            "lang" => PseudoClass::Lang(arguments.expect_ident()?.as_ref().to_owned()),
+            "dir" => {
+                let direction = arguments.expect_ident()?;
+                PseudoClass::Dir(match_ignore_ascii_case! { direction,
+                    "rtl" => Some(true),
+                    "ltr" => Some(false),
+                    _ => None,
+                })
+            },
+            "state" => PseudoClass::State(arguments.expect_ident()?.as_ref().to_owned()),
+            _ => return Err(SelectorParseError::custom(
+                SelectorParseErrorKind::UnsupportedPseudoClassOrElement,
+            )),
+        };
+        arguments.expect_exhausted()?;
+        Ok(pseudo_class)
     }
     fn parse_pseudo_element(&self, name: &str) -> Result<PseudoElement, SelectorParseError> {
         match_ignore_ascii_case! { name,
@@ -701,6 +743,11 @@ impl<'a> Element for El<'a> {
             // The runtime has no popover API, so no popover is showing.
             PseudoClass::PopoverOpen => false,
             PseudoClass::Defined => self.store.element_is_defined(self.id),
+            PseudoClass::Lang(range) => self.store.element_matches_lang(self.id, range),
+            PseudoClass::Dir(direction) => {
+                direction.is_some_and(|rtl| self.store.element_is_rtl(self.id) == rtl)
+            }
+            PseudoClass::State(name) => self.store.has_custom_state(self.id, name),
         }
     }
     fn match_pseudo_element(

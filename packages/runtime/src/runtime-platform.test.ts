@@ -1088,6 +1088,40 @@ describe("runtime platform", () => {
     expect(document.querySelectorAll(":not(:defined)")).toHaveLength(3);
   });
 
+  it("matches :state() and :dir() from runtime state, as Chromium does", () => {
+    const window = new Window();
+    const { document } = window;
+    class Toggle extends window.HTMLElement {
+      internals = this.attachInternals();
+    }
+    window.customElements.define("x-toggle", Toggle);
+    const toggle = new Toggle();
+    document.body.append(toggle);
+    expect(document.querySelector(":state(on)")).toBeNull();
+    toggle.internals.states.add("on");
+    // Chromium accepts any string as a state.
+    toggle.internals.states.add("two words");
+    expect(document.querySelector(":state(on)")).toBe(toggle);
+    expect(toggle.matches(":state(two\\ words)")).toBe(true);
+    expect(toggle.matches(":state(ON)")).toBe(false);
+    toggle.internals.states.delete("on");
+    expect(toggle.matches(":state(on)")).toBe(false);
+    toggle.internals.states.clear();
+    expect(toggle.matches(":state(two\\ words)")).toBe(false);
+
+    // dir=auto reads an input's current value, in or out of the document.
+    const input = document.createElement("input");
+    input.setAttribute("dir", "auto");
+    expect(input.matches(":dir(ltr)")).toBe(true);
+    input.value = "\u05EA";
+    expect(input.matches(":dir(rtl)")).toBe(true);
+    document.body.append(input);
+    input.value = "abc";
+    expect(document.querySelector("input:dir(rtl)")).toBeNull();
+    input.value = "\u05EA";
+    expect(document.querySelector("input:dir(rtl)")).toBe(input);
+  });
+
   it("creates the defined element for new on a custom element constructor", () => {
     const window = new Window();
     const { document } = window;
@@ -1234,7 +1268,9 @@ describe("runtime platform", () => {
     expect(field.internals.states).toBeInstanceOf(window.CustomStateSet);
     field.internals.states.add("ready");
     expect(field.internals.states.has("ready")).toBe(true);
-    expect(() => field.internals.states.add("bad state")).toThrow(window.DOMException);
+    // Chromium accepts any string as a custom state.
+    field.internals.states.add("bad state");
+    expect(field.internals.states.has("bad state")).toBe(true);
     (field.internals as unknown as { ariaLabel: string | null; role: string | null }).ariaLabel =
       "Custom field";
     (field.internals as unknown as { ariaLabel: string | null; role: string | null }).role =

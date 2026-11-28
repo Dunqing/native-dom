@@ -6,6 +6,7 @@ use std::fmt;
 pub(crate) type NodeIndex = FxHashMap<String, Vec<NodeId>>;
 
 mod attributes;
+mod language;
 mod mutation;
 mod traversal;
 
@@ -103,6 +104,8 @@ pub struct DocumentStore {
     /// `:defined` does not match: custom element candidates created while
     /// their name had no definition, until a constructor runs for them.
     pub(crate) undefined_custom_elements: FxHashSet<NodeId>,
+    /// Custom states from `ElementInternals.states`, which `:state()` matches.
+    custom_states: FxHashMap<NodeId, Vec<String>>,
     /// The `is` value of customized built-in elements, which serialization
     /// writes as an `is` attribute when the element has none.
     pub(crate) is_values: FxHashMap<NodeId, String>,
@@ -201,6 +204,7 @@ impl DocumentStore {
             shadow_hosts: FxHashMap::default(),
             defined_custom_elements: FxHashSet::default(),
             undefined_custom_elements: FxHashSet::default(),
+            custom_states: FxHashMap::default(),
             is_values: FxHashMap::default(),
             cdata_sections: FxHashSet::default(),
             is_html_document: true,
@@ -246,6 +250,7 @@ impl DocumentStore {
             shadow_hosts: FxHashMap::default(),
             defined_custom_elements: FxHashSet::default(),
             undefined_custom_elements: FxHashSet::default(),
+            custom_states: FxHashMap::default(),
             is_values: FxHashMap::default(),
             cdata_sections: FxHashSet::default(),
             is_html_document: true,

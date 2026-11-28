@@ -740,3 +740,52 @@ fn matches_defined_by_each_elements_custom_element_state() {
         .unwrap();
     assert!(defined(&store, svg));
 }
+
+#[test]
+fn matches_lang_dir_and_state_as_chromium_does() {
+    let mut store = parse_html_document(
+        "<div id=fr lang=fr-CA><span id=inherits></span><span id=empty lang=''></span></div>\
+         <div id=rtl dir=rtl><p id=p></p><bdi id=bdi>abc</bdi><input id=tel type=tel>\
+         <div id=bad dir=foo></div></div>\
+         <div id=auto dir=auto>123 <b dir=ltr>\u{5e9}</b> \u{645}\u{631}\u{62d}\u{628}\u{627}</div>\
+         <div id=weak dir=auto>\u{661}\u{662} abc</div>",
+    )
+    .unwrap();
+    let body = store.body();
+    let ids = |store: &DocumentStore, selector: &str| -> Vec<String> {
+        query_selector_all(store, body, selector)
+            .unwrap()
+            .into_iter()
+            .map(|id| store.get_attribute(id, "id").unwrap().unwrap_or_default())
+            .collect()
+    };
+    assert_eq!(ids(&store, ":lang(fr)"), ["fr", "inherits"]);
+    assert_eq!(ids(&store, ":lang(FR-ca)"), ["fr", "inherits"]);
+    assert!(ids(&store, ":lang(fr-c)").is_empty());
+    // Chromium takes a single identifier.
+    for invalid in [
+        ":lang('fr')",
+        ":lang(fr, en)",
+        ":lang()",
+        ":dir()",
+        ":dir('rtl')",
+        ":state()",
+    ] {
+        assert!(query_selector(&store, body, invalid).is_err(), "{invalid}");
+    }
+    assert_eq!(ids(&store, "div:dir(rtl)"), ["rtl", "bad", "auto"]);
+    assert_eq!(ids(&store, ":dir(RTL)"), ["rtl", "p", "bad", "auto"]);
+    assert!(ids(&store, ":dir(auto)").is_empty());
+    assert_eq!(
+        ids(&store, "#bdi:dir(ltr), #tel:dir(ltr), #weak:dir(ltr)"),
+        ["bdi", "tel", "weak"]
+    );
+
+    let auto = query_selector(&store, body, "#auto").unwrap().unwrap();
+    assert!(ids(&store, ":state(open)").is_empty());
+    store.set_custom_states(auto, vec!["open".to_owned()]);
+    assert_eq!(ids(&store, ":state(open)"), ["auto"]);
+    assert!(ids(&store, ":state(OPEN)").is_empty());
+    store.set_custom_states(auto, Vec::new());
+    assert!(ids(&store, ":state(open)").is_empty());
+}

@@ -4907,10 +4907,48 @@ export class Document extends Node {
     this._bumpMutationVersion();
   }
 
-  #syncSelectorState(selector: string): void {
+  #syncSelectorState(selector: string, subject?: NodeId): void {
     // Syncing the target can bump the mutation version, which the focus sync records.
     this.#syncSelectorTarget(selector);
+    this.#syncSelectorDirection(selector, subject);
     this.#syncSelectorFocus(selector);
+  }
+
+  /**
+   * `:dir()` on a `dir=auto` input or textarea reads its current value,
+   * which the runtime holds, so the connected ones mirror it first.
+   */
+  #syncSelectorDirection(selector: string, subject?: NodeId): void {
+    if (selector.length < 6 || !/:dir\(/i.test(selector)) {
+      return;
+    }
+    const ids = querySelectorAllIds(
+      this._native,
+      this.#documentNodeId,
+      compiledSelector("input[dir=auto i], textarea[dir=auto i]")
+    );
+    // matches() on a control outside the document.
+    if (subject !== undefined) {
+      ids.push(subject);
+    }
+    let changed = false;
+    for (const id of ids) {
+      const element = this.#wrappers.get(id) as HTMLElement | undefined;
+      const state = element && htmlElementState.get(element);
+      if (!state) {
+        continue;
+      }
+      changed =
+        this._native.setControlState(
+          id,
+          state.value ?? null,
+          Boolean(state.indeterminate),
+          Boolean(state.customValidityMessage)
+        ) || changed;
+    }
+    if (changed) {
+      this._bumpMutationVersion(true, false);
+    }
   }
 
   /**
@@ -5723,7 +5761,7 @@ export class Document extends Node {
   }
 
   _matchesSelector(id: NodeId, selector: string): boolean {
-    this.#syncSelectorState(selector);
+    this.#syncSelectorState(selector, id);
 
     if (
       this.#lastMatchesVersion === this.#mutationVersion &&

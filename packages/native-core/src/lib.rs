@@ -924,6 +924,15 @@ impl NativeDocument {
         self.store.define_custom_element(name);
     }
 
+    /// Mirrors the element's custom states (`ElementInternals.states`),
+    /// which `:state()` matches.
+    #[napi]
+    pub fn set_custom_states(&mut self, node_id: i64, states: Vec<String>) -> Result<()> {
+        let id = decode_node_id(node_id)?;
+        self.store.set_custom_states(id, states);
+        Ok(())
+    }
+
     /// Records that a custom element constructor ran for the element, so
     /// `:defined` matches it. Returns whether that changed.
     #[napi]

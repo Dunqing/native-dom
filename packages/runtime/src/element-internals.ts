@@ -82,16 +82,49 @@ const elementReferencePropertyNames = [
 ] as const;
 
 export class CustomStateSet extends Set<string> {
+  readonly #element: HTMLElement | undefined;
+
+  constructor(element?: HTMLElement) {
+    super();
+    this.#element = element;
+  }
+
+  // Chromium accepts any string as a custom state; :state() matches it.
   override add(value: string): this {
-    return super.add(normalizeCustomState(value));
+    super.add(String(value));
+    this.#mirror();
+    return this;
   }
 
   override delete(value: string): boolean {
-    return super.delete(normalizeCustomState(value));
+    const deleted = super.delete(String(value));
+    if (deleted) {
+      this.#mirror();
+    }
+    return deleted;
+  }
+
+  override clear(): void {
+    const had = this.size > 0;
+    super.clear();
+    if (had) {
+      this.#mirror();
+    }
   }
 
   override has(value: string): boolean {
-    return super.has(normalizeCustomState(value));
+    return super.has(String(value));
+  }
+
+  // The states :state() matches, mirrored into the native store.
+  #mirror(): void {
+    const element = this.#element;
+    const document = element?.ownerDocument;
+    if (!element || !document) {
+      return;
+    }
+    document._native.setCustomStates(element._nativeId, [...this]);
+    document._bumpMutationVersion(true, false);
   }
 }
 
@@ -188,7 +221,7 @@ export function attachElementInternals(element: HTMLElement): ElementInternals {
     elementReferences: Object.create(null) as Record<string, HTMLElement[] | null>,
     formValue: null,
     internals,
-    states: new CustomStateSet(),
+    states: new CustomStateSet(element),
     validationAnchor: null,
     validationMessage: "",
     validityFlags: {}
@@ -253,17 +286,6 @@ function normalizeFormValue(
     return value;
   }
   return String(value);
-}
-
-function normalizeCustomState(value: string): string {
-  const state = String(value);
-  if (state === "" || /\s/.test(state)) {
-    throw new DOMException(
-      `Failed to execute 'add' on 'CustomStateSet': '${state}' is not a valid custom state name.`,
-      "SyntaxError"
-    );
-  }
-  return state;
 }
 
 function installElementInternalsReflectionProperties(): void {
