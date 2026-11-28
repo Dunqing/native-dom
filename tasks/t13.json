@@ -1,0 +1,21 @@
+{
+  "id": "t13",
+  "title": "Fix duplicate adopted sheets crashing the debug binding, and give <link rel=stylesheet> a sheet",
+  "depends_on": [
+    "t12"
+  ],
+  "files": [
+    "packages/runtime/src/css.ts (adoptedStyleSheets and link-sheet plumbing)",
+    "the runtime HTMLLinkElement code",
+    "packages/native-core/src/stylo/ (only where the debug assert fires)",
+    "docs/design/defaults.md (link loading decision)"
+  ],
+  "brief": "Both found by t04 (0c02b1f) and pre-existing. (a) Duplicate entries in adoptedStyleSheets ([a,b,a]) abort the debug binding on a Stylo debug assert (!self.contains(&sheet) in stylesheet_set.rs; release is fine). Duplicates are legal per spec and Chromium handles them, so dedupe or order them as Chromium does before they reach Stylo, with a regression test that runs on the debug binding. (b) <link rel=stylesheet> never gets a sheet. Match Chromium as far as a test environment can: link.sheet exists and joins document.styleSheets. Decide and document how resources load: for example, apply inline data: URLs and same-origin files the environment can read, and fire load/error events. Record the decision in docs/design/defaults.md. Check what jsdom and happy-dom do, and keep any network fetching opt-in. Done when: landed on main with the full gate, the native-core.yml steps if native-core changes, WPT css/cssom and html/semantics/document-metadata with 0 unexpected, and happy-dom upstream with 0 unexpected. This is a correctness fix: don't time it. Read native-dom's AGENTS.md (full gate, expensive suites, gotchas) and docs/design/defaults.md ('Performance targets'). Before timing: release binding, confirmed; nothing else heavy running; interleaved rounds, enough to judge noise; state the commit and build. Browser-mode method and scripts: research/browser-mode-on-native-dom, research/browser-mode/data/2026-11-28-timing-d8e3211/ and 2026-11-28-read-cache/ READMEs. Put timing data under research/browser-mode/data/<date>-<topic>/ on that branch. Report against the targets: browser mode >= 1.5x Chromium, real-world own cost >= 2x lower than happy-dom (bench:real --own-cost, cb4449d). Check that %an/%cn are Dunqing before your first commit and after any rebase; git config names an agent, so set GIT_AUTHOR_*/GIT_COMMITTER_* to the identity on recent main commits. Skills: none beyond the global guide.",
+  "model": null,
+  "status": "todo",
+  "session": null,
+  "attempts": 0,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null
+}
