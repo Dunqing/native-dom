@@ -87,6 +87,13 @@ const eventImmediatePropagationStoppedSymbol: unique symbol = Symbol.for(
 );
 const eventTargetDestroySymbol = Symbol.for("destroy");
 
+const markTrustedSymbol = Symbol("markTrusted");
+
+/** Marks an event the runtime dispatches on its own as trusted. */
+export function trustedEvent<T extends Event>(event: T): T {
+  return event[markTrustedSymbol]();
+}
+
 export class Event {
   // Constants, defined on the constructor and the prototype below as in WebIDL.
   declare static readonly NONE: 0;
@@ -113,6 +120,7 @@ export class Event {
   #stopped = false;
   #immediateStopped = false;
   #passiveListener = false;
+  #trusted = false;
   #path: EventPath = [];
   #pathOwner: EventTargetWithPath | null = null;
   // State mirrored for code written against happy-dom, which declares the same fields.
@@ -142,9 +150,14 @@ export class Event {
     return this.#type;
   }
 
-  /** False: native-dom dispatches no events from real user input. */
+  /** True only for events the runtime itself fires, as a user agent would. */
   get isTrusted(): boolean {
-    return false;
+    return this.#trusted;
+  }
+
+  [markTrustedSymbol](): this {
+    this.#trusted = true;
+    return this;
   }
 
   get bubbles(): boolean {

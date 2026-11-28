@@ -244,6 +244,7 @@ import {
   normalizeReflectedInteger,
   parseReflectedInteger,
   reportInvalidIframeSandboxFlags,
+  noteSelectEvent,
   noteSelectionChange,
   selectionKey,
   setSelectionToEnd,
@@ -8336,6 +8337,7 @@ export class HTMLElement extends Element {
     state.selectionEnd = Math.max(start, end);
     state.selectionValueLength = this.value.length;
     noteSelectionChange(this, before);
+    noteSelectEvent(this, before);
   }
 
   get selectionEnd(): number | null {
@@ -8359,6 +8361,7 @@ export class HTMLElement extends Element {
     state.selectionStart = Math.min(start, end);
     state.selectionValueLength = this.value.length;
     noteSelectionChange(this, before);
+    noteSelectEvent(this, before);
   }
 
   get selectionDirection(): SelectionDirection | null {
@@ -8375,6 +8378,7 @@ export class HTMLElement extends Element {
     const before = selectionKey(state);
     state.selectionDirection = value === "backward" || value === "forward" ? value : "none";
     noteSelectionChange(this, before);
+    noteSelectEvent(this, before);
   }
 
   select(): void {
@@ -8404,7 +8408,7 @@ export class HTMLElement extends Element {
       direction === "backward" || direction === "forward" ? direction : "none";
     state.selectionValueLength = this.value.length;
     noteSelectionChange(this, before);
-    this.dispatchEvent(new Event("select", { bubbles: true }));
+    noteSelectEvent(this, before);
   }
 
   setRangeText(

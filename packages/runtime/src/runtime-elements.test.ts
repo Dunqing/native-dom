@@ -3107,8 +3107,9 @@ describe("runtime elements", () => {
     const textarea = window.document.createElement("textarea") as HTMLTextAreaElement;
 
     input.setAttribute("value", "VALUE");
-    expect(input.selectionStart).toBe(5);
-    expect(input.selectionEnd).toBe(5);
+    // Like Chromium, the selection starts at 0 until script sets the value.
+    expect(input.selectionStart).toBe(0);
+    expect(input.selectionEnd).toBe(0);
     input.selectionStart = 2;
     input.selectionEnd = 20;
     expect(input.selectionStart).toBe(2);
@@ -3246,6 +3247,30 @@ describe("runtime elements", () => {
     hidden.value = " a\rb ";
     hidden.type = "text";
     expect(hidden.value).toBe(" ab ");
+  });
+
+  it("fires select once per change on a later task and starts the selection at 0, as Chromium does", async () => {
+    const window = new Window('<input id="i" value="foobar">');
+    const input = window.document.getElementById("i") as HTMLInputElement;
+    expect([input.selectionStart, input.selectionEnd]).toEqual([0, 0]);
+    const events: Array<[boolean, boolean, boolean]> = [];
+    input.addEventListener("select", (event) =>
+      events.push([event.isTrusted, event.bubbles, event.cancelable])
+    );
+    const task = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+    input.select();
+    expect(events).toEqual([]);
+    await task();
+    expect(events).toEqual([[true, true, false]]);
+    // The same selection again fires nothing; two changes fire once.
+    input.select();
+    await task();
+    expect(events).toHaveLength(1);
+    input.setSelectionRange(1, 2);
+    input.selectionEnd = 3;
+    await task();
+    expect(events).toHaveLength(2);
   });
 
   it("fires selectionchange at text controls whose selection changes, as Chromium does", async () => {

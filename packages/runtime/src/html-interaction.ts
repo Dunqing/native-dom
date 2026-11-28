@@ -1,4 +1,4 @@
-import { Event, FocusEvent } from "./events.js";
+import { Event, FocusEvent, trustedEvent } from "./events.js";
 import { isDisabledFormElement } from "./forms.js";
 import { getHTMLElementState, htmlElementState } from "./html-state.js";
 import { elementShadowRootSymbol } from "./element-symbols.js";
@@ -297,11 +297,13 @@ export function isTextSelectionElement(element: HTMLElement): boolean {
 
 /**
  * A selection offset clamped to `length`. An offset that was never set is
- * the end; others convert as WebIDL's unsigned long, so -1 is 2^32 - 1.
+ * 0; others convert as WebIDL's unsigned long, so -1 is 2^32 - 1.
  */
 export function clampSelectionOffset(value: unknown, length: number): number {
+  // A control's selection starts at offset 0, as in Chromium, until script
+  // sets the value (which moves it to the end) or the selection.
   if (value === undefined) {
-    return length;
+    return 0;
   }
   return Math.min(Number(value) >>> 0, length);
 }
@@ -343,6 +345,26 @@ const pendingSelectionChanges = new WeakSet<HTMLElement>();
  * event already pending gets no second one. Host timers carry it, so fake
  * timers do not hold it back.
  */
+const pendingSelectEvents = new WeakSet<HTMLElement>();
+
+/**
+ * Fires `select` at a text control whose selection an API call changed
+ * from `before`, on a later task: like Chromium, a trusted event that
+ * bubbles, once for any number of changes before it fires, and none when
+ * the selection stayed as it was.
+ */
+export function noteSelectEvent(element: HTMLElement, before: string): void {
+  const state = htmlElementState.get(element);
+  if (!state || selectionKey(state) === before || pendingSelectEvents.has(element)) {
+    return;
+  }
+  pendingSelectEvents.add(element);
+  hostSetTimeout(() => {
+    pendingSelectEvents.delete(element);
+    element.dispatchEvent(trustedEvent(new Event("select", { bubbles: true })));
+  }, 0);
+}
+
 export function noteSelectionChange(element: HTMLElement, before: string | null): void {
   const state = htmlElementState.get(element);
   if (!state || selectionKey(state) === before || pendingSelectionChanges.has(element)) {
