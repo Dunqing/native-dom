@@ -9,7 +9,7 @@
   ],
   "brief": "(a) In-place push/pop/splice on document.adoptedStyleSheets and on a shadowRoot's adoptedStyleSheets doesn't restyle (found by t13, results/t13-a1.json; d70cddf made reassignment restyle). Chromium uses an ObservableArray. Make in-place changes restyle, matching Chromium's semantics, with regression tests. (b) Add html/semantics/document-metadata to the WPT manifest as its own folder (t13 ran it with a temporary entry: 94/315 pass, most failures need the WPT HTTP server), record Chromium-matching failures as expectations (check wpt.fyi), and reach 0 unexpected. Done when: landed on main with the full gate, WPT css/cssom and the new folder at 0 unexpected, and happy-dom upstream at 0 unexpected. The question about fetching <link> stylesheets over the network stays open with the user; don't act on it. Avoid what t14, t15 and t16 own. Correctness work: don't time it. Check that %an/%cn are Dunqing before your first commit and after any rebase; git config names an agent, so set GIT_AUTHOR_*/GIT_COMMITTER_* to the identity on recent main commits.",
   "model": null,
-  "status": "running",
+  "status": "landed",
   "session": "session_018ogydcLKpo1T4Zq9Lh1BiM",
   "attempts": 1,
   "wip_branch": null,
