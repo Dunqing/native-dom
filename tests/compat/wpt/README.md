@@ -34,6 +34,8 @@ A file that throws before it defines its tests reports one harness error. When s
 
 ## Results
 
+`report.json` was last regenerated for native-dom alone, with every folder above plus `custom-elements` (2,140 files): 63,745 of 71,517 subtests pass (89.1%), with 0 unexpected failures. The table below is the earlier three-environment run.
+
 Pinned commit, measured against native-dom at 9ebd7b7 with the release binding, 4 cores:
 
 | Folder                 | Files | native-dom subtests | jsdom subtests      | happy-dom subtests | native-dom fully passing | jsdom fully passing | happy-dom fully passing |
