@@ -321,7 +321,8 @@ import {
   layoutOffsetParent,
   layoutScrollSize,
   pushScrollOffset,
-  snapSize
+  snapSize,
+  usedStyleValue
 } from "./layout.js";
 import { Range, Selection } from "./range.js";
 import {
@@ -2559,7 +2560,9 @@ export class Window extends EventTarget {
       "",
       null,
       () => computedStyleFor(element),
-      (name) => computedDefaultValue(element, name)
+      (name) => computedDefaultValue(element, name),
+      false,
+      _pseudoElement ? null : (name) => usedStyleValue(element, String(name).toLowerCase())
     );
   }
 

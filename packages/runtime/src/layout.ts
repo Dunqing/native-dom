@@ -69,6 +69,12 @@ export interface LayoutBox {
   fixed: boolean;
   /** The bounding box of the transformed border box: left, top, right, bottom. */
   transformed: [number, number, number, number];
+  marginLeft: number;
+  marginTop: number;
+  marginRight: number;
+  marginBottom: number;
+  /** An inline box: a span of line fragments, with no used width, height or margins. */
+  inline: boolean;
 }
 
 interface Native {
@@ -141,8 +147,95 @@ export function layoutBoxOf(element: Element): LayoutBox | null | undefined {
     scrollReversedX: values[19] === 1,
     scrollReversedY: values[20] === 1,
     fixed: values[14] === 1,
-    transformed: [values[15], values[16], values[17], values[18]]
+    transformed: [values[15], values[16], values[17], values[18]],
+    marginLeft: values[21],
+    marginTop: values[22],
+    marginRight: values[23],
+    marginBottom: values[24],
+    inline: values[25] === 1
   };
+}
+
+const usedValueProperties = new Set([
+  "width",
+  "height",
+  "margin-top",
+  "margin-right",
+  "margin-bottom",
+  "margin-left",
+  "padding-top",
+  "padding-right",
+  "padding-bottom",
+  "padding-left"
+]);
+
+/**
+ * getComputedStyle's resolved value of `property` when CSSOM makes it the used value: the
+ * laid-out width, height, margins and padding of an element that generates a box other
+ * than an inline box. Null to report the computed value instead.
+ */
+export function usedStyleValue(element: Element, property: string): string | null {
+  if (!usedValueProperties.has(property) || !hasNativeLayout(element)) {
+    return null;
+  }
+  const box = layoutBoxOf(element);
+  if (!box || box.inline) {
+    return null;
+  }
+  let value: number;
+  switch (property) {
+    case "width":
+      value =
+        computedStyleFor(element).getPropertyValue("box-sizing") === "border-box"
+          ? box.width
+          : box.width - box.borderLeft - box.borderRight - box.paddingLeft - box.paddingRight;
+      break;
+    case "height":
+      value =
+        computedStyleFor(element).getPropertyValue("box-sizing") === "border-box"
+          ? box.height
+          : box.height - box.borderTop - box.borderBottom - box.paddingTop - box.paddingBottom;
+      break;
+    case "margin-top":
+      value = box.marginTop;
+      break;
+    case "margin-right":
+      value = box.marginRight;
+      break;
+    case "margin-bottom":
+      value = box.marginBottom;
+      break;
+    case "margin-left":
+      value = box.marginLeft;
+      break;
+    case "padding-top":
+      value = box.paddingTop;
+      break;
+    case "padding-right":
+      value = box.paddingRight;
+      break;
+    case "padding-bottom":
+      value = box.paddingBottom;
+      break;
+    default:
+      value = box.paddingLeft;
+  }
+  return `${chromiumLength(property.startsWith("margin") ? value : Math.max(value, 0))}px`;
+}
+
+/**
+ * A length as Chromium serializes a layout value: truncated to its 1/64 px layout units
+ * (allowing for float error), with at most six significant digits, ties to even.
+ */
+function chromiumLength(value: number): string {
+  const units = Math.trunc(value * 64 + Math.sign(value) * 1e-3) / 64;
+  if (units === 0) {
+    return "0";
+  }
+  const scale = 10 ** (5 - Math.floor(Math.log10(Math.abs(units))));
+  const scaled = units * scale;
+  const rounded = Math.abs(scaled % 1) === 0.5 ? 2 * Math.round(scaled / 2) : Math.round(scaled);
+  return String(rounded / scale);
 }
 
 /** The border boxes of `element`'s fragments, `[left, top, right, bottom, ...]`. */

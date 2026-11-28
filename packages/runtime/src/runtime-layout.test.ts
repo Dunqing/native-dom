@@ -201,6 +201,32 @@ describe.skipIf(!hasLayout)("scroll offsets", () => {
   });
 });
 
+describe.skipIf(!hasLayout)("getComputedStyle", () => {
+  // Values checked against Chromium, which truncates them to 1/64 px.
+  it("resolves width, height, margins and padding to used values", () => {
+    const window = page(
+      "body { margin: 8px }",
+      `<div id=p style="display: flex; height: 200px; width: 50%">` +
+        `<div id=c style="margin: 10px 10% auto auto; padding: 5%"></div></div>` +
+        `<div id=b style="box-sizing: border-box; padding: 3px; border: 2px solid; height: 20px"></div>` +
+        `<span id=s>x</span><div id=n style="display: none; width: 50%"></div>`
+    );
+    const style = (id: string) => window.getComputedStyle(window.document.getElementById(id)!);
+    const c = style("c");
+    expect([style("p").width, style("p").height]).toEqual(["392px", "200px"]);
+    const used = ["width", "margin-right", "margin-top", "padding-left"];
+    expect(used.map((name) => c.getPropertyValue(name))).toEqual([
+      "0px",
+      "39.1875px",
+      "10px",
+      "19.5938px"
+    ]);
+    expect([style("b").width, style("b").height]).toEqual(["784px", "20px"]);
+    // Inline boxes and elements without a box keep their computed values.
+    expect([style("s").width, style("n").width]).toEqual(["auto", "50%"]);
+  });
+});
+
 describe.skipIf(!hasLayout)("native hit testing", () => {
   it("finds the topmost element under a point and mouse offsets", () => {
     const window = page(

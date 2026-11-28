@@ -552,6 +552,9 @@ export class CSSStyleDeclaration {
   readonly #element: Element | null;
   readonly #computedResolver: (() => CSSStyleDeclaration) | null;
   readonly #computedDefault: ((name: string) => string) | null;
+  // getComputedStyle's resolved values that are used values (width, margins, ...), or null
+  // to read the computed value.
+  readonly #computedUsed: ((name: string) => string | null) | null;
   // Whether Stylo holds the declarations: an inline style or a style rule's, when the
   // binding has Stylo. #properties then holds only the declarations Stylo cannot
   // represent (see #keptInTypeScript).
@@ -581,11 +584,13 @@ export class CSSStyleDeclaration {
     computedDefault: ((name: string) => string) | null = null,
     // A style rule's declarations: true to parse `cssText` into a Stylo block of their
     // own, or the block a Stylo stylesheet holds (`cssText` is then ignored).
-    styleRule: boolean | StyloRuleBlock = false
+    styleRule: boolean | StyloRuleBlock = false,
+    computedUsed: ((name: string) => string | null) | null = null
   ) {
     this.#element = element;
     this.#computedResolver = computedResolver;
     this.#computedDefault = computedDefault;
+    this.#computedUsed = computedUsed;
     this.#sharesRuleBlock = typeof styleRule === "object";
     this.#usesStylo =
       this.#sharesRuleBlock || Boolean((element || styleRule) && createNativeDeclarations);
@@ -1187,6 +1192,10 @@ export class CSSStyleDeclaration {
 
   getPropertyValue(name: string): string {
     if (this.#computedResolver) {
+      const used = this.#computedUsed?.(name);
+      if (used != null) {
+        return used;
+      }
       const value = this.#computedResolver().getPropertyValue(name);
       return value === "" && this.#computedDefault ? this.#computedDefault(name) : value;
     }

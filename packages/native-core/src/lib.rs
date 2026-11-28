@@ -178,6 +178,11 @@ impl NativeDocument {
                 g.transformed.bottom,
                 if g.scroll_reversed_x { 1.0 } else { 0.0 },
                 if g.scroll_reversed_y { 1.0 } else { 0.0 },
+                g.margin.left,
+                g.margin.top,
+                g.margin.right,
+                g.margin.bottom,
+                if g.inline { 1.0 } else { 0.0 },
             ]
             .iter()
             .map(|v| *v as f64)

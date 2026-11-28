@@ -137,6 +137,11 @@ pub struct BoxGeometry {
     pub position_fixed: bool,
     /// The border box with transforms applied (its bounding box).
     pub transformed: Rect<f32>,
+    /// The used margins; zero for inline boxes.
+    pub margin: Rect<f32>,
+    /// Whether this is an inline box (a span of line fragments), whose used width,
+    /// height and margins getComputedStyle does not report.
+    pub inline: bool,
 }
 
 pub struct LayoutEngine {
@@ -371,6 +376,8 @@ impl LayoutEngine {
                 scroll_reversed_y: false,
                 position_fixed: fixed,
                 transformed: self.transforms[root].bounds(rect),
+                margin: Rect::zero(),
+                inline: true,
             });
         }
         let origin = self.origins[index as usize];
@@ -395,6 +402,8 @@ impl LayoutEngine {
                 right: origin.x + layout.size.width,
                 bottom: origin.y + layout.size.height,
             }),
+            margin: layout.margin,
+            inline: false,
         })
     }
 
