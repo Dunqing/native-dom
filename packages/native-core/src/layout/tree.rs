@@ -179,7 +179,7 @@ impl LayoutPartialTree for LayoutPass<'_> {
     }
 
     fn compute_child_layout(&mut self, node: NodeId, inputs: LayoutInput) -> LayoutOutput {
-        let inputs = block_axis_min_content_as_max(inputs);
+        let inputs = size_containment(self, node, block_axis_min_content_as_max(inputs));
         compute_cached_layout(self, node, inputs, |tree, node, inputs| {
             tree.compute_internal(node, inputs, None)
         })
@@ -263,11 +263,56 @@ impl taffy::LayoutBlockContainer for LayoutPass<'_> {
         inputs: LayoutInput,
         block_ctx: Option<&mut BlockContext<'_>>,
     ) -> LayoutOutput {
-        let inputs = block_axis_min_content_as_max(inputs);
+        let inputs = size_containment(self, node, block_axis_min_content_as_max(inputs));
         compute_cached_layout(self, node, inputs, |tree, node, inputs| {
             tree.compute_internal(node, inputs, block_ctx)
         })
     }
+}
+
+/// Size containment (CSS Containment 2 §3.2): a box with `contain: inline-size` (or `size`)
+/// sizes as if it had no content on the inline axis, so its min-, max- and fit-content
+/// widths are its padding and border, and one with `contain: size` does the same on the
+/// block axis. Parents pass the width they give a box as a known width, so an unknown width
+/// here is always a content-based one. Its content is still laid out inside the size it
+/// then gets.
+fn size_containment(tree: &LayoutPass<'_>, node: NodeId, mut inputs: LayoutInput) -> LayoutInput {
+    use style::values::specified::box_::Contain;
+    use taffy::{CoreStyle as _, MaybeResolve as _, ResolveOrZero as _};
+    let contain = tree.lbox(node).style.get_box().contain;
+    if !contain.intersects(Contain::INLINE_SIZE | Contain::BLOCK_SIZE) {
+        return inputs;
+    }
+    let style = tree.style(node);
+    let padding = style
+        .padding()
+        .resolve_or_zero(inputs.parent_size.width, resolve_calc);
+    let border = style
+        .border()
+        .resolve_or_zero(inputs.parent_size.width, resolve_calc);
+    let size = style.size();
+    if contain.contains(Contain::INLINE_SIZE)
+        && inputs.known_dimensions.width.is_none()
+        // A percentage of the indefinite width of an intrinsic sizing pass counts as auto.
+        && size
+            .width
+            .maybe_resolve(inputs.parent_size.width, resolve_calc)
+            .is_none()
+    {
+        inputs.known_dimensions.width =
+            Some(padding.left + padding.right + border.left + border.right);
+    }
+    if contain.contains(Contain::BLOCK_SIZE)
+        && inputs.known_dimensions.height.is_none()
+        && size
+            .height
+            .maybe_resolve(inputs.parent_size.height, resolve_calc)
+            .is_none()
+    {
+        inputs.known_dimensions.height =
+            Some(padding.top + padding.bottom + border.top + border.bottom);
+    }
+    inputs
 }
 
 /// A box's min-content block size is its max-content block size (CSS Sizing 3 §5.1),

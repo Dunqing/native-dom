@@ -227,6 +227,31 @@ describe.skipIf(!hasLayout)("getComputedStyle", () => {
   });
 });
 
+describe.skipIf(!hasLayout)("size containment", () => {
+  // Values checked against Chromium.
+  it("sizes a contained box as if it had no content", () => {
+    const window = page(
+      "body { margin: 0 } .track { display: flex; width: max-content } .track > b { display: block; flex: none; width: 100px; height: 20px }",
+      `<div style="display: flex; width: 600px"><div style="width: 200px">s</div>` +
+        `<div id=g style="flex-grow: 1"><div style="contain: inline-size; width: 100%">` +
+        `<div class=track><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></div></div></div></div>` +
+        `<div id=i style="display: inline-block"><div style="contain: inline-size; padding: 5px; border: 2px solid">long text here</div></div>` +
+        `<div id=s style="display: inline-block"><div style="contain: size; padding: 5px">x<br>y</div></div>` +
+        `<div id=f style="display: inline-block"><div style="contain: size; width: 50px; height: 30px">x</div></div>`
+    );
+    const size = (id: string) => {
+      const rect = window.document.getElementById(id)!.getBoundingClientRect();
+      return [rect.width, rect.height];
+    };
+    expect(["g", "i", "s", "f"].map(size)).toEqual([
+      [400, 20],
+      [14, 68],
+      [10, 10],
+      [50, 30]
+    ]);
+  });
+});
+
 describe.skipIf(!hasLayout)("native hit testing", () => {
   it("finds the topmost element under a point and mouse offsets", () => {
     const window = page(
