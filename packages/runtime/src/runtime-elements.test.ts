@@ -1441,6 +1441,91 @@ describe("runtime elements", () => {
     expect(style.display).toBe("none");
   });
 
+  it("resolves declared shorthands into the longhands they set, as Chromium does", () => {
+    const window = new Window();
+    const { document } = window;
+    const computed = (css: string, ...properties: string[]) => {
+      const sheet = document.createElement("style");
+      sheet.textContent = `#t { ${css} }`;
+      document.head.append(sheet);
+      const parent = document.createElement("div");
+      parent.style.cssText = "margin-top: 6px; color: red";
+      const target = document.createElement("div");
+      target.id = "t";
+      parent.append(target);
+      document.body.append(parent);
+      const style = window.getComputedStyle(target);
+      const values = properties.map((property) => style.getPropertyValue(property));
+      sheet.remove();
+      parent.remove();
+      return values;
+    };
+    const sides = ["top", "right", "bottom", "left"];
+
+    expect(computed("margin: 3px", ...sides.map((side) => `margin-${side}`))).toEqual([
+      "3px",
+      "3px",
+      "3px",
+      "3px"
+    ]);
+    expect(computed("padding: 1px 2px 3px", ...sides.map((side) => `padding-${side}`))).toEqual([
+      "1px",
+      "2px",
+      "3px",
+      "2px"
+    ]);
+    // A longhand declared after the shorthand wins, and one before it loses.
+    expect(computed("margin: 1px 2px 3px 4px; margin-left: 9px", "margin-left")).toEqual(["9px"]);
+    expect(computed("margin-left: 9px; margin: 1px", "margin-left")).toEqual(["1px"]);
+    expect(computed("margin: 3px !important; margin-top: 1px", "margin-top")).toEqual(["3px"]);
+    expect(computed("inset: 5px auto", ...sides)).toEqual(["5px", "auto", "5px", "auto"]);
+    expect(
+      computed(
+        "border: 2px solid red",
+        "border-top-width",
+        "border-left-style",
+        "border-bottom-color"
+      )
+    ).toEqual(["2px", "solid", "rgb(255, 0, 0)"]);
+    // A side without a border style has no width.
+    expect(computed("border: 2px", "border-top-width", "border-top-style")).toEqual([
+      "0px",
+      "none"
+    ]);
+    expect(computed("border-radius: 4px / 8px", "border-top-left-radius")).toEqual(["4px 8px"]);
+    expect(computed("gap: 7px 8px", "row-gap", "column-gap")).toEqual(["7px", "8px"]);
+    expect(computed("flex: 1", "flex-grow", "flex-shrink", "flex-basis")).toEqual(["1", "1", "0%"]);
+    expect(computed("flex: none", "flex-grow", "flex-shrink", "flex-basis")).toEqual([
+      "0",
+      "0",
+      "auto"
+    ]);
+    expect(computed("flex: 2 30px", "flex-grow", "flex-shrink", "flex-basis")).toEqual([
+      "2",
+      "1",
+      "30px"
+    ]);
+    expect(computed("flex-flow: wrap", "flex-direction", "flex-wrap")).toEqual(["row", "wrap"]);
+    expect(computed("overflow: hidden auto", "overflow-x", "overflow-y")).toEqual([
+      "hidden",
+      "auto"
+    ]);
+    expect(
+      computed("background-position: right top", "background-position-x", "background-position-y")
+    ).toEqual(["100%", "0%"]);
+    expect(computed("place-content: center", "align-content", "justify-content")).toEqual([
+      "center",
+      "center"
+    ]);
+    expect(computed("--m: 4px; margin: var(--m)", "margin-top")).toEqual(["4px"]);
+    // CSS-wide keywords, on shorthands and longhands.
+    expect(computed("margin: inherit", "margin-top")).toEqual(["6px"]);
+    expect(computed("color: inherit; display: initial", "color", "display")).toEqual([
+      "rgb(255, 0, 0)",
+      "inline"
+    ]);
+  });
+
   it("keeps computed styles across attribute changes that no selector reads", () => {
     const window = new Window();
     const document = window.document;

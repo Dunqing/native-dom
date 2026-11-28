@@ -17,6 +17,7 @@ import {
   resolveComputedColor,
   resolveComputedColorTokens
 } from "./css.js";
+import { expandShorthand, shorthandLonghandsOf } from "./css-shorthands.js";
 import { createRequire } from "node:module";
 import { enableStyloControlTracking, htmlElementState, styloDirtyControls } from "./html-state.js";
 import { colorProperties, inheritedProperties, initialValues } from "./css-properties.generated.js";
@@ -527,9 +528,21 @@ function computeStyleFor(element: Element): CSSStyleDeclaration {
   if (inlineStyle) {
     order = applyInlineDeclarations(declarations, inlineStyle, order);
   }
+  const pending: Array<[string, string]> = [];
   for (const [name, declaration] of declarations) {
-    style.setProperty(name, declaration.value);
+    if (declaration.value.startsWith(pendingShorthandMarker)) {
+      pending.push([name, declaration.value]);
+    } else {
+      setCascadedValue(style, element, name, declaration.value);
+    }
   }
+  for (const [longhand, value] of pending) {
+    const resolved = resolvePendingLonghand(longhand, value, style);
+    if (resolved !== null) {
+      setCascadedValue(style, element, longhand, resolved);
+    }
+  }
+  zeroBorderWidthsWithoutStyle(style);
   if (element.hasAttribute("hidden")) {
     style.display = "none";
   }
@@ -556,6 +569,79 @@ function computeStyleFor(element: Element): CSSStyleDeclaration {
   }
   normalizeComputedStyleValues(style, element);
   return style;
+}
+
+// A longhand of a shorthand whose value has var(): the marker, the
+// shorthand's name, a NUL and its value.
+const pendingShorthandMarker = "\u0000shorthand:";
+
+function pendingShorthandValue(shorthand: string, value: string): string {
+  return `${pendingShorthandMarker}${shorthand}\u0000${value}`;
+}
+
+function resolvePendingLonghand(
+  longhand: string,
+  pending: string,
+  style: CSSStyleDeclaration
+): string | null {
+  const rest = pending.slice(pendingShorthandMarker.length);
+  const separator = rest.indexOf("\u0000");
+  const shorthand = rest.slice(0, separator);
+  const value = resolveCssVariables(rest.slice(separator + 1), style);
+  return expandShorthand(shorthand, value)?.find(([name]) => name === longhand)?.[1] ?? null;
+}
+
+// Sets a cascaded value, resolving the CSS-wide keywords: `inherit` takes
+// the parent's computed value, and `initial` leaves the property to its
+// initial value. `unset` is `inherit` for inherited properties, else
+// `initial`.
+function setCascadedValue(
+  style: CSSStyleDeclaration,
+  element: Element,
+  name: string,
+  value: string
+): void {
+  const keyword = value.length <= 7 ? value.trim().toLowerCase() : "";
+  const inherits =
+    keyword === "inherit" ||
+    (keyword === "unset" && (inheritedProperties.has(name) || name.startsWith("--")));
+  if (inherits) {
+    const root = element.getRootNode() as { host?: Element } | null;
+    const parent = element.parentElement ?? root?.host ?? null;
+    const inherited =
+      parent && isConnectedForStyle(parent) ? computedStyleFor(parent).getPropertyValue(name) : "";
+    if (inherited) {
+      style.setProperty(name, inherited);
+    } else {
+      style.removeProperty(name);
+    }
+  } else if (keyword === "initial" || keyword === "unset") {
+    // Set it, since display and the font properties are otherwise filled in
+    // from the element's defaults afterwards; currentcolor is resolved when
+    // the value is read.
+    const initial = initialValues.get(name);
+    if (initial && initial !== "currentcolor") {
+      style.setProperty(name, initial);
+    } else {
+      style.removeProperty(name);
+    }
+  } else {
+    style.setProperty(name, value);
+  }
+}
+
+// A border side whose style is none or hidden has a computed width of 0px.
+function zeroBorderWidthsWithoutStyle(style: CSSStyleDeclaration): void {
+  for (const side of ["top", "right", "bottom", "left"]) {
+    const width = `border-${side}-width`;
+    if (!style.getPropertyValue(width)) {
+      continue;
+    }
+    const sideStyle = style.getPropertyValue(`border-${side}-style`).trim().toLowerCase();
+    if (sideStyle === "" || sideStyle === "none" || sideStyle === "hidden") {
+      style.setProperty(width, "0px");
+    }
+  }
 }
 
 type CascadedDeclaration = {
@@ -879,6 +965,25 @@ function applyRuleDeclarations(
       order: order++,
       specificity
     });
+    const longhands = shorthandLonghandsOf(declaration.name.toLowerCase());
+    if (longhands) {
+      // The shorthand's longhands cascade with it, so a longhand declared
+      // after it still wins. A value with var() is expanded once the custom
+      // properties are known.
+      const expanded = declaration.value.includes("var(")
+        ? longhands.map((longhand): [string, string] => [
+            longhand,
+            pendingShorthandValue(declaration.name.toLowerCase(), declaration.value)
+          ])
+        : (expandShorthand(declaration.name.toLowerCase(), declaration.value) ?? []);
+      for (const [longhand, value] of expanded) {
+        setCascadedDeclaration(target, longhand, value, {
+          important: declaration.important,
+          order: order++,
+          specificity
+        });
+      }
+    }
     if (declaration.fontSize) {
       setCascadedDeclaration(target, "font-size", declaration.fontSize, {
         important: declaration.important,
