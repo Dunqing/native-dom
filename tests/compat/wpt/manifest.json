@@ -1680,10 +1680,6 @@
       "reason": "4 of 5 subtests fail; first: assert_true: The element must now be upgraded expected true got false"
     },
     {
-      "file": "custom-elements/registries/valid-custom-element-names.html",
-      "reason": "2260 of 2371 subtests fail; first: promise_test: Unhandled rejection with value: object \"SyntaxError: \"a-🅱\" is not a valid custom element name.\""
-    },
-    {
       "file": "custom-elements/shadow-descendant-lifecycle-order.html",
       "reason": "2 of 2 subtests fail; first: assert_array_equals: lengths differ, expected array [\"upgrade:root\", \"upgrade:shadow\", \"upgrade:nested\", \"upgrade:light\", \"upgrade:leaf\"] length 5, go…"
     },

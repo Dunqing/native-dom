@@ -109,7 +109,7 @@ export class CustomElementRegistry {
   }
 
   get(name: string): CustomElementConstructor | undefined {
-    return this.#definitions.get(asciiLowercase(name))?.constructor;
+    return this.#definitions.get(String(name))?.constructor;
   }
 
   getName(constructor: CustomElementConstructor): string | null {
@@ -117,7 +117,12 @@ export class CustomElementRegistry {
   }
 
   whenDefined(name: string): Promise<void> {
-    const normalizedName = validateCustomElementName(name);
+    let normalizedName: string;
+    try {
+      normalizedName = validateCustomElementName(name);
+    } catch (error) {
+      return Promise.reject(error);
+    }
     if (this.#definitions.has(normalizedName)) {
       return Promise.resolve();
     }
@@ -190,10 +195,38 @@ export class CustomElementRegistry {
   }
 }
 
+const reservedCustomElementNames = new Set([
+  "annotation-xml",
+  "color-profile",
+  "font-face",
+  "font-face-src",
+  "font-face-uri",
+  "font-face-format",
+  "font-face-name",
+  "missing-glyph"
+]);
+
+/**
+ * A valid custom element name: a valid element local name that starts with a
+ * lowercase ASCII letter, contains a hyphen and no uppercase ASCII letter, and
+ * is not reserved (whatwg/html#7991). After an ASCII letter, a local name may
+ * contain anything but NUL, ASCII whitespace, "/" and ">".
+ */
+export function isValidCustomElementName(name: string): boolean {
+  return (
+    /^[a-z][^\0\t\n\f\r />A-Z]*$/.test(name) &&
+    name.includes("-") &&
+    !reservedCustomElementNames.has(name)
+  );
+}
+
 function validateCustomElementName(name: string): string {
-  const normalizedName = asciiLowercase(name);
-  if (!/^[a-z][.0-9_a-z\p{L}-]*-[.0-9_a-z\p{L}-]*$/u.test(normalizedName)) {
-    throw new DOMException(`"${name}" is not a valid custom element name.`, "SyntaxError");
+  const normalizedName = String(name);
+  if (!isValidCustomElementName(normalizedName)) {
+    throw new DOMException(
+      `"${normalizedName}" is not a valid custom element name.`,
+      "SyntaxError"
+    );
   }
   return normalizedName;
 }

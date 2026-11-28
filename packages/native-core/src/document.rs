@@ -916,14 +916,20 @@ impl DocumentStore {
 #[cfg(test)]
 mod tests;
 
-/// Whether `name` is a valid custom element name: a lowercase ASCII letter,
-/// then PCENChars including a hyphen, and not one of the reserved names.
+/// Whether `name` is a valid custom element name (whatwg/html#7991): a valid
+/// element local name that starts with a lowercase ASCII letter, contains a
+/// hyphen and no uppercase ASCII letter, and is not reserved. After an ASCII
+/// letter, a local name may contain anything but NUL, ASCII whitespace, `/`
+/// and `>`.
 pub(crate) fn is_valid_custom_element_name(name: &str) -> bool {
     let mut chars = name.chars();
     if !chars.next().is_some_and(|c| c.is_ascii_lowercase()) || !name.contains('-') {
         return false;
     }
-    if !chars.all(is_potential_custom_element_name_char) {
+    if !chars.all(|c| {
+        !c.is_ascii_uppercase()
+            && !matches!(c, '\0' | '\t' | '\n' | '\u{C}' | '\r' | ' ' | '/' | '>')
+    }) {
         return false;
     }
     !matches!(
@@ -937,22 +943,4 @@ pub(crate) fn is_valid_custom_element_name(name: &str) -> bool {
             | "font-face-name"
             | "missing-glyph"
     )
-}
-
-fn is_potential_custom_element_name_char(c: char) -> bool {
-    matches!(c,
-        '-' | '.' | '_' | '0'..='9' | 'a'..='z'
-        | '\u{B7}'
-        | '\u{C0}'..='\u{D6}'
-        | '\u{D8}'..='\u{F6}'
-        | '\u{F8}'..='\u{37D}'
-        | '\u{37F}'..='\u{1FFF}'
-        | '\u{200C}'..='\u{200D}'
-        | '\u{203F}'..='\u{2040}'
-        | '\u{2070}'..='\u{218F}'
-        | '\u{2C00}'..='\u{2FEF}'
-        | '\u{3001}'..='\u{D7FF}'
-        | '\u{F900}'..='\u{FDCF}'
-        | '\u{FDF0}'..='\u{FFFD}'
-        | '\u{10000}'..='\u{EFFFF}')
 }

@@ -1077,3 +1077,31 @@ describe("duplicate shadow roots and definitions", () => {
     );
   });
 });
+
+describe("custom element names", () => {
+  it("follow the HTML Standard's valid custom element names", async () => {
+    const { customElements, HTMLElement } = new Window();
+    for (const name of ["a-🅱", "x-é", "x-\u{10000}", "a-b.c_d", "annotation-xml-custom"]) {
+      customElements.define(name, class extends HTMLElement {});
+      expect(customElements.get(name)).toBeDefined();
+    }
+    for (const name of [
+      "A-b",
+      "a-B",
+      "ab",
+      "a-b c",
+      "a-b/c",
+      "1-a",
+      "font-face",
+      "missing-glyph"
+    ]) {
+      expect(() => customElements.define(name, class extends HTMLElement {})).toThrow(
+        expect.objectContaining({ name: "SyntaxError" })
+      );
+      await expect(customElements.whenDefined(name)).rejects.toMatchObject({
+        name: "SyntaxError"
+      });
+    }
+    expect(customElements.get("X-É")).toBeUndefined();
+  });
+});
