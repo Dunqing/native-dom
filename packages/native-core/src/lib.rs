@@ -1829,6 +1829,14 @@ impl NativeDocument {
     }
 }
 
+/// Sets the device's `prefers-reduced-motion` setting (true for `reduce`) for the
+/// stylesheets parsed after it on this thread.
+#[cfg(feature = "stylo")]
+#[napi]
+pub fn stylo_set_prefers_reduced_motion(reduce: bool) {
+    stylo::set_prefers_reduced_motion(reduce);
+}
+
 #[napi]
 pub fn parse_html_document_native(html: String) -> Result<NativeDocument> {
     Ok(NativeDocument {

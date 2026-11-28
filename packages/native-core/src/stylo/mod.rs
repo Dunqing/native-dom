@@ -11,7 +11,10 @@ pub mod declarations;
 mod dom;
 mod forms;
 mod hints;
+mod media;
 pub mod sheets;
+
+pub use media::set_prefers_reduced_motion;
 
 use std::sync::atomic::Ordering;
 use std::sync::Once;
@@ -2664,5 +2667,46 @@ mod tests {
         store.set_attribute(fs, "disabled", "").unwrap();
         engine.flush(&mut store, 0.0);
         assert_eq!(v(&engine, &store, a, "margin-right"), "3px");
+    }
+
+    #[test]
+    fn prefers_reduced_motion_follows_the_device_setting() {
+        let css = "@media (prefers-reduced-motion: reduce) { div { width: 1px } } \
+                   @media (PREFERS-REDUCED-MOTION:no-preference) { div { height: 2px } } \
+                   @media not (prefers-reduced-motion) { div { margin-left: 3px } }";
+        for reduce in [false, true] {
+            super::set_prefers_reduced_motion(reduce);
+            let mut store = parse_html_document("<div id=d></div>").unwrap();
+            let div = elements(&store)
+                .into_iter()
+                .find(|n| {
+                    matches!(&store.node(*n).unwrap().kind, NodeKind::Element(e)
+                        if e.attributes.get("id").map(String::as_str) == Some("d"))
+                })
+                .unwrap();
+            let mut engine = StyleEngine::new(1024, 768);
+            engine.set_author_sheets(vec![css.to_owned()]);
+            engine.flush(&mut store, 0.0);
+            let value = |p| engine.value(&store, div, p).unwrap_or_default();
+            let want = if reduce {
+                ["1px", "auto", "0px"]
+            } else {
+                ["auto", "2px", "3px"]
+            };
+            let got = [value("width"), value("height"), value("margin-left")];
+            assert_eq!(got, want.map(String::from), "{reduce}");
+
+            let sheet = super::sheets::CssomSheet::new(css);
+            assert_eq!(sheet.rule_prelude(&[0]), "(prefers-reduced-motion: reduce)");
+            assert_eq!(
+                sheet.rule_prelude(&[1]),
+                "(prefers-reduced-motion: no-preference)"
+            );
+            assert_eq!(sheet.rule_prelude(&[2]), "not (prefers-reduced-motion)");
+            assert!(sheet
+                .rule_css_text(&[0])
+                .starts_with("@media (prefers-reduced-motion: reduce) {"));
+        }
+        super::set_prefers_reduced_motion(false);
     }
 }

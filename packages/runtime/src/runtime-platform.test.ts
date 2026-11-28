@@ -2202,6 +2202,32 @@ describe("runtime platform", () => {
     expect(printWindow.matchMedia("print and (prefers-color-scheme: dark)").matches).toBe(true);
   });
 
+  it("applies prefers-reduced-motion stylesheet rules from the device setting", () => {
+    const css =
+      "div { transition-duration: 1s } " +
+      "@media (prefers-reduced-motion: reduce) { div { transition-duration: 0s } } " +
+      "@media (prefers-reduced-motion: no-preference) { div { color: rgb(1, 2, 3) } }";
+    const styled = (window: Window) => {
+      const style = window.document.createElement("style");
+      style.textContent = css;
+      window.document.head.append(style);
+      const div = window.document.createElement("div");
+      window.document.body.append(div);
+      return { style, computed: window.getComputedStyle(div) };
+    };
+    const reduced = styled(
+      new Window({ settings: { device: { prefersReducedMotion: "reduce" } } })
+    );
+    const plain = styled(new Window());
+
+    expect(reduced.computed.transitionDuration).toBe("0s");
+    expect(reduced.computed.color).toBe("rgb(0, 0, 0)");
+    expect(plain.computed.transitionDuration).toBe("1s");
+    expect(plain.computed.color).toBe("rgb(1, 2, 3)");
+    const { sheet } = reduced.style as unknown as { sheet: { cssRules: CSSMediaRule[] } };
+    expect(sheet.cssRules[1].media.mediaText).toBe("(prefers-reduced-motion: reduce)");
+  });
+
   it("reports media query changes only relative to the last viewport change", () => {
     const window = new Window({ width: 1024, height: 768 });
     const late = window.matchMedia("(min-width: 1025px)");

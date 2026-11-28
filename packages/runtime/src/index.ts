@@ -342,7 +342,8 @@ import {
   normalizeScrollValue,
   noteShadowRootForStyle,
   noteStyleMutation,
-  renderedInnerText
+  renderedInnerText,
+  syncStyloReducedMotion
 } from "./rendering.js";
 import {
   optionElementsFor,
@@ -2515,6 +2516,7 @@ export class Window extends EventTarget {
       () => this.#closeWindow(),
       () => this.#waitUntilComplete()
     );
+    syncStyloReducedMotion(this);
     this.console = options.consoleProvided
       ? options.console
       : createVirtualConsole(this.happyDOM.virtualConsolePrinter);

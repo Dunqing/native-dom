@@ -172,6 +172,17 @@ fn normalize_rule_fonts(rules: &[CssRule], lock: &SharedRwLock) {
     }
 }
 
+/// Stylesheet text with the media features and declarations Stylo's Servo build drops
+/// rewritten into ones it keeps.
+fn carry_sheet(css: &str) -> std::borrow::Cow<'_, str> {
+    match super::media::carry(css) {
+        std::borrow::Cow::Borrowed(_) => carry_unsupported(css),
+        std::borrow::Cow::Owned(media) => {
+            std::borrow::Cow::Owned(carry_unsupported(&media).into_owned())
+        }
+    }
+}
+
 fn parse_contents(
     carried: &str,
     url: UrlExtraData,
@@ -251,7 +262,7 @@ pub struct CssomSheet {
 impl CssomSheet {
     pub fn new(css: &str) -> Self {
         let lock = lock();
-        let carried = carry_unsupported(css);
+        let carried = carry_sheet(css);
         let contents = parse_contents(&carried, url_data(), &lock);
         let sheet = Stylesheet {
             contents: lock.wrap(contents),
@@ -359,7 +370,7 @@ impl CssomSheet {
 
     /// CSSOM replaceSync: the sheet keeps its identity, with new rules.
     pub fn replace(&mut self, css: &str) {
-        let carried = carry_unsupported(css);
+        let carried = carry_sheet(css);
         let contents = parse_contents(&carried, url_data(), self.lock());
         {
             let mut guard = self.lock().write();
@@ -458,7 +469,7 @@ impl CssomSheet {
             }
             None => {}
         }
-        uncarry_unsupported(css)
+        super::media::uncarry(uncarry_unsupported(css))
     }
 
     /// A style rule's selectorText, a keyframe's keyText, a @keyframes or @layer rule's
@@ -470,7 +481,9 @@ impl CssomSheet {
                 CssRule::Style(r) => {
                     cssparser::ToCss::to_css_string(&r.read_with(&guard).selectors)
                 }
-                CssRule::Media(r) => r.media_queries.read_with(&guard).to_css_string(),
+                CssRule::Media(r) => {
+                    super::media::uncarry(r.media_queries.read_with(&guard).to_css_string())
+                }
                 CssRule::Supports(r) => r.condition.to_css_string(),
                 CssRule::Container(r) => r.conditions.to_css_string(),
                 CssRule::Keyframes(r) => r.read_with(&guard).name.to_css_string(),
@@ -545,7 +558,7 @@ impl CssomSheet {
         text: &str,
     ) -> Result<u32, MutateError> {
         let lock = self.lock().clone();
-        let carried = carry_unsupported(text);
+        let carried = carry_sheet(text);
         let rule = {
             let guard = lock.read();
             let (rules, containing, relative) = self

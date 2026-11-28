@@ -78,6 +78,18 @@ them is rewritten to `pointer-events: auto` (how Chromium hit-tests them on HTML
 elements) plus a carrier holding the keyword, which getComputedStyle and CSSOM
 report (`carry_svg_pointer_events` in `stylo/mod.rs`).
 
+## `prefers-reduced-motion`
+
+Stylo's Servo build has no `prefers-reduced-motion` media feature and turns a
+query that uses it into `not all`. Before Stylo parses a stylesheet, each
+`(prefers-reduced-motion)`, `(prefers-reduced-motion: reduce)` and
+`(prefers-reduced-motion: no-preference)` is rewritten to a
+`-moz-device-pixel-ratio` query that always or never matches, as the window's
+`settings.device.prefersReducedMotion` says (`stylo/media.rs`). CSSOM serializes
+the original feature. The setting is read when a sheet is parsed, so changing it
+later affects only the sheets parsed afterward. `matchMedia` reads the setting
+live, as before.
+
 ## Selectors
 
 - `:host-context()` is not parsed by the `selectors` crate, so rules that use it

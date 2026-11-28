@@ -58,6 +58,23 @@ export interface StyloBinding {
   enableStyloStyleSheets(() => new StyloStyleSheet(""));
 }
 
+let styloReducedMotion = false;
+
+/** Tells Stylo the window's `prefers-reduced-motion` setting, which Stylo's Servo build
+ *  lacks: native-core rewrites the feature when it parses a stylesheet, so the setting
+ *  applies to the stylesheets parsed after it changes. */
+export function syncStyloReducedMotion(view: unknown): void {
+  const device = (view as { happyDOM?: { settings?: { device?: unknown } } } | null)?.happyDOM
+    ?.settings?.device as { prefersReducedMotion?: unknown } | undefined;
+  const reduce = String(device?.prefersReducedMotion ?? "").toLowerCase() === "reduce";
+  if (reduce !== styloReducedMotion) {
+    styloReducedMotion = reduce;
+    (
+      nativeCore as unknown as { styloSetPrefersReducedMotion(reduce: boolean): void }
+    ).styloSetPrefersReducedMotion(reduce);
+  }
+}
+
 /** Mirrors runtime-only form-control state into the store, for :placeholder-shown,
  *  :invalid, :indeterminate and friends, and for layout (a text control's value). */
 export function flushStyloControls(): void {
@@ -227,6 +244,7 @@ export function styloBindingFor(element: Element): StyloBinding | null {
   }
   const binding = document._native as unknown as StyloBinding;
   const view = document.defaultView as { innerWidth?: number; innerHeight?: number } | null;
+  syncStyloReducedMotion(view);
   const width = view?.innerWidth ?? 1024;
   const height = view?.innerHeight ?? 768;
   const docWithSheets = document as unknown as {
