@@ -21,6 +21,7 @@ import {
   type ShadowRoot
 } from "./index.js";
 import { AnimationEvent, TransitionEvent } from "./events.js";
+import { webAnimationEffects } from "./animations.js";
 
 // Keep the CommonJS addon loader in Node when Vite evaluates a linked runtime.
 const nativeCore = createRequire(import.meta.url)(
@@ -44,6 +45,12 @@ export interface StyloBinding {
   styloAnimating(): boolean;
   styloNeedsAnimationTicks(): boolean;
   styloMayAnimate(): boolean;
+  // Web Animations effects: register one's easing, composite and keyframes ([offset,
+  // easing, composite, declarations, ...]), then set those in effect as [element id,
+  // effect id, directed progress, before flag, ...] (0: unchanged, 1: changed, 2: an
+  // effect is not registered).
+  styloSetWebEffect(id: number, easing: string, composite: string, keyframes: string[]): boolean;
+  styloSetWebAnimations(effects: number[]): number;
 }
 {
   const { StyloDeclarations, StyloStyleSheet } = nativeCore as unknown as {
@@ -304,7 +311,75 @@ export function styloBindingFor(element: Element): StyloBinding | null {
     document,
     (document as unknown as { _treeVersion(): number })._treeVersion()
   );
+  syncWebAnimations(document, binding);
   return binding;
+}
+
+// Per document: the effects native-core has registered (id to signature), whether the
+// last effects it was given were none, and a version that changes with them.
+const webAnimationState = new WeakMap<
+  object,
+  { registered: Map<number, string>; empty: boolean; version: number }
+>();
+
+/**
+ * Gives native-core the Web Animations effects in effect at the animations' current
+ * times, so computed styles and layout apply them. Returns a version that changes
+ * whenever they change.
+ */
+function syncWebAnimations(document: Document, binding: StyloBinding): number {
+  let state = webAnimationState.get(document);
+  const effects = webAnimationEffects(document);
+  if (!state) {
+    if (effects.length === 0) {
+      return 0;
+    }
+    state = { registered: new Map(), empty: true, version: 0 };
+    webAnimationState.set(document, state);
+  }
+  if (effects.length === 0 && state.empty) {
+    return state.version;
+  }
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const list: number[] = [];
+    const listed = new Set<number>();
+    for (const { effect, target, progress, before } of effects) {
+      const id = effect._nativeId;
+      const signature = effect._nativeSignature;
+      if (state.registered.get(id) !== signature) {
+        const easing = String(effect.getTiming().easing ?? "linear");
+        if (!binding.styloSetWebEffect(id, easing, effect.composite, effect._nativeKeyframes())) {
+          continue;
+        }
+        state.registered.set(id, signature);
+      }
+      listed.add(id);
+      list.push(
+        (target as unknown as { _nativeId: number })._nativeId,
+        id,
+        progress,
+        before ? 1 : 0
+      );
+    }
+    const result = binding.styloSetWebAnimations(list);
+    // native-core forgets the effects it is not given.
+    for (const id of state.registered.keys()) {
+      if (!listed.has(id)) {
+        state.registered.delete(id);
+      }
+    }
+    if (result === 2) {
+      // A new engine (the viewport changed) has none of them.
+      state.registered.clear();
+      continue;
+    }
+    if (result === 1) {
+      state.version++;
+    }
+    state.empty = list.length === 0;
+    break;
+  }
+  return state.version;
 }
 
 function styloComputedStyleFor(
@@ -333,6 +408,7 @@ const computedStyleCache = new WeakMap<
     string,
     {
       animationTime: number;
+      webAnimations: number;
       cssVersion: number;
       documentVersion: number;
       rendered: boolean;
@@ -457,6 +533,11 @@ export function computedStyleFor(element: Element, pseudo?: string): CSSStyleDec
   const cssVersion = cssMutationVersion();
   // While CSS animations or transitions run, styles also follow the timeline.
   const animationTime = rendered && document ? styloAnimationTime(document) : 0;
+  // And Web Animations effects follow their animations' times.
+  const webAnimations =
+    rendered && document
+      ? syncWebAnimations(document, document._native as unknown as StyloBinding)
+      : 0;
   // An empty pseudoElt means the element itself.
   const pseudoKey = pseudo || "";
   let cachedStyles = computedStyleCache.get(element);
@@ -465,7 +546,8 @@ export function computedStyleFor(element: Element, pseudo?: string): CSSStyleDec
     cached?.documentVersion === documentVersion &&
     cached.cssVersion === cssVersion &&
     cached.rendered === rendered &&
-    cached.animationTime === animationTime
+    cached.animationTime === animationTime &&
+    cached.webAnimations === webAnimations
   ) {
     return cached.style;
   }
@@ -478,7 +560,14 @@ export function computedStyleFor(element: Element, pseudo?: string): CSSStyleDec
     cachedStyles = new Map();
     computedStyleCache.set(element, cachedStyles);
   }
-  cachedStyles.set(pseudoKey, { animationTime, cssVersion, documentVersion, rendered, style });
+  cachedStyles.set(pseudoKey, {
+    animationTime,
+    cssVersion,
+    documentVersion,
+    rendered,
+    style,
+    webAnimations
+  });
   return style;
 }
 

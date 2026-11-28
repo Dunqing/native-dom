@@ -1751,6 +1751,71 @@ describe("runtime platform", () => {
     ).toEqual([]);
   });
 
+  it("applies Web Animations effects in computed style", async () => {
+    const window = new Window();
+    const { document } = window;
+    document.body.innerHTML =
+      "<div style='translate: -100px; width: 10px; color: red'><span>a</span></div>";
+    const div = document.querySelector("div")!;
+    const span = document.querySelector("span")!;
+    const style = window.getComputedStyle(div);
+
+    const move = div.animate([{ transform: "none" }, { transform: "translateX(100px)" }], {
+      duration: 100,
+      iterations: Infinity
+    });
+    move.pause();
+    move.currentTime = 25;
+    expect(style.transform).toBe("matrix(1, 0, 0, 1, 25, 0)");
+    // The effect does not replace other properties.
+    expect(style.getPropertyValue("translate")).toBe("-100px");
+    move.currentTime = 150;
+    expect(style.transform).toBe("matrix(1, 0, 0, 1, 50, 0)");
+
+    // Implicit from keyframes take the underlying value; inherited values reach children.
+    const grow = div.animate({ width: "20px", color: "blue" }, { duration: 100, fill: "forwards" });
+    grow.pause();
+    grow.currentTime = 50;
+    expect(style.width).toBe("15px");
+    expect(window.getComputedStyle(span).color).toBe("rgb(128, 0, 128)");
+    div.style.width = "30px";
+    expect(style.width).toBe("25px");
+
+    // Direction, easing, delay and fill.
+    grow.effect!.updateTiming({ direction: "reverse", easing: "steps(2, end)" });
+    grow.currentTime = 10;
+    expect(style.width).toBe("25px");
+    grow.currentTime = 60;
+    expect(style.width).toBe("30px");
+    grow.effect!.updateTiming({ direction: "normal", easing: "linear", delay: 50 });
+    grow.currentTime = 10;
+    expect(style.width).toBe("30px");
+    grow.finish();
+    expect(style.width).toBe("20px");
+    grow.cancel();
+    expect(style.width).toBe("30px");
+    move.cancel();
+    expect(style.transform).toBe("none");
+
+    // Offsets, keyframe easings, and composite.
+    const keyed = div.animate(
+      [{ opacity: 0 }, { opacity: 0.8, offset: 0.8, easing: "steps(1, start)" }, { opacity: 1 }],
+      { duration: 100 }
+    );
+    keyed.pause();
+    keyed.currentTime = 40;
+    expect(style.opacity).toBe("0.4");
+    keyed.currentTime = 85;
+    expect(style.opacity).toBe("1");
+    keyed.cancel();
+    const added = div.animate({ translate: ["0px", "10px"] }, { duration: 100, composite: "add" });
+    added.pause();
+    added.currentTime = 50;
+    expect(style.getPropertyValue("translate")).toBe("-95px");
+    added.cancel();
+    expect(style.getPropertyValue("translate")).toBe("-100px");
+  });
+
   it("runs idle callbacks after animation frames with a deadline", async () => {
     const window = new Window();
     const calls: string[] = [];

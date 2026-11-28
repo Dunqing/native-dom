@@ -114,6 +114,36 @@ util/box tests depend on it.
 - `@property` is enabled (`layout.css.properties-and-values.enabled`), as in
   Chromium.
 
+## Web Animations
+
+Stylo runs CSS animations and transitions itself, but it has no Web Animations
+API and keeps the keyframe machinery of its animations private. Effects created
+by `element.animate()` and `new KeyframeEffect()` are applied in
+`stylo/effects.rs`, at the same cascade level as CSS animations and after
+them (Chromium's composite order puts script animations after CSS ones). The
+runtime keeps the timing (`animations.ts`). Before each style or layout read
+it sends every effect in effect with its directed progress. native-core then
+does the rest:
+
+- It cascades each keyframe's declarations against the element's base style,
+  which is its style without these effects. This is how Servo computes a CSS
+  animation's keyframes.
+- It interpolates the keyframes at the progress, composites the effects in
+  order, and gives the element the result through `TElement::animation_rule`.
+
+A keyframe's values depend on the base style, which the traversal computes.
+So when an element's rules or its parent's style changed, the flush computes
+its keyframes again after the traversal and restyles the element once more.
+
+Limits:
+
+- Effects on pseudo-elements (`pseudoElement`) are not applied.
+- An element that runs both CSS animations and script animations takes the CSS
+  animations' values into its base style only when its keyframes are next
+  recomputed.
+- `getAnimations()` returns only script animations. CSS animations and
+  transitions have no `CSSAnimation` or `CSSTransition` objects.
+
 ## Behavior that follows Chromium rather than the old TypeScript path
 
 - An element outside a document or shadow tree has no computed style: every

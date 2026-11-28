@@ -59,6 +59,8 @@ pub(crate) struct StyNode {
     /// Whether Stylo may have started CSS animations or transitions for this element,
     /// so the animation hooks below look it up in the document's animation set.
     pub(crate) may_have_animations: AtomicBool,
+    /// The values of the element's Web Animations effects (`effects.rs`).
+    pub(crate) web_effects: Option<Arc<Locked<PropertyDeclarationBlock>>>,
 }
 
 // SAFETY: the engine runs Stylo's traversal sequentially, and Stylo only mutates
@@ -113,6 +115,7 @@ impl StyNode {
             snapshot_handled: AtomicBool::new(false),
             selector_flags: AtomicUsize::new(0),
             may_have_animations: AtomicBool::new(false),
+            web_effects: None,
         }
     }
 
@@ -656,7 +659,7 @@ impl<'a> TElement for SN<'a> {
         false
     }
     fn may_have_animations(&self) -> bool {
-        self.sty().may_have_animations.load(Ordering::Relaxed)
+        self.sty().may_have_animations.load(Ordering::Relaxed) || self.sty().web_effects.is_some()
     }
     fn set_may_have_animations(&self) {
         self.sty()
@@ -693,11 +696,30 @@ impl<'a> TElement for SN<'a> {
         &self,
         context: &SharedStyleContext,
     ) -> Option<Arc<Locked<PropertyDeclarationBlock>>> {
-        context.animations.get_animation_declarations(
-            &AnimationSetKey::new_for_non_pseudo(TNode::opaque(self)),
-            context.current_time_for_animations,
-            &self.shared().lock,
-        )
+        let css = if self.sty().may_have_animations.load(Ordering::Relaxed) {
+            context.animations.get_animation_declarations(
+                &AnimationSetKey::new_for_non_pseudo(TNode::opaque(self)),
+                context.current_time_for_animations,
+                &self.shared().lock,
+            )
+        } else {
+            None
+        };
+        // Script animations apply over CSS animations, as in Chromium's composite order.
+        match (css, &self.sty().web_effects) {
+            (css, None) => css,
+            (None, Some(web)) => Some(web.clone()),
+            (Some(css), Some(web)) => {
+                let lock = &self.shared().lock;
+                let guard = lock.read();
+                let mut block = css.read_with(&guard).clone();
+                for declaration in web.read_with(&guard).normal_declaration_iter() {
+                    block.push(declaration.clone(), style::properties::Importance::Normal);
+                }
+                drop(guard);
+                Some(Arc::new(lock.wrap(block)))
+            }
+        }
     }
     fn transition_rule(
         &self,

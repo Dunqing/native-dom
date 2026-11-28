@@ -9,11 +9,13 @@
 mod carried;
 pub mod declarations;
 mod dom;
+mod effects;
 mod forms;
 mod hints;
 mod media;
 pub mod sheets;
 
+pub use effects::ActiveEffect;
 pub use media::set_prefers_reduced_motion;
 
 use std::sync::atomic::Ordering;
@@ -186,6 +188,8 @@ pub struct StyleEngine {
     nodes: Vec<Option<Box<Entry>>>,
     snapshots: SnapshotMap,
     animations: DocumentAnimationSet,
+    /// Web Animations effects, which the runtime times (`effects.rs`).
+    web_effects: effects::WebEffects,
     /// The document timeline's time in seconds, which CSS animations and transitions
     /// run on (see `set_time`).
     now: f64,
@@ -262,6 +266,7 @@ impl StyleEngine {
             nodes: Vec::new(),
             snapshots: SnapshotMap::new(),
             animations: DocumentAnimationSet::default(),
+            web_effects: effects::WebEffects::default(),
             now: 0.0,
             animating: false,
             needs_ticks: false,
@@ -407,11 +412,17 @@ impl StyleEngine {
         let changes = std::mem::take(&mut store.style_log.changes);
         let overflowed = std::mem::take(&mut store.style_log.overflowed);
         let full = overflowed || self.epoch != Some(store.style_log.epoch);
-        if !full && changes.is_empty() && !self.sheets_dirty && !self.time_dirty {
+        if !full
+            && changes.is_empty()
+            && !self.sheets_dirty
+            && !self.time_dirty
+            && !self.web_effects.dirty
+        {
             return;
         }
         if full
             || self.sheets_dirty
+            || self.web_effects.dirty
             || !self.shadow_sheets_changed.is_empty()
             || (self.time_dirty && self.animating_layout())
         {
@@ -509,14 +520,20 @@ impl StyleEngine {
         self.shared.shadow.set(&*self.shadow);
         thread_state::enter(ThreadState::LAYOUT);
         self.tick_animations(store);
-        {
+        self.apply_web_effects_before_traversal(store);
+        // A second pass restyles elements whose Web Animations keyframes had to be
+        // computed against the base style the first one gave them.
+        for pass in 0..2 {
+            if pass == 1 && !self.apply_web_effects_after_traversal(store) {
+                break;
+            }
             let guard = self.shared.lock.read();
             let guards = StylesheetGuards::same(&guard);
             let root_el = SN(self.nodes[root.index()].as_deref().unwrap());
             self.stylist
                 .flush(&guards)
                 .process_style(root_el, Some(&self.snapshots));
-            if self.sheets_have_relative_selectors {
+            if pass == 0 && self.sheets_have_relative_selectors {
                 self.invalidate_relative_selectors();
             }
             let context = SharedStyleContext {
@@ -2578,6 +2595,106 @@ mod tests {
         engine.flush(&mut store, 0.0);
         assert_eq!(width(&engine, &store, "a"), "auto");
         assert_eq!(width(&engine, &store, "b"), "1px");
+    }
+
+    #[test]
+    fn applies_web_animation_effects() {
+        let mut store = parse_html_document(
+            "<div id=a style='translate: -100px; width: 10px; color: red'><span id=c></span></div>",
+        )
+        .unwrap();
+        let mut engine = StyleEngine::new(1024, 768);
+        engine.set_author_sheets(vec![".wide { width: 30px }".to_owned()]);
+        engine.flush(&mut store, 0.0);
+        let all = elements(&store);
+        let find = |name: &str| {
+            *all.iter()
+                .find(|n| {
+                    matches!(&store.node(**n).unwrap().kind, NodeKind::Element(e)
+                        if e.attributes.get("id").map(String::as_str) == Some(name))
+                })
+                .unwrap()
+        };
+        let (a, c) = (find("a"), find("c"));
+        let keyframes = |frames: &[(f64, &str)]| {
+            frames
+                .iter()
+                .map(|(offset, css)| {
+                    (
+                        *offset,
+                        "linear".to_owned(),
+                        "auto".to_owned(),
+                        css.to_string(),
+                    )
+                })
+                .collect::<Vec<_>>()
+        };
+        assert!(engine.set_web_effect(
+            1,
+            "linear",
+            "replace",
+            keyframes(&[
+                (0.0, "transform: none"),
+                (1.0, "transform: translateX(100px)")
+            ]),
+        ));
+        // Only `to`: the start is the underlying value, as in Web Animations.
+        assert!(engine.set_web_effect(
+            2,
+            "linear",
+            "replace",
+            keyframes(&[(1.0, "width: 20px; color: blue")])
+        ));
+        let active = |progress: f64| {
+            vec![
+                super::ActiveEffect {
+                    target: a,
+                    effect: 1,
+                    progress,
+                    before: false,
+                },
+                super::ActiveEffect {
+                    target: a,
+                    effect: 2,
+                    progress,
+                    before: false,
+                },
+            ]
+        };
+        assert_eq!(engine.set_web_animations(active(0.25)), 1);
+        engine.flush(&mut store, 0.0);
+        assert_eq!(
+            engine.value(&store, a, "transform").unwrap(),
+            "matrix(1, 0, 0, 1, 25, 0)"
+        );
+        assert_eq!(engine.value(&store, a, "translate").unwrap(), "-100px");
+        assert_eq!(engine.value(&store, a, "width").unwrap(), "12.5px");
+        // Descendants inherit animated values.
+        assert_eq!(engine.value(&store, c, "color").unwrap(), "rgb(191, 0, 64)");
+
+        assert_eq!(engine.set_web_animations(active(0.5)), 1);
+        engine.flush(&mut store, 0.0);
+        assert_eq!(
+            engine.value(&store, a, "transform").unwrap(),
+            "matrix(1, 0, 0, 1, 50, 0)"
+        );
+        assert_eq!(engine.value(&store, a, "width").unwrap(), "15px");
+
+        // A new base style moves the implicit start keyframe.
+        store.set_attribute(a, "class", "wide").unwrap();
+        engine.flush(&mut store, 0.0);
+        assert_eq!(engine.value(&store, a, "width").unwrap(), "15px");
+        store
+            .set_attribute(a, "style", "translate: -100px; width: 30px; color: red")
+            .unwrap();
+        engine.flush(&mut store, 0.0);
+        assert_eq!(engine.value(&store, a, "width").unwrap(), "25px");
+
+        assert_eq!(engine.set_web_animations(Vec::new()), 1);
+        engine.flush(&mut store, 0.0);
+        assert_eq!(engine.value(&store, a, "transform").unwrap(), "none");
+        assert_eq!(engine.value(&store, a, "width").unwrap(), "30px");
+        assert_eq!(engine.value(&store, c, "color").unwrap(), "rgb(255, 0, 0)");
     }
 
     #[test]

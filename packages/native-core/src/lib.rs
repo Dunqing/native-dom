@@ -387,6 +387,55 @@ impl NativeDocument {
         out
     }
 
+    /// Registers Web Animations effect `id`: its easing, its composite operation, and
+    /// its keyframes as `[computed offset, easing, composite, declarations, ...]`.
+    /// Returns false when the easing does not parse.
+    #[napi]
+    pub fn stylo_set_web_effect(
+        &mut self,
+        id: u32,
+        easing: String,
+        composite: String,
+        keyframes: Vec<String>,
+    ) -> bool {
+        let Some(engine) = self.stylo.as_mut() else {
+            return false;
+        };
+        let keyframes = keyframes
+            .chunks_exact(4)
+            .map(|k| {
+                (
+                    k[0].parse().unwrap_or(0.0),
+                    k[1].clone(),
+                    k[2].clone(),
+                    k[3].clone(),
+                )
+            })
+            .collect();
+        engine.set_web_effect(id, &easing, &composite, keyframes)
+    }
+
+    /// Sets the Web Animations effects in effect, in composite order, as `[element id,
+    /// effect id, directed progress, before phase (0 or 1), ...]`, forgetting the
+    /// registered effects not among them. Returns 0 when nothing changed, 1 when
+    /// something did, and 2 when an effect is not registered (nothing changes then).
+    #[napi]
+    pub fn stylo_set_web_animations(&mut self, effects: Vec<f64>) -> Result<u32> {
+        let Some(engine) = self.stylo.as_mut() else {
+            return Ok(0);
+        };
+        let mut active = Vec::with_capacity(effects.len() / 4);
+        for e in effects.chunks_exact(4) {
+            active.push(stylo::ActiveEffect {
+                target: decode_node_id(e[0] as i64)?,
+                effect: e[1] as u32,
+                progress: e[2],
+                before: e[3] != 0.0,
+            });
+        }
+        Ok(engine.set_web_animations(active))
+    }
+
     /// Whether CSS animations or transitions are running or waiting to start.
     #[napi]
     pub fn stylo_animating(&self) -> bool {

@@ -25,7 +25,7 @@ use style::values::computed::font::{FamilyName, FontFamilyNameSyntax, SingleFont
 use style::values::specified::font::FontFamily;
 use style_traits::{CssStringWriter, ParseError, ParsingMode, StyleParseErrorKind};
 
-fn url_data() -> UrlExtraData {
+pub(super) fn url_data() -> UrlExtraData {
     super::init_prefs();
     thread_local! {
         static URL: UrlExtraData =
@@ -34,7 +34,7 @@ fn url_data() -> UrlExtraData {
     URL.with(Clone::clone)
 }
 
-fn with_context<R>(url: &UrlExtraData, f: impl FnOnce(&mut ParserContext) -> R) -> R {
+pub(super) fn with_context<R>(url: &UrlExtraData, f: impl FnOnce(&mut ParserContext) -> R) -> R {
     let mut context = ParserContext::new(
         Origin::Author,
         url,
@@ -460,6 +460,11 @@ impl Declarations {
             while iter.next().is_some() {}
         });
         self.write_back();
+    }
+
+    /// The parsed declarations.
+    pub(super) fn into_block(self) -> PropertyDeclarationBlock {
+        self.block
     }
 
     pub fn css_text(&self) -> String {

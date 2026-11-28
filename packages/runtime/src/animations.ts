@@ -3,9 +3,11 @@ import { Event, EventTarget } from "./events.js";
 
 // A minimal Web Animations API. Animations keep time on their document's
 // timeline and settle their `ready` and `finished` promises and fire
-// `finish` and `cancel` as browsers do, but nothing is rendered, so
-// keyframes are stored, not interpolated. Like animation frames, finishing
-// uses the host's timers, so fake timers do not hold it back.
+// `finish` and `cancel` as browsers do. Keyframe effects apply in computed
+// style: before each style or layout read, `webAnimationEffects` gives
+// native-core each effect's progress, and Stylo interpolates the keyframes
+// (native-core's `stylo/effects.rs`). Like animation frames, finishing uses
+// the host's timers, so fake timers do not hold it back.
 
 const hostSetTimeout = globalThis.setTimeout.bind(globalThis);
 const hostClearTimeout = globalThis.clearTimeout.bind(globalThis);
@@ -27,6 +29,7 @@ export interface EffectTiming {
 
 export interface KeyframeAnimationOptions extends EffectTiming {
   id?: string;
+  composite?: string;
   timeline?: AnimationTimeline | null;
 }
 
@@ -144,6 +147,71 @@ export class AnimationEffect {
     this._animation?._timingChanged();
   }
 
+  /**
+   * @internal Web Animations' timing model at the animation's current time: the
+   * directed progress (before the effect's easing) and whether the before flag of the
+   * easing is set, or null when the effect is not in effect.
+   */
+  _directedProgress(): [progress: number, before: boolean] | null {
+    const localTime = this._animation?.currentTime ?? null;
+    if (localTime === null) {
+      return null;
+    }
+    const timing = this.#timing;
+    const duration = typeof timing.duration === "number" ? timing.duration : 0;
+    const { delay, iterations, iterationStart } = timing;
+    const activeDuration = duration === 0 || iterations === 0 ? 0 : duration * iterations;
+    const endTime = Math.max(delay + activeDuration + timing.endDelay, 0);
+    const rate = this._animation?.playbackRate ?? 1;
+    const beforeBoundary = Math.max(Math.min(delay, endTime), 0);
+    const afterBoundary = Math.max(Math.min(delay + activeDuration, endTime), 0);
+    // Keyframe effects fill as "none" for "auto".
+    const fill = timing.fill;
+    let phase: "before" | "active" | "after";
+    let activeTime: number;
+    if (localTime < beforeBoundary || (rate < 0 && localTime === beforeBoundary)) {
+      phase = "before";
+      if (fill !== "backwards" && fill !== "both") {
+        return null;
+      }
+      activeTime = Math.max(localTime - delay, 0);
+    } else if (localTime > afterBoundary || (rate >= 0 && localTime === afterBoundary)) {
+      phase = "after";
+      if (fill !== "forwards" && fill !== "both") {
+        return null;
+      }
+      activeTime = Math.max(Math.min(localTime - delay, activeDuration), 0);
+    } else {
+      phase = "active";
+      activeTime = localTime - delay;
+    }
+    const overall =
+      (duration === 0 ? (phase === "before" ? 0 : iterations) : activeTime / duration) +
+      iterationStart;
+    let simple = Number.isFinite(overall) ? overall % 1 : iterationStart % 1;
+    if (simple === 0 && phase !== "before" && activeTime === activeDuration && iterations !== 0) {
+      simple = 1;
+    }
+    let iteration =
+      phase === "after" && iterations === Infinity
+        ? Infinity
+        : simple === 1
+          ? Math.floor(overall) - 1
+          : Math.floor(overall);
+    if (!Number.isFinite(iteration)) {
+      iteration = 0;
+    }
+    const direction = timing.direction;
+    const forwards =
+      direction === "normal" ||
+      (direction === "alternate" && iteration % 2 === 0) ||
+      (direction === "alternate-reverse" && iteration % 2 !== 0);
+    return [
+      forwards ? simple : 1 - simple,
+      (phase === "before" && forwards) || (phase === "after" && !forwards)
+    ];
+  }
+
   /** @internal The end of the effect, in milliseconds of local time. */
   get _endTime(): number {
     return this.getComputedTiming().endTime;
@@ -174,14 +242,21 @@ export class KeyframeEffect extends AnimationEffect {
     super(typeof options === "number" ? { duration: options } : (options ?? {}));
     this.target = target;
     this.#keyframes = normalizeKeyframes(keyframes);
+    if (typeof options === "object" && options?.composite !== undefined) {
+      this.composite = String(options.composite);
+    }
   }
 
+  #keyframesVersion = 0;
+  /** @internal Identifies the effect to native-core. */
+  readonly _nativeId = ++effectIds;
+
   getKeyframes(): Keyframe[] {
-    const count = this.#keyframes.length;
+    const offsets = computedOffsets(this.#keyframes);
     return this.#keyframes.map((keyframe, index) => ({
       ...keyframe,
       offset: keyframe.offset ?? null,
-      computedOffset: keyframe.offset ?? (count === 1 ? 1 : index / Math.max(count - 1, 1)),
+      computedOffset: offsets[index],
       easing: keyframe.easing ?? "linear",
       composite: keyframe.composite ?? "auto"
     }));
@@ -189,6 +264,40 @@ export class KeyframeEffect extends AnimationEffect {
 
   setKeyframes(keyframes: Keyframe[] | Record<string, unknown> | null): void {
     this.#keyframes = normalizeKeyframes(keyframes);
+    this.#keyframesVersion++;
+  }
+
+  /** @internal What native-core is given: changes when the keyframes, easing or composite do. */
+  get _nativeSignature(): string {
+    return `${this.#keyframesVersion}|${String(this.getTiming().easing)}|${this.composite}`;
+  }
+
+  /**
+   * @internal The keyframes for native-core, sorted by computed offset, as
+   * `[offset, easing, composite, declarations, ...]`.
+   */
+  _nativeKeyframes(): string[] {
+    const offsets = computedOffsets(this.#keyframes);
+    const order = this.#keyframes
+      .map((keyframe, index) => ({ keyframe, offset: offsets[index], index }))
+      .sort((a, b) => a.offset - b.offset || a.index - b.index);
+    const result: string[] = [];
+    for (const { keyframe, offset } of order) {
+      let declarations = "";
+      for (const [name, value] of Object.entries(keyframe)) {
+        if (name === "offset" || name === "easing" || name === "composite" || value == null) {
+          continue;
+        }
+        declarations += `${cssPropertyName(name)}: ${String(value)}; `;
+      }
+      result.push(
+        String(offset),
+        String(keyframe.easing ?? "linear"),
+        String(keyframe.composite ?? "auto"),
+        declarations
+      );
+    }
+    return result;
   }
 
   get [Symbol.toStringTag](): string {
@@ -238,6 +347,8 @@ function deferred(): Deferred {
 
 /** Animations that are running, paused, or finished and filling, by document. */
 const relevantAnimations = new WeakMap<object, Set<Animation>>();
+let effectIds = 0;
+let animationSequence = 0;
 
 export class Animation extends EventTarget {
   id = "";
@@ -254,6 +365,8 @@ export class Animation extends EventTarget {
   #finished = deferred();
   #finishTimer: ReturnType<typeof hostSetTimeout> | null = null;
   #replaceState: "active" | "removed" | "persisted" = "active";
+  /** @internal Creation order, which is the composite order of script animations. */
+  readonly _sequence = ++animationSequence;
 
   constructor(effect: AnimationEffect | null = null, timeline?: AnimationTimeline | null) {
     super();
@@ -719,6 +832,87 @@ export function animationsOf(
     }
   }
   return result;
+}
+
+/** A keyframe effect in effect on an element, as native-core applies it. */
+export interface WebAnimationEffect {
+  effect: KeyframeEffect;
+  target: AnimationTarget;
+  progress: number;
+  before: boolean;
+}
+
+/**
+ * The keyframe effects of `document`'s animations that are in effect on elements, in
+ * composite order. Effects that target pseudo-elements are not applied.
+ */
+export function webAnimationEffects(document: object): WebAnimationEffect[] {
+  const animations = relevantAnimations.get(document);
+  if (!animations || animations.size === 0) {
+    return [];
+  }
+  const result: WebAnimationEffect[] = [];
+  for (const animation of [...animations].sort((a, b) => a._sequence - b._sequence)) {
+    const effect = animation.effect;
+    if (
+      !(effect instanceof KeyframeEffect) ||
+      effect.pseudoElement !== null ||
+      animation.replaceState === "removed"
+    ) {
+      continue;
+    }
+    const target = effect.target;
+    if (!target || !target.isConnected || !isRelevant(animation)) {
+      continue;
+    }
+    const progress = effect._directedProgress();
+    if (progress) {
+      result.push({ effect, target, progress: progress[0], before: progress[1] });
+    }
+  }
+  return result;
+}
+
+/** A keyframe's property name as CSS writes it: `marginTop` is `margin-top`. */
+function cssPropertyName(name: string): string {
+  if (name.startsWith("--")) {
+    return name;
+  }
+  if (name === "cssFloat") {
+    return "float";
+  }
+  if (name === "cssOffset") {
+    return "offset";
+  }
+  const kebab = name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
+  return kebab.startsWith("webkit-") ? `-${kebab}` : kebab;
+}
+
+/** Web Animations' computed keyframe offsets: missing ones spaced evenly. */
+function computedOffsets(keyframes: Keyframe[]): number[] {
+  const offsets = keyframes.map((keyframe) =>
+    typeof keyframe.offset === "number" ? keyframe.offset : null
+  );
+  const last = offsets.length - 1;
+  if (last === 0 && offsets[0] === null) {
+    offsets[0] = 1;
+  } else if (last > 0) {
+    offsets[0] ??= 0;
+    offsets[last] ??= 1;
+  }
+  let known = 0;
+  for (let index = 1; index <= last; index++) {
+    const offset = offsets[index];
+    if (offset === null) {
+      continue;
+    }
+    const from = offsets[known] as number;
+    for (let between = known + 1; between < index; between++) {
+      offsets[between] = from + ((offset - from) * (between - known)) / (index - known);
+    }
+    known = index;
+  }
+  return offsets as number[];
 }
 
 function isRelevant(animation: Animation): boolean {
