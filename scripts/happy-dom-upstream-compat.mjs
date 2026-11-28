@@ -3251,12 +3251,10 @@ Runtime.Window.prototype.getComputedStyle = function getComputedStyle(
     frame?.page.context.browser.settings.disableComputedStyleRendering ||
       shimHappyDOM(this).settings.disableComputedStyleRendering
   );
-  const resolveStyle = () =>
-    shimIsConnectedForComputedStyle(element)
-      ? shimNativeGetComputedStyle.call(this, element, pseudoElement)
-      : new Runtime.CSSStyleDeclaration();
+  // A disconnected element's declaration stays live: it reads no styles until the
+  // element is connected, as the runtime's own does.
   if (!shimIsConnectedForComputedStyle(element)) {
-    return new Runtime.CSSStyleDeclaration("", null, resolveStyle);
+    return shimNativeGetComputedStyle.call(this, element, pseudoElement);
   }
   const style = shimNativeGetComputedStyle.call(this, element, pseudoElement);
   const root = element.getRootNode();

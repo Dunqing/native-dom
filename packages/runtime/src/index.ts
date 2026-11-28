@@ -64,6 +64,7 @@ import {
   StylePropertyMapReadOnly,
   createOwnedStyleSheet,
   cssEscape,
+  enableComputedDeclarations,
   isStyleRelevantAttribute
 } from "./css.js";
 import {
@@ -699,6 +700,9 @@ export type {
   IntersectionObserverInit,
   ResizeObserverCallback
 } from "./observers.js";
+
+// getComputedStyle's declarations read computed styles and used values from here.
+enableComputedDeclarations(computedStyleFor, usedStyleValue);
 
 const require = createRequire(import.meta.url);
 const nativeCore = require("@native-dom/native-core") as typeof import("@native-dom/native-core");
@@ -2587,13 +2591,7 @@ export class Window extends EventTarget {
 
   getComputedStyle(element: Element, pseudoElement?: string | null): CSSStyleDeclaration {
     const pseudo = pseudoElement == null ? "" : String(pseudoElement);
-    return new CSSStyleDeclaration(
-      "",
-      null,
-      () => computedStyleFor(element, pseudo),
-      false,
-      pseudo ? null : (name) => usedStyleValue(element, String(name).toLowerCase())
-    );
+    return new CSSStyleDeclaration("", null, element, false, pseudo);
   }
 
   queueMicrotask(callback: VoidFunction): void {

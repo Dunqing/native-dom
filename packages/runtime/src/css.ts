@@ -490,14 +490,81 @@ function throwStyloMutateError(code: number, ruleText: string): void {
   throw new DOMException(`Failed to parse the rule '${ruleText}'.`, "SyntaxError");
 }
 
+// One handler for every declaration's Proxy. Indices read the declaration's items; other
+// properties read the declaration itself, with methods bound to it, as its private
+// fields are not reachable through the Proxy.
+const declarationProxyHandler: ProxyHandler<CSSStyleDeclaration> = {
+  get(target, property): unknown {
+    if (typeof property === "string" && isStyleIndex(property, target)) {
+      return target.item(Number(property));
+    }
+    const value = Reflect.get(target, property, target);
+    return typeof value === "function" ? boundMethod(target, property, value) : value;
+  },
+  set(target, property, value): boolean {
+    return Reflect.set(target, property, value, target);
+  },
+  getOwnPropertyDescriptor(target, property): PropertyDescriptor | undefined {
+    if (typeof property === "string" && isStyleIndex(property, target)) {
+      return {
+        configurable: true,
+        enumerable: true,
+        value: target.item(Number(property))
+      };
+    }
+    return Reflect.getOwnPropertyDescriptor(target, property);
+  },
+  has(target, property): boolean {
+    return (
+      (typeof property === "string" && isStyleIndex(property, target)) ||
+      Reflect.has(target, property)
+    );
+  }
+};
+
+// What the Proxy's `get` trap returns for a method: the method bound to the declaration,
+// bound once per declaration and method rather than on every access. Set in
+// CSSStyleDeclaration's static block, which can reach its private fields.
+let boundMethod: (target: CSSStyleDeclaration, property: PropertyKey, method: unknown) => unknown;
+
+// While true, CSSStyleDeclaration's constructor returns the instance itself, not an
+// index-aware Proxy of it: for declarations the runtime keeps to itself (computed styles
+// behind getComputedStyle), which no script reads by index.
+let constructingInternalDeclaration = false;
+
+/** Constructs `create()`'s declaration without the Proxy (see above). */
+export function internalDeclaration<T extends CSSStyleDeclaration>(create: () => T): T {
+  constructingInternalDeclaration = true;
+  try {
+    return create();
+  } finally {
+    constructingInternalDeclaration = false;
+  }
+}
+
+// What getComputedStyle declarations read: the element's computed style, and the used
+// value of a property that resolves to one (width, margins, ...) or null. Set by the
+// runtime's setup, as they live in modules that import this one.
+let computedDeclarationFor: (element: Element, pseudo: string) => CSSStyleDeclaration = () =>
+  new CSSStyleDeclaration();
+let usedValueFor: (element: Element, property: string) => string | null = () => null;
+
+export function enableComputedDeclarations(
+  computed: (element: Element, pseudo: string) => CSSStyleDeclaration,
+  used: (element: Element, property: string) => string | null
+): void {
+  computedDeclarationFor = computed;
+  usedValueFor = used;
+}
+
 export class CSSStyleDeclaration {
   parentRule: CSSRule | null = null;
 
   readonly #element: Element | null;
-  readonly #computedResolver: (() => CSSStyleDeclaration) | null;
-  // getComputedStyle's resolved values that are used values (width, margins, ...), or null
-  // to read the computed value.
-  readonly #computedUsed: ((name: string) => string | null) | null;
+  // getComputedStyle's element and pseudoElt: the declaration then reads that element's
+  // computed style through `computedDeclarationFor`.
+  readonly #computedElement: Element | null;
+  readonly #computedPseudo: string;
   // Whether a Stylo declaration block holds the declarations: an element's inline style
   // or a style rule's or keyframe's. Other blocks (@font-face descriptors, computed
   // styles' bases) keep their declarations as written in #descriptors.
@@ -510,70 +577,83 @@ export class CSSStyleDeclaration {
   #pendingText: string | null = null;
   // A stylesheet rule's block, until first use.
   #ruleBlock: StyloRuleBlock | null = null;
-  // Values read from #styloBlock, valid while #version is #nativeReadVersion.
-  readonly #nativeReads = new Map<string, string>();
+  // Values read from #styloBlock, valid while #version is #nativeReadVersion; created on
+  // the first read.
+  #nativeReads: Map<string, string> | null = null;
   #nativeReadVersion = -1;
   // Bumped on every change to the declarations; see `_declarationVersion`.
   #version = 0;
-  readonly #descriptors = new Map<string, { value: string; priority: string }>();
+  // Declarations of a block without Stylo, created when the first is set.
+  #descriptors: Map<string, { value: string; priority: string }> | null = null;
+  // Methods bound to this declaration, which its Proxy hands out (see `declarationProxy`).
+  #boundMethods: Map<PropertyKey, { method: unknown; bound: unknown }> | null = null;
 
   constructor(
     cssText = "",
     element: Element | null = null,
-    computedResolver: (() => CSSStyleDeclaration) | null = null,
+    // getComputedStyle's element, whose computed style this declaration reads.
+    computedElement: Element | null = null,
     // A style rule's or keyframe's declarations: true to parse `cssText` into a Stylo
     // block of their own, or the block a Stylo stylesheet holds (`cssText` is then
     // ignored).
     styleRule: boolean | StyloRuleBlock = false,
-    computedUsed: ((name: string) => string | null) | null = null
+    // getComputedStyle's pseudoElt ("" for the element itself).
+    computedPseudo = ""
   ) {
     this.#element = element;
-    this.#computedResolver = computedResolver;
-    this.#computedUsed = computedUsed;
+    this.#computedElement = computedElement;
+    this.#computedPseudo = computedPseudo;
     this.#sharesRuleBlock = typeof styleRule === "function";
     this.#native = this.#sharesRuleBlock || Boolean(element || styleRule);
     if (typeof styleRule === "function") {
       this.#ruleBlock = styleRule;
-    } else {
+    } else if (cssText !== "" || this.#native) {
       this.#setCssText(cssText, false);
+    } else {
+      // An empty block without Stylo: what #setCssText("") leaves.
+      this.#version = 1;
     }
-    return new Proxy(this, {
-      get(target, property): unknown {
-        if (typeof property === "string" && isStyleIndex(property, target)) {
-          return target.item(Number(property));
-        }
-        const value = Reflect.get(target, property, target);
-        return typeof value === "function" ? value.bind(target) : value;
-      },
-      set(target, property, value): boolean {
-        return Reflect.set(target, property, value, target);
-      },
-      getOwnPropertyDescriptor(target, property): PropertyDescriptor | undefined {
-        if (typeof property === "string" && isStyleIndex(property, target)) {
-          return {
-            configurable: true,
-            enumerable: true,
-            value: target.item(Number(property))
-          };
-        }
-        return Reflect.getOwnPropertyDescriptor(target, property);
-      },
-      has(target, property): boolean {
-        return (
-          (typeof property === "string" && isStyleIndex(property, target)) ||
-          Reflect.has(target, property)
-        );
+    if (!constructingInternalDeclaration) {
+      // Scripts read declarations by index (`style[0]`), which only a Proxy can answer.
+      return new Proxy(this, declarationProxyHandler);
+    }
+  }
+
+  /** The computed style a getComputedStyle declaration reads, or null for other blocks. */
+  #computed(): CSSStyleDeclaration | null {
+    const element = this.#computedElement;
+    return element ? computedDeclarationFor(element, this.#computedPseudo) : null;
+  }
+
+  static {
+    boundMethod = (target, property, method) => {
+      target.#boundMethods ??= new Map();
+      const known = target.#boundMethods.get(property);
+      if (known !== undefined && known.method === method) {
+        return known.bound;
       }
-    });
+      const bound = (method as (...args: unknown[]) => unknown).bind(target);
+      target.#boundMethods.set(property, { method, bound });
+      return bound;
+    };
   }
 
   get cssText(): string {
-    if (this.#computedResolver) {
-      return this.#computedResolver().cssText;
+    const computed = this.#computed();
+    if (computed) {
+      return computed.cssText;
     }
     const stylo = this.#stylo();
     if (stylo) {
-      return this.#nativeRead("", () => stylo.cssText());
+      let text = this.#nativeRead("");
+      if (text === undefined) {
+        text = stylo.cssText();
+        this.#nativeReads!.set("", text);
+      }
+      return text;
+    }
+    if (!this.#descriptors) {
+      return "";
     }
     return [...this.#descriptors]
       .map(([name, { value, priority }]) =>
@@ -606,18 +686,22 @@ export class CSSStyleDeclaration {
     return this.#styloBlock;
   }
 
-  /** A read from #styloBlock, cached until the declarations change ("" keys cssText). */
-  #nativeRead(key: string, read: () => string): string {
+  /**
+   * A read from #styloBlock cached since the declarations last changed ("" keys cssText),
+   * or undefined; the caller reads it and stores it in #nativeReads, which this creates.
+   */
+  #nativeRead(key: string): string | undefined {
+    if (this.#nativeReads === null) {
+      this.#nativeReads = new Map();
+      this.#nativeReadVersion = this.#version;
+      return undefined;
+    }
     if (this.#nativeReadVersion !== this.#version) {
       this.#nativeReads.clear();
       this.#nativeReadVersion = this.#version;
+      return undefined;
     }
-    let value = this.#nativeReads.get(key);
-    if (value === undefined) {
-      value = read();
-      this.#nativeReads.set(key, value);
-    }
-    return value;
+    return this.#nativeReads.get(key);
   }
 
   set cssText(value: string) {
@@ -636,7 +720,7 @@ export class CSSStyleDeclaration {
         this.#stylo();
       }
     } else {
-      this.#descriptors.clear();
+      this.#descriptors?.clear();
       for (const declaration of String(value).split(";")) {
         const colon = declaration.indexOf(":");
         if (colon === -1) {
@@ -645,7 +729,7 @@ export class CSSStyleDeclaration {
         const name = normalizeStyleName(declaration.slice(0, colon));
         const { value: text, priority } = parseCssDeclarationValue(declaration.slice(colon + 1));
         if (name && text) {
-          this.#descriptors.set(name, { value: text, priority });
+          (this.#descriptors ??= new Map()).set(name, { value: text, priority });
         }
       }
     }
@@ -661,10 +745,11 @@ export class CSSStyleDeclaration {
   }
 
   get length(): number {
-    if (this.#computedResolver) {
-      return this.#computedResolver().length;
+    const computed = this.#computed();
+    if (computed) {
+      return computed.length;
     }
-    return this.#stylo()?.length() ?? this.#descriptors.size;
+    return this.#stylo()?.length() ?? this.#descriptors?.size ?? 0;
   }
 
   /**
@@ -673,7 +758,7 @@ export class CSSStyleDeclaration {
    * style views, whose contents follow the element instead.
    */
   _declarationVersion(): number {
-    return this.#computedResolver ? -1 : this.#version;
+    return this.#computedElement ? -1 : this.#version;
   }
 
   get display(): string {
@@ -1085,42 +1170,52 @@ export class CSSStyleDeclaration {
   }
 
   item(index: number): string {
-    if (this.#computedResolver) {
-      return this.#computedResolver().item(index);
+    const computed = this.#computed();
+    if (computed) {
+      return computed.item(index);
     }
     const stylo = this.#stylo();
     if (stylo) {
       return stylo.item(index);
     }
-    return [...this.#descriptors.keys()][index] ?? "";
+    return this.#descriptors ? ([...this.#descriptors.keys()][index] ?? "") : "";
   }
 
   getPropertyValue(name: string): string {
-    if (this.#computedResolver) {
-      const used = this.#computedUsed?.(name);
-      if (used != null) {
-        return used;
+    const element = this.#computedElement;
+    if (element) {
+      if (this.#computedPseudo === "") {
+        const used = usedValueFor(element, String(name).toLowerCase());
+        if (used != null) {
+          return used;
+        }
       }
-      return this.#computedResolver().getPropertyValue(name);
+      return computedDeclarationFor(element, this.#computedPseudo).getPropertyValue(name);
     }
     const normalized = normalizeStyleName(name);
     const stylo = this.#stylo();
     if (stylo) {
-      return this.#nativeRead(normalized, () => stylo.getPropertyValue(normalized));
+      let value = this.#nativeRead(normalized);
+      if (value === undefined) {
+        value = stylo.getPropertyValue(normalized);
+        this.#nativeReads!.set(normalized, value);
+      }
+      return value;
     }
-    return this.#descriptors.get(normalized)?.value ?? "";
+    return this.#descriptors?.get(normalized)?.value ?? "";
   }
 
   getPropertyPriority(name: string): string {
-    if (this.#computedResolver) {
-      return this.#computedResolver().getPropertyPriority(name);
+    const computed = this.#computed();
+    if (computed) {
+      return computed.getPropertyPriority(name);
     }
     const normalized = normalizeStyleName(name);
     const stylo = this.#stylo();
     if (stylo) {
       return stylo.getPropertyPriority(normalized);
     }
-    return this.#descriptors.get(normalized)?.priority ?? "";
+    return this.#descriptors?.get(normalized)?.priority ?? "";
   }
 
   setProperty(name: string, value: string | number | null, priority = ""): void {
@@ -1142,7 +1237,10 @@ export class CSSStyleDeclaration {
       }
       return;
     }
-    this.#descriptors.set(normalized, { value: text.trim(), priority: lowerPriority });
+    (this.#descriptors ??= new Map()).set(normalized, {
+      value: text.trim(),
+      priority: lowerPriority
+    });
     this.#changed();
   }
 
@@ -1158,8 +1256,8 @@ export class CSSStyleDeclaration {
       }
       return previous;
     }
-    const previous = this.#descriptors.get(normalized)?.value ?? "";
-    if (this.#descriptors.delete(normalized)) {
+    const previous = this.#descriptors?.get(normalized)?.value ?? "";
+    if (this.#descriptors?.delete(normalized)) {
       this.#changed();
     }
     return previous;
@@ -2182,13 +2280,24 @@ function parseMediaList(mediaText: string): string[] {
     .filter(Boolean);
 }
 
+// normalizeStyleName's results for the names it has seen, bounded: scripts choose them.
+const normalizedStyleNames = new Map<string, string>();
+
 function normalizeStyleName(name: string): string {
+  let normalized = normalizedStyleNames.get(name);
+  if (normalized !== undefined) {
+    return normalized;
+  }
   const trimmed = name.trim();
   // Custom property names are case-sensitive and never camel-cased.
-  if (trimmed.startsWith("--")) {
-    return trimmed;
+  normalized = trimmed.startsWith("--")
+    ? trimmed
+    : trimmed.replace(/[A-Z]/g, (character) => `-${character.toLowerCase()}`).toLowerCase();
+  if (normalizedStyleNames.size >= 2048) {
+    normalizedStyleNames.clear();
   }
-  return trimmed.replace(/[A-Z]/g, (character) => `-${character.toLowerCase()}`).toLowerCase();
+  normalizedStyleNames.set(name, normalized);
+  return normalized;
 }
 
 function cssPropertyNameForIDLAttribute(name: string): string {
@@ -2212,9 +2321,11 @@ function parseCssDeclarationValue(value: string): { priority: string; value: str
 
 // Reads `length` only for index-like keys: every proxied property access
 // comes through here, and computing `length` for names such as
-// `getPropertyValue` made each declaration method call O(properties).
+// `getPropertyValue` made each declaration method call O(properties). Property names
+// start with a letter, so most keys are ruled out by their first character.
 function isStyleIndex(property: string, declaration: CSSStyleDeclaration): boolean {
-  if (!/^(0|[1-9]\d*)$/.test(property)) {
+  const first = property.charCodeAt(0);
+  if (first < 48 || first > 57 || !/^(0|[1-9]\d*)$/.test(property)) {
     return false;
   }
   const index = Number(property);

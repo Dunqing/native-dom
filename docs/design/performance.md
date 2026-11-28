@@ -43,6 +43,11 @@ profile says otherwise.
   property first makes it cheap (`css.ts`, the `CSSStyleDeclaration`
   accessors). Below about 200 properties it doesn't matter: the 150 event
   handler attributes cost 0.4 ms per import.
+- **Keep Proxies to what scripts can see.** Every access through a `Proxy` runs
+  its trap, about 4x a plain object's access. A declaration scripts read by
+  index needs one, but the computed styles behind `getComputedStyle` are the
+  runtime's own and skip it (`internalDeclaration`); a trap that hands out
+  methods binds each once per object, not on every access.
 - **Cache derived strings.** Converting case allocates a new string on every
   call; `createElement` keeps the node name of each tag it has seen, bounded,
   since callers choose the names.

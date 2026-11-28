@@ -7,7 +7,8 @@ import {
   type NativeStyleSheet,
   enableStyloStyleSheets,
   enablePresentationalHintAttributes,
-  enableStyloDeclarations
+  enableStyloDeclarations,
+  internalDeclaration
 } from "./css.js";
 import { createRequire } from "node:module";
 import { nativeScrolling, scrollDestination, scrollElement } from "./scrolling.js";
@@ -358,7 +359,7 @@ class StyloComputedStyle extends CSSStyleDeclaration {
   }
 
   override getPropertyValue(name: string): string {
-    const property = name.startsWith("--") ? name : cssPropertyName(name);
+    const property = cssPropertyName(name);
     let value = this._styloValues.get(property);
     if (value === undefined) {
       value =
@@ -397,10 +398,23 @@ class StyloComputedStyle extends CSSStyleDeclaration {
   }
 }
 
+// cssPropertyName's results for the names it has seen, bounded: scripts choose them.
+const cssPropertyNames = new Map<string, string>();
+
 function cssPropertyName(name: string): string {
-  return name.includes("-")
-    ? name.toLowerCase()
-    : name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+  let property = cssPropertyNames.get(name);
+  if (property === undefined) {
+    property = name.startsWith("--")
+      ? name
+      : name.includes("-")
+        ? name.toLowerCase()
+        : name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+    if (cssPropertyNames.size >= 2048) {
+      cssPropertyNames.clear();
+    }
+    cssPropertyNames.set(name, property);
+  }
+  return property;
 }
 
 /**
@@ -567,24 +581,35 @@ function styloComputedStyleFor(
   if (display === null) {
     return null;
   }
-  return new StyloComputedStyle()._styloInit(binding, id, version, display, pseudo);
+  // The runtime's own: getComputedStyle hands out declarations that read this one.
+  return internalDeclaration(() => new StyloComputedStyle())._styloInit(
+    binding,
+    id,
+    version,
+    display,
+    pseudo
+  );
 }
 
-// Each element's computed styles, keyed by pseudoElt ("" for the element itself).
-const computedStyleCache = new WeakMap<
-  Element,
-  Map<
-    string,
-    {
-      animationTime: number;
-      webAnimations: number;
-      cssVersion: number;
-      documentVersion: number;
-      rendered: boolean;
-      style: CSSStyleDeclaration;
-    }
-  >
->();
+// What an element without a computed style reads (see computedStyleFor).
+let emptyComputedStyle: CSSStyleDeclaration | null = null;
+
+/** A computed style and the inputs it was computed from. */
+interface CachedComputedStyle {
+  document: Document | null;
+  treeVersion: number;
+  animationTime: number;
+  webAnimations: number;
+  cssVersion: number;
+  documentVersion: number;
+  rendered: boolean;
+  style: CSSStyleDeclaration;
+}
+
+// Each element's computed style, and its pseudo-elements' keyed by pseudoElt. Entries are
+// updated in place.
+const computedStyleCache = new WeakMap<Element, CachedComputedStyle>();
+const pseudoComputedStyleCache = new WeakMap<Element, Map<string, CachedComputedStyle>>();
 
 export function normalizeScrollValue(value: unknown): number {
   const number = Number(value);
@@ -694,7 +719,21 @@ export function computedStyleFor(element: Element, pseudo?: string): CSSStyleDec
   // those version bumps, so their styles follow every mutation instead.
   const document = element.ownerDocument;
   document?._syncSelectorFocusForStyle();
-  const rendered = document ? document._isRenderedForStyle(element) : false;
+  // An empty pseudoElt means the element itself.
+  const pseudoKey = pseudo || "";
+  const cached =
+    pseudoKey === ""
+      ? computedStyleCache.get(element)
+      : pseudoComputedStyleCache.get(element)?.get(pseudoKey);
+  // Whether the element is rendered changes only with the tree, so an entry from the same
+  // tree version answers it without asking native-core.
+  const treeVersion = document ? document._treeVersion() : -1;
+  const rendered =
+    cached !== undefined && cached.document === document && cached.treeVersion === treeVersion
+      ? cached.rendered
+      : document
+        ? document._isRenderedForStyle(element)
+        : false;
   const documentVersion = !document
     ? -1
     : rendered
@@ -708,10 +747,6 @@ export function computedStyleFor(element: Element, pseudo?: string): CSSStyleDec
     rendered && document
       ? syncWebAnimations(document, document._native as unknown as StyloBinding)
       : 0;
-  // An empty pseudoElt means the element itself.
-  const pseudoKey = pseudo || "";
-  let cachedStyles = computedStyleCache.get(element);
-  const cached = cachedStyles?.get(pseudoKey);
   if (
     cached?.documentVersion === documentVersion &&
     cached.cssVersion === cssVersion &&
@@ -725,19 +760,38 @@ export function computedStyleFor(element: Element, pseudo?: string): CSSStyleDec
   // Like Chromium, an element outside a document or shadow tree has no computed style.
   const style =
     (rendered && styloComputedStyleFor(element, documentVersion, pseudoKey || undefined)) ||
-    new CSSStyleDeclaration();
-  if (!cachedStyles) {
-    cachedStyles = new Map();
-    computedStyleCache.set(element, cachedStyles);
+    (emptyComputedStyle ??= internalDeclaration(() => new CSSStyleDeclaration()));
+  if (cached) {
+    cached.document = document;
+    cached.treeVersion = treeVersion;
+    cached.animationTime = animationTime;
+    cached.cssVersion = cssVersion;
+    cached.documentVersion = documentVersion;
+    cached.rendered = rendered;
+    cached.style = style;
+    cached.webAnimations = webAnimations;
+    return style;
   }
-  cachedStyles.set(pseudoKey, {
+  const entry: CachedComputedStyle = {
+    document,
+    treeVersion,
     animationTime,
     cssVersion,
     documentVersion,
     rendered,
     style,
     webAnimations
-  });
+  };
+  if (pseudoKey === "") {
+    computedStyleCache.set(element, entry);
+  } else {
+    let pseudoStyles = pseudoComputedStyleCache.get(element);
+    if (!pseudoStyles) {
+      pseudoStyles = new Map();
+      pseudoComputedStyleCache.set(element, pseudoStyles);
+    }
+    pseudoStyles.set(pseudoKey, entry);
+  }
   return style;
 }
 
@@ -749,13 +803,47 @@ export function computedStyleFor(element: Element, pseudo?: string): CSSStyleDec
 function styloAnimationTime(document: Document): number {
   const binding = document._native as unknown as StyloBinding;
   const now = documentTime(document);
+  // Asked again at the same time with nothing changed since, the engine's time is
+  // already `now`. A restyle since may have started a transition the memo doesn't know
+  // of, but its styles are still those at `now`, which are what is cached; the first read
+  // at a later time asks the engine again.
+  const memo = animationTimeMemo;
+  if (
+    memo.document === document &&
+    memo.now === now &&
+    memo.styleVersion === document._styleVersion() &&
+    memo.cssVersion === cssMutationVersion() &&
+    memo.renderInputs === renderInputs
+  ) {
+    return memo.time;
+  }
   binding.styloSetAnimationTime(now);
   const time = binding.styloAnimating() ? now : 0;
   if (lastAnimationTime.get(document) !== time) {
     lastAnimationTime.set(document, time);
     bumpRenderInputs();
   }
+  memo.document = document;
+  memo.now = now;
+  memo.styleVersion = document._styleVersion();
+  memo.cssVersion = cssMutationVersion();
+  memo.renderInputs = renderInputs;
+  memo.time = time;
   return time;
+}
+
+// styloAnimationTime's last answer and its inputs, for the one document read most.
+const animationTimeMemo: {
+  document: Document | null;
+  now: number;
+  styleVersion: number;
+  cssVersion: number;
+  renderInputs: number;
+  time: number;
+} = { document: null, now: 0, styleVersion: 0, cssVersion: 0, renderInputs: 0, time: 0 };
+
+function clearAnimationTimeMemo(): void {
+  animationTimeMemo.document = null;
 }
 
 // Per document, what styloAnimationTime last returned.
@@ -831,6 +919,7 @@ function runAnimationTick(document: Document): void {
     return;
   }
   binding.styloSetAnimationTime(documentTime(document));
+  clearAnimationTimeMemo();
   const events = binding.styloTickAnimations();
   bumpRenderInputs();
   for (let index = 0; index < events.length; index += 5) {
