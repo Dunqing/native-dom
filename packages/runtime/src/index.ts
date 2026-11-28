@@ -5973,8 +5973,13 @@ export class Document extends Node {
    * One accessor pair per name, shared by every window so that installing it keeps the window
    * on a shared hidden class (see `windowOwnScrollProperties`). The getter finds the document
    * that installed the name through `windowNamedPropertyOwners`.
+   *
+   * A static private field, not a static private method: V8 (seen on Node 22.23) segfaults
+   * lazily compiling a method of a class with more than ~75 private names and a static private
+   * method when the code comes from a code cache (`NODE_COMPILE_CACHE`, `vm.Script`
+   * `cachedData`). `Document` has that many private names.
    */
-  static #windowNamedPropertyDescriptor(name: string): PropertyDescriptor {
+  static readonly #windowNamedPropertyDescriptor = (name: string): PropertyDescriptor => {
     let descriptor = Document.#windowNamedPropertyDescriptors.get(name);
     if (descriptor) {
       return descriptor;
@@ -6003,7 +6008,7 @@ export class Document extends Node {
     };
     Document.#windowNamedPropertyDescriptors.set(name, descriptor);
     return descriptor;
-  }
+  };
 
   #resetWindowNamedProperties(): void {
     const windowObject = this._associatedWindow as unknown as Record<PropertyKey, unknown>;

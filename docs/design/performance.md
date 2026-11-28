@@ -50,6 +50,24 @@ profile says otherwise.
   runs on every tree read; only elements are keys of its `WeakMap`, so it looks
   up the node without an `instanceof Element` first.
 
+## Code caching
+
+Node's compile cache (`NODE_COMPILE_CACHE`, `module.enableCompileCache()`)
+cuts the bundled runtime import from about 26 to 16 ms, but the runtime does
+not turn it on. V8 on Node 22.23 segfaults lazily compiling a method of a
+class that has more than about 75 private names and a static private method,
+when the code comes from a code cache, whether Node's compile cache or
+`vm.Script` `cachedData`. The cache is process-wide, so enabling it from the
+runtime would expose users' own code to the crash. No Node release is known
+to fix it. The repro is on the research branch, in
+`research/browser-mode/data/2026-11-28-compile-cache/`.
+
+Users and tools can still set `NODE_COMPILE_CACHE` themselves, so runtime
+classes keep out of that shape: `Document` has 94 private names, so its
+per-name window descriptor factory is a static private field holding an arrow
+function, not a static private method. `runtime-compile-cache.test.ts` loads
+the bundle from a warm cache.
+
 ## Measuring
 
 Measure an allocation change with `scripts/perf/heap-sample.cjs` on the
