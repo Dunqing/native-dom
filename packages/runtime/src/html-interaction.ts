@@ -3,8 +3,6 @@ import { isDisabledFormElement } from "./forms.js";
 import { getHTMLElementState, htmlElementState } from "./html-state.js";
 import { elementShadowRootSymbol } from "./element-symbols.js";
 import { Element, HTMLElement, ShadowRoot, type Node } from "./index.js";
-import { computedStyleFor } from "./rendering.js";
-import { flatParent } from "./scrolling.js";
 
 const MODIFIER_KEYS = new Set(["Alt", "AltGraph", "CapsLock", "Control", "Meta", "Shift"]);
 
@@ -89,8 +87,7 @@ export function focusElement(target: Element, focusVisible?: boolean): void {
   }
   if (
     (element instanceof HTMLElement && isDisabledFormElement(element)) ||
-    isInertElement(element) ||
-    !isRenderedForFocus(element)
+    isInertElement(element)
   ) {
     return;
   }
@@ -278,29 +275,6 @@ function blurFocusedElement(element: Element, relatedTarget: Element | null): vo
   element.dispatchEvent(
     new FocusEvent("focusout", { bubbles: true, composed: true, relatedTarget })
   );
-}
-
-/**
- * A focusable area must be being rendered, as Chromium requires: not under display: none
- * (an element with display: contents generates no box but can still take focus) or
- * another element's content-visibility: hidden, and with visibility: visible. Reads the
- * runtime's computed styles, not the page-replaceable getComputedStyle.
- */
-function isRenderedForFocus(element: Element): boolean {
-  const own = computedStyleFor(element);
-  if (own.visibility === "hidden" || own.visibility === "collapse") {
-    return false;
-  }
-  for (let current: Element | null = element; current; current = flatParent(current)) {
-    const style = current === element ? own : computedStyleFor(current);
-    if (style.display === "none") {
-      return false;
-    }
-    if (current !== element && style.getPropertyValue("content-visibility") === "hidden") {
-      return false;
-    }
-  }
-  return true;
 }
 
 export function isConnectedForFocus(element: Element): boolean {

@@ -6624,6 +6624,19 @@ export class Element extends Node {
     return this.#shadowRoot?.mode === "open" ? this.#shadowRoot : null;
   }
 
+  /** Moves this element's shadow root to `target`, a new wrapper for the same node. */
+  _moveShadowRootTo(target: Element): void {
+    const root = this.#shadowRoot;
+    if (!root || target === this) {
+      return;
+    }
+    this.#shadowRoot = null;
+    delete (this as unknown as Record<symbol, unknown>)[elementShadowRootSymbol];
+    target.#shadowRoot = root;
+    Object.defineProperty(target, elementShadowRootSymbol, { configurable: true, value: root });
+    root._setHost(target);
+  }
+
   attachShadow(init: ShadowRootInit): ShadowRoot {
     if (this.#shadowRoot) {
       throw new DOMException("Shadow root has already been attached.", "NotSupportedError");
@@ -7991,6 +8004,9 @@ export class HTMLElement extends Element {
       if (construction.element === null) {
         super(construction.document, construction.id, construction.nodeName);
         construction.element = this;
+        // Upgrading keeps the element's shadow root, which the constructor can
+        // see, as Chromium upgrades the same object in place.
+        construction.previous?._moveShadowRootTo(this);
         // The node's wrapper from here on, so the constructor's own DOM calls see it.
         construction.document._storeWrapper(construction.id, this);
         return;
@@ -13788,7 +13804,7 @@ export class ShadowRoot extends DocumentFragment {
   #adoptedStyleSheets: CSSStyleSheet[] = [];
   readonly #clonable: boolean;
   readonly #delegatesFocus: boolean;
-  readonly #host: Element;
+  #host: Element;
   readonly #mode: "open" | "closed";
   readonly #serializable: boolean;
   readonly #slotAssignment: "manual" | "named";
@@ -13825,6 +13841,11 @@ export class ShadowRoot extends DocumentFragment {
 
   get host(): Element {
     return this.#host;
+  }
+
+  /** Points the root at a new wrapper for its host, which an upgrade creates. */
+  _setHost(host: Element): void {
+    this.#host = host;
   }
 
   get mode(): "open" | "closed" {

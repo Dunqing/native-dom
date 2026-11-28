@@ -49,7 +49,8 @@ function copyElementCloneState(source: Node, clone: Node, deep: boolean): void {
   copyElementSymbolProperty(source, clone, elementNamespaceURISymbol);
   copyElementSymbolProperty(source, clone, elementIsValueSymbol);
   const sourceShadowRoot = (source as unknown as Record<symbol, unknown>)[elementShadowRootSymbol];
-  if (!(sourceShadowRoot instanceof ShadowRoot)) {
+  // Clone steps copy only a clonable shadow root.
+  if (!(sourceShadowRoot instanceof ShadowRoot) || !sourceShadowRoot.clonable) {
     return;
   }
   const existingCloneShadowRoot = (clone as unknown as Record<symbol, unknown>)[
@@ -61,7 +62,7 @@ function copyElementCloneState(source: Node, clone: Node, deep: boolean): void {
   } else {
     cloneShadowRoot = clone.attachShadow({
       mode: sourceShadowRoot.mode,
-      clonable: sourceShadowRoot.clonable,
+      clonable: true,
       delegatesFocus: sourceShadowRoot.delegatesFocus,
       serializable: sourceShadowRoot.serializable,
       slotAssignment: sourceShadowRoot.slotAssignment
@@ -72,7 +73,7 @@ function copyElementCloneState(source: Node, clone: Node, deep: boolean): void {
       slotAssignment?: "manual" | "named";
     });
   }
-  if (!deep || !sourceShadowRoot.clonable) {
+  if (!deep) {
     return;
   }
   cloneShadowRoot.textContent = "";

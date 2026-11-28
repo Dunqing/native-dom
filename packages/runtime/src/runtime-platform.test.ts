@@ -1186,6 +1186,68 @@ describe("runtime platform", () => {
     expect(constructed).toEqual(["g", "t", "t"]);
   });
 
+  it("keeps a shadow root across an upgrade and clones only clonable shadow roots", () => {
+    const window = new Window();
+    const { document } = window;
+    const seen: Array<string | undefined> = [];
+    class Plain extends window.HTMLElement {
+      constructor() {
+        super();
+        this.attachShadow({ mode: "open" });
+      }
+    }
+    class Clonable extends window.HTMLElement {
+      constructor() {
+        super();
+        seen.push(this.shadowRoot?.innerHTML);
+        if (!this.shadowRoot) {
+          this.attachShadow({ mode: "open", clonable: true });
+        }
+      }
+    }
+    class Failing extends window.HTMLElement {
+      constructor() {
+        super();
+        throw new Error("upgrade failed");
+      }
+    }
+    const plain = document.createElement("x-plain");
+    plain.attachShadow({ mode: "open" }).innerHTML = "<b>plain</b>";
+    const clonable = document.createElement("x-clonable");
+    clonable.attachShadow({ mode: "open", clonable: true }).innerHTML = "<b>clonable</b>";
+    const failing = document.createElement("x-failing");
+    failing.attachShadow({ mode: "open" }).innerHTML = "<b>failing</b>";
+    document.body.append(clonable, failing);
+    const errors: unknown[] = [];
+    window.addEventListener("error", (event) => {
+      errors.push((event as InstanceType<typeof window.ErrorEvent>).error);
+      event.preventDefault();
+    });
+
+    window.customElements.define("x-clonable", Clonable);
+    window.customElements.define("x-failing", Failing);
+    // The upgrade's constructor sees the element's shadow root.
+    expect(seen).toEqual(["<b>clonable</b>"]);
+    const upgraded = document.querySelector("x-clonable") as HTMLElement;
+    expect(upgraded).toBeInstanceOf(Clonable);
+    expect(upgraded.shadowRoot?.host).toBe(upgraded);
+    // A failed upgrade keeps the element's wrapper and its shadow root.
+    expect(document.querySelector("x-failing")).toBe(failing);
+    expect(failing.shadowRoot?.innerHTML).toBe("<b>failing</b>");
+    expect(failing.shadowRoot?.host).toBe(failing);
+    expect(errors).toHaveLength(1);
+
+    window.customElements.define("x-plain", Plain);
+    const plainClone = plain.cloneNode(true) as HTMLElement;
+    // A shadow root that is not clonable is not copied, so the constructor attaches its own.
+    expect(plainClone).toBeInstanceOf(Plain);
+    expect(plainClone.shadowRoot?.innerHTML).toBe("");
+    const clonableClone = upgraded.cloneNode(true) as HTMLElement;
+    expect(seen).toEqual(["<b>clonable</b>", "<b>clonable</b>"]);
+    expect(clonableClone.shadowRoot?.innerHTML).toBe("<b>clonable</b>");
+    expect(clonableClone.shadowRoot?.host).toBe(clonableClone);
+  });
+
   it("upgrades clones of custom elements before cloneNode() and importNode() return", () => {
     const window = new Window();
     const { document } = window;

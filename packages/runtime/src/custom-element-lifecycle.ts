@@ -28,6 +28,8 @@ interface CustomElementConstruction {
   readonly upgrade: boolean;
   /** The construction stack's AlreadyConstructed marker: super() already ran. */
   element: HTMLElement | null;
+  /** The wrapper an upgrade replaces, whose shadow root moves to the new one in super(). */
+  readonly previous: HTMLElement | null;
 }
 
 /**
@@ -48,7 +50,8 @@ export function constructCustomElement(
   id: NodeId,
   nodeName: string,
   definition: CustomElementDefinition,
-  kind: CustomElementConstructionKind = "wrap"
+  kind: CustomElementConstructionKind = "wrap",
+  previous: HTMLElement | null = null
 ): HTMLElement {
   const previousConstruction = customElementConstruction;
   const construction: CustomElementConstruction = {
@@ -58,7 +61,8 @@ export function constructCustomElement(
     definition,
     // A customized built-in is created by upgrading the built-in element.
     upgrade: kind === "upgrade" || definition.extends !== undefined,
-    element: null
+    element: null,
+    previous
   };
   customElementConstruction = construction;
   try {
@@ -84,6 +88,12 @@ export function constructCustomElement(
       document._bumpMutationVersion(true, false);
     }
     return element;
+  } catch (error) {
+    // A failed upgrade keeps the old wrapper, so it gets its shadow root back.
+    if (previous && construction.element && construction.element !== previous) {
+      construction.element._moveShadowRootTo(previous);
+    }
+    throw error;
   } finally {
     customElementConstruction = previousConstruction;
   }
@@ -140,10 +150,11 @@ export function constructCustomElementOrReport(
   id: NodeId,
   nodeName: string,
   definition: CustomElementDefinition,
-  kind: CustomElementConstructionKind = "wrap"
+  kind: CustomElementConstructionKind = "wrap",
+  previous: HTMLElement | null = null
 ): HTMLElement | null {
   try {
-    return constructCustomElement(document, id, nodeName, definition, kind);
+    return constructCustomElement(document, id, nodeName, definition, kind, previous);
   } catch (error) {
     let failed = failedCustomElements.get(document);
     if (!failed) {
@@ -347,7 +358,8 @@ function upgradeCustomElement(element: HTMLElement, requireConnected = true): vo
     element._nativeId,
     element.nodeName,
     definition,
-    "upgrade"
+    "upgrade",
+    element
   );
   if (!upgraded) {
     // A failed upgrade leaves the element as it was, wrapper included.
