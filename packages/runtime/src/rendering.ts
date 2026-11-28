@@ -155,22 +155,28 @@ export function noteShadowRootForStyle(root: ShadowRoot): void {
   roots.add(root);
 }
 
-function pushShadowSheets(binding: StyloBinding, document: object, treeVersion: number): void {
+function pushShadowSheets(
+  binding: StyloBinding,
+  document: object,
+  treeVersion: number,
+  inputs: StyloSheetInputs
+): void {
   const roots = styloShadowRoots.get(document);
   if (!roots) {
     return;
   }
   for (const root of roots) {
-    const sheets: CSSStyleSheet[] = [];
+    const candidates: CSSStyleSheet[] = [];
     for (const element of root.querySelectorAll("style,link")) {
       const sheet = styleSheetForElement(element);
-      if (sheet && !sheet.disabled) {
-        sheets.push(sheet);
+      if (sheet) {
+        candidates.push(sheet);
       }
     }
     const adopted = (root as unknown as { adoptedStyleSheets?: CSSStyleSheet[] })
       .adoptedStyleSheets;
-    sheets.push(...(adopted ?? []).filter((sheet) => !sheet.disabled));
+    noteSheetInputs(inputs, root, candidates, adopted);
+    const sheets = [...candidates, ...(adopted ?? [])].filter((sheet) => !sheet.disabled);
     // Take the key after reading the sheets: reading a <style> element's sheet can
     // reparse it, which changes the CSS version.
     const key = `${cssMutationVersion()}:${treeVersion}`;
@@ -185,7 +191,99 @@ function pushShadowSheets(binding: StyloBinding, document: object, treeVersion: 
     const rootId = (root as unknown as { _nativeId: number })._nativeId;
     pushSheetsTo(binding, sheets, 0, () => binding.styloApplyShadowSheets(rootId));
     styloPushedShadowSheets.set(root, { key, sheets });
+    bumpRenderInputs();
   }
+}
+
+/**
+ * What the sheets last pushed for a document were read from. Until one of these changes,
+ * the document and its shadow roots have the same sheets, so styloBindingFor skips
+ * collecting them: owner elements change only with a mutation, sheet contents with the CSS
+ * version, and `disabled` and adopted sheet lists are checked one by one.
+ */
+interface StyloSheetInputs {
+  binding: StyloBinding;
+  mutationVersion: number;
+  cssVersion: number;
+  viewport: string;
+  shadowRoots: number;
+  // Every sheet read, enabled or not, with its `disabled` flag then.
+  sheets: CSSStyleSheet[];
+  disabled: boolean[];
+  // Each owner of adopted sheets, the list it returned and that list's contents then.
+  adoptedOwners: object[];
+  adoptedLists: (CSSStyleSheet[] | undefined)[];
+  adoptedSheets: CSSStyleSheet[][];
+}
+
+const styloSheetInputs = new WeakMap<object, StyloSheetInputs>();
+
+function noteSheetInputs(
+  inputs: StyloSheetInputs,
+  owner: object,
+  sheets: readonly CSSStyleSheet[],
+  adopted: CSSStyleSheet[] | undefined
+): void {
+  for (const sheet of sheets) {
+    inputs.sheets.push(sheet);
+    inputs.disabled.push(sheet.disabled);
+  }
+  for (const sheet of adopted ?? []) {
+    inputs.sheets.push(sheet);
+    inputs.disabled.push(sheet.disabled);
+  }
+  inputs.adoptedOwners.push(owner);
+  inputs.adoptedLists.push(adopted);
+  inputs.adoptedSheets.push(adopted ? [...adopted] : []);
+}
+
+function sheetInputsCurrent(
+  inputs: StyloSheetInputs,
+  binding: StyloBinding,
+  document: Document,
+  viewport: string
+): boolean {
+  if (
+    inputs.mutationVersion !== document._mutationVersion() ||
+    inputs.cssVersion !== cssMutationVersion() ||
+    inputs.viewport !== viewport ||
+    inputs.binding !== binding ||
+    inputs.shadowRoots !== (styloShadowRoots.get(document)?.size ?? 0)
+  ) {
+    return false;
+  }
+  for (let index = 0; index < inputs.sheets.length; index++) {
+    if (inputs.sheets[index].disabled !== inputs.disabled[index]) {
+      return false;
+    }
+  }
+  for (let index = 0; index < inputs.adoptedOwners.length; index++) {
+    const list = (inputs.adoptedOwners[index] as { adoptedStyleSheets?: CSSStyleSheet[] })
+      .adoptedStyleSheets;
+    const before = inputs.adoptedSheets[index];
+    if (
+      list !== inputs.adoptedLists[index] ||
+      (list?.length ?? 0) !== before.length ||
+      (list !== undefined && list.some((sheet, at) => sheet !== before[at]))
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+// Advances whenever the engine is given something besides the document's tree that can
+// change styles or layout: stylesheets, the animation timeline, Web Animations effects
+// and scroll offsets. With the document's mutation version, it keys cached layout reads.
+let renderInputs = 0;
+
+export function bumpRenderInputs(): void {
+  renderInputs++;
+}
+
+/** See `renderInputs`. */
+export function renderInputsVersion(): number {
+  return renderInputs;
 }
 
 class StyloComputedStyle extends CSSStyleDeclaration {
@@ -273,14 +371,32 @@ export function styloBindingFor(element: Element): StyloBinding | null {
   syncStyloReducedMotion(view);
   const width = view?.innerWidth ?? 1024;
   const height = view?.innerHeight ?? 768;
+  const viewport = `${Math.round(width)}x${Math.round(height)}`;
+  const known = styloSheetInputs.get(document);
+  if (known && sheetInputsCurrent(known, binding, document, viewport)) {
+    syncWebAnimations(document, binding);
+    return binding;
+  }
+  const inputs: StyloSheetInputs = {
+    binding,
+    mutationVersion: 0,
+    cssVersion: 0,
+    viewport,
+    shadowRoots: styloShadowRoots.get(document)?.size ?? 0,
+    sheets: [],
+    disabled: [],
+    adoptedOwners: [],
+    adoptedLists: [],
+    adoptedSheets: []
+  };
   const docWithSheets = document as unknown as {
     styleSheets: readonly CSSStyleSheet[];
     adoptedStyleSheets?: CSSStyleSheet[];
   };
-  const sheets = [...docWithSheets.styleSheets, ...(docWithSheets.adoptedStyleSheets ?? [])].filter(
-    (sheet) => !sheet.disabled
-  );
-  const viewport = `${Math.round(width)}x${Math.round(height)}`;
+  const owned = docWithSheets.styleSheets;
+  const adopted = docWithSheets.adoptedStyleSheets;
+  noteSheetInputs(inputs, document, owned, adopted);
+  const sheets = [...owned, ...(adopted ?? [])].filter((sheet) => !sheet.disabled);
   const sheetsKey = `${cssMutationVersion()}:${viewport}`;
   const pushed = styloPushedSheets.get(document);
   if (
@@ -305,12 +421,18 @@ export function styloBindingFor(element: Element): StyloBinding | null {
       binding.styloApplySheets(Math.round(width), Math.round(height), kept)
     );
     styloPushedSheets.set(document, { version: sheetsKey, viewport, sheets });
+    bumpRenderInputs();
   }
   pushShadowSheets(
     binding,
     document,
-    (document as unknown as { _treeVersion(): number })._treeVersion()
+    (document as unknown as { _treeVersion(): number })._treeVersion(),
+    inputs
   );
+  // Reading the sheets can reparse a <style> element's text, so take the versions after.
+  inputs.mutationVersion = document._mutationVersion();
+  inputs.cssVersion = cssMutationVersion();
+  styloSheetInputs.set(document, inputs);
   syncWebAnimations(document, binding);
   return binding;
 }
@@ -375,6 +497,7 @@ function syncWebAnimations(document: Document, binding: StyloBinding): number {
     }
     if (result === 1) {
       state.version++;
+      bumpRenderInputs();
     }
     state.empty = list.length === 0;
     break;
@@ -581,8 +704,16 @@ function styloAnimationTime(document: Document): number {
   const binding = document._native as unknown as StyloBinding;
   const now = documentTime(document);
   binding.styloSetAnimationTime(now);
-  return binding.styloAnimating() ? now : 0;
+  const time = binding.styloAnimating() ? now : 0;
+  if (lastAnimationTime.get(document) !== time) {
+    lastAnimationTime.set(document, time);
+    bumpRenderInputs();
+  }
+  return time;
 }
+
+// Per document, what styloAnimationTime last returned.
+const lastAnimationTime = new WeakMap<object, number>();
 
 // The timeline time of the current task. Like a browser frame's, it stays the same
 // for reads in one task, unless the clock moved by a millisecond or more since (fake
@@ -655,6 +786,7 @@ function runAnimationTick(document: Document): void {
   }
   binding.styloSetAnimationTime(documentTime(document));
   const events = binding.styloTickAnimations();
+  bumpRenderInputs();
   for (let index = 0; index < events.length; index += 5) {
     const [type, id, name, elapsed, pseudo] = events.slice(index, index + 5);
     const target = document._wrap(Number(id)) as Element;

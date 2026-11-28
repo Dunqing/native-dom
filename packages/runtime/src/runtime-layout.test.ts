@@ -1,6 +1,6 @@
 import { createRequire } from "node:module";
 import { describe, expect, it } from "vite-plus/test";
-import { HTMLElement, Window } from "./index.js";
+import { HTMLElement, HTMLStyleElement, HTMLTextAreaElement, Window } from "./index.js";
 
 // These run only when the native binding is built with the `layout` cargo feature.
 const { NativeDocument } = createRequire(import.meta.url)("@native-dom/native-core") as {
@@ -401,6 +401,134 @@ describe.skipIf(!hasLayout)("native hit testing", () => {
     });
     b.dispatchEvent(event);
     expect(offsets).toEqual([7, 10, 22]);
+  });
+});
+
+// Layout boxes and the document's sheets are cached between reads; each of these changes
+// must reach the next read.
+describe.skipIf(!hasLayout)("cached layout reads", () => {
+  function setup(css = "", html = `<div id=box style="height: 5px"></div>`) {
+    const window = page(`body { margin: 0 } ${css}`, html);
+    const box = window.document.getElementById("box") as HTMLElement;
+    return { window, document: window.document, box };
+  }
+
+  it("follow attribute, class and inline style changes", () => {
+    const { box } = setup(".wide { width: 50px } [data-w] { width: 70px }");
+    expect(box.offsetWidth).toBe(800);
+    box.setAttribute("data-w", "");
+    expect(box.offsetWidth).toBe(70);
+    box.removeAttribute("data-w");
+    box.classList.add("wide");
+    expect(box.offsetWidth).toBe(50);
+    box.style.width = "20px";
+    expect(box.offsetWidth).toBe(20);
+    expect(box.offsetWidth).toBe(20);
+  });
+
+  it("follow sheets inserted, removed, edited, disabled and adopted", () => {
+    const { window, document, box } = setup();
+    expect(box.offsetWidth).toBe(800);
+    const style = document.createElement("style") as HTMLStyleElement;
+    style.textContent = "#box { width: 30px }";
+    document.head.append(style);
+    expect(box.offsetWidth).toBe(30);
+    const sheet = style.sheet!;
+    sheet.insertRule("#box { width: 40px }", 1);
+    expect(box.offsetWidth).toBe(40);
+    sheet.disabled = true;
+    expect(box.offsetWidth).toBe(800);
+    sheet.disabled = false;
+    expect(box.offsetWidth).toBe(40);
+    style.remove();
+    expect(box.offsetWidth).toBe(800);
+
+    const adopted = new window.CSSStyleSheet();
+    adopted.replaceSync("#box { width: 60px }");
+    document.adoptedStyleSheets = [adopted];
+    expect(box.offsetWidth).toBe(60);
+    adopted.replaceSync("#box { width: 65px }");
+    expect(box.offsetWidth).toBe(65);
+    document.adoptedStyleSheets.pop();
+    expect(box.offsetWidth).toBe(800);
+    document.adoptedStyleSheets.push(adopted);
+    expect(box.offsetWidth).toBe(65);
+    adopted.disabled = true;
+    expect(box.offsetWidth).toBe(800);
+  });
+
+  it("follow a shadow root's adopted sheets", () => {
+    const { window, document } = setup("", `<div id=host></div>`);
+    const root = (document.getElementById("host") as HTMLElement).attachShadow({ mode: "open" });
+    root.innerHTML = `<div id=inner style="height: 5px"></div>`;
+    const inner = root.getElementById("inner") as HTMLElement;
+    expect(inner.offsetWidth).toBe(800);
+    const sheet = new window.CSSStyleSheet();
+    sheet.replaceSync("#inner { width: 25px }");
+    root.adoptedStyleSheets.push(sheet);
+    expect(inner.offsetWidth).toBe(25);
+    sheet.disabled = true;
+    expect(inner.offsetWidth).toBe(800);
+  });
+
+  it("follow the viewport and media queries", () => {
+    const { window, box } = setup("@media (max-width: 500px) { #box { width: 10px } }");
+    expect(box.offsetWidth).toBe(800);
+    window.resizeTo(400, 300);
+    expect(box.offsetWidth).toBe(10);
+    window.resizeTo(700, 300);
+    expect(box.offsetWidth).toBe(700);
+  });
+
+  it("follow focus, :has() and custom states", () => {
+    const { document, box } = setup(
+      "#box:focus { width: 15px } #box:has(.on) { width: 35px }",
+      `<div id=box tabindex=0 style="height: 5px"><span></span></div><input id=other>`
+    );
+    expect(box.offsetWidth).toBe(800);
+    box.focus();
+    expect(box.offsetWidth).toBe(15);
+    (document.getElementById("other") as HTMLElement).focus();
+    expect(box.offsetWidth).toBe(800);
+    (box.firstElementChild as HTMLElement).className = "on";
+    expect(box.offsetWidth).toBe(35);
+  });
+
+  it("follow Web Animations progress", () => {
+    const { box } = setup();
+    expect(box.offsetWidth).toBe(800);
+    const animation = box.animate([{ width: "0px" }, { width: "100px" }], { duration: 1000 });
+    animation.pause();
+    animation.currentTime = 250;
+    expect(box.offsetWidth).toBe(25);
+    animation.currentTime = 750;
+    expect(box.offsetWidth).toBe(75);
+    animation.cancel();
+    expect(box.offsetWidth).toBe(800);
+  });
+
+  it("follow scroll offsets", () => {
+    const { box } = setup(
+      "#box { overflow: auto; height: 50px } #inner { height: 200px }",
+      `<div id=box><div id=pad style="height: 100px"></div><div id=inner></div></div>`
+    );
+    const inner = box.querySelector("#inner") as HTMLElement;
+    expect(inner.getBoundingClientRect().top).toBe(100);
+    box.scrollTop = 40;
+    expect(inner.getBoundingClientRect().top).toBe(60);
+    box.scrollTop = 0;
+    expect(inner.getBoundingClientRect().top).toBe(100);
+  });
+
+  it("follow a text control's value", () => {
+    const { document } = setup(
+      "textarea { field-sizing: content; font: 10px monospace; padding: 0; border: 0 }",
+      `<textarea id=box rows=1></textarea>`
+    );
+    const area = document.getElementById("box") as unknown as HTMLTextAreaElement;
+    const before = area.offsetWidth;
+    area.value = "a very long line of text";
+    expect(area.offsetWidth).toBeGreaterThan(before);
   });
 });
 

@@ -4,8 +4,10 @@
 // the test environments set from `environmentOptions.nativeDom.layout`);
 // NATIVE_DOM_LAYOUT=1 or 0 turns it on or off for every window.
 import {
+  bumpRenderInputs,
   computedStyleFor,
   flushStyloControls,
+  renderInputsVersion,
   styloBindingFor,
   type StyloBinding
 } from "./rendering.js";
@@ -92,6 +94,8 @@ function nativeFor(element: Element): Native | null {
   if (styloDirtyControls.size > 0) {
     flushStyloControls();
   }
+  // Styles for :focus and :focus-within, as computed-style reads do.
+  element.ownerDocument?._syncSelectorFocusForStyle();
   const binding = styloBindingFor(element) as Partial<LayoutBinding> | null;
   if (!binding || typeof binding.layoutBox !== "function") {
     return null;
@@ -123,6 +127,38 @@ export function layoutBoxOf(element: Element): LayoutBox | null | undefined {
     // Detached elements have no box once layout is native.
     return hasNativeLayout(element) && !element.isConnected ? null : undefined;
   }
+  // Boxes stay the same until the document mutates or the engine gets other inputs (see
+  // renderInputs in rendering.ts), and scrolling and visibility checks read the same ones
+  // many times in between. nativeFor has pushed any changed sheets by now.
+  const document = element.ownerDocument as unknown as { _mutationVersion(): number };
+  const mutationVersion = document._mutationVersion();
+  const inputs = renderInputsVersion();
+  const cached = layoutBoxCache.get(element);
+  if (
+    cached?.document === document &&
+    cached.binding === native.binding &&
+    cached.mutationVersion === mutationVersion &&
+    cached.inputs === inputs
+  ) {
+    return cached.box;
+  }
+  const box = readLayoutBox(native);
+  layoutBoxCache.set(element, { document, binding: native.binding, mutationVersion, inputs, box });
+  return box;
+}
+
+const layoutBoxCache = new WeakMap<
+  Element,
+  {
+    document: object;
+    binding: object;
+    mutationVersion: number;
+    inputs: number;
+    box: LayoutBox | null | undefined;
+  }
+>();
+
+function readLayoutBox(native: Native): LayoutBox | null | undefined {
   const values = native.binding.layoutBox(native.id, native.version);
   if (values === null) {
     return undefined;
@@ -284,6 +320,7 @@ export function pushScrollOffset(element: Element, x: number, y: number): void {
   const native = element.ownerDocument?._native as unknown as LayoutBinding;
   // The document's scroll offset stays out of layout's transforms (client rects subtract
   // it here), but sticky boxes against the viewport follow it.
+  bumpRenderInputs();
   if (element === element.ownerDocument?.documentElement) {
     native.layoutSetViewportScroll?.(x, y);
     return;
