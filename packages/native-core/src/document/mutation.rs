@@ -78,8 +78,8 @@ impl DocumentStore {
     ) -> Result<NodeId, StoreError>
     where
         I: IntoIterator<Item = (K, V)>,
-        K: Into<String>,
-        V: Into<String>,
+        K: AsRef<str>,
+        V: AsRef<str>,
     {
         self.ensure_parent_node(parent)?;
         match self.node(child)?.kind {

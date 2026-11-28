@@ -1,6 +1,6 @@
 use crate::NodeId;
 use napi::bindgen_prelude::{
-    Error as NapiError, FromNapiValue, Result, Status, TypeName, ValidateNapiValue,
+    Error as NapiError, FromNapiValue, Result, Status, ToNapiValue, TypeName, ValidateNapiValue,
 };
 use napi::{sys, ValueType};
 use std::{marker::PhantomData, ptr};
@@ -122,4 +122,148 @@ pub(crate) fn to_napi_error(error: impl std::fmt::Display) -> NapiError {
 
 pub(crate) fn invalid_arg_error(message: impl Into<String>) -> NapiError {
     NapiError::new(Status::InvalidArg, message.into())
+}
+
+/// Bytes a [`StrArg`] holds without a heap allocation. Most attribute names and values,
+/// tag names and CSS property names fit.
+const STR_ARG_INLINE: usize = 256;
+
+/// A JavaScript string argument copied into a stack buffer, or onto the heap when its UTF-8
+/// form is longer than the buffer. `String` arguments always allocate (and read the string
+/// twice: once for its length); this reads a short string with one N-API call and no
+/// allocation. Lone surrogates become U+FFFD, as with `String`.
+pub struct StrArg {
+    inline: [u8; STR_ARG_INLINE],
+    len: usize,
+    heap: Option<String>,
+}
+
+impl StrArg {
+    pub(crate) fn as_str(&self) -> &str {
+        match &self.heap {
+            Some(heap) => heap,
+            // SAFETY: N-API wrote `len` bytes of UTF-8 into `inline`.
+            None => unsafe { std::str::from_utf8_unchecked(&self.inline[..self.len]) },
+        }
+    }
+}
+
+impl std::ops::Deref for StrArg {
+    type Target = str;
+
+    fn deref(&self) -> &str {
+        self.as_str()
+    }
+}
+
+impl AsRef<str> for StrArg {
+    fn as_ref(&self) -> &str {
+        self.as_str()
+    }
+}
+
+impl FromNapiValue for StrArg {
+    unsafe fn from_napi_value(env: sys::napi_env, value: sys::napi_value) -> Result<Self> {
+        let mut arg = Self {
+            inline: [0; STR_ARG_INLINE],
+            len: 0,
+            heap: None,
+        };
+        let mut written = 0;
+        // SAFETY: the buffer holds `STR_ARG_INLINE` bytes, including the terminating NUL
+        // N-API writes.
+        let status = unsafe {
+            sys::napi_get_value_string_utf8(
+                env,
+                value,
+                arg.inline.as_mut_ptr().cast(),
+                STR_ARG_INLINE,
+                &mut written,
+            )
+        };
+        if status != sys::Status::napi_ok {
+            return Err(invalid_arg_error("expected a string"));
+        }
+        // N-API stops before a character that doesn't fit, so with room for one more
+        // character (4 bytes) left, the whole string was read.
+        if written + 4 < STR_ARG_INLINE {
+            arg.len = written;
+            return Ok(arg);
+        }
+        // SAFETY: `value` was just read as a string.
+        arg.heap = Some(unsafe { String::from_napi_value(env, value) }?);
+        Ok(arg)
+    }
+}
+
+impl TypeName for StrArg {
+    fn type_name() -> &'static str {
+        "String"
+    }
+
+    fn value_type() -> ValueType {
+        ValueType::String
+    }
+}
+
+impl ValidateNapiValue for StrArg {}
+
+/// Bytes a [`StrRet`] holds without a heap allocation.
+const STR_RET_INLINE: usize = 64;
+
+/// A string result built in a stack buffer, such as an uppercased tag name, returned to
+/// JavaScript without a Rust heap allocation when it fits.
+pub struct StrRet {
+    inline: [u8; STR_RET_INLINE],
+    len: usize,
+    heap: Option<String>,
+}
+
+impl StrRet {
+    /// `value`, uppercased in ASCII when `uppercase` is set (as `str::to_ascii_uppercase`),
+    /// without allocating when it fits.
+    pub(crate) fn new(value: &str, uppercase: bool) -> Self {
+        let mut ret = Self {
+            inline: [0; STR_RET_INLINE],
+            len: value.len(),
+            heap: None,
+        };
+        match ret.inline.get_mut(..value.len()) {
+            Some(slot) => {
+                slot.copy_from_slice(value.as_bytes());
+                if uppercase {
+                    slot.make_ascii_uppercase();
+                }
+            }
+            None if uppercase => ret.heap = Some(value.to_ascii_uppercase()),
+            None => ret.heap = Some(value.to_owned()),
+        }
+        ret
+    }
+
+    pub(crate) fn as_str(&self) -> &str {
+        match &self.heap {
+            Some(heap) => heap,
+            // SAFETY: `inline[..len]` is a copy of a `str`, possibly ASCII-uppercased,
+            // which leaves it UTF-8 because ASCII case mapping changes no other bytes.
+            None => unsafe { std::str::from_utf8_unchecked(&self.inline[..self.len]) },
+        }
+    }
+}
+
+impl ToNapiValue for StrRet {
+    unsafe fn to_napi_value(env: sys::napi_env, value: Self) -> Result<sys::napi_value> {
+        // SAFETY: forwards to the `&str` conversion during the same call.
+        unsafe { <&str as ToNapiValue>::to_napi_value(env, value.as_str()) }
+    }
+}
+
+impl TypeName for StrRet {
+    fn type_name() -> &'static str {
+        "String"
+    }
+
+    fn value_type() -> ValueType {
+        ValueType::String
+    }
 }

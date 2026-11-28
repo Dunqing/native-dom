@@ -4,27 +4,52 @@ impl DocumentStore {
     pub fn set_attribute(
         &mut self,
         element_id: NodeId,
-        name: impl Into<String>,
-        value: impl Into<String>,
+        name: impl AsRef<str>,
+        value: impl AsRef<str>,
     ) -> Result<(), StoreError> {
-        let name = name.into();
-        let value = value.into();
-        let old_value = match &mut self.node_mut(element_id)?.kind {
-            NodeKind::Element(element) => element.attributes.insert(name.clone(), value.clone()),
-            _ => return Err(StoreError::InvalidNode(element_id)),
+        let (name, value) = (name.as_ref(), value.as_ref());
+        let is_id = name.eq_ignore_ascii_case("id");
+        let indexed = is_id || name.eq_ignore_ascii_case("class");
+        let NodeKind::Element(element) = &mut self.node_mut(element_id)?.kind else {
+            return Err(StoreError::InvalidNode(element_id));
         };
-
-        if old_value.is_none() && is_event_handler_attribute(&name) {
-            self.event_handler_attributes += 1;
-        }
-        if name.eq_ignore_ascii_case("id") {
-            self.update_id_index(element_id, old_value.as_deref(), Some(&value));
-        } else if name.eq_ignore_ascii_case("class") {
-            self.update_class_index(element_id, old_value.as_deref(), Some(&value));
+        match element.attributes.get_mut(name) {
+            // Reuse the existing value's buffer: no allocation when the new value fits.
+            Some(slot) if !indexed => {
+                slot.clear();
+                slot.push_str(value);
+            }
+            Some(slot) => {
+                // The indexes need the old value; reuse its buffer afterwards.
+                let mut old_value = std::mem::take(slot);
+                if is_id {
+                    self.update_id_index(element_id, Some(&old_value), Some(value));
+                } else {
+                    self.update_class_index(element_id, Some(&old_value), Some(value));
+                }
+                old_value.clear();
+                old_value.push_str(value);
+                if let NodeKind::Element(element) = &mut self.node_mut(element_id)?.kind {
+                    if let Some(slot) = element.attributes.get_mut(name) {
+                        *slot = old_value;
+                    }
+                }
+            }
+            None => {
+                element.attributes.insert(name.to_owned(), value.to_owned());
+                if is_event_handler_attribute(name) {
+                    self.event_handler_attributes += 1;
+                }
+                if is_id {
+                    self.update_id_index(element_id, None, Some(value));
+                } else if indexed {
+                    self.update_class_index(element_id, None, Some(value));
+                }
+            }
         }
 
         self.bump_mutation();
-        self.note_attribute_changed(&name);
+        self.note_attribute_changed(name);
         #[cfg(feature = "stylo")]
         self.note_style_attributes(element_id);
         Ok(())
@@ -35,17 +60,33 @@ impl DocumentStore {
         element_id: NodeId,
         name: impl AsRef<str>,
     ) -> Result<Option<String>, StoreError> {
-        let node = self.node(element_id)?;
-        match &node.kind {
-            NodeKind::Element(element) => Ok(element.attributes.get(name.as_ref()).cloned()),
+        Ok(self
+            .attribute(element_id, name.as_ref())?
+            .map(str::to_owned))
+    }
+
+    /// [`Self::get_attribute`] without copying the value.
+    pub fn attribute(&self, element_id: NodeId, name: &str) -> Result<Option<&str>, StoreError> {
+        match &self.node(element_id)?.kind {
+            NodeKind::Element(element) => Ok(element.attributes.get(name).map(String::as_str)),
             _ => Err(StoreError::InvalidNode(element_id)),
         }
     }
 
     pub fn attribute_names(&self, element_id: NodeId) -> Result<Vec<String>, StoreError> {
-        let node = self.node(element_id)?;
-        match &node.kind {
-            NodeKind::Element(element) => Ok(element.attributes.keys().cloned().collect()),
+        Ok(self
+            .attribute_name_strs(element_id)?
+            .map(str::to_owned)
+            .collect())
+    }
+
+    /// [`Self::attribute_names`] without copying the names.
+    pub fn attribute_name_strs(
+        &self,
+        element_id: NodeId,
+    ) -> Result<impl Iterator<Item = &str>, StoreError> {
+        match &self.node(element_id)?.kind {
+            NodeKind::Element(element) => Ok(element.attributes.keys().map(String::as_str)),
             _ => Err(StoreError::InvalidNode(element_id)),
         }
     }
@@ -55,13 +96,13 @@ impl DocumentStore {
         element_id: NodeId,
         name: impl AsRef<str>,
     ) -> Result<(), StoreError> {
-        let name = name.as_ref().to_string();
+        let name = name.as_ref();
         let old_value = match &mut self.node_mut(element_id)?.kind {
-            NodeKind::Element(element) => element.attributes.remove(&name),
+            NodeKind::Element(element) => element.attributes.remove(name),
             _ => return Err(StoreError::InvalidNode(element_id)),
         };
 
-        if old_value.is_some() && is_event_handler_attribute(&name) {
+        if old_value.is_some() && is_event_handler_attribute(name) {
             self.event_handler_attributes -= 1;
         }
         if name.eq_ignore_ascii_case("id") {
@@ -71,7 +112,7 @@ impl DocumentStore {
         }
 
         self.bump_mutation();
-        self.note_attribute_changed(&name);
+        self.note_attribute_changed(name);
         #[cfg(feature = "stylo")]
         self.note_style_attributes(element_id);
         Ok(())
@@ -251,13 +292,26 @@ impl DocumentStore {
         if old_value == new_value {
             return;
         }
-        if let Some(old_value) = old_value {
-            remove_class_index_entries(&mut self.class_index, old_value, id);
-        }
-        if let Some(new_value) = new_value {
-            push_class_index_entries(&mut self.class_index, new_value, id);
-        }
+        // A class change usually adds or removes a token or two: touch only those, so the
+        // tokens both values share keep their index entries, allocations and positions.
+        let (old_value, new_value) = (old_value.unwrap_or(""), new_value.unwrap_or(""));
+        for_each_class(old_value, |name| {
+            if !has_class(new_value, name) {
+                remove_index_entry(&mut self.class_index, name, id);
+            }
+        });
+        for_each_class(new_value, |name| {
+            if !has_class(old_value, name) {
+                push_index_entry(&mut self.class_index, name, id);
+            }
+        });
     }
+}
+
+fn has_class(class_attr: &str, name: &str) -> bool {
+    class_attr
+        .split_ascii_whitespace()
+        .any(|token| token == name)
 }
 
 fn push_index_entry(index: &mut NodeIndex, key: &str, id: NodeId) {
@@ -273,24 +327,12 @@ fn push_class_index_entries(index: &mut NodeIndex, class_attr: &str, id: NodeId)
     for_each_class(class_attr, |name| push_index_entry(index, name, id));
 }
 
-fn remove_class_index_entries(index: &mut NodeIndex, class_attr: &str, id: NodeId) {
-    for_each_class(class_attr, |name| remove_index_entry(index, name, id));
-}
-
 fn for_each_class(class_attr: &str, mut visit: impl FnMut(&str)) {
-    let mut classes = class_attr.split_ascii_whitespace();
-    let Some(first) = classes.next() else { return };
-    visit(first);
-    let Some(second) = classes.next() else { return };
-    if second != first {
-        visit(second);
-    }
-
-    // Keep the first two tokens inline; allocate only for other distinct tokens.
-    let mut rest = Vec::new();
-    for name in classes {
-        if name != first && name != second && !rest.contains(&name) {
-            rest.push(name);
+    // Visit each distinct token once. Comparing with the earlier tokens is quadratic, as
+    // a list of the tokens seen would be, but allocates nothing.
+    for name in class_attr.split_ascii_whitespace() {
+        let start = name.as_ptr() as usize - class_attr.as_ptr() as usize;
+        if !has_class(&class_attr[..start], name) {
             visit(name);
         }
     }

@@ -82,6 +82,13 @@ impl AttributeList {
             .map(|attribute| &attribute.value)
     }
 
+    pub(crate) fn get_mut(&mut self, name: &str) -> Option<&mut String> {
+        self.entries
+            .iter_mut()
+            .find(|attribute| attribute.name == name)
+            .map(|attribute| &mut attribute.value)
+    }
+
     pub(crate) fn contains_key(&self, name: impl AsRef<str>) -> bool {
         self.get(name).is_some()
     }
@@ -198,13 +205,24 @@ impl NodeKind {
     }
 
     pub(crate) fn node_name(&self) -> String {
+        let (name, uppercase) = self.node_name_parts();
+        if uppercase {
+            name.to_ascii_uppercase()
+        } else {
+            name.to_owned()
+        }
+    }
+
+    /// The node name as a borrowed string and whether it is to be ASCII-uppercased, so a
+    /// caller can build it without allocating.
+    pub(crate) fn node_name_parts(&self) -> (&str, bool) {
         match self {
-            Self::Document => "#document".to_owned(),
-            Self::DocumentType(doctype) => doctype.name.clone(),
-            Self::DocumentFragment => "#document-fragment".to_owned(),
-            Self::Element(element) => element.local_name.to_ascii_uppercase(),
-            Self::Text(_) => "#text".to_owned(),
-            Self::Comment(_) => "#comment".to_owned(),
+            Self::Document => ("#document", false),
+            Self::DocumentType(doctype) => (&doctype.name, false),
+            Self::DocumentFragment => ("#document-fragment", false),
+            Self::Element(element) => (&element.local_name, true),
+            Self::Text(_) => ("#text", false),
+            Self::Comment(_) => ("#comment", false),
         }
     }
 }

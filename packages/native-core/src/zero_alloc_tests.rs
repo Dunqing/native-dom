@@ -323,3 +323,57 @@ fn fragment_parsing_allocates_independent_of_arena_size() {
         "a fragment parse allocated {large} bytes with 200,000 extra nodes, {small} without"
     );
 }
+
+#[test]
+fn attribute_reads_and_value_updates_do_not_allocate() {
+    let mut store = parse_html_document(
+        "<!doctype html><html><body><div class=\"x active\" data-state=\"open\"></div>\
+         <p class=\"active\"></p></body></html>",
+    )
+    .unwrap();
+    let body = store.body();
+    let div = store.node(body).unwrap().first_child.unwrap();
+    // Warm: the first update can grow the style change log.
+    store.set_attribute(div, "data-state", "shut").unwrap();
+    store.set_attribute(div, "class", "x").unwrap();
+    store.set_attribute(div, "class", "x active").unwrap();
+
+    let calls = allocator_calls(|| {
+        for index in 0..ITERATIONS {
+            let open = index % 2 == 0;
+            assert!(store.attribute(div, "data-state").unwrap().is_some());
+            assert!(store.attribute(div, "aria-label").unwrap().is_none());
+            // Reuses the value's buffer.
+            let state = if open { "open" } else { "shut" };
+            store.set_attribute(div, "data-state", state).unwrap();
+            // Only the toggled token's index entry changes, and it keeps its other node.
+            store
+                .set_attribute(div, "class", if open { "x" } else { "x active" })
+                .unwrap();
+            assert!(store.node_name_parts(div).unwrap() == ("div", true));
+        }
+    });
+    assert_eq!(calls, 0);
+    assert_eq!(store.indexed_elements_by_class("x"), &[div]);
+    assert_eq!(store.indexed_elements_by_class("active").len(), 2);
+}
+
+#[test]
+fn class_changes_reindex_only_changed_tokens() {
+    let mut store = parse_html_document(
+        "<!doctype html><html><body><div class=\"a b b c\"></div></body></html>",
+    )
+    .unwrap();
+    let div = store.node(store.body()).unwrap().first_child.unwrap();
+    store.set_attribute(div, "class", "c d a d").unwrap();
+    assert!(store.indexed_elements_by_class("b").is_empty());
+    for token in ["a", "c", "d"] {
+        assert_eq!(store.indexed_elements_by_class(token), &[div], "{token}");
+    }
+    store.remove_attribute(div, "class").unwrap();
+    for token in ["a", "b", "c", "d"] {
+        assert!(store.indexed_elements_by_class(token).is_empty(), "{token}");
+    }
+    store.set_attribute(div, "CLASS", "e").unwrap();
+    assert_eq!(store.indexed_elements_by_class("e"), &[div]);
+}

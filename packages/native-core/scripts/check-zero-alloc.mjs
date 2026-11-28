@@ -121,6 +121,36 @@ for (const [kind, selector, expectedLength] of [
   assert(all.jsBytesPerCall < 1, `${selector}: ${all.jsBytesPerCall} JS heap bytes per call`);
 }
 
+// String arguments and results: short names and values cross the boundary through stack
+// buffers, and updating an existing attribute's value reuses its buffer. The returned
+// strings are JavaScript allocations, so only the Rust side is checked.
+const [element] = document.querySelectorAll(root, "li.active");
+const metadata = new Float64Array(2);
+let toggle = false;
+const stringCalls = {
+  getAttribute: () => document.getAttribute(element, "class"),
+  getMissingAttribute: () => document.getAttribute(element, "aria-label"),
+  setExistingAttribute: () => {
+    toggle = !toggle;
+    document.setAttribute(element, "data-state", toggle ? "open" : "shut");
+  },
+  toggleClassToken: () => {
+    toggle = !toggle;
+    document.setAttribute(element, "class", toggle ? "row" : "row active");
+  },
+  nodeName: () => document.nodeName(element),
+  readNodeMetadata: () => document.readNodeMetadata(element, metadata)
+};
+document.setAttribute(element, "data-state", "open");
+results.strings = {};
+for (const [name, run] of Object.entries(stringCalls)) {
+  const row = await measure(run);
+  assert.equal(row.rustCalls, 0, `${name}: Rust allocator calls`);
+  results.strings[name] = row;
+}
+assert.equal(document.getAttribute(element, "class"), "row active");
+assert.equal(document.nodeName(element), "LI");
+
 // Controls: the probes see the allocating string API, and a lone heap number.
 const control = await measure(() => document.querySelectorAll(root, "li.active"));
 assert(control.rustCalls > 0, "the Rust allocator counter saw no calls");

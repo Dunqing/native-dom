@@ -760,6 +760,15 @@ impl DocumentStore {
         Ok(kind.node_name())
     }
 
+    /// [`Self::node_name`] as a borrowed string and whether it is to be ASCII-uppercased.
+    pub fn node_name_parts(&self, id: NodeId) -> Result<(&str, bool), StoreError> {
+        let kind = &self.node(id)?.kind;
+        if self.is_cdata_section(id) {
+            return Ok(("#cdata-section", false));
+        }
+        Ok(kind.node_name_parts())
+    }
+
     /// The DOM node type, which is 4 for a CDATA section.
     pub fn node_type(&self, id: NodeId) -> Result<i32, StoreError> {
         let kind = &self.node(id)?.kind;

@@ -27,7 +27,7 @@ use document::{BoundaryPoint, IteratorPointer};
 use napi::bindgen_prelude::Result;
 use napi_derive::napi;
 use napi_helpers::{
-    decode_node_id, encode_node_id, invalid_arg_error, to_napi_error, NodeIdBuffer,
+    decode_node_id, encode_node_id, invalid_arg_error, to_napi_error, NodeIdBuffer, StrArg, StrRet,
 };
 use std::{cell::RefCell, collections::HashMap};
 
@@ -478,9 +478,9 @@ impl NativeDocument {
     pub fn stylo_computed_value(
         &mut self,
         element_id: i64,
-        property: String,
+        #[napi(ts_arg_type = "string")] property: StrArg,
         version: f64,
-        pseudo: Option<String>,
+        #[napi(ts_arg_type = "string | undefined | null")] pseudo: Option<StrArg>,
     ) -> Result<Option<String>> {
         let id = decode_node_id(element_id)?;
         let Some(engine) = self.stylo.as_mut() else {
@@ -759,28 +759,31 @@ impl NativeDocument {
         encode_node_id(self.store.body())
     }
 
-    #[napi]
-    pub fn node_name(&self, node_id: i64) -> Result<String> {
-        self.store
-            .node_name(decode_node_id(node_id)?)
-            .map_err(to_napi_error)
+    #[napi(ts_return_type = "string")]
+    pub fn node_name(&self, node_id: i64) -> Result<StrRet> {
+        let (name, uppercase) = self
+            .store
+            .node_name_parts(decode_node_id(node_id)?)
+            .map_err(to_napi_error)?;
+        Ok(StrRet::new(name, uppercase))
     }
 
     /// Returns the node name and writes `[nodeType, parentId]` into `out`.
     /// A parent id of -1 denotes a node without a parent.
-    #[napi]
+    #[napi(ts_return_type = "string")]
     pub fn read_node_metadata(
         &self,
         node_id: i64,
         #[napi(ts_arg_type = "Float64Array")] mut out: NodeIdBuffer,
-    ) -> Result<String> {
+    ) -> Result<StrRet> {
         let id = decode_node_id(node_id)?;
         let node = self.store.node(id).map_err(to_napi_error)?;
         let parent = node.parent.map_or(-1.0, |p| encode_node_id(p) as f64);
         let slots = out.slots(0, 2)?;
         slots[0] = f64::from(self.store.node_type(id).map_err(to_napi_error)?);
         slots[1] = parent;
-        self.store.node_name(id).map_err(to_napi_error)
+        let (name, uppercase) = self.store.node_name_parts(id).map_err(to_napi_error)?;
+        Ok(StrRet::new(name, uppercase))
     }
 
     #[napi]
@@ -1286,8 +1289,8 @@ impl NativeDocument {
     }
 
     #[napi]
-    pub fn create_element(&mut self, local_name: String) -> i64 {
-        encode_node_id(self.store.create_element(local_name))
+    pub fn create_element(&mut self, #[napi(ts_arg_type = "string")] local_name: StrArg) -> i64 {
+        encode_node_id(self.store.create_element(local_name.as_str()))
     }
 
     /// The namespace of element `element_id` as a code: 0 HTML, 1 SVG, 2 MathML, 3 another
@@ -1457,8 +1460,8 @@ impl NativeDocument {
         &mut self,
         parent_id: i64,
         child_id: i64,
-        attribute_name: String,
-        attribute_value: String,
+        #[napi(ts_arg_type = "string")] attribute_name: StrArg,
+        #[napi(ts_arg_type = "string")] attribute_value: StrArg,
         text_content: Option<String>,
     ) -> Result<i64> {
         let child = self
@@ -1639,7 +1642,12 @@ impl NativeDocument {
     }
 
     #[napi]
-    pub fn set_attribute(&mut self, element_id: i64, name: String, value: String) -> Result<()> {
+    pub fn set_attribute(
+        &mut self,
+        element_id: i64,
+        #[napi(ts_arg_type = "string")] name: StrArg,
+        #[napi(ts_arg_type = "string")] value: StrArg,
+    ) -> Result<()> {
         self.store
             .set_attribute(decode_node_id(element_id)?, name, value)
             .map_err(to_napi_error)
@@ -1651,21 +1659,31 @@ impl NativeDocument {
     }
 
     #[napi]
-    pub fn get_attribute(&self, element_id: i64, name: String) -> Result<Option<String>> {
+    pub fn get_attribute(
+        &self,
+        element_id: i64,
+        #[napi(ts_arg_type = "string")] name: StrArg,
+    ) -> Result<Option<&str>> {
         self.store
-            .get_attribute(decode_node_id(element_id)?, name)
+            .attribute(decode_node_id(element_id)?, &name)
             .map_err(to_napi_error)
     }
 
     #[napi]
-    pub fn attribute_names(&self, element_id: i64) -> Result<Vec<String>> {
-        self.store
-            .attribute_names(decode_node_id(element_id)?)
-            .map_err(to_napi_error)
+    pub fn attribute_names(&self, element_id: i64) -> Result<Vec<&str>> {
+        Ok(self
+            .store
+            .attribute_name_strs(decode_node_id(element_id)?)
+            .map_err(to_napi_error)?
+            .collect())
     }
 
     #[napi]
-    pub fn remove_attribute(&mut self, element_id: i64, name: String) -> Result<()> {
+    pub fn remove_attribute(
+        &mut self,
+        element_id: i64,
+        #[napi(ts_arg_type = "string")] name: StrArg,
+    ) -> Result<()> {
         self.store
             .remove_attribute(decode_node_id(element_id)?, name)
             .map_err(to_napi_error)
