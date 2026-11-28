@@ -162,6 +162,21 @@ describe.skipIf(!hasLayout)("text control content", () => {
     // The parser drops the newline right after <textarea>.
     expect(document.getElementById("u")!.scrollHeight).toBe(44);
   });
+
+  it("sizes text controls without a width from the font's average character width", () => {
+    const window = page(
+      "body { margin: 0 } input, textarea { padding: 0; border: 0 }",
+      `<input id=a style="font: 16px Arial"><input id=b size=5 style="font: 16px Arial">` +
+        `<input id=c style="font: bold 13.333px Arial"><input id=d style="font: 16px 'Courier New'">` +
+        `<input id=e style="font: 16px 'Times New Roman'"><input id=f>` +
+        `<textarea id=g style="font: 16px Arial"></textarea>` +
+        `<textarea id=h style="font: 16px Arial; overflow: hidden"></textarea>`
+    );
+    const width = (id: string) => window.document.getElementById(id)!.getBoundingClientRect().width;
+    expect(["a", "b", "c", "d", "e", "f", "g", "h"].map(width)).toEqual([
+      207, 68, 179, 210, 200, 177, 201, 186
+    ]);
+  });
 });
 
 describe.skipIf(!hasLayout)("native hit testing", () => {

@@ -263,7 +263,7 @@ pub(crate) fn compute(
         p.top + p.bottom + b.top + b.bottom
     };
     let mut output = compute_leaf_layout(inputs, &style, resolve_calc, |known, available| {
-        let intrinsic = intrinsic_size(replaced, &font, line);
+        let intrinsic = intrinsic_size(replaced, &font, line, &b.style);
         let ratio = match replaced {
             Replaced::Image {
                 width: Some(w),
@@ -344,7 +344,12 @@ pub(crate) fn compute(
 }
 
 /// The content-box size of a replaced box that has no specified size.
-fn intrinsic_size(replaced: Replaced, font: &FontMetrics, line: f32) -> Size<f32> {
+fn intrinsic_size(
+    replaced: Replaced,
+    font: &FontMetrics,
+    line: f32,
+    style: &style::properties::ComputedValues,
+) -> Size<f32> {
     match replaced {
         Replaced::Image {
             width,
@@ -387,13 +392,26 @@ fn intrinsic_size(replaced: Replaced, font: &FontMetrics, line: f32) -> Size<f32
             },
         },
         Replaced::TextField { size } => Size {
-            width: (average_char_width(font) * size).round(),
+            width: text_field_width(font, size),
             height: line,
         },
-        Replaced::TextArea { cols, rows } => Size {
-            width: (font.advance('0') * cols).round(),
-            height: line * rows,
-        },
+        Replaced::TextArea { cols, rows } => {
+            use style::computed_values::overflow_x::T as Overflow;
+            use stylo_taffy::CopyStyleGetters as _;
+            // Chromium adds the scrollbar's thickness when the textarea can scroll
+            // vertically, whether or not its text overflows. Its style adjuster turns
+            // a textarea's `overflow: visible` into `auto`.
+            let scrollbar = match style.clone_overflow_y() {
+                Overflow::Visible | Overflow::Auto | Overflow::Scroll => {
+                    CHROMIUM_SCROLLBAR_THICKNESS
+                }
+                _ => 0.0,
+            };
+            Size {
+                width: (char_width(font) * cols).ceil() + scrollbar,
+                height: line * rows,
+            }
+        }
         Replaced::Check => Size {
             width: 13.0,
             height: 13.0,
@@ -413,14 +431,43 @@ fn intrinsic_size(replaced: Replaced, font: &FontMetrics, line: f32) -> Size<f32
     }
 }
 
-/// Chromium sizes text fields from the font's average character width (the OS/2
-/// `xAvgCharWidth`): 0.441 em in Arial, 0.401 em in Times New Roman.
-fn average_char_width(font: &FontMetrics) -> f32 {
+/// The width of Chromium's classic scrollbars on Linux.
+const CHROMIUM_SCROLLBAR_THICKNESS: f32 = 15.0;
+
+/// The OS/2 `xAvgCharWidth` and the head table's `xMax - xMin` of the Liberation
+/// fonts, in units of 1/2048 em, by face and boldness.
+fn char_metrics(font: &FontMetrics) -> (f32, f32) {
     use super::text::Face;
-    let em = match font.face {
-        Face::Sans => 904.0 / 2048.0,
-        Face::Serif => 821.0 / 2048.0,
-        Face::Mono => 0.6,
+    let (avg, bbox) = match (font.face, font.bold) {
+        (Face::Sans, false) => (1187, 3780),
+        (Face::Sans, true) => (1248, 3658),
+        (Face::Serif, false) => (1124, 3732),
+        (Face::Serif, true) => (1180, 3867),
+        (Face::Mono, false) => (1229, 2508),
+        (Face::Mono, true) => (1229, 2414),
     };
-    em * font.size
+    // FreeType sizes fonts in 1/64 px.
+    let size = (font.size * 64.0).floor() / 64.0;
+    (avg as f32 * size / 2048.0, bbox as f32 * size / 2048.0)
+}
+
+/// Chromium's average character width for text controls (`GetAvgCharWidth`): the
+/// font's OS/2 average, rounded only when that makes it wider.
+fn char_width(font: &FontMetrics) -> f32 {
+    let (avg, _) = char_metrics(font);
+    avg.max(avg.round())
+}
+
+/// Chromium's `TextFieldIntrinsicInlineSize`: `size` average characters plus the
+/// difference between the widest glyph box (Skia's `fXMax - fXMin`, rounded) and an
+/// average character, rounded up.
+fn text_field_width(font: &FontMetrics, size: f32) -> f32 {
+    let (_, bbox) = char_metrics(font);
+    let char_width = char_width(font);
+    let max_char_width = bbox.round();
+    let mut width = char_width * size;
+    if max_char_width > char_width {
+        width += max_char_width - char_width;
+    }
+    width.ceil()
 }
