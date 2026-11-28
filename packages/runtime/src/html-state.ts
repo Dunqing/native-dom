@@ -18,6 +18,8 @@ export interface HTMLElementState {
   styleDisabled?: boolean;
   titleRawTextContent?: boolean;
   value?: string | null;
+  /** The value last changed through an edit, which tooLong and tooShort apply to. */
+  valueEditedByUser?: boolean;
   width?: number;
 }
 

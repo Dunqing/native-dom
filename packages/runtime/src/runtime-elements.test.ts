@@ -3232,6 +3232,22 @@ describe("runtime elements", () => {
     expect(textarea.selectionEnd).toBe(11);
   });
 
+  it("keeps an input's value and selection across a type change between text types", () => {
+    const window = new Window();
+    const input = window.document.createElement("input") as HTMLInputElement;
+    input.type = "password";
+    input.value = "123456";
+    input.setSelectionRange(1, 4);
+    input.type = "text";
+    expect([input.value, input.selectionStart, input.selectionEnd]).toEqual(["123456", 1, 4]);
+    // A hidden input's value attribute becomes a text input's value, sanitized.
+    const hidden = window.document.createElement("input") as HTMLInputElement;
+    hidden.type = "hidden";
+    hidden.value = " a\rb ";
+    hidden.type = "text";
+    expect(hidden.value).toBe(" ab ");
+  });
+
   it("fires selectionchange at text controls whose selection changes, as Chromium does", async () => {
     const window = new Window('<input id="i" value="hello"><textarea id="t">abc</textarea>');
     const { document } = window;
@@ -4177,6 +4193,10 @@ describe("runtime elements", () => {
     expect(email.validity?.typeMismatch).toBe(true);
     expect(age.value).toBe("");
     expect(age.validity?.valueMissing).toBe(true);
+    // Like Chromium, tooShort applies only to a user edit, which an input
+    // event stands for, not to a value set by script.
+    expect(username.validity?.tooShort).toBe(false);
+    username.dispatchEvent(new window.InputEvent("input", { bubbles: true }));
     expect(username.validity?.tooShort).toBe(true);
     expect(code.validity?.patternMismatch).toBe(true);
     age.value = "101";

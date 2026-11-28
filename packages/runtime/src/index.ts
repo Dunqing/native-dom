@@ -1153,6 +1153,125 @@ function validateAndExtractElementName(
   return { namespace: normalizedNamespace, prefix, localName };
 }
 
+const inputTypes = new Set([
+  "hidden",
+  "text",
+  "search",
+  "tel",
+  "url",
+  "email",
+  "password",
+  "date",
+  "month",
+  "week",
+  "time",
+  "datetime-local",
+  "number",
+  "range",
+  "color",
+  "checkbox",
+  "radio",
+  "file",
+  "submit",
+  "image",
+  "reset",
+  "button"
+]);
+// Types the readonly attribute applies to.
+const readonlyInputTypes = new Set([
+  "text",
+  "search",
+  "url",
+  "tel",
+  "email",
+  "password",
+  "date",
+  "month",
+  "week",
+  "time",
+  "datetime-local",
+  "number"
+]);
+const inputValueModeTypes = new Set([
+  "text",
+  "search",
+  "tel",
+  "url",
+  "email",
+  "password",
+  "date",
+  "month",
+  "week",
+  "time",
+  "datetime-local",
+  "number",
+  "range",
+  "color"
+]);
+
+/** The input's type state: its type attribute, ASCII-lowercased, or text. */
+function canonicalInputType(input: HTMLElement): string {
+  const type = asciiLowercase(getAttributeOf(input, "type") ?? "");
+  return inputTypes.has(type) ? type : "text";
+}
+
+function inputValueMode(type: string): "value" | "default" | "default/on" | "filename" {
+  if (inputValueModeTypes.has(type)) {
+    return "value";
+  }
+  if (type === "checkbox" || type === "radio") {
+    return "default/on";
+  }
+  return type === "file" ? "filename" : "default";
+}
+
+/**
+ * The HTML Standard's type attribute change steps: the value moves between
+ * the value attribute and the element's value as the value mode changes,
+ * the new type's value sanitization runs, and a type that newly supports
+ * the selection APIs starts with the caret at the beginning.
+ */
+function applyInputTypeChange(input: HTMLElement, previousType: string): void {
+  const type = canonicalInputType(input);
+  if (type === previousType) {
+    return;
+  }
+  const state = getHTMLElementState(input);
+  const previousMode = inputValueMode(previousType);
+  const mode = inputValueMode(type);
+  const wasSelectable = isTextSelectionInputType(previousType);
+  if (previousMode === "value" && mode !== "value") {
+    const value = state.value ?? getAttributeOf(input, "value") ?? "";
+    state.value = undefined;
+    if (mode !== "filename" && value !== "") {
+      setAttributeOf(input, "value", value);
+    }
+  } else if (mode === "value") {
+    // The value follows the value attribute unless it is dirty; either way
+    // the new type sanitizes it. A clean value stays clean unless
+    // sanitizing changed it.
+    const dirty = previousMode === "value" && state.value !== undefined && state.value !== null;
+    const raw = dirty ? (state.value as string) : (getAttributeOf(input, "value") ?? "");
+    // Re-set the value in place, so an unchanged value keeps its selection.
+    if (!dirty) {
+      state.value = undefined;
+    }
+    input.value = raw;
+    if (!dirty && state.value === raw) {
+      state.value = undefined;
+    }
+  }
+  if (mode === "filename") {
+    state.value = undefined;
+  }
+  if (!wasSelectable && isTextSelectionInputType(type)) {
+    state.selectionStart = 0;
+    state.selectionEnd = 0;
+    state.selectionDirection = "none";
+    state.selectionValueLength = input.value.length;
+  }
+}
+
 function splitQualifiedName(qualifiedName: string): [prefix: string | null, localName: string] {
   const colon = qualifiedName.indexOf(":");
   return colon === -1
@@ -6644,6 +6763,16 @@ export class Element extends Node {
   }
 
   setAttribute(name: string, value: string): void {
+    if (name?.length === 4 && this instanceof HTMLInputElement && asciiLowercase(name) === "type") {
+      const previousType = canonicalInputType(this);
+      this.#setAttribute(name, value);
+      applyInputTypeChange(this, previousType);
+      return;
+    }
+    this.#setAttribute(name, value);
+  }
+
+  #setAttribute(name: string, value: string): void {
     if (runtimeStats.enabled) {
       recordOperation("setAttribute");
     }
@@ -7007,6 +7136,16 @@ export class Element extends Node {
   }
 
   removeAttribute(name: string): void {
+    if (name?.length === 4 && this instanceof HTMLInputElement && asciiLowercase(name) === "type") {
+      const previousType = canonicalInputType(this);
+      this.#removeAttribute(name);
+      applyInputTypeChange(this, previousType);
+      return;
+    }
+    this.#removeAttribute(name);
+  }
+
+  #removeAttribute(name: string): void {
     if (runtimeStats.enabled) {
       recordOperation("removeAttribute");
     }
@@ -7941,6 +8080,11 @@ export class HTMLElement extends Element {
     }
     // Only a value that changes moves the caret to the end.
     const previousValue = isTextSelectionElement(this) ? this.value : undefined;
+    // A value set by script is not a user edit.
+    const editState = htmlElementState.get(this);
+    if (editState) {
+      editState.valueEditedByUser = false;
+    }
     if (this.localName === "input") {
       const type = this.type.toLowerCase();
       if (isAttributeBackedInputType(type)) {
@@ -8265,47 +8409,73 @@ export class HTMLElement extends Element {
 
   setRangeText(
     replacement: string,
-    start: number = this.selectionStart ?? 0,
-    end: number = this.selectionEnd ?? 0,
+    start?: number,
+    end?: number,
     selectionMode: "end" | "preserve" | "select" | "start" = "preserve"
   ): void {
+    if (arguments.length === 0) {
+      throw new TypeError(
+        "Failed to execute 'setRangeText' on 'HTMLInputElement': 1 argument required, but only 0 present."
+      );
+    }
     if (!isTextSelectionElement(this)) {
-      return;
+      throw new DOMException(
+        "Failed to execute 'setRangeText' on 'HTMLInputElement': The input element's type does not support selection.",
+        "InvalidStateError"
+      );
     }
     const value = this.value;
-    const normalizedStart = clampSelectionOffset(start, value.length);
-    const normalizedEnd = clampSelectionOffset(end, value.length);
-    const rangeStart = Math.min(normalizedStart, normalizedEnd);
-    const rangeEnd = Math.max(normalizedStart, normalizedEnd);
     const oldSelectionStart = this.selectionStart ?? value.length;
     const oldSelectionEnd = this.selectionEnd ?? value.length;
-    const nextValue = `${value.slice(0, rangeStart)}${String(replacement)}${value.slice(rangeEnd)}`;
-    const replacementEnd = rangeStart + String(replacement).length;
-    const delta = nextValue.length - value.length;
+    // The HTML Standard's setRangeText(): with only a replacement, the range
+    // is the selection.
+    const rangeStart =
+      arguments.length < 3 ? oldSelectionStart : clampSelectionOffset(start, value.length);
+    const rangeEnd =
+      arguments.length < 3 ? oldSelectionEnd : clampSelectionOffset(end, value.length);
+    if (arguments.length >= 3 && Number(start) >>> 0 > Number(end) >>> 0) {
+      throw new DOMException(
+        `Failed to execute 'setRangeText' on 'HTMLInputElement': The provided start value (${start}) is larger than the provided end value (${end}).`,
+        "IndexSizeError"
+      );
+    }
+    const text = String(replacement);
+    const nextValue = `${value.slice(0, rangeStart)}${text}${value.slice(rangeEnd)}`;
+    const delta = text.length - (rangeEnd - rangeStart);
+    const newEnd = rangeStart + text.length;
 
     this.value = nextValue;
     // Chromium reports a selection change for every setRangeText(), even
     // one that leaves the offsets where they were.
     noteSelectionChange(this, null);
 
+    let selectionStart = rangeStart;
+    let selectionEnd = newEnd;
     switch (selectionMode) {
       case "select":
-        this.setSelectionRange(rangeStart, nextValue.length, "none");
         break;
       case "start":
-        this.setSelectionRange(rangeStart, rangeStart, "none");
+        selectionEnd = rangeStart;
         break;
       case "end":
-        this.setSelectionRange(nextValue.length, nextValue.length, "none");
+        selectionStart = newEnd;
         break;
       default:
-        this.setSelectionRange(
-          oldSelectionStart > rangeEnd ? oldSelectionStart + delta : replacementEnd,
-          oldSelectionEnd > rangeEnd ? oldSelectionEnd + delta : replacementEnd,
-          "none"
-        );
+        selectionStart =
+          oldSelectionStart > rangeEnd
+            ? oldSelectionStart + delta
+            : oldSelectionStart > rangeStart
+              ? rangeStart
+              : oldSelectionStart;
+        selectionEnd =
+          oldSelectionEnd > rangeEnd
+            ? oldSelectionEnd + delta
+            : oldSelectionEnd > rangeStart
+              ? newEnd
+              : oldSelectionEnd;
         break;
     }
+    this.setSelectionRange(selectionStart, selectionEnd, "none");
   }
 
   get valueAsDate(): Date | null {
@@ -8514,6 +8684,9 @@ export class HTMLElement extends Element {
 
   dispatchEvent(event: Event): boolean {
     if (event.type !== "click" || !(event instanceof MouseEvent)) {
+      if (event.type === "input" && (this.localName === "input" || this.localName === "textarea")) {
+        getHTMLElementState(this).valueEditedByUser = true;
+      }
       return super.dispatchEvent(event);
     }
     if (
@@ -8657,10 +8830,24 @@ export class HTMLElement extends Element {
       return false;
     }
     if (this.localName === "input") {
-      const type = this.type.toLowerCase();
+      const type = canonicalInputType(this);
       if (type === "checkbox" || type === "radio") {
         return !this.checked;
       }
+      // A text-like input that is not mutable (disabled or readonly) is not
+      // required to have a value, as in Chromium; a checkbox or select still is.
+      if (
+        readonlyInputTypes.has(type) &&
+        (isDisabledFormElement(this) || hasAttributeOf(this, "readonly"))
+      ) {
+        return false;
+      }
+    }
+    if (
+      this.localName === "textarea" &&
+      (isDisabledFormElement(this) || hasAttributeOf(this, "readonly"))
+    ) {
+      return false;
     }
     return this.value === "";
   }
@@ -8760,8 +8947,16 @@ export class HTMLElement extends Element {
     );
   }
 
+  // tooShort and tooLong apply only to a value the user edited: Chromium
+  // reports neither for a value set by script. native-dom has no real
+  // editing, so an input event at the control, as user-event and other
+  // input simulators dispatch, counts as an edit.
   #isTooShort(): boolean {
-    if (!["input", "textarea"].includes(this.localName) || this.value === "") {
+    if (
+      !["input", "textarea"].includes(this.localName) ||
+      this.value === "" ||
+      !htmlElementState.get(this)?.valueEditedByUser
+    ) {
       return false;
     }
     const minLength = Number.parseInt(getAttributeOf(this, "minlength") ?? "", 10);
@@ -8769,7 +8964,11 @@ export class HTMLElement extends Element {
   }
 
   #isTooLong(): boolean {
-    if (!["input", "textarea"].includes(this.localName) || this.value === "") {
+    if (
+      !["input", "textarea"].includes(this.localName) ||
+      this.value === "" ||
+      !htmlElementState.get(this)?.valueEditedByUser
+    ) {
       return false;
     }
     const maxLength = Number.parseInt(getAttributeOf(this, "maxlength") ?? "", 10);

@@ -295,12 +295,15 @@ export function isTextSelectionElement(element: HTMLElement): boolean {
   return element.localName === "input" && isTextSelectionInputType(element.type.toLowerCase());
 }
 
+/**
+ * A selection offset clamped to `length`. An offset that was never set is
+ * the end; others convert as WebIDL's unsigned long, so -1 is 2^32 - 1.
+ */
 export function clampSelectionOffset(value: unknown, length: number): number {
-  const parsed = Number(value);
-  if (!Number.isFinite(parsed)) {
+  if (value === undefined) {
     return length;
   }
-  return Math.max(0, Math.min(Math.trunc(parsed), length));
+  return Math.min(Number(value) >>> 0, length);
 }
 
 /**
