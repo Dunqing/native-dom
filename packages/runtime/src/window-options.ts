@@ -6,6 +6,12 @@ export interface WindowOptions {
   height?: number;
   innerHeight?: number;
   innerWidth?: number;
+  /**
+   * Lay documents out with the native layout engine (bindings built with the `layout`
+   * feature): real geometry, hit testing and scrolling. Off by default, so geometry stays
+   * zero-sized as in jsdom. `NATIVE_DOM_LAYOUT=1` or `0` overrides it.
+   */
+  layout?: boolean;
   settings?: {
     [key: string]: unknown;
     device?: {
@@ -29,6 +35,7 @@ export interface NormalizedWindowOptions {
   consoleProvided: boolean;
   height: number;
   html: string;
+  layout: boolean;
   navigatorUserAgent?: string;
   settings?: WindowOptions["settings"];
   url: string;
@@ -82,6 +89,7 @@ export function normalizeWindowOptions(
       consoleProvided: "console" in htmlOrOptions && htmlOrOptions.console !== undefined,
       height,
       html: "",
+      layout: htmlOrOptions.layout === true,
       navigatorUserAgent: htmlOrOptions.settings?.navigator?.userAgent,
       settings: htmlOrOptions.settings,
       url: htmlOrOptions.url ?? url,
@@ -94,6 +102,7 @@ export function normalizeWindowOptions(
     consoleProvided: false,
     height: 768,
     html: htmlOrOptions ?? "",
+    layout: false,
     settings: undefined,
     url,
     width: 1024

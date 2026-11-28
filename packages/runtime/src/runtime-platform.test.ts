@@ -1,4 +1,3 @@
-import { createRequire } from "node:module";
 import { Transform, Writable } from "node:stream";
 import { describe, expect, it, vi } from "vite-plus/test";
 import {
@@ -41,14 +40,6 @@ import {
   XMLHttpRequestEventTarget,
   type ShadowRootInit
 } from "./index.js";
-
-// With a `layout` binding, geometry comes from native layout and follows Chromium.
-const hasNativeLayout =
-  typeof (
-    createRequire(import.meta.url)("@native-dom/native-core") as {
-      NativeDocument: { prototype: Record<string, unknown> };
-    }
-  ).NativeDocument.prototype.layoutBox === "function";
 
 describe("runtime platform", () => {
   it("supports adjacent insertion, outerHTML replacement, toggleAttribute, and innerText", () => {
@@ -524,11 +515,6 @@ describe("runtime platform", () => {
 
   it("supports window scroll APIs through the document element", async () => {
     const window = new Window();
-    if (hasNativeLayout) {
-      // Chromium clamps window scrolling to the document's scrollable overflow.
-      window.document.body.innerHTML = '<div style="width: 3000px; height: 3000px"></div>';
-    }
-
     window.scroll(50, 60);
     expect(window.document.documentElement.scrollLeft).toBe(50);
     expect(window.document.documentElement.scrollTop).toBe(60);

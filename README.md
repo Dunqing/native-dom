@@ -130,10 +130,12 @@ Covered or partially covered today:
 - events, delegated event dispatch, and basic observer behavior
 - basic forms, style objects, storage, timers, custom elements, and shadow root support
 - Testing Library smoke coverage
+- opt-in layout (`environmentOptions: { nativeDom: { layout: true } }`, with a binding built
+  with the `layout` feature): Chromium-like geometry, hit testing and scrolling
 
 Intentionally out of scope for now:
 
-- layout, paint, geometry, and rendering
+- paint and rendering
 - navigation, iframes, process isolation, and browser security behavior
 - loading and executing scripts from parsed markup
 - full jsdom compatibility

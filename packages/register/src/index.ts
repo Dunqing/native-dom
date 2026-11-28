@@ -519,8 +519,16 @@ export const nativeDomGlobalNames = [
   "XMLSerializer"
 ] as const;
 
-export function register(): Window {
-  const window = new Window("", "http://localhost:3000");
+export interface RegisterOptions {
+  /**
+   * Lay documents out with the native layout engine (a binding built with the `layout`
+   * feature): real geometry, hit testing and scrolling. Off by default.
+   */
+  layout?: boolean;
+}
+
+export function register(options: RegisterOptions = {}): Window {
+  const window = new Window({ url: "http://localhost:3000", layout: options.layout === true });
   installGlobal("window", window);
   installGlobal("GLOBAL", window.GLOBAL);
   installGlobal("root", window.root);

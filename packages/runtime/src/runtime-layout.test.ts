@@ -9,11 +9,42 @@ const { NativeDocument } = createRequire(import.meta.url)("@native-dom/native-co
 const hasLayout = typeof NativeDocument.prototype.layoutBox === "function";
 
 function page(css: string, html: string): Window {
-  const window = new Window({ width: 800, height: 600 });
+  const window = new Window({ width: 800, height: 600, layout: true });
   window.document.head.innerHTML = `<style>${css}</style>`;
   window.document.body.innerHTML = html;
   return window;
 }
+
+describe.skipIf(!hasLayout)("the layout option", () => {
+  it("lays out only windows that opt in, and their frames", () => {
+    const html = `<div id=box style="height: 10px"></div><iframe></iframe>`;
+    const off = new Window({ width: 800, height: 600 });
+    off.document.body.innerHTML = html;
+    const on = page("", html);
+    const box = (window: Window) => window.document.getElementById("box") as HTMLElement;
+    // Without it, geometry stays as without a layout binding: zero-sized boxes, no hits.
+    expect([box(off).offsetWidth, box(off).offsetHeight]).toEqual([0, 10]);
+    expect(off.document.elementFromPoint(20, 12)).toBe(null);
+    off.document.body.scrollTop = 30;
+    expect(off.document.body.scrollTop).toBe(30);
+    expect([box(on).offsetWidth, box(on).offsetHeight]).toEqual([784, 10]);
+    expect(on.document.elementFromPoint(20, 12)).toBe(box(on));
+    on.document.body.scrollTop = 30;
+    expect(on.document.body.scrollTop).toBe(0);
+    const frame = (window: Window) =>
+      (window.document.querySelector("iframe") as unknown as { contentWindow: Window })
+        .contentWindow;
+    // A frame's viewport is the default 1024 px, not the iframe's size (not modeled yet).
+    for (const [window, width] of [
+      [off, 0],
+      [on, 1024 - 16]
+    ] as const) {
+      const document = frame(window).document;
+      document.body.innerHTML = "<p id=p>x</p>";
+      expect((document.getElementById("p") as HTMLElement).offsetWidth).toBe(width);
+    }
+  });
+});
 
 describe.skipIf(!hasLayout)("native layout", () => {
   it("lays out blocks, flex items and absolute boxes", () => {

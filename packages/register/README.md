@@ -19,6 +19,9 @@ try {
 }
 ```
 
+`register({ layout: true })` turns on native layout (real geometry, hit testing and
+scrolling, with a binding built with the `layout` feature). It is off by default.
+
 ## Behavior
 
 `register()` creates a new `Window` and installs common DOM globals onto `globalThis`, including:

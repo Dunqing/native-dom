@@ -27,6 +27,26 @@ For CLI experiments you can also point Vitest at the built environment file:
 pnpm exec vitest run --environment ./node_modules/@native-dom/vitest/dist/index.js
 ```
 
+## Layout
+
+Native layout is off by default. Without it, geometry behaves as in jsdom: boxes are
+zero-sized, `elementFromPoint` finds nothing and scroll offsets are plain stored numbers.
+This keeps tests written against jsdom's geometry passing. To turn it on:
+
+```ts
+export default defineConfig({
+  test: {
+    environment: "native-dom",
+    environmentOptions: { nativeDom: { layout: true } }
+  }
+});
+```
+
+Geometry then follows Chromium: box sizes and client rects, hit testing, and scrolling with
+scroll events, smooth scrolling and scroll snapping. This needs a binding built with the
+`layout` feature. `NATIVE_DOM_LAYOUT=1` or `0` turns layout on or off for every window,
+overriding the option.
+
 ## Profiling
 
 Set `NATIVE_DOM_VITEST_PROFILE=1` to emit setup and teardown timing records to stderr:

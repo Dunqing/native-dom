@@ -1,7 +1,28 @@
 import { describe, expect, it } from "vite-plus/test";
 import { environment } from "./index.js";
 
+/** Whether the binding is built with the `layout` feature. */
+const hasLayoutBinding = (document: Document) =>
+  typeof (document as unknown as { _native: { layoutBox?: unknown } })._native.layoutBox ===
+  "function";
+
 describe("native-dom Vitest environment", () => {
+  it.each([
+    [{}, false],
+    [{ nativeDom: { layout: true } }, true]
+  ])("lays documents out only with nativeDom.layout (%j)", async (options, layout) => {
+    const { global, teardown } = await setupEnvironment(options);
+    const laidOut = layout && hasLayoutBinding(global.document);
+    try {
+      global.document.body.innerHTML = '<div style="height: 10px"></div>';
+      const box = global.document.body.firstElementChild as HTMLElement;
+      expect(box.offsetHeight).toBe(10);
+      expect(box.offsetWidth).toBe(laidOut ? 1024 - 16 : 0);
+    } finally {
+      await teardown();
+    }
+  });
+
   it("binds global event target methods to the native-dom window", async () => {
     const { global, teardown } = await setupEnvironment();
     const calls: string[] = [];
@@ -229,12 +250,12 @@ describe("native-dom Vitest environment", () => {
   });
 });
 
-async function setupEnvironment(): Promise<{
+async function setupEnvironment(options: Record<string, unknown> = {}): Promise<{
   global: typeof globalThis;
   teardown: () => Promise<void>;
 }> {
   const global = Object.create(globalThis) as typeof globalThis;
-  const result = await environment.setup(global, {});
+  const result = await environment.setup(global, options);
 
   return {
     global,

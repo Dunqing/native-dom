@@ -4,6 +4,19 @@ import { nativeDomGlobalNames, register, unregister } from "./index.js";
 describe("register", () => {
   afterEach(() => unregister());
 
+  it("lays documents out only with the layout option", () => {
+    for (const layout of [false, true]) {
+      const window = register({ layout });
+      const hasLayoutBinding =
+        typeof (window.document as unknown as { _native: { layoutBox?: unknown } })._native
+          .layoutBox === "function";
+      window.document.body.innerHTML = '<div style="height: 10px"></div>';
+      const box = window.document.body.firstElementChild as unknown as { offsetWidth: number };
+      expect(box.offsetWidth).toBe(layout && hasLayoutBinding ? 1024 - 16 : 0);
+      unregister();
+    }
+  });
+
   it("installs window, document, and DOM constructors", () => {
     const window = register();
 

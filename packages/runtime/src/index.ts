@@ -1846,6 +1846,8 @@ export class Window extends EventTarget {
   readonly location: Location;
   readonly history: History;
   readonly happyDOM: HappyDOMDetachedWindowAPI;
+  /** Whether this window's documents use native layout (the `layout` option). */
+  _nativeLayout: boolean;
   readonly Image: new (width?: number, height?: number) => HTMLImageElement;
   readonly Audio: new (src?: string) => HTMLAudioElement;
   readonly Option: new (
@@ -2304,6 +2306,7 @@ export class Window extends EventTarget {
   constructor(htmlOrOptions: string | WindowOptions = "", url = "about:blank") {
     super();
     const options = normalizeWindowOptions(htmlOrOptions, url);
+    this._nativeLayout = options.layout;
     this.innerWidth = options.width;
     this.innerHeight = options.height;
     this.outerWidth = options.width;
@@ -2650,6 +2653,7 @@ export class Window extends EventTarget {
     const parsedFeatures = parseWindowOpenFeatures(features);
     const openedWindow = new Window({
       height: parsedFeatures.height ?? this.innerHeight,
+      layout: this._nativeLayout,
       settings: this.happyDOM.settings as WindowOptions["settings"],
       url: resolvedUrl,
       width: parsedFeatures.width ?? this.innerWidth
@@ -9862,7 +9866,11 @@ export class HTMLIFrameElement extends HTMLElement {
     if (!this.isConnected) {
       return null;
     }
-    this.#contentWindow ??= new Window(this.srcdoc || "", this.src || "about:blank");
+    if (!this.#contentWindow) {
+      this.#contentWindow = new Window(this.srcdoc || "", this.src || "about:blank");
+      // A frame's documents lay out like its parent's.
+      this.#contentWindow._nativeLayout = this._document._associatedWindow?._nativeLayout ?? false;
+    }
     return this.#contentWindow;
   }
 

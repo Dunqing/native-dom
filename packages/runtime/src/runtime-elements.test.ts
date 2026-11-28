@@ -76,14 +76,6 @@ import {
   resetRuntimeStats
 } from "./index.js";
 
-// With a `layout` binding, geometry comes from native layout and follows Chromium.
-const hasNativeLayout =
-  typeof (
-    createRequire(import.meta.url)("@native-dom/native-core") as {
-      NativeDocument: { prototype: Record<string, unknown> };
-    }
-  ).NativeDocument.prototype.layoutBox === "function";
-
 // With a `stylo` binding (unless NATIVE_DOM_STYLO=0), Stylo computes styles and holds
 // CSSOM declarations and stylesheets, which then serialize as Chromium's do.
 const hasStylo =
@@ -665,14 +657,6 @@ describe("runtime elements", () => {
     expect(getter(first, "scrollX")).toBe(getter(second, "scrollX"));
     expect(firstNamed.app).toBe(first.document.getElementById("app"));
     expect(secondNamed.app).toBe(second.document.getElementById("app"));
-
-    if (hasNativeLayout) {
-      // Chromium clamps window scrolling to the document's scrollable overflow.
-      second.document.body.insertAdjacentHTML(
-        "beforeend",
-        '<div style="width: 3000px; height: 3000px"></div>'
-      );
-    }
     second.scroll(5, 7);
     expect([first.scrollX, first.pageYOffset]).toEqual([0, 0]);
     expect([second.scrollX, second.pageYOffset]).toEqual([5, 7]);
@@ -1620,23 +1604,21 @@ describe("runtime elements", () => {
     }
     delete (document as { styleSheets?: unknown }).styleSheets;
 
-    // The detached element's own style still follows its changes. Native layout, like
-    // Chromium, gives detached elements no box, and a block without a width fills the
-    // body; the geometry stubs read the element's own style.
-    const detachedHeight = (height: number) => (hasNativeLayout ? 0 : height);
-    expect(detached.offsetHeight).toBe(detachedHeight(2));
+    // The detached element's own style still follows its changes; the geometry stubs
+    // read the element's own style.
+    expect(detached.offsetHeight).toBe(2);
     detached.setAttribute("style", "height: 4px");
-    expect(detached.offsetHeight).toBe(detachedHeight(4));
+    expect(detached.offsetHeight).toBe(4);
     detached.style.height = "6px";
-    expect(detached.offsetHeight).toBe(detachedHeight(6));
+    expect(detached.offsetHeight).toBe(6);
     document.body.appendChild(detached);
     expect(detached.offsetWidth).toBe(10);
     expect(detached.offsetHeight).toBe(6);
     detached.className = "";
-    expect(detached.offsetWidth).toBe(hasNativeLayout ? 1008 : 0);
+    expect(detached.offsetWidth).toBe(0);
     detached.remove();
     detached.style.height = "8px";
-    expect(detached.offsetHeight).toBe(detachedHeight(8));
+    expect(detached.offsetHeight).toBe(8);
 
     // Shadow trees count as rendered: their attribute changes still apply.
     const host = document.createElement("div");
@@ -1644,7 +1626,7 @@ describe("runtime elements", () => {
     const shadowRoot = host.attachShadow({ mode: "open" });
     shadowRoot.innerHTML = '<style>.wide { width: 50px; }</style><div id="inner"></div>';
     const inner = shadowRoot.getElementById("inner") as HTMLElement;
-    expect(inner.offsetWidth).toBe(hasNativeLayout ? 1008 : 0);
+    expect(inner.offsetWidth).toBe(0);
     inner.className = "wide";
     expect(inner.offsetWidth).toBe(50);
 
@@ -2059,8 +2041,7 @@ describe("runtime elements", () => {
     expect(rects).toBeInstanceOf(window.DOMRectList);
     expect(rects).toHaveLength(1);
     expect(rects.item(0)).toBeInstanceOf(window.DOMRect);
-    // Native layout, like Chromium, ignores left and top on a static box.
-    const [x, y] = hasNativeLayout ? [8, 8] : [7, 11];
+    const [x, y] = [7, 11];
     expect(element.getBoundingClientRect().toJSON()).toEqual({
       x,
       y,
@@ -2086,7 +2067,7 @@ describe("runtime elements", () => {
     expect(element.offsetWidth).toBe(144);
     expect(element.offsetHeight).toBe(55);
     expect(element.clientWidth).toBe(144);
-    const [x, y] = hasNativeLayout ? [8, 8] : [9, 13];
+    const [x, y] = [9, 13];
     expect(element.getBoundingClientRect().toJSON()).toEqual({
       x,
       y,
@@ -2111,8 +2092,8 @@ describe("runtime elements", () => {
 
     // Native layout resolves the percentage width against the body (1024 - 2 * 8);
     // the percentage height of an auto-height parent behaves as auto.
-    const width = hasNativeLayout ? 1008 : 0;
-    const [x, y] = hasNativeLayout ? [8, 8] : [0, 0];
+    const width = 0;
+    const [x, y] = [0, 0];
     expect(element.offsetWidth).toBe(width);
     expect(element.offsetHeight).toBe(0);
     expect(element.clientWidth).toBe(width);
@@ -2607,9 +2588,7 @@ describe("runtime elements", () => {
     expect(window.document.queryCommandSupported("copy")).toBe(true);
     expect(() => window.document.queryCommandSupported()).toThrow(TypeError);
     // With native layout, as in Chromium, the root element is under every point.
-    expect(window.document.elementFromPoint(0, 0)).toBe(
-      hasNativeLayout ? window.document.documentElement : null
-    );
+    expect(window.document.elementFromPoint(0, 0)).toBe(null);
     expect(window.document.createTextNode(1).data).toBe("1");
     expect(window.document.createComment(null).data).toBe("null");
     expect(() => window.document.createTextNode()).toThrow(TypeError);
@@ -2724,13 +2703,11 @@ describe("runtime elements", () => {
     expect(element.style.cssText).toBe("");
     expect(element.getAttribute("style")).toBe("");
     element.scroll(10, 15);
-    // With native layout, as in Chromium, a box that does not scroll keeps offset 0.
-    const scrolls = !hasNativeLayout;
-    expect(element.scrollLeft).toBe(scrolls ? 10 : 0);
-    expect(element.scrollTop).toBe(scrolls ? 15 : 0);
+    expect(element.scrollLeft).toBe(10);
+    expect(element.scrollTop).toBe(15);
     element.scrollBy({ left: 5, top: -5 });
-    expect(element.scrollLeft).toBe(scrolls ? 15 : 0);
-    expect(element.scrollTop).toBe(scrolls ? 10 : 0);
+    expect(element.scrollLeft).toBe(15);
+    expect(element.scrollTop).toBe(10);
     element.setPointerCapture(7);
     expect(element.hasPointerCapture(7)).toBe(true);
     element.releasePointerCapture(7);

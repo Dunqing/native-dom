@@ -362,6 +362,16 @@ const additionalKeys = [
   "matchMedia"
 ];
 
+/**
+ * `environmentOptions: { nativeDom: { layout: true } }` turns native layout on: real geometry,
+ * hit testing and scrolling, with a binding built with the `layout` feature. Off by default,
+ * so tests written against jsdom's zero geometry keep passing.
+ */
+function layoutOption(options: unknown): boolean {
+  const nativeDom = (options as { nativeDom?: { layout?: unknown } } | undefined)?.nativeDom;
+  return nativeDom?.layout === true;
+}
+
 const resizeObserverKeys = ["ResizeObserver", "ResizeObserverEntry", "ResizeObserverSize"];
 const additionalKeysWithoutResizeObserver = additionalKeys.filter(
   (key) => !resizeObserverKeys.includes(key)
@@ -370,7 +380,7 @@ const additionalKeysWithoutResizeObserver = additionalKeys.filter(
 export const environment: Environment = {
   name: "native-dom",
   viteEnvironment: "client",
-  setup(global) {
+  setup(global, options) {
     const profile = startProfile();
     const setupStart = mark(profile);
     const runtimeStatsEnabled = isRuntimeStatsEnabled();
@@ -379,7 +389,7 @@ export const environment: Environment = {
     }
 
     const createWindowStart = mark(profile);
-    const window = new Window("", "http://localhost:3000");
+    const window = new Window({ url: "http://localhost:3000", layout: layoutOption(options) });
     if (isMatchMediaDisabled()) {
       Object.defineProperty(window, "matchMedia", {
         configurable: true,

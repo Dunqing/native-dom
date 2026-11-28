@@ -1,6 +1,8 @@
 // Geometry from the native layout engine, when the binding is built with the `layout`
 // cargo feature. Elements Stylo does not style (shadow trees) keep the inline-style
-// stubs in rendering.ts. NATIVE_DOM_LAYOUT=0 turns the native layout off.
+// stubs in rendering.ts. Layout is opt-in per window (the `layout` Window option, which
+// the test environments set from `environmentOptions.nativeDom.layout`);
+// NATIVE_DOM_LAYOUT=1 or 0 turns it on or off for every window.
 import { computedStyleFor, styloBindingFor, type StyloBinding } from "./rendering.js";
 import type { Element } from "./index.js";
 
@@ -19,7 +21,23 @@ interface LayoutBinding extends StyloBinding {
   layoutDocumentSize(version: number): number[];
 }
 
-const layoutEnabled = process.env.NATIVE_DOM_LAYOUT !== "0";
+const layoutOverride =
+  process.env.NATIVE_DOM_LAYOUT === "1"
+    ? true
+    : process.env.NATIVE_DOM_LAYOUT === "0"
+      ? false
+      : null;
+
+/** Whether native layout is on for the element's window. */
+function layoutEnabled(element: Element): boolean {
+  if (layoutOverride !== null) {
+    return layoutOverride;
+  }
+  const document = element.ownerDocument as unknown as {
+    _associatedWindow?: { _nativeLayout?: boolean };
+  } | null;
+  return document?._associatedWindow?._nativeLayout === true;
+}
 
 /** An element's principal box: the border box relative to the initial containing block. */
 export interface LayoutBox {
@@ -52,7 +70,7 @@ interface Native {
 }
 
 function nativeFor(element: Element): Native | null {
-  if (!layoutEnabled) {
+  if (!layoutEnabled(element)) {
     return null;
   }
   const binding = styloBindingFor(element) as Partial<LayoutBinding> | null;
@@ -69,7 +87,7 @@ function nativeFor(element: Element): Native | null {
 
 /** Whether the binding lays the document out (false: geometry stays stubbed). */
 export function hasNativeLayout(element: Element): boolean {
-  if (!layoutEnabled) {
+  if (!layoutEnabled(element)) {
     return false;
   }
   const native = element.ownerDocument?._native as unknown as Partial<LayoutBinding> | undefined;
