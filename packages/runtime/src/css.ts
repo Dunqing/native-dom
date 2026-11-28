@@ -1998,7 +1998,10 @@ export interface CSSStyleSheetInit {
 }
 
 export class CSSStyleSheet {
-  readonly cssRules: CSSRule[] = [];
+  // The CSSOM rule objects. A Stylo-backed sheet builds them on first read of cssRules
+  // (null until then): the engine cascades the native sheet, and most <style> sheets
+  // are never inspected through CSSOM.
+  #rules: CSSRule[] | null = [];
   disabled = false;
   href: string | null = null;
   ownerRule: CSSRule | null = null;
@@ -2022,6 +2025,16 @@ export class CSSStyleSheet {
     }
   }
 
+  get cssRules(): CSSRule[] {
+    this.#rules ??= buildStyloRules(this, null, []);
+    return this.#rules;
+  }
+
+  /** The number of top-level rules, without building their CSSOM objects. */
+  #ruleCount(): number {
+    return this.#rules?.length ?? this.#stylo!.ruleCount([]);
+  }
+
   /** Internal: the Stylo stylesheet holding the rules, if any. */
   _styloNativeSheet(): NativeStyleSheet | null {
     return this.#stylo;
@@ -2034,11 +2047,11 @@ export class CSSStyleSheet {
 
   insertRule(ruleText: string, index?: number): number {
     // Chromium inserts at the start when no index is given.
-    const normalizedIndex = Number(index ?? (this.#stylo ? 0 : this.cssRules.length));
+    const normalizedIndex = Number(index ?? (this.#stylo ? 0 : this.#ruleCount()));
     if (
       !Number.isInteger(normalizedIndex) ||
       normalizedIndex < 0 ||
-      normalizedIndex > this.cssRules.length
+      normalizedIndex > this.#ruleCount()
     ) {
       throw new DOMException("The index provided is outside the rule list.", "IndexSizeError");
     }
@@ -2052,7 +2065,8 @@ export class CSSStyleSheet {
     }
     if (this.#stylo) {
       throwStyloMutateError(this.#stylo.insertRule([], normalizedIndex, text), text);
-      this.cssRules.splice(normalizedIndex, 0, buildStyloRule(this, null, [normalizedIndex]));
+      recordSelectorAttributeNames(text);
+      this.#rules?.splice(normalizedIndex, 0, buildStyloRule(this, null, [normalizedIndex]));
       if (this.#hostContextRules) {
         const parsed = parseCssRules(text, this, { tolerant: true });
         this.#hostContextRules.splice(normalizedIndex, 0, ...parsed);
@@ -2074,14 +2088,14 @@ export class CSSStyleSheet {
   deleteRule(index = 0): void {
     const normalizedIndex = Number(index);
     if (this.#stylo) {
-      this.cssRules[normalizedIndex]?._styloResolve();
+      this.#rules?.[normalizedIndex]?._styloResolve();
       throwStyloMutateError(
         Number.isInteger(normalizedIndex) && normalizedIndex >= 0
           ? this.#stylo.deleteRule([], normalizedIndex)
           : -2,
         ""
       );
-      this.cssRules.splice(normalizedIndex, 1);
+      this.#rules?.splice(normalizedIndex, 1);
       this.#hostContextRules?.splice(normalizedIndex, 1);
       this.#source = null;
       bumpCssMutationVersion();
@@ -2119,12 +2133,15 @@ export class CSSStyleSheet {
   }
 
   #replaceRules(cssText: string): void {
-    for (const rule of this.cssRules) {
+    for (const rule of this.#rules ?? []) {
       detachRule(rule);
     }
     if (this.#stylo) {
       this.#stylo.replace(cssText);
-      this.cssRules.splice(0, this.cssRules.length, ...buildStyloRules(this, null, []));
+      // The rule objects record their selectors' attribute names, which decide what
+      // attribute changes restyle; without them, the text does.
+      recordSelectorAttributeNames(cssText);
+      this.#rules = null;
       this.#hostContextRules = cssText.includes(":host-context(")
         ? parseCssRules(cssText, this, { tolerant: true })
         : null;

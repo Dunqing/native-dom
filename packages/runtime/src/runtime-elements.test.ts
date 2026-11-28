@@ -1901,6 +1901,25 @@ describe("runtime elements", () => {
     expect(sheet.cssRules[index]).toBeInstanceOf(window.CSSSupportsRule);
   });
 
+  it("edits a stylesheet's rules before its cssRules are first read", () => {
+    const window = new Window();
+    const sheet = new window.CSSStyleSheet();
+    sheet.replaceSync(".a { color: red; } .b { color: blue; }");
+    expect(sheet.insertRule(".c { color: green; }", 1)).toBe(1);
+    sheet.deleteRule(0);
+    expect(() => sheet.insertRule(".d {}", 4)).toThrow(window.DOMException);
+    expect(sheet.cssRules.map((rule) => (rule as CSSStyleRule).selectorText)).toEqual([".c", ".b"]);
+    // An attribute that only an unread sheet's selector tests still restyles.
+    const style = window.document.createElement("style");
+    style.textContent = "[data-lazy] { color: rgb(0, 128, 0); }";
+    window.document.head.append(style);
+    const element = window.document.createElement("div");
+    window.document.body.append(element);
+    expect(window.getComputedStyle(element).color).not.toBe("rgb(0, 128, 0)");
+    element.setAttribute("data-lazy", "");
+    expect(window.getComputedStyle(element).color).toBe("rgb(0, 128, 0)");
+  });
+
   it("keeps style rules whose blocks have no valid declarations", () => {
     const window = new Window();
     const sheet = new window.CSSStyleSheet();
