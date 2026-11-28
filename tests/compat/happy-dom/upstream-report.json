@@ -4,7 +4,7 @@
     "license": "MIT",
     "commit": "cd6f87ff6bcf9636294272e49c8265d12d8439ec"
   },
-  "generatedAt": "2026-11-27T19:01:30.587Z",
+  "generatedAt": "2026-11-28T00:21:19.975Z",
   "runner": {
     "command": "scripts/happy-dom-upstream-compat.mjs",
     "areas": [
@@ -40,8 +40,8 @@
     "areas": 21,
     "files": 211,
     "total": 5463,
-    "pass": 5380,
-    "expectedFail": 83,
+    "pass": 5383,
+    "expectedFail": 80,
     "outOfScope": 0,
     "unexpectedFail": 0,
     "skipped": 0
@@ -53,8 +53,8 @@
       "files": 167,
       "tests": {
         "total": 4020,
-        "pass": 3982,
-        "expectedFail": 38,
+        "pass": 3985,
+        "expectedFail": 35,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
@@ -327,7 +327,7 @@
         "area": "packages/happy-dom/test/nodes",
         "status": "expected-fail",
         "category": "behavior-mismatch",
-        "count": 30
+        "count": 28
       },
       {
         "area": "packages/happy-dom/test/window",
@@ -348,15 +348,15 @@
         "count": 8
       },
       {
-        "area": "packages/happy-dom/test/nodes",
-        "status": "expected-fail",
-        "category": "missing-api",
-        "count": 7
-      },
-      {
         "area": "packages/happy-dom/test/event",
         "status": "expected-fail",
         "category": "runtime-error",
+        "count": 6
+      },
+      {
+        "area": "packages/happy-dom/test/nodes",
+        "status": "expected-fail",
+        "category": "missing-api",
         "count": 6
       },
       {
@@ -428,12 +428,6 @@
         "count": 4
       },
       {
-        "file": "packages/happy-dom/test/nodes/html-link-element/HTMLLinkElement.test.ts",
-        "status": "expected-fail",
-        "category": "behavior-mismatch",
-        "count": 3
-      },
-      {
         "file": "packages/happy-dom/test/event/DataTransfer.test.ts",
         "status": "expected-fail",
         "category": "runtime-error",
@@ -447,6 +441,12 @@
       },
       {
         "file": "packages/happy-dom/test/nodes/html-form-element/HTMLFormElement.test.ts",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 2
+      },
+      {
+        "file": "packages/happy-dom/test/nodes/html-link-element/HTMLLinkElement.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
         "count": 2
@@ -477,18 +477,6 @@
       },
       {
         "file": "packages/happy-dom/test/nodes/html-element/HTMLElement.test.ts",
-        "status": "expected-fail",
-        "category": "behavior-mismatch",
-        "count": 1
-      },
-      {
-        "file": "packages/happy-dom/test/nodes/html-link-element/HTMLLinkElement.test.ts",
-        "status": "expected-fail",
-        "category": "missing-api",
-        "count": 1
-      },
-      {
-        "file": "packages/happy-dom/test/nodes/html-script-element/HTMLScriptElement.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
         "count": 1
@@ -1887,26 +1875,14 @@
       "status": "expected-fail",
       "tests": {
         "total": 40,
-        "pass": 36,
-        "expectedFail": 4,
+        "pass": 38,
+        "expectedFail": 2,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 4,
+      "failureCount": 2,
       "failureSamples": [
-        {
-          "fullName": "HTMLLinkElement set href() Loads and evaluates an external CSS file when the attribute \"href\" and \"rel\" is set and the element is connected to DOM.",
-          "status": "expected-fail",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected null to be Window{ …(457) } // Object.is equality"
-        },
-        {
-          "fullName": "HTMLLinkElement set href() Triggers error event when fetching a CSS file fails during setting the \"href\" and \"rel\" attributes.",
-          "status": "expected-fail",
-          "category": "missing-api",
-          "message": "TypeError: Cannot read properties of null (reading 'type')"
-        },
         {
           "fullName": "HTMLLinkElement set isConnected() Preloads style and async script when \"rel\" is set to \"preload\"",
           "status": "expected-fail",
@@ -2332,20 +2308,14 @@
       "status": "expected-fail",
       "tests": {
         "total": 80,
-        "pass": 78,
-        "expectedFail": 2,
+        "pass": 79,
+        "expectedFail": 1,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 2,
+      "failureCount": 1,
       "failureSamples": [
-        {
-          "fullName": "HTMLScriptElement set src() Loads and evaluates an external script when the property \"src\" is set and the element is connected to DOM.",
-          "status": "expected-fail",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected undefined to be 'test' // Object.is equality"
-        },
         {
           "fullName": "HTMLScriptElement set isConnected() Doesn't evaluate the text content as code when using DOMParser.parseFromString().",
           "status": "expected-fail",
@@ -4370,22 +4340,6 @@
     {
       "area": "packages/happy-dom/test/nodes",
       "file": "packages/happy-dom/test/nodes/html-link-element/HTMLLinkElement.test.ts",
-      "test": "HTMLLinkElement set href() Loads and evaluates an external CSS file when the attribute \"href\" and \"rel\" is set and the element is connected to DOM.",
-      "status": "expected-fail",
-      "category": "behavior-mismatch",
-      "message": "AssertionError: expected null to be Window{ …(457) } // Object.is equality"
-    },
-    {
-      "area": "packages/happy-dom/test/nodes",
-      "file": "packages/happy-dom/test/nodes/html-link-element/HTMLLinkElement.test.ts",
-      "test": "HTMLLinkElement set href() Triggers error event when fetching a CSS file fails during setting the \"href\" and \"rel\" attributes.",
-      "status": "expected-fail",
-      "category": "missing-api",
-      "message": "TypeError: Cannot read properties of null (reading 'type')"
-    },
-    {
-      "area": "packages/happy-dom/test/nodes",
-      "file": "packages/happy-dom/test/nodes/html-link-element/HTMLLinkElement.test.ts",
       "test": "HTMLLinkElement set isConnected() Preloads style and async script when \"rel\" is set to \"preload\"",
       "status": "expected-fail",
       "category": "behavior-mismatch",
@@ -4398,14 +4352,6 @@
       "status": "expected-fail",
       "category": "behavior-mismatch",
       "message": "AssertionError: expected 'rgb(255, 0, 0)' to be 'red' // Object.is equality"
-    },
-    {
-      "area": "packages/happy-dom/test/nodes",
-      "file": "packages/happy-dom/test/nodes/html-script-element/HTMLScriptElement.test.ts",
-      "test": "HTMLScriptElement set src() Loads and evaluates an external script when the property \"src\" is set and the element is connected to DOM.",
-      "status": "expected-fail",
-      "category": "behavior-mismatch",
-      "message": "AssertionError: expected undefined to be 'test' // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/nodes",

@@ -1031,3 +1031,22 @@ describe("moveBefore", () => {
     expect(calls).toEqual(["moved", "plain disconnected", "plain connected"]);
   });
 });
+
+describe("duplicate shadow roots and definitions", () => {
+  it("throw NotSupportedError, as in Chromium", () => {
+    const window = new Window();
+    const host = window.document.createElement("div");
+    host.attachShadow({ mode: "open" });
+    expect(() => host.attachShadow({ mode: "open" })).toThrow(
+      expect.objectContaining({ name: "NotSupportedError", code: 9 })
+    );
+    class First extends window.HTMLElement {}
+    window.customElements.define("x-first", First);
+    expect(() =>
+      window.customElements.define("x-first", class extends window.HTMLElement {})
+    ).toThrow(expect.objectContaining({ name: "NotSupportedError" }));
+    expect(() => window.customElements.define("x-second", First)).toThrow(
+      expect.objectContaining({ name: "NotSupportedError" })
+    );
+  });
+});

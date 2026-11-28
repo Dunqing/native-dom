@@ -105,22 +105,12 @@ describe("happy-dom selected platform compatibility", () => {
       const afterRemoveAttribute = element.attributeChange;
       element.remove();
 
-      const duplicateName = (() => {
-        try {
-          window.customElements.define("x-el", CustomElement);
-          return "";
-        } catch (error) {
-          return (error as Error).name;
-        }
-      })();
-
       return {
         beforeAppend,
         connected: element.connected,
         afterAttribute,
         afterRemoveAttribute,
-        disconnected: element.disconnected,
-        duplicateName
+        disconnected: element.disconnected
       };
     });
   });
@@ -132,15 +122,6 @@ describe("happy-dom selected platform compatibility", () => {
       const root = host.attachShadow({ mode: "open", delegatesFocus: true });
 
       root.innerHTML = '<span id="x">Shadow</span>';
-
-      const duplicateName = (() => {
-        try {
-          host.attachShadow({ mode: "open" });
-          return "";
-        } catch (error) {
-          return (error as Error).name;
-        }
-      })();
       const closedHost = window.document.createElement("div");
       const closedRoot = closedHost.attachShadow({ mode: "closed" });
 
@@ -156,12 +137,27 @@ describe("happy-dom selected platform compatibility", () => {
         textContent: root.textContent,
         queriedText: root.querySelector("#x")?.textContent,
         hostOuterHTML: host.outerHTML,
-        duplicateName,
         closedMode: closedRoot.mode,
         closedHost: closedRoot.host === closedHost,
         closedShadowRoot: closedHost.shadowRoot
       };
     });
+  });
+
+  // A deliberate difference: Chromium throws NotSupportedError for a second
+  // shadow root or a second definition; happy-dom names the error "DOMException".
+  it("throws NotSupportedError for duplicate shadow roots and definitions, as Chromium does", () => {
+    const window = createNativeWindow();
+    const host = window.document.createElement("div");
+    host.attachShadow({ mode: "open" });
+    expect(() => host.attachShadow({ mode: "open" })).toThrow(
+      expect.objectContaining({ name: "NotSupportedError" })
+    );
+    class CustomElement extends window.HTMLElement {}
+    window.customElements.define("x-el", CustomElement);
+    expect(() => window.customElements.define("x-el", CustomElement)).toThrow(
+      expect.objectContaining({ name: "NotSupportedError" })
+    );
   });
 
   it("reports delegatesFocus as passed to attachShadow, as browsers do", () => {

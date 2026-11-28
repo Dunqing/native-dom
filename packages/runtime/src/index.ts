@@ -5985,9 +5985,7 @@ export class Element extends Node {
 
   attachShadow(init: ShadowRootInit): ShadowRoot {
     if (this.#shadowRoot) {
-      // Chromium throws NotSupportedError; kept until the happy-dom
-      // comparison in packages/bench expects it.
-      throw new DOMException("Shadow root has already been attached.", "DOMException");
+      throw new DOMException("Shadow root has already been attached.", "NotSupportedError");
     }
     const mode = init.mode;
     if (mode !== "open" && mode !== "closed") {

@@ -75,9 +75,7 @@ export class CustomElementRegistry {
     if (this.#definitions.has(normalizedName) || this.#constructorNames.has(constructor)) {
       throw new DOMException(
         `The custom element "${normalizedName}" has already been defined.`,
-        // Chromium throws NotSupportedError; kept until the happy-dom
-        // comparison in packages/bench expects it.
-        "DOMException"
+        "NotSupportedError"
       );
     }
     const definition = {
