@@ -10,9 +10,9 @@
   ],
   "brief": "t01's fixes 6 and 7 (research/browser-mode/data/2026-11-28-profile-75111f1/README.md on research/browser-mode-on-native-dom, estimated nuxt-ui -0.7 to -1.3 s own cost). Cut per-call work and allocations on the getComputedStyle path in rendering.ts, and replace or slim the per-instance Proxy for inline style in css.ts. Follow docs/design/performance.md (from t06). Keep behaviour identical: full gate, WPT css/* and html/* with 0 unexpected, and happy-dom upstream with 0 unexpected. Done when: landed on main with an own-cost before/after on nuxt-ui and one more suite, plus an interleaved browser-mode timing on Vuetify. Read native-dom's AGENTS.md (full gate, expensive suites, gotchas) and docs/design/defaults.md ('Performance targets'). Before timing: release binding, confirmed; nothing else heavy running; interleaved rounds, enough to judge noise; state the commit and build. Browser-mode method and scripts: research/browser-mode-on-native-dom, research/browser-mode/data/2026-11-28-timing-d8e3211/ and 2026-11-28-read-cache/ READMEs. Put timing data under research/browser-mode/data/<date>-<topic>/ on that branch. Report against the targets: browser mode >= 1.5x Chromium, real-world own cost >= 2x lower than happy-dom (bench:real --own-cost, cb4449d). Check that %an/%cn are Dunqing before your first commit and after any rebase; git config names an agent, so set GIT_AUTHOR_*/GIT_COMMITTER_* to the identity on recent main commits. Skills: none beyond the global guide.",
   "model": null,
-  "status": "todo",
+  "status": "running",
   "session": null,
-  "attempts": 0,
+  "attempts": 1,
   "wip_branch": null,
   "approval": null,
   "blocked_by": null
