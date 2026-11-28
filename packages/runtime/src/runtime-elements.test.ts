@@ -446,6 +446,26 @@ describe("runtime elements", () => {
     expect(clone.value).toBe("dialog");
   });
 
+  it("exposes NamedNodeMap named properties as unenumerable own properties", () => {
+    const window = new Window();
+    const element = window.document.createElement("div");
+    element.setAttribute("id", "card");
+    element.setAttribute("data-kind", "panel");
+    const attributes = element.attributes as NamedNodeMap & Record<string, Attr | undefined>;
+
+    expect(attributes[0]?.name).toBe("id");
+    expect(attributes.ID).toBe(attributes[0]);
+    expect("data-kind" in attributes).toBe(true);
+    expect(Object.keys(attributes)).toEqual(["0", "1"]);
+    expect(Object.getOwnPropertyNames(attributes)).toEqual(
+      expect.arrayContaining(["0", "1", "length", "id", "data-kind"])
+    );
+    expect(Object.getOwnPropertyDescriptor(attributes, "id")?.enumerable).toBe(false);
+    expect(Object.getOwnPropertyDescriptor(attributes, "data-kind")?.get?.()).toBe(attributes[1]);
+    expect([...attributes].map((attribute) => attribute.value)).toEqual(["card", "panel"]);
+    expect(attributes.item(1)).toBe(attributes[1]);
+  });
+
   it("tracks namespace attributes in Attr nodes and NamedNodeMap", () => {
     const window = new Window();
     const element = window.document.createElement("div");

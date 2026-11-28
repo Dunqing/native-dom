@@ -160,30 +160,62 @@ export class NamedNodeMap extends Array<Attr> {
   }
 
   readonly #ownerElement: Element | null;
+  // The first attribute with each name, which named lookups return.
+  readonly #byName = new Map<string, Attr>();
+  readonly #lowercaseNames: boolean;
+  #namedPropertiesDefined = false;
+  #boundMethods: Map<Function, Function> | null = null;
 
   constructor(attributes: Iterable<Attr> = [], ownerElement: Element | null = null) {
     super();
     this.#ownerElement = ownerElement;
+    this.#lowercaseNames = ownerElement?.namespaceURI === HTML_NAMESPACE;
     for (const attribute of attributes) {
       this.push(attribute);
-      this.#defineNamedProperty(attribute);
+      if (!this.#byName.has(attribute.name)) {
+        this.#byName.set(attribute.name, attribute);
+      }
     }
+    // Named properties are defined only when something inspects own
+    // properties; reads go through the get trap. Most maps are only indexed.
+    const defineNamedProperties = (target: NamedNodeMap): void => {
+      if (!target.#namedPropertiesDefined) {
+        target.#namedPropertiesDefined = true;
+        target.#defineNamedProperties();
+      }
+    };
     return new Proxy(this, {
       get(target, property, receiver) {
-        if (typeof property === "string" && !/^(?:0|[1-9]\d*)$/.test(property)) {
+        if (typeof property === "string" && !isArrayIndex(property)) {
           const attribute = target.getNamedItem(property);
           if (attribute) {
             return attribute;
           }
         }
         const value = Reflect.get(target, property, receiver);
-        return typeof value === "function" ? value.bind(target) : value;
+        return typeof value === "function" ? target.#bound(value) : value;
       },
       has(target, property) {
         return (
           (typeof property === "string" && target.getNamedItem(property) !== null) ||
           Reflect.has(target, property)
         );
+      },
+      ownKeys(target) {
+        defineNamedProperties(target);
+        return Reflect.ownKeys(target);
+      },
+      getOwnPropertyDescriptor(target, property) {
+        defineNamedProperties(target);
+        return Reflect.getOwnPropertyDescriptor(target, property);
+      },
+      defineProperty(target, property, descriptor) {
+        defineNamedProperties(target);
+        return Reflect.defineProperty(target, property, descriptor);
+      },
+      deleteProperty(target, property) {
+        defineNamedProperties(target);
+        return Reflect.deleteProperty(target, property);
       }
     });
   }
@@ -201,8 +233,7 @@ export class NamedNodeMap extends Array<Attr> {
   }
 
   getNamedItem(name: string): Attr | null {
-    const normalizedName = this.#normalizeName(String(name));
-    return this.find((attribute) => attribute.name === normalizedName) ?? null;
+    return this.#byName.get(this.#normalizeName(String(name))) ?? null;
   }
 
   getNamedItemNS(namespaceURI: string | null, localName: string): Attr | null {
@@ -261,22 +292,46 @@ export class NamedNodeMap extends Array<Attr> {
   }
 
   #normalizeName(name: string): string {
-    return this.#ownerElement?.namespaceURI === HTML_NAMESPACE ? name.toLowerCase() : name;
+    return this.#lowercaseNames ? name.toLowerCase() : name;
   }
 
-  #defineNamedProperty(attribute: Attr): void {
-    if (this.getNamedItem(attribute.name) !== attribute) {
-      return;
+  #defineNamedProperties(): void {
+    for (const attribute of this) {
+      if (this.getNamedItem(attribute.name) !== attribute || attribute.name in this) {
+        continue;
+      }
+      Object.defineProperty(this, attribute.name, {
+        configurable: true,
+        enumerable: false,
+        get: () => this.getNamedItem(attribute.name)
+      });
     }
-    if (attribute.name in this) {
-      return;
-    }
-    Object.defineProperty(this, attribute.name, {
-      configurable: true,
-      enumerable: false,
-      get: () => this.getNamedItem(attribute.name)
-    });
   }
+
+  #bound(method: Function): Function {
+    this.#boundMethods ??= new Map();
+    let bound = this.#boundMethods.get(method);
+    if (!bound) {
+      bound = method.bind(this);
+      this.#boundMethods.set(method, bound!);
+    }
+    return bound!;
+  }
+}
+
+/** Whether `property` is an array index: a canonical non-negative integer. */
+function isArrayIndex(property: string): boolean {
+  const length = property.length;
+  if (length === 0 || length > 10 || (length > 1 && property.charCodeAt(0) === 48)) {
+    return false;
+  }
+  for (let index = 0; index < length; index++) {
+    const code = property.charCodeAt(index);
+    if (code < 48 || code > 57) {
+      return false;
+    }
+  }
+  return length < 10 || Number(property) < 4294967295;
 }
 
 export const elementAttributeNodes = new WeakMap<Element, Map<string, Attr>>();

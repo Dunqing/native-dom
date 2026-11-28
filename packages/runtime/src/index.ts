@@ -6741,7 +6741,7 @@ export class Element extends Node {
     const pendingInit = pendingElementInits.get(this);
     const nextNames =
       !pendingInit || pendingInit.attributes.size === 0
-        ? [...names]
+        ? names
         : names.filter((name) => pendingInit.attributes.get(name) !== null);
     if (pendingInit) {
       for (const [name, value] of pendingInit.attributes) {
