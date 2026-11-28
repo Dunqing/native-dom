@@ -1290,3 +1290,21 @@ describe(":focus-visible", () => {
     expect(results).toEqual([true, false, false, true, true, true, false, true]);
   });
 });
+
+describe("focusing elements that are not rendered", () => {
+  // Checked against Chromium.
+  it("does nothing under display: none or with visibility other than visible", () => {
+    const window = new Window();
+    const { document } = window;
+    document.body.innerHTML =
+      `<button id=a style="visibility: hidden">a</button><div style="visibility: hidden"><button id=b>b</button></div>` +
+      `<div style="display: none"><button id=c>c</button></div><div tabindex=-1 id=d style="opacity: 0">d</div>` +
+      `<div style="visibility: hidden"><div id=e tabindex=-1 style="visibility: visible">e</div></div>`;
+    const focuses = (id: string) => {
+      const element = document.getElementById(id) as unknown as { focus(): void };
+      element.focus();
+      return document.activeElement === (element as unknown);
+    };
+    expect(["a", "b", "c", "d", "e"].map(focuses)).toEqual([false, false, false, true, true]);
+  });
+});
