@@ -12,3 +12,4 @@
 - 2026-11-28 15:48 dispatcher: added t10 (no deps). Running t01, t03, t04; queued t05-t10.
 - 2026-11-28 15:56 dispatcher: t01 landed research bfe4d5e (checked: on research branch, Dunqing/Dunqing). Vuetify 1.17x, bits-ui 1.28x Chromium; own cost tldraw-editor 2.25x (met), nuxt-ui 1.63x (needs -6.26 s). Worker finding: browser mode 1.5x is out of reach through native-dom alone (module loading and forks-pool IPC dominate); t09 covers that. t01 cost $5.04+, peak 226k (still finishing; archive later). t02 worker archived (final $7.94, 232k). Started t06 (session_018ogydc2juYwZvWYDpJ857v). Running t03, t04, t06. t07 next when a slot frees.
 - 2026-11-28 15:57 dispatcher: added t11 (report session request). Queue order for free slots, overriding id order: t07, t11, t08, t09, t10 (t05 when t03/t04 land).
+- 2026-11-28 15:57 dispatcher: report session confirms its own-cost worker finished (cb4449d) and is archived; realworld*.ts free for t08/t11.
