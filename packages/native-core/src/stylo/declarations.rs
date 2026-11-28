@@ -306,6 +306,9 @@ pub struct Declarations {
     auto_durations: Vec<bool>,
     /// Whether `transform-origin` left out its z offset, which Chromium then omits.
     origin_without_depth: bool,
+    /// Whether the outline longhands were set through this block, so `implicit` says
+    /// which of them the source gave (a stylesheet's rule block was parsed without it).
+    outline_from_source: bool,
 }
 
 /// The outcome of `set_property`.
@@ -383,6 +386,16 @@ impl Declarations {
             }
         }
         if source.declarations.iter().any(|declaration| {
+            matches!(
+                declaration.id(),
+                PropertyDeclarationId::Longhand(
+                    LonghandId::OutlineColor | LonghandId::OutlineStyle | LonghandId::OutlineWidth
+                )
+            )
+        }) {
+            self.outline_from_source = true;
+        }
+        if source.declarations.iter().any(|declaration| {
             declaration.id() == PropertyDeclarationId::Longhand(LonghandId::TransformOrigin)
         }) {
             self.origin_without_depth = components(value).is_some_and(|c| c.len() < 3);
@@ -433,6 +446,7 @@ impl Declarations {
         self.implicit.clear();
         self.auto_durations.clear();
         self.origin_without_depth = false;
+        self.outline_from_source = false;
         let url = url_data();
         let mut input = Parser::new(css);
         with_context(&url, |context| {
@@ -470,7 +484,60 @@ impl Declarations {
                 1,
             );
         }
+        if let Some(outline) = self.chromium_outline() {
+            let stylo = self.stylo_value(&PropertyId::NonCustom(ShorthandId::Outline.into()));
+            css = css.replacen(
+                &format!("outline: {stylo}"),
+                &format!("outline: {outline}"),
+                1,
+            );
+        }
+        // Longhands a shorthand set implicitly, serialized on their own because the
+        // shorthand is incomplete, read `initial` in Chromium.
+        for longhand in &self.implicit {
+            if !self
+                .block
+                .contains(PropertyDeclarationId::Longhand(*longhand))
+            {
+                continue;
+            }
+            let name = longhand.name();
+            let value = self.stylo_value(&PropertyId::NonCustom((*longhand).into()));
+            for separator in ["", " "] {
+                let declared = format!("{separator}{name}: {value}");
+                if css.starts_with(declared.trim_start()) || css.contains(&format!(";{declared}")) {
+                    css = css.replacen(&format!("{name}: {value}"), &format!("{name}: initial"), 1);
+                    break;
+                }
+            }
+        }
         super::sheets::uncarry_svg_pointer_events(css)
+    }
+    /// The `outline` shorthand as Chromium serializes it: the components the source gave
+    /// (Stylo leaves out the ones with their initial value), in color, style, width
+    /// order. `None` when the block does not hold the whole shorthand.
+    fn chromium_outline(&self) -> Option<String> {
+        const LONGHANDS: [LonghandId; 3] = [
+            LonghandId::OutlineColor,
+            LonghandId::OutlineStyle,
+            LonghandId::OutlineWidth,
+        ];
+        if !self.outline_from_source
+            || !LONGHANDS
+                .iter()
+                .all(|l| self.block.contains(PropertyDeclarationId::Longhand(*l)))
+            || self
+                .stylo_value(&PropertyId::NonCustom(ShorthandId::Outline.into()))
+                .is_empty()
+        {
+            return None;
+        }
+        let explicit: Vec<String> = LONGHANDS
+            .iter()
+            .filter(|l| !self.implicit.contains(l))
+            .map(|l| self.stylo_value(&PropertyId::NonCustom((*l).into())))
+            .collect();
+        (!explicit.is_empty()).then(|| explicit.join(" "))
     }
 
     /// `transform-origin` without the zero z offset Stylo always serializes, when the
@@ -595,6 +662,11 @@ impl Declarations {
                 if non_custom.as_longhand() == Some(LonghandId::TransformOrigin) =>
             {
                 self.transform_origin_without_depth().unwrap_or(value)
+            }
+            PropertyId::NonCustom(non_custom)
+                if non_custom.as_shorthand() == Some(ShorthandId::Outline) =>
+            {
+                self.chromium_outline().unwrap_or(value)
             }
             _ => value,
         }
@@ -839,6 +911,35 @@ mod tests {
         for (input, expected) in cases {
             assert_eq!(parsed(input).css_text(), expected, "{input}");
         }
+    }
+
+    #[test]
+    fn serializes_outline_like_chromium() {
+        let cases = [
+            ("outline: none 0", "outline: none 0px;", "none 0px"),
+            (
+                "outline: none; outline-width: 3px",
+                "outline: none 3px;",
+                "none 3px",
+            ),
+            (
+                "outline: none; outline-color: red",
+                "outline: red none;",
+                "red none",
+            ),
+            ("outline: 2px dotted", "outline: dotted 2px;", "dotted 2px"),
+        ];
+        for (input, css_text, value) in cases {
+            let block = parsed(input);
+            assert_eq!(block.css_text(), css_text, "{input}");
+            assert_eq!(block.property_value("outline"), value, "{input}");
+        }
+        let mut partial = parsed("outline: none");
+        partial.remove_property("outline-style");
+        assert_eq!(
+            partial.css_text(),
+            "outline-color: initial; outline-width: initial;"
+        );
     }
 
     #[test]
