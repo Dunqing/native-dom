@@ -10,9 +10,9 @@
   ],
   "brief": "native-dom trails jsdom in dom/events and in fully passing files of dom/nodes (t05, e2746ed, tests/compat/wpt/README.md). Also, createDocument(null, null, doctype) doesn't append the doctype, which is a real gap (NodeIterator-removal.html manifest entry). Same method as t15: use the per-folder lists to find files jsdom passes and we fail, group by cause, fix following Chromium, and record Chromium-matching failures as expectations (check wpt.fyi). Done when: both folders are at or above jsdom, or every remaining gap is recorded with its reason. Landed on main with the full gate, native-core.yml steps if native-core changes, WPT 0 unexpected, happy-dom upstream 0 unexpected, and the real-world default tier passing. Report the before/after folder percentages. Both t15 and t16 follow docs/design/performance.md; don't regress hot paths, and spot-check own cost on tldraw-editor. Per the user's standing request: \"We still need to increase compatibility by testing/benchmarking in more real world large projects\". Read native-dom's AGENTS.md (full gate, expensive suites, gotchas) and docs/design/defaults.md ('Performance targets'). Before timing: release binding, confirmed; nothing else heavy running; interleaved rounds, enough to judge noise; state the commit and build. Browser-mode method and scripts: research/browser-mode-on-native-dom, research/browser-mode/data/2026-11-28-timing-d8e3211/ and 2026-11-28-read-cache/ READMEs. Put timing data under research/browser-mode/data/<date>-<topic>/ on that branch. Report against the targets: browser mode >= 1.5x Chromium, real-world own cost >= 2x lower than happy-dom (bench:real --own-cost, cb4449d). Check that %an/%cn are Dunqing before your first commit and after any rebase; git config names an agent, so set GIT_AUTHOR_*/GIT_COMMITTER_* to the identity on recent main commits. Skills: none beyond the global guide.",
   "model": null,
-  "status": "todo",
+  "status": "running",
   "session": null,
-  "attempts": 0,
+  "attempts": 1,
   "wip_branch": null,
   "approval": null,
   "blocked_by": null
