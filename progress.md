@@ -7,3 +7,4 @@
 - 2026-11-28 15:20 dispatcher: own rate_limit_info shows seven_day allowed_warning (resets 2026-12-01T01:00:00Z). Per the report session's rule, new workers are paused; t01-t03 keep running. t04-t08 wait until the report session lifts the pause or the warning clears.
 - 2026-11-28 15:21 dispatcher: pause lifted per the user. t01-t03 still running (no results yet); t04-t08 start as slots free.
 - 2026-11-28 15:27 dispatcher: added t09 (no deps; research only). Running t01-t03; queued t04-t09; nothing blocked.
+- 2026-11-28 15:35 dispatcher: t09 brief extended (not started yet). Running t01-t03.
