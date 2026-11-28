@@ -5,12 +5,15 @@ import { fragmentFromHtml } from "./html-fragment.js";
 import { ILLEGAL_CONSTRUCTOR_SYMBOL } from "./internal-symbols.js";
 import type { Document, DocumentFragment, Node } from "./index.js";
 
+const ATTRIBUTE_NODE = 2;
 const TEXT_NODE = 3;
 const CDATA_SECTION_NODE = 4;
 const PROCESSING_INSTRUCTION_NODE = 7;
 const COMMENT_NODE = 8;
 const DOCUMENT_TYPE_NODE = 10;
 const DOCUMENT_FRAGMENT_NODE = 11;
+const DOCUMENT_POSITION_DISCONNECTED = 0x01;
+const DOCUMENT_POSITION_FOLLOWING = 0x04;
 const SELECTION_DIRECTION_BACKWARDS = -1;
 const SELECTION_DIRECTION_DIRECTIONLESS = 0;
 const SELECTION_DIRECTION_FORWARDS = 1;
@@ -909,6 +912,17 @@ function nextDescendantNode(node: Node | null): Node | null {
 function isFollowing(nodeA: Node, nodeB: Node): boolean {
   if (nodeA === nodeB) {
     return false;
+  }
+  // The store compares tree order natively; walking forward from nodeB through
+  // the wrappers visited the rest of the tree on every boundary comparison.
+  // Attr nodes are alone in their tree, but compareDocumentPosition orders
+  // them after their element, so they keep the walk.
+  if (nodeA.nodeType !== ATTRIBUTE_NODE && nodeB.nodeType !== ATTRIBUTE_NODE) {
+    const position = nodeB.compareDocumentPosition(nodeA);
+    return (
+      (position & DOCUMENT_POSITION_DISCONNECTED) === 0 &&
+      (position & DOCUMENT_POSITION_FOLLOWING) !== 0
+    );
   }
   let current: Node | null = nodeB;
   while (current) {
