@@ -177,6 +177,37 @@ export function blurElement(element: Element): void {
   blurFocusedElement(element, null);
 }
 
+/**
+ * Chromium: before `node` leaves the document with the focused element in it (at any
+ * shadow-including depth), focus moves to the body and the element gets blur, then a
+ * bubbling focusout, while still connected, with no relatedTarget. The HTML Standard's
+ * focus fixup fires no events.
+ */
+export function blurRemovedFocus(node: Node): void {
+  const document = node.ownerDocument;
+  const focused = document?._activeElementRaw();
+  if (!focused || !node.isConnected || !isShadowIncludingInclusiveAncestor(node, focused)) {
+    return;
+  }
+  blurFocusedElement(focused, null);
+}
+
+/** blurRemovedFocus for all of `parent`'s children, as innerHTML and replaceChildren remove. */
+export function blurRemovedFocusInChildren(parent: Node): void {
+  const focused = parent.ownerDocument?._activeElementRaw();
+  if (!focused || !parent.isConnected) {
+    return;
+  }
+  // The child of `parent` the focused element is in; `parent`'s own shadow tree stays.
+  for (let current: Node | null = focused; current;) {
+    if (current.parentNode === parent) {
+      blurFocusedElement(focused, null);
+      return;
+    }
+    current = current instanceof ShadowRoot ? current.host : current.parentNode;
+  }
+}
+
 function blurFocusedElement(element: Element, relatedTarget: Element | null): void {
   element.ownerDocument?._setActiveElement(null);
   element.dispatchEvent(new FocusEvent("blur", { composed: true, relatedTarget }));

@@ -249,6 +249,8 @@ import {
   normalizeReflectedInteger,
   parseReflectedInteger,
   reportInvalidIframeSandboxFlags,
+  blurRemovedFocus,
+  blurRemovedFocusInChildren,
   noteSelectEvent,
   noteSelectionChange,
   selectionKey,
@@ -3323,6 +3325,9 @@ export class Node extends EventTarget {
       recordOperation("textContentSet");
     }
     const nextValue = String(value);
+    if (this.nodeType !== 3 && this.nodeType !== 8 && this.nodeType !== 7) {
+      blurRemovedFocusInChildren(this);
+    }
     if (this.nodeType === 3 || this.nodeType === 8) {
       if (!hasMutationObservers()) {
         this._document._native.setNodeValue(this._id, nextValue);
@@ -3779,6 +3784,14 @@ export class Node extends EventTarget {
     flushPendingElementInit(this);
     flushPendingElementInit(child);
     this.#assertSameDocument(child);
+    blurRemovedFocus(child);
+    // A blur or focusout listener may have moved the child already.
+    if (child.parentNode !== this) {
+      throw new DOMException(
+        "Failed to execute 'removeChild' on 'Node': The node to be removed is not a child of this node.",
+        "NotFoundError"
+      );
+    }
     const slotSnapshot = slotChangeSnapshotForHost(this, child);
     const hasCustomElements = this._document._mayRunCustomElementReactions();
     const wasConnected = hasCustomElements && child.isConnected;
@@ -3869,6 +3882,7 @@ export class Node extends EventTarget {
     }
     this.#assertAllInsertable(nodes, "replaceChildren");
     flushPendingElementInit(this);
+    blurRemovedFocusInChildren(this);
     const hasObservers = hasMutationObservers();
     const hasCustomElements = this._document._hasCustomElementDefinitions();
     if (!hasObservers && !hasCustomElements) {
@@ -6445,6 +6459,7 @@ export class Element extends Node {
 
   set innerHTML(html: string) {
     flushPendingElementInit(this);
+    blurRemovedFocusInChildren(this);
     const hasObservers = hasMutationObservers();
     const hasCustomElements = this._document._hasCustomElementDefinitions();
     if (!hasObservers && !hasCustomElements) {
@@ -6508,6 +6523,7 @@ export class Element extends Node {
     if (parentId == null) {
       return;
     }
+    blurRemovedFocus(this);
     if (!hasMutationObservers() && !this._document._hasCustomElementDefinitions()) {
       // The replacement lands between these siblings, which only matter to wrapped forms.
       const hasFormsAbove = this._document._hasFormWrappers();

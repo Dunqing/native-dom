@@ -1194,3 +1194,37 @@ describe("runtime events", () => {
     }
   });
 });
+
+describe("removing the focused element", () => {
+  // Chromium's behavior, checked against it: the HTML Standard's focus fixup fires nothing.
+  it("blurs it first, while it is still connected", () => {
+    const window = new Window();
+    const { document } = window;
+    type Node = NonNullable<ReturnType<typeof document.getElementById>>;
+    const removals: [string, (p: Node, b: Node) => void][] = [
+      ["removeChild", (p, b) => p.removeChild(b)],
+      ["innerHTML", (p) => (p.innerHTML = "")],
+      ["textContent", (p) => (p.textContent = "")],
+      ["replaceChildren", (p) => p.replaceChildren()],
+      ["outerHTML", (p) => (p.outerHTML = "<i></i>")]
+    ];
+    for (const [, remove] of removals) {
+      document.body.innerHTML = `<div id=p><button id=b>b</button></div>`;
+      const p = document.getElementById("p")!;
+      const b = document.getElementById("b")!;
+      const log: string[] = [];
+      for (const type of ["blur", "focusout"]) {
+        b.addEventListener(type, (event) =>
+          log.push(
+            `${type} ${(event as unknown as { relatedTarget: unknown }).relatedTarget} ${document.activeElement?.tagName} ${b.isConnected}`
+          )
+        );
+      }
+      p.addEventListener("focusout", () => log.push("bubbled"));
+      b.focus();
+      remove(p, b);
+      expect(log).toEqual(["blur null BODY true", "focusout null BODY true", "bubbled"]);
+      expect(document.activeElement).toBe(document.body);
+    }
+  });
+});

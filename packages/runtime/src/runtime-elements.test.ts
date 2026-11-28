@@ -3626,7 +3626,10 @@ describe("runtime elements", () => {
       "focusout:true:true:false",
       "change:property",
       "focus:false:true:true",
-      "focusin:true:true:true"
+      "focusin:true:true:true",
+      // Chromium blurs a focused element before removing it.
+      "blur:false:true:false",
+      "focusout:true:true:false"
     ]);
   });
 
