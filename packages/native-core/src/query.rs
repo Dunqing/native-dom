@@ -220,16 +220,15 @@ impl NodeIdSlot for NodeId {
     }
 }
 
-/// The JavaScript number for a node id, `generation * 2^32 + index`: the value the
-/// N-API layer returns for ids, so JavaScript reads the same numbers from either.
+/// The JavaScript number for a node id ([`NodeId::to_js_number`]): the value the N-API
+/// layer returns for ids, so JavaScript reads the same numbers from either.
 impl NodeIdSlot for f64 {
     fn from_node_id(id: NodeId) -> Self {
-        id.generation() as f64 * 4_294_967_296.0 + id.index() as f64
+        id.to_js_number() as f64
     }
 
     fn to_node_id(self) -> NodeId {
-        let value = self as u64;
-        NodeId::from_parts((value & 0xffff_ffff) as usize, (value >> 32) as u32)
+        NodeId::from_js_number(self as u64)
     }
 }
 

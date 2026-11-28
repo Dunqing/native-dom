@@ -103,7 +103,7 @@ impl TypeName for NodeIdBuffer<'_> {
 impl ValidateNapiValue for NodeIdBuffer<'_> {}
 
 pub(crate) fn encode_node_id(id: NodeId) -> i64 {
-    ((id.generation() as i64) << 32) | id.index() as i64
+    id.to_js_number() as i64
 }
 
 pub(crate) fn decode_node_id(value: i64) -> Result<NodeId> {
@@ -113,9 +113,7 @@ pub(crate) fn decode_node_id(value: i64) -> Result<NodeId> {
             "node id must be non-negative",
         ));
     }
-    let index = (value & 0xffff_ffff) as usize;
-    let generation = ((value >> 32) & 0xffff_ffff) as u32;
-    Ok(NodeId::from_parts(index, generation))
+    Ok(NodeId::from_js_number(value as u64))
 }
 
 pub(crate) fn to_napi_error(error: impl std::fmt::Display) -> NapiError {

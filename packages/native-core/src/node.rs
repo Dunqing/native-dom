@@ -20,6 +20,30 @@ impl NodeId {
     pub fn generation(self) -> u32 {
         self.generation
     }
+
+    /// The number JavaScript sees for this id. Every live node is at generation 1 (slots are
+    /// never reused), and those ids are `index + 1`: small integers that V8 keeps unboxed, so
+    /// returning one allocates nothing and wrapper maps key on them cheaply. Zero stays
+    /// unused. Other generations keep `generation * 2^32 + index`.
+    pub fn to_js_number(self) -> u64 {
+        if self.generation == 1 && self.index < u32::MAX as usize {
+            self.index as u64 + 1
+        } else {
+            (u64::from(self.generation) << 32) | self.index as u64
+        }
+    }
+
+    /// The id for a number from [`NodeId::to_js_number`].
+    pub fn from_js_number(value: u64) -> Self {
+        if value == 0 {
+            // Never handed out; decodes to an id no slot matches.
+            Self::from_parts(0, 0)
+        } else if value <= u64::from(u32::MAX) {
+            Self::from_parts(value as usize - 1, 1)
+        } else {
+            Self::from_parts((value & 0xffff_ffff) as usize, (value >> 32) as u32)
+        }
+    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
