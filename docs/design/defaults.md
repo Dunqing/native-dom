@@ -54,3 +54,13 @@ Vitest's jsdom environment. A `new Window()` given no markup, or markup without
 a doctype, is in quirks mode (`"BackCompat"`), as Chromium puts a page without
 a doctype; documents created by script (`createHTMLDocument()`,
 `createDocument()`, `new Document()`) are in no-quirks mode.
+
+## Performance targets
+
+Set on 2026-11-28. Measured with a release binding as `AGENTS.md` describes:
+
+- Real-world suites: native-dom's wall time is at least 1.5x faster than
+  happy-dom's on every suite in `benchmarks/realworld-baselines.json`.
+- Browser mode: native-dom with layout is at least 1.2x faster than Chromium
+  on the Vuetify and bits-ui suites, timed by the interleaved method in the
+  research branch's `research/browser-mode/data/*-timing/`.
