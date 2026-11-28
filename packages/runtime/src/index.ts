@@ -2573,13 +2573,14 @@ export class Window extends EventTarget {
     hostClearInterval(handle);
   }
 
-  getComputedStyle(element: Element, _pseudoElement?: string): CSSStyleDeclaration {
+  getComputedStyle(element: Element, pseudoElement?: string | null): CSSStyleDeclaration {
+    const pseudo = pseudoElement == null ? "" : String(pseudoElement);
     return new CSSStyleDeclaration(
       "",
       null,
-      () => computedStyleFor(element),
+      () => computedStyleFor(element, pseudo),
       false,
-      _pseudoElement ? null : (name) => usedStyleValue(element, String(name).toLowerCase())
+      pseudo ? null : (name) => usedStyleValue(element, String(name).toLowerCase())
     );
   }
 

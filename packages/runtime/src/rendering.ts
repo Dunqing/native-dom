@@ -34,8 +34,9 @@ export interface StyloBinding {
   styloQueueSheet(sheet: NativeStyleSheet): void;
   styloApplySheets(width: number, height: number, keep: number): void;
   styloApplyShadowSheets(rootId: number): void;
-  styloComputedValue(id: number, property: string, version: number): string | null;
-  styloComputedAll(id: number, version: number): string[] | null;
+  // `pseudo` names a pseudo-element of the element, as getComputedStyle's pseudoElt does.
+  styloComputedValue(id: number, property: string, version: number, pseudo?: string): string | null;
+  styloComputedAll(id: number, version: number, pseudo?: string): string[] | null;
   // CSS animations and transitions: the timeline time, in milliseconds; a restyle that
   // returns their events as [type, element id, name, elapsed seconds, pseudo, ...].
   styloSetAnimationTime(time: number): void;
@@ -186,11 +187,19 @@ class StyloComputedStyle extends CSSStyleDeclaration {
   _styloVersion!: number;
   _styloValues!: Map<string, string>;
   _styloAll!: string[] | null;
+  _styloPseudo: string | undefined;
 
-  _styloInit(native: StyloBinding, id: number, version: number, display: string): this {
+  _styloInit(
+    native: StyloBinding,
+    id: number,
+    version: number,
+    display: string,
+    pseudo: string | undefined
+  ): this {
     this._styloNative = native;
     this._styloId = id;
     this._styloVersion = version;
+    this._styloPseudo = pseudo;
     this._styloValues = new Map([["display", display]]);
     this._styloAll = null;
     return this;
@@ -201,7 +210,12 @@ class StyloComputedStyle extends CSSStyleDeclaration {
     let value = this._styloValues.get(property);
     if (value === undefined) {
       value =
-        this._styloNative.styloComputedValue(this._styloId, property, this._styloVersion) ?? "";
+        this._styloNative.styloComputedValue(
+          this._styloId,
+          property,
+          this._styloVersion,
+          this._styloPseudo
+        ) ?? "";
       this._styloValues.set(property, value);
     }
     return value;
@@ -212,7 +226,9 @@ class StyloComputedStyle extends CSSStyleDeclaration {
   }
 
   _styloAllValues(): string[] {
-    this._styloAll ??= this._styloNative.styloComputedAll(this._styloId, this._styloVersion) ?? [];
+    this._styloAll ??=
+      this._styloNative.styloComputedAll(this._styloId, this._styloVersion, this._styloPseudo) ??
+      [];
     return this._styloAll;
   }
 
@@ -291,28 +307,38 @@ export function styloBindingFor(element: Element): StyloBinding | null {
   return binding;
 }
 
-function styloComputedStyleFor(element: Element, version: number): CSSStyleDeclaration | null {
+function styloComputedStyleFor(
+  element: Element,
+  version: number,
+  pseudo: string | undefined
+): CSSStyleDeclaration | null {
   const binding = styloBindingFor(element);
   if (!binding) {
     return null;
   }
   const id = (element as unknown as { _nativeId: number })._nativeId;
-  const display = binding.styloComputedValue(id, "display", version);
+  // null for an element without a style or a pseudoElt that names no pseudo-element,
+  // which get an empty declaration, as in Chromium.
+  const display = binding.styloComputedValue(id, "display", version, pseudo);
   if (display === null) {
     return null;
   }
-  return new StyloComputedStyle()._styloInit(binding, id, version, display);
+  return new StyloComputedStyle()._styloInit(binding, id, version, display, pseudo);
 }
 
+// Each element's computed styles, keyed by pseudoElt ("" for the element itself).
 const computedStyleCache = new WeakMap<
   Element,
-  {
-    animationTime: number;
-    cssVersion: number;
-    documentVersion: number;
-    rendered: boolean;
-    style: CSSStyleDeclaration;
-  }
+  Map<
+    string,
+    {
+      animationTime: number;
+      cssVersion: number;
+      documentVersion: number;
+      rendered: boolean;
+      style: CSSStyleDeclaration;
+    }
+  >
 >();
 
 export function normalizeScrollValue(value: unknown): number {
@@ -413,7 +439,8 @@ export function elementDisplay(element: Element): string {
   return computedStyleFor(element).display;
 }
 
-export function computedStyleFor(element: Element): CSSStyleDeclaration {
+/** getComputedStyle(element, pseudo): `pseudo` is the pseudoElt argument, if any. */
+export function computedStyleFor(element: Element, pseudo?: string): CSSStyleDeclaration {
   if (styloDirtyControls.size > 0) {
     flushStyloControls();
   }
@@ -430,7 +457,10 @@ export function computedStyleFor(element: Element): CSSStyleDeclaration {
   const cssVersion = cssMutationVersion();
   // While CSS animations or transitions run, styles also follow the timeline.
   const animationTime = rendered && document ? styloAnimationTime(document) : 0;
-  const cached = computedStyleCache.get(element);
+  // An empty pseudoElt means the element itself.
+  const pseudoKey = pseudo || "";
+  let cachedStyles = computedStyleCache.get(element);
+  const cached = cachedStyles?.get(pseudoKey);
   if (
     cached?.documentVersion === documentVersion &&
     cached.cssVersion === cssVersion &&
@@ -442,8 +472,13 @@ export function computedStyleFor(element: Element): CSSStyleDeclaration {
 
   // Like Chromium, an element outside a document or shadow tree has no computed style.
   const style =
-    (rendered && styloComputedStyleFor(element, documentVersion)) || new CSSStyleDeclaration();
-  computedStyleCache.set(element, { animationTime, cssVersion, documentVersion, rendered, style });
+    (rendered && styloComputedStyleFor(element, documentVersion, pseudoKey || undefined)) ||
+    new CSSStyleDeclaration();
+  if (!cachedStyles) {
+    cachedStyles = new Map();
+    computedStyleCache.set(element, cachedStyles);
+  }
+  cachedStyles.set(pseudoKey, { animationTime, cssVersion, documentVersion, rendered, style });
   return style;
 }
 

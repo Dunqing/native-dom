@@ -418,13 +418,17 @@ impl NativeDocument {
         element_id: i64,
         property: String,
         version: f64,
+        pseudo: Option<String>,
     ) -> Result<Option<String>> {
         let id = decode_node_id(element_id)?;
         let Some(engine) = self.stylo.as_mut() else {
             return Ok(None);
         };
         engine.flush(&mut self.store, version);
-        Ok(engine.value(&self.store, id, &property))
+        Ok(match pseudo.as_deref() {
+            Some(pseudo) => engine.pseudo_value(&self.store, id, pseudo, &property),
+            None => engine.value(&self.store, id, &property),
+        })
     }
 
     /// Spike: every longhand of `element_id` as `[name, value, ...]`.
@@ -433,13 +437,17 @@ impl NativeDocument {
         &mut self,
         element_id: i64,
         version: f64,
+        pseudo: Option<String>,
     ) -> Result<Option<Vec<String>>> {
         let id = decode_node_id(element_id)?;
         let Some(engine) = self.stylo.as_mut() else {
             return Ok(None);
         };
         engine.flush(&mut self.store, version);
-        Ok(engine.all_values(&self.store, id))
+        Ok(match pseudo.as_deref() {
+            Some(pseudo) => engine.pseudo_all_values(&self.store, id, pseudo),
+            None => engine.all_values(&self.store, id),
+        })
     }
 
     /// Spike: `[flushes, sync ms, traversal ms]`.

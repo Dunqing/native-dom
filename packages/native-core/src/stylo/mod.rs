@@ -41,7 +41,7 @@ use style::properties::{
     PropertyId, ShorthandId,
 };
 use style::queries::values::PrefersColorScheme;
-use style::selector_parser::{ServoElementSnapshot, SnapshotMap};
+use style::selector_parser::{PseudoElement, ServoElementSnapshot, SnapshotMap};
 use style::servo::media_features::PointerCapabilities;
 use style::servo_arc::Arc;
 use style::shared_lock::{SharedRwLock, StylesheetGuards};
@@ -1309,6 +1309,18 @@ impl StyleEngine {
             return Some(primary);
         }
         // Not styled by the traversal: inside a display:none subtree. Resolve on demand.
+        Some(self.resolve_on_demand(entry, None).primary().clone())
+    }
+
+    /// Resolves the styles of `entry` (and of its unstyled ancestors) outside the
+    /// traversal, with its eager pseudo-elements resolved even where they generate no
+    /// box. `pseudo` only tells Stylo's debug checks why an already-styled element is
+    /// resolved again.
+    fn resolve_on_demand(
+        &self,
+        entry: &Entry,
+        pseudo: Option<&PseudoElement>,
+    ) -> style::data::ElementStyles {
         thread_state::enter(ThreadState::LAYOUT);
         let guard = self.shared.lock.read();
         let shared = SharedStyleContext {
@@ -1328,11 +1340,111 @@ impl StyleEngine {
                 shared: &shared,
                 thread_local: &mut thread_local,
             };
-            resolve_style(&mut context, SN(entry), RuleInclusion::All, None, None)
+            resolve_style(&mut context, SN(entry), RuleInclusion::All, pseudo, None)
         };
         drop(guard);
         thread_state::exit(ThreadState::LAYOUT);
-        Some(styles.primary().clone())
+        styles
+    }
+
+    /// The computed style of `id`'s `pseudo` pseudo-element, as getComputedStyle(element,
+    /// pseudo) reports it whether or not the pseudo-element generates a box, or `None`
+    /// when `id` has no style or `pseudo` names no pseudo-element.
+    pub fn pseudo_computed_values(
+        &self,
+        store: &DocumentStore,
+        id: NodeId,
+        pseudo: &str,
+    ) -> Option<Arc<ComputedValues>> {
+        let pseudo = pseudo_element(pseudo)?;
+        let originating = self.computed_values(store, id)?;
+        let entry = self.nodes.get(id.index())?.as_deref()?;
+        let matched = if pseudo.is_eager() {
+            // The traversal keeps only the eager pseudo-elements that generate a box.
+            let styles = self.resolve_on_demand(entry, Some(&PseudoElement::Before));
+            styles.pseudos.get(&pseudo).cloned()
+        } else {
+            thread_state::enter(ThreadState::LAYOUT);
+            let guard = self.shared.lock.read();
+            let style = self.stylist.lazily_compute_pseudo_element_style(
+                &StylesheetGuards::same(&guard),
+                SN(entry),
+                &pseudo,
+                RuleInclusion::All,
+                &originating,
+                false,
+                None,
+            );
+            drop(guard);
+            thread_state::exit(ThreadState::LAYOUT);
+            style
+        };
+        Some(matched.unwrap_or_else(|| self.unmatched_pseudo(entry, &pseudo, &originating)))
+    }
+
+    /// The style of a pseudo-element no rule matches: what it inherits.
+    fn unmatched_pseudo(
+        &self,
+        entry: &Entry,
+        pseudo: &PseudoElement,
+        originating: &ComputedValues,
+    ) -> Arc<ComputedValues> {
+        thread_state::enter(ThreadState::LAYOUT);
+        let guard = self.shared.lock.read();
+        let inputs = style::context::CascadeInputs {
+            rules: Some(self.stylist.rule_tree().root().clone()),
+            ..Default::default()
+        };
+        let style = self.stylist.compute_pseudo_element_style_with_inputs(
+            inputs,
+            pseudo,
+            &StylesheetGuards::same(&guard),
+            Some(originating),
+            Some(SN(entry)),
+        );
+        drop(guard);
+        thread_state::exit(ThreadState::LAYOUT);
+        style
+    }
+
+    /// getComputedStyle's value of `property` for `id`'s `pseudo` pseudo-element.
+    pub fn pseudo_value(
+        &self,
+        store: &DocumentStore,
+        id: NodeId,
+        pseudo: &str,
+        property: &str,
+    ) -> Option<String> {
+        let styles = self.pseudo_computed_values(store, id, pseudo)?;
+        if let Some(value) = Self::carried_value(&styles, property) {
+            return Some(value);
+        }
+        let Ok(property_id) = PropertyId::parse_enabled_for_all_content(property) else {
+            return Some(String::new());
+        };
+        Some(serialize_property(&styles, property, &property_id))
+    }
+
+    /// Every enabled longhand of `id`'s `pseudo` pseudo-element and its value.
+    pub fn pseudo_all_values(
+        &self,
+        store: &DocumentStore,
+        id: NodeId,
+        pseudo: &str,
+    ) -> Option<Vec<String>> {
+        let styles = self.pseudo_computed_values(store, id, pseudo)?;
+        let mut out = Vec::new();
+        for name in property_names() {
+            if let Ok(pid) = PropertyId::parse_enabled_for_all_content(name) {
+                out.push((*name).to_owned());
+                out.push(serialize_property(&styles, name, &pid));
+            }
+        }
+        for name in carried::computed_names() {
+            out.push(name.to_owned());
+            out.push(Self::carried_value(&styles, name).unwrap_or_default());
+        }
+        Some(out)
     }
 
     /// The children of `id` in the flat tree as of the last flush, as Stylo traverses
@@ -1797,6 +1909,26 @@ pub(super) fn carry_svg_pointer_events(css: &str) -> std::borrow::Cow<'_, str> {
     }
     out.push_str(&css[copied..]);
     std::borrow::Cow::Owned(out)
+}
+
+/// The pseudo-element getComputedStyle's `pseudoElt` names, read as Chromium reads it:
+/// ASCII case-insensitive, with or without its leading colons.
+fn pseudo_element(name: &str) -> Option<PseudoElement> {
+    let name = name.strip_prefix(':').unwrap_or(name);
+    let name = name.strip_prefix(':').unwrap_or(name).to_ascii_lowercase();
+    Some(match name.as_str() {
+        "before" => PseudoElement::Before,
+        "after" => PseudoElement::After,
+        "first-line" => PseudoElement::FirstLine,
+        "first-letter" => PseudoElement::FirstLetter,
+        "selection" => PseudoElement::Selection,
+        "marker" => PseudoElement::Marker,
+        "placeholder" => PseudoElement::Placeholder,
+        "backdrop" => PseudoElement::Backdrop,
+        "file-selector-button" => PseudoElement::FileSelectorButton,
+        "details-content" => PseudoElement::DetailsContent,
+        _ => return None,
+    })
 }
 
 /// getComputedStyle's `overflow` (or a longhand of it) for an HTML textarea, or `None`
@@ -2787,5 +2919,42 @@ mod tests {
         assert_eq!(value("c", "overflow-block"), "hidden");
         assert_eq!(value("d", "overflow"), "clip auto");
         assert_eq!(value("e", "overflow"), "visible");
+    }
+
+    #[test]
+    fn pseudo_element_styles_resolve_whether_or_not_they_generate_a_box() {
+        let mut store = parse_html_document(
+            "<div id=a style='color: rgb(9, 9, 9)'></div><input id=b placeholder=p>\
+             <ul><li id=c>x</li></ul>",
+        )
+        .unwrap();
+        let mut engine = StyleEngine::new(1024, 768);
+        engine.set_author_sheets(vec![
+            "#a::before { content: 'x'; width: 1px } #a::after { height: 2px } \
+             #b::placeholder { color: rgb(4, 5, 6) } #c::marker { color: rgb(7, 8, 9) }"
+                .to_owned(),
+        ]);
+        engine.flush(&mut store, 0.0);
+        let by_id = |id: &str| {
+            elements(&store)
+                .into_iter()
+                .find(|n| {
+                    matches!(&store.node(*n).unwrap().kind, NodeKind::Element(e)
+                        if e.attributes.get("id").map(String::as_str) == Some(id))
+                })
+                .unwrap()
+        };
+        let value = |id, pseudo, p| engine.pseudo_value(&store, by_id(id), pseudo, p);
+        let some = |v: &str| Some(v.to_owned());
+        assert_eq!(value("a", "::before", "width"), some("1px"));
+        assert_eq!(value("a", ":before", "content"), some("\"x\""));
+        // A matched ::after without content, and an unmatched ::first-line, still have
+        // styles: their rules and what they inherit.
+        assert_eq!(value("a", "::AFTER", "height"), some("2px"));
+        assert_eq!(value("a", "::after", "color"), some("rgb(9, 9, 9)"));
+        assert_eq!(value("a", "::first-line", "color"), some("rgb(9, 9, 9)"));
+        assert_eq!(value("b", "::placeholder", "color"), some("rgb(4, 5, 6)"));
+        assert_eq!(value("c", "::marker", "color"), some("rgb(7, 8, 9)"));
+        assert_eq!(value("a", "::nope", "color"), None);
     }
 }

@@ -720,7 +720,9 @@ describe("runtime elements", () => {
     element.appendChild(child);
     expect(window.getComputedStyle(child).visibility).toBe("hidden");
     expect(window.getComputedStyle(element).opacity).toBe("0");
-    expect(window.getComputedStyle(element, "::before").content).toBe('"*"');
+    expect(window.getComputedStyle(element).content).toBe('"*"');
+    // content is not inherited, and no rule styles the ::before.
+    expect(window.getComputedStyle(element, "::before").content).toBe("none");
 
     element.hidden = true;
     expect(element.hasAttribute("hidden")).toBe(true);

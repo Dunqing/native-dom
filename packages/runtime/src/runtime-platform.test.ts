@@ -2202,6 +2202,25 @@ describe("runtime platform", () => {
     expect(printWindow.matchMedia("print and (prefers-color-scheme: dark)").matches).toBe(true);
   });
 
+  it("computes pseudo-element styles for getComputedStyle's pseudoElt", () => {
+    const window = new Window();
+    const { document } = window;
+    const style = document.createElement("style");
+    style.textContent =
+      "input::placeholder { color: rgb(4, 5, 6) } div::before { content: 'x'; color: rgb(1, 2, 3) }";
+    document.head.append(style);
+    document.body.innerHTML = "<div style='color: rgb(9, 9, 9)'></div><input placeholder=p>";
+    const div = document.querySelector("div")!;
+    const input = document.querySelector("input")!;
+
+    expect(window.getComputedStyle(input, "::placeholder").color).toBe("rgb(4, 5, 6)");
+    expect(window.getComputedStyle(div, "::before").content).toBe('"x"');
+    expect(window.getComputedStyle(div, ":before").color).toBe("rgb(1, 2, 3)");
+    expect(window.getComputedStyle(div, "::after").color).toBe("rgb(9, 9, 9)");
+    expect(window.getComputedStyle(div, "").color).toBe("rgb(9, 9, 9)");
+    expect(window.getComputedStyle(div, "::unknown")).toHaveLength(0);
+  });
+
   it("applies prefers-reduced-motion stylesheet rules from the device setting", () => {
     const css =
       "div { transition-duration: 1s } " +
