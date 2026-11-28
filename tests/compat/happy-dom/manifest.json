@@ -993,6 +993,36 @@
       "file": "packages/happy-dom/test/tree-walker/TreeWalker.test.ts",
       "test": "TreeWalker constructor() Throws an error when trying to create a TreeWalker with a non-Node root.",
       "reason": "createTreeWalker() throws Chromium's TypeError, \"Failed to execute 'createTreeWalker' on 'Document': parameter 1 is not of type 'Node'.\"; happy-dom's test expects its own message."
+    },
+    {
+      "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
+      "test": "BrowserWindow getComputedStyle() Resolves rgb values defined by a CSS variable in head when used in a rgb color.",
+      "reason": "Computed <color> values serialize in the legacy comma form, rgb(255, 255, 255), as in Chromium; happy-dom keeps the space-separated form."
+    },
+    {
+      "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
+      "test": "BrowserWindow getComputedStyle() Returns a CSSStyleDeclaration object with computed styles containing \"rem\" and \"em\" measurement values that has not been converted to pixels if the Happy DOM setting \"disableComputedStyleRendering\" is set to \"true\".",
+      "reason": "happy-dom's disableComputedStyleRendering setting is not supported: lengths compute to pixels as in Chromium (10rem is 100px)."
+    },
+    {
+      "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
+      "test": "BrowserWindow getComputedStyle() Returns a CSSStyleDeclaration object with computed styles for a \"1cm\" measurement value converted to pixels.",
+      "reason": "Absolute lengths compute to pixels at Chromium's ratios (1in = 96px: 1cm = 37.7953px, 1mm = 3.77953px, 1pt = 1.33333px, 1Q = 0.944882px), serialized to six significant digits; happy-dom rounds the ratios."
+    },
+    {
+      "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
+      "test": "BrowserWindow getComputedStyle() Returns a CSSStyleDeclaration object with computed styles for a \"1mm\" measurement value converted to pixels.",
+      "reason": "Absolute lengths compute to pixels at Chromium's ratios (1in = 96px: 1cm = 37.7953px, 1mm = 3.77953px, 1pt = 1.33333px, 1Q = 0.944882px), serialized to six significant digits; happy-dom rounds the ratios."
+    },
+    {
+      "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
+      "test": "BrowserWindow getComputedStyle() Returns a CSSStyleDeclaration object with computed styles for a \"1pt\" measurement value converted to pixels.",
+      "reason": "Absolute lengths compute to pixels at Chromium's ratios (1in = 96px: 1cm = 37.7953px, 1mm = 3.77953px, 1pt = 1.33333px, 1Q = 0.944882px), serialized to six significant digits; happy-dom rounds the ratios."
+    },
+    {
+      "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
+      "test": "BrowserWindow getComputedStyle() Returns a CSSStyleDeclaration object with computed styles for a \"1Q\" measurement value converted to pixels.",
+      "reason": "Absolute lengths compute to pixels at Chromium's ratios (1in = 96px: 1cm = 37.7953px, 1mm = 3.77953px, 1pt = 1.33333px, 1Q = 0.944882px), serialized to six significant digits; happy-dom rounds the ratios."
     }
   ],
   "knownGaps": [
