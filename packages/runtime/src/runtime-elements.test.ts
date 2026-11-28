@@ -3110,6 +3110,60 @@ describe("runtime elements", () => {
     expect(textarea.selectionEnd).toBe(11);
   });
 
+  it("fires selectionchange at text controls whose selection changes, as Chromium does", async () => {
+    const window = new Window('<input id="i" value="hello"><textarea id="t">abc</textarea>');
+    const { document } = window;
+    const input = document.getElementById("i") as HTMLInputElement;
+    const textarea = document.getElementById("t") as HTMLTextAreaElement;
+    const log: string[] = [];
+    input.addEventListener("selectionchange", (event) =>
+      log.push(`input ${event.bubbles} ${event.cancelable}`)
+    );
+    textarea.addEventListener("selectionchange", () => log.push("textarea"));
+    document.addEventListener("selectionchange", (event) =>
+      log.push(`document ${(event.target as Element).id}`)
+    );
+    const task = () => new Promise((resolve) => setTimeout(resolve, 0));
+    const step = async (change: () => void) => {
+      log.length = 0;
+      change();
+      // On a later task, not synchronously or in a microtask.
+      await Promise.resolve();
+      expect(log).toEqual([]);
+      await task();
+      return [...log];
+    };
+
+    expect(await step(() => input.setSelectionRange(1, 2))).toEqual([
+      "input true false",
+      "document i"
+    ]);
+    expect(await step(() => input.setSelectionRange(1, 2))).toEqual([]);
+    // Changes before the event fires share one event.
+    expect(
+      await step(() => {
+        input.setSelectionRange(0, 1);
+        input.selectionEnd = 3;
+      })
+    ).toEqual(["input true false", "document i"]);
+    expect(await step(() => input.select())).toHaveLength(2);
+    // A new value moves the caret to its end; the same value keeps it.
+    input.setSelectionRange(1, 1);
+    await task();
+    expect(await step(() => (input.value = "hello"))).toEqual([]);
+    expect(input.selectionStart).toBe(1);
+    expect(await step(() => (input.value = "world"))).toHaveLength(2);
+    expect(await step(() => input.setRangeText("W", 0, 1))).toHaveLength(2);
+    expect(await step(() => textarea.setSelectionRange(1, 1))).toEqual(["textarea", "document t"]);
+    const detached = document.createElement("input");
+    detached.value = "abc";
+    let detachedEvents = 0;
+    detached.addEventListener("selectionchange", () => detachedEvents++);
+    detached.setSelectionRange(1, 2);
+    await task();
+    expect(detachedEvents).toBe(1);
+  });
+
   it("supports common reflected element affordances and activation defaults", async () => {
     const window = new Window();
     const div = window.document.createElement("div");

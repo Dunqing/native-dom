@@ -229,6 +229,8 @@ import {
   normalizeReflectedInteger,
   parseReflectedInteger,
   reportInvalidIframeSandboxFlags,
+  noteSelectionChange,
+  selectionKey,
   setSelectionToEnd,
   syncSelectionForCurrentValue
 } from "./html-interaction.js";
@@ -7548,6 +7550,8 @@ export class HTMLElement extends Element {
       setAttributeOf(this, "value", nextValue);
       return;
     }
+    // Only a value that changes moves the caret to the end.
+    const previousValue = isTextSelectionElement(this) ? this.value : undefined;
     if (this.localName === "input") {
       const type = this.type.toLowerCase();
       if (isAttributeBackedInputType(type)) {
@@ -7571,17 +7575,17 @@ export class HTMLElement extends Element {
               .map((part) => part.trim())
               .join(",")
           : nextValue.trim();
-        setSelectionToEnd(this);
+        setSelectionToEnd(this, previousValue);
         return;
       }
       if (type === "url") {
         getHTMLElementState(this).value = nextValue.trim().replace(/[\r\n]/g, "");
-        setSelectionToEnd(this);
+        setSelectionToEnd(this, previousValue);
         return;
       }
       if (isTextSelectionInputType(type)) {
         getHTMLElementState(this).value = nextValue.replace(/[\r\n]/g, "");
-        setSelectionToEnd(this);
+        setSelectionToEnd(this, previousValue);
         return;
       }
       if (type === "color") {
@@ -7599,7 +7603,7 @@ export class HTMLElement extends Element {
     }
     getHTMLElementState(this).value = nextValue;
     if (isTextSelectionElement(this)) {
-      setSelectionToEnd(this);
+      setSelectionToEnd(this, previousValue);
     }
   }
 
@@ -7791,11 +7795,14 @@ export class HTMLElement extends Element {
       return;
     }
     const state = getHTMLElementState(this);
+    syncSelectionForCurrentValue(this);
+    const before = selectionKey(state);
     const start = clampSelectionOffset(value, this.value.length);
     const end = clampSelectionOffset(state.selectionEnd, this.value.length);
     state.selectionStart = start;
     state.selectionEnd = Math.max(start, end);
     state.selectionValueLength = this.value.length;
+    noteSelectionChange(this, before);
   }
 
   get selectionEnd(): number | null {
@@ -7811,11 +7818,14 @@ export class HTMLElement extends Element {
       return;
     }
     const state = getHTMLElementState(this);
+    syncSelectionForCurrentValue(this);
+    const before = selectionKey(state);
     const end = clampSelectionOffset(value, this.value.length);
     const start = clampSelectionOffset(state.selectionStart, this.value.length);
     state.selectionEnd = end;
     state.selectionStart = Math.min(start, end);
     state.selectionValueLength = this.value.length;
+    noteSelectionChange(this, before);
   }
 
   get selectionDirection(): SelectionDirection | null {
@@ -7828,8 +7838,10 @@ export class HTMLElement extends Element {
     if (!isTextSelectionElement(this)) {
       return;
     }
-    getHTMLElementState(this).selectionDirection =
-      value === "backward" || value === "forward" ? value : "none";
+    const state = getHTMLElementState(this);
+    const before = selectionKey(state);
+    state.selectionDirection = value === "backward" || value === "forward" ? value : "none";
+    noteSelectionChange(this, before);
   }
 
   select(): void {
@@ -7848,6 +7860,8 @@ export class HTMLElement extends Element {
       return;
     }
     const state = getHTMLElementState(this);
+    syncSelectionForCurrentValue(this);
+    const before = selectionKey(state);
     state.selectionStart = clampSelectionOffset(start, this.value.length);
     state.selectionEnd = clampSelectionOffset(end, this.value.length);
     if (state.selectionEnd < state.selectionStart) {
@@ -7856,6 +7870,7 @@ export class HTMLElement extends Element {
     state.selectionDirection =
       direction === "backward" || direction === "forward" ? direction : "none";
     state.selectionValueLength = this.value.length;
+    noteSelectionChange(this, before);
     this.dispatchEvent(new Event("select", { bubbles: true }));
   }
 
@@ -7880,6 +7895,9 @@ export class HTMLElement extends Element {
     const delta = nextValue.length - value.length;
 
     this.value = nextValue;
+    // Chromium reports a selection change for every setRangeText(), even
+    // one that leaves the offsets where they were.
+    noteSelectionChange(this, null);
 
     switch (selectionMode) {
       case "select":

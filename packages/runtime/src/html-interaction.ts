@@ -1,4 +1,4 @@
-import { FocusEvent } from "./events.js";
+import { Event, FocusEvent } from "./events.js";
 import { isDisabledFormElement } from "./forms.js";
 import { getHTMLElementState, htmlElementState } from "./html-state.js";
 import { elementShadowRootSymbol } from "./element-symbols.js";
@@ -303,13 +303,53 @@ export function clampSelectionOffset(value: unknown, length: number): number {
   return Math.max(0, Math.min(Math.trunc(parsed), length));
 }
 
-export function setSelectionToEnd(element: HTMLElement): void {
-  const state = getHTMLElementState(element);
+/**
+ * Moves the caret to the end of a text control's new value. With
+ * `previousValue`, a value that did not change keeps the selection, as the
+ * HTML value setter does.
+ */
+export function setSelectionToEnd(element: HTMLElement, previousValue?: string): void {
   const length = element.value.length;
+  if (previousValue !== undefined && previousValue === element.value) {
+    return;
+  }
+  const state = getHTMLElementState(element);
+  const before = selectionKey(state);
   state.selectionStart = length;
   state.selectionEnd = length;
   state.selectionDirection = "none";
   state.selectionValueLength = length;
+  noteSelectionChange(element, before);
+}
+
+/** The selection of `state`, for telling whether an update changed it. */
+export function selectionKey(state: {
+  selectionStart?: number;
+  selectionEnd?: number;
+  selectionDirection?: string;
+}): string {
+  return `${state.selectionStart},${state.selectionEnd},${state.selectionDirection ?? "none"}`;
+}
+
+const hostSetTimeout = globalThis.setTimeout.bind(globalThis);
+const pendingSelectionChanges = new WeakSet<HTMLElement>();
+
+/**
+ * Fires `selectionchange` at a text control whose selection differs from
+ * `before` (any selection when it is null), on a later task. Like Chromium, it bubbles, and a control with an
+ * event already pending gets no second one. Host timers carry it, so fake
+ * timers do not hold it back.
+ */
+export function noteSelectionChange(element: HTMLElement, before: string | null): void {
+  const state = htmlElementState.get(element);
+  if (!state || selectionKey(state) === before || pendingSelectionChanges.has(element)) {
+    return;
+  }
+  pendingSelectionChanges.add(element);
+  hostSetTimeout(() => {
+    pendingSelectionChanges.delete(element);
+    element.dispatchEvent(new Event("selectionchange", { bubbles: true }));
+  }, 0);
 }
 
 export function syncSelectionForCurrentValue(element: HTMLElement): void {
