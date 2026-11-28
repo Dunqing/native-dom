@@ -431,6 +431,33 @@ describe("runtime core", () => {
     expect(window.DOMException.HIERARCHY_REQUEST_ERR).toBe(3);
   });
 
+  it("clones documents shallowly without children and deeply with all of them", () => {
+    const window = new Window("<!doctype html><!--note--><html><body><p id=x>hi</p></body></html>");
+    const shallow = window.document.cloneNode(false);
+    expect(shallow.childNodes).toHaveLength(0);
+    expect(shallow.documentElement).toBeNull();
+    expect(shallow.contentType).toBe("text/html");
+    // A shallow clone takes its own document element.
+    shallow.appendChild(shallow.createElement("html"));
+    expect(shallow.documentElement?.localName).toBe("html");
+
+    const deep = window.document.cloneNode(true);
+    expect(Array.from(deep.childNodes, (node) => node.nodeName)).toEqual([
+      "html",
+      "#comment",
+      "HTML"
+    ]);
+    expect(deep.getElementById("x")?.textContent).toBe("hi");
+
+    // createDocument() with an empty name has no document element until one
+    // is appended.
+    const xml = window.document.implementation.createDocument(null, "", null);
+    expect(xml.childNodes).toHaveLength(0);
+    xml.appendChild(xml.createElementNS(null, "root"));
+    expect(xml.documentElement?.localName).toBe("root");
+    expect(xml.cloneNode(true).documentElement?.localName).toBe("root");
+  });
+
   it("creates CDATA sections in XML documents as Chromium does", () => {
     // Expected values were read from Chromium.
     const window = new Window();

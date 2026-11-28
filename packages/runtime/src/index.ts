@@ -4271,10 +4271,16 @@ export class Document extends Node {
       return;
     }
     this.#treeRootsVersion = version;
+    const native = this._native;
     if (this.#contentType !== "text/html") {
+      // An XML document's element child is its document element, which the
+      // runtime also hands out as head and body.
+      const root = native.firstElementChild(this.#documentNodeId) ?? NO_NODE;
+      this.#documentElementId = root;
+      this.#headId = root;
+      this.#bodyId = root;
       return;
     }
-    const native = this._native;
     const root = native.firstElementChild(this.#documentNodeId);
     this.#documentElementId = root ?? NO_NODE;
     this.#headId = NO_NODE;
@@ -4952,14 +4958,14 @@ export class Document extends Node {
   }
 
   cloneNode(deep = false): Document {
+    // A shallow clone has no children, so it can be given its own document
+    // element; a deep one copies every child, the doctype and comments too.
     const clone = new Window("").document;
+    clone._replaceWithEmptyDocument(this.contentType);
     if (deep) {
-      clone._replaceWithHtml(this.documentElement.outerHTML);
-    } else {
-      Object.defineProperty(clone, "children", {
-        configurable: true,
-        value: new NativeNodeList<Element>(clone, [])
-      });
+      for (const child of this.childNodes) {
+        clone.appendChild(clone.importNode(child, true));
+      }
     }
     Object.defineProperty(clone, "defaultView", {
       configurable: true,
@@ -5171,6 +5177,14 @@ export class Document extends Node {
     this.#documentElementId = root._nativeId;
     this.#headId = root._nativeId;
     this.#bodyId = root._nativeId;
+  }
+
+  /** Empties the document: no children, no document element, head or body. */
+  _replaceWithEmptyDocument(contentType: string): void {
+    this.#resetDocumentForReplacement(contentType);
+    this.#documentElementId = NO_NODE;
+    this.#headId = NO_NODE;
+    this.#bodyId = NO_NODE;
   }
 
   _replaceWithCreatedDocument(

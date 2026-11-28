@@ -2527,10 +2527,6 @@
       "reason": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
     },
     {
-      "file": "html/interaction/focus/the-autofocus-attribute/autofocus-in-not-fully-active-document.html",
-      "reason": "1 of 1 subtests fail; first: promise_test: Unhandled rejection with value: object \"HierarchyRequestError: Failed to execute 'appendChild' on 'Node': Only one element on document a…"
-    },
-    {
       "file": "html/interaction/focus/the-autofocus-attribute/autofocus-not-processed-when-top-document-has-focused-element.html",
       "reason": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
     },

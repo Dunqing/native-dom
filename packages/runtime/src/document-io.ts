@@ -36,9 +36,7 @@ export class DOMImplementation {
     const document = createDetachedDocument();
     // [LegacyNullToEmptyString]: a null name creates no document element.
     const name = qualifiedName === null ? "" : String(qualifiedName);
-    if (name || docType) {
-      document._replaceWithCreatedDocument(namespaceURI, name, docType);
-    }
+    document._replaceWithCreatedDocument(namespaceURI, name, docType);
     return document;
   }
 
