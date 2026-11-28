@@ -1,0 +1,16 @@
+{
+  "id": "t22",
+  "title": "Profile Ariakit's own cost",
+  "depends_on": [],
+  "files": [
+    "research branch only: research/browser-mode/data/, research/browser-mode/scripts/perf/"
+  ],
+  "brief": "Measurement only, like t01; no product code. Ariakit (3ed8477) misses the 2x own-cost target: 1.78x against happy-dom, with DOM CPU 76.2 s against 82.7 s, although env setup is already 3.2x lower. Profile it with bench:real --own-cost --keep-profiles and rank the top native-dom self-time functions and allocation sites (t01's scripts/perf/heap-sample.cjs, ndentry.cjs), each with a file area and an estimated saving and how you got it. Report the ranked list in your result summary and push a README under research/browser-mode/data/<date>-ariakit-profile/. Details, example tests and proposed fixes: results/t08-a1.json on coord/perf-2 (root_causes), suites onboarded in 3ed8477. Under the user's standing request: \"We still need to increase compatibility by testing/benchmarking in more real world large projects\". Read native-dom's AGENTS.md (full gate, expensive suites, gotchas) and docs/design/defaults.md ('Performance targets'). Before timing: release binding, confirmed; nothing else heavy running; interleaved rounds, enough to judge noise; state the commit and build. Browser-mode method and scripts: research/browser-mode-on-native-dom, research/browser-mode/data/2026-11-28-timing-d8e3211/ and 2026-11-28-read-cache/ READMEs. Put timing data under research/browser-mode/data/<date>-<topic>/ on that branch. Report against the targets: browser mode >= 1.5x Chromium, real-world own cost >= 2x lower than happy-dom (bench:real --own-cost, cb4449d). Check that %an/%cn are Dunqing before your first commit and after any rebase; git config names an agent, so set GIT_AUTHOR_*/GIT_COMMITTER_* to the identity on recent main commits. Skills: none beyond the global guide.",
+  "model": null,
+  "status": "todo",
+  "session": null,
+  "attempts": 0,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null
+}

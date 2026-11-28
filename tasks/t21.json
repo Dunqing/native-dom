@@ -1,0 +1,17 @@
+{
+  "id": "t21",
+  "title": "Own cost for Jest suites",
+  "depends_on": [],
+  "files": [
+    "packages/bench/src/realworld-own-cost.ts and its tests",
+    "packages/bench/README.md (Own cost section)"
+  ],
+  "brief": "The own-cost analysis (3c973a5, t11) only recognizes Vitest workers, so Jest suites like Mantine (3ed8477, Jest 30 via @native-dom/jest-environment) get no own cost. Extend it to Jest workers, using t11's attribution rule (nearest JS frame is the library's, plus native code and builtins it calls), so Mantine gets an own-cost ratio against jsdom. Gate: full, plus one own-cost run on mantine. Note t18 may change packages/jest-environment in parallel; if Mantine crashes files before t18 lands, measure with its known-failure list. Details, example tests and proposed fixes: results/t08-a1.json on coord/perf-2 (root_causes), suites onboarded in 3ed8477. Under the user's standing request: \"We still need to increase compatibility by testing/benchmarking in more real world large projects\". Read native-dom's AGENTS.md (full gate, expensive suites, gotchas) and docs/design/defaults.md ('Performance targets'). Before timing: release binding, confirmed; nothing else heavy running; interleaved rounds, enough to judge noise; state the commit and build. Browser-mode method and scripts: research/browser-mode-on-native-dom, research/browser-mode/data/2026-11-28-timing-d8e3211/ and 2026-11-28-read-cache/ READMEs. Put timing data under research/browser-mode/data/<date>-<topic>/ on that branch. Report against the targets: browser mode >= 1.5x Chromium, real-world own cost >= 2x lower than happy-dom (bench:real --own-cost, cb4449d). Check that %an/%cn are Dunqing before your first commit and after any rebase; git config names an agent, so set GIT_AUTHOR_*/GIT_COMMITTER_* to the identity on recent main commits. Skills: none beyond the global guide.",
+  "model": null,
+  "status": "todo",
+  "session": null,
+  "attempts": 0,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null
+}

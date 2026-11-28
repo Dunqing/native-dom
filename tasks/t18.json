@@ -1,0 +1,19 @@
+{
+  "id": "t18",
+  "title": "Jest and Vitest environment packages: window as the Jest global, safe teardown, timers as plain properties",
+  "depends_on": [],
+  "files": [
+    "packages/jest-environment/**",
+    "packages/vitest/**",
+    "packages/vitest-environment/**",
+    "packages/register/**"
+  ],
+  "brief": "t08's causes (1) and (11). (1): window isn't the Jest global, so fake timers and spies miss it, and teardown deletes window while queued tasks still run (React's scheduler setImmediate). That's Mantine's 88 tests plus 37 crashing files (2,299 tests); t08 found a scratch environment with window = the Jest global and no teardown delete ran all 19,975 tests. (11): @native-dom/vitest passes the timers to Vitest's populateGlobal, which installs them as accessors, so sinon.spy(globalThis, 'clearTimeout') fails (MUI 2). Done when: Mantine and MUI pass rates rise by those counts, with no regression elsewhere; update their known-failure lists. Gate: full, plus release:packages:pack, test:consumer, and bench:real on mantine, mui-material and the default tier. Details, example tests and proposed fixes: results/t08-a1.json on coord/perf-2 (root_causes), suites onboarded in 3ed8477. Under the user's standing request: \"We still need to increase compatibility by testing/benchmarking in more real world large projects\". Read native-dom's AGENTS.md (full gate, expensive suites, gotchas) and docs/design/defaults.md ('Performance targets'). Before timing: release binding, confirmed; nothing else heavy running; interleaved rounds, enough to judge noise; state the commit and build. Browser-mode method and scripts: research/browser-mode-on-native-dom, research/browser-mode/data/2026-11-28-timing-d8e3211/ and 2026-11-28-read-cache/ READMEs. Put timing data under research/browser-mode/data/<date>-<topic>/ on that branch. Report against the targets: browser mode >= 1.5x Chromium, real-world own cost >= 2x lower than happy-dom (bench:real --own-cost, cb4449d). Check that %an/%cn are Dunqing before your first commit and after any rebase; git config names an agent, so set GIT_AUTHOR_*/GIT_COMMITTER_* to the identity on recent main commits. Skills: none beyond the global guide.",
+  "model": null,
+  "status": "todo",
+  "session": null,
+  "attempts": 0,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null
+}
