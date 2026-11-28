@@ -6460,10 +6460,16 @@ export class Element extends Node {
     notifyIntersectionObservers();
   }
 
+  /** The scroll offset, for the runtime's own use (not through page-replaceable accessors). */
+  _scrollPosition(): [number, number] {
+    this.#reclampScroll();
+    return [this.#scrollLeft, this.#scrollTop];
+  }
+
   /** Moves the scroll offset (clamped) without events or snapping; true when it changed. */
   _setScrollOffset(left: number, top: number): boolean {
-    const x = clampScroll(this, left, "width");
-    const y = clampScroll(this, top, "height");
+    const x = Number.isFinite(left) ? clampScroll(this, left, "width") : this.#scrollLeft;
+    const y = Number.isFinite(top) ? clampScroll(this, top, "height") : this.#scrollTop;
     if (x === this.#scrollLeft && y === this.#scrollTop) {
       return false;
     }

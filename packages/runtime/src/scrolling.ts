@@ -12,15 +12,27 @@
 //   out over a duration that grows with the square root of the distance, as Chromium's
 //   programmatic smooth scroll curve does.
 import { computedStyleFor } from "./rendering.js";
-import { clampScroll, hasNativeLayout, layoutBoxOf } from "./layout.js";
+import {
+  clampScroll,
+  hasNativeLayout,
+  layoutBoxOf,
+  layoutClientRect,
+  layoutScrollportSize
+} from "./layout.js";
 import { Event } from "./events.js";
 import type { Element } from "./index.js";
 
+// Geometry and offsets come from the runtime's own state and layout, never from methods or
+// accessors a page (or a test's mock) can replace, as a browser's internals do.
 interface Scrollable {
-  scrollLeft: number;
-  scrollTop: number;
+  _scrollPosition(): [number, number];
   _setScrollOffset(left: number, top: number): boolean;
 }
+
+const positionOf = (element: Element) => (element as unknown as Scrollable)._scrollPosition();
+
+/** A finite scroll target, else `fallback` (NaN and infinities do not scroll). */
+const finite = (value: number, fallback: number) => (Number.isFinite(value) ? value : fallback);
 
 interface FrameHost {
   _scheduleRenderingFrame(delay?: number): void;
@@ -87,10 +99,10 @@ export function scrollElement(
   const scrollable = element as unknown as Scrollable;
   const running = state.animations.get(element);
   // Relative scrolls during a smooth scroll start from where it is headed.
-  const current: [number, number] = [scrollable.scrollLeft, scrollable.scrollTop];
+  const current = positionOf(element);
   let target: [number, number] = [
-    clampScroll(element, left ?? running?.to[0] ?? current[0], "width"),
-    clampScroll(element, top ?? running?.to[1] ?? current[1], "height")
+    clampScroll(element, finite(left ?? running?.to[0] ?? current[0], current[0]), "width"),
+    clampScroll(element, finite(top ?? running?.to[1] ?? current[1], current[1]), "height")
   ];
   if (snap) {
     target = snapTarget(element, current, target, intent);
@@ -166,7 +178,7 @@ export function scrollDestination(element: Element): [number, number] {
   const window = windowOf(element);
   const running = window ? states.get(window)?.animations.get(element) : undefined;
   const scrollable = element as unknown as Scrollable;
-  return running ? [...running.to] : [scrollable.scrollLeft, scrollable.scrollTop];
+  return running ? [...running.to] : positionOf(element);
 }
 
 /** Whether a smooth scroll of `element` is running. */
@@ -283,26 +295,16 @@ function scrollport(element: Element): {
   width: number;
   height: number;
 } {
-  const document = element.ownerDocument!;
-  if (element === document.documentElement) {
-    const window = (
-      document as unknown as {
-        _associatedWindow: { innerWidth: number; innerHeight: number };
-      }
-    )._associatedWindow;
-    return {
-      left: 0,
-      top: 0,
-      width: element.clientWidth || window.innerWidth,
-      height: element.clientHeight || window.innerHeight
-    };
+  const size = layoutScrollportSize(element);
+  if (element === element.ownerDocument?.documentElement) {
+    return { left: 0, top: 0, ...size };
   }
-  const rect = element.getBoundingClientRect();
+  const rect = layoutClientRect(element);
+  const box = layoutBoxOf(element);
   return {
-    left: rect.left + element.clientLeft,
-    top: rect.top + element.clientTop,
-    width: element.clientWidth,
-    height: element.clientHeight
+    left: (rect?.left ?? 0) + (box?.borderLeft ?? 0),
+    top: (rect?.top ?? 0) + (box?.borderTop ?? 0),
+    ...size
   };
 }
 
@@ -402,7 +404,10 @@ function snapPositions(container: Element, axis: "x" | "y", current: number): nu
       value = value === "start" ? "end" : "start";
     }
     const areaStyle = computedStyleFor(area);
-    const rect = area.getBoundingClientRect();
+    const rect = layoutClientRect(area);
+    if (!rect) {
+      continue;
+    }
     const marginStart = px(
       areaStyle.getPropertyValue(axis === "x" ? "scroll-margin-left" : "scroll-margin-top")
     );
@@ -451,7 +456,8 @@ function snapAxis(
   }
   const best = nearest(pool, target);
   if (!type.mandatory) {
-    const size = axis === "x" ? container.clientWidth : container.clientHeight;
+    const port = layoutScrollportSize(container);
+    const size = axis === "x" ? port.width : port.height;
     if (Math.abs(best - target) > size * PROXIMITY_RATIO) {
       return target;
     }
@@ -568,8 +574,11 @@ function scrollIntoViewAligned(
   }
   const document = element.ownerDocument!;
   const root = document.documentElement;
-  const rect = element.getBoundingClientRect();
-  const box = { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom };
+  const rect = layoutClientRect(element);
+  if (!rect) {
+    return;
+  }
+  const box = { ...rect };
   const fixed = (() => {
     for (let n: Element | null = element; n; n = flatParent(n)) {
       if (computedStyleFor(n).getPropertyValue("position") === "fixed") {
@@ -584,7 +593,7 @@ function scrollIntoViewAligned(
       break;
     }
     const port = scrollport(container);
-    const scrollable = container as unknown as Scrollable;
+    const before = positionOf(container);
     const rtl = computedStyleFor(container).getPropertyValue("direction") === "rtl";
     // In right-to-left content, inline start and end are the right and left edges.
     const inlineAlign: Alignment =
@@ -594,25 +603,23 @@ function scrollIntoViewAligned(
           : "start"
         : inline;
     const x = alignedOffset(
-      scrollable.scrollLeft,
+      before[0],
       box.left - port.left,
       box.right - port.left,
       port.width,
       inlineAlign
     );
     const y = alignedOffset(
-      scrollable.scrollTop,
+      before[1],
       box.top - port.top,
       box.bottom - port.top,
       port.height,
       block
     );
-    const before = [scrollable.scrollLeft, scrollable.scrollTop];
     const target = [clampScroll(container, x, "width"), clampScroll(container, y, "height")];
     scrollElement(container, target[0], target[1], behavior, "end", true);
     // Outer scrollports see the box where this scroll moves it.
-    const finalX = isScrollAnimating(container) ? target[0] : scrollable.scrollLeft;
-    const finalY = isScrollAnimating(container) ? target[1] : scrollable.scrollTop;
+    const [finalX, finalY] = isScrollAnimating(container) ? target : positionOf(container);
     const dx = finalX - before[0];
     const dy = finalY - before[1];
     box.left -= dx;
@@ -665,8 +672,9 @@ export function scrollForWheel(
   let dx = deltaX * scale;
   let dy = deltaY * scale;
   if (deltaMode === 2) {
-    dx = deltaX * (document.documentElement.clientWidth || 0);
-    dy = deltaY * (document.documentElement.clientHeight || 0);
+    const page = layoutScrollportSize(document.documentElement);
+    dx = deltaX * page.width;
+    dy = deltaY * page.height;
   }
   for (let element: Element | null = target; element; element = flatParent(element)) {
     const isRoot = element === document.documentElement;

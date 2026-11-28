@@ -389,3 +389,37 @@ export function layoutOffset(element: Element, axis: "x" | "y"): number {
     axis === "x" ? parentBox.x + parentBox.borderLeft : parentBox.y + parentBox.borderTop;
   return Math.round(box[axis] - origin);
 }
+
+/**
+ * An element's border box in client coordinates, from layout itself: what
+ * getBoundingClientRect returns, without going through methods a page can replace. Null when
+ * native layout does not cover the element or it has no box.
+ */
+export function layoutClientRect(
+  element: Element
+): { left: number; top: number; right: number; bottom: number } | null {
+  const box = layoutBoxOf(element);
+  if (!box) {
+    return null;
+  }
+  const scroll = ancestorScrollOffset(element, box);
+  const [left, top, right, bottom] = box.transformed;
+  return {
+    left: left - scroll.x,
+    top: top - scroll.y,
+    right: right - scroll.x,
+    bottom: bottom - scroll.y
+  };
+}
+
+/** An element's client width and height (its scrollport size) from layout, or the viewport's. */
+export function layoutScrollportSize(element: Element): { width: number; height: number } {
+  if (element === element.ownerDocument?.documentElement) {
+    return viewportSize(element);
+  }
+  const box = layoutBoxOf(element) ?? null;
+  return {
+    width: layoutClientSize(element, box, "width"),
+    height: layoutClientSize(element, box, "height")
+  };
+}

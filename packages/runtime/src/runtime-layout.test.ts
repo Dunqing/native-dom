@@ -385,6 +385,26 @@ describe.skipIf(!hasLayout)("native scrolling", () => {
     expect(window.scrollY).toBe(0);
   });
 
+  it("scrolls from layout, not from geometry methods a page replaces", () => {
+    const window = page("body { margin: 0 }", row(10) + `<div style="height: 2000px"></div>`);
+    const scroller = window.document.getElementById("s")!;
+    const prototype = window.Element.prototype as unknown as Record<string, unknown>;
+    const original = prototype.getBoundingClientRect;
+    // A test's mock that leaves out left and x, as jsdom suites often do.
+    prototype.getBoundingClientRect = () => ({ top: 0, bottom: 10 });
+    try {
+      scroller.children.item(8)!.scrollIntoView({ inline: "center" });
+      expect(scroller.scrollLeft).toBe(560 + 35 - 100);
+      // CSSOM normalizes non-finite offsets to 0.
+      scroller.scrollTo({ left: Number.NaN });
+      window.scrollTo(0, Number.NaN);
+    } finally {
+      prototype.getBoundingClientRect = original;
+    }
+    expect([scroller.scrollLeft, window.scrollX, window.scrollY]).toEqual([0, 0, 0]);
+    expect(Number.isFinite(scroller.children.item(0)!.getBoundingClientRect().x)).toBe(true);
+  });
+
   it("scrolls a newly focused element into view, centered if hidden", () => {
     const window = page(
       "body { margin: 0 }",

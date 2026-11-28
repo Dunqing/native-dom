@@ -1,6 +1,6 @@
 import { DOMRectReadOnly } from "./geometry.js";
 import { computedStyleFor } from "./rendering.js";
-import { isInlineBox, layoutBoxOf } from "./layout.js";
+import { isInlineBox, layoutBoxOf, layoutClientRect, layoutClientSize } from "./layout.js";
 import type { Document, Element } from "./index.js";
 
 export type IntersectionObserverCallback = (
@@ -564,6 +564,20 @@ function marginPixels(part: string, basis: number): number {
  * client rect clipped by its overflow-clipping ancestors up to the root, intersected
  * with the root's bounds grown by rootMargin), or null without native layout.
  */
+/** An element's padding box in client coordinates, from layout (not page-replaceable APIs). */
+function paddingBox(element: Element): Box {
+  const rect = layoutClientRect(element) ?? { left: 0, top: 0, right: 0, bottom: 0 };
+  const box = layoutBoxOf(element);
+  const left = rect.left + (box?.borderLeft ?? 0);
+  const top = rect.top + (box?.borderTop ?? 0);
+  return {
+    left,
+    top,
+    right: left + layoutClientSize(element, box ?? null, "width"),
+    bottom: top + layoutClientSize(element, box ?? null, "height")
+  };
+}
+
 function layoutIntersectionEntry(
   target: Element,
   root: Element | Document | null,
@@ -579,13 +593,7 @@ function layoutIntersectionEntry(
     root && (root as { nodeType?: unknown }).nodeType === 1 ? (root as Element) : null;
   let bounds: Box;
   if (rootElement) {
-    const r = rootElement.getBoundingClientRect();
-    bounds = {
-      left: r.left + rootElement.clientLeft,
-      top: r.top + rootElement.clientTop,
-      right: r.left + rootElement.clientLeft + rootElement.clientWidth,
-      bottom: r.top + rootElement.clientTop + rootElement.clientHeight
-    };
+    bounds = paddingBox(rootElement);
   } else {
     bounds = { left: 0, top: 0, right: view?.innerWidth ?? 1024, bottom: view?.innerHeight ?? 768 };
   }
@@ -598,7 +606,8 @@ function layoutIntersectionEntry(
     right: bounds.right + marginPixels(mr, width),
     bottom: bounds.bottom + marginPixels(mb, height)
   };
-  const rect = target.getBoundingClientRect();
+  const own = layoutClientRect(target) ?? { left: 0, top: 0, right: 0, bottom: 0 };
+  const rect = new DOMRectReadOnly(own.left, own.top, own.right - own.left, own.bottom - own.top);
   const rootBounds = new DOMRectReadOnly(
     bounds.left,
     bounds.top,
@@ -614,13 +623,7 @@ function layoutIntersectionEntry(
       const overflowX = style?.getPropertyValue("overflow-x") ?? "visible";
       const overflowY = style?.getPropertyValue("overflow-y") ?? "visible";
       if (overflowX !== "visible" || overflowY !== "visible") {
-        const r = a.getBoundingClientRect();
-        area = intersect(area, {
-          left: r.left + a.clientLeft,
-          top: r.top + a.clientTop,
-          right: r.left + a.clientLeft + a.clientWidth,
-          bottom: r.top + a.clientTop + a.clientHeight
-        });
+        area = intersect(area, paddingBox(a));
       }
     }
     area = intersect(area, bounds);
