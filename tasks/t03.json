@@ -8,9 +8,9 @@
   ],
   "brief": "The read-cache worker (dcaf733) found that a layout-box cache miss, about 33% of reads, rebuilds the whole box tree on each new style version (layout/mod.rs update -> build::build): native box time stayed at 2.9-3.1 s on Vuetify. bits-ui spends 1.39 s self in layoutBoxOf's napi call, and ResizeObserver _checkAllTargets after every mutation microtask costs 388 ms. Make relayout incremental: rebuild or reflow only the subtrees whose style or children changed (Taffy supports per-node dirtying), and skip ResizeObserver target checks when the layout generation hasn't changed. Results must be identical to a full rebuild: add a debug or test mode that compares them on the layout test corpus. Done when: landed on main with cargo test --features layout, clippy, the native-core.yml steps, Vuetify/bits-ui browser-mode counts unchanged against main, and an interleaved timing showing the gain on both suites against Chromium. Read native-dom's AGENTS.md (full gate, expensive suites, gotchas) and docs/design/defaults.md ('Performance targets'). Before timing: release binding, confirmed; nothing else heavy running; interleaved rounds, enough to judge noise; state the commit and build. Browser-mode method and scripts: research/browser-mode-on-native-dom, research/browser-mode/data/2026-11-28-timing-d8e3211/ and 2026-11-28-read-cache/ READMEs. Put timing data under research/browser-mode/data/<date>-<topic>/ on that branch. Report against the targets: browser mode >= 1.5x Chromium, real-world own cost >= 2x lower than happy-dom (bench:real --own-cost, cb4449d). Check that %an/%cn are Dunqing before your first commit and after any rebase; git config names an agent, so set GIT_AUTHOR_*/GIT_COMMITTER_* to the identity on recent main commits. Skills: none beyond the global guide.",
   "model": null,
-  "status": "todo",
+  "status": "running",
   "session": null,
-  "attempts": 0,
+  "attempts": 1,
   "wip_branch": null,
   "approval": null,
   "blocked_by": null

@@ -5,7 +5,7 @@
   "default_branch": "main",
   "main_at_start": "75111f1",
   "run_limit": 3,
-  "dispatcher": null,
+  "dispatcher": "session_018ogydb5Z3NuRfdXWQKk599",
   "pending_check": null,
   "report_session": "session_018ogydaqAcAu2WnJj59zB6T",
   "standing_approvals": [
