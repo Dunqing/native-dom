@@ -4,7 +4,7 @@
     "license": "MIT",
     "commit": "cd6f87ff6bcf9636294272e49c8265d12d8439ec"
   },
-  "generatedAt": "2026-11-28T00:21:19.975Z",
+  "generatedAt": "2026-11-28T05:50:03.231Z",
   "runner": {
     "command": "scripts/happy-dom-upstream-compat.mjs",
     "areas": [
@@ -40,8 +40,8 @@
     "areas": 21,
     "files": 211,
     "total": 5463,
-    "pass": 5383,
-    "expectedFail": 80,
+    "pass": 5358,
+    "expectedFail": 105,
     "outOfScope": 0,
     "unexpectedFail": 0,
     "skipped": 0
@@ -53,8 +53,8 @@
       "files": 167,
       "tests": {
         "total": 4020,
-        "pass": 3985,
-        "expectedFail": 35,
+        "pass": 3970,
+        "expectedFail": 50,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
@@ -192,12 +192,12 @@
     },
     {
       "path": "packages/happy-dom/test/validity-state",
-      "status": "pass",
+      "status": "expected-fail",
       "files": 1,
       "tests": {
         "total": 23,
-        "pass": 23,
-        "expectedFail": 0,
+        "pass": 14,
+        "expectedFail": 9,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
@@ -218,12 +218,12 @@
     },
     {
       "path": "packages/happy-dom/test/dom-implementation",
-      "status": "pass",
+      "status": "expected-fail",
       "files": 1,
       "tests": {
         "total": 3,
-        "pass": 3,
-        "expectedFail": 0,
+        "pass": 2,
+        "expectedFail": 1,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
@@ -327,7 +327,7 @@
         "area": "packages/happy-dom/test/nodes",
         "status": "expected-fail",
         "category": "behavior-mismatch",
-        "count": 28
+        "count": 39
       },
       {
         "area": "packages/happy-dom/test/window",
@@ -336,10 +336,22 @@
         "count": 18
       },
       {
+        "area": "packages/happy-dom/test/nodes",
+        "status": "expected-fail",
+        "category": "missing-api",
+        "count": 10
+      },
+      {
         "area": "packages/happy-dom/test/query-selector",
         "status": "expected-fail",
         "category": "behavior-mismatch",
         "count": 10
+      },
+      {
+        "area": "packages/happy-dom/test/validity-state",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 9
       },
       {
         "area": "packages/happy-dom/test/mutation-observer",
@@ -354,16 +366,16 @@
         "count": 6
       },
       {
-        "area": "packages/happy-dom/test/nodes",
-        "status": "expected-fail",
-        "category": "missing-api",
-        "count": 6
-      },
-      {
         "area": "packages/happy-dom/test/window",
         "status": "expected-fail",
         "category": "runtime-error",
         "count": 2
+      },
+      {
+        "area": "packages/happy-dom/test/dom-implementation",
+        "status": "expected-fail",
+        "category": "runtime-error",
+        "count": 1
       },
       {
         "area": "packages/happy-dom/test/nodes",
@@ -386,10 +398,22 @@
         "count": 18
       },
       {
+        "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 13
+      },
+      {
         "file": "packages/happy-dom/test/query-selector/QuerySelector.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
         "count": 10
+      },
+      {
+        "file": "packages/happy-dom/test/validity-state/ValidityState.test.ts",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 9
       },
       {
         "file": "packages/happy-dom/test/mutation-observer/MutationObserver.test.ts",
@@ -422,12 +446,6 @@
         "count": 4
       },
       {
-        "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
-        "status": "expected-fail",
-        "category": "behavior-mismatch",
-        "count": 4
-      },
-      {
         "file": "packages/happy-dom/test/event/DataTransfer.test.ts",
         "status": "expected-fail",
         "category": "runtime-error",
@@ -446,7 +464,25 @@
         "count": 2
       },
       {
+        "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
+        "status": "expected-fail",
+        "category": "missing-api",
+        "count": 2
+      },
+      {
         "file": "packages/happy-dom/test/nodes/html-link-element/HTMLLinkElement.test.ts",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 2
+      },
+      {
+        "file": "packages/happy-dom/test/nodes/html-text-area-element/HTMLTextAreaElement.test.ts",
+        "status": "expected-fail",
+        "category": "missing-api",
+        "count": 2
+      },
+      {
+        "file": "packages/happy-dom/test/nodes/html-text-area-element/HTMLTextAreaElement.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
         "count": 2
@@ -456,6 +492,12 @@
         "status": "expected-fail",
         "category": "behavior-mismatch",
         "count": 2
+      },
+      {
+        "file": "packages/happy-dom/test/dom-implementation/DOMImplementation.test.ts",
+        "status": "expected-fail",
+        "category": "runtime-error",
+        "count": 1
       },
       {
         "file": "packages/happy-dom/test/nodes/document/Document.test.ts",
@@ -604,17 +646,24 @@
     {
       "path": "packages/happy-dom/test/dom-implementation/DOMImplementation.test.ts",
       "area": "packages/happy-dom/test/dom-implementation",
-      "status": "pass",
+      "status": "expected-fail",
       "tests": {
         "total": 3,
-        "pass": 3,
-        "expectedFail": 0,
+        "pass": 2,
+        "expectedFail": 1,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 0,
-      "failureSamples": []
+      "failureCount": 1,
+      "failureSamples": [
+        {
+          "fullName": "DOMImplementation createDocument() Returns a new XMLDocument.",
+          "status": "expected-fail",
+          "category": "runtime-error",
+          "message": "TypeError: Failed to execute 'createDocument' on 'DOMImplementation': 2 arguments required, but only 0 present."
+        }
+      ]
     },
     {
       "path": "packages/happy-dom/test/dom/DOMPoint.test.ts",
@@ -1760,37 +1809,43 @@
       "status": "expected-fail",
       "tests": {
         "total": 348,
-        "pass": 344,
-        "expectedFail": 4,
+        "pass": 333,
+        "expectedFail": 15,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 4,
+      "failureCount": 15,
       "failureSamples": [
         {
-          "fullName": "HTMLInputElement stepUp() Handles negative values",
+          "fullName": "HTMLInputElement get value() Returns the attribute \"value\" if type is \"text\".",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected '0' to be '-2' // Object.is equality"
+          "message": "AssertionError: expected +0 to be 5 // Object.is equality"
         },
         {
-          "fullName": "HTMLInputElement stepUp() Throws exception when invalid type.",
+          "fullName": "HTMLInputElement get value() Returns the attribute \"value\" if type is \"search\".",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected a thrown error to be DOMException{ stack: 'Error: This fo…' }"
+          "message": "AssertionError: expected +0 to be 5 // Object.is equality"
         },
         {
-          "fullName": "HTMLInputElement stepDown() Handles negative values",
+          "fullName": "HTMLInputElement get value() Returns the attribute \"value\" if type is \"url\".",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected '-8' to be '-6' // Object.is equality"
+          "message": "AssertionError: expected +0 to be 5 // Object.is equality"
         },
         {
-          "fullName": "HTMLInputElement stepDown() Throws exception when invalid type.",
+          "fullName": "HTMLInputElement get value() Returns the attribute \"value\" if type is \"tel\".",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected a thrown error to be DOMException{ stack: 'Error: This fo…' }"
+          "message": "AssertionError: expected +0 to be 5 // Object.is equality"
+        },
+        {
+          "fullName": "HTMLInputElement get value() Returns the attribute \"value\" if type is \"password\".",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected +0 to be 5 // Object.is equality"
         }
       ]
     },
@@ -2521,17 +2576,42 @@
     {
       "path": "packages/happy-dom/test/nodes/html-text-area-element/HTMLTextAreaElement.test.ts",
       "area": "packages/happy-dom/test/nodes",
-      "status": "pass",
+      "status": "expected-fail",
       "tests": {
         "total": 66,
-        "pass": 66,
-        "expectedFail": 0,
+        "pass": 62,
+        "expectedFail": 4,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 0,
-      "failureSamples": []
+      "failureCount": 4,
+      "failureSamples": [
+        {
+          "fullName": "HTMLTextAreaElement select() Selects all text.",
+          "status": "expected-fail",
+          "category": "missing-api",
+          "message": "TypeError: Cannot read properties of null (reading 'type')"
+        },
+        {
+          "fullName": "HTMLTextAreaElement setSelectionRange() Sets selection range.",
+          "status": "expected-fail",
+          "category": "missing-api",
+          "message": "TypeError: Cannot read properties of null (reading 'type')"
+        },
+        {
+          "fullName": "HTMLTextAreaElement setRangeText() Sets a range text with selection mode set to \"select\".",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected 9 to be 14 // Object.is equality"
+        },
+        {
+          "fullName": "HTMLTextAreaElement setRangeText() Sets a range text with selection mode set to \"end\".",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected 9 to be 14 // Object.is equality"
+        }
+      ]
     },
     {
       "path": "packages/happy-dom/test/nodes/html-time-element/HTMLTimeElement.test.ts",
@@ -3915,17 +3995,48 @@
     {
       "path": "packages/happy-dom/test/validity-state/ValidityState.test.ts",
       "area": "packages/happy-dom/test/validity-state",
-      "status": "pass",
+      "status": "expected-fail",
       "tests": {
         "total": 23,
-        "pass": 23,
-        "expectedFail": 0,
+        "pass": 14,
+        "expectedFail": 9,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 0,
-      "failureSamples": []
+      "failureCount": 9,
+      "failureSamples": [
+        {
+          "fullName": "ValidityState get badInput() Returns \"true\" for a \"number\" input field with non digit characters in the value.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected false to be true // Object.is equality"
+        },
+        {
+          "fullName": "ValidityState get badInput() Returns \"true\" for a \"range\" input field with non digit characters in the value.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected false to be true // Object.is equality"
+        },
+        {
+          "fullName": "ValidityState get rangeOverflow() Returns \"true\" if a \"range\" input field has a \"max\" set to a value greater than the value.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected false to be true // Object.is equality"
+        },
+        {
+          "fullName": "ValidityState get rangeUnderflow() Returns \"true\" if a \"range\" input field has a \"min\" set to a value lower than the value.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected false to be true // Object.is equality"
+        },
+        {
+          "fullName": "ValidityState get tooLong() Returns \"true\" for an input field that has \"maxLength\" set and the length of \"value\" is longer.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected false to be true // Object.is equality"
+        }
+      ]
     },
     {
       "path": "packages/happy-dom/test/window/BrowserWindow.test.ts",
@@ -4057,6 +4168,14 @@
     }
   ],
   "gaps": [
+    {
+      "area": "packages/happy-dom/test/dom-implementation",
+      "file": "packages/happy-dom/test/dom-implementation/DOMImplementation.test.ts",
+      "test": "DOMImplementation createDocument() Returns a new XMLDocument.",
+      "status": "expected-fail",
+      "category": "runtime-error",
+      "message": "TypeError: Failed to execute 'createDocument' on 'DOMImplementation': 2 arguments required, but only 0 present."
+    },
     {
       "area": "packages/happy-dom/test/event",
       "file": "packages/happy-dom/test/event/DataTransfer.test.ts",
@@ -4308,6 +4427,94 @@
     {
       "area": "packages/happy-dom/test/nodes",
       "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
+      "test": "HTMLInputElement get value() Returns the attribute \"value\" if type is \"text\".",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected +0 to be 5 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
+      "test": "HTMLInputElement get value() Returns the attribute \"value\" if type is \"search\".",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected +0 to be 5 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
+      "test": "HTMLInputElement get value() Returns the attribute \"value\" if type is \"url\".",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected +0 to be 5 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
+      "test": "HTMLInputElement get value() Returns the attribute \"value\" if type is \"tel\".",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected +0 to be 5 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
+      "test": "HTMLInputElement get value() Returns the attribute \"value\" if type is \"password\".",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected +0 to be 5 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
+      "test": "HTMLInputElement get selectionStart() Returns the length of the attribute \"value\" if value has not been set using the property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected +0 to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
+      "test": "HTMLInputElement get selectionEnd() Returns the length of the attribute \"value\" if value has not been set using the property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected +0 to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
+      "test": "HTMLInputElement select() Selects all text.",
+      "status": "expected-fail",
+      "category": "missing-api",
+      "message": "TypeError: Cannot read properties of null (reading 'type')"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
+      "test": "HTMLInputElement setSelectionRange() Sets selection range.",
+      "status": "expected-fail",
+      "category": "missing-api",
+      "message": "TypeError: Cannot read properties of null (reading 'type')"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
+      "test": "HTMLInputElement setRangeText() Sets a range text with selection mode set to \"select\".",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 9 to be 14 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
+      "test": "HTMLInputElement setRangeText() Sets a range text with selection mode set to \"end\".",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 9 to be 14 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
       "test": "HTMLInputElement stepUp() Handles negative values",
       "status": "expected-fail",
       "category": "behavior-mismatch",
@@ -4376,6 +4583,38 @@
       "status": "expected-fail",
       "category": "behavior-mismatch",
       "message": "AssertionError: expected 'rgba(0, 0, 0, 0)' to be '' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-text-area-element/HTMLTextAreaElement.test.ts",
+      "test": "HTMLTextAreaElement select() Selects all text.",
+      "status": "expected-fail",
+      "category": "missing-api",
+      "message": "TypeError: Cannot read properties of null (reading 'type')"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-text-area-element/HTMLTextAreaElement.test.ts",
+      "test": "HTMLTextAreaElement setSelectionRange() Sets selection range.",
+      "status": "expected-fail",
+      "category": "missing-api",
+      "message": "TypeError: Cannot read properties of null (reading 'type')"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-text-area-element/HTMLTextAreaElement.test.ts",
+      "test": "HTMLTextAreaElement setRangeText() Sets a range text with selection mode set to \"select\".",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 9 to be 14 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-text-area-element/HTMLTextAreaElement.test.ts",
+      "test": "HTMLTextAreaElement setRangeText() Sets a range text with selection mode set to \"end\".",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 9 to be 14 // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/nodes",
@@ -4536,6 +4775,78 @@
       "status": "expected-fail",
       "category": "behavior-mismatch",
       "message": "AssertionError: expected 4294967295 to be -1 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/validity-state",
+      "file": "packages/happy-dom/test/validity-state/ValidityState.test.ts",
+      "test": "ValidityState get badInput() Returns \"true\" for a \"number\" input field with non digit characters in the value.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected false to be true // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/validity-state",
+      "file": "packages/happy-dom/test/validity-state/ValidityState.test.ts",
+      "test": "ValidityState get badInput() Returns \"true\" for a \"range\" input field with non digit characters in the value.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected false to be true // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/validity-state",
+      "file": "packages/happy-dom/test/validity-state/ValidityState.test.ts",
+      "test": "ValidityState get rangeOverflow() Returns \"true\" if a \"range\" input field has a \"max\" set to a value greater than the value.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected false to be true // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/validity-state",
+      "file": "packages/happy-dom/test/validity-state/ValidityState.test.ts",
+      "test": "ValidityState get rangeUnderflow() Returns \"true\" if a \"range\" input field has a \"min\" set to a value lower than the value.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected false to be true // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/validity-state",
+      "file": "packages/happy-dom/test/validity-state/ValidityState.test.ts",
+      "test": "ValidityState get tooLong() Returns \"true\" for an input field that has \"maxLength\" set and the length of \"value\" is longer.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected false to be true // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/validity-state",
+      "file": "packages/happy-dom/test/validity-state/ValidityState.test.ts",
+      "test": "ValidityState get tooLong() Returns \"true\" for an text area field that has \"maxLength\" set and the length of \"value\" is longer.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected false to be true // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/validity-state",
+      "file": "packages/happy-dom/test/validity-state/ValidityState.test.ts",
+      "test": "ValidityState get tooShort() Returns \"true\" for an input field that has \"minLength\" set and the length of \"value\" is shorter.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected false to be true // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/validity-state",
+      "file": "packages/happy-dom/test/validity-state/ValidityState.test.ts",
+      "test": "ValidityState get tooShort() Returns \"true\" for an text area field that has \"minLength\" set and the length of \"value\" is shorter.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected false to be true // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/validity-state",
+      "file": "packages/happy-dom/test/validity-state/ValidityState.test.ts",
+      "test": "ValidityState get valid() Returns \"false\" for an invalid field.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected true to be false // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/window",

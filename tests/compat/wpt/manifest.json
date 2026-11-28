@@ -3232,10 +3232,6 @@
       "reason": "1 of 1 subtests fail; first: assert_equals: expected \"First line\\nSecond line\\nThird line\\nFourth line\" but got \"First line\\rSecond line\\r\\nThird line\\nFourth line\""
     },
     {
-      "file": "html/semantics/forms/textfieldselection/defaultSelection.html",
-      "reason": "10 of 12 subtests fail; first: assert_equals: expected 0 but got 3"
-    },
-    {
       "file": "html/semantics/forms/textfieldselection/select-event.html",
       "reason": "269 of 270 subtests fail; first: assert_true: isTrusted must be true expected true got undefined"
     },
@@ -3250,14 +3246,6 @@
     {
       "file": "html/semantics/forms/textfieldselection/selection-start-end-extra.html",
       "reason": "8 of 11 subtests fail; first: assert_equals: expected 0 but got 3"
-    },
-    {
-      "file": "html/semantics/forms/textfieldselection/setSelectionRange.html",
-      "reason": "1 of 1 subtests fail; first: assert_equals: expected 0 but got 1"
-    },
-    {
-      "file": "html/semantics/forms/textfieldselection/textfieldselection-setSelectionRange.html",
-      "reason": "11 of 49 subtests fail; first: assert_equals: element.selectionStart should be 1 expected 1 but got 0"
     },
     {
       "file": "html/semantics/forms/the-button-element/button-click-submits-with-commandfor.html",

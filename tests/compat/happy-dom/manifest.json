@@ -858,6 +858,131 @@
       "file": "packages/happy-dom/test/nodes/node/Node.test.ts",
       "test": "Node insertBefore() Throws an error if the node to insert is the parent of the current node.",
       "reason": "Inserting a node into its own descendant throws HierarchyRequestError, per the DOM Standard and Chromium; happy-dom names the DOMException DOMException."
+    },
+    {
+      "file": "packages/happy-dom/test/dom-implementation/DOMImplementation.test.ts",
+      "test": "DOMImplementation createDocument() Returns a new XMLDocument.",
+      "reason": "createDocument() requires its namespace and qualified name arguments and throws a TypeError without them, as in Chromium; happy-dom accepts none."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
+      "test": "HTMLInputElement get value() Returns the attribute \"value\" if type is \"text\".",
+      "reason": "A text control's selection starts at offset 0 until script sets its value, as in Chromium; happy-dom puts it at the end of the value attribute."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
+      "test": "HTMLInputElement get value() Returns the attribute \"value\" if type is \"search\".",
+      "reason": "A text control's selection starts at offset 0 until script sets its value, as in Chromium; happy-dom puts it at the end of the value attribute."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
+      "test": "HTMLInputElement get value() Returns the attribute \"value\" if type is \"url\".",
+      "reason": "A text control's selection starts at offset 0 until script sets its value, as in Chromium; happy-dom puts it at the end of the value attribute."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
+      "test": "HTMLInputElement get value() Returns the attribute \"value\" if type is \"tel\".",
+      "reason": "A text control's selection starts at offset 0 until script sets its value, as in Chromium; happy-dom puts it at the end of the value attribute."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
+      "test": "HTMLInputElement get value() Returns the attribute \"value\" if type is \"password\".",
+      "reason": "A text control's selection starts at offset 0 until script sets its value, as in Chromium; happy-dom puts it at the end of the value attribute."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
+      "test": "HTMLInputElement get selectionStart() Returns the length of the attribute \"value\" if value has not been set using the property.",
+      "reason": "A text control's selection starts at offset 0 until script sets its value, as in Chromium; happy-dom puts it at the end of the value attribute."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
+      "test": "HTMLInputElement get selectionEnd() Returns the length of the attribute \"value\" if value has not been set using the property.",
+      "reason": "A text control's selection starts at offset 0 until script sets its value, as in Chromium; happy-dom puts it at the end of the value attribute."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
+      "test": "HTMLInputElement select() Selects all text.",
+      "reason": "The select event fires on a later task, as in Chromium; happy-dom fires it synchronously."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
+      "test": "HTMLInputElement setSelectionRange() Sets selection range.",
+      "reason": "The select event fires on a later task, as in Chromium; happy-dom fires it synchronously."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
+      "test": "HTMLInputElement setRangeText() Sets a range text with selection mode set to \"select\".",
+      "reason": "setRangeText() with \"select\" or \"end\" ends the selection at the end of the inserted text, as the HTML Standard and Chromium do; happy-dom uses the end of the value."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
+      "test": "HTMLInputElement setRangeText() Sets a range text with selection mode set to \"end\".",
+      "reason": "setRangeText() with \"select\" or \"end\" ends the selection at the end of the inserted text, as the HTML Standard and Chromium do; happy-dom uses the end of the value."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-text-area-element/HTMLTextAreaElement.test.ts",
+      "test": "HTMLTextAreaElement select() Selects all text.",
+      "reason": "The select event fires on a later task, as in Chromium; happy-dom fires it synchronously."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-text-area-element/HTMLTextAreaElement.test.ts",
+      "test": "HTMLTextAreaElement setSelectionRange() Sets selection range.",
+      "reason": "The select event fires on a later task, as in Chromium; happy-dom fires it synchronously."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-text-area-element/HTMLTextAreaElement.test.ts",
+      "test": "HTMLTextAreaElement setRangeText() Sets a range text with selection mode set to \"select\".",
+      "reason": "setRangeText() with \"select\" or \"end\" ends the selection at the end of the inserted text, as the HTML Standard and Chromium do; happy-dom uses the end of the value."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-text-area-element/HTMLTextAreaElement.test.ts",
+      "test": "HTMLTextAreaElement setRangeText() Sets a range text with selection mode set to \"end\".",
+      "reason": "setRangeText() with \"select\" or \"end\" ends the selection at the end of the inserted text, as the HTML Standard and Chromium do; happy-dom uses the end of the value."
+    },
+    {
+      "file": "packages/happy-dom/test/validity-state/ValidityState.test.ts",
+      "test": "ValidityState get badInput() Returns \"true\" for a \"number\" input field with non digit characters in the value.",
+      "reason": "Changing an input's type sanitizes its value for the new type, as the HTML Standard and Chromium do, so the out-of-range or non-numeric value set before the change is gone; happy-dom keeps it."
+    },
+    {
+      "file": "packages/happy-dom/test/validity-state/ValidityState.test.ts",
+      "test": "ValidityState get badInput() Returns \"true\" for a \"range\" input field with non digit characters in the value.",
+      "reason": "Changing an input's type sanitizes its value for the new type, as the HTML Standard and Chromium do, so the out-of-range or non-numeric value set before the change is gone; happy-dom keeps it."
+    },
+    {
+      "file": "packages/happy-dom/test/validity-state/ValidityState.test.ts",
+      "test": "ValidityState get rangeOverflow() Returns \"true\" if a \"range\" input field has a \"max\" set to a value greater than the value.",
+      "reason": "Changing an input's type sanitizes its value for the new type, as the HTML Standard and Chromium do, so the out-of-range or non-numeric value set before the change is gone; happy-dom keeps it."
+    },
+    {
+      "file": "packages/happy-dom/test/validity-state/ValidityState.test.ts",
+      "test": "ValidityState get rangeUnderflow() Returns \"true\" if a \"range\" input field has a \"min\" set to a value lower than the value.",
+      "reason": "Changing an input's type sanitizes its value for the new type, as the HTML Standard and Chromium do, so the out-of-range or non-numeric value set before the change is gone; happy-dom keeps it."
+    },
+    {
+      "file": "packages/happy-dom/test/validity-state/ValidityState.test.ts",
+      "test": "ValidityState get tooLong() Returns \"true\" for an input field that has \"maxLength\" set and the length of \"value\" is longer.",
+      "reason": "tooLong and tooShort apply only to a value the user edited, as in Chromium; a value set by script reports neither, where happy-dom reports both."
+    },
+    {
+      "file": "packages/happy-dom/test/validity-state/ValidityState.test.ts",
+      "test": "ValidityState get tooLong() Returns \"true\" for an text area field that has \"maxLength\" set and the length of \"value\" is longer.",
+      "reason": "tooLong and tooShort apply only to a value the user edited, as in Chromium; a value set by script reports neither, where happy-dom reports both."
+    },
+    {
+      "file": "packages/happy-dom/test/validity-state/ValidityState.test.ts",
+      "test": "ValidityState get tooShort() Returns \"true\" for an input field that has \"minLength\" set and the length of \"value\" is shorter.",
+      "reason": "tooLong and tooShort apply only to a value the user edited, as in Chromium; a value set by script reports neither, where happy-dom reports both."
+    },
+    {
+      "file": "packages/happy-dom/test/validity-state/ValidityState.test.ts",
+      "test": "ValidityState get tooShort() Returns \"true\" for an text area field that has \"minLength\" set and the length of \"value\" is shorter.",
+      "reason": "tooLong and tooShort apply only to a value the user edited, as in Chromium; a value set by script reports neither, where happy-dom reports both."
+    },
+    {
+      "file": "packages/happy-dom/test/validity-state/ValidityState.test.ts",
+      "test": "ValidityState get valid() Returns \"false\" for an invalid field.",
+      "reason": "tooLong and tooShort apply only to a value the user edited, as in Chromium; a value set by script reports neither, where happy-dom reports both."
     }
   ],
   "knownGaps": [
