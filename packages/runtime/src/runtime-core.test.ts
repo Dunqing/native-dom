@@ -1341,6 +1341,37 @@ describe("DOM Standard details", () => {
     expect(document.body.innerHTML).toBe("<!--c--><y></y><x></x>t");
   });
 
+  it("returns live HTMLCollections that are not NodeLists", () => {
+    const window = new Window();
+    const { document } = window;
+    document.body.innerHTML = "<p></p>";
+    const paragraphs = document.getElementsByTagName("p");
+    expect(paragraphs).toBeInstanceOf(window.HTMLCollection);
+    expect(paragraphs).not.toBeInstanceOf(window.NodeList);
+    expect(document.body.childNodes).not.toBeInstanceOf(window.HTMLCollection);
+    expect(Object.prototype.toString.call(paragraphs)).toBe("[object HTMLCollection]");
+    document.body.append(document.createElement("p"));
+    expect(paragraphs.length).toBe(2);
+    const svg = document.body.appendChild(
+      document.createElementNS("http://www.w3.org/2000/svg", "foreignObject")
+    );
+    expect([...document.getElementsByTagName("foreignObject")]).toEqual([svg]);
+    expect(document.getElementsByTagName("foreignobject").length).toBe(0);
+    expect(document.getElementsByTagNameNS("http://www.w3.org/2000/svg", "*").length).toBe(1);
+  });
+
+  it("looks up namespaces and converts append() arguments to strings", () => {
+    const { document } = new Window();
+    const element = document.createElementNS("urn:a", "a:x");
+    element.setAttributeNS("http://www.w3.org/2000/xmlns/", "xmlns:b", "urn:b");
+    expect(element.lookupNamespaceURI("a")).toBe("urn:a");
+    expect(element.lookupPrefix("urn:b")).toBe("b");
+    expect(element.isDefaultNamespace(null)).toBe(true);
+    element.append(null as unknown as string, 1 as unknown as string);
+    expect(element.textContent).toBe("null1");
+    expect(document.textContent).toBeNull();
+  });
+
   it("reports compatMode from the doctype and converts CharacterData arguments", () => {
     const { document, DOMParser, Comment } = new Window();
     const parser = new DOMParser();

@@ -1,12 +1,12 @@
-import { NativeNodeList } from "./collections.js";
+import { HTMLCollection } from "./collections.js";
 import { DOMException } from "./errors.js";
 import type { Document, Element } from "./index.js";
 
 export function collectionFromElements<T extends Element>(
   document: Document,
   elements: readonly T[]
-): NativeNodeList<T> {
-  return new NativeNodeList(
+): HTMLCollection<T> {
+  return new HTMLCollection(
     document,
     elements.map((element) => element._nativeId)
   );

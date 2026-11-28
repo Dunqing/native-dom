@@ -1,10 +1,10 @@
 import { removeAttributeOf, setAttributeOf } from "./attribute-access.js";
-import type { NativeNodeList } from "./collections.js";
+import type { NodeCollection } from "./collections.js";
 import type { Element, HTMLElement } from "./index.js";
 
 export function installIndexedCollectionAccessors(
   prototype: HTMLElement,
-  collectionFor: (this: HTMLElement) => NativeNodeList<HTMLElement> | undefined
+  collectionFor: (this: HTMLElement) => NodeCollection<HTMLElement> | undefined
 ): void {
   for (let index = 0; index < 256; index += 1) {
     Object.defineProperty(prototype, String(index), {

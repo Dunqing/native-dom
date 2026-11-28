@@ -3328,7 +3328,7 @@ export class HTMLCollection<T = Runtime.Element> extends Array<T> {
       (typeof instance === "object" &&
         instance !== null &&
         shimHTMLCollectionInstances.has(instance)) ||
-      instance instanceof Runtime.NativeNodeList
+      instance instanceof Runtime.HTMLCollection
     );
   }
 
@@ -8020,9 +8020,9 @@ function shimDescendantElements(parent: Runtime.Node): Runtime.Element[] {
   return elements;
 }
 
-function shimCollection(parent: Runtime.Node, elements: Runtime.Element[]): Runtime.NativeNodeList<Runtime.Element> {
+function shimCollection(parent: Runtime.Node, elements: Runtime.Element[]): Runtime.HTMLCollection<Runtime.Element> {
   const document = parent instanceof Runtime.Document ? parent : parent.ownerDocument;
-  return new Runtime.NativeNodeList(
+  return new Runtime.HTMLCollection(
     document ?? new Runtime.Window().document,
     elements.map((element) => element._nativeId)
   );

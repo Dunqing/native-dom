@@ -1688,10 +1688,6 @@
       "reason": "2 of 2 subtests fail; first: record.callback.handleEvent is not a function"
     },
     {
-      "file": "dom/events/EventListener-invoke-legacy.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
-    },
-    {
       "file": "dom/events/EventListenerOptions-capture.html",
       "reason": "4 of 4 subtests fail; first: Cannot read properties of null (reading 'capture')"
     },
@@ -1964,18 +1960,6 @@
       "reason": "6 of 8 subtests fail; first: assert_equals: expected \"U+d83c--st 🌠 TEST\" but got \"\\ufffd--st 🌠 TEST\""
     },
     {
-      "file": "dom/nodes/ChildNode-after.html",
-      "reason": "18 of 45 subtests fail; first: Failed to execute 'after' on 'Node': parameter 1 is not of type 'Node'."
-    },
-    {
-      "file": "dom/nodes/ChildNode-before.html",
-      "reason": "6 of 45 subtests fail; first: Failed to execute 'before' on 'Node': parameter 1 is not of type 'Node'."
-    },
-    {
-      "file": "dom/nodes/ChildNode-replaceWith.html",
-      "reason": "9 of 33 subtests fail; first: Failed to execute 'replaceWith' on 'Node': parameter 1 is not of type 'Node'."
-    },
-    {
       "file": "dom/nodes/Comment-constructor.html",
       "reason": "2 of 16 subtests fail; first: assert_equals: expected \"null\" but got \"\""
     },
@@ -1990,10 +1974,6 @@
     {
       "file": "dom/nodes/Document-adoptNode-DocumentFragment-with-host.window.js",
       "reason": "2 of 7 subtests fail; first: assert_throws_dom: function \"() => target.adoptNode(root)\" did not throw"
-    },
-    {
-      "file": "dom/nodes/Document-adoptNode.html",
-      "reason": "1 of 7 subtests fail; first: Failed to execute 'querySelectorAll' on 'Document': 'x<' is not a valid selector."
     },
     {
       "file": "dom/nodes/Document-characterSet-normalization-1.html",
@@ -2040,10 +2020,6 @@
       "reason": "17 of 18 subtests fail; first: assert_false: Should not return a NodeList expected false got true"
     },
     {
-      "file": "dom/nodes/Document-getElementsByTagNameNS.html",
-      "reason": "14 of 14 subtests fail; first: context.getElementsByTagNameNS is not a function"
-    },
-    {
       "file": "dom/nodes/Document-implementation.html",
       "reason": "1 of 2 subtests fail; first: Right-hand side of 'instanceof' is not an object"
     },
@@ -2074,10 +2050,6 @@
     {
       "file": "dom/nodes/Element-getElementsByTagName.html",
       "reason": "17 of 19 subtests fail; first: assert_false: Should not return a NodeList expected false got true"
-    },
-    {
-      "file": "dom/nodes/Element-getElementsByTagNameNS.html",
-      "reason": "14 of 16 subtests fail; first: assert_false: NodeList expected false got true"
     },
     {
       "file": "dom/nodes/Element-matches-disabled-pseudo-class.html",
@@ -2228,16 +2200,8 @@
       "reason": "1 of 1 subtests fail; first: worker did not finish"
     },
     {
-      "file": "dom/nodes/ParentNode-append.html",
-      "reason": "11 of 25 subtests fail; first: assert_throws_dom: function \"() => insert(doc.createElement(\"a\"), doctype)\" did not throw"
-    },
-    {
       "file": "dom/nodes/ParentNode-children.html",
       "reason": "1 of 1 subtests fail; first: assert_equals: expected 5 but got 4"
-    },
-    {
-      "file": "dom/nodes/ParentNode-prepend.html",
-      "reason": "10 of 22 subtests fail; first: assert_throws_dom: function \"() => insert(doc.createElement(\"a\"), doctype)\" did not throw"
     },
     {
       "file": "dom/nodes/ParentNode-querySelector-escapes.html",

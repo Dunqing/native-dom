@@ -27,7 +27,12 @@ import {
   substringCharacterData
 } from "./character-data-utils.js";
 import { copyCloneState } from "./clone-state.js";
-import { NativeNodeList, RadioNodeList, isObjectPrototypeMethod } from "./collections.js";
+import {
+  HTMLCollection,
+  NativeNodeList,
+  RadioNodeList,
+  isObjectPrototypeMethod
+} from "./collections.js";
 import {
   compiledSelector,
   querySelectorAllIds,
@@ -544,6 +549,7 @@ export {
   MutationRecord,
   NamedNodeMap,
   Navigator,
+  HTMLCollection,
   NativeNodeList,
   NodeFilter,
   NodeIterator,
@@ -2266,7 +2272,7 @@ export class Window extends EventTarget {
   readonly HTMLFormElement = HTMLFormElement;
   readonly HTMLEmbedElement = HTMLEmbedElement;
   readonly HTMLFieldSetElement = HTMLFieldSetElement;
-  readonly HTMLFormControlCollection = NativeNodeList;
+  readonly HTMLFormControlCollection = HTMLCollection;
   readonly HTMLIFrameElement = HTMLIFrameElement;
   readonly HTMLImageElement = HTMLImageElement;
   readonly HTMLMediaElement = HTMLMediaElement;
@@ -2286,7 +2292,7 @@ export class Window extends EventTarget {
   readonly HTMLOListElement = HTMLOListElement;
   readonly HTMLOptGroupElement = HTMLOptGroupElement;
   readonly HTMLOptionElement = HTMLOptionElement;
-  readonly HTMLOptionsCollection = NativeNodeList;
+  readonly HTMLOptionsCollection = HTMLCollection;
   readonly HTMLOutputElement = HTMLOutputElement;
   readonly HTMLParagraphElement = HTMLParagraphElement;
   readonly HTMLParamElement = HTMLParamElement;
@@ -2312,7 +2318,7 @@ export class Window extends EventTarget {
   readonly HTMLTitleElement = HTMLTitleElement;
   readonly HTMLTrackElement = HTMLTrackElement;
   readonly HTMLUListElement = HTMLUListElement;
-  readonly HTMLCollection = NativeNodeList;
+  readonly HTMLCollection = HTMLCollection;
   readonly NodeList = NativeNodeList;
   readonly RadioNodeList = RadioNodeList;
   readonly Document = Document;
@@ -3320,6 +3326,9 @@ export class Node extends EventTarget {
     if (isCharacterDataNodeType(this.nodeType)) {
       return this.nodeValue ?? "";
     }
+    if (this.nodeType === 9 || this.nodeType === 10) {
+      return null as unknown as string;
+    }
     const pendingInit = pendingElementInits.get(this);
     if (pendingInit?.hasTextContent) {
       return pendingInit.textContent;
@@ -3337,6 +3346,10 @@ export class Node extends EventTarget {
   set textContent(value: string) {
     if (runtimeStats.enabled) {
       recordOperation("textContentSet");
+    }
+    // Documents and doctypes have no text content to set.
+    if (this.nodeType === 9 || this.nodeType === 10) {
+      return;
     }
     // [LegacyNullToEmptyString]
     const nextValue = value === null ? "" : String(value);
@@ -3582,6 +3595,7 @@ export class Node extends EventTarget {
   }
 
   append(...nodes: NodeInput[]): void {
+    nodes = nodesOrStrings(nodes);
     this.#assertAllInsertable(nodes, "append");
     flushPendingElementInit(this);
     if (!hasMutationObservers() && !this._document._hasCustomElementDefinitions()) {
@@ -3611,6 +3625,7 @@ export class Node extends EventTarget {
   }
 
   prepend(...nodes: NodeInput[]): void {
+    nodes = nodesOrStrings(nodes);
     this.#assertAllInsertable(nodes, "prepend");
     const reference = this.firstChild;
     for (const node of nodes) {
@@ -3893,6 +3908,7 @@ export class Node extends EventTarget {
   }
 
   replaceChildren(...nodes: NodeInput[]): void {
+    nodes = nodesOrStrings(nodes);
     if (runtimeStats.enabled) {
       recordOperation("replaceChildren");
     }
@@ -4013,6 +4029,18 @@ export class Node extends EventTarget {
     );
   }
 
+  lookupPrefix(namespace: string | null): string | null {
+    return lookupNamespacePrefix(this, namespace);
+  }
+
+  lookupNamespaceURI(prefix: string | null): string | null {
+    return lookupNamespaceURIFor(this, prefix);
+  }
+
+  isDefaultNamespace(namespace: string | null): boolean {
+    return isDefaultNamespaceOf(this, namespace);
+  }
+
   compareDocumentPosition(other: Node): number {
     if (this === other) {
       return 0;
@@ -4090,6 +4118,7 @@ export class Node extends EventTarget {
   // is not among the nodes, as the DOM Standard has it, so passing the
   // context node's own siblings works.
   before(...nodes: NodeInput[]): void {
+    nodes = nodesOrStrings(nodes);
     const parent = this.parentNode;
     if (!parent) {
       return;
@@ -4104,6 +4133,7 @@ export class Node extends EventTarget {
   }
 
   after(...nodes: NodeInput[]): void {
+    nodes = nodesOrStrings(nodes);
     const parent = this.parentNode;
     if (!parent) {
       return;
@@ -4114,6 +4144,7 @@ export class Node extends EventTarget {
   }
 
   replaceWith(...nodes: NodeInput[]): void {
+    nodes = nodesOrStrings(nodes);
     const parent = this.parentNode;
     if (!parent) {
       return;
@@ -4439,6 +4470,7 @@ export class Document extends Node {
   #namespaces = new Map<NodeId, string | null>();
   #localNames = new Map<NodeId, string>();
   #prefixes = new Map<NodeId, string>();
+  #tagNameCache = new Map<string, { version: number; ids: readonly NodeId[] }>();
   #cookies = new Map<string, CookieEntry>();
   #adoptedStyleSheets: CSSStyleSheet[] = [];
   #queryAllCache = new Map<string, NodeIdRange>();
@@ -4570,8 +4602,8 @@ export class Document extends Node {
     }
   }
 
-  get children(): NativeNodeList<Element> {
-    return new NativeNodeList(this, this._native.elementChildren(this._id));
+  get children(): HTMLCollection<Element> {
+    return new HTMLCollection(this, this._native.elementChildren(this._id));
   }
 
   get childElementCount(): number {
@@ -4725,26 +4757,26 @@ export class Document extends Node {
     this.#adoptedStyleSheets = Array.isArray(value) ? [...value] : [];
   }
 
-  get links(): NativeNodeList<Element> {
+  get links(): HTMLCollection<Element> {
     return this.querySelectorAll("a[href],area[href]");
   }
 
-  get forms(): NativeNodeList<HTMLFormElement> {
-    return new NativeNodeList(
+  get forms(): HTMLCollection<HTMLFormElement> {
+    return new HTMLCollection(
       this,
       [...this.querySelectorAll("form")].map((element) => element._nativeId)
     );
   }
 
-  get images(): NativeNodeList<HTMLImageElement> {
-    return new NativeNodeList(
+  get images(): HTMLCollection<HTMLImageElement> {
+    return new HTMLCollection(
       this,
       [...this.querySelectorAll("img")].map((element) => element._nativeId)
     );
   }
 
-  get scripts(): NativeNodeList<HTMLScriptElement> {
-    return new NativeNodeList(
+  get scripts(): HTMLCollection<HTMLScriptElement> {
+    return new HTMLCollection(
       this,
       [...this.querySelectorAll("script")].map((element) => element._nativeId)
     );
@@ -5092,6 +5124,8 @@ export class Document extends Node {
       case "errorevent":
       case "errorevents":
         return new ErrorEvent("");
+      case "beforeunloadevent":
+        return new BeforeUnloadEvent("");
       case "hashchangeevent":
       case "hashchangeevents":
         return new HashChangeEvent("");
@@ -5203,12 +5237,16 @@ export class Document extends Node {
     return adoptNodeIntoDocument(this, node);
   }
 
-  getElementsByTagName(tagName: string): NativeNodeList<Element> {
-    return this.querySelectorAll(tagName);
+  getElementsByTagName(qualifiedName: string): HTMLCollection<Element> {
+    return this._elementsByQualifiedName(this.#documentNodeId, String(qualifiedName));
   }
 
-  getElementsByClassName(classNames: string): NativeNodeList<Element> {
-    return new NativeNodeList(
+  getElementsByTagNameNS(namespace: string | null, localName: string): HTMLCollection<Element> {
+    return this._elementsByNamespace(this.#documentNodeId, namespace, String(localName));
+  }
+
+  getElementsByClassName(classNames: string): HTMLCollection<Element> {
+    return new HTMLCollection(
       this,
       this._elementsByClassName(this.#documentNodeId, String(classNames))
     );
@@ -5480,6 +5518,7 @@ export class Document extends Node {
     this.#cacheHtmlDocumentNamespaces();
     this.#localNames.clear();
     this.#prefixes.clear();
+    this.#tagNameCache.clear();
     this.#readyState = "interactive";
     this.#mutationVersion++;
     this.#styleVersion++;
@@ -5563,6 +5602,7 @@ export class Document extends Node {
     this.#namespaces.clear();
     this.#localNames.clear();
     this.#prefixes.clear();
+    this.#tagNameCache.clear();
     this.#readyState = "interactive";
     this.#mutationVersion++;
     this.#styleVersion++;
@@ -5888,7 +5928,7 @@ export class Document extends Node {
     descriptor = {
       configurable: true,
       enumerable: false,
-      get(this: object): Element | NativeNodeList<Element> | undefined {
+      get(this: object): Element | HTMLCollection<Element> | undefined {
         const owner = windowNamedPropertyOwners.get(this)?.get(name);
         return owner ? owner.#windowNamedElementValue(name) : undefined;
       },
@@ -5923,7 +5963,7 @@ export class Document extends Node {
     this.#windowNamedProperties.clear();
   }
 
-  #windowNamedElementValue(name: string): Element | NativeNodeList<Element> | undefined {
+  #windowNamedElementValue(name: string): Element | HTMLCollection<Element> | undefined {
     const ids = this.#elementIdsByIdValue(name);
     if (ids.length === 0) {
       return undefined;
@@ -5931,7 +5971,7 @@ export class Document extends Node {
     if (ids.length === 1) {
       return this._wrap(ids[0]) as Element;
     }
-    return new NativeNodeList(this, () => this.#elementIdsByIdValue(name), ids);
+    return new HTMLCollection(this, () => this.#elementIdsByIdValue(name), ids);
   }
 
   #elementIdsByIdValue(name: string): readonly NodeId[] {
@@ -5979,6 +6019,88 @@ export class Document extends Node {
       this.#queryAllCache.clear();
       this.#classNameCache.clear();
     }
+  }
+
+  /**
+   * The live descendant elements of `rootId` with this qualified name, which
+   * HTML elements of an HTML document match in lowercase. A lowercase name
+   * runs as a type selector, which matches the same elements; other names
+   * compare each element's qualified name.
+   */
+  _elementsByQualifiedName(rootId: NodeId, qualifiedName: string): HTMLCollection<Element> {
+    const html = this.contentType === "text/html";
+    if (qualifiedName === "*" || (html && /^[a-z][a-z0-9-]*$/.test(qualifiedName))) {
+      const key = `${rootId}\u0000${qualifiedName}`;
+      return new HTMLCollection(
+        this,
+        () => {
+          // Collections for the same name share their ids until the tree changes.
+          const cached = this.#tagNameCache.get(key);
+          if (cached?.version === this.#treeVersion) {
+            return cached.ids;
+          }
+          let ids = this._querySelectorAll(rootId, qualifiedName);
+          // The selector matches a prefixed element by its local name alone, and
+          // any element in lowercase, where an element outside HTML must match
+          // its local name exactly.
+          if (qualifiedName !== "*" && (this.#prefixes.size > 0 || this.#localNames.size > 0)) {
+            ids = ids.filter(
+              (id) =>
+                !this.#prefixes.has(id) &&
+                (this.#localNames.get(id) ?? qualifiedName) === qualifiedName
+            );
+          }
+          if (this.#tagNameCache.size > 256) {
+            this.#tagNameCache.clear();
+          }
+          this.#tagNameCache.set(key, { version: this.#treeVersion, ids });
+          return ids;
+        },
+        undefined,
+        { namedItemMode: "first", treeOnly: true }
+      );
+    }
+    const lowercase = asciiLowercase(qualifiedName);
+    return this.#elementsMatching(rootId, (id, namespace, localName) => {
+      const prefix = this.#prefixes.get(id);
+      const name = prefix === undefined ? localName : `${prefix}:${localName}`;
+      return name === (html && namespace === HTML_NAMESPACE ? lowercase : qualifiedName);
+    });
+  }
+
+  /** The live descendant elements of `rootId` in this namespace with this local name. */
+  _elementsByNamespace(
+    rootId: NodeId,
+    namespace: string | null,
+    localName: string
+  ): HTMLCollection<Element> {
+    const wanted =
+      namespace === null || namespace === undefined || namespace === "" ? null : String(namespace);
+    return this.#elementsMatching(
+      rootId,
+      (_id, elementNamespace, elementLocalName) =>
+        (wanted === "*" || elementNamespace === wanted) &&
+        (localName === "*" || elementLocalName === localName)
+    );
+  }
+
+  #elementsMatching(
+    rootId: NodeId,
+    matches: (id: NodeId, namespace: string | null, localName: string) => boolean
+  ): HTMLCollection<Element> {
+    return new HTMLCollection(
+      this,
+      () =>
+        this._native
+          .documentOrderIdsByFilter(rootId, 1)
+          .filter(
+            (id) =>
+              id !== rootId &&
+              matches(id, this._namespaceFor(id), this._localNameFor(id, this._native.nodeName(id)))
+          ),
+      undefined,
+      { namedItemMode: "first", treeOnly: true }
+    );
   }
 
   _namespaceFor(id: NodeId): string | null {
@@ -6440,9 +6562,9 @@ export class Element extends Node {
   #scrollLeft = 0;
   #scrollTop = 0;
 
-  get children(): NativeNodeList<Element> {
+  get children(): HTMLCollection<Element> {
     flushPendingElementInit(this);
-    return new NativeNodeList(this._document, this._document._native.elementChildren(this._id));
+    return new HTMLCollection(this._document, this._document._native.elementChildren(this._id));
   }
 
   get childElementCount(): number {
@@ -7488,17 +7610,19 @@ export class Element extends Node {
     return id == null ? null : (this._document._wrap(id) as Element);
   }
 
-  getElementsByTagName(tagName: string): NativeNodeList<Element> {
-    return this.querySelectorAll(tagName);
-  }
-
-  getElementsByTagNameNS(_namespaceURI: string | null, localName: string): NativeNodeList<Element> {
-    return this.querySelectorAll(localName === "*" ? "*" : localName);
-  }
-
-  getElementsByClassName(classNames: string): NativeNodeList<Element> {
+  getElementsByTagName(qualifiedName: string): HTMLCollection<Element> {
     flushPendingElementInit(this);
-    return new NativeNodeList(
+    return this._document._elementsByQualifiedName(this._id, String(qualifiedName));
+  }
+
+  getElementsByTagNameNS(namespace: string | null, localName: string): HTMLCollection<Element> {
+    flushPendingElementInit(this);
+    return this._document._elementsByNamespace(this._id, namespace, String(localName));
+  }
+
+  getElementsByClassName(classNames: string): HTMLCollection<Element> {
+    flushPendingElementInit(this);
+    return new HTMLCollection(
       this._document,
       this._document._elementsByClassName(this._id, String(classNames))
     );
@@ -7641,6 +7765,21 @@ export class Element extends Node {
 }
 
 captureAttributeMethods(Element.prototype);
+
+// Attr is a node, so it has the namespace lookups too, from its element.
+for (const [name, lookup] of [
+  ["lookupPrefix", lookupNamespacePrefix],
+  ["lookupNamespaceURI", lookupNamespaceURIFor],
+  ["isDefaultNamespace", isDefaultNamespaceOf]
+] as const) {
+  Object.defineProperty(Attr.prototype, name, {
+    configurable: true,
+    writable: true,
+    value(this: Attr, argument: string | null) {
+      return lookup(this, argument);
+    }
+  });
+}
 
 export class SVGElement extends Element {
   static SVG_CHANNEL_UNKNOWN = 0;
@@ -8464,15 +8603,15 @@ export class HTMLElement extends Element {
     });
   }
 
-  get options(): NativeNodeList<HTMLElement> | undefined {
+  get options(): HTMLCollection<HTMLElement> | undefined {
     if (this.localName !== "select") {
       return undefined;
     }
     flushPendingElementInit(this);
-    const list = new NativeNodeList(
+    const list = new HTMLCollection(
       this._document,
       this._document._native.optionElementIds(this._id)
-    ) as NativeNodeList<HTMLElement> & { selectedIndex: number };
+    ) as HTMLCollection<HTMLElement> & { selectedIndex: number };
     Object.defineProperty(list, "selectedIndex", {
       configurable: true,
       enumerable: false,
@@ -8498,7 +8637,7 @@ export class HTMLElement extends Element {
     return list;
   }
 
-  get selectedOptions(): NativeNodeList<HTMLElement> | undefined {
+  get selectedOptions(): HTMLCollection<HTMLElement> | undefined {
     if (this.localName !== "select") {
       return undefined;
     }
@@ -8506,7 +8645,7 @@ export class HTMLElement extends Element {
     const selected = this.multiple
       ? options.filter((option) => option.selected)
       : options.filter((option) => option.selected).slice(0, 1);
-    return new NativeNodeList(
+    return new HTMLCollection(
       this._document,
       selected.map((option) => option._nativeId)
     );
@@ -8775,14 +8914,14 @@ export class HTMLElement extends Element {
     return form;
   }
 
-  get elements(): NativeNodeList<HTMLElement> | undefined {
+  get elements(): HTMLCollection<HTMLElement> | undefined {
     if (this.localName !== "form") {
       return undefined;
     }
     flushPendingElementInit(this);
     const ids = this._document._formControlIds(this._id);
     syncFormNamedProperties(this, ids);
-    return new NativeNodeList(this._document, () => this._document._formControlIds(this._id), ids, {
+    return new HTMLCollection(this._document, () => this._document._formControlIds(this._id), ids, {
       namedItemMode: "radio"
     });
   }
@@ -9673,11 +9812,11 @@ function normalizeCanvasImageType(type: unknown): string {
 }
 
 export class HTMLDataListElement extends HTMLElement {
-  get options(): NativeNodeList<HTMLOptionElement> {
+  get options(): HTMLCollection<HTMLOptionElement> {
     flushPendingElementInit(this);
-    return new NativeNodeList(this._document, () =>
+    return new HTMLCollection(this._document, () =>
       this._document._native.optionElementIds(this._id)
-    ) as NativeNodeList<HTMLOptionElement>;
+    ) as HTMLCollection<HTMLOptionElement>;
   }
 }
 
@@ -9805,15 +9944,15 @@ export class HTMLFieldSetElement extends HTMLElement {
     toggleBooleanAttribute(this, "disabled", value);
   }
 
-  get elements(): NativeNodeList<HTMLElement> {
+  get elements(): HTMLCollection<HTMLElement> {
     flushPendingElementInit(this);
-    return new NativeNodeList(
+    return new HTMLCollection(
       this._document,
       this._document._querySelectorAll(
         this._id,
         "button,fieldset,input,object,output,select,textarea"
       )
-    ) as NativeNodeList<HTMLElement>;
+    ) as HTMLCollection<HTMLElement>;
   }
 
   get type(): string {
@@ -11778,10 +11917,10 @@ export class HTMLQuoteElement extends HTMLElement {
 }
 
 export class HTMLMapElement extends HTMLElement {
-  get areas(): NativeNodeList<HTMLAreaElement> {
-    return new NativeNodeList(this._document, () =>
+  get areas(): HTMLCollection<HTMLAreaElement> {
+    return new HTMLCollection(this._document, () =>
       this._document._querySelectorAll(this._id, "area")
-    ) as NativeNodeList<HTMLAreaElement>;
+    ) as HTMLCollection<HTMLAreaElement>;
   }
 
   get name(): string {
@@ -12172,7 +12311,7 @@ export class HTMLTableElement extends HTMLElement {
     this.#setSection("tFoot", "tfoot", value, ["caption", "colgroup", "thead"]);
   }
 
-  get tBodies(): NativeNodeList<HTMLTableSectionElement> {
+  get tBodies(): HTMLCollection<HTMLTableSectionElement> {
     return collectionFromElements(
       this._document,
       [...this.children].filter(
@@ -12182,7 +12321,7 @@ export class HTMLTableElement extends HTMLElement {
     );
   }
 
-  get rows(): NativeNodeList<HTMLTableRowElement> {
+  get rows(): HTMLCollection<HTMLTableRowElement> {
     const children = [...this.children];
     const rows: HTMLTableRowElement[] = [];
     for (const section of children) {
@@ -12322,7 +12461,7 @@ export class HTMLTableElement extends HTMLElement {
 }
 
 export class HTMLTableSectionElement extends HTMLElement {
-  get rows(): NativeNodeList<HTMLTableRowElement> {
+  get rows(): HTMLCollection<HTMLTableRowElement> {
     return collectionFromElements(
       this._document,
       [...this.children].filter(
@@ -12366,7 +12505,7 @@ export class HTMLTableSectionElement extends HTMLElement {
 }
 
 export class HTMLTableRowElement extends HTMLElement {
-  get cells(): NativeNodeList<HTMLTableCellElement> {
+  get cells(): HTMLCollection<HTMLTableCellElement> {
     return collectionFromElements(
       this._document,
       [...this.children].filter(
@@ -12514,10 +12653,12 @@ export class HTMLTemplateElement extends HTMLElement {
   }
 
   append(...nodes: NodeInput[]): void {
+    nodes = nodesOrStrings(nodes);
     this.#content.append(...nodes);
   }
 
   prepend(...nodes: NodeInput[]): void {
+    nodes = nodesOrStrings(nodes);
     this.#content.prepend(...nodes);
   }
 
@@ -12534,6 +12675,7 @@ export class HTMLTemplateElement extends HTMLElement {
   }
 
   replaceChildren(...nodes: NodeInput[]): void {
+    nodes = nodesOrStrings(nodes);
     this.#content.replaceChildren(...nodes);
   }
 }
@@ -13069,6 +13211,88 @@ function documentSerial(document: Document): number {
   return serial;
 }
 
+// The arguments of append(), before() and the like are (Node or DOMString):
+// anything but a node converts to a string.
+function nodesOrStrings(nodes: readonly unknown[]): NodeInput[] {
+  return nodes.map((node) => (node instanceof Node ? node : String(node)));
+}
+
+// The element a node's namespace lookups start from: itself for an element,
+// the document element, an attribute's element, or the parent element.
+function namespaceLookupElement(node: Node | Attr): Element | null {
+  if (node instanceof Attr) {
+    return node.ownerElement;
+  }
+  switch (node.nodeType) {
+    case 1:
+      return node as Element;
+    case 9:
+      return (node as Document).documentElement;
+    case 10:
+    case 11:
+      return null;
+    default:
+      return node.parentElement;
+  }
+}
+
+// The DOM Standard's "locate a namespace".
+function locateNamespace(node: Node | Attr, prefix: string | null): string | null {
+  if (prefix === "xml") {
+    return XML_NAMESPACE;
+  }
+  if (prefix === "xmlns") {
+    return XMLNS_NAMESPACE;
+  }
+  for (let element = namespaceLookupElement(node); element; element = element.parentElement) {
+    if (element.namespaceURI !== null && element.prefix === prefix) {
+      return element.namespaceURI;
+    }
+    for (const attribute of element.attributes) {
+      if (
+        attribute.namespaceURI === XMLNS_NAMESPACE &&
+        (prefix === null
+          ? attribute.prefix === null && attribute.localName === "xmlns"
+          : attribute.prefix === "xmlns" && attribute.localName === prefix)
+      ) {
+        return attribute.value === "" ? null : attribute.value;
+      }
+    }
+  }
+  return null;
+}
+
+function lookupNamespaceURIFor(node: Node | Attr, prefix: string | null): string | null {
+  const normalized =
+    prefix === null || prefix === undefined || prefix === "" ? null : String(prefix);
+  return locateNamespace(node, normalized);
+}
+
+function isDefaultNamespaceOf(node: Node | Attr, namespace: string | null): boolean {
+  const normalized =
+    namespace === null || namespace === undefined || namespace === "" ? null : String(namespace);
+  return locateNamespace(node, null) === normalized;
+}
+
+// The DOM Standard's "locate a namespace prefix", from the node's lookup element.
+function lookupNamespacePrefix(node: Node | Attr, namespace: string | null): string | null {
+  if (namespace === null || namespace === undefined || namespace === "") {
+    return null;
+  }
+  const value = String(namespace);
+  for (let element = namespaceLookupElement(node); element; element = element.parentElement) {
+    if (element.namespaceURI === value && element.prefix !== null) {
+      return element.prefix;
+    }
+    for (const attribute of element.attributes) {
+      if (attribute.prefix === "xmlns" && attribute.value === value) {
+        return attribute.localName;
+      }
+    }
+  }
+  return null;
+}
+
 // Text, CDATA section, processing instruction and comment nodes.
 function isCharacterDataNodeType(nodeType: number): boolean {
   return nodeType === 3 || nodeType === 4 || nodeType === 7 || nodeType === 8;
@@ -13413,8 +13637,8 @@ export class DocumentFragment extends Node {
     active._storeWrapper(fragmentId, this);
   }
 
-  get children(): NativeNodeList<Element> {
-    return new NativeNodeList(this._document, this._document._native.elementChildren(this._id));
+  get children(): HTMLCollection<Element> {
+    return new HTMLCollection(this._document, this._document._native.elementChildren(this._id));
   }
 
   get childElementCount(): number {

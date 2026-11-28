@@ -16,13 +16,17 @@ interface NativeNodeListOptions {
   treeOnly?: boolean;
 }
 
-export class NativeNodeList<T extends Node = Node> {
+/**
+ * The live or static list of nodes behind NodeList and HTMLCollection, which
+ * share it but are separate interfaces: neither is an instance of the other.
+ */
+export class NodeCollection<T extends Node = Node> {
   readonly #document: Document;
   readonly #ids: readonly NodeId[] | (() => readonly NodeId[]);
   /** A static list over a published query result range. */
   readonly #range: NodeIdRange | null;
   readonly #namedItemMode: NativeNodeListNamedItemMode;
-  #proxy: NativeNodeList<T> | null = null;
+  #proxy: NodeCollection<T> | null = null;
   #cachedIds: readonly NodeId[] | null = null;
   #cachedVersion = -1;
   readonly #treeOnly: boolean;
@@ -112,7 +116,7 @@ export class NativeNodeList<T extends Node = Node> {
         ];
       }
     });
-    this.#proxy = proxy as NativeNodeList<T>;
+    this.#proxy = proxy as NodeCollection<T>;
     return proxy;
   }
 
@@ -153,8 +157,9 @@ export class NativeNodeList<T extends Node = Node> {
     return new RadioNodeList(matches);
   }
 
-  forEach(
-    callback: (value: T, index: number, list: NativeNodeList<T>) => void,
+  /** NodeList's forEach(), which HTMLCollection does not have. */
+  _forEach(
+    callback: (value: T, index: number, list: NodeCollection<T>) => void,
     thisArg?: unknown
   ): void {
     const receiver = thisArg ?? this.#document.defaultView;
@@ -211,6 +216,28 @@ export class NativeNodeList<T extends Node = Node> {
     }
     return [...keys];
   }
+}
+
+export class NativeNodeList<T extends Node = Node> extends NodeCollection<T> {
+  forEach(
+    callback: (value: T, index: number, list: NativeNodeList<T>) => void,
+    thisArg?: unknown
+  ): void {
+    this._forEach(callback as (value: T, index: number, list: NodeCollection<T>) => void, thisArg);
+  }
+}
+
+export class HTMLCollection<T extends Node = Node> extends NodeCollection<T> {}
+
+for (const [collection, name] of [
+  [NativeNodeList, "NodeList"],
+  [HTMLCollection, "HTMLCollection"]
+] as const) {
+  Object.defineProperty(collection, "name", { configurable: true, value: name });
+  Object.defineProperty(collection.prototype, Symbol.toStringTag, {
+    configurable: true,
+    value: name
+  });
 }
 
 export class RadioNodeList<T extends Node = Node> extends Array<T> {
