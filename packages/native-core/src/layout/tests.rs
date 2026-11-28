@@ -266,3 +266,33 @@ fn animation_ticks_re_lay_out_only_for_properties_that_move_boxes() {
     assert_eq!(tick(&mut doc, 3.0, Some(1.0)), 1);
     assert_eq!(doc.rect("box").2, 150.0);
 }
+
+#[test]
+fn flex_and_grid_items_follow_order() {
+    let doc = layout(
+        "<div style='display:flex; width:300px'>\
+           <div id=a style='width:100px; height:10px'></div>\
+           <div id=b style='width:100px; height:10px; order:-1'></div>\
+           <div id=c style='width:100px; height:10px; order:-1'></div>\
+         </div>\
+         <div style='display:grid; grid-template-columns:50px 50px'>\
+           <div id=g1 style='height:10px; order:1'></div><div id=g2 style='height:10px'></div>\
+         </div>\
+         <div style='display:flex; width:100px'>\
+           <div id=over style='width:50px; height:10px'></div>\
+           <div id=under style='width:50px; height:10px; margin-right:-50px; order:-1'></div>\
+         </div>",
+        "body { margin: 0 }",
+    );
+    // Equal `order` keeps document order.
+    assert_eq!(doc.rect("b"), (0.0, 0.0, 100.0, 10.0));
+    assert_eq!(doc.rect("c"), (100.0, 0.0, 100.0, 10.0));
+    assert_eq!(doc.rect("a"), (200.0, 0.0, 100.0, 10.0));
+    assert_eq!(doc.rect("g2").0, 0.0);
+    assert_eq!(doc.rect("g1").0, 50.0);
+    // Items paint in order-modified document order: `over` comes later, so it is on top.
+    assert_eq!(doc.rect("under"), (0.0, 20.0, 50.0, 10.0));
+    assert_eq!(doc.rect("over"), (0.0, 20.0, 50.0, 10.0));
+    let top = doc.layout.hit_test(10.0, 25.0, (0.0, 0.0), false);
+    assert_eq!(top, vec![doc.id("over")]);
+}

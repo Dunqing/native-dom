@@ -270,6 +270,18 @@ impl Builder<'_> {
             }
         }
         self.flush_run(index, &mut run);
+        // Items are laid out and painted in order-modified document order (css-flexbox
+        // §5.4, css-grid §4.3): a stable sort by `order`, as Chromium's order iterator
+        // walks them. Anonymous items have the initial `order` of 0.
+        let boxes = &mut self.engine.boxes;
+        let mut children = std::mem::take(&mut boxes[index as usize].children);
+        if children
+            .iter()
+            .any(|&c| boxes[c as usize].style.get_position().order != 0)
+        {
+            children.sort_by_key(|&c| boxes[c as usize].style.get_position().order);
+        }
+        boxes[index as usize].children = children;
     }
 
     fn flush_run(&mut self, parent: u32, run: &mut Vec<Child>) {
