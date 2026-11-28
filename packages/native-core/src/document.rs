@@ -101,6 +101,9 @@ pub struct DocumentStore {
     selector_form_states: FxHashMap<NodeId, SelectorFormState>,
     control_states: FxHashMap<NodeId, ControlState>,
     selector_focus: Vec<NodeId>,
+    /// Whether the focused element matches `:focus-visible` (the runtime decides, as
+    /// Chromium's heuristics do).
+    selector_focus_visible: bool,
     /// The element `:target` matches, as resolved by the runtime from the URL fragment.
     selector_target: Option<NodeId>,
     /// Shadow roots by host, and hosts by shadow root. A shadow root is a document
@@ -226,6 +229,7 @@ impl DocumentStore {
             selector_form_states: FxHashMap::default(),
             control_states: FxHashMap::default(),
             selector_focus: Vec::new(),
+            selector_focus_visible: true,
             selector_target: None,
             shadow_roots: FxHashMap::default(),
             shadow_hosts: FxHashMap::default(),
@@ -279,6 +283,7 @@ impl DocumentStore {
             selector_form_states: FxHashMap::default(),
             control_states: FxHashMap::default(),
             selector_focus: Vec::new(),
+            selector_focus_visible: true,
             selector_target: None,
             shadow_roots: FxHashMap::default(),
             shadow_hosts: FxHashMap::default(),
@@ -490,6 +495,16 @@ impl DocumentStore {
         } else {
             self.selector_focus.clone()
         }
+    }
+
+    pub(crate) fn set_selector_focus_visible(&mut self, visible: bool) {
+        self.selector_focus_visible = visible;
+    }
+
+    /// `:focus-visible`: the focused element (or a host it is retargeted to) when its
+    /// focus should be shown; nothing when nothing is focused.
+    pub(crate) fn selector_focus_visible_matches(&self, id: NodeId) -> bool {
+        self.selector_focus_visible && self.selector_focus.contains(&id)
     }
 
     pub(crate) fn selector_focus_matches(&self, id: NodeId) -> bool {

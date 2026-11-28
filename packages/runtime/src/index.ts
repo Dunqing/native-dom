@@ -252,6 +252,7 @@ import {
   reportInvalidIframeSandboxFlags,
   blurRemovedFocus,
   blurRemovedFocusInChildren,
+  noteInputModality,
   noteSelectEvent,
   noteSelectionChange,
   selectionKey,
@@ -5249,6 +5250,21 @@ export class Document extends Node {
     return clone;
   }
 
+  // The last user input that can move focus, for :focus-visible (see focusVisibleFor).
+  #inputModality: "keyboard" | "pointer" | null = null;
+
+  _noteInputModality(modality: "keyboard" | "pointer"): void {
+    this.#inputModality = modality;
+  }
+
+  _inputModality(): "keyboard" | "pointer" | null {
+    return this.#inputModality;
+  }
+
+  _setFocusVisible(visible: boolean): void {
+    this._native.setSelectorFocusVisible?.(visible);
+  }
+
   _setActiveElement(element: Element | null): void {
     if (this.#activeElement === element) {
       return;
@@ -6463,9 +6479,9 @@ export class Element extends Node {
     return root;
   }
 
-  focus(options?: FocusOptions): void {
+  focus(options?: FocusOptions & { focusVisible?: boolean }): void {
     const before = this._document._activeElementRaw();
-    focusElement(this);
+    focusElement(this, options?.focusVisible);
     // Chromium scrolls a newly focused element into view, centering it if needed.
     const focused = this._document._activeElementRaw();
     if (!options?.preventScroll && focused && focused !== before && nativeScrolling(focused)) {
@@ -8827,6 +8843,7 @@ export class HTMLElement extends Element {
   }
 
   dispatchEvent(event: Event): boolean {
+    noteInputModality(this, event);
     if (event.type !== "click" || !(event instanceof MouseEvent)) {
       if (event.type === "input" && (this.localName === "input" || this.localName === "textarea")) {
         getHTMLElementState(this).valueEditedByUser = true;

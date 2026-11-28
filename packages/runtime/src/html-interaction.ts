@@ -4,7 +4,67 @@ import { getHTMLElementState, htmlElementState } from "./html-state.js";
 import { elementShadowRootSymbol } from "./element-symbols.js";
 import { Element, HTMLElement, ShadowRoot, type Node } from "./index.js";
 
-export function focusElement(target: Element): void {
+const MODIFIER_KEYS = new Set(["Alt", "AltGraph", "CapsLock", "Control", "Meta", "Shift"]);
+
+/**
+ * Records the input modality the focus-visible heuristics use: a keydown other than a
+ * modifier or a shortcut chord is keyboard input; pointerdown and mousedown are pointer
+ * input. In native-dom, dispatched input events (user-event's included) are the user's.
+ */
+export function noteInputModality(target: Element, event: Event): void {
+  const type = event.type;
+  const document = target.ownerDocument;
+  if (!document) {
+    return;
+  }
+  if (type === "keydown") {
+    const key = event as unknown as {
+      key?: string;
+      ctrlKey?: boolean;
+      metaKey?: boolean;
+      altKey?: boolean;
+    };
+    if (!MODIFIER_KEYS.has(key.key ?? "") && !key.ctrlKey && !key.metaKey && !key.altKey) {
+      document._noteInputModality("keyboard");
+    }
+  } else if (type === "pointerdown" || type === "mousedown") {
+    document._noteInputModality("pointer");
+  }
+}
+
+const TEXT_ENTRY_INPUT_TYPES = new Set([
+  "text",
+  "search",
+  "url",
+  "tel",
+  "email",
+  "password",
+  "number"
+]);
+
+/**
+ * Chromium's :focus-visible heuristics: focus({ focusVisible }) decides when given; an
+ * element that takes text input always shows focus; otherwise focus shows after keyboard
+ * input (or before any input) and not after pointer input, which script focus moved
+ * during a pointer interaction follows too.
+ */
+function focusVisibleFor(element: Element, requested: boolean | undefined): boolean {
+  if (requested !== undefined) {
+    return requested;
+  }
+  const html = element as unknown as { isContentEditable?: boolean; type?: string };
+  if (
+    element.localName === "textarea" ||
+    html.isContentEditable ||
+    (element.localName === "input" &&
+      TEXT_ENTRY_INPUT_TYPES.has((html.type ?? "text").toLowerCase()))
+  ) {
+    return true;
+  }
+  return element.ownerDocument?._inputModality() !== "pointer";
+}
+
+export function focusElement(target: Element, focusVisible?: boolean): void {
   const document = target.ownerDocument;
   if (!document || !isConnectedForFocus(target)) {
     return;
@@ -44,6 +104,7 @@ export function focusElement(target: Element): void {
     blurFocusedElement(relatedTarget, element);
   }
 
+  document._setFocusVisible(focusVisibleFor(element, focusVisible));
   document._setActiveElement(element);
   element.dispatchEvent(new FocusEvent("focus", { composed: true, relatedTarget }));
   element.dispatchEvent(

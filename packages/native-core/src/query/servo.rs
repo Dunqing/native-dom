@@ -728,9 +728,8 @@ impl<'a> Element for El<'a> {
             );
         match pc {
             PseudoClass::Checked => self.checked(context),
-            PseudoClass::Focus | PseudoClass::FocusVisible => {
-                self.store.selector_focus_matches(self.id)
-            }
+            PseudoClass::Focus => self.store.selector_focus_matches(self.id),
+            PseudoClass::FocusVisible => self.store.selector_focus_visible_matches(self.id),
             PseudoClass::Target => self.store.selector_target_matches(self.id),
             // Keep the runtime's attribute-based compatibility rule, including custom controls.
             PseudoClass::Disabled => self.attr("disabled").is_some(),

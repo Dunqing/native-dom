@@ -1161,6 +1161,12 @@ impl NativeDocument {
             .map_err(to_napi_error)
     }
 
+    /// Whether the focused element matches `:focus-visible`.
+    #[napi]
+    pub fn set_selector_focus_visible(&mut self, visible: bool) {
+        self.store.set_selector_focus_visible(visible);
+    }
+
     /// The focused node and the shadow hosts through which focus is retargeted.
     #[napi]
     pub fn set_selector_focus(&mut self, ids: Vec<i64>) -> Result<()> {

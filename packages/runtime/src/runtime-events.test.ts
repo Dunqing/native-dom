@@ -1250,3 +1250,43 @@ describe("link activation", () => {
     expect(await click("e")).toEqual(["#target", 1]);
   });
 });
+
+describe(":focus-visible", () => {
+  // Checked against Chromium with real input: Playwright's mouse and keyboard.
+  it("follows Chromium's heuristics for the input that moved focus", () => {
+    const window = new Window();
+    const { document } = window;
+    document.body.innerHTML = `<button id=a>a</button><button id=b>b</button><input id=t><div id=c tabindex=0>c</div>`;
+    const get = (id: string) => document.getElementById(id) as unknown as HTMLElement;
+    const visible = (id: string) => get(id).matches(":focus-visible");
+    const press = (id: string) => {
+      get(id).dispatchEvent(new window.MouseEvent("mousedown", { bubbles: true }));
+      get(id).focus();
+    };
+    const tab = (id: string) => {
+      document.activeElement!.dispatchEvent(
+        new window.KeyboardEvent("keydown", { key: "Tab", bubbles: true })
+      );
+      get(id).focus();
+    };
+    const results: boolean[] = [];
+    get("a").focus();
+    results.push(visible("a"));
+    press("b");
+    results.push(visible("b"));
+    get("a").focus();
+    results.push(visible("a"));
+    press("t");
+    results.push(visible("t"));
+    tab("c");
+    results.push(visible("c"));
+    get("a").focus();
+    results.push(visible("a"));
+    get("b").focus({ focusVisible: false } as FocusOptions);
+    results.push(visible("b"));
+    press("c");
+    get("a").focus({ focusVisible: true } as FocusOptions);
+    results.push(visible("a"));
+    expect(results).toEqual([true, false, false, true, true, true, false, true]);
+  });
+});
