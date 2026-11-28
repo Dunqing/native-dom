@@ -130,6 +130,86 @@ pub(crate) fn classify(
     })
 }
 
+/// A text control's value: the runtime's current value when the user or script changed it,
+/// else the `value` attribute (inputs) or the text content (textareas).
+pub(crate) fn control_text(store: &DocumentStore, id: DomId) -> String {
+    if let Some(value) = store
+        .control_state(id)
+        .and_then(|state| state.value.as_ref())
+    {
+        return value.clone();
+    }
+    let NodeKind::Element(element) = &store
+        .node(id)
+        .map(|n| &n.kind)
+        .unwrap_or(&NodeKind::Document)
+    else {
+        return String::new();
+    };
+    if element.local_name == "textarea" {
+        let text = crate::serializer::text_content(store, id).unwrap_or_default();
+        // The HTML parser drops a newline right after <textarea>.
+        let text = text.replace("\r\n", "\n").replace('\r', "\n");
+        return text.strip_prefix('\n').map(str::to_owned).unwrap_or(text);
+    }
+    element.attributes.get("value").cloned().unwrap_or_default()
+}
+
+/// The size of a text control's value laid out in its content box: a single line for a
+/// text field; for a textarea, `white-space: pre-wrap` lines that break between words, and
+/// inside words that do not fit (`overflow-wrap: break-word`), as Chromium's UA style has.
+fn control_text_size(
+    text: &str,
+    textarea: bool,
+    width: f32,
+    font: &FontMetrics,
+    line: f32,
+) -> Size<f32> {
+    if !textarea {
+        return Size {
+            width: font.measure(text),
+            height: line,
+        };
+    }
+    let mut lines = 0usize;
+    let mut widest: f32 = 0.0;
+    for paragraph in text.split('\n') {
+        lines += 1;
+        let mut x: f32 = 0.0;
+        for word in paragraph.split_inclusive(' ') {
+            let trimmed = word.trim_end_matches(' ');
+            let word_width = font.measure(trimmed);
+            let with_space = font.measure(word);
+            if x > 0.0 && x + word_width > width {
+                widest = widest.max(x);
+                lines += 1;
+                x = 0.0;
+            }
+            if word_width > width && width > 0.0 {
+                // A word wider than the line breaks between characters.
+                for c in trimmed.chars() {
+                    let advance = font.advance(c);
+                    if x > 0.0 && x + advance > width {
+                        widest = widest.max(x);
+                        lines += 1;
+                        x = 0.0;
+                    }
+                    x += advance;
+                }
+                x += with_space - word_width;
+            } else {
+                // Trailing spaces hang past the line's end.
+                x += with_space;
+            }
+        }
+        widest = widest.max(x);
+    }
+    Size {
+        width: widest.min(width),
+        height: line * lines as f32,
+    }
+}
+
 pub(crate) fn compute(
     pass: &mut LayoutPass<'_>,
     node: NodeId,
@@ -182,6 +262,33 @@ pub(crate) fn compute(
         });
         Size { width, height }
     });
+    // A text control's value is its scrollable content (scrollWidth, scrollHeight).
+    if let Some(text) = pass.lbox(node).control_text.as_deref() {
+        use taffy::{CoreStyle as _, ResolveOrZero as _};
+        let style = pass.style(node);
+        let padding = style
+            .padding()
+            .resolve_or_zero(inputs.parent_size.width, resolve_calc);
+        let border = style
+            .border()
+            .resolve_or_zero(inputs.parent_size.width, resolve_calc);
+        let content_width =
+            (output.size.width - padding.left - padding.right - border.left - border.right)
+                .max(0.0);
+        let textarea = matches!(replaced, Replaced::TextArea { .. });
+        let text = control_text_size(text, textarea, content_width, &font, line);
+        output.scrollable_overflow_rect = taffy::ScrollableOverflow::new(
+            taffy::Rect {
+                left: 0.0,
+                top: 0.0,
+                right: padding.left
+                    + text.width.max(if textarea { content_width } else { 0.0 })
+                    + padding.right,
+                bottom: padding.top + text.height + padding.bottom,
+            },
+            taffy::Point { x: false, y: false },
+        );
+    }
     // Text controls have the baseline of their (vertically centered) line of text.
     if matches!(
         replaced,

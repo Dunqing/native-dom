@@ -73,6 +73,8 @@ pub(crate) struct LBox {
     pub fragments: Vec<Rect<f32>>,
     /// For a table cell: its `colspan`.
     pub col_span: u16,
+    /// For a text field or textarea: its value, laid out as its scrollable content.
+    pub control_text: Option<Box<str>>,
 }
 
 impl LBox {
@@ -100,6 +102,7 @@ impl LBox {
             inline_root: NONE,
             fragments: Vec::new(),
             col_span: 1,
+            control_text: None,
         }
     }
 }

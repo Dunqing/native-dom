@@ -130,6 +130,36 @@ describe.skipIf(!hasLayout)("native layout", () => {
   });
 });
 
+describe.skipIf(!hasLayout)("text control content", () => {
+  // Values checked against Chromium.
+  it("lays a text control's value out as its scrollable content", () => {
+    const window = page(
+      "body { margin: 0 } textarea, input { font: 16px Arial; line-height: 20px; padding: 2px; border: 1px solid; overflow: hidden }",
+      `<textarea id=t rows=1 style="width: 100px"></textarea><input id=i style="width: 50px" value="a long value that overflows"><textarea id=u rows=1>\nx\ny</textarea>`
+    );
+    const { document } = window;
+    const textarea = document.getElementById("t") as unknown as {
+      value: string;
+      scrollHeight: number;
+      clientHeight: number;
+    };
+    expect([textarea.scrollHeight, textarea.clientHeight]).toEqual([24, 24]);
+    textarea.value = "a\nb\nc";
+    expect(textarea.scrollHeight).toBe(64);
+    // Lines break between words, and inside words wider than the line.
+    textarea.value = "one two three four five six seven";
+    expect(textarea.scrollHeight).toBe(64);
+    textarea.value = "abcdefghijklmnopqrstuvwxyzabcdefghij";
+    expect(textarea.scrollHeight).toBe(64);
+    textarea.value = "a\n";
+    expect(textarea.scrollHeight).toBe(44);
+    const input = document.getElementById("i")!;
+    expect([input.scrollWidth, input.clientWidth]).toEqual([193, 54]);
+    // The parser drops the newline right after <textarea>.
+    expect(document.getElementById("u")!.scrollHeight).toBe(44);
+  });
+});
+
 describe.skipIf(!hasLayout)("native hit testing", () => {
   it("finds the topmost element under a point and mouse offsets", () => {
     const window = page(

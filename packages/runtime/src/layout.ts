@@ -3,7 +3,13 @@
 // stubs in rendering.ts. Layout is opt-in per window (the `layout` Window option, which
 // the test environments set from `environmentOptions.nativeDom.layout`);
 // NATIVE_DOM_LAYOUT=1 or 0 turns it on or off for every window.
-import { computedStyleFor, styloBindingFor, type StyloBinding } from "./rendering.js";
+import {
+  computedStyleFor,
+  flushStyloControls,
+  styloBindingFor,
+  type StyloBinding
+} from "./rendering.js";
+import { styloDirtyControls } from "./html-state.js";
 import type { Element } from "./index.js";
 
 interface LayoutBinding extends StyloBinding {
@@ -72,6 +78,10 @@ interface Native {
 function nativeFor(element: Element): Native | null {
   if (!layoutEnabled(element)) {
     return null;
+  }
+  // Text controls lay their current value out.
+  if (styloDirtyControls.size > 0) {
+    flushStyloControls();
   }
   const binding = styloBindingFor(element) as Partial<LayoutBinding> | null;
   if (!binding || typeof binding.layoutBox !== "function") {

@@ -64,8 +64,8 @@ if (
 }
 
 /** Mirrors runtime-only form-control state into the store, for :placeholder-shown,
- *  :invalid, :indeterminate and friends. */
-function flushStyloControls(): void {
+ *  :invalid, :indeterminate and friends, and for layout (a text control's value). */
+export function flushStyloControls(): void {
   for (const element of styloDirtyControls) {
     const document = element.ownerDocument;
     if (!document?._ownsWrapper(element)) {

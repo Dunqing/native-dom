@@ -188,6 +188,12 @@ impl Builder<'_> {
             b.flags |= StyleFlags::IS_BUTTON;
         }
         b.replaced = replaced;
+        if matches!(
+            replaced,
+            Some(replaced::Replaced::TextField { .. } | replaced::Replaced::TextArea { .. })
+        ) {
+            b.control_text = Some(replaced::control_text(self.store, id).into());
+        }
         if inside == DisplayInside::TableCell {
             b.col_span = self
                 .attr(id, "colspan")
