@@ -49,3 +49,5 @@ Pinned commit, measured against native-dom at 9ebd7b7 with the release binding, 
 | total                  | 1936  | 32222/66182 (48.7%) | 55487/68205 (81.4%) | 7210/66722 (10.8%) | 480                      | 691                 | 319                     |
 
 Of native-dom's 33,960 failing subtests, 30,727 are `real-gap` (in 845 files), 1,965 `needs-navigation`, 242 `needs-layout` and 1,026 `harness-limitation`. "Fully passing" counts files whose every subtest passes, including subtests only another environment ran. Subtest totals are dominated by a few generated files in `dom/ranges`: native-dom does not finish `Range-set.html` (10,920 subtests) within the runner's timeout, which jsdom does. happy-dom lacks `createCDATASection()`, so its `dom/ranges` and `dom/traversal` files fail during setup.
+
+`custom-elements` (204 files) joined the selection after that run, so `report.json` does not cover it yet. Run on its own at 14e6530: native-dom passes 746 of 4,864 subtests (15.3%) and 20 files fully, jsdom 3,421 of 4,866 (70.3%) and 76 files, happy-dom 745 of 4,867 (15.3%) and 18 files. Its 152 failing native-dom files are in `realGaps`.

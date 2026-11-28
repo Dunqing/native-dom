@@ -9,7 +9,8 @@
     "css/selectors",
     "css/cssom",
     "html/semantics/forms",
-    "html/interaction/focus"
+    "html/interaction/focus",
+    "custom-elements"
   ],
   "rules": [
     {
@@ -55,64 +56,12 @@
   ],
   "realGaps": [
     {
-      "file": "css/cssom/adoptedstylesheets-cascade-order.html",
-      "reason": "11 of 13 subtests fail; first: assert_equals: expected \"rgb(255, 0, 0)\" but got \"rgb(0, 128, 0)\""
-    },
-    {
-      "file": "css/cssom/adoptedstylesheets-observablearray-removal.html",
-      "reason": "4 of 12 subtests fail; first: assert_equals: expected \"rgb(0, 0, 0)\" but got \"rgb(255, 0, 0)\""
-    },
-    {
-      "file": "css/cssom/adoptedstylesheets-observablearray.html",
-      "reason": "3 of 5 subtests fail; first: assert_equals: expected \"rgb(0, 0, 255)\" but got \"rgb(0, 255, 0)\""
-    },
-    {
-      "file": "css/cssom/at-namespace.html",
-      "reason": "1 of 1 subtests fail; first: assert_throws_dom: function \"function() { s.sheet.insertRule('@namespace myhtml url(\"http://www.w3.org/1999/xhtml\")', 0); }\" threw object \"SyntaxError…"
-    },
-    {
-      "file": "css/cssom/base-uri.html",
-      "reason": "3 of 3 subtests fail; first: assert_true: url(something.png) expected true got false"
-    },
-    {
-      "file": "css/cssom/computed-style-001.html",
-      "reason": "2 of 4 subtests fail; first: assert_throws_dom: do not allow setting cssText on a readonly CSSStyleDeclaration function \"function() { innerStyle.cssText = \"color: blue;\"; }\" did n…"
-    },
-    {
-      "file": "css/cssom/computed-style-005.html",
-      "reason": "3 of 4 subtests fail; first: assert_equals: expected \"10px\" but got \"auto\""
-    },
-    {
-      "file": "css/cssom/computed-style-set-property.html",
-      "reason": "4 of 5 subtests fail; first: assert_throws_dom: function \"function() { document.defaultView.getComputedStyle(document.body, null).color = \"blue\"; }\" did not throw"
-    },
-    {
       "file": "css/cssom/CSS-escape-numeric-id.html",
       "reason": "1 of 2 subtests fail; first: assert_equals: ID and class matches expected null but got Element node <div id=\"000\" class=\"foo\"></div>"
     },
     {
       "file": "css/cssom/CSS-namespace-object-class-string.html",
       "reason": "4 of 4 subtests fail; first: assert_own_property: expected property symbol \"Symbol(Symbol.toStringTag)\" missing"
-    },
-    {
-      "file": "css/cssom/css-rule-selector-text.html",
-      "reason": "2 of 2 subtests fail; first: assert_equals: length should be 3 expected 3 but got 1"
-    },
-    {
-      "file": "css/cssom/css-style-attr-decl-block.html",
-      "reason": "4 of 7 subtests fail; first: assert_equals: style attribute after removing property from CSS declaration block expected (string) \"\" but got (object) null"
-    },
-    {
-      "file": "css/cssom/css-style-attribute-modifications.html",
-      "reason": "1 of 1 subtests fail; first: assert_true: expected true got false"
-    },
-    {
-      "file": "css/cssom/css-style-declaration-modifications.html",
-      "reason": "4 of 4 subtests fail; first: not run: harness ERROR (TypeError: styleElement.sheet.cssRules.item is not a function)"
-    },
-    {
-      "file": "css/cssom/css-style-reparse.html",
-      "reason": "2 of 2 subtests fail; first: assert_equals: expected \"0px\" but got \"42px\""
     },
     {
       "file": "css/cssom/CSS-supports.html",
@@ -159,18 +108,6 @@
       "reason": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
     },
     {
-      "file": "css/cssom/cssimportrule-parent.html",
-      "reason": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
-    },
-    {
-      "file": "css/cssom/cssimportrule-sheet-identity.html",
-      "reason": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
-    },
-    {
-      "file": "css/cssom/cssimportrule.html",
-      "reason": "12 of 12 subtests fail; first: assert_true: expected true got false"
-    },
-    {
       "file": "css/cssom/CSSKeyframeRule-keyText-edge-cases.html",
       "reason": "14 of 14 subtests fail; first: assert_true: expected throw or no change, got keyText=150%, threw=false expected true got false"
     },
@@ -207,26 +144,6 @@
       "reason": "1 of 1 subtests fail; first: Cannot read properties of undefined (reading 'prefix')"
     },
     {
-      "file": "css/cssom/cssom-fontfacerule-constructors.html",
-      "reason": "2 of 2 subtests fail; first: validRules.item is not a function"
-    },
-    {
-      "file": "css/cssom/cssom-fontfacerule.html",
-      "reason": "1 of 1 subtests fail; first: assert_equals: expected \"url(\\\"http://foo/bar/font.ttf\\\")\" but got \"url(http://foo/bar/font.ttf)\""
-    },
-    {
-      "file": "css/cssom/cssom-getPropertyValue-common-checks.html",
-      "reason": "1 of 1 subtests fail; first: TypeError: style is not iterable"
-    },
-    {
-      "file": "css/cssom/cssom-pagerule.html",
-      "reason": "22 of 22 subtests fail; first: assert_true: expected true got false"
-    },
-    {
-      "file": "css/cssom/cssom-ruleTypeAndOrder.html",
-      "reason": "4 of 7 subtests fail; first: Cannot read properties of undefined (reading 'type')"
-    },
-    {
       "file": "css/cssom/CSSRule-type.html",
       "reason": "9 of 14 subtests fail; first: Cannot read properties of null (reading 'type')"
     },
@@ -235,84 +152,12 @@
       "reason": "1 of 1 subtests fail; first: ruleList.item is not a function"
     },
     {
-      "file": "css/cssom/cssstyledeclaration-all-shorthand.html",
-      "reason": "24 of 27 subtests fail; first: assert_equals: expected \"\" but got \"revert\""
-    },
-    {
-      "file": "css/cssom/cssstyledeclaration-cssfontrule.tentative.html",
-      "reason": "1 of 1 subtests fail; first: assert_true: expected true got false"
-    },
-    {
-      "file": "css/cssom/cssstyledeclaration-csstext-all-shorthand.html",
-      "reason": "3 of 6 subtests fail; first: assert_equals: expected \"all: inherit;\" but got \"width: 100px; all: inherit; height: inherit;\""
-    },
-    {
-      "file": "css/cssom/cssstyledeclaration-csstext-important.html",
-      "reason": "1 of 1 subtests fail; first: assert_equals: expected \"10px\" but got \"20px\""
-    },
-    {
-      "file": "css/cssom/cssstyledeclaration-csstext-setter.window.js",
-      "reason": "1 of 9 subtests fail; first: assert_equals: expected \"rgb(255, 0, 0)\" but got \"rgba(0, 0, 0, 0)\""
-    },
-    {
-      "file": "css/cssom/cssstyledeclaration-csstext.html",
-      "reason": "4 of 11 subtests fail; first: assert_equals: expected \"color: red;\" but got \"color: unknown color;\""
-    },
-    {
-      "file": "css/cssom/cssstyledeclaration-custom-properties.html",
-      "reason": "1 of 1 subtests fail; first: assert_equals: Should be after all the non-custom properties expected \"--foo\" but got \"display\""
-    },
-    {
       "file": "css/cssom/CSSStyleDeclaration-indexed-properties.html",
       "reason": "1 of 6 subtests fail; first: assert_equals: expected 2 but got 0"
     },
     {
       "file": "css/cssom/CSSStyleDeclaration-iterator.html",
       "reason": "1 of 1 subtests fail; first: assert_true: expected true got false"
-    },
-    {
-      "file": "css/cssom/cssstyledeclaration-mutability.html",
-      "reason": "1 of 3 subtests fail; first: assert_throws_dom: function \"function(){ style.width = '10px'; }\" did not throw"
-    },
-    {
-      "file": "css/cssom/cssstyledeclaration-mutationrecord-002.html",
-      "reason": "1 of 1 subtests fail; first: assert_unreached: shouldn't queue a mutation record Reached unreachable code"
-    },
-    {
-      "file": "css/cssom/cssstyledeclaration-mutationrecord-003.html",
-      "reason": "1 of 1 subtests fail; first: assert_unreached: shouldn't queue a mutation record Reached unreachable code"
-    },
-    {
-      "file": "css/cssom/cssstyledeclaration-mutationrecord-004.html",
-      "reason": "1 of 1 subtests fail; first: assert_unreached: shouldn't queue a mutation record Reached unreachable code"
-    },
-    {
-      "file": "css/cssom/cssstyledeclaration-mutationrecord-005.html",
-      "reason": "1 of 1 subtests fail; first: assert_unreached: shouldn't queue a mutation record Reached unreachable code"
-    },
-    {
-      "file": "css/cssom/cssstyledeclaration-nested.html",
-      "reason": "1 of 1 subtests fail; first: CSSNestedDeclarations is not defined"
-    },
-    {
-      "file": "css/cssom/cssstyledeclaration-registered-custom-properties.html",
-      "reason": "2 of 2 subtests fail; first: assert_not_equals: got disallowed value -1"
-    },
-    {
-      "file": "css/cssom/cssstyledeclaration-removeProperty-all.html",
-      "reason": "1 of 2 subtests fail; first: assert_equals: all is a shorthand of all properties, so should remove the property expected 0 but got 1"
-    },
-    {
-      "file": "css/cssom/cssstyledeclaration-setter-attr.html",
-      "reason": "2 of 2 subtests fail; first: assert_false: expected false got true"
-    },
-    {
-      "file": "css/cssom/cssstyledeclaration-setter-declarations.html",
-      "reason": "4 of 4 subtests fail; first: block is not iterable"
-    },
-    {
-      "file": "css/cssom/cssstyledeclaration-setter-logical.html",
-      "reason": "1 of 1 subtests fail; first: assert_less_than: padding-top should be after padding-block-start after setting padding-top expected a number less than 0 but got 4"
     },
     {
       "file": "css/cssom/CSSStyleRule-selectorText-setter.html",
@@ -361,6 +206,226 @@
     {
       "file": "css/cssom/CSSStyleSheet.html",
       "reason": "11 of 17 subtests fail; first: assert_throws_js: function \"function() { styleSheet.insertRule() }\" threw object \"SyntaxError: Failed to parse the rule 'undefined'.\" (\"SyntaxError\") …"
+    },
+    {
+      "file": "css/cssom/HTMLLinkElement-disabled-001.html",
+      "reason": "1 of 2 subtests fail; first: assert_true: expected true got undefined"
+    },
+    {
+      "file": "css/cssom/HTMLLinkElement-disabled-002.html",
+      "reason": "1 of 1 subtests fail; first: assert_true: expected true got undefined"
+    },
+    {
+      "file": "css/cssom/HTMLLinkElement-disabled-003.html",
+      "reason": "1 of 1 subtests fail; first: assert_true: expected true got undefined"
+    },
+    {
+      "file": "css/cssom/HTMLLinkElement-disabled-004.html",
+      "reason": "1 of 1 subtests fail; first: runner timeout"
+    },
+    {
+      "file": "css/cssom/HTMLLinkElement-disabled-005.html",
+      "reason": "1 of 1 subtests fail; first: runner timeout"
+    },
+    {
+      "file": "css/cssom/HTMLLinkElement-disabled-006.html",
+      "reason": "1 of 1 subtests fail; first: runner timeout"
+    },
+    {
+      "file": "css/cssom/HTMLLinkElement-disabled-007.html",
+      "reason": "1 of 1 subtests fail; first: runner timeout"
+    },
+    {
+      "file": "css/cssom/HTMLLinkElement-load-event-002.html",
+      "reason": "2 of 2 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+    },
+    {
+      "file": "css/cssom/HTMLLinkElement-load-event.html",
+      "reason": "1 of 1 subtests fail; first: assert_equals: Should expose the sheet to the OM before running script expected 1 but got 0"
+    },
+    {
+      "file": "css/cssom/HTMLStyleElement-load-event.html",
+      "reason": "1 of 1 subtests fail; first: assert_equals: Load event should've fired for all nodes expected 3 but got 0"
+    },
+    {
+      "file": "css/cssom/MediaList-parsing.html",
+      "reason": "7 of 13 subtests fail; first: assert_equals: expected \"screen\" but got \"SCREEN\""
+    },
+    {
+      "file": "css/cssom/MediaList.html",
+      "reason": "1 of 1 subtests fail; first: assert_equals: MediaList mediaText attribute should be empty string in case of null expected \"\" but got \"null\""
+    },
+    {
+      "file": "css/cssom/MutationObserver-style.html",
+      "reason": "1 of 2 subtests fail; first: assert_equals: times callback called expected 1 but got 2"
+    },
+    {
+      "file": "css/cssom/StyleSheet-properties.html",
+      "reason": "30 of 35 subtests fail; first: assert_equals: expected (string) \"text/css\" but got (undefined) undefined"
+    },
+    {
+      "file": "css/cssom/StyleSheetList-constructable-shadow.html",
+      "reason": "1 of 1 subtests fail; first: Cannot read properties of undefined (reading 'length')"
+    },
+    {
+      "file": "css/cssom/StyleSheetList.html",
+      "reason": "1 of 1 subtests fail; first: styleSheets.item is not a function"
+    },
+    {
+      "file": "css/cssom/adoptedstylesheets-cascade-order.html",
+      "reason": "11 of 13 subtests fail; first: assert_equals: expected \"rgb(255, 0, 0)\" but got \"rgb(0, 128, 0)\""
+    },
+    {
+      "file": "css/cssom/adoptedstylesheets-observablearray-removal.html",
+      "reason": "4 of 12 subtests fail; first: assert_equals: expected \"rgb(0, 0, 0)\" but got \"rgb(255, 0, 0)\""
+    },
+    {
+      "file": "css/cssom/adoptedstylesheets-observablearray.html",
+      "reason": "3 of 5 subtests fail; first: assert_equals: expected \"rgb(0, 0, 255)\" but got \"rgb(0, 255, 0)\""
+    },
+    {
+      "file": "css/cssom/at-namespace.html",
+      "reason": "1 of 1 subtests fail; first: assert_throws_dom: function \"function() { s.sheet.insertRule('@namespace myhtml url(\"http://www.w3.org/1999/xhtml\")', 0); }\" threw object \"SyntaxError…"
+    },
+    {
+      "file": "css/cssom/base-uri.html",
+      "reason": "3 of 3 subtests fail; first: assert_true: url(something.png) expected true got false"
+    },
+    {
+      "file": "css/cssom/computed-style-001.html",
+      "reason": "2 of 4 subtests fail; first: assert_throws_dom: do not allow setting cssText on a readonly CSSStyleDeclaration function \"function() { innerStyle.cssText = \"color: blue;\"; }\" did n…"
+    },
+    {
+      "file": "css/cssom/computed-style-005.html",
+      "reason": "3 of 4 subtests fail; first: assert_equals: expected \"10px\" but got \"auto\""
+    },
+    {
+      "file": "css/cssom/computed-style-set-property.html",
+      "reason": "4 of 5 subtests fail; first: assert_throws_dom: function \"function() { document.defaultView.getComputedStyle(document.body, null).color = \"blue\"; }\" did not throw"
+    },
+    {
+      "file": "css/cssom/css-rule-selector-text.html",
+      "reason": "2 of 2 subtests fail; first: assert_equals: length should be 3 expected 3 but got 1"
+    },
+    {
+      "file": "css/cssom/css-style-attr-decl-block.html",
+      "reason": "4 of 7 subtests fail; first: assert_equals: style attribute after removing property from CSS declaration block expected (string) \"\" but got (object) null"
+    },
+    {
+      "file": "css/cssom/css-style-attribute-modifications.html",
+      "reason": "1 of 1 subtests fail; first: assert_true: expected true got false"
+    },
+    {
+      "file": "css/cssom/css-style-declaration-modifications.html",
+      "reason": "4 of 4 subtests fail; first: not run: harness ERROR (TypeError: styleElement.sheet.cssRules.item is not a function)"
+    },
+    {
+      "file": "css/cssom/css-style-reparse.html",
+      "reason": "2 of 2 subtests fail; first: assert_equals: expected \"0px\" but got \"42px\""
+    },
+    {
+      "file": "css/cssom/cssimportrule-parent.html",
+      "reason": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+    },
+    {
+      "file": "css/cssom/cssimportrule-sheet-identity.html",
+      "reason": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+    },
+    {
+      "file": "css/cssom/cssimportrule.html",
+      "reason": "12 of 12 subtests fail; first: assert_true: expected true got false"
+    },
+    {
+      "file": "css/cssom/cssom-fontfacerule-constructors.html",
+      "reason": "2 of 2 subtests fail; first: validRules.item is not a function"
+    },
+    {
+      "file": "css/cssom/cssom-fontfacerule.html",
+      "reason": "1 of 1 subtests fail; first: assert_equals: expected \"url(\\\"http://foo/bar/font.ttf\\\")\" but got \"url(http://foo/bar/font.ttf)\""
+    },
+    {
+      "file": "css/cssom/cssom-getPropertyValue-common-checks.html",
+      "reason": "1 of 1 subtests fail; first: TypeError: style is not iterable"
+    },
+    {
+      "file": "css/cssom/cssom-pagerule.html",
+      "reason": "22 of 22 subtests fail; first: assert_true: expected true got false"
+    },
+    {
+      "file": "css/cssom/cssom-ruleTypeAndOrder.html",
+      "reason": "4 of 7 subtests fail; first: Cannot read properties of undefined (reading 'type')"
+    },
+    {
+      "file": "css/cssom/cssstyledeclaration-all-shorthand.html",
+      "reason": "24 of 27 subtests fail; first: assert_equals: expected \"\" but got \"revert\""
+    },
+    {
+      "file": "css/cssom/cssstyledeclaration-cssfontrule.tentative.html",
+      "reason": "1 of 1 subtests fail; first: assert_true: expected true got false"
+    },
+    {
+      "file": "css/cssom/cssstyledeclaration-csstext-all-shorthand.html",
+      "reason": "3 of 6 subtests fail; first: assert_equals: expected \"all: inherit;\" but got \"width: 100px; all: inherit; height: inherit;\""
+    },
+    {
+      "file": "css/cssom/cssstyledeclaration-csstext-important.html",
+      "reason": "1 of 1 subtests fail; first: assert_equals: expected \"10px\" but got \"20px\""
+    },
+    {
+      "file": "css/cssom/cssstyledeclaration-csstext-setter.window.js",
+      "reason": "1 of 9 subtests fail; first: assert_equals: expected \"rgb(255, 0, 0)\" but got \"rgba(0, 0, 0, 0)\""
+    },
+    {
+      "file": "css/cssom/cssstyledeclaration-csstext.html",
+      "reason": "4 of 11 subtests fail; first: assert_equals: expected \"color: red;\" but got \"color: unknown color;\""
+    },
+    {
+      "file": "css/cssom/cssstyledeclaration-custom-properties.html",
+      "reason": "1 of 1 subtests fail; first: assert_equals: Should be after all the non-custom properties expected \"--foo\" but got \"display\""
+    },
+    {
+      "file": "css/cssom/cssstyledeclaration-mutability.html",
+      "reason": "1 of 3 subtests fail; first: assert_throws_dom: function \"function(){ style.width = '10px'; }\" did not throw"
+    },
+    {
+      "file": "css/cssom/cssstyledeclaration-mutationrecord-002.html",
+      "reason": "1 of 1 subtests fail; first: assert_unreached: shouldn't queue a mutation record Reached unreachable code"
+    },
+    {
+      "file": "css/cssom/cssstyledeclaration-mutationrecord-003.html",
+      "reason": "1 of 1 subtests fail; first: assert_unreached: shouldn't queue a mutation record Reached unreachable code"
+    },
+    {
+      "file": "css/cssom/cssstyledeclaration-mutationrecord-004.html",
+      "reason": "1 of 1 subtests fail; first: assert_unreached: shouldn't queue a mutation record Reached unreachable code"
+    },
+    {
+      "file": "css/cssom/cssstyledeclaration-mutationrecord-005.html",
+      "reason": "1 of 1 subtests fail; first: assert_unreached: shouldn't queue a mutation record Reached unreachable code"
+    },
+    {
+      "file": "css/cssom/cssstyledeclaration-nested.html",
+      "reason": "1 of 1 subtests fail; first: CSSNestedDeclarations is not defined"
+    },
+    {
+      "file": "css/cssom/cssstyledeclaration-registered-custom-properties.html",
+      "reason": "2 of 2 subtests fail; first: assert_not_equals: got disallowed value -1"
+    },
+    {
+      "file": "css/cssom/cssstyledeclaration-removeProperty-all.html",
+      "reason": "1 of 2 subtests fail; first: assert_equals: all is a shorthand of all properties, so should remove the property expected 0 but got 1"
+    },
+    {
+      "file": "css/cssom/cssstyledeclaration-setter-attr.html",
+      "reason": "2 of 2 subtests fail; first: assert_false: expected false got true"
+    },
+    {
+      "file": "css/cssom/cssstyledeclaration-setter-declarations.html",
+      "reason": "4 of 4 subtests fail; first: block is not iterable"
+    },
+    {
+      "file": "css/cssom/cssstyledeclaration-setter-logical.html",
+      "reason": "1 of 1 subtests fail; first: assert_less_than: padding-top should be after padding-block-start after setting padding-top expected a number less than 0 but got 4"
     },
     {
       "file": "css/cssom/delete-namespace-rule-when-child-rule-exists.html",
@@ -483,46 +548,6 @@
       "reason": "1 of 5 subtests fail; first: assert_equals: Should have one nested @media rule expected 1 but got 0"
     },
     {
-      "file": "css/cssom/HTMLLinkElement-disabled-001.html",
-      "reason": "1 of 2 subtests fail; first: assert_true: expected true got undefined"
-    },
-    {
-      "file": "css/cssom/HTMLLinkElement-disabled-002.html",
-      "reason": "1 of 1 subtests fail; first: assert_true: expected true got undefined"
-    },
-    {
-      "file": "css/cssom/HTMLLinkElement-disabled-003.html",
-      "reason": "1 of 1 subtests fail; first: assert_true: expected true got undefined"
-    },
-    {
-      "file": "css/cssom/HTMLLinkElement-disabled-004.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
-    },
-    {
-      "file": "css/cssom/HTMLLinkElement-disabled-005.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
-    },
-    {
-      "file": "css/cssom/HTMLLinkElement-disabled-006.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
-    },
-    {
-      "file": "css/cssom/HTMLLinkElement-disabled-007.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
-    },
-    {
-      "file": "css/cssom/HTMLLinkElement-load-event-002.html",
-      "reason": "2 of 2 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
-    },
-    {
-      "file": "css/cssom/HTMLLinkElement-load-event.html",
-      "reason": "1 of 1 subtests fail; first: assert_equals: Should expose the sheet to the OM before running script expected 1 but got 0"
-    },
-    {
-      "file": "css/cssom/HTMLStyleElement-load-event.html",
-      "reason": "1 of 1 subtests fail; first: assert_equals: Load event should've fired for all nodes expected 3 but got 0"
-    },
-    {
       "file": "css/cssom/import-namespace-invalid-prelude.html",
       "reason": "2 of 8 subtests fail; first: assert_equals: Valid @namespace should produce one rule expected 1 but got 0"
     },
@@ -577,18 +602,6 @@
     {
       "file": "css/cssom/medialist-interfaces-004.html",
       "reason": "2 of 2 subtests fail; first: Cannot read properties of undefined (reading 'appendMedium')"
-    },
-    {
-      "file": "css/cssom/MediaList-parsing.html",
-      "reason": "7 of 13 subtests fail; first: assert_equals: expected \"screen\" but got \"SCREEN\""
-    },
-    {
-      "file": "css/cssom/MediaList.html",
-      "reason": "1 of 1 subtests fail; first: assert_equals: MediaList mediaText attribute should be empty string in case of null expected \"\" but got \"null\""
-    },
-    {
-      "file": "css/cssom/MutationObserver-style.html",
-      "reason": "1 of 2 subtests fail; first: assert_equals: times callback called expected 1 but got 2"
     },
     {
       "file": "css/cssom/nested-import-namespace-invalid.html",
@@ -727,24 +740,12 @@
       "reason": "1 of 1 subtests fail; first: assert_equals: must be in quirks mode expected (string) \"BackCompat\" but got (undefined) undefined"
     },
     {
-      "file": "css/cssom/StyleSheet-properties.html",
-      "reason": "30 of 35 subtests fail; first: assert_equals: expected (string) \"text/css\" but got (undefined) undefined"
-    },
-    {
       "file": "css/cssom/stylesheet-same-origin.sub.html",
       "reason": "7 of 7 subtests fail; first: assert_throws_dom: stylesheet.cssRules should throw SecurityError. function \"function () { sheet.cssRules; }\" threw object \"TypeError: Cannot read pro…"
     },
     {
       "file": "css/cssom/stylesheet-title.html",
       "reason": "2 of 2 subtests fail; first: assert_equals: Preferred style should apply expected \"rgb(0, 128, 0)\" but got \"rgb(255, 0, 0)\""
-    },
-    {
-      "file": "css/cssom/StyleSheetList-constructable-shadow.html",
-      "reason": "1 of 1 subtests fail; first: Cannot read properties of undefined (reading 'length')"
-    },
-    {
-      "file": "css/cssom/StyleSheetList.html",
-      "reason": "1 of 1 subtests fail; first: styleSheets.item is not a function"
     },
     {
       "file": "css/cssom/system-color-lowercase.html",
@@ -1127,6 +1128,614 @@
       "reason": "1 of 1 subtests fail; first: assert_equals: expected \"rgb(0, 128, 0)\" but got \"rgb(255, 0, 0)\""
     },
     {
+      "file": "custom-elements/CustomElementRegistry-getName.html",
+      "reason": "2 of 4 subtests fail; first: assert_throws_js: customElements.getName must throw a TypeError when the element interface is undefined function \"function () { customElements.getName…"
+    },
+    {
+      "file": "custom-elements/Document-createElement-customized-builtins.html",
+      "reason": "3 of 4 subtests fail; first: assert_false: expected false got true"
+    },
+    {
+      "file": "custom-elements/Document-createElement.html",
+      "reason": "28 of 36 subtests fail; first: Cannot read properties of null (reading 'name')"
+    },
+    {
+      "file": "custom-elements/Document-createElementNS-customized-builtins.html",
+      "reason": "1 of 3 subtests fail; first: assert_true: expected true got false"
+    },
+    {
+      "file": "custom-elements/Document-createElementNS-prefix-timing.html",
+      "reason": "3 of 3 subtests fail; first: assert_equals: prefix should be null during constructor (set after construction per step 5.1.3.9) expected (object) null but got (undefined) undefined"
+    },
+    {
+      "file": "custom-elements/Document-createElementNS.html",
+      "reason": "2 of 4 subtests fail; first: assert_true: expected true got false"
+    },
+    {
+      "file": "custom-elements/ElementInternals-accessibility-values.html",
+      "reason": "7 of 49 subtests fail; first: assert_true: is frozen expected true got false"
+    },
+    {
+      "file": "custom-elements/HTMLElement-attachInternals.html",
+      "reason": "2 of 4 subtests fail; first: Failed to execute 'appendChild' on 'Node': Only one element on document allowed."
+    },
+    {
+      "file": "custom-elements/HTMLElement-constructor-customized-builtins.html",
+      "reason": "2 of 2 subtests fail; first: assert_throws_js: Should not be able to construct an HTMLElement named 'button' function \"function () { new countingProxy() }\" did not throw"
+    },
+    {
+      "file": "custom-elements/HTMLElement-constructor.html",
+      "reason": "6 of 12 subtests fail; first: assert_throws_js: function \"function () { new HTMLElement(); }\" did not throw"
+    },
+    {
+      "file": "custom-elements/adopted-callback.html",
+      "reason": "69 of 71 subtests fail; first: assert_array_equals: lengths differ, expected array [\"adopted\", Document node with 2 children, [...], \"connected\"] length 4, got [\"connected\"] length …"
+    },
+    {
+      "file": "custom-elements/attribute-changed-callback.html",
+      "reason": "13 of 13 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
+    },
+    {
+      "file": "custom-elements/builtin-coverage.html",
+      "reason": "223 of 444 subtests fail; first: assert_equals: Cloning a customized built-in element should succeed. expected function \"class extends HTMLAnchorElement {}\" but got function \"class ex…"
+    },
+    {
+      "file": "custom-elements/connected-callback-before-insertion-steps.html",
+      "reason": "1 of 1 subtests fail; first: assert_false: the insertion steps closed the inserted details element expected false got true"
+    },
+    {
+      "file": "custom-elements/connected-callbacks-html-fragment-parsing.html",
+      "reason": "8 of 8 subtests fail; first: assert_equals: expected 1 but got 2"
+    },
+    {
+      "file": "custom-elements/connected-callbacks.html",
+      "reason": "29 of 40 subtests fail; first: assert_array_equals: lengths differ, expected array [\"connected\", Element node <my-custom-element></my-custom-element>] length 2, got [] length 0"
+    },
+    {
+      "file": "custom-elements/custom-element-reaction-queue.html",
+      "reason": "6 of 6 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+    },
+    {
+      "file": "custom-elements/customized-built-in-constructor-exceptions.html",
+      "reason": "2 of 5 subtests fail; first: assert_true: expected true got false"
+    },
+    {
+      "file": "custom-elements/disconnected-callbacks.html",
+      "reason": "29 of 40 subtests fail; first: assert_array_equals: lengths differ, expected array [\"disconnected\", Element node <my-custom-element></my-custom-element>] length 2, got [] length 0"
+    },
+    {
+      "file": "custom-elements/element-internals-aria-element-reflection-shadow-including-root.tentative.html",
+      "reason": "3 of 7 subtests fail; first: assert_equals: disconnected element is not returned expected null but got Element node <div></div>"
+    },
+    {
+      "file": "custom-elements/element-internals-aria-element-reflection.html",
+      "reason": "2 of 9 subtests fail; first: assert_equals: Caching invariant for ariaControlsElements expected [Element node <div id=\"cachingInvariantElement1\"></div>, Element node <div id=\"cach…"
+    },
+    {
+      "file": "custom-elements/element-internals-behaviors.tentative.html",
+      "reason": "14 of 15 subtests fail; first: assert_not_equals: got disallowed value undefined"
+    },
+    {
+      "file": "custom-elements/element-internals-shadowroot.html",
+      "reason": "5 of 7 subtests fail; first: assert_true: expected true got false"
+    },
+    {
+      "file": "custom-elements/enqueue-custom-element-callback-reactions-inside-another-callback.html",
+      "reason": "8 of 8 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+    },
+    {
+      "file": "custom-elements/form-associated/ElementInternals-NotSupportedError.html",
+      "reason": "1 of 1 subtests fail; first: assert_throws_dom: function \"() => i.setFormValue('')\" did not throw"
+    },
+    {
+      "file": "custom-elements/form-associated/ElementInternals-behavior-accessibility.tentative.html",
+      "reason": "1 of 1 subtests fail; first: HTMLSubmitButtonBehavior is not defined"
+    },
+    {
+      "file": "custom-elements/form-associated/ElementInternals-form.html",
+      "reason": "1 of 2 subtests fail; first: assert_throws_dom: function \"() => i.form\" did not throw"
+    },
+    {
+      "file": "custom-elements/form-associated/ElementInternals-labels.html",
+      "reason": "2 of 3 subtests fail; first: assert_equals: expected Element node <my-control></my-control> but got null"
+    },
+    {
+      "file": "custom-elements/form-associated/ElementInternals-setFormValue-nullish-value.html",
+      "reason": "1 of 2 subtests fail; first: assert_false: expected false got true"
+    },
+    {
+      "file": "custom-elements/form-associated/ElementInternals-setValidity-normalize-newlines.html",
+      "reason": "2 of 2 subtests fail; first: assert_equals: expected \"First line\\nSecond line\\nThird line\\nFourth line\" but got \"First line\\rSecond line\\r\\nThird line\\nFourth line\""
+    },
+    {
+      "file": "custom-elements/form-associated/ElementInternals-submit-behavior-dialog.tentative.html",
+      "reason": "1 of 1 subtests fail; first: HTMLSubmitButtonBehavior is not defined"
+    },
+    {
+      "file": "custom-elements/form-associated/ElementInternals-validation.html",
+      "reason": "9 of 14 subtests fail; first: assert_false: false in DATALIST expected false got true"
+    },
+    {
+      "file": "custom-elements/form-associated/disabled-delegatesFocus.html",
+      "reason": "1 of 1 subtests fail; first: assert_true: FocusOut event propagated through control expected true got false"
+    },
+    {
+      "file": "custom-elements/form-associated/fieldset-elements-after-upgrade.html",
+      "reason": "1 of 1 subtests fail; first: assert_equals: outer after upgrade expected 3 but got 1"
+    },
+    {
+      "file": "custom-elements/form-associated/fieldset-elements-during-construction.html",
+      "reason": "1 of 1 subtests fail; first: assert_equals: Length in post-customized state expected 1 but got 0"
+    },
+    {
+      "file": "custom-elements/form-associated/fieldset-elements.html",
+      "reason": "1 of 1 subtests fail; first: assert_array_equals: The items in the collection must be children of the inner fieldset element. lengths differ, expected array [Element node <custom-…"
+    },
+    {
+      "file": "custom-elements/form-associated/form-associated-callback-form-attribute-removal.html",
+      "reason": "3 of 3 subtests fail; first: assert_array_equals: lengths differ, expected array [\"second\"] length 1, got [] length 0"
+    },
+    {
+      "file": "custom-elements/form-associated/form-associated-callback-order.html",
+      "reason": "6 of 6 subtests fail; first: assert_array_equals: lengths differ, expected array [\"face: connected\", \"face: formAssociated(form)\"] length 2, got [\"face: connected\"] length 1"
+    },
+    {
+      "file": "custom-elements/form-associated/form-associated-callback.html",
+      "reason": "5 of 5 subtests fail; first: assert_array_equals: lengths differ, expected array [Element node <form id=\"form1\"> <input> <pre-defined id=\"pd1\"></pre-def...] length 1, got [] lengt…"
+    },
+    {
+      "file": "custom-elements/form-associated/form-disabled-callback.html",
+      "reason": "9 of 10 subtests fail; first: assert_true: expected true got false"
+    },
+    {
+      "file": "custom-elements/form-associated/form-disabled-legend.html",
+      "reason": "6 of 6 subtests fail; first: assert_true: in legend :enabled expected true got false"
+    },
+    {
+      "file": "custom-elements/form-associated/form-reset-callback.html",
+      "reason": "3 of 3 subtests fail; first: assert_true: expected true got false"
+    },
+    {
+      "file": "custom-elements/form-associated/form-upgrade-reactions.html",
+      "reason": "6 of 6 subtests fail; first: assert_equals: expected Element node <form><upgrade-detached-enabled></upgrade-detached-enable... but got null"
+    },
+    {
+      "file": "custom-elements/htmlconstructor/newtarget-customized-builtins.html",
+      "reason": "10 of 10 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+    },
+    {
+      "file": "custom-elements/htmlconstructor/newtarget.html",
+      "reason": "10 of 10 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+    },
+    {
+      "file": "custom-elements/microtasks-and-constructors.html",
+      "reason": "2 of 5 subtests fail; first: assert_array_equals: lengths differ, expected array [\"promise microtask\", \"MutationObserver microtask\"] length 2, got [] length 0"
+    },
+    {
+      "file": "custom-elements/parser/parser-constructs-custom-element-synchronously.html",
+      "reason": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+    },
+    {
+      "file": "custom-elements/parser/parser-constructs-custom-elements-with-is.html",
+      "reason": "2 of 2 subtests fail; first: assert_true: A resolved custom element must be an instance of that custom element expected true got false"
+    },
+    {
+      "file": "custom-elements/parser/parser-fallsback-to-unknown-element.html",
+      "reason": "4 of 4 subtests fail; first: assert_true: The fallback element created by HTML parser must be an instance of HTMLElement expected true got false"
+    },
+    {
+      "file": "custom-elements/parser/parser-sets-attributes-after-autonomous-constructor.html",
+      "reason": "2 of 3 subtests fail; first: assert_array_equals: lengths differ, expected array [\"class\", \"data-atom\", \"data-string\", \"data-empty\", \"data-duplicate\"] length 5, got [] length 0"
+    },
+    {
+      "file": "custom-elements/parser/parser-sets-attributes-after-built-in-constructor.html",
+      "reason": "9 of 9 subtests fail; first: not run: harness ERROR (Cannot read properties of undefined (reading 'length'))"
+    },
+    {
+      "file": "custom-elements/parser/parser-sets-attributes-and-children.html",
+      "reason": "3 of 5 subtests fail; first: assert_equals: HTML parser must not set attributes on a custom element before invoking the constructor expected 0 but got 2"
+    },
+    {
+      "file": "custom-elements/parser/parser-uses-constructed-element.html",
+      "reason": "2 of 2 subtests fail; first: assert_equals: HTML parser must not insert another instance of the custom element created before super() call expected null but got Element node <body…"
+    },
+    {
+      "file": "custom-elements/parser/serializing-html-fragments-customized-builtins.html",
+      "reason": "1 of 3 subtests fail; first: assert_equals: expected \"<p is=\\\"my-p\\\" class=\\\"foo\\\"></p>\" but got \"<p class=\\\"foo\\\" is=\\\"my-p\\\"></p>\""
+    },
+    {
+      "file": "custom-elements/perform-microtask-checkpoint-before-construction.html",
+      "reason": "2 of 2 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+    },
+    {
+      "file": "custom-elements/range-and-constructors.html",
+      "reason": "2 of 2 subtests fail; first: Cannot read properties of undefined (reading 'createDocumentFragment')"
+    },
+    {
+      "file": "custom-elements/reactions/Animation.html",
+      "reason": "2 of 3 subtests fail; first: assert_array_equals: lengths differ, expected array [\"attributeChanged\"] length 1, got [] length 0"
+    },
+    {
+      "file": "custom-elements/reactions/AriaMixin-element-attributes.html",
+      "reason": "16 of 16 subtests fail; first: assert_array_equals: lengths differ, expected array [\"attributeChanged\"] length 1, got [] length 0"
+    },
+    {
+      "file": "custom-elements/reactions/AriaMixin-string-attributes.html",
+      "reason": "80 of 80 subtests fail; first: assert_array_equals: lengths differ, expected array [\"attributeChanged\"] length 1, got [] length 0"
+    },
+    {
+      "file": "custom-elements/reactions/AriaMixin-string-attributes.tentative.html",
+      "reason": "8 of 8 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
+    },
+    {
+      "file": "custom-elements/reactions/Attr.html",
+      "reason": "1 of 2 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
+    },
+    {
+      "file": "custom-elements/reactions/CSSStyleDeclaration.html",
+      "reason": "21 of 30 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
+    },
+    {
+      "file": "custom-elements/reactions/ChildNode.html",
+      "reason": "3 of 7 subtests fail; first: assert_array_equals: lengths differ, expected array [\"disconnected\", \"adopted\", \"connected\"] length 3, got [\"disconnected\"] length 1"
+    },
+    {
+      "file": "custom-elements/reactions/DOMStringMap.html",
+      "reason": "4 of 8 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
+    },
+    {
+      "file": "custom-elements/reactions/DOMTokenList.html",
+      "reason": "12 of 19 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
+    },
+    {
+      "file": "custom-elements/reactions/Document.html",
+      "reason": "12 of 12 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+    },
+    {
+      "file": "custom-elements/reactions/Element.html",
+      "reason": "23 of 47 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
+    },
+    {
+      "file": "custom-elements/reactions/ElementContentEditable.html",
+      "reason": "2 of 2 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
+    },
+    {
+      "file": "custom-elements/reactions/HTMLAnchorElement.html",
+      "reason": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+    },
+    {
+      "file": "custom-elements/reactions/HTMLElement.html",
+      "reason": "22 of 22 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
+    },
+    {
+      "file": "custom-elements/reactions/HTMLOptionElement.html",
+      "reason": "2 of 2 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+    },
+    {
+      "file": "custom-elements/reactions/HTMLOptionsCollection.html",
+      "reason": "6 of 6 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+    },
+    {
+      "file": "custom-elements/reactions/HTMLOutputElement.html",
+      "reason": "2 of 2 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+    },
+    {
+      "file": "custom-elements/reactions/HTMLSelectElement.html",
+      "reason": "7 of 7 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+    },
+    {
+      "file": "custom-elements/reactions/HTMLTableElement.html",
+      "reason": "10 of 10 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+    },
+    {
+      "file": "custom-elements/reactions/HTMLTableRowElement.html",
+      "reason": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+    },
+    {
+      "file": "custom-elements/reactions/HTMLTableSectionElement.html",
+      "reason": "2 of 2 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+    },
+    {
+      "file": "custom-elements/reactions/HTMLTitleElement.html",
+      "reason": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+    },
+    {
+      "file": "custom-elements/reactions/NamedNodeMap.html",
+      "reason": "6 of 14 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
+    },
+    {
+      "file": "custom-elements/reactions/Node.html",
+      "reason": "7 of 14 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
+    },
+    {
+      "file": "custom-elements/reactions/ParentNode.html",
+      "reason": "2 of 4 subtests fail; first: assert_array_equals: lengths differ, expected array [\"disconnected\", \"adopted\", \"connected\"] length 3, got [\"disconnected\"] length 1"
+    },
+    {
+      "file": "custom-elements/reactions/Range.html",
+      "reason": "6 of 10 subtests fail; first: assert_array_equals: lengths differ, expected array [\"constructed\", \"attributeChanged\"] length 2, got [\"constructed\"] length 1"
+    },
+    {
+      "file": "custom-elements/reactions/ShadowRoot.html",
+      "reason": "3 of 3 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+    },
+    {
+      "file": "custom-elements/reactions/customized-builtins/HTMLBaseElement.html",
+      "reason": "4 of 4 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
+    },
+    {
+      "file": "custom-elements/reactions/customized-builtins/HTMLButtonElement.html",
+      "reason": "20 of 20 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
+    },
+    {
+      "file": "custom-elements/reactions/customized-builtins/HTMLCanvasElement.html",
+      "reason": "4 of 4 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
+    },
+    {
+      "file": "custom-elements/reactions/customized-builtins/HTMLDataElement.html",
+      "reason": "2 of 2 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
+    },
+    {
+      "file": "custom-elements/reactions/customized-builtins/HTMLDetailsElement.html",
+      "reason": "2 of 2 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
+    },
+    {
+      "file": "custom-elements/reactions/customized-builtins/HTMLEmbedElement.html",
+      "reason": "8 of 8 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
+    },
+    {
+      "file": "custom-elements/reactions/customized-builtins/HTMLFieldSetElement.html",
+      "reason": "4 of 4 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
+    },
+    {
+      "file": "custom-elements/reactions/customized-builtins/HTMLImageElement.html",
+      "reason": "22 of 22 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
+    },
+    {
+      "file": "custom-elements/reactions/customized-builtins/HTMLLIElement.html",
+      "reason": "6 of 6 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
+    },
+    {
+      "file": "custom-elements/reactions/customized-builtins/HTMLLabelElement.html",
+      "reason": "2 of 2 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
+    },
+    {
+      "file": "custom-elements/reactions/customized-builtins/HTMLMapElement.html",
+      "reason": "2 of 2 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
+    },
+    {
+      "file": "custom-elements/reactions/customized-builtins/HTMLMediaElement.html",
+      "reason": "28 of 28 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
+    },
+    {
+      "file": "custom-elements/reactions/customized-builtins/HTMLMetaElement.html",
+      "reason": "6 of 6 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
+    },
+    {
+      "file": "custom-elements/reactions/customized-builtins/HTMLMeterElement.html",
+      "reason": "12 of 12 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
+    },
+    {
+      "file": "custom-elements/reactions/customized-builtins/HTMLModElement.html",
+      "reason": "8 of 8 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
+    },
+    {
+      "file": "custom-elements/reactions/customized-builtins/HTMLOListElement.html",
+      "reason": "6 of 6 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
+    },
+    {
+      "file": "custom-elements/reactions/customized-builtins/HTMLOptGroupElement.html",
+      "reason": "4 of 4 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
+    },
+    {
+      "file": "custom-elements/reactions/customized-builtins/HTMLParamElement.html",
+      "reason": "4 of 4 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
+    },
+    {
+      "file": "custom-elements/reactions/customized-builtins/HTMLProgressElement.html",
+      "reason": "4 of 4 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
+    },
+    {
+      "file": "custom-elements/reactions/customized-builtins/HTMLQuoteElement.html",
+      "reason": "4 of 4 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
+    },
+    {
+      "file": "custom-elements/reactions/customized-builtins/HTMLSlotElement.html",
+      "reason": "2 of 2 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
+    },
+    {
+      "file": "custom-elements/reactions/customized-builtins/HTMLSourceElement.html",
+      "reason": "10 of 10 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
+    },
+    {
+      "file": "custom-elements/reactions/customized-builtins/HTMLStyleElement.html",
+      "reason": "2 of 2 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
+    },
+    {
+      "file": "custom-elements/reactions/customized-builtins/HTMLTableCellElement.html",
+      "reason": "16 of 16 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
+    },
+    {
+      "file": "custom-elements/reactions/customized-builtins/HTMLTableColElement.html",
+      "reason": "2 of 2 subtests fail; first: assert_array_equals: lengths differ, expected array [\"attributeChanged\"] length 1, got [] length 0"
+    },
+    {
+      "file": "custom-elements/reactions/customized-builtins/HTMLTimeElement.html",
+      "reason": "2 of 2 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
+    },
+    {
+      "file": "custom-elements/reactions/with-exceptions.html",
+      "reason": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+    },
+    {
+      "file": "custom-elements/registries/Construct.html",
+      "reason": "2 of 3 subtests fail; first: assert_throws_js: function \"() => new ABElement\" did not throw"
+    },
+    {
+      "file": "custom-elements/registries/CustomElementRegistry-initialize.html",
+      "reason": "13 of 13 subtests fail; first: assert_throws_dom: function \"() => window.customElements.initialize(document)\" threw object \"TypeError: window.customElements.initialize is not a func…"
+    },
+    {
+      "file": "custom-elements/registries/CustomElementRegistry-upgrade.html",
+      "reason": "4 of 5 subtests fail; first: Cannot read properties of null (reading 'nodeType')"
+    },
+    {
+      "file": "custom-elements/registries/Document-createElement.html",
+      "reason": "8 of 10 subtests fail; first: assert_true: expected true got false"
+    },
+    {
+      "file": "custom-elements/registries/Document-createElementNS.html",
+      "reason": "8 of 10 subtests fail; first: assert_true: expected true got false"
+    },
+    {
+      "file": "custom-elements/registries/Document-importNode-explicit-registry.window.js",
+      "reason": "4 of 4 subtests fail; first: scopedDocRegistry.initialize is not a function"
+    },
+    {
+      "file": "custom-elements/registries/Document-importNode.html",
+      "reason": "17 of 20 subtests fail; first: assert_true: expected true got false"
+    },
+    {
+      "file": "custom-elements/registries/Element-attachShadow-disabled-shadow.window.js",
+      "reason": "5 of 7 subtests fail; first: assert_equals: expected (object) object \"[object CustomElementRegistry]\" but got (undefined) undefined"
+    },
+    {
+      "file": "custom-elements/registries/Element-innerHTML.html",
+      "reason": "12 of 12 subtests fail; first: assert_true: expected true got false"
+    },
+    {
+      "file": "custom-elements/registries/ShadowRoot-init-customElementRegistry.html",
+      "reason": "13 of 13 subtests fail; first: assert_equals: expected (object) object \"[object CustomElementRegistry]\" but got (undefined) undefined"
+    },
+    {
+      "file": "custom-elements/registries/ShadowRoot-init-declarative.html",
+      "reason": "3 of 3 subtests fail; first: Cannot read properties of null (reading 'firstElementChild')"
+    },
+    {
+      "file": "custom-elements/registries/ShadowRoot-innerHTML.html",
+      "reason": "4 of 4 subtests fail; first: assert_true: expected true got false"
+    },
+    {
+      "file": "custom-elements/registries/adoption-null-registry-shadow-root.window.js",
+      "reason": "7 of 7 subtests fail; first: (intermediate value).initialize is not a function"
+    },
+    {
+      "file": "custom-elements/registries/constructor-direct-call-fallback-registry.window.js",
+      "reason": "2 of 2 subtests fail; first: assert_true: expected true got false"
+    },
+    {
+      "file": "custom-elements/registries/constructor-reentry-createElement.window.js",
+      "reason": "4 of 4 subtests fail; first: assert_true: expected true got false"
+    },
+    {
+      "file": "custom-elements/registries/constructor-reentry-with-different-definition.html",
+      "reason": "4 of 4 subtests fail; first: assert_true: expected true got false"
+    },
+    {
+      "file": "custom-elements/registries/element-mutation-null-registry-removal.html",
+      "reason": "2 of 2 subtests fail; first: Cannot read properties of null (reading 'querySelector')"
+    },
+    {
+      "file": "custom-elements/registries/element-mutation.html",
+      "reason": "15 of 15 subtests fail; first: assert_equals: expected (object) object \"[object CustomElementRegistry]\" but got (undefined) undefined"
+    },
+    {
+      "file": "custom-elements/registries/global.window.js",
+      "reason": "5 of 5 subtests fail; first: assert_throws_dom: function \"() => customElements.initialize(contentDocument)\" threw object \"TypeError: customElements.initialize is not a function\" t…"
+    },
+    {
+      "file": "custom-elements/registries/per-document.html",
+      "reason": "2 of 3 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+    },
+    {
+      "file": "custom-elements/registries/pseudo-class-defined.window.js",
+      "reason": "3 of 3 subtests fail; first: registry.initialize is not a function"
+    },
+    {
+      "file": "custom-elements/registries/scoped-custom-element-registry-serialization.html",
+      "reason": "23 of 25 subtests fail; first: assert_equals: expected (object) object \"[object CustomElementRegistry]\" but got (undefined) undefined"
+    },
+    {
+      "file": "custom-elements/registries/scoped-custom-element-registry-xml-serialization.html",
+      "reason": "17 of 23 subtests fail; first: assert_equals: expected (object) object \"[object CustomElementRegistry]\" but got (undefined) undefined"
+    },
+    {
+      "file": "custom-elements/registries/scoped-registry-initialize-upgrades.html",
+      "reason": "12 of 12 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
+    },
+    {
+      "file": "custom-elements/registries/scoped-registry-initialize.html",
+      "reason": "27 of 27 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
+    },
+    {
+      "file": "custom-elements/registries/scoped-registry-registry-define-get-etc.html",
+      "reason": "2 of 7 subtests fail; first: assert_equals: expected (function) function \"class extends HTMLElement { constructor() { super(); log.push(this.id); } }\" but got (undefined) undefine…"
+    },
+    {
+      "file": "custom-elements/registries/template.window.js",
+      "reason": "10 of 10 subtests fail; first: assert_equals: expected (string) \"\" but got (undefined) undefined"
+    },
+    {
+      "file": "custom-elements/registries/upgrade.html",
+      "reason": "4 of 5 subtests fail; first: assert_true: The element must now be upgraded expected true got false"
+    },
+    {
+      "file": "custom-elements/registries/valid-custom-element-names.html",
+      "reason": "2260 of 2371 subtests fail; first: promise_test: Unhandled rejection with value: object \"SyntaxError: \"a-🅱\" is not a valid custom element name.\""
+    },
+    {
+      "file": "custom-elements/shadow-descendant-lifecycle-order.html",
+      "reason": "2 of 2 subtests fail; first: assert_array_equals: lengths differ, expected array [\"upgrade:root\", \"upgrade:shadow\", \"upgrade:nested\", \"upgrade:light\", \"upgrade:leaf\"] length 5, go…"
+    },
+    {
+      "file": "custom-elements/state/state-css-selector-shadow-dom.html",
+      "reason": "1 of 3 subtests fail; first: assert_equals: expected \"rgb(0, 255, 0)\" but got \"rgb(255, 0, 0)\""
+    },
+    {
+      "file": "custom-elements/state/state-pseudo-class.html",
+      "reason": "3 of 8 subtests fail; first: assert_equals: expected \":state(\\\\(escaped\\\\ state)\" but got \":state( \\\\(escaped\\\\ state )\""
+    },
+    {
+      "file": "custom-elements/throw-on-dynamic-markup-insertion-counter-construct.html",
+      "reason": "2 of 2 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+    },
+    {
+      "file": "custom-elements/throw-on-dynamic-markup-insertion-counter-reactions.html",
+      "reason": "11 of 11 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+    },
+    {
+      "file": "custom-elements/upgrading.html",
+      "reason": "23 of 28 subtests fail; first: assert_true: expected true got false"
+    },
+    {
+      "file": "custom-elements/upgrading/Document-importNode-customized-builtins.html",
+      "reason": "2 of 2 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+    },
+    {
+      "file": "custom-elements/upgrading/Document-importNode.html",
+      "reason": "2 of 2 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+    },
+    {
+      "file": "custom-elements/upgrading/Node-cloneNode-customized-builtins.html",
+      "reason": "1 of 1 subtests fail; first: assert_true: A cloned custom element must be an instance of the custom element even with an inconsistent \"is\" attribute expected true got false"
+    },
+    {
+      "file": "custom-elements/upgrading/Node-cloneNode.html",
+      "reason": "8 of 10 subtests fail; first: assert_true: expected true got false"
+    },
+    {
+      "file": "custom-elements/upgrading/upgrade-custom-element-error-event.html",
+      "reason": "4 of 4 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+    },
+    {
+      "file": "custom-elements/upgrading/upgrading-enqueue-reactions.html",
+      "reason": "5 of 5 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+    },
+    {
+      "file": "custom-elements/upgrading/upgrading-parser-created-element.html",
+      "reason": "6 of 6 subtests fail; first: assert_true: Calling customElements.define must upgrade existing custom elements expected true got false"
+    },
+    {
       "file": "dom/events/AddEventListenerOptions-passive.any.js",
       "reason": "2 of 5 subtests fail; first: assert_true: addEventListener doesn't support the passive option expected true got false"
     },
@@ -1219,18 +1828,6 @@
       "reason": "2 of 2 subtests fail; first: assert_equals: expected 1 but got 0"
     },
     {
-      "file": "dom/events/event-global-event-targets.html",
-      "reason": "5 of 5 subtests fail; first: assert_equals: window.event is set during dispatch expected (object) object \"[object Event]\" but got (undefined) undefined"
-    },
-    {
-      "file": "dom/events/event-global-set-before-handleEvent-lookup.window.js",
-      "reason": "1 of 1 subtests fail; first: assert_equals: expected (object) object \"[object Event]\" but got (undefined) undefined"
-    },
-    {
-      "file": "dom/events/event-global.html",
-      "reason": "8 of 8 subtests fail; first: assert_own_property: expected property \"event\" missing"
-    },
-    {
       "file": "dom/events/Event-init-while-dispatching.html",
       "reason": "4 of 5 subtests fail; first: ev.initKeyboardEvent is not a function"
     },
@@ -1241,14 +1838,6 @@
     {
       "file": "dom/events/Event-isTrusted.any.js",
       "reason": "1 of 1 subtests fail; first: assert_not_equals: got disallowed value undefined"
-    },
-    {
-      "file": "dom/events/event-listener-not-fully-active-adopted-node.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
-    },
-    {
-      "file": "dom/events/event-listener-not-fully-active-callback.html",
-      "reason": "4 of 4 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
     },
     {
       "file": "dom/events/Event-propagation.html",
@@ -1293,6 +1882,26 @@
     {
       "file": "dom/events/EventTarget-dispatchEvent.html",
       "reason": "21 of 25 subtests fail; first: The event interface \"BeforeUnloadEvent\" is not supported."
+    },
+    {
+      "file": "dom/events/event-global-event-targets.html",
+      "reason": "5 of 5 subtests fail; first: assert_equals: window.event is set during dispatch expected (object) object \"[object Event]\" but got (undefined) undefined"
+    },
+    {
+      "file": "dom/events/event-global-set-before-handleEvent-lookup.window.js",
+      "reason": "1 of 1 subtests fail; first: assert_equals: expected (object) object \"[object Event]\" but got (undefined) undefined"
+    },
+    {
+      "file": "dom/events/event-global.html",
+      "reason": "8 of 8 subtests fail; first: assert_own_property: expected property \"event\" missing"
+    },
+    {
+      "file": "dom/events/event-listener-not-fully-active-adopted-node.html",
+      "reason": "1 of 1 subtests fail; first: runner timeout"
+    },
+    {
+      "file": "dom/events/event-listener-not-fully-active-callback.html",
+      "reason": "4 of 4 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
     },
     {
       "file": "dom/events/label-default-action.html",
@@ -1519,30 +2128,6 @@
       "reason": "1 of 1 subtests fail; first: assert_equals: window.event is the outer event before the nested dispatch expected (object) object \"[object Event]\" but got (undefined) undefined"
     },
     {
-      "file": "dom/nodes/adoption.window.js",
-      "reason": "5 of 6 subtests fail; first: assert_not_equals: got disallowed value Document node with 2 children"
-    },
-    {
-      "file": "dom/nodes/append-on-Document.html",
-      "reason": "5 of 5 subtests fail; first: assert_array_equals: lengths differ, expected array [] length 0, got object \"[object Object]\" length 1"
-    },
-    {
-      "file": "dom/nodes/attributes-namednodemap-cross-document.window.js",
-      "reason": "1 of 2 subtests fail; first: assert_throws_dom: function \"() => otherElement.attributes.setNamedItem(attribute)\" did not throw"
-    },
-    {
-      "file": "dom/nodes/attributes-namednodemap.html",
-      "reason": "3 of 8 subtests fail; first: assert_equals: expected (object) object \"[object Attr]\" but got (undefined) undefined"
-    },
-    {
-      "file": "dom/nodes/attributes.html",
-      "reason": "33 of 67 subtests fail; first: assert_throws_dom: toggleAttribute(\"\", true) function \"function() { el.toggleAttribute(invalid_names[i], true) }\" did not throw"
-    },
-    {
-      "file": "dom/nodes/case.html",
-      "reason": "31 of 285 subtests fail; first: assert_array_equals: lengths differ, expected array [Element node <abc></abc>, Element node <abc></abc>, Element node <abc></abc>] length 3, got objec…"
-    },
-    {
       "file": "dom/nodes/CharacterData-appendData.html",
       "reason": "2 of 14 subtests fail; first: assert_throws_js: function \"function() { node.appendData() }\" did not throw"
     },
@@ -1589,6 +2174,22 @@
     {
       "file": "dom/nodes/Comment-constructor.html",
       "reason": "2 of 16 subtests fail; first: assert_equals: expected \"null\" but got \"\""
+    },
+    {
+      "file": "dom/nodes/DOMImplementation-createDocument.html",
+      "reason": "251 of 434 subtests fail; first: assert_equals: expected null but got Element node <html><head></head><body></body></html>"
+    },
+    {
+      "file": "dom/nodes/DOMImplementation-createDocumentType.html",
+      "reason": "2 of 82 subtests fail; first: assert_throws_dom: function \"function() { document.implementation.createDocumentType(qualifiedName, publicId, systemId) }\" did not throw"
+    },
+    {
+      "file": "dom/nodes/DOMImplementation-createHTMLDocument.html",
+      "reason": "11 of 13 subtests fail; first: assert_equals: Document should have two child nodes expected 2 but got 1"
+    },
+    {
+      "file": "dom/nodes/DOMImplementation-hasFeature.html",
+      "reason": "136 of 137 subtests fail; first: Cannot read properties of undefined (reading 'apply')"
     },
     {
       "file": "dom/nodes/Document-adoptNode-DocumentFragment-with-host.window.js",
@@ -1667,22 +2268,6 @@
       "reason": "2 of 4 subtests fail; first: Failed to execute 'appendChild' on 'Node': Only one doctype on document allowed, before the element."
     },
     {
-      "file": "dom/nodes/DOMImplementation-createDocument.html",
-      "reason": "251 of 434 subtests fail; first: assert_equals: expected null but got Element node <html><head></head><body></body></html>"
-    },
-    {
-      "file": "dom/nodes/DOMImplementation-createDocumentType.html",
-      "reason": "2 of 82 subtests fail; first: assert_throws_dom: function \"function() { document.implementation.createDocumentType(qualifiedName, publicId, systemId) }\" did not throw"
-    },
-    {
-      "file": "dom/nodes/DOMImplementation-createHTMLDocument.html",
-      "reason": "11 of 13 subtests fail; first: assert_equals: Document should have two child nodes expected 2 but got 1"
-    },
-    {
-      "file": "dom/nodes/DOMImplementation-hasFeature.html",
-      "reason": "136 of 137 subtests fail; first: Cannot read properties of undefined (reading 'apply')"
-    },
-    {
       "file": "dom/nodes/Element-children.html",
       "reason": "2 of 2 subtests fail; first: assert_true: Expected an Element. expected true got false"
     },
@@ -1751,282 +2336,6 @@
       "reason": "1 of 1 subtests fail; first: runner timeout"
     },
     {
-      "file": "dom/nodes/getElementById-namespaced-id.html",
-      "reason": "1 of 4 subtests fail; first: assert_equals: expected Element node <form id=\"owner\"></form> but got null"
-    },
-    {
-      "file": "dom/nodes/getElementsByClassName-01.htm",
-      "reason": "1 of 1 subtests fail; first: assert_array_equals: expected property 0 to be \"present\" but was \"missing\" (expected array [Element node <html class=\"a\"><head> <title>document.getEle…"
-    },
-    {
-      "file": "dom/nodes/getElementsByClassName-02.htm",
-      "reason": "1 of 1 subtests fail; first: assert_array_equals: expected property 0 to be \"present\" but was \"missing\" (expected array [Element node <html class=\"a b\"><head> <title>document.getE…"
-    },
-    {
-      "file": "dom/nodes/getElementsByClassName-03.htm",
-      "reason": "1 of 1 subtests fail; first: assert_array_equals: lengths differ, expected array [Element node <html class=\"a\"><head> <title>document.getElementsByCla...] length 1, got object \"[o…"
-    },
-    {
-      "file": "dom/nodes/getElementsByClassName-04.htm",
-      "reason": "1 of 1 subtests fail; first: assert_array_equals: expected property 0 to be \"present\" but was \"missing\" (expected array [Element node <html class=\"a\"><head> <title>document.getEle…"
-    },
-    {
-      "file": "dom/nodes/getElementsByClassName-05.htm",
-      "reason": "1 of 1 subtests fail; first: assert_array_equals: lengths differ, expected array [Element node <html class=\"a\"><head> <title>document.getElementsByCla...] length 1, got object \"[o…"
-    },
-    {
-      "file": "dom/nodes/getElementsByClassName-06.htm",
-      "reason": "1 of 1 subtests fail; first: assert_array_equals: lengths differ, expected array [Element node <body class=\"a\"> <div id=\"log\">Running, 0 complete, 1 r..., Element node <foo class=…"
-    },
-    {
-      "file": "dom/nodes/getElementsByClassName-07.htm",
-      "reason": "1 of 1 subtests fail; first: assert_array_equals: expected property 0 to be \"present\" but was \"missing\" (expected array [Element node <body class=\"a b\"> <div id=\"log\">Running, 0 c…"
-    },
-    {
-      "file": "dom/nodes/getElementsByClassName-08.htm",
-      "reason": "1 of 1 subtests fail; first: assert_array_equals: expected property 0 to be \"present\" but was \"missing\" (expected array [Element node <body class=\"a\"> <div id=\"log\">Running, 0 com…"
-    },
-    {
-      "file": "dom/nodes/getElementsByClassName-09.htm",
-      "reason": "1 of 1 subtests fail; first: assert_array_equals: expected property 0 to be \"present\" but was \"missing\" (expected array [Element node <html class=\"a A\"><head> <title>document.getE…"
-    },
-    {
-      "file": "dom/nodes/getElementsByClassName-13.htm",
-      "reason": "1 of 1 subtests fail; first: assert_array_equals: lengths differ, expected array [Element node <x-y-z class=\"a\"></x-y-z>] length 1, got object \"[object Object]\" length 0"
-    },
-    {
-      "file": "dom/nodes/getElementsByClassName-14.htm",
-      "reason": "2 of 2 subtests fail; first: assert_array_equals: lengths differ, expected array [Element node <html class=\"a A\"><head> <title>document.getElementsByC..., Element node <body class…"
-    },
-    {
-      "file": "dom/nodes/getElementsByClassName-15.htm",
-      "reason": "1 of 1 subtests fail; first: assert_array_equals: expected property 0 to be \"present\" but was \"missing\" (expected array [Element node <html class=\"a b\"><head> <title>document.getE…"
-    },
-    {
-      "file": "dom/nodes/getElementsByClassName-16.htm",
-      "reason": "1 of 1 subtests fail; first: assert_array_equals: expected property 0 to be \"present\" but was \"missing\" (expected array [Element node <body class=\"b,a\"> <div id=\"log\">Running, 0 c…"
-    },
-    {
-      "file": "dom/nodes/getElementsByClassName-17.htm",
-      "reason": "1 of 1 subtests fail; first: assert_array_equals: expected property 0 to be \"present\" but was \"missing\" (expected array [Element node <body class=\"a b\"> <div id=\"log\">Running, 0 c…"
-    },
-    {
-      "file": "dom/nodes/getElementsByClassName-18.htm",
-      "reason": "1 of 1 subtests fail; first: assert_array_equals: expected property 0 to be \"present\" but was \"missing\" (expected array [Element node <body class=\"a,b x\"> <div id=\"log\">Running, 0…"
-    },
-    {
-      "file": "dom/nodes/getElementsByClassName-20.htm",
-      "reason": "1 of 1 subtests fail; first: assert_equals: expected 5 but got 4"
-    },
-    {
-      "file": "dom/nodes/getElementsByClassName-21.htm",
-      "reason": "1 of 1 subtests fail; first: assert_equals: expected 0 but got 1"
-    },
-    {
-      "file": "dom/nodes/getElementsByClassName-22.htm",
-      "reason": "1 of 1 subtests fail; first: assert_equals: expected \"TABLE\" but got \"TD\""
-    },
-    {
-      "file": "dom/nodes/getElementsByClassName-25.htm",
-      "reason": "1 of 1 subtests fail; first: assert_equals: expected \"TABLE\" but got \"TD\""
-    },
-    {
-      "file": "dom/nodes/getElementsByClassName-32.html",
-      "reason": "2 of 4 subtests fail; first: assert_array_equals: expected property 0 to be \"present\" but was \"missing\" (expected array [Element node <p class=\"first-p\"></p>] got object \"[object …"
-    },
-    {
-      "file": "dom/nodes/getElementsByClassName-whitespace-class-names.html",
-      "reason": "26 of 26 subtests fail; first: assert_array_equals: expected property 0 to be \"present\" but was \"missing\" (expected array [Element node <span class=\" \">LINE TABULATION</span>] got o…"
-    },
-    {
-      "file": "dom/nodes/insert-adjacent.html",
-      "reason": "5 of 18 subtests fail; first: assert_throws_js: function \"function() { el.insertAdjacentElement('afterbegin', document.implementation.createDocumentType(\"html\")) }\" threw object \"H…"
-    },
-    {
-      "file": "dom/nodes/insertion-removing-steps/insertion-removing-steps-script.window.js",
-      "reason": "1 of 1 subtests fail; first: assert_true: Script0 executes synchronously during append() expected true got false"
-    },
-    {
-      "file": "dom/nodes/insertion-removing-steps/Node-append-form-and-script-from-fragment.html",
-      "reason": "1 of 1 subtests fail; first: assert_equals: expected (object) Element node <form id=\"someForm\"></form> but got (undefined) undefined"
-    },
-    {
-      "file": "dom/nodes/insertion-removing-steps/Node-appendChild-script-and-button-from-div.html",
-      "reason": "1 of 1 subtests fail; first: assert_equals: expected Element node <form id=\"form\"><div><script> buttonForm = button.for... but got null"
-    },
-    {
-      "file": "dom/nodes/insertion-removing-steps/Node-appendChild-script-and-custom-from-fragment.html",
-      "reason": "1 of 1 subtests fail; first: assert_true: expected true got false"
-    },
-    {
-      "file": "dom/nodes/insertion-removing-steps/Node-appendChild-script-and-default-style-meta-from-fragment.html",
-      "reason": "1 of 1 subtests fail; first: assert_true: script has run after insertion expected true got false"
-    },
-    {
-      "file": "dom/nodes/insertion-removing-steps/Node-appendChild-script-and-div-from-fragment.html",
-      "reason": "1 of 1 subtests fail; first: assert_equals: expected Element node <head><meta charset=\"utf-8\"> <title>Node.appendChild: ins... but got null"
-    },
-    {
-      "file": "dom/nodes/insertion-removing-steps/Node-appendChild-script-and-source-from-fragment.html",
-      "reason": "1 of 1 subtests fail; first: assert_array_equals: lengths differ, expected array [3] length 1, got [] length 0"
-    },
-    {
-      "file": "dom/nodes/insertion-removing-steps/Node-appendChild-script-and-style.html",
-      "reason": "5 of 5 subtests fail; first: assert_array_equals: lengths differ, expected array [\"sheet\", 2] length 2, got [] length 0"
-    },
-    {
-      "file": "dom/nodes/insertion-removing-steps/Node-appendChild-script-in-script.html",
-      "reason": "1 of 1 subtests fail; first: assert_array_equals: lengths differ, expected array [\"s1\", \"s2\", \"s2ran\"] length 3, got [] length 0"
-    },
-    {
-      "file": "dom/nodes/insertion-removing-steps/Node-appendChild-script-with-mutation-observer-takeRecords.html",
-      "reason": "1 of 1 subtests fail; first: Cannot read properties of undefined (reading 'length')"
-    },
-    {
-      "file": "dom/nodes/insertion-removing-steps/Node-appendChild-text-and-script-in-style.html",
-      "reason": "1 of 1 subtests fail; first: assert_array_equals: lengths differ, expected array [2] length 1, got [] length 0"
-    },
-    {
-      "file": "dom/nodes/insertion-removing-steps/Node-appendChild-text-in-script.html",
-      "reason": "1 of 1 subtests fail; first: assert_array_equals: lengths differ, expected array [\"t1\", \"t2\"] length 2, got [] length 0"
-    },
-    {
-      "file": "dom/nodes/insertion-removing-steps/Node-appendChild-three-scripts-from-fragment.html",
-      "reason": "1 of 1 subtests fail; first: assert_array_equals: lengths differ, expected array [\"s3\", \"s1\", \"s2\"] length 3, got [] length 0"
-    },
-    {
-      "file": "dom/nodes/insertion-removing-steps/Node-appendChild-three-scripts.html",
-      "reason": "1 of 1 subtests fail; first: assert_array_equals: lengths differ, expected array [\"s3\", \"s1\", \"s2\"] length 3, got [] length 0"
-    },
-    {
-      "file": "dom/nodes/live-collections-batched-mutations.window.js",
-      "reason": "1 of 2 subtests fail; first: assert_equals: expected object \"[object Object]\" but got object \"[object Object]\""
-    },
-    {
-      "file": "dom/nodes/moveBefore/continue-css-animation-left.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
-    },
-    {
-      "file": "dom/nodes/moveBefore/continue-css-animation-transform.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
-    },
-    {
-      "file": "dom/nodes/moveBefore/css-animation-commit-styles.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
-    },
-    {
-      "file": "dom/nodes/moveBefore/custom-element-move-reactions.html",
-      "reason": "1 of 7 subtests fail; first: promise_test: Unhandled rejection with value: object \"TypeError: Cannot read properties of null (reading 'appendChild')\""
-    },
-    {
-      "file": "dom/nodes/moveBefore/dialog-moveBefore-shadow-root.html",
-      "reason": "7 of 7 subtests fail; first: assert_equals: expected Element node <button autofocus=\"\">Focus target</button> but got Element node <body> <script> function createDialogWithButton()…"
-    },
-    {
-      "file": "dom/nodes/moveBefore/fire-focusin-focusout.html",
-      "reason": "4 of 5 subtests fail; first: assert_array_equals: lengths differ, expected array [\"button.onfocusin\"] length 1, got [] length 0"
-    },
-    {
-      "file": "dom/nodes/moveBefore/focus-preserve.html",
-      "reason": "3 of 5 subtests fail; first: assert_equals: Focus is fixed up after a rendering update expected Element node <body> <script> \"use strict\"; function createTestNodes(t... but got El…"
-    },
-    {
-      "file": "dom/nodes/moveBefore/focus-within.html",
-      "reason": "2 of 5 subtests fail; first: assert_array_equals: lengths differ, expected array [] length 0, got [\"HTML\", \"BODY\", \"inert_parent\", \"button\"] length 4"
-    },
-    {
-      "file": "dom/nodes/moveBefore/form-associated-custom-element-reset.html",
-      "reason": "3 of 4 subtests fail; first: assert_equals: The form becomes the first ID match expected Element node <form id=\"moving-owner\"></form> but got null"
-    },
-    {
-      "file": "dom/nodes/moveBefore/fullscreen-preserve.html",
-      "reason": "1 of 1 subtests fail; first: promise_test: Unhandled rejection with value: object \"Error: element click intercepted error\""
-    },
-    {
-      "file": "dom/nodes/moveBefore/listed-form-element-reset.html",
-      "reason": "4 of 6 subtests fail; first: assert_equals: The form becomes the first ID match expected Element node <form id=\"moving-owner\"></form> but got null"
-    },
-    {
-      "file": "dom/nodes/moveBefore/live-range-updates.html",
-      "reason": "3 of 3 subtests fail; first: start is not defined"
-    },
-    {
-      "file": "dom/nodes/moveBefore/modal-dialog.html",
-      "reason": "1 of 1 subtests fail; first: promise_test: Unhandled rejection with value: object \"SyntaxError: Failed to execute 'matches' on 'HTMLDialogElement': ':modal' is not a valid selecto…"
-    },
-    {
-      "file": "dom/nodes/moveBefore/moveBefore-custom-element-registry.html",
-      "reason": "4 of 4 subtests fail; first: assert_equals: global registry before the move expected (object) object \"[object CustomElementRegistry]\" but got (undefined) undefined"
-    },
-    {
-      "file": "dom/nodes/moveBefore/moveBefore-dir.html",
-      "reason": "1 of 1 subtests fail; first: Failed to execute 'matches' on 'HTMLSpanElement': ':dir(ltr)' is not a valid selector."
-    },
-    {
-      "file": "dom/nodes/moveBefore/moveBefore-disconnected-id-map.html",
-      "reason": "1 of 4 subtests fail; first: assert_equals: expected (object) Element node <img name=\"shared-name\" data-document=\"\"></img> but got (undefined) undefined"
-    },
-    {
-      "file": "dom/nodes/moveBefore/moveBefore-id-map.html",
-      "reason": "1 of 4 subtests fail; first: assert_equals: expected (undefined) undefined but got (object) Element node <div id=\"target2\"></div>"
-    },
-    {
-      "file": "dom/nodes/moveBefore/moveBefore-lang.html",
-      "reason": "1 of 1 subtests fail; first: Failed to execute 'matches' on 'HTMLSpanElement': ':lang(en)' is not a valid selector."
-    },
-    {
-      "file": "dom/nodes/moveBefore/moveBefore-name-map.html",
-      "reason": "3 of 3 subtests fail; first: assert_equals: expected 0 but got 1"
-    },
-    {
-      "file": "dom/nodes/moveBefore/moveBefore-radio-groups.html",
-      "reason": "3 of 8 subtests fail; first: assert_false: group has a checked radio before the move expected false got true"
-    },
-    {
-      "file": "dom/nodes/moveBefore/moveBefore-shadow-boundary-id-change.html",
-      "reason": "1 of 2 subtests fail; first: assert_equals: expected (object) Element node <div id=\"moved-out-of-shadow\"></div> but got (undefined) undefined"
-    },
-    {
-      "file": "dom/nodes/moveBefore/moveBefore-shadow-host-id-map.html",
-      "reason": "2 of 4 subtests fail; first: assert_equals: expected (object) Element node <img name=\"shared-name\" data-document=\"\"></img> but got (undefined) undefined"
-    },
-    {
-      "file": "dom/nodes/moveBefore/mutation-observer-moved-subtree.window.js",
-      "reason": "1 of 1 subtests fail; first: assert_equals: number of records expected 2 but got 1"
-    },
-    {
-      "file": "dom/nodes/moveBefore/nonce.html",
-      "reason": "1 of 1 subtests fail; first: assert_equals: expected \"\" but got \"8IBTHwOdqNKAWeKl7plt8g==\""
-    },
-    {
-      "file": "dom/nodes/moveBefore/popover-preserve.html",
-      "reason": "1 of 1 subtests fail; first: promise_test: Unhandled rejection with value: object \"TypeError: popover.showPopover is not a function\""
-    },
-    {
-      "file": "dom/nodes/moveBefore/preserve-render-blocking-style.html",
-      "reason": "1 of 1 subtests fail; first: assert_equals: expected \"rgb(0, 128, 0)\" but got \"rgba(0, 0, 0, 0)\""
-    },
-    {
-      "file": "dom/nodes/moveBefore/relevant-mutations.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
-    },
-    {
-      "file": "dom/nodes/moveBefore/select-option-optgroup.html",
-      "reason": "1 of 2 subtests fail; first: assert_true: A STILL selected after it is moved out expected true got false"
-    },
-    {
-      "file": "dom/nodes/moveBefore/slotchange-events.html",
-      "reason": "4 of 4 subtests fail; first: promise_test: Unhandled rejection with value: \"Timeout; slotchange was not fired\""
-    },
-    {
-      "file": "dom/nodes/moveBefore/stylesheet-cascade-order.html",
-      "reason": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
-    },
-    {
-      "file": "dom/nodes/moveBefore/stylesheet-no-refetch.html",
-      "reason": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
-    },
-    {
       "file": "dom/nodes/MutationObserver-attributes.html",
       "reason": "3 of 42 subtests fail; first: assert_equals: attributeNamespace didn't match expected (string) \"http://example.org/\" but got (object) null"
     },
@@ -2065,10 +2374,6 @@
     {
       "file": "dom/nodes/MutationObserver-transient-registered-observers.window.js",
       "reason": "10 of 15 subtests fail; first: assert_array_equals: lengths differ, expected array [\"childList parent -child\", \"childList child +added\"] length 2, got [\"childList parent -child\"] le…"
-    },
-    {
-      "file": "dom/nodes/name-validation.html",
-      "reason": "4 of 5 subtests fail; first: assert_throws_dom: document.createElementNS should throw an error for: code points: [115,109,97,108,108,69,109,111,106,105,55356,56726], string: \"smal…"
     },
     {
       "file": "dom/nodes/Node-appendChild-cereactions-vs-script.window.js",
@@ -2247,6 +2552,314 @@
       "reason": "16 of 31 subtests fail; first: assert_throws_dom: function \"() => insert(doc.createElement(\"a\"), doctype)\" did not throw"
     },
     {
+      "file": "dom/nodes/Text-constructor.html",
+      "reason": "2 of 16 subtests fail; first: assert_equals: expected \"null\" but got \"\""
+    },
+    {
+      "file": "dom/nodes/adoption.window.js",
+      "reason": "5 of 6 subtests fail; first: assert_not_equals: got disallowed value Document node with 2 children"
+    },
+    {
+      "file": "dom/nodes/append-on-Document.html",
+      "reason": "5 of 5 subtests fail; first: assert_array_equals: lengths differ, expected array [] length 0, got object \"[object Object]\" length 1"
+    },
+    {
+      "file": "dom/nodes/attributes-namednodemap-cross-document.window.js",
+      "reason": "1 of 2 subtests fail; first: assert_throws_dom: function \"() => otherElement.attributes.setNamedItem(attribute)\" did not throw"
+    },
+    {
+      "file": "dom/nodes/attributes-namednodemap.html",
+      "reason": "3 of 8 subtests fail; first: assert_equals: expected (object) object \"[object Attr]\" but got (undefined) undefined"
+    },
+    {
+      "file": "dom/nodes/attributes.html",
+      "reason": "33 of 67 subtests fail; first: assert_throws_dom: toggleAttribute(\"\", true) function \"function() { el.toggleAttribute(invalid_names[i], true) }\" did not throw"
+    },
+    {
+      "file": "dom/nodes/case.html",
+      "reason": "31 of 285 subtests fail; first: assert_array_equals: lengths differ, expected array [Element node <abc></abc>, Element node <abc></abc>, Element node <abc></abc>] length 3, got objec…"
+    },
+    {
+      "file": "dom/nodes/getElementById-namespaced-id.html",
+      "reason": "1 of 4 subtests fail; first: assert_equals: expected Element node <form id=\"owner\"></form> but got null"
+    },
+    {
+      "file": "dom/nodes/getElementsByClassName-01.htm",
+      "reason": "1 of 1 subtests fail; first: assert_array_equals: expected property 0 to be \"present\" but was \"missing\" (expected array [Element node <html class=\"a\"><head> <title>document.getEle…"
+    },
+    {
+      "file": "dom/nodes/getElementsByClassName-02.htm",
+      "reason": "1 of 1 subtests fail; first: assert_array_equals: expected property 0 to be \"present\" but was \"missing\" (expected array [Element node <html class=\"a b\"><head> <title>document.getE…"
+    },
+    {
+      "file": "dom/nodes/getElementsByClassName-03.htm",
+      "reason": "1 of 1 subtests fail; first: assert_array_equals: lengths differ, expected array [Element node <html class=\"a\"><head> <title>document.getElementsByCla...] length 1, got object \"[o…"
+    },
+    {
+      "file": "dom/nodes/getElementsByClassName-04.htm",
+      "reason": "1 of 1 subtests fail; first: assert_array_equals: expected property 0 to be \"present\" but was \"missing\" (expected array [Element node <html class=\"a\"><head> <title>document.getEle…"
+    },
+    {
+      "file": "dom/nodes/getElementsByClassName-05.htm",
+      "reason": "1 of 1 subtests fail; first: assert_array_equals: lengths differ, expected array [Element node <html class=\"a\"><head> <title>document.getElementsByCla...] length 1, got object \"[o…"
+    },
+    {
+      "file": "dom/nodes/getElementsByClassName-06.htm",
+      "reason": "1 of 1 subtests fail; first: assert_array_equals: lengths differ, expected array [Element node <body class=\"a\"> <div id=\"log\">Running, 0 complete, 1 r..., Element node <foo class=…"
+    },
+    {
+      "file": "dom/nodes/getElementsByClassName-07.htm",
+      "reason": "1 of 1 subtests fail; first: assert_array_equals: expected property 0 to be \"present\" but was \"missing\" (expected array [Element node <body class=\"a b\"> <div id=\"log\">Running, 0 c…"
+    },
+    {
+      "file": "dom/nodes/getElementsByClassName-08.htm",
+      "reason": "1 of 1 subtests fail; first: assert_array_equals: expected property 0 to be \"present\" but was \"missing\" (expected array [Element node <body class=\"a\"> <div id=\"log\">Running, 0 com…"
+    },
+    {
+      "file": "dom/nodes/getElementsByClassName-09.htm",
+      "reason": "1 of 1 subtests fail; first: assert_array_equals: expected property 0 to be \"present\" but was \"missing\" (expected array [Element node <html class=\"a A\"><head> <title>document.getE…"
+    },
+    {
+      "file": "dom/nodes/getElementsByClassName-13.htm",
+      "reason": "1 of 1 subtests fail; first: assert_array_equals: lengths differ, expected array [Element node <x-y-z class=\"a\"></x-y-z>] length 1, got object \"[object Object]\" length 0"
+    },
+    {
+      "file": "dom/nodes/getElementsByClassName-14.htm",
+      "reason": "2 of 2 subtests fail; first: assert_array_equals: lengths differ, expected array [Element node <html class=\"a A\"><head> <title>document.getElementsByC..., Element node <body class…"
+    },
+    {
+      "file": "dom/nodes/getElementsByClassName-15.htm",
+      "reason": "1 of 1 subtests fail; first: assert_array_equals: expected property 0 to be \"present\" but was \"missing\" (expected array [Element node <html class=\"a b\"><head> <title>document.getE…"
+    },
+    {
+      "file": "dom/nodes/getElementsByClassName-16.htm",
+      "reason": "1 of 1 subtests fail; first: assert_array_equals: expected property 0 to be \"present\" but was \"missing\" (expected array [Element node <body class=\"b,a\"> <div id=\"log\">Running, 0 c…"
+    },
+    {
+      "file": "dom/nodes/getElementsByClassName-17.htm",
+      "reason": "1 of 1 subtests fail; first: assert_array_equals: expected property 0 to be \"present\" but was \"missing\" (expected array [Element node <body class=\"a b\"> <div id=\"log\">Running, 0 c…"
+    },
+    {
+      "file": "dom/nodes/getElementsByClassName-18.htm",
+      "reason": "1 of 1 subtests fail; first: assert_array_equals: expected property 0 to be \"present\" but was \"missing\" (expected array [Element node <body class=\"a,b x\"> <div id=\"log\">Running, 0…"
+    },
+    {
+      "file": "dom/nodes/getElementsByClassName-20.htm",
+      "reason": "1 of 1 subtests fail; first: assert_equals: expected 5 but got 4"
+    },
+    {
+      "file": "dom/nodes/getElementsByClassName-21.htm",
+      "reason": "1 of 1 subtests fail; first: assert_equals: expected 0 but got 1"
+    },
+    {
+      "file": "dom/nodes/getElementsByClassName-22.htm",
+      "reason": "1 of 1 subtests fail; first: assert_equals: expected \"TABLE\" but got \"TD\""
+    },
+    {
+      "file": "dom/nodes/getElementsByClassName-25.htm",
+      "reason": "1 of 1 subtests fail; first: assert_equals: expected \"TABLE\" but got \"TD\""
+    },
+    {
+      "file": "dom/nodes/getElementsByClassName-32.html",
+      "reason": "2 of 4 subtests fail; first: assert_array_equals: expected property 0 to be \"present\" but was \"missing\" (expected array [Element node <p class=\"first-p\"></p>] got object \"[object …"
+    },
+    {
+      "file": "dom/nodes/getElementsByClassName-whitespace-class-names.html",
+      "reason": "26 of 26 subtests fail; first: assert_array_equals: expected property 0 to be \"present\" but was \"missing\" (expected array [Element node <span class=\" \">LINE TABULATION</span>] got o…"
+    },
+    {
+      "file": "dom/nodes/insert-adjacent.html",
+      "reason": "5 of 18 subtests fail; first: assert_throws_js: function \"function() { el.insertAdjacentElement('afterbegin', document.implementation.createDocumentType(\"html\")) }\" threw object \"H…"
+    },
+    {
+      "file": "dom/nodes/insertion-removing-steps/Node-append-form-and-script-from-fragment.html",
+      "reason": "1 of 1 subtests fail; first: assert_equals: expected (object) Element node <form id=\"someForm\"></form> but got (undefined) undefined"
+    },
+    {
+      "file": "dom/nodes/insertion-removing-steps/Node-appendChild-script-and-button-from-div.html",
+      "reason": "1 of 1 subtests fail; first: assert_equals: expected Element node <form id=\"form\"><div><script> buttonForm = button.for... but got null"
+    },
+    {
+      "file": "dom/nodes/insertion-removing-steps/Node-appendChild-script-and-custom-from-fragment.html",
+      "reason": "1 of 1 subtests fail; first: assert_true: expected true got false"
+    },
+    {
+      "file": "dom/nodes/insertion-removing-steps/Node-appendChild-script-and-default-style-meta-from-fragment.html",
+      "reason": "1 of 1 subtests fail; first: assert_true: script has run after insertion expected true got false"
+    },
+    {
+      "file": "dom/nodes/insertion-removing-steps/Node-appendChild-script-and-div-from-fragment.html",
+      "reason": "1 of 1 subtests fail; first: assert_equals: expected Element node <head><meta charset=\"utf-8\"> <title>Node.appendChild: ins... but got null"
+    },
+    {
+      "file": "dom/nodes/insertion-removing-steps/Node-appendChild-script-and-source-from-fragment.html",
+      "reason": "1 of 1 subtests fail; first: assert_array_equals: lengths differ, expected array [3] length 1, got [] length 0"
+    },
+    {
+      "file": "dom/nodes/insertion-removing-steps/Node-appendChild-script-and-style.html",
+      "reason": "5 of 5 subtests fail; first: assert_array_equals: lengths differ, expected array [\"sheet\", 2] length 2, got [] length 0"
+    },
+    {
+      "file": "dom/nodes/insertion-removing-steps/Node-appendChild-script-in-script.html",
+      "reason": "1 of 1 subtests fail; first: assert_array_equals: lengths differ, expected array [\"s1\", \"s2\", \"s2ran\"] length 3, got [] length 0"
+    },
+    {
+      "file": "dom/nodes/insertion-removing-steps/Node-appendChild-script-with-mutation-observer-takeRecords.html",
+      "reason": "1 of 1 subtests fail; first: Cannot read properties of undefined (reading 'length')"
+    },
+    {
+      "file": "dom/nodes/insertion-removing-steps/Node-appendChild-text-and-script-in-style.html",
+      "reason": "1 of 1 subtests fail; first: assert_array_equals: lengths differ, expected array [2] length 1, got [] length 0"
+    },
+    {
+      "file": "dom/nodes/insertion-removing-steps/Node-appendChild-text-in-script.html",
+      "reason": "1 of 1 subtests fail; first: assert_array_equals: lengths differ, expected array [\"t1\", \"t2\"] length 2, got [] length 0"
+    },
+    {
+      "file": "dom/nodes/insertion-removing-steps/Node-appendChild-three-scripts-from-fragment.html",
+      "reason": "1 of 1 subtests fail; first: assert_array_equals: lengths differ, expected array [\"s3\", \"s1\", \"s2\"] length 3, got [] length 0"
+    },
+    {
+      "file": "dom/nodes/insertion-removing-steps/Node-appendChild-three-scripts.html",
+      "reason": "1 of 1 subtests fail; first: assert_array_equals: lengths differ, expected array [\"s3\", \"s1\", \"s2\"] length 3, got [] length 0"
+    },
+    {
+      "file": "dom/nodes/insertion-removing-steps/insertion-removing-steps-script.window.js",
+      "reason": "1 of 1 subtests fail; first: assert_true: Script0 executes synchronously during append() expected true got false"
+    },
+    {
+      "file": "dom/nodes/live-collections-batched-mutations.window.js",
+      "reason": "1 of 2 subtests fail; first: assert_equals: expected object \"[object Object]\" but got object \"[object Object]\""
+    },
+    {
+      "file": "dom/nodes/moveBefore/continue-css-animation-left.html",
+      "reason": "1 of 1 subtests fail; first: runner timeout"
+    },
+    {
+      "file": "dom/nodes/moveBefore/continue-css-animation-transform.html",
+      "reason": "1 of 1 subtests fail; first: runner timeout"
+    },
+    {
+      "file": "dom/nodes/moveBefore/css-animation-commit-styles.html",
+      "reason": "1 of 1 subtests fail; first: runner timeout"
+    },
+    {
+      "file": "dom/nodes/moveBefore/custom-element-move-reactions.html",
+      "reason": "1 of 7 subtests fail; first: promise_test: Unhandled rejection with value: object \"TypeError: Cannot read properties of null (reading 'appendChild')\""
+    },
+    {
+      "file": "dom/nodes/moveBefore/dialog-moveBefore-shadow-root.html",
+      "reason": "7 of 7 subtests fail; first: assert_equals: expected Element node <button autofocus=\"\">Focus target</button> but got Element node <body> <script> function createDialogWithButton()…"
+    },
+    {
+      "file": "dom/nodes/moveBefore/fire-focusin-focusout.html",
+      "reason": "4 of 5 subtests fail; first: assert_array_equals: lengths differ, expected array [\"button.onfocusin\"] length 1, got [] length 0"
+    },
+    {
+      "file": "dom/nodes/moveBefore/focus-preserve.html",
+      "reason": "3 of 5 subtests fail; first: assert_equals: Focus is fixed up after a rendering update expected Element node <body> <script> \"use strict\"; function createTestNodes(t... but got El…"
+    },
+    {
+      "file": "dom/nodes/moveBefore/focus-within.html",
+      "reason": "2 of 5 subtests fail; first: assert_array_equals: lengths differ, expected array [] length 0, got [\"HTML\", \"BODY\", \"inert_parent\", \"button\"] length 4"
+    },
+    {
+      "file": "dom/nodes/moveBefore/form-associated-custom-element-reset.html",
+      "reason": "3 of 4 subtests fail; first: assert_equals: The form becomes the first ID match expected Element node <form id=\"moving-owner\"></form> but got null"
+    },
+    {
+      "file": "dom/nodes/moveBefore/fullscreen-preserve.html",
+      "reason": "1 of 1 subtests fail; first: promise_test: Unhandled rejection with value: object \"Error: element click intercepted error\""
+    },
+    {
+      "file": "dom/nodes/moveBefore/listed-form-element-reset.html",
+      "reason": "4 of 6 subtests fail; first: assert_equals: The form becomes the first ID match expected Element node <form id=\"moving-owner\"></form> but got null"
+    },
+    {
+      "file": "dom/nodes/moveBefore/live-range-updates.html",
+      "reason": "3 of 3 subtests fail; first: start is not defined"
+    },
+    {
+      "file": "dom/nodes/moveBefore/modal-dialog.html",
+      "reason": "1 of 1 subtests fail; first: promise_test: Unhandled rejection with value: object \"SyntaxError: Failed to execute 'matches' on 'HTMLDialogElement': ':modal' is not a valid selecto…"
+    },
+    {
+      "file": "dom/nodes/moveBefore/moveBefore-custom-element-registry.html",
+      "reason": "4 of 4 subtests fail; first: assert_equals: global registry before the move expected (object) object \"[object CustomElementRegistry]\" but got (undefined) undefined"
+    },
+    {
+      "file": "dom/nodes/moveBefore/moveBefore-dir.html",
+      "reason": "1 of 1 subtests fail; first: Failed to execute 'matches' on 'HTMLSpanElement': ':dir(ltr)' is not a valid selector."
+    },
+    {
+      "file": "dom/nodes/moveBefore/moveBefore-disconnected-id-map.html",
+      "reason": "1 of 4 subtests fail; first: assert_equals: expected (object) Element node <img name=\"shared-name\" data-document=\"\"></img> but got (undefined) undefined"
+    },
+    {
+      "file": "dom/nodes/moveBefore/moveBefore-id-map.html",
+      "reason": "1 of 4 subtests fail; first: assert_equals: expected (undefined) undefined but got (object) Element node <div id=\"target2\"></div>"
+    },
+    {
+      "file": "dom/nodes/moveBefore/moveBefore-lang.html",
+      "reason": "1 of 1 subtests fail; first: Failed to execute 'matches' on 'HTMLSpanElement': ':lang(en)' is not a valid selector."
+    },
+    {
+      "file": "dom/nodes/moveBefore/moveBefore-name-map.html",
+      "reason": "3 of 3 subtests fail; first: assert_equals: expected 0 but got 1"
+    },
+    {
+      "file": "dom/nodes/moveBefore/moveBefore-radio-groups.html",
+      "reason": "3 of 8 subtests fail; first: assert_false: group has a checked radio before the move expected false got true"
+    },
+    {
+      "file": "dom/nodes/moveBefore/moveBefore-shadow-boundary-id-change.html",
+      "reason": "1 of 2 subtests fail; first: assert_equals: expected (object) Element node <div id=\"moved-out-of-shadow\"></div> but got (undefined) undefined"
+    },
+    {
+      "file": "dom/nodes/moveBefore/moveBefore-shadow-host-id-map.html",
+      "reason": "2 of 4 subtests fail; first: assert_equals: expected (object) Element node <img name=\"shared-name\" data-document=\"\"></img> but got (undefined) undefined"
+    },
+    {
+      "file": "dom/nodes/moveBefore/mutation-observer-moved-subtree.window.js",
+      "reason": "1 of 1 subtests fail; first: assert_equals: number of records expected 2 but got 1"
+    },
+    {
+      "file": "dom/nodes/moveBefore/nonce.html",
+      "reason": "1 of 1 subtests fail; first: assert_equals: expected \"\" but got \"8IBTHwOdqNKAWeKl7plt8g==\""
+    },
+    {
+      "file": "dom/nodes/moveBefore/popover-preserve.html",
+      "reason": "1 of 1 subtests fail; first: promise_test: Unhandled rejection with value: object \"TypeError: popover.showPopover is not a function\""
+    },
+    {
+      "file": "dom/nodes/moveBefore/preserve-render-blocking-style.html",
+      "reason": "1 of 1 subtests fail; first: assert_equals: expected \"rgb(0, 128, 0)\" but got \"rgba(0, 0, 0, 0)\""
+    },
+    {
+      "file": "dom/nodes/moveBefore/relevant-mutations.html",
+      "reason": "1 of 1 subtests fail; first: runner timeout"
+    },
+    {
+      "file": "dom/nodes/moveBefore/select-option-optgroup.html",
+      "reason": "1 of 2 subtests fail; first: assert_true: A STILL selected after it is moved out expected true got false"
+    },
+    {
+      "file": "dom/nodes/moveBefore/slotchange-events.html",
+      "reason": "4 of 4 subtests fail; first: promise_test: Unhandled rejection with value: \"Timeout; slotchange was not fired\""
+    },
+    {
+      "file": "dom/nodes/moveBefore/stylesheet-cascade-order.html",
+      "reason": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+    },
+    {
+      "file": "dom/nodes/moveBefore/stylesheet-no-refetch.html",
+      "reason": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+    },
+    {
+      "file": "dom/nodes/name-validation.html",
+      "reason": "4 of 5 subtests fail; first: assert_throws_dom: document.createElementNS should throw an error for: code points: [115,109,97,108,108,69,109,111,106,105,55356,56726], string: \"smal…"
+    },
+    {
       "file": "dom/nodes/post-connection-steps-shadow-tree.html",
       "reason": "1 of 1 subtests fail; first: assert_equals: script runs when its shadow-including tree becomes connected expected 1 but got 0"
     },
@@ -2273,10 +2886,6 @@
     {
       "file": "dom/nodes/remove-unscopable.html",
       "reason": "6 of 6 subtests fail; first: Cannot read properties of undefined (reading 'before')"
-    },
-    {
-      "file": "dom/nodes/Text-constructor.html",
-      "reason": "2 of 16 subtests fail; first: assert_equals: expected \"null\" but got \"\""
     },
     {
       "file": "dom/ranges/Range-adopt-test.html",
@@ -2679,18 +3288,6 @@
       "reason": "1 of 1 subtests fail; first: assert_true: datalist should be :popover-open after focusing the input. expected true got false"
     },
     {
-      "file": "html/semantics/forms/form-control-infrastructure/form_attribute.html",
-      "reason": "21 of 100 subtests fail; first: assert_equals: expected null but got Element node <form id=\"form1\"><button form=\"\"></button></form>"
-    },
-    {
-      "file": "html/semantics/forms/form-control-infrastructure/form_owner_and_table_3.html",
-      "reason": "1 of 1 subtests fail; first: assert_equals: expected Element node <form></form> but got null"
-    },
-    {
-      "file": "html/semantics/forms/form-control-infrastructure/form_owner_and_table.html",
-      "reason": "1 of 1 subtests fail; first: assert_equals: input1's form owner must be form2 as per the parsing rules expected Element node <form id=\"form2\"></form> but got null"
-    },
-    {
       "file": "html/semantics/forms/form-control-infrastructure/form-attribute-tree-mutations.html",
       "reason": "6 of 7 subtests fail; first: assert_equals: expected Element node <form id=\"owner\"></form> but got null"
     },
@@ -2699,8 +3296,28 @@
       "reason": "4 of 4 subtests fail; first: assert_equals: expected (object) Element node <img name=\"pic\"></img> but got (undefined) undefined"
     },
     {
+      "file": "html/semantics/forms/form-control-infrastructure/form_attribute.html",
+      "reason": "21 of 100 subtests fail; first: assert_equals: expected null but got Element node <form id=\"form1\"><button form=\"\"></button></form>"
+    },
+    {
+      "file": "html/semantics/forms/form-control-infrastructure/form_owner_and_table.html",
+      "reason": "1 of 1 subtests fail; first: assert_equals: input1's form owner must be form2 as per the parsing rules expected Element node <form id=\"form2\"></form> but got null"
+    },
+    {
+      "file": "html/semantics/forms/form-control-infrastructure/form_owner_and_table_3.html",
+      "reason": "1 of 1 subtests fail; first: assert_equals: expected Element node <form></form> but got null"
+    },
+    {
       "file": "html/semantics/forms/form-control-infrastructure/parser-reparented-open-element.html",
       "reason": "1 of 2 subtests fail; first: assert_equals: input.form should point to form expected Element node <form id=\"form1\"> </form> but got null"
+    },
+    {
+      "file": "html/semantics/forms/form-submission-0/FormDataEvent.window.js",
+      "reason": "2 of 2 subtests fail; first: assert_throws_js: Calling FormDataEvent constructor without 'new' must throw function \"() => { FormDataEvent('', {formData:fd}) }\" threw object \"Refer…"
+    },
+    {
+      "file": "html/semantics/forms/form-submission-0/SubmitEvent.window.js",
+      "reason": "3 of 7 subtests fail; first: assert_throws_js: 0 arguments function \"() => { new SubmitEvent() }\" did not throw"
     },
     {
       "file": "html/semantics/forms/form-submission-0/form-double-submit-default-action.html",
@@ -2723,10 +3340,6 @@
       "reason": "12 of 12 subtests fail; first: not run: harness TIMEOUT (worker did not finish)"
     },
     {
-      "file": "html/semantics/forms/form-submission-0/FormDataEvent.window.js",
-      "reason": "2 of 2 subtests fail; first: assert_throws_js: Calling FormDataEvent constructor without 'new' must throw function \"() => { FormDataEvent('', {formData:fd}) }\" threw object \"Refer…"
-    },
-    {
       "file": "html/semantics/forms/form-submission-0/historical.window.js",
       "reason": "1 of 1 subtests fail; first: assert_array_equals: lengths differ, expected array [\"input\", \"input\"] length 2, got [\"input\", \"input\", \"input\", \"input\"] length 4"
     },
@@ -2745,10 +3358,6 @@
     {
       "file": "html/semantics/forms/form-submission-0/submit-event.html",
       "reason": "1 of 3 subtests fail; first: assert_equals: Submitter is not set expected null but got Element node <form><button></button></form>"
-    },
-    {
-      "file": "html/semantics/forms/form-submission-0/SubmitEvent.window.js",
-      "reason": "3 of 7 subtests fail; first: assert_throws_js: 0 arguments function \"() => { new SubmitEvent() }\" did not throw"
     },
     {
       "file": "html/semantics/forms/form-submission-0/text-plain.window.js",
@@ -2875,6 +3484,10 @@
       "reason": "1 of 1 subtests fail; first: assert_equals: expected Element node <datalist id=\"suggestions\"></datalist> but got null"
     },
     {
+      "file": "html/semantics/forms/the-fieldset-element/HTMLFieldSetElement.html",
+      "reason": "2 of 4 subtests fail; first: assert_equals: The elements attribute should be an HTMLCollection object expected function \"class { #document; #ids; /** A static list over a publishe…"
+    },
+    {
       "file": "html/semantics/forms/the-fieldset-element/disabled-001.html",
       "reason": "5 of 5 subtests fail; first: assert_false: fieldset is disabled so is input 'clubname' expected false got true"
     },
@@ -2885,10 +3498,6 @@
     {
       "file": "html/semantics/forms/the-fieldset-element/disabled-nested-legend.html",
       "reason": "3 of 4 subtests fail; first: assert_true: b expected true got false"
-    },
-    {
-      "file": "html/semantics/forms/the-fieldset-element/HTMLFieldSetElement.html",
-      "reason": "2 of 4 subtests fail; first: assert_equals: The elements attribute should be an HTMLCollection object expected function \"class { #document; #ids; /** A static list over a publishe…"
     },
     {
       "file": "html/semantics/forms/the-form-element/form-action-reflection-with-base-url.html",
@@ -3027,12 +3636,12 @@
       "reason": "7 of 34 subtests fail; first: assert_equals: expected \"\" but got \"1.\""
     },
     {
-      "file": "html/semantics/forms/the-input-element/pattern_attribute_v_flag.html",
-      "reason": "3 of 3 subtests fail; first: assert_false: expected false got true"
-    },
-    {
       "file": "html/semantics/forms/the-input-element/pattern_attribute.html",
       "reason": "4 of 4 subtests fail; first: Failed to execute 'matches' on 'HTMLInputElement': ':invalid' is not a valid selector."
+    },
+    {
+      "file": "html/semantics/forms/the-input-element/pattern_attribute_v_flag.html",
+      "reason": "3 of 3 subtests fail; first: assert_false: expected false got true"
     },
     {
       "file": "html/semantics/forms/the-input-element/radio-disconnected-group-owner.html",
