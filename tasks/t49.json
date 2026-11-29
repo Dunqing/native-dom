@@ -1,0 +1,22 @@
+{
+  "id": "t49",
+  "title": "Enable Stylo prefs Chromium supports (zoom, text-emphasis, others)",
+  "depends_on": [
+    "t43"
+  ],
+  "files": [
+    "packages/native-core/src/stylo/mod.rs (Servo prefs setup)",
+    "CSS.supports consistency in runtime",
+    "benchmarks/realworld-known-failures/lexical*.json for the 13 Stylo-pref tests",
+    "not Stylo flush/traversal or the Device code t43 changes"
+  ],
+  "brief": "Under the user's \"we need to speed up the development to achieve more\" (decisions.md 2026-11-29 ~09:30). From t40's note (results/t40-a1.json): src/stylo (t34/t35): native-core/src/stylo/mod.rs leaves Servo prefs layout.css.zoom.enabled and layout.css.text-emphasis.enabled off. Chromium supports both; enabling them should pass the 13 Lexical tests in the two Stylo-pref groups. CSS.supports() already reports text-emphasis as supported, which is inconsistent. Other Servo prefs still off: corner-shape, anchor-positioning, font-synthesis, text-box, scroll-driven-animations, hyphens, counters, view-transitions, scrollbar-styling, ruby, math-properties, writing-mode(+text-orientation), webkit-text-fill-color, text-underline-position, text-overflow, text-decoration-inset, text-combine-upright, text-autospace, motion-path, line-clamp, initial-letter, forced-color-adjust, font-variant-emoji, font-size-adjust, flexbox-balance, dominant-baseline, display-grid-lanes, appearance (not triaged). Enable the prefs for features Chromium supports (zoom, text-emphasis first; check each other pref Servo leaves off against Chromium and enable those that Stylo implements correctly), make CSS.supports() agree with what parses. Done: the 13 Lexical tests in the two Stylo-pref groups pass (remove them from the known-failure list), WPT css folders 0 unexpected, happy-dom upstream 0 unexpected, NATIVE_DOM_STYLE_VERIFY clean on a Stylo test, full gate + native-core.yml. Record any pref left off and why in docs/design/stylo-servo-gaps.md. Starts after t43 (both in src/stylo). Correctness: don't time it. Targets: docs/design/defaults.md; follow Chromium.",
+  "model": null,
+  "status": "todo",
+  "session": null,
+  "attempts": 0,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}
