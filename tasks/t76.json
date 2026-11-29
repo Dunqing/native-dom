@@ -1,0 +1,20 @@
+{
+  "id": "t76",
+  "title": "Counted pins: release static NodeList/event-path pins when they are collected",
+  "depends_on": [],
+  "files": [
+    "runtime pinning (static NodeLists, lazy event paths, raw-id pins) and the held bitmap's pinned bit",
+    "native-core held/pin entry points and the detached-tree sweep (detachedWrapperTrees)",
+    "docs/design/node-lifetime.md",
+    "NOT t74's hot paths (CSS style proxy, getPropertyValue/setProperty, styloComputedStyleFor, appendChild, setAttribute) beyond what pin release needs; coordinate"
+  ],
+  "brief": "Decided by the report session under the user's delegation (decisions.md ~22:19). After t73 (62c69e4; results/t73-a1.json not_done), static lists (querySelectorAll results) and event paths pin node ids forever (pinned bit never cleared), so a querySelectorAll over a tree keeps it alive: innerHTML+qsa churn still ~7.9 KB/op. Make pins counted and released when the holder (static NodeList, event path) is collected or done (e.g. FinalizationRegistry batching like t73's releaseWrappers, or a pin count per node), so such trees are freed. Memory (t73's churn probes research/browser-mode/scripts/perf/t73/churn.mjs: RSS/op and JS heap/op, peak PSS) and CPU (own cost react/solid-query with 12+ profiled runs per side, browser mode bits-ui/Vuetify vs Chromium in the same run) before/after, base rebuilt from the exact parent; no regression in either. Gate + native-core.yml steps, WPT full manifest and happy-dom upstream 0 unexpected. Gotchas (t73): Range-set.html regrouping was quadratic (insertion into a grouped parent joins); adoption keeps an adopted-wrappers Map for static lists naming old ids; own-cost domCpu is bimodal (12+ runs per side); browser-mode numbers vary between runs on this machine (only same-run comparisons count); background commands default to 30 min (pass a timeout); WPT --folders=a. t74 (Ariakit hot paths) and t75 (peak PSS attribution) run in parallel: coordinate files, rebase carefully.",
+  "model": null,
+  "status": "running",
+  "session": null,
+  "attempts": 1,
+  "wip_branch": null,
+  "approval": "Decided by the report session under the user's delegation (2026-11-29 ~22:19).",
+  "blocked_by": null,
+  "archived": false
+}
