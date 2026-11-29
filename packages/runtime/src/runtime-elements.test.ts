@@ -3636,7 +3636,17 @@ describe("runtime elements", () => {
     };
     summary.click();
     expect(details.open).toBe(true);
+    // The toggle event is queued as a task, as in Chromium, and changes before it fires
+    // coalesce into one event.
+    expect(toggleCount).toBe(0);
+    await new Promise((resolve) => setTimeout(resolve, 0));
     expect(toggleCount).toBe(2);
+    details.open = false;
+    details.open = true;
+    details.open = false;
+    expect(toggleCount).toBe(2);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(toggleCount).toBe(4);
 
     const dialog = window.document.createElement("dialog") as HTMLDialogElement;
     let closeCount = 0;

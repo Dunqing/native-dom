@@ -8737,7 +8737,7 @@ export class HTMLElement extends Element {
     const wasOpen = this.open;
     this.#toggleBooleanAttribute("open", value);
     if (this.localName === "details" && wasOpen !== this.open) {
-      this.dispatchEvent(new Event("toggle"));
+      queueDetailsToggleEvent(this);
     }
   }
 
@@ -10566,6 +10566,29 @@ export class HTMLDataListElement extends HTMLElement {
       this._document._native.optionElementIds(this._id)
     ) as HTMLCollection<HTMLOptionElement>;
   }
+}
+
+// The task that fires a details element's queued toggle event (HTML "details toggle task
+// tracker"). Without ToggleEvent, the old state it would carry is not kept.
+const detailsToggleTasks = new WeakMap<Element, ReturnType<typeof hostSetTimeout>>();
+
+/**
+ * Queues the toggle event for an open state change, as a task rather than during the
+ * change, as in Chromium. Changes before it fires coalesce into one event, and the host's
+ * timer is used so a test's fake timers do not hold it back.
+ */
+function queueDetailsToggleEvent(details: Element): void {
+  const pending = detailsToggleTasks.get(details);
+  if (pending !== undefined) {
+    hostClearTimeout(pending);
+  }
+  detailsToggleTasks.set(
+    details,
+    hostSetTimeout(() => {
+      detailsToggleTasks.delete(details);
+      details.dispatchEvent(new Event("toggle"));
+    }, 0)
+  );
 }
 
 export class HTMLDetailsElement extends HTMLElement {
