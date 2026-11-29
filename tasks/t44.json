@@ -8,11 +8,11 @@
   ],
   "brief": "Under the user's \"I just reset usage, we need to speed up the development to achieve more\" (decisions.md 2026-11-29 ~09:30). t32 (results/t32-a1.json, research 97529e5) found 58% of native-dom's per-file setup was Node's lazy globals (undici via Headers/Request/Response/WebSocket/FormData/MessageEvent, web streams, message ports, Web Crypto) loaded by Vitest's populateGlobal descriptor capture. Measure the same for happy-dom and jsdom environments on Vitest (react-query and solid-query suites plus a standalone setup microbench), with t32's method: each lazy global in a fresh process; Object.getOwnPropertyDescriptors(globalThis) resolves all of them. Output: numbers (per name, per environment, per file and per suite, commit and versions) and, if significant, a draft Vitest issue text in the research README. Do not post anything: posting needs the user's own approval of the exact text (write status 'blocked' with the exact text if you think it should be posted). Also note whether happy-dom's comparison numbers in our own-cost ratios include this cost. Targets: docs/design/defaults.md (a68fd1f): real-world own cost >= 4x lower than happy-dom (state each suite's gap to 4x); browser mode >= 1.5x Chromium. Main at d2dfefd when added. Follow Chromium (docs/design/defaults.md).",
   "model": null,
-  "status": "blocked",
+  "status": "landed",
   "session": "session_018ogydYLA3XstBF3yCQbwDx",
   "attempts": 1,
   "wip_branch": null,
   "approval": null,
-  "blocked_by": "user approval of the exact Vitest issue text (results/t44-a1.json plan)",
+  "blocked_by": null,
   "archived": true
 }
