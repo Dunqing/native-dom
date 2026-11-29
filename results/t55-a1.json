@@ -1,0 +1,37 @@
+{
+  "task": "t55",
+  "attempt": 1,
+  "status": "landed",
+  "sha": {
+    "main": "ba1598c",
+    "commits": [
+      "3c4449a perf(native-core): eight-byte node ids and boxed doctype data",
+      "835ec77 perf(native-core): intern element names as LocalName atoms",
+      "b916b43 perf(native-core): compact attributes",
+      "ff3fbeb perf(native-core): inline text data and borrowed text arguments",
+      "ba1598c docs(design): record the compact native node record"
+    ]
+  },
+  "gate": "Full AGENTS.md gate + native-core.yml steps + release:packages:pack passed on each code commit before rebasing (cbab5de, 27df68d, 162fd87, 2f70550), on 7256ef4 (rebased on a296b97) and on ba1598c (rebased on e86ef32, the pushed tip). WPT (all manifest folders, release layout binding, 2f70550): 99,035/106,468 subtests, 12 unexpected = exactly the pre-existing custom-elements/state (11) and EventTarget-add-listener-platform-object (1) that t60 is fixing. happy-dom upstream: 0 unexpected (report diff only timestamp/timing messages, reverted). CI not run (billing). NATIVE_DOM_STYLE_VERIFY: only the TElement accessor source changed (Stylo's sync clones the store's atoms); verify is on in every cargo test run, which passed.",
+  "summary": {
+    "change": "t48 designs 2-3, store only. NodeId = u32 slot+1 (NonZeroU32) + u32 generation: 8 B, Option<NodeId> 8 B (links 120 -> 40 B, every id map/set/index halves). Doctype boxed. Element local_name and attribute names are html5ever LocalName atoms (static for HTML/SVG/MathML; Stylo clones them). Attribute values and Text/Comment data are CompactString (inline <= 24 B; set copies into the buffer). AttributeList is a ThinVec (8 B, no alloc when empty). napi text args (createTextNode, createComment, createCDATASection, setNodeValue, replaceNodeData, setTextContent, appendTextChild, element-init text) are StrArg. NodeSlot 208 -> 80 B, asserted in document::tests::node_record_sizes; zero_alloc_tests::node_creation_with_short_names_and_values_does_not_allocate_per_node guards the counts. JS ids unchanged; no runtime changes. Decision in docs/design/node-store.md.",
+    "rust_memory": "t48 memory_study (release, verify off, counting allocator = System), main 1eb1fe0 -> t55 2f70550 (same Rust as ff3fbeb): 1000-card fixture (16,008 nodes) store 382 -> 179 B/node (live blocks 71,069 -> 15,064); parse 12.5 -> 5.5 allocator calls/node; style flush 473 -> 417 B/element; layout 1111 -> 1088 B/element. Per op: createElement 1 -> 0 calls (369 -> 144 live B), setAttribute new 3 -> 1 (245 -> 164 B), update 1 -> 0, new class 2 -> 0, createText+append 1 -> 0, set text data 2 -> 0, deep clone (div+text) 7 -> 1.",
+    "js_memory": "t48 js-per-node.mjs, release default binding, Node 22.23.5, --expose-gc, 3 rounds each, RSS bytes/node median (JS heap unchanged): createElement+setAttribute+append (50k) 1206 -> 945; innerHTML 22k elements 1151 -> 712; innerHTML + wrappers 2084 -> 1656; churn kept (50k rendered and removed) 340 -> 170; innerHTML + getComputedStyle each 4263 -> 3896.",
+    "cpu_realworld": "Own cost (release stylo binding, 3 interleaved rounds per side, each --compare --runs=2 --warmup=1 --own-cost; main 1eb1fe0 vs t55 2f70550): tanstack-react-query native 2042 -> 2123 ms (+4%, domCpu spread 593-834 ms), happy-dom 6660/7088, ratio 3.26x -> 3.34x, gap to 4x 377 -> 351 ms; tanstack-solid-query 1156 -> 1097 ms (-5%), ratio 3.14x -> 3.26x, gap to 4x 248 -> 203 ms. Within the +-10% noise: no regression.",
+    "not_measured": "Browser mode (Vuetify/bits-ui vs Chromium) and peak PSS with t47's mem-variants: not run; they need the Vuetify/bits-ui checkouts, builds and t36's Chromium setup (about an hour of setup on this 4-core container). The change touches no JS hot path except napi text arguments now read as StrArg (one napi call, no String alloc for short strings), so no browser-mode regression is expected, but it is unverified. Allocator: mimalloc as on main (t52 still running)."
+  },
+  "for_t56": [
+    "Id width: NodeId is { slot: NonZeroU32 (index+1), generation: u32 }; JS sees index+1 at generation 1, generation*2^32+index otherwise (not a Smi). A Smi-safe encoding (24-bit index + 7-bit generation) belongs with the free list; NodeId::to_js_number/from_js_number are the only encode/decode points (plus napi_helpers decode_node_id).",
+    "Links still store full NodeIds (8 B each, 40 B/node). Since links point to live nodes, they could be u32 indexes (or live only in the link mirror, which already stores u32) - 20 B/node more; not done here, link mirror unchanged.",
+    "Freeing a slot must drop its LocalName/ThinVec/CompactString (dynamic atoms are refcounted in string_cache's global set; dropping the last one takes a bucket lock). template_content (8 B) could move to a side map."
+  ],
+  "gotchas": [
+    "create_element must check custom-element validity on the name as given, before lowercasing: createElementNS(html, 'X-LOOSE') is not a custom element (runtime-platform ':defined' test).",
+    "html5ever LocalName has PartialEq<str> but not PartialEq<&str>: compare with local_name!(\"x\") (pointer compare) or *atom == *s.",
+    "The style log grows on every setAttribute/data set, so zero-alloc tests can only assert amortized counts (< N/50), not 0.",
+    "WPT flags need '=': --jobs=4 --report=..., '--jobs 4' fails with 'Unknown argument: 4'.",
+    "git clean in a gate worktree removes .cache (happy-dom upstream clone); exclude it.",
+    "Main moved twice during landing (a296b97, e86ef32); a gate-then-push-if-unchanged script landed on the second try."
+  ],
+  "wip_branch": "wip/perf-2-t55 (= ba1598c; can be deleted)"
+}
