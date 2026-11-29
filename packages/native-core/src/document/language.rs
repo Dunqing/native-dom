@@ -37,11 +37,7 @@ fn is_html(element: &ElementData, local_name: &str) -> bool {
 
 /// Input types whose value decides `dir=auto`.
 fn input_uses_value_for_direction(element: &ElementData) -> bool {
-    let kind = element
-        .attributes
-        .get("type")
-        .map(String::as_str)
-        .unwrap_or("");
+    let kind = element.attributes.get("type").unwrap_or("");
     [
         "", "text", "search", "tel", "url", "email", "password", "submit", "reset", "button",
         "hidden",
@@ -240,7 +236,7 @@ impl DocumentStore {
                 None if is_html(element, "input") => element
                     .attributes
                     .get("value")
-                    .and_then(|value| first_strong_direction(value)),
+                    .and_then(first_strong_direction),
                 None => self.descendant_text_direction(id, false),
             };
             return direction.unwrap_or(Direction::Ltr);

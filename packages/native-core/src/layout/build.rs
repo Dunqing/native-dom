@@ -75,7 +75,7 @@ impl Builder<'_> {
 
     fn attr(&self, id: NodeId, name: &str) -> Option<&str> {
         match &self.store.node(id).ok()?.kind {
-            NodeKind::Element(e) => e.attributes.get(name).map(String::as_str),
+            NodeKind::Element(e) => e.attributes.get(name),
             _ => None,
         }
     }

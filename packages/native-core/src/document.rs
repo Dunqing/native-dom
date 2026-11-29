@@ -746,8 +746,8 @@ impl DocumentStore {
     ) -> NodeId
     where
         I: IntoIterator<Item = (K, V)>,
-        K: Into<String>,
-        V: Into<String>,
+        K: Into<LocalName>,
+        V: Into<compact_str::CompactString>,
     {
         let mut element = ElementData::with_atom(crate::node::lowercase_local_name(local_name));
         element.namespace = namespace;
@@ -760,10 +760,7 @@ impl DocumentStore {
         }
         // The parser takes the is value from the token's `is` attribute.
         let undefined = namespace == ElementNamespace::Html
-            && self.starts_undefined(
-                &element.local_name,
-                element.attributes.get("is").map(String::as_str),
-            );
+            && self.starts_undefined(&element.local_name, element.attributes.get("is"));
 
         let id = self.insert_node(NodeKind::Element(element));
         if undefined {

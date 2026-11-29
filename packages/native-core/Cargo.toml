@@ -9,11 +9,13 @@ repository.workspace = true
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+compact_str = "0.9"
 cssparser = "0.38"
 precomputed-hash = "0.1"
 selectors = "0.43"
 html5ever = "0.40.1"
 rustc-hash = "2.1.2"
+thin-vec = "0.2.21"
 # Pinned to the last release before napi 3.11 added a type-tag check and 3.12.1 added borrow
 # tracking to every `&self` method call. On 3.16.3 they made each `NativeDocument` method call
 # about four times slower (56 ns to 220 ns on Node 26, Apple M4 Max), and most DOM operations

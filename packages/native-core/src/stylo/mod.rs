@@ -1493,8 +1493,9 @@ impl StyleEngine {
         let attrs: Vec<(LocalName, String)> = if attrs_changed && !in_place {
             element
                 .attributes
+                .entries()
                 .iter()
-                .map(|(n, v)| (LocalName::from(n), v.to_owned()))
+                .map(|attribute| (attribute.name.clone(), attribute.value.to_string()))
                 .collect()
         } else {
             Vec::new()
@@ -1792,7 +1793,11 @@ impl StyleEngine {
                     if element.namespace == ElementNamespace::Html
                         && element.local_name == html5ever::local_name!("slot")
                     {
-                        let name = element.attributes.get("name").cloned().unwrap_or_default();
+                        let name = element
+                            .attributes
+                            .get("name")
+                            .map(str::to_owned)
+                            .unwrap_or_default();
                         if !by_name.iter().any(|(n, _)| *n == name) {
                             by_name.push((name, id));
                         }
@@ -1811,9 +1816,13 @@ impl StyleEngine {
             while let Some(c) = child {
                 let node = store.node(c).unwrap();
                 let name = match &node.kind {
-                    NodeKind::Element(element) => {
-                        Some(element.attributes.get("slot").cloned().unwrap_or_default())
-                    }
+                    NodeKind::Element(element) => Some(
+                        element
+                            .attributes
+                            .get("slot")
+                            .map(str::to_owned)
+                            .unwrap_or_default(),
+                    ),
                     NodeKind::Text(_) => Some(String::new()),
                     _ => None,
                 };
@@ -2459,7 +2468,7 @@ fn element_state(
     if store.element_is_defined(id) {
         state |= ElementState::DEFINED;
     }
-    let attr = |name: &str| attrs.get(name).map(String::as_str);
+    let attr = |name: &str| attrs.get(name);
     if *ns != ns!(html) {
         return state;
     }
@@ -3346,7 +3355,7 @@ mod tests {
                 .into_iter()
                 .find(|n| {
                     matches!(&store.node(*n).unwrap().kind, NodeKind::Element(e)
-                        if e.attributes.get("id").map(String::as_str) == Some(id))
+                        if e.attributes.get("id") == Some(id))
                 })
                 .unwrap()
         };
@@ -3426,7 +3435,7 @@ mod tests {
                 .iter()
                 .find(|n| {
                     matches!(&store.node(**n).unwrap().kind, NodeKind::Element(e)
-                        if e.attributes.get("id").map(String::as_str) == Some(name))
+                        if e.attributes.get("id") == Some(name))
                 })
                 .unwrap();
             engine.value(&store, id, "pointer-events").unwrap()
@@ -3462,7 +3471,7 @@ mod tests {
                 .into_iter()
                 .find(|n| {
                     matches!(&store.node(*n).unwrap().kind, NodeKind::Element(e)
-                        if e.attributes.get("id").map(String::as_str) == Some(name))
+                        if e.attributes.get("id") == Some(name))
                 })
                 .unwrap()
         };
@@ -3510,7 +3519,7 @@ mod tests {
                 .iter()
                 .find(|n| {
                     matches!(&store.node(**n).unwrap().kind, NodeKind::Element(e)
-                        if e.attributes.get("id").map(String::as_str) == Some(name))
+                        if e.attributes.get("id") == Some(name))
                 })
                 .unwrap();
             engine.value(&store, id, "user-select").unwrap()
@@ -3536,7 +3545,7 @@ mod tests {
             *all.iter()
                 .find(|n| {
                     matches!(&store.node(**n).unwrap().kind, NodeKind::Element(e)
-                        if e.attributes.get("id").map(String::as_str) == Some(name))
+                        if e.attributes.get("id") == Some(name))
                 })
                 .unwrap()
         };
@@ -3571,7 +3580,7 @@ mod tests {
             *all.iter()
                 .find(|n| {
                     matches!(&store.node(**n).unwrap().kind, NodeKind::Element(e)
-                        if e.attributes.get("id").map(String::as_str) == Some(name))
+                        if e.attributes.get("id") == Some(name))
                 })
                 .unwrap()
         };
@@ -3611,7 +3620,7 @@ mod tests {
             *all.iter()
                 .find(|n| {
                     matches!(&store.node(**n).unwrap().kind, NodeKind::Element(e)
-                        if e.attributes.get("id").map(String::as_str) == Some(name))
+                        if e.attributes.get("id") == Some(name))
                 })
                 .unwrap()
         };
@@ -3715,7 +3724,7 @@ mod tests {
             *all.iter()
                 .find(|n| {
                     matches!(&store.node(**n).unwrap().kind, NodeKind::Element(e)
-                        if e.attributes.get("id").map(String::as_str) == Some(name))
+                        if e.attributes.get("id") == Some(name))
                 })
                 .unwrap()
         };
@@ -3964,7 +3973,7 @@ mod tests {
             .into_iter()
             .find(|n| {
                 matches!(&store.node(*n).unwrap().kind, NodeKind::Element(e)
-                    if e.attributes.get("id") .map(String::as_str) == Some("a"))
+                    if e.attributes.get("id") == Some("a"))
             })
             .unwrap();
         assert_eq!(engine.value(&store, a, "word-break").unwrap(), "break-word");
@@ -3980,7 +3989,7 @@ mod tests {
             .into_iter()
             .find(|n| {
                 matches!(&store.node(*n).unwrap().kind, NodeKind::Element(e)
-                    if e.attributes.get("id").map(String::as_str) == Some("a"))
+                    if e.attributes.get("id") == Some("a"))
             })
             .unwrap();
         // The attribute and the child change before one flush.
@@ -4015,7 +4024,7 @@ mod tests {
                 .iter()
                 .find(|n| {
                     matches!(&store.node(**n).unwrap().kind, NodeKind::Element(e)
-                        if e.attributes.get("id").map(String::as_str) == Some(name))
+                        if e.attributes.get("id") == Some(name))
                 })
                 .unwrap();
             engine.value(&store, id, property).unwrap()
@@ -4054,7 +4063,7 @@ mod tests {
                 .into_iter()
                 .find(|n| {
                     matches!(&store.node(*n).unwrap().kind, NodeKind::Element(e)
-                        if e.attributes.get("id").map(String::as_str) == Some(name))
+                        if e.attributes.get("id") == Some(name))
                 })
                 .unwrap()
         };
@@ -4135,7 +4144,7 @@ mod tests {
                 .into_iter()
                 .find(|n| {
                     matches!(&store.node(*n).unwrap().kind, NodeKind::Element(e)
-                        if e.attributes.get("id").map(String::as_str) == Some(id))
+                        if e.attributes.get("id") == Some(id))
                 })
                 .unwrap()
         };
@@ -4170,7 +4179,7 @@ mod tests {
                 .into_iter()
                 .find(|n| {
                     matches!(&store.node(*n).unwrap().kind, NodeKind::Element(e)
-                        if e.attributes.get("id").map(String::as_str) == Some("d"))
+                        if e.attributes.get("id") == Some("d"))
                 })
                 .unwrap();
             let mut engine = StyleEngine::new(1024, 768);
@@ -4214,7 +4223,7 @@ mod tests {
                 .into_iter()
                 .find(|n| {
                     matches!(&store.node(*n).unwrap().kind, NodeKind::Element(e)
-                        if e.attributes.get("id").map(String::as_str) == Some(id))
+                        if e.attributes.get("id") == Some(id))
                 })
                 .unwrap()
         };
@@ -4246,7 +4255,7 @@ mod tests {
                 .into_iter()
                 .find(|n| {
                     matches!(&store.node(*n).unwrap().kind, NodeKind::Element(e)
-                        if e.attributes.get("id").map(String::as_str) == Some(id))
+                        if e.attributes.get("id") == Some(id))
                 })
                 .unwrap()
         };

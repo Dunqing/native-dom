@@ -2,7 +2,7 @@ use crate::node::ElementNamespace;
 use crate::{DocumentStore, NodeId, NodeKind, StoreError};
 use html5ever::tendril::StrTendril;
 use html5ever::tree_builder::{ElementFlags, NodeOrText, QuirksMode, TreeSink};
-use html5ever::{ns, Attribute, Namespace, QualName};
+use html5ever::{ns, Attribute, LocalName, Namespace, QualName};
 use std::cell::{Cell, Ref, RefCell, RefMut};
 
 pub(super) struct ParseOutput {
@@ -265,10 +265,10 @@ fn is_parser_attribute_name_supported(name: &str) -> bool {
 /// attribute list is keyed by qualified name, so the prefix must stay or
 /// `xlink:href` would read back, and serialize, as `href`. html5ever gives
 /// `xmlns` an empty prefix, which is not part of the name.
-fn attribute_qualified_name(name: &QualName) -> String {
+fn attribute_qualified_name(name: &QualName) -> LocalName {
     match &name.prefix {
-        Some(prefix) if !prefix.is_empty() => format!("{prefix}:{}", name.local),
-        _ => name.local.to_string(),
+        Some(prefix) if !prefix.is_empty() => LocalName::from(format!("{prefix}:{}", name.local)),
+        _ => name.local.clone(),
     }
 }
 
@@ -312,7 +312,12 @@ impl TreeSink for HtmlSink {
             attrs
                 .iter()
                 .filter(|attr| is_parser_attribute_name_supported(attr.name.local.as_ref()))
-                .map(|attr| (attribute_qualified_name(&attr.name), attr.value.to_string())),
+                .map(|attr| {
+                    (
+                        attribute_qualified_name(&attr.name),
+                        compact_str::CompactString::from(&*attr.value),
+                    )
+                }),
         );
         self.set_element_name(element, name);
 

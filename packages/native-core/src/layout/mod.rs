@@ -325,7 +325,7 @@ impl LayoutEngine {
                     a.kind,
                     a.node,
                     a.node.and_then(|n| match &store.node(n).ok()?.kind {
-                        crate::NodeKind::Element(e) => Some((e.local_name.clone(), e.attributes.get("style").cloned(), e.attributes.get("class").cloned())),
+                        crate::NodeKind::Element(e) => Some((e.local_name.clone(), e.attributes.get("style").map(str::to_owned), e.attributes.get("class").map(str::to_owned))),
                         _ => None,
                     }),
                     a.parent,

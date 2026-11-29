@@ -1,4 +1,5 @@
 use super::*;
+use compact_str::CompactString;
 
 impl DocumentStore {
     pub fn set_attribute(
@@ -36,7 +37,9 @@ impl DocumentStore {
                 }
             }
             None => {
-                element.attributes.insert(name.to_owned(), value.to_owned());
+                element
+                    .attributes
+                    .insert(LocalName::from(name), CompactString::from(value));
                 if is_event_handler_attribute(name) {
                     self.event_handler_attributes += 1;
                 }
@@ -68,7 +71,7 @@ impl DocumentStore {
     /// [`Self::get_attribute`] without copying the value.
     pub fn attribute(&self, element_id: NodeId, name: &str) -> Result<Option<&str>, StoreError> {
         match &self.node(element_id)?.kind {
-            NodeKind::Element(element) => Ok(element.attributes.get(name).map(String::as_str)),
+            NodeKind::Element(element) => Ok(element.attributes.get(name)),
             _ => Err(StoreError::InvalidNode(element_id)),
         }
     }
@@ -86,7 +89,7 @@ impl DocumentStore {
         element_id: NodeId,
     ) -> Result<impl Iterator<Item = &str>, StoreError> {
         match &self.node(element_id)?.kind {
-            NodeKind::Element(element) => Ok(element.attributes.keys().map(String::as_str)),
+            NodeKind::Element(element) => Ok(element.attributes.keys()),
             _ => Err(StoreError::InvalidNode(element_id)),
         }
     }

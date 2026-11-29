@@ -238,7 +238,7 @@ impl DocumentStore {
             let node = self.node(id)?;
             if let NodeKind::Element(element) = &node.kind {
                 if let Some(name) = element.attributes.get("id").filter(|name| !name.is_empty()) {
-                    names.push(name.clone());
+                    names.push(name.to_owned());
                 }
                 if exposes_window_name(element) {
                     if let Some(name) = element
@@ -246,7 +246,7 @@ impl DocumentStore {
                         .get("name")
                         .filter(|name| !name.is_empty())
                     {
-                        name_values.push(name.clone());
+                        name_values.push(name.to_owned());
                     }
                 }
                 if element.local_name == html5ever::local_name!("form") {
@@ -301,7 +301,7 @@ impl DocumentStore {
                         continue;
                     };
                     if !exposes_window_name(element)
-                        || element.attributes.get("name").map(String::as_str) != Some(name)
+                        || element.attributes.get("name") != Some(name)
                         || self.root_node(candidate)? != self.document_node
                     {
                         continue;
@@ -523,7 +523,7 @@ impl DocumentStore {
         let form_id = form_element
             .attributes
             .get("id")
-            .cloned()
+            .map(str::to_owned)
             .unwrap_or_default();
         let mut result = Vec::new();
         self.collect_descendant_elements_matching(form, &mut result, &mut |_, element| {
@@ -540,7 +540,7 @@ impl DocumentStore {
                         && element
                             .attributes
                             .get("form")
-                            .is_some_and(|value| value == &form_id)
+                            .is_some_and(|value| value == form_id)
                         && !result.contains(&id)
                 },
             )?;
@@ -596,7 +596,7 @@ impl DocumentStore {
             let attributes = &self.element_data(control)?.attributes;
             for attribute in ["name", "id"] {
                 if let Some(value) = attributes.get(attribute).filter(|value| !value.is_empty()) {
-                    names.push((control, value.clone()));
+                    names.push((control, value.to_owned()));
                 }
             }
         }
@@ -627,7 +627,7 @@ impl DocumentStore {
             return Err(StoreError::InvalidNode(control));
         }
 
-        let control_id = control_element.attributes.get("id").cloned();
+        let control_id = control_element.attributes.get("id").map(str::to_owned);
         let root = self.root_node(control)?;
         let mut labels = |id: NodeId, element: &ElementData| {
             if element.local_name != html5ever::local_name!("label") {
@@ -635,7 +635,7 @@ impl DocumentStore {
             }
             if let Some(for_id) = element.attributes.get("for") {
                 return !for_id.is_empty()
-                    && control_id.as_ref() == Some(for_id)
+                    && control_id.as_deref() == Some(for_id)
                     && self.element_by_id(root, for_id).ok().flatten() == Some(control);
             }
             self.first_labelable_descendant(id).ok().flatten() == Some(control)

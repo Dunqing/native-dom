@@ -19,7 +19,7 @@ pub(super) fn is(store: &DocumentStore, id: NodeId, name: &str) -> bool {
 }
 
 fn attr<'a>(store: &'a DocumentStore, id: NodeId, name: &str) -> Option<&'a str> {
-    element(store, id)?.attributes.get(name).map(String::as_str)
+    element(store, id)?.attributes.get(name)
 }
 
 fn parent(store: &DocumentStore, id: NodeId) -> Option<NodeId> {

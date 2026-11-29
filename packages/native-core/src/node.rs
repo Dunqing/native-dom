@@ -1,5 +1,7 @@
+use compact_str::CompactString;
 use html5ever::LocalName;
 use std::num::NonZeroU32;
+use thin_vec::ThinVec;
 
 /// The atom for `name` ASCII-lowercased, without building a lowercase copy on the heap
 /// for names up to 64 bytes.
@@ -88,15 +90,20 @@ impl NodeId {
     }
 }
 
+/// An attribute: its qualified name as an atom, shared by every element that has it
+/// (`class`, `aria-*`, a component's `data-v-*`), and its value inline up to 24 bytes.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Attribute {
-    pub name: String,
-    pub value: String,
+    pub name: LocalName,
+    pub value: CompactString,
 }
 
+/// An element's attributes in order. One pointer wide: an element without attributes
+/// allocates nothing, and one with attributes has a single block holding the length and
+/// the entries.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct AttributeList {
-    entries: Vec<Attribute>,
+    entries: ThinVec<Attribute>,
 }
 
 impl AttributeList {
@@ -105,13 +112,22 @@ impl AttributeList {
     }
 
     /// Makes room for exactly `additional` more attributes. A parsed element's
-    /// attribute count is known up front, and `Vec`'s first growth would hold
-    /// four 48-byte entries for an element with one attribute.
+    /// attribute count is known up front.
     pub(crate) fn reserve_exact(&mut self, additional: usize) {
         self.entries.reserve_exact(additional);
     }
 
-    pub(crate) fn insert(&mut self, name: String, value: String) -> Option<String> {
+    fn position(&self, name: &str) -> Option<usize> {
+        self.entries
+            .iter()
+            .position(|attribute| &*attribute.name == name)
+    }
+
+    pub(crate) fn insert(
+        &mut self,
+        name: LocalName,
+        value: CompactString,
+    ) -> Option<CompactString> {
         if let Some(attribute) = self
             .entries
             .iter_mut()
@@ -123,36 +139,27 @@ impl AttributeList {
         None
     }
 
-    pub(crate) fn get(&self, name: impl AsRef<str>) -> Option<&String> {
-        let name = name.as_ref();
-        self.entries
-            .iter()
-            .find(|attribute| attribute.name == name)
-            .map(|attribute| &attribute.value)
+    pub(crate) fn get(&self, name: impl AsRef<str>) -> Option<&str> {
+        self.position(name.as_ref())
+            .map(|index| self.entries[index].value.as_str())
     }
 
-    pub(crate) fn get_mut(&mut self, name: &str) -> Option<&mut String> {
-        self.entries
-            .iter_mut()
-            .find(|attribute| attribute.name == name)
-            .map(|attribute| &mut attribute.value)
+    pub(crate) fn get_mut(&mut self, name: &str) -> Option<&mut CompactString> {
+        self.position(name)
+            .map(|index| &mut self.entries[index].value)
     }
 
     pub(crate) fn contains_key(&self, name: impl AsRef<str>) -> bool {
-        self.get(name).is_some()
+        self.position(name.as_ref()).is_some()
     }
 
-    pub(crate) fn remove(&mut self, name: impl AsRef<str>) -> Option<String> {
-        let name = name.as_ref();
-        let index = self
-            .entries
-            .iter()
-            .position(|attribute| attribute.name == name)?;
+    pub(crate) fn remove(&mut self, name: impl AsRef<str>) -> Option<CompactString> {
+        let index = self.position(name.as_ref())?;
         Some(self.entries.remove(index).value)
     }
 
-    pub(crate) fn keys(&self) -> impl Iterator<Item = &String> {
-        self.entries.iter().map(|attribute| &attribute.name)
+    pub(crate) fn keys(&self) -> impl Iterator<Item = &str> {
+        self.entries.iter().map(|attribute| &*attribute.name)
     }
 
     pub(crate) fn len(&self) -> usize {
@@ -162,7 +169,12 @@ impl AttributeList {
     pub(crate) fn iter(&self) -> impl Iterator<Item = (&str, &str)> {
         self.entries
             .iter()
-            .map(|attribute| (attribute.name.as_str(), attribute.value.as_str()))
+            .map(|attribute| (&*attribute.name, attribute.value.as_str()))
+    }
+
+    /// The attributes with their name atoms, for Stylo.
+    pub(crate) fn entries(&self) -> &[Attribute] {
+        &self.entries
     }
 }
 

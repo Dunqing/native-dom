@@ -562,7 +562,7 @@ impl<'a> El<'a> {
         }
     }
     fn attr(&self, name: &str) -> Option<&'a str> {
-        self.data().attributes.get(name).map(String::as_str)
+        self.data().attributes.get(name)
     }
     fn sibling_element(&self, next: bool) -> Option<Self> {
         let mut current = self.store.node(self.id).ok()?;

@@ -51,7 +51,7 @@ fn attr<'a>(store: &'a DocumentStore, id: DomId, name: &str) -> Option<&'a str> 
     let NodeKind::Element(element) = &store.node(id).ok()?.kind else {
         return None;
     };
-    element.attributes.get(name).map(String::as_str)
+    element.attributes.get(name)
 }
 
 /// The replaced-content kind of element `id`, if it is a replaced element or a form
@@ -173,7 +173,11 @@ pub(crate) fn control_text(store: &DocumentStore, id: DomId) -> String {
         let text = text.replace("\r\n", "\n").replace('\r', "\n");
         return text.strip_prefix('\n').map(str::to_owned).unwrap_or(text);
     }
-    element.attributes.get("value").cloned().unwrap_or_default()
+    element
+        .attributes
+        .get("value")
+        .map(str::to_owned)
+        .unwrap_or_default()
 }
 
 /// The size of a text control's value laid out in its content box: a single line for a
