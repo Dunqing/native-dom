@@ -9,11 +9,11 @@
   ],
   "brief": "Under the user's \"Yes\" (decisions.md 2026-11-29 ~15:20) to migration-support work. Docs only. (1) A migration guide (docs/migration.md, linked from the README and the package READMEs) by source: from jsdom (detached getComputedStyle, Chromium CSS serialization in snapshots, layout opt-in); from happy-dom (window.happyDOM hidden since 3b35f0d; libraries that detect happy-dom, like @ariakit/test, take their real-browser path; when to use the compat shim); from browser mode (@native-dom/vitest-browser, layout always on, what's not covered: pixels, real fonts, media, navigation; isolate:false + reset); speed settings (nativeDom() plugin, layout). (2) \"Tests that stay on a real browser\": Vitest projects with native-dom plus browser mode (Playwright/Chromium) in one config, per-file // @vitest-environment overrides, a naming convention like *.browser.test.ts; distinguish real limits (screenshots, canvas/WebGL pixels, exact font metrics, media, navigation, service workers) from native-dom gaps that should be reported (clipboard, touch/drag, WAAPI); include a ready-to-copy config, checked to load (run it against a tiny fixture). (3) Per-library notes from the real-world suites' known-failure lists (benchmarks/realworld-known-failures/) and the board's results (MUI, Ariakit, Mantine, Vuetify, Lexical, VueUse, nuxt-ui, TanStack): \"if you use X, expect Y, do Z\". (4) Refresh the README's stale claims: the goal now follows Chromium (docs/design/defaults.md), not \"happy-dom-style compatibility\"; current WPT, own-cost and memory numbers with commits (WPT full manifest 38230ac; own-cost and memory from results t39, t45, t46, t53, t57, t61, t47, t52), marked as measured on this project's harness. Gate: pnpm -w fmt (and whatever AGENTS.md requires for docs-only changes). t64 (code cache) adds a code-cache section to README and docs/design/performance.md: don't edit that section or performance.md; rebase onto t64 if it lands first. t67 (compare command) will link fix text from your guide: give each fix a stable heading anchor and list the anchors in your result.",
   "model": null,
-  "status": "running",
+  "status": "landed",
   "session": "session_018ogydbLicRRfX8d7E3UMD5",
   "attempts": 1,
   "wip_branch": null,
   "approval": null,
   "blocked_by": null,
-  "archived": false
+  "archived": true
 }
