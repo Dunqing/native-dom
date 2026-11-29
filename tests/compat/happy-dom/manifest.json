@@ -847,22 +847,22 @@
     {
       "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
       "test": "HTMLInputElement stepUp() Handles negative values",
-      "reason": "stepUp() and stepDown() follow the HTML Standard's step algorithm as Chromium does: -4 with min -12 and step 2 steps by n \u00d7 2 to 0 or -8, and types that cannot step throw InvalidStateError; happy-dom steps once from negative values and throws a DOMException named Error."
+      "reason": "stepUp() and stepDown() follow the HTML Standard's step algorithm as Chromium does: -4 with min -12 and step 2 steps by n × 2 to 0 or -8, and types that cannot step throw InvalidStateError; happy-dom steps once from negative values and throws a DOMException named Error."
     },
     {
       "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
       "test": "HTMLInputElement stepUp() Throws exception when invalid type.",
-      "reason": "stepUp() and stepDown() follow the HTML Standard's step algorithm as Chromium does: -4 with min -12 and step 2 steps by n \u00d7 2 to 0 or -8, and types that cannot step throw InvalidStateError; happy-dom steps once from negative values and throws a DOMException named Error."
+      "reason": "stepUp() and stepDown() follow the HTML Standard's step algorithm as Chromium does: -4 with min -12 and step 2 steps by n × 2 to 0 or -8, and types that cannot step throw InvalidStateError; happy-dom steps once from negative values and throws a DOMException named Error."
     },
     {
       "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
       "test": "HTMLInputElement stepDown() Handles negative values",
-      "reason": "stepUp() and stepDown() follow the HTML Standard's step algorithm as Chromium does: -4 with min -12 and step 2 steps by n \u00d7 2 to 0 or -8, and types that cannot step throw InvalidStateError; happy-dom steps once from negative values and throws a DOMException named Error."
+      "reason": "stepUp() and stepDown() follow the HTML Standard's step algorithm as Chromium does: -4 with min -12 and step 2 steps by n × 2 to 0 or -8, and types that cannot step throw InvalidStateError; happy-dom steps once from negative values and throws a DOMException named Error."
     },
     {
       "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
       "test": "HTMLInputElement stepDown() Throws exception when invalid type.",
-      "reason": "stepUp() and stepDown() follow the HTML Standard's step algorithm as Chromium does: -4 with min -12 and step 2 steps by n \u00d7 2 to 0 or -8, and types that cannot step throw InvalidStateError; happy-dom steps once from negative values and throws a DOMException named Error."
+      "reason": "stepUp() and stepDown() follow the HTML Standard's step algorithm as Chromium does: -4 with min -12 and step 2 steps by n × 2 to 0 or -8, and types that cannot step throw InvalidStateError; happy-dom steps once from negative values and throws a DOMException named Error."
     },
     {
       "file": "packages/happy-dom/test/nodes/document/Document.test.ts",
@@ -1188,6 +1188,36 @@
       "file": "packages/happy-dom/test/selection/Selection.test.ts",
       "test": "Selection setBaseAndExtent() Triggers a \"selectionchange\" event.",
       "reason": "selectionchange is queued as a task, as in Chromium, so it hasn't fired when the method returns; happy-dom dispatches it synchronously and checks right away."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-details-element/HTMLDetailsElement.test.ts",
+      "test": "HTMLDetailsElement dispatchEvent() Should dispatch a \"toggle\" event when the \"open\" attribute is set",
+      "reason": "The details toggle event is queued as a task, as in Chromium, so it hasn't fired when open is set; happy-dom dispatches it synchronously and checks right away."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-details-element/HTMLDetailsElement.test.ts",
+      "test": "HTMLDetailsElement dispatchEvent() Should fire the \"toggle\" event when clicking on child elements of summary",
+      "reason": "The details toggle event is queued as a task, as in Chromium, so it hasn't fired when click() returns; happy-dom dispatches it synchronously and checks right away."
+    },
+    {
+      "file": "packages/happy-dom/test/selection/Selection.test.ts",
+      "test": "Selection collapse() Applies new range collapsed to the given node and offset.",
+      "reason": "The Selection API ignores nodes whose root is not the document, as Chromium does; the test selects nodes it never inserts."
+    },
+    {
+      "file": "packages/happy-dom/test/selection/Selection.test.ts",
+      "test": "Selection setPosition() Applies new range collapsed to the given node and offset.",
+      "reason": "The Selection API ignores nodes whose root is not the document, as Chromium does; the test selects nodes it never inserts."
+    },
+    {
+      "file": "packages/happy-dom/test/selection/Selection.test.ts",
+      "test": "Selection extend() Throws error if there is no Range added.",
+      "reason": "extend() returns without throwing for a node whose root is not the document, before it checks for a range, as the Selection API and Chromium do; the test passes a node it never inserts."
+    },
+    {
+      "file": "packages/happy-dom/test/selection/Selection.test.ts",
+      "test": "Selection selectAllChildren() Selects all children of a given Node.",
+      "reason": "The Selection API ignores nodes whose root is not the document, as Chromium does; the test selects nodes it never inserts."
     },
     {
       "file": "packages/happy-dom/test/nodes/html-form-element/HTMLFormElement.test.ts",
