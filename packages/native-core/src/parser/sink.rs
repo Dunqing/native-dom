@@ -162,7 +162,7 @@ impl HtmlSink {
             return;
         }
 
-        let text_node = self.store_mut().create_text(text.to_string());
+        let text_node = self.store_mut().create_text(&*text);
         let result = self.store_mut().append_child(parent, text_node);
         self.record_result(result);
     }
@@ -198,7 +198,7 @@ impl HtmlSink {
             return;
         }
 
-        let text_node = self.store_mut().create_text(text.to_string());
+        let text_node = self.store_mut().create_text(&*text);
         let result = self
             .store_mut()
             .insert_before(parent, text_node, Some(sibling));
@@ -333,7 +333,7 @@ impl TreeSink for HtmlSink {
     }
 
     fn create_comment(&self, text: StrTendril) -> Self::Handle {
-        self.store_mut().create_comment(text.to_string())
+        self.store_mut().create_comment(&*text)
     }
 
     fn create_pi(&self, _target: StrTendril, _data: StrTendril) -> Self::Handle {

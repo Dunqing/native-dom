@@ -1039,7 +1039,11 @@ impl NativeDocument {
     }
 
     #[napi]
-    pub fn set_node_value(&mut self, node_id: i64, value: String) -> Result<()> {
+    pub fn set_node_value(
+        &mut self,
+        node_id: i64,
+        #[napi(ts_arg_type = "string")] value: StrArg,
+    ) -> Result<()> {
         self.store
             .set_node_value(decode_node_id(node_id)?, value)
             .map_err(to_napi_error)
@@ -1051,7 +1055,7 @@ impl NativeDocument {
     pub fn replace_node_data(
         &mut self,
         node_id: i64,
-        value: String,
+        #[napi(ts_arg_type = "string")] value: StrArg,
         offset: u32,
         count: u32,
         added: u32,
@@ -1707,19 +1711,19 @@ impl NativeDocument {
     }
 
     #[napi]
-    pub fn create_text_node(&mut self, value: String) -> i64 {
-        encode_node_id(self.store.create_text(value))
+    pub fn create_text_node(&mut self, #[napi(ts_arg_type = "string")] value: StrArg) -> i64 {
+        encode_node_id(self.store.create_text(value.as_str()))
     }
 
     /// A text node that is a CDATA section, for XML documents.
     #[napi(js_name = "createCDATASection")]
-    pub fn create_cdata_section(&mut self, value: String) -> i64 {
-        encode_node_id(self.store.create_cdata_section(value))
+    pub fn create_cdata_section(&mut self, #[napi(ts_arg_type = "string")] value: StrArg) -> i64 {
+        encode_node_id(self.store.create_cdata_section(value.as_str()))
     }
 
     #[napi]
-    pub fn create_comment(&mut self, value: String) -> i64 {
-        encode_node_id(self.store.create_comment(value))
+    pub fn create_comment(&mut self, #[napi(ts_arg_type = "string")] value: StrArg) -> i64 {
+        encode_node_id(self.store.create_comment(value.as_str()))
     }
 
     #[napi]
@@ -1800,7 +1804,7 @@ impl NativeDocument {
         child_id: i64,
         attribute_names: Vec<String>,
         attribute_values: Vec<String>,
-        text_content: Option<String>,
+        #[napi(ts_arg_type = "string | undefined | null")] text_content: Option<StrArg>,
     ) -> Result<i64> {
         if attribute_names.len() != attribute_values.len() {
             return Err(invalid_arg_error(
@@ -1813,7 +1817,7 @@ impl NativeDocument {
                 decode_node_id(parent_id)?,
                 decode_node_id(child_id)?,
                 attribute_names.into_iter().zip(attribute_values),
-                text_content,
+                text_content.as_deref(),
             )
             .map_err(to_napi_error)?;
         Ok(encode_node_id(child))
@@ -1824,14 +1828,14 @@ impl NativeDocument {
         &mut self,
         parent_id: i64,
         child_id: i64,
-        text_content: Option<String>,
+        #[napi(ts_arg_type = "string | undefined | null")] text_content: Option<StrArg>,
     ) -> Result<i64> {
         let child = self
             .store
             .append_child_with_text_init(
                 decode_node_id(parent_id)?,
                 decode_node_id(child_id)?,
-                text_content,
+                text_content.as_deref(),
             )
             .map_err(to_napi_error)?;
         Ok(encode_node_id(child))
@@ -1844,7 +1848,7 @@ impl NativeDocument {
         child_id: i64,
         #[napi(ts_arg_type = "string")] attribute_name: StrArg,
         #[napi(ts_arg_type = "string")] attribute_value: StrArg,
-        text_content: Option<String>,
+        #[napi(ts_arg_type = "string | undefined | null")] text_content: Option<StrArg>,
     ) -> Result<i64> {
         let child = self
             .store
@@ -1852,17 +1856,21 @@ impl NativeDocument {
                 decode_node_id(parent_id)?,
                 decode_node_id(child_id)?,
                 [(attribute_name, attribute_value)],
-                text_content,
+                text_content.as_deref(),
             )
             .map_err(to_napi_error)?;
         Ok(encode_node_id(child))
     }
 
     #[napi]
-    pub fn append_text_child(&mut self, parent_id: i64, value: String) -> Result<i64> {
+    pub fn append_text_child(
+        &mut self,
+        parent_id: i64,
+        #[napi(ts_arg_type = "string")] value: StrArg,
+    ) -> Result<i64> {
         let child = self
             .store
-            .append_text_child(decode_node_id(parent_id)?, value)
+            .append_text_child(decode_node_id(parent_id)?, value.as_str())
             .map_err(to_napi_error)?;
         Ok(encode_node_id(child))
     }
@@ -2072,7 +2080,11 @@ impl NativeDocument {
     }
 
     #[napi]
-    pub fn set_text_content(&mut self, node_id: i64, value: String) -> Result<()> {
+    pub fn set_text_content(
+        &mut self,
+        node_id: i64,
+        #[napi(ts_arg_type = "string")] value: StrArg,
+    ) -> Result<()> {
         self.store
             .set_text_content(decode_node_id(node_id)?, value)
             .map_err(to_napi_error)

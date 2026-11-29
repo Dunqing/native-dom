@@ -1,4 +1,5 @@
 use crate::node::{DocumentTypeData, ElementData, ElementNamespace, NodeData, NodeId, NodeKind};
+use compact_str::CompactString;
 use html5ever::LocalName;
 use rustc_hash::{FxHashMap, FxHashSet};
 use std::fmt;
@@ -771,11 +772,11 @@ impl DocumentStore {
         id
     }
 
-    pub fn create_text(&mut self, value: impl Into<String>) -> NodeId {
+    pub fn create_text(&mut self, value: impl Into<CompactString>) -> NodeId {
         self.insert_node(NodeKind::Text(value.into()))
     }
 
-    pub fn create_comment(&mut self, value: impl Into<String>) -> NodeId {
+    pub fn create_comment(&mut self, value: impl Into<CompactString>) -> NodeId {
         self.insert_node(NodeKind::Comment(value.into()))
     }
 
@@ -833,7 +834,7 @@ impl DocumentStore {
         })
     }
 
-    pub fn create_cdata_section(&mut self, data: impl Into<String>) -> NodeId {
+    pub fn create_cdata_section(&mut self, data: impl Into<CompactString>) -> NodeId {
         let id = self.create_text(data);
         self.cdata_sections.insert(id);
         id
@@ -845,7 +846,7 @@ impl DocumentStore {
 
     pub fn node_value(&self, id: NodeId) -> Result<Option<String>, StoreError> {
         Ok(match &self.node(id)?.kind {
-            NodeKind::Text(value) | NodeKind::Comment(value) => Some(value.clone()),
+            NodeKind::Text(value) | NodeKind::Comment(value) => Some(value.to_string()),
             NodeKind::Document
             | NodeKind::DocumentType(_)
             | NodeKind::DocumentFragment
@@ -853,11 +854,7 @@ impl DocumentStore {
         })
     }
 
-    pub fn set_node_value(
-        &mut self,
-        id: NodeId,
-        value: impl Into<String>,
-    ) -> Result<(), StoreError> {
+    pub fn set_node_value(&mut self, id: NodeId, value: impl AsRef<str>) -> Result<(), StoreError> {
         // Setting the data replaces all of it.
         self.replace_node_data(id, value, 0, u32::MAX, 0)
     }
@@ -888,7 +885,7 @@ impl DocumentStore {
     pub fn replace_node_data(
         &mut self,
         id: NodeId,
-        value: impl Into<String>,
+        value: impl AsRef<str>,
         offset: u32,
         count: u32,
         added: u32,
@@ -901,7 +898,9 @@ impl DocumentStore {
         }
         match &mut self.node_mut(id)?.kind {
             NodeKind::Text(text) | NodeKind::Comment(text) => {
-                *text = value.into();
+                // Copy into the existing buffer: no allocation when the data fits.
+                text.clear();
+                text.push_str(value.as_ref());
                 self.bump_mutation();
                 // :empty and style elements read child text.
                 if let Some(parent) = self.node(id)?.parent {

@@ -260,8 +260,9 @@ pub enum NodeKind {
     DocumentType(Box<DocumentTypeData>),
     DocumentFragment,
     Element(ElementData),
-    Text(String),
-    Comment(String),
+    /// Character data inline up to 24 bytes, as most text nodes in a component tree are.
+    Text(CompactString),
+    Comment(CompactString),
 }
 
 impl NodeKind {

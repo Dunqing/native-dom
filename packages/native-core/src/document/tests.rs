@@ -71,7 +71,7 @@ fn appends_child_with_element_init_in_one_native_operation() {
             list,
             item,
             [("class", "item selected"), ("data-index", "1")],
-            Some("Row 1".to_string()),
+            Some("Row 1"),
         )
         .unwrap();
 
@@ -957,16 +957,22 @@ fn node_iterator_reference_moves_when_its_node_is_removed() {
 }
 
 /// The node record's size, which every node pays (t48's design study). Ids are eight
-/// bytes and so are optional ids, through the slot index's zero niche.
+/// bytes and so are optional ids, through the slot index's zero niche; names are atoms,
+/// and attribute lists are a single pointer.
 #[test]
 fn node_record_sizes() {
     use crate::node::{NodeData, NodeId};
     use std::mem::size_of;
     assert_eq!(size_of::<NodeId>(), 8);
     assert_eq!(size_of::<Option<NodeId>>(), 8);
-    println!(
-        "size_of NodeSlot={} NodeData={}",
-        size_of::<super::NodeSlot>(),
+    assert!(
+        size_of::<NodeData>() <= 72,
+        "NodeData {}",
         size_of::<NodeData>()
+    );
+    assert!(
+        size_of::<super::NodeSlot>() <= 80,
+        "NodeSlot {}",
+        size_of::<super::NodeSlot>()
     );
 }

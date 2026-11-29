@@ -442,3 +442,79 @@ fn parsed_text_runs_grow_in_place() {
         );
     }
 }
+
+/// Creating elements and short text, and setting short attribute values and text data,
+/// allocate nothing per node: element and attribute names are atoms, values and text up
+/// to 24 bytes are inline, and an element's attribute list is one block. Only the
+/// amortized growth of the store's node array and indexes remains.
+#[test]
+fn node_creation_with_short_names_and_values_does_not_allocate_per_node() {
+    const N: u64 = 1000;
+    let mut store = DocumentStore::new();
+    let body = store.body();
+    // Warm the dynamic atoms and the store's arrays.
+    for _ in 0..N {
+        let element = store.create_element("my-card");
+        store.set_attribute(element, "data-state", "open").unwrap();
+    }
+    let elements = allocator_calls(|| {
+        for _ in 0..N {
+            store.create_element("div");
+            store.create_element("my-card");
+        }
+    });
+    assert!(
+        elements < N / 20,
+        "createElement: {elements} calls for {}",
+        2 * N
+    );
+
+    let mut ids = Vec::new();
+    for _ in 0..N {
+        ids.push(store.create_element("div"));
+    }
+    let attributes = allocator_calls(|| {
+        for &id in &ids {
+            store
+                .set_attribute(id, "aria-label", "Open the menu")
+                .unwrap();
+            store.set_attribute(id, "data-state", "closed").unwrap();
+        }
+    });
+    // One block per element for its two-attribute list, at most.
+    assert!(
+        attributes <= 2 * N,
+        "setAttribute: {attributes} calls for {}",
+        2 * N
+    );
+    let updates = allocator_calls(|| {
+        for &id in &ids {
+            store.set_attribute(id, "data-state", "open").unwrap();
+        }
+    });
+    // The style log's amortized growth only.
+    assert!(
+        updates < N / 50,
+        "setAttribute updates: {updates} calls for {N}"
+    );
+
+    let text = store.create_text("x");
+    store.append_child(body, text).unwrap();
+    let texts = allocator_calls(|| {
+        for _ in 0..N {
+            store.create_text("Body text, some words");
+        }
+    });
+    assert!(texts < N / 20, "createTextNode: {texts} calls for {N}");
+    let data = allocator_calls(|| {
+        for _ in 0..N {
+            store.set_node_value(text, "new data").unwrap();
+            store.set_text_content(text, "other data").unwrap();
+        }
+    });
+    assert!(
+        data < N / 50,
+        "setting short text data: {data} calls for {}",
+        2 * N
+    );
+}

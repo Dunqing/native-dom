@@ -1,4 +1,5 @@
 use super::*;
+use compact_str::CompactString;
 
 impl DocumentStore {
     pub fn append_child(&mut self, parent: NodeId, child: NodeId) -> Result<NodeId, StoreError> {
@@ -74,7 +75,7 @@ impl DocumentStore {
         parent: NodeId,
         child: NodeId,
         attributes: I,
-        text_content: Option<String>,
+        text_content: Option<&str>,
     ) -> Result<NodeId, StoreError>
     where
         I: IntoIterator<Item = (K, V)>,
@@ -101,7 +102,7 @@ impl DocumentStore {
         &mut self,
         parent: NodeId,
         child: NodeId,
-        text_content: Option<String>,
+        text_content: Option<&str>,
     ) -> Result<NodeId, StoreError> {
         self.ensure_parent_node(parent)?;
         match self.node(child)?.kind {
@@ -125,7 +126,7 @@ impl DocumentStore {
     pub fn append_text_child(
         &mut self,
         parent: NodeId,
-        value: impl Into<String>,
+        value: impl Into<CompactString>,
     ) -> Result<NodeId, StoreError> {
         self.ensure_parent_node(parent)?;
         let text = self.create_text(value);
@@ -378,11 +379,12 @@ impl DocumentStore {
     pub fn set_text_content(
         &mut self,
         node_id: NodeId,
-        value: impl Into<String>,
+        value: impl AsRef<str>,
     ) -> Result<(), StoreError> {
-        let value = value.into();
+        let value = value.as_ref();
         if let NodeKind::Text(text) = &mut self.node_mut(node_id)?.kind {
-            *text = value;
+            text.clear();
+            text.push_str(value);
             self.bump_mutation();
             if let Some(parent) = self.node(node_id)?.parent {
                 self.note_children_changed(parent);
