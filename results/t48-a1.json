@@ -1,0 +1,30 @@
+{
+ "status": "landed",
+ "sha": "10def43",
+ "report": "research/browser-mode-on-native-dom research/browser-mode/data/2026-11-29-memory/t48-design-study.md",
+ "summary": {
+  "builds": "Rust: main b2652fa + wip probes (wip/perf-2-t48 09c312f, 9a730b0), cargo test --release --features layout, NATIVE_DOM_STYLE_VERIFY=0 (the wip branch adds the off switch; verify on made one flush cost 1.7M allocator calls), unit-test counting allocator over System (requested bytes, no mimalloc rounding). JS: release default binding from pnpm -w build on b2652fa, Node 22.23.5, --expose-gc. Fixture: 1000 component cards, 16,008 nodes, 11,005 elements. t47 had not landed; no M1 numbers used.",
+  "today": "Store 433 B/node (NodeSlot 208 B, of which 120 B Option<NodeId> links duplicated by the 24 B/node link mirror; String local names and attribute names; Vec<NodeSlot> doubling), parse 12.5 allocator calls/node. Style engine 542 B/element after flush: a 280 B boxed Entry for every node, text included (1.4 MB of 5.96 MB), and StyNode copies of attributes, children and classes. Only 15 distinct ComputedValues for 11,004 elements, so sharing already works. Layout (opt-in) 1,111 B/element (LBox 472 B). JS: 348 B heap and 1,257 B RSS per created element (happy-dom 20.9.0: 6,847 B RSS). Removed nodes are never freed: insert_node never reuses a slot and #wrappers keeps every wrapper, so churn keeps 344 B RSS/node without wrappers and 557 B with them (174 MB after 200k nodes). Allocator calls per op: create_element 1, set_attribute new 3, setting same-length text data 2, clone deep div+text 7, append/remove 0, no-op flush 0, incremental flush after one attribute change 35.5 (+1.4 KB retained per flush, cause not found), flush+layout after a paint-only change 15,738 (box tree rebuilt).",
+  "ranked_designs": [
+   "1 Free removed nodes (slot reuse, a generation that stays a Smi; A: subtrees no JS holds an id for, via a JS-written bit in the link mirror; B: weak wrappers for detached subtrees): stops unbounded growth (344-557 B RSS kept per churned node -> ~0). CPU: A about neutral, B adds a WeakRef per detached wrapper (survivor cost, to measure). Risk medium-high (identity, raw ids held in JS). Size: A medium, B large.",
+   "2 Compact node record (u32 ids, NonZero links, LocalName element names, boxed rare kinds, u32 index maps, 1024-slot chunks, links stored once): slot 208 -> 48 B (measured size_of mock), store ~433 -> ~200 B/node (estimate), create_element 1 -> 0 calls (static atoms measured at 0), parse ~12.5 -> ~3-4 calls/node (estimate). CPU positive. Risk low. Size: large but mechanical and incremental.",
+   "3 Compact attributes (LocalName names, inline values up to 22 B, thin list): ~50-80 B/attribute (estimate), set_attribute 3 -> 0-1 calls. Risk low. Size medium.",
+   "4 Style entries: (a) Option<Box<StyNode>> or a small text entry, ~256 B per non-element node, 23% of style memory here (measured count x size); risk low, size small. (b) match against the store with Servo-style snapshots instead of synced copies, ~100-150 B/element and most per-flush allocations; risk high (Stylo invalidation, sharing contract from t34/t35); size large.",
+   "5 Layout: reuse the box tree across style-only changes, cold fields out of line: 15,738 -> ~0-100 calls per paint-only change, LBox 472 -> ~280 B (estimate). CPU positive for browser mode. Risk medium. Size medium-large.",
+   "6 Dense JS wrapper array instead of the #wrappers Map (after t39): ~20-30 B per wrapped node and fewer survivors (estimate). Risk low-medium. Size medium.",
+   "7 Shared Float64Array for layout_box results: 0 allocations per geometry read. Risk low. Size small.",
+   "8 In-place text data and scratch reuse; find the +1.4 KB per flush. Size small.",
+   "9 Native dispose on window close (matters for reused workers and extra documents). Size small.",
+   "Rejected: more ComputedValues dedup (already 15 distinct for 11k elements), a bump allocator per document (conflicts with freeing nodes; mimalloc is enough), SoA beyond the links, wrappers held through napi references (a napi call per lookup)."
+  ],
+  "staged_plan": "Stage 0 (small): 4a, 7, 8, 9. Stage 1 (medium, mechanical): u32 ids and NonZero links, LocalName names, compact attributes (store ~-55%). Stage 2: free removed subtrees no JS holds an id for, after auditing every raw id the runtime keeps. Stage 3 (large): links stored once in chunked slots, dense wrapper array, weak detached wrappers (measure GC first). Stage 4 (riskiest): the style engine reads the store directly with snapshots, and layout box-tree reuse. No whole rewrite needed; each stage lands behind the Rust tests, zero-alloc tests, verify modes, WPT and the real-world guard, timed against the own-cost (4x happy-dom) and browser-mode (1.5x Chromium) targets.",
+  "decisions_for_user": "Go ahead with stage 2/3 node freeing (after an id audit), or stop at stage A? Do stage 4b only if t47 shows the style engine is a large share against Chromium?"
+ },
+ "gotchas": [
+  "Rust unit tests always run style verify mode (stylo/verify.rs: cfg!(test)), which made one incremental flush cost 1.7M allocator calls; measure with verify off (wip/perf-2-t48 adds NATIVE_DOM_STYLE_VERIFY=0 for tests).",
+  "zero_alloc_tests' counting allocator is thread-local and forwards to System, not mimalloc; work Stylo does on another thread is not counted (two UA-only engines measured 45 KB and 207 KB).",
+  "querySelectorAll('*').length creates no wrappers, so a churn test must touch nodes (e.g. firstChild) to see wrapper retention.",
+  "A release test build of native-core with Stylo takes about 25 min from a cold test profile in this container; later builds are incremental."
+ ],
+ "wip_branch": "wip/perf-2-t48 (probes and scripts; can be deleted after review)"
+}
