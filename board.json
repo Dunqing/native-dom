@@ -15,7 +15,5 @@
     "browser_mode_vs_chromium_at_dcaf733": "Vuetify 1.27x, bits-ui 1.36x (upper bound; research data/2026-11-28-read-cache/)",
     "targets": "docs/design/defaults.md 'Performance targets': browser mode >= 1.5x Chromium; real-world own cost >= 2x lower than happy-dom"
   },
-  "queue_order": [
-    "t26"
-  ]
+  "queue_order": []
 }
