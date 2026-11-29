@@ -242,3 +242,15 @@ impl DocumentStore {
         };
     }
 }
+
+impl NodeIterators {
+    /// The roots, references and candidates of the live iterators.
+    pub(super) fn referenced_nodes(&self) -> Vec<NodeId> {
+        let mut nodes = Vec::new();
+        for state in self.slots.iter().flatten() {
+            nodes.push(state.root);
+            nodes.extend(state.pointers.iter().map(|pointer| pointer.node));
+        }
+        nodes
+    }
+}

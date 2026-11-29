@@ -381,3 +381,10 @@ impl DocumentStore {
         }
     }
 }
+
+impl LiveRanges {
+    /// Whether a live range has a boundary point in `node`.
+    pub(super) fn references(&self, node: NodeId) -> bool {
+        !self.by_node.is_empty() && self.by_node.get(&node).is_some_and(|keys| !keys.is_empty())
+    }
+}

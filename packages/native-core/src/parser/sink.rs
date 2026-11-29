@@ -17,6 +17,9 @@ pub(super) struct HtmlSink {
     /// below are indexed from it, so their size follows the parsed markup
     /// rather than every node the document has ever allocated.
     first_new_index: usize,
+    /// Elements this parse created in freed slots (below `first_new_index`), by slot index,
+    /// with their order among them.
+    reused: RefCell<rustc_hash::FxHashMap<u32, usize>>,
     element_names: RefCell<Vec<Option<QualName>>>,
     template_contents: RefCell<Vec<Option<NodeId>>>,
     mathml_annotation_xml_integration_points: RefCell<Vec<bool>>,
@@ -32,6 +35,7 @@ impl HtmlSink {
             store: RefCell::new(store),
             document,
             first_new_index,
+            reused: RefCell::default(),
             element_names: RefCell::new(Vec::new()),
             template_contents: RefCell::new(Vec::new()),
             mathml_annotation_xml_integration_points: RefCell::new(Vec::new()),
@@ -81,10 +85,27 @@ impl HtmlSink {
         })
     }
 
-    /// The side-table slot of a node this parse created, or None for nodes
-    /// that existed before it, which have no entries.
+    /// The side-table slot of an element this parse created, or None for nodes that
+    /// existed before it, which have no entries. Elements in new slots take the even
+    /// table slots and elements in freed slots the odd ones.
     fn slot(&self, node: NodeId) -> Option<usize> {
-        node.index().checked_sub(self.first_new_index)
+        match node.index().checked_sub(self.first_new_index) {
+            Some(fresh) => Some(fresh * 2),
+            None => self
+                .reused
+                .borrow()
+                .get(&(node.index() as u32))
+                .map(|order| order * 2 + 1),
+        }
+    }
+
+    /// Records an element created in a freed slot, so `slot` finds its entries.
+    fn note_created(&self, node: NodeId) {
+        if node.index() < self.first_new_index {
+            let mut reused = self.reused.borrow_mut();
+            let order = reused.len();
+            reused.insert(node.index() as u32, order);
+        }
     }
 
     fn new_node_slot(&self, node: NodeId) -> usize {
@@ -278,9 +299,22 @@ impl TreeSink for HtmlSink {
     type Output = ParseOutput;
 
     fn finish(self) -> Self::Output {
-        let Self { store, error, .. } = self;
+        let Self {
+            store,
+            error,
+            first_new_index,
+            reused,
+            ..
+        } = self;
+        let mut store = store.into_inner();
+        // Nodes the parse made and left without a parent, such as a fragment parse's
+        // context element, can be freed like removed ones.
+        let reused = reused.into_inner();
+        store.note_parser_roots(
+            (first_new_index..store.arena_len()).chain(reused.keys().map(|&index| index as usize)),
+        );
         ParseOutput {
-            store: store.into_inner(),
+            store,
             error: error.into_inner(),
         }
     }
@@ -319,6 +353,7 @@ impl TreeSink for HtmlSink {
                     )
                 }),
         );
+        self.note_created(element);
         self.set_element_name(element, name);
 
         if flags.template {

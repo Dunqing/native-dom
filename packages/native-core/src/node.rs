@@ -59,27 +59,34 @@ impl NodeId {
         self.generation
     }
 
-    /// The number JavaScript sees for this id. Every live node is at generation 1 (slots are
-    /// never reused), and those ids are `index + 1`: small integers that V8 keeps unboxed, so
-    /// returning one allocates nothing and wrapper maps key on them cheaply. Zero stays
-    /// unused. Other generations keep `generation * 2^32 + index`.
+    /// The number JavaScript sees for this id: a small integer (a Smi) that V8 keeps
+    /// unboxed, so returning one allocates nothing and wrapper tables key on it cheaply.
+    /// The low [`JS_INDEX_BITS`] bits are `index + 1` and the bits above them
+    /// `generation - 1`, so a node at generation 1 is `index + 1` and the value stays below
+    /// 2^31 up to [`MAX_SMI_GENERATION`]. Zero stays unused. Slots past the Smi range keep
+    /// `generation * 2^32 + index`, which is never below 2^32.
     pub fn to_js_number(self) -> u64 {
-        if self.generation == 1 {
-            u64::from(self.slot.get())
+        let slot = u64::from(self.slot.get());
+        if slot < JS_INDEX_LIMIT && (1..=MAX_SMI_GENERATION).contains(&self.generation) {
+            (u64::from(self.generation - 1) << JS_INDEX_BITS) | slot
         } else {
             (u64::from(self.generation) << 32) | self.index() as u64
         }
     }
 
-    /// The id for a number from [`NodeId::to_js_number`].
+    /// The id for a number from [`NodeId::to_js_number`]. Numbers it never returns decode
+    /// to an id no slot matches.
     pub fn from_js_number(value: u64) -> Self {
-        if value == 0 {
-            // Never handed out; decodes to an id no slot matches.
+        if value == 0 || (1 << 31..1 << 32).contains(&value) {
             Self::from_parts(0, 0)
-        } else if value <= u64::from(u32::MAX) {
-            Self {
-                slot: NonZeroU32::new(value as u32).unwrap(),
-                generation: 1,
+        } else if value < 1 << 31 {
+            let slot = (value & (JS_INDEX_LIMIT - 1)) as u32;
+            match NonZeroU32::new(slot) {
+                Some(slot) => Self {
+                    slot,
+                    generation: (value >> JS_INDEX_BITS) as u32 + 1,
+                },
+                None => Self::from_parts(0, 0),
             }
         } else if (value & 0xffff_ffff) == u64::from(u32::MAX) {
             // Slot index u32::MAX is never handed out.
@@ -88,7 +95,22 @@ impl NodeId {
             Self::from_parts((value & 0xffff_ffff) as usize, (value >> 32) as u32)
         }
     }
+
+    /// Whether JavaScript sees this id as a Smi, the form the link mirror can hold.
+    pub(crate) fn is_small(self) -> bool {
+        u64::from(self.slot.get()) < JS_INDEX_LIMIT
+            && (1..=MAX_SMI_GENERATION).contains(&self.generation)
+    }
 }
+
+/// Bits of a JavaScript node id that hold `index + 1` (see [`NodeId::to_js_number`]).
+pub(crate) const JS_INDEX_BITS: u32 = 24;
+const JS_INDEX_LIMIT: u64 = 1 << JS_INDEX_BITS;
+/// The last generation a slot inside the Smi range reaches. A freed slot at this generation
+/// is retired instead of reused, so its ids never repeat.
+pub(crate) const MAX_SMI_GENERATION: u32 = 128;
+/// Slots below this index have Smi ids.
+pub(crate) const SMALL_SLOTS: usize = (JS_INDEX_LIMIT - 1) as usize;
 
 /// An attribute: its qualified name as an atom, shared by every element that has it
 /// (`class`, `aria-*`, a component's `data-v-*`), and its value inline up to 24 bytes.

@@ -4642,6 +4642,8 @@ export class Node extends EventTarget {
           }
         }
         if (skipped) {
+          // Wrapped later, after listeners may have removed and freed them otherwise.
+          document._holdIds(ids);
           lazyEventPaths.set(path, { document, ids });
         }
         if (path[lastIndex] === document && document._isShownInWindow()) {
@@ -5540,7 +5542,7 @@ export class Document extends Node {
       // namespace on the wrapper, as #createHTMLElement does, not in this document's maps.
       const element = this.#createElementWrapper(id, nodeName, namespaceURI) as Element;
       element._recordedNamespace = namespaceURI;
-      this.#wrappers.set(id, element);
+      this.#remember(id, element);
       if (runtimeStats.enabled) {
         recordWrapperCreated(nodeName);
       }
@@ -5566,7 +5568,7 @@ export class Document extends Node {
       }
       if (name !== asciiLowercase(name)) {
         const element = new HTMLUnknownElement(this, id, nodeName);
-        this.#wrappers.set(id, element);
+        this.#remember(id, element);
         if (runtimeStats.enabled) {
           recordWrapperCreated(nodeName);
         }
@@ -5598,7 +5600,7 @@ export class Document extends Node {
     }
     const id = this._native.createTextNode(String(value));
     const node = new Text(this, id, "#text");
-    this.#wrappers.set(id, node);
+    this.#remember(id, node);
     if (runtimeStats.enabled) {
       recordWrapperCreated("#text");
     }
@@ -5616,7 +5618,7 @@ export class Document extends Node {
     }
     const id = this._native.createComment(String(value));
     const node = new Comment(this, id, "#comment");
-    this.#wrappers.set(id, node);
+    this.#remember(id, node);
     if (runtimeStats.enabled) {
       recordWrapperCreated("#comment");
     }
@@ -5644,7 +5646,7 @@ export class Document extends Node {
     }
     const id = this._native.createCDATASection(text);
     const node = new CDATASection(this, id, "#cdata-section");
-    this.#wrappers.set(id, node);
+    this.#remember(id, node);
     return node;
   }
 
@@ -5670,7 +5672,7 @@ export class Document extends Node {
     }
     const id = this._native.createComment(normalizedData);
     const node = new ProcessingInstruction(this, id, normalizedTarget);
-    this.#wrappers.set(id, node);
+    this.#remember(id, node);
     if (runtimeStats.enabled) {
       recordWrapperCreated(normalizedTarget);
     }
@@ -5683,7 +5685,7 @@ export class Document extends Node {
     }
     const id = this._native.createDocumentFragment();
     const fragment = new DocumentFragment(this, id, "#document-fragment");
-    this.#wrappers.set(id, fragment);
+    this.#remember(id, fragment);
     if (runtimeStats.enabled) {
       recordWrapperCreated("#document-fragment");
     }
@@ -6260,6 +6262,17 @@ export class Document extends Node {
     return this.#wrappers.get(node._nativeId) === node;
   }
 
+  /** Caches `node` as `id`'s wrapper and marks the node held, so it is never freed. */
+  #remember(id: NodeId, node: Node): void {
+    this.#wrappers.set(id, node);
+    this._links.hold(id);
+  }
+
+  /** Marks ids the runtime keeps without wrappers (static lists, event paths) as held. */
+  _holdIds(ids: ArrayLike<NodeId>): void {
+    this._links.holdAll(ids);
+  }
+
   _storeWrapper(id: NodeId, node: Node): void {
     // A new wrapper for the same element, as an upgrade makes, keeps the namespace the
     // old one recorded.
@@ -6272,7 +6285,7 @@ export class Document extends Node {
     ) {
       node._recordedNamespace = previous._recordedNamespace;
     }
-    this.#wrappers.set(id, node);
+    this.#remember(id, node);
     if (node instanceof HTMLFormElement) {
       this.#hasFormWrappers = true;
     }
@@ -6339,7 +6352,7 @@ export class Document extends Node {
       return element;
     }
     const unknown = new HTMLUnknownElement(this, id, nodeName);
-    this.#wrappers.set(id, unknown);
+    this.#remember(id, unknown);
     return unknown;
   }
 
@@ -6967,7 +6980,10 @@ export class Document extends Node {
     const rootId = form.isConnected ? this.#documentNodeId : formId;
     const nativeIdSet = new Set(nativeIds);
     const customIds = new Set<NodeId>();
-    for (const id of this._native.documentOrderIds(rootId)) {
+    const orderIds = this._native.documentOrderIds(rootId);
+    // Wrapping may run constructors that remove later ones.
+    this._holdIds(orderIds);
+    for (const id of orderIds) {
       if (nativeIdSet.has(id) || this._native.nodeType(id) !== Node.ELEMENT_NODE) {
         continue;
       }
@@ -7114,7 +7130,7 @@ export class Document extends Node {
 
   _wrapCreatedHTMLElement(id: NodeId, nodeName: string): HTMLElement {
     const wrapper = createHTMLElementWrapper(this, id, nodeName);
-    this.#wrappers.set(id, wrapper);
+    this.#remember(id, wrapper);
     // A new form has no controls, so its named properties wait for the first insertion.
     if (nodeName === "FORM") {
       this.#hasFormWrappers = true;
@@ -7152,7 +7168,7 @@ export class Document extends Node {
               : knownNodeName === "#document-fragment"
                 ? new DocumentFragment(this, id, knownNodeName)
                 : this.#createElementWrapper(id, knownNodeName, this._namespaceFor(id));
-      this.#wrappers.set(id, wrapper);
+      this.#remember(id, wrapper);
       if (runtimeStats.enabled) {
         recordWrapperCreated(knownNodeName);
       }
@@ -7184,7 +7200,7 @@ export class Document extends Node {
                       ? (this.#namespaces.get(id) ?? null)
                       : this.#inferNamespaceFor(id, nodeName, parentId)
                   );
-    this.#wrappers.set(id, wrapper);
+    this.#remember(id, wrapper);
     if (runtimeStats.enabled) {
       recordWrapperCreated(nodeName);
     }
@@ -8656,7 +8672,19 @@ export class SVGSVGElement extends SVGElement {}
 
 export class SVGPathElement extends SVGElement {}
 
+let styleOwnerOrder = 0;
+
+/**
+ * A counter for style sheet owners. Node ids no longer follow creation order once
+ * removed nodes' slots are reused (docs/design/node-lifetime.md).
+ */
+function nextStyleOwnerOrder(): number {
+  return styleOwnerOrder++;
+}
+
 export class SVGStyleElement extends SVGElement {
+  /** When the wrapper was made, which orders style sheets by owner (`activeSheets`). */
+  readonly _creationOrder = nextStyleOwnerOrder();
   #sheet: CSSStyleSheet | null = null;
   #sheetText = "";
   #sheetStamp = -1;
@@ -13064,6 +13092,8 @@ Object.defineProperty(HTMLLIElement.prototype, "value", {
 });
 
 export class HTMLLinkElement extends HTMLElement {
+  /** When the wrapper was made, which orders style sheets by owner (`activeSheets`). */
+  readonly _creationOrder = nextStyleOwnerOrder();
   declare onerror: ((event: Event) => unknown) | null;
   declare onload: ((event: Event) => unknown) | null;
 
@@ -14335,6 +14365,8 @@ defineHTMLElementForwarders(HTMLSelectElement.prototype, [
 defineEventHandlerAttributes(HTMLSelectElement.prototype, ["change", "input"]);
 
 export class HTMLStyleElement extends HTMLElement {
+  /** When the wrapper was made, which orders style sheets by owner (`activeSheets`). */
+  readonly _creationOrder = nextStyleOwnerOrder();
   #sheet: CSSStyleSheet | null = null;
   #sheetStamp = -1;
   #sheetStore: NativeDocumentBinding | null = null;

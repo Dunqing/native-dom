@@ -278,6 +278,28 @@ pub struct EngineStats {
 }
 
 impl StyleEngine {
+    /// Whether the next flush needs the entries of removed nodes: `:has()` invalidation
+    /// compares a changed child list with the old children it synced. A full restyle
+    /// (the style log overflowed) doesn't.
+    pub fn needs_removed_entries(&self, store: &DocumentStore) -> bool {
+        self.sheets_have_relative_selectors
+            && !store.style_log.overflowed
+            && !store.style_log.changes.is_empty()
+    }
+
+    /// Drops the entries of nodes the store freed, whose slots new nodes may take.
+    pub fn forget_slots(&mut self, slots: &[u32]) {
+        for &slot in slots {
+            let index = slot as usize;
+            if let Some(entry) = self.nodes.get_mut(index) {
+                *entry = None;
+            }
+            if let Some(synced) = self.synced_in.get_mut(index) {
+                *synced = 0;
+            }
+        }
+    }
+
     pub fn new(width: u32, height: u32) -> Self {
         init_prefs();
         let lock = sheets::lock();

@@ -6,8 +6,13 @@
 // previous sibling, next sibling, and a shadow root's host. A value is the linked node's id, 0
 // for none, or 0xffffffff when the id doesn't fit and the native call must answer. Each chunk
 // is a `Uint32Array` over the store's memory, which the store writes on every link change,
-// so nothing here is ever stale or needs invalidating. A node id is its slot index plus one
-// (`NodeId::to_js_number`); larger ids aren't mirrored.
+// so nothing here is ever stale or needs invalidating. A node id's low 24 bits are its slot
+// index plus one and the bits above them its slot's generation (`NodeId::to_js_number`);
+// ids of 2^31 and up aren't mirrored.
+//
+// `hold` marks every node the runtime keeps a wrapper or an id for in a second set of
+// chunks, one bit per node (`heldChunk`), and native-core frees removed subtrees with no
+// marks (docs/design/node-lifetime.md).
 import type { NativeDocument } from "@native-dom/native-core";
 
 export const LINK_PARENT = 0;
@@ -21,21 +26,52 @@ const CHUNK_SHIFT = 10;
 const CHUNK_MASK = (1 << CHUNK_SHIFT) - 1;
 const SLOTS = 6;
 const UNKNOWN = 0xffffffff;
-const MAX_MIRRORED_ID = 0xfffffffe;
 const MAX_CONNECTED_WALK = 12;
 
-type LinkSource = Pick<NativeDocument, "linkChunk">;
+const MAX_MIRRORED_ID = 0x7fffffff;
+const INDEX_MASK = 0xffffff;
+
+type LinkSource = Pick<NativeDocument, "linkChunk"> &
+  Partial<Pick<NativeDocument, "enableNodeFreeing" | "heldChunk">>;
 
 export class TreeLinks {
   readonly #native: LinkSource;
   readonly #documentNodeId: number;
   readonly #chunks: (Uint32Array | undefined)[] = [];
+  readonly #held: (Uint32Array | undefined)[] = [];
   /** False when the runtime gave no chunk (no external buffers): every read misses. */
   #available = true;
 
   constructor(native: LinkSource, documentNodeId: number) {
     this.#native = native;
     this.#documentNodeId = documentNodeId;
+    // Created with the store, before any wrapper: once the marks are known to work, every
+    // node the runtime keeps is marked, so the store may free the others.
+    if (native.heldChunk !== undefined && this.#loadHeld(0) !== undefined) {
+      native.enableNodeFreeing?.();
+    }
+  }
+
+  /**
+   * Marks `id` as kept by the runtime (a wrapper, or an id stored past the current call), so
+   * native-core never frees it. Cheap enough for every wrapper: one bit set.
+   */
+  hold(id: number): void {
+    if (id > MAX_MIRRORED_ID) {
+      return;
+    }
+    const index = (id & INDEX_MASK) - 1;
+    const held = this.#held[index >>> CHUNK_SHIFT] ?? this.#loadHeld(index >>> CHUNK_SHIFT);
+    if (held !== undefined) {
+      held[(index & CHUNK_MASK) >>> 5] |= 1 << (index & 31);
+    }
+  }
+
+  /** `hold` for each id of a list the runtime keeps. */
+  holdAll(ids: ArrayLike<number>): void {
+    for (let i = 0; i < ids.length; i++) {
+      this.hold(ids[i]!);
+    }
   }
 
   /** The node linked from `id` in `slot`, null for none, undefined when native must answer. */
@@ -43,7 +79,7 @@ export class TreeLinks {
     if (id > MAX_MIRRORED_ID) {
       return undefined;
     }
-    const index = id - 1;
+    const index = (id & INDEX_MASK) - 1;
     const chunk = this.#chunks[index >>> CHUNK_SHIFT] ?? this.#load(index >>> CHUNK_SHIFT);
     if (chunk === undefined) {
       return undefined;
@@ -64,7 +100,7 @@ export class TreeLinks {
       if (current > MAX_MIRRORED_ID) {
         return undefined;
       }
-      const index = current - 1;
+      const index = (current & INDEX_MASK) - 1;
       const chunk = chunks[index >>> CHUNK_SHIFT] ?? this.#load(index >>> CHUNK_SHIFT);
       if (chunk === undefined) {
         return undefined;
@@ -83,6 +119,18 @@ export class TreeLinks {
       current = next;
     }
     return undefined;
+  }
+
+  #loadHeld(chunk: number): Uint32Array | undefined {
+    const array = this.#native.heldChunk?.(chunk) ?? undefined;
+    if (array === undefined) {
+      return undefined;
+    }
+    while (this.#held.length < chunk) {
+      this.#held.push(undefined);
+    }
+    this.#held[chunk] = array;
+    return array;
   }
 
   #load(chunk: number): Uint32Array | undefined {

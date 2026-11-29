@@ -9,6 +9,7 @@ pub(crate) type NodeIndex = FxHashMap<String, Vec<NodeId>>;
 
 mod attributes;
 mod language;
+mod lifetime;
 mod link_mirror;
 use link_mirror::LinkMirror;
 mod mutation;
@@ -170,6 +171,34 @@ pub struct DocumentStore {
     /// Style-relevant changes since Stylo last flushed.
     #[cfg(feature = "stylo")]
     pub(crate) style_log: StyleLog,
+    /// Freed slots a new node can take, most recently freed last (`lifetime`).
+    free_slots: Vec<u32>,
+    /// Slots freed since the engines last dropped their entries for them.
+    freed_slots: Vec<u32>,
+    /// Roots of subtrees removed since the last `reclaim_detached`.
+    detached_roots: Vec<NodeId>,
+    reclaim_scratch: Vec<NodeId>,
+    reclaim_keys: Vec<(u8, CompactString, NodeId)>,
+    /// Whether the runtime marks the nodes it holds, so removed ones can be freed. A
+    /// clone starts without the runtime's marks, so it starts off.
+    node_freeing: FreeingSwitch,
+}
+
+/// `false` in a clone: see [`DocumentStore::node_freeing`].
+#[derive(Debug, Default)]
+struct FreeingSwitch(bool);
+
+impl Clone for FreeingSwitch {
+    fn clone(&self) -> Self {
+        Self(false)
+    }
+}
+
+impl std::ops::Deref for FreeingSwitch {
+    type Target = bool;
+    fn deref(&self) -> &bool {
+        &self.0
+    }
 }
 
 /// What changed since the style engine's last flush, recorded as mutations happen so
@@ -275,6 +304,12 @@ impl DocumentStore {
             layout_version: 0,
             #[cfg(feature = "stylo")]
             style_log: StyleLog::new(),
+            free_slots: Vec::new(),
+            freed_slots: Vec::new(),
+            detached_roots: Vec::new(),
+            reclaim_scratch: Vec::new(),
+            reclaim_keys: Vec::new(),
+            node_freeing: FreeingSwitch(false),
         };
 
         let document = store.insert_node(NodeKind::Document);
@@ -334,6 +369,12 @@ impl DocumentStore {
             layout_version: 0,
             #[cfg(feature = "stylo")]
             style_log: StyleLog::new(),
+            free_slots: Vec::new(),
+            freed_slots: Vec::new(),
+            detached_roots: Vec::new(),
+            reclaim_scratch: Vec::new(),
+            reclaim_keys: Vec::new(),
+            node_freeing: FreeingSwitch(false),
         };
         let document = store.insert_node(NodeKind::Document);
         store.document_node = document;
@@ -1016,13 +1057,18 @@ impl DocumentStore {
                 .filter(|name| is_event_handler_attribute(name))
                 .count();
         }
+        self.stats.nodes_created += 1;
+        if let Some(index) = self.reusable_slot() {
+            let slot = &mut self.nodes[index];
+            slot.node = Some(NodeData::new(kind));
+            return NodeId::new(index, slot.generation);
+        }
         let index = self.nodes.len();
         let id = NodeId::new(index, 1);
         self.nodes.push(NodeSlot {
             generation: 1,
             node: Some(NodeData::new(kind)),
         });
-        self.stats.nodes_created += 1;
         id
     }
 

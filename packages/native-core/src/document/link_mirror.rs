@@ -29,6 +29,7 @@ const HOST_SLOT: usize = 5;
 /// One chunk's memory, freed when the store and every typed array over it are gone.
 pub struct LinkChunk {
     data: NonNull<u32>,
+    len: usize,
 }
 
 // SAFETY: the chunk is plain memory. The store writes it and JavaScript reads it on the
@@ -38,10 +39,14 @@ unsafe impl Sync for LinkChunk {}
 
 impl LinkChunk {
     fn new() -> Self {
-        let data: Box<[u32]> = vec![0; CHUNK_LEN].into_boxed_slice();
+        Self::with_len(CHUNK_LEN)
+    }
+
+    fn with_len(len: usize) -> Self {
+        let data: Box<[u32]> = vec![0; len].into_boxed_slice();
         // SAFETY: a boxed slice's pointer is non-null.
         let data = unsafe { NonNull::new_unchecked(Box::into_raw(data).cast::<u32>()) };
-        Self { data }
+        Self { data, len }
     }
 
     /// The chunk's memory, for a typed array over it.
@@ -50,11 +55,18 @@ impl LinkChunk {
     }
 
     pub fn len(&self) -> usize {
-        CHUNK_LEN
+        self.len
+    }
+
+    fn read(&self, offset: usize) -> u32 {
+        debug_assert!(offset < self.len);
+        // SAFETY: in bounds; JavaScript writes the chunk only between native calls on this
+        // thread.
+        unsafe { self.data.as_ptr().add(offset).read() }
     }
 
     fn write(&self, offset: usize, value: u32) {
-        debug_assert!(offset < CHUNK_LEN);
+        debug_assert!(offset < self.len);
         // SAFETY: in bounds; no Rust reference into the chunk exists, and JavaScript only
         // reads it between native calls on this thread.
         unsafe { self.data.as_ptr().add(offset).write(value) }
@@ -63,11 +75,11 @@ impl LinkChunk {
 
 impl Drop for LinkChunk {
     fn drop(&mut self) {
-        // SAFETY: `data` came from `Box::into_raw` of a `CHUNK_LEN` slice in `new`.
+        // SAFETY: `data` came from `Box::into_raw` of a `len` slice in `with_len`.
         unsafe {
             drop(Box::from_raw(std::ptr::slice_from_raw_parts_mut(
                 self.data.as_ptr(),
-                CHUNK_LEN,
+                self.len,
             )));
         }
     }
@@ -76,6 +88,10 @@ impl Drop for LinkChunk {
 #[derive(Default)]
 pub struct LinkMirror {
     chunks: Vec<Option<Arc<LinkChunk>>>,
+    /// The runtime's held marks, one bit per node, in chunks of [`LINK_CHUNK_NODES`]
+    /// nodes: set for every node the runtime keeps a wrapper or an id for, so the store
+    /// never frees it (`lifetime`). A chunk the runtime never asked for has no marks.
+    held: Vec<Option<Arc<LinkChunk>>>,
 }
 
 /// A cloned store starts without a mirror: its runtime asks for its own chunks.
@@ -84,6 +100,8 @@ impl Clone for LinkMirror {
         Self::default()
     }
 }
+
+const HELD_CHUNK_LEN: usize = LINK_CHUNK_NODES / 32;
 
 impl fmt::Debug for LinkMirror {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -95,10 +113,8 @@ impl fmt::Debug for LinkMirror {
 fn js_link(id: Option<NodeId>) -> u32 {
     match id {
         None => 0,
-        Some(id) => u32::try_from(id.to_js_number())
-            .ok()
-            .filter(|&n| n != LINK_UNKNOWN)
-            .unwrap_or(LINK_UNKNOWN),
+        Some(id) if id.is_small() => id.to_js_number() as u32,
+        Some(_) => LINK_UNKNOWN,
     }
 }
 
@@ -127,6 +143,45 @@ impl LinkMirror {
                 js_link(host),
             );
         }
+    }
+
+    /// Whether the runtime marked the node at `index` as held.
+    pub(crate) fn is_held(&self, index: usize) -> bool {
+        self.held
+            .get(index / LINK_CHUNK_NODES)
+            .and_then(|chunk| chunk.as_deref())
+            .is_some_and(|chunk| {
+                let bit = index % LINK_CHUNK_NODES;
+                chunk.read(bit / 32) & (1 << (bit % 32)) != 0
+            })
+    }
+
+    /// Zeroes a freed slot's links and held mark.
+    pub(crate) fn clear(&self, index: usize) {
+        if let Some(chunk) = self.chunk_for(index) {
+            let base = (index % LINK_CHUNK_NODES) * LINK_SLOTS;
+            for slot in 0..LINK_SLOTS {
+                chunk.write(base + slot, 0);
+            }
+        }
+        if let Some(chunk) = self
+            .held
+            .get(index / LINK_CHUNK_NODES)
+            .and_then(|c| c.as_deref())
+        {
+            let bit = index % LINK_CHUNK_NODES;
+            chunk.write(bit / 32, chunk.read(bit / 32) & !(1 << (bit % 32)));
+        }
+    }
+
+    /// The held-mark chunk `chunk`, allocated on first use.
+    pub(crate) fn held_chunk(&mut self, chunk: usize) -> Arc<LinkChunk> {
+        if self.held.len() <= chunk {
+            self.held.resize(chunk + 1, None);
+        }
+        self.held[chunk]
+            .get_or_insert_with(|| Arc::new(LinkChunk::with_len(HELD_CHUNK_LEN)))
+            .clone()
     }
 }
 

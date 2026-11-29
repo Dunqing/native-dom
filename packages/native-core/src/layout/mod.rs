@@ -197,6 +197,15 @@ impl Default for LayoutEngine {
 }
 
 impl LayoutEngine {
+    /// Forgets the boxes of nodes the store freed, whose slots new nodes may take.
+    pub fn forget_slots(&mut self, slots: &[u32]) {
+        for &slot in slots {
+            if let Some(entry) = self.node_box.get_mut(slot as usize) {
+                *entry = NONE;
+            }
+        }
+    }
+
     pub fn new() -> Self {
         Self {
             boxes: Vec::new(),

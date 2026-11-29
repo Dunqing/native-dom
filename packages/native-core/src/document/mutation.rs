@@ -580,6 +580,7 @@ impl DocumentStore {
             child_node.next_sibling = None;
         }
         self.note_children_changed(parent);
+        self.note_detached(child);
         Ok(true)
     }
 

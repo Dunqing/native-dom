@@ -1,0 +1,422 @@
+//! Freeing removed nodes (docs/design/node-lifetime.md).
+//!
+//! A subtree removed from its parent is freed once nothing can reach it: no JavaScript
+//! wrapper or held id for any node in it (the runtime marks those in the link mirror, see
+//! [`super::link_mirror`]), and no live range or node iterator pointing into it. Its slots
+//! go on a free list with their generation advanced, so an id that outlived its node
+//! names no slot instead of the slot's next node.
+//!
+//! Removal only records the subtree's root. The check and the freeing wait for
+//! [`DocumentStore::reclaim_detached`], which the N-API layer calls between operations, so
+//! a node a native algorithm detaches and inserts again (a move, the parser's adoption
+//! agency) is never freed in between.
+
+use super::{DocumentStore, NodeId, NodeKind};
+use crate::node::{MAX_SMI_GENERATION, SMALL_SLOTS};
+use compact_str::CompactString;
+
+impl DocumentStore {
+    /// Lets the store free removed subtrees. The runtime calls it once it can mark the
+    /// nodes it holds (`held_chunk`); until then every node counts as held.
+    pub fn enable_node_freeing(&mut self) {
+        self.node_freeing = super::FreeingSwitch(true);
+    }
+
+    pub fn node_freeing_enabled(&self) -> bool {
+        *self.node_freeing
+    }
+
+    /// Records a node that just lost its parent, for [`Self::reclaim_detached`].
+    pub(super) fn note_detached(&mut self, root: NodeId) {
+        // A held node stays held, so its subtree can never be freed: most removals the
+        // runtime makes are of nodes it wrapped, and cost one mirror read here.
+        if *self.node_freeing && !self.link_mirror.is_held(root.index()) {
+            self.detached_roots.push(root);
+        }
+    }
+
+    /// Records the parentless nodes among `indexes`, which a parse just created, for
+    /// [`Self::reclaim_detached`].
+    pub(crate) fn note_parser_roots(&mut self, indexes: impl Iterator<Item = usize>) {
+        if !*self.node_freeing {
+            return;
+        }
+        for index in indexes {
+            let slot = &self.nodes[index];
+            if slot.node.as_ref().is_some_and(|node| node.parent.is_none()) {
+                let id = NodeId::new(index, slot.generation);
+                self.detached_roots.push(id);
+            }
+        }
+    }
+
+    /// The runtime's held marks for nodes `chunk * 1024 ..`, one bit each, which it sets
+    /// for every node it wraps or keeps an id for.
+    pub fn held_chunk(&mut self, chunk: usize) -> std::sync::Arc<super::link_mirror::LinkChunk> {
+        self.link_mirror.held_chunk(chunk)
+    }
+
+    /// Whether removals are waiting for [`Self::reclaim_detached`].
+    pub fn has_detached_roots(&self) -> bool {
+        !self.detached_roots.is_empty()
+    }
+
+    /// Frees each recorded subtree that is still a root (no parent, not a shadow root or
+    /// template contents) and that nothing holds. Returns how many nodes were freed.
+    pub fn reclaim_detached(&mut self) -> usize {
+        if self.detached_roots.is_empty() {
+            return 0;
+        }
+        let roots = std::mem::take(&mut self.detached_roots);
+        let mut freed = 0;
+        let mut subtree = std::mem::take(&mut self.reclaim_scratch);
+        for &root in &roots {
+            subtree.clear();
+            if self.collect_unheld_subtree(root, &mut subtree) {
+                freed += subtree.len();
+                self.free_nodes(&subtree);
+            }
+        }
+        subtree.clear();
+        self.reclaim_scratch = subtree;
+        // Keep the list's capacity for the next batch of removals.
+        let mut roots = roots;
+        roots.clear();
+        if self.detached_roots.is_empty() {
+            self.detached_roots = roots;
+        }
+        freed
+    }
+
+    /// Whether JavaScript holds `id` (a wrapper or a kept id), or the store must keep it.
+    fn is_held(&self, id: NodeId) -> bool {
+        // Ids past the Smi range aren't mirrored, so the runtime can't mark them.
+        id.index() >= SMALL_SLOTS
+            || id == self.document_node
+            || id == self.document_element
+            || id == self.head
+            || id == self.body
+            || self.selector_target == Some(id)
+            || self.link_mirror.is_held(id.index())
+            || self.live_ranges.references(id)
+    }
+
+    /// Collects `root`'s shadow-including subtree, template contents included, when
+    /// `root` is still a detached root and no node in it is held. Returns false, leaving
+    /// `out` partly filled, when the subtree must stay.
+    fn collect_unheld_subtree(&self, root: NodeId, out: &mut Vec<NodeId>) -> bool {
+        let Ok(node) = self.node(root) else {
+            return false;
+        };
+        if node.parent.is_some()
+            || self.shadow_hosts.contains_key(&root)
+            || self.template_contents.contains(&root)
+            || self.is_held(root)
+        {
+            return false;
+        }
+        let iterators = self.node_iterators.referenced_nodes();
+        out.push(root);
+        let mut next = 0;
+        while next < out.len() {
+            let id = out[next];
+            next += 1;
+            let Ok(node) = self.node(id) else {
+                return false;
+            };
+            if next > 1 && self.is_held(id) {
+                return false;
+            }
+            if iterators.contains(&id) {
+                return false;
+            }
+            let mut child = node.first_child;
+            while let Some(child_id) = child {
+                out.push(child_id);
+                child = self.node(child_id).ok().and_then(|n| n.next_sibling);
+            }
+            if let NodeKind::Element(element) = &node.kind {
+                if let Some(content) = element.template_content {
+                    out.push(content);
+                }
+            }
+            if !self.shadow_roots.is_empty() {
+                if let Some(&shadow) = self.shadow_roots.get(&id) {
+                    out.push(shadow);
+                }
+            }
+        }
+        true
+    }
+
+    /// Frees `nodes`, which [`Self::collect_unheld_subtree`] found unreachable, dropping
+    /// every side table entry for them.
+    fn free_nodes(&mut self, nodes: &[NodeId]) {
+        let mut keys = std::mem::take(&mut self.reclaim_keys);
+        for &id in nodes {
+            if let Ok(node) = self.node(id) {
+                if let NodeKind::Element(element) = &node.kind {
+                    // Short keys are inline: no allocation for most tags, ids and classes.
+                    keys.push((0, CompactString::from(&*element.local_name), id));
+                    if let Some(value) = element.attributes.get("id") {
+                        keys.push((1, CompactString::from(value), id));
+                    }
+                    if let Some(value) = element.attributes.get("class") {
+                        for token in value.split_ascii_whitespace() {
+                            keys.push((2, CompactString::from(token), id));
+                        }
+                    }
+                }
+            }
+            self.forget_side_tables(id);
+            let index = id.index();
+            let slot = &mut self.nodes[index];
+            slot.node = None;
+            self.link_mirror.clear(index);
+            self.freed_slots.push(index as u32);
+            // A slot inside the Smi range stops at MAX_SMI_GENERATION, so its ids never
+            // repeat; slots past it use the wide id form and can count further.
+            let last = if index < SMALL_SLOTS {
+                MAX_SMI_GENERATION
+            } else {
+                u32::MAX - 1
+            };
+            if slot.generation < last {
+                slot.generation += 1;
+                self.free_slots.push(index as u32);
+            }
+        }
+        keys.sort_unstable();
+        keys.dedup();
+        let mut start = 0;
+        while start < keys.len() {
+            let (kind, key) = (keys[start].0, keys[start].1.clone());
+            let mut end = start + 1;
+            while end < keys.len() && keys[end].0 == kind && keys[end].1 == key {
+                end += 1;
+            }
+            let index = match kind {
+                0 => &mut self.tag_index,
+                1 => &mut self.id_index,
+                _ => &mut self.class_index,
+            };
+            if let Some(ids) = index.get_mut(key.as_str()) {
+                let freed = end - start;
+                if freed * 8 >= ids.len() {
+                    let nodes = &self.nodes;
+                    ids.retain(|id| super::node_in(nodes, *id).is_some());
+                } else {
+                    // Few of a long list: removed nodes are usually recent, near its end.
+                    for (_, _, id) in &keys[start..end] {
+                        if let Some(position) = ids.iter().rposition(|entry| entry == id) {
+                            ids.remove(position);
+                        }
+                    }
+                }
+                if ids.is_empty() {
+                    index.remove(key.as_str());
+                }
+            }
+            start = end;
+        }
+        keys.clear();
+        self.reclaim_keys = keys;
+    }
+
+    fn forget_side_tables(&mut self, id: NodeId) {
+        self.selector_form_states.remove(&id);
+        self.control_states.remove(&id);
+        self.selector_focus.retain(|&focus| focus != id);
+        if let Some(shadow) = self.shadow_roots.remove(&id) {
+            self.shadow_hosts.remove(&shadow);
+        }
+        self.undefined_custom_elements.remove(&id);
+        self.custom_states.remove(&id);
+        self.modal_dialogs.retain(|&dialog| dialog != id);
+        self.template_contents.remove(&id);
+        self.constructed_custom_elements.remove(&id);
+        self.is_values.remove(&id);
+        self.cdata_sections.remove(&id);
+        self.children_stamps.remove(&id);
+    }
+
+    /// Slot indexes freed since the last call, for the style and layout engines, which
+    /// index their own tables by slot.
+    pub fn take_freed_slots(&mut self) -> Vec<u32> {
+        std::mem::take(&mut self.freed_slots)
+    }
+
+    /// The next slot for a new node: the most recently freed one, if any.
+    pub(super) fn reusable_slot(&mut self) -> Option<usize> {
+        self.free_slots.pop().map(|index| index as usize)
+    }
+
+    /// Live and free slot counts, for tests and probes.
+    pub fn slot_counts(&self) -> (usize, usize) {
+        (self.nodes.len(), self.free_slots.len())
+    }
+}
+
+#[cfg(test)]
+impl DocumentStore {
+    /// What the runtime does when it wraps or keeps `id`.
+    pub(crate) fn mark_held_for_test(&mut self, id: NodeId) {
+        let nodes = super::link_mirror::LINK_CHUNK_NODES;
+        let chunk = self.held_chunk(id.index() / nodes);
+        let bit = id.index() % nodes;
+        // SAFETY: a test-only write to the chunk, as the runtime makes between calls.
+        unsafe {
+            let p = chunk.as_ptr().add(bit / 32);
+            p.write(p.read() | (1 << (bit % 32)));
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::document::BoundaryPoint;
+
+    /// A store that frees, with its first chunk mirrored as the runtime has it.
+    fn freeing_store() -> DocumentStore {
+        let mut store = DocumentStore::new();
+        store.link_chunk(0);
+        store.enable_node_freeing();
+        store
+    }
+
+    fn card(store: &mut DocumentStore, parent: NodeId) -> NodeId {
+        let card = store.create_element("div");
+        store.set_attribute(card, "class", "card big").unwrap();
+        store.set_attribute(card, "id", "c").unwrap();
+        let span = store.create_element("span");
+        let text = store.create_text("x");
+        store.append_child(span, text).unwrap();
+        store.append_child(card, span).unwrap();
+        store.append_child(parent, card).unwrap();
+        card
+    }
+
+    #[test]
+    fn cleared_children_nothing_holds_are_freed_and_their_slots_reused() {
+        let mut store = freeing_store();
+        let body = store.body();
+        let old = card(&mut store, body);
+        let (slots, _) = store.slot_counts();
+        store.clear_children(body).unwrap();
+        assert_eq!(store.reclaim_detached(), 3);
+        assert!(store.node(old).is_err());
+        assert!(store.elements_by_tag_name("span").is_empty());
+        assert!(store
+            .element_by_id(store.document_node(), "c")
+            .unwrap()
+            .is_none());
+        assert!(store.elements_by_class("card").is_empty());
+        let new = card(&mut store, body);
+        assert_eq!(
+            store.slot_counts(),
+            (slots, 0),
+            "the new card took the freed slots"
+        );
+        assert_ne!(new.to_js_number(), old.to_js_number());
+        assert!(new.to_js_number() < 1 << 31, "reused ids stay Smis");
+        assert_eq!(NodeId::from_js_number(new.to_js_number()), new);
+        assert!(store.node(old).is_err());
+    }
+
+    #[test]
+    fn held_nodes_keep_their_subtree() {
+        let mut store = freeing_store();
+        let body = store.body();
+        let card_id = card(&mut store, body);
+        let text = store
+            .node(store.node(card_id).unwrap().first_child.unwrap())
+            .unwrap()
+            .first_child
+            .unwrap();
+        store.mark_held_for_test(text);
+        store.clear_children(body).unwrap();
+        assert_eq!(store.reclaim_detached(), 0);
+        assert!(store.node(card_id).is_ok());
+    }
+
+    #[test]
+    fn nothing_is_freed_until_enabled_or_while_reattached() {
+        let mut store = DocumentStore::new();
+        let body = store.body();
+        let a = card(&mut store, body);
+        store.clear_children(body).unwrap();
+        assert_eq!(store.reclaim_detached(), 0);
+        assert!(store.node(a).is_ok());
+
+        let mut store = freeing_store();
+        let body = store.body();
+        let a = card(&mut store, body);
+        let div = store.create_element("div");
+        store.append_child(body, div).unwrap();
+        store.clear_children(body).unwrap();
+        // Moved back in before the reclaim, as a native move would.
+        store.append_child(div, a).unwrap();
+        store.mark_held_for_test(div);
+        assert_eq!(store.reclaim_detached(), 0);
+        assert!(store.node(a).is_ok());
+    }
+
+    #[test]
+    fn live_ranges_pin_the_subtree() {
+        let mut store = freeing_store();
+        let body = store.body();
+        let a = card(&mut store, body);
+        let span = store.node(a).unwrap().first_child.unwrap();
+        store.remove_child(body, a).unwrap();
+        // A range made inside the removed subtree afterwards (removal itself moves
+        // boundaries out of it).
+        store.create_live_range(
+            BoundaryPoint {
+                node: span,
+                offset: 0,
+            },
+            BoundaryPoint {
+                node: span,
+                offset: 0,
+            },
+        );
+        assert_eq!(store.reclaim_detached(), 0);
+        assert!(store.node(span).is_ok());
+    }
+
+    #[test]
+    fn the_parser_takes_freed_slots() {
+        let mut store = freeing_store();
+        let body = store.body();
+        card(&mut store, body);
+        store.clear_children(body).unwrap();
+        store.reclaim_detached();
+        let (slots, _) = store.slot_counts();
+        crate::parser::set_html_fragment(&mut store, body, "<p>a</p><svg><g/></svg>", "body")
+            .unwrap();
+        assert!(store.slot_counts().0 < slots + 5);
+        assert_eq!(
+            crate::serializer::serialize_children(&store, body).unwrap(),
+            "<p>a</p><svg><g></g></svg>"
+        );
+    }
+
+    #[test]
+    fn slots_retire_at_the_last_smi_generation() {
+        let mut store = freeing_store();
+        let body = store.body();
+        let mut last = None;
+        for _ in 0..(MAX_SMI_GENERATION + 3) {
+            let p = store.create_element("p");
+            store.append_child(body, p).unwrap();
+            assert!(p.to_js_number() < 1 << 31);
+            if let Some(last) = last {
+                assert_ne!(last, p.to_js_number());
+            }
+            last = Some(p.to_js_number());
+            store.clear_children(body).unwrap();
+            store.reclaim_detached();
+        }
+    }
+}

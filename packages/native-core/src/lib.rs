@@ -157,8 +157,56 @@ pub struct NativeDocument {
     geometry: std::rc::Rc<GeometryBuffer>,
 }
 
+impl NativeDocument {
+    /// Frees removed subtrees nothing holds (`document/lifetime.rs`), at the start of the
+    /// calls that create nodes, so the new ones can take their slots. Between N-API calls
+    /// no native algorithm is midway through moving a node.
+    fn reclaim_detached(&mut self) {
+        if !self.store.has_detached_roots() {
+            return;
+        }
+        // Removed nodes wait for the flush that still reads their style entries.
+        #[cfg(feature = "stylo")]
+        if self
+            .stylo
+            .as_ref()
+            .is_some_and(|engine| engine.needs_removed_entries(&self.store))
+        {
+            return;
+        }
+        if self.store.reclaim_detached() == 0 {
+            return;
+        }
+        let freed = self.store.take_freed_slots();
+        #[cfg(feature = "stylo")]
+        if let Some(engine) = self.stylo.as_mut() {
+            engine.forget_slots(&freed);
+        }
+        #[cfg(feature = "layout")]
+        if let Some(engine) = self.layout.as_mut() {
+            engine.forget_slots(&freed);
+        }
+    }
+}
+
 #[napi]
 impl NativeDocument {
+    /// Lets the store free removed nodes. The runtime calls it once it can mark the nodes
+    /// it holds in the link mirror (`linkChunk`), which it does from then on.
+    #[napi]
+    pub fn enable_node_freeing(&mut self) {
+        self.store.enable_node_freeing();
+    }
+
+    /// Frees removed subtrees nothing holds now, for tests and probes; returns how many
+    /// nodes were freed. Node-creating calls do this on their own.
+    #[napi]
+    pub fn reclaim_removed_nodes(&mut self) -> u32 {
+        let before = self.store.slot_counts().1;
+        self.reclaim_detached();
+        (self.store.slot_counts().1 - before) as u32
+    }
+
     /// Drops the document's style and layout engines when its window closes, so their
     /// memory goes now rather than when V8 finalizes the document. The nodes stay. Style
     /// and layout reads then answer as before styles were pushed; pushing sheets again
@@ -1292,6 +1340,39 @@ impl NativeDocument {
         Ok(if copied.get() { None } else { Some(array) })
     }
 
+    /// The runtime's held marks for nodes `chunk * 1024 ..`, one bit per node, as a
+    /// `Uint32Array` over the store's memory (`document/lifetime.rs`), or `null` where the
+    /// runtime doesn't allow external buffers.
+    #[napi]
+    pub fn held_chunk<'env>(
+        &mut self,
+        env: &'env napi::Env,
+        chunk: u32,
+    ) -> Result<Option<napi::bindgen_prelude::Uint32ArraySlice<'env>>> {
+        use std::{cell::Cell, rc::Rc};
+        let chunk = self.store.held_chunk(chunk as usize);
+        let (data, len) = (chunk.as_ptr(), chunk.len());
+        let copied = Rc::new(Cell::new(false));
+        let hint = (chunk, copied.clone());
+        // SAFETY: `data` points to `len` u32s owned by the chunk, which the hint keeps alive
+        // until the array is collected; chunks never move.
+        let array = unsafe {
+            napi::bindgen_prelude::Uint32ArraySlice::from_external(
+                env,
+                data,
+                len,
+                hint,
+                |_, hint| {
+                    hint.1.set(true);
+                    drop(hint.0);
+                },
+            )
+        }?;
+        // Without external buffers napi-rs copies the data and finalizes at once; a copy
+        // would go stale.
+        Ok(if copied.get() { None } else { Some(array) })
+    }
+
     #[napi]
     pub fn is_connected(&self, node_id: i64) -> Result<bool> {
         self.store
@@ -1659,6 +1740,7 @@ impl NativeDocument {
 
     #[napi]
     pub fn create_element(&mut self, #[napi(ts_arg_type = "string")] local_name: StrArg) -> i64 {
+        self.reclaim_detached();
         encode_node_id(self.store.create_element(local_name.as_str()))
     }
 
@@ -1700,6 +1782,7 @@ impl NativeDocument {
         #[napi(ts_arg_type = "string")] qualified_name: StrArg,
         #[napi(ts_arg_type = "string | undefined | null")] namespace_uri: Option<StrArg>,
     ) -> Result<i64> {
+        self.reclaim_detached();
         let id = self.store.create_element(qualified_name.as_str());
         let namespace = ElementNamespace::from_uri(namespace_uri.as_deref());
         if namespace != ElementNamespace::Html {
@@ -1712,17 +1795,20 @@ impl NativeDocument {
 
     #[napi]
     pub fn create_text_node(&mut self, #[napi(ts_arg_type = "string")] value: StrArg) -> i64 {
+        self.reclaim_detached();
         encode_node_id(self.store.create_text(value.as_str()))
     }
 
     /// A text node that is a CDATA section, for XML documents.
     #[napi(js_name = "createCDATASection")]
     pub fn create_cdata_section(&mut self, #[napi(ts_arg_type = "string")] value: StrArg) -> i64 {
+        self.reclaim_detached();
         encode_node_id(self.store.create_cdata_section(value.as_str()))
     }
 
     #[napi]
     pub fn create_comment(&mut self, #[napi(ts_arg_type = "string")] value: StrArg) -> i64 {
+        self.reclaim_detached();
         encode_node_id(self.store.create_comment(value.as_str()))
     }
 
@@ -1733,16 +1819,19 @@ impl NativeDocument {
         public_id: String,
         system_id: String,
     ) -> i64 {
+        self.reclaim_detached();
         encode_node_id(self.store.create_document_type(name, public_id, system_id))
     }
 
     #[napi]
     pub fn create_document_fragment(&mut self) -> i64 {
+        self.reclaim_detached();
         encode_node_id(self.store.create_document_fragment())
     }
 
     #[napi]
     pub fn create_html_fragment(&mut self, html: String, context_name: String) -> Result<i64> {
+        self.reclaim_detached();
         create_html_fragment(&mut self.store, &html, &context_name)
             .map(encode_node_id)
             .map_err(to_napi_error)
@@ -1806,6 +1895,7 @@ impl NativeDocument {
         attribute_values: Vec<String>,
         #[napi(ts_arg_type = "string | undefined | null")] text_content: Option<StrArg>,
     ) -> Result<i64> {
+        self.reclaim_detached();
         if attribute_names.len() != attribute_values.len() {
             return Err(invalid_arg_error(
                 "attribute name/value arrays must have the same length",
@@ -1830,6 +1920,7 @@ impl NativeDocument {
         child_id: i64,
         #[napi(ts_arg_type = "string | undefined | null")] text_content: Option<StrArg>,
     ) -> Result<i64> {
+        self.reclaim_detached();
         let child = self
             .store
             .append_child_with_text_init(
@@ -1850,6 +1941,7 @@ impl NativeDocument {
         #[napi(ts_arg_type = "string")] attribute_value: StrArg,
         #[napi(ts_arg_type = "string | undefined | null")] text_content: Option<StrArg>,
     ) -> Result<i64> {
+        self.reclaim_detached();
         let child = self
             .store
             .append_child_with_element_init(
@@ -1868,6 +1960,7 @@ impl NativeDocument {
         parent_id: i64,
         #[napi(ts_arg_type = "string")] value: StrArg,
     ) -> Result<i64> {
+        self.reclaim_detached();
         let child = self
             .store
             .append_text_child(decode_node_id(parent_id)?, value.as_str())
@@ -1956,6 +2049,7 @@ impl NativeDocument {
 
     #[napi]
     pub fn clone_node(&mut self, node_id: i64, deep: bool) -> Result<i64> {
+        self.reclaim_detached();
         let clone = self
             .store
             .clone_node(decode_node_id(node_id)?, deep)
@@ -1972,6 +2066,7 @@ impl NativeDocument {
 
     #[napi]
     pub fn set_inner_html(&mut self, node_id: i64, html: String) -> Result<()> {
+        self.reclaim_detached();
         let node_id = decode_node_id(node_id)?;
         let context_name = match &self.store.node(node_id).map_err(to_napi_error)?.kind {
             NodeKind::Element(element) => element.local_name.clone(),
@@ -1989,6 +2084,7 @@ impl NativeDocument {
         html: String,
         context_name: String,
     ) -> Result<()> {
+        self.reclaim_detached();
         let node_id = decode_node_id(node_id)?;
         match &self.store.node(node_id).map_err(to_napi_error)?.kind {
             NodeKind::Element(_) | NodeKind::Document | NodeKind::DocumentFragment => {}
@@ -2005,6 +2101,7 @@ impl NativeDocument {
         html: String,
         context_name: String,
     ) -> Result<bool> {
+        self.reclaim_detached();
         insert_html_fragment(
             &mut self.store,
             decode_node_id(parent_id)?,
@@ -2022,6 +2119,7 @@ impl NativeDocument {
         html: String,
         context_name: String,
     ) -> Result<bool> {
+        self.reclaim_detached();
         replace_with_html_fragment(
             &mut self.store,
             decode_node_id(node_id)?,
@@ -2085,6 +2183,7 @@ impl NativeDocument {
         node_id: i64,
         #[napi(ts_arg_type = "string")] value: StrArg,
     ) -> Result<()> {
+        self.reclaim_detached();
         self.store
             .set_text_content(decode_node_id(node_id)?, value)
             .map_err(to_napi_error)

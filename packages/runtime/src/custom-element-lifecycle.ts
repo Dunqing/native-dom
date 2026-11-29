@@ -69,6 +69,8 @@ export function constructCustomElement(
     previous
   };
   customElementConstruction = construction;
+  // The constructor runs before super() stores the wrapper, and may remove the element.
+  document._links.hold(id);
   try {
     const result: unknown = new definition.constructor();
     if (construction.upgrade) {
@@ -349,6 +351,8 @@ export function upgradeCustomElementsInSubtree(node: Node): void {
           .documentOrderIds(node._nativeId)
           .filter((id) => document._native.nodeType(id) === Node.ELEMENT_NODE)
       : [];
+  // Each is wrapped in turn, after constructors that may remove the others have run.
+  document._holdIds(ids);
   if (node instanceof HTMLElement) {
     upgradeCustomElement(node, false);
   }

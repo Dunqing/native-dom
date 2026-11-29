@@ -250,11 +250,12 @@ function activeSheets(
     preferred = preferredSheetSetNames.get(preferredOf) ?? null;
     if (preferred === null) {
       // Sheets are read lazily, so the first added is the one whose owner was created
-      // first: node ids follow creation order.
+      // first, as its wrapper's creation order records.
       let first = Infinity;
       for (const sheet of owned) {
         const id =
-          (sheet.ownerNode as unknown as { _nativeId?: number } | null)?._nativeId ?? Infinity;
+          (sheet.ownerNode as unknown as { _creationOrder?: number } | null)?._creationOrder ??
+          Infinity;
         if (sheet.title !== null && !sheet._isAlternate() && (preferred === null || id < first)) {
           preferred = sheet.title;
           first = id;
