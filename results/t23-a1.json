@@ -5,7 +5,7 @@
   "summary": "c49c34f fix(runtime,native-core): ShadowRoot.styleSheets; CSSStyleSheet.rules/addRule/removeRule; a style element with a non-CSS type has no sheet, a child change replaces its sheet, and it fires load in a host task once connected or its text changes; element URLs resolve against the document base URL (the first <base href>, falling back to the document URL for data:/javascript:, cached per mutation version); link.fetchPriority (high/low/auto as Chromium, so script's \"normal\" now reads \"auto\"); <meta http-equiv=content-language> sets the document default language for :lang() in queries and the cascade (native-core content_language + setContentLanguage, stylo/dom.rs fallback).\n028f491 test(compat): 76 stale css/cssom and document-metadata realGaps removed, 43 reasons recounted, medialist-mutation-after-owner-gc added (a <style> sheet drops @import rules). report.json takes those two folders from this run, keeps the rest; README numbers updated.\n394b156 test(compat): happy-dom deliberate differences for script.fetchPriority \"normal\" and 11 Selection tests that expect a synchronous selectionchange.",
   "gotchas": [
     "happy-dom upstream had 11 unexpected Selection failures on main before t23: 048ee09 (t20) queues selectionchange but didn't rerun the upstream comparison. t23 classified them as deliberate differences (Chromium queues it).",
-    "Not done: meta color-scheme (11 files). It needs src/stylo: Stylo resolves color-scheme: normal and CanvasText from the device, so a page color-scheme flag has to reach the Device; left as real gaps. The dispatcher got a heads-up message and didn't reply before landing.",
+    "Not done: meta color-scheme (11 files). It needs src/stylo: Stylo resolves color-scheme: normal and CanvasText from the device, so a page color-scheme flag has to reach the Device; left as real gaps. The dispatcher agreed to leave it for a later task.",
     "Content-language follows Chromium: content is taken verbatim, so http-equiv-lang-whitespace-start/end stay real gaps (Chromium fails both too). It is applied for meta elements inserted directly or present at Window construction; a meta inside an inserted subtree or set via innerHTML isn't processed (same limit as <link>).",
     "A <style> sheet drops @import rules entirely (cssRules has no CSSImportRule): pre-existing, now visible in medialist-mutation-after-owner-gc and cssimportrule.html.",
     "The style element's load events use host timers (hostScheduleTask), so fake timers don't capture them and vi.getTimerCount() is unaffected.",
@@ -13,5 +13,6 @@
   ],
   "wip_branch": "wip/perf-2-t23, wip/perf-2-t23b (both superseded by main; can be deleted)",
   "question": null,
-  "plan": null
+  "plan": null,
+  "stylo_lines": "src/stylo/dom.rs only, in match_element_lang (not flush/traversal/restyle code): 4 added lines after the lang-attribute walk, at about line 806 on 394b156: if found.is_none() && self.store().content_language.is_some() { found = self.store().element_language(self.0.id).map(str::to_owned); }. Other native-core changes: document.rs (content_language field), document/language.rs (element_language falls back to it, now pub(crate)), lib.rs (setContentLanguage napi)."
 }
