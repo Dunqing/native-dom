@@ -12,7 +12,7 @@
   ],
   "brief": "Under the user's \"explore more doable tasks start together\". On Ariakit, appendPendingElementInit takes 1.8-2.8 s (mostly the appendChildWithElementInit napi call) and #createHTMLElement 1.2-1.5 s (results/t22-a1.json). Document's #namespaces and #localNames Maps (index.ts ~4760, ~5246) grow by one entry per element, ~35% of a createElement loop's self time, and #wrappers ~15% (t14 gotcha); these are long-lived survivors, and t26 found survivors drive scavenge time. Keep namespace/local name on the wrapper, make the native call cheaper. Starts after t32 (its parse-result path uses _wrap/#wrappers): read t32's result first. Done: land with the full gate, native-core.yml steps, WPT 0 unexpected, happy-dom upstream 0 unexpected, interleaved Ariakit and nuxt-ui own cost before/after. Targets (docs/design/defaults.md, a68fd1f): browser mode >= 1.5x Chromium; real-world own cost >= 4x lower than happy-dom; report each suite's gap to 4x. Main at 3b35f0d when added.",
   "model": null,
-  "status": "running",
+  "status": "landed",
   "session": "session_018ogydYfoyZPUdPRTDHjd2Q",
   "attempts": 1,
   "wip_branch": null,
