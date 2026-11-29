@@ -1,0 +1,14 @@
+{
+  "status": "landed",
+  "sha": "e131d96 (research/browser-mode-on-native-dom: data/2026-11-29-pool-threads/, both shim configs set pool: 'threads', README note); d493bac (same branch: shim fix for main 3b35f0d). Nothing on main.",
+  "gate": "No product code or main change: research branch only (shim, configs, research README, data). The AGENTS.md gate was not needed and not run. Formatting checked with vp fmt for the new README. CI not checked.",
+  "summary": "Main 40808cd, release binding --features layout (16,902,952 B), Node 22.23.5, 4 vCPU container; Vuetify 9a5ca3b9 (Vitest 4.1.11), bits-ui 951affd8 (Vitest 5.1.0); t09 method (warmup + 4 rotating rounds, maxWorkers 4, d8e3211 file lists). Both pools isolate: true.\nVuetify: Chromium 31.54 s; forks 25.42 s (1.24x); threads 23.97 s (1.32x), faster in all 4 paired rounds (0.91-0.98), 423/423 in every run of both; peak RSS 1423 -> 1322 MB.\nbits-ui: Chromium 34.47 s; forks 23.45 s (1.47x); threads 23.54 s (1.46x), paired 0.94-1.03 (no difference), 792/792 every run of both; peak RSS 1933 -> 1439 MB.\nThreads cut summed collect (import) time: Vuetify 34.0 -> 29.8 s, bits-ui 25.6 -> 23.1 s (module fetch wait 10.4 -> 8.7 s); test time unchanged.\nDecision per brief (threads win or tie with equal pass counts): both shim configs now set pool: 'threads'; the configs as committed passed 423/423 and 792/792 with one node process.\nTargets: browser mode >= 1.5x Chromium not met: Vuetify 1.32x (0.18x short), bits-ui 1.46x (0.04x short), threads build/commit above. Real-world own cost vs happy-dom (4x): not measured in t36 (the pool change is in the browser-mode shim only, not in the harness or @native-dom/vitest); the latest board number is Ariakit 1.76x at 5fd71af (t29, gap 78 s to 4x); other suites' gaps to 4x were not remeasured here.",
+  "gotchas": [
+    "Main 3b35f0d (no window.happyDOM) broke the browser-mode shim: page.viewport() fell back to redefining innerWidth/innerHeight and Vuetify failed 14 tests (display.spec 13, VDateRangePicker 1); commands.setReduceMotion* silently did nothing. d493bac reads the API under Symbol.for('nativeDom.happyDOM') via document._associatedWindow. gap-polyfills.ts (ND_POLYFILL measurement only) still checks win.happyDOM.",
+    "With the shim configs on threads, t24's time-variants 'default' variant now means threads; use variant 'forks' for Vitest's default pool.",
+    "bits-ui setup: 'npx svelte-kit sync' in bits-ui/tests fails ('could not determine executable'); use 'pnpm exec svelte-kit sync'. bits-ui's playwright-core is only under node_modules/.pnpm/playwright-core@1.64.1.",
+    "vp fmt on the research configs/shim reformats them wholesale (tabs to spaces, trailing commas); only format new Markdown there.",
+    "The first bits-ui forks run of a fresh setup took 30.8 s vs 23 s afterwards: keep the warmup."
+  ],
+  "wip_branch": null
+}
