@@ -1231,6 +1231,24 @@ interface ListenerRecord {
   handler: string | null;
 }
 
+function listenerSignal(signal: unknown): AbortSignal {
+  // An AbortSignal of another realm, such as a test runner's own context, is accepted too.
+  if (
+    !(signal instanceof AbortSignal) &&
+    !(
+      typeof signal === "object" &&
+      signal !== null &&
+      typeof (signal as AbortSignal).addEventListener === "function" &&
+      typeof (signal as AbortSignal).aborted === "boolean"
+    )
+  ) {
+    throw new TypeError(
+      "Failed to execute 'addEventListener' on 'EventTarget': Failed to read the 'signal' property from 'AddEventListenerOptions': Failed to convert value to 'AbortSignal'."
+    );
+  }
+  return signal as AbortSignal;
+}
+
 // The callback of an event handler's slot. It is never called; the slot runs the handler.
 const eventHandlerSlotCallback: EventListenerCallback = () => {};
 
@@ -1459,14 +1477,18 @@ export class EventTarget {
     let capture: boolean;
     let once = false;
     let passive: boolean | undefined;
+    let signal: AbortSignal | undefined;
     if (typeof options === "object" && options !== null) {
       capture = Boolean(options.capture);
       once = Boolean(options.once);
       passive = options.passive === undefined ? undefined : Boolean(options.passive);
+      if (options.signal !== undefined) {
+        signal = listenerSignal(options.signal);
+      }
     } else {
       capture = Boolean(options);
     }
-    if (!listener) {
+    if (!listener || signal?.aborted) {
       return;
     }
     const listenerMap = eventListenersFor(this)!;
@@ -1502,14 +1524,34 @@ export class EventTarget {
     if (long && isObject) {
       longListCallbacks.add(listener);
     }
-    listeners.push({
+    const record: ListenerRecord = {
       callback: listener,
       capture,
       once,
       passive: passive ?? defaultPassive(this, type),
       removed: false,
       handler: null
-    });
+    };
+    listeners.push(record);
+    if (signal !== undefined) {
+      // The signal's abort removes this registration only, not one the same callback made
+      // again after a removeEventListener (DOM "add an event listener", step 6).
+      const list = listeners;
+      signal.addEventListener(
+        "abort",
+        () => {
+          if (record.removed) {
+            return;
+          }
+          record.removed = true;
+          const index = list.indexOf(record);
+          if (index !== -1) {
+            list.splice(index, 1);
+          }
+        },
+        { once: true }
+      );
+    }
   }
 
   removeEventListener(

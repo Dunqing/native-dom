@@ -7,6 +7,7 @@ export interface AddEventListenerOptions {
   capture?: boolean;
   once?: boolean;
   passive?: boolean;
+  signal?: AbortSignal;
 }
 
 export interface AnimationEventInit extends EventInit {

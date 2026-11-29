@@ -409,6 +409,42 @@ describe("runtime events", () => {
     expect(calls).toEqual(["SPAN", "object", "SPAN", "DIV"]);
   });
 
+  it("removes a listener when the signal it was added with aborts", () => {
+    const window = new Window();
+    const target = window.document.body;
+    const calls: string[] = [];
+    const click = () => target.dispatchEvent(new window.MouseEvent("click"));
+
+    const aborted = new window.AbortController();
+    aborted.abort();
+    target.addEventListener("click", () => calls.push("pre-aborted"), { signal: aborted.signal });
+    const controller = new window.AbortController();
+    target.addEventListener("click", () => calls.push("signal"), { signal: controller.signal });
+    click();
+    controller.abort();
+    click();
+    expect(calls).toEqual(["signal"]);
+
+    // An abort removes only the registration made with that signal, not a later one of the
+    // same callback (Mantine's useWindowEvent re-adds a listener with a new signal).
+    calls.length = 0;
+    const first = new window.AbortController();
+    const second = new window.AbortController();
+    const listener = () => calls.push("listener");
+    target.addEventListener("click", listener, { signal: first.signal });
+    target.removeEventListener("click", listener);
+    target.addEventListener("click", listener, { signal: second.signal });
+    first.abort();
+    click();
+    second.abort();
+    click();
+    expect(calls).toEqual(["listener"]);
+
+    expect(() =>
+      target.addEventListener("click", listener, { signal: null as unknown as AbortSignal })
+    ).toThrow(TypeError);
+  });
+
   it("supports legacy event state, listener snapshots, and attachEvent aliases", () => {
     const window = new Window();
     const target = new window.EventTarget();
