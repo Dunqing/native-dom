@@ -1,0 +1,20 @@
+{
+  "id": "t63",
+  "title": "Sheet media matching from internal state, not script-visible window.matchMedia",
+  "depends_on": [
+    "t45"
+  ],
+  "files": [
+    "packages/runtime/src/rendering.ts sheetApplies and media-query evaluation paths",
+    "not the node store (t55)"
+  ],
+  "brief": "From t59 (results/t59-a1.json, 978a15a): sheet media matching (rendering.ts sheetApplies) calls the script-visible window.matchMedia, so a test that stubs matchMedia changes which sheets Stylo applies; same class of bug as t59's innerWidth recursion. Chromium evaluates sheet media against the document's own viewport/device state. Fix: evaluate media for sheets from the window's internal viewport state (t59's _viewportWidth/_viewportHeight) or Stylo's Device, never the script-visible property. Done: regression test (stubbed matchMedia doesn't change applied sheets), WPT and happy-dom upstream 0 unexpected, full gate; correctness, don't time it. Depends on t45 because t45 may edit rendering.ts (check its result notes).",
+  "model": null,
+  "status": "todo",
+  "session": null,
+  "attempts": 0,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}
