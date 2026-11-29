@@ -1,0 +1,68 @@
+# Vitest integration
+
+Recorded 2026-11-29. The data comes from the board run `coord/vitest-1` (v01-v05) and from
+perf-2 t62. The summary, with every number's commit and build, is
+`research/vitest/README.md` on the `research/browser-mode-on-native-dom` branch.
+
+Under Vitest 5, the module graph is most of a suite's cost. Every test file starts a fresh
+worker with an empty graph, so loading modules takes 62-74% of worker CPU under native-dom,
+and 97-99% of that repeats work an earlier file already did (v01, main 1eb1fe0, release
+binding). native-dom's own environment costs about 75 ms per file, against happy-dom's ~316 ms
+and jsdom's ~898 ms (v05, 38230ac). So making the DOM faster does little for wall time, and
+the levers that matter belong to the suite's configuration, Node or Vitest. The sections below
+say which of them native-dom sets, which it recommends, and which are upstream's.
+
+## What native-dom sets by default
+
+- `nativeDom()` (`@native-dom/vitest/config`) sets the young-generation flags
+  (`--min-semi-space-size=32 --max-semi-space-size=64`) for Node-run suites, as "Garbage
+  collection" in `performance.md` describes. Both alternatives were checked and neither works.
+  The environment can't set the flags, because V8 reads them only when an isolate starts.
+  `NODE_OPTIONS` can't set them either, because it refuses `--min-semi-space-size` (v02).
+- `nativeDomBrowser()` keeps `pool: "threads"`. On bits-ui it ties forks on wall time (0.93-1.06
+  against an A/A spread of 0.90-1.01) and uses less memory (v03). Forks wait longer on module
+  fetch because a process pipe costs 2-3x a `MessagePort` per reply. That is Node's cost of
+  process isolation, not a Vitest bug.
+- Node's compile cache is not turned on. It saves 3-10% of wall time (v04, t62), but on Node 22
+  and 24 it can miscompile classes with many private names, and the cache is process-wide (see
+  "Code caching" in `performance.md`). It also raised Vuetify's PSS by 5-7% (t62).
+- The environment keeps its globals restored at teardown. Vitest 5 tears an environment down
+  only when the worker stops: per file with `isolate: true`, once per worker with
+  `isolate: false`. Nothing runs after teardown, so leaving Node's lazy globals deleted can't be
+  observed (v02).
+
+## What native-dom recommends
+
+- Reused workers. Set `isolate: false`, put `@native-dom/vitest/reset` first and a Testing
+  Library cleanup last in `setupFiles`, and move the files that leak module state into a
+  second project with `isolate: true`. With the leaking files split out, tldraw-editor, VueUse
+  and solid-query passed the same tests as the default in every round. Wall time was 0.47x,
+  0.22x and 0.59x of the default, with up to 33% more RSS (v04, 1eb1fe0). This extends "Reused
+  workers" in `defaults.md` under its own rule: recommend it only where it passes the same
+  tests as the default. A suite's list of leaking files can depend on test order, so confirm it
+  over six or more runs. The list is the suite's to keep, so this stays opt-in.
+- `NODE_COMPILE_CACHE`, set by the project, on Node 25 or later, or on Node 22/24 when its own
+  code doesn't hit the V8 bug.
+- `fsModuleCache` on. Turning it off costs 5-49% (v04). Vitest 5.0.0 has it off by default.
+- Keep native-dom external: no `server.deps.inline` for it, which made VueUse 1.20x slower
+  (v04).
+- Keep Vitest's default pool (forks) for jsdom-style suites. Threads doesn't change wall time,
+  makes react-query's tests about 10% slower (v03), and breaks suites that set `TZ` per process.
+- `maxWorkers` above the core count only for small suites (solid-query, 6 workers on 4 cores:
+  0.88x).
+- Don't use `deps.optimizer` for jsdom-style suites. It changed nothing on tldraw-editor or
+  VueUse and loaded Solid twice (v04).
+
+## What belongs upstream
+
+- Vitest gives each file an empty module graph, and every environment pays for it. This is the
+  limit on the happy-dom/native-dom wall-time ratio: 1.23-1.34x measured, and at most about
+  1.37-1.52x with native-dom's own cost at zero (v01). A V8 code cache for the module runner's
+  `vm.Script` would save an estimated 2-4%. No issue has been drafted.
+- Vitest gives an environment no way to add worker `execArgv` (v02).
+- `populateGlobal` reading descriptors loads Node's undici in Vitest's own environments, about
+  15 ms per file (v02). native-dom installs its globals itself and doesn't pay it. The user
+  handles this with Vitest directly.
+- Vitest 5's `fsModuleCache` key covers plugin names but not their output. This is documented
+  behavior: a plugin whose output varies must call `defineCacheKeyGenerator`, and
+  `nativeDomBrowser()` doesn't do that yet (v03).
