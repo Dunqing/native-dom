@@ -1,0 +1,25 @@
+{
+ "task": "t51",
+ "attempt": 1,
+ "status": "landed",
+ "sha": {
+  "main": "7f619be (perf(native-core): append parsed text in place)"
+ },
+ "gate": "Full AGENTS.md gate + native-core.yml steps + release:packages:pack passed on 7f619be (rebased on fbd29d8; also passed on 5f81db6 and 69f1634 before the rebases). CI not run (billing).",
+ "summary": {
+  "change": "parser/sink.rs append_text and append_text_before_sibling extend the previous text node in place through a new DocumentStore::append_node_data (push_str, bump_mutation, note_children_changed; appending at the end moves no range boundary, and the parser only appends to nodes it created in a fresh fragment). create_element_with_attributes reserves exactly the attribute count (AttributeList::reserve_exact). A lowercase fragment context name no longer allocates. Regression test zero_alloc_tests::parsed_text_runs_grow_in_place (50/200 KB <style>: calls < 200, bytes < 4x text + 64 KB); before the fix the 50 KB case made 18,455 allocator calls for 314 MB.",
+  "builds": "main = 5f7870f, t51 = 5f81db6 (same Rust as 7f619be). Counter: cargo build --release --features layout,alloc-counter with research alloc-counter-stats.diff applied (t47 method, System allocator). Default: --release --features layout (mimalloc), main 16,929,552 B, t51 16,931,344 B. Node 22.23.5 (/opt/node22/bin/node), 4 vCPU container.",
+  "innerHTML_style": "innerHTML = '<style>' + Vuetify dist/vuetify.css (built at vuetify 9a5ca3b, 733,107 B) slice + '</style>' (t47 text-append.mjs). Rust allocs / bytes requested main -> t51: 50 KB 10,748 / 244 MB -> 28 / 0.2 MB; 694 KB 116,370 / 33,984 MB -> 30 / 2.6 MB; full 716 KB 118,050 / 35,146 MB -> 30 / 2.6 MB. Time (default build, 3 runs): 694 KB 982-1124 ms -> 6.8-15.3 ms; 716 KB 994-1109 ms -> 6.0-9.5 ms. <pre> with the same text unchanged (13-15 allocs).",
+  "innerHTML_component": "t47 op-alloc.mjs 'innerHTML= component (13 elements)' (it is 22 elements, 15 attributes, 13 texts), counter builds: main 175 Rust allocs / 231 calls / 14,566 B requested / 5,632 B retained per call -> t51 174 / 229 / 11,635 B / 2,704 B retained. JS 76 B both. DHAT of the parse (unit test, 5,000 parses): 92 of 173 allocs are the owned String copies of element names, attribute names/values and text (Display-based to_string, one exact alloc each), 22 the attribute Vecs, ~55 inside html5ever (tokenizer attribute Vecs, active-formatting clones of <a>, tendrils). Cutting those needs LocalName/inline-string storage in the store (t48 designs 2-3), which touches src/stylo and createElement (t39): not done here.",
+  "browser_mode": "t47 run.sh (mem-variants, PSS sampled every 250 ms), 3 rounds + warmup, chromium,default (threads), layout on; main and t51 runs in separate invocations with the .node swapped in cp -a copies of the install; Chromium = headless shell r1243 symlinked as r1234/r1248. Vuetify 423/423 every run: main native 31.6 s [30.1-33.7] vs Chromium 36.0 [34.1-36.2] = 1.14x; t51 29.9 [28.9-30.1] vs 34.5 [32.8-34.6] = 1.15x. Peak PSS main 1381 MB [1240-1383] -> t51 1235 [1212-1312]; mean 885 -> 847. bits-ui 792/792 native every run (Chromium 790-792, flaky): main 31.5 s [29.9-34.0] vs Chromium 42.5 = 1.35x; t51 25.2 [24.8-26.0] vs 35.3 = 1.40x. Peak PSS 1671 [1370-1679] -> 1668 [1379-1682] (bimodal), mean 1027 -> 1057. Chromium moved 7 s between invocations, so the wall-time change is within noise; only the ratios are comparable.",
+  "suites": "WPT, all 14 manifest folders (dom/nodes, events, ranges, traversal, html/semantics/forms, html/interaction/focus, html/semantics/document-metadata, css/*, custom-elements, selection, ...; the manifest has no html/syntax parsing folder), release layout binding 5f81db6: 98,913/106,360 subtests, 0 unexpected. happy-dom upstream: 0 unexpected (report diff was only a timestamp message; not committed)."
+ },
+ "gotchas": [
+  "run.sh/link-suite.ts expect research/browser-mode inside a native-dom checkout (they import ../../../packages/bench/src): git archive it into the working repo and add research/ to .git/info/exclude.",
+  "Vuetify's 694 KB vuetify-all.css isn't committed; pnpm build:dist in packages/vuetify (about 3 min) gives dist/vuetify.css (716 KB at 9a5ca3b).",
+  "pnpm wpt's DOM flag needs --dom=native-dom; '--dom native-dom' fails with 'Unknown argument'.",
+  "A Backtrace-per-allocation counter in the unit-test binary OOMs symbolizing; valgrind --tool=dhat on target/debug/deps/native_dom_native_core-* with a parse loop gives per-site counts.",
+  "compat:happy-dom:upstream rewrites tests/compat/happy-dom/upstream-report.json with a new timing message; revert it."
+ ],
+ "wip_branch": "wip/perf-2-t51 (= 7f619be; can be deleted)"
+}
