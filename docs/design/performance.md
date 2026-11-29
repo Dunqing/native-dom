@@ -89,6 +89,33 @@ profile says otherwise.
   runs on every tree read; only elements are keys of its `WeakMap`, so it looks
   up the node without an `instanceof Element` first.
 
+## Per-window setup
+
+Each Vitest test file starts a fresh worker, so its window and globals are made
+cold, once per file, and count in full towards own cost.
+
+- **Don't touch Node's lazy globals.** Node defines `Headers`, `Request`,
+  `Response`, `WebSocket`, `FormData`, `MessageEvent`, the web streams, the
+  message ports and Web Crypto as lazy data properties: the first read, the
+  first `Object.getOwnPropertyDescriptor` and any `Object.defineProperty` over
+  one load its module, which `delete` does not. The undici ones share a load
+  of about 20 ms, which was 58% of the environment's setup on TanStack Query
+  (t32); copying `globalThis.Headers` into a window field and Vitest's
+  `populateGlobal`, which reads `FormData` and `WebSocket` to save them, each
+  paid it. A window exposes these as accessors that read the host on first use
+  (`host-globals.ts`). The Vitest environment installs globals itself, with
+  `populateGlobal`'s keys and accessors, leaves a host class the window hasn't
+  read on the global as it is, deletes a lazy global before replacing it, and
+  restores only the globals it saved: teardown, which Vitest runs as the worker
+  stops, deletes the lazy ones it replaced. `Request` stays Node's under the
+  environment, and resolves relative URLs against the page through undici's
+  global origin (`Symbol.for("undici.globalOrigin.1")`). undici then loads
+  after setup has replaced `Event`, `EventTarget` and `File`, which it reads
+  as it loads (its `MessageEvent` extends `Event`, and Node dispatches that
+  event with its own `EventTarget`, as a `BroadcastChannel` message on VueUse
+  showed): until undici has loaded, those three globals give Node's classes
+  to a caller inside undici, found from a three-frame stack.
+
 ## Code caching
 
 Node's compile cache (`NODE_COMPILE_CACHE`, `module.enableCompileCache()`)

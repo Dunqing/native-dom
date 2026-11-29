@@ -4,7 +4,7 @@ Vitest environment for `native-dom`.
 
 It supports Vitest 5, the latest major.
 
-This package creates a `Window` from `@native-dom/runtime`, copies compatible host globals such as `fetch`, `Blob`, `URL`, and typed arrays into the window when needed, then uses Vitest's `populateGlobal()` helper to install browser globals for each test environment.
+This package creates a `Window` from `@native-dom/runtime`, copies compatible host globals such as `Blob`, `URL`, and typed arrays into the window when needed, then installs browser globals for each test environment with the keys and accessors of Vitest's `populateGlobal()`. Host classes that Node loads on first use, such as `Headers`, `Request`, `Response`, and the web streams, stay the global's own until a test reads them, so a test file that doesn't use them doesn't load undici; Node's `Request` then resolves relative URLs against the page's URL, as `fetch` does.
 
 ## Usage
 

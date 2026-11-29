@@ -4,6 +4,8 @@ import { fileResetKey, type FileReset } from "./file-reset.js";
 import {
   Window,
   getRuntimeStats,
+  hostLazyGlobalNames,
+  isUntouchedHostGlobal,
   resetRuntimeStats,
   resetWindow,
   setRuntimeStatsEnabled,
@@ -435,16 +437,17 @@ export const environment: Environment = {
     }
     profileRecord(profile, "createWindowMs", createWindowStart);
 
-    // Teardown restores from this snapshot rather than from `originals`: Vitest 4
-    // reports replaced globals as bare values (losing their attributes) and
-    // Vitest 5 as property descriptors.
-    const globalDescriptors = new Map<string | symbol, PropertyDescriptor>(
-      Object.entries(Object.getOwnPropertyDescriptors(global))
-    );
-    const installed = installWindowGlobals(global, window, { resizeObserverDisabled, profile });
+    // The descriptors of the globals setup replaces, which teardown restores.
+    const globalDescriptors = new Map<string | symbol, PropertyDescriptor | undefined>();
+    const installed = installWindowGlobals(global, window, {
+      resizeObserverDisabled,
+      profile,
+      originals: globalDescriptors
+    });
     const { hostCompatKeyCount } = installed;
     const keys: Set<string | symbol> = installed.keys;
     // For `@native-dom/vitest/reset`, which setup files load in every test file.
+    captureOriginal(global, fileResetKey, globalDescriptors);
     defineProperty(global, fileResetKey, {
       configurable: true,
       value: createFileReset(window)
@@ -485,7 +488,7 @@ const { deleteProperty } = Reflect;
 function restoreGlobals(
   global: object,
   keys: Iterable<string | symbol>,
-  descriptors: ReadonlyMap<string | symbol, PropertyDescriptor>
+  descriptors: ReadonlyMap<string | symbol, PropertyDescriptor | undefined>
 ): void {
   for (const key of keys) {
     deleteProperty(global, key);
@@ -526,18 +529,46 @@ function createFileReset(window: Window): FileReset {
  * Installs `window` on `global` as this environment does: host built-ins the window
  * lacks, the window's properties (with the keys Vitest's list misses), and its
  * EventTarget methods. Other harnesses, such as the web-platform-tests runner, use it
- * to get the same globals for a window they create.
+ * to get the same globals for a window they create. With `originals`, it records the
+ * descriptor each replaced global had, for a teardown to restore.
  */
 export function installWindowGlobals(
   global: object,
   window: Window,
-  options: { resizeObserverDisabled?: boolean; profile?: EnvironmentProfile | null } = {}
-): { keys: Set<string>; hostCompatKeyCount: number } {
-  const { profile = null } = options;
+  options: {
+    resizeObserverDisabled?: boolean;
+    profile?: EnvironmentProfile | null;
+    originals?: Map<string | symbol, PropertyDescriptor | undefined>;
+  } = {}
+): { keys: Set<string | symbol>; hostCompatKeyCount: number } {
+  const { profile = null, originals } = options;
   const captureHostStart = mark(profile);
   const hostCompatValues = new Map<string, unknown>();
+  // Host built-ins that stay the global's own: reading one would load its module.
+  const leftToHost = new Set<string>();
 
   for (const key of hostCompatKeys) {
+    // The window reads these from the host itself, on first use.
+    if (isUntouchedHostGlobal(window, key)) {
+      continue;
+    }
+    if (hostLazyGlobalNames.has(key) && !(key in window)) {
+      leftToHost.add(key);
+      Object.defineProperty(window, key, {
+        configurable: true,
+        enumerable: true,
+        get: () => (global as Record<string, unknown>)[key],
+        set(this: object, value: unknown) {
+          Object.defineProperty(this, key, {
+            configurable: true,
+            enumerable: true,
+            value,
+            writable: true
+          });
+        }
+      });
+      continue;
+    }
     const value = (global as Record<string, unknown>)[key];
     if (typeof value !== "undefined") {
       hostCompatValues.set(key, value);
@@ -555,12 +586,13 @@ export function installWindowGlobals(
   profileRecord(profile, "installHostCompatMs", installHostStart);
 
   const populateStart = mark(profile);
-  const { keys } = populateGlobal(global, window, {
-    bindFunctions: true,
-    additionalKeys: options.resizeObserverDisabled
-      ? additionalKeysWithoutResizeObserver
-      : additionalKeys
-  });
+  const keys = populateWindowGlobals(
+    global as Record<string | symbol, unknown>,
+    window,
+    options.resizeObserverDisabled ? additionalKeysWithoutResizeObserver : additionalKeys,
+    leftToHost,
+    originals
+  );
   profileRecord(profile, "populateGlobalMs", populateStart);
 
   // populateGlobal installs accessors; the timers are data properties, as Node's own
@@ -578,7 +610,11 @@ export function installWindowGlobals(
   }
 
   const installEventTargetStart = mark(profile);
-  for (const key of installGlobalEventTarget(global as Record<string, unknown>, window)) {
+  for (const key of installGlobalEventTarget(
+    global as Record<string, unknown>,
+    window,
+    originals
+  )) {
     keys.add(key);
   }
   profileRecord(profile, "installEventTargetMs", installEventTargetStart);
@@ -587,12 +623,14 @@ export function installWindowGlobals(
 
 function installGlobalEventTarget(
   global: Record<string, unknown>,
-  window: Window
+  window: Window,
+  originals: Map<string | symbol, PropertyDescriptor | undefined> | undefined
 ): readonly string[] {
   const target = window as unknown as Record<string, unknown>;
   const keys = ["addEventListener", "removeEventListener", "dispatchEvent", "_invoke"];
 
   for (const key of keys) {
+    captureOriginal(global, key, originals);
     const value = target[key];
     Object.defineProperty(global, key, {
       configurable: true,
@@ -613,6 +651,7 @@ function installGlobalEventTarget(
       if (!descriptor?.get || !descriptor.set) {
         continue;
       }
+      captureOriginal(global, key, originals);
       Object.defineProperty(global, key, {
         configurable: true,
         enumerable: true,
@@ -626,6 +665,243 @@ function installGlobalEventTarget(
   }
 
   return keys;
+}
+
+// Vitest's populateGlobal, without its reads of the globals it replaces: reading
+// one of Node's lazy globals (hostLazyGlobalNames) loads its module, and
+// populateGlobal reads Headers, WebSocket and FormData among them, which loads
+// undici in every test file. Installs the same keys, with the same accessors:
+// Vitest's key list, the extra keys and the window's own names, where a key the
+// global already has is replaced only when listed. A host class the window has
+// not read yet stays the global's own (isUntouchedHostGlobal); for Request,
+// Node's Request then resolves relative URLs against the page, through undici's
+// global origin.
+function populateWindowGlobals(
+  global: Record<string | symbol, unknown>,
+  window: Window,
+  additionalKeys: readonly string[],
+  leftToHost: ReadonlySet<string>,
+  originals: Map<string | symbol, PropertyDescriptor | undefined> | undefined
+): Set<string | symbol> {
+  const win = window as unknown as Record<string, unknown>;
+  const listed = vitestWindowKeys();
+  const extra = new Set(additionalKeys);
+  const keys = new Set<string | symbol>();
+  const consider = (key: string): void => {
+    if (keys.has(key) || windowSelfKeys.includes(key)) {
+      return;
+    }
+    if (key in global && !extra.has(key) && !listed.has(key)) {
+      return;
+    }
+    if (leftToHost.has(key) || isUntouchedHostGlobal(window, key)) {
+      return;
+    }
+    keys.add(key);
+  };
+  for (const key of additionalKeys) {
+    consider(key);
+  }
+  for (const key of listed) {
+    consider(key);
+  }
+  for (const key of Object.getOwnPropertyNames(window)) {
+    consider(key);
+  }
+
+  for (const key of keys as Set<string>) {
+    const value = isClassLikeName(key) ? undefined : win[key];
+    captureOriginal(global, key, originals);
+    if (hostLazyGlobalNames.has(key)) {
+      // Redefining one of Node's lazy globals loads its module; deleting it doesn't.
+      deleteProperty(global, key);
+    }
+    defineProperty(
+      global,
+      key,
+      typeof value === "function"
+        ? boundFunctionAccessor(win, key, (value as () => unknown).bind(window))
+        : undiciLoadTimeGlobals.has(key) && !isUndiciLoaded()
+          ? undiciGuardedAccessor(win, key, global[key])
+          : windowValueAccessor(win, key)
+    );
+  }
+
+  for (const key of windowSelfKeys) {
+    captureOriginal(global, key, originals);
+    global[key] = global;
+    keys.add(key);
+  }
+  if (global.global) {
+    global.global = global;
+  }
+  const document = global.document as { defaultView?: unknown } | undefined;
+  if (document?.defaultView) {
+    // Code reads the window as document.defaultView; give it the global.
+    defineProperty(document, "defaultView", {
+      get: () => global,
+      enumerable: true,
+      configurable: true
+    });
+  }
+
+  if (!keys.has("Request")) {
+    captureOriginal(global, undiciGlobalOrigin, originals);
+    defineProperty(global, undiciGlobalOrigin, {
+      configurable: true,
+      get() {
+        const href = window.location.href;
+        return /^https?:/i.test(href) ? new URL(href) : undefined;
+      }
+    });
+    keys.add(undiciGlobalOrigin);
+  }
+  return keys;
+}
+
+// The accessors populateGlobal installs: a value written to the global wins over the
+// window's from then on, and also reaches the window, whose own behavior can depend
+// on it (innerWidth and matchMedia). The override lives in the closure, not in a
+// shared Map: tests read globals such as `document` and `HTMLElement` millions of
+// times per suite.
+function windowValueAccessor(win: Record<string, unknown>, key: string): PropertyDescriptor {
+  let overridden = false;
+  let override: unknown;
+  return {
+    get: () => (overridden ? override : win[key]),
+    set(value: unknown) {
+      overridden = true;
+      override = value;
+      win[key] = value;
+    },
+    configurable: true
+  };
+}
+
+// Globals undici reads while it loads (its MessageEvent extends Event, its WebSocket
+// extends EventTarget) that the window replaces. Setup leaves undici unloaded, so it
+// loads on first use, after setup: for instance, when a BroadcastChannel delivers a
+// message, Node creates undici's MessageEvent and dispatches it with Node's own
+// EventTarget, which rejects an event that extends the window's Event. Until undici
+// has loaded, these accessors look at their caller and give undici Node's classes.
+const undiciLoadTimeGlobals = new Set(["Event", "EventTarget", "File"]);
+const undiciModuleName = "NativeModule internal/deps/undici/undici";
+let undiciLoaded = false;
+let moduleLoadListLength = -1;
+
+// Node adds a builtin to moduleLoadList once it has evaluated.
+function isUndiciLoaded(): boolean {
+  if (undiciLoaded) {
+    return true;
+  }
+  const list = (process as unknown as { moduleLoadList?: string[] }).moduleLoadList;
+  if (!list) {
+    // Not Node's moduleLoadList: assume undici is loaded, as before.
+    undiciLoaded = true;
+    return true;
+  }
+  if (list.length !== moduleLoadListLength) {
+    moduleLoadListLength = list.length;
+    undiciLoaded = list.includes(undiciModuleName);
+  }
+  return undiciLoaded;
+}
+
+function calledFromUndici(): boolean {
+  const limit = Error.stackTraceLimit;
+  Error.stackTraceLimit = 3;
+  const stack = new Error().stack ?? "";
+  Error.stackTraceLimit = limit;
+  return stack.includes("node:internal/deps/undici/");
+}
+
+function undiciGuardedAccessor(
+  win: Record<string, unknown>,
+  key: string,
+  host: unknown
+): PropertyDescriptor {
+  let overridden = false;
+  let override: unknown;
+  return {
+    get: () => {
+      if (overridden) {
+        return override;
+      }
+      if (!isUndiciLoaded() && calledFromUndici()) {
+        return host;
+      }
+      return win[key];
+    },
+    set(value: unknown) {
+      overridden = true;
+      override = value;
+      win[key] = value;
+    },
+    configurable: true
+  };
+}
+
+function boundFunctionAccessor(
+  win: Record<string, unknown>,
+  key: string,
+  bound: unknown
+): PropertyDescriptor {
+  let current = bound;
+  return {
+    get: () => current,
+    set(value: unknown) {
+      current = value;
+      win[key] = value;
+    },
+    configurable: true
+  };
+}
+
+// undici reads the base URL of Request and fetch from this global property.
+const undiciGlobalOrigin = Symbol.for("undici.globalOrigin.1");
+
+const windowSelfKeys = ["window", "self", "top", "parent"];
+
+let vitestWindowKeyList: ReadonlySet<string> | undefined;
+
+/**
+ * Vitest's list of window keys, which it doesn't export: populateGlobal on an
+ * empty window and a global that has nothing installs exactly those (and the
+ * self keys). The global is a Proxy that drops what populateGlobal defines.
+ */
+function vitestWindowKeys(): ReadonlySet<string> {
+  if (!vitestWindowKeyList) {
+    const sink = new Proxy(
+      {},
+      { defineProperty: () => true, get: () => undefined, has: () => false, set: () => true }
+    );
+    const { keys } = populateGlobal(sink, {});
+    vitestWindowKeyList = new Set(
+      [...keys].filter((key) => typeof key === "string" && !windowSelfKeys.includes(key))
+    );
+  }
+  return vitestWindowKeyList;
+}
+
+function isClassLikeName(name: string): boolean {
+  return name[0] === name[0].toUpperCase();
+}
+
+/**
+ * Records `key`'s descriptor on `global`, or that it had none, the first time setup
+ * replaces it. Node's
+ * lazy globals are not read, as that loads their module: teardown, which Vitest runs
+ * only as the worker stops, deletes them instead.
+ */
+function captureOriginal(
+  global: object,
+  key: string | symbol,
+  originals: Map<string | symbol, PropertyDescriptor | undefined> | undefined
+): void {
+  if (!originals || originals.has(key) || hostLazyGlobalNames.has(key as string)) {
+    return;
+  }
+  originals.set(key, Object.getOwnPropertyDescriptor(global, key));
 }
 
 type ProfileTiming =

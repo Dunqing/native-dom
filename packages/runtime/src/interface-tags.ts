@@ -8,6 +8,8 @@
 // first window tags them. A few are made per window (DOMParser,
 // DocumentFragment, FileReader, XMLHttpRequest, ...): the second window finds
 // which names those are, and later windows check only them.
+import { hostLazyGlobalNames } from "./host-globals.js";
+
 let firstWindowValues: Map<string, unknown> | undefined;
 let perWindowNames: string[] | undefined;
 
@@ -29,7 +31,13 @@ export function installInterfaceTags(window: object, host: object = globalThis):
       const value = Object.getOwnPropertyDescriptor(window, name)?.value as unknown;
       firstWindowValues.set(name, value);
       // Host built-ins such as Date or URL already behave as the host defines.
-      if (value !== (host as Record<string, unknown>)[name]) {
+      // Node's lazy globals are not read here: reading one loads its module.
+      // The window's accessors for them are host classes, already tagged, and
+      // its own classes of those names (FormData, MessageEvent) get tagged.
+      if (
+        value !== undefined &&
+        (hostLazyGlobalNames.has(name) || value !== (host as Record<string, unknown>)[name])
+      ) {
         tagInterface(name, value);
       }
     }

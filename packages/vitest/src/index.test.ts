@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
+import { hostLazyGlobalNames } from "@native-dom/runtime";
 import { environment, fileResetKey, type FileReset } from "./index.js";
 
 /** Whether the binding is built with the `layout` feature. */
@@ -7,6 +8,44 @@ const hasLayoutBinding = (document: Document) =>
   "function";
 
 describe("native-dom Vitest environment", () => {
+  it("leaves Node's lazy globals unloaded", async () => {
+    // Reading one of them loads its module: undici, about 20 ms, for FormData,
+    // Headers, Request, Response, MessageEvent and WebSocket. Nothing in this
+    // worker has read them yet.
+    const loaded = () =>
+      (process as unknown as { moduleLoadList: string[] }).moduleLoadList.filter((name) =>
+        /undici|webcrypto|compression/.test(name)
+      );
+    expect(loaded()).toEqual([]);
+    // The realm's own global, as Vitest passes it: undici reads its origin there.
+    const result = environment.setup(globalThis, {}) as { teardown(global: object): void };
+    try {
+      expect(loaded()).toEqual([]);
+      // undici loads now, after setup replaced Event: Node dispatches undici's
+      // MessageEvent with its own EventTarget, so that event must extend Node's Event.
+      const sender = new BroadcastChannel("native-dom-lazy-globals");
+      const receiver = new BroadcastChannel("native-dom-lazy-globals");
+      const message = await new Promise<unknown>((resolve) => {
+        receiver.onmessage = (event) => resolve((event as { data: unknown }).data);
+        sender.postMessage("delivered");
+      });
+      sender.close();
+      receiver.close();
+      expect(message).toBe("delivered");
+      expect(Event).toBe(
+        (document as unknown as { _associatedWindow: Record<string, unknown> })._associatedWindow
+          .Event
+      );
+      // Node's Request resolves relative URLs against the page, as the window's does.
+      expect(new Request("/api?x=1").url).toBe("http://localhost:3000/api?x=1");
+      const window = (document as unknown as { _associatedWindow: Record<string, unknown> })
+        ._associatedWindow;
+      expect(FormData).toBe(window.FormData);
+    } finally {
+      result.teardown(globalThis);
+    }
+  });
+
   it.each([
     [{}, false],
     [{ nativeDom: { layout: true } }, true]
@@ -243,7 +282,13 @@ describe("native-dom Vitest environment", () => {
         }
       }
       expect(teardownError).toBeUndefined();
-      expect(changed).toEqual([]);
+      // Setup doesn't read Node's lazy globals, as that loads their modules
+      // (undici for FormData and MessageEvent): those the window replaces are
+      // deleted on teardown, which Vitest runs only as the worker stops.
+      expect(changed.filter((key) => !hostLazyGlobalNames.has(key))).toEqual([]);
+      for (const key of changed.filter((key) => hostLazyGlobalNames.has(key))) {
+        expect(after[key]).toBeUndefined();
+      }
     }
   });
 

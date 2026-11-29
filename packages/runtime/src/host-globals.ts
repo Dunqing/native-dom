@@ -1,0 +1,106 @@
+// Host classes a Window takes from Node that Node itself loads on first
+// access. Node defines these globals as lazy data properties: the first read,
+// or the first Object.getOwnPropertyDescriptor, loads their module. Headers,
+// Request, Response, WebSocket, FormData and MessageEvent share undici, about
+// 20 ms per process, which was most of a fresh Window's cost; the streams and
+// message ports and Web Crypto take 1-3 ms each. A window exposes them as accessors that read
+// the host's value on first access and then become plain data properties, so
+// a test file that never uses them never loads them. Test environments leave
+// the host's global alone where the window's value would be the same
+// (`isUntouchedHostGlobal`), and never read the names below on the host
+// global, since reading one is what loads it.
+import { createRequestConstructor } from "./window-options.js";
+
+/** Node globals whose first read loads a module (Node 22-25). */
+export const hostLazyGlobalNames: ReadonlySet<string> = new Set([
+  "BroadcastChannel",
+  "CompressionStream",
+  "Crypto",
+  "CryptoKey",
+  "DecompressionStream",
+  "FormData",
+  "Headers",
+  "MessageChannel",
+  "MessageEvent",
+  "MessagePort",
+  "ReadableByteStreamController",
+  "ReadableStream",
+  "ReadableStreamBYOBReader",
+  "ReadableStreamBYOBRequest",
+  "ReadableStreamDefaultController",
+  "ReadableStreamDefaultReader",
+  "Request",
+  "Response",
+  "SubtleCrypto",
+  "TextDecoderStream",
+  "TextEncoderStream",
+  "TransformStream",
+  "TransformStreamDefaultController",
+  "WebSocket",
+  "WritableStream",
+  "WritableStreamDefaultController",
+  "WritableStreamDefaultWriter",
+  "crypto"
+]);
+
+type HostGlobalWindow = { location: { href: string } };
+
+const lazyHostGetters = new Set<unknown>();
+
+function lazyHostDescriptor(
+  name: string,
+  create: (window: HostGlobalWindow) => unknown
+): PropertyDescriptor {
+  function define(target: object, value: unknown): void {
+    Object.defineProperty(target, name, {
+      configurable: true,
+      enumerable: true,
+      value,
+      writable: true
+    });
+  }
+  const get = function (this: HostGlobalWindow): unknown {
+    const value = create(this);
+    define(this, value);
+    return value;
+  };
+  lazyHostGetters.add(get);
+  return {
+    configurable: true,
+    enumerable: true,
+    get,
+    set(this: object, value: unknown) {
+      define(this, value);
+    }
+  };
+}
+
+function hostValue(name: string): (window: HostGlobalWindow) => unknown {
+  return () => (globalThis as Record<string, unknown>)[name];
+}
+
+/** Applied to each Window in its constructor. */
+export const windowLazyHostProperties: PropertyDescriptorMap = {
+  Headers: lazyHostDescriptor("Headers", hostValue("Headers")),
+  // Resolves relative URLs against the window's location.
+  Request: lazyHostDescriptor("Request", (window) => createRequestConstructor(window.location)),
+  Response: lazyHostDescriptor("Response", hostValue("Response")),
+  BroadcastChannel: lazyHostDescriptor("BroadcastChannel", hostValue("BroadcastChannel")),
+  MessageChannel: lazyHostDescriptor("MessageChannel", hostValue("MessageChannel")),
+  MessagePort: lazyHostDescriptor("MessagePort", hostValue("MessagePort")),
+  WebSocket: lazyHostDescriptor("WebSocket", hostValue("WebSocket")),
+  ReadableStream: lazyHostDescriptor("ReadableStream", hostValue("ReadableStream")),
+  crypto: lazyHostDescriptor("crypto", hostValue("crypto"))
+};
+
+/**
+ * Whether `window[name]` is still a host class the window has not read yet:
+ * the global of the same realm already holds that class (or, for Request,
+ * Node's own Request, which resolves relative URLs against the global origin a
+ * test environment sets), so an environment that installs the window on that
+ * global can leave the host's property as it is.
+ */
+export function isUntouchedHostGlobal(window: object, name: string): boolean {
+  const getter = Object.getOwnPropertyDescriptor(window, name)?.get;
+  return getter !== undefined && lazyHostGetters.has(getter);
+}

@@ -437,6 +437,7 @@ import {
 } from "./pointer-capture.js";
 import { NodeFilter, NodeIterator, TreeWalker, type NodeFilterCallback } from "./traversal.js";
 import { installInterfaceTags } from "./interface-tags.js";
+import { windowLazyHostProperties } from "./host-globals.js";
 import { documentTitleTextContent, titleTextContent } from "./title-text.js";
 import { elementHrefUrl, mutateElementHrefUrl } from "./url-elements.js";
 import {
@@ -449,7 +450,6 @@ import {
   createFetchFunction,
   createHappyDOMApi,
   createVirtualConsole,
-  createRequestConstructor,
   normalizeWindowOptions,
   type HappyDOMDetachedWindowAPI,
   type WindowOptions
@@ -660,6 +660,7 @@ export {
 export { inputDateIsoWeek, inputIsoWeekDate } from "./input-values.js";
 export { FileReader } from "./file-reader.js";
 export { resetWindow, type WindowPendingTasks } from "./window-reset.js";
+export { hostLazyGlobalNames, isUntouchedHostGlobal } from "./host-globals.js";
 export { VisualViewport } from "./visual-viewport.js";
 export {
   Animation,
@@ -2175,9 +2176,10 @@ export class Window extends EventTarget {
   readonly XMLHttpRequest: typeof XMLHttpRequest;
   readonly XMLHttpRequestEventTarget = XMLHttpRequestEventTarget;
   readonly XMLHttpRequestUpload = XMLHttpRequestUpload;
-  readonly Headers = globalThis.Headers;
-  readonly Request: typeof globalThis.Request;
-  readonly Response = globalThis.Response;
+  // Host classes Node loads on first access: own accessors until read (host-globals.ts).
+  declare readonly Headers: typeof globalThis.Headers;
+  declare readonly Request: typeof globalThis.Request;
+  declare readonly Response: typeof globalThis.Response;
   readonly AbortController = globalThis.AbortController;
   readonly AbortSignal = globalThis.AbortSignal;
   readonly fetch: typeof globalThis.fetch;
@@ -2226,15 +2228,15 @@ export class Window extends EventTarget {
   readonly PerformanceEntry = globalThis.PerformanceEntry;
   readonly PerformanceObserverEntryList = PerformanceObserverEntryList;
   readonly performance = globalThis.performance;
-  readonly crypto = globalThis.crypto;
-  readonly BroadcastChannel = globalThis.BroadcastChannel;
-  readonly MessageChannel = globalThis.MessageChannel;
-  readonly MessagePort = globalThis.MessagePort;
-  readonly WebSocket = globalThis.WebSocket;
+  declare readonly crypto: typeof globalThis.crypto;
+  declare readonly BroadcastChannel: typeof globalThis.BroadcastChannel;
+  declare readonly MessageChannel: typeof globalThis.MessageChannel;
+  declare readonly MessagePort: typeof globalThis.MessagePort;
+  declare readonly WebSocket: typeof globalThis.WebSocket;
   readonly TextEncoder = globalThis.TextEncoder;
   readonly TextDecoder = globalThis.TextDecoder;
   readonly WritableStream = nodeStream.Writable;
-  readonly ReadableStream = globalThis.ReadableStream;
+  declare readonly ReadableStream: typeof globalThis.ReadableStream;
   readonly TransformStream = nodeStream.Transform;
   readonly atob = windowAtob;
   readonly btoa = windowBtoa;
@@ -2615,6 +2617,7 @@ export class Window extends EventTarget {
     super();
     // window.event is [Replaceable] and, as a [Global] interface's attribute, an own property.
     Object.defineProperty(this, "event", windowEventDescriptor);
+    Object.defineProperties(this, windowLazyHostProperties);
     const options = normalizeWindowOptions(htmlOrOptions, url);
     this._nativeLayout = options.layout;
     this.innerWidth = options.width;
@@ -2635,7 +2638,6 @@ export class Window extends EventTarget {
     this.screen = new Screen(options.width, options.height);
     this.location = new Location(options.url, this);
     this.history = new History(this.location, this);
-    this.Request = createRequestConstructor(this.location);
     this.fetch = createFetchFunction(this.location);
     this.document = new Document(this, options.html);
     this.customElements._setDocument(this.document);
