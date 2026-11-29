@@ -1,0 +1,21 @@
+{
+  "id": "t70",
+  "title": "Fail loudly on a binding without layout; measure a layout-enabled published binding",
+  "depends_on": [],
+  "files": [
+    "packages/vitest-browser/ (nativeDomBrowser layout check)",
+    "the Node environments' layout option in packages/vitest/ (only the check and its error)",
+    "tests for both",
+    "research data on research/browser-mode-on-native-dom (measurements)",
+    "NOT .github/workflows/native-core.yml, NOT the published build, NOT packages/cli (t68), NOT the node store/wrapper code (t56)"
+  ],
+  "brief": "Decided by the report session under the user's delegation (decisions.md 2026-11-29 ~17:01), from t68's follow-up (results/t68-a1.json): the published @native-dom/native-core is built without --features layout (native-core.yml dist matrix: napi build --platform --profile dist <target>, Cargo default = stylo), so @native-dom/vitest-browser from npm lays nothing out, silently (every box empty). (b) Now: nativeDomBrowser() and the Node environments' layout option throw a clear error (saying how to fix it) when the loaded binding has no layout feature, instead of laying out nothing silently; tests for it. (a) Measure only: build the binding with --features layout for the native-core.yml dist matrix targets you can build here (at least linux-x64), and report .node size with vs without layout, build time, and load time/RSS of a process that loads it with layout unused. Don't change native-core.yml or the published build: switching the published binding to layout is held for the user, with those numbers. Gate as usual (native-core.yml steps if it touches native-core). Gotcha (t68): `pnpm -w build` rebuilds packages/native-core without layout over a release --features layout build; run the napi layout build last. t69 (Ariakit own cost) runs in parallel with files decided by its profile: if you must edit packages/vitest beyond the layout check, keep the change small and rebase carefully.",
+  "model": null,
+  "status": "running",
+  "session": null,
+  "attempts": 1,
+  "wip_branch": null,
+  "approval": "Decided by the report session under the user's delegation (2026-11-29 ~17:01): (b) fail loudly on a binding without layout, (a) measure only; switching the published binding to layout is held for the user.",
+  "blocked_by": null,
+  "archived": false
+}
