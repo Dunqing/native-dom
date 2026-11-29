@@ -10,7 +10,7 @@
   "brief": "Under the user's \"Yes\" (typed in the dispatcher session, 2026-11-29 ~15:01 UTC) to t58's release-wiring question for @native-dom/vitest-browser. Apply t58's plan exactly (results/t58-a1.json summary.not_done): add packages/vitest-browser/package.json to release:packages' bumpp list and to packages.yml's Validate release tag list; add `vp pm pack --filter @native-dom/vitest-browser` to the publish job's Pack packages step; add `publish_package \"@native-dom/vitest-browser\" \"native-dom-vitest-browser-${version}.tgz\"` after @native-dom/vitest. Check the package's version matches the other packages' current version (t58 shipped 0.0.10) so the next bump moves them together, and that package.json fields needed for npm (files, exports, publishConfig, license, repository) match the sibling packages. This only wires the next packages-v* tag; do NOT tag, publish, or run the release. Done: release:packages:pack includes the new tarball, a dry run of the bump list (or reading the script) shows the package bumped with the others, full gate, push to main. CI not run (billing), so the workflow change can't be exercised; say so.",
   "model": null,
   "status": "running",
-  "session": null,
+  "session": "session_018ogydZNmqYQ2JTNHd53EkZ",
   "attempts": 1,
   "wip_branch": null,
   "approval": "User, typed in the dispatcher session (2026-11-29 ~15:01 UTC): \"Yes\" to wiring @native-dom/vitest-browser into the release per t58's plan. Covers the workflow/script changes pushed to main; not a tag, publish or release run.",
