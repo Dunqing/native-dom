@@ -444,7 +444,7 @@ export const environment: Environment = {
       profile,
       originals: globalDescriptors
     });
-    const { hostCompatKeyCount } = installed;
+    const { hostCompatKeyCount, restoreNamedProperties } = installed;
     const keys: Set<string | symbol> = installed.keys;
     // For `@native-dom/vitest/reset`, which setup files load in every test file.
     captureOriginal(global, fileResetKey, globalDescriptors);
@@ -469,6 +469,7 @@ export const environment: Environment = {
           setRuntimeStatsEnabled(false);
         }
         restoreGlobals(global, keys, globalDescriptors);
+        restoreNamedProperties();
         profileRecord(teardownProfile, "totalMs", teardownStart);
         emitProfile("teardown", teardownProfile, {
           globalKeys: keys.size
@@ -530,7 +531,9 @@ function createFileReset(window: Window): FileReset {
  * lacks, the window's properties (with the keys Vitest's list misses), and its
  * EventTarget methods. Other harnesses, such as the web-platform-tests runner, use it
  * to get the same globals for a window they create. With `originals`, it records the
- * descriptor each replaced global had, for a teardown to restore.
+ * descriptor each replaced global had, for a teardown to restore. The window's named
+ * properties (elements by id or name) come from a named properties object in the
+ * global's prototype chain, which `restoreNamedProperties` removes.
  */
 export function installWindowGlobals(
   global: object,
@@ -540,7 +543,11 @@ export function installWindowGlobals(
     profile?: EnvironmentProfile | null;
     originals?: Map<string | symbol, PropertyDescriptor | undefined>;
   } = {}
-): { keys: Set<string | symbol>; hostCompatKeyCount: number } {
+): {
+  keys: Set<string | symbol>;
+  hostCompatKeyCount: number;
+  restoreNamedProperties: () => void;
+} {
   const { profile = null, originals } = options;
   const captureHostStart = mark(profile);
   const hostCompatValues = new Map<string, unknown>();
@@ -618,7 +625,8 @@ export function installWindowGlobals(
     keys.add(key);
   }
   profileRecord(profile, "installEventTargetMs", installEventTargetStart);
-  return { keys, hostCompatKeyCount: hostCompatValues.size };
+  const restoreNamedProperties = window._installNamedPropertiesObject(global);
+  return { keys, hostCompatKeyCount: hostCompatValues.size, restoreNamedProperties };
 }
 
 function installGlobalEventTarget(
@@ -695,6 +703,10 @@ function populateWindowGlobals(
       return;
     }
     if (leftToHost.has(key) || isUntouchedHostGlobal(window, key)) {
+      return;
+    }
+    // The named properties object serves the window's named properties live.
+    if (window._isNamedProperty(key)) {
       return;
     }
     keys.add(key);

@@ -1044,6 +1044,25 @@ const NATIVE_NAMESPACE_URIS: readonly (string | undefined)[] = [
 const elementIsValueSymbol = Symbol.for("isValue");
 const processingInstructionDataSymbol = Symbol.for("nativeDom.processingInstructionData");
 const MATHML_ANNOTATION_XML_HTML_ENCODINGS = new Set(["application/xhtml+xml", "text/html"]);
+/**
+ * Whether the window's named properties include the element's `name` (the HTML
+ * Standard's named objects): HTML embed, form, img and object elements, and frames,
+ * whose name is their browsing context's.
+ */
+function exposesWindowName(element: Element): boolean {
+  switch (element.localName) {
+    case "embed":
+    case "form":
+    case "img":
+    case "object":
+    case "iframe":
+    case "frame":
+      return element.namespaceURI === HTML_NAMESPACE;
+    default:
+      return false;
+  }
+}
+
 /** For each window, the document that installed each of its named-element properties. */
 const windowNamedPropertyOwners = new WeakMap<object, Map<string, Document>>();
 
@@ -3075,6 +3094,45 @@ export class Window extends EventTarget {
     return this.#closed;
   }
 
+  /**
+   * Gives `global`, a test environment's global that this window's properties were
+   * copied onto, the window's named properties: a named properties object, as the HTML
+   * Standard's, between the global and its prototype. Bare identifiers and `global[name]`
+   * then find elements by id or name live, including after removal and renaming, with no
+   * work per inserted element. A name the global has itself shadows it, as an own
+   * property of the window does. Returns a function that restores the prototype.
+   */
+  _installNamedPropertiesObject(global: object): () => void {
+    const previous = Reflect.getPrototypeOf(global);
+    const target: object = Object.create(previous);
+    const named = (key: string | symbol): unknown =>
+      typeof key === "string" ? this.document._windowNamedValue(key) : undefined;
+    const namedProperties = new Proxy(target, {
+      has: (target, key) => named(key) !== undefined || Reflect.has(target, key),
+      get: (target, key, receiver) => named(key) ?? Reflect.get(target, key, receiver),
+      getOwnPropertyDescriptor: (target, key) => {
+        const value = named(key);
+        return value === undefined
+          ? Reflect.getOwnPropertyDescriptor(target, key)
+          : { value, writable: true, enumerable: false, configurable: true };
+      }
+    });
+    Reflect.setPrototypeOf(global, namedProperties);
+    return () => {
+      if (Reflect.getPrototypeOf(global) === namedProperties) {
+        Reflect.setPrototypeOf(global, previous);
+      }
+    };
+  }
+
+  /**
+   * Whether the window's own `key` is a named property (an element's id or name), which a
+   * named properties object from `_installNamedPropertiesObject` serves instead.
+   */
+  _isNamedProperty(key: string): boolean {
+    return windowNamedPropertyOwners.get(this)?.has(key) ?? false;
+  }
+
   close(): void {
     this.#closeWindow();
   }
@@ -4842,6 +4900,15 @@ export class Document extends Node {
   #customElementRegistryVersion = -1;
   #hasCustomElementDefinitions = false;
   #windowNamedProperties = new Set<string>();
+  /**
+   * Every name an element in this document has had as an id or exposed name while
+   * connected, whether or not the window got a property for it: the names the
+   * environment global's named properties object (`installWindowNamedPropertiesObject`)
+   * looks up. A superset; the lookup reads the tree.
+   */
+  readonly #windowNamedCandidates = new Set<string>();
+  /** The candidates that came from a `name` attribute, which the lookup also checks. */
+  readonly #windowNameAttributeNames = new Set<string>();
   static readonly #windowNamedPropertyDescriptors = new Map<string, PropertyDescriptor>();
   #hasWritten = false;
   #currentScript: HTMLScriptElement | null = null;
@@ -6217,9 +6284,12 @@ export class Document extends Node {
     }
   }
 
-  #installWindowNamedProperties({ names, formIds }: WindowNamedProperties): void {
+  #installWindowNamedProperties({ names, nameValues, formIds }: WindowNamedProperties): void {
     for (const name of names) {
       this._installWindowNamedProperty(name);
+    }
+    for (const name of nameValues) {
+      this._installWindowNamedProperty(name, true);
     }
     // A form without a wrapper cannot be observed; `_wrap` syncs its names when it is created.
     for (const formId of formIds) {
@@ -6320,9 +6390,16 @@ export class Document extends Node {
     }
   }
 
-  _installWindowNamedProperty(name: string): void {
+  _installWindowNamedProperty(name: string, fromNameAttribute = false): void {
     const property = String(name);
-    if (!property || this.#windowNamedProperties.has(property)) {
+    if (!property) {
+      return;
+    }
+    if (fromNameAttribute) {
+      this.#windowNameAttributeNames.add(property);
+    }
+    this.#windowNamedCandidates.add(property);
+    if (this.#windowNamedProperties.has(property)) {
       return;
     }
 
@@ -6363,7 +6440,7 @@ export class Document extends Node {
     descriptor = {
       configurable: true,
       enumerable: false,
-      get(this: object): Element | HTMLCollection<Element> | undefined {
+      get(this: object): Window | Element | HTMLCollection<Element> | undefined {
         const owner = windowNamedPropertyOwners.get(this)?.get(name);
         return owner ? owner.#windowNamedElementValue(name) : undefined;
       },
@@ -6396,32 +6473,44 @@ export class Document extends Node {
       }
     }
     this.#windowNamedProperties.clear();
+    this.#windowNamedCandidates.clear();
+    this.#windowNameAttributeNames.clear();
   }
 
-  #windowNamedElementValue(name: string): Element | HTMLCollection<Element> | undefined {
-    const ids = this.#elementIdsByIdValue(name);
-    if (ids.length === 0) {
+  /**
+   * The value of the window's named property `name`, or undefined when it has none: an
+   * environment global's named properties object reads this. Names no element has had
+   * cost one `Set` lookup.
+   */
+  _windowNamedValue(name: string): Window | Element | HTMLCollection<Element> | undefined {
+    return this.#windowNamedCandidates.has(name) ? this.#windowNamedElementValue(name) : undefined;
+  }
+
+  /**
+   * The HTML Standard's named objects of the window: the window of the first frame named
+   * `name`, else the elements with that id or with that name and a local name the window
+   * exposes it for, in tree order, in the document tree (not in shadow trees).
+   */
+  #windowNamedElementValue(name: string): Window | Element | HTMLCollection<Element> | undefined {
+    const { frameId, elementIds } = this._native.windowNamedObjects(
+      name,
+      this.#windowNameAttributeNames.has(name)
+    );
+    if (frameId != null) {
+      return (this._wrap(frameId) as HTMLIFrameElement).contentWindow ?? undefined;
+    }
+    if (elementIds.length === 0) {
       return undefined;
     }
-    if (ids.length === 1) {
-      return this._wrap(ids[0]) as Element;
+    if (elementIds.length === 1) {
+      return this._wrap(elementIds[0]) as Element;
     }
-    return new HTMLCollection(this, () => this.#elementIdsByIdValue(name), ids);
-  }
-
-  #elementIdsByIdValue(name: string): readonly NodeId[] {
-    const indexed = this._native.elementsById(name);
-    if (indexed.length === 0) {
-      return [];
-    }
-    if (indexed.length === 1) {
-      return this._native.isConnected(indexed[0]) ? indexed : [];
-    }
-
-    const candidates = new Set(indexed);
-    return this._native
-      .documentOrderIds(this.#documentNodeId)
-      .filter((id) => candidates.has(id) && this._native.nodeType(id) === Node.ELEMENT_NODE);
+    return new HTMLCollection(
+      this,
+      () =>
+        this._native.windowNamedObjects(name, this.#windowNameAttributeNames.has(name)).elementIds,
+      elementIds
+    );
   }
 
   /**
@@ -7612,7 +7701,9 @@ export class Element extends Node {
         : this instanceof HTMLSlotElement && normalizedName === "name"
           ? slotChangeSnapshotForSlot(this)
           : null;
-    const shouldSyncWindowName = normalizedName === "id" && stringValue !== "";
+    const windowNameFromAttribute = normalizedName === "name" && exposesWindowName(this);
+    const shouldSyncWindowName =
+      (normalizedName === "id" || windowNameFromAttribute) && stringValue !== "";
     const hasObservers = hasMutationObservers();
     const hasCustomElements = this._document._hasCustomElementDefinitions();
     if (!suppressedAttributeNodeSync.has(this)) {
@@ -7645,7 +7736,7 @@ export class Element extends Node {
       );
       notifyResizeObserversForAttribute(this, normalizedName);
       if (shouldSyncWindowName && (connected || this.isConnected)) {
-        this._document._installWindowNamedProperty(stringValue);
+        this._document._installWindowNamedProperty(stringValue, windowNameFromAttribute);
       }
       if (shouldSyncFormNames) {
         syncAssociatedFormNamedProperties(this);
@@ -7671,7 +7762,7 @@ export class Element extends Node {
     );
     notifyResizeObserversForAttribute(this, normalizedName);
     if (shouldSyncWindowName && this.isConnected) {
-      this._document._installWindowNamedProperty(stringValue);
+      this._document._installWindowNamedProperty(stringValue, windowNameFromAttribute);
     }
     if (shouldSyncFormNames) {
       syncAssociatedFormNamedProperties(this);

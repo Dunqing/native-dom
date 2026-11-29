@@ -376,11 +376,12 @@ fn window_named_properties_of_unnamed_subtrees_do_not_allocate() {
     });
     assert_eq!(calls, 0);
 
-    let (names, forms) = store.window_named_properties(section).unwrap().unwrap();
+    let (names, name_values, forms) = store.window_named_properties(section).unwrap().unwrap();
     assert_eq!(names, ["named", "inner"]);
+    assert!(name_values.is_empty());
     assert_eq!(forms.len(), 1);
     // The walk stays inside the root: `section`'s siblings and ancestors aren't visited.
-    let (names, _) = store.window_named_properties(body).unwrap().unwrap();
+    let (names, _, _) = store.window_named_properties(body).unwrap().unwrap();
     assert_eq!(names, ["named", "inner"]);
 }
 

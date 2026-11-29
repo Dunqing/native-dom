@@ -692,6 +692,64 @@ describe("runtime elements", () => {
     expect(window.opener).toBeNull();
   });
 
+  it("gives an environment global the window's named objects, live", () => {
+    const window = new Window("<div id='container'></div>");
+    const document = window.document;
+    const global: Record<string, unknown> = {};
+    const restore = window._installNamedPropertiesObject(global);
+    // A bare identifier, as a test script reads it from the global.
+    const bare = (name: string): unknown =>
+      new Function(
+        "global",
+        `with (global) { return typeof ${name} === "undefined" ? undefined : ${name}; }`
+      )(global);
+
+    expect(global.container).toBe(document.getElementById("container"));
+    const container = document.getElementById("container")!;
+    container.innerHTML = "<div id=host>Second</div>";
+    const host = document.getElementById("host");
+    expect(bare("host")).toBe(host);
+    expect("host" in global).toBe(true);
+
+    // Removal and renaming update the names, with no stale property left behind.
+    container.innerHTML = "";
+    expect("host" in global).toBe(false);
+    expect(bare("host")).toBeUndefined();
+    container.insertAdjacentHTML("beforeend", "<p id=one></p>");
+    const one = document.getElementById("one")!;
+    one.id = "two";
+    expect("one" in global).toBe(false);
+    expect(global.two).toBe(one);
+
+    // The names of embed, form, img and object elements count, in tree order with ids.
+    container.innerHTML = "<img name=n><div name=n></div><form name=n></form><b id=n></b>";
+    const named = global.n as HTMLCollection;
+    expect(named).toBeInstanceOf(window.HTMLCollection);
+    expect([...named].map((element) => element.localName)).toEqual(["img", "form", "b"]);
+    container.querySelector("img")!.setAttribute("name", "m");
+    expect([...named].map((element) => element.localName)).toEqual(["form", "b"]);
+    expect(global.m).toBe(container.querySelector("img"));
+
+    // The first frame by name gives its window.
+    const iframe = document.createElement("iframe") as HTMLIFrameElement;
+    iframe.name = "frame";
+    container.append(iframe);
+    expect(global.frame).toBe(iframe.contentWindow);
+
+    // Shadow trees are not searched.
+    const shadow = document.createElement("div");
+    container.append(shadow);
+    shadow.attachShadow({ mode: "open" }).innerHTML = "<span id=inside></span>";
+    expect("inside" in global).toBe(false);
+
+    // The global's own properties shadow named ones.
+    global.two = 5;
+    expect(global.two).toBe(5);
+
+    restore();
+    expect("m" in global).toBe(false);
+  });
+
   it("shares window accessors without mixing up windows", () => {
     const first = new Window("<main id='app'>first</main>");
     const second = new Window("<main id='app'>second</main>");

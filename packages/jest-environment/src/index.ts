@@ -123,6 +123,12 @@ function installWindow(
     });
   }
 
+  // Elements by id or name, looked up live through the global's prototype chain. The
+  // context is discarded after teardown, so nothing restores it.
+  (
+    window as { _installNamedPropertiesObject(global: object): () => void }
+  )._installNamedPropertiesObject(global);
+
   const document = target.document as object;
   Object.defineProperty(document, "defaultView", {
     configurable: true,

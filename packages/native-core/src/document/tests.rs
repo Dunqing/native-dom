@@ -476,6 +476,37 @@ fn collects_class_and_name_matches_in_tree_order() {
 }
 
 #[test]
+fn finds_window_named_objects_in_the_document_tree() {
+    let store = crate::parse_html_document(
+        "<!doctype html><html><body><img name=a id=img><div id=a></div><span name=a></span>\
+         <form name=a></form><iframe name=f id=a></iframe>\
+         <iframe name=f></iframe><template><b id=a></b></template></body></html>",
+    )
+    .unwrap();
+    let img = store.elements_by_id("img")[0];
+    let div = store.elements_by_tag_name("div")[0];
+    let iframes = store.elements_by_tag_name("iframe");
+    let form = store.elements_by_tag_name("form")[0];
+
+    let objects = store.window_named_objects("a", true).unwrap();
+    assert_eq!(objects.frame, None);
+    // Ids of any element and the names of img and form, not span.
+    assert_eq!(objects.elements, vec![img, div, form, iframes[0]]);
+    // Without the name attributes only the ids count, and not the template's.
+    assert_eq!(
+        store.window_named_objects("a", false).unwrap().elements,
+        vec![div, iframes[0]]
+    );
+    // The first frame by name wins over everything else.
+    assert_eq!(
+        store.window_named_objects("f", true).unwrap().frame,
+        Some(iframes[0])
+    );
+    let none = store.window_named_objects("", true).unwrap();
+    assert!(none.frame.is_none() && none.elements.is_empty());
+}
+
+#[test]
 fn finds_scoped_element_by_id_in_tree_order() {
     let mut store = DocumentStore::new();
     let main = store.create_element("main");

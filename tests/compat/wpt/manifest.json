@@ -13,6 +13,7 @@
     "html/semantics/document-metadata",
     "custom-elements",
     "selection",
+    "html/browsers/the-window-object/named-access-on-the-window-object",
     "screen-orientation",
     "intersection-observer",
     "resize-observer"
@@ -2073,6 +2074,14 @@
       "reason": "2 of 2 subtests fail; first: assert_throws_dom: function \"() => textarea.createValueRange(10, 15)\" threw object \"TypeError: textarea.createValueRange is not a function\" that is not a DOMExc"
     },
     {
+      "file": "html/browsers/the-window-object/named-access-on-the-window-object/id-non-html-elements.html",
+      "reason": "2 of 30 subtests fail: an id or name attribute in a namespace counts as the plain attribute, as in the id index. First: assert_false: expected false got true"
+    },
+    {
+      "file": "html/browsers/the-window-object/named-access-on-the-window-object/prototype.html",
+      "reason": "4 of 4 subtests fail: test environments put the named properties object in the global's prototype chain, but the global is not a Window, so it is not between Window.prototype and EventTarget.prototype. First: assert_equals: expected (object) Element node <span id=\"named1\"></span> but got (undefined) undefined"
+    },
+    {
       "file": "html/interaction/focus/focus-management/focus-events.html",
       "reason": "2 of 2 subtests fail; first: assert_true: blur event is trusted expected true got undefined"
     },
@@ -3241,10 +3250,6 @@
       "reason": "16 of 21 subtests fail: anchorNode/focusNode are not rescoped out of shadow trees; Chromium does not rescope them either (selection-api#361). First: assert_false: anchorNode Text node \"Open shadow text\" is in a shadow tree expected false got true"
     },
     {
-      "file": "selection/shadow-dom/tentative/Selection-direction.html",
-      "reason": "4 of 7 subtests fail: window named access misses ids inserted with innerHTML (host is not defined). First: host is not defined"
-    },
-    {
       "file": "selection/shadow-dom/tentative/Selection-getComposedRanges-collapsed.html",
       "reason": "1 of 1 subtests fail; first: Failed to execute 'setBaseAndExtent' on 'Selection': parameter 1 is not of type 'Node'."
     },
@@ -3255,10 +3260,6 @@
     {
       "file": "selection/shadow-dom/tentative/Selection-getComposedRanges-range-update.html",
       "reason": "1 of 1 subtests fail; first: Cannot read properties of null (reading 'getElementById')"
-    },
-    {
-      "file": "selection/shadow-dom/tentative/Selection-getComposedRanges-slot.html",
-      "reason": "3 of 3 subtests fail: window named access misses ids inserted with innerHTML (host is not defined). First: host is not defined"
     },
     {
       "file": "selection/shadow-dom/tentative/Selection-isCollapsed.html",

@@ -145,6 +145,21 @@ added 37 known failures and took the summed test time from 685 s to 1,579 s
 (wall 290 s to 640 s against happy-dom's 387 s), so compare Ariakit timings only with runs from after
 this change.
 
+## Window named properties
+
+A test environment's global (Vitest's, Jest's, `register`'s) is not the window,
+so it gets the window's named properties from a named properties object put
+between the global and its prototype (2026-11-29, t50). The object looks each
+name up in the tree when it is read: the window of the first frame with that
+name, otherwise the elements with that id or with that name on an HTML embed,
+form, img or object element, in tree order, outside shadow trees, as Chromium
+does. Bare identifiers and `"name" in window` then follow insertion by any
+path, removal and renaming. Inserting an element only adds its id or name to a
+set, and a lookup of a name no element has had is one set lookup. The global's
+own properties shadow named ones. The `Window` object itself still gets an own
+accessor per name, which stays after its last element goes (it then reads
+undefined).
+
 ## Performance targets
 
 Set on 2026-11-28; the real-world target was restated the same day and raised

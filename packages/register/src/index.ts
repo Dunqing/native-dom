@@ -730,11 +730,18 @@ export function createWindowGlobals(options: RegisterOptions = {}): {
   return { window, globals };
 }
 
+/** Undoes the named properties object the last `register` gave the global. */
+let restoreNamedProperties: (() => void) | null = null;
+
 export function register(options: RegisterOptions = {}): Window {
   const { window, globals } = createWindowGlobals(options);
   for (const [name, value] of globals) {
     installGlobal(name, value);
   }
+  // Elements by id or name, as bare identifiers, looked up live through the global's
+  // prototype chain.
+  restoreNamedProperties?.();
+  restoreNamedProperties = window._installNamedPropertiesObject(globalThis);
   return window;
 }
 
@@ -752,6 +759,8 @@ export function unregister(): void {
     }
   }
   installedGlobals.clear();
+  restoreNamedProperties?.();
+  restoreNamedProperties = null;
 }
 
 function installGlobal(name: string, value: unknown): void {

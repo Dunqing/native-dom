@@ -1,8 +1,34 @@
 use super::*;
 use std::cmp::Ordering;
 
-/// The `id`s and the forms of a subtree, which `window_named_properties` returns.
-pub type NamedSubtree = (Vec<String>, Vec<NodeId>);
+/// The `id`s, the window-exposed `name`s and the forms of a subtree, which
+/// `window_named_properties` returns.
+pub type NamedSubtree = (Vec<String>, Vec<String>, Vec<NodeId>);
+
+/// Whether the window's named properties include this element's `name`: the
+/// HTML `embed`, `form`, `img` and `object` elements, and the frames, whose name
+/// is their browsing context's (the HTML Standard's named objects).
+pub(crate) fn exposes_window_name(element: &ElementData) -> bool {
+    element.namespace == ElementNamespace::Html
+        && matches!(
+            element.local_name.as_str(),
+            "embed" | "form" | "img" | "object" | "iframe" | "frame"
+        )
+}
+
+fn is_frame(element: &ElementData) -> bool {
+    element.namespace == ElementNamespace::Html
+        && matches!(element.local_name.as_str(), "iframe" | "frame")
+}
+
+/// The named objects of the window for one name, in tree order: the first frame
+/// whose `name` matches, whose window the property returns, and the elements
+/// with a matching `id` or exposed `name`.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct WindowNamedObjects {
+    pub frame: Option<NodeId>,
+    pub elements: Vec<NodeId>,
+}
 
 /// The forms above an insertion point, nearest first, and the control names it adds to them.
 pub type FormInsertionNames = Option<(Vec<NodeId>, Vec<(NodeId, String)>)>;
@@ -204,6 +230,7 @@ impl DocumentStore {
         root: NodeId,
     ) -> Result<Option<NamedSubtree>, StoreError> {
         let mut names = Vec::new();
+        let mut name_values = Vec::new();
         let mut forms = Vec::new();
         // A preorder walk through the sibling links, which needs no stack.
         let mut id = root;
@@ -212,6 +239,15 @@ impl DocumentStore {
             if let NodeKind::Element(element) = &node.kind {
                 if let Some(name) = element.attributes.get("id").filter(|name| !name.is_empty()) {
                     names.push(name.clone());
+                }
+                if exposes_window_name(element) {
+                    if let Some(name) = element
+                        .attributes
+                        .get("name")
+                        .filter(|name| !name.is_empty())
+                    {
+                        name_values.push(name.clone());
+                    }
                 }
                 if element.local_name == "form" {
                     forms.push(id);
@@ -223,7 +259,10 @@ impl DocumentStore {
             }
             loop {
                 if id == root {
-                    return Ok((!names.is_empty() || !forms.is_empty()).then_some((names, forms)));
+                    return Ok(
+                        (!names.is_empty() || !name_values.is_empty() || !forms.is_empty())
+                            .then_some((names, name_values, forms)),
+                    );
                 }
                 let node = self.node(id)?;
                 if let Some(next) = node.next_sibling {
@@ -234,6 +273,59 @@ impl DocumentStore {
                 id = node.parent.ok_or(StoreError::InvalidParent(id))?;
             }
         }
+    }
+
+    /// The window's named objects for `name` (see `WindowNamedObjects`), read from
+    /// the id and tag indexes. Only elements in the document tree count: not
+    /// detached ones, and not those in shadow trees. `include_name_attributes`
+    /// is false when no exposed element has had that `name`, which skips the tag
+    /// indexes.
+    pub fn window_named_objects(
+        &self,
+        name: &str,
+        include_name_attributes: bool,
+    ) -> Result<WindowNamedObjects, StoreError> {
+        let mut objects = WindowNamedObjects::default();
+        if name.is_empty() {
+            return Ok(objects);
+        }
+        for &candidate in self.indexed_elements_by_id(name) {
+            if self.root_node(candidate)? == self.document_node {
+                objects.elements.push(candidate);
+            }
+        }
+        if include_name_attributes {
+            for tag in ["embed", "form", "img", "object", "iframe", "frame"] {
+                for &candidate in self.indexed_elements_by_tag_name(tag) {
+                    let NodeKind::Element(element) = &self.node(candidate)?.kind else {
+                        continue;
+                    };
+                    if !exposes_window_name(element)
+                        || element.attributes.get("name").map(String::as_str) != Some(name)
+                        || self.root_node(candidate)? != self.document_node
+                    {
+                        continue;
+                    }
+                    if is_frame(element) {
+                        let first = match objects.frame {
+                            Some(frame) => {
+                                self.compare_tree_order(candidate, frame)? == Ordering::Less
+                            }
+                            None => true,
+                        };
+                        if first {
+                            objects.frame = Some(candidate);
+                        }
+                    } else if !objects.elements.contains(&candidate) {
+                        objects.elements.push(candidate);
+                    }
+                }
+            }
+        }
+        if objects.frame.is_none() {
+            self.sort_nodes_in_tree_order(&mut objects.elements);
+        }
+        Ok(objects)
     }
 
     pub fn root_node(&self, node_id: NodeId) -> Result<NodeId, StoreError> {

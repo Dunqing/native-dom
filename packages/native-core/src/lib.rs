@@ -115,11 +115,21 @@ pub struct InsertedFormControlNames {
     pub names: Vec<String>,
 }
 
-/// The non-empty `id` values and the `form` elements of a subtree, each in tree order.
+/// The non-empty `id` values, the non-empty `name` values the window exposes and the
+/// `form` elements of a subtree, each in tree order.
 #[napi(object)]
 pub struct WindowNamedProperties {
     pub names: Vec<String>,
+    pub name_values: Vec<String>,
     pub form_ids: Vec<i64>,
+}
+
+/// The window's named objects for one name: the first frame with that name, whose
+/// window the property returns, and otherwise the matching elements in tree order.
+#[napi(object)]
+pub struct WindowNamedObjects {
+    pub frame_id: Option<i64>,
+    pub element_ids: Vec<i64>,
 }
 
 #[napi]
@@ -1163,10 +1173,31 @@ impl NativeDocument {
             .store
             .window_named_properties(decode_node_id(root_id)?)
             .map_err(to_napi_error)?;
-        Ok(properties.map(|(names, forms)| WindowNamedProperties {
-            names,
-            form_ids: forms.into_iter().map(encode_node_id).collect(),
-        }))
+        Ok(
+            properties.map(|(names, name_values, forms)| WindowNamedProperties {
+                names,
+                name_values,
+                form_ids: forms.into_iter().map(encode_node_id).collect(),
+            }),
+        )
+    }
+
+    /// The window's named objects for `name`; `includeNameAttributes` is false when
+    /// no element whose `name` the window exposes has had this one.
+    #[napi]
+    pub fn window_named_objects(
+        &self,
+        name: String,
+        include_name_attributes: bool,
+    ) -> Result<WindowNamedObjects> {
+        let objects = self
+            .store
+            .window_named_objects(&name, include_name_attributes)
+            .map_err(to_napi_error)?;
+        Ok(WindowNamedObjects {
+            frame_id: objects.frame.map(encode_node_id),
+            element_ids: objects.elements.into_iter().map(encode_node_id).collect(),
+        })
     }
 
     /// `windowNamedProperties(rootId)` for a subtree just inserted under
