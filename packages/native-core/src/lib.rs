@@ -1689,6 +1689,23 @@ impl NativeDocument {
             .map_err(to_napi_error)
     }
 
+    /// `createElement` and `setElementNamespace` in one call, for `createElementNS`.
+    #[napi(js_name = "createElementNS")]
+    pub fn create_element_ns(
+        &mut self,
+        #[napi(ts_arg_type = "string")] qualified_name: StrArg,
+        #[napi(ts_arg_type = "string | undefined | null")] namespace_uri: Option<StrArg>,
+    ) -> Result<i64> {
+        let id = self.store.create_element(qualified_name.as_str());
+        let namespace = ElementNamespace::from_uri(namespace_uri.as_deref());
+        if namespace != ElementNamespace::Html {
+            self.store
+                .set_element_namespace(id, namespace)
+                .map_err(to_napi_error)?;
+        }
+        Ok(encode_node_id(id))
+    }
+
     #[napi]
     pub fn create_text_node(&mut self, value: String) -> i64 {
         encode_node_id(self.store.create_text(value))

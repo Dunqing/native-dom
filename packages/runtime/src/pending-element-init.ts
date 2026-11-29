@@ -10,20 +10,40 @@ export interface PendingElementInit {
   textContent: string;
 }
 
-export const pendingElementInits = new WeakMap<object, PendingElementInit>();
+// A node keeps its pending init in its `_pendingInit` field, not in a WeakMap: a side-table
+// entry per created element is an ephemeron that outlives scavenges, and the field read is
+// cheaper on every tree read. Applied inits go back to a small pool, as trees are built
+// one element at a time and each init is applied before the next is needed.
+const initPool: PendingElementInit[] = [];
 
 function pendingElementInitFor(element: Element): PendingElementInit {
-  let init = pendingElementInits.get(element);
-  if (!init) {
-    init = {
+  let init = element._pendingInit;
+  if (init === null) {
+    init = initPool.pop() ?? {
       attributeNames: [],
       attributeValues: [],
       hasTextContent: false,
       textContent: ""
     };
-    pendingElementInits.set(element, init);
+    element._pendingInit = init;
   }
   return init;
+}
+
+function releasePendingElementInit(node: Node, init: PendingElementInit): void {
+  node._pendingInit = null;
+  if (initPool.length < 8) {
+    init.attributeNames.length = 0;
+    init.attributeValues.length = 0;
+    init.hasTextContent = false;
+    init.textContent = "";
+    initPool.push(init);
+  }
+}
+
+/** Whether `target`, any object, is a node with a deferred init. */
+export function hasPendingElementInit(target: object): boolean {
+  return (target as { _pendingInit?: PendingElementInit | null })._pendingInit != null;
 }
 
 export function canDeferElementInit(
@@ -37,7 +57,7 @@ export function canDeferElementInit(
     document !== null &&
     !hasObservers &&
     !hasCustomElements &&
-    (pendingElementInits.has(node) || document._native.parentNode(node._nativeId) === null)
+    (node._pendingInit !== null || node._parentId() === null)
   );
 }
 
@@ -63,8 +83,8 @@ export function setPendingElementAttribute(
 }
 
 export function pendingElementAttribute(element: Element, name: string): string | null | undefined {
-  const init = pendingElementInits.get(element);
-  if (init === undefined) {
+  const init = element._pendingInit;
+  if (init === null) {
     return undefined;
   }
   const index = init.attributeNames.indexOf(name);
@@ -72,9 +92,8 @@ export function pendingElementAttribute(element: Element, name: string): string 
 }
 
 export function appendPendingElementInit(parent: Node, child: Node): boolean {
-  // Only elements are keys.
-  const init = pendingElementInits.get(child);
-  if (!init || init.attributeValues.includes(null)) {
+  const init = child._pendingInit;
+  if (init === null || init.attributeValues.includes(null)) {
     return false;
   }
 
@@ -83,21 +102,37 @@ export function appendPendingElementInit(parent: Node, child: Node): boolean {
   if (!document) {
     return false;
   }
-  document._native.appendChildWithElementInit(
-    parent._nativeId,
-    child._nativeId,
-    init.attributeNames,
-    init.attributeValues as string[],
-    textContent
-  );
-  pendingElementInits.delete(child);
+  const native = document._native;
+  const { attributeNames, attributeValues } = init;
+  // Converting a JavaScript array to a Vec costs napi calls per entry, so the common
+  // shapes, no attribute or one, pass their strings as arguments.
+  if (attributeNames.length === 0) {
+    native.appendChildWithTextInit(parent._nativeId, child._nativeId, textContent);
+  } else if (attributeNames.length === 1) {
+    native.appendChildWithAttributeAndTextInit(
+      parent._nativeId,
+      child._nativeId,
+      attributeNames[0],
+      attributeValues[0] as string,
+      textContent
+    );
+  } else {
+    native.appendChildWithElementInit(
+      parent._nativeId,
+      child._nativeId,
+      attributeNames,
+      attributeValues as string[],
+      textContent
+    );
+  }
+  releasePendingElementInit(child, init);
   return true;
 }
 
 export function flushPendingElementInit(node: Node): void {
-  // Only elements are keys, so this needs no type check first; it runs on every tree read.
-  const init = pendingElementInits.get(node);
-  if (!init) {
+  // Only elements get an init, so this needs no type check first; it runs on every tree read.
+  const init = node._pendingInit;
+  if (init === null) {
     return;
   }
   const document = node.ownerDocument;
@@ -118,6 +153,6 @@ export function flushPendingElementInit(node: Node): void {
   if (init.hasTextContent) {
     document._native.setTextContent(node._nativeId, init.textContent);
   }
-  pendingElementInits.delete(node);
+  releasePendingElementInit(node, init);
   document._bumpMutationVersion();
 }

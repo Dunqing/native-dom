@@ -436,7 +436,8 @@ import {
   canDeferElementInit,
   flushPendingElementInit,
   pendingElementAttribute,
-  pendingElementInits,
+  hasPendingElementInit,
+  type PendingElementInit,
   setPendingElementAttribute,
   setPendingElementTextContent
 } from "./pending-element-init.js";
@@ -1514,6 +1515,9 @@ function decodeXmlEntities(value: string): string {
     }
   });
 }
+
+/** A name that is its own ASCII lowercase, so a node name lowercases back to it. */
+const LOWERCASE_ASCII_NAME = /^[a-z0-9-]+$/;
 
 function storeElementIsValue(element: Element, value: unknown): Element {
   if (value !== undefined) {
@@ -3484,6 +3488,8 @@ export class Node extends EventTarget {
   #eventPathCacheVersion = -1;
   #textContentCache = "";
   #textContentCacheVersion = -1;
+  /** Attributes and text an element without a parent hasn't sent to native-core yet. */
+  _pendingInit: PendingElementInit | null = null;
 
   constructor(document: Document, id: NodeId, nodeName: string | null = null) {
     super();
@@ -3580,7 +3586,7 @@ export class Node extends EventTarget {
     if (this.nodeType === 9 || this.nodeType === 10) {
       return null as unknown as string;
     }
-    const pendingInit = pendingElementInits.get(this);
+    const pendingInit = this._pendingInit;
     if (pendingInit?.hasTextContent) {
       return pendingInit.textContent;
     }
@@ -3672,6 +3678,12 @@ export class Node extends EventTarget {
     return id === null ? null : document._wrap(id);
   }
 
+  /** The id of this node's parent, or null, without making its wrapper. */
+  _parentId(): NodeId | null {
+    const id = this._document._links.read(this._id, LINK_PARENT);
+    return id === undefined ? (this._document._native.parentNode(this._id) ?? null) : id;
+  }
+
   get parentElement(): Element | null {
     const parent = this.parentNode;
     return parent instanceof Element ? parent : null;
@@ -3749,7 +3761,7 @@ export class Node extends EventTarget {
   }
 
   hasChildNodes(): boolean {
-    const pendingInit = pendingElementInits.get(this);
+    const pendingInit = this._pendingInit;
     if (pendingInit?.hasTextContent) {
       return pendingInit.textContent !== "";
     }
@@ -5370,7 +5382,7 @@ export class Document extends Node {
     if (this.#contentType === "text/html" && typeof localName === "string") {
       const nodeName = htmlNodeNames.get(localName);
       if (nodeName !== undefined) {
-        return this.#createHTMLElement(localName, nodeName, options);
+        return this.#createHTMLElement(localName, nodeName, options, true);
       }
     }
     if (!isValidElementLocalName(String(localName))) {
@@ -5390,21 +5402,33 @@ export class Document extends Node {
     }
     const normalizedName = asciiLowercase(localName);
     const nodeName = normalizedName.toUpperCase();
-    if (normalizedName === localName && htmlNodeNames.size < 512) {
+    // Only an ASCII name is its node name in lowercase, which lets the element keep its
+    // names on the wrapper (see #createHTMLElement); the cache holds only those.
+    const ascii = /^\p{ASCII}*$/u.test(normalizedName);
+    if (normalizedName === localName && ascii && htmlNodeNames.size < 512) {
       htmlNodeNames.set(normalizedName, nodeName);
     }
-    return this.#createHTMLElement(normalizedName, nodeName, options);
+    return this.#createHTMLElement(normalizedName, nodeName, options, ascii);
   }
 
+  /**
+   * `namesOnWrapper`: the local name is the node name in lowercase, so the element can
+   * keep its namespace and local name on the wrapper instead of in this document's maps,
+   * which would otherwise gain two long-lived entries per created element.
+   */
   #createHTMLElement(
     normalizedName: string,
     nodeName: string,
-    options: { is?: string } | undefined
+    options: { is?: string } | undefined,
+    namesOnWrapper: boolean
   ): HTMLElement {
     const id = this._native.createElement(normalizedName);
-    this.#namespaces.set(id, HTML_NAMESPACE);
-    this.#localNames.set(id, normalizedName);
     const definition = this.#customElementDefinitionForCreation(normalizedName, options);
+    if (definition || !namesOnWrapper) {
+      // A custom element's constructor can read its names before it has a wrapper.
+      this.#namespaces.set(id, HTML_NAMESPACE);
+      this.#localNames.set(id, normalizedName);
+    }
     if (definition) {
       const element = storeElementIsValue(
         this.#constructCreatedCustomElement(id, nodeName, definition),
@@ -5413,10 +5437,9 @@ export class Document extends Node {
       markCustomElementCandidateSubtree(element);
       return element;
     }
-    const element = storeElementIsValue(
-      this._wrapCreatedHTMLElement(id, nodeName),
-      options?.is
-    ) as HTMLElement;
+    const wrapper = this._wrapCreatedHTMLElement(id, nodeName);
+    wrapper._recordedNamespace = HTML_NAMESPACE;
+    const element = storeElementIsValue(wrapper, options?.is) as HTMLElement;
     if (normalizedName.includes("-") || options?.is?.includes("-")) {
       markCustomElementCandidateSubtree(element);
     }
@@ -5458,13 +5481,28 @@ export class Document extends Node {
     }
     const name = elementPrefix === null ? elementLocalName : `${elementPrefix}:${elementLocalName}`;
     const nodeName = namespaceURI === HTML_NAMESPACE ? name.toUpperCase() : name;
-    const id = this._native.createElement(name);
-    if (namespaceURI !== HTML_NAMESPACE) {
-      this._native.setElementNamespace(id, namespaceURI || null);
-    }
+    const id = this._native.createElementNS(name, namespaceURI || null);
     // The qualified name keeps the prefix; the local name is the part after it.
     const prefix = elementPrefix;
     const localName = elementLocalName;
+    if (
+      (namespaceURI === SVG_NAMESPACE || namespaceURI === MATHML_NAMESPACE) &&
+      prefix === null &&
+      LOWERCASE_ASCII_NAME.test(localName)
+    ) {
+      // An SVG or MathML element whose local name is its node name in lowercase keeps its
+      // namespace on the wrapper, as #createHTMLElement does, not in this document's maps.
+      const element = this.#createElementWrapper(id, nodeName, namespaceURI) as Element;
+      element._recordedNamespace = namespaceURI;
+      this.#wrappers.set(id, element);
+      if (runtimeStats.enabled) {
+        recordWrapperCreated(nodeName);
+      }
+      if (name.includes("-") || options.is?.includes("-")) {
+        markCustomElementCandidateSubtree(element);
+      }
+      return element;
+    }
     this.#namespaces.set(id, namespaceURI || null);
     this.#localNames.set(id, localName);
     if (prefix !== null) {
@@ -6157,7 +6195,7 @@ export class Document extends Node {
    * pending on it and the native store has none at all.
    */
   _mayHaveEventHandlerAttribute(target: object | null): boolean {
-    if (target !== null && pendingElementInits.has(target)) {
+    if (target !== null && hasPendingElementInit(target)) {
       return true;
     }
     if (this.#eventHandlerAttributesVersion !== this.#mutationVersion) {
@@ -6177,6 +6215,17 @@ export class Document extends Node {
   }
 
   _storeWrapper(id: NodeId, node: Node): void {
+    // A new wrapper for the same element, as an upgrade makes, keeps the namespace the
+    // old one recorded.
+    const previous = this.#wrappers.get(id);
+    if (
+      previous !== node &&
+      previous instanceof Element &&
+      node instanceof Element &&
+      node._recordedNamespace === undefined
+    ) {
+      node._recordedNamespace = previous._recordedNamespace;
+    }
     this.#wrappers.set(id, node);
     if (node instanceof HTMLFormElement) {
       this.#hasFormWrappers = true;
@@ -6646,11 +6695,21 @@ export class Document extends Node {
     if (namespace !== undefined) {
       return namespace;
     }
+    const recorded = this.#wrapperNamespace(id);
+    if (recorded !== undefined) {
+      return recorded;
+    }
     return this.#inferNamespaceFor(id, this._native.nodeName(id));
   }
 
+  /** The namespace an element created by createElement keeps on its wrapper. */
+  #wrapperNamespace(id: NodeId): string | null | undefined {
+    const wrapper = this.#wrappers.get(id);
+    return wrapper instanceof Element ? wrapper._recordedNamespace : undefined;
+  }
+
   _hasRecordedNamespace(id: NodeId): boolean {
-    return this.#namespaces.has(id);
+    return this.#namespaces.has(id) || this.#wrapperNamespace(id) !== undefined;
   }
 
   _localNameFor(id: NodeId, nodeName: string): string {
@@ -6664,7 +6723,6 @@ export class Document extends Node {
   _copyClonedElementNames(source: NodeId, clone: NodeId, deep: boolean): void {
     // Native cloneNode copies the native node data, not the explicit names and
     // namespace URIs stored here. Copy them before creating any clone wrappers.
-    if (this.#localNames.size === 0) return;
     const copy = (sourceId: NodeId, cloneId: NodeId): void => {
       const localName = this.#localNames.get(sourceId);
       if (localName !== undefined) {
@@ -6672,6 +6730,13 @@ export class Document extends Node {
         this.#namespaces.set(cloneId, this.#namespaces.get(sourceId) ?? null);
         const prefix = this.#prefixes.get(sourceId);
         if (prefix !== undefined) this.#prefixes.set(cloneId, prefix);
+        return;
+      }
+      // An element created by createElement keeps its namespace on its wrapper, and its
+      // local name is its node name in lowercase, which the clone shares.
+      const namespace = this.#wrapperNamespace(sourceId);
+      if (namespace !== undefined) {
+        this.#namespaces.set(cloneId, namespace);
       }
     };
     if (!deep) {
@@ -7118,6 +7183,11 @@ export class Element extends Node {
   #classList: DOMTokenList | null = null;
   #dataset: DOMStringMap | null = null;
   #localName: string | null = null;
+  /**
+   * The namespace of an element made by createElement, which keeps it here rather than in
+   * its document's maps; undefined when the document records or infers it.
+   */
+  _recordedNamespace: string | null | undefined = undefined;
   #tagName = "";
   #tagNameDocument: Document | null = null;
   // Whether this HTML document lowercases this element's attribute names, once known.
@@ -7205,6 +7275,10 @@ export class Element extends Node {
     const namespaceURI = (this as Record<symbol, unknown>)[elementNamespaceURISymbol];
     if (typeof namespaceURI === "string") {
       return namespaceURI;
+    }
+    const recorded = this._recordedNamespace;
+    if (recorded !== undefined) {
+      return recorded;
     }
     return this._document._namespaceFor(this._id);
   }
@@ -7736,11 +7810,11 @@ export class Element extends Node {
       }
     }
     if (!hasObservers && !hasCustomElements) {
-      // A connected element has a parent, so asking whether it is connected first saves
-      // the parent lookup that decides whether its init can be deferred.
-      const connected =
-        !pendingElementInits.has(this) && this._document._native.isConnected(this._id);
-      if (!connected && canDeferElementInit(this, hasObservers, hasCustomElements)) {
+      // An element without a parent defers its init; one with a pending init has none.
+      // Both reads come from the tree-link mirror, without a napi call when it answers.
+      const parentless = this._pendingInit !== null || this._parentId() === null;
+      const connected = !parentless && this.isConnected;
+      if (parentless) {
         setPendingElementAttribute(this, normalizedName, stringValue);
         this.#syncStyleObjectFromAttribute(normalizedName, stringValue);
         // A deferred element has no parent, so it is not rendered and asking costs a napi call.
@@ -7978,7 +8052,7 @@ export class Element extends Node {
 
   getAttributeNames(): string[] {
     const names = this._document._native.attributeNames(this._id);
-    const pendingInit = pendingElementInits.get(this);
+    const pendingInit = this._pendingInit;
     let nextNames = names;
     if (pendingInit) {
       const { attributeNames, attributeValues } = pendingInit;

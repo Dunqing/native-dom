@@ -62,7 +62,8 @@ describe("runtime core", () => {
       expect(stats.nativeCalls.setAttribute ?? 0).toBe(0);
       expect(stats.nativeCalls.setTextContent ?? 0).toBe(0);
       expect(stats.nativeCalls.appendChild ?? 0).toBe(0);
-      expect(stats.nativeCalls.appendChildWithElementInit).toBe(1);
+      expect(stats.nativeCalls.appendChildWithElementInit ?? 0).toBe(0);
+      expect(stats.nativeCalls.appendChildWithAttributeAndTextInit).toBe(1);
       expect(stats.operations.createElement).toBe(1);
       expect(stats.operations.setAttribute).toBe(1);
       expect(stats.operations.textContentSet).toBe(1);

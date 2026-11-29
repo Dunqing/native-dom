@@ -110,9 +110,21 @@ profile says otherwise.
   every position update, which threw for `:modal` until native-dom supported
   it), so a selector that fails to compile is cached with its error like a
   handle.
+- **Keep per-element state on the wrapper, not in a document map.** An element
+  made by `createElement` or `createElementNS` (SVG and MathML with a lowercase
+  name) keeps its namespace on the wrapper (`_recordedNamespace`), and its local
+  name is its node name in lowercase, so `Document`'s namespace and local-name
+  maps hold only the elements that need them; a deferred element's pending
+  attributes and text are a field on the node (`_pendingInit`), not a `WeakMap`
+  entry, and applied inits are reused. A `createElement` + `setAttribute` +
+  `appendChild` loop retains 287 instead of 344 bytes per element, and builds a
+  row 25-30% faster (t39). The insertion that applies a pending init passes no
+  attribute or one as plain arguments (`appendChildWithTextInit`,
+  `appendChildWithAttributeAndTextInit`), since converting an array costs napi
+  calls per entry.
 - **Skip type checks a lookup already implies.** `flushPendingElementInit`
-  runs on every tree read; only elements are keys of its `WeakMap`, so it looks
-  up the node without an `instanceof Element` first.
+  runs on every tree read; only elements get a pending init, so it reads the
+  node's field without an `instanceof Element` first.
 
 ## Per-window setup
 
