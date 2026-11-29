@@ -439,6 +439,12 @@ export function enableStyloDeclarations(create: () => NativeDeclarations): void 
  */
 export interface NativeStyleSheet {
   replace(css: string): void;
+  /** [href, mediaText, layerName, supportsText, "1" when the import applies] of the
+   *  @import rule at `path`, or null for any other rule. */
+  importInfo(path: number[]): (string | null)[] | null;
+  setImportMedia(path: number[], text: string): boolean;
+  /** The sheet an @import rule's rules load into. */
+  importSheet(path: number[]): NativeStyleSheet | null;
   ruleCount(path: number[]): number;
   ruleKind(path: number[]): string;
   /** [kind, prelude, child rule count] for the rule at `path`. */
@@ -1746,6 +1752,89 @@ export class CSSLayerStatementRule extends CSSRule {
   }
 }
 
+export class CSSImportRule extends CSSRule {
+  readonly #href: string;
+  readonly #layerName: string | null;
+  readonly #supportsText: string | null;
+  readonly #media: MediaList;
+  // Whether the supports condition holds: Chromium exposes no sheet otherwise.
+  readonly #applies: boolean;
+  // The imported sheet, made on first read (undefined until then).
+  #styleSheet: CSSStyleSheet | null | undefined = undefined;
+
+  constructor(info: readonly (string | null)[]) {
+    super(CSSRule.IMPORT_RULE);
+    this.#href = info[0] ?? "";
+    this.#layerName = info[2];
+    this.#supportsText = info[3];
+    this.#applies = info[4] === "1";
+    this.#media = new MediaList(info[1] ?? "");
+    mediaListChangeListeners.set(this.#media, () => {
+      const native = this._styloSheet();
+      if (native) {
+        native.setImportMedia(this._styloPath(), this.#media.mediaText);
+        bumpCssMutationVersion();
+      }
+    });
+  }
+
+  override get cssText(): string {
+    return this._styloSheet()?.ruleCssText(this._styloPath()) ?? "";
+  }
+
+  get href(): string {
+    return this.#href;
+  }
+
+  get layerName(): string | null {
+    return this.#layerName;
+  }
+
+  get supportsText(): string | null {
+    return this.#supportsText;
+  }
+
+  /** The imported sheet's media list too, as in Chromium. */
+  get media(): MediaList {
+    return this.#media;
+  }
+
+  set media(value: string) {
+    this.#media.mediaText = String(value);
+  }
+
+  get styleSheet(): CSSStyleSheet | null {
+    if (this.#styleSheet === undefined) {
+      const parent = this.parentStyleSheet;
+      const native = this.#applies
+        ? parent?._styloNativeSheet().importSheet(this._styloPath())
+        : null;
+      if (!parent || !native) {
+        return null;
+      }
+      const sheet = createImportedStyleSheet(native, this.#media);
+      sheet.href = resolveImportURL(this.href, parent) ?? this.href;
+      sheet.ownerRule = this;
+      sheet.parentStyleSheet = parent;
+      this.#styleSheet = sheet;
+    }
+    return this.#styleSheet;
+  }
+
+  override _styloResolve(): void {
+    // The imported sheet is reached through the rule's place in its sheet.
+    void this.styleSheet;
+  }
+
+  /** Internal: the rule left its sheet, and so does the imported sheet. */
+  _detachImportedSheet(): void {
+    if (this.#styleSheet) {
+      this.#styleSheet.parentStyleSheet = null;
+      this.#styleSheet.ownerRule = null;
+    }
+  }
+}
+
 export class CSSFontFaceRule extends CSSRule {
   readonly style: CSSStyleDeclaration;
 
@@ -1834,6 +1923,105 @@ export class CSSKeyframesRule extends CSSRule {
 /** Set while createOwnedStyleSheet() runs, so the sheet is not marked constructed. */
 let creatingOwnedSheet = false;
 
+/** Set while createImportedStyleSheet() runs: the native sheet the new sheet holds. */
+let adoptedNativeSheet: NativeStyleSheet | null = null;
+
+/** The sheet of an @import rule, holding the native sheet its rules are in. */
+function createImportedStyleSheet(native: NativeStyleSheet, media: MediaList): CSSStyleSheet {
+  creatingOwnedSheet = true;
+  adoptedNativeSheet = native;
+  try {
+    const sheet = new CSSStyleSheet();
+    sheet._shareMedia(media);
+    return sheet;
+  } finally {
+    creatingOwnedSheet = false;
+    adoptedNativeSheet = null;
+  }
+}
+
+/**
+ * Reads the text of an imported sheet from its absolute URL: data: and file: URLs only,
+ * as for `<link>` sheets (index.ts sets it). `root` is the sheet of the style or link
+ * element the import chain starts from; null means no load.
+ */
+type ImportedSheetReader = (url: string, root: CSSStyleSheet) => string | null;
+let importedSheetReader: ImportedSheetReader | null = null;
+
+export function setImportedSheetReader(reader: ImportedSheetReader): void {
+  importedSheetReader = reader;
+}
+
+/** The URL @import rules in `sheet` resolve against: its own, or its owner's base URL. */
+function sheetBaseURL(sheet: CSSStyleSheet): string | null {
+  if (sheet.href !== null) {
+    return sheet.href;
+  }
+  const owner = sheet.ownerNode as { baseURI?: string } | null;
+  return owner?.baseURI ?? null;
+}
+
+function resolveImportURL(href: string, sheet: CSSStyleSheet): string | null {
+  try {
+    const base = sheetBaseURL(sheet);
+    return (base === null ? new URL(href) : new URL(href, base)).href;
+  } catch {
+    return null;
+  }
+}
+
+// Imports nested deeper than this don't load, which also ends an import cycle.
+const maxImportDepth = 16;
+
+/** Loads the @import rules among the top-level rules of `native` (a sheet `text` set). */
+function loadImports(
+  root: CSSStyleSheet,
+  native: NativeStyleSheet,
+  text: string,
+  base: string | null,
+  depth: number
+): void {
+  if (importedSheetReader === null || depth >= maxImportDepth || !/@import/i.test(text)) {
+    return;
+  }
+  const count = native.ruleCount([]);
+  for (let index = 0; index < count; index++) {
+    if (!loadImport(root, native, index, base, depth)) {
+      // Only @layer statements may sit between @import rules.
+      if (native.ruleKind([index]) !== "layer-statement") {
+        break;
+      }
+    }
+  }
+}
+
+/** Loads the imported sheet of the rule at top-level `index`; false for no @import rule. */
+function loadImport(
+  root: CSSStyleSheet,
+  native: NativeStyleSheet,
+  index: number,
+  base: string | null,
+  depth: number
+): boolean {
+  const info = native.importInfo([index]);
+  if (info === null) {
+    return false;
+  }
+  let url: string;
+  try {
+    url = (base === null ? new URL(info[0] ?? "") : new URL(info[0] ?? "", base)).href;
+  } catch {
+    return true;
+  }
+  const css = importedSheetReader?.(url, root) ?? null;
+  const imported = css === null ? null : native.importSheet([index]);
+  if (css !== null && imported) {
+    imported.replace(css);
+    loadImports(root, imported, css, url, depth + 1);
+  }
+  return true;
+}
+
 /** A sheet for a style or link element, which replace() and replaceSync() refuse. */
 export function createOwnedStyleSheet(cssText = "", owner: Node | null = null): CSSStyleSheet {
   creatingOwnedSheet = true;
@@ -1868,11 +2056,13 @@ export class CSSStyleSheet {
   #ownerNode: Node | null = null;
   href: string | null = null;
   ownerRule: CSSRule | null = null;
+  /** The sheet whose @import rule imports this one. */
+  parentStyleSheet: CSSStyleSheet | null = null;
   // A `<link rel="alternate stylesheet">` sheet: it doesn't set the preferred set name.
   #alternate = false;
   // The Stylo stylesheet holding the rules: cssRules mirror its rules, and edits go to
   // it.
-  readonly #stylo: NativeStyleSheet = newNativeSheet();
+  readonly #stylo: NativeStyleSheet = adoptedNativeSheet ?? newNativeSheet();
   /** Made with `new CSSStyleSheet()` rather than for a style or link element. */
   readonly #constructed: boolean;
 
@@ -1931,6 +2121,11 @@ export class CSSStyleSheet {
   /** Internal: the style element that owns this sheet. */
   _setOwnerNode(owner: Node | null): void {
     this.#ownerNode = owner;
+  }
+
+  /** Internal: an imported sheet's media list is its @import rule's. */
+  _shareMedia(media: MediaList): void {
+    this.#media = media;
   }
 
   /** Internal: marks a sheet as an alternate style sheet (see `#alternate`). */
@@ -2001,6 +2196,9 @@ export class CSSStyleSheet {
       );
     }
     throwStyloMutateError(this.#stylo.insertRule([], normalizedIndex, text), text);
+    if (!this.#constructed && /@import/i.test(text)) {
+      loadImport(this, this.#stylo, normalizedIndex, sheetBaseURL(this), 0);
+    }
     recordSelectorAttributeNames(text);
     this.#rules?.splice(normalizedIndex, 0, buildStyloRule(this, null, [normalizedIndex]));
     bumpCssMutationVersion();
@@ -2016,7 +2214,10 @@ export class CSSStyleSheet {
         : -2,
       ""
     );
-    this.#rules?.splice(normalizedIndex, 1);
+    const removed = this.#rules?.splice(normalizedIndex, 1)[0];
+    if (removed) {
+      detachRule(removed);
+    }
     bumpCssMutationVersion();
   }
 
@@ -2060,6 +2261,9 @@ export class CSSStyleSheet {
       detachRule(rule);
     }
     this.#stylo.replace(cssText);
+    if (!this.#constructed) {
+      loadImports(this, this.#stylo, cssText, sheetBaseURL(this), 0);
+    }
     // The rule objects record their selectors' attribute names, which decide what
     // attribute changes restyle; without them, the text does.
     recordSelectorAttributeNames(cssText);
@@ -2170,6 +2374,9 @@ function buildStyloRule(sheet: CSSStyleSheet, parent: CSSRule | null, path: numb
       rule = keyframes;
       break;
     }
+    case "import":
+      rule = new CSSImportRule(native.importInfo(path) ?? []);
+      break;
     case "font-face": {
       const text = native.ruleCssText(path);
       rule = new CSSFontFaceRule(text.slice(text.indexOf("{") + 1, text.lastIndexOf("}")));
@@ -2376,6 +2583,9 @@ function detachRule(rule: CSSRule): void {
   // A Stylo-backed rule reads its declarations by its place in the sheet.
   rule._styloResolve();
   rule.parentStyleSheet = null;
+  if (rule instanceof CSSImportRule) {
+    rule._detachImportedSheet();
+  }
   const children = (rule as { cssRules?: unknown }).cssRules;
   if (Array.isArray(children)) {
     for (const child of children as CSSRule[]) {

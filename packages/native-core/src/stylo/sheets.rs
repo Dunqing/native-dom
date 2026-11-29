@@ -6,17 +6,21 @@
 //! declaration block. Edits happen in place, so the engine only has to rebuild its
 //! cascade data instead of reparsing text.
 
+use cssparser::SourceLocation;
 use selectors::matching::QuirksMode;
 use style::media_queries::MediaList;
 use style::properties::{PropertyDeclaration, PropertyDeclarationBlock};
 use style::selector_parser::SelectorParser;
 use style::servo_arc::Arc;
 use style::shared_lock::{Locked, SharedRwLock, SharedRwLockReadGuard, ToCssWithGuard};
+use style::stylesheets::import_rule::{ImportLayer, ImportSheet, ImportSupportsCondition};
 use style::stylesheets::keyframes_rule::Keyframe;
 use style::stylesheets::{
     AllowImportRules, CssRule, CssRuleType, CssRuleTypes, CssRules, Origin, RulesMutateError,
     Stylesheet, StylesheetContents, UrlExtraData,
 };
+use style::stylesheets::{ImportRule, StylesheetLoader};
+use style::values::CssUrl;
 use style_traits::{CssStringWriter, ToCss};
 
 use super::declarations::normalize_font_families;
@@ -193,12 +197,53 @@ fn parse_contents(
         url,
         Origin::Author,
         lock,
-        None,
+        Some(&ImportLoader),
         None,
         QuirksMode::NoQuirks,
-        AllowImportRules::No,
+        AllowImportRules::Yes,
         None,
     )
+}
+
+/// Gives each `@import` rule an empty sheet holding its media list. The runtime loads
+/// the imported text (data: and file: URLs, as for `<link>`) into it afterwards.
+/// Constructed sheets can't import; the runtime strips or rejects their @import rules.
+struct ImportLoader;
+
+impl StylesheetLoader for ImportLoader {
+    fn request_stylesheet(
+        &self,
+        url: CssUrl,
+        location: SourceLocation,
+        lock: &SharedRwLock,
+        media: Arc<Locked<MediaList>>,
+        supports: Option<ImportSupportsCondition>,
+        layer: ImportLayer,
+    ) -> Arc<Locked<ImportRule>> {
+        let sheet = Stylesheet {
+            contents: lock.wrap(StylesheetContents::from_str(
+                "",
+                url_data(),
+                Origin::Author,
+                lock,
+                None,
+                None,
+                QuirksMode::NoQuirks,
+                AllowImportRules::No,
+                None,
+            )),
+            shared_lock: lock.clone(),
+            media,
+            disabled: Default::default(),
+        };
+        Arc::new(lock.wrap(ImportRule {
+            url,
+            stylesheet: ImportSheet::new(Arc::new(sheet)),
+            supports,
+            layer,
+            source_location: location,
+        }))
+    }
 }
 
 /// Whether CSS text may declare a transition or animation.
@@ -253,10 +298,25 @@ impl SheetState {
     }
 }
 
+/// An @import rule's CSSOM fields.
+pub struct ImportInfo {
+    pub href: String,
+    pub media: String,
+    /// None without a layer; empty for an anonymous layer.
+    pub layer: Option<String>,
+    /// None without a supports condition.
+    pub supports: Option<String>,
+    /// False when the supports condition is false: the rule exposes no sheet then.
+    pub applies: bool,
+}
+
 /// A CSSOM stylesheet.
 pub struct CssomSheet {
     sheet: Arc<Stylesheet>,
     state: std::rc::Rc<SheetState>,
+    /// An @import rule's sheet: it shares the state of the sheet the engine cascades,
+    /// which reaches its rules through the import, so it has no segments of its own.
+    imported: bool,
 }
 
 impl CssomSheet {
@@ -276,6 +336,7 @@ impl CssomSheet {
         let sheet = Self {
             sheet,
             state: std::rc::Rc::new(state),
+            imported: false,
         };
         sheet
             .state
@@ -307,6 +368,9 @@ impl CssomSheet {
 
     /// Makes the engine cascade the sheet itself again.
     fn unsegment(&self) {
+        if self.imported {
+            return;
+        }
         let mut segments = self.state.segments.borrow_mut();
         if segments.len() != 1 || !Arc::ptr_eq(&segments[0], &self.sheet) {
             *segments = vec![self.sheet.clone()];
@@ -377,10 +441,104 @@ impl CssomSheet {
             *self.sheet.contents.write_with(&mut guard) = contents;
         }
         self.unsegment();
-        self.state.has_relative_selectors.set(css.contains(":has("));
-        self.state.may_animate.set(mentions_animation(css));
-        self.state.bump();
+        if self.imported {
+            // The flags are the importing sheet's too, so they only ever turn on.
+            self.note_text(css);
+        } else {
+            self.state.has_relative_selectors.set(css.contains(":has("));
+            self.state.may_animate.set(mentions_animation(css));
+            self.state.bump();
+        }
         self.normalize_fonts();
+    }
+
+    /// The @import rule at `path`.
+    fn import_rule(
+        &self,
+        path: &[u32],
+        guard: &SharedRwLockReadGuard,
+    ) -> Option<Arc<Locked<ImportRule>>> {
+        match self.resolve(path, guard)? {
+            RuleRef::Rule(CssRule::Import(rule)) => Some(rule),
+            _ => None,
+        }
+    }
+
+    /// The sheet of the @import rule at `path`.
+    fn import_stylesheet(&self, path: &[u32]) -> Option<Arc<Stylesheet>> {
+        let guard = self.lock().read();
+        let rule = self.import_rule(path, &guard)?;
+        let sheet = rule.read_with(&guard).stylesheet.as_sheet()?.clone();
+        Some(sheet)
+    }
+
+    /// The CSSOM fields of the @import rule at `path`.
+    pub fn import_info(&self, path: &[u32]) -> Option<ImportInfo> {
+        let guard = self.lock().read();
+        let rule = self.import_rule(path, &guard)?;
+        let rule = rule.read_with(&guard);
+        let media = rule
+            .stylesheet
+            .media(&guard)
+            .map(|media| super::media::uncarry(media.to_css_string()))
+            .unwrap_or_default();
+        let layer = match &rule.layer {
+            ImportLayer::None => None,
+            ImportLayer::Anonymous => Some(String::new()),
+            ImportLayer::Named(name) => Some(name.to_css_string()),
+        };
+        let supports = rule
+            .supports
+            .as_ref()
+            .map(|supports| supports.condition.to_css_string());
+        let applies = rule
+            .supports
+            .as_ref()
+            .is_none_or(|supports| supports.enabled);
+        Some(ImportInfo {
+            href: rule.url.as_str().to_owned(),
+            media,
+            layer,
+            supports,
+            applies,
+        })
+    }
+
+    /// Sets the media list of the @import rule at `path`.
+    pub fn set_import_media(&mut self, path: &[u32], text: &str) -> bool {
+        let Some(sheet) = self.import_stylesheet(path) else {
+            return false;
+        };
+        let carried = super::media::carry(text);
+        let url = url_data();
+        let mut context = style::parser::ParserContext::new(
+            Origin::Author,
+            &url,
+            Some(CssRuleType::Media),
+            style_traits::ParsingMode::DEFAULT,
+            QuirksMode::NoQuirks,
+            Default::default(),
+            None,
+            None,
+            Default::default(),
+        );
+        let media = MediaList::parse(&mut context, &mut cssparser::Parser::new(&carried));
+        {
+            let mut guard = self.lock().write();
+            *sheet.media.write_with(&mut guard) = media;
+        }
+        self.state.bump();
+        true
+    }
+
+    /// The sheet of the @import rule at `path`, for its CSSOM edits and for loading it.
+    pub fn import_sheet(&self, path: &[u32]) -> Option<CssomSheet> {
+        let sheet = self.import_stylesheet(path)?;
+        Some(CssomSheet {
+            sheet,
+            state: self.state.clone(),
+            imported: true,
+        })
     }
 
     fn resolve(&self, path: &[u32], guard: &SharedRwLockReadGuard) -> Option<RuleRef> {
@@ -574,8 +732,8 @@ impl CssomSheet {
                     index as usize,
                     containing,
                     relative,
-                    None,
-                    AllowImportRules::No,
+                    Some(&ImportLoader),
+                    AllowImportRules::Yes,
                 )
                 .map_err(MutateError::from)?;
             (rules, rule)
@@ -586,7 +744,7 @@ impl CssomSheet {
             let mut guard = lock.write();
             let list = &mut rules.write_with(&mut guard).0;
             list.insert(index as usize, rule.clone());
-            path.is_empty() && index as usize == list.len() - 1
+            !self.imported && path.is_empty() && index as usize == list.len() - 1
         };
         if appended {
             // The engine cascades the new rule as a sheet of its own.

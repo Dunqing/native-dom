@@ -558,6 +558,35 @@ impl StyloStyleSheet {
         self.inner.replace(&css);
     }
 
+    /// `[href, mediaText, layerName, supportsText, "1" or "0"]` of the @import rule at
+    /// `path` (the last says whether its supports condition holds), with null for a
+    /// missing layer or supports condition; null when it is no @import rule.
+    #[napi]
+    pub fn import_info(&self, path: Vec<u32>) -> Option<Vec<Option<String>>> {
+        let info = self.inner.import_info(&path)?;
+        let applies = if info.applies { "1" } else { "0" }.to_owned();
+        Some(vec![
+            Some(info.href),
+            Some(info.media),
+            info.layer,
+            info.supports,
+            Some(applies),
+        ])
+    }
+
+    #[napi]
+    pub fn set_import_media(&mut self, path: Vec<u32>, text: String) -> bool {
+        self.inner.set_import_media(&path, &text)
+    }
+
+    /// The sheet of the @import rule at `path`, which the importing sheet cascades.
+    #[napi]
+    pub fn import_sheet(&self, path: Vec<u32>) -> Option<StyloStyleSheet> {
+        Some(StyloStyleSheet {
+            inner: self.inner.import_sheet(&path)?,
+        })
+    }
+
     /// The number of rules under `path` (top-level rules for `[]`), or -1.
     #[napi]
     pub fn rule_count(&self, path: Vec<u32>) -> i32 {

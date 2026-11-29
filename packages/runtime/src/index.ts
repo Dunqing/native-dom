@@ -49,6 +49,7 @@ import {
   CSSContainerRule,
   CSSFontFaceRule,
   CSSGroupingRule,
+  CSSImportRule,
   CSSKeyframeRule,
   CSSKeyframesRule,
   CSSKeywordValue,
@@ -67,6 +68,7 @@ import {
   StylePropertyMap,
   StylePropertyMapReadOnly,
   createOwnedStyleSheet,
+  setImportedSheetReader,
   cssEscape,
   enableComputedDeclarations,
   isStyleRelevantAttribute,
@@ -499,6 +501,7 @@ export {
   CSSContainerRule,
   CSSFontFaceRule,
   CSSGroupingRule,
+  CSSImportRule,
   CSSKeyframeRule,
   CSSKeyframesRule,
   CSSKeywordValue,
@@ -2557,6 +2560,7 @@ export class Window extends EventTarget {
   readonly CSSConditionRule = CSSConditionRule;
   readonly CSSContainerRule = CSSContainerRule;
   readonly CSSFontFaceRule = CSSFontFaceRule;
+  readonly CSSImportRule = CSSImportRule;
   readonly CSSGroupingRule = CSSGroupingRule;
   readonly CSSKeyframeRule = CSSKeyframeRule;
   readonly CSSKeyframesRule = CSSKeyframesRule;
@@ -12784,8 +12788,10 @@ export class HTMLLinkElement extends HTMLElement {
       ? null
       : readLinkedStylesheet(url, document.URL, document.compatMode === "BackCompat");
     if (text !== null) {
-      const sheet = createOwnedStyleSheet(text, this);
+      // The href goes first: the sheet's @import rules resolve against it.
+      const sheet = createOwnedStyleSheet("", this);
       sheet.href = url;
+      sheet._replaceText(text);
       if (source[0] === "a") {
         // Chromium disables an alternate style sheet until script enables it.
         sheet._markAlternate();
@@ -12833,6 +12839,19 @@ export class HTMLLinkElement extends HTMLElement {
     return (alternate ? "a" : "s") + this.href;
   }
 }
+
+// An @import rule in a style or link element's sheet loads like a <link> sheet.
+setImportedSheetReader((url, root) => {
+  const document = (root.ownerNode as Node | null)?.ownerDocument;
+  const window = document?.defaultView;
+  if (!document || !window) {
+    return null;
+  }
+  const settings = window.happyDOM?.settings as { disableCSSFileLoading?: boolean } | undefined;
+  return settings?.disableCSSFileLoading
+    ? null
+    : readLinkedStylesheet(url, document.URL, document.compatMode === "BackCompat");
+});
 
 /**
  * The text of a linked style sheet the environment can read without the network:

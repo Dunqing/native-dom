@@ -80,7 +80,14 @@ only with `resources: "usable"`; happy-dom fetches by default.
 
 Known gaps: a link inside an inserted subtree (rather than inserted itself or
 present in the initial markup) loads when the document's sheets are next read,
-so its event waits for that. `@import` in a linked sheet doesn't load.
+so its event waits for that.
+
+`@import` rules in style and link element sheets are `CSSImportRule`s, and
+their sheets load like a link's: `data:` and `file:` URLs, synchronously,
+relative to the importing sheet's URL (a style element's is the document base
+URL), up to 16 levels deep. Anything else leaves the imported sheet empty; no
+`load` or `error` event waits on it. Constructed sheets drop or refuse
+`@import`, as the CSSOM requires.
 
 ## Reused workers
 

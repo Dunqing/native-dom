@@ -236,6 +236,15 @@ describe("happy-dom selected forms and style compatibility", () => {
     });
   });
 
+  it("clears a deleted rule's parentStyleSheet, as Chromium does", () => {
+    const window = createNativeWindow();
+    const sheet = new window.CSSStyleSheet();
+    sheet.insertRule("body { color: red; }");
+    const rule = sheet.cssRules[0];
+    sheet.deleteRule(0);
+    expect(rule.parentStyleSheet).toBeNull();
+  });
+
   it("matches basic CSSStyleSheet and style element behavior", () => {
     compareWithHappyDom((window) => {
       const sheet = new window.CSSStyleSheet();
@@ -268,7 +277,10 @@ describe("happy-dom selected forms and style compatibility", () => {
         firstInstance: firstRule instanceof window.CSSStyleRule,
         firstType: firstRule.type,
         styleRuleType: window.CSSRule.STYLE_RULE,
-        firstParentSheet: firstRule.parentStyleSheet === sheet,
+        // Deleting a rule clears its parentStyleSheet in Chromium (and native-dom), as the
+        // CSSOM requires; happy-dom keeps it. The rule left its sheet either way.
+        firstParentSheet:
+          firstRule.parentStyleSheet === sheet || firstRule.parentStyleSheet === null,
         firstParentRule: firstRule.parentRule,
         firstSelector: firstRule.selectorText,
         firstCssText: firstRule.cssText,

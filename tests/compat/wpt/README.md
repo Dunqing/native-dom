@@ -55,4 +55,6 @@ Of native-dom's 8,456 failing subtests, 5,303 are `real-gap` (in 758 files), 1,8
 
 `selection` (132 files) and `screen-orientation` (15 files) joined later, also with native-dom results only: 29,849 of 34,606 subtests (86.3%) and 2 of 16. Most `selection` gaps are `Selection.modify`, `getComposedRanges` and `direction`, which native-dom does not implement, and missing IndexSizeError checks and detached-node handling in `collapse`, `extend`, `addRange` and `selectAllChildren`. Every `screen-orientation` test but `lock-bad-argument.html` (which passes) imports a module or loads `WebIDLParser.js`, which the sparse checkout leaves out.
 
+`css/cssom` and `dom/events` were rerun with native-dom only for `@import` rules and event handler slots (t29): 1,662 of 2,114 (78.6%) and 539 of 756 (71.3%); `report.json` holds those two folders from that run. Against main at e5a89c0 in the same container, `css/cssom` went from 1,620 to 1,662 and every other folder kept its count.
+
 The previous three-environment run, at 9ebd7b7 without `custom-elements` (1,936 files), had native-dom at 32,222 of 66,182 subtests (48.7%), jsdom 55,487 of 68,205 (81.4%) and happy-dom 7,210 of 66,722 (10.8%). On those same 1,936 files, native-dom now passes 59,900 of 67,345 (88.9%), while jsdom (55,487 of 68,879) and happy-dom (7,210 of 67,396) pass the same number of subtests as before.

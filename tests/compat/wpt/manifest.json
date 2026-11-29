@@ -87,22 +87,6 @@
       "reason": "7 of 8 subtests fail; first: Failed to parse the rule ' @font-feature-values test_family { @annotation { the_first: 6; } @styleset { yo: 7; del: 4; di: 10 9 4 5; } } '."
     },
     {
-      "file": "css/cssom/CSSImportRule-insertRule-styleSheet-parentStyleSheet.html",
-      "reason": "1 of 1 subtests fail; first: Failed to parse the rule '@import \"data:text/css,\"'."
-    },
-    {
-      "file": "css/cssom/CSSImportRule-layer-false-positive.html",
-      "reason": "11 of 11 subtests fail; first: runner timeout"
-    },
-    {
-      "file": "css/cssom/CSSImportRule-layer-media.html",
-      "reason": "6 of 6 subtests fail; first: runner timeout"
-    },
-    {
-      "file": "css/cssom/CSSImportRule-media-identity.html",
-      "reason": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
-    },
-    {
       "file": "css/cssom/CSSKeyframeRule-keyText-edge-cases.html",
       "reason": "11 of 14 subtests fail; first: assert_true: expected throw or no change, got keyText=150%, threw=false expected true got false"
     },
@@ -251,16 +235,12 @@
       "reason": "1 of 2 subtests fail; first: assert_equals: expected \"0px\" but got \"42px\""
     },
     {
-      "file": "css/cssom/cssimportrule-parent.html",
-      "reason": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
-    },
-    {
       "file": "css/cssom/cssimportrule-sheet-identity.html",
-      "reason": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "1 of 1 subtests fail: the link sheets are http: URLs, which native-dom does not fetch, so they have no rules"
     },
     {
       "file": "css/cssom/cssimportrule.html",
-      "reason": "11 of 12 subtests fail; first: assert_true: expected true got false"
+      "reason": "4 of 12 subtests fail: CSSRule constants and parentRule/parentStyleSheet are own properties rather than prototype accessors, href/supportsText readonly checks follow, and Stylo drops the @page rule"
     },
     {
       "file": "css/cssom/cssom-fontfacerule-constructors.html",
@@ -403,24 +383,16 @@
       "reason": "1 of 5 subtests fail; first: assert_equals: Should have one nested @media rule expected 1 but got 0"
     },
     {
-      "file": "css/cssom/import-namespace-invalid-prelude.html",
-      "reason": "1 of 8 subtests fail; first: assert_equals: Valid @namespace should produce one rule expected 1 but got 0"
-    },
-    {
       "file": "css/cssom/insertRule-charset-no-index.html",
       "reason": "2 of 2 subtests fail; first: Cannot read properties of null (reading 'cssRules')"
     },
     {
       "file": "css/cssom/insertRule-import-no-index.html",
-      "reason": "2 of 2 subtests fail; first: assert_equals: expected 1 but got 0"
+      "reason": "1 of 2 subtests fail; first: sheet.cssRules.item is not a function (cssRules is an Array, not a CSSRuleList)"
     },
     {
       "file": "css/cssom/insertRule-namespace-after-import.html",
-      "reason": "2 of 2 subtests fail; first: assert_equals: precondition: one @import rule expected 1 but got 0"
-    },
-    {
-      "file": "css/cssom/insertRule-namespace-no-index.html",
-      "reason": "1 of 3 subtests fail; first: assert_equals: expected 3 but got 0"
+      "reason": "2 of 2 subtests fail; first: CSSNamespaceRule is not defined"
     },
     {
       "file": "css/cssom/insertRule-no-index.html",
@@ -441,10 +413,6 @@
     {
       "file": "css/cssom/medialist-interfaces-002.html",
       "reason": "1 of 3 subtests fail; first: Cannot read properties of undefined (reading 'appendMedium')"
-    },
-    {
-      "file": "css/cssom/medialist-mutation-after-owner-gc.html",
-      "reason": "3 of 9 subtests fail; first: TypeError: Cannot read properties of undefined (reading 'media'). A style element's sheet drops @import rules, so cssRules[0] is missing."
     },
     {
       "file": "css/cssom/page-descriptors.html",

@@ -14,12 +14,12 @@
       "durationMs": 1292736,
       "totals": {
         "files": 2415,
-        "subtests": 107179,
-        "pass": 93792,
+        "subtests": 107062,
+        "pass": 93928,
         "needs-layout": 193,
-        "needs-navigation": 2006,
-        "real-gap": 9962,
-        "harness-limitation": 1226,
+        "needs-navigation": 2003,
+        "real-gap": 9713,
+        "harness-limitation": 1225,
         "unexpected": 0,
         "unclassified": 0
       },
@@ -27,10 +27,10 @@
         "css/cssom": {
           "files": 271,
           "subtests": 2114,
-          "pass": 1620,
+          "pass": 1662,
           "needs-layout": 32,
           "needs-navigation": 23,
-          "real-gap": 432,
+          "real-gap": 390,
           "harness-limitation": 7,
           "unexpected": 0,
           "unclassified": 0
@@ -59,12 +59,12 @@
         },
         "dom/events": {
           "files": 182,
-          "subtests": 873,
-          "pass": 445,
+          "subtests": 756,
+          "pass": 539,
           "needs-layout": 19,
-          "needs-navigation": 38,
-          "real-gap": 340,
-          "harness-limitation": 31,
+          "needs-navigation": 35,
+          "real-gap": 133,
+          "harness-limitation": 30,
           "unexpected": 0,
           "unclassified": 0
         },
@@ -841,110 +841,31 @@
           "file": "css/cssom/CSSImportRule-insertRule-styleSheet-parentStyleSheet.html",
           "harness": "OK",
           "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "insertRule @import produces a styleSheet whose parentStyleSheet is the containing sheet",
-              "status": "FAIL",
-              "message": "Failed to parse the rule '@import \"data:text/css,\"'.",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 1
         },
         {
           "file": "css/cssom/CSSImportRule-layer-false-positive.html",
           "harness": "OK",
           "subtests": 11,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 11
-          },
-          "failureSamples": [
-            {
-              "name": "@import with layer identifier inside supports declaration should not set layerName",
-              "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"TypeError: Cannot read properties of undefined (reading 'layerName')\"",
-              "classification": "real-gap"
-            },
-            {
-              "name": "@import with layer() inside supports() condition should not set layerName",
-              "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"TypeError: Cannot read properties of undefined (reading 'layerName')\"",
-              "classification": "real-gap"
-            },
-            {
-              "name": "@import with layer() inside media query should not set layerName",
-              "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"TypeError: Cannot read properties of undefined (reading 'layerName')\"",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 11
         },
         {
           "file": "css/cssom/CSSImportRule-layer-media.html",
           "harness": "OK",
           "subtests": 6,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 6
-          },
-          "failureSamples": [
-            {
-              "name": "@import with bare layer keyword and media query",
-              "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"TypeError: Cannot read properties of undefined (reading 'layerName')\"",
-              "classification": "real-gap"
-            },
-            {
-              "name": "@import with layer() function and media query",
-              "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"TypeError: Cannot read properties of undefined (reading 'layerName')\"",
-              "classification": "real-gap"
-            },
-            {
-              "name": "@import with layer and compound media query",
-              "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"TypeError: Cannot read properties of undefined (reading 'layerName')\"",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 6
         },
         {
           "file": "css/cssom/CSSImportRule-media-identity.html",
           "harness": "OK",
           "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "CSSImportRule's media returns the associated stylesheet's media",
-              "status": "FAIL",
-              "message": "Cannot read properties of undefined (reading 'media')",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 1
         },
         {
           "file": "css/cssom/cssimportrule-parent.html",
           "harness": "OK",
           "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "@import stylesheet is properly unlinked from parent after removal",
-              "status": "FAIL",
-              "message": "Cannot read properties of undefined (reading 'styleSheet')",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 1
         },
         {
           "file": "css/cssom/cssimportrule-sheet-identity.html",
@@ -967,27 +888,27 @@
           "file": "css/cssom/cssimportrule.html",
           "harness": "OK",
           "subtests": 12,
-          "pass": 1,
+          "pass": 8,
           "failureCounts": {
-            "real-gap": 11
+            "real-gap": 4
           },
           "failureSamples": [
             {
-              "name": "CSSRule and CSSImportRule types",
-              "status": "FAIL",
-              "message": "assert_true: expected true got false",
-              "classification": "real-gap"
-            },
-            {
               "name": "Type of CSSRule#type and constant values",
               "status": "FAIL",
-              "message": "Cannot read properties of undefined (reading 'STYLE_RULE')",
+              "message": "assert_equals: expected (number) 1 but got (undefined) undefined",
               "classification": "real-gap"
             },
             {
               "name": "Existence and writability of CSSRule attributes",
               "status": "FAIL",
-              "message": "assert_true: expected true got false",
+              "message": "assert_idl_attribute: property \"parentRule\" found on object expected in prototype chain",
+              "classification": "real-gap"
+            },
+            {
+              "name": "Values of CSSRule attributes",
+              "status": "FAIL",
+              "message": "assert_equals: expected (undefined) undefined but got (number) 3",
               "classification": "real-gap"
             }
           ]
@@ -1291,17 +1212,11 @@
           "file": "css/cssom/cssom-ruleTypeAndOrder.html",
           "harness": "OK",
           "subtests": 7,
-          "pass": 5,
+          "pass": 6,
           "failureCounts": {
-            "real-gap": 2
+            "real-gap": 1
           },
           "failureSamples": [
-            {
-              "name": "Type of #s-1 is expected to be @import rule",
-              "status": "FAIL",
-              "message": "Cannot read properties of undefined (reading 'type')",
-              "classification": "real-gap"
-            },
             {
               "name": "Type of #s-6 is expected to be page rule",
               "status": "FAIL",
@@ -1320,17 +1235,11 @@
           "file": "css/cssom/CSSRule-type.html",
           "harness": "OK",
           "subtests": 14,
-          "pass": 8,
+          "pass": 9,
           "failureCounts": {
-            "real-gap": 6
+            "real-gap": 5
           },
           "failureSamples": [
-            {
-              "name": "CSSImportRule.type is IMPORT_RULE (3)",
-              "status": "FAIL",
-              "message": "CSSImportRule is not defined",
-              "classification": "real-gap"
-            },
             {
               "name": "CSSNamespaceRule.type is NAMESPACE_RULE (10)",
               "status": "FAIL",
@@ -1341,6 +1250,12 @@
               "name": "CSSPageRule.type is PAGE_RULE (6)",
               "status": "FAIL",
               "message": "CSSPageRule is not defined",
+              "classification": "real-gap"
+            },
+            {
+              "name": "CSSCounterStyleRule.type is COUNTER_STYLE_RULE (11)",
+              "status": "FAIL",
+              "message": "CSSCounterStyleRule is not defined",
               "classification": "real-gap"
             }
           ]
@@ -3011,18 +2926,7 @@
           "file": "css/cssom/import-namespace-invalid-prelude.html",
           "harness": "OK",
           "subtests": 8,
-          "pass": 7,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "Valid @import with URL string is kept",
-              "status": "FAIL",
-              "message": "assert_equals: Valid @import should produce one rule expected 1 but got 0",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 8
         },
         {
           "file": "css/cssom/inline-style-001.html",
@@ -3069,21 +2973,15 @@
           "file": "css/cssom/insertRule-import-no-index.html",
           "harness": "OK",
           "subtests": 2,
-          "pass": 0,
+          "pass": 1,
           "failureCounts": {
-            "real-gap": 2
+            "real-gap": 1
           },
           "failureSamples": [
             {
-              "name": "insertRule with import and omitted index argument",
-              "status": "FAIL",
-              "message": "assert_equals: expected 1 but got 0",
-              "classification": "real-gap"
-            },
-            {
               "name": "insertRule with import and undefined index argument",
               "status": "FAIL",
-              "message": "assert_equals: expected 1 but got 0",
+              "message": "sheet.cssRules.item is not a function",
               "classification": "real-gap"
             }
           ]
@@ -3100,13 +2998,13 @@
             {
               "name": "insertRule places an @namespace rule after a single @import rule",
               "status": "FAIL",
-              "message": "assert_equals: precondition: one @import rule expected 1 but got 0",
+              "message": "CSSNamespaceRule is not defined",
               "classification": "real-gap"
             },
             {
               "name": "insertRule places an @namespace rule after two @import rules",
               "status": "FAIL",
-              "message": "assert_equals: precondition: two @import rules expected 2 but got 0",
+              "message": "CSSNamespaceRule is not defined",
               "classification": "real-gap"
             }
           ]
@@ -3115,18 +3013,7 @@
           "file": "css/cssom/insertRule-namespace-no-index.html",
           "harness": "OK",
           "subtests": 3,
-          "pass": 2,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "insertRule with namespace and omitted index argument should insert import",
-              "status": "FAIL",
-              "message": "Failed to parse the rule '@import url(\"support/a-green.css\");'.",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 3
         },
         {
           "file": "css/cssom/insertRule-no-index.html",
@@ -3265,30 +3152,7 @@
           "file": "css/cssom/medialist-mutation-after-owner-gc.html",
           "harness": "OK",
           "subtests": 9,
-          "pass": 6,
-          "failureCounts": {
-            "real-gap": 3
-          },
-          "failureSamples": [
-            {
-              "name": "CSSImportRule media: mediaText setter after owner GC",
-              "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"TypeError: Cannot read properties of undefined (reading 'media')\"",
-              "classification": "real-gap"
-            },
-            {
-              "name": "CSSImportRule media: appendMedium() after owner GC",
-              "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"TypeError: Cannot read properties of undefined (reading 'media')\"",
-              "classification": "real-gap"
-            },
-            {
-              "name": "CSSImportRule media: deleteMedium() after owner GC",
-              "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"TypeError: Cannot read properties of undefined (reading 'media')\"",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 9
         },
         {
           "file": "css/cssom/MediaList-parsing.html",
@@ -3897,9 +3761,9 @@
           "file": "css/cssom/StyleSheet-properties.html",
           "harness": "OK",
           "subtests": 35,
-          "pass": 10,
+          "pass": 17,
           "failureCounts": {
-            "real-gap": 25
+            "real-gap": 18
           },
           "failureSamples": [
             {
@@ -3909,15 +3773,15 @@
               "classification": "real-gap"
             },
             {
-              "name": "<style>: parentStyleSheet is null for top-level sheets",
-              "status": "FAIL",
-              "message": "assert_equals: expected (object) null but got (undefined) undefined",
-              "classification": "real-gap"
-            },
-            {
               "name": "<style>: cssRules is a CSSRuleList with rules",
               "status": "FAIL",
               "message": "CSSRuleList is not defined",
+              "classification": "real-gap"
+            },
+            {
+              "name": "<link>: type is 'text/css'",
+              "status": "FAIL",
+              "message": "Cannot read properties of null (reading 'type')",
               "classification": "real-gap"
             }
           ]
@@ -11899,24 +11763,7 @@
           "file": "dom/events/AddEventListenerOptions-passive.any.js",
           "harness": "OK",
           "subtests": 5,
-          "pass": 3,
-          "failureCounts": {
-            "real-gap": 2
-          },
-          "failureSamples": [
-            {
-              "name": "Supports passive option on addEventListener only",
-              "status": "FAIL",
-              "message": "assert_true: addEventListener doesn't support the passive option expected true got false",
-              "classification": "real-gap"
-            },
-            {
-              "name": "returnValue should be ignored if-and-only-if the passive option is true",
-              "status": "FAIL",
-              "message": "assert_equals: Incorrect defaultPrevented for options: undefined expected true but got false",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 5
         },
         {
           "file": "dom/events/AddEventListenerOptions-signal.any.js",
@@ -11951,10 +11798,10 @@
           "file": "dom/events/Body-FrameSet-Event-Handlers.html",
           "harness": "ERROR",
           "harnessMessage": "Right-hand side of 'instanceof' is not an object",
-          "subtests": 48,
+          "subtests": 5,
           "pass": 3,
           "failureCounts": {
-            "real-gap": 45
+            "real-gap": 2
           },
           "failureSamples": [
             {
@@ -11967,12 +11814,6 @@
               "name": "Set HTMLFrameSetElement.onblur",
               "status": "FAIL",
               "message": "Right-hand side of 'instanceof' is not an object",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Enumerate HTMLFrameSetElement.onblur",
-              "status": "NOTRUN",
-              "message": "not run: harness ERROR (Right-hand side of 'instanceof' is not an object)",
               "classification": "real-gap"
             }
           ]
@@ -11998,18 +11839,7 @@
           "file": "dom/events/CustomEvent.html",
           "harness": "OK",
           "subtests": 3,
-          "pass": 2,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "First parameter to initCustomEvent should be mandatory.",
-              "status": "FAIL",
-              "message": "assert_throws_js: function \"function() {\n        e.initCustomEvent();\n    }\" did not throw",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 3
         },
         {
           "file": "dom/events/element-click.html",
@@ -12021,18 +11851,7 @@
           "file": "dom/events/Event-cancelBubble.html",
           "harness": "OK",
           "subtests": 8,
-          "pass": 7,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "cancelBubble must be false after an event has been dispatched.",
-              "status": "FAIL",
-              "message": "assert_false: cancelBubble must be false after an event has been dispatched. expected false got true",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 8
         },
         {
           "file": "dom/events/Event-constants.html",
@@ -12044,58 +11863,19 @@
           "file": "dom/events/Event-constructors.any.js",
           "harness": "OK",
           "subtests": 14,
-          "pass": 12,
-          "failureCounts": {
-            "real-gap": 2
-          },
-          "failureSamples": [
-            {
-              "name": "Event constructors 3",
-              "status": "FAIL",
-              "message": "assert_equals: expected (boolean) true but got (undefined) undefined",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Event constructors 4",
-              "status": "FAIL",
-              "message": "assert_equals: expected (boolean) true but got (undefined) undefined",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 14
         },
         {
           "file": "dom/events/Event-defaultPrevented-after-dispatch.html",
           "harness": "OK",
           "subtests": 2,
-          "pass": 1,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "Default prevention via returnValue",
-              "status": "FAIL",
-              "message": "assert_true: during dispatch expected true got false",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 2
         },
         {
           "file": "dom/events/Event-defaultPrevented.html",
           "harness": "OK",
           "subtests": 8,
-          "pass": 7,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "returnValue should change defaultPrevented if cancelable is true.",
-              "status": "FAIL",
-              "message": "assert_equals: defaultPrevented expected true but got false",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 8
         },
         {
           "file": "dom/events/event-disabled-dynamic.html",
@@ -12107,18 +11887,7 @@
           "file": "dom/events/Event-dispatch-bubble-canceled.html",
           "harness": "OK",
           "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "Setting cancelBubble=true prior to dispatchEvent()",
-              "status": "FAIL",
-              "message": "assert_array_equals: actual_targets lengths differ, expected array [] length 0, got [object \"[object Window]\", Document node with 2 children, Element node <html",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 1
         },
         {
           "file": "dom/events/Event-dispatch-bubbles-false.html",
@@ -12159,9 +11928,9 @@
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
           "subtests": 32,
-          "pass": 26,
+          "pass": 27,
           "failureCounts": {
-            "real-gap": 6
+            "real-gap": 5
           },
           "failureSamples": [
             {
@@ -12171,15 +11940,15 @@
               "classification": "real-gap"
             },
             {
-              "name": "event state during post-click handling",
-              "status": "FAIL",
-              "message": "assert_true: expected true got undefined",
-              "classification": "real-gap"
-            },
-            {
               "name": "disabled checkbox still has activation behavior",
               "status": "FAIL",
               "message": "assert_false: expected false got true",
+              "classification": "real-gap"
+            },
+            {
+              "name": "disabled checkbox still has activation behavior, part 2",
+              "status": "FAIL",
+              "message": "assert_unreached: Reached unreachable code",
               "classification": "real-gap"
             }
           ]
@@ -12188,30 +11957,7 @@
           "file": "dom/events/Event-dispatch-click.tentative.html",
           "harness": "OK",
           "subtests": 6,
-          "pass": 2,
-          "failureCounts": {
-            "real-gap": 4
-          },
-          "failureSamples": [
-            {
-              "name": "disabled checkbox should not be checked from label click",
-              "status": "FAIL",
-              "message": "assert_false: expected false got true",
-              "classification": "real-gap"
-            },
-            {
-              "name": "disabled radio should not be checked from label click",
-              "status": "FAIL",
-              "message": "assert_false: expected false got true",
-              "classification": "real-gap"
-            },
-            {
-              "name": "disabled checkbox should not be checked from label click by dispatchEvent",
-              "status": "FAIL",
-              "message": "assert_false: expected false got true",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 6
         },
         {
           "file": "dom/events/Event-dispatch-detached-click.html",
@@ -12339,34 +12085,17 @@
           "file": "dom/events/Event-dispatch-propagation-stopped.html",
           "harness": "OK",
           "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": " Calling stopPropagation() prior to dispatchEvent() ",
-              "status": "FAIL",
-              "message": "assert_array_equals: actual_targets lengths differ, expected array [] length 0, got [object \"[object Window]\", Document node with 2 children, Element node <html",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 1
         },
         {
           "file": "dom/events/Event-dispatch-redispatch.html",
           "harness": "OK",
           "subtests": 4,
-          "pass": 1,
+          "pass": 2,
           "failureCounts": {
-            "harness-limitation": 3
+            "harness-limitation": 2
           },
           "failureSamples": [
-            {
-              "name": "Redispatching event which is being dispatched",
-              "status": "FAIL",
-              "message": "assert_throws_dom: Trusted DOMContentLoaded event function \"() => {\n      document.dispatchEvent(contentLoadedEvent);\n    }\" did not throw",
-              "classification": "harness-limitation"
-            },
             {
               "name": "Redispatching DOMContentLoaded event after being dispatched",
               "status": "FAIL",
@@ -12402,9 +12131,9 @@
           "file": "dom/events/Event-dispatch-single-activation-behavior.html",
           "harness": "OK",
           "subtests": 132,
-          "pass": 99,
+          "pass": 106,
           "failureCounts": {
-            "real-gap": 33
+            "real-gap": 26
           },
           "failureSamples": [
             {
@@ -12465,22 +12194,16 @@
           "file": "dom/events/Event-dispatch-throwing-multiple-globals.html",
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
-          "subtests": 2,
+          "subtests": 1,
           "pass": 0,
           "failureCounts": {
-            "needs-navigation": 2
+            "needs-navigation": 1
           },
           "failureSamples": [
             {
-              "name": "exception thrown in event listener function should result in error event on listener's global",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
-              "classification": "needs-navigation"
-            },
-            {
-              "name": "exception thrown in event listener interface object should result in error event on listener's global",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
+              "name": "(harness)",
+              "status": "TIMEOUT",
+              "message": "runner timeout",
               "classification": "needs-navigation"
             }
           ]
@@ -12495,17 +12218,11 @@
           "file": "dom/events/event-global-event-targets.html",
           "harness": "OK",
           "subtests": 5,
-          "pass": 0,
+          "pass": 3,
           "failureCounts": {
-            "real-gap": 5
+            "real-gap": 2
           },
           "failureSamples": [
-            {
-              "name": "window.event is set when dispatching on EventTarget",
-              "status": "FAIL",
-              "message": "assert_equals: window.event is set during dispatch expected (object) object \"[object Event]\" but got (undefined) undefined",
-              "classification": "real-gap"
-            },
             {
               "name": "window.event is set when dispatching on AbortSignal",
               "status": "FAIL",
@@ -12513,9 +12230,9 @@
               "classification": "real-gap"
             },
             {
-              "name": "window.event is set when dispatching on FileReader",
+              "name": "window.event is set when dispatching on Performance",
               "status": "FAIL",
-              "message": "assert_equals: window.event is set during dispatch expected (object) object \"[object Event]\" but got (undefined) undefined",
+              "message": "The \"event\" argument must be an instance of Event. Received an instance of Event",
               "classification": "real-gap"
             }
           ]
@@ -12525,9 +12242,9 @@
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
           "subtests": 5,
-          "pass": 0,
+          "pass": 1,
           "failureCounts": {
-            "needs-navigation": 5
+            "needs-navigation": 4
           },
           "failureSamples": [
             {
@@ -12543,7 +12260,7 @@
               "classification": "needs-navigation"
             },
             {
-              "name": "window.event and element from another document",
+              "name": "window.event and moving an element post-dispatch",
               "status": "FAIL",
               "message": "assert_equals: expected (undefined) undefined but got (object) object \"[object Event]\"",
               "classification": "needs-navigation"
@@ -12554,22 +12271,16 @@
           "file": "dom/events/event-global-is-still-set-when-coercing-beforeunload-result.html",
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
-          "subtests": 2,
+          "subtests": 1,
           "pass": 0,
           "failureCounts": {
-            "needs-navigation": 2
+            "needs-navigation": 1
           },
           "failureSamples": [
             {
-              "name": "window.event is still set when 'beforeunload' result is coerced to string",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
-              "classification": "needs-navigation"
-            },
-            {
-              "name": "window.event is still set when 'beforeunload' result is coerced to string 1",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
+              "name": "(harness)",
+              "status": "TIMEOUT",
+              "message": "runner timeout",
               "classification": "needs-navigation"
             }
           ]
@@ -12601,47 +12312,13 @@
           "file": "dom/events/event-global-set-before-handleEvent-lookup.window.js",
           "harness": "OK",
           "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "window.event is set before 'handleEvent' lookup",
-              "status": "FAIL",
-              "message": "assert_equals: expected (object) object \"[object Event]\" but got (undefined) undefined",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 1
         },
         {
           "file": "dom/events/event-global.html",
           "harness": "OK",
           "subtests": 8,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 8
-          },
-          "failureSamples": [
-            {
-              "name": "event exists on window, which is initially set to undefined",
-              "status": "FAIL",
-              "message": "assert_own_property: expected property \"event\" missing",
-              "classification": "real-gap"
-            },
-            {
-              "name": "window.event is only defined during dispatch",
-              "status": "FAIL",
-              "message": "assert_equals: window.event set to current event during dispatch expected (object) object \"[object Event]\" but got (undefined) undefined",
-              "classification": "real-gap"
-            },
-            {
-              "name": "window.event is undefined if the target is in a shadow tree (event dispatched outside shadow tree)",
-              "status": "FAIL",
-              "message": "assert_equals: expected (object) object \"[object Event]\" but got (undefined) undefined",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 8
         },
         {
           "file": "dom/events/event-handler-attribute-replace-preserves-passive.html",
@@ -12653,59 +12330,13 @@
           "file": "dom/events/Event-init-while-dispatching.html",
           "harness": "OK",
           "subtests": 5,
-          "pass": 1,
-          "failureCounts": {
-            "real-gap": 4
-          },
-          "failureSamples": [
-            {
-              "name": "Calling initKeyboardEvent while dispatching.",
-              "status": "FAIL",
-              "message": "ev.initKeyboardEvent is not a function",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Calling initMouseEvent while dispatching.",
-              "status": "FAIL",
-              "message": "ev.initMouseEvent is not a function",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Calling initCustomEvent while dispatching.",
-              "status": "FAIL",
-              "message": "assert_equals: initCustomEvent detail setter should short-circuit expected (object) null but got (number) 1",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 5
         },
         {
           "file": "dom/events/Event-initEvent.html",
           "harness": "OK",
           "subtests": 12,
-          "pass": 7,
-          "failureCounts": {
-            "real-gap": 5
-          },
-          "failureSamples": [
-            {
-              "name": "Properties of initEvent(type, true, true)",
-              "status": "FAIL",
-              "message": "assert_equals: returnValue expected (boolean) true but got (undefined) undefined",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Properties of initEvent(type, true, false)",
-              "status": "FAIL",
-              "message": "assert_equals: returnValue expected (boolean) true but got (undefined) undefined",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Properties of initEvent(type, false, true)",
-              "status": "FAIL",
-              "message": "assert_equals: returnValue expected (boolean) true but got (undefined) undefined",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 12
         },
         {
           "file": "dom/events/Event-isTrusted.any.js",
@@ -12838,59 +12469,13 @@
           "file": "dom/events/Event-propagation.html",
           "harness": "OK",
           "subtests": 7,
-          "pass": 4,
-          "failureCounts": {
-            "real-gap": 3
-          },
-          "failureSamples": [
-            {
-              "name": "After stopPropagation()",
-              "status": "FAIL",
-              "message": "assert_equals: Propagation flag expected false but got true",
-              "classification": "real-gap"
-            },
-            {
-              "name": "After stopImmediatePropagation()",
-              "status": "FAIL",
-              "message": "assert_equals: Propagation flag expected false but got true",
-              "classification": "real-gap"
-            },
-            {
-              "name": "After cancelBubble=true",
-              "status": "FAIL",
-              "message": "assert_equals: Propagation flag expected false but got true",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 7
         },
         {
           "file": "dom/events/Event-returnValue.html",
           "harness": "OK",
           "subtests": 7,
-          "pass": 1,
-          "failureCounts": {
-            "real-gap": 6
-          },
-          "failureSamples": [
-            {
-              "name": "When an event is created, returnValue should be initialized to true.",
-              "status": "FAIL",
-              "message": "assert_true: returnValue expected true got undefined",
-              "classification": "real-gap"
-            },
-            {
-              "name": "preventDefault() should not change returnValue if cancelable is false.",
-              "status": "FAIL",
-              "message": "assert_true: returnValue expected true got undefined",
-              "classification": "real-gap"
-            },
-            {
-              "name": "returnValue=false should have no effect if cancelable is false.",
-              "status": "FAIL",
-              "message": "assert_true: returnValue expected true got false",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 7
         },
         {
           "file": "dom/events/event-src-element-nullable.html",
@@ -12906,50 +12491,15 @@
         },
         {
           "file": "dom/events/Event-stopPropagation-cancel-bubbling.html",
-          "harness": "ERROR",
-          "harnessMessage": "event is not defined",
+          "harness": "OK",
           "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "Event-stopPropagation-cancel-bubbling",
-              "status": "FAIL",
-              "message": "assert_unreached: stopPropagation in the capture handler should have canceled this bubble handler. Reached unreachable code",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 1
         },
         {
           "file": "dom/events/Event-subclasses-constructors.html",
           "harness": "OK",
           "subtests": 49,
-          "pass": 42,
-          "failureCounts": {
-            "real-gap": 7
-          },
-          "failureSamples": [
-            {
-              "name": "KeyboardEvent constructor (no argument)",
-              "status": "FAIL",
-              "message": "assert_true: Event object \"[object KeyboardEvent]\" should have a charCode property expected true got false",
-              "classification": "real-gap"
-            },
-            {
-              "name": "KeyboardEvent constructor (undefined argument)",
-              "status": "FAIL",
-              "message": "assert_true: Event object \"[object KeyboardEvent]\" should have a charCode property expected true got false",
-              "classification": "real-gap"
-            },
-            {
-              "name": "KeyboardEvent constructor (null argument)",
-              "status": "FAIL",
-              "message": "assert_true: Event object \"[object KeyboardEvent]\" should have a charCode property expected true got false",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 49
         },
         {
           "file": "dom/events/Event-timestamp-cross-realm-getter.html",
@@ -12973,18 +12523,7 @@
           "file": "dom/events/Event-timestamp-safe-resolution.html",
           "harness": "OK",
           "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "Event timestamp should not have a resolution better than 5 microseconds",
-              "status": "FAIL",
-              "message": "assert_greater_than_equal: expected a number greater than or equal to 5 but got 1",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 1
         },
         {
           "file": "dom/events/Event-type-empty.html",
@@ -13107,30 +12646,7 @@
           "file": "dom/events/EventListenerOptions-capture.html",
           "harness": "OK",
           "subtests": 4,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 4
-          },
-          "failureSamples": [
-            {
-              "name": "Capture boolean should be honored correctly",
-              "status": "FAIL",
-              "message": "Cannot read properties of null (reading 'capture')",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Capture option should be honored correctly",
-              "status": "FAIL",
-              "message": "assert_equals: Incorrect event phase for value: {\"capture\":2} expected (number) 1 but got (undefined) undefined",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Supports capture option",
-              "status": "FAIL",
-              "message": "assert_true: addEventListener doesn't support the capture option expected true got false",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 4
         },
         {
           "file": "dom/events/EventTarget-add-listener-platform-object.html",
@@ -13154,68 +12670,33 @@
           "file": "dom/events/EventTarget-constructible.any.js",
           "harness": "OK",
           "subtests": 3,
-          "pass": 2,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "A constructed EventTarget implements dispatch correctly",
-              "status": "FAIL",
-              "message": "assert_array_equals: lengths differ, expected array [] length 0, got [object \"[object EventTarget]\"] length 1",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 3
         },
         {
           "file": "dom/events/EventTarget-dispatchEvent-returnvalue.html",
           "harness": "OK",
           "subtests": 2,
-          "pass": 0,
+          "pass": 2
+        },
+        {
+          "file": "dom/events/EventTarget-dispatchEvent.html",
+          "harness": "OK",
+          "subtests": 25,
+          "pass": 23,
           "failureCounts": {
             "real-gap": 2
           },
           "failureSamples": [
             {
-              "name": "Return value of EventTarget.dispatchEvent() affected by preventDefault().",
+              "name": "If the event's initialized flag is not set, an InvalidStateError must be thrown (DeviceMotionEvent).",
               "status": "FAIL",
-              "message": "assert_false: expected false got undefined",
+              "message": "The event interface \"DeviceMotionEvent\" is not supported.",
               "classification": "real-gap"
             },
             {
-              "name": "Return value of EventTarget.dispatchEvent() affected by returnValue.",
+              "name": "If the event's initialized flag is not set, an InvalidStateError must be thrown (DeviceOrientationEvent).",
               "status": "FAIL",
-              "message": "assert_false: expected false got true",
-              "classification": "real-gap"
-            }
-          ]
-        },
-        {
-          "file": "dom/events/EventTarget-dispatchEvent.html",
-          "harness": "TIMEOUT",
-          "harnessMessage": "runner timeout",
-          "subtests": 25,
-          "pass": 4,
-          "failureCounts": {
-            "real-gap": 21
-          },
-          "failureSamples": [
-            {
-              "name": "If the event's initialized flag is not set, an InvalidStateError must be thrown (BeforeUnloadEvent).",
-              "status": "FAIL",
-              "message": "assert_throws_dom: function \"function() { document.dispatchEvent(e) }\" did not throw",
-              "classification": "real-gap"
-            },
-            {
-              "name": "If the event's initialized flag is not set, an InvalidStateError must be thrown (CompositionEvent).",
-              "status": "FAIL",
-              "message": "assert_throws_dom: function \"function() { document.dispatchEvent(e) }\" did not throw",
-              "classification": "real-gap"
-            },
-            {
-              "name": "If the event's initialized flag is not set, an InvalidStateError must be thrown (CustomEvent).",
-              "status": "FAIL",
-              "message": "assert_throws_dom: function \"function() { document.dispatchEvent(e) }\" did not throw",
+              "message": "The event interface \"DeviceOrientationEvent\" is not supported.",
               "classification": "real-gap"
             }
           ]
@@ -13284,18 +12765,7 @@
           "file": "dom/events/label-default-action.html",
           "harness": "OK",
           "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "Label default action should not trigger when clicked button removes itself",
-              "status": "FAIL",
-              "message": "assert_false: expected false got true",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 1
         },
         {
           "file": "dom/events/legacy-pre-activation-behavior.window.js",
@@ -13353,22 +12823,16 @@
           "file": "dom/events/non-cancelable-when-passive/non-passive-mousewheel-event-listener-on-body.html",
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
-          "subtests": 2,
+          "subtests": 1,
           "pass": 0,
           "failureCounts": {
-            "real-gap": 2
+            "real-gap": 1
           },
           "failureSamples": [
             {
-              "name": "non-passive mousewheel event listener on body",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
-              "classification": "real-gap"
-            },
-            {
-              "name": "non-passive mousewheel event listener on body 1",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
+              "name": "(harness)",
+              "status": "TIMEOUT",
+              "message": "runner timeout",
               "classification": "real-gap"
             }
           ]
@@ -13377,22 +12841,16 @@
           "file": "dom/events/non-cancelable-when-passive/non-passive-mousewheel-event-listener-on-div.html",
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
-          "subtests": 2,
+          "subtests": 1,
           "pass": 0,
           "failureCounts": {
-            "real-gap": 2
+            "real-gap": 1
           },
           "failureSamples": [
             {
-              "name": "non-passive mousewheel event listener on div",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
-              "classification": "real-gap"
-            },
-            {
-              "name": "non-passive mousewheel event listener on div 1",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
+              "name": "(harness)",
+              "status": "TIMEOUT",
+              "message": "runner timeout",
               "classification": "real-gap"
             }
           ]
@@ -13401,22 +12859,16 @@
           "file": "dom/events/non-cancelable-when-passive/non-passive-mousewheel-event-listener-on-document.html",
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
-          "subtests": 2,
+          "subtests": 1,
           "pass": 0,
           "failureCounts": {
-            "real-gap": 2
+            "real-gap": 1
           },
           "failureSamples": [
             {
-              "name": "non-passive mousewheel event listener on document",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
-              "classification": "real-gap"
-            },
-            {
-              "name": "non-passive mousewheel event listener on document 1",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
+              "name": "(harness)",
+              "status": "TIMEOUT",
+              "message": "runner timeout",
               "classification": "real-gap"
             }
           ]
@@ -13425,22 +12877,16 @@
           "file": "dom/events/non-cancelable-when-passive/non-passive-mousewheel-event-listener-on-root.html",
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
-          "subtests": 2,
+          "subtests": 1,
           "pass": 0,
           "failureCounts": {
-            "real-gap": 2
+            "real-gap": 1
           },
           "failureSamples": [
             {
-              "name": "non-passive mousewheel event listener on root",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
-              "classification": "real-gap"
-            },
-            {
-              "name": "non-passive mousewheel event listener on root 1",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
+              "name": "(harness)",
+              "status": "TIMEOUT",
+              "message": "runner timeout",
               "classification": "real-gap"
             }
           ]
@@ -13449,22 +12895,16 @@
           "file": "dom/events/non-cancelable-when-passive/non-passive-mousewheel-event-listener-on-window.html",
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
-          "subtests": 2,
+          "subtests": 1,
           "pass": 0,
           "failureCounts": {
-            "real-gap": 2
+            "real-gap": 1
           },
           "failureSamples": [
             {
-              "name": "non-passive mousewheel event listener on window",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
-              "classification": "real-gap"
-            },
-            {
-              "name": "non-passive mousewheel event listener on window 1",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
+              "name": "(harness)",
+              "status": "TIMEOUT",
+              "message": "runner timeout",
               "classification": "real-gap"
             }
           ]
@@ -13473,22 +12913,16 @@
           "file": "dom/events/non-cancelable-when-passive/non-passive-touchmove-event-listener-on-body.html",
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
-          "subtests": 2,
+          "subtests": 1,
           "pass": 0,
           "failureCounts": {
-            "real-gap": 2
+            "real-gap": 1
           },
           "failureSamples": [
             {
-              "name": "non-passive touchmove event listener on body",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
-              "classification": "real-gap"
-            },
-            {
-              "name": "non-passive touchmove event listener on body 1",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
+              "name": "(harness)",
+              "status": "TIMEOUT",
+              "message": "runner timeout",
               "classification": "real-gap"
             }
           ]
@@ -13497,22 +12931,16 @@
           "file": "dom/events/non-cancelable-when-passive/non-passive-touchmove-event-listener-on-div.html",
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
-          "subtests": 2,
+          "subtests": 1,
           "pass": 0,
           "failureCounts": {
-            "real-gap": 2
+            "real-gap": 1
           },
           "failureSamples": [
             {
-              "name": "non-passive touchmove event listener on div",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
-              "classification": "real-gap"
-            },
-            {
-              "name": "non-passive touchmove event listener on div 1",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
+              "name": "(harness)",
+              "status": "TIMEOUT",
+              "message": "runner timeout",
               "classification": "real-gap"
             }
           ]
@@ -13521,22 +12949,16 @@
           "file": "dom/events/non-cancelable-when-passive/non-passive-touchmove-event-listener-on-document.html",
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
-          "subtests": 2,
+          "subtests": 1,
           "pass": 0,
           "failureCounts": {
-            "real-gap": 2
+            "real-gap": 1
           },
           "failureSamples": [
             {
-              "name": "non-passive touchmove event listener on document",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
-              "classification": "real-gap"
-            },
-            {
-              "name": "non-passive touchmove event listener on document 1",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
+              "name": "(harness)",
+              "status": "TIMEOUT",
+              "message": "runner timeout",
               "classification": "real-gap"
             }
           ]
@@ -13545,22 +12967,16 @@
           "file": "dom/events/non-cancelable-when-passive/non-passive-touchmove-event-listener-on-root.html",
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
-          "subtests": 2,
+          "subtests": 1,
           "pass": 0,
           "failureCounts": {
-            "real-gap": 2
+            "real-gap": 1
           },
           "failureSamples": [
             {
-              "name": "non-passive touchmove event listener on root",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
-              "classification": "real-gap"
-            },
-            {
-              "name": "non-passive touchmove event listener on root 1",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
+              "name": "(harness)",
+              "status": "TIMEOUT",
+              "message": "runner timeout",
               "classification": "real-gap"
             }
           ]
@@ -13569,22 +12985,16 @@
           "file": "dom/events/non-cancelable-when-passive/non-passive-touchmove-event-listener-on-window.html",
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
-          "subtests": 2,
+          "subtests": 1,
           "pass": 0,
           "failureCounts": {
-            "real-gap": 2
+            "real-gap": 1
           },
           "failureSamples": [
             {
-              "name": "non-passive-touchmove-event-listener-on-window",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
-              "classification": "real-gap"
-            },
-            {
-              "name": "non-passive-touchmove-event-listener-on-window 1",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
+              "name": "(harness)",
+              "status": "TIMEOUT",
+              "message": "runner timeout",
               "classification": "real-gap"
             }
           ]
@@ -13593,22 +13003,16 @@
           "file": "dom/events/non-cancelable-when-passive/non-passive-touchstart-event-listener-on-body.html",
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
-          "subtests": 2,
+          "subtests": 1,
           "pass": 0,
           "failureCounts": {
-            "real-gap": 2
+            "real-gap": 1
           },
           "failureSamples": [
             {
-              "name": "non-passive touchstart event listener on body",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
-              "classification": "real-gap"
-            },
-            {
-              "name": "non-passive touchstart event listener on body 1",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
+              "name": "(harness)",
+              "status": "TIMEOUT",
+              "message": "runner timeout",
               "classification": "real-gap"
             }
           ]
@@ -13617,22 +13021,16 @@
           "file": "dom/events/non-cancelable-when-passive/non-passive-touchstart-event-listener-on-div.html",
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
-          "subtests": 2,
+          "subtests": 1,
           "pass": 0,
           "failureCounts": {
-            "real-gap": 2
+            "real-gap": 1
           },
           "failureSamples": [
             {
-              "name": "non-passive touchstart event listener on div",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
-              "classification": "real-gap"
-            },
-            {
-              "name": "non-passive touchstart event listener on div 1",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
+              "name": "(harness)",
+              "status": "TIMEOUT",
+              "message": "runner timeout",
               "classification": "real-gap"
             }
           ]
@@ -13641,22 +13039,16 @@
           "file": "dom/events/non-cancelable-when-passive/non-passive-touchstart-event-listener-on-document.html",
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
-          "subtests": 2,
+          "subtests": 1,
           "pass": 0,
           "failureCounts": {
-            "real-gap": 2
+            "real-gap": 1
           },
           "failureSamples": [
             {
-              "name": "non-passive touchstart event listener on document",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
-              "classification": "real-gap"
-            },
-            {
-              "name": "non-passive touchstart event listener on document 1",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
+              "name": "(harness)",
+              "status": "TIMEOUT",
+              "message": "runner timeout",
               "classification": "real-gap"
             }
           ]
@@ -13665,22 +13057,16 @@
           "file": "dom/events/non-cancelable-when-passive/non-passive-touchstart-event-listener-on-root.html",
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
-          "subtests": 2,
+          "subtests": 1,
           "pass": 0,
           "failureCounts": {
-            "real-gap": 2
+            "real-gap": 1
           },
           "failureSamples": [
             {
-              "name": "non-passive touchstart event listener on root",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
-              "classification": "real-gap"
-            },
-            {
-              "name": "non-passive touchstart event listener on root 1",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
+              "name": "(harness)",
+              "status": "TIMEOUT",
+              "message": "runner timeout",
               "classification": "real-gap"
             }
           ]
@@ -13689,22 +13075,16 @@
           "file": "dom/events/non-cancelable-when-passive/non-passive-touchstart-event-listener-on-window.html",
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
-          "subtests": 2,
+          "subtests": 1,
           "pass": 0,
           "failureCounts": {
-            "real-gap": 2
+            "real-gap": 1
           },
           "failureSamples": [
             {
-              "name": "non-passive touchstart event listener on window",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
-              "classification": "real-gap"
-            },
-            {
-              "name": "non-passive touchstart event listener on window 1",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
+              "name": "(harness)",
+              "status": "TIMEOUT",
+              "message": "runner timeout",
               "classification": "real-gap"
             }
           ]
@@ -13713,22 +13093,16 @@
           "file": "dom/events/non-cancelable-when-passive/non-passive-wheel-event-listener-on-body.html",
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
-          "subtests": 2,
+          "subtests": 1,
           "pass": 0,
           "failureCounts": {
-            "real-gap": 2
+            "real-gap": 1
           },
           "failureSamples": [
             {
-              "name": "non-passive wheel event listener on body",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
-              "classification": "real-gap"
-            },
-            {
-              "name": "non-passive wheel event listener on body 1",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
+              "name": "(harness)",
+              "status": "TIMEOUT",
+              "message": "runner timeout",
               "classification": "real-gap"
             }
           ]
@@ -13737,22 +13111,16 @@
           "file": "dom/events/non-cancelable-when-passive/non-passive-wheel-event-listener-on-div.html",
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
-          "subtests": 2,
+          "subtests": 1,
           "pass": 0,
           "failureCounts": {
-            "real-gap": 2
+            "real-gap": 1
           },
           "failureSamples": [
             {
-              "name": "non-passive wheel event listener on div",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
-              "classification": "real-gap"
-            },
-            {
-              "name": "non-passive wheel event listener on div 1",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
+              "name": "(harness)",
+              "status": "TIMEOUT",
+              "message": "runner timeout",
               "classification": "real-gap"
             }
           ]
@@ -13761,22 +13129,16 @@
           "file": "dom/events/non-cancelable-when-passive/non-passive-wheel-event-listener-on-document.html",
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
-          "subtests": 2,
+          "subtests": 1,
           "pass": 0,
           "failureCounts": {
-            "real-gap": 2
+            "real-gap": 1
           },
           "failureSamples": [
             {
-              "name": "non-passive wheel event listener on document",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
-              "classification": "real-gap"
-            },
-            {
-              "name": "non-passive wheel event listener on document 1",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
+              "name": "(harness)",
+              "status": "TIMEOUT",
+              "message": "runner timeout",
               "classification": "real-gap"
             }
           ]
@@ -13785,22 +13147,16 @@
           "file": "dom/events/non-cancelable-when-passive/non-passive-wheel-event-listener-on-root.html",
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
-          "subtests": 2,
+          "subtests": 1,
           "pass": 0,
           "failureCounts": {
-            "real-gap": 2
+            "real-gap": 1
           },
           "failureSamples": [
             {
-              "name": "non-passive wheel event listener on root",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
-              "classification": "real-gap"
-            },
-            {
-              "name": "non-passive wheel event listener on root 1",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
+              "name": "(harness)",
+              "status": "TIMEOUT",
+              "message": "runner timeout",
               "classification": "real-gap"
             }
           ]
@@ -13809,22 +13165,16 @@
           "file": "dom/events/non-cancelable-when-passive/non-passive-wheel-event-listener-on-window.html",
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
-          "subtests": 2,
+          "subtests": 1,
           "pass": 0,
           "failureCounts": {
-            "real-gap": 2
+            "real-gap": 1
           },
           "failureSamples": [
             {
-              "name": "non-passive wheel event listener on window",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
-              "classification": "real-gap"
-            },
-            {
-              "name": "non-passive wheel event listener on window 1",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
+              "name": "(harness)",
+              "status": "TIMEOUT",
+              "message": "runner timeout",
               "classification": "real-gap"
             }
           ]
@@ -13833,22 +13183,16 @@
           "file": "dom/events/non-cancelable-when-passive/passive-mousewheel-event-listener-on-body.html",
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
-          "subtests": 2,
+          "subtests": 1,
           "pass": 0,
           "failureCounts": {
-            "real-gap": 2
+            "real-gap": 1
           },
           "failureSamples": [
             {
-              "name": "passive mousewheel event listener on body",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
-              "classification": "real-gap"
-            },
-            {
-              "name": "passive mousewheel event listener on body 1",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
+              "name": "(harness)",
+              "status": "TIMEOUT",
+              "message": "runner timeout",
               "classification": "real-gap"
             }
           ]
@@ -13857,22 +13201,16 @@
           "file": "dom/events/non-cancelable-when-passive/passive-mousewheel-event-listener-on-div.html",
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
-          "subtests": 2,
+          "subtests": 1,
           "pass": 0,
           "failureCounts": {
-            "real-gap": 2
+            "real-gap": 1
           },
           "failureSamples": [
             {
-              "name": "passive mousewheel event listener on div",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
-              "classification": "real-gap"
-            },
-            {
-              "name": "passive mousewheel event listener on div 1",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
+              "name": "(harness)",
+              "status": "TIMEOUT",
+              "message": "runner timeout",
               "classification": "real-gap"
             }
           ]
@@ -13881,22 +13219,16 @@
           "file": "dom/events/non-cancelable-when-passive/passive-mousewheel-event-listener-on-document.html",
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
-          "subtests": 2,
+          "subtests": 1,
           "pass": 0,
           "failureCounts": {
-            "real-gap": 2
+            "real-gap": 1
           },
           "failureSamples": [
             {
-              "name": "passive mousewheel event listener on document",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
-              "classification": "real-gap"
-            },
-            {
-              "name": "passive mousewheel event listener on document 1",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
+              "name": "(harness)",
+              "status": "TIMEOUT",
+              "message": "runner timeout",
               "classification": "real-gap"
             }
           ]
@@ -13905,22 +13237,16 @@
           "file": "dom/events/non-cancelable-when-passive/passive-mousewheel-event-listener-on-root.html",
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
-          "subtests": 2,
+          "subtests": 1,
           "pass": 0,
           "failureCounts": {
-            "real-gap": 2
+            "real-gap": 1
           },
           "failureSamples": [
             {
-              "name": "passive mousewheel event listener on root",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
-              "classification": "real-gap"
-            },
-            {
-              "name": "passive mousewheel event listener on root 1",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
+              "name": "(harness)",
+              "status": "TIMEOUT",
+              "message": "runner timeout",
               "classification": "real-gap"
             }
           ]
@@ -13929,22 +13255,16 @@
           "file": "dom/events/non-cancelable-when-passive/passive-mousewheel-event-listener-on-window.html",
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
-          "subtests": 2,
+          "subtests": 1,
           "pass": 0,
           "failureCounts": {
-            "real-gap": 2
+            "real-gap": 1
           },
           "failureSamples": [
             {
-              "name": "passive mousewheel event listener on window",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
-              "classification": "real-gap"
-            },
-            {
-              "name": "passive mousewheel event listener on window 1",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
+              "name": "(harness)",
+              "status": "TIMEOUT",
+              "message": "runner timeout",
               "classification": "real-gap"
             }
           ]
@@ -13953,22 +13273,16 @@
           "file": "dom/events/non-cancelable-when-passive/passive-touchmove-event-listener-on-body.html",
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
-          "subtests": 2,
+          "subtests": 1,
           "pass": 0,
           "failureCounts": {
-            "real-gap": 2
+            "real-gap": 1
           },
           "failureSamples": [
             {
-              "name": "passive touchmove event listener on body",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
-              "classification": "real-gap"
-            },
-            {
-              "name": "passive touchmove event listener on body 1",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
+              "name": "(harness)",
+              "status": "TIMEOUT",
+              "message": "runner timeout",
               "classification": "real-gap"
             }
           ]
@@ -13977,22 +13291,16 @@
           "file": "dom/events/non-cancelable-when-passive/passive-touchmove-event-listener-on-div.html",
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
-          "subtests": 2,
+          "subtests": 1,
           "pass": 0,
           "failureCounts": {
-            "real-gap": 2
+            "real-gap": 1
           },
           "failureSamples": [
             {
-              "name": "passive touchmove event listener on div",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
-              "classification": "real-gap"
-            },
-            {
-              "name": "passive touchmove event listener on div 1",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
+              "name": "(harness)",
+              "status": "TIMEOUT",
+              "message": "runner timeout",
               "classification": "real-gap"
             }
           ]
@@ -14001,22 +13309,16 @@
           "file": "dom/events/non-cancelable-when-passive/passive-touchmove-event-listener-on-document.html",
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
-          "subtests": 2,
+          "subtests": 1,
           "pass": 0,
           "failureCounts": {
-            "real-gap": 2
+            "real-gap": 1
           },
           "failureSamples": [
             {
-              "name": "passive touchmove event listener on document",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
-              "classification": "real-gap"
-            },
-            {
-              "name": "passive touchmove event listener on document 1",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
+              "name": "(harness)",
+              "status": "TIMEOUT",
+              "message": "runner timeout",
               "classification": "real-gap"
             }
           ]
@@ -14025,22 +13327,16 @@
           "file": "dom/events/non-cancelable-when-passive/passive-touchmove-event-listener-on-root.html",
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
-          "subtests": 2,
+          "subtests": 1,
           "pass": 0,
           "failureCounts": {
-            "real-gap": 2
+            "real-gap": 1
           },
           "failureSamples": [
             {
-              "name": "passive touchmove event listener on root",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
-              "classification": "real-gap"
-            },
-            {
-              "name": "passive touchmove event listener on root 1",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
+              "name": "(harness)",
+              "status": "TIMEOUT",
+              "message": "runner timeout",
               "classification": "real-gap"
             }
           ]
@@ -14049,22 +13345,16 @@
           "file": "dom/events/non-cancelable-when-passive/passive-touchmove-event-listener-on-window.html",
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
-          "subtests": 2,
+          "subtests": 1,
           "pass": 0,
           "failureCounts": {
-            "real-gap": 2
+            "real-gap": 1
           },
           "failureSamples": [
             {
-              "name": "passive touchmove event listener on window",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
-              "classification": "real-gap"
-            },
-            {
-              "name": "passive touchmove event listener on window 1",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
+              "name": "(harness)",
+              "status": "TIMEOUT",
+              "message": "runner timeout",
               "classification": "real-gap"
             }
           ]
@@ -14073,22 +13363,16 @@
           "file": "dom/events/non-cancelable-when-passive/passive-touchstart-event-listener-on-body.html",
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
-          "subtests": 2,
+          "subtests": 1,
           "pass": 0,
           "failureCounts": {
-            "real-gap": 2
+            "real-gap": 1
           },
           "failureSamples": [
             {
-              "name": "passive touchstart event listener on body",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
-              "classification": "real-gap"
-            },
-            {
-              "name": "passive touchstart event listener on body 1",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
+              "name": "(harness)",
+              "status": "TIMEOUT",
+              "message": "runner timeout",
               "classification": "real-gap"
             }
           ]
@@ -14097,22 +13381,16 @@
           "file": "dom/events/non-cancelable-when-passive/passive-touchstart-event-listener-on-div.html",
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
-          "subtests": 2,
+          "subtests": 1,
           "pass": 0,
           "failureCounts": {
-            "real-gap": 2
+            "real-gap": 1
           },
           "failureSamples": [
             {
-              "name": "passive touchstart event listener on div",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
-              "classification": "real-gap"
-            },
-            {
-              "name": "passive touchstart event listener on div 1",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
+              "name": "(harness)",
+              "status": "TIMEOUT",
+              "message": "runner timeout",
               "classification": "real-gap"
             }
           ]
@@ -14121,22 +13399,16 @@
           "file": "dom/events/non-cancelable-when-passive/passive-touchstart-event-listener-on-document.html",
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
-          "subtests": 2,
+          "subtests": 1,
           "pass": 0,
           "failureCounts": {
-            "real-gap": 2
+            "real-gap": 1
           },
           "failureSamples": [
             {
-              "name": "passive touchstart event listener on document",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
-              "classification": "real-gap"
-            },
-            {
-              "name": "passive touchstart event listener on document 1",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
+              "name": "(harness)",
+              "status": "TIMEOUT",
+              "message": "runner timeout",
               "classification": "real-gap"
             }
           ]
@@ -14145,22 +13417,16 @@
           "file": "dom/events/non-cancelable-when-passive/passive-touchstart-event-listener-on-root.html",
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
-          "subtests": 2,
+          "subtests": 1,
           "pass": 0,
           "failureCounts": {
-            "real-gap": 2
+            "real-gap": 1
           },
           "failureSamples": [
             {
-              "name": "passive touchstart event listener on root",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
-              "classification": "real-gap"
-            },
-            {
-              "name": "passive touchstart event listener on root 1",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
+              "name": "(harness)",
+              "status": "TIMEOUT",
+              "message": "runner timeout",
               "classification": "real-gap"
             }
           ]
@@ -14169,22 +13435,16 @@
           "file": "dom/events/non-cancelable-when-passive/passive-touchstart-event-listener-on-window.html",
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
-          "subtests": 2,
+          "subtests": 1,
           "pass": 0,
           "failureCounts": {
-            "real-gap": 2
+            "real-gap": 1
           },
           "failureSamples": [
             {
-              "name": "passive touchstart event listener on window",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
-              "classification": "real-gap"
-            },
-            {
-              "name": "passive touchstart event listener on window 1",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
+              "name": "(harness)",
+              "status": "TIMEOUT",
+              "message": "runner timeout",
               "classification": "real-gap"
             }
           ]
@@ -14193,22 +13453,16 @@
           "file": "dom/events/non-cancelable-when-passive/passive-wheel-event-listener-on-body.html",
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
-          "subtests": 2,
+          "subtests": 1,
           "pass": 0,
           "failureCounts": {
-            "real-gap": 2
+            "real-gap": 1
           },
           "failureSamples": [
             {
-              "name": "passive wheel event listener on body",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
-              "classification": "real-gap"
-            },
-            {
-              "name": "passive wheel event listener on body 1",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
+              "name": "(harness)",
+              "status": "TIMEOUT",
+              "message": "runner timeout",
               "classification": "real-gap"
             }
           ]
@@ -14217,22 +13471,16 @@
           "file": "dom/events/non-cancelable-when-passive/passive-wheel-event-listener-on-div.html",
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
-          "subtests": 2,
+          "subtests": 1,
           "pass": 0,
           "failureCounts": {
-            "real-gap": 2
+            "real-gap": 1
           },
           "failureSamples": [
             {
-              "name": "passive wheel event listener on div",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
-              "classification": "real-gap"
-            },
-            {
-              "name": "passive wheel event listener on div 1",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
+              "name": "(harness)",
+              "status": "TIMEOUT",
+              "message": "runner timeout",
               "classification": "real-gap"
             }
           ]
@@ -14241,22 +13489,16 @@
           "file": "dom/events/non-cancelable-when-passive/passive-wheel-event-listener-on-document.html",
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
-          "subtests": 2,
+          "subtests": 1,
           "pass": 0,
           "failureCounts": {
-            "real-gap": 2
+            "real-gap": 1
           },
           "failureSamples": [
             {
-              "name": "passive wheel event listener on document",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
-              "classification": "real-gap"
-            },
-            {
-              "name": "passive wheel event listener on document 1",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
+              "name": "(harness)",
+              "status": "TIMEOUT",
+              "message": "runner timeout",
               "classification": "real-gap"
             }
           ]
@@ -14265,22 +13507,16 @@
           "file": "dom/events/non-cancelable-when-passive/passive-wheel-event-listener-on-root.html",
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
-          "subtests": 2,
+          "subtests": 1,
           "pass": 0,
           "failureCounts": {
-            "real-gap": 2
+            "real-gap": 1
           },
           "failureSamples": [
             {
-              "name": "passive wheel event listener on root",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
-              "classification": "real-gap"
-            },
-            {
-              "name": "passive wheel event listener on root 1",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
+              "name": "(harness)",
+              "status": "TIMEOUT",
+              "message": "runner timeout",
               "classification": "real-gap"
             }
           ]
@@ -14289,22 +13525,16 @@
           "file": "dom/events/non-cancelable-when-passive/passive-wheel-event-listener-on-window.html",
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
-          "subtests": 2,
+          "subtests": 1,
           "pass": 0,
           "failureCounts": {
-            "real-gap": 2
+            "real-gap": 1
           },
           "failureSamples": [
             {
-              "name": "passive wheel event listener on window",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
-              "classification": "real-gap"
-            },
-            {
-              "name": "passive wheel event listener on window 1",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
+              "name": "(harness)",
+              "status": "TIMEOUT",
+              "message": "runner timeout",
               "classification": "real-gap"
             }
           ]
@@ -14335,10 +13565,10 @@
         {
           "file": "dom/events/passive-by-default.html",
           "harness": "OK",
-          "subtests": 120,
+          "subtests": 100,
           "pass": 92,
           "failureCounts": {
-            "real-gap": 28
+            "real-gap": 8
           },
           "failureSamples": [
             {
@@ -14417,24 +13647,7 @@
           "file": "dom/events/remove-all-listeners.html",
           "harness": "OK",
           "subtests": 2,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 2
-          },
-          "failureSamples": [
-            {
-              "name": "Removing all listeners and then adding a new one should work.",
-              "status": "FAIL",
-              "message": "assert_equals: expected 0 but got 1",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Nested usage of once listeners should work.",
-              "status": "FAIL",
-              "message": "assert_equals: expected 1 but got 2",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 2
         },
         {
           "file": "dom/events/scrolling/iframe-chains.html",
@@ -14564,9 +13777,9 @@
           },
           "failureSamples": [
             {
-              "name": "Setting and removing 'overflow' on an ancestor fires no scroll event.",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
+              "name": "(harness)",
+              "status": "TIMEOUT",
+              "message": "runner timeout",
               "classification": "needs-layout"
             }
           ]
@@ -14605,9 +13818,9 @@
           },
           "failureSamples": [
             {
-              "name": "scrolling state is false at the end of the test",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
+              "name": "(harness)",
+              "status": "TIMEOUT",
+              "message": "runner timeout",
               "classification": "needs-layout"
             }
           ]
@@ -14974,9 +14187,9 @@
           },
           "failureSamples": [
             {
-              "name": "scrollIntoView-in-onscroll-to-sticky",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
+              "name": "(harness)",
+              "status": "TIMEOUT",
+              "message": "runner timeout",
               "classification": "harness-limitation"
             }
           ]
@@ -15068,9 +14281,9 @@
           },
           "failureSamples": [
             {
-              "name": "Two separate webdriver action chains should have different wheel event transactions",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
+              "name": "(harness)",
+              "status": "TIMEOUT",
+              "message": "runner timeout",
               "classification": "harness-limitation"
             }
           ]
@@ -15121,9 +14334,9 @@
           },
           "failureSamples": [
             {
-              "name": "Move the initial wheel event target.",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
+              "name": "(harness)",
+              "status": "TIMEOUT",
+              "message": "runner timeout",
               "classification": "harness-limitation"
             }
           ]
@@ -15139,9 +14352,9 @@
           },
           "failureSamples": [
             {
-              "name": "Remove the initial wheel event target.",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
+              "name": "(harness)",
+              "status": "TIMEOUT",
+              "message": "runner timeout",
               "classification": "harness-limitation"
             }
           ]
@@ -15191,28 +14404,16 @@
           "file": "dom/events/webkit-animation-end-event.html",
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
-          "subtests": 8,
+          "subtests": 4,
           "pass": 3,
           "failureCounts": {
-            "real-gap": 5
+            "real-gap": 1
           },
           "failureSamples": [
             {
               "name": "dispatchEvent of a webkitAnimationEnd event does trigger a prefixed event handler or listener",
               "status": "FAIL",
               "message": "assert_equals: prefixed listener and handler received event expected 2 but got 1",
-              "classification": "real-gap"
-            },
-            {
-              "name": "onwebkitanimationend event handler should trigger for an animation",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
-              "classification": "real-gap"
-            },
-            {
-              "name": "onwebkitanimationend event handler should not trigger if an unprefixed event handler also exists",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
               "classification": "real-gap"
             }
           ]
@@ -15221,28 +14422,16 @@
           "file": "dom/events/webkit-animation-iteration-event.html",
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
-          "subtests": 8,
+          "subtests": 4,
           "pass": 3,
           "failureCounts": {
-            "real-gap": 5
+            "real-gap": 1
           },
           "failureSamples": [
             {
               "name": "dispatchEvent of a webkitAnimationIteration event does trigger a prefixed event handler or listener",
               "status": "FAIL",
               "message": "assert_equals: prefixed listener and handler received event expected 2 but got 1",
-              "classification": "real-gap"
-            },
-            {
-              "name": "onwebkitanimationiteration event handler should trigger for an animation",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
-              "classification": "real-gap"
-            },
-            {
-              "name": "onwebkitanimationiteration event handler should not trigger if an unprefixed event handler also exists",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
               "classification": "real-gap"
             }
           ]
@@ -15251,28 +14440,16 @@
           "file": "dom/events/webkit-animation-start-event.html",
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
-          "subtests": 8,
+          "subtests": 4,
           "pass": 3,
           "failureCounts": {
-            "real-gap": 5
+            "real-gap": 1
           },
           "failureSamples": [
             {
               "name": "dispatchEvent of a webkitAnimationStart event does trigger a prefixed event handler or listener",
               "status": "FAIL",
               "message": "assert_equals: prefixed listener and handler received event expected 2 but got 1",
-              "classification": "real-gap"
-            },
-            {
-              "name": "onwebkitanimationstart event handler should trigger for an animation",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
-              "classification": "real-gap"
-            },
-            {
-              "name": "onwebkitanimationstart event handler should not trigger if an unprefixed event handler also exists",
-              "status": "NOTRUN",
-              "message": "not run: harness TIMEOUT (runner timeout)",
               "classification": "real-gap"
             }
           ]
@@ -15311,35 +14488,13 @@
           "harness": "ERROR",
           "harnessMessage": "assert_array_equals: expected property 0 to be object \"[object global]\" but got object \"[object Window]\" (expected array [object \"[object global]\"] got [object \"[object Window]\"])",
           "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "window target has an empty path after dispatch",
-              "status": "FAIL",
-              "message": "assert_array_equals: lengths differ, expected array [] length 0, got [object \"[object Window]\"] length 1",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 1
         },
         {
           "file": "dom/events/window-event-restored-after-throwing-onerror.html",
           "harness": "OK",
           "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "window.event is restored after a throwing window.onerror handler",
-              "status": "FAIL",
-              "message": "assert_equals: window.event is the outer event before the nested dispatch expected (object) object \"[object Event]\" but got (undefined) undefined",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 1
         },
         {
           "file": "dom/nodes/adoption.window.js",

@@ -1127,6 +1127,41 @@ describe("runtime elements", () => {
     expect(style.sheet).toBeNull();
   });
 
+  it("keeps a style element's @import rules and applies data: imports", () => {
+    const window = new Window();
+    const { document } = window;
+    const style = document.createElement("style") as HTMLStyleElement;
+    style.textContent =
+      '@import "data:text/css,body{color:green}" screen; ' +
+      "@import url(other.css) layer(base) supports(display: grid); p { color: red; }";
+    document.head.append(style);
+
+    const sheet = style.sheet!;
+    expect(sheet.cssRules).toHaveLength(3);
+    const [first, second] = sheet.cssRules as unknown as InstanceType<
+      typeof window.CSSImportRule
+    >[];
+    expect(first).toBeInstanceOf(window.CSSImportRule);
+    expect(first.href).toBe("data:text/css,body{color:green}");
+    expect(first.media.mediaText).toBe("screen");
+    expect(first.layerName).toBeNull();
+    expect(second.layerName).toBe("base");
+    expect(second.supportsText).toBe("display: grid");
+    expect(second.cssText).toBe('@import url("other.css") layer(base) supports(display: grid);');
+    expect(window.getComputedStyle(document.body).color).toBe("rgb(0, 128, 0)");
+
+    const imported = first.styleSheet!;
+    expect(imported.ownerRule).toBe(first);
+    expect(imported.parentStyleSheet).toBe(sheet);
+    expect(imported.cssRules[0].cssText).toBe("body { color: green; }");
+    first.media.mediaText = "print";
+    expect(first.cssText).toBe('@import url("data:text/css,body{color:green}") print;');
+    expect(window.getComputedStyle(document.body).color).toBe("rgb(0, 0, 0)");
+
+    sheet.deleteRule(0);
+    expect(imported.parentStyleSheet).toBeNull();
+  });
+
   it("gives a style element a sheet only for CSS and replaces it on each update", async () => {
     const window = new Window();
     const { document } = window;
