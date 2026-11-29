@@ -1,0 +1,25 @@
+{
+  "status": "landed",
+  "sha": "f0fdef5",
+  "gate": "Full AGENTS.md gate passed on the final tree (main cc7ffc6 + this change; main did not move before the push): cargo fmt --check, check, typecheck, test, build, pack:js:check, test:consumer, release:packages:pack. check, typecheck and test rerun after the last bench-file edits. bench:real (release binding, 16 MB .node) passed on mantine (1 prepare run, then bench:real:raw --runs=3: all passed, wall median 103.8 s), mui-material (passed, wall median 66.6 s) and the default tier (tanstack-react-query 7.94 s, tanstack-solid-query 2.91 s, nuxt-ui 75.06 s, all passed). Measured at cc7ffc6 + this change. No native-core or Cargo files touched. CI not checked.",
+  "summary": {
+    "commits": [
+      "629b202 fix(jest-environment): make the Jest global the window",
+      "f0fdef5 fix(vitest): install the timers as data properties"
+    ],
+    "mantine": "Direct Jest run, all files except the two schedule docblock files, JSON reporter: before (t08) 15311 pass / 2349 fail with 37-39 crash files excluded (17676 run); after 17029 pass / 2930 fail / 16 skipped of 19975, no worker crash. All 88 'window is a separate object' known failures pass (group removed). 23 of the 39 excluded crash files now run with only already-known failures; the other 16 (Select, MultiSelect, TagsInput, TreeSelect, PhoneInput, Tooltip, ComboboxPopover, ColorInput, ColorInput.disabled, use-mask, Date/Week/Month/Quarter/YearPickerInput, DatePickerInput.disabled, EmojiPickerInput) fail only on act() warnings (479 tests, plus one toHaveStyle test in EmojiPickerInput) and moved to the act-warning exclusions; the crash exclusion list is gone. ColorInput.disabled passed in the direct run but logged a timing-dependent Popover act() warning in the harness, so it is excluded too. Harness run: 15334 pass, 1942 skipped (known failures), 17276 selected.",
+    "mui_material": "Direct run, JSON reporter: before (t08) 5329 pass / 762 fail / 173 skip; after 5331 / 760 / 173 of 6264. Both sinon clearTimeout tests pass (group removed); no new failures.",
+    "crash_files_left": 0,
+    "regressions": "none found: no new failures in Mantine or MUI beyond the act-warning files, default tier passes",
+    "design": "Jest environment installs the window's members on the Jest global (window/self/top/parent/frames and document.defaultView return it); methods are bound data properties, primitive window state forwards to the window (read-only members become replaceable), Node's own globals (fetch, URL, ...) stay. Teardown calls window.close() and deletes nothing; installed values carry Jest's Symbol.for('$$jest-protect-from-deletion') so the globals cleanup doesn't soft-delete shared constructors or the document. The host process's globalThis is no longer modified; @native-dom/register exports createWindowGlobals(). Vitest: setTimeout/clearTimeout/setInterval/clearInterval/requestAnimationFrame/cancelAnimationFrame/requestIdleCallback/cancelIdleCallback/queueMicrotask redefined as data properties after populateGlobal."
+  },
+  "gotchas": [
+    "Jest 30's jest-environment-node registers every value defined on the global after setup and, at teardown, soft-deletes the properties of those values (globalsCleanup 'soft'): shared host-realm constructors and the document would be wrapped in deprecation getters. Values marked with Symbol.for('$$jest-protect-from-deletion') are skipped.",
+    "The remaining Mantine exclusions are act() warnings that move between tests by timing (ColorInput.disabled passed once and failed once); a file listed as clean may still flake if its Popover/Floating UI updates land outside act().",
+    "bench:real's pgrep-style process match: the harness command line contains '-- --suite=<name>', not '--suite=<name>' directly after realworld.ts.",
+    "t21: Jest workers now get the window via createWindowGlobals in @native-dom/jest-environment; the host global is untouched."
+  ],
+  "wip_branch": "wip/perf-2-t18 (WIP commits; same tree as main f0fdef5)",
+  "question": null,
+  "plan": null
+}
