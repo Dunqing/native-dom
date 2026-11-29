@@ -154,6 +154,20 @@ Limits:
 - `getAnimations()` returns only script animations. CSS animations and
   transitions have no `CSSAnimation` or `CSSTransition` objects.
 
+## Animations in the Servo build
+
+- Style sharing: Servo's `TElement::has_animations` checks only the element's
+  own CSS animation set, so the sharing cache could copy the styles of a sibling
+  with an animated `::before` or `::after`, or with Web Animations effects.
+  native-core's version (`stylo/dom.rs`) also checks those.
+- Color equality: `AbsoluteColor`'s `PartialEq` compares two color spaces by
+  converting to Oklab, so `color(srgb 0 0 0 / 0.87)` equals
+  `oklab(0 0 0 / 0.87)`. When an interpolated color moves to the other space at
+  the end of a transition, Servo's restyle damage sees no change and does not
+  recascade the children, which keep the earlier serialization of the same
+  color. Not fixed: the color is the same and only its serialization differs.
+  The verify mode does not report such values.
+
 ## Behavior that follows Chromium rather than the old TypeScript path
 
 - An element outside a document or shadow tree has no computed style: every

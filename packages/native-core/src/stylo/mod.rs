@@ -1829,9 +1829,17 @@ impl StyleEngine {
         let originating = self.computed_values(store, id)?;
         let entry = self.nodes.get(id.index())?.as_deref()?;
         let matched = if pseudo.is_eager() {
-            // The traversal keeps only the eager pseudo-elements that generate a box.
-            let styles = self.resolve_on_demand(entry, Some(&PseudoElement::Before));
-            styles.pseudos.get(&pseudo).cloned()
+            // The traversal keeps the eager pseudo-elements that generate a box, with their
+            // running transitions and animations, which Chromium reports. Resolve the others.
+            let stored = entry
+                .el
+                .as_ref()?
+                .element_data()
+                .and_then(|d| d.styles.pseudos.get(&pseudo).cloned());
+            stored.or_else(|| {
+                let styles = self.resolve_on_demand(entry, Some(&PseudoElement::Before));
+                styles.pseudos.get(&pseudo).cloned()
+            })
         } else {
             thread_state::enter(ThreadState::LAYOUT);
             let guard = self.shared.lock.read();
@@ -3390,6 +3398,125 @@ mod tests {
         );
         assert!(!engine.animating());
         assert_eq!(value(&engine, &store, b, "height"), "auto");
+    }
+
+    #[test]
+    fn reports_a_running_pseudo_element_transition() {
+        let mut store = parse_html_document("<div id=a></div>").unwrap();
+        let mut engine = StyleEngine::new(1024, 768);
+        engine.set_author_sheets(vec![
+            "#a::before { content: 'x'; color: rgb(0, 0, 0); transition: color 1s linear } \
+             #a.on::before { color: rgb(200, 100, 0) }"
+                .to_owned(),
+        ]);
+        engine.flush(&mut store, 0.0);
+        let a = store
+            .element_by_id(store.document_node(), "a")
+            .unwrap()
+            .unwrap();
+        let before = |engine: &StyleEngine, store: &DocumentStore| {
+            engine.pseudo_value(store, a, "::before", "color").unwrap()
+        };
+        store.set_attribute(a, "class", "on").unwrap();
+        engine.flush(&mut store, 0.0);
+        engine.set_time(0.5);
+        engine.flush(&mut store, 0.0);
+        // Chromium reports the transition's current value, as for the element itself.
+        assert_eq!(before(&engine, &store), "rgb(100, 50, 0)");
+        // A restyle of the originating element keeps the running transition.
+        store.set_attribute(a, "style", "width: 10px").unwrap();
+        engine.flush(&mut store, 0.0);
+        assert_eq!(before(&engine, &store), "rgb(100, 50, 0)");
+        engine.set_time(0.75);
+        engine.flush(&mut store, 0.0);
+        assert_eq!(before(&engine, &store), "rgb(150, 75, 0)");
+        engine.set_time(2.0);
+        engine.flush(&mut store, 0.0);
+        assert_eq!(before(&engine, &store), "rgb(200, 100, 0)");
+    }
+
+    #[test]
+    fn shares_no_web_animation_styles() {
+        // #a fades through element.animate() while its sibling restyles in the same
+        // traversal; the sibling must not take #a's animated opacity from the style
+        // sharing cache.
+        let mut store =
+            parse_html_document("<div id=p><div id=a></div><div id=b></div></div>").unwrap();
+        let mut engine = StyleEngine::new(1024, 768);
+        engine.set_author_sheets(vec![".x div { color: red }".to_owned()]);
+        engine.flush(&mut store, 0.0);
+        let by_id = |store: &DocumentStore, id: &str| {
+            store
+                .element_by_id(store.document_node(), id)
+                .unwrap()
+                .unwrap()
+        };
+        let (a, b, p) = (by_id(&store, "a"), by_id(&store, "b"), by_id(&store, "p"));
+        let frames = [(0.0, "opacity: 1"), (1.0, "opacity: 0")]
+            .iter()
+            .map(|(offset, css)| {
+                (
+                    *offset,
+                    "linear".to_owned(),
+                    "auto".to_owned(),
+                    css.to_string(),
+                )
+            })
+            .collect();
+        assert!(engine.set_web_effect(1, "linear", "replace", frames));
+        let active = vec![super::ActiveEffect {
+            target: a,
+            effect: 1,
+            progress: 0.25,
+            before: false,
+        }];
+        assert_eq!(engine.set_web_animations(active), 1);
+        engine.flush(&mut store, 0.0);
+        store.set_attribute(p, "class", "x").unwrap();
+        engine.flush(&mut store, 0.0);
+        assert_eq!(engine.value(&store, a, "opacity").unwrap(), "0.75");
+        assert_eq!(engine.value(&store, b, "opacity").unwrap(), "1");
+    }
+
+    #[test]
+    fn shares_no_animated_pseudo_element_styles() {
+        // #a's ::after transitions while its siblings restyle in the same traversal; the
+        // style sharing cache must not hand them #a's animated ::after (the verify mode,
+        // on in tests, restyles everything from scratch and catches it).
+        let mut store = parse_html_document(
+            "<div id=p><button id=a></button><button id=b></button><button></button></div>",
+        )
+        .unwrap();
+        let mut engine = StyleEngine::new(1024, 768);
+        engine.set_author_sheets(vec![
+            "button::after { content: ''; opacity: 0; transition: opacity 1s linear } \
+             button.on::after { opacity: 0.25 } .x button { color: red }"
+                .to_owned(),
+        ]);
+        engine.flush(&mut store, 0.0);
+        let by_id = |store: &DocumentStore, id: &str| {
+            store
+                .element_by_id(store.document_node(), id)
+                .unwrap()
+                .unwrap()
+        };
+        let (a, b, p) = (by_id(&store, "a"), by_id(&store, "b"), by_id(&store, "p"));
+        store.set_attribute(a, "class", "on").unwrap();
+        engine.flush(&mut store, 0.0);
+        engine.set_time(2.0);
+        engine.flush(&mut store, 0.0);
+        store.set_attribute(a, "class", "").unwrap();
+        engine.flush(&mut store, 0.0);
+        engine.set_time(2.5);
+        store.set_attribute(p, "class", "x").unwrap();
+        engine.flush(&mut store, 0.0);
+        let after = |id| {
+            engine
+                .pseudo_value(&store, id, "::after", "opacity")
+                .unwrap()
+        };
+        assert_eq!(after(a), "0.125");
+        assert_eq!(after(b), "0");
     }
 
     #[test]

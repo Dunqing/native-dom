@@ -699,10 +699,25 @@ impl<'a> TElement for SN<'a> {
             .store(true, Ordering::Relaxed);
     }
     fn has_animations(&self, context: &SharedStyleContext) -> bool {
+        // The style sharing cache asks this of candidates and targets. Servo's version
+        // checks only the element's own CSS animations, so an element animated through
+        // ::before, ::after or Web Animations would hand its animated styles to a sibling.
+        if self.sty().web_effects.is_some() {
+            return true;
+        }
+        let node = TNode::opaque(self);
         self.may_have_animations()
-            && context.animations.has_active_animations_or_transitions(
-                &AnimationSetKey::new_for_non_pseudo(TNode::opaque(self)),
-            )
+            && [
+                None,
+                Some(PseudoElement::Before),
+                Some(PseudoElement::After),
+            ]
+            .into_iter()
+            .any(|pseudo| {
+                context
+                    .animations
+                    .has_active_animations_or_transitions(&AnimationSetKey::new(node, pseudo))
+            })
     }
     fn has_css_animations(
         &self,

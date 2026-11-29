@@ -47,12 +47,22 @@ the flush free would not move browser-mode wall time measurably.
   panics where a sync finds a change the log missed or an element's computed
   values (primary and eager pseudo-elements) differ, naming the rules each side
   matched. The incremental styles are put back afterwards, so later flushes and
-  layout's reuse by style pointer run as without it. Elements with animations,
-  transitions or Web Animations effects, and what inherits from them, are left
-  out: a restyle processes animations again, which Stylo does not do
-  idempotently (a pseudo-element transition's value drops out, an interpolated
-  color changes its serialization space). The full restyle runs on an empty
-  animation set, so it starts or cancels nothing the page sees.
+  layout's reuse by style pointer run as without it. Animated elements are
+  checked too: the full restyle runs on a copy of the running animations and
+  transitions, so it applies their current values but starts or cancels
+  nothing the page sees. Values Stylo counts equal though they serialize
+  differently (the same color in two color spaces) are not reported; see
+  `stylo-servo-gaps.md`.
+- **No style sharing from animated elements.** `TElement::has_animations`
+  also counts Web Animations effects and the `::before` and `::after`
+  animation sets. Servo's version checks only the element's own CSS
+  animations, so the style sharing cache handed a sibling the animated styles
+  of an element fading out through `element.animate()` (a Svelte outro in
+  bits-ui) or of a transitioning `::after` (Vuetify's `:focus-visible` ring).
+- **getComputedStyle of a running pseudo-element transition.** For `::before`
+  and `::after`, `getComputedStyle` reads the style the traversal stored, which
+  holds the transition's current value, as Chromium reports; it resolves on
+  demand only pseudo-elements that generate no box.
 
 ## Not done
 
@@ -61,6 +71,5 @@ the flush free would not move browser-mode wall time measurably.
   instead runs an animation-only traversal that replaces only the animation and
   transition rule nodes. Stylo supports it (`TraversalFlags::AnimationOnly`, the
   animation-only dirty-descendants bit), but its replacement covers only the
-  primary style, so pseudo-element animations would go stale, and the verify
-  mode cannot check animated elements. Ticks are about 0.6-0.7 s of Vuetify's
+  primary style, so pseudo-element animations would go stale. Ticks are about 0.6-0.7 s of Vuetify's
   traversal CPU, under 1% of the suite.

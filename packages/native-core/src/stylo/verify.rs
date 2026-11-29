@@ -8,6 +8,7 @@ use std::sync::atomic::Ordering;
 use style::context::SharedStyleContext;
 use style::data::ElementStyles;
 use style::global_style_data::GLOBAL_STYLE_DATA;
+use style::properties::animated_properties::AnimationValue;
 use style::properties::{ComputedValues, PropertyId};
 use style::shared_lock::StylesheetGuards;
 use style::traversal::DomTraversal;
@@ -30,25 +31,6 @@ impl StyleEngine {
     /// a full restyle must give every styled element the styles it already has.
     pub(super) fn verify_full(&mut self, store: &DocumentStore, root: NodeId) {
         let before = self.styled_elements(store);
-        // A restyle processes animations again, which Stylo does not do idempotently (a
-        // pseudo-element's transition drops out, a color's interpolation space changes), so
-        // animated elements and what inherits from them are left out of the comparison.
-        let animated: rustc_hash::FxHashSet<usize> = self
-            .animations
-            .sets
-            .read()
-            .keys()
-            .map(|key| key.node.0 - 1)
-            .chain(
-                before
-                    .iter()
-                    .filter(|(id, _)| {
-                        self.styled(*id)
-                            .is_some_and(|sty| sty.web_effects.is_some())
-                    })
-                    .map(|(id, _)| id.index()),
-            )
-            .collect();
         let may_animate: Vec<bool> = before
             .iter()
             .map(|(id, _)| {
@@ -80,20 +62,8 @@ impl StyleEngine {
             .iter()
             .map(|(id, _)| self.element_styles(*id))
             .collect();
-        // Elements with animation or transition rules either way count as animated too.
-        let mut animated = animated;
-        for ((id, old), new) in before.iter().zip(&after) {
-            if has_animation_rules(old) || new.as_ref().is_some_and(has_animation_rules) {
-                animated.insert(id.index());
-            }
-        }
         let mut mismatches = Vec::new();
-        let mut skipped = 0;
         for ((id, old), new) in before.iter().zip(after) {
-            if self.inherits_animation(store, *id, &animated) {
-                skipped += 1;
-                continue;
-            }
             let Some(new) = new else {
                 continue;
             };
@@ -137,9 +107,7 @@ impl StyleEngine {
         }
         static ANNOUNCED: std::sync::Once = std::sync::Once::new();
         ANNOUNCED.call_once(|| {
-            eprintln!(
-                "native-dom style verify: on (first flush: {compared} elements, {skipped} animated left out)"
-            );
+            eprintln!("native-dom style verify: on (first flush: {compared} elements)");
         });
         if missed_sync || !mismatches.is_empty() {
             for (id, diff) in mismatches.iter().take(20) {
@@ -192,26 +160,6 @@ impl StyleEngine {
         (entry.id == id).then_some(entry.el.as_ref()?)
     }
 
-    /// Whether `id` or a flat-tree ancestor is animated.
-    fn inherits_animation(
-        &self,
-        store: &DocumentStore,
-        id: NodeId,
-        animated: &rustc_hash::FxHashSet<usize>,
-    ) -> bool {
-        if animated.is_empty() {
-            return false;
-        }
-        let mut node = Some(id);
-        while let Some(n) = node {
-            if animated.contains(&n.index()) {
-                return true;
-            }
-            node = self.flat_parent(store, n);
-        }
-        false
-    }
-
     fn element_styles(&self, id: NodeId) -> Option<ElementStyles> {
         let entry = self.nodes.get(id.index())?.as_deref()?;
         if entry.id != id {
@@ -244,6 +192,25 @@ impl StyleEngine {
         out
     }
 
+    /// A copy of the document's animation sets.
+    fn copy_animations(&self) -> style::animation::DocumentAnimationSet {
+        let copy = style::animation::DocumentAnimationSet::default();
+        {
+            let mut out = copy.sets.write();
+            for (key, set) in self.animations.sets.read().iter() {
+                out.insert(
+                    key.clone(),
+                    style::animation::ElementAnimationSet {
+                        animations: set.animations.clone(),
+                        transitions: set.transitions.clone(),
+                        dirty: set.dirty,
+                    },
+                );
+            }
+        }
+        copy
+    }
+
     /// Restyles whatever the hints and dirty bits mark, with no snapshots.
     fn full_traversal(&mut self, store: &DocumentStore, root: NodeId) {
         self.shared.store.set(store);
@@ -263,8 +230,9 @@ impl StyleEngine {
                 options: GLOBAL_STYLE_DATA.options.clone(),
                 guards,
                 visited_styles_enabled: false,
-                // A separate set, so the restyle starts and cancels nothing the page sees.
-                animations: style::animation::DocumentAnimationSet::default(),
+                // A copy of the running animations and transitions, so the restyle applies
+                // their values but starts and cancels nothing the page sees.
+                animations: self.copy_animations(),
                 current_time_for_animations: self.now,
                 snapshot_map: &self.snapshots,
                 registered_speculative_painters: &NoPainters,
@@ -287,19 +255,23 @@ impl StyleEngine {
     }
 }
 
-fn has_animation_rules(styles: &ElementStyles) -> bool {
-    let animated = |s: &ComputedValues| {
-        s.rules()
-            .self_and_ancestors()
-            .any(|n| n.cascade_level().is_animation())
+/// Whether Stylo counts the two values of `pid` the same though they serialize
+/// differently: the same color in two color spaces, which an interpolated color can be.
+/// Stylo then sees no change and leaves what inherits it with the earlier serialization
+/// (docs/design/stylo-servo-gaps.md).
+fn stylo_equal(old: &ComputedValues, new: &ComputedValues, pid: &PropertyId) -> bool {
+    let Some(id) = pid.longhand_id() else {
+        return false;
     };
-    styles.get_primary().is_some_and(|s| animated(s))
-        || styles
-            .pseudos
-            .as_array()
-            .iter()
-            .flatten()
-            .any(|s| animated(s))
+    // A logical property's computed value is its physical property's.
+    let id = style::properties::PropertyDeclarationId::Longhand(id.to_physical(new.writing_mode));
+    match (
+        AnimationValue::from_computed_values(id, old),
+        AnimationValue::from_computed_values(id, new),
+    ) {
+        (Some(a), Some(b)) => a == b,
+        _ => false,
+    }
 }
 
 /// The properties whose computed values differ, as `name: old -> new`.
@@ -316,7 +288,7 @@ fn diff_styles(old: &ComputedValues, new: &ComputedValues) -> Vec<String> {
             serialize_property(old, name, &pid),
             serialize_property(new, name, &pid),
         );
-        if a != b {
+        if a != b && !stylo_equal(old, new, &pid) {
             out.push(format!("{name}: {a} -> {b}"));
         }
     }
