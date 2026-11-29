@@ -24,6 +24,7 @@ const skippedNames = new Set(["GLOBAL", "root", ...windowSelfNames]);
  */
 export default class NativeDomEnvironment extends TestEnvironment {
   readonly #layout: boolean;
+  readonly #projectConfig: EnvironmentConfig["projectConfig"];
   #window: { close(): void } | null = null;
 
   /** `testEnvironmentOptions: { nativeDom: { layout: true } }` turns native layout on. */
@@ -33,6 +34,7 @@ export default class NativeDomEnvironment extends TestEnvironment {
       nativeDom?: { layout?: unknown };
     };
     this.#layout = options?.nativeDom?.layout === true;
+    this.#projectConfig = config.projectConfig;
   }
 
   async setup(): Promise<void> {
@@ -40,6 +42,22 @@ export default class NativeDomEnvironment extends TestEnvironment {
     const { window, globals } = createWindowGlobals({ layout: this.#layout });
     this.#window = window;
     installWindow(this.global as unknown as Record<string, unknown>, window, globals);
+    // The modern fake timers pick the timers they fake from the global when they are
+    // created, which jest-environment-node does before the window is installed, so
+    // `jest.useFakeTimers()` would leave requestAnimationFrame and requestIdleCallback
+    // real. Create them again, as jest-environment-jsdom does once its window exists.
+    const modern = this.fakeTimersModern;
+    if (modern) {
+      modern.dispose();
+      const ModernFakeTimers = modern.constructor as new (options: {
+        config: EnvironmentConfig["projectConfig"];
+        global: typeof globalThis;
+      }) => typeof modern;
+      this.fakeTimersModern = new ModernFakeTimers({
+        config: this.#projectConfig,
+        global: this.global as unknown as typeof globalThis
+      });
+    }
   }
 
   async teardown(): Promise<void> {

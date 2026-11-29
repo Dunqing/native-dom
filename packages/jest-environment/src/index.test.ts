@@ -67,6 +67,17 @@ describe("@native-dom/jest-environment", () => {
     await environment.teardown();
   });
 
+  it("fakes requestAnimationFrame with Jest's fake timers", async () => {
+    const environment = createEnvironment();
+    await environment.setup();
+    environment.fakeTimersModern!.useFakeTimers();
+    run(environment, `globalThis.frames_ = 0; requestAnimationFrame(() => { frames_++; });`);
+    environment.fakeTimersModern!.advanceTimersToNextFrame();
+    expect(run(environment, `frames_`)).toBe(1);
+    environment.fakeTimersModern!.useRealTimers();
+    await environment.teardown();
+  });
+
   it("lets window-level mocks reach the globals", async () => {
     const environment = createEnvironment();
     await environment.setup();
