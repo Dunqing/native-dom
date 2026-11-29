@@ -117,9 +117,12 @@ changed no result in t09's runs and cut bits-ui's run by 12–13%. Data:
 
 ## Performance targets
 
-Set on 2026-11-28; the real-world target was restated the same day. Measured with a release binding as `AGENTS.md` describes:
+Set on 2026-11-28; the real-world target was restated the same day and raised
+from 2x to 4x on 2026-11-29, after the turbo-dom comparison (research branch,
+`data/2026-11-29-turbo-dom/`) showed a lighter DOM reaching about 4x on the
+suites it runs. Measured with a release binding as `AGENTS.md` describes:
 
-- Real-world suites: native-dom's own cost is at least 2x lower than
+- Real-world suites: native-dom's own cost is at least 4x lower than
   happy-dom's on every suite in `benchmarks/realworld-baselines.json`. Own
   cost is Vitest's environment setup time plus the on-CPU time the library
   spends itself (samples whose nearest JavaScript frame is the library's,
