@@ -1,0 +1,28 @@
+{
+ "task": "t56",
+ "attempt": 1,
+ "status": "landed",
+ "sha": {
+  "main": "05adf0b",
+  "commits": [
+   "c676d27 docs(design): audit the node ids the runtime keeps before freeing removed nodes",
+   "05adf0b perf(native-core,runtime): free removed nodes nothing holds"
+  ]
+ },
+ "gate": "Full AGENTS.md gate + native-core.yml steps + release:packages:pack passed on 05adf0b's tree (rebased on 3693412) and before that on dda09f6 (on 57094ab). WPT, full manifest, release layout binding, dda09f6: 99,052/106,472 subtests, 0 unexpected (a first full run found 3: preferred-stylesheet-order x2 and has-invalidation-for-wiping-an-element, fixed, folders rerun 0). happy-dom upstream: 5290 pass, 173 expected-fail, 0 unexpected (report diff only messages, reverted). NATIVE_DOM_STYLE_VERIFY=1 runtime tests 409/409; cargo tests run verify always. CI not run (billing).",
+ "summary": {
+  "change": "Stage 2 of t48 (design 1 stage A) only. Removed subtrees are freed and their slots reused when the runtime holds no wrapper or kept id in them and no live range/NodeIterator points in. The runtime marks held nodes in a 1-bit-per-node bitmap shared like the link mirror (heldChunk; TreeLinks.hold from every #wrappers write, static NodeLists, lazy event paths, custom-element id loops). Removal records the root; reclaim runs at the start of node-creating napi calls; the parser also takes freed slots and its leftover roots (fragment context element) are freed. Ids: low 24 bits index+1, bits above generation-1 (Smi to gen 128, then the slot retires; wide form past 2^24 slots). Audit and design: docs/design/node-lifetime.md (landed first, c676d27).",
+  "memory": "Churn probe (release, Node 22, --expose-gc, 3 interleaved rounds, base 57094ab vs change): innerHTML replace of a 31-node component RSS/op 2883 -> -36 (no growth); textContent swap 94 -> 9; createElement dropped 55 -> 44; append+remove 223 -> 285 (noise; JS heap 309 both); mountUnmount (framework-style, all wrapped) 8988 -> 9914 and heap 7623 -> 7629 (unchanged: wrapped nodes still kept). innerHTML + querySelectorAll touched, dedicated probe 40k ops: 4870 -> 4750 B/op. Peak PSS (t47 mem-variants), Rust live bytes with the counter build: not measured.",
+  "cpu": "Own cost, tanstack react/solid query, 3 interleaved rounds each --compare --runs=2 --warmup=1 --own-cost, base 57094ab vs change (medians): react-query 1.50 -> 1.45 s (happy 6.63/6.71 s, ratio 4.41x -> 4.47x, target 4x met), solid-query 718 -> 744 ms (+3.6%, within +-10%; ratio 4.67x -> 4.64x). Micro ops (us/op, medians): innerHTML 23.0 -> 21.8, append+remove 2.43 -> 2.32, createElement 0.83 -> 0.83, mountUnmount 83.7 -> 79.5, textContent 0.50 -> 0.77 (ranges overlap: 0.34-0.70 vs 0.42-0.85). Browser mode vs Chromium (Vuetify/bits-ui): not measured, nor t55's 1eb1fe0-vs-main comparison (setup about an hour on this container; left for the next memory task).",
+  "not_done": "Stage 3: links stored once in chunked slots (u32 links, -20 B/node), dense wrapper array instead of #wrappers Map, and weak wrappers for detached subtrees (needed for framework render/unmount churn, where every node is wrapped: mountUnmount still keeps ~9 KB/op). Design sketch in node-lifetime.md 'Not done yet' (one group object per detached tree that its wrappers point to, held weakly by the document, freeing the tree when collected; measure survivors/scavenges per t26). Suggest a follow-up task."
+ },
+ "gotchas": [
+  "Freeing changes two assumptions: ids no longer follow creation order (rendering.ts activeSheets used _nativeId order; now a _creationOrder counter on style/link wrappers, a one-line edit in t63's file), and Stylo's :has() invalidation reads removed children's entries at the next flush (reclaim waits while the engine has relative selectors and a pending, non-overflowed style log).",
+  "Marking held nodes in the link mirror's chunks made every wrapped node load a 24 B/node link chunk (+0.9 KB/op where nothing is freed); a separate 1-bit bitmap fixed it.",
+  "html5ever's fragment parse creates a context element that never gets a parent: it leaked one node per innerHTML call, and its tag-index list grew so every free was O(n). The parser now records its parentless nodes for reclaim; index purge is amortized (retain only when freed*8 >= list length, else rposition from the end).",
+  "A base built at the task's start went stale: main gained b4a109c (V8 code cache) and env setup fell ~30%. Rebuild the base from the exact parent before an A/B.",
+  "After a rebase that adds a workspace package (packages/cli), run pnpm install before the gate, or release:packages:pack fails with ERR_PNPM_CANNOT_RESOLVE_WORKSPACE_PROTOCOL.",
+  "#namespaces/#localNames/#prefixes and failedCustomElements are never pruned; ids never repeat so stale entries are harmless, but entries for freed unwrapped clones leak a little."
+ ],
+ "wip_branch": "wip/perf-2-t56 (can be deleted after landing)"
+}
