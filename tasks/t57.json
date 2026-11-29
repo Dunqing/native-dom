@@ -9,11 +9,11 @@
   ],
   "brief": "Under the user's memory direction (decisions.md 2026-11-29 ~09:50: \"I am open to refactor whole rust structure design to achieve this depend on research\") and \"why need to choose abc?\" (~10:40: go ahead with the research's plan). From t48 (research 10def43, data/2026-11-29-memory/t48-design-study.md) and t47 (research 31e5dc5, data/2026-11-29-memory/README.md); read both first. Every task: memory (peak PSS with t47's method, Rust bytes, allocations per op with t47's counter build or the zero-alloc tests) and CPU (own cost vs happy-dom with the gap to the 4x target; browser-mode Vuetify/bits-ui vs Chromium, target 1.5x) before/after on the release binding, no regression in either beyond noise, full gate + native-core.yml, NATIVE_DOM_STYLE_VERIFY clean where style code changes, WPT and happy-dom upstream 0 unexpected. Follow Chromium. Main at ad002d7 when added. t47: Stylo's stylesheet + stylist is the largest Rust consumer, ~10x the CSS text per worker (Vuetify's 694 KB CSS -> 7.2 MB live Rust per worker that loads it; Stylo stylesheet 5.0 MB, stylist/invalidation maps 1.5 MB). Instead of t48's stage 4: share parsed sheets (and, where Stylo allows, stylist/cascade data) across test files in a worker and across windows when the CSS text and the parse inputs (base URL, origin, media, prefs, quirks mode) are identical, with copy-on-write or re-parse on CSSOM mutation so each document still sees its own CSSOM, as Chromium's StyleSheetContents sharing does. Done: Rust live bytes per worker and peak PSS on Vuetify/bits-ui before/after, flush and parse CPU before/after, CSSOM WPT 0 unexpected, verify mode clean, plus the common checks above. Stage 4 (style engine reads the store) stays deferred.",
   "model": null,
-  "status": "running",
+  "status": "landed",
   "session": "session_018ogydYqRvNSYZaMyt1cKxa",
   "attempts": 1,
   "wip_branch": null,
   "approval": null,
   "blocked_by": null,
-  "archived": false
+  "archived": true
 }
