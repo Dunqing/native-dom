@@ -10,7 +10,7 @@
   "brief": "Decided by the report session under the user's delegation (decisions.md ~23:48). From t75 (results/t75-a1.json other_findings; findings.md in research/browser-mode/data/2026-11-29-t75-pss on research/browser-mode-on-native-dom): element-plus dropdown.test.ts 'Dropdown > accessibility > Trigger dropdown via click/focus' fail deterministically on c375545 (activeElement is body instead of the menu ul); not a known failure. Bisect to the commit that broke it, fix it with Chromium focus behavior, add a regression test, and run the element-plus suite plus WPT focus/html folders (and the full manifest or every folder the change can reach, per AGENTS.md) and happy-dom upstream (0 unexpected). If it was always failing (harness or suite change), say so and record it as a known failure with its cause instead. Gate as usual. Gotchas (t75): running one suite file directly needs the suite's install copy (.native-dom-install/suites/<suite>/node_modules; hard links: write a new file and rename); bench:real:install without NATIVE_DOM_REALWORLD_ROOT installs into /tmp/native-dom-realworld; WPT --folders=a form. t74 (Ariakit hot paths) and t76 (counted pins, node lifetime) run in parallel: stay out of their areas.",
   "model": null,
   "status": "running",
-  "session": null,
+  "session": "session_018ogydZSs8v6Mrzvo1cBrF2",
   "attempts": 1,
   "wip_branch": null,
   "approval": "Decided by the report session under the user's delegation (2026-11-29 ~23:48).",
