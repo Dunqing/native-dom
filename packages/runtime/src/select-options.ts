@@ -1,3 +1,4 @@
+import { getAttributeOf, hasAttributeOf } from "./attribute-access.js";
 import { htmlElementState, setSelectorFormState } from "./html-state.js";
 import { HTMLElement } from "./index.js";
 import { flushPendingElementInit } from "./pending-element-init.js";
@@ -34,5 +35,62 @@ export function optionElementsFor(select: HTMLElement): HTMLElement[] {
 }
 
 export function optionExplicitSelected(option: HTMLElement): boolean {
-  return htmlElementState.get(option)?.selected ?? option.hasAttribute("selected");
+  return htmlElementState.get(option)?.selected ?? hasAttributeOf(option, "selected");
+}
+
+/** The select an option belongs to: its parent, or its optgroup parent's parent. */
+export function ownerSelectOf(option: HTMLElement): HTMLElement | null {
+  let parent = option.parentElement;
+  if (parent?.localName === "optgroup") {
+    parent = parent.parentElement;
+  }
+  return parent instanceof HTMLElement && parent.localName === "select" ? parent : null;
+}
+
+/** The HTML Standard's display size: the size attribute, or 4 for a multiple select, else 1. */
+export function selectDisplaySize(select: HTMLElement): number {
+  const size = /^[\t\n\f\r ]*\+?(\d+)/.exec(getAttributeOf(select, "size") ?? "");
+  const value = size ? Number(size[1]) : 0;
+  return value > 0 ? value : hasAttributeOf(select, "multiple") ? 4 : 1;
+}
+
+function isOptionDisabled(option: HTMLElement): boolean {
+  if (hasAttributeOf(option, "disabled")) {
+    return true;
+  }
+  const parent = option.parentElement;
+  return parent?.localName === "optgroup" && hasAttributeOf(parent, "disabled");
+}
+
+/**
+ * The index of a single select's selected option, or -1: the first option
+ * with selectedness; with none and a display size of 1, the first option
+ * that isn't disabled, unless script cleared the selection.
+ *
+ * Chromium keeps the most recently inserted selected option instead, which
+ * needs the HTML Standard's insertion steps; reading selectedness lazily
+ * can't tell insertion order.
+ */
+export function selectedIndexOfSingleSelect(
+  select: HTMLElement,
+  options: readonly HTMLElement[] = optionElementsFor(select)
+): number {
+  const selected = options.findIndex((option) => optionExplicitSelected(option));
+  if (selected !== -1) {
+    return selected;
+  }
+  if (htmlElementState.get(select)?.selectedIndex === -1 || selectDisplaySize(select) !== 1) {
+    return -1;
+  }
+  return options.findIndex((option) => !isOptionDisabled(option));
+}
+
+/** Whether `option` is selected in its select (or by itself, outside one). */
+export function optionSelectedness(option: HTMLElement): boolean {
+  const select = ownerSelectOf(option);
+  if (!select || hasAttributeOf(select, "multiple")) {
+    return optionExplicitSelected(option);
+  }
+  const options = optionElementsFor(select);
+  return options[selectedIndexOfSingleSelect(select, options)] === option;
 }

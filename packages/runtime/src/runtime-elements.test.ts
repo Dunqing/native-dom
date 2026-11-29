@@ -3065,7 +3065,8 @@ describe("runtime elements", () => {
     meter.value = "0.5" as unknown as number;
     meter.max = 2;
     expect(meter.value).toBe(0.5);
-    expect(meter.max).toBe(1);
+    // As in Chromium, the IDL attributes aren't clamped to 0..1.
+    expect(meter.max).toBe(2);
     expect(meter.getAttribute("value")).toBe("0.5");
     expect(() => {
       meter.min = "bad" as unknown as number;
@@ -3136,7 +3137,8 @@ describe("runtime elements", () => {
     expect(object.checkValidity()).toBe(true);
     expect(object.tabIndex).toBe(0);
     object.setCustomValidity("ignored");
-    expect(object.validationMessage).toBe("ignored");
+    // An object is barred from constraint validation, so it has no message.
+    expect(object.validationMessage).toBe("");
 
     meta.content = "width=device-width";
     meta.httpEquiv = "refresh";
@@ -3300,11 +3302,16 @@ describe("runtime elements", () => {
     expect(input.value).toBe("2020-01-01T00:00:00.1");
     input.type = "month";
     input.min = "2020-02";
+    // A value below min stays; it is a range underflow, not sanitized away.
     input.value = "2020-01";
+    expect(input.value).toBe("2020-01");
+    expect(input.validity?.rangeUnderflow).toBe(true);
+    input.value = "2020-13";
     expect(input.value).toBe("");
     input.type = "time";
+    // A valid time string is kept as written, as in Chromium.
     input.value = "00:00:09.000";
-    expect(input.value).toBe("00:00:09");
+    expect(input.value).toBe("00:00:09.000");
     input.type = "week";
     input.min = "";
     input.max = "";
@@ -4312,7 +4319,7 @@ describe("runtime elements", () => {
     expect(name.willValidate).toBe(true);
     expect(name.validity?.valid).toBe(false);
     expect(name.validity?.valueMissing).toBe(true);
-    expect(name.validationMessage).toBe("");
+    expect(name.validationMessage).toBe("Please fill out this field.");
     expect(name.checkValidity()).toBe(false);
     expect(form.checkValidity()).toBe(false);
     expect(form.reportValidity()).toBe(false);
@@ -5044,5 +5051,50 @@ describe("Element.checkVisibility", () => {
       [false, false, false]
     ]);
     expect(document.createElement("div").checkVisibility()).toBe(false);
+  });
+});
+
+describe("form controls as in Chromium", () => {
+  it("validates, labels and selects as the HTML Standard does", () => {
+    const window = new Window();
+    const { document } = window;
+    document.body.innerHTML =
+      `<form id=f><input id=d type=date min=2020-01-02 value=2020-01-01>` +
+      `<fieldset disabled><input id=x required></fieldset>` +
+      `<select id=s><option>a</option><option selected>b</option><option selected>c</option></select>` +
+      `<option id=o> a \n b </option><output id=out>5</output></form>` +
+      `<svg><a id=svga></a></svg><label for=""><input id=unlabeled></label>`;
+    const date = document.getElementById("d") as HTMLInputElement;
+    expect(date.validity?.rangeUnderflow).toBe(true);
+    expect((document.getElementById("x") as HTMLInputElement).willValidate).toBe(false);
+    const select = document.getElementById("s") as HTMLSelectElement;
+    expect(select.value).toBe("b");
+    expect(select.selectedOptions).toBe(select.selectedOptions);
+    expect((document.getElementById("o") as HTMLOptionElement).text).toBe("a b");
+    expect(document.getElementById("svga")!.tagName).toBe("a");
+    const input = document.getElementById("unlabeled") as HTMLInputElement;
+    expect(input.labels).toHaveLength(0);
+    const output = document.getElementById("out") as HTMLOutputElement;
+    output.value = "6";
+    (document.getElementById("f") as HTMLFormElement).reset();
+    expect(output.value).toBe("5");
+    // Chromium's English validation messages, and none for a barred control.
+    const required = document.createElement("input") as HTMLInputElement;
+    required.required = true;
+    expect(required.validationMessage).toBe("Please fill out this field.");
+    required.disabled = true;
+    expect(required.validationMessage).toBe("");
+    const email = document.createElement("input");
+    email.type = "email";
+    email.value = "user";
+    expect(email.validationMessage).toBe(
+      "Please include an '@' in the email address. 'user' is missing an '@'."
+    );
+    expect(date.validationMessage).toBe("Value must be 2020-01-02 or later.");
+    // A clone starts with its selection at the start, so select() changes it.
+    const text = document.createElement("input");
+    text.value = "abc";
+    expect(text.selectionStart).toBe(3);
+    expect((text.cloneNode() as HTMLInputElement).selectionStart).toBe(0);
   });
 });

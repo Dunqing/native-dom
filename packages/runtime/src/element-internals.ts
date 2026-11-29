@@ -151,7 +151,7 @@ export class ElementInternals {
   }
 
   get labels(): NativeNodeList<HTMLElement> | undefined {
-    return sharedHTMLElementMember(this.#target, "labels");
+    return sharedHTMLElementMember(this.#target, "labels") ?? undefined;
   }
 
   get shadowRoot(): ShadowRoot | null {

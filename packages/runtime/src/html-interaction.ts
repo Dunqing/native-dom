@@ -106,9 +106,10 @@ export function focusElement(target: Element, focusVisible?: boolean): void {
 
   document._setFocusVisible(focusVisibleFor(element, focusVisible));
   document._setActiveElement(element);
-  element.dispatchEvent(new FocusEvent("focus", { composed: true, relatedTarget }));
+  // Focus events the user agent fires are trusted, as in Chromium.
+  element.dispatchEvent(trustedEvent(new FocusEvent("focus", { composed: true, relatedTarget })));
   element.dispatchEvent(
-    new FocusEvent("focusin", { bubbles: true, composed: true, relatedTarget })
+    trustedEvent(new FocusEvent("focusin", { bubbles: true, composed: true, relatedTarget }))
   );
 }
 
@@ -271,9 +272,9 @@ export function blurRemovedFocusInChildren(parent: Node): void {
 
 function blurFocusedElement(element: Element, relatedTarget: Element | null): void {
   element.ownerDocument?._setActiveElement(null);
-  element.dispatchEvent(new FocusEvent("blur", { composed: true, relatedTarget }));
+  element.dispatchEvent(trustedEvent(new FocusEvent("blur", { composed: true, relatedTarget })));
   element.dispatchEvent(
-    new FocusEvent("focusout", { bubbles: true, composed: true, relatedTarget })
+    trustedEvent(new FocusEvent("focusout", { bubbles: true, composed: true, relatedTarget }))
   );
 }
 
@@ -318,6 +319,17 @@ export function defaultTabIndexFor(element: HTMLElement): number {
     element.localName === "video"
   ) {
     return 0;
+  }
+  // The summary for its parent details, its first summary child, is focusable.
+  if (element.localName === "summary") {
+    const details = element.parentElement;
+    if (details?.localName === "details") {
+      let first = details.firstElementChild;
+      while (first !== null && first.localName !== "summary") {
+        first = first.nextElementSibling;
+      }
+      return first === element ? 0 : -1;
+    }
   }
   return -1;
 }

@@ -2903,8 +2903,11 @@ function defineSVGElementProperties(prototype: object): void {
     configurable: true,
     enumerable: true,
     get() {
-      const value = (this as unknown as AttributeHost).getAttribute("tabindex");
-      return value === null ? -1 : Number.parseInt(value, 10);
+      // An SVG a is focusable by default, as in Chromium; a missing or
+      // invalid tabindex gives that default.
+      const host = this as unknown as AttributeHost & { localName: string };
+      const parsed = /^[\t\n\f\r ]*([-+]?\d+)/.exec(host.getAttribute("tabindex") ?? "");
+      return parsed ? Number(parsed[1]) : host.localName === "a" ? 0 : -1;
     },
     set(value: number) {
       if (Number(value) === -1) {

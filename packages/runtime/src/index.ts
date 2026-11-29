@@ -277,6 +277,7 @@ import { installIndexedCollectionAccessors, toggleBooleanAttribute } from "./htm
 import {
   inputDateToValue,
   inputNumberToValue,
+  inputRangeValidity,
   inputValueAsDate,
   inputValueAsNumber,
   sanitizeInputValue,
@@ -362,6 +363,10 @@ import {
 import {
   optionElementsFor,
   optionExplicitSelected,
+  optionSelectedness,
+  ownerSelectOf,
+  selectDisplaySize,
+  selectedIndexOfSingleSelect,
   syncOwnerSelectAfterOptionSelected
 } from "./select-options.js";
 import {
@@ -5022,7 +5027,8 @@ export class Document extends Node {
   }
 
   hasFocus(): boolean {
-    return this.documentElement.isConnected;
+    // A document without a browsing context, such as createHTMLDocument()'s, has no focus.
+    return this.defaultView !== null && this.documentElement?.isConnected === true;
   }
 
   get title(): string {
@@ -6839,6 +6845,10 @@ export class Document extends Node {
   }
 
   #createElementWrapper(id: NodeId, nodeName: string, namespace: string | null): Node {
+    // The native name is uppercased; only an HTML element's tagName is.
+    if (namespace !== HTML_NAMESPACE && !this.#localNames.has(id)) {
+      nodeName = nodeName.toLowerCase();
+    }
     return namespace === SVG_NAMESPACE
       ? createSVGElementWrapper(this, id, nodeName)
       : namespace === MATHML_NAMESPACE
@@ -8785,10 +8795,12 @@ export class HTMLElement extends Element {
       return option?.value ?? "";
     }
     if (this.localName === "option") {
-      return getAttributeOf(this, "value") ?? this.textContent;
+      return getAttributeOf(this, "value") ?? optionText(this);
     }
     if (this.localName === "textarea") {
-      return htmlElementState.get(this)?.value ?? this.defaultValue;
+      const raw = htmlElementState.get(this)?.value ?? this.defaultValue;
+      // The API value normalizes newlines.
+      return raw.includes("\r") ? raw.replace(/\r\n?/g, "\n") : raw;
     }
     if (this.localName === "input") {
       if (this.type.toLowerCase() === "file") {
@@ -8800,12 +8812,18 @@ export class HTMLElement extends Element {
       }
       const stateValue = htmlElementState.get(this)?.value;
       if (stateValue !== undefined && stateValue !== null) {
-        return stateValue;
+        // Setting or removing `multiple` sanitizes an email input's value again.
+        return this.type.toLowerCase() === "email"
+          ? sanitizeInputValue(this, stateValue)
+          : stateValue;
       }
       const type = this.type.toLowerCase();
-      if ((type === "checkbox" || type === "radio") && !hasAttributeOf(this, "value")) {
-        return "on";
+      if (isAttributeBackedInputType(type)) {
+        return (
+          getAttributeOf(this, "value") ?? (type === "checkbox" || type === "radio" ? "on" : "")
+        );
       }
+      return sanitizeInputValue(this, getAttributeOf(this, "value") ?? "");
     }
     return htmlElementState.get(this)?.value ?? this.defaultValue;
   }
@@ -8847,40 +8865,16 @@ export class HTMLElement extends Element {
         getHTMLElementState(this).files = new FileList();
         return;
       }
-      if (type === "email") {
-        getHTMLElementState(this).value = this.multiple
-          ? nextValue
-              .split(",")
-              .map((part) => part.trim())
-              .join(",")
-          : nextValue.trim();
+      getHTMLElementState(this).value = sanitizeInputValue(this, nextValue);
+      if (isTextSelectionInputType(type) || type === "email") {
         setSelectionToEnd(this, previousValue);
-        return;
       }
-      if (type === "url") {
-        getHTMLElementState(this).value = nextValue.trim().replace(/[\r\n]/g, "");
-        setSelectionToEnd(this, previousValue);
-        return;
-      }
-      if (isTextSelectionInputType(type)) {
-        getHTMLElementState(this).value = nextValue.replace(/[\r\n]/g, "");
-        setSelectionToEnd(this, previousValue);
-        return;
-      }
-      if (type === "color") {
-        getHTMLElementState(this).value = /^#[\da-f]{6}$/i.test(nextValue) ? nextValue : "#000000";
-        return;
-      }
-      if (type === "range") {
-        getHTMLElementState(this).value = sanitizeInputValue(this, nextValue);
-        return;
-      }
-      if (["date", "datetime-local", "month", "number", "time", "week"].includes(type)) {
-        getHTMLElementState(this).value = sanitizeInputValue(this, nextValue);
-        return;
-      }
+      return;
     }
-    getHTMLElementState(this).value = nextValue;
+    getHTMLElementState(this).value =
+      this.localName === "textarea" && nextValue.includes("\r")
+        ? nextValue.replace(/\r\n?/g, "\n")
+        : nextValue;
     if (isTextSelectionElement(this)) {
       setSelectionToEnd(this, previousValue);
     }
@@ -8888,7 +8882,7 @@ export class HTMLElement extends Element {
 
   get defaultValue(): string {
     if (this.localName === "textarea") {
-      return this.textContent;
+      return childTextContent(this);
     }
     return getAttributeOf(this, "value") ?? "";
   }
@@ -8942,28 +8936,7 @@ export class HTMLElement extends Element {
   }
 
   get selected(): boolean {
-    const explicit = optionExplicitSelected(this);
-    if (explicit) {
-      return true;
-    }
-    if (htmlElementState.get(this)?.selected === false) {
-      return false;
-    }
-    if (this.localName !== "option") {
-      return false;
-    }
-    const select = this.closest("select");
-    if (!(select instanceof HTMLElement) || select.multiple) {
-      return false;
-    }
-    const options = optionElementsFor(select);
-    if (options.some((option) => optionExplicitSelected(option))) {
-      return false;
-    }
-    if (htmlElementState.get(select)?.selectedIndex === -1) {
-      return false;
-    }
-    return options[0] === this;
+    return this.localName === "option" ? optionSelectedness(this) : optionExplicitSelected(this);
   }
 
   set selected(value: boolean) {
@@ -8975,15 +8948,13 @@ export class HTMLElement extends Element {
   }
 
   get selectedIndex(): number {
-    const options = [...(this.options ?? [])];
-    if (options.length === 0) {
+    if (this.localName !== "select") {
       return -1;
     }
-    const selectedIndex = options.findIndex((option) => optionExplicitSelected(option));
-    if (selectedIndex !== -1) {
-      return selectedIndex;
-    }
-    return htmlElementState.get(this)?.selectedIndex === -1 ? -1 : 0;
+    const options = optionElementsFor(this);
+    return hasAttributeOf(this, "multiple")
+      ? options.findIndex((option) => optionExplicitSelected(option))
+      : selectedIndexOfSingleSelect(this, options);
   }
 
   set selectedIndex(value: number) {
@@ -9010,10 +8981,18 @@ export class HTMLElement extends Element {
       return undefined;
     }
     flushPendingElementInit(this);
+    // HTMLOptionsCollection: live, and the same object on every read.
+    const cached = optionsCollections.get(this);
+    if (cached) {
+      return cached;
+    }
     const list = new HTMLCollection(
       this._document,
-      this._document._native.optionElementIds(this._id)
+      () => this._document._native.optionElementIds(this._id),
+      undefined,
+      { setIndex: (index, value) => setOptionAtIndex(this, index, value) }
     ) as HTMLCollection<HTMLElement> & { selectedIndex: number };
+    optionsCollections.set(this, list);
     Object.defineProperty(list, "selectedIndex", {
       configurable: true,
       enumerable: false,
@@ -9036,6 +9015,14 @@ export class HTMLElement extends Element {
         (this as unknown as HTMLSelectElement).remove(index);
       }
     });
+    Object.defineProperty(list, "length", {
+      configurable: true,
+      enumerable: false,
+      get: () => this._document._native.optionElementIds(this._id).length,
+      set: (value: number) => {
+        (this as unknown as HTMLSelectElement).length = value;
+      }
+    });
     return list;
   }
 
@@ -9043,18 +9030,30 @@ export class HTMLElement extends Element {
     if (this.localName !== "select") {
       return undefined;
     }
-    const options = optionElementsFor(this);
-    const selected = this.multiple
-      ? options.filter((option) => option.selected)
-      : options.filter((option) => option.selected).slice(0, 1);
-    return new HTMLCollection(
-      this._document,
-      selected.map((option) => option._nativeId)
-    );
+    // A live collection, the same object on every read.
+    let list = selectedOptionsLists.get(this);
+    if (!list) {
+      list = new HTMLCollection(
+        this._document,
+        () => {
+          const options = optionElementsFor(this);
+          const selected = hasAttributeOf(this, "multiple")
+            ? options.filter((option) => optionExplicitSelected(option))
+            : [options[selectedIndexOfSingleSelect(this, options)]].filter(
+                (option) => option !== undefined
+              );
+          return selected.map((option) => option._nativeId);
+        },
+        undefined,
+        { uncached: true }
+      );
+      selectedOptionsLists.set(this, list);
+    }
+    return list;
   }
 
   get text(): string {
-    return this.textContent;
+    return this.localName === "option" ? optionText(this) : this.textContent;
   }
 
   set text(value: string) {
@@ -9071,6 +9070,7 @@ export class HTMLElement extends Element {
 
   set selectionStart(value: number | null) {
     if (!isTextSelectionElement(this)) {
+      throwSelectionNotSupported(this, "set the 'selectionStart' property on");
       return;
     }
     const state = getHTMLElementState(this);
@@ -9095,6 +9095,7 @@ export class HTMLElement extends Element {
 
   set selectionEnd(value: number | null) {
     if (!isTextSelectionElement(this)) {
+      throwSelectionNotSupported(this, "set the 'selectionEnd' property on");
       return;
     }
     const state = getHTMLElementState(this);
@@ -9117,6 +9118,7 @@ export class HTMLElement extends Element {
 
   set selectionDirection(value: SelectionDirection | null) {
     if (!isTextSelectionElement(this)) {
+      throwSelectionNotSupported(this, "set the 'selectionDirection' property on");
       return;
     }
     const state = getHTMLElementState(this);
@@ -9139,6 +9141,7 @@ export class HTMLElement extends Element {
     direction: SelectionDirection | null = "none"
   ): void {
     if (!isTextSelectionElement(this)) {
+      throwSelectionNotSupported(this, "execute 'setSelectionRange' on");
       return;
     }
     const state = getHTMLElementState(this);
@@ -9281,14 +9284,14 @@ export class HTMLElement extends Element {
   }
 
   get form(): HTMLElement | null {
+    if (this.localName === "option") {
+      const select = ownerSelectOf(this);
+      return select ? sharedHTMLElementMember(select, "form") : null;
+    }
     if (this.localName === "label") {
+      // A label's form is its control's form owner.
       const control = this.control;
-      const controlForm = control ? sharedHTMLElementMember(control, "form") : null;
-      if (controlForm) {
-        return controlForm;
-      }
-      const form = this.closest("form");
-      return form instanceof HTMLElement ? form : null;
+      return control ? (sharedHTMLElementMember(control, "form") ?? null) : null;
     }
     if (!isFormAssociatedElement(this)) {
       return null;
@@ -9299,13 +9302,11 @@ export class HTMLElement extends Element {
     }
     const formId = getAttributeOf(this, "form");
     let form: HTMLElement | null;
-    if (formId) {
-      if (!this.isConnected) {
-        this.#formOwnerCache = null;
-        this.#formOwnerCacheVersion = mutationVersion;
-        return null;
-      }
-      const candidate = this._document.getElementById(formId);
+    // The HTML Standard's reset the form owner: a connected control with a
+    // form attribute takes the form with that ID (none for an empty one);
+    // any other takes its nearest ancestor form.
+    if (formId !== null && this.isConnected) {
+      const candidate = formId === "" ? null : this._document.getElementById(formId);
       form = candidate instanceof HTMLElement && candidate.localName === "form" ? candidate : null;
     } else {
       const candidate = this.closest("form");
@@ -9338,12 +9339,25 @@ export class HTMLElement extends Element {
     return control instanceof Element && isLabelableElement(control) ? control : null;
   }
 
-  get labels(): NativeNodeList<HTMLElement> | undefined {
+  get labels(): NativeNodeList<HTMLElement> | null | undefined {
     if (!isLabelableElement(this)) {
-      return undefined;
+      // A hidden input has no labels.
+      return (this as Element).localName === "input" ? null : undefined;
     }
     flushPendingElementInit(this);
-    return new NativeNodeList(this._document, this._document._native.labelIdsForControl(this._id));
+    // A live list, the same object on every read, as in Chromium.
+    const cached = labelsLists.get(this);
+    if (cached) {
+      return cached as NativeNodeList<HTMLElement>;
+    }
+    const list = new NativeNodeList<HTMLElement>(
+      this._document,
+      () => (isLabelableElement(this) ? this._document._native.labelIdsForControl(this._id) : []),
+      undefined,
+      { namedItemMode: "none" }
+    );
+    labelsLists.set(this, list);
+    return list;
   }
 
   get validity(): ValidityState | undefined {
@@ -9354,13 +9368,17 @@ export class HTMLElement extends Element {
     if (customValidity) {
       return customValidity;
     }
+    const range =
+      this.localName === "input"
+        ? inputRangeValidity(this)
+        : { rangeOverflow: false, rangeUnderflow: false, stepMismatch: false };
     return new ValidityState({
       badInput: this.#isBadInput(),
       customError: (htmlElementState.get(this)?.customValidityMessage ?? "") !== "",
       patternMismatch: this.#isPatternMismatch(),
-      rangeOverflow: this.#isRangeOverflow(),
-      rangeUnderflow: this.#isRangeUnderflow(),
-      stepMismatch: this.#isStepMismatch(),
+      rangeOverflow: range.rangeOverflow,
+      rangeUnderflow: range.rangeUnderflow,
+      stepMismatch: range.stepMismatch,
       tooLong: this.#isTooLong(),
       tooShort: this.#isTooShort(),
       typeMismatch: this.#isTypeMismatch(),
@@ -9369,11 +9387,22 @@ export class HTMLElement extends Element {
   }
 
   get validationMessage(): string {
-    return (
-      customElementValidationMessage(this) ??
-      htmlElementState.get(this)?.customValidityMessage ??
-      ""
-    );
+    const custom = customElementValidationMessage(this);
+    if (custom !== undefined && custom !== null) {
+      return custom;
+    }
+    // A control barred from constraint validation (disabled, or an output,
+    // object or fieldset) has no message, not even a custom one (WPT
+    // the-output-element/output-setcustomvalidity.html).
+    if (!hasValidityState(this) || isBarredFromConstraintValidation(this)) {
+      return "";
+    }
+    const customMessage = htmlElementState.get(this)?.customValidityMessage ?? "";
+    if (customMessage !== "") {
+      return customMessage;
+    }
+    const validity = sharedHTMLElementMember(this, "validity");
+    return validity ? chromiumValidationMessage(this, validity) : "";
   }
 
   get willValidate(): boolean | undefined {
@@ -9390,26 +9419,7 @@ export class HTMLElement extends Element {
   checkValidity(): boolean {
     if (this.localName === "form") {
       let valid = true;
-      const checkedRadioGroups = new Set<string>();
       for (const element of this.elements ?? []) {
-        if (
-          element instanceof HTMLInputElement &&
-          element.type.toLowerCase() === "radio" &&
-          element.hasAttribute("required")
-        ) {
-          const groupName = element.name || `__radio_${element._nativeId}`;
-          if (checkedRadioGroups.has(groupName)) {
-            continue;
-          }
-          checkedRadioGroups.add(groupName);
-          const group = radioGroupElementsFor(element);
-          const groupValid = group.some((radio) => radio.checked);
-          if (!groupValid) {
-            element.dispatchEvent(new Event("invalid", { bubbles: true, cancelable: true }));
-            valid = false;
-          }
-          continue;
-        }
         valid = sharedHTMLElementMember(element, "checkValidity")() && valid;
       }
       return valid;
@@ -9563,13 +9573,19 @@ export class HTMLElement extends Element {
       for (const option of this.options ?? []) {
         setSelectorFormState(option, "selected", null);
       }
-      const options = [...(this.options ?? [])];
-      const selectedIndex = options.findIndex((option) => option.hasAttribute("selected"));
-      this.selectedIndex = selectedIndex === -1 && options.length > 0 ? 0 : selectedIndex;
+      // Each option's selectedness returns to its selected attribute; a
+      // multiple select keeps every one of them.
+      if (!hasAttributeOf(this, "multiple")) {
+        const options = [...(this.options ?? [])];
+        const selectedIndex = options.findIndex((option) => hasAttributeOf(option, "selected"));
+        this.selectedIndex = selectedIndex === -1 && options.length > 0 ? 0 : selectedIndex;
+      }
       return;
     }
     if (this.localName === "output") {
-      this.value = this.defaultValue;
+      const defaultValue = (this as unknown as HTMLOutputElement).defaultValue;
+      this.textContent = defaultValue;
+      outputDefaultValueOverrides.delete(this);
     }
   }
 
@@ -9577,12 +9593,24 @@ export class HTMLElement extends Element {
     if (!["input", "select", "textarea"].includes(this.localName)) {
       return false;
     }
+    // A radio button is missing its value when any button in its group is
+    // required and none is checked.
+    if (this.localName === "input" && canonicalInputType(this) === "radio") {
+      const group = radioGroupElementsFor(this);
+      return (
+        group.some((radio) => hasAttributeOf(radio, "required")) &&
+        !group.some((radio) => radio.checked)
+      );
+    }
     if (!hasAttributeOf(this, "required")) {
       return false;
     }
+    if (this.localName === "select") {
+      return isSelectValueMissing(this);
+    }
     if (this.localName === "input") {
       const type = canonicalInputType(this);
-      if (type === "checkbox" || type === "radio") {
+      if (type === "checkbox") {
         return !this.checked;
       }
       // A text-like input that is not mutable (disabled or readonly) is not
@@ -9609,7 +9637,9 @@ export class HTMLElement extends Element {
     }
     const type = this.type.toLowerCase();
     if (type === "email") {
-      return !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.value);
+      return hasAttributeOf(this, "multiple")
+        ? this.value.split(",").some((address) => !VALID_EMAIL.test(address))
+        : !VALID_EMAIL.test(this.value);
     }
     if (type === "url") {
       try {
@@ -9626,39 +9656,23 @@ export class HTMLElement extends Element {
     if (this.localName !== "input" || this.value === "") {
       return false;
     }
+    const type = canonicalInputType(this);
     const pattern = getAttributeOf(this, "pattern");
-    if (!pattern) {
+    if (!pattern || !PATTERN_INPUT_TYPES.has(type)) {
       return false;
     }
+    let regExp: RegExp;
     try {
-      return !new RegExp(`^(?:${pattern})$`, "u").test(this.value);
+      // The pattern must compile by itself, so it can't close the wrapping group.
+      new RegExp(pattern, "v");
+      regExp = new RegExp(`^(?:${pattern})$`, "v");
     } catch {
+      // An invalid pattern is ignored.
       return false;
     }
-  }
-
-  #isRangeUnderflow(): boolean {
-    if (!this.#isNumericValidationInput()) {
-      return false;
-    }
-    const value = Number(this.value);
-    if (!Number.isFinite(value)) {
-      return false;
-    }
-    const min = Number.parseFloat(getAttributeOf(this, "min") ?? "");
-    return Number.isFinite(min) && value < min;
-  }
-
-  #isRangeOverflow(): boolean {
-    if (!this.#isNumericValidationInput()) {
-      return false;
-    }
-    const value = Number(this.value);
-    if (!Number.isFinite(value)) {
-      return false;
-    }
-    const max = Number.parseFloat(getAttributeOf(this, "max") ?? "");
-    return Number.isFinite(max) && value > max;
+    return type === "email" && hasAttributeOf(this, "multiple")
+      ? this.value.split(",").some((address) => !regExp.test(address))
+      : !regExp.test(this.value);
   }
 
   #isBadInput(): boolean {
@@ -9666,28 +9680,6 @@ export class HTMLElement extends Element {
       return false;
     }
     return this.value !== "" && !Number.isFinite(Number(this.value));
-  }
-
-  #isStepMismatch(): boolean {
-    if (!this.#isNumericValidationInput()) {
-      return false;
-    }
-    const value = Number(this.value);
-    if (!Number.isFinite(value)) {
-      return false;
-    }
-    const stepValue = getAttributeOf(this, "step");
-    if (!stepValue || stepValue.toLowerCase() === "any") {
-      return false;
-    }
-    const step = Number.parseFloat(stepValue);
-    if (!Number.isFinite(step) || step <= 0) {
-      return false;
-    }
-    const min = Number.parseFloat(getAttributeOf(this, "min") ?? "");
-    const base = Number.isFinite(min) ? min : 0;
-    const remainder = Math.abs((value - base) % step);
-    return remainder > Number.EPSILON && Math.abs(remainder - step) > Number.EPSILON;
   }
 
   #isNumericValidationInput(): boolean {
@@ -9726,6 +9718,208 @@ export class HTMLElement extends Element {
     return Number.isFinite(maxLength) && this.value.length > maxLength;
   }
 }
+
+/**
+ * A required select is missing its value when no option is selected, or the
+ * only selected one is its placeholder label option: the first option, a
+ * child of the select with an empty value, in a select that shows one row.
+ */
+function isSelectValueMissing(select: HTMLElement): boolean {
+  const options = optionElementsFor(select);
+  if (hasAttributeOf(select, "multiple")) {
+    return !options.some((option) => optionExplicitSelected(option));
+  }
+  const index = selectedIndexOfSingleSelect(select, options);
+  if (index === -1) {
+    return true;
+  }
+  const option = options[index]!;
+  return (
+    index === 0 &&
+    selectDisplaySize(select) === 1 &&
+    option.parentNode === select &&
+    option.value === ""
+  );
+}
+
+const optionsCollections = new WeakMap<HTMLElement, HTMLCollection<HTMLElement>>();
+
+/** HTMLOptionsCollection's indexed setter. */
+function setOptionAtIndex(select: HTMLElement, index: number, value: unknown): void {
+  const options = optionElementsFor(select);
+  if (value === null) {
+    options[index]?.remove();
+    return;
+  }
+  if (!(value instanceof HTMLElement) || value.localName !== "option") {
+    throw new TypeError(
+      "Failed to set an indexed property on 'HTMLOptionsCollection': parameter 2 is not of type 'HTMLOptionElement'."
+    );
+  }
+  if (index > options.length) {
+    const fragment = select.ownerDocument!.createDocumentFragment();
+    for (let count = options.length; count < index; count++) {
+      fragment.appendChild(select.ownerDocument!.createElement("option"));
+    }
+    select.appendChild(fragment);
+  }
+  if (index >= options.length) {
+    select.appendChild(value);
+    return;
+  }
+  const current = options[index]!;
+  current.parentNode?.replaceChild(value, current);
+}
+
+const selectedOptionsLists = new WeakMap<HTMLElement, HTMLCollection<HTMLElement>>();
+const labelsLists = new WeakMap<HTMLElement, NativeNodeList<HTMLElement>>();
+
+/** The concatenated data of `node`'s Text children (child text content). */
+function childTextContent(node: Node): string {
+  let text = "";
+  for (let child = node.firstChild; child !== null; child = child.nextSibling) {
+    if (child.nodeType === Node.TEXT_NODE || child.nodeType === Node.CDATA_SECTION_NODE) {
+      text += (child as CharacterData).data;
+    }
+  }
+  return text;
+}
+
+/**
+ * An option's text: its descendant text, skipping HTML and SVG script
+ * elements, with ASCII whitespace stripped and collapsed.
+ */
+function optionText(option: Node): string {
+  let text = "";
+  const collect = (node: Node): void => {
+    for (let child = node.firstChild; child !== null; child = child.nextSibling) {
+      if (child.nodeType === Node.TEXT_NODE || child.nodeType === Node.CDATA_SECTION_NODE) {
+        text += (child as CharacterData).data;
+      } else if (child.nodeType === Node.ELEMENT_NODE) {
+        const element = child as Element;
+        if (
+          element.localName === "script" &&
+          (element.namespaceURI === HTML_NAMESPACE || element.namespaceURI === SVG_NAMESPACE)
+        ) {
+          continue;
+        }
+        collect(element);
+      }
+    }
+  };
+  collect(option);
+  return text.replace(/[\t\n\f\r ]+/g, " ").replace(/^ | $/g, "");
+}
+
+/** Selection APIs throw on an input whose type has no text selection. */
+function throwSelectionNotSupported(element: HTMLElement, action: string): void {
+  if (element.localName === "input") {
+    throw new DOMException(
+      `Failed to ${action} 'HTMLInputElement': The input element's type ('${element.type}') does not support selection.`,
+      "InvalidStateError"
+    );
+  }
+}
+
+/**
+ * The message Chromium (in English) shows for a control's first failing
+ * constraint, in Chromium's order; empty when the control is valid.
+ */
+function chromiumValidationMessage(element: HTMLElement, validity: ValidityState): string {
+  const type = element.localName === "input" ? canonicalInputType(element) : element.localName;
+  const value = (element as HTMLInputElement).value ?? "";
+  if (validity.valueMissing) {
+    switch (type) {
+      case "checkbox":
+        return "Please check this box if you want to proceed.";
+      case "radio":
+        return "Please select one of these options.";
+      case "file":
+        return "Please select a file.";
+      case "select":
+        return "Please select an item in the list.";
+      default:
+        return "Please fill out this field.";
+    }
+  }
+  if (validity.badInput) {
+    return type === "number" ? "Please enter a number." : "Please enter a valid value.";
+  }
+  if (validity.typeMismatch) {
+    return type === "url" ? "Please enter a URL." : emailTypeMismatchMessage(element, value);
+  }
+  if (validity.patternMismatch) {
+    const title = getAttributeOf(element, "title");
+    return title
+      ? `Please match the requested format.\n${title}`
+      : "Please match the requested format.";
+  }
+  const characters = (count: number): string => `${count} character${count === 1 ? "" : "s"}`;
+  if (validity.tooLong) {
+    const maxLength = (element as HTMLInputElement).maxLength;
+    return `Please shorten this text to ${characters(maxLength)} or less (you are currently using ${characters(value.length)}).`;
+  }
+  if (validity.tooShort) {
+    const minLength = (element as HTMLInputElement).minLength;
+    return `Please lengthen this text to ${characters(minLength)} or more (you are currently using ${characters(value.length)}).`;
+  }
+  const isDateType = DATE_INPUT_TYPES.has(type);
+  if (validity.rangeUnderflow) {
+    const min = getAttributeOf(element, "min") ?? "";
+    return isDateType
+      ? `Value must be ${min} or later.`
+      : `Value must be greater than or equal to ${min}.`;
+  }
+  if (validity.rangeOverflow) {
+    const max = getAttributeOf(element, "max") ?? "";
+    return isDateType
+      ? `Value must be ${max} or earlier.`
+      : `Value must be less than or equal to ${max}.`;
+  }
+  if (validity.stepMismatch) {
+    return "Please enter a valid value.";
+  }
+  return "";
+}
+
+const DATE_INPUT_TYPES = new Set(["date", "datetime-local", "month", "time", "week"]);
+
+/** Chromium's message for an email input whose value isn't a valid email address. */
+function emailTypeMismatchMessage(element: HTMLElement, value: string): string {
+  const addresses = hasAttributeOf(element, "multiple") ? value.split(",") : [value];
+  const address = addresses.find((candidate) => !VALID_EMAIL.test(candidate)) ?? value;
+  const at = address.indexOf("@");
+  if (at === -1) {
+    return `Please include an '@' in the email address. '${address}' is missing an '@'.`;
+  }
+  const local = address.slice(0, at);
+  const domain = address.slice(at + 1);
+  if (local === "") {
+    return `Please enter a part followed by '@'. '${address}' is incomplete.`;
+  }
+  if (domain === "") {
+    return `Please enter a part following '@'. '${address}' is incomplete.`;
+  }
+  const badLocal = /[^\w.!#$%&'*+/=?^`{|}~-]/.exec(local);
+  if (badLocal) {
+    return `A part followed by '@' should not contain the symbol '${badLocal[0]}'.`;
+  }
+  const badDomain = /[^a-z\d.-]/i.exec(domain);
+  if (badDomain) {
+    return `A part following '@' should not contain the symbol '${badDomain[0]}'.`;
+  }
+  if (/^\.|\.$|\.\./.test(domain)) {
+    return `'.' is used at a wrong position in '${domain}'.`;
+  }
+  return "Please enter an email address.";
+}
+
+/** The input types the pattern attribute applies to. */
+const PATTERN_INPUT_TYPES = new Set(["email", "password", "search", "tel", "text", "url"]);
+
+/** The HTML Standard's valid email address. */
+const VALID_EMAIL =
+  /^[\w.!#$%&'*+/=?^`{|}~-]+@[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?(?:\.[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?)*$/i;
 
 /**
  * Members that the `HTMLElement` class body implements once for the interfaces
@@ -13489,9 +13683,17 @@ export class HTMLOptionElement extends HTMLElement {
     toggleBooleanAttribute(this, "disabled", value);
   }
 
+  get label(): string {
+    return getAttributeOf(this, "label") ?? optionText(this);
+  }
+
+  set label(value: string) {
+    setAttributeOf(this, "label", String(value));
+  }
+
   get index(): number {
-    const select = this.closest("select");
-    if (!(select instanceof HTMLElement)) {
+    const select = ownerSelectOf(this);
+    if (!select) {
       return 0;
     }
     return optionElementsFor(select).indexOf(this);
@@ -13505,12 +13707,18 @@ export class HTMLOutputElement extends HTMLElement {
     return "output";
   }
 
+  // The HTML Standard's default value override: null until script sets the
+  // value, when the text the output had becomes its default value.
   get defaultValue(): string {
-    return getAttributeOf(this, "value") ?? "";
+    return outputDefaultValueOverrides.get(this) ?? this.textContent;
   }
 
   set defaultValue(value: string) {
-    setAttributeOf(this, "value", String(value));
+    if (outputDefaultValueOverrides.has(this)) {
+      outputDefaultValueOverrides.set(this, String(value));
+    } else {
+      this.textContent = String(value);
+    }
   }
 
   get value(): string {
@@ -13518,9 +13726,14 @@ export class HTMLOutputElement extends HTMLElement {
   }
 
   set value(value: string) {
+    if (!outputDefaultValueOverrides.has(this)) {
+      outputDefaultValueOverrides.set(this, this.textContent);
+    }
     this.textContent = String(value);
   }
 }
+
+const outputDefaultValueOverrides = new WeakMap<HTMLElement, string>();
 
 defineHTMLElementForwarders(HTMLOutputElement.prototype, [
   "checkValidity",
@@ -13536,19 +13749,35 @@ defineHTMLElementForwarders(HTMLOutputElement.prototype, [
 ]);
 
 export class HTMLSelectElement extends HTMLElement {
+  /** The HTML Standard's HTMLOptionsCollection add(), which select.add() shares. */
   add(element: HTMLElement, before?: HTMLElement | number | null): void {
-    if (before === undefined || before === null) {
-      this.appendChild(element);
-      return;
-    }
-    const reference = typeof before === "number" ? (this.options?.item(before) ?? null) : before;
-    if (reference && ![...(this.options ?? [])].includes(reference)) {
+    if (element instanceof Node && element.contains(this)) {
       throw new DOMException(
-        "The element before which to insert is not a child of this select.",
+        "Failed to execute 'add' on 'HTMLSelectElement': The new child element contains the parent.",
+        "HierarchyRequestError"
+      );
+    }
+    if (before instanceof Node && !this.contains(before)) {
+      throw new DOMException(
+        "Failed to execute 'add' on 'HTMLSelectElement': The node before which the new node is to be inserted is not a child of this node.",
         "NotFoundError"
       );
     }
-    this.insertBefore(element, reference);
+    if (element === before) {
+      return;
+    }
+    const reference =
+      before instanceof Node
+        ? before
+        : before === undefined || before === null
+          ? null
+          : (this.options?.item(Number(before)) ?? null);
+    const parent = reference?.parentNode ?? this;
+    parent.insertBefore(element, reference);
+  }
+
+  namedItem(name: string): HTMLElement | null {
+    return (this.options?.namedItem(String(name)) as HTMLElement | null | undefined) ?? null;
   }
 
   item(index: number): HTMLElement | null {
@@ -13560,15 +13789,21 @@ export class HTMLSelectElement extends HTMLElement {
   }
 
   set length(value: number) {
-    const nextLength = Math.max(0, Math.trunc(Number(value)));
-    if (!Number.isFinite(nextLength)) {
+    // An unsigned long; like Chromium, growing past 100,000 options is ignored.
+    const nextLength = Number(value) >>> 0;
+    const options = optionElementsFor(this);
+    if (nextLength > 100_000 && nextLength > options.length) {
       return;
     }
-    while (this.length > nextLength) {
-      this.remove(this.length - 1);
+    for (let index = options.length - 1; index >= nextLength; index--) {
+      options[index]!.remove();
     }
-    while (this.length < nextLength) {
-      this.add(this._document.createElement("option"));
+    if (options.length < nextLength) {
+      const fragment = this._document.createDocumentFragment();
+      for (let count = options.length; count < nextLength; count++) {
+        fragment.appendChild(this._document.createElement("option"));
+      }
+      this.appendChild(fragment);
     }
   }
 
@@ -13800,9 +14035,15 @@ Object.defineProperty(HTMLTextAreaElement.prototype, "textLength", {
 });
 defineEventHandlerAttributes(HTMLTextAreaElement.prototype, ["input", "selectionchange"]);
 
-installIndexedCollectionAccessors(HTMLSelectElement.prototype, function selectOptions() {
-  return this.options;
-});
+installIndexedCollectionAccessors(
+  HTMLSelectElement.prototype,
+  function selectOptions() {
+    return this.options;
+  },
+  function setSelectOption(index, value) {
+    setOptionAtIndex(this, index, value);
+  }
+);
 installIndexedCollectionAccessors(HTMLFormElement.prototype, function formElements() {
   return this.elements;
 });

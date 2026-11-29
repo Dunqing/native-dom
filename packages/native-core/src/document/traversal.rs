@@ -516,12 +516,13 @@ impl DocumentStore {
             return Err(StoreError::InvalidNode(label));
         }
 
-        if let Some(for_id) = label_element
-            .attributes
-            .get("for")
-            .filter(|value| !value.is_empty())
-        {
-            return self.element_by_id(self.document_node, for_id);
+        // A `for` attribute, even an empty one that matches no ID, names the
+        // control within the label's own tree.
+        if let Some(for_id) = label_element.attributes.get("for") {
+            if for_id.is_empty() {
+                return Ok(None);
+            }
+            return self.element_by_id(self.root_node(label)?, for_id);
         }
 
         self.first_labelable_descendant(label)
@@ -534,29 +535,24 @@ impl DocumentStore {
         }
 
         let control_id = control_element.attributes.get("id").cloned();
+        let root = self.root_node(control)?;
+        let mut labels = |id: NodeId, element: &ElementData| {
+            if element.local_name != "label" {
+                return false;
+            }
+            if let Some(for_id) = element.attributes.get("for") {
+                return !for_id.is_empty()
+                    && control_id.as_ref() == Some(for_id)
+                    && self.element_by_id(root, for_id).ok().flatten() == Some(control);
+            }
+            self.first_labelable_descendant(id).ok().flatten() == Some(control)
+        };
+        // The tree's root can itself be a label, in a tree outside the document.
         let mut result = Vec::new();
-        self.collect_descendant_elements_matching(
-            self.document_node,
-            &mut result,
-            &mut |id, element| {
-                if element.local_name != "label" {
-                    return false;
-                }
-                if let Some(for_id) = element
-                    .attributes
-                    .get("for")
-                    .filter(|value| !value.is_empty())
-                {
-                    return control_id.as_ref() == Some(for_id)
-                        && self
-                            .element_by_id(self.document_node, for_id)
-                            .ok()
-                            .flatten()
-                            == Some(control);
-                }
-                self.first_labelable_descendant(id).ok().flatten() == Some(control)
-            },
-        )?;
+        if matches!(&self.node(root)?.kind, NodeKind::Element(element) if labels(root, element)) {
+            result.push(root);
+        }
+        self.collect_descendant_elements_matching(root, &mut result, &mut labels)?;
         Ok(result)
     }
 

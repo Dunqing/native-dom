@@ -154,7 +154,7 @@ describe("happy-dom selected forms and style compatibility", () => {
         willValidate: name.willValidate,
         valid: name.validity.valid,
         valueMissing: name.validity.valueMissing,
-        message: name.validationMessage,
+        // happy-dom's message is empty; native-dom gives Chromium's, checked below.
         controlCheck: name.checkValidity(),
         formCheck: form.checkValidity(),
         report: form.reportValidity()
@@ -182,6 +182,13 @@ describe("happy-dom selected forms and style compatibility", () => {
         calls
       };
     });
+  });
+
+  it("gives Chromium's validation message where happy-dom gives none", () => {
+    const window = createNativeWindow();
+    window.document.body.innerHTML = "<input required>";
+    const input = window.document.querySelector("input");
+    expect(input.validationMessage).toBe("Please fill out this field.");
   });
 
   it("matches inline style, attributes collections, and character data accessors", () => {

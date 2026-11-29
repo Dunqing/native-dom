@@ -1,23 +1,56 @@
+import { getAttributeOf, hasAttributeOf } from "./attribute-access.js";
 import { DOMException } from "./errors.js";
 import type { HTMLElement } from "./index.js";
 
+/**
+ * A range input's value sanitization: an invalid value becomes the default
+ * value, and the result is clamped to min and max and snapped to the
+ * nearest allowed step (rounding up on a tie), as in the HTML Standard.
+ */
 function sanitizeRangeValue(element: HTMLElement, value: string): string {
-  const min = Number.parseFloat(element.min);
-  const max = Number.parseFloat(element.max);
-  const fallbackMin = Number.isFinite(min) ? min : 0;
-  const fallbackMax = Number.isFinite(max) ? max : 100;
-  const midpoint = fallbackMin + (fallbackMax - fallbackMin) / 2;
-  const parsed = Number.parseFloat(value);
-  const number = Number.isFinite(parsed) ? parsed : midpoint;
-  return String(Math.min(fallbackMax, Math.max(fallbackMin, number)));
+  const { min, max } = valueRange(element, "range") as { min: number; max: number };
+  // A max below min is ignored: the maximum is then the minimum.
+  const maximum = max < min ? min : max;
+  let number = isValidNumberValue(value) ? Number(value) : min + (maximum - min) / 2;
+  number = Math.min(maximum, Math.max(min, number));
+  const step = allowedValueStep(element, STEP_PARAMETERS.range!);
+  if (step !== null) {
+    const base = stepBase(element, "range", STEP_PARAMETERS.range!, min);
+    let snapped = base + Math.floor((number - base) / step + 0.5 + FLOAT_EPSILON) * step;
+    if (snapped > maximum) {
+      snapped = base + Math.floor((maximum - base) / step + FLOAT_EPSILON) * step;
+    }
+    if (snapped < min) {
+      snapped = firstStepAtOrAbove(min, base, step);
+    }
+    number = Number(snapped.toFixed(12));
+  }
+  return String(number);
 }
 
+/** The HTML Standard's value sanitization algorithm for the input's type. */
 export function sanitizeInputValue(element: HTMLElement, value: string): string {
   const type = element.type.toLowerCase();
   const nextValue = value === null ? "" : String(value);
   switch (type) {
+    case "text":
+    case "search":
+    case "tel":
+    case "password":
+      return /[\r\n]/.test(nextValue) ? nextValue.replace(/[\r\n]/g, "") : nextValue;
+    case "url":
+      return trimAsciiWhitespace(nextValue.replace(/[\r\n]/g, ""));
+    case "email":
+      return hasAttributeOf(element, "multiple")
+        ? nextValue
+            .split(",")
+            .map((part) => trimAsciiWhitespace(part))
+            .join(",")
+        : trimAsciiWhitespace(nextValue.replace(/[\r\n]/g, ""));
+    case "color":
+      return /^#[\da-f]{6}$/i.test(nextValue) ? nextValue.toLowerCase() : "#000000";
     case "number":
-      return nextValue === "" || isValidNumberValue(nextValue) ? nextValue : "";
+      return isValidNumberValue(nextValue) ? nextValue : "";
     case "range":
       return sanitizeRangeValue(element, nextValue);
     case "date":
@@ -25,26 +58,28 @@ export function sanitizeInputValue(element: HTMLElement, value: string): string 
     case "datetime-local":
       return normalizeDateTimeLocalValue(nextValue);
     case "month":
-      return sanitizeMonthValue(element, nextValue);
+      return sanitizeMonthValue(nextValue);
     case "time":
-      return normalizeTimeValue(nextValue);
+      return isValidTimeValue(nextValue) ? nextValue : "";
     case "week":
-      return sanitizeWeekValue(element, nextValue);
+      return sanitizeWeekValue(nextValue);
     default:
       return nextValue;
   }
 }
 
+function trimAsciiWhitespace(value: string): string {
+  return value.replace(/^[\t\n\f\r ]+|[\t\n\f\r ]+$/g, "");
+}
+
 export function inputValueAsNumber(type: string, value: string, element: HTMLElement): number {
-  if (value === "" && type !== "range") {
+  if (value === "") {
     return Number.NaN;
   }
   switch (type) {
     case "number":
-    case "range": {
-      const number = Number(value || sanitizeRangeValue(element, ""));
-      return Number.isFinite(number) ? number : Number.NaN;
-    }
+    case "range":
+      return isValidNumberValue(value) ? Number(value) : Number.NaN;
     case "date":
       return dateValueAsNumber(value);
     case "datetime-local":
@@ -69,21 +104,26 @@ export function inputNumberToValue(
   if (!supported.includes(type)) {
     return null;
   }
-  if (!Number.isFinite(value)) {
+  if (
+    !Number.isFinite(value) ||
+    (["date", "datetime-local", "week"].includes(type) && Number.isNaN(new Date(value).getTime()))
+  ) {
     return type === "range" ? sanitizeRangeValue(element, "") : "";
   }
   switch (type) {
     case "date":
-      return new Date(value).toISOString().slice(0, 10);
-    case "datetime-local":
-      return new Date(value).toISOString().slice(0, 16);
+      return isoDateTime(value).slice(0, -14);
+    case "datetime-local": {
+      const date = isoDateTime(value).slice(0, -14);
+      return `${date}T${numberToTimeValue(((value % 86_400_000) + 86_400_000) % 86_400_000)}`;
+    }
     case "month": {
       const year = 1970 + Math.floor(value / 12);
-      const month = (value % 12) + 1;
-      return `${year}-${String(month).padStart(2, "0")}`;
+      const month = (((value % 12) + 12) % 12) + 1;
+      return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}`;
     }
     case "time":
-      return numberToTimeValue(value);
+      return numberToTimeValue(((value % 86_400_000) + 86_400_000) % 86_400_000);
     case "week":
       return numberToWeekValue(value);
     default:
@@ -167,11 +207,43 @@ export function stepInputValue(element: HTMLElement, increment: number, directio
   }
 }
 
+/**
+ * The HTML Standard's rangeUnderflow, rangeOverflow and stepMismatch for an
+ * input whose type has a value-as-number: date and time types as well as
+ * number and range. A time input whose min is above its max has a reversed
+ * range, which wraps past midnight.
+ */
+export function inputRangeValidity(element: HTMLElement): {
+  rangeOverflow: boolean;
+  rangeUnderflow: boolean;
+  stepMismatch: boolean;
+} {
+  const type = element.type.toLowerCase();
+  const parameters = STEP_PARAMETERS[type];
+  const value = parameters ? inputValueAsNumber(type, element.value, element) : Number.NaN;
+  if (Number.isNaN(value) || element.value === "") {
+    return { rangeOverflow: false, rangeUnderflow: false, stepMismatch: false };
+  }
+  const { min, max } = valueRange(element, type);
+  let rangeUnderflow = min !== null && value < min;
+  let rangeOverflow = max !== null && value > max;
+  if (type === "time" && min !== null && max !== null && min > max) {
+    rangeUnderflow = rangeOverflow = value < min && value > max;
+  }
+  const step = allowedValueStep(element, parameters!);
+  let stepMismatch = false;
+  if (step !== null) {
+    const offset = (value - stepBase(element, type, parameters!, min)) / step;
+    stepMismatch = Math.abs(offset - Math.round(offset)) > 1e-9 * Math.max(1, Math.abs(offset));
+  }
+  return { rangeOverflow, rangeUnderflow, stepMismatch };
+}
+
 function allowedValueStep(
   element: HTMLElement,
   parameters: { defaultStep: number; scale: number }
 ): number | null {
-  const attribute = element.getAttribute("step");
+  const attribute = getAttributeOf(element, "step");
   if (attribute !== null && attribute.trim().toLowerCase() === "any") {
     return null;
   }
@@ -184,7 +256,7 @@ function valueRange(
   type: string
 ): { min: number | null; max: number | null } {
   const read = (name: string): number | null => {
-    const attribute = element.getAttribute(name);
+    const attribute = getAttributeOf(element, name);
     if (attribute === null) {
       return null;
     }
@@ -206,7 +278,7 @@ function stepBase(
   if (min !== null) {
     return min;
   }
-  const defaultValue = element.getAttribute("value");
+  const defaultValue = getAttributeOf(element, "value");
   if (defaultValue !== null) {
     const number = inputValueAsNumber(type, defaultValue, element);
     if (!Number.isNaN(number)) {
@@ -242,7 +314,7 @@ export function inputValueAsDate(type: string, value: string): Date | null {
       }
       const year = 1970 + Math.floor(number / 12);
       const month = (number % 12) + 1;
-      return new Date(Date.UTC(year, month - 1, 1));
+      return new Date(utc(year, month - 1, 1));
     }
     case "time": {
       const number = timeValueAsNumber(value);
@@ -293,22 +365,47 @@ export function inputDateToValue(type: string, value: Date | null): string | und
   }
 }
 
+/** `toISOString()` with the year as the HTML Standard writes it: four or more digits. */
+function isoDateTime(value: number): string {
+  const iso = new Date(value).toISOString();
+  return iso.startsWith("+") ? iso.slice(1).replace(/^0+(?=\d{4})/, "") : iso;
+}
+
+/** Date.UTC, without its mapping of years 0 to 99 onto 1900 to 1999. */
+function utc(
+  year: number,
+  month: number,
+  day = 1,
+  hours = 0,
+  minutes = 0,
+  seconds = 0,
+  ms = 0
+): number {
+  const date = new Date(0);
+  date.setUTCFullYear(year, month, day);
+  date.setUTCHours(hours, minutes, seconds, ms);
+  return date.getTime();
+}
+
 function dateValueAsNumber(value: string): number {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!isValidDateValue(value)) {
+    return Number.NaN;
+  }
+  const match = /^(\d{4,})-(\d{2})-(\d{2})$/.exec(value);
   if (!match) {
     return Number.NaN;
   }
-  return Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  return utc(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
 }
 
 function dateTimeLocalValueAsNumber(value: string): number {
-  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?$/.exec(
+  const match = /^(\d{4,})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?$/.exec(
     value
   );
   if (!match) {
     return Number.NaN;
   }
-  return Date.UTC(
+  return utc(
     Number(match[1]),
     Number(match[2]) - 1,
     Number(match[3]),
@@ -320,11 +417,7 @@ function dateTimeLocalValueAsNumber(value: string): number {
 }
 
 function monthValueAsNumber(value: string): number {
-  const match = /^(\d{4})-(\d{2})$/.exec(value);
-  if (!match) {
-    return Number.NaN;
-  }
-  return (Number(match[1]) - 1970) * 12 + Number(match[2]) - 1;
+  return validMonthValueAsNumber(value);
 }
 
 function timeValueAsNumber(value: string): number {
@@ -341,7 +434,7 @@ function timeValueAsNumber(value: string): number {
 }
 
 function weekValueAsNumber(value: string): number {
-  const match = /^(\d{4})-W(\d{2})$/.exec(value);
+  const match = /^(\d{4,})-W(\d{2})$/.exec(value);
   if (!match) {
     return Number.NaN;
   }
@@ -362,15 +455,15 @@ function numberToTimeValue(value: number): string {
 
 function numberToWeekValue(value: number): string {
   const date = new Date(value);
-  const thursday = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+  const thursday = new Date(utc(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
   thursday.setUTCDate(thursday.getUTCDate() + 4 - (thursday.getUTCDay() || 7));
-  const yearStart = new Date(Date.UTC(thursday.getUTCFullYear(), 0, 1));
+  const yearStart = new Date(utc(thursday.getUTCFullYear(), 0, 1));
   const week = Math.ceil(((thursday.getTime() - yearStart.getTime()) / 86_400_000 + 1) / 7);
   return `${thursday.getUTCFullYear()}-W${String(week).padStart(2, "0")}`;
 }
 
 function isoWeekStart(year: number, week: number): Date {
-  const fourthOfJanuary = new Date(Date.UTC(year, 0, 4));
+  const fourthOfJanuary = new Date(utc(year, 0, 4));
   const day = fourthOfJanuary.getUTCDay() || 7;
   const monday = new Date(fourthOfJanuary);
   monday.setUTCDate(fourthOfJanuary.getUTCDate() - day + 1 + (week - 1) * 7);
@@ -382,7 +475,7 @@ export function inputDateIsoWeek(date: Date): string {
 }
 
 export function inputIsoWeekDate(value: string): Date {
-  const match = /^(\d{4})-W(\d{2})$/.exec(value);
+  const match = /^(\d{4,})-W(\d{2})$/.exec(value);
   if (!match) {
     return new Date(Number.NaN);
   }
@@ -391,15 +484,16 @@ export function inputIsoWeekDate(value: string): Date {
 }
 
 function isValidDateValue(value: string): boolean {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  const match = /^(\d{4,})-(\d{2})-(\d{2})$/.exec(value);
   if (!match) {
     return false;
   }
   const year = Number(match[1]);
   const month = Number(match[2]);
   const day = Number(match[3]);
-  const date = new Date(Date.UTC(year, month - 1, day));
+  const date = new Date(utc(year, month - 1, day));
   return (
+    year >= 1 &&
     month >= 1 &&
     month <= 12 &&
     day >= 1 &&
@@ -410,7 +504,7 @@ function isValidDateValue(value: string): boolean {
 }
 
 function normalizeDateTimeLocalValue(value: string): string {
-  const match = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?)$/.exec(value);
+  const match = /^(\d{4,}-\d{2}-\d{2})[ T](\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?)$/.exec(value);
   if (!match || !isValidDateValue(match[1])) {
     return "";
   }
@@ -418,24 +512,16 @@ function normalizeDateTimeLocalValue(value: string): string {
   return time ? `${match[1]}T${time}` : "";
 }
 
-function sanitizeMonthValue(element: HTMLElement, value: string): string {
+function sanitizeMonthValue(value: string): string {
   const number = validMonthValueAsNumber(value);
   if (Number.isNaN(number)) {
-    return "";
-  }
-  const min = validMonthValueAsNumber(element.min);
-  if (!Number.isNaN(min) && number < min) {
-    return "";
-  }
-  const max = validMonthValueAsNumber(element.max);
-  if (!Number.isNaN(max) && number > max) {
     return "";
   }
   return value;
 }
 
 function validMonthValueAsNumber(value: string): number {
-  const match = /^(\d{4})-(\d{2})$/.exec(value);
+  const match = /^(\d{4,})-(\d{2})$/.exec(value);
   if (!match) {
     return Number.NaN;
   }
@@ -470,20 +556,27 @@ function normalizeTimeValue(value: string): string {
   return fraction ? `${withSeconds}.${fraction}` : withSeconds;
 }
 
-function sanitizeWeekValue(element: HTMLElement, value: string): string {
+function sanitizeWeekValue(value: string): string {
   const date = inputIsoWeekDate(value);
   if (Number.isNaN(date.getTime())) {
-    return "";
-  }
-  if (element.min && value < element.min) {
-    return "";
-  }
-  if (element.max && value > element.max) {
     return "";
   }
   return value;
 }
 
+/** A valid floating-point number, as the HTML Standard defines it. */
 function isValidNumberValue(value: string): boolean {
-  return value.trim() !== "" && Number.isFinite(Number(value));
+  return (
+    /^-?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(value) && Number.isFinite(Number(value))
+  );
+}
+
+function isValidTimeValue(value: string): boolean {
+  const match = /^(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,3})?)?$/.exec(value);
+  return (
+    match !== null &&
+    Number(match[1]) <= 23 &&
+    Number(match[2]) <= 59 &&
+    Number(match[3] ?? 0) <= 59
+  );
 }

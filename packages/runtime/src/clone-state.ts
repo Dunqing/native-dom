@@ -24,10 +24,14 @@ export function copyHTMLElementState(source: Node, clone: Node): void {
   if (!state) {
     return;
   }
-  htmlElementState.set(clone, {
-    ...state,
-    files: state.files ? new FileList(...state.files) : undefined
-  });
+  // As in Chromium, a clone gets the value and checkedness but a fresh
+  // selection, at the start of its value.
+  const copied = { ...state, files: state.files ? new FileList(...state.files) : undefined };
+  delete copied.selectionDirection;
+  delete copied.selectionEnd;
+  delete copied.selectionStart;
+  delete copied.selectionValueLength;
+  htmlElementState.set(clone, copied);
   syncSelectorFormState(clone);
 }
 

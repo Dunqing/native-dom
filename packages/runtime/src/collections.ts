@@ -19,6 +19,10 @@ interface NativeNodeListOptions {
    * into, which gives it new native ids, so the node can keep one list for its lifetime.
    */
   owner?: Node;
+  /** The list depends on state outside the tree, so it is recomputed on every read. */
+  uncached?: boolean;
+  /** An indexed setter, as HTMLOptionsCollection has. */
+  setIndex?: (index: number, value: unknown) => void;
 }
 
 /** A node's document, which `Node` keeps protected; a document's is itself. */
@@ -40,6 +44,7 @@ export class NodeCollection<T extends Node = Node> {
   #cachedVersion = -1;
   #cachedDocument: Document | null = null;
   readonly #treeOnly: boolean;
+  readonly #uncached: boolean;
 
   constructor(
     document: Document,
@@ -58,6 +63,8 @@ export class NodeCollection<T extends Node = Node> {
     }
     this.#namedItemMode = options?.namedItemMode ?? "first";
     this.#treeOnly = options?.treeOnly ?? false;
+    this.#uncached = options?.uncached ?? false;
+    const setIndex = options?.setIndex;
     if (typeof ids === "function" && initialIds) {
       this.#cachedIds = initialIds;
       this.#cachedDocument = document;
@@ -82,11 +89,15 @@ export class NodeCollection<T extends Node = Node> {
         // find the target behind the proxy themselves.
         return Reflect.get(target, property, target);
       },
-      // There is no indexed setter: an index cannot be set or defined, and a strict-mode
-      // assignment throws.
+      // Only HTMLOptionsCollection has an indexed setter; elsewhere an index cannot be
+      // set or defined, and a strict-mode assignment throws.
       set(target, property, value): boolean {
         if (typeof property === "string" && isArrayIndex(property)) {
-          return false;
+          if (!setIndex) {
+            return false;
+          }
+          setIndex(Number(property), value);
+          return true;
         }
         return Reflect.set(target, property, value);
       },
@@ -241,6 +252,9 @@ export class NodeCollection<T extends Node = Node> {
   #currentIds(): readonly NodeId[] {
     if (typeof this.#ids !== "function") {
       return this.#ids;
+    }
+    if (this.#uncached) {
+      return this.#ids();
     }
     // Versions count per document, so a list whose owner was adopted reads its ids again.
     const document = this.#document();

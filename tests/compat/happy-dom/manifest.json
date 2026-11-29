@@ -822,22 +822,22 @@
     {
       "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
       "test": "HTMLInputElement stepUp() Handles negative values",
-      "reason": "stepUp() and stepDown() follow the HTML Standard's step algorithm as Chromium does: -4 with min -12 and step 2 steps by n × 2 to 0 or -8, and types that cannot step throw InvalidStateError; happy-dom steps once from negative values and throws a DOMException named Error."
+      "reason": "stepUp() and stepDown() follow the HTML Standard's step algorithm as Chromium does: -4 with min -12 and step 2 steps by n \u00d7 2 to 0 or -8, and types that cannot step throw InvalidStateError; happy-dom steps once from negative values and throws a DOMException named Error."
     },
     {
       "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
       "test": "HTMLInputElement stepUp() Throws exception when invalid type.",
-      "reason": "stepUp() and stepDown() follow the HTML Standard's step algorithm as Chromium does: -4 with min -12 and step 2 steps by n × 2 to 0 or -8, and types that cannot step throw InvalidStateError; happy-dom steps once from negative values and throws a DOMException named Error."
+      "reason": "stepUp() and stepDown() follow the HTML Standard's step algorithm as Chromium does: -4 with min -12 and step 2 steps by n \u00d7 2 to 0 or -8, and types that cannot step throw InvalidStateError; happy-dom steps once from negative values and throws a DOMException named Error."
     },
     {
       "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
       "test": "HTMLInputElement stepDown() Handles negative values",
-      "reason": "stepUp() and stepDown() follow the HTML Standard's step algorithm as Chromium does: -4 with min -12 and step 2 steps by n × 2 to 0 or -8, and types that cannot step throw InvalidStateError; happy-dom steps once from negative values and throws a DOMException named Error."
+      "reason": "stepUp() and stepDown() follow the HTML Standard's step algorithm as Chromium does: -4 with min -12 and step 2 steps by n \u00d7 2 to 0 or -8, and types that cannot step throw InvalidStateError; happy-dom steps once from negative values and throws a DOMException named Error."
     },
     {
       "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
       "test": "HTMLInputElement stepDown() Throws exception when invalid type.",
-      "reason": "stepUp() and stepDown() follow the HTML Standard's step algorithm as Chromium does: -4 with min -12 and step 2 steps by n × 2 to 0 or -8, and types that cannot step throw InvalidStateError; happy-dom steps once from negative values and throws a DOMException named Error."
+      "reason": "stepUp() and stepDown() follow the HTML Standard's step algorithm as Chromium does: -4 with min -12 and step 2 steps by n \u00d7 2 to 0 or -8, and types that cannot step throw InvalidStateError; happy-dom steps once from negative values and throws a DOMException named Error."
     },
     {
       "file": "packages/happy-dom/test/nodes/document/Document.test.ts",
@@ -1163,6 +1163,111 @@
       "file": "packages/happy-dom/test/selection/Selection.test.ts",
       "test": "Selection setBaseAndExtent() Triggers a \"selectionchange\" event.",
       "reason": "selectionchange is queued as a task, as in Chromium, so it hasn't fired when the method returns; happy-dom dispatches it synchronously and checks right away."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-form-element/HTMLFormElement.test.ts",
+      "test": "HTMLFormElement checkValidity() Validates the form.",
+      "reason": "checkValidity()/reportValidity() fire invalid at every invalid control, each radio of a required group included (9 events), per the HTML Standard and Chromium; happy-dom fires one per radio group (7)."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-form-element/HTMLFormElement.test.ts",
+      "test": "HTMLFormElement reportValidity() Validates the form.",
+      "reason": "checkValidity()/reportValidity() fire invalid at every invalid control, each radio of a required group included (9 events), per the HTML Standard and Chromium; happy-dom fires one per radio group (7)."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
+      "test": "HTMLInputElement get valueAsNumber() With valid value Should return valid number for type range",
+      "reason": "A range input's value is snapped to its step (12.5 becomes 13 with the default step of 1), per the HTML Standard's value sanitization and Chromium; happy-dom keeps 12.5."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
+      "test": "HTMLInputElement set valueAsNumber() With valid value for Type \"range\" should set a corresponding value",
+      "reason": "A range input's value is snapped to its step (12.5 becomes 13 with the default step of 1), per the HTML Standard's value sanitization and Chromium; happy-dom keeps 12.5."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
+      "test": "HTMLInputElement cloneNode() Clones when type is \"search\".",
+      "reason": "A cloned text control gets a fresh selection at the start of its value, as in Chromium (WPT textfieldselection/select-event.html); happy-dom copies the selection."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElementValueSanitizer.test.ts",
+      "test": "HTMLInputElementValueSanitizer sanitize For input type month Should return \"\" for value \"2020-01\"",
+      "reason": "Month and week values are not sanitized against min and max (a value outside them is a range underflow or overflow), per the HTML Standard and Chromium (WPT the-input-element/month.html, constraints/*-weekmonth.html); happy-dom empties them."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElementValueSanitizer.test.ts",
+      "test": "HTMLInputElementValueSanitizer sanitize For input type time Should return \"00:00\" for value \"00:00:00.000\"",
+      "reason": "A valid time string is kept as written (00:00:09.000 stays), per the HTML Standard and Chromium (WPT the-input-element/time-2.html); happy-dom normalizes it."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElementValueSanitizer.test.ts",
+      "test": "HTMLInputElementValueSanitizer sanitize For input type time Should return \"00:00:09\" for value \"00:00:09.000\"",
+      "reason": "A valid time string is kept as written (00:00:09.000 stays), per the HTML Standard and Chromium (WPT the-input-element/time-2.html); happy-dom normalizes it."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElementValueSanitizer.test.ts",
+      "test": "HTMLInputElementValueSanitizer sanitize For input type time Should return \"00:00:10\" for value \"00:00:10.000\"",
+      "reason": "A valid time string is kept as written (00:00:09.000 stays), per the HTML Standard and Chromium (WPT the-input-element/time-2.html); happy-dom normalizes it."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElementValueSanitizer.test.ts",
+      "test": "HTMLInputElementValueSanitizer sanitize For input type week Should return \"\" for value \"2020-W01\"",
+      "reason": "Month and week values are not sanitized against min and max (a value outside them is a range underflow or overflow), per the HTML Standard and Chromium (WPT the-input-element/month.html, constraints/*-weekmonth.html); happy-dom empties them."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-meter-element/HTMLMeterElement.test.ts",
+      "test": "HTMLMeterElement get max() Should return 1 when value is greater than 1.",
+      "reason": "meter.min/max/value follow the HTML Standard's derivation (min and max aren't clamped to 0..1; max is at least min), as in Chromium (WPT the-meter-element/meter.html); happy-dom clamps to 0..1."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-meter-element/HTMLMeterElement.test.ts",
+      "test": "HTMLMeterElement get min() Should return 1 when value is greater than 1.",
+      "reason": "meter.min/max/value follow the HTML Standard's derivation (min and max aren't clamped to 0..1; max is at least min), as in Chromium (WPT the-meter-element/meter.html); happy-dom clamps to 0..1."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-meter-element/HTMLMeterElement.test.ts",
+      "test": "HTMLMeterElement get min() Should return 0 when value is less than 0.",
+      "reason": "meter.min/max/value follow the HTML Standard's derivation (min and max aren't clamped to 0..1; max is at least min), as in Chromium (WPT the-meter-element/meter.html); happy-dom clamps to 0..1."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-progress-element/HTMLProgressElement.test.ts",
+      "test": "HTMLProgressElement set max() Should set the value to the default value 1 when the provided value is negative.",
+      "reason": "Setting progress.max to a value that isn't positive is ignored, per the HTML Standard and Chromium (WPT the-progress-element/progress-max-setting.html); happy-dom writes 1."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-progress-element/HTMLProgressElement.test.ts",
+      "test": "HTMLProgressElement get value() Should return the value when it is valid.",
+      "reason": "progress.value is clamped to max (value=2 with the default max of 1 reads 1), per the HTML Standard and Chromium; happy-dom returns 2."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-text-area-element/HTMLTextAreaElement.test.ts",
+      "test": "HTMLTextAreaElement cloneNode() Clones node.",
+      "reason": "A cloned textarea gets a fresh selection at the start of its value, as in Chromium (WPT textfieldselection/select-event.html); happy-dom copies the selection."
+    },
+    {
+      "file": "packages/happy-dom/test/validity-state/ValidityState.test.ts",
+      "test": "ValidityState get stepMismatch() Returns \"true\" if a \"range\" input field has \"step\" set to a non-steppable value.",
+      "reason": "A range input never suffers from a step mismatch: its value is snapped to the step on sanitization, per the HTML Standard and Chromium; happy-dom reports one."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-object-element/HTMLObjectElement.test.ts",
+      "test": "HTMLObjectElement get validationMessage() Returns defined message.",
+      "reason": "An object or output is barred from constraint validation, so its validationMessage is empty even with a custom message, per the HTML Standard and WPT (the-output-element/output-setcustomvalidity.html); happy-dom returns the custom message."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-object-element/HTMLObjectElement.test.ts",
+      "test": "HTMLObjectElement setCustomValidity() Should set validation message.",
+      "reason": "An object or output is barred from constraint validation, so its validationMessage is empty even with a custom message, per the HTML Standard and WPT (the-output-element/output-setcustomvalidity.html); happy-dom returns the custom message."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-output-element/HTMLOutputElement.test.ts",
+      "test": "HTMLOutputElement get validationMessage() Returns defined message.",
+      "reason": "An object or output is barred from constraint validation, so its validationMessage is empty even with a custom message, per the HTML Standard and WPT (the-output-element/output-setcustomvalidity.html); happy-dom returns the custom message."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-output-element/HTMLOutputElement.test.ts",
+      "test": "HTMLOutputElement setCustomValidity() Should set validation message.",
+      "reason": "An object or output is barred from constraint validation, so its validationMessage is empty even with a custom message, per the HTML Standard and WPT (the-output-element/output-setcustomvalidity.html); happy-dom returns the custom message."
     }
   ],
   "knownGaps": [

@@ -1,4 +1,5 @@
 import { isNodeListIndex } from "./collections.js";
+import { getAttributeOf, hasAttributeOf } from "./attribute-access.js";
 import {
   customElementFormDataEntries,
   isFormAssociatedCustomElement
@@ -84,10 +85,50 @@ export function activateLabelControlForClick(target: HTMLElement): void {
     return;
   }
   const control = label.control;
-  if (!(control instanceof HTMLElement) || control === target || control.contains(target)) {
+  if (
+    !(control instanceof HTMLElement) ||
+    control === target ||
+    control.contains(target) ||
+    isDisabledFormElement(control)
+  ) {
     return;
   }
+  // A click on interactive content inside the label is that content's own.
+  for (
+    let node: Element | null = target;
+    node !== null && node !== label;
+    node = node.parentElement
+  ) {
+    if (isInteractiveContent(node)) {
+      return;
+    }
+  }
   control.click();
+}
+
+/** The HTML Standard's interactive content, which a label's activation skips. */
+function isInteractiveContent(element: Element): boolean {
+  switch (element.localName) {
+    case "button":
+    case "details":
+    case "embed":
+    case "iframe":
+    case "label":
+    case "select":
+    case "textarea":
+      return true;
+    case "a":
+      return hasAttributeOf(element, "href");
+    case "audio":
+    case "video":
+      return hasAttributeOf(element, "controls");
+    case "img":
+      return hasAttributeOf(element, "usemap");
+    case "input":
+      return getAttributeOf(element, "type")?.toLowerCase() !== "hidden";
+    default:
+      return false;
+  }
 }
 
 export function activateDetailsForClick(target: HTMLElement): void {
@@ -168,7 +209,7 @@ export function activateFormControlForClick(clicked: HTMLElement): void {
   if (!(target instanceof HTMLButtonElement || target instanceof HTMLInputElement)) {
     return;
   }
-  if (target.disabled) {
+  if (isDisabledFormElement(target)) {
     return;
   }
   const type = target.type.toLowerCase();
@@ -201,8 +242,40 @@ export function isLabelableElement(element: Element): element is HTMLElement {
   );
 }
 
+/**
+ * The HTML Standard's disabled form control: its own disabled attribute, or a
+ * disabled fieldset ancestor, unless the control is inside that fieldset's
+ * first legend child.
+ */
 export function isDisabledFormElement(element: HTMLElement): boolean {
-  return element.hasAttribute("disabled");
+  if (hasAttributeOf(element, "disabled")) {
+    return true;
+  }
+  const { localName } = element;
+  if (
+    localName !== "button" &&
+    localName !== "input" &&
+    localName !== "select" &&
+    localName !== "textarea" &&
+    localName !== "fieldset" &&
+    !isFormAssociatedCustomElement(element)
+  ) {
+    return false;
+  }
+  let child: Element = element;
+  for (let parent = element.parentElement; parent !== null; parent = parent.parentElement) {
+    if (parent.localName === "fieldset" && hasAttributeOf(parent, "disabled")) {
+      let firstLegend: Element | null = parent.firstElementChild;
+      while (firstLegend !== null && firstLegend.localName !== "legend") {
+        firstLegend = firstLegend.nextElementSibling;
+      }
+      if (firstLegend !== child) {
+        return true;
+      }
+    }
+    child = parent;
+  }
+  return false;
 }
 
 export function submitFormToLocation(form: HTMLElement, submitter: HTMLElement | null): void {
@@ -310,13 +383,20 @@ export function isBarredFromConstraintValidation(element: HTMLElement): boolean 
   ) {
     return true;
   }
+  if (localName === "fieldset" || localName === "object" || localName === "output") {
+    return true;
+  }
   if (element instanceof HTMLInputElement) {
-    return ["hidden", "reset", "button"].includes(element.type.toLowerCase());
+    if (["hidden", "reset", "button"].includes(element.type.toLowerCase())) {
+      return true;
+    }
+  } else if (element instanceof HTMLButtonElement) {
+    if (["reset", "button"].includes(element.type.toLowerCase())) {
+      return true;
+    }
   }
-  if (element instanceof HTMLButtonElement) {
-    return ["reset", "button"].includes(element.type.toLowerCase());
-  }
-  return localName === "fieldset" || localName === "object" || localName === "output";
+  // A control inside a datalist only supplies its options.
+  return element.closest("datalist") !== null;
 }
 
 export const hasValidityState = isFormAssociatedElement;
