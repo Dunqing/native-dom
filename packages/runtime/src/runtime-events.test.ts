@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
+import { HAPPY_DOM_API } from "./internal-symbols.js";
 import {
   CSSMediaRule,
   CSSStyleRule,
@@ -872,7 +873,7 @@ describe("runtime events", () => {
     expect(events.every((event) => event instanceof window.ErrorEvent)).toBe(true);
     expect(events.map((event) => (event.error as Error).message)).toEqual(["sync", "async"]);
     expect(events.map((event) => event.message)).toEqual(["sync", "async"]);
-    expect(window.happyDOM.virtualConsolePrinter.readAsString()).toContain("Error: sync");
+    expect(window[HAPPY_DOM_API].virtualConsolePrinter.readAsString()).toContain("Error: sync");
   });
 
   it("calls window.onerror with the error's fields and cancels on true", () => {
@@ -925,7 +926,7 @@ describe("runtime events", () => {
       "timer"
     ]);
     expect(events.map((event) => event.message).sort()).toEqual(["microtask", "timer"]);
-    expect(window.happyDOM.virtualConsolePrinter.readAsString()).toContain("Error: timer");
+    expect(window[HAPPY_DOM_API].virtualConsolePrinter.readAsString()).toContain("Error: timer");
   });
 
   it("does not run queued microtasks after the window closes", async () => {
@@ -1217,7 +1218,7 @@ describe("runtime events", () => {
     window.postMessage(payload, "https://example.test");
 
     expect(messages).toEqual([]);
-    await window.happyDOM.waitUntilComplete();
+    await window[HAPPY_DOM_API].waitUntilComplete();
 
     expect(messages).toHaveLength(1);
     expect(messages[0]).toBeInstanceOf(window.MessageEvent);
@@ -1229,7 +1230,7 @@ describe("runtime events", () => {
     expect(messages[0].ports).toEqual([]);
 
     window.postMessage(undefined);
-    await window.happyDOM.waitUntilComplete();
+    await window[HAPPY_DOM_API].waitUntilComplete();
 
     expect(messages).toHaveLength(2);
     expect(messages[1].data).toBeUndefined();

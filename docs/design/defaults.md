@@ -115,6 +115,24 @@ Vitest settings for them. `deps.optimizer.client.enabled` is recommended outrigh
 changed no result in t09's runs and cut bits-ui's run by 12–13%. Data:
 `research/browser-mode/data/2026-11-29-reused-workers/` on the research branch.
 
+## happy-dom's window API
+
+A native-dom window has no `window.happyDOM` (2026-11-29). Chromium has none,
+and libraries that find one assume happy-dom and work around bugs native-dom
+doesn't have. The settings, virtual console and viewport helpers a `Window`
+keeps for happy-dom's options live under an internal symbol; the happy-dom
+upstream comparison's shim (`scripts/happy-dom-upstream-compat.mjs`) exposes
+them as `window.happyDOM`.
+
+This makes Ariakit's suite slower and adds known failures. `@ariakit/test`
+takes any environment that is neither jsdom (by user agent) nor happy-dom (by
+`window.happyDOM`) for a real browser: it then skips its `getClientRects` and
+focus shims, so with native-dom's default (no layout) elements look hidden, and
+waits 150 ms instead of 4 ms after each interaction. On ariakit 5ad09adb this
+added 37 known failures and took the summed test time from 685 s to 1,579 s
+(wall 290 s to 640 s against happy-dom's 387 s), so compare Ariakit timings only with runs from after
+this change.
+
 ## Performance targets
 
 Set on 2026-11-28; the real-world target was restated the same day and raised

@@ -11,6 +11,7 @@ import {
   internalDeclaration
 } from "./css.js";
 import { createRequire } from "node:module";
+import { happyDOMApiOf } from "./internal-symbols.js";
 import { nativeScrolling, scrollDestination, scrollElement } from "./scrolling.js";
 import { enableStyloControlTracking, htmlElementState, styloDirtyControls } from "./html-state.js";
 import {
@@ -76,8 +77,9 @@ let styloReducedMotion = false;
  *  lacks: native-core rewrites the feature when it parses a stylesheet, so the setting
  *  applies to the stylesheets parsed after it changes. */
 export function syncStyloReducedMotion(view: unknown): void {
-  const device = (view as { happyDOM?: { settings?: { device?: unknown } } } | null)?.happyDOM
-    ?.settings?.device as { prefersReducedMotion?: unknown } | undefined;
+  const device = happyDOMApiOf(view)?.settings?.device as
+    | { prefersReducedMotion?: unknown }
+    | undefined;
   const reduce = String(device?.prefersReducedMotion ?? "").toLowerCase() === "reduce";
   if (reduce !== styloReducedMotion) {
     styloReducedMotion = reduce;

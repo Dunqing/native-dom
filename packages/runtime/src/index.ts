@@ -288,6 +288,8 @@ import {
 } from "./input-values.js";
 import {
   CAPABILITIES_SYMBOL,
+  HAPPY_DOM_API,
+  happyDOMApiOf,
   ID_SYMBOL,
   ILLEGAL_CONSTRUCTOR_SYMBOL,
   KIND_SYMBOL,
@@ -1944,7 +1946,7 @@ function mediaTypeMatches(type: string, window: Window): boolean {
 }
 
 function mediaDeviceSetting(window: Window, key: string, fallback: string): string {
-  const device = window.happyDOM.settings.device;
+  const device = happyDOMApiOf(window)!.settings.device;
   if (device && typeof device === "object" && key in device) {
     return String((device as Record<string, unknown>)[key]).toLowerCase();
   }
@@ -2026,7 +2028,7 @@ function parseMediaLength(value: string, window: Window, viewportAxis: "height" 
 }
 
 function mediaRootFontSize(window: Window): number {
-  if (window.happyDOM.settings.disableComputedStyleRendering) {
+  if (happyDOMApiOf(window)!.settings.disableComputedStyleRendering) {
     return 16;
   }
   const fontSize = window.document.documentElement.style.fontSize;
@@ -2149,7 +2151,7 @@ export class Window extends EventTarget {
   name = "";
   readonly location: Location;
   readonly history: History;
-  readonly happyDOM: HappyDOMDetachedWindowAPI;
+  readonly [HAPPY_DOM_API]: HappyDOMDetachedWindowAPI;
   /** Whether this window's documents use native layout (the `layout` option). */
   _nativeLayout: boolean;
   readonly Image: new (width?: number, height?: number) => HTMLImageElement;
@@ -2643,7 +2645,7 @@ export class Window extends EventTarget {
     this.XMLHttpRequest = createXMLHttpRequestConstructor(this);
     this.DOMParser = createDOMParserConstructor(this);
     this.DocumentFragment = createDocumentFragmentConstructor(this);
-    this.happyDOM = createHappyDOMApi(
+    this[HAPPY_DOM_API] = createHappyDOMApi(
       this,
       options,
       () => this.#closeWindow(),
@@ -2652,7 +2654,7 @@ export class Window extends EventTarget {
     syncStyloReducedMotion(this);
     this.console = options.consoleProvided
       ? options.console
-      : createVirtualConsole(this.happyDOM.virtualConsolePrinter);
+      : createVirtualConsole(this[HAPPY_DOM_API].virtualConsolePrinter);
     this.Image = createImageConstructor(this.document);
     this.Audio = createAudioConstructor(this.document);
     this.Option = createOptionConstructor(this.document);
@@ -2953,7 +2955,7 @@ export class Window extends EventTarget {
   }
 
   resizeTo(width: number, height: number): void {
-    this.happyDOM.setWindowSize({ width, height });
+    this[HAPPY_DOM_API].setWindowSize({ width, height });
   }
 
   resizeBy(width: number, height: number): void {
@@ -2985,7 +2987,7 @@ export class Window extends EventTarget {
     const openedWindow = new Window({
       height: parsedFeatures.height ?? this.innerHeight,
       layout: this._nativeLayout,
-      settings: this.happyDOM.settings as WindowOptions["settings"],
+      settings: this[HAPPY_DOM_API].settings as WindowOptions["settings"],
       url: resolvedUrl,
       width: parsedFeatures.width ?? this.innerWidth
     });
@@ -3118,7 +3120,7 @@ export class Window extends EventTarget {
       error,
       message: errorEventMessage(error)
     });
-    this.happyDOM.virtualConsolePrinter._write(error);
+    this[HAPPY_DOM_API].virtualConsolePrinter._write(error);
     this.dispatchEvent(errorEvent);
   }
 
@@ -11311,7 +11313,7 @@ export class HTMLIFrameElement extends HTMLElement {
       const width = this.clientWidth;
       const height = this.clientHeight;
       if (width !== frame.innerWidth || height !== frame.innerHeight) {
-        frame.happyDOM.setViewport({ width, height });
+        frame[HAPPY_DOM_API].setViewport({ width, height });
       }
     }
     return frame;
@@ -12833,7 +12835,7 @@ export class HTMLLinkElement extends HTMLElement {
       return;
     }
     const window = document.defaultView!;
-    const settings = window.happyDOM?.settings as
+    const settings = happyDOMApiOf(window)?.settings as
       | { disableCSSFileLoading?: boolean; handleDisabledFileLoadingAsSuccess?: boolean }
       | undefined;
     const url = source.slice(1);
@@ -12893,6 +12895,12 @@ export class HTMLLinkElement extends HTMLElement {
   }
 }
 
+/**
+ * The text of a linked style sheet the environment can read without the network:
+ * a `data:` URL, or a `file:` URL in a `file:` document (same origin). Like Chromium in
+ * no-quirks mode, a resource that isn't text/css (a `data:` URL's type, a file's `.css`
+ * extension) is refused. Null when it can't be read; network URLs never are.
+ */
 // An @import rule in a style or link element's sheet loads like a <link> sheet.
 setImportedSheetReader((url, root) => {
   const document = (root.ownerNode as Node | null)?.ownerDocument;
@@ -12900,18 +12908,14 @@ setImportedSheetReader((url, root) => {
   if (!document || !window) {
     return null;
   }
-  const settings = window.happyDOM?.settings as { disableCSSFileLoading?: boolean } | undefined;
+  const settings = happyDOMApiOf(window)?.settings as
+    | { disableCSSFileLoading?: boolean }
+    | undefined;
   return settings?.disableCSSFileLoading
     ? null
     : readLinkedStylesheet(url, document.URL, document.compatMode === "BackCompat");
 });
 
-/**
- * The text of a linked style sheet the environment can read without the network:
- * a `data:` URL, or a `file:` URL in a `file:` document (same origin). Like Chromium in
- * no-quirks mode, a resource that isn't text/css (a `data:` URL's type, a file's `.css`
- * extension) is refused. Null when it can't be read; network URLs never are.
- */
 function readLinkedStylesheet(url: string, documentUrl: string, quirks: boolean): string | null {
   if (url.startsWith("data:")) {
     const comma = url.indexOf(",");
@@ -13138,7 +13142,7 @@ function scriptEvaluationEnabledForNode(node: Node): boolean {
 }
 
 function scriptEvaluationEnabledForDocument(document: Document): boolean {
-  const settings = document._associatedWindow.happyDOM?.settings;
+  const settings = document._associatedWindow[HAPPY_DOM_API]?.settings;
   return Boolean(settings?.enableJavaScriptEvaluation) && !settings.disableJavaScriptEvaluation;
 }
 
@@ -13150,7 +13154,7 @@ function runConnectedScript(script: HTMLScriptElement): void {
   if (!window) {
     return;
   }
-  const settings = window.happyDOM?.settings;
+  const settings = window[HAPPY_DOM_API]?.settings;
   if (!settings?.enableJavaScriptEvaluation || settings.disableJavaScriptEvaluation) {
     return;
   }

@@ -1,6 +1,7 @@
 import { DOMException } from "./errors.js";
 import type { Blob } from "./file.js";
 import type { DataTransfer, Storage } from "./platform.js";
+import { happyDOMApiOf } from "./internal-symbols.js";
 import type { HTMLElement, Window } from "./index.js";
 import type {
   AddEventListenerOptions,
@@ -1914,7 +1915,7 @@ function reportListenerError(target: EventTarget, error: unknown): void {
   if (!window) {
     throw error;
   }
-  window.happyDOM.virtualConsolePrinter._write(error);
+  happyDOMApiOf(window)?.virtualConsolePrinter._write(error);
   // An error thrown while an error is being reported (by onerror, say) is not reported again.
   if (reportingError) {
     return;

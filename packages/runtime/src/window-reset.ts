@@ -2,6 +2,7 @@
 // several test files in a reused worker (Vitest's `isolate: false`). See
 // docs/design/defaults.md, "Reused workers".
 import type { Document, Element, Window } from "./index.js";
+import { happyDOMApiOf } from "./internal-symbols.js";
 
 /** Work a window has scheduled and not run yet, by kind. */
 export interface WindowPendingTasks {
@@ -66,7 +67,7 @@ export function resetWindow(window: Window): WindowPendingTasks {
     window.innerHeight !== initial.height ||
     window.devicePixelRatio !== 1
   ) {
-    window.happyDOM.setViewport({
+    happyDOMApiOf(window)!.setViewport({
       width: initial.width,
       height: initial.height,
       devicePixelRatio: 1

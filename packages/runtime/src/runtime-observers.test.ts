@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
+import { HAPPY_DOM_API } from "./internal-symbols.js";
 import {
   CSSMediaRule,
   CSSStyleRule,
@@ -158,7 +159,7 @@ describe("runtime observers", () => {
     window.document.body.appendChild(target);
     observer.observe(target, { attributes: true });
     target.setAttribute("data-before", "1");
-    window.happyDOM.close();
+    window[HAPPY_DOM_API].close();
     target.setAttribute("data-after", "2");
 
     expect(observer.takeRecords()).toEqual([]);
@@ -179,7 +180,7 @@ describe("runtime observers", () => {
     try {
       Window.prototype.close = () => {};
       target.setAttribute("data-before", "1");
-      window.happyDOM.close();
+      window[HAPPY_DOM_API].close();
       target.setAttribute("data-after", "2");
 
       await Promise.resolve();

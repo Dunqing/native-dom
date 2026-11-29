@@ -1,4 +1,5 @@
 import { Event, FocusEvent, trustedEvent } from "./events.js";
+import { HAPPY_DOM_API } from "./internal-symbols.js";
 import { isDisabledFormElement } from "./forms.js";
 import { getHTMLElementState, htmlElementState } from "./html-state.js";
 import { elementShadowRootSymbol } from "./element-symbols.js";
@@ -363,7 +364,7 @@ export function reportInvalidIframeSandboxFlags(element: HTMLElement, value: str
     invalid.length === 1
       ? `${quoted} is an invalid sandbox flag.`
       : `${quoted} are invalid sandbox flags.`;
-  const printer = element.ownerDocument?._associatedWindow.happyDOM.virtualConsolePrinter;
+  const printer = element.ownerDocument?._associatedWindow[HAPPY_DOM_API].virtualConsolePrinter;
   printer?._clear();
   printer?._write(`Error while parsing the 'sandbox' attribute: ${description}`);
 }

@@ -1,4 +1,5 @@
 import { createRequire } from "node:module";
+import { HAPPY_DOM_API } from "./internal-symbols.js";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vite-plus/test";
@@ -643,7 +644,7 @@ describe("runtime elements", () => {
 
     iframe.sandbox = "invalid";
 
-    expect(window.happyDOM.virtualConsolePrinter.readAsString()).toBe(
+    expect(window[HAPPY_DOM_API].virtualConsolePrinter.readAsString()).toBe(
       "Error while parsing the 'sandbox' attribute: 'invalid' is an invalid sandbox flag.\n"
     );
   });
@@ -2561,7 +2562,7 @@ describe("runtime elements", () => {
     expect(form.getAttribute("novalidate")).toBe("");
     expect(form.action).toBe("");
 
-    window.happyDOM.setURL("https://example.test/base/");
+    window[HAPPY_DOM_API].setURL("https://example.test/base/");
     expect(form.action).toBe("https://example.test/submit");
 
     const inputHandlers = input as unknown as {

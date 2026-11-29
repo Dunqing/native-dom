@@ -1,4 +1,5 @@
 import { Transform, Writable } from "node:stream";
+import { HAPPY_DOM_API } from "./internal-symbols.js";
 import { describe, expect, it, vi } from "vite-plus/test";
 import {
   CSSMediaRule,
@@ -360,7 +361,7 @@ describe("runtime platform", () => {
 
     expect(window.document.title).toBe("Native DOM");
     expect(window.document.head.innerHTML).toBe("<title>Native DOM</title>");
-    window.happyDOM.setURL("https://example.test/base/page.html");
+    window[HAPPY_DOM_API].setURL("https://example.test/base/page.html");
     expect(window.document.baseURI).toBe("https://example.test/base/page.html");
     const base = window.document.createElement("base");
     base.setAttribute("href", "https://cdn.example.test/assets/");
@@ -573,7 +574,7 @@ describe("runtime platform", () => {
 
     dataReader.readAsDataURL(blob);
     binaryReader.readAsBinaryString(blob);
-    await window.happyDOM.waitUntilComplete();
+    await window[HAPPY_DOM_API].waitUntilComplete();
 
     expect(dataReader.result).toBe("data:text/plain;charset=utf-8;base64,VEVTVA==");
     expect(binaryReader.result).toBe("TEST");
@@ -609,7 +610,7 @@ describe("runtime platform", () => {
     window.scrollTo({ left: 100, top: 120, behavior: "smooth" });
     expect(window.scrollX).toBe(15);
     expect(window.scrollY).toBe(40);
-    await window.happyDOM.waitUntilComplete();
+    await window[HAPPY_DOM_API].waitUntilComplete();
     expect(window.scrollX).toBe(100);
     expect(window.scrollY).toBe(120);
   });
@@ -743,14 +744,16 @@ describe("runtime platform", () => {
     expect(window.navigator.webdriver).toBe(true);
     expect(window.atob(window.btoa("native-dom"))).toBe("native-dom");
     expect(window.navigator.userAgent).toBe("CustomAgent/1.0");
-    expect(window.happyDOM.settings.navigator).toEqual({ userAgent: "CustomAgent/1.0" });
-    expect(window.happyDOM.settings.device).toEqual({
+    // Chromium has no window.happyDOM; only the happy-dom compatibility shim adds one.
+    expect("happyDOM" in window).toBe(false);
+    expect(window[HAPPY_DOM_API].settings.navigator).toEqual({ userAgent: "CustomAgent/1.0" });
+    expect(window[HAPPY_DOM_API].settings.device).toEqual({
       mediaType: "screen",
       prefersColorScheme: "light"
     });
-    expect(window.happyDOM.settings.enableJavaScriptEvaluation).toBe(false);
+    expect(window[HAPPY_DOM_API].settings.enableJavaScriptEvaluation).toBe(false);
     expect(window.location.href).toBe("https://example.test/base/page.html");
-    window.happyDOM.setURL("https://example.test/next");
+    window[HAPPY_DOM_API].setURL("https://example.test/next");
     expect(window.location.href).toBe("https://example.test/next");
     expect(request.url).toBe("https://example.test/base/child?x=1");
     expect(viewportWindow.innerWidth).toBe(320);
@@ -2382,7 +2385,7 @@ describe("runtime platform", () => {
     query.addEventListener("change", (event) => {
       changed = event as MediaQueryListEvent;
     });
-    window.happyDOM.setInnerWidth(1025);
+    window[HAPPY_DOM_API].setInnerWidth(1025);
     const changedEvent = changed as MediaQueryListEvent | null;
 
     expect(query.media).toBe("(min-width: 1025px)");
@@ -2447,7 +2450,7 @@ describe("runtime platform", () => {
 
     // No listener yet: the list still answers live, and the change to 1025
     // happened before anyone listened, so it is not reported later.
-    window.happyDOM.setInnerWidth(1025);
+    window[HAPPY_DOM_API].setInnerWidth(1025);
     expect(late.matches).toBe(true);
     late.addEventListener("change", (event) =>
       lateChanges.push((event as MediaQueryListEvent).matches)
@@ -2458,16 +2461,16 @@ describe("runtime platform", () => {
       (event) => onceChanges.push((event as MediaQueryListEvent).matches),
       { once: true }
     );
-    window.happyDOM.setInnerWidth(1030);
-    window.happyDOM.setInnerWidth(1000);
-    window.happyDOM.setInnerWidth(1100);
+    window[HAPPY_DOM_API].setInnerWidth(1030);
+    window[HAPPY_DOM_API].setInnerWidth(1000);
+    window[HAPPY_DOM_API].setInnerWidth(1100);
 
     expect(lateChanges).toEqual([false, true]);
     expect(handledChanges).toEqual([false, true]);
     expect(onceChanges).toEqual([false]);
 
     handled.onchange = null;
-    window.happyDOM.setInnerWidth(900);
+    window[HAPPY_DOM_API].setInnerWidth(900);
     expect(handledChanges).toEqual([false, true]);
     expect(lateChanges).toEqual([false, true, false]);
   });
@@ -2684,7 +2687,7 @@ describe("runtime platform", () => {
     window.location.hash = "#next";
     expect(window.location.href).toBe("http://localhost/replaced#next");
     expect(hashChanges).toEqual([]);
-    await window.happyDOM.waitUntilComplete();
+    await window[HAPPY_DOM_API].waitUntilComplete();
 
     expect(hashChanges).toHaveLength(1);
     expect(hashChanges[0]).toBeInstanceOf(window.HashChangeEvent);

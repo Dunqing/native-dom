@@ -455,6 +455,21 @@ function nativeShimSource() {
   return `import vm from "node:vm";
 import * as Runtime from "@native-dom/runtime";
 
+// native-dom keeps its happy-dom-style API off the window, as Chromium has no
+// window.happyDOM; happy-dom's own tests read it there, so the shim exposes it.
+declare module "@native-dom/runtime" {
+  interface Window {
+    happyDOM: Runtime.HappyDOMDetachedWindowAPI;
+  }
+}
+const shimHappyDOMApiKey = Symbol.for("nativeDom.happyDOM");
+Object.defineProperty(Runtime.Window.prototype, "happyDOM", {
+  configurable: true,
+  get(this: Runtime.Window) {
+    return (this as unknown as Record<symbol, Runtime.HappyDOMDetachedWindowAPI>)[shimHappyDOMApiKey];
+  }
+});
+
 const unsupportedConstruct =
   "This happy-dom internal API is not exposed by native-dom's compatibility shim.";
 
