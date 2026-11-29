@@ -73,13 +73,20 @@ profile says otherwise.
 
 Node's compile cache (`NODE_COMPILE_CACHE`, `module.enableCompileCache()`)
 cuts the bundled runtime import from about 26 to 16 ms, but the runtime does
-not turn it on. V8 on Node 22.23 segfaults lazily compiling a method of a
-class that has more than about 75 private names and a static private method,
-when the code comes from a code cache, whether Node's compile cache or
-`vm.Script` `cachedData`. The cache is process-wide, so enabling it from the
-runtime would expose users' own code to the crash. No Node release is known
-to fix it. The repro is on the research branch, in
-`research/browser-mode/data/2026-11-28-compile-cache/`.
+not turn it on. Before V8 13.7, a class whose scope has more than 75 context
+locals (for example 73 private names plus a static private method) records
+its class variable as an offset into a name hash table. A code cache read
+under a new random hash seed rehashes that table, so a call like `C.#s()`
+resolves the wrong private name: usually a miscompile (`TypeError: Receiver
+must be class #fN`), sometimes a segfault in `ClassScope` deserialization.
+Node's compile cache and `vm.Script` `cachedData` both trigger it. V8 fixed it
+in `aac159d7de4a` (V8 13.7, crbug 409512701). Node 22 (V8 12.4) and 24
+(V8 13.6) are affected, and Node 25 and later contain the fix (checked from
+source, not run). The cache is process-wide, so enabling it from the runtime
+would expose users' own classes on Node 22 and 24, for about 10 ms per
+worker. The repro is on the research branch, in
+`research/browser-mode/data/2026-11-28-compile-cache/`; a Node backport
+request is drafted there but not filed.
 
 Users and tools can still set `NODE_COMPILE_CACHE` themselves, so runtime
 classes keep out of that shape: `Document` has 94 private names, so its
