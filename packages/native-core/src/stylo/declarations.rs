@@ -980,6 +980,7 @@ mod tests {
                 "transform-origin: center 0px;",
             ),
             ("transform-origin: left", "transform-origin: left center;"),
+            ("word-break: break-word", "word-break: break-word;"),
             (
                 "transform-origin: center 0 0",
                 "transform-origin: center 0px 0px;",

@@ -112,6 +112,9 @@ pub(super) fn init_prefs() {
         // @property, which Chromium supports and the carriers of unsupported
         // properties use (see `carried`).
         stylo_static_prefs::set_pref!("layout.css.properties-and-values.enabled", true);
+        // The legacy `word-break: break-word`, which Chromium parses, serializes and
+        // computes as itself (Gecko enables it; the Servo build leaves it off).
+        stylo_static_prefs::set_pref!("layout.css.word-break.break-word.enabled", true);
     });
 }
 
@@ -3366,6 +3369,24 @@ mod tests {
                 "{transform}"
             );
         }
+    }
+
+    #[test]
+    fn computes_legacy_word_break_break_word() {
+        // Chromium keeps `break-word` as the computed word-break.
+        let mut store =
+            parse_html_document("<div id=a style='word-break: break-word'></div>").unwrap();
+        let mut engine = StyleEngine::new(1024, 768);
+        engine.set_author_sheets(Vec::new());
+        engine.flush(&mut store, 0.0);
+        let a = elements(&store)
+            .into_iter()
+            .find(|n| {
+                matches!(&store.node(*n).unwrap().kind, NodeKind::Element(e)
+                    if e.attributes.get("id") .map(String::as_str) == Some("a"))
+            })
+            .unwrap();
+        assert_eq!(engine.value(&store, a, "word-break").unwrap(), "break-word");
     }
 
     #[test]

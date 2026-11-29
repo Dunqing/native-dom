@@ -1504,6 +1504,19 @@ describe("runtime elements", () => {
     expect(style.display).toBe("none");
   });
 
+  it("keeps the legacy word-break: break-word, as Chromium does", () => {
+    const window = new Window();
+    const { document } = window;
+    const element = document.createElement("div");
+    element.setAttribute("style", "word-break: break-word;");
+    document.body.append(element);
+    expect(element.style.wordBreak).toBe("break-word");
+    element.style.whiteSpace = "pre-wrap";
+    expect(element.getAttribute("style")).toBe("word-break: break-word; white-space: pre-wrap;");
+    expect(window.getComputedStyle(element).wordBreak).toBe("break-word");
+    expect(window.CSS.supports("word-break", "break-word")).toBe(true);
+  });
+
   it("resolves declared shorthands into the longhands they set, as Chromium does", () => {
     const window = new Window();
     const { document } = window;

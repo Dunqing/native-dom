@@ -107,6 +107,15 @@ both compute 1), so layout never applies it. Chromium's standardized zoom also
 needs lengths scaled by the effective zoom and `currentCSSZoom`. Three Vuetify
 util/box tests depend on it.
 
+## `word-break: break-word`
+
+Stylo parses the legacy `word-break: break-word` only behind
+`layout.css.word-break.break-word.enabled`, which Gecko turns on and the Servo
+build leaves off, so the declaration was dropped from inline styles and
+stylesheets. `init_prefs` (`stylo/mod.rs`) enables it: as in Chromium, it
+serializes and computes as `break-word`. Lexical compares editor `outerHTML`
+that carries it in a `style` attribute.
+
 ## At-rules
 
 - `@container` and `@page` are parsed only by Stylo's Gecko build
