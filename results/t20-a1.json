@@ -1,0 +1,15 @@
+{
+  "status": "landed",
+  "sha": "048ee09 (fix), de72472 (main head, test type fix)",
+  "gate": "Full AGENTS.md gate passed on de72472 (cargo fmt, check, typecheck, build, test, pack:js:check, test:consumer). WPT selection + screen-orientation (release binding, 048ee09 tree on 53a83fe): 29,851/34,622 subtests, 0 unexpected. bench:real lexical (release binding, native-dom): exit 0, 31 known failures, on 97af495 (same tree as 048ee09 minus messages). CI not checked.",
+  "summary": "Document Selection now queues selectionchange as a task (one pending per document, none when anchor/focus/direction are unchanged), like Chromium; screen.orientation is a ScreenOrientation EventTarget (illegal constructor, angle/type getters, onchange, lock() rejects NotSupportedError or TypeError for bad/missing OrientationLockType, unlock() no-op). Lexical: the 67 selectionchange known failures pass, including the getDOMSlot test that grew a worker past 9 GB (no process passed 6 GB), plus the 3 t19 had newly listed; Lexical's list is down to the 31 unclassified. React Spectrum: not onboarded, not measured; React Aria's import-time screen.orientation.addEventListener('change') now works (unit test). WPT: onboarded selection (132 files) and screen-orientation (15) with their gaps recorded; against main this change fixes document-selectionchange 1->5, onselectionchange-on-document 1->4, lock-bad-argument 0->2, no regressions. No timing run: correctness-only change.",
+  "gotchas": [
+    "main at 3b43e09 (t19) failed pnpm -w check: runtime-elements.test.ts read style.wordBreak, which CSSStyleDeclaration has no typed accessor for. Landed a type-only cast fix as de72472.",
+    "In a fresh checkout (no dist), pnpm -w test fails in jest-environment ('Failed to resolve entry for package @native-dom/register') until pnpm -w build has run; CI runs test before build, so a CI checkout may hit this. I ran build before test.",
+    "Remaining selection WPT gaps: Selection.modify, getComposedRanges, direction, IndexSizeError checks and detached-node handling in collapse/extend/addRange/selectAllChildren (about 4,600 subtests). Candidate follow-up task.",
+    "Before 53a83fe added window.event, Lexical's NestedEditorTableClick test failed once selectionchange became async: Lexical reads the DOM selection when window.event is undefined.",
+    "Pre-existing: an onX handler property runs after addEventListener listeners added later (Chromium runs it in registration order); seen on ScreenOrientation, applies to every EventTarget.",
+    "Force-push to wip branches is denied by the auto-mode classifier, so rebased work went to new wip branches."
+  ],
+  "wip_branch": "wip/perf-2-t20, wip/perf-2-t20-land, wip/perf-2-t20-land2 (all superseded by main; delete)"
+}
