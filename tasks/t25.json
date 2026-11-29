@@ -11,10 +11,11 @@
   ],
   "brief": "Under the user's \"Yes\" (decisions.md 2026-11-29). t03 (b2a9dd4) made layout incremental. Its worker found that most native time behind layoutBoxOf is now the Stylo flush, not layout. Profile the flush on Vuetify and bits-ui browser mode, and on one real-world suite, at current main. Then make it restyle only the elements whose style inputs changed: use Stylo's restyle hints and damage the way Servo/Gecko do (snapshots for attribute and state changes, invalidation maps, and sibling and :has handling from ea5d107). Avoid whole-document traversals, and skip the flush entirely when nothing is dirty. Add a verify mode, like t03's NATIVE_DOM_LAYOUT_VERIFY, that compares incremental results with a full restyle, and run it over Vuetify, bits-ui and WPT css/*. Follow docs/design/performance.md. Done when: landed on main with the full gate, the native-core.yml steps, WPT css/* and html/* at 0 unexpected, the verify mode clean on those suites, and an interleaved timing of Vuetify and bits-ui against Chromium plus an own-cost run on nuxt-ui and ariakit, each with the commit and build. Read native-dom's AGENTS.md (full gate, expensive suites, gotchas) and docs/design/defaults.md ('Performance targets'). Before timing: release binding, confirmed; nothing else heavy running; interleaved rounds, enough to judge noise; state the commit and build. Browser-mode method and scripts: research/browser-mode-on-native-dom, research/browser-mode/data/2026-11-28-timing-d8e3211/ and 2026-11-28-read-cache/ READMEs. Put timing data under research/browser-mode/data/<date>-<topic>/ on that branch. Report against the targets: browser mode >= 1.5x Chromium, real-world own cost >= 2x lower than happy-dom (bench:real --own-cost, cb4449d). Check that %an/%cn are Dunqing before your first commit and after any rebase; git config names an agent, so set GIT_AUTHOR_*/GIT_COMMITTER_* to the identity on recent main commits. Skills: none beyond the global guide.",
   "model": null,
-  "status": "running",
+  "status": "landed",
   "session": "session_018ogydYBAoJW5V4mxdE2YqT",
   "attempts": 1,
   "wip_branch": null,
   "approval": null,
-  "blocked_by": null
+  "blocked_by": null,
+  "sha": "f9ddd22"
 }
