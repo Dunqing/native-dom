@@ -1,0 +1,18 @@
+{
+  "id": "t40",
+  "title": "Triage native-dom-only real-world known failures with no classified cause",
+  "depends_on": [],
+  "files": [
+    "benchmarks/realworld-known-failures/*.json",
+    "fix sites outside running tasks' files (not css.ts/rendering.ts (t28), mutation.ts/query-results.ts/window setup (t32), src/stylo (t34/t35), tree-link getters (t38), createElement/pending-element-init.ts (t39)); a fix that needs those files goes into the result as a note"
+  ],
+  "brief": "Under the user's \"explore more doable tasks start together\". About 70 native-dom-only known failures in benchmarks/realworld-known-failures/ have no classified cause: Lexical 31, Mantine 26, Ariakit 6 ('multiple instances of Solid' warnings) + 5 combobox setup timeouts, MUI 2. Done: each group gets a cause; native-dom bugs fixed (Chromium behavior) with regression tests; the others reclassified with their cause; lists updated; full gate, WPT 0 unexpected, happy-dom upstream 0 unexpected, the affected suites rerun. Correctness only: don't time it. Don't count failures from Ariakit's real-browser path (t29, decided) or MUI's layout failures (layout is opt-in). Targets (docs/design/defaults.md, a68fd1f): browser mode >= 1.5x Chromium; real-world own cost >= 4x lower than happy-dom; report each suite's gap to 4x. Main at 3b35f0d when added.",
+  "model": null,
+  "status": "running",
+  "session": null,
+  "attempts": 1,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}

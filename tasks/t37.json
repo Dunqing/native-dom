@@ -1,0 +1,18 @@
+{
+  "id": "t37",
+  "title": "Ariakit DOM-CPU profile at current main, then fix the top items",
+  "depends_on": [],
+  "files": [
+    "decided by the profile; NOT css.ts, rendering.ts (t28), mutation.ts, query-results.ts, window setup/index.ts window globals (t32), src/stylo (t34/t35), Node tree-link getters (t38), createElement/pending-element-init.ts (t39)",
+    "research data on research/browser-mode-on-native-dom"
+  ],
+  "brief": "Under the user's \"explore more doable tasks start together\". Ariakit is furthest from the 4x target: 1.76x, own cost 139.3 s (env 45.6 + dom 93.7) vs happy-dom 244.7 s, 78 s short (results/t29-a1.json). DOM CPU rose from ~68 to 93.7 s after 3b35f0d switched @ariakit/test to its real-browser path (some of that is container speed: happy-dom also rose 22%). t22's ranking predates t27 and t29. First write a ranked profile of native-dom's own cost on Ariakit (release binding) to the research branch. Hotspots in other tasks' files go into your result as notes for them, not changes. Fix the rest: land with the full gate, WPT 0 unexpected, happy-dom upstream 0 unexpected, and an interleaved own-cost before/after with commit and build. If t28 lands first, re-profile on it. Targets (docs/design/defaults.md, a68fd1f): browser mode >= 1.5x Chromium; real-world own cost >= 4x lower than happy-dom; report each suite's gap to 4x. Main at 3b35f0d when added.",
+  "model": null,
+  "status": "running",
+  "session": null,
+  "attempts": 1,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}
