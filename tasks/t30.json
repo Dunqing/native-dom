@@ -1,0 +1,18 @@
+{
+  "id": "t30",
+  "title": "Apply t26's young-generation setting by default in @native-dom/vitest",
+  "depends_on": [],
+  "files": [
+    "packages/vitest/** (and packages/vitest-environment/** if the hook lives there)",
+    "packages/vitest README (Vitest section), docs/design/performance.md 'Garbage collection'",
+    "not files of running tasks t25, t27, t29"
+  ],
+  "brief": "Under the user's \"Yes\" (decisions.md 2026-11-29 ~04:40). Make t26's V8 young-generation setting (--min-semi-space-size=32 --max-semi-space-size=64, ~100 MB more peak heap per worker; results/t26-a1.json, fbf676c) the default that @native-dom/vitest applies, so users don't have to add test.execArgv themselves. Done when: the setting is applied by default where Vitest allows it (pool/execArgv), the user's own execArgv values win (no duplicate or overriding flags), there is a documented way to opt out, the README Vitest section and performance.md are updated (default plus the memory cost), and the gate passes. Measure once on nuxt-ui and Ariakit with the release binding to confirm the GC and wall-time change matches t26's (GC -31%/-18%, wall -3.3%/-4.7%) with the default rather than a hand-set execArgv. Read native-dom's AGENTS.md (full gate, expensive suites, gotchas) and docs/design/defaults.md ('Performance targets'). Before timing: release binding, confirmed; nothing else heavy running; interleaved rounds, enough to judge noise; state the commit and build. Browser-mode method and scripts: research/browser-mode-on-native-dom, research/browser-mode/data/2026-11-28-timing-d8e3211/ and 2026-11-28-read-cache/ READMEs. Put timing data under research/browser-mode/data/<date>-<topic>/ on that branch. Report against the targets: browser mode >= 1.5x Chromium, real-world own cost >= 2x lower than happy-dom (bench:real --own-cost, cb4449d). Check that %an/%cn are Dunqing before your first commit and after any rebase; git config names an agent, so set GIT_AUTHOR_*/GIT_COMMITTER_* to the identity on recent main commits. Skills: none beyond the global guide.",
+  "model": null,
+  "status": "running",
+  "session": null,
+  "attempts": 1,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null
+}
