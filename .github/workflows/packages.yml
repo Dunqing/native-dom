@@ -157,6 +157,7 @@ jobs:
             "packages/runtime/package.json",
             "packages/register/package.json",
             "packages/vitest/package.json",
+            "packages/vitest-browser/package.json",
             "packages/vitest-environment/package.json",
             "packages/jest-environment/package.json",
           ];
@@ -189,6 +190,7 @@ jobs:
           vp run --filter @native-dom/register build
           vp run --filter @native-dom/vitest build
           vp run --filter vitest-environment-native-dom build
+          vp run --filter @native-dom/vitest-browser build
           vp run --filter @native-dom/jest-environment build
 
       - name: Vite+ pack check
@@ -202,6 +204,7 @@ jobs:
           vp pm pack --filter @native-dom/register --pack-destination "${pack_dir}"
           vp pm pack --filter @native-dom/vitest --pack-destination "${pack_dir}"
           vp pm pack --filter vitest-environment-native-dom --pack-destination "${pack_dir}"
+          vp pm pack --filter @native-dom/vitest-browser --pack-destination "${pack_dir}"
           vp pm pack --filter @native-dom/jest-environment --pack-destination "${pack_dir}"
           find "${pack_dir}" -maxdepth 1 -type f -name '*.tgz' | sort
 
@@ -228,6 +231,7 @@ jobs:
           publish_package "@native-dom/runtime" "native-dom-runtime-${version}.tgz"
           publish_package "@native-dom/register" "native-dom-register-${version}.tgz"
           publish_package "@native-dom/vitest" "native-dom-vitest-${version}.tgz"
+          publish_package "@native-dom/vitest-browser" "native-dom-vitest-browser-${version}.tgz"
           publish_package "vitest-environment-native-dom" "vitest-environment-native-dom-${version}.tgz"
           publish_package "@native-dom/jest-environment" "native-dom-jest-environment-${version}.tgz"
 
@@ -239,6 +243,7 @@ jobs:
             "@native-dom/runtime"
             "@native-dom/register"
             "@native-dom/vitest"
+            "@native-dom/vitest-browser"
             "vitest-environment-native-dom"
             "@native-dom/jest-environment"
           )
@@ -272,6 +277,7 @@ jobs:
           - \`@native-dom/runtime@${version}\`
           - \`@native-dom/register@${version}\`
           - \`@native-dom/vitest@${version}\`
+          - \`@native-dom/vitest-browser@${version}\`
           - \`vitest-environment-native-dom@${version}\`
           - \`@native-dom/jest-environment@${version}\`
 

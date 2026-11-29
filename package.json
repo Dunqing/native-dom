@@ -17,7 +17,7 @@
     "release": "node scripts/release-unified.mjs",
     "release:unified": "node scripts/release-unified.mjs",
     "release:unified:check": "npm run release:native-core:sync && npm run release:packages:check && pnpm --filter @native-dom/native-core pack --dry-run",
-    "release:packages": "bumpp packages/runtime/package.json packages/register/package.json packages/vitest/package.json packages/vitest-environment/package.json packages/jest-environment/package.json --execute \"npm run release:packages:check\" --commit \"release: packages v%s\" --tag \"packages-v%s\" --all",
+    "release:packages": "bumpp packages/runtime/package.json packages/register/package.json packages/vitest/package.json packages/vitest-browser/package.json packages/vitest-environment/package.json packages/jest-environment/package.json --execute \"npm run release:packages:check\" --commit \"release: packages v%s\" --tag \"packages-v%s\" --all",
     "release:packages:check": "npm run check && npm run typecheck && npm run test && npm run build && npm run pack:js:check && npm run test:consumer && npm run release:packages:pack",
     "release:packages:pack": "pnpm --filter @native-dom/runtime pack --dry-run && pnpm --filter @native-dom/register pack --dry-run && pnpm --filter @native-dom/vitest pack --dry-run && pnpm --filter vitest-environment-native-dom pack --dry-run && pnpm --filter @native-dom/vitest-browser pack --dry-run && pnpm --filter @native-dom/jest-environment pack --dry-run",
     "release:native-core": "bumpp packages/native-core/package.json packages/native-core/Cargo.toml --execute \"npm run release:native-core:sync\" --commit \"release: native-core v%s\" --tag \"native-core-v%s\" --all",
