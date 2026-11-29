@@ -1,0 +1,25 @@
+{
+  "task": "t69",
+  "attempt": 1,
+  "status": "landed",
+  "sha": {
+    "main": "c375545",
+    "research": "ffdbd12 (research/browser-mode-on-native-dom, research/browser-mode/data/2026-11-29-t69-ariakit-own-cost/README.md)"
+  },
+  "gate": "Full AGENTS.md gate plus release:packages:pack passed on c375545 (rebased on 05adf0b; rerun after the rebase). WPT full manifest (release binding, 647e7f9 = same diff on f52b235): 99052/106472 subtests, 0 unexpected. happy-dom upstream: 0 unexpected (report change was a timing message only; reverted). native-core untouched, so native-core.yml not run. CI not run (billing).",
+  "summary": [
+    "Re-measure at f52b235 (release binding, harness-interleaved --compare, 2 profiled rounds per side): Ariakit own cost native 86.4 s (env 26.3 + DOM CPU 60.1/61.8) vs happy-dom 197.8 s (env 117.9 + DOM 79.9/87.5) = 2.29x; 4x needs <= 49.5 s, 37 s (43%) less.",
+    "Ariakit's pnpm install pins node@runtime 26.13.1, so its Vitest workers run on Node 26 (both libraries). There ErrorEvent and CloseEvent are new lazy undici globals; hostLazyGlobalNames lacked them, so installInterfaceTags read the host's ErrorEvent and loaded undici in every worker: 9.85 s of 21.6 s profiled setup CPU (~21 ms/worker unprofiled). packages/vitest's existing lazy-globals test fails on Node 26 at f52b235.",
+    "Fix c375545: list CloseEvent and ErrorEvent in hostLazyGlobalNames (+ performance.md note). Interleaved B A B A (only runtime dist swapped): env 20.6/19.9 vs 27.4/26.0 s (-6.5 s, -24%; A/A spread 1.4 s), profiled setup DOM CPU 13.3/13.2 vs 20.6/20.4 s. Test-time DOM CPU is noise (45.7-61.8 s over six A samples). With the pooled DOM median 55.5 s: 81.8 -> 75.7 s, 2.42x -> 2.61x vs this run's happy-dom; gap to 4x about 26 s.",
+    "Memory: fresh Node 26 new Window(), 3 interleaved runs: 46-75 -> 6-10 ms, 69 -> 4 modules loaded, JS heap 10.7 -> 8.5 MB, RSS 73-76 -> 68-70 MB. Node 22 behaviour unchanged (names absent there).",
+    "Remaining ranked costs (in-test DOM CPU 60.1 s, same order as t37): appendChild 5.76, CSS proxy get 4.65, setAttribute 3.85, getPropertyValue 3.21, setProperty 3.19, createElement 3.05, CSS proxy set 2.93, checkVisibility 2.85 s; self: styloComputedStyleFor 5.39 (native restyle, rendering.ts = t63's file), setProperty 3.30, appendPendingElementInit 2.53, getAttribute 1.93 s; setup: loadRuntime 3.15, bundle top level 2.29, findCache 0.74 (SHA-1 of the 762 KB cache is only 0.4 ms; not worth changing), requireNative 0.73 s. No single item over 10%; not fixed here."
+  ],
+  "gotchas": [
+    "Suites whose pnpm install pins a node runtime (Ariakit: node@runtime 26.13.1 in node_modules/.bin) run Vitest on that Node, not the shell's 22: check process.execPath in a worker before reasoning about Node behaviour. Recheck hostLazyGlobalNames against each new Node major (fresh process per name, count process.moduleLoadList growth).",
+    "To run packages/vitest tests on another Node: PATH=<node dir>:$PATH pnpm exec vp test run src/index.test.ts (plain node_modules/.bin/vitest fails with 'reading config').",
+    "After a rebase that brings in jest-environment changes, pnpm -w test can fail on a stale jest-environment dist (the gate runs test before build); run pnpm -w build first.",
+    "WPT --report=/abs/path writes to packages/bench/abs/path; move it out before committing."
+  ],
+  "wip_branch": "wip/perf-2-t69",
+  "ci": "CI not run (billing)"
+}
