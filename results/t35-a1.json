@@ -1,0 +1,18 @@
+{
+  "task": "t35",
+  "status": "landed",
+  "sha": "e255331",
+  "gate": "pass on a9c350a's code (same code as e255331 plus the happy-dom manifest/report): cargo fmt check, pnpm -w build/check/typecheck/test/pack:js:check/test:consumer, native-core.yml steps (cargo test + clippy --features layout, layout napi build, runtime build+test, default build, typecheck:dts, pack --dry-run), release:packages:pack. After adding the manifest entries: pnpm -w fmt and bench compat-manifest.test.ts pass. Main had not moved, no rebase. CI not checked.",
+  "summary": [
+    "native-core: a store list of modal dialogs (set_dialog_modal/is_dialog_modal napi), cleared when the open attribute is removed (as Chromium) and when the dialog leaves the document (shadow-including). The query matcher parses :modal and :open (open details/dialog; no select/input picker modeled). Stylo's element_state adds ElementState::MODAL, so UA dialog:modal rules apply, flushes restyle on the change, and the sharing cache (which compares state) keeps a sibling dialog off the modal style; Rust test covers that.",
+    "runtime: showModal() sets the flag and, as Chromium, throws InvalidStateError for a disconnected dialog or one open non-modally; show() throws for a modal one. close() clears it via the attribute removal.",
+    "t27 selector-failure cache left as is (generic; :modal now compiles, so Floating UI's probe takes the compiled-handle path). performance.md example updated. No Stylo change, so stylo-servo-gaps.md untouched.",
+    "WPT css/selectors + dom/nodes (release default binding, a9c350a): 13062/16672 subtests, 0 unexpected. happy-dom upstream: 5296 pass, 0 unexpected; 5 HTMLDialogElement tests that showModal() a disconnected dialog are recorded as deliberate differences.",
+    "Ariakit own cost not measured (correctness task)."
+  ],
+  "gotchas": [
+    "In a fresh checkout pnpm -w test fails in packages/bench ('Failed to resolve entry for package @native-dom/register') until pnpm -w build has run; run build before test.",
+    "A full happy-dom upstream run had one flaky unexpected failure in test/window/BrowserWindow.test.ts (unsampled); the area alone and the next full run passed with 0 unexpected."
+  ],
+  "wip_branch": "wip/perf-2-t35"
+}
