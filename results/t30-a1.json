@@ -1,0 +1,19 @@
+{
+  "status": "blocked",
+  "sha": "4aa82a8 on wip/perf-2-t30 (on main b26febf; not landed)",
+  "gate": "Not run. Only packages/vitest's new tests (5/5 pass; index.test.ts needs the binding a gate build creates) and pnpm -w fmt ran. CI not checked.",
+  "summary": {
+    "finding": "The setting can't come from environment: \"native-dom\" alone. Vitest 5.1.1's main process only resolves the environment's path (resolveEnvironmentFile); it imports and runs it inside a worker that has already started. V8 reads the semi-space flags only when an isolate starts: v8.setFlagsFromString in a running process changes nothing (3M live objects: 34 scavenges and a 32 MB new space either way, 4 scavenges and 128 MB with the CLI flags). NODE_OPTIONS refuses --min-semi-space-size (t26). So applying it needs code in Vitest's main process, which means the user's config has to load something.",
+    "what_is_on_wip": "@native-dom/vitest/config exports nativeDom(options), a Vite plugin (doesn't load the runtime). forks/vmForks: its config hook appends --min-semi-space-size=32 --max-semi-space-size=64 to test.execArgv, skipping any flag the user already set there (so user values win; '_' and '-' spellings both match). threads/vmThreads: new Worker refuses V8 flags in execArgv (the first version crashed the pool), but a new worker isolate reads the process's V8 flags, so configResolved calls v8.setFlagsFromString in the main process, unless Node itself was started with those flags. Opt out: nativeDom({ youngGeneration: false }) or leave the plugin out. Checked under all four pools with a test reading v8 new_space: 32 MB with the plugin, 8 MB with youngGeneration: false; with the user's --max-semi-space-size=16 on forks/vmForks, 16 MB. README (Vitest section), packages/vitest README 'Young generation' and performance.md 'Garbage collection' updated.",
+    "gc_and_wall": "Not measured: waiting on the question. The plugin passes exactly the flags t26 measured by hand (GC -31%/-18%, wall -3.3%/-4.7% on nuxt-ui/Ariakit at 394b156), so a run would confirm the plumbing rather than the effect.",
+    "targets": "Not remeasured; t26 found the setting helps any DOM equally, so it doesn't move the own-cost ratio or browser mode."
+  },
+  "question": "Vitest gives an environment no way to set its workers' flags, so a true default isn't possible: users have to add something to their config either way. Which do you want? (1) Land the nativeDom() plugin from @native-dom/vitest/config (users write plugins: [nativeDom()]; one line, covers all four pools, user execArgv wins, youngGeneration: false opts out). A new public export. (2) No new API: keep t26's README snippet (test.execArgv), which already works for forks/vmForks but not thread pools. I recommend (1): it is the only form that also covers threads/vmThreads, and later defaults can go in the same plugin.",
+  "plan": "On (1): rebase 4aa82a8 onto main, run the full gate plus native-core-free release:packages:pack and test:consumer, measure nuxt-ui and Ariakit with the release binding (plugin added through the bench overlay vs none, interleaved, 3 and 2 rounds as t26), data under research/browser-mode/data/<date>-semi-space-default/, push to main. On (2): nothing to land; delete wip/perf-2-t30.",
+  "gotchas": [
+    "v8.setFlagsFromString for heap sizes has no effect on the running isolate, but does apply to worker_threads isolates created afterwards in the same process.",
+    "new Worker({ execArgv: ['--min-semi-space-size=32'] }) throws ERR_WORKER_INVALID_EXEC_ARGV, which Vitest's threads pool reports as 'The worker thread was torn down or never initialized. This is a bug in Vitest.'",
+    "Test console output was not shown in a plain vitest run here; write probe output to a file."
+  ],
+  "wip_branch": "wip/perf-2-t30"
+}
