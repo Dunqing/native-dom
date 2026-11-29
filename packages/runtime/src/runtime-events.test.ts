@@ -100,6 +100,27 @@ describe("runtime events", () => {
     }
   });
 
+  it("ignores duplicate listeners on long lists, also after they shrink and grow", () => {
+    const target = new Window().document.createElement("div");
+    let calls = 0;
+    const early = () => calls++;
+    target.addEventListener("x", early);
+    const others = Array.from({ length: 40 }, () => () => {});
+    for (const other of others) target.addEventListener("x", other);
+    target.addEventListener("x", early);
+    target.dispatchEvent(new NativeEvent("x"));
+    expect(calls).toBe(1);
+    for (const other of others) target.removeEventListener("x", other);
+    const late = () => calls++;
+    target.addEventListener("x", late);
+    for (const other of others) target.addEventListener("x", other);
+    target.addEventListener("x", late);
+    target.addEventListener("x", early);
+    calls = 0;
+    target.dispatchEvent(new NativeEvent("x"));
+    expect(calls).toBe(2);
+  });
+
   it("dispatches click events with bubbling", () => {
     const window = new Window();
     const parent = window.document.createElement("section");

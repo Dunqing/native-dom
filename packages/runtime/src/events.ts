@@ -1239,8 +1239,12 @@ let eventListenersFor: (
 // the property on the target it wraps. Targets look there only once some map was stored so.
 const foreignEventListenersKey = Symbol("NativeDOM.eventListeners");
 let hasForeignEventListeners = false;
-// Every callback object ever passed to `addEventListener`; see there.
-const registeredListenerCallbacks = new WeakSet<object>();
+// Long listener lists, and every callback object ever added to one while it was long; see
+// `addEventListener`. Short lists are scanned instead: a WeakSet entry per callback made every
+// listener survive scavenges as an ephemeron (Vue Test Utils adds about 100 closures per mount).
+const LONG_LISTENER_LIST = 32;
+const longListenerLists = new WeakSet<ListenerRecord[]>();
+const longListCallbacks = new WeakSet<object>();
 const attributeEventHandlerCache = new WeakMap<
   EventTarget,
   Map<string, { handler: EventHandler | null; version: number }>
@@ -1465,18 +1469,32 @@ export class EventTarget {
       listeners = [];
       listenerMap.set(type, listeners);
     }
-    // A callback that was never registered anywhere (such as the fresh
-    // closure each MediaQueryList adds to its window) cannot be a duplicate,
-    // so skip the scan that made long listener lists quadratic to build.
+    // On a long list, a callback never added to a long list (such as the
+    // fresh closure each MediaQueryList adds to its window) cannot be a
+    // duplicate, so skip the scan that made long lists quadratic to build.
+    // Every callback of a list marked long is in longListCallbacks.
     const isObject = typeof listener === "function" || typeof listener === "object";
-    if (
-      (!isObject || registeredListenerCallbacks.has(listener)) &&
-      indexOfListener(listeners, listener, capture) !== -1
-    ) {
-      return;
+    let long = false;
+    if (listeners.length >= LONG_LISTENER_LIST) {
+      long = true;
+      if (!longListenerLists.has(listeners)) {
+        markLongListenerList(listeners);
+      }
+      if (
+        (!isObject || longListCallbacks.has(listener)) &&
+        indexOfListener(listeners, listener, capture) !== -1
+      ) {
+        return;
+      }
+    } else {
+      if (indexOfListener(listeners, listener, capture) !== -1) {
+        return;
+      }
+      // A list marked long that shrank keeps its mark, so its callbacks still go in the set.
+      long = isObject && longListenerLists.has(listeners);
     }
-    if (isObject) {
-      registeredListenerCallbacks.add(listener);
+    if (long && isObject) {
+      longListCallbacks.add(listener);
     }
     listeners.push({
       callback: listener,
@@ -1933,6 +1951,13 @@ function adoptForeignEventListeners(
       for (const record of records) {
         if (indexOfListener(ownRecords, record.callback, record.capture) === -1) {
           ownRecords.push(record);
+          const callback = record.callback;
+          if (
+            longListenerLists.has(ownRecords) &&
+            (typeof callback === "function" || typeof callback === "object")
+          ) {
+            longListCallbacks.add(callback);
+          }
         }
       }
     }
@@ -1959,6 +1984,16 @@ function runListener(target: EventTarget, event: Event, record: ListenerRecord):
     reportListenerError(target, error);
   }
   event._setPassiveListener(false);
+}
+
+function markLongListenerList(listeners: ListenerRecord[]): void {
+  longListenerLists.add(listeners);
+  for (const record of listeners) {
+    const callback = record.callback;
+    if (typeof callback === "function" || typeof callback === "object") {
+      longListCallbacks.add(callback);
+    }
+  }
 }
 
 function indexOfListener(
