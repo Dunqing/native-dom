@@ -1,0 +1,18 @@
+{
+  "status": "landed",
+  "sha": "e5a89c0",
+  "gate": "Full AGENTS.md gate passed on 3b43e09 + this change and again after rebasing onto main 63d5a63 (pnpm -w build first, then cargo fmt --check, check, typecheck, test, build, pack:js:check, test:consumer). Only packages/bench touched: no native-core, Cargo or published-package files, so native-core.yml and release:packages:pack don't apply. Own-cost run on mantine: bench:real:raw --suite=mantine --compare --runs=3 --warmup=1 --own-cost-runs=3, all runs passed, bench:real:guard passes (native median 103.77 s, budget 143.90 s). Measured at 3b43e09 + the change before squashing (wip 40d2b59; the analysis code is the same as in e5a89c0, except that the envCpu= progress print was added after the run started). CI not checked.",
+  "summary": [
+    "Jest workers are found by jest-runner's runTestInternal frame. Jest reports no environment time, so samples with a frame of the environment package on the stack (constructor, setup, teardown and their async continuations) go whole to environmentCpuMs, which stands in for environmentMs. Elsewhere t11's nearest-frame rule applies. The library closure stops at Jest's packages (jest, jest-*, @jest/*), so jest-environment-node, jest-mock and jest-util aren't charged to native-dom. jsdom's root for Jest is jest-environment-jsdom (with jsdom in its closure).",
+    "Mantine (Jest 30), release binding, 4-core machine, 1 warmup + 3 interleaved timed rounds, then 3 interleaved profiled rounds: own cost native-dom 40.64 s (env 7.12 + DOM 33.53) vs jsdom 84.00 s (14.51 + 69.49), jsdom/native 2.07x; per round 2.11x, 1.96x, 1.90x, so 2x is within the noise. Wall time is 103.77 vs 110.72 s (1.07x).",
+    "The target is defined against happy-dom, and Mantine has no happy-dom command (no @happy-dom/jest-environment in its install), so it can't be checked on Mantine. Mantine is the harness's only Jest suite.",
+    "Data: research/browser-mode-on-native-dom 1d79883, research/browser-mode/data/2026-11-29-jest-own-cost/."
+  ],
+  "gotchas": [
+    "jest-worker recycles workers past workerIdleMemoryLimit (Mantine: 512 MB) with SIGTERM and sends SIGKILL 500 ms later. A worker that ran for a minute can't write its --cpu-prof profile in that time, so a profiled Mantine run kept only the last 7 of ~17 workers (59 of ~300 s worker CPU), and the numbers looked plausible. The profiling preload (realworld-cpu-prof-exit.cjs) now patches ChildProcess.prototype.kill in the pool's process to defer a SIGKILL that follows a SIGTERM by 30 s. This is outside the brief's file list but needed for correct numbers. Vitest forks pools load the same preload, so it applies to them too.",
+    "benchmarks/realworld-baselines.json has no own-cost baseline for mantine yet. The file is outside this task's list.",
+    "A pgrep -f wait loop for 'suite=mantine' matches its own bash -c command line and never ends: wait on the harness pid instead.",
+    "Local main in /home/user/native-dom held an old, diverged history at session start: work from origin/main."
+  ],
+  "wip_branch": "wip/perf-2-t21 (WIP commits; same content as e5a89c0; safe to delete)"
+}
