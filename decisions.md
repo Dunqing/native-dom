@@ -18,3 +18,4 @@ Standing decisions live in native-dom's docs/design/ (defaults.md, stylo-servo-g
   - t07: no separate timing run. Its changes (8aff13c) are on main, and the next browser-mode timing covers them.
   - <link> network fetching: not now. Add it only if a real suite needs it, and then only as opt-in.
   - The V8 compile-cache crash report is handled in a standalone session, outside this board.
+- 2026-11-29, run limit (relayed by the report session): to "Raise it to 5, or keep 3?" the user said "5". run_limit is 5.
