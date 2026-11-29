@@ -1,0 +1,18 @@
+{
+  "task": "t65",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "affff1d (ci(packages): release @native-dom/vitest-browser with the other packages), on 38230ac",
+  "gate": "Full AGENTS.md gate plus native-core.yml's steps (package.json changed) and release:packages:pack passed on affff1d, the exact tree pushed (16/16 exit 0: cargo fmt --check, check, typecheck, build, test, build, pack:js:check, test:consumer, release:packages:pack, cargo test --features layout, clippy -D warnings, napi release layout build, runtime build+test, native-core build, typecheck:dts, pack --dry-run). release:packages:pack produced native-dom-vitest-browser-0.0.10.tgz. CI not run (billing), so the packages.yml publish-job change has not been exercised.",
+  "summary": [
+    "release:packages' bumpp list now includes packages/vitest-browser/package.json; reading the script's file list shows all six at 0.0.10, so the next bump moves them together.",
+    "packages.yml publish job: vitest-browser added to Validate release tag, Pack packages (vp pm pack --filter @native-dom/vitest-browser) and Publish (after @native-dom/vitest), as t58 planned.",
+    "Beyond t58's list, needed for the publish to work or stay consistent: a 'vp run --filter @native-dom/vitest-browser build' in Build packages (without it the tarball has no dist), the npm propagation wait list, and the GitHub release notes list.",
+    "package.json publish fields (files, exports, publishConfig access public, license MIT, repository with directory, type, engines) already match the siblings; no change. Its @native-dom/vitest dependency is workspace:^, rewritten on pack like the others.",
+    "No tag, publish or release run."
+  ],
+  "gotchas": [
+    "scripts/smoke-published.mjs (outside t65's files) doesn't install or smoke @native-dom/vitest-browser after publish; the consumer test (test:consumer) does cover the packed tarball. Add it to the published smoke if wanted."
+  ],
+  "wip_branch": "wip/perf-2-t65"
+}
