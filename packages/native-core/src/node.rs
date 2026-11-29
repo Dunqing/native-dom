@@ -1,20 +1,30 @@
+use std::num::NonZeroU32;
+
+/// A node's slot and the slot's generation. Eight bytes, and `Option<NodeId>` too: the
+/// slot is stored as `index + 1`, so zero is the `None` niche. Slots are `u32`-indexed,
+/// which caps a document at about four billion nodes.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct NodeId {
-    index: usize,
+    /// The slot index plus one.
+    slot: NonZeroU32,
     generation: u32,
 }
 
 impl NodeId {
     pub(crate) fn new(index: usize, generation: u32) -> Self {
-        Self { index, generation }
+        let slot = u32::try_from(index)
+            .ok()
+            .and_then(|index| NonZeroU32::new(index.wrapping_add(1)))
+            .expect("node slot index out of range");
+        Self { slot, generation }
     }
 
     pub fn from_parts(index: usize, generation: u32) -> Self {
-        Self { index, generation }
+        Self::new(index, generation)
     }
 
     pub fn index(self) -> usize {
-        self.index
+        (self.slot.get() - 1) as usize
     }
 
     pub fn generation(self) -> u32 {
@@ -26,10 +36,10 @@ impl NodeId {
     /// returning one allocates nothing and wrapper maps key on them cheaply. Zero stays
     /// unused. Other generations keep `generation * 2^32 + index`.
     pub fn to_js_number(self) -> u64 {
-        if self.generation == 1 && self.index < u32::MAX as usize {
-            self.index as u64 + 1
+        if self.generation == 1 {
+            u64::from(self.slot.get())
         } else {
-            (u64::from(self.generation) << 32) | self.index as u64
+            (u64::from(self.generation) << 32) | self.index() as u64
         }
     }
 
@@ -39,7 +49,13 @@ impl NodeId {
             // Never handed out; decodes to an id no slot matches.
             Self::from_parts(0, 0)
         } else if value <= u64::from(u32::MAX) {
-            Self::from_parts(value as usize - 1, 1)
+            Self {
+                slot: NonZeroU32::new(value as u32).unwrap(),
+                generation: 1,
+            }
+        } else if (value & 0xffff_ffff) == u64::from(u32::MAX) {
+            // Slot index u32::MAX is never handed out.
+            Self::from_parts(0, 0)
         } else {
             Self::from_parts((value & 0xffff_ffff) as usize, (value >> 32) as u32)
         }
@@ -196,7 +212,8 @@ impl DocumentTypeData {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum NodeKind {
     Document,
-    DocumentType(DocumentTypeData),
+    /// Boxed: doctypes are rare, and inline they would size every node record.
+    DocumentType(Box<DocumentTypeData>),
     DocumentFragment,
     Element(ElementData),
     Text(String),

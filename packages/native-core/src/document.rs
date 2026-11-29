@@ -786,9 +786,9 @@ impl DocumentStore {
         public_id: impl Into<String>,
         system_id: impl Into<String>,
     ) -> NodeId {
-        self.insert_node(NodeKind::DocumentType(DocumentTypeData::new(
+        self.insert_node(NodeKind::DocumentType(Box::new(DocumentTypeData::new(
             name, public_id, system_id,
-        )))
+        ))))
     }
 
     pub fn create_document_fragment(&mut self) -> NodeId {

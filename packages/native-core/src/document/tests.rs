@@ -955,3 +955,18 @@ fn node_iterator_reference_moves_when_its_node_is_removed() {
         None
     );
 }
+
+/// The node record's size, which every node pays (t48's design study). Ids are eight
+/// bytes and so are optional ids, through the slot index's zero niche.
+#[test]
+fn node_record_sizes() {
+    use crate::node::{NodeData, NodeId};
+    use std::mem::size_of;
+    assert_eq!(size_of::<NodeId>(), 8);
+    assert_eq!(size_of::<Option<NodeId>>(), 8);
+    println!(
+        "size_of NodeSlot={} NodeData={}",
+        size_of::<super::NodeSlot>(),
+        size_of::<NodeData>()
+    );
+}
