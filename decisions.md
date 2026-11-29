@@ -19,3 +19,4 @@ Standing decisions live in native-dom's docs/design/ (defaults.md, stylo-servo-g
   - <link> network fetching: not now. Add it only if a real suite needs it, and then only as opt-in.
   - The V8 compile-cache crash report is handled in a standalone session, outside this board.
 - 2026-11-29, run limit (relayed by the report session): to "Raise it to 5, or keep 3?" the user said "5". run_limit is 5.
+- 2026-11-29, restyle and GC (relayed by the report session): to the proposal "I'd add the incremental restyle as a task now ... The GC investigation can follow t22." the user said "Yes". Added t25 (incremental restyle, after t19) and t26 (GC drivers, after t22).
