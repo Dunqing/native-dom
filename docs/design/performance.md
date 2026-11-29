@@ -194,28 +194,70 @@ reference to its window was gone (18.8 MB in the same probe, 0.3 MB now).
 
 ## Code caching
 
-Node's compile cache (`NODE_COMPILE_CACHE`, `module.enableCompileCache()`)
-cuts the bundled runtime import from about 26 to 16 ms, but the runtime does
-not turn it on. Before V8 13.7, a class whose scope has more than 75 context
-locals (for example 73 private names plus a static private method) records
-its class variable as an offset into a name hash table. A code cache read
-under a new random hash seed rehashes that table, so a call like `C.#s()`
-resolves the wrong private name: usually a miscompile (`TypeError: Receiver
-must be class #fN`), sometimes a segfault in `ClassScope` deserialization.
-Node's compile cache and `vm.Script` `cachedData` both trigger it. V8 fixed it
-in `aac159d7de4a` (V8 13.7, crbug 409512701). Node 22 (V8 12.4) and 24
-(V8 13.6) are affected, and Node 25 and later contain the fix (checked from
-source, not run). The cache is process-wide, so enabling it from the runtime
-would expose users' own classes on Node 22 and 24, for about 10 ms per
-worker. The repro is on the research branch, in
-`research/browser-mode/data/2026-11-28-compile-cache/`; a Node backport
-request is drafted there but not filed.
+The runtime compiles its own bundle with a V8 code cache, and only its own
+bundle. `vp pack` builds the ESM bundle, then `build/script-bundle.mjs` turns it
+into `dist/index.script.js`, a classic script that takes `createRequire` and
+the module URL and returns the exports, and replaces `dist/index.js` with a
+small ESM entry. That entry's loader (`build/code-cache-loader.js`) compiles
+the script with `vm.Script` and `cachedData`. Compiling the 1 MB bundle was
+about a quarter of native-dom's own cost on TanStack Query's suites (t46),
+since Vitest runs every test file in a fresh worker.
 
-Users and tools can still set `NODE_COMPILE_CACHE` themselves, so runtime
-classes keep out of that shape: `Document` has 94 private names, so its
-per-name window descriptor factory is a static private field holding an arrow
-function, not a static private method. `runtime-compile-cache.test.ts` loads
-the bundle from a warm cache.
+- **Where.** `node_modules/.cache/native-dom/` of the outermost `node_modules`
+  the package is installed in (in the workspace, the package's own
+  `node_modules`), else `<tmpdir>/native-dom-<uid>/`. Cached data is
+  executable code, so the temporary directory is used only when it is the
+  user's own and writable by no one else. `NATIVE_DOM_CODE_CACHE=0` turns the
+  cache off.
+- **Key and checks.** The file name is a hash of the script's build hash, the
+  Node and V8 versions, the platform and architecture, `process.execArgv` and
+  `NODE_OPTIONS`, and the file repeats the key in its header. V8 itself rejects
+  data from another V8 version, flags or source length, but not damaged data:
+  a flipped byte crashed the process in the deserializer, so the file also
+  carries a SHA-1 of the data (about 0.7 ms per process), checked before V8
+  sees it. Missing, damaged or rejected data is ignored and rewritten.
+- **When.** A process without a usable cache writes one after the first
+  `Window` is built (`code-cache-hook.ts`; the write runs on a timer after
+  that), so the cache also holds the functions a window's construction
+  compiles. The file is written to a temporary name and renamed into place,
+  so concurrent workers read a whole file or none, and the last writer wins.
+- **Effect** (38230ac, release binding, Node 22.23.5, 5 interleaved rounds
+  with an A/A control). Own cost on TanStack Query: react-query 1988 and
+  1953 ms (A, A') to 1618 ms, 3.35x to 4.11x less than happy-dom; solid-query
+  1009 and 1040 ms to 829 ms, 3.28x to 3.99x. Environment time falls by about
+  400 ms and 120 ms. A fresh process's import fell from 37.6 to 23.4 ms and
+  its first window from 7.7 to 4.9 ms; its PSS after both went from 57.8 MB
+  to 55.6 MB, and worker peak PSS in the suites didn't change (120 and 57 MB).
+- **Costs.** One 0.7 MB cache file per install, Node version and set of
+  flags. Stack traces name `index.script.js`; Vitest maps them back to the
+  sources through `index.script.js.map`, but Node's `--enable-source-maps`
+  doesn't map `vm.Script` code on Node 22.
+
+Node's own compile cache (`NODE_COMPILE_CACHE`, `module.enableCompileCache()`)
+stays off: it is process-wide. Before V8 13.7, a class whose scope has more
+than 75 context locals (for example 73 private names plus a static private
+method) records its class variable as an offset into a name hash table. A code
+cache read under a new random hash seed rehashes that table, so a call like
+`C.#s()` resolves the wrong private name: usually a miscompile (`TypeError:
+Receiver must be class #fN`), sometimes a segfault in `ClassScope`
+deserialization. Node's compile cache and `vm.Script` `cachedData` both
+trigger it. V8 fixed it in `aac159d7de4a` (V8 13.7, crbug 409512701). Node 22
+(V8 12.4) and 24 (V8 13.6) are affected, and Node 25 and later contain the fix
+(checked from source, not run). Enabling Node's cache from the runtime would
+expose users' own classes on Node 22 and 24, for about 10 ms per worker. The
+repro is on the research branch, in
+`research/browser-mode/data/2026-11-28-compile-cache/`; a Node backport request
+is drafted there but not filed.
+
+The runtime's own classes keep out of that shape, for its code cache and for
+users who set `NODE_COMPILE_CACHE`: `Document` has about 100 private names, so
+its per-name window descriptor factory is a static private field holding an
+arrow function, not a static private method. The build lists classes with a
+static private method and more than 58 private names in
+`dist/code-cache-hazards.json`; with any listed, the loader doesn't use the
+cache on V8 before 13.7, and `runtime-compile-cache.test.ts` fails, so such a
+class is changed before it lands. The test also loads the runtime from a warm
+cache five times, damages and swaps cache files, and starts concurrent writers.
 
 ## Garbage collection
 

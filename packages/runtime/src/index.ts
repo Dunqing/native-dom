@@ -502,6 +502,7 @@ import {
   installSVGElementAccessors
 } from "./svg.js";
 import { createHTMLElementWrapper, createSVGElementWrapper } from "./wrapper-factory.js";
+import { notifyWindowCreated } from "./code-cache-hook.js";
 
 export {
   Attr,
@@ -2746,6 +2747,7 @@ export class Window extends EventTarget {
         style._queueLoadEvent();
       }
     }
+    notifyWindowCreated();
   }
 
   setTimeout(handler: TimerHandler, timeout?: number, ...arguments_: unknown[]): TimerHandle {

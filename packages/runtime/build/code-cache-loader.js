@@ -1,0 +1,168 @@
+// Compiles the bundled runtime (index.script.js) with vm.Script and a V8 code cache, so a fresh
+// process or worker skips most of V8's parse and compile of the 1 MB bundle. Copied into dist by
+// build/script-bundle.mjs; dist/index.js imports it. docs/design/performance.md ("Code caching")
+// explains the choices.
+//
+// Only the runtime's own code is compiled with cached data: unlike Node's process-wide compile
+// cache, users' modules never are.
+import { randomBytes, createHash } from "node:crypto";
+import { lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { dirname, join, sep } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { Script } from "node:vm";
+
+const magic = "native-dom code cache 1\n";
+const digestLength = 40;
+const firstWindowHook = Symbol.for("native-dom.codeCache.firstWindow");
+
+/**
+ * @param {string} entryUrl import.meta.url of dist/index.js
+ * @param {{ hash: string, hazard: boolean }} bundle the script's hash, and whether it has a class
+ *   shape that V8 before 13.7 miscompiles from a code cache
+ * @returns {Record<string, unknown>} the runtime's exports
+ */
+export function loadRuntime(entryUrl, bundle) {
+  const directory = dirname(fileURLToPath(entryUrl));
+  const filename = join(directory, "index.script.js");
+  // The bundle is ASCII (vite.config.ts), so latin1 decodes it to the same one-byte string.
+  const source = readFileSync(filename, "latin1");
+  const cache = codeCacheEnabled(bundle.hazard) ? findCache(directory, bundle.hash) : undefined;
+  let script;
+  try {
+    script = new Script(source, { filename, cachedData: cache?.data });
+  } catch (error) {
+    if (!cache?.data) throw error;
+    // V8 rejects bad data itself; this only guards a throwing check. Compile without it.
+    cache.data = undefined;
+    script = new Script(source, { filename });
+  }
+  if (cache && (!cache.data || script.cachedDataRejected)) {
+    scheduleWrite(script, cache);
+  }
+  const factory = script.runInThisContext();
+  return factory(createRequire, pathToFileURL(filename).href);
+}
+
+function codeCacheEnabled(hazard) {
+  if (process.env.NATIVE_DOM_CODE_CACHE === "0") return false;
+  if (!hazard) return true;
+  // V8 aac159d7de4a (13.7) fixed the miscompile; Node 22 and 24 ship older V8s.
+  const [major, minor] = process.versions.v8.split(".").map(Number);
+  return major > 13 || (major === 13 && minor >= 7);
+}
+
+/** Cache directories, most preferred first. */
+function cacheDirectories(directory) {
+  const directories = [];
+  const nodeModules = directory.indexOf(`${sep}node_modules${sep}`);
+  if (nodeModules !== -1) {
+    directories.push(join(directory.slice(0, nodeModules), "node_modules", ".cache", "native-dom"));
+  } else {
+    // A workspace checkout: the package's own node_modules.
+    directories.push(join(directory, "..", "node_modules", ".cache", "native-dom"));
+  }
+  const uid = typeof process.getuid === "function" ? process.getuid() : undefined;
+  directories.push(join(tmpdir(), uid === undefined ? "native-dom" : `native-dom-${uid}`));
+  return directories;
+}
+
+function findCache(directory, hash) {
+  // V8 also checks its version, flags and the source length, but the file name keys on what
+  // can change them so that differently configured processes don't overwrite each other.
+  const key = createHash("sha256")
+    .update(
+      [
+        hash,
+        process.version,
+        process.versions.v8,
+        process.arch,
+        process.platform,
+        process.execArgv.join(" "),
+        process.env.NODE_OPTIONS ?? ""
+      ].join("\0")
+    )
+    .digest("hex")
+    .slice(0, 32);
+  const header = Buffer.from(`${magic}${key}\n`, "latin1");
+  // Then the SHA-1 of the data: V8 checks the data's length but not its contents, and a
+  // damaged cache crashes the process.
+  const directories = cacheDirectories(directory);
+  for (const candidate of directories) {
+    if (!trustedDirectory(candidate, false)) continue;
+    let file;
+    try {
+      file = readFileSync(join(candidate, `runtime-${key}.cache`));
+    } catch {
+      continue;
+    }
+    const dataStart = header.length + digestLength + 1;
+    if (file.length > dataStart && file.subarray(0, header.length).equals(header)) {
+      const data = file.subarray(dataStart);
+      const digest = file.toString("latin1", header.length, dataStart - 1);
+      if (digest === createHash("sha1").update(data).digest("hex")) {
+        return { directories, key, header, data };
+      }
+    }
+  }
+  return { directories, key, header, data: undefined };
+}
+
+/**
+ * Whether cached code may be read from (or written to) this directory: it is executable code,
+ * so in a shared temporary directory it must be the user's own and writable by no one else.
+ */
+function trustedDirectory(directory, create) {
+  if (create) {
+    try {
+      mkdirSync(directory, { recursive: true, mode: 0o700 });
+    } catch {
+      return false;
+    }
+  }
+  let stats;
+  try {
+    stats = lstatSync(directory);
+  } catch {
+    return false;
+  }
+  if (!stats.isDirectory()) return false;
+  if (typeof process.getuid !== "function" || !directory.startsWith(tmpdir())) return true;
+  return stats.uid === process.getuid() && (stats.mode & 0o022) === 0;
+}
+
+function scheduleWrite(script, cache) {
+  // Written once the first Window exists (code-cache-hook.ts), so that the cache also holds the
+  // functions building a window compiles, and off that call's stack.
+  Object.defineProperty(globalThis, firstWindowHook, {
+    configurable: true,
+    value() {
+      const timer = setTimeout(() => writeCache(script, cache), 0);
+      timer.unref?.();
+    }
+  });
+}
+
+function writeCache(script, cache) {
+  let data;
+  try {
+    data = script.createCachedData();
+  } catch {
+    return;
+  }
+  for (const directory of cache.directories) {
+    if (!trustedDirectory(directory, true)) continue;
+    const file = join(directory, `runtime-${cache.key}.cache`);
+    // A temporary file renamed into place: concurrent workers read a whole file or none.
+    const temporary = `${file}.${process.pid}-${randomBytes(4).toString("hex")}.tmp`;
+    try {
+      const digest = Buffer.from(`${createHash("sha1").update(data).digest("hex")}\n`, "latin1");
+      writeFileSync(temporary, Buffer.concat([cache.header, digest, data]), { mode: 0o600 });
+      renameSync(temporary, file);
+      return;
+    } catch {
+      rmSync(temporary, { force: true });
+    }
+  }
+}

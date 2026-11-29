@@ -37,7 +37,7 @@
     "access": "public"
   },
   "scripts": {
-    "build": "vp pack src/index.ts",
+    "build": "vp pack src/index.ts && node build/script-bundle.mjs",
     "test": "vp test run",
     "typecheck": "vp check --no-fmt --no-lint --no-error-on-unmatched-pattern"
   },

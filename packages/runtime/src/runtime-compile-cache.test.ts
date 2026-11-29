@@ -1,46 +1,185 @@
-import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vite-plus/test";
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
-// V8 (seen on Node 22.23) segfaults lazily compiling a method of a class with more than ~75
-// private names and a static private method when the code comes from a code cache. Loading the
-// runtime with NODE_COMPILE_CACHE, which users and tools can set, must not crash.
-describe("runtime under Node's compile cache", () => {
-  it("creates windows from cached code", () => {
-    const packageDir = fileURLToPath(new URL("..", import.meta.url));
-    // Inside the package so that the bundle resolves @native-dom/native-core.
-    const outDir = mkdtempSync(join(packageDir, "node_modules", ".compile-cache-test-"));
-    try {
-      execFileSync("vp", ["pack", "src/index.ts", "--out-dir", outDir, "--no-dts"], {
-        cwd: packageDir,
-        stdio: "pipe"
-      });
-      // One non-ASCII character makes Node decode the whole bundle into a two-byte string, which
-      // costs every worker about 1.5 ms and 1 MB; vite.config.ts sets the ASCII charset, which
-      // escapes strings but keeps comments as they are.
-      const bundle = readFileSync(join(outDir, "index.js"), "latin1");
-      expect(bundle.match(/[\u0080-\u00ff].*/)?.[0]).toBeUndefined();
-      const script = `
-        const { Window } = await import(${JSON.stringify(join(outDir, "index.js"))});
-        const window = new Window();
-        window.document.body.innerHTML = '<p id="named">x</p>';
-        console.log(window.named.id);
-      `;
-      const env = { ...process.env, NODE_COMPILE_CACHE: join(outDir, "cache") };
-      // The first run writes the cache; the crash came in about nine of ten runs that read it.
-      for (let run = 0; run < 5; run++) {
-        const result = spawnSync(process.execPath, ["--input-type=module", "-e", script], {
-          encoding: "utf8",
-          env
-        });
-        expect(result.signal, `run ${run}`).toBeNull();
-        expect(result.stderr).toBe("");
-        expect(result.stdout.trim()).toBe("named");
-      }
-    } finally {
-      rmSync(outDir, { recursive: true, force: true });
-    }
+// The runtime ships as index.script.js, which dist/index.js compiles with vm.Script and a V8 code
+// cache (build/code-cache-loader.js). V8 before 13.7 (Node 22 and 24) can miscompile, or segfault
+// on, a class with more than 75 context locals and a static private method when its code comes
+// from a code cache (docs/design/performance.md, "Code caching"). The build reports such classes
+// and the loader then turns the cache off on those V8s; these tests keep the runtime clear of them
+// and load it from a warm cache, as Vitest's workers do.
+const packageDir = fileURLToPath(new URL("..", import.meta.url));
+const nativeCoreDir = join(packageDir, "..", "native-core");
+const scriptBundle = join(packageDir, "build", "script-bundle.mjs");
+let root: string;
+let distDir: string;
+let cacheDir: string;
+
+const script = (dist: string) => `
+  const { Window } = await import(${JSON.stringify(join(dist, "index.js"))});
+  const window = new Window();
+  window.document.body.innerHTML = '<p id="named">x</p>';
+  console.log(window.named.id);
+`;
+
+function run(env: Record<string, string> = {}, execArgv: string[] = []) {
+  return spawnSync(process.execPath, [...execArgv, "--input-type=module", "-e", script(distDir)], {
+    encoding: "utf8",
+    env: { ...process.env, NATIVE_DOM_CODE_CACHE: "", ...env }
+  });
+}
+
+function expectRuns(result: ReturnType<typeof run>, label: string): void {
+  expect(result.signal, label).toBeNull();
+  expect(result.stderr, label).toBe("");
+  expect(result.stdout.trim(), label).toBe("named");
+}
+
+function cacheFiles(): string[] {
+  return existsSync(cacheDir) ? readdirSync(cacheDir).sort() : [];
+}
+
+describe("runtime code cache", () => {
+  beforeAll(() => {
+    // A package under node_modules, as installed, so the cache goes to node_modules/.cache.
+    root = mkdtempSync(join(tmpdir(), "native-dom-code-cache-test-"));
+    distDir = join(root, "node_modules", "@native-dom", "runtime", "dist");
+    cacheDir = join(root, "node_modules", ".cache", "native-dom");
+    mkdirSync(distDir, { recursive: true });
+    symlinkSync(nativeCoreDir, join(root, "node_modules", "@native-dom", "native-core"), "dir");
+    execFileSync("vp", ["pack", "src/index.ts", "--out-dir", distDir, "--no-dts"], {
+      cwd: packageDir,
+      stdio: "pipe"
+    });
+    execFileSync(process.execPath, [scriptBundle, distDir], { stdio: "pipe" });
   }, 120_000);
+
+  afterAll(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  it("builds an ASCII script with no class V8 miscompiles from a cache", () => {
+    // One non-ASCII character makes Node decode the whole bundle into a two-byte string, which
+    // costs every worker about 1.5 ms and 1 MB; vite.config.ts sets the ASCII charset, which
+    // escapes strings but keeps comments as they are.
+    const bundle = readFileSync(join(distDir, "index.script.js"), "latin1");
+    expect(bundle.match(/[\u0080-ÿ].*/)?.[0]).toBeUndefined();
+    // A class listed here needs fewer private names or no static private method (Document keeps
+    // its factory in a static private field); until then Node 22 and 24 run without the cache.
+    expect(JSON.parse(readFileSync(join(distDir, "code-cache-hazards.json"), "utf8"))).toEqual([]);
+    expect(readFileSync(join(distDir, "index.js"), "utf8")).toContain('"hazard":false');
+  });
+
+  it("writes the cache after the first window and reads it back", () => {
+    rmSync(cacheDir, { recursive: true, force: true });
+    expectRuns(run(), "cold");
+    const [file, ...others] = cacheFiles();
+    expect(others).toEqual([]);
+    expect(file).toMatch(/^runtime-[0-9a-f]{32}\.cache$/);
+    const written = statSync(join(cacheDir, file)).mtimeMs;
+    // The crash came in about nine of ten runs that read a cache. Node's own compile cache,
+    // which users can set, covers the entry and the loader.
+    for (let index = 0; index < 5; index++) {
+      expectRuns(run({ NODE_COMPILE_CACHE: join(root, "node-compile-cache") }), `warm ${index}`);
+    }
+    // Accepted, so not rewritten.
+    expect(statSync(join(cacheDir, file)).mtimeMs).toBe(written);
+  }, 60_000);
+
+  it("rebuilds a damaged or rejected cache", () => {
+    rmSync(cacheDir, { recursive: true, force: true });
+    expectRuns(run(), "cold");
+    const [file] = cacheFiles();
+    const path = join(cacheDir, file);
+    const good = readFileSync(path);
+
+    // V8 checks the data's length but not its contents; the loader checks a digest.
+    const damaged = Buffer.from(good);
+    for (let index = good.length - 4000; index < good.length - 3000; index++) {
+      damaged[index] ^= 0x5a;
+    }
+    writeFileSync(path, damaged);
+    expectRuns(run(), "damaged");
+    expect(readFileSync(path).equals(damaged)).toBe(false);
+
+    // A cache made under other V8 flags, under this key and with a valid digest: V8 rejects it.
+    expectRuns(run({}, ["--no-lazy"]), "other flags");
+    const otherFlags = cacheFiles().find((name) => name !== file)!;
+    const foreign = readFileSync(join(cacheDir, otherFlags));
+    // The header is two lines (magic, key), then the digest line and the data.
+    const headerEnd = (buffer: Buffer) => buffer.indexOf(10, buffer.indexOf(10) + 1) + 1;
+    writeFileSync(
+      path,
+      Buffer.concat([good.subarray(0, headerEnd(good)), foreign.subarray(headerEnd(foreign))])
+    );
+    const swapped = readFileSync(path);
+    expectRuns(run(), "rejected");
+    expect(readFileSync(path).equals(swapped)).toBe(false);
+    expectRuns(run(), "rewritten");
+  }, 60_000);
+
+  it("lets concurrent workers share one cache file", async () => {
+    rmSync(cacheDir, { recursive: true, force: true });
+    const results = await Promise.all(
+      Array.from(
+        { length: 6 },
+        () =>
+          new Promise<{ code: number | null; stdout: string; stderr: string }>((resolve) => {
+            const child = spawn(process.execPath, ["--input-type=module", "-e", script(distDir)], {
+              env: { ...process.env, NATIVE_DOM_CODE_CACHE: "" }
+            });
+            let stdout = "";
+            let stderr = "";
+            child.stdout.on("data", (chunk: Buffer) => (stdout += chunk.toString()));
+            child.stderr.on("data", (chunk: Buffer) => (stderr += chunk.toString()));
+            child.on("close", (code) => resolve({ code, stdout, stderr }));
+          })
+      )
+    );
+    for (const result of results) {
+      expect(result).toEqual({ code: 0, stdout: "named\n", stderr: "" });
+    }
+    // Renamed into place, so no temporary files are left and the one file is whole.
+    expect(cacheFiles()).toHaveLength(1);
+    expectRuns(run(), "after");
+  }, 60_000);
+
+  it("is off with NATIVE_DOM_CODE_CACHE=0", () => {
+    rmSync(cacheDir, { recursive: true, force: true });
+    expectRuns(run({ NATIVE_DOM_CODE_CACHE: "0" }), "off");
+    expect(cacheFiles()).toEqual([]);
+  });
+
+  it("reports a class V8 before 13.7 miscompiles from a cache", () => {
+    const dist = join(root, "hazard");
+    mkdirSync(dist);
+    // The V8 repro's shape: 73 private fields and a static private method.
+    const fields = Array.from({ length: 73 }, (_, index) => `#f${index};`).join(" ");
+    writeFileSync(
+      join(dist, "index.js"),
+      [
+        'import { createRequire } from "node:module";',
+        `var C = class C { ${fields} static #s() { return 1; } m() { return C.#s(); } };`,
+        "export { C };",
+        ""
+      ].join("\n")
+    );
+    writeFileSync(join(dist, "index.js.map"), JSON.stringify({ version: 3, mappings: "" }));
+    execFileSync(process.execPath, [scriptBundle, dist], { stdio: "pipe" });
+    expect(JSON.parse(readFileSync(join(dist, "code-cache-hazards.json"), "utf8"))).toHaveLength(1);
+    expect(readFileSync(join(dist, "index.js"), "utf8")).toContain('"hazard":true');
+  });
 });
