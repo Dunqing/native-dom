@@ -47,6 +47,8 @@ The plugin sets:
 - A setup file of its own, before the project's.
 - `test.server.deps.inline`: `@vitest/browser*`, `vitest-browser-*` and this package, so their imports of `vitest/browser` reach the in-process version. Add any other dependency that imports `vitest/browser`.
 
+The keyboard and pointer actions run through `@testing-library/user-event`, which the package loads on the first action of a test file, not with its setup file.
+
 ## Custom commands
 
 A project's `test.browser.commands` run in the browser provider's Node process, which isn't there. Register in-process versions from a setup file:

@@ -64,6 +64,10 @@ turns `test.browser` off for that project (see the package README). Decided
   wall time.
 - Testing Library is not inlined: Vite transforming it per file cost Vuetify
   about 1 s of wall time; only packages that import `vitest/browser` are.
+- `@testing-library/user-event`, which the provider's keyboard and pointer
+  actions use, loads on a test file's first action, not with the setup file:
+  it brings a second `@testing-library/dom` and aria-query next to the
+  framework's Testing Library, about 0.1 s of each Vuetify file's setup (t62).
 - `isolate: false` with `@native-dom/vitest/reset` stays optional (see
   "Reused workers").
 - Only Vitest 5 is supported. Projects' own `test.browser.commands` need

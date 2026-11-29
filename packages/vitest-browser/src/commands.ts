@@ -5,7 +5,7 @@
 // and with @testing-library/user-event for keyboard and form input.
 import { readFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
-import { userEvent as userEventBase } from "@testing-library/user-event";
+import type { UserEvent, userEvent as UserEventApi } from "@testing-library/user-event";
 import * as internalBrowser from "vitest/internal/browser";
 import { moveTo, resetPointer } from "./pointer.js";
 
@@ -48,13 +48,20 @@ export function nativeWindowApi(): NativeWindowApi | undefined {
   return win?.[key] ?? win?.document?._associatedWindow?.[key];
 }
 
-let ue: ReturnType<typeof userEventBase.setup> | undefined;
-function user() {
+// Loaded on the first keyboard or pointer action, not with the setup file:
+// user-event brings its own @testing-library/dom and aria-query, a second
+// copy next to the one a framework's Testing Library loads, and a test file
+// that never types or clicks through a provider command doesn't need it
+// (about 0.1 s of each Vuetify file's setup).
+let userEventModule: Promise<{ userEvent: typeof UserEventApi }> | undefined;
+let ue: UserEvent | undefined;
+async function user(): Promise<UserEvent> {
+  const { userEvent } = await (userEventModule ??= import("@testing-library/user-event"));
   // delay: null keeps user-event from awaiting setTimeout between actions, so
   // fake timers do not stall it (a real provider runs outside the page clock).
   // Actions go to the hit-tested element, which already skips
   // pointer-events:none boxes, so user-event's own check is off.
-  ue ??= userEventBase.setup({
+  ue ??= userEvent.setup({
     delay: null,
     document: (globalThis as any).document,
     pointerEventsCheck: 0
@@ -217,11 +224,11 @@ async function fill(el: any, text: string) {
 async function withModifiers(modifiers: string[] | undefined, action: () => Promise<void>) {
   if (!modifiers?.length) return action();
   const keys = modifiers.map((m) => (m === "ControlOrMeta" ? "Control" : m));
-  await user().keyboard(keys.map((k) => `{${k}>}`).join(""));
+  await (await user()).keyboard(keys.map((k) => `{${k}>}`).join(""));
   try {
     await action();
   } finally {
-    await user().keyboard(keys.map((k) => `{/${k}}`).join(""));
+    await (await user()).keyboard(keys.map((k) => `{/${k}}`).join(""));
   }
 }
 
@@ -288,11 +295,13 @@ export async function clickAtPoint(x: number, y: number): Promise<void> {
 // Playwright's click sends the move, the press and the release as separate input events,
 // so the page runs microtasks (Vue's watchers, for one) between the press and the release.
 async function pressAndRelease(target: Element, coords: object, keys: string) {
-  await user().pointer([
+  await (
+    await user()
+  ).pointer([
     { target, coords },
     { keys: keys.replace("]", ">]"), target, coords }
   ]);
-  await user().pointer({ keys: keys.replace("[", "[/"), target, coords });
+  await (await user()).pointer({ keys: keys.replace("[", "[/"), target, coords });
 }
 
 // Keyboard input with the editing shortcuts Chromium handles and
@@ -360,7 +369,7 @@ async function keyboardWithEditingShortcuts(text: string) {
   const held = new Set<string>();
   let pending = "";
   const flush = async () => {
-    if (pending) await user().keyboard(pending);
+    if (pending) await (await user()).keyboard(pending);
     pending = "";
   };
   for (const token of keyTokens(text)) {
@@ -406,11 +415,11 @@ async function editingShortcut(key: string, held: Set<string>) {
       // Read before user() replaces navigator.clipboard with its stub.
       const clipboard = (globalThis as any).navigator?.clipboard;
       const pasted = clipboard ? await clipboard.readText() : "";
-      await user().paste(pasted);
+      await (await user()).paste(pasted);
     } else if (key === "x") {
-      await user().cut();
+      await (await user()).cut();
     } else if (key === "c") {
-      await user().copy();
+      await (await user()).copy();
     } else {
       deleteWord(target, key === "Backspace" ? "backward" : "forward");
     }
@@ -481,12 +490,12 @@ const builtins: Record<string, Handler> = {
     const button = options?.button;
     const keys =
       button === "right" ? "[MouseRight]" : button === "middle" ? "[MouseMiddle]" : "[MouseLeft]";
-    await withModifiers(options?.modifiers, () =>
+    await withModifiers(options?.modifiers, async () =>
       point
         ? pressAndRelease(el, point.coords, keys)
         : button === "right" || button === "middle"
-          ? user().pointer({ keys, target: el })
-          : user().click(el)
+          ? (await user()).pointer({ keys, target: el })
+          : (await user()).click(el)
     );
   },
   async __vitest_dblClick(selector: any, options?: any) {
@@ -494,10 +503,10 @@ const builtins: Record<string, Handler> = {
     const point = await pointAtReceiving(found, options?.position);
     const el = point ? point.target : found;
     assertEnabled(el, options);
-    await user().dblClick(el);
+    await (await user()).dblClick(el);
   },
   async __vitest_tripleClick(selector: any) {
-    await user().tripleClick(await waitForSelector(selector));
+    await (await user()).tripleClick(await waitForSelector(selector));
   },
   async __vitest_fill(selector: any, text: string) {
     await fill(await waitForSelector(selector), text);
@@ -519,13 +528,13 @@ const builtins: Record<string, Handler> = {
       moveTo(found, { x: r.left + r.width / 2, y: r.top + r.height / 2 });
       await providerLatency();
     } else {
-      await user().hover(found);
+      await (await user()).hover(found);
     }
   },
   async __vitest_selectOptions(selector: any, values: any[]) {
     const el = await waitForSelector(selector);
     const resolved = values.map((v) => (typeof v === "string" ? v : resolveSelector(v.element)));
-    await user().selectOptions(el, resolved as any);
+    await (await user()).selectOptions(el, resolved as any);
   },
   async __vitest_upload(selector: any, files: any[]) {
     const el = resolveSelector(selector);
@@ -537,7 +546,7 @@ const builtins: Record<string, Handler> = {
       const bytes = Buffer.from(f.base64, "base64");
       return new File([bytes], f.name, { type: f.mimeType });
     });
-    await user().upload(el as HTMLElement, list);
+    await (await user()).upload(el as HTMLElement, list);
   },
   __vitest_dragAndDrop() {
     throw new NeedsBrowserError("userEvent.dragAndDrop (pointer coordinates and hit testing)");
@@ -580,7 +589,7 @@ const builtins: Record<string, Handler> = {
     const el = await waitForSelector(selector);
     if (!options?.skipClick && (globalThis as any).document.activeElement !== el)
       (el as HTMLElement).focus();
-    await user().keyboard(text);
+    await (await user()).keyboard(text);
     return { unreleased: [] };
   },
   async __vitest_tab(options?: any) {
@@ -597,7 +606,7 @@ const builtins: Record<string, Handler> = {
     };
     doc.addEventListener("focusin", onFocusIn, true);
     try {
-      await user().tab({ shift: options?.shift });
+      await (await user()).tab({ shift: options?.shift });
     } finally {
       doc.removeEventListener("focusin", onFocusIn, true);
     }
