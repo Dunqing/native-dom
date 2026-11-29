@@ -470,6 +470,43 @@ describe("runtime platform", () => {
     expect(orientation.unlock()).toBeUndefined();
   });
 
+  it("ignores nodes outside the document in selection changes, as Chromium does", () => {
+    const window = new Window();
+    const { document } = window;
+    document.body.innerHTML = "<p>in</p>";
+    const inside = document.querySelector("p")!.firstChild!;
+    const detached = document.createElement("div");
+    detached.textContent = "hello";
+    const outside = detached.firstChild!;
+    const selection = window.getSelection()!;
+
+    selection.setBaseAndExtent(outside, 5, outside, 5);
+    selection.collapse(outside, 1);
+    selection.selectAllChildren(detached);
+    const range = document.createRange();
+    range.setStart(outside, 0);
+    selection.addRange(range);
+    expect(selection.rangeCount).toBe(0);
+
+    selection.collapse(inside, 1);
+    selection.extend(outside, 2);
+    expect([selection.rangeCount, selection.focusNode, selection.focusOffset]).toEqual([
+      1,
+      inside,
+      1
+    ]);
+    expect(selection.containsNode(outside)).toBe(false);
+
+    // A connected shadow tree stays selectable.
+    const host = document.createElement("div");
+    document.body.append(host);
+    const shadowText = host
+      .attachShadow({ mode: "open" })
+      .appendChild(document.createTextNode("x"));
+    selection.collapse(shadowText, 1);
+    expect(selection.rangeCount).toBe(1);
+  });
+
   it("queues one selectionchange per batch of document selection changes, as Chromium does", async () => {
     const window = new Window();
     const { document } = window;

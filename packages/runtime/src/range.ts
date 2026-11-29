@@ -107,7 +107,11 @@ export class Selection {
   }
 
   addRange(range: Range): void {
-    if (!this.#range && rangeOwnerDocument(range) === this.#ownerDocument) {
+    if (
+      !this.#range &&
+      rangeOwnerDocument(range) === this.#ownerDocument &&
+      belongsToDocument(range.startContainer, this.#ownerDocument)
+    ) {
       this.#associateRange(range);
     }
   }
@@ -910,8 +914,13 @@ function rangeOwnerDocument(range: Range): Document | undefined {
   return (range as unknown as Record<symbol, Document | undefined>)[ownerDocumentSymbol];
 }
 
+/**
+ * Whether a selection of `document` can hold `node`: the Selection API ignores nodes whose
+ * root is not the document, such as a tree that is not connected, as Chromium does. Nodes
+ * in a connected shadow tree stay selectable, as in Chromium.
+ */
 function belongsToDocument(node: Node, document: Document): boolean {
-  return node === document || node.ownerDocument === document;
+  return node === document || (node.ownerDocument === document && node.isConnected);
 }
 
 // A Text node in the DOM Standard's sense, which includes CDATA sections.
