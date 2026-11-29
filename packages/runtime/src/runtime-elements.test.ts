@@ -1127,6 +1127,83 @@ describe("runtime elements", () => {
     expect(style.sheet).toBeNull();
   });
 
+  it("gives a style element a sheet only for CSS and replaces it on each update", async () => {
+    const window = new Window();
+    const { document } = window;
+    const style = document.createElement("style") as HTMLStyleElement;
+    style.type = "no/mime";
+    style.textContent = "body { color: green; }";
+    let loads = 0;
+    style.addEventListener("load", () => loads++);
+    document.head.append(style);
+
+    expect(style.sheet).toBeNull();
+    expect(window.getComputedStyle(document.body).color).toBe("rgb(0, 0, 0)");
+    style.type = "TEXT/CSS";
+    expect(document.styleSheets).toEqual([style.sheet]);
+    expect(window.getComputedStyle(document.body).color).toBe("rgb(0, 128, 0)");
+    style.type = " text/css ";
+    expect(document.styleSheets).toEqual([]);
+    style.removeAttribute("type");
+
+    const sheet = style.sheet!;
+    style.append(document.createComment(""));
+    expect(style.sheet).not.toBe(sheet);
+    expect(sheet.ownerNode).toBeNull();
+    expect(style.sheet!.rules).toBe(style.sheet!.cssRules);
+    expect(style.sheet!.addRule("p", "color: red")).toBe(-1);
+    expect(style.sheet!.cssRules[1].cssText).toBe("p { color: red; }");
+    style.sheet!.removeRule(1);
+    expect(style.sheet!.cssRules).toHaveLength(1);
+
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(loads).toBe(1);
+    style.textContent = "body { color: blue; }";
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(loads).toBe(2);
+  });
+
+  it("lists a shadow root's own sheets in shadowRoot.styleSheets", () => {
+    const window = new Window();
+    const host = window.document.createElement("div");
+    window.document.body.append(host);
+    const shadow = host.attachShadow({ mode: "open" });
+    const style = window.document.createElement("style") as HTMLStyleElement;
+    style.textContent = ":host { color: red; }";
+    shadow.append(style);
+    shadow.adoptedStyleSheets = [new window.CSSStyleSheet()];
+
+    expect(shadow.styleSheets).toEqual([style.sheet]);
+    expect(window.document.styleSheets).toEqual([]);
+  });
+
+  it("resolves URLs against the first base element and the content-language pragma", () => {
+    const window = new Window({ url: "https://example.test/dir/page.html" });
+    const { document } = window;
+    document.head.innerHTML =
+      '<base href="data:/,x"><base href="https://cdn.example.test/">' +
+      '<meta http-equiv="content-language" content="de-DE">';
+    const link = document.createElement("a") as HTMLAnchorElement;
+    link.href = "blah";
+
+    // A data: base URL falls back to the document's URL.
+    expect(link.href).toBe("https://example.test/dir/blah");
+    document.querySelector("base")!.remove();
+    expect(link.href).toBe("https://cdn.example.test/blah");
+    expect((document.querySelector("base") as HTMLBaseElement).href).toBe(
+      "https://cdn.example.test/"
+    );
+
+    const meta = document.createElement("meta") as HTMLMetaElement;
+    meta.httpEquiv = "content-language";
+    meta.content = "fr";
+    document.head.append(meta);
+    expect(document.querySelector(":root:lang(fr)")).toBe(document.documentElement);
+    meta.remove();
+    expect(document.querySelector(":root:lang(fr)")).toBe(document.documentElement);
+    expect((document.createElement("link") as HTMLLinkElement).fetchPriority).toBe("auto");
+  });
+
   it("applies stylesheet rules with fast selector prefiltering", () => {
     const window = new Window();
     const style = window.document.createElement("style");

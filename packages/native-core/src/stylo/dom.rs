@@ -800,6 +800,10 @@ impl<'a> TElement for SN<'a> {
                     }
                     current = TElement::traversal_parent(&el);
                 }
+                // Without a lang attribute, the meta-set language of the document.
+                if found.is_none() && self.store().content_language.is_some() {
+                    found = self.store().element_language(self.0.id).map(str::to_owned);
+                }
                 found
             }
         };

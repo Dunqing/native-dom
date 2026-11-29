@@ -140,11 +140,14 @@ impl DocumentStore {
     }
 
     /// The element's language: the `lang` attribute of it or its nearest
-    /// ancestor that has one (in XML documents `xml:lang` first). `None`
-    /// when no ancestor declares one.
-    fn element_language(&self, id: NodeId) -> Option<&str> {
+    /// ancestor that has one (in XML documents `xml:lang` first), else, for an
+    /// element in the document, the language a `<meta http-equiv=content-language>`
+    /// set. `None` when there is neither.
+    pub(crate) fn element_language(&self, id: NodeId) -> Option<&str> {
         let mut current = Some(id);
+        let mut last = id;
         while let Some(element_id) = current {
+            last = element_id;
             if let Ok(NodeData {
                 kind: NodeKind::Element(element),
                 ..
@@ -161,7 +164,9 @@ impl DocumentStore {
             }
             current = self.inheritance_parent(element_id);
         }
-        None
+        let language = self.content_language.as_deref()?;
+        let in_document = self.node(last).ok()?.parent == Some(self.document_node());
+        in_document.then_some(language)
     }
 
     /// Whether `:lang(range)` matches: the element's language equals `range`

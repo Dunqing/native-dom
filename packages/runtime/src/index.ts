@@ -107,6 +107,7 @@ import {
   normalizeSelectorInput,
   parseNonNegativeInteger,
   resolveElementUrl,
+  resolveUrlAgainst,
   serializeNonNegativeNumber
 } from "./dom-utils.js";
 import {
@@ -2623,6 +2624,16 @@ export class Window extends EventTarget {
     for (const link of document._elementsByQualifiedName(document._documentNodeId(), "link")) {
       (link as HTMLLinkElement)._processStylesheet();
     }
+    for (const meta of document._elementsByQualifiedName(document._documentNodeId(), "meta")) {
+      if (meta instanceof HTMLMetaElement) {
+        meta._processPragma();
+      }
+    }
+    for (const style of document._elementsByQualifiedName(document._documentNodeId(), "style")) {
+      if (style instanceof HTMLStyleElement) {
+        style._queueLoadEvent();
+      }
+    }
   }
 
   setTimeout(handler: TimerHandler, timeout?: number, ...arguments_: unknown[]): TimerHandle {
@@ -4583,6 +4594,10 @@ export class Node extends EventTarget {
 
   #installWindowNamedPropertiesForInsertedNode(node: Node): void {
     if (!(node instanceof Element) && !(node instanceof DocumentFragment)) {
+      // Text inserted into a style element updates its sheet, which fires load.
+      if (this instanceof HTMLStyleElement) {
+        this._queueLoadEvent();
+      }
       return;
     }
     const document = this._document;
@@ -4590,7 +4605,9 @@ export class Node extends EventTarget {
     if (
       !runsScripts &&
       !(node instanceof HTMLIFrameElement) &&
-      !(node instanceof HTMLLinkElement)
+      !(node instanceof HTMLLinkElement) &&
+      !(node instanceof HTMLStyleElement) &&
+      !(node instanceof HTMLMetaElement)
     ) {
       // One native call, which also asks whether this node is connected and returns null,
       // allocating nothing, for the many insertions with no ids or forms.
@@ -4608,6 +4625,10 @@ export class Node extends EventTarget {
       node._loadInitialDocument();
     } else if (node instanceof HTMLLinkElement) {
       node._processStylesheet();
+    } else if (node instanceof HTMLStyleElement) {
+      node._queueLoadEvent();
+    } else if (node instanceof HTMLMetaElement) {
+      node._processPragma();
     }
   }
 }
@@ -4659,6 +4680,10 @@ export class Document extends Node {
   #bodyId: NodeId;
   #treeRootsVersion = -1;
   #mutationVersion = 0;
+  // The base URL baseURI last computed, for this mutation version and document URL.
+  #baseUrl = "";
+  #baseUrlFallback = "";
+  #baseUrlVersion = -1;
   #styleVersion = 0;
   #treeVersion = 0;
   #styleSheetOwners: Element[] = [];
@@ -4864,12 +4889,28 @@ export class Document extends Node {
       : null;
   }
 
+  /**
+   * The document base URL: the frozen base URL of the first base element with an href,
+   * which falls back to the document's URL when it doesn't parse or is a data: or
+   * javascript: URL. Element URLs resolve against it, so it is kept until a mutation.
+   */
   get baseURI(): string {
-    const base = this.querySelector("base[href]");
-    if (base) {
-      return resolveElementUrl(base, base.getAttribute("href") ?? "");
+    const url = this.URL;
+    if (this.#baseUrlVersion === this.#mutationVersion && this.#baseUrlFallback === url) {
+      return this.#baseUrl;
     }
-    return this.URL;
+    let baseUrl = url;
+    const href = this.querySelector("base[href]")?.getAttribute("href");
+    if (href != null) {
+      const frozen = resolveUrlAgainst(href, url);
+      if (URL.canParse(frozen) && !/^(?:data|javascript):/i.test(frozen)) {
+        baseUrl = frozen;
+      }
+    }
+    this.#baseUrl = baseUrl;
+    this.#baseUrlFallback = url;
+    this.#baseUrlVersion = this.#mutationVersion;
+    return baseUrl;
   }
 
   get characterSet(): string {
@@ -4939,15 +4980,7 @@ export class Document extends Node {
       this.#styleSheetOwners = [...this.querySelectorAll("style,link")];
       this.#styleSheetOwnersVersion = version;
     }
-    return this.#styleSheetOwners
-      .map((element) =>
-        element instanceof HTMLStyleElement || element instanceof HTMLLinkElement
-          ? element.sheet
-          : element instanceof SVGStyleElement
-            ? element.sheet
-            : null
-      )
-      .filter((sheet): sheet is CSSStyleSheet => sheet !== null);
+    return ownedStyleSheets(this.#styleSheetOwners);
   }
 
   get adoptedStyleSheets(): CSSStyleSheet[] {
@@ -10507,7 +10540,10 @@ export class HTMLSpanElement extends HTMLElement {}
 
 export class HTMLBaseElement extends HTMLElement {
   get href(): string {
-    return resolveElementUrl(this, getAttributeOf(this, "href") ?? this.ownerDocument?.URL ?? "");
+    // Against the document's URL, the fallback base URL, rather than the base URL.
+    const url = this.ownerDocument?.URL ?? "about:blank";
+    const href = getAttributeOf(this, "href");
+    return href === null ? url : resolveUrlAgainst(href, url);
   }
 
   set href(value: string) {
@@ -12182,7 +12218,31 @@ export class HTMLParamElement extends HTMLElement {
 
 defineHTMLElementForwarders(HTMLParamElement.prototype, ["name", "type"]);
 
+/** The fetchpriority attribute as its enumerated IDL value, "auto" when invalid. */
+function fetchPriorityOf(element: Element): string {
+  const value = getAttributeOf(element, "fetchpriority")?.toLowerCase();
+  return value === "high" || value === "low" || value === "auto" ? value : "auto";
+}
+
 export class HTMLMetaElement extends HTMLElement {
+  /**
+   * Internal: applies the element's pragma directive when it is inserted into a
+   * document. Only content-language has an effect: as in Chromium, its content,
+   * taken as it is, becomes the language `:lang()` matches without a lang attribute.
+   */
+  _processPragma(): void {
+    const content = getAttributeOf(this, "content");
+    if (
+      content !== null &&
+      getAttributeOf(this, "http-equiv")?.toLowerCase() === "content-language" &&
+      this.isConnected
+    ) {
+      this._document._native.setContentLanguage(content);
+      // Which elements :lang() matches changed, though the tree didn't.
+      this._document._bumpMutationVersion(true, false);
+    }
+  }
+
   get content(): string {
     return getAttributeOf(this, "content") ?? "";
   }
@@ -12440,6 +12500,14 @@ export class HTMLLinkElement extends HTMLElement {
     toggleBooleanAttribute(this, "disabled", value);
   }
 
+  get fetchPriority(): string {
+    return fetchPriorityOf(this);
+  }
+
+  set fetchPriority(value: string) {
+    setAttributeOf(this, "fetchpriority", String(value));
+  }
+
   get sheet(): CSSStyleSheet | null {
     this._processStylesheet();
     this.#sheet?._syncOwnerAttributes(getAttributeOf(this, "media"), getAttributeOf(this, "title"));
@@ -12693,10 +12761,7 @@ export class HTMLScriptElement extends HTMLElement {
   }
 
   get fetchPriority(): string {
-    const value = getAttributeOf(this, "fetchpriority");
-    return value === "high" || value === "low" || value === "normal" || value === "auto"
-      ? value
-      : "auto";
+    return fetchPriorityOf(this);
   }
 
   set fetchPriority(value: string) {
@@ -13556,9 +13621,9 @@ defineEventHandlerAttributes(HTMLSelectElement.prototype, ["change", "input"]);
 
 export class HTMLStyleElement extends HTMLElement {
   #sheet: CSSStyleSheet | null = null;
-  #sheetText = "";
   #sheetStamp = -1;
   #sheetStore: NativeDocumentBinding | null = null;
+  #loadQueued = false;
 
   // As in Chromium, `disabled` is the sheet's flag: false and ignored without a sheet.
   get disabled(): boolean {
@@ -13588,28 +13653,68 @@ export class HTMLStyleElement extends HTMLElement {
     setAttributeOf(this, "type", String(value));
   }
 
+  get textContent(): string {
+    return super.textContent;
+  }
+
+  set textContent(value: string) {
+    super.textContent = value;
+    this._queueLoadEvent();
+  }
+
   get sheet(): CSSStyleSheet | null {
-    if (!this.isConnected) {
+    // As in Chromium, a type other than CSS (case-insensitively) leaves no sheet.
+    if (!this.isConnected || !isCssStyleType(getAttributeOf(this, "type"))) {
+      if (this.#sheet !== null) {
+        this.#sheet._setOwnerNode(null);
+        this.#sheet = null;
+      }
       return null;
     }
-    this.#sheet ??= createOwnedStyleSheet("", this);
     // The text changes only with the element's children, so skip reading it
     // (all of a framework's stylesheet, often) after unrelated mutations.
     flushPendingElementInit(this);
     const store = this._document._native;
     const stamp = store.childrenStamp(this._id);
-    if (stamp !== this.#sheetStamp || store !== this.#sheetStore) {
+    if (this.#sheet === null || stamp !== this.#sheetStamp || store !== this.#sheetStore) {
+      // The HTML Standard's "update a style block", which Chromium follows: a change to
+      // the children replaces the sheet, even one that leaves the text as it was.
+      this.#sheet?._setOwnerNode(null);
+      this.#sheet = createOwnedStyleSheet(this.textContent, this);
       this.#sheetStamp = stamp;
       this.#sheetStore = store;
-      const text = this.textContent;
-      if (text !== this.#sheetText) {
-        this.#sheet._replaceText(text);
-        this.#sheetText = text;
-      }
     }
     this.#sheet._syncOwnerAttributes(getAttributeOf(this, "media"), getAttributeOf(this, "title"));
     return this.#sheet;
   }
+
+  /**
+   * Internal: fires load in a task once the element is connected or its text is set, as
+   * Chromium does after parsing a style block's sheet. Changes before the task fire one
+   * load. The sheet's @import rules don't load, so error never fires.
+   */
+  _queueLoadEvent(): void {
+    if (this.#loadQueued || !this.isConnected) {
+      return;
+    }
+    const window = this._document.defaultView;
+    if (!window) {
+      return;
+    }
+    this.#loadQueued = true;
+    // A task of the host's own, as fake timers don't hold back a browser's tasks.
+    hostScheduleTask(() => {
+      this.#loadQueued = false;
+      if (!window.closed && this.isConnected && isCssStyleType(getAttributeOf(this, "type"))) {
+        this.dispatchEvent(new Event("load"));
+      }
+    });
+  }
+}
+
+/** Whether a style element's type attribute names CSS: absent, empty or "text/css". */
+function isCssStyleType(type: string | null): boolean {
+  return type === null || type === "" || type.toLowerCase() === "text/css";
 }
 
 export class HTMLTextAreaElement extends HTMLElement {
@@ -14335,8 +14440,27 @@ function isShadowIncludingInclusiveAncestor(ancestor: Node, node: Node): boolean
   return false;
 }
 
+/** The sheets of a document's or shadow root's style and link elements, in tree order. */
+function ownedStyleSheets(owners: readonly Element[]): CSSStyleSheet[] {
+  const sheets: CSSStyleSheet[] = [];
+  for (const element of owners) {
+    const sheet =
+      element instanceof HTMLStyleElement ||
+      element instanceof HTMLLinkElement ||
+      element instanceof SVGStyleElement
+        ? element.sheet
+        : null;
+    if (sheet !== null) {
+      sheets.push(sheet);
+    }
+  }
+  return sheets;
+}
+
 export class ShadowRoot extends DocumentFragment {
   #adoptedStyleSheets: CSSStyleSheet[] = [];
+  #styleSheetOwners: Element[] = [];
+  #styleSheetOwnersVersion = -1;
   #adoptedStyleSheetList: CSSStyleSheet[] | null = null;
   readonly #clonable: boolean;
   readonly #delegatesFocus: boolean;
@@ -14402,6 +14526,16 @@ export class ShadowRoot extends DocumentFragment {
 
   set innerHTML(html: string) {
     super.innerHTML = html;
+  }
+
+  /** The sheets of the shadow tree's style and link elements, without adopted sheets. */
+  get styleSheets(): readonly CSSStyleSheet[] {
+    const version = this._document._treeVersion();
+    if (version !== this.#styleSheetOwnersVersion) {
+      this.#styleSheetOwners = [...this.querySelectorAll("style,link")];
+      this.#styleSheetOwnersVersion = version;
+    }
+    return ownedStyleSheets(this.#styleSheetOwners);
   }
 
   get adoptedStyleSheets(): CSSStyleSheet[] {

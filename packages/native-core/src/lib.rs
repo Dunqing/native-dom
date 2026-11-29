@@ -1197,6 +1197,13 @@ impl NativeDocument {
         self.store.quirks_mode = quirks;
     }
 
+    /// Sets the document's pragma-set default language, which `:lang()` matches
+    /// for elements without a `lang` attribute.
+    #[napi]
+    pub fn set_content_language(&mut self, language: String) {
+        self.store.content_language = Some(language);
+    }
+
     #[napi]
     pub fn set_html_document(&mut self, is_html: bool) {
         self.store.is_html_document = is_html;

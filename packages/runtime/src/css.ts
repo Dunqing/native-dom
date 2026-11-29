@@ -2020,6 +2020,21 @@ export class CSSStyleSheet {
     bumpCssMutationVersion();
   }
 
+  // The legacy aliases Chromium keeps (CSSOM "Legacy CSSStyleSheet members").
+  get rules(): CSSRule[] {
+    return this.cssRules;
+  }
+
+  addRule(selector = "undefined", style = "undefined", index?: number): number {
+    const rule = `${String(selector)} { ${String(style)} }`;
+    this.insertRule(rule, index === undefined ? this.#ruleCount() : index);
+    return -1;
+  }
+
+  removeRule(index = 0): void {
+    this.deleteRule(index);
+  }
+
   replace(cssText: string): Promise<CSSStyleSheet> {
     if (!this.#constructed) {
       return Promise.reject(notConstructedError("replace"));

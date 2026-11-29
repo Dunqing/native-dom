@@ -133,6 +133,10 @@ pub struct DocumentStore {
     /// its doctype; `document.compatMode` reports it. Limited quirks counts as
     /// no-quirks there.
     pub(crate) quirks_mode: bool,
+    /// The pragma-set default language: the content of the first
+    /// `<meta http-equiv=content-language>` inserted into the document, as
+    /// Chromium takes it. Removing the element doesn't reset it.
+    pub(crate) content_language: Option<String>,
     /// Upper bound on the `on*` attributes in the store; it is never decremented for
     /// removed nodes, so zero means none exist anywhere.
     event_handler_attributes: usize,
@@ -246,6 +250,7 @@ impl DocumentStore {
             cdata_sections: FxHashSet::default(),
             is_html_document: true,
             quirks_mode: false,
+            content_language: None,
             event_handler_attributes: 0,
             stats: StoreStats::default(),
             live_ranges: LiveRanges::default(),
@@ -301,6 +306,7 @@ impl DocumentStore {
             cdata_sections: FxHashSet::default(),
             is_html_document: true,
             quirks_mode: false,
+            content_language: None,
             event_handler_attributes: 0,
             stats: StoreStats::default(),
             live_ranges: LiveRanges::default(),
