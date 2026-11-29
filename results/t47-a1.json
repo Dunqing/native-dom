@@ -1,0 +1,33 @@
+{
+ "task": "t47",
+ "attempt": 1,
+ "status": "landed",
+ "sha": {
+  "research": "31e5dc5 (research/browser-mode-on-native-dom, research/browser-mode/data/2026-11-29-memory/README.md)",
+  "main": null
+ },
+ "gate": "main not changed; CI not run (billing)",
+ "summary": {
+  "builds": "main b2652fa. Default build: napi build --release --features layout (mimalloc, 16,927,680 B). Counter build: --features layout,alloc-counter from wip/perf-2-t47 7a38360 (System allocator + calls/allocs/bytes/live/peak counters, 17,082,232 B). Node 22.23.5, 4 vCPU shared container; memory sampled per process from /proc/<pid>/smaps_rollup (PSS) every 250 ms.",
+  "browser_mode_vs_chromium": "Whole-tree PSS, 3 rounds after warmup, maxWorkers 4, layout on. Vuetify (423/423 every run): Chromium peak 2205 [2030-2269] MB, mean 1485; native-dom threads peak 1181 [1179-1211], mean 807 (1.87x / 1.84x less); forks peak 1280, mean 700. bits-ui (792/792): Chromium peak 2071 [2046-2090], mean 1586; threads peak 1640 [1379-1675], mean 1049 (1.26x / 1.51x less); forks 1400 / 754; both pools bimodal on bits-ui. The Vitest main process + Vite server is 663/860 MB of the Chromium tree and is also inside native-dom's main process. RSS sums overstate Chromium by 420-600 MB vs PSS. Chromium = preinstalled headless shell 158 (r1243) symlinked for the pinned revisions.",
+  "realworld_vs_happy_jsdom": "Whole-tree PSS peak (3-4 rounds, harness default workers, layout off): tanstack-react-query happy 686, jsdom 798, native 713 MB; vueuse happy 647, jsdom 767, native 640. Median per-worker peak: react-query 114/144/114 (happy/jsdom/native), vueuse 66/116/57. First native run per fresh suite root had a one-off 415-463 MB process (excluded; unidentified).",
+  "per_worker_attribution": "V8 used heap per worker at file end: Vuetify median 52 MB [p90 85, max 208], bits-ui 78 [151, 257]; external ~3.4 MB. Live JS heap by source (sampling profiler): native-dom runtime 11.7% (Vuetify) / 15.6% (bits-ui); framework 54/31%, app 12/15%, Vitest+module runner 6/14%. native-dom's top live sites: Node constructor (wrappers), textContent strings, addEventListener, innerHTML, window named properties. Rust live (process, 4 workers) at file end median 6.5/3.3 MB, max 66/146 MB, back to 2-6 MB at the end (no cross-file leak): Rust is 5-10% of the process peak. Fixed per process: node code 36 MB RSS, binding code 9.8 MB RSS, runtime import +11 MB RSS / +4 MB heap, Window +2 MB RSS / 7 KB Rust.",
+  "rust_by_subsystem": "DHAT, Vuetify CSS (694 KB) + 2,007 elements: Stylo stylesheet 5.0 MB live, style resolution 1.6, node/tree storage 1.6, stylist/invalidation maps 1.5, napi string args 0.75, html5ever 0.1. The 694 KB stylesheet is 7.2 MB live Rust (10x its text) per worker that loads it. Per element+text (2 attrs): Rust 972 B tree, +780 B computed style, +910 B layout; JS wrappers 273 B each. NodeSlot ~200+ B (five Option<NodeId> of usize+u32, owned String tag names/attrs/text). Removed nodes are never reclaimed (slot generation never bumped, no free path): innerHTML replace of a 13-element component retains 11.1 KB per call after GC, textContent= 272 B. mimalloc RSS per element 25-80% above glibc for the same live bytes (probe only).",
+  "allocations_per_op": "Zero Rust and ~0 JS: appendChild/removeChild existing node, getAttribute, setAttribute same value, traversal getters. createElement 503 B JS + 1 Rust alloc; setAttribute changed 2 Rust allocs; classList.toggle 583 B JS; querySelectorAll 764 B JS, querySelector 113-115 B; getComputedStyle unchanged 333 B JS; add+removeEventListener 293 B; dispatchEvent 358 B; children+childNodes 182 B; innerHTML 13-element component 175 Rust allocs (13/element), 14.6 KB; style write + getComputedStyle 73 Rust allocs + 1.9 KB JS; class toggle + restyle 76 Rust allocs + 2.6 KB JS.",
+  "top_sources_ranked": "Allocation: (1) quadratic text append in the HTML parser (parser/sink.rs:139-210 clones the whole text node per chunk): 234 of 261 MB Rust allocation in Vuetify VBtn.spec; innerHTML of a 694 KB <style> requests 33.5 GB and takes 953 ms (50 KB: 244 MB), <pre> with the same text 14 allocs; textContent 0.2 ms. Fix: in-place push_str (proposed task; likely most of the 6.5 GB / 9.6 M Rust allocations over Vuetify's files). (2) restyle/layout per style change; (3) innerHTML 13 allocs/element (owned Strings); (4) JS per-call allocation in classList, querySelectorAll, unchanged getComputedStyle, dispatch, children/childNodes; (5) createElement wrapper. Memory: (1) Vitest/Vite main process and framework/app objects (84-88% of live JS heap) \u2014 not native-dom; (2) per-worker fixed cost; (3) native-dom JS wrappers/objects 12-16%; (4) Stylo stylesheet+stylist ~10x CSS text per worker; (5) node storage ~490 B/node without reclamation; (6) computed style/layout per element; (7) allocator slack."
+ },
+ "gotchas": [
+  "NAPI_RS_NATIVE_LIBRARY_PATH overrides every napi-rs binding in the process: bits-ui's Vitest 5 loads rolldown through it and fails ('Class extends value undefined'). Swap the .node in a cp -a copy of the suite install (cp --remove-destination; install files are hard links).",
+  "Node 22 lacks v8 total_allocated_bytes (packages/native-core/scripts/check-zero-alloc.mjs needs newer Node); measure JS allocation with --min/--max-semi-space-size=256 and a GC-count check.",
+  "/root/.local/bin/node is a version-picking shim: valgrind on it profiles bash. Use /opt/node22/bin/node; --jitless for standalone probes, --smc-check=all-non-file for Vitest (Vite needs wasm).",
+  "A standalone Window has layout off; NATIVE_DOM_LAYOUT=1 to measure layout.",
+  "Pinned Chromium r1234/r1248 aren't installed; the preinstalled /opt/pw-browsers/chromium_headless_shell-1243 works when symlinked under those revision names in PLAYWRIGHT_BROWSERS_PATH.",
+  "bench:real:install wipes suites/*: use a separate NATIVE_DOM_REALWORLD_ROOT for real-world suites when browser-mode links live in another root."
+ ],
+ "wip_branch": "wip/perf-2-t47 (7a38360: alloc-counter counts bytes, live and peak; not proposed for main)",
+ "proposed_followups": [
+  "Fix the parser's quadratic text append (in-place push_str in append_text / append_text_before_sibling) with a regression test; time a Vuetify/bits-ui browser-mode run before/after.",
+  "Reclaim removed nodes in the native store (free list + generation bump, released from wrapper finalizers and for wrapperless subtrees) \u2014 t48's design area.",
+  "Measure a System-allocator (or mimalloc-tuned) binding on whole suites: probes show 25-80% RSS slack per element under mimalloc."
+ ]
+}
