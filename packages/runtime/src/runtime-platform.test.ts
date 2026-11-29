@@ -2514,6 +2514,44 @@ describe("runtime platform", () => {
     expect(fired).toBe(false);
   });
 
+  it("applies sheet media from the window's own state, not a stubbed matchMedia", () => {
+    const window = new Window({ width: 1024, height: 768 });
+    const { document } = window;
+    document.body.innerHTML =
+      '<style media="(min-width: 1025px)">p { color: red }</style>' +
+      '<style media="(max-width: 1024px)">p { background-color: green }</style><p>x</p>';
+    const adopted = new window.CSSStyleSheet({ media: "(min-width: 2000px)" });
+    adopted.replaceSync("p { outline-color: red }");
+    document.adoptedStyleSheets = [adopted];
+    const paragraph = document.querySelector("p")!;
+    const read = () => {
+      const style = window.getComputedStyle(paragraph);
+      return [style.color, style.backgroundColor, style.outlineColor];
+    };
+    const expected = read();
+    expect(expected[1]).toBe("rgb(0, 128, 0)");
+    expect(expected[0]).not.toBe("rgb(255, 0, 0)");
+    expect(expected[2]).not.toBe("rgb(255, 0, 0)");
+
+    for (const matches of [true, false]) {
+      const stub = vi.fn((media: string) => ({ media, matches }));
+      window.matchMedia = stub as unknown as typeof window.matchMedia;
+      // Invalidate the pushed sheets so the media lists are evaluated again.
+      document.head.append(document.createElement("style"));
+      expect(read()).toEqual(expected);
+      expect(stub).not.toHaveBeenCalled();
+    }
+    // The Vitest environments make defaultView the global object, where tests stub
+    // matchMedia (vi.stubGlobal): that doesn't change the sheets either.
+    const stub = vi.fn((media: string) => ({ media, matches: true }));
+    const vitestGlobal = { matchMedia: stub };
+    Object.defineProperty(document, "defaultView", { configurable: true, get: () => vitestGlobal });
+    document.head.append(document.createElement("style"));
+    expect(read()).toEqual(expected);
+    expect(stub).not.toHaveBeenCalled();
+    Object.defineProperty(document, "defaultView", { value: window });
+  });
+
   it("updates media query lists on Happy DOM viewport changes", () => {
     const window = new Window({ width: 1024, height: 768 });
     const query = window.matchMedia("(min-width: 1025px)");

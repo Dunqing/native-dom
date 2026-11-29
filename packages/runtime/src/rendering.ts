@@ -215,7 +215,20 @@ function pushShadowSheets(
   }
 }
 
-type MediaView = { matchMedia?(query: string): { matches: boolean } };
+// The window's own media evaluation, not the script-visible matchMedia (see Window).
+type MediaView = { _mediaMatches(query: string): boolean };
+
+/**
+ * The window whose viewport and device settings a document's sheet media is evaluated
+ * against, or null for a document without a browsing context, whose sheets all apply.
+ * Not defaultView itself: the Vitest environments make that the global object, where
+ * tests stub matchMedia.
+ */
+function mediaViewOf(document: Document): MediaView | null {
+  return document.defaultView
+    ? (document as unknown as { _associatedWindow: MediaView })._associatedWindow
+    : null;
+}
 
 // Each document's preferred style sheet set name: as in Chromium, the title of the first
 // titled sheet added to it, kept once set.
@@ -285,7 +298,7 @@ function sheetApplies(sheet: CSSStyleSheet, view: MediaView | null): boolean {
     return false;
   }
   const media = sheet._mediaText();
-  return media === "" || !view?.matchMedia || view.matchMedia(media).matches;
+  return media === "" || !view || view._mediaMatches(media);
 }
 
 /**
@@ -540,7 +553,8 @@ export function styloBindingFor(element: Element): StyloBinding | null {
   };
   const owned = docWithSheets.styleSheets;
   const adopted = docWithSheets._adoptedSheets();
-  const sheets = activeSheets(owned, adopted, view as MediaView | null, document);
+  const mediaView = mediaViewOf(document);
+  const sheets = activeSheets(owned, adopted, mediaView, document);
   const sheetsKey = `${cssMutationVersion()}:${viewport}`;
   const pushed = styloPushedSheets.get(document);
   if (
@@ -571,7 +585,7 @@ export function styloBindingFor(element: Element): StyloBinding | null {
     binding,
     document,
     (document as unknown as { _treeVersion(): number })._treeVersion(),
-    view as MediaView | null
+    mediaView
   );
   // Reading the sheets can reparse a <style> element's text, so take the versions after.
   inputs.mutationVersion = document._mutationVersion();

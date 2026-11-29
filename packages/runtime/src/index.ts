@@ -2991,6 +2991,15 @@ export class Window extends EventTarget {
     return new MediaQueryList(media, () => evaluateMediaQuery(media, this), this);
   }
 
+  /**
+   * Whether `query` matches this window's own viewport and device settings. Style sheet
+   * media is evaluated here, never through the script-visible matchMedia, which tests
+   * commonly stub: as in Chromium, a stub doesn't change which sheets apply.
+   */
+  _mediaMatches(query: string): boolean {
+    return evaluateMediaQuery(normalizeMediaQuery(query), this);
+  }
+
   get scrollX(): number {
     return this.document.documentElement.scrollLeft;
   }
