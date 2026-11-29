@@ -1,0 +1,30 @@
+{
+ "task": "t58",
+ "attempt": 1,
+ "status": "landed",
+ "sha": {
+  "main": "25fac1a (feat(vitest-browser): run Vitest browser-mode suites in Node on native-dom), on 7f619be",
+  "research": "6a25ec7 (research/browser-mode-on-native-dom, after the dispatcher's identity rewrite; was e7c0364): research/browser-mode/data/2026-11-29-package/ and scripts/perf/t58/"
+ },
+ "gate": "Full AGENTS.md gate plus native-core.yml's steps (workspace config files changed) and release:packages:pack passed on 25fac1a, the exact tree pushed (15/15: cargo fmt --check, check, typecheck, test, build, pack:js:check, test:consumer, release:packages:pack, cargo test --features layout, clippy -D warnings, napi release layout build, runtime build+test, native-core build, typecheck:dts, pack --dry-run). Also passed on the two earlier rebases (dd21d57, 6e5106c) before main moved. CI not run (billing).",
+ "summary": {
+  "package": "@native-dom/vitest-browser (packages/vitest-browser), version 0.0.10, not published. API: nativeDomBrowser() Vite plugin for the browser project's plugins: turns test.browser off (keeps its locator/provider options), environment @native-dom/vitest (unless set), environmentOptions.nativeDom.layout forced true, pool 'threads' unless set, css { include: /.+/ } unless set, its setup file first, server.deps.inline += @native-dom/vitest-browser, @vitest/browser*, vitest-browser-*; resolves vitest/browser and @vitest/browser/context to its context module and @vitest/browser/dist/* through @vitest/browser-playwright. Subpaths: ./commands (registerCommands for in-process project commands, resolveSelector, pointAt, clickAtPoint, hitsElement, realSetTimeout, nativeWindowApi, NeedsBrowserError), ./context, ./setup. Peers: vitest, @vitest/browser-playwright (>=5 <6), @vitest/browser optional; deps @native-dom/vitest, @testing-library/user-event, @testing-library/dom. Vitest 5 only: the shim's Vitest 4 parent-iframe fake is dropped; measurement switches (ND_POINTER/HITTEST/CSS/...) removed, layout paths always on.",
+  "defaults_vs_shim": "Two changes, measured on Vuetify (same build, warmup + 2 rounds): no nativeDom() young-generation flags (peak PSS 1619 -> 1279 MB, wall unchanged) and Testing Library not inlined (wall 30 -> 29 s, summed setup 22.9 -> 20.9 s, 423/423 both). Recorded in docs/design/defaults.md 'Browser mode' (the 'becomes a package' paragraph replaced by usage and numbers).",
+  "pass_counts": "Whole suites, Chromium-passing set, measured at main ad002d7 + package (wip 5e4cce2 source, final defaults), release binding --features layout 16,939,936 B. Vuetify (pinned Vitest 4.1.11): 1332/1410 = 94.5% (last 79%); misses mostly need a browser (29 CDP touch drag, AudioContext/Path2D/video), 10 are Vitest 4-only 'Cannot find Tester element' (getIframeScale with position), left as is (Vitest 5 only). bits-ui (Vitest 5.1.0): 1580/1613 = 98.0% (last 97%).",
+  "timing": "t47 mem-variants (t09/t36 interleaved method, warmup + 3 rotating rounds, maxWorkers 4, d8e3211 file lists), same build. Vuetify: Chromium 34 s [32-35], package 30 s [30-31] = 1.12x (paired 1.07/1.12/1.14), 423/423 x3 both; gap to 1.5x 0.38x. bits-ui: Chromium 40 s [40-41], package 30 s [29-32] = 1.33x (paired 1.32/1.31/1.37), 792 x3 (Chromium 792/792/790); gap 0.17x. Target not met. Not the package: the research shim on the same build takes 29-30 s on Vuetify vs 24 s in t36 (main 40808cd) while Chromium is about the same (32-34 vs 31.5 s), so the drop from 1.32x/1.46x most likely came from main between 40808cd and ad002d7. Not bisected; suggest a task.",
+  "memory": "Peak whole-tree PSS (t47 method, same runs): Vuetify Chromium 2000 [1942-2082] MB vs package 1245 [1168-1269] (1.61x less), mean 1432 vs 806; bits-ui Chromium 1972 [1873-2074] vs 1673 [1353-1689] (1.18x less, bimodal as before), mean 1562 vs 1054.",
+  "not_done": "Publishing: the package is in pack:js:check, release:packages:pack, packages.yml's check job (paths, typecheck, test, build, pack dry run) and the consumer smoke test (packed tarball runs a browser-mode test), but deliberately NOT in release:packages' bumpp list, the publish job's pack/publish steps or the tag validation list, so the next packages-v tag won't publish it. Plan if approved: add packages/vitest-browser/package.json to release:packages (bumpp) and to packages.yml's Validate release tag list, add `vp pm pack --filter @native-dom/vitest-browser` to Pack packages and `publish_package \"@native-dom/vitest-browser\" \"native-dom-vitest-browser-${version}.tgz\"` after @native-dom/vitest."
+ },
+ "gotchas": [
+  "Bundling (vp pack) inlines a side-effect import into the importing entry after the external imports, which changes evaluation order: runner-state.ts must be its own build entry so context.js imports it before @vitest/browser/dist/context.js.",
+  "createRequire needs an absolute path: Vuetify sets root './src'; the plugin resolves config.root with path.resolve.",
+  "Package tests run before 'build' in CI's order and with the debug binding (no layout): the in-repo test runs a nested startVitest with the environment from ../vitest/src and the runtime aliased to src; toBeVisible and hit-target assertions need layout and are skipped without it.",
+  "vitest/internal/browser's types don't export __INTERNAL: import the namespace and read it untyped.",
+  "Measuring an out-of-tree install: link the suite's vitest, @vitest/browser and @vitest/browser-playwright next to the package (scripts/perf/t58/install.sh) so vitest/internal/browser resolves to the suite's copy, and allow server.fs '/'; project-command files reach the package's ./commands through an alias to the same file.",
+  "A plugin returning a single Plugin vs Plugin[]: measurement configs that spread the result break silently into 0-test runs (hit once; rerun).",
+  "Main moved three times during landing (8a4bdad, fbd29d8, 7f619be); each rebase needed a full gate rerun (~15 min)."
+ ],
+ "wip_branch": "wip/perf-2-t58 (WIP history), wip/perf-2-t58-land (same as main 25fac1a); both can be deleted",
+ "question": null,
+ "plan": null
+}
