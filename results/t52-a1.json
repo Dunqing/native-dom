@@ -1,0 +1,24 @@
+{
+ "task": "t52",
+ "attempt": 1,
+ "status": "landed",
+ "sha": {
+  "main": null,
+  "research": "4091587 (research/browser-mode-on-native-dom, research/browser-mode/data/2026-11-29-memory/t52-allocator.md)"
+ },
+ "gate": "main not changed (no switch justified); CI not run (billing)",
+ "summary": {
+  "decision": "Keep mimalloc v2 (main as is). No variant lowers peak or mean PSS clearly. System raises browser-mode mean PSS by 5-10%. Tuned mimalloc (purge_delay 0, abandoned_page_purge 1, arena_purge_mult 1) changes it by 0-2% in browser mode and by 0 on real-world suites when set inside the binding, and costs Vuetify +6% wall time (33.2 vs 31.4 s). t47's probe gap (mimalloc RSS per element 25-80% above glibc) doesn't carry over: Rust is 5-10% of the process peak.",
+  "builds": "main 5f7870f, napi build --platform --release --features layout. mi = mimalloc-safe 0.1.70 / mimalloc 2.5.2 as shipped (16,929,016 B); sys = system allocator (16,842,176 B); mi3 = mimalloc 3.6.1 (16,958,000 B); mitune = mi + MIMALLOC_* env (confounded: also tunes rolldown/Vite's mimalloc); mit = mimalloc-tuned feature, mi_option_set in a module_init (native-dom only); mitpd/mitap = single options. Features on wip/perf-2-t52 4250c19. .node swapped into workspace + every install copy per run (sha-checked). Node 22.23.5, 4 vCPU shared with other workers. PSS from smaps_rollup every 250 ms (t47).",
+  "browser_mode": "Threads pool, maxWorkers 4, layout on, warmup excluded, rounds rotated. Run 1 (with Chromium, 4 rounds) peak/mean PSS MB median: Vuetify Chromium 2068/1462, mi 1292/838, sys 1263/880, mi3 1281/852, mitune 1224/824; bits-ui Chromium 2070/1564, mi 1677/1041 (3/4 rounds in t47's high mode), sys 1376/829, mi3 1423/850, mitune 1370/756. Run 2 (no Chromium; Vuetify 4, bits-ui 6 rounds): Vuetify mi 1206/807, sys 1252/884, mit 1228/804, mitpd 1204/808, mitap 1261/842; bits-ui mi 1376/771, sys 1354/819, mit 1360/756, mitpd 1356/754, mitap 1380/758 (0 of 30 in the high mode, so the bimodality is not allocator-driven). Wall vs Chromium (run 1): Vuetify mi 1.14x, sys 1.13x, mi3 1.13x, mitune 1.11x; bits-ui mi 1.40x, sys 1.36x, mi3 1.36x, mitune 1.35x; none reaches 1.5x and the allocators are within noise of each other, except mit/mitpd on Vuetify run 2 (+6%).",
+  "realworld": "Forks pool, layout off, --runs=1 --warmup=0 --own-cost per run, 3 rotated rounds. Peak/mean PSS MB, own cost ms (happy/native): react-query happy 759/522 own 7110; mi 745/545, 2073 (3.43x, -14% to 4x); sys 716/526, 2176 (3.27x); mi3 748/549, 2238 (3.18x); mitune 765/525, 2271 (3.13x). vueuse happy 651/513, 36883; mi 652/513, 8188 (4.50x, met); sys 647/509, 8032 (4.59x); mi3 695/521, 8346; mitune 643/502, 8237. nuxt-ui happy 1657/999, 59932; mi 1462/969, 23662 (2.53x, -37% to 4x); sys 1442/967, 23410 (2.56x); mi3 1543/980, 23537; mitune 1428/902, 23518. mi vs mit control: nuxt-ui mean 973 vs 972, react-query 532 vs 543 (the -7% under mitune came from the env reaching other mimallocs). A/A control of 15 mi runs per suite: peak spread react-query 731-814, vueuse 621-725, nuxt-ui 1419-1544; every allocator difference is inside it."
+ },
+ "gotchas": [
+  "A realworld.ts --own-cost run without --warmup=0 runs the harness warmup too (3 runs per invocation; nuxt-ui ~250 s).",
+  "MIMALLOC_* environment variables tune every mimalloc in the process tree (rolldown/Vite in the Vitest main process), which moved nuxt-ui mean PSS by 7% without native-dom's allocator changing; set options inside the binding (mi_option_set in a napi module_init) to measure native-dom alone.",
+  "bits-ui's high-memory mode appeared only in the run that interleaved Chromium (mi 3/4, sys 1/4) and in 0 of 30 runs without it (unverified cause).",
+  "pnpm -w build rebuilds packages/native-core's .node without the layout feature; copy the measured build back before installing.",
+  "Bash arithmetic with a ?: inside $(( )) nested in an array index broke under bash's command substitution; compute the index separately."
+ ],
+ "wip_branch": "wip/perf-2-t52 (4250c19: system-allocator, mimalloc-v3, mimalloc-tuned measurement features; not for main)"
+}
