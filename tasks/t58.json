@@ -11,7 +11,7 @@
   "brief": "Under the user's \"yes, queue the browser package too\" (decisions.md 2026-11-29 ~11:00). Turn the browser-mode shim on research/browser-mode-on-native-dom into a package in packages/ (name per the repo's conventions, e.g. @native-dom/vitest-browser; propose in the result if unsure). Preconditions in docs/design/defaults.md \"Browser mode\" are met: the Stylo-only switch (411344f) and layout scrolling (01d74a4, 5064ca9, 5cc6811) are on main. Layout is always on in the package; keep Chromium's input semantics (pointer boundary-event order, clicks at the hit element, clipboard paste); pool 'threads' as t36 chose (research e131d96; d493bac fixed the shim for 3b35f0d's window.happyDOM removal); the @native-dom/vitest/reset and isolate:false guidance from t24 documented as optional. Done: the package builds, has tests, is in the gate and in packages.yml's release:packages:pack and the consumer test where applicable; Vuetify and bits-ui run through the package (not the research shim) with pass counts re-measured on the whole Chromium-passing set (last: 79% Vuetify, 97% bits-ui) and timing vs Chromium by the t09/t36 method (target >= 1.5x; last 1.32x/1.46x on threads), plus peak PSS vs Chromium by t47's method; README and docs/design/defaults.md updated (the \"becomes a package\" paragraph replaced by how to use it). No npm publishing: publishing needs the user's separate approval. The research branch stays as the record. Main at ad002d7 when added.",
   "model": null,
   "status": "running",
-  "session": null,
+  "session": "session_018ogydbocsFsJReEdBZQ4U4",
   "attempts": 1,
   "wip_branch": null,
   "approval": null,
