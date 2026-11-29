@@ -56,6 +56,31 @@ describe("native-dom Vitest environment", () => {
     }
   });
 
+  it("installs the timers as data properties, so spies can wrap them", async () => {
+    const { global, teardown } = await setupEnvironment();
+    try {
+      for (const key of ["setTimeout", "clearTimeout", "setInterval", "requestAnimationFrame"]) {
+        const descriptor = Object.getOwnPropertyDescriptor(global, key);
+        expect(descriptor?.writable, key).toBe(true);
+        expect(typeof descriptor?.value, key).toBe("function");
+      }
+      // What sinon.spy(globalThis, "clearTimeout") does.
+      const original = Object.getOwnPropertyDescriptor(global, "clearTimeout")!.value as (
+        handle: unknown
+      ) => void;
+      const calls: unknown[] = [];
+      global.clearTimeout = ((handle: unknown) => {
+        calls.push(handle);
+        original(handle);
+      }) as typeof clearTimeout;
+      const handle = global.setTimeout(() => {}, 1000);
+      global.clearTimeout(handle);
+      expect(calls).toEqual([handle]);
+    } finally {
+      await teardown();
+    }
+  });
+
   it("forwards the window's event handler attributes from the Vitest global", async () => {
     const { global, teardown } = await setupEnvironment();
     const calls: string[] = [];

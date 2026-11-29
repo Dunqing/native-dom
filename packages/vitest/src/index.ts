@@ -372,6 +372,18 @@ function layoutOption(options: unknown): boolean {
   return nativeDom?.layout === true;
 }
 
+const timerKeys = [
+  "setTimeout",
+  "clearTimeout",
+  "setInterval",
+  "clearInterval",
+  "requestAnimationFrame",
+  "cancelAnimationFrame",
+  "requestIdleCallback",
+  "cancelIdleCallback",
+  "queueMicrotask"
+];
+
 const resizeObserverKeys = ["ResizeObserver", "ResizeObserverEntry", "ResizeObserverSize"];
 const additionalKeysWithoutResizeObserver = additionalKeys.filter(
   (key) => !resizeObserverKeys.includes(key)
@@ -507,6 +519,20 @@ export function installWindowGlobals(
       : additionalKeys
   });
   profileRecord(profile, "populateGlobalMs", populateStart);
+
+  // populateGlobal installs accessors; the timers are data properties, as Node's own
+  // are, so sinon.spy(globalThis, "clearTimeout") and similar spies can wrap them.
+  const target = window as unknown as Record<string, unknown>;
+  for (const key of timerKeys) {
+    if (keys.has(key) && typeof target[key] === "function") {
+      Object.defineProperty(global, key, {
+        configurable: true,
+        enumerable: true,
+        writable: true,
+        value: (target[key] as (...args: unknown[]) => unknown).bind(window)
+      });
+    }
+  }
 
   const installEventTargetStart = mark(profile);
   for (const key of installGlobalEventTarget(global as Record<string, unknown>, window)) {
