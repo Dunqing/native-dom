@@ -1,0 +1,22 @@
+{
+  "task": "t70",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "57094ab (fix(vitest): refuse layout on a binding built without it), on main after d130337",
+  "gate": "Passed on 57094ab: cargo fmt --check, pnpm -w check, typecheck, test, build, pack:js:check, test:consumer, release:packages:pack. The first pnpm -w test failed only in jest-environment ('Failed to resolve entry for package @native-dom/register': the fresh checkout had no dist yet); rerun after pnpm -w build: all pass. native-core.yml steps not run (no native-core, Cargo or workspace config change). CI not run (billing).",
+  "summary": [
+    "(b) packages/vitest: with layout on (nativeDom.layout: true, or NATIVE_DOM_LAYOUT=1; =0 still turns it off) on a binding without layoutBox, setup throws: '@native-dom/vitest: environmentOptions.nativeDom.layout needs a @native-dom/native-core binding built with the `layout` feature, and the one loaded has none (the published binding is built without it). Build the binding with layout (... napi build --platform --release --features layout), or leave nativeDom.layout off'. packages/vitest-browser: nativeDomBrowser()'s config hook throws once, before any test runs (new src/layout-check.ts, which loads the binding via @native-dom/vitest -> runtime -> native-core in the main process; unresolvable = no error, the environment checks again). READMEs of both say so. Tests: refusal tests in both packages; NATIVE_DOM_VITEST_ALLOW_NO_LAYOUT=1 (internal, documented in source) keeps the old stubbed geometry for native-dom's own tests on the default no-layout binding: vitest-browser's vitest.config.ts env and the consumer smoke's browser run (packages/bench/src/vitest-environment-consumer-smoke.ts).",
+    "(a) linux-x64-gnu dist profile (native-core.yml's command, fat LTO, stripped), cold, separate target dirs, 4 vCPU, on 3eacc9d (= 57094ab's tree minus commit message; no native-core change): .node 8,613,520 B without layout vs 9,263,440 B with (+650 KB, +7.5%); gzip -9 3.41 vs 3.71 MB (+298 KB). Cold build 181 s vs 202 s (+21 s). Load with layout unused (fresh node 22.23.5 process, require + parse one small doc, 20 interleaved samples): require median 1.54 vs 2.04 ms (+0.5 ms), RSS growth on require 4.98 vs 6.75 MB (+1.8 MB), RSS after parse 44.2 vs 46.5 MB. Other matrix targets not built: they need macOS/Windows runners, napi-cross or musl cross toolchains. Data: research/browser-mode-on-native-dom 1d5540d, research/browser-mode/data/2026-11-29-t70-layout-binding/ (script in scripts/perf/t70/load.mjs).",
+    "Not changed: native-core.yml and the published build (switching to layout is held for the user)."
+  ],
+  "follow_ups": [
+    "@native-dom/jest-environment's nativeDom.layout (via @native-dom/register's createWindowGlobals) has no check yet: outside t70's files. The same check would go in register or jest-environment.",
+    "With the published binding still without layout, @native-dom/vitest-browser from npm now refuses to run instead of laying nothing out; the user's layout-build decision decides whether it is usable from npm."
+  ],
+  "gotchas": [
+    "In a fresh checkout, `pnpm -w test` before any `pnpm -w build` fails jest-environment's suite ('Failed to resolve entry for package @native-dom/register'): it needs register's dist. Run build once first (the gate order runs test before build).",
+    "nativeDomBrowser()'s in-repo tests and the consumer smoke run on the default (no-layout) binding, so they need NATIVE_DOM_VITEST_ALLOW_NO_LAYOUT=1; a new browser-mode test harness on the default binding will too.",
+    "The auto-mode classifier denied `git reset --hard origin/main` on the primary checkout even though it was clean; `git checkout -b <branch> origin/main` worked."
+  ],
+  "wip_branch": "wip/perf-2-t70 (same as main 57094ab; can be deleted)"
+}
