@@ -14,8 +14,8 @@
   "status": "blocked",
   "session": "session_018ogydcZCEUqTWLrjaT9pFu",
   "attempts": 1,
-  "wip_branch": null,
+  "wip_branch": "wip/perf-2-t46",
   "approval": null,
   "blocked_by": null,
-  "archived": false
+  "archived": true
 }
