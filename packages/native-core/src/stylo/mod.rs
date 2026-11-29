@@ -17,7 +17,7 @@ pub mod sheets;
 mod verify;
 
 pub use effects::ActiveEffect;
-pub use media::set_prefers_reduced_motion;
+pub use media::{page_color_scheme_is_dark, set_prefers_reduced_motion};
 
 use std::sync::atomic::Ordering;
 use std::sync::Once;
@@ -325,6 +325,24 @@ impl StyleEngine {
             .collect::<Vec<_>>();
         self.set_author_stylesheets(sheets.iter().map(sheet_handle).collect(), 0);
         self.author_sources = sources;
+    }
+
+    /// Sets the page's used color scheme for `color-scheme: normal`, which Stylo reads
+    /// from the device's color scheme (`media.rs` keeps `prefers-color-scheme` queries
+    /// off it), and restyles the document when it changes: every element whose
+    /// `color-scheme` is `normal` resolves system colors against it.
+    pub fn set_page_color_scheme(&mut self, store: &DocumentStore, dark: bool) {
+        let scheme = if dark {
+            PrefersColorScheme::Dark
+        } else {
+            PrefersColorScheme::Light
+        };
+        if self.stylist.device().color_scheme() == scheme {
+            return;
+        }
+        self.stylist.device_mut().set_color_scheme(scheme);
+        self.restyle_subtree(store, store.document_element());
+        self.sheets_dirty = true;
     }
 
     /// Makes the author stylesheets the first `keep` current CSSOM sheets followed by
@@ -3771,6 +3789,58 @@ mod tests {
         store.set_attribute(fs, "disabled", "").unwrap();
         engine.flush(&mut store, 0.0);
         assert_eq!(v(&engine, &store, a, "margin-right"), "3px");
+    }
+
+    #[test]
+    fn page_color_scheme_resolves_normal_and_leaves_media_queries_light() {
+        use super::page_color_scheme_is_dark as dark;
+        let list = |items: &[&str]| items.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert!(!dark(&list(&[])));
+        assert!(dark(&list(&["dark"])));
+        assert!(dark(&list(&[" only dark\n"])));
+        assert!(!dark(&list(&["light dark"])));
+        assert!(!dark(&list(&["normal", "dark"])));
+        // The first content that parses applies.
+        assert!(dark(&list(&[
+            "",
+            "light,dark",
+            ",,invalid",
+            "dark",
+            "light"
+        ])));
+        assert!(!dark(&list(&["dark; color: red"])));
+        assert!(!dark(&list(&["inherit", "dark"])));
+
+        let css = "@media (prefers-color-scheme: dark) { #n { width: 1px } } \
+                   @media (prefers-color-scheme: light) { #n { height: 2px } } \
+                   #n { color: CanvasText } #o { color-scheme: only light; color: CanvasText }";
+        let mut store = parse_html_document("<div id=n></div><div id=o></div>").unwrap();
+        let by_id = |store: &DocumentStore, id: &str| {
+            elements(store)
+                .into_iter()
+                .find(|n| {
+                    matches!(&store.node(*n).unwrap().kind, NodeKind::Element(e)
+                        if e.attributes.get("id").map(String::as_str) == Some(id))
+                })
+                .unwrap()
+        };
+        let (n, o) = (by_id(&store, "n"), by_id(&store, "o"));
+        let mut engine = StyleEngine::new(1024, 768);
+        engine.set_author_sheets(vec![css.to_owned()]);
+        engine.flush(&mut store, 0.0);
+        let light = engine.value(&store, n, "color").unwrap();
+        for dark in [true, false] {
+            engine.set_page_color_scheme(&store, dark);
+            engine.flush(&mut store, 0.0);
+            let value = |id, p| engine.value(&store, id, p).unwrap_or_default();
+            assert_eq!(value(n, "color") != light, dark);
+            assert_eq!(value(n, "color-scheme"), "normal");
+            assert_eq!(value(o, "color"), light);
+            assert_eq!([value(n, "width"), value(n, "height")], ["auto", "2px"]);
+        }
+        let sheet = super::sheets::CssomSheet::new(css);
+        assert_eq!(sheet.rule_prelude(&[0]), "(prefers-color-scheme: dark)");
+        assert_eq!(sheet.rule_prelude(&[1]), "(prefers-color-scheme: light)");
     }
 
     #[test]

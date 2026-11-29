@@ -15,11 +15,11 @@
       "totals": {
         "files": 2612,
         "subtests": 106354,
-        "pass": 98880,
+        "pass": 98896,
         "needs-layout": 436,
         "needs-navigation": 1834,
-        "real-gap": 4345,
-        "harness-limitation": 859,
+        "real-gap": 4334,
+        "harness-limitation": 854,
         "unexpected": 0,
         "unclassified": 0
       },
@@ -38,11 +38,11 @@
         "css/selectors": {
           "files": 300,
           "subtests": 5887,
-          "pass": 4681,
+          "pass": 4686,
           "needs-layout": 8,
           "needs-navigation": 623,
           "real-gap": 505,
-          "harness-limitation": 70,
+          "harness-limitation": 65,
           "unexpected": 0,
           "unclassified": 0
         },
@@ -115,10 +115,10 @@
         "html/semantics/document-metadata": {
           "files": 128,
           "subtests": 315,
-          "pass": 121,
+          "pass": 132,
           "needs-layout": 0,
           "needs-navigation": 72,
-          "real-gap": 102,
+          "real-gap": 91,
           "harness-limitation": 20,
           "unexpected": 0,
           "unclassified": 0
@@ -6296,24 +6296,7 @@
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
           "subtests": 3,
-          "pass": 1,
-          "failureCounts": {
-            "harness-limitation": 2
-          },
-          "failureSamples": [
-            {
-              "name": ":modal pseudo-class invalidation with showModal + close",
-              "status": "FAIL",
-              "message": "assert_equals: ancestor should be green since dialog is shown modally expected \"rgb(0, 128, 0)\" but got \"rgb(0, 0, 0)\"",
-              "classification": "harness-limitation"
-            },
-            {
-              "name": ":modal pseudo-class invalidation with showModal + remove",
-              "status": "FAIL",
-              "message": "assert_equals: ancestor should be green since dialog is shown modally expected \"rgb(0, 128, 0)\" but got \"rgb(0, 0, 0)\"",
-              "classification": "harness-limitation"
-            }
-          ]
+          "pass": 3
         },
         {
           "file": "css/selectors/invalidation/not-001.html",
@@ -6799,21 +6782,15 @@
           "file": "css/selectors/modal-pseudo-class.html",
           "harness": "OK",
           "subtests": 2,
-          "pass": 0,
+          "pass": 1,
           "failureCounts": {
-            "harness-limitation": 2
+            "harness-limitation": 1
           },
           "failureSamples": [
             {
-              "name": "Test that :modal matches modal <dialog>",
-              "status": "FAIL",
-              "message": "Failed to execute 'matches' on 'HTMLDialogElement': ':modal' is not a valid selector.",
-              "classification": "harness-limitation"
-            },
-            {
               "name": "Test that :modal matches the fullscreen element",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"SyntaxError: Failed to execute 'matches' on 'HTMLDivElement': ':modal' is not a valid selector.\"",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: element click intercepted error\"",
               "classification": "harness-limitation"
             }
           ]
@@ -6875,27 +6852,15 @@
           "file": "css/selectors/open-pseudo.html",
           "harness": "OK",
           "subtests": 3,
-          "pass": 0,
+          "pass": 2,
           "failureCounts": {
-            "harness-limitation": 3
+            "harness-limitation": 1
           },
           "failureSamples": [
             {
-              "name": "The dialog element should support :open.",
-              "status": "FAIL",
-              "message": "Failed to execute 'matches' on 'HTMLDialogElement': ':open' is not a valid selector.",
-              "classification": "harness-limitation"
-            },
-            {
-              "name": "The details element should support :open.",
-              "status": "FAIL",
-              "message": "Failed to execute 'matches' on 'HTMLDetailsElement': ':open' is not a valid selector.",
-              "classification": "harness-limitation"
-            },
-            {
               "name": "The select element should support :open.",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"SyntaxError: Failed to execute 'matches' on 'HTMLSelectElement': ':open' is not a valid selector.\"",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: element click intercepted error\"",
               "classification": "harness-limitation"
             }
           ]
@@ -24761,30 +24726,7 @@
           "file": "html/semantics/document-metadata/the-meta-element/color-scheme/meta-color-scheme-attribute-changes.html",
           "harness": "OK",
           "subtests": 8,
-          "pass": 5,
-          "failureCounts": {
-            "real-gap": 3
-          },
-          "failureSamples": [
-            {
-              "name": "Meta color-scheme initially 'dark'.",
-              "status": "FAIL",
-              "message": "assert_equals: expected \"dark\" but got \"light\"",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Set meta name to color-scheme.",
-              "status": "FAIL",
-              "message": "assert_equals: expected \"dark\" but got \"light\"",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Set content attribute of meta color-scheme to 'dark'.",
-              "status": "FAIL",
-              "message": "assert_equals: expected \"dark\" but got \"light\"",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 8
         },
         {
           "file": "html/semantics/document-metadata/the-meta-element/color-scheme/meta-color-scheme-empty-content-value.html",
@@ -24796,35 +24738,13 @@
           "file": "html/semantics/document-metadata/the-meta-element/color-scheme/meta-color-scheme-first-valid-applies.html",
           "harness": "OK",
           "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "Tree order decides which meta color-scheme applies.",
-              "status": "FAIL",
-              "message": "assert_equals: expected \"dark\" but got \"light\"",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 1
         },
         {
           "file": "html/semantics/document-metadata/the-meta-element/color-scheme/meta-color-scheme-insert.html",
           "harness": "OK",
           "subtests": 3,
-          "pass": 2,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "Inserted meta color-scheme applies",
-              "status": "FAIL",
-              "message": "assert_equals: expected \"dark\" but got \"light\"",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 3
         },
         {
           "file": "html/semantics/document-metadata/the-meta-element/color-scheme/meta-color-scheme-no-content-value.html",
@@ -24836,86 +24756,31 @@
           "file": "html/semantics/document-metadata/the-meta-element/color-scheme/meta-color-scheme-normal-descendant-change.html",
           "harness": "OK",
           "subtests": 2,
-          "pass": 1,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "Normal initially dark",
-              "status": "FAIL",
-              "message": "assert_equals: expected \"rgb(0, 0, 0)\" but got \"rgb(232, 232, 232)\"",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 2
         },
         {
           "file": "html/semantics/document-metadata/the-meta-element/color-scheme/meta-color-scheme-remove-head.html",
           "harness": "OK",
           "subtests": 2,
-          "pass": 1,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "Meta color-scheme applies.",
-              "status": "FAIL",
-              "message": "assert_equals: expected \"dark\" but got \"light\"",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 2
         },
         {
           "file": "html/semantics/document-metadata/the-meta-element/color-scheme/meta-color-scheme-remove.html",
           "harness": "OK",
           "subtests": 3,
-          "pass": 2,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "First meta applies.",
-              "status": "FAIL",
-              "message": "assert_equals: expected \"dark\" but got \"light\"",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 3
         },
         {
           "file": "html/semantics/document-metadata/the-meta-element/color-scheme/meta-color-scheme-single-value-in-body.html",
           "harness": "OK",
           "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "Meta color-scheme in body should apply.",
-              "status": "FAIL",
-              "message": "assert_equals: expected \"dark\" but got \"light\"",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 1
         },
         {
           "file": "html/semantics/document-metadata/the-meta-element/color-scheme/meta-color-scheme-single-value-in-head.html",
           "harness": "OK",
           "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "Meta color-scheme in head applies.",
-              "status": "FAIL",
-              "message": "assert_equals: expected \"dark\" but got \"light\"",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 1
         },
         {
           "file": "html/semantics/document-metadata/the-meta-element/color-scheme/meta-color-scheme-single-value-in-shadow-tree.html",
@@ -24927,18 +24792,7 @@
           "file": "html/semantics/document-metadata/the-meta-element/http-equiv-and-name-1.html",
           "harness": "OK",
           "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "<meta> set the color-scheme to dark",
-              "status": "FAIL",
-              "message": "assert_equals: expected \"dark\" but got \"light\"",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 1
         },
         {
           "file": "html/semantics/document-metadata/the-meta-element/http-equiv-and-name-2.html",

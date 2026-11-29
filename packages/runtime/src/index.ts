@@ -4792,6 +4792,8 @@ export class Document extends Node {
   #treeVersion = 0;
   #styleSheetOwners: Element[] = [];
   #styleSheetOwnersVersion = -1;
+  #hasMetaElements = false;
+  #pageColorSchemeVersion = -1;
   #eventHandlerAttributesVersion = -1;
   #mayHaveEventHandlerAttributes = true;
   /** Element namespaces; null for elements in no namespace. */
@@ -5092,7 +5094,44 @@ export class Document extends Node {
       this.#styleSheetOwners = [...this.querySelectorAll("style,link")];
       this.#styleSheetOwnersVersion = version;
     }
+    // Styles are computed after the sheets are read here, so this is where the page's
+    // color scheme catches up with its <meta> elements.
+    if (this.#hasMetaElements) {
+      this.#syncPageColorScheme();
+    }
     return ownedStyleSheets(this.#styleSheetOwners);
+  }
+
+  /** Internal: a <meta> element was connected, so the page may have a color scheme. */
+  _noteMetaElement(): void {
+    this.#hasMetaElements = true;
+    this.#pageColorSchemeVersion = -1;
+  }
+
+  /**
+   * Gives Stylo the page's color scheme, as Chromium takes it: the content of the
+   * first <meta name=color-scheme> in tree order whose content parses as a
+   * `color-scheme` value. Elements whose `color-scheme` is `normal` use it. Rechecked
+   * on every mutation once a <meta> has been connected (a meta set through innerHTML
+   * before then is missed, as for content-language).
+   */
+  #syncPageColorScheme(): void {
+    if (this.#pageColorSchemeVersion === this.#mutationVersion) {
+      return;
+    }
+    const contents: string[] = [];
+    for (const meta of this._elementsByQualifiedName(this._documentNodeId(), "meta")) {
+      const name = getAttributeOf(meta, "name");
+      const content = getAttributeOf(meta, "content");
+      if (content !== null && name?.toLowerCase() === "color-scheme") {
+        contents.push(content);
+      }
+    }
+    if (this._native.setPageColorScheme(contents)) {
+      // Every element's used color scheme may have changed, though the tree didn't.
+      this._bumpMutationVersion(true, false);
+    }
+    this.#pageColorSchemeVersion = this.#mutationVersion;
   }
 
   get adoptedStyleSheets(): CSSStyleSheet[] {
@@ -7600,7 +7639,7 @@ export class Element extends Node {
       this._document._native.setAttribute(this._id, normalizedName, stringValue);
       this.#syncStyleObjectFromAttribute(normalizedName, stringValue);
       this._document._bumpMutationVersion(
-        isStyleRelevantAttribute(normalizedName, this) &&
+        styleRelevantAttribute(normalizedName, this) &&
           (connected || this._document._isRenderedForStyle(this)),
         false
       );
@@ -7627,7 +7666,7 @@ export class Element extends Node {
     this._document._native.setAttribute(this._id, normalizedName, stringValue);
     this.#syncStyleObjectFromAttribute(normalizedName, stringValue);
     this._document._bumpMutationVersion(
-      isStyleRelevantAttribute(normalizedName, this) && this._document._isRenderedForStyle(this),
+      styleRelevantAttribute(normalizedName, this) && this._document._isRenderedForStyle(this),
       false
     );
     notifyResizeObserversForAttribute(this, normalizedName);
@@ -7993,7 +8032,7 @@ export class Element extends Node {
       this._document._native.removeAttribute(this._id, normalizedName);
       this.#syncStyleObjectFromAttribute(normalizedName, null);
       this._document._bumpMutationVersion(
-        isStyleRelevantAttribute(normalizedName, this) && this._document._isRenderedForStyle(this),
+        styleRelevantAttribute(normalizedName, this) && this._document._isRenderedForStyle(this),
         false
       );
       notifyResizeObserversForAttribute(this, normalizedName);
@@ -8009,7 +8048,7 @@ export class Element extends Node {
       this._document._native.removeAttribute(this._id, normalizedName);
       this.#syncStyleObjectFromAttribute(normalizedName, null);
       this._document._bumpMutationVersion(
-        isStyleRelevantAttribute(normalizedName, this) && this._document._isRenderedForStyle(this),
+        styleRelevantAttribute(normalizedName, this) && this._document._isRenderedForStyle(this),
         false
       );
       notifyResizeObserversForAttribute(this, normalizedName);
@@ -8024,7 +8063,7 @@ export class Element extends Node {
     this._document._native.removeAttribute(this._id, normalizedName);
     this.#syncStyleObjectFromAttribute(normalizedName, null);
     this._document._bumpMutationVersion(
-      isStyleRelevantAttribute(normalizedName, this) && this._document._isRenderedForStyle(this),
+      styleRelevantAttribute(normalizedName, this) && this._document._isRenderedForStyle(this),
       false
     );
     notifyResizeObserversForAttribute(this, normalizedName);
@@ -12587,6 +12626,17 @@ export class HTMLParamElement extends HTMLElement {
 
 defineHTMLElementForwarders(HTMLParamElement.prototype, ["name", "type"]);
 
+/**
+ * Whether changing attribute `name` on `element` can change computed styles: a meta
+ * element's name and content can change the page's color scheme.
+ */
+function styleRelevantAttribute(name: string, element: Element): boolean {
+  return (
+    isStyleRelevantAttribute(name, element) ||
+    ((name === "content" || name === "name") && element instanceof HTMLMetaElement)
+  );
+}
+
 /** The fetchpriority attribute as its enumerated IDL value, "auto" when invalid. */
 function fetchPriorityOf(element: Element): string {
   const value = getAttributeOf(element, "fetchpriority")?.toLowerCase();
@@ -12596,10 +12646,14 @@ function fetchPriorityOf(element: Element): string {
 export class HTMLMetaElement extends HTMLElement {
   /**
    * Internal: applies the element's pragma directive when it is inserted into a
-   * document. Only content-language has an effect: as in Chromium, its content,
+   * document, and lets the document track its color scheme (`#syncPageColorScheme`).
+   * Of the pragmas only content-language has an effect: as in Chromium, its content,
    * taken as it is, becomes the language `:lang()` matches without a lang attribute.
    */
   _processPragma(): void {
+    if (this.isConnected) {
+      this._document._noteMetaElement();
+    }
     const content = getAttributeOf(this, "content");
     if (
       content !== null &&

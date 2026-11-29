@@ -1,21 +1,35 @@
-//! Media features Stylo's Servo build does not know, which it would turn into a
-//! `not all` query, rewritten before Stylo parses a stylesheet.
+//! Media features rewritten before Stylo parses a stylesheet.
 //!
-//! `prefers-reduced-motion` is rewritten to a `-moz-device-pixel-ratio` query that
-//! always or never matches, as the device setting says, whose value names the original
-//! feature so CSSOM serialization can restore it. The setting is read when the sheet is
-//! parsed: sheets parsed before it changes keep the old result.
+//! `prefers-reduced-motion`, which Stylo's Servo build does not know (it would turn
+//! the query into `not all`), and `prefers-color-scheme`, which Stylo reads from the
+//! device's color scheme, are rewritten to a `-moz-device-pixel-ratio` query that
+//! always or never matches, whose value names the original feature so CSSOM
+//! serialization can restore it. `prefers-reduced-motion` matches as the device setting
+//! says; the setting is read when the sheet is parsed, so sheets parsed before it
+//! changes keep the old result. `prefers-color-scheme` matches the light preference
+//! Chromium has by default: the device's color scheme is the page's used color scheme
+//! for `color-scheme: normal` instead (`page_color_scheme_is_dark`).
 
 use std::borrow::Cow;
 use std::cell::Cell;
 
-/// The `prefers-reduced-motion` features `carry` rewrites, as Chromium serializes
-/// them. Stylo's Servo build does not know the feature and turns a query that uses it
-/// into `not all`.
-const REDUCED_MOTION: [&str; 3] = [
+use style::properties::{LonghandId, PropertyDeclaration, PropertyId, SourcePropertyDeclaration};
+use style::values::specified::color::ColorSchemeFlags;
+
+/// The features `carry` rewrites, as Chromium serializes them, indexed by form.
+const CARRIED: [&str; 6] = [
     "(prefers-reduced-motion)",
     "(prefers-reduced-motion: reduce)",
     "(prefers-reduced-motion: no-preference)",
+    "(prefers-color-scheme)",
+    "(prefers-color-scheme: light)",
+    "(prefers-color-scheme: dark)",
+];
+
+/// Each carried feature's name, the form of its boolean query, and its values.
+const FEATURES: [(&str, usize, [&str; 2]); 2] = [
+    ("prefers-reduced-motion", 0, ["reduce", "no-preference"]),
+    ("prefers-color-scheme", 3, ["light", "dark"]),
 ];
 
 thread_local! {
@@ -28,26 +42,46 @@ pub fn set_prefers_reduced_motion(reduce: bool) {
     REDUCE_MOTION.with(|cell| cell.set(reduce));
 }
 
-/// The feature Stylo parses in place of `REDUCED_MOTION[form]`: a
-/// `-moz-device-pixel-ratio` query that always matches (`<`) or never does (`:`),
-/// whose value names the form so serialization can restore it.
-fn reduced_motion_carrier(form: usize, matches: bool) -> String {
+/// Whether the carried feature `CARRIED[form]` matches.
+fn form_matches(form: usize) -> bool {
+    let reduce = REDUCE_MOTION.with(Cell::get);
+    match form {
+        0 | 1 => reduce,
+        2 => !reduce,
+        // A light preference: `(prefers-color-scheme)` and `light` match.
+        3 | 4 => true,
+        _ => false,
+    }
+}
+
+/// The feature Stylo parses in place of `CARRIED[form]`: a `-moz-device-pixel-ratio`
+/// query that always matches (`<`) or never does (`:`), whose value names the form so
+/// serialization can restore it.
+fn carrier(form: usize, matches: bool) -> String {
     let op = if matches { " <" } else { ":" };
     format!("(-moz-device-pixel-ratio{op} {})", 90001 + form)
 }
 
-/// Rewrites the `prefers-reduced-motion` features in a stylesheet's text to carriers
-/// that match as the device setting does. The setting is read at parse time.
+/// Rewrites the carried features in a stylesheet's text to carriers that match as the
+/// device does.
 pub(super) fn carry(css: &str) -> Cow<'_, str> {
-    const NAME: &str = "prefers-reduced-motion";
+    let mut css = Cow::Borrowed(css);
+    for (name, boolean, values) in FEATURES {
+        if let Cow::Owned(carried) = carry_feature(&css, name, boolean, values) {
+            css = Cow::Owned(carried);
+        }
+    }
+    css
+}
+
+fn carry_feature<'a>(css: &'a str, name: &str, boolean: usize, values: [&str; 2]) -> Cow<'a, str> {
     let bytes = css.as_bytes();
-    let reduce = REDUCE_MOTION.with(Cell::get);
     let mut out = String::new();
     let mut copied = 0;
     let mut search = 0;
-    while let Some(found) = find_ascii_ci(&bytes[search..], NAME.as_bytes()) {
+    while let Some(found) = find_ascii_ci(&bytes[search..], name.as_bytes()) {
         let at = search + found;
-        search = at + NAME.len();
+        search = at + name.len();
         // `(` and optional whitespace before the name.
         let mut open = at;
         while open > 0 && bytes[open - 1].is_ascii_whitespace() {
@@ -60,7 +94,7 @@ pub(super) fn carry(css: &str) -> Cow<'_, str> {
         // `)`, or `: value )`, after it.
         let mut i = skip_ws(bytes, search);
         let form = if bytes.get(i) == Some(&b')') {
-            0
+            boolean
         } else if bytes.get(i) == Some(&b':') {
             i = skip_ws(bytes, i + 1);
             let start = i;
@@ -72,19 +106,15 @@ pub(super) fn carry(css: &str) -> Cow<'_, str> {
             if bytes.get(i) != Some(&b')') {
                 continue;
             }
-            if value.eq_ignore_ascii_case("reduce") {
-                1
-            } else if value.eq_ignore_ascii_case("no-preference") {
-                2
-            } else {
-                continue;
+            match values.iter().position(|v| value.eq_ignore_ascii_case(v)) {
+                Some(index) => boolean + 1 + index,
+                None => continue,
             }
         } else {
             continue;
         };
-        let matches = if form == 2 { !reduce } else { reduce };
         out.push_str(&css[copied..open]);
-        out.push_str(&reduced_motion_carrier(form, matches));
+        out.push_str(&carrier(form, form_matches(form)));
         copied = i + 1;
         search = copied;
     }
@@ -101,15 +131,47 @@ pub(super) fn uncarry(css: String) -> String {
         return css;
     }
     let mut out = css;
-    for (form, feature) in REDUCED_MOTION.iter().enumerate() {
+    for (form, feature) in CARRIED.iter().enumerate() {
         for matches in [false, true] {
-            let carrier = reduced_motion_carrier(form, matches);
+            let carrier = carrier(form, matches);
             if out.contains(&carrier) {
                 out = out.replace(&carrier, feature);
             }
         }
     }
     out
+}
+
+/// Whether the page's color scheme, from the contents of the document's
+/// `<meta name=color-scheme>` elements in tree order, is dark, as Chromium decides it:
+/// the first content that parses as a `color-scheme` value applies, and with the light
+/// preference it is dark only when it names `dark` and not `light`.
+pub fn page_color_scheme_is_dark(contents: &[String]) -> bool {
+    let id = PropertyId::NonCustom(LonghandId::ColorScheme.into());
+    let url = super::declarations::url_data();
+    for content in contents {
+        let mut out = SourcePropertyDeclaration::default();
+        let parsed = super::declarations::with_context(&url, |context| {
+            let mut parser = cssparser::Parser::new(content.trim_matches(is_html_space));
+            PropertyDeclaration::parse_into(&mut out, id.clone(), context, &mut parser).is_ok()
+        });
+        if !parsed {
+            continue;
+        }
+        return match out.declarations.first() {
+            Some(PropertyDeclaration::ColorScheme(scheme)) => {
+                scheme.bits.contains(ColorSchemeFlags::DARK)
+                    && !scheme.bits.contains(ColorSchemeFlags::LIGHT)
+            }
+            // A CSS-wide keyword: the page has no color scheme.
+            _ => false,
+        };
+    }
+    false
+}
+
+fn is_html_space(c: char) -> bool {
+    matches!(c, ' ' | '\t' | '\n' | '\x0c' | '\r')
 }
 
 fn skip_ws(bytes: &[u8], mut i: usize) -> usize {

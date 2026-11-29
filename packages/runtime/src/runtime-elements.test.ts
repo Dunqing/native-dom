@@ -1240,6 +1240,50 @@ describe("runtime elements", () => {
     expect((document.createElement("link") as HTMLLinkElement).fetchPriority).toBe("auto");
   });
 
+  it("takes the page color scheme from the first valid meta color-scheme", () => {
+    const window = new Window();
+    const { document } = window;
+    const root = document.documentElement;
+    const host = document.createElement("div");
+    document.body.append(host);
+    const inner = document.createElement("span");
+    host.attachShadow({ mode: "open" }).append(inner);
+    const style = document.createElement("style");
+    style.textContent =
+      ":root, span { color: CanvasText } @media (prefers-color-scheme: dark) { :root { width: 1px } }";
+    document.head.append(style);
+    const color = (element: Element) => window.getComputedStyle(element).color;
+    const light = color(root);
+
+    const meta = document.createElement("meta") as HTMLMetaElement;
+    meta.name = "Color-Scheme";
+    meta.content = ",,invalid";
+    document.head.append(meta);
+    expect(color(root)).toBe(light);
+    meta.content = " only dark ";
+    const dark = color(root);
+    expect(dark).not.toBe(light);
+    expect(color(inner)).toBe(dark);
+    expect(window.getComputedStyle(root).getPropertyValue("color-scheme")).toBe("normal");
+    // prefers-color-scheme still follows the (light) preference.
+    expect(window.getComputedStyle(root).width).not.toBe("1px");
+
+    // The first meta whose content parses applies.
+    const first = document.createElement("meta");
+    first.setAttribute("name", "color-scheme");
+    first.setAttribute("content", "light dark");
+    document.head.prepend(first);
+    expect(color(root)).toBe(light);
+    first.remove();
+    expect(color(root)).toBe(dark);
+    meta.removeAttribute("name");
+    expect(color(root)).toBe(light);
+    meta.name = "color-scheme";
+    expect(color(root)).toBe(dark);
+    document.head.remove();
+    expect(color(root)).toBe(light);
+  });
+
   it("applies stylesheet rules with fast selector prefiltering", () => {
     const window = new Window();
     const style = window.document.createElement("style");

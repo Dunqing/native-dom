@@ -57,6 +57,8 @@ Of native-dom's 8,456 failing subtests, 5,303 are `real-gap` (in 758 files), 1,8
 
 `css/cssom` and `dom/events` were rerun with native-dom only for `@import` rules and event handler slots (t29): 1,662 of 2,114 (78.6%) and 539 of 756 (71.3%); `report.json` holds those two folders from that run. Against main at e5a89c0 in the same container, `css/cssom` went from 1,620 to 1,662 and every other folder kept its count.
 
+`html/semantics/document-metadata`, `css/selectors` and `css/cssom` were rerun with native-dom only for `<meta name=color-scheme>` (t43, release binding without layout): 132 of 315 (41.9%), 4,686 of 5,887 and 1,662 of 2,114; `report.json` holds those three folders from that run. All nine color-scheme files now pass; the `css/selectors` gain (4,681 to 4,686) is `:modal` and `:open` from t35.
+
 `intersection-observer` (161 files) and `resize-observer` (36 files) joined when observations moved to the rendering step, with native-dom results only (release binding, without layout): 81 of 344 subtests and 22 of 48. At e5a89c0, before the move, they were 22 of 203 and 21 of 48; no file passes fewer subtests now. Nearly all failures need layout (positions, sizes and clipping, which default builds do not compute) or other browsing contexts; the one `real-gap` is a lazy-loading image that never loads.
 
 The previous three-environment run, at 9ebd7b7 without `custom-elements` (1,936 files), had native-dom at 32,222 of 66,182 subtests (48.7%), jsdom 55,487 of 68,205 (81.4%) and happy-dom 7,210 of 66,722 (10.8%). On those same 1,936 files, native-dom now passes 59,900 of 67,345 (88.9%), while jsdom (55,487 of 68,879) and happy-dom (7,210 of 67,396) pass the same number of subtests as before.

@@ -742,8 +742,12 @@ impl NativeDocument {
         {
             self.stylo = None;
         }
-        self.stylo
-            .get_or_insert_with(|| Box::new(stylo::StyleEngine::new(width, height)))
+        let store = &self.store;
+        self.stylo.get_or_insert_with(|| {
+            let mut engine = Box::new(stylo::StyleEngine::new(width, height));
+            engine.set_page_color_scheme(store, store.page_color_scheme_dark);
+            engine
+        })
     }
 }
 
@@ -1265,6 +1269,30 @@ impl NativeDocument {
     #[napi]
     pub fn set_content_language(&mut self, language: String) {
         self.store.content_language = Some(language);
+    }
+
+    /// Sets the page's color scheme from the contents of the document's
+    /// `<meta name=color-scheme>` elements in tree order (the first that parses
+    /// applies), and returns whether it changed.
+    #[napi]
+    pub fn set_page_color_scheme(&mut self, contents: Vec<String>) -> bool {
+        #[cfg(feature = "stylo")]
+        {
+            let dark = stylo::page_color_scheme_is_dark(&contents);
+            if dark == self.store.page_color_scheme_dark {
+                return false;
+            }
+            self.store.page_color_scheme_dark = dark;
+            if let Some(engine) = self.stylo.as_mut() {
+                engine.set_page_color_scheme(&self.store, dark);
+            }
+            true
+        }
+        #[cfg(not(feature = "stylo"))]
+        {
+            let _ = contents;
+            false
+        }
     }
 
     #[napi]

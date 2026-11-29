@@ -142,6 +142,9 @@ pub struct DocumentStore {
     /// `<meta http-equiv=content-language>` inserted into the document, as
     /// Chromium takes it. Removing the element doesn't reset it.
     pub(crate) content_language: Option<String>,
+    /// Whether the page's color scheme, from `<meta name=color-scheme>`, is dark: the
+    /// used color scheme of elements whose `color-scheme` is `normal`.
+    pub(crate) page_color_scheme_dark: bool,
     /// Upper bound on the `on*` attributes in the store; it is never decremented for
     /// removed nodes, so zero means none exist anywhere.
     event_handler_attributes: usize,
@@ -259,6 +262,7 @@ impl DocumentStore {
             is_html_document: true,
             quirks_mode: false,
             content_language: None,
+            page_color_scheme_dark: false,
             event_handler_attributes: 0,
             stats: StoreStats::default(),
             link_mirror: LinkMirror::default(),
@@ -317,6 +321,7 @@ impl DocumentStore {
             is_html_document: true,
             quirks_mode: false,
             content_language: None,
+            page_color_scheme_dark: false,
             event_handler_attributes: 0,
             stats: StoreStats::default(),
             link_mirror: LinkMirror::default(),

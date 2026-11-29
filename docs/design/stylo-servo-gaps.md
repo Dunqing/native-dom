@@ -91,6 +91,33 @@ the original feature. The setting is read when a sheet is parsed, so changing it
 later affects only the sheets parsed afterward. `matchMedia` reads the setting
 live, as before.
 
+## Page color scheme (`<meta name=color-scheme>`)
+
+Stylo's Servo build resolves `color-scheme: normal`, and the system colors
+(`CanvasText`, `Canvas`, …) of elements that use it, from the device's
+`prefers-color-scheme` value. It has no separate page color scheme. As in
+Chromium, the content of the first `<meta name=color-scheme>` in tree order that
+parses as a `color-scheme` value gives the page's color scheme. It is set as the
+Device's color scheme (`StyleEngine::set_page_color_scheme`), which restyles the
+document when it changes. With Chromium's default light preference, the page is
+dark only when the value names `dark` and not `light`. The runtime rechecks the
+meta elements on each mutation once a `<meta>` has been connected
+(`Document#syncPageColorScheme`). A meta set through `innerHTML` before any
+`<meta>` has been connected is missed, the same limit as content-language.
+
+To keep `@media (prefers-color-scheme)` off the Device, stylesheets rewrite it
+like `prefers-reduced-motion` below. It always matches the light preference, as
+it did when the Device was always light. Sheets don't follow
+`settings.device.prefersColorScheme`; `matchMedia` does.
+
+Limits:
+
+- An element whose `color-scheme` is `light dark` also uses the page's scheme.
+  Stylo can't tell it apart from `normal`, so in a dark page it is dark, where
+  Chromium uses the light preference.
+- The UA sheet's form-control colors are light values resolved in advance, so
+  form controls stay light in a dark page.
+
 ## Selectors
 
 - `:host-context()` is not parsed by the `selectors` crate, so rules that use it
