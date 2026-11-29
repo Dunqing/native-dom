@@ -66,6 +66,9 @@ export default defineConfig({
     root: "src",
     // Bundled: unbundled, the runtime's 65 modules cost each worker about
     // 12 ms of module resolution on import.
+    // ASCII output: a non-ASCII character makes Node decode the whole bundle
+    // into a two-byte string (runtime-compile-cache.test.ts checks it).
+    outputOptions: { charset: "ascii" },
     sourcemap: true
   },
   run: {

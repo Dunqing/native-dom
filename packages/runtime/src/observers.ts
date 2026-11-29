@@ -143,8 +143,8 @@ export class ResizeObserver {
   }
 
   /**
-   * The rendering step's gather and broadcast (Resize Observer §3.4): reads the size of each
-   * target that may have changed, then calls back with the ones that did.
+   * The rendering step's gather and broadcast (Resize Observer, section 3.4): reads the size of
+   * each target that may have changed, then calls back with the ones that did.
    */
   _runObservationStep(invoke: (callback: () => void) => void): void {
     if (this.#dirty.size > 0) {
@@ -613,7 +613,7 @@ export class IntersectionObserver {
   }
 
   /**
-   * The rendering step's intersection observations (Intersection Observer §3.2.8): queues
+   * The rendering step's intersection observations (Intersection Observer, section 3.2.8): queues
    * an entry for each pending target that crossed a threshold, or was never reported, then
    * calls back with them.
    */
@@ -684,7 +684,7 @@ function marginPixels(part: string, basis: number): number {
 }
 
 /**
- * An entry computed from native layout (IntersectionObserver §3.2.8: the target's
+ * An entry computed from native layout (IntersectionObserver, section 3.2.8: the target's
  * client rect clipped by its overflow-clipping ancestors up to the root, intersected
  * with the root's bounds grown by rootMargin), or null without native layout.
  */
@@ -749,7 +749,7 @@ function layoutIntersectionEntry(
       return overflowX !== "visible" || overflowY !== "visible";
     };
     // The root element's overflow, or the body's when the root's is visible, applies to
-    // the viewport (CSS Overflow 3 §3.3), which `bounds` already is for an implicit root.
+    // the viewport (CSS Overflow 3, section 3.3), which `bounds` already is for an implicit root.
     const html = document?.documentElement ?? null;
     const viewportOverflow = html && clips(html) ? html : (document?.body ?? null);
     for (let a = target.parentElement; a && a !== rootElement; a = a.parentElement) {

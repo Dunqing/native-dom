@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vite-plus/test";
@@ -17,6 +17,11 @@ describe("runtime under Node's compile cache", () => {
         cwd: packageDir,
         stdio: "pipe"
       });
+      // One non-ASCII character makes Node decode the whole bundle into a two-byte string, which
+      // costs every worker about 1.5 ms and 1 MB; vite.config.ts sets the ASCII charset, which
+      // escapes strings but keeps comments as they are.
+      const bundle = readFileSync(join(outDir, "index.js"), "latin1");
+      expect(bundle.match(/[\u0080-\u00ff].*/)?.[0]).toBeUndefined();
       const script = `
         const { Window } = await import(${JSON.stringify(join(outDir, "index.js"))});
         const window = new Window();
