@@ -1,0 +1,115 @@
+import { createRequire } from "node:module";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import type { Plugin } from "vitest/config";
+
+// The package's own modules, next to this one: dist/*.js when built, src/*.ts in this repo's tests.
+const ownModule = (name: string) => {
+  const url = new URL(import.meta.url);
+  const extension = url.pathname.endsWith(".ts") ? ".ts" : ".js";
+  return fileURLToPath(new URL(`./${name}${extension}`, url));
+};
+
+// Packages that import `vitest/browser` (and so need the alias) run through
+// Vite instead of Node. Testing Library stays in Node, loaded once per worker:
+// inlining it cost Vuetify's suite about 1 s of wall time.
+const inlineDependencies = [
+  /\/@native-dom\/vitest-browser\//,
+  /\/@vitest\/browser/,
+  /\/vitest-browser-/
+];
+
+interface TestOptions {
+  browser?: Record<string, unknown>;
+  css?: unknown;
+  environment?: string;
+  environmentOptions?: Record<string, unknown> & { nativeDom?: Record<string, unknown> };
+  pool?: string;
+  server?: { deps?: { inline?: true | (string | RegExp)[] } };
+  setupFiles?: string | string[];
+}
+
+interface BrowserDist {
+  /** @vitest/browser/dist */
+  browser: string;
+  /** @vitest/browser-playwright/dist */
+  playwright: string;
+}
+
+// @vitest/browser's client files are not in its package exports, so they are
+// found from @vitest/browser-playwright, the project's provider (with pnpm,
+// @vitest/browser is installed only as its dependency).
+function findBrowserDist(root: string): BrowserDist {
+  let playwrightEntry: string;
+  try {
+    playwrightEntry = createRequire(join(root, "package.json")).resolve(
+      "@vitest/browser-playwright"
+    );
+  } catch {
+    throw new Error(
+      "@native-dom/vitest-browser: install @vitest/browser-playwright, the provider whose locators it runs"
+    );
+  }
+  const browserEntry = createRequire(playwrightEntry).resolve("@vitest/browser");
+  return { browser: dirname(browserEntry), playwright: dirname(playwrightEntry) };
+}
+
+const toArray = <T>(value: T | T[] | undefined): T[] =>
+  value === undefined ? [] : Array.isArray(value) ? value : [value];
+
+/**
+ * Runs a Vitest browser-mode project in Node on native-dom, with layout on:
+ * `vitest/browser` (`page`, `userEvent`, locators, `expect.element`,
+ * `commands`) resolves to an in-process provider that acts on native-dom's
+ * DOM with Chromium's input semantics. Add it to the browser project's
+ * plugins; it turns `test.browser` off for that project.
+ *
+ * It leaves out `nativeDom()` from `@native-dom/vitest/config`: in browser
+ * mode on threads its young-generation size added about a quarter to peak
+ * memory without changing wall time (docs/design/defaults.md, "Browser mode").
+ */
+export function nativeDomBrowser(): Plugin {
+  let dist: BrowserDist | undefined;
+  const context = ownModule("context");
+  const internalBrowser = ownModule("internal-browser");
+  return {
+    name: "native-dom:browser",
+    enforce: "pre",
+    config(config) {
+      dist = findBrowserDist(resolve(config.root ?? "."));
+      // Edited in place, as nativeDom() does: Vitest resolves projects from this object.
+      const test = ((config as { test?: TestOptions }).test ??= {});
+      // Keeps the browser options the client code reads (locators, provider options).
+      test.browser = { ...test.browser, enabled: false };
+      test.environment ??= createRequire(import.meta.url).resolve("@native-dom/vitest");
+      test.environmentOptions = {
+        ...test.environmentOptions,
+        nativeDom: { ...test.environmentOptions?.nativeDom, layout: true }
+      };
+      // Threads: as fast as forks or faster in browser-mode suites, with less memory.
+      test.pool ??= "threads";
+      // A browser loads the CSS a test imports; layout and hit testing need it.
+      test.css ??= { include: /.+/ };
+      test.setupFiles = [ownModule("setup"), ...toArray(test.setupFiles)];
+      const deps = ((test.server ??= {}).deps ??= {});
+      if (deps.inline !== true) deps.inline = [...inlineDependencies, ...toArray(deps.inline)];
+    },
+    resolveId(source, importer) {
+      if (source === "vitest/browser" || source === "@vitest/browser/context") return context;
+      if (!dist) return;
+      if (source.startsWith("@vitest/browser/dist/")) {
+        return join(dist.browser, source.slice("@vitest/browser/dist/".length));
+      }
+      if (source === "@vitest/browser/locators") return join(dist.browser, "locators.js");
+      if (source.startsWith("@vitest/browser-playwright/dist/")) {
+        return join(dist.playwright, source.slice("@vitest/browser-playwright/dist/".length));
+      }
+      // @vitest/browser's client gets this package's wrapper (internal-browser.ts).
+      if (source === "vitest/internal/browser" && importer?.startsWith(dist.browser)) {
+        return internalBrowser;
+      }
+    }
+  };
+}
+
+export default nativeDomBrowser;

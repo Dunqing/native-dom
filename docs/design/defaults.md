@@ -48,14 +48,33 @@ order across bidi text (2026-11-29, t42).
 
 ## Browser mode
 
-The research shim on `research/browser-mode-on-native-dom` runs Vitest
-browser-mode suites (`@vitest/browser` `page`, `userEvent`, commands) on
-native-dom with layout on. With it, 79% of Vuetify's and 97% of bits-ui's
-Chromium-passing browser tests pass in Node.
+`@native-dom/vitest-browser` runs Vitest browser-mode suites (`vitest/browser`
+`page`, `userEvent`, locators, `expect.element`, commands) in Node on
+native-dom. Add `nativeDomBrowser()` to the browser project's plugins; it
+turns `test.browser` off for that project (see the package README). Decided
+2026-11-29 (t58, from the research shim on `research/browser-mode-on-native-dom`):
 
-It becomes a package once the Stylo flip lands and layout's scrolling work is
-in. Layout is always on there. The package keeps Chromium's input semantics:
-pointer boundary-event order, clicks at the hit element, and clipboard paste.
+- Layout is always on, and the package keeps Chromium's input semantics:
+  pointer boundary-event order, clicks at the element hit at the action point,
+  and clipboard paste through `ControlOrMeta+V`.
+- `pool: "threads"` unless the project sets a pool: as fast as forks or faster
+  with less memory and the same pass counts (t36).
+- No young-generation flags (`nativeDom()` from `@native-dom/vitest/config`):
+  on Vuetify's suite they raised peak PSS from 1279 to 1619 MB with the same
+  wall time.
+- Testing Library is not inlined: Vite transforming it per file cost Vuetify
+  about 1 s of wall time; only packages that import `vitest/browser` are.
+- `isolate: false` with `@native-dom/vitest/reset` stays optional (see
+  "Reused workers").
+- Only Vitest 5 is supported. Projects' own `test.browser.commands` need
+  in-process versions registered with `registerCommands()`.
+
+Through the package, at main ad002d7 with the release layout binding, 94.5% of
+Vuetify's (1332 of 1410, on its pinned Vitest 4; 10 of the misses are Vitest
+4-only) and 98.0% of bits-ui's (1580 of 1613) Chromium-passing browser tests
+pass. On the timed file sets native-dom is 1.12x (Vuetify) and 1.33x (bits-ui)
+faster than Chromium, and uses 1.61x and 1.18x less peak PSS; the research
+shim timed the same as the package on that build.
 
 ## Default document
 

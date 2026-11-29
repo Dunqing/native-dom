@@ -1,0 +1,80 @@
+{
+  "name": "@native-dom/vitest-browser",
+  "version": "0.0.10",
+  "description": "Run Vitest browser-mode tests in Node on native-dom.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./commands": {
+      "types": "./dist/commands.d.ts",
+      "import": "./dist/commands.js",
+      "default": "./dist/commands.js"
+    },
+    "./context": {
+      "types": "./dist/context.d.ts",
+      "import": "./dist/context.js",
+      "default": "./dist/context.js"
+    },
+    "./setup": {
+      "types": "./dist/setup.d.ts",
+      "import": "./dist/setup.js",
+      "default": "./dist/setup.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "README.md",
+    "dist/**/*.js",
+    "dist/**/*.js.map",
+    "dist/**/*.d.ts",
+    "dist/**/*.d.ts.map",
+    "!dist/**/*.test.js",
+    "!dist/**/*.test.js.map",
+    "!dist/**/*.test.d.ts",
+    "!dist/**/*.test.d.ts.map"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Dunqing/native-dom.git",
+    "directory": "packages/vitest-browser"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "vp pack src/index.ts src/runner-state.ts src/context.ts src/setup.ts src/commands.ts src/internal-browser.ts",
+    "test": "vp test run",
+    "typecheck": "vp check --no-fmt --no-lint --no-error-on-unmatched-pattern"
+  },
+  "dependencies": {
+    "@native-dom/vitest": "workspace:^",
+    "@testing-library/dom": "catalog:",
+    "@testing-library/user-event": "catalog:"
+  },
+  "peerDependencies": {
+    "@vitest/browser": "catalog:peer",
+    "@vitest/browser-playwright": "catalog:peer",
+    "vitest": "catalog:peer"
+  },
+  "peerDependenciesMeta": {
+    "@vitest/browser": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@vitest/browser": "catalog:",
+    "@vitest/browser-playwright": "catalog:",
+    "playwright": "catalog:",
+    "vitest": "catalog:"
+  }
+}

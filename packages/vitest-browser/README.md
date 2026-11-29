@@ -1,0 +1,72 @@
+# @native-dom/vitest-browser
+
+Runs Vitest browser-mode tests in Node on `native-dom`, without starting a browser.
+
+It supports Vitest 5, the latest major, with `@vitest/browser-playwright` as the project's provider.
+
+`vitest/browser` (`page`, `userEvent`, locators, `expect.element`, `commands`) resolves to Vitest's own client code running in the test worker, on top of an in-process provider that acts on native-dom's DOM the way Playwright drives Chromium:
+
+- Layout is always on: actions happen at the element's center (or the `position` you pass), on the element hit there, with `clientX`/`clientY` set, and wait until the target receives events, as Playwright's actionability check does.
+- Pointer input follows Chromium's order: `pointerout`, `pointerleave` (inner to outer), `pointerover`, `pointerenter` (outer to inner), then the mouse equivalents, then the move events; a press focuses the nearest click-focusable ancestor; `click` is a `PointerEvent` on the nearest common ancestor of the press and the release.
+- The keyboard handles Chromium's editing shortcuts: `ControlOrMeta+V`, `+X` and `+C` paste, cut and copy through the clipboard (so `userEvent.paste()` works), and `Control+Backspace`/`Delete` delete a word.
+- `page.viewport()` resizes the window and re-evaluates media queries.
+- CSS that a test imports is processed, as a browser loads it.
+
+Screenshots, `toMatchScreenshot()`, drag and drop and CDP need a real browser and throw `NeedsBrowserError`.
+
+## Usage
+
+Add the plugin to the browser project. It turns `test.browser` off for that project and keeps its other browser options (locators, provider options):
+
+```ts
+// vitest.config.ts
+import { defineConfig } from "vitest/config";
+import { playwright } from "@vitest/browser-playwright";
+import { nativeDomBrowser } from "@native-dom/vitest-browser";
+
+export default defineConfig({
+  plugins: [nativeDomBrowser()],
+  test: {
+    include: ["src/**/*.browser.test.ts"],
+    browser: { enabled: true, provider: playwright(), instances: [{ browser: "chromium" }] }
+  }
+});
+```
+
+It doesn't add `nativeDom()` from `@native-dom/vitest/config`: on Vuetify's browser-mode suite its larger young generation added about a quarter to peak memory and didn't change wall time.
+
+With `test.projects`, put the plugin in the browser project's own `plugins`: Vitest doesn't give projects the root config's plugins.
+
+The plugin sets:
+
+- `test.environment`: `@native-dom/vitest`, with `environmentOptions.nativeDom.layout: true` (layout stays on even if the project sets it off).
+- `test.pool`: `"threads"`, unless the project sets one. In browser-mode suites it was as fast as `forks` or faster, with less memory and the same pass counts.
+- `test.css`: `{ include: /.+/ }`, unless the project sets it.
+- A setup file of its own, before the project's.
+- `test.server.deps.inline`: `@vitest/browser*`, `vitest-browser-*` and this package, so their imports of `vitest/browser` reach the in-process version. Add any other dependency that imports `vitest/browser`.
+
+## Custom commands
+
+A project's `test.browser.commands` run in the browser provider's Node process, which isn't there. Register in-process versions from a setup file:
+
+```ts
+// test/native-dom-commands.ts, listed in test.setupFiles
+import {
+  clickAtPoint,
+  registerCommands,
+  resolveSelector
+} from "@native-dom/vitest-browser/commands";
+
+registerCommands({
+  async clickCenter(selector: string) {
+    const rect = resolveSelector(selector).getBoundingClientRect();
+    await clickAtPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+  }
+});
+```
+
+`commands.clickCenter(...)` from `vitest/browser` then calls it. A command that isn't registered throws `NeedsBrowserError`. `@native-dom/vitest-browser/commands` also exports `pointAt()` (where Playwright would act on an element, and the element hit there), `hitsElement()`, `realSetTimeout` (captured before tests install fake timers) and `nativeWindowApi()` (window size and device settings).
+
+## Reused workers
+
+`isolate: false` with `pool: "threads"` and the per-file reset from `@native-dom/vitest/reset` works here too; it is optional. List the reset first among the project's `test.setupFiles` (see `@native-dom/vitest`'s README, "Reused workers"). It cut the wall time of the Vuetify and bits-ui browser-mode suites by about a third, but only Vuetify passed the same tests as with isolation: libraries that register test hooks when a module loads (`vitest-browser-svelte`'s cleanup, Testing Library adapters) do so for the first file of each worker only, and need them registered again in a setup file. Compare pass counts over a few runs before relying on it.

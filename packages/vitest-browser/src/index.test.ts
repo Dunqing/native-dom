@@ -1,0 +1,76 @@
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vite-plus/test";
+import { startVitest } from "vitest/node";
+import { nativeDomBrowser } from "./index.js";
+
+const fixture = fileURLToPath(new URL("../test/fixture/", import.meta.url));
+const source = (path: string) => fileURLToPath(new URL(path, import.meta.url));
+
+// The default environment, @native-dom/vitest's dist, is checked by the consumer test.
+function configured(test: Record<string, unknown> = {}) {
+  const config = { root: fixture, test: { environment: "native-dom", ...test } };
+  (nativeDomBrowser().config as (config: unknown) => void)(config);
+  return config.test as Record<string, any>;
+}
+
+describe("nativeDomBrowser()", () => {
+  it("runs the project on native-dom with layout, off the browser", () => {
+    const test = configured({
+      browser: { enabled: true, locators: { testIdAttribute: "data-test" } }
+    });
+    expect(test.browser).toEqual({ enabled: false, locators: { testIdAttribute: "data-test" } });
+    expect(test.environmentOptions).toEqual({ nativeDom: { layout: true } });
+    expect(test.pool).toBe("threads");
+    expect(test.css).toEqual({ include: /.+/ });
+  });
+
+  it("puts its setup file first and keeps the project's settings", () => {
+    const test = configured({
+      setupFiles: "./setup.ts",
+      pool: "forks",
+      css: false,
+      environmentOptions: { nativeDom: { url: "http://localhost/" } },
+      server: { deps: { inline: ["my-lib"] } }
+    });
+    expect(test.setupFiles).toHaveLength(2);
+    expect(test.setupFiles[0]).toMatch(/setup\.(ts|js)$/);
+    expect(test.setupFiles[1]).toBe("./setup.ts");
+    expect(test.pool).toBe("forks");
+    expect(test.css).toBe(false);
+    expect(test.environmentOptions).toEqual({
+      nativeDom: { url: "http://localhost/", layout: true }
+    });
+    expect(test.server.deps.inline).toContain("my-lib");
+    expect(test.server.deps.inline.length).toBeGreaterThan(1);
+  });
+
+  it("runs browser-mode tests in process", { timeout: 60_000 }, async () => {
+    const vitest = await startVitest(
+      "test",
+      [],
+      {
+        root: fixture,
+        config: false,
+        watch: false,
+        reporters: [],
+        // The sources, so the test runs before a build.
+        environment: source("../../vitest/src/index.ts")
+      },
+      {
+        plugins: [nativeDomBrowser()],
+        resolve: { alias: { "@native-dom/runtime": source("../../runtime/src/index.ts") } }
+      }
+    );
+    const results = vitest.state.getFiles().flatMap((file) => [file, ...(file.tasks ?? [])]);
+    await vitest.close();
+    const failures = results
+      .filter((task) => task.result?.state === "fail")
+      .map(
+        (task) => `${task.name}: ${task.result?.errors?.map((error) => error.message).join("; ")}`
+      );
+    expect(failures).toEqual([]);
+    expect(results.filter((task) => task.result?.state === "pass").length).toBeGreaterThanOrEqual(
+      4
+    );
+  });
+});

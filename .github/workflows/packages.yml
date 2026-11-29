@@ -13,6 +13,7 @@ on:
       - packages/register/**
       - packages/vitest/**
       - packages/vitest-environment/**
+      - packages/vitest-browser/**
       - packages/jest-environment/**
       - .github/workflows/packages.yml
   push:
@@ -31,6 +32,7 @@ on:
       - packages/register/**
       - packages/vitest/**
       - packages/vitest-environment/**
+      - packages/vitest-browser/**
       - packages/jest-environment/**
       - .github/workflows/packages.yml
   workflow_dispatch:
@@ -78,6 +80,7 @@ jobs:
           vp run --filter @native-dom/register typecheck
           vp run --filter @native-dom/vitest typecheck
           vp run --filter vitest-environment-native-dom typecheck
+          vp run --filter @native-dom/vitest-browser typecheck
           vp run --filter @native-dom/jest-environment typecheck
 
       - name: Test packages
@@ -86,6 +89,7 @@ jobs:
           vp run --filter @native-dom/register test
           vp run --filter @native-dom/vitest test
           vp run --filter vitest-environment-native-dom test
+          vp run --filter @native-dom/vitest-browser test
           vp run --filter @native-dom/jest-environment test
 
       - name: Build packages
@@ -94,6 +98,7 @@ jobs:
           vp run --filter @native-dom/register build
           vp run --filter @native-dom/vitest build
           vp run --filter vitest-environment-native-dom build
+          vp run --filter @native-dom/vitest-browser build
           vp run --filter @native-dom/jest-environment build
 
       - name: Vite+ pack check
@@ -108,6 +113,7 @@ jobs:
           vp pm pack --filter @native-dom/register -- --dry-run
           vp pm pack --filter @native-dom/vitest -- --dry-run
           vp pm pack --filter vitest-environment-native-dom -- --dry-run
+          vp pm pack --filter @native-dom/vitest-browser -- --dry-run
           vp pm pack --filter @native-dom/jest-environment -- --dry-run
 
   publish:

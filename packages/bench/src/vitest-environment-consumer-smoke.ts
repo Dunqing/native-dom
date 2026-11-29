@@ -29,6 +29,7 @@ try {
   run("pnpm", ["--filter", "@native-dom/register", "build"], projectRoot);
   run("pnpm", ["--filter", "@native-dom/vitest", "build"], projectRoot);
   run("pnpm", ["--filter", "vitest-environment-native-dom", "build"], projectRoot);
+  run("pnpm", ["--filter", "@native-dom/vitest-browser", "build"], projectRoot);
   run("pnpm", ["--filter", "@native-dom/jest-environment", "build"], projectRoot);
 
   const nativeBindingPath = findNativeBindingPath();
@@ -38,6 +39,7 @@ try {
   pack("@native-dom/register");
   pack("@native-dom/vitest");
   pack("vitest-environment-native-dom");
+  pack("@native-dom/vitest-browser");
   pack("@native-dom/jest-environment");
 
   writeFixture();
@@ -47,8 +49,8 @@ try {
     .map((file) => join(packDirectory, file))
     .sort();
 
-  if (tarballs.length !== 6) {
-    throw new Error(`Expected 6 packed packages, found ${tarballs.length}: ${tarballs.join(", ")}`);
+  if (tarballs.length !== 7) {
+    throw new Error(`Expected 7 packed packages, found ${tarballs.length}: ${tarballs.join(", ")}`);
   }
 
   run(
@@ -60,6 +62,7 @@ try {
 
   installLocalNativeBinding(nativeBindingPath);
   run("npm", ["test"], fixtureRoot, consumerEnv());
+  run("npm", ["run", "test:browser"], fixtureRoot, consumerEnv());
   run("npm", ["run", "test:jest"], fixtureRoot, consumerEnv());
 
   console.log("native-dom consumer smoke passed");
@@ -94,9 +97,11 @@ function writeFixture(): void {
         type: "module",
         scripts: {
           test: "vitest run",
+          "test:browser": "vitest run --config vitest.browser.config.mjs",
           "test:jest": "jest --config jest.config.cjs --runInBand"
         },
         devDependencies: {
+          "@vitest/browser-playwright": consumerVitestVersion,
           jest: consumerJestVersion,
           vite: consumerViteVersion,
           vitest: consumerVitestVersion
@@ -137,6 +142,40 @@ it("loads native-dom through Vitest's environment package convention", () => {
 it("keeps the host fetch transport available after global setup", async () => {
   const response = await fetch("data:text/plain,hello");
   await expect(response.text()).resolves.toBe("hello");
+});
+`
+  );
+
+  writeFileSync(
+    join(fixtureRoot, "vitest.browser.config.mjs"),
+    `import { defineConfig } from "vitest/config";
+import { playwright } from "@vitest/browser-playwright";
+import { nativeDomBrowser } from "@native-dom/vitest-browser";
+
+export default defineConfig({
+  plugins: [nativeDomBrowser()],
+  test: {
+    include: ["browser.test.ts"],
+    browser: { enabled: true, provider: playwright(), instances: [{ browser: "chromium" }] }
+  }
+});
+`
+  );
+
+  writeFileSync(
+    join(fixtureRoot, "browser.test.ts"),
+    `import { expect, it } from "vitest";
+import { page, userEvent } from "vitest/browser";
+
+it("runs a browser-mode test in Node through @native-dom/vitest-browser", async () => {
+  document.body.innerHTML = '<label>Name <input></label><button>Save</button>';
+  let clicks = 0;
+  document.querySelector("button")!.addEventListener("click", () => clicks++);
+  await userEvent.fill(page.getByRole("textbox", { name: "Name" }), "Ada");
+  await page.getByRole("button", { name: "Save" }).click();
+  expect(document.querySelector("input")!.value).toBe("Ada");
+  expect(clicks).toBe(1);
+  await expect.element(page.getByRole("button", { name: "Save" })).toBeInTheDocument();
 });
 `
   );
