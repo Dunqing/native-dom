@@ -30,5 +30,6 @@
     "An ESM shim that exports the runtime's names can't use URL (or any exported name) itself before its export binding initializes: TDZ 'Cannot access URL before initialization'.",
     "A direct suite run needs NATIVE_DOM_REALWORLD_DOM=native-dom and NATIVE_DOM_REALWORLD_ENVIRONMENT pointing at the suite copy's @native-dom/vitest/dist/index.js; the process 'exit' event doesn't fire in forks workers, so dump counters on an unref'd interval."
   ],
-  "wip_branch": null
+  "wip_branch": "wip/perf-2-t46",
+  "wip_note": "a1e383c: origin/main 1eb1fe0 + wip-t46/ (code-cache loader, script-bundle generator, profile scripts, README). Local branch t46 had no other commits."
 }
