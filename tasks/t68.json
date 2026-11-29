@@ -16,5 +16,5 @@
   "wip_branch": "wip/perf-2-t68",
   "approval": "Decided by the report session under the user's delegation (2026-11-29 ~16:02): wire @native-dom/cli into the release lists like t65. Covers script/workflow changes on main; not a tag, publish or release run.",
   "blocked_by": null,
-  "archived": false
+  "archived": true
 }
