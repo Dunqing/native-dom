@@ -9,10 +9,11 @@
   ],
   "brief": "Under the user's \"yes\" (decisions.md 2026-11-29 ~06:40). t25 (f9ddd22, results/t25-a1.json, docs/design/incremental-restyle.md) saw that a full restyle doesn't process animations idempotently in Stylo 0.24: a pseudo-element's transition value drops out on RESTYLE_SELF, and an interpolated color changes serialization space; NATIVE_DOM_STYLE_VERIFY leaves animated subtrees out because of it. First a minimal reproduction (compare with NATIVE_DOM_STYLE_VERIFY and Chromium's behavior). If it's real, fix it in src/stylo with a regression test (and record it in docs/design/stylo-servo-gaps.md if it's an upstream Stylo gap); if the verify mode can then include animated subtrees, do that. If it isn't a real bug, report that and close. Done when: landed on main with the full gate, native-core.yml steps, WPT css/* (css-transitions/css-animations if onboarded) 0 unexpected, verify mode clean on Vuetify and bits-ui; or a result explaining why it isn't a bug. Read native-dom's AGENTS.md (full gate, expensive suites, gotchas) and docs/design/defaults.md ('Performance targets'). Before timing: release binding, confirmed; nothing else heavy running; interleaved rounds, enough to judge noise; state the commit and build. Browser-mode method and scripts: research/browser-mode-on-native-dom, research/browser-mode/data/2026-11-28-timing-d8e3211/ and 2026-11-28-read-cache/ READMEs. Put timing data under research/browser-mode/data/<date>-<topic>/ on that branch. Report against the targets: browser mode >= 1.5x Chromium, real-world own cost >= 2x lower than happy-dom (bench:real --own-cost, cb4449d). Check that %an/%cn are Dunqing before your first commit and after any rebase; git config names an agent, so set GIT_AUTHOR_*/GIT_COMMITTER_* to the identity on recent main commits. Skills: none beyond the global guide.",
   "model": null,
-  "status": "running",
+  "status": "landed",
   "session": "session_018ogydZUxADqt8zmjwp85G9",
   "attempts": 1,
-  "wip_branch": null,
+  "wip_branch": "wip/perf-2-t34, wip/perf-2-t34-r1 (superseded by main)",
   "approval": null,
-  "blocked_by": null
+  "blocked_by": null,
+  "archived": true
 }
