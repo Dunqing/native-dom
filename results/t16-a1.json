@@ -1,0 +1,50 @@
+{
+ "status": "landed",
+ "sha": [
+  "53a83fe"
+ ],
+ "gate": "On the rebased tree (main 46f00e9 + the change): cargo fmt --check, pnpm -w check/typecheck/test/build/pack:js:check/test:consumer and release:packages:pack pass; native-core.yml steps (cargo test and clippy with layout, release napi build, runtime build+test, native-core build, typecheck:dts, pack --dry-run) pass. WPT full selection with the release binding: 64,214/71,841 (89.4%), 0 unexpected. happy-dom upstream: 0 unexpected (5,335 pass, 128 expected-fail; was 5,348/115, the 13 new are recorded deliberate Chromium differences). Real-world default tier (tanstack-react-query, tanstack-solid-query, nuxt-ui) passes; vueuse passes in native-dom, happy-dom and jsdom; ariakit passes in native-dom and happy-dom. CI not checked.",
+ "summary": {
+  "wpt_before_after_vs_jsdom": {
+   "dom/events": "subtests 51.0% -> 69.7% (jsdom 52.5%); fully passing files 34 -> 55 (jsdom 51)",
+   "dom/nodes": "subtests 75.4% -> 77.6% (jsdom 65.3%); fully passing files 177 -> 210 (jsdom 208)",
+   "all folders": "88.3% (b2a9dd4, t05) -> 89.6% on the same 2,140 files at 72fe1b6+change; 89.4% of 71,841 after main added html/semantics/document-metadata",
+   "jsdom numbers": "from t05's three-way run (e2746ed), not rerun"
+  },
+  "groups_fixed": [
+   "Event dispatch per the DOM Standard and Chromium: returnValue; initialized flag (createEvent events throw InvalidStateError until initEvent; dispatching an event being dispatched throws); stopPropagation before dispatch stops it; stop flags and composedPath cleared after dispatch (was kept as in happy-dom); removed listeners skipped from the dispatch's copy; window.event own [Replaceable] accessor, undefined for listeners in shadow trees; onX handler exceptions reported, no recursion from a throwing onerror; options read even with a null callback; timeStamp coarsened to 5 us",
+   "createEvent takes only the DOM Standard's legacy names (adds SVGEvents, StorageEvent; drops AnimationEvent, CloseEvent, ErrorEvent, WheelEvent etc. and non-legacy plurals); initUIEvent/initMouseEvent/initKeyboardEvent, initCustomEvent argument checks and dispatch short-circuit; KeyboardEvent charCode and DOM_KEY_LOCATION_* constants; UIEvent view type check",
+   "Collections: getElementsByClassName live (document and element); HTMLCollection/NodeList hand out unbound prototype methods (WeakMap target lookup instead of a bind per access), reject indexed set/define, WebIDL unsigned long item(), name only for HTML-namespace elements, NodeList keys/entries from Array.prototype",
+   "DOMTokenList as a Proxy with live indexes from the attribute value and a parsed-token cache; about 40% faster on add/contains/toggle/remove (microbenchmark) since it no longer redefines every index",
+   "Attributes: valid attribute local name check in setAttribute/toggleAttribute/createAttribute; ASCII-only lowercasing; *NS methods match local names exactly; createAttribute value ''; NamedNodeMap named props don't shadow prototype members and its constructor isn't bound",
+   "Nodes: tagName/nodeName uppercased only for HTML elements in HTML documents (cached per document; parsed <svg> was 'SVG'); <foreignObject> inferred SVG; createDocument adopts the given doctype (NodeIterator-removal gap); isEqualNode per node type; doctype textContent null; textContent/nodeValue undefined clears; CharacterData argument checks and data's [LegacyNullToEmptyString]; getElementById('') null; insertBefore TypeErrors; replaceChild of the document element with a fragment; importNode(Attr); Attr.isSameNode; webkitMatchesSelector; MutationObserver attributeOldValue/characterDataOldValue presence",
+   "Template child methods act on the element; only the parser, innerHTML and the XML parser target content; importNode/cloneNode copy content to content",
+   "getRootNode via a new native rootNode napi call (t14 follow-up)",
+   "t08 causes 6, 7, 8, 9, 12: template insertion, getModifierState on Mouse/Pointer/Touch/KeyboardEvent with all modifier* init keys (case-sensitive), NamedNodeMap constructor, timeStamp from the clock at load, getCoalescedEvents/getPredictedEvents"
+  ],
+  "real_world": "VueUse: 28 previously failing tests now pass on native-dom (template 10, getModifierState 10, NamedNodeMap 6, timeStamp 2); known failures 36 -> 30; 2 onLongPress tests stay: they expect timeStamp to advance with fake timers, which only jsdom's Date.now stamps do. Ariakit: getCoalescedEvents and the KeyboardEvent-constructor test now pass; 2 shims tests added as deliberate (they assert 'event' in window is false, as in happy-dom; Chromium and jsdom define it); count unchanged at 85.",
+  "remaining_gaps": [
+   "Attribute store keyed by qualified name only (native): namespaced duplicates, setAttribute/removeAttribute 'first attribute irrespective of namespace', case.html setAttributeNS case, MutationObserver removeAttributeNS namespace; needs a namespace-aware native attribute list",
+   "NamedNodeMap extends Array: own 'length' and Object.getOwnPropertyNames (attributes.html own-property tests)",
+   "Activation behavior is per element, not found from the dispatch path (Event-dispatch-click, label-default-action, disabled checkbox/radio): crosses into t15's form code",
+   "relatedTarget retargeting and clearing targets for shadow trees (relatedTarget.window.js)",
+   "Event.isTrusted as a per-instance [LegacyUnforgeable] accessor: skipped, a defineProperty per event on the hot path",
+   "NodeList values/forEach/@@iterator identity with Array.prototype: kept own versions, Array's through the Proxy were 9x slower (docs/design/performance.md)",
+   "SVG camelCase local names (linearGradient) are lowercased by the native parser/store",
+   "CharacterData surrogates (native UTF-8 strings), MutationObserver single-record textContent/outerHTML/insertBefore, querySelector escapes/namespaces/:host (native query), getElementsByClassName quirks case-insensitivity, :disabled in disabled fieldset, HTMLDirectory/Font/Frame/FrameSetElement classes, new Document() being an XMLDocument",
+   "iframe/realm tests stay needs-navigation; passive-by-default and event-global-extra subtests are runner artifacts (window is the global)"
+  ],
+  "tldraw_editor_own_cost": "at 3ed8477+change, release binding, --compare --runs=3 --warmup=1 --own-cost: native own 5.05 s (4.54 env + 507 ms DOM CPU), happy-dom 15.45 s (3.06x), jsdom 41.95 s (8.31x): target met; wall 11.45 s vs happy 15.23 s (1.33x), jsdom 24.27 s; bench:real:guard passes. No A/B against the base was run."
+ },
+ "gotchas": [
+  "pnpm -w test right after a rebase can run against a stale runtime dist (jest-environment 'createWindowGlobals is not a function'); rerun after pnpm -w build.",
+  "Array.prototype.values/forEach over a Proxied collection cost ~9x per iteration; a Proxy whose methods are unbound needs a proxy->target WeakMap in each method.",
+  "Fresh container: real-world suites must be cloned per packages/bench/README.md before bench:real; otherwise bench:real exits 0 printing 'skip <suite>: missing'.",
+  "Known-failure names are 'describe > test' without the file path.",
+  "The happy-dom upstream XMLParser is a shim in scripts/happy-dom-upstream-compat.mjs; it now puts HTML template children in content explicitly.",
+  "I removed realGaps entries only for dom/events, dom/nodes and NodeIterator-removal; about 100 css/cssom, css/selectors and forms entries also pass now (left for their owners)."
+ ],
+ "wip_branch": "wip/perf-2-t16",
+ "question": null,
+ "plan": null
+}
