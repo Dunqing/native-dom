@@ -1,0 +1,19 @@
+{
+  "id": "t67",
+  "title": "`native-dom compare` command from the research classifier",
+  "depends_on": [],
+  "files": [
+    "new command files (bin) in a published package or a new package",
+    "tests and fixtures for it",
+    "not packages/vitest/ or packages/vitest-browser/ setup (t62), not packages/runtime build/dist entry (t64)"
+  ],
+  "brief": "Under the user's \"Yes\" (decisions.md 2026-11-29 ~15:20) to migration-support work. Productize research/browser-mode/scripts/classify.cjs (on research/browser-mode-on-native-dom) into a command in the published packages (e.g. `native-dom compare`; placement per the repo's conventions: a bin in an existing package or a new package; if a new package is needed, it stays out of the release lists and you propose the release wiring in your result). It runs the project's suite under its current environment (jsdom, happy-dom, or browser mode/Chromium) and under native-dom, runs the ND_HITTEST/ND_FAKEBOX passes automatically, prints tests that differ grouped by cause with the migration guide's fix for each (t66 writes docs/migration.md in parallel; link its anchors, or placeholder anchors you list in your result if t66 hasn't landed), and optionally writes a Vitest projects split (files that stay on the old environment, each with its reason). Generalize the rules beyond Vuetify/bits-ui; test it on 2+ real-world suites from the harness (e.g. one jsdom and one happy-dom suite, plus Vuetify browser mode if cheap). Gate + release:packages:pack. Don't edit packages/vitest/ or packages/vitest-browser/ setup code (t62) or the runtime build/dist entry (t64); if the command must live in one of those packages, add only new files and its bin entry, and say so in your result.",
+  "model": null,
+  "status": "running",
+  "session": null,
+  "attempts": 1,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}
