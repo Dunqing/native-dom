@@ -12,18 +12,18 @@ impl DocumentStore {
 
         let old_last = self.node(parent)?.last_child;
         {
-            let child_node = self.node_mut(child)?;
+            let mut child_node = self.links_mut(child)?;
             child_node.parent = Some(parent);
             child_node.previous_sibling = old_last;
             child_node.next_sibling = None;
         }
 
         if let Some(old_last) = old_last {
-            self.node_mut(old_last)?.next_sibling = Some(child);
+            self.links_mut(old_last)?.next_sibling = Some(child);
         } else {
-            self.node_mut(parent)?.first_child = Some(child);
+            self.links_mut(parent)?.first_child = Some(child);
         }
-        self.node_mut(parent)?.last_child = Some(child);
+        self.links_mut(parent)?.last_child = Some(child);
         self.bump_mutation();
         self.note_children_changed(parent);
         Ok(child)
@@ -50,18 +50,18 @@ impl DocumentStore {
 
             let old_last = self.node(parent)?.last_child;
             {
-                let child_node = self.node_mut(*child)?;
+                let mut child_node = self.links_mut(*child)?;
                 child_node.parent = Some(parent);
                 child_node.previous_sibling = old_last;
                 child_node.next_sibling = None;
             }
 
             if let Some(old_last) = old_last {
-                self.node_mut(old_last)?.next_sibling = Some(*child);
+                self.links_mut(old_last)?.next_sibling = Some(*child);
             } else {
-                self.node_mut(parent)?.first_child = Some(*child);
+                self.links_mut(parent)?.first_child = Some(*child);
             }
-            self.node_mut(parent)?.last_child = Some(*child);
+            self.links_mut(parent)?.last_child = Some(*child);
         }
 
         self.bump_mutation();
@@ -182,25 +182,25 @@ impl DocumentStore {
             }
         }
         {
-            let fragment_node = self.node_mut(fragment)?;
+            let mut fragment_node = self.links_mut(fragment)?;
             fragment_node.first_child = None;
             fragment_node.last_child = None;
         }
 
         self.reparent_sibling_range(first_child, last_child, parent)?;
-        self.node_mut(first_child)?.previous_sibling = previous;
-        self.node_mut(last_child)?.next_sibling = reference;
+        self.links_mut(first_child)?.previous_sibling = previous;
+        self.links_mut(last_child)?.next_sibling = reference;
 
         if let Some(previous) = previous {
-            self.node_mut(previous)?.next_sibling = Some(first_child);
+            self.links_mut(previous)?.next_sibling = Some(first_child);
         } else {
-            self.node_mut(parent)?.first_child = Some(first_child);
+            self.links_mut(parent)?.first_child = Some(first_child);
         }
 
         if let Some(reference) = reference {
-            self.node_mut(reference)?.previous_sibling = Some(last_child);
+            self.links_mut(reference)?.previous_sibling = Some(last_child);
         } else {
-            self.node_mut(parent)?.last_child = Some(last_child);
+            self.links_mut(parent)?.last_child = Some(last_child);
         }
 
         self.bump_mutation();
@@ -240,18 +240,18 @@ impl DocumentStore {
         self.ranges_before_insert(parent, reference, 1);
         let previous = self.node(reference)?.previous_sibling;
         {
-            let child_node = self.node_mut(child)?;
+            let mut child_node = self.links_mut(child)?;
             child_node.parent = Some(parent);
             child_node.previous_sibling = previous;
             child_node.next_sibling = Some(reference);
         }
 
         if let Some(previous) = previous {
-            self.node_mut(previous)?.next_sibling = Some(child);
+            self.links_mut(previous)?.next_sibling = Some(child);
         } else {
-            self.node_mut(parent)?.first_child = Some(child);
+            self.links_mut(parent)?.first_child = Some(child);
         }
-        self.node_mut(reference)?.previous_sibling = Some(child);
+        self.links_mut(reference)?.previous_sibling = Some(child);
         self.bump_mutation();
         self.note_children_changed(parent);
         Ok(child)
@@ -529,7 +529,7 @@ impl DocumentStore {
         let mut current = Some(first);
         while let Some(id) = current {
             let next = self.node(id)?.next_sibling;
-            self.node_mut(id)?.parent = Some(parent);
+            self.links_mut(id)?.parent = Some(parent);
             if id == last {
                 return Ok(());
             }
@@ -560,21 +560,23 @@ impl DocumentStore {
         }
 
         if let Some(previous) = previous_sibling {
-            self.node_mut(previous)?.next_sibling = next_sibling;
+            self.links_mut(previous)?.next_sibling = next_sibling;
         } else {
-            self.node_mut(parent)?.first_child = next_sibling;
+            self.links_mut(parent)?.first_child = next_sibling;
         }
 
         if let Some(next) = next_sibling {
-            self.node_mut(next)?.previous_sibling = previous_sibling;
+            self.links_mut(next)?.previous_sibling = previous_sibling;
         } else {
-            self.node_mut(parent)?.last_child = previous_sibling;
+            self.links_mut(parent)?.last_child = previous_sibling;
         }
 
-        let child_node = self.node_mut(child)?;
-        child_node.parent = None;
-        child_node.previous_sibling = None;
-        child_node.next_sibling = None;
+        {
+            let mut child_node = self.links_mut(child)?;
+            child_node.parent = None;
+            child_node.previous_sibling = None;
+            child_node.next_sibling = None;
+        }
         self.note_children_changed(parent);
         Ok(true)
     }

@@ -7,6 +7,8 @@ pub(crate) type NodeIndex = FxHashMap<String, Vec<NodeId>>;
 
 mod attributes;
 mod language;
+mod link_mirror;
+use link_mirror::LinkMirror;
 mod mutation;
 mod node_iterators;
 mod ranges;
@@ -144,6 +146,8 @@ pub struct DocumentStore {
     /// removed nodes, so zero means none exist anywhere.
     event_handler_attributes: usize,
     stats: StoreStats,
+    /// Tree links JavaScript reads directly; see `link_mirror`.
+    link_mirror: LinkMirror,
     /// Ranges the runtime keeps live, updated by every mutation.
     live_ranges: LiveRanges,
     /// NodeIterator positions, updated when nodes are removed.
@@ -257,6 +261,7 @@ impl DocumentStore {
             content_language: None,
             event_handler_attributes: 0,
             stats: StoreStats::default(),
+            link_mirror: LinkMirror::default(),
             live_ranges: LiveRanges::default(),
             node_iterators: NodeIterators::default(),
             children_stamps: FxHashMap::default(),
@@ -314,6 +319,7 @@ impl DocumentStore {
             content_language: None,
             event_handler_attributes: 0,
             stats: StoreStats::default(),
+            link_mirror: LinkMirror::default(),
             live_ranges: LiveRanges::default(),
             node_iterators: NodeIterators::default(),
             children_stamps: FxHashMap::default(),
@@ -694,6 +700,7 @@ impl DocumentStore {
         }
         self.shadow_roots.insert(host, root);
         self.shadow_hosts.insert(root, host);
+        self.mirror_shadow_host(root, Some(host));
         self.note_children_changed(host);
         Ok(())
     }

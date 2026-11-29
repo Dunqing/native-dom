@@ -1055,6 +1055,40 @@ impl NativeDocument {
             .map(encode_node_id))
     }
 
+    /// Mirror chunk `chunk` of the tree links (see `document/link_mirror.rs`) as a
+    /// `Uint32Array` over the store's memory, or `null` where the runtime doesn't allow
+    /// external buffers, so the runtime keeps asking per read. Each chunk is handed out once
+    /// per document; the runtime keeps the array.
+    #[napi]
+    pub fn link_chunk<'env>(
+        &mut self,
+        env: &'env napi::Env,
+        chunk: u32,
+    ) -> Result<Option<napi::bindgen_prelude::Uint32ArraySlice<'env>>> {
+        use std::{cell::Cell, rc::Rc};
+        let chunk = self.store.link_chunk(chunk as usize);
+        let (data, len) = (chunk.as_ptr(), chunk.len());
+        let copied = Rc::new(Cell::new(false));
+        let hint = (chunk, copied.clone());
+        // SAFETY: `data` points to `len` u32s owned by the chunk, which the hint keeps alive
+        // until the array is collected; chunks never move.
+        let array = unsafe {
+            napi::bindgen_prelude::Uint32ArraySlice::from_external(
+                env,
+                data,
+                len,
+                hint,
+                |_, hint| {
+                    hint.1.set(true);
+                    drop(hint.0);
+                },
+            )
+        }?;
+        // Without external buffers napi-rs copies the data and finalizes at once; a copy
+        // would go stale.
+        Ok(if copied.get() { None } else { Some(array) })
+    }
+
     #[napi]
     pub fn is_connected(&self, node_id: i64) -> Result<bool> {
         self.store

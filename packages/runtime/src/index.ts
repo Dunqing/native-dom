@@ -4,6 +4,14 @@ import type {
   WindowNamedProperties
 } from "@native-dom/native-core";
 import {
+  LINK_FIRST_CHILD,
+  LINK_LAST_CHILD,
+  LINK_NEXT_SIBLING,
+  LINK_PARENT,
+  LINK_PREVIOUS_SIBLING,
+  TreeLinks
+} from "./tree-links.js";
+import {
   Attr,
   NamedNodeMap,
   attrForElement,
@@ -3583,8 +3591,13 @@ export class Node extends EventTarget {
   }
 
   get parentNode(): Node | null {
-    const id = this._document._native.parentNode(this._id);
-    return id == null ? null : this._document._wrap(id);
+    const document = this._document;
+    const id = document._links.read(this._id, LINK_PARENT);
+    if (id === undefined) {
+      const nativeId = document._native.parentNode(this._id);
+      return nativeId == null ? null : document._wrap(nativeId);
+    }
+    return id === null ? null : document._wrap(id);
   }
 
   get parentElement(): Element | null {
@@ -3593,29 +3606,50 @@ export class Node extends EventTarget {
   }
 
   get isConnected(): boolean {
-    return this._document._native.isConnected(this._id);
+    const document = this._document;
+    return document._links.isConnected(this._id) ?? document._native.isConnected(this._id);
   }
 
   get firstChild(): Node | null {
     flushPendingElementInit(this);
-    const id = this._document._native.firstChild(this._id);
-    return id == null ? null : this._document._wrap(id);
+    const document = this._document;
+    const id = document._links.read(this._id, LINK_FIRST_CHILD);
+    if (id === undefined) {
+      const nativeId = document._native.firstChild(this._id);
+      return nativeId == null ? null : document._wrap(nativeId);
+    }
+    return id === null ? null : document._wrap(id);
   }
 
   get lastChild(): Node | null {
     flushPendingElementInit(this);
-    const id = this._document._native.lastChild(this._id);
-    return id == null ? null : this._document._wrap(id);
+    const document = this._document;
+    const id = document._links.read(this._id, LINK_LAST_CHILD);
+    if (id === undefined) {
+      const nativeId = document._native.lastChild(this._id);
+      return nativeId == null ? null : document._wrap(nativeId);
+    }
+    return id === null ? null : document._wrap(id);
   }
 
   get nextSibling(): Node | null {
-    const id = this._document._native.nextSibling(this._id);
-    return id == null ? null : this._document._wrap(id);
+    const document = this._document;
+    const id = document._links.read(this._id, LINK_NEXT_SIBLING);
+    if (id === undefined) {
+      const nativeId = document._native.nextSibling(this._id);
+      return nativeId == null ? null : document._wrap(nativeId);
+    }
+    return id === null ? null : document._wrap(id);
   }
 
   get previousSibling(): Node | null {
-    const id = this._document._native.previousSibling(this._id);
-    return id == null ? null : this._document._wrap(id);
+    const document = this._document;
+    const id = document._links.read(this._id, LINK_PREVIOUS_SIBLING);
+    if (id === undefined) {
+      const nativeId = document._native.previousSibling(this._id);
+      return nativeId == null ? null : document._wrap(nativeId);
+    }
+    return id === null ? null : document._wrap(id);
   }
 
   get previousElementSibling(): Element | null {
@@ -4733,6 +4767,8 @@ export class Document extends Node {
   readonly _associatedWindow: Window;
   readonly implementation: DOMImplementation;
   _native: NativeDocumentBinding;
+  /** The native tree links, read without a napi call; replaced with `_native`. */
+  _links: TreeLinks;
   #wrappers = new Map<NodeId, Node>();
   /** Whether a form has a wrapper, whose named properties insertions must then keep current. */
   #hasFormWrappers = false;
@@ -4824,6 +4860,7 @@ export class Document extends Node {
     this.defaultView = constructed ? (null as unknown as Window) : window;
     this._associatedWindow = window;
     this._native = native;
+    this._links = new TreeLinks(native, documentNodeId);
     this.#documentNodeId = documentNodeId;
     this.#documentElementId = native.documentElement();
     this.#headId = native.head();
@@ -5847,6 +5884,7 @@ export class Document extends Node {
     this.#selectorTargetId = null;
     this.#selectorTargetVersion = -1;
     this.#documentNodeId = this._native.documentNode();
+    this._links = new TreeLinks(this._native, this.#documentNodeId);
     this.#documentElementId = this._native.documentElement();
     this.#headId = this._native.head();
     this.#bodyId = this._native.body();

@@ -22,6 +22,17 @@ profile says otherwise.
   `#setAttribute` doesn't ask whether it is rendered. Several reads that always
   go together belong in one native call; that is native-core work, so keep the
   JavaScript side able to take it.
+- **Read tree links from the shared mirror.** `parentNode`, `firstChild`,
+  `lastChild`, `previousSibling`, `nextSibling` and `isConnected` read a
+  `Uint32Array` over native-core's copy of every node's links
+  (`tree-links.ts`, `document/link_mirror.rs`) instead of calling native:
+  about 25 ns a read instead of 75-85 ns. The store writes the copy on every
+  link change, so nothing is cached or invalidated. Chunks of 1024 nodes are
+  allocated when the runtime first reads them and never move, so a typed
+  array stays valid as the store grows; each array's finalizer owns its
+  chunk. Without external buffers (Electron) `linkChunk` returns null and
+  the getters call native as before. `isConnected` walks at most 12
+  ancestors in JavaScript (about 7 ns each) and asks native past that.
 - **Walk the tree in Rust, not through wrappers.** A JavaScript loop over
   `parentNode` or `getRootNode()` costs a napi call and a wrapper per
   ancestor. Insertion's host-including ancestor check is one
