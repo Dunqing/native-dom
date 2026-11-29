@@ -1,0 +1,21 @@
+{
+  "id": "t78",
+  "title": "Mantine per-worker PSS excess over jsdom (after t76); record links-stored-once as not worth it",
+  "depends_on": [
+    "t76"
+  ],
+  "files": [
+    "research data on research/browser-mode-on-native-dom",
+    "docs/design/node-lifetime.md (the links-stored-once note only)",
+    "fixes decided by the attribution, outside t74's area"
+  ],
+  "brief": "Decided by the report session under the user's delegation (decisions.md ~23:48). (1) Short attribution task after t76 (counted pins) lands: t75 measured Mantine (Jest) native workers 685 MB vs jsdom 637 at the median (V8 heap 507 vs 515, anon 563 vs 526, V8 external 52 vs 45; results/t75-a1.json remaining). Re-measure on main after t76 (pins may explain it), same-run with an A/A control, and attribute what remains; fix a native-dom-owned item only with a measured peak-PSS drop and no own-cost regression (gate, WPT full manifest and happy-dom upstream 0 unexpected before landing). (2) Docs: in docs/design/node-lifetime.md, record 'links stored once' (stage 3a) as decided not worth it, with t75's numbers (node storage ~5-10 MB per worker; links once would save ~2 MB per 100k live nodes; the excess is elsewhere). Gotchas from t75 apply (install copies, warmup first run, forked workers don't fire exit, 2 h background limit).",
+  "model": null,
+  "status": "todo",
+  "session": null,
+  "attempts": 0,
+  "wip_branch": null,
+  "approval": "Decided by the report session under the user's delegation (2026-11-29 ~23:48).",
+  "blocked_by": null,
+  "archived": false
+}
