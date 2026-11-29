@@ -1,0 +1,17 @@
+{
+  "model": null,
+  "status": "running",
+  "session": null,
+  "attempts": 1,
+  "wip_branch": null,
+  "blocked_by": null,
+  "archived": false,
+  "depends_on": [],
+  "id": "t72",
+  "title": "Measure peak PSS and browser mode per stage: before t55, after t55, after t56",
+  "files": [
+    "research data on research/browser-mode-on-native-dom only; no main changes"
+  ],
+  "approval": "Decided by the report session under the user's delegation (2026-11-29 ~18:36).",
+  "brief": "Decided by the report session under the user's delegation (decisions.md ~18:36). Research only. Measure peak PSS and browser mode (Vuetify, bits-ui vs Chromium, interleaved with an A/A control, same-run comparisons) and real-world peak PSS vs happy-dom/jsdom, for: main before t55 (e86ef32, parent of t55's first commit 3c4449a; the report session wrote \"1eb1fe0's parent\" = e5600b8, which is before t39 too: measure e86ef32 as the t55 base and say which you used), after t55 (ba1598c), and after t56 (05adf0b; its parent is 3693412). Report per stage, with the commit and build each number came from. Use separate install copies per side (fsModuleCache, per t61: results/t61-a1.json). t55's and t56's results (results/t55-a1.json, results/t56-a1.json) say what they did measure. Gotchas: rebuild each side from its exact SHA (t56: a stale base skewed setup ~30%); pnpm -w build rebuilds native-core without layout, so build the napi --features layout binding last for browser mode (t68); browser-mode harness on a no-layout binding needs NATIVE_DOM_VITEST_ALLOW_NO_LAYOUT=1, but measure with the layout binding; after a checkout that adds a workspace package (packages/cli), run pnpm install. Done: a README in research data with a per-stage table and the gaps to the targets (browser mode >= 1.5x Chromium; real-world own cost >= 4x lower than happy-dom)."
+}

@@ -1,0 +1,20 @@
+{
+  "model": null,
+  "status": "running",
+  "session": null,
+  "attempts": 1,
+  "wip_branch": null,
+  "blocked_by": null,
+  "archived": false,
+  "depends_on": [],
+  "id": "t73",
+  "title": "Node lifetime stage 3: links once, dense wrappers, weak wrappers for detached subtrees",
+  "files": [
+    "packages/native-core/src/document/ (node store, links)",
+    "runtime wrapper cache (#wrappers, _wrap), the link mirror and held-node bitmap",
+    "docs/design/node-lifetime.md",
+    "NOT t69's files (Ariakit own-cost work: ask t69's result or wip/perf-2-t69 before touching packages/vitest)"
+  ],
+  "approval": "Decided by the report session under the user's delegation (2026-11-29 ~18:36); within the user's approved memory stages 2-3.",
+  "brief": "Decided by the report session under the user's delegation (decisions.md ~18:36), within the user's approved stages 2-3 (memory direction, decisions.md ~09:50/~10:40: measure memory and CPU before/after, no regression in either). Stage 3 per docs/design/node-lifetime.md 'Not done yet' (t56 landed stage 2 as 05adf0b + c676d27; read results/t56-a1.json): links stored once in chunked slots (u32 links, ~-20 B/node), dense wrapper array instead of the #wrappers Map, and weak wrappers for detached subtrees (one group object per detached tree that its wrappers point to, held weakly by the document, freeing the tree when collected; measure survivors/scavenges per t26). Aim at framework mount/unmount churn (t56's mountUnmount probe ~9 KB/op). Measure memory (RSS/op on t56's churn probes, peak PSS) and CPU (own cost react/solid-query, browser mode bits-ui/Vuetify vs Chromium) before/after with interleaved rounds, base rebuilt from the exact parent; no regression in either. Gate + native-core.yml steps, WPT full manifest and happy-dom upstream 0 unexpected. Gotchas from t56: ids no longer follow creation order (rendering.ts uses _creationOrder); Stylo :has() invalidation reads removed children at the next flush (reclaim waits); marking held nodes in link chunks cost +0.9 KB/op (use a separate bitmap); html5ever fragment context element must be reclaimed; pnpm install after a rebase adding a workspace package; build napi --features layout last for browser-mode runs (t68). t72 measures fixed SHAs in parallel (research only; no conflict). t69 runs in parallel: avoid its files."
+}
