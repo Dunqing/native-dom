@@ -1038,6 +1038,71 @@
       "file": "packages/happy-dom/test/nodes/svg-style-element/SVGStyleElement.test.ts",
       "test": "SVGStyleElement get disabled() Returns disabled state.",
       "reason": "disabled reads and writes the element's style sheet, which a disconnected element has none of, so setting it is ignored and it stays false, as in Chromium; happy-dom keeps a flag on the element."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-template-element/HTMLTemplateElement.test.ts",
+      "test": "HTMLTemplateElement get innerHTML() Returns inner HTML of the \"content\" node.",
+      "reason": "A template's own tree methods act on the element and only the parser and innerHTML target its content, per the DOM Standard and Chromium; happy-dom routes appendChild and the other child methods to the content fragment."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-template-element/HTMLTemplateElement.test.ts",
+      "test": "HTMLTemplateElement getInnerHTML() Returns inner HTML of the \"content\" node.",
+      "reason": "A template's own tree methods act on the element and only the parser and innerHTML target its content, per the DOM Standard and Chromium; happy-dom routes appendChild and the other child methods to the content fragment."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-template-element/HTMLTemplateElement.test.ts",
+      "test": "HTMLTemplateElement getHTML() Returns HTML of children as a concatenated string.",
+      "reason": "A template's own tree methods act on the element and only the parser and innerHTML target its content, per the DOM Standard and Chromium; happy-dom routes appendChild and the other child methods to the content fragment."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-template-element/HTMLTemplateElement.test.ts",
+      "test": "HTMLTemplateElement appendChild() Appends a node to the \"content\" node.",
+      "reason": "A template's own tree methods act on the element and only the parser and innerHTML target its content, per the DOM Standard and Chromium; happy-dom routes appendChild and the other child methods to the content fragment."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-template-element/HTMLTemplateElement.test.ts",
+      "test": "HTMLTemplateElement removeChild() Removes a node from the \"content\" node.",
+      "reason": "A template's own tree methods act on the element and only the parser and innerHTML target its content, per the DOM Standard and Chromium; happy-dom routes appendChild and the other child methods to the content fragment."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-template-element/HTMLTemplateElement.test.ts",
+      "test": "HTMLTemplateElement insertBefore() Inserts a node before another node in the \"content\" node.",
+      "reason": "A template's own tree methods act on the element and only the parser and innerHTML target its content, per the DOM Standard and Chromium; happy-dom routes appendChild and the other child methods to the content fragment."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-template-element/HTMLTemplateElement.test.ts",
+      "test": "HTMLTemplateElement replaceChild() Removes a node from the \"content\" node.",
+      "reason": "A template's own tree methods act on the element and only the parser and innerHTML target its content, per the DOM Standard and Chromium; happy-dom routes appendChild and the other child methods to the content fragment."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/document/Document.test.ts",
+      "test": "Document createAttribute() Creates an Attr node.",
+      "reason": "A created Attr's value is the empty string, per the DOM Standard and Chromium; happy-dom leaves it null."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/document/Document.test.ts",
+      "test": "Document createAttributeNS() Creates an Attr node with namespace set to HTML.",
+      "reason": "A created Attr's value is the empty string, per the DOM Standard and Chromium; happy-dom leaves it null."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/document/Document.test.ts",
+      "test": "Document createAttributeNS() Creates an Attr node with namespace set to SVG.",
+      "reason": "A created Attr's value is the empty string, per the DOM Standard and Chromium; happy-dom leaves it null."
+    },
+    {
+      "file": "packages/happy-dom/test/event/events/KeyboardEvent.test.ts",
+      "test": "KeyboardEvent getModifierState() Returns true when Alt key is pressed",
+      "reason": "getModifierState('AltGraph') reads modifierAltGraph, not altKey, per UI Events and Chromium; happy-dom reports AltGraph whenever Alt is pressed."
+    },
+    {
+      "file": "packages/happy-dom/test/event/events/KeyboardEvent.test.ts",
+      "test": "KeyboardEvent getModifierState() Is case-insensitive for modifier key names",
+      "reason": "getModifierState() key names are case-sensitive, per UI Events and Chromium; happy-dom lowercases them."
+    },
+    {
+      "file": "packages/happy-dom/test/event/Event.test.ts",
+      "test": "Event get timeStamp() Returns the value returned by performance.now() at the time it was created.",
+      "reason": "Event.timeStamp reads the clock captured when the runtime loads, so a page replacing performance.now() (fake timers) doesn't change it, as in Chromium and jsdom; the test stubs performance.now()."
     }
   ],
   "knownGaps": [

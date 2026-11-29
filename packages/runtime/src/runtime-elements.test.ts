@@ -396,7 +396,7 @@ describe("runtime elements", () => {
     const element = window.document.createElement("div");
     const attribute = window.document.createAttribute("data-kind");
 
-    expect(attribute.value).toBeNull();
+    expect(attribute.value).toBe("");
     expect(attribute.ownerDocument).toBe(window.document);
     attribute.value = "card";
     expect(attribute.nodeType).toBe(2);

@@ -1541,40 +1541,12 @@
       "reason": "6 of 6 subtests fail; first: assert_true: Calling customElements.define must upgrade existing custom elements expected true got false"
     },
     {
-      "file": "dom/events/AddEventListenerOptions-passive.any.js",
-      "reason": "2 of 5 subtests fail; first: assert_true: addEventListener doesn't support the passive option expected true got false"
-    },
-    {
       "file": "dom/events/AddEventListenerOptions-signal.any.js",
       "reason": "8 of 11 subtests fail; first: assert_equals: Aborting on the controller removes the listener expected 2 but got 3"
     },
     {
       "file": "dom/events/Body-FrameSet-Event-Handlers.html",
       "reason": "45 of 48 subtests fail; first: assert_equals: Convert to function expected \"function\" but got \"object\""
-    },
-    {
-      "file": "dom/events/CustomEvent.html",
-      "reason": "1 of 3 subtests fail; first: assert_throws_js: function \"function() { e.initCustomEvent(); }\" did not throw"
-    },
-    {
-      "file": "dom/events/Event-cancelBubble.html",
-      "reason": "1 of 8 subtests fail; first: assert_false: cancelBubble must be false after an event has been dispatched. expected false got true"
-    },
-    {
-      "file": "dom/events/Event-constructors.any.js",
-      "reason": "4 of 14 subtests fail; first: assert_throws_js: function \"function() { new Event() }\" did not throw"
-    },
-    {
-      "file": "dom/events/Event-defaultPrevented-after-dispatch.html",
-      "reason": "1 of 2 subtests fail; first: assert_true: during dispatch expected true got false"
-    },
-    {
-      "file": "dom/events/Event-defaultPrevented.html",
-      "reason": "1 of 8 subtests fail; first: assert_equals: defaultPrevented expected true but got false"
-    },
-    {
-      "file": "dom/events/Event-dispatch-bubble-canceled.html",
-      "reason": "1 of 1 subtests fail; first: assert_array_equals: actual_targets lengths differ, expected array [] length 0, got [object \"[object Window]\", Document node with 2 children, Element …"
     },
     {
       "file": "dom/events/Event-dispatch-bubbles-false.html",
@@ -1609,10 +1581,6 @@
       "reason": "1 of 1 subtests fail; first: assert_array_equals: targets expected property 7 to be object \"[object global]\" but got object \"[object Window]\" (expected array [Element node <td id=…"
     },
     {
-      "file": "dom/events/Event-dispatch-propagation-stopped.html",
-      "reason": "1 of 1 subtests fail; first: assert_array_equals: actual_targets lengths differ, expected array [] length 0, got [object \"[object Window]\", Document node with 2 children, Element …"
-    },
-    {
       "file": "dom/events/Event-dispatch-reenter.html",
       "reason": "1 of 1 subtests fail; first: assert_array_equals: actual_targets expected property 0 to be object \"[object global]\" but got object \"[object Window]\" (expected array [object \"[obje…"
     },
@@ -1629,52 +1597,12 @@
       "reason": "1 of 1 subtests fail; first: assert_array_equals: targets expected property 0 to be object \"[object global]\" but got object \"[object Window]\" (expected array [object \"[object glob…"
     },
     {
-      "file": "dom/events/Event-init-while-dispatching.html",
-      "reason": "4 of 5 subtests fail; first: ev.initKeyboardEvent is not a function"
-    },
-    {
-      "file": "dom/events/Event-initEvent.html",
-      "reason": "5 of 12 subtests fail; first: assert_equals: returnValue expected (boolean) true but got (undefined) undefined"
-    },
-    {
       "file": "dom/events/Event-isTrusted.any.js",
       "reason": "1 of 1 subtests fail; first: assert_not_equals: got disallowed value undefined"
     },
     {
-      "file": "dom/events/Event-propagation.html",
-      "reason": "3 of 7 subtests fail; first: assert_equals: Propagation flag expected false but got true"
-    },
-    {
-      "file": "dom/events/Event-returnValue.html",
-      "reason": "6 of 7 subtests fail; first: assert_true: returnValue expected true got undefined"
-    },
-    {
-      "file": "dom/events/Event-stopPropagation-cancel-bubbling.html",
-      "reason": "1 of 1 subtests fail; first: assert_unreached: stopPropagation in the capture handler should have canceled this bubble handler. Reached unreachable code"
-    },
-    {
-      "file": "dom/events/Event-subclasses-constructors.html",
-      "reason": "49 of 49 subtests fail; first: assert_true: Event object \"[object Event]\" should have a isTrusted property expected true got false"
-    },
-    {
-      "file": "dom/events/Event-timestamp-safe-resolution.html",
-      "reason": "1 of 1 subtests fail; first: assert_greater_than_equal: expected a number greater than or equal to 5 but got 1"
-    },
-    {
       "file": "dom/events/EventListener-handleEvent-not-callable-after-caught-exception.html",
       "reason": "2 of 2 subtests fail; first: record.callback.handleEvent is not a function"
-    },
-    {
-      "file": "dom/events/EventListenerOptions-capture.html",
-      "reason": "4 of 4 subtests fail; first: Cannot read properties of null (reading 'capture')"
-    },
-    {
-      "file": "dom/events/EventTarget-constructible.any.js",
-      "reason": "1 of 3 subtests fail; first: assert_array_equals: lengths differ, expected array [] length 0, got [object \"[object EventTarget]\"] length 1"
-    },
-    {
-      "file": "dom/events/EventTarget-dispatchEvent-returnvalue.html",
-      "reason": "2 of 2 subtests fail; first: assert_false: expected false got undefined"
     },
     {
       "file": "dom/events/EventTarget-dispatchEvent.html",
@@ -1683,14 +1611,6 @@
     {
       "file": "dom/events/event-global-event-targets.html",
       "reason": "5 of 5 subtests fail; first: assert_equals: window.event is set during dispatch expected (object) object \"[object Event]\" but got (undefined) undefined"
-    },
-    {
-      "file": "dom/events/event-global-set-before-handleEvent-lookup.window.js",
-      "reason": "1 of 1 subtests fail; first: assert_equals: expected (object) object \"[object Event]\" but got (undefined) undefined"
-    },
-    {
-      "file": "dom/events/event-global.html",
-      "reason": "8 of 8 subtests fail; first: assert_own_property: expected property \"event\" missing"
     },
     {
       "file": "dom/events/event-listener-not-fully-active-adopted-node.html",
@@ -1881,10 +1801,6 @@
       "reason": "6 of 6 subtests fail; first: assert_equals: expected null but got DocumentFragment node with 1 child"
     },
     {
-      "file": "dom/events/remove-all-listeners.html",
-      "reason": "2 of 2 subtests fail; first: assert_equals: expected 0 but got 1"
-    },
-    {
       "file": "dom/events/scrolling/scrollend-event-fired-after-sequence-of-scrolls.tentative.html",
       "reason": "1 of 1 subtests fail; first: runner timeout"
     },
@@ -1919,18 +1835,6 @@
     {
       "file": "dom/events/window-composed-path.html",
       "reason": "1 of 1 subtests fail; first: assert_array_equals: lengths differ, expected array [] length 0, got [object \"[object Window]\"] length 1"
-    },
-    {
-      "file": "dom/events/window-event-restored-after-throwing-onerror.html",
-      "reason": "1 of 1 subtests fail; first: assert_equals: window.event is the outer event before the nested dispatch expected (object) object \"[object Event]\" but got (undefined) undefined"
-    },
-    {
-      "file": "dom/nodes/CharacterData-appendData.html",
-      "reason": "2 of 14 subtests fail; first: assert_throws_js: function \"function() { node.appendData() }\" did not throw"
-    },
-    {
-      "file": "dom/nodes/CharacterData-substringData.html",
-      "reason": "12 of 28 subtests fail; first: assert_throws_js: function \"function() { node.substringData() }\" threw object \"IndexSizeError: The index is outside the allowed range.\" (\"IndexSizeErr…"
     },
     {
       "file": "dom/nodes/CharacterData-surrogates.html",
@@ -1977,64 +1881,20 @@
       "reason": "1 of 1 subtests fail; first: runner timeout"
     },
     {
-      "file": "dom/nodes/Document-createAttribute.html",
-      "reason": "36 of 36 subtests fail; first: assert_throws_dom: function \"function() { document.createAttribute(name, \"test\"); }\" did not throw"
-    },
-    {
       "file": "dom/nodes/Document-createEvent.https.html",
       "reason": "108 of 279 subtests fail; first: The event interface \"BeforeUnloadEvent\" is not supported."
-    },
-    {
-      "file": "dom/nodes/Document-getElementById.html",
-      "reason": "1 of 18 subtests fail; first: assert_equals: expected null but got Element node <div id=\"\"></div>"
-    },
-    {
-      "file": "dom/nodes/Document-getElementsByClassName.html",
-      "reason": "1 of 1 subtests fail; first: assert_equals: expected 2 but got 1"
-    },
-    {
-      "file": "dom/nodes/Document-getElementsByTagName.html",
-      "reason": "17 of 18 subtests fail; first: assert_false: Should not return a NodeList expected false got true"
     },
     {
       "file": "dom/nodes/Document-implementation.html",
       "reason": "1 of 2 subtests fail; first: Right-hand side of 'instanceof' is not an object"
     },
     {
-      "file": "dom/nodes/Document-importNode.html",
-      "reason": "2 of 7 subtests fail; first: source.childNodes is not iterable"
-    },
-    {
-      "file": "dom/nodes/DocumentFragment-getElementById.html",
-      "reason": "1 of 5 subtests fail; first: assert_equals: Even if there is an element with an empty-string ID attribute, it must not be returned expected null but got Element node <div id=\"\"></…"
-    },
-    {
-      "file": "dom/nodes/Element-children.html",
-      "reason": "2 of 2 subtests fail; first: assert_true: Expected an Element. expected true got false"
-    },
-    {
-      "file": "dom/nodes/Element-classlist.html",
-      "reason": "600 of 1420 subtests fail; first: assert_throws_js: function \"function() { e.classList.supports(\"a\"); }\" did not throw"
-    },
-    {
       "file": "dom/nodes/Element-closest.html",
       "reason": "2 of 29 subtests fail; first: Failed to execute 'closest' on 'HTMLOptionElement': ':invalid' is not a valid selector."
     },
     {
-      "file": "dom/nodes/Element-getElementsByClassName.html",
-      "reason": "3 of 3 subtests fail; first: assert_array_equals: expected property 0 to be \"present\" but was \"missing\" (expected array [Element node <b class=\"foo\"></b>] got object \"[object Obje…"
-    },
-    {
-      "file": "dom/nodes/Element-getElementsByTagName.html",
-      "reason": "17 of 19 subtests fail; first: assert_false: Should not return a NodeList expected false got true"
-    },
-    {
       "file": "dom/nodes/Element-matches-disabled-pseudo-class.html",
       "reason": "8 of 11 subtests fail; first: assert_true: expected true got false"
-    },
-    {
-      "file": "dom/nodes/Element-matches-namespaced-elements.html",
-      "reason": "3 of 6 subtests fail; first: document.createElementNS(...)[method] is not a function"
     },
     {
       "file": "dom/nodes/Element-matches.html",
@@ -2051,14 +1911,6 @@
     {
       "file": "dom/nodes/Element-setAttributeNodeNS.html",
       "reason": "2 of 3 subtests fail; first: assert_equals: expected (object) null but got (string) \"namespaced\""
-    },
-    {
-      "file": "dom/nodes/Element-tagName-adopt.html",
-      "reason": "1 of 1 subtests fail; first: assert_equals: tagName should be lowercase in XML document expected \"t\" but got \"T\""
-    },
-    {
-      "file": "dom/nodes/Element-tagName.html",
-      "reason": "3 of 6 subtests fail; first: assert_equals: tagName should be lowercase in XML expected \"div\" but got \"DIV\""
     },
     {
       "file": "dom/nodes/Element-webkitMatchesSelector.html",
@@ -2089,10 +1941,6 @@
       "reason": "2 of 3 subtests fail; first: assert_equals: the record includes the requested old value expected (string) \"before\" but got (object) null"
     },
     {
-      "file": "dom/nodes/MutationObserver-sanity.html",
-      "reason": "3 of 16 subtests fail; first: Failed to execute 'observe' on 'MutationObserver': The options object must set at least one of 'attributes', 'characterData', or 'childList' to true."
-    },
-    {
       "file": "dom/nodes/MutationObserver-textContent.html",
       "reason": "3 of 4 subtests fail; first: assert_equals: Should have one record expected 1 but got 2"
     },
@@ -2113,44 +1961,12 @@
       "reason": "1 of 1 subtests fail; first: assert_true: expected true got false"
     },
     {
-      "file": "dom/nodes/Node-cloneNode-svg.html",
-      "reason": "2 of 4 subtests fail; first: assert_equals: expected \"svg\" but got \"SVG\""
-    },
-    {
       "file": "dom/nodes/Node-cloneNode.html",
       "reason": "7 of 135 subtests fail; first: Right-hand side of 'instanceof' is not an object"
     },
     {
-      "file": "dom/nodes/Node-insertBefore.html",
-      "reason": "19 of 40 subtests fail; first: Failed to execute 'appendChild' on 'Node': Only one element on document allowed."
-    },
-    {
-      "file": "dom/nodes/Node-isEqualNode.html",
-      "reason": "4 of 9 subtests fail; first: assert_false: different public ID expected false got true"
-    },
-    {
-      "file": "dom/nodes/Node-isSameNode.html",
-      "reason": "1 of 9 subtests fail; first: attr1.isSameNode is not a function"
-    },
-    {
       "file": "dom/nodes/Node-lookupNamespaceURI.html",
       "reason": "75 of 75 subtests fail; first: node.lookupNamespaceURI is not a function"
-    },
-    {
-      "file": "dom/nodes/Node-properties.html",
-      "reason": "48 of 726 subtests fail; first: assert_equals: expected (string) \"CSS1Compat\" but got (undefined) undefined"
-    },
-    {
-      "file": "dom/nodes/Node-replaceChild.html",
-      "reason": "14 of 29 subtests fail; first: Failed to execute 'appendChild' on 'Node': Only one element on document allowed."
-    },
-    {
-      "file": "dom/nodes/Node-textContent.html",
-      "reason": "28 of 81 subtests fail; first: assert_equals: expected \"abc\" but got \"\""
-    },
-    {
-      "file": "dom/nodes/NodeList-Iterable.html",
-      "reason": "2 of 8 subtests fail; first: assert_true: expected true got false"
     },
     {
       "file": "dom/nodes/NodeList-static-length-getter-tampered-1.html",
@@ -2175,10 +1991,6 @@
     {
       "file": "dom/nodes/NodeList-static-length-getter-tampered-indexOf-3.html",
       "reason": "1 of 1 subtests fail; first: worker did not finish"
-    },
-    {
-      "file": "dom/nodes/ParentNode-children.html",
-      "reason": "1 of 1 subtests fail; first: assert_equals: expected 5 but got 4"
     },
     {
       "file": "dom/nodes/ParentNode-querySelector-escapes.html",
@@ -2241,40 +2053,8 @@
       "reason": "1 of 4 subtests fail; first: assert_equals: expected Element node <form id=\"owner\"></form> but got null"
     },
     {
-      "file": "dom/nodes/getElementsByClassName-03.htm",
-      "reason": "1 of 1 subtests fail; first: assert_array_equals: lengths differ, expected array [Element node <html class=\"a\"><head> <title>document.getElementsByCla...] length 1, got object \"[o…"
-    },
-    {
-      "file": "dom/nodes/getElementsByClassName-05.htm",
-      "reason": "1 of 1 subtests fail; first: assert_array_equals: lengths differ, expected array [Element node <html class=\"a\"><head> <title>document.getElementsByCla...] length 1, got object \"[o…"
-    },
-    {
-      "file": "dom/nodes/getElementsByClassName-06.htm",
-      "reason": "1 of 1 subtests fail; first: assert_array_equals: lengths differ, expected array [Element node <body class=\"a\"> <div id=\"log\">Running, 0 complete, 1 r..., Element node <foo class=…"
-    },
-    {
-      "file": "dom/nodes/getElementsByClassName-13.htm",
-      "reason": "1 of 1 subtests fail; first: assert_array_equals: lengths differ, expected array [Element node <x-y-z class=\"a\"></x-y-z>] length 1, got object \"[object Object]\" length 0"
-    },
-    {
       "file": "dom/nodes/getElementsByClassName-14.htm",
       "reason": "2 of 2 subtests fail; first: assert_array_equals: lengths differ, expected array [Element node <html class=\"a A\"><head> <title>document.getElementsByC..., Element node <body class…"
-    },
-    {
-      "file": "dom/nodes/getElementsByClassName-20.htm",
-      "reason": "1 of 1 subtests fail; first: assert_equals: expected 5 but got 4"
-    },
-    {
-      "file": "dom/nodes/getElementsByClassName-21.htm",
-      "reason": "1 of 1 subtests fail; first: assert_equals: expected 0 but got 1"
-    },
-    {
-      "file": "dom/nodes/getElementsByClassName-22.htm",
-      "reason": "1 of 1 subtests fail; first: assert_equals: expected \"TABLE\" but got \"TD\""
-    },
-    {
-      "file": "dom/nodes/getElementsByClassName-25.htm",
-      "reason": "1 of 1 subtests fail; first: assert_equals: expected \"TABLE\" but got \"TD\""
     },
     {
       "file": "dom/nodes/insert-adjacent.html",
@@ -2339,10 +2119,6 @@
     {
       "file": "dom/nodes/insertion-removing-steps/insertion-removing-steps-script.window.js",
       "reason": "1 of 1 subtests fail; first: assert_true: Script0 executes synchronously during append() expected true got false"
-    },
-    {
-      "file": "dom/nodes/live-collections-batched-mutations.window.js",
-      "reason": "1 of 2 subtests fail; first: assert_equals: expected object \"[object Object]\" but got object \"[object Object]\""
     },
     {
       "file": "dom/nodes/moveBefore/continue-css-animation-left.html",
@@ -2555,10 +2331,6 @@
     {
       "file": "dom/ranges/tentative/OpaqueRange-validation.html",
       "reason": "2 of 2 subtests fail; first: assert_throws_dom: function \"() => textarea.createValueRange(10, 15)\" threw object \"TypeError: textarea.createValueRange is not a function\" that is not a DOMExc"
-    },
-    {
-      "file": "dom/traversal/NodeIterator-removal.html",
-      "reason": "1 subtest not run: createDocument(null, null, doctype) does not make the doctype its child, so the test skips xmlDoctype, which jsdom runs"
     },
     {
       "file": "html/interaction/focus/focus-management/focus-events.html",

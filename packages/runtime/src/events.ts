@@ -1,3 +1,4 @@
+import { DOMException } from "./errors.js";
 import type { Blob } from "./file.js";
 import type { DataTransfer, Storage } from "./platform.js";
 import type { HTMLElement, Window } from "./index.js";
@@ -94,6 +95,75 @@ export function trustedEvent<T extends Event>(event: T): T {
   return event[markTrustedSymbol]();
 }
 
+const emptyEventPath: EventPath = [];
+
+// The clock as it was when the runtime loaded: a page's fake timers replace
+// performance.now(), but, as in browsers and jsdom, events keep the real one.
+const eventClock: () => number =
+  typeof globalThis.performance?.now === "function"
+    ? globalThis.performance.now.bind(globalThis.performance)
+    : Date.now;
+
+// EventModifierInit's modifiers beyond the four with their own attributes, as bits,
+// kept only for the events that set one.
+const extraModifierBits = new WeakMap<object, number>();
+const extraModifierNames = [
+  "AltGraph",
+  "CapsLock",
+  "Fn",
+  "FnLock",
+  "NumLock",
+  "ScrollLock",
+  "Symbol",
+  "SymbolLock"
+] as const;
+const extraModifierInitKeys = extraModifierNames.map((name) => `modifier${name}`);
+
+function recordExtraModifiers(event: object, options: Record<string, unknown>): void {
+  let bits = 0;
+  for (let index = 0; index < extraModifierInitKeys.length; index++) {
+    if (options[extraModifierInitKeys[index]!]) {
+      bits |= 1 << index;
+    }
+  }
+  if (bits !== 0) {
+    extraModifierBits.set(event, bits);
+  }
+}
+
+interface ModifierFields {
+  readonly altKey: boolean;
+  readonly ctrlKey: boolean;
+  readonly metaKey: boolean;
+  readonly shiftKey: boolean;
+}
+
+/** UI Events' getModifierState(): key names are case-sensitive, as in Chromium. */
+function modifierState(event: ModifierFields, key: string): boolean {
+  switch (key) {
+    case "Alt":
+      return event.altKey;
+    case "Control":
+      return event.ctrlKey;
+    case "Meta":
+      return event.metaKey;
+    case "Shift":
+      return event.shiftKey;
+    default: {
+      const index = extraModifierNames.indexOf(key as (typeof extraModifierNames)[number]);
+      return index !== -1 && ((extraModifierBits.get(event) ?? 0) & (1 << index)) !== 0;
+    }
+  }
+}
+
+function requireModifierKey(count: number, interfaceName: string): void {
+  if (count === 0) {
+    throw new TypeError(
+      `Failed to execute 'getModifierState' on '${interfaceName}': 1 argument required, but only 0 present.`
+    );
+  }
+}
+
 export class Event {
   // Constants, defined on the constructor and the prototype below as in WebIDL.
   declare static readonly NONE: 0;
@@ -111,7 +181,8 @@ export class Event {
   #bubbles: boolean;
   #cancelable: boolean;
   #composed: boolean;
-  #timeStamp = globalThis.performance?.now?.() ?? Date.now();
+  // Coarsened to 5 microseconds, the finest resolution browsers expose.
+  #timeStamp = Math.round(eventClock() * 200) / 200;
   #target: EventTarget | null = null;
   #currentTarget: EventTarget | null = null;
   #eventPhase = 0;
@@ -121,7 +192,8 @@ export class Event {
   #immediateStopped = false;
   #passiveListener = false;
   #trusted = false;
-  #path: EventPath = [];
+  #initialized = true;
+  #path: EventPath = emptyEventPath;
   #pathOwner: EventTargetWithPath | null = null;
   // State mirrored for code written against happy-dom, which declares the same fields.
   [eventDispatchingSymbol] = false;
@@ -196,6 +268,16 @@ export class Event {
     return this.#defaultPrevented;
   }
 
+  get returnValue(): boolean {
+    return !this.#defaultPrevented;
+  }
+
+  set returnValue(value: boolean) {
+    if (!value) {
+      this.preventDefault();
+    }
+  }
+
   get cancelBubble(): boolean {
     return this.#stopped;
   }
@@ -207,9 +289,16 @@ export class Event {
   }
 
   initEvent(type: string, bubbles = false, cancelable = false): void {
+    if (arguments.length === 0) {
+      throw new TypeError(
+        "Failed to execute 'initEvent' on 'Event': 1 argument required, but only 0 present."
+      );
+    }
     if (this.#dispatching) {
       return;
     }
+    this.#initialized = true;
+    this.#trusted = false;
     this.#type = String(type);
     this.#bubbles = Boolean(bubbles);
     this.#cancelable = Boolean(cancelable);
@@ -252,6 +341,20 @@ export class Event {
     return path;
   }
 
+  get _dispatching(): boolean {
+    return this.#dispatching;
+  }
+
+  get _initialized(): boolean {
+    return this.#initialized;
+  }
+
+  /** What document.createEvent() returns: an event whose initialized flag is unset. */
+  _clearInitialized(): this {
+    this.#initialized = false;
+    return this;
+  }
+
   get _propagationStopped(): boolean {
     return this.#stopped;
   }
@@ -265,8 +368,6 @@ export class Event {
     this.#target = target;
     this.#path = path;
     this.#pathOwner = target;
-    this.#stopped = false;
-    this.#immediateStopped = false;
     this.#syncHappyDomStateSymbols(true);
   }
 
@@ -287,11 +388,16 @@ export class Event {
   }
 
   _finishDispatch(): void {
-    // The DOM standard clears the path here, but happy-dom keeps it for composedPath().
+    // As in the DOM standard and Chromium, composedPath() is empty after dispatch, and a
+    // stopPropagation() call only lasts for the dispatch it was made in.
+    this.#path = emptyEventPath;
+    this.#pathOwner = null;
     this.#currentTarget = null;
     this.#eventPhase = Event.NONE;
     this.#dispatching = false;
     this.#passiveListener = false;
+    this.#stopped = false;
+    this.#immediateStopped = false;
     this.#syncHappyDomStateSymbols(false);
   }
 
@@ -329,6 +435,10 @@ export class CustomEvent<T = unknown> extends Event {
     cancelable = false,
     detail: T | null = null
   ): void {
+    requireArgument(arguments.length, "initCustomEvent", "CustomEvent");
+    if (this._dispatching) {
+      return;
+    }
     this.initEvent(type, bubbles, cancelable);
     defineReadonlyValue(this, "detail", detail);
   }
@@ -361,12 +471,23 @@ export class BlobEvent extends Event {
 }
 
 export class BeforeUnloadEvent extends Event {
-  returnValue: string;
+  #returnValue: string;
 
   constructor(type: string, init?: BeforeUnloadEventInit | null) {
     super(type, init);
     const options = init ?? ({} as BeforeUnloadEventInit);
-    this.returnValue = options.returnValue ?? "";
+    this.#returnValue = options.returnValue ?? "";
+  }
+
+  // The HTML standard's legacy returnValue is a string here, not Event's boolean.
+  // @ts-expect-error A string accessor overrides Event's boolean one.
+  override get returnValue(): string {
+    return this.#returnValue;
+  }
+
+  // @ts-expect-error A string accessor overrides Event's boolean one.
+  override set returnValue(value: string) {
+    this.#returnValue = String(value);
   }
 }
 
@@ -543,8 +664,44 @@ export class UIEvent extends Event {
   constructor(type: string, init?: UIEventInit | null) {
     super(type, init);
     const options = init ?? ({} as UIEventInit);
+    const view = options.view ?? null;
+    if (
+      view !== null &&
+      (typeof view !== "object" || (view as { window?: unknown }).window !== view)
+    ) {
+      throw new TypeError(
+        `Failed to construct '${new.target.name}': Failed to read the 'view' property from 'UIEventInit': The provided value is not of type 'Window'.`
+      );
+    }
     this.detail = options.detail ?? 0;
-    this.view = options.view ?? null;
+    this.view = view;
+  }
+
+  initUIEvent(
+    type: string,
+    bubbles = false,
+    cancelable = false,
+    view: Window | null = null,
+    detail = 0
+  ): void {
+    requireArgument(arguments.length, "initUIEvent", "UIEvent");
+    if (this._dispatching) {
+      return;
+    }
+    this.initEvent(type, bubbles, cancelable);
+    const self = this as Mutable<UIEvent>;
+    self.view = view;
+    self.detail = Number(detail) | 0;
+  }
+}
+
+type Mutable<T> = { -readonly [K in keyof T]: T[K] };
+
+function requireArgument(count: number, method: string, interfaceName: string): void {
+  if (count === 0) {
+    throw new TypeError(
+      `Failed to execute '${method}' on '${interfaceName}': 1 argument required, but only 0 present.`
+    );
   }
 }
 
@@ -585,6 +742,47 @@ export class MouseEvent extends UIEvent {
     this.screenX = options.screenX ?? 0;
     this.screenY = options.screenY ?? 0;
     this.shiftKey = options.shiftKey ?? false;
+    recordExtraModifiers(this, options as Record<string, unknown>);
+  }
+
+  getModifierState(keyArg: string): boolean {
+    requireModifierKey(arguments.length, "MouseEvent");
+    return modifierState(this, String(keyArg));
+  }
+
+  initMouseEvent(
+    type: string,
+    bubbles = false,
+    cancelable = false,
+    view: Window | null = null,
+    detail = 0,
+    screenX = 0,
+    screenY = 0,
+    clientX = 0,
+    clientY = 0,
+    ctrlKey = false,
+    altKey = false,
+    shiftKey = false,
+    metaKey = false,
+    button = 0,
+    relatedTarget: EventTarget | null = null
+  ): void {
+    requireArgument(arguments.length, "initMouseEvent", "MouseEvent");
+    if (this._dispatching) {
+      return;
+    }
+    this.initUIEvent(type, bubbles, cancelable, view, detail);
+    const self = this as Mutable<MouseEvent>;
+    self.screenX = Number(screenX) | 0;
+    self.screenY = Number(screenY) | 0;
+    self.clientX = Number(clientX) | 0;
+    self.clientY = Number(clientY) | 0;
+    self.ctrlKey = Boolean(ctrlKey);
+    self.altKey = Boolean(altKey);
+    self.shiftKey = Boolean(shiftKey);
+    self.metaKey = Boolean(metaKey);
+    self.button = (Number(button) << 16) >> 16;
+    self.relatedTarget = relatedTarget;
   }
 
   get x(): number {
@@ -703,10 +901,24 @@ export class PointerEvent extends MouseEvent {
     this.twist = options.twist ?? 0;
     this.width = options.width ?? 1;
   }
+
+  /** A synthetic event has no coalesced or predicted events, as in Chromium. */
+  getCoalescedEvents(): PointerEvent[] {
+    return [];
+  }
+
+  getPredictedEvents(): PointerEvent[] {
+    return [];
+  }
 }
 
 export class KeyboardEvent extends UIEvent {
+  declare static readonly DOM_KEY_LOCATION_STANDARD: 0;
+  declare static readonly DOM_KEY_LOCATION_LEFT: 1;
+  declare static readonly DOM_KEY_LOCATION_RIGHT: 2;
+  declare static readonly DOM_KEY_LOCATION_NUMPAD: 3;
   readonly altKey: boolean;
+  readonly charCode: number;
   readonly code: string;
   readonly ctrlKey: boolean;
   readonly isComposing: boolean;
@@ -722,6 +934,7 @@ export class KeyboardEvent extends UIEvent {
     super(type, init);
     const options = init ?? ({} as KeyboardEventInit);
     this.altKey = options.altKey ?? false;
+    this.charCode = options.charCode ?? 0;
     this.code = options.code ?? "";
     this.ctrlKey = options.ctrlKey ?? false;
     this.isComposing = options.isComposing ?? false;
@@ -732,28 +945,50 @@ export class KeyboardEvent extends UIEvent {
     this.repeat = options.repeat ?? false;
     this.shiftKey = options.shiftKey ?? false;
     this.which = options.which ?? this.keyCode;
+    recordExtraModifiers(this, options as Record<string, unknown>);
+  }
+
+  initKeyboardEvent(
+    type: string,
+    bubbles = false,
+    cancelable = false,
+    view: Window | null = null,
+    key = "",
+    location = 0,
+    ctrlKey = false,
+    altKey = false,
+    shiftKey = false,
+    metaKey = false
+  ): void {
+    requireArgument(arguments.length, "initKeyboardEvent", "KeyboardEvent");
+    if (this._dispatching) {
+      return;
+    }
+    this.initUIEvent(type, bubbles, cancelable, view, 0);
+    const self = this as Mutable<KeyboardEvent>;
+    self.key = String(key);
+    self.location = Number(location) >>> 0;
+    self.ctrlKey = Boolean(ctrlKey);
+    self.altKey = Boolean(altKey);
+    self.shiftKey = Boolean(shiftKey);
+    self.metaKey = Boolean(metaKey);
   }
 
   getModifierState(keyArg: string): boolean {
-    if (arguments.length === 0) {
-      throw new TypeError(
-        "Failed to execute 'getModifierState' on 'KeyboardEvent': 1 argument required, but only 0 present."
-      );
-    }
-    switch (String(keyArg).toLowerCase()) {
-      case "alt":
-      case "altgraph":
-        return this.altKey;
-      case "control":
-        return this.ctrlKey;
-      case "meta":
-        return this.metaKey;
-      case "shift":
-        return this.shiftKey;
-      default:
-        return false;
-    }
+    requireModifierKey(arguments.length, "KeyboardEvent");
+    return modifierState(this, String(keyArg));
   }
+}
+
+// The location constants, on the constructor and the prototype as in WebIDL.
+for (const [name, value] of [
+  ["DOM_KEY_LOCATION_STANDARD", 0],
+  ["DOM_KEY_LOCATION_LEFT", 1],
+  ["DOM_KEY_LOCATION_RIGHT", 2],
+  ["DOM_KEY_LOCATION_NUMPAD", 3]
+] as const) {
+  Object.defineProperty(KeyboardEvent, name, { enumerable: true, value });
+  Object.defineProperty(KeyboardEvent.prototype, name, { enumerable: true, value });
 }
 
 export class InputEvent extends UIEvent {
@@ -975,6 +1210,12 @@ export class TouchEvent extends UIEvent {
     this.shiftKey = options.shiftKey ?? false;
     this.targetTouches = options.targetTouches ?? [];
     this.touches = options.touches ?? [];
+    recordExtraModifiers(this, options as Record<string, unknown>);
+  }
+
+  getModifierState(keyArg: string): boolean {
+    requireModifierKey(arguments.length, "TouchEvent");
+    return modifierState(this, String(keyArg));
   }
 }
 
@@ -983,6 +1224,8 @@ interface ListenerRecord {
   capture: boolean;
   once: boolean;
   passive: boolean;
+  // Set when the listener is removed, so a dispatch that copied the list skips it.
+  removed: boolean;
 }
 
 // Set by EventTarget's static block, which can read its private field.
@@ -1201,10 +1444,8 @@ export class EventTarget {
     listener: EventListenerCallback | null,
     options: EventListenerOptions = false
   ): void {
-    if (!listener) {
-      return;
-    }
     // Read the options without building a normalized copy: this runs for every listener.
+    // As in the DOM standard, they are read even when the callback is null.
     let capture: boolean;
     let once = false;
     let passive: boolean | undefined;
@@ -1214,6 +1455,9 @@ export class EventTarget {
       passive = options.passive === undefined ? undefined : Boolean(options.passive);
     } else {
       capture = Boolean(options);
+    }
+    if (!listener) {
+      return;
     }
     const listenerMap = eventListenersFor(this)!;
     let listeners = listenerMap.get(type);
@@ -1238,7 +1482,8 @@ export class EventTarget {
       callback: listener,
       capture,
       once,
-      passive: passive ?? defaultPassive(this, type)
+      passive: passive ?? defaultPassive(this, type),
+      removed: false
     });
   }
 
@@ -1247,17 +1492,18 @@ export class EventTarget {
     listener: EventListenerCallback | null,
     options: EventListenerOptions = false
   ): void {
+    const capture =
+      typeof options === "object" && options !== null ? Boolean(options.capture) : Boolean(options);
     if (!listener) {
       return;
     }
-    const capture =
-      typeof options === "object" && options !== null ? Boolean(options.capture) : Boolean(options);
     const listeners = eventListenersFor(this, false)?.get(type);
     if (!listeners) {
       return;
     }
     const index = indexOfListener(listeners, listener, capture);
     if (index !== -1) {
+      listeners[index]!.removed = true;
       listeners.splice(index, 1);
     }
   }
@@ -1268,12 +1514,23 @@ export class EventTarget {
         "Failed to execute 'dispatchEvent' on 'EventTarget': parameter 1 is not of type 'Event'."
       );
     }
+    if (event._dispatching || !event._initialized) {
+      throw new DOMException(
+        "Failed to execute 'dispatchEvent' on 'EventTarget': The event is already being dispatched or has not been initialized.",
+        "InvalidStateError"
+      );
+    }
 
     const pathProvider = this as EventTargetWithPath;
     const path =
       typeof pathProvider._eventPath === "function" ? pathProvider._eventPath(event) : [this];
     const retargeted = retargetedTargets(path);
     event._startDispatch(this, path);
+    // window.event: the event being dispatched, except to listeners in a shadow tree.
+    const previousWindowEvent = currentWindowEvent;
+    currentWindowEvent = event;
+    // A stopPropagation() call before dispatch stops it before any listener runs.
+    const stoppedBeforeDispatch = event._propagationStopped;
 
     // As in the DOM standard, capture listeners run from the root down to the target, then
     // the other listeners from the target up. Entries that are their own retargeted target,
@@ -1281,12 +1538,15 @@ export class EventTarget {
     // listeners run even when the event does not bubble. Once propagation stops, later
     // entries are skipped, including the target's non-capture listeners. The target has
     // its own calls so that they stay monomorphic.
-    for (let index = path.length - 1; index >= 1; index--) {
+    for (let index = stoppedBeforeDispatch ? 0 : path.length - 1; index >= 1; index--) {
       const current = path[index] ?? pathProvider._resolveEventPathEntry?.(path, index, false);
       if (!current) {
         continue;
       }
       const target = retargeted ? retargeted[index] : this;
+      if (retargeted) {
+        currentWindowEvent = isInShadowTree(current) ? undefined : event;
+      }
       event._setTarget(target);
       event._setCurrentTarget(current);
       event._setEventPhase(current === target ? Event.AT_TARGET : Event.CAPTURING_PHASE);
@@ -1297,6 +1557,9 @@ export class EventTarget {
     }
 
     if (!event._propagationStopped) {
+      if (retargeted) {
+        currentWindowEvent = isInShadowTree(this) ? undefined : event;
+      }
       event._setTarget(this);
       event._setCurrentTarget(this);
       event._setEventPhase(Event.AT_TARGET);
@@ -1319,6 +1582,9 @@ export class EventTarget {
         if (!current) {
           continue;
         }
+        if (retargeted) {
+          currentWindowEvent = isInShadowTree(current) ? undefined : event;
+        }
         event._setTarget(target);
         event._setCurrentTarget(current);
         event._setEventPhase(current === target ? Event.AT_TARGET : Event.BUBBLING_PHASE);
@@ -1329,6 +1595,7 @@ export class EventTarget {
       }
     }
 
+    currentWindowEvent = previousWindowEvent;
     event._setTarget(this);
     event._finishDispatch();
     return !event.defaultPrevented;
@@ -1346,7 +1613,7 @@ export class EventTarget {
       } else {
         // The listeners registered when the phase starts run, even if one removes another.
         for (const record of listeners.slice()) {
-          if (record.capture !== capture) {
+          if (record.capture !== capture || record.removed) {
             continue;
           }
           runListener(this, event, record);
@@ -1359,27 +1626,14 @@ export class EventTarget {
     if (!capture && !event._immediatePropagationStopped && this.constructor !== EventTarget) {
       const handler = (this as Record<string, unknown>)[eventHandlerPropertyName(event.type)];
       if (typeof handler === "function") {
-        // A window's onerror is an OnErrorEventHandler: it gets the error's
-        // fields as arguments, and returning true cancels the event.
-        if (event instanceof ErrorEvent && event.type === "error" && isWindowTarget(this)) {
-          const result: unknown = handler.call(
-            this,
-            event.message,
-            event.filename,
-            event.lineno,
-            event.colno,
-            event.error
-          );
-          if (result === true) {
-            event.preventDefault();
-          }
-        } else {
-          handler.call(this, event);
+        try {
+          invokeEventHandler(this, event, handler);
+        } catch (error) {
+          reportListenerError(this, error);
         }
       }
     }
   }
-
   attachEvent(type: string, listener: EventListenerCallback | null): void {
     this.addEventListener(normalizeLegacyEventType(type), listener);
   }
@@ -1392,6 +1646,42 @@ export class EventTarget {
     eventListenersFor(this, false)?.clear();
     eventHandlers.delete(this);
   }
+}
+
+function invokeEventHandler(target: EventTarget, event: Event, handler: Function): void {
+  // A window's onerror is an OnErrorEventHandler: it gets the error's
+  // fields as arguments, and returning true cancels the event.
+  if (event instanceof ErrorEvent && event.type === "error" && isWindowTarget(target)) {
+    const result: unknown = handler.call(
+      target,
+      event.message,
+      event.filename,
+      event.lineno,
+      event.colno,
+      event.error
+    );
+    if (result === true) {
+      event.preventDefault();
+    }
+  } else {
+    handler.call(target, event);
+  }
+}
+
+let currentWindowEvent: Event | undefined;
+
+/** The window's current event (window.event), as the DOM standard sets it during dispatch. */
+export function windowEvent(): Event | undefined {
+  return currentWindowEvent;
+}
+
+function isInShadowTree(target: EventTarget): boolean {
+  const node = target as { getRootNode?: () => unknown; nodeType?: number };
+  if (typeof node.nodeType !== "number" || typeof node.getRootNode !== "function") {
+    return false;
+  }
+  const root = node.getRootNode() as { nodeType?: number; host?: unknown } | null;
+  return root?.nodeType === 11 && root.host != null;
 }
 
 const eventHandlerPropertyNames = new Map<string, string>();
@@ -1569,11 +1859,22 @@ function reportListenerError(target: EventTarget, error: unknown): void {
   if (!window) {
     throw error;
   }
+  window.happyDOM.virtualConsolePrinter._write(error);
+  // An error thrown while an error is being reported (by onerror, say) is not reported again.
+  if (reportingError) {
+    return;
+  }
   const message = error instanceof Error ? error.message : String(error);
   const errorEvent = new ErrorEvent("error", { error, message });
-  window.happyDOM.virtualConsolePrinter._write(error);
-  window.dispatchEvent(errorEvent);
+  reportingError = true;
+  try {
+    window.dispatchEvent(errorEvent);
+  } finally {
+    reportingError = false;
+  }
 }
+
+let reportingError = false;
 
 function isWindowTarget(target: EventTarget): boolean {
   return (target as { window?: unknown }).window === target;

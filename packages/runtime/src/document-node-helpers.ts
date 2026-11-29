@@ -49,11 +49,11 @@ function importNodeTree(document: Document, node: Node, deep: boolean): Node {
         }
       }
       if (deep) {
-        appendImportedChildren(
-          document,
-          clone,
-          element instanceof HTMLTemplateElement ? element.content : element
-        );
+        appendImportedChildren(document, clone, element);
+        // A template's cloning steps copy its content into the clone's content.
+        if (element instanceof HTMLTemplateElement && clone instanceof HTMLTemplateElement) {
+          appendImportedChildren(document, clone.content, element.content);
+        }
       }
       return clone;
     }

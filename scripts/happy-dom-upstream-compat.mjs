@@ -4203,7 +4203,7 @@ export class XMLParser {
       this.#errorIndex = this.#lastIndex + text.indexOf("&nbsp;") + 6;
       this.#readState = "error";
     } else {
-      this.#currentNode?.appendChild(this.#rootNode!.createTextNode(shimDecodeXmlEntities(text)));
+      shimAppendTarget(this.#currentNode)?.appendChild(this.#rootNode!.createTextNode(shimDecodeXmlEntities(text)));
     }
   }
 
@@ -4244,7 +4244,7 @@ export class XMLParser {
       this.#readState = "error";
     } else {
       const content = parts.slice(1).join(" ").slice(0, -1);
-      this.#currentNode?.appendChild(
+      shimAppendTarget(this.#currentNode)?.appendChild(
         shimCreateXmlProcessingInstruction(this.#rootNode!, parts[0], content)
       );
       this.#readState = "any";
@@ -4253,7 +4253,7 @@ export class XMLParser {
 
   #parseComment(comment: string): void {
     if (this.#currentNode !== this.#rootNode) {
-      this.#currentNode?.appendChild(this.#rootNode!.createComment(shimDecodeXmlEntities(comment)));
+      shimAppendTarget(this.#currentNode)?.appendChild(this.#rootNode!.createComment(shimDecodeXmlEntities(comment)));
     }
     this.#readState = "any";
   }
@@ -4411,7 +4411,7 @@ export class XMLParser {
       return;
     }
 
-    this.#currentNode?.appendChild(this.#nextElement!);
+    shimAppendTarget(this.#currentNode)?.appendChild(this.#nextElement!);
     if (!isSelfClosed) {
       this.#currentNode = this.#nextElement;
       this.#nodeStack.push(this.#currentNode);
@@ -4588,6 +4588,17 @@ function shimCreateXmlProcessingInstruction(
     }
   });
   return instruction;
+}
+
+// As happy-dom's XMLParser does (and the HTML standard has XML parsers do), an HTML
+// template's children go in its content.
+function shimAppendTarget(node: Runtime.Node | null | undefined): Runtime.Node | null | undefined {
+  const element = node as unknown as { localName?: string; namespaceURI?: string; content?: Runtime.Node };
+  return element?.localName === "template" &&
+    element.namespaceURI === "http://www.w3.org/1999/xhtml" &&
+    element.content
+    ? element.content
+    : node;
 }
 
 function shimXmlDocumentElementCount(document: Runtime.Document): number {

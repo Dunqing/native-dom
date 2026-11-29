@@ -759,6 +759,16 @@ impl NativeDocument {
         encode_node_id(self.store.body())
     }
 
+    /// The root of the tree `node_id` is in (the DOM Standard's root, not the
+    /// shadow-including one), found in one call instead of a parentNode walk.
+    #[napi]
+    pub fn root_node(&self, node_id: i64) -> Result<i64> {
+        self.store
+            .root_node(decode_node_id(node_id)?)
+            .map(encode_node_id)
+            .map_err(to_napi_error)
+    }
+
     #[napi(ts_return_type = "string")]
     pub fn node_name(&self, node_id: i64) -> Result<StrRet> {
         let (name, uppercase) = self

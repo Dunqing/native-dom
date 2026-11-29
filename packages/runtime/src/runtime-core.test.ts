@@ -922,7 +922,7 @@ describe("runtime core", () => {
     expect((template.content.firstChild as HTMLElement).id).toBe("save");
   });
 
-  it("routes template child mutations through the content fragment", () => {
+  it("keeps template child mutations on the element, not its content", () => {
     const window = new Window();
     const template = window.document.createElement("template") as HTMLTemplateElement;
     const div = window.document.createElement("div");
@@ -935,22 +935,28 @@ describe("runtime core", () => {
     em.textContent = "C";
     strong.textContent = "D";
 
+    // As in the DOM standard and Chromium, only the parser and innerHTML target content.
     template.appendChild(div);
     template.appendChild(span);
     template.insertBefore(em, span);
     const removed = template.replaceChild(strong, em);
     template.removeChild(div);
 
-    expect(template.childNodes.length).toBe(0);
-    expect(template.content.childNodes.length).toBe(2);
+    expect(template.childNodes.length).toBe(2);
+    expect(template.content.childNodes.length).toBe(0);
     expect(template.firstChild).toBe(strong);
     expect(template.lastChild).toBe(span);
     expect(removed.parentNode).toBeNull();
-    expect(template.innerHTML).toBe("<strong>D</strong><span>B</span>");
+    expect(template.innerHTML).toBe("");
+    // Serialization writes a template's content, not its children.
+    expect(template.outerHTML).toBe("<template></template>");
 
+    template.innerHTML = "<p>Content</p>";
+    expect(template.content.childNodes.length).toBe(1);
+    expect(template.childNodes.length).toBe(2);
     template.replaceChildren("Start ", window.document.createElement("button"));
-    expect(template.childNodes.length).toBe(0);
-    expect(template.innerHTML).toBe("Start <button></button>");
+    expect(template.childNodes.length).toBe(2);
+    expect(template.innerHTML).toBe("<p>Content</p>");
   });
 
   it("supports DocumentFragment parent-node queries", () => {

@@ -91,6 +91,14 @@ export interface EventModifierInit extends UIEventInit {
   ctrlKey?: boolean;
   metaKey?: boolean;
   shiftKey?: boolean;
+  modifierAltGraph?: boolean;
+  modifierCapsLock?: boolean;
+  modifierFn?: boolean;
+  modifierFnLock?: boolean;
+  modifierNumLock?: boolean;
+  modifierScrollLock?: boolean;
+  modifierSymbol?: boolean;
+  modifierSymbolLock?: boolean;
 }
 
 export interface MouseEventInit extends EventModifierInit {
@@ -128,6 +136,7 @@ export interface WheelEventInit extends MouseEventInit {
 }
 
 export interface KeyboardEventInit extends EventModifierInit {
+  charCode?: number;
   code?: string;
   isComposing?: boolean;
   key?: string;

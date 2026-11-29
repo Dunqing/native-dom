@@ -421,8 +421,11 @@ describe("runtime platform", () => {
     expect(createdXml.defaultView).toBe(null);
     expect(createdSvg.defaultView).toBe(null);
     // A null name, as WPT's dom/common.js passes, creates no document element.
-    const doctypeOnly = window.document.implementation.createDocument(null, null, createdType);
-    expect([...doctypeOnly.childNodes]).toEqual([createdType]);
+    const onlyType = window.document.implementation.createDocumentType("only", "", "");
+    const doctypeOnly = window.document.implementation.createDocument(null, null, onlyType);
+    // The doctype itself is appended and adopted, as the DOM standard has it.
+    expect([...doctypeOnly.childNodes]).toEqual([onlyType]);
+    expect(onlyType.ownerDocument).toBe(doctypeOnly);
     expect(doctypeOnly.documentElement).toBeNull();
     expect(createdSvg.doctype?.ownerDocument).toBe(createdSvg);
     expect(createdSvg.doctype?.name).toBe("svg");
@@ -2276,7 +2279,7 @@ describe("runtime platform", () => {
     expect(doctype?.publicId).toBe("");
     expect(doctype?.systemId).toBe("");
     expect(doctype?.nodeValue).toBeNull();
-    expect(doctype?.textContent).toBe("");
+    expect(doctype?.textContent).toBeNull();
     expect(doctype?.outerHTML).toBe("<!DOCTYPE html>");
     expect([...window.document.childNodes].map((node) => node.nodeName)).toEqual(["html", "HTML"]);
     expect(created).toBeInstanceOf(DocumentType);

@@ -3,13 +3,17 @@ import type { Element } from "./index.js";
 
 export type DOMStringMap = Record<string, string>;
 
+const tokenListTargets = new WeakMap<object, DOMTokenList>();
+
 export class DOMTokenList {
   [index: number]: string | undefined;
 
   readonly #element: Element;
   readonly #attributeName: string;
   readonly #supportedTokens: Set<string> | null;
-  #indexedLength = 0;
+  // The ordered set parsed from the attribute value last read.
+  #parsedValue: string | null = null;
+  #parsedTokens: string[] = [];
 
   constructor(element: Element, attributeName: string, supportedTokens?: string[]);
   constructor(
@@ -35,13 +39,67 @@ export class DOMTokenList {
       ? maybeSupportedTokens
       : supportedTokensOrAttributeName;
     this.#supportedTokens = Array.isArray(supportedTokens) ? new Set(supportedTokens) : null;
-    this.#syncIndexes();
+    // Indexed properties read the attribute's current tokens, so they stay right when the
+    // attribute changes some other way. Methods come back unbound and find the list behind
+    // the proxy themselves.
+    const proxy = new Proxy(this, {
+      get(target, property): unknown {
+        if (typeof property === "string" && isIndexProperty(property)) {
+          return target.#tokens()[Number(property)];
+        }
+        return Reflect.get(target, property, target);
+      },
+      has(target, property): boolean {
+        if (typeof property === "string" && isIndexProperty(property)) {
+          return Number(property) < target.#tokens().length;
+        }
+        return Reflect.has(target, property);
+      },
+      getOwnPropertyDescriptor(target, property): PropertyDescriptor | undefined {
+        if (typeof property === "string" && isIndexProperty(property)) {
+          const token = target.#tokens()[Number(property)];
+          return token === undefined
+            ? undefined
+            : { configurable: true, enumerable: true, value: token, writable: false };
+        }
+        return Reflect.getOwnPropertyDescriptor(target, property);
+      },
+      ownKeys(target): (string | symbol)[] {
+        return [
+          ...Array.from({ length: target.#tokens().length }, (_value, index) => String(index)),
+          ...Reflect.ownKeys(target)
+        ];
+      },
+      set(target, property, value): boolean {
+        if (typeof property === "string" && isIndexProperty(property)) {
+          return false;
+        }
+        return Reflect.set(target, property, value);
+      },
+      defineProperty(target, property, descriptor): boolean {
+        if (typeof property === "string" && isIndexProperty(property)) {
+          return false;
+        }
+        return Reflect.defineProperty(target, property, descriptor);
+      }
+    });
+    tokenListTargets.set(proxy, this);
+    return proxy;
+  }
+
+  static #target(value: DOMTokenList): DOMTokenList {
+    if (#element in value) {
+      return value;
+    }
+    const target = tokenListTargets.get(value);
+    if (target === undefined) {
+      throw new TypeError("Illegal invocation");
+    }
+    return target;
   }
 
   get length(): number {
-    const tokens = this.#tokens();
-    this.#syncIndexes(tokens);
-    return tokens.length;
+    return this.#tokens().length;
   }
 
   get value(): string {
@@ -50,61 +108,63 @@ export class DOMTokenList {
 
   set value(value: string) {
     this.#element.setAttribute(this.#attributeName, value);
-    this.#syncIndexes();
   }
 
   item(index: number | string): string | null {
-    const number = Number(index);
-    const normalized = Number.isNaN(number) ? 0 : Math.trunc(number);
-    return this.#tokens()[normalized] ?? null;
+    const self = DOMTokenList.#target(this);
+    // WebIDL's unsigned long conversion.
+    return self.#tokens()[Number(index) >>> 0] ?? null;
   }
 
   contains(token: string): boolean {
-    return this.#tokens().includes(String(token));
+    return DOMTokenList.#target(this).#tokens().includes(String(token));
   }
 
   add(...tokens: string[]): void {
+    const self = DOMTokenList.#target(this);
     const added = tokens.map(validatedToken);
-    const next = this.#tokens();
+    const next = self.#tokens().slice();
     for (const token of added) {
       if (!next.includes(token)) {
         next.push(token);
       }
     }
-    this.#update(next);
+    self.#update(next);
   }
 
   remove(...tokens: string[]): void {
+    const self = DOMTokenList.#target(this);
     const removals = new Set(tokens.map(validatedToken));
-    this.#update(this.#tokens().filter((token) => !removals.has(token)));
+    self.#update(self.#tokens().filter((token) => !removals.has(token)));
   }
 
   toggle(token: string, force?: boolean): boolean {
+    const self = DOMTokenList.#target(this);
     const validated = validatedToken(token);
-    const tokens = this.#tokens();
+    const tokens = self.#tokens();
     if (tokens.includes(validated)) {
       if (force === true) {
         return true;
       }
-      this.#update(tokens.filter((current) => current !== validated));
+      self.#update(tokens.filter((current) => current !== validated));
       return false;
     }
     if (force === false) {
       return false;
     }
-    tokens.push(validated);
-    this.#update(tokens);
+    self.#update([...tokens, validated]);
     return true;
   }
 
   replace(oldToken: string, newToken: string): boolean {
+    const self = DOMTokenList.#target(this);
     // Both tokens are checked for emptiness before either for whitespace.
     const tokens = [String(oldToken), String(newToken)];
     if (tokens.some((token) => token === "")) {
       throw emptyTokenError();
     }
     const [validOld, validNew] = tokens.map(validatedToken) as [string, string];
-    const current = this.#tokens();
+    const current = self.#tokens();
     if (!current.includes(validOld)) {
       return false;
     }
@@ -119,50 +179,61 @@ export class DOMTokenList {
         placed = true;
       }
     }
-    this.#update(next);
+    self.#update(next);
     return true;
   }
 
   values(): IterableIterator<string> {
-    return this.#tokens()[Symbol.iterator]();
+    return DOMTokenList.#target(this).#tokens().slice()[Symbol.iterator]();
   }
 
   entries(): IterableIterator<[number, string]> {
-    return this.#tokens().entries();
+    return DOMTokenList.#target(this).#tokens().slice().entries();
   }
 
   keys(): IterableIterator<number> {
-    return this.#tokens().keys();
+    return DOMTokenList.#target(this).#tokens().slice().keys();
   }
 
   supports(token: string): boolean {
-    if (!this.#supportedTokens) {
+    const self = DOMTokenList.#target(this);
+    if (!self.#supportedTokens) {
       throw new TypeError(
         `Failed to execute 'supports' on 'DOMTokenList': DOMTokenList has no supported tokens.`
       );
     }
-    return this.#supportedTokens.has(String(token).toLowerCase());
+    return self.#supportedTokens.has(String(token).toLowerCase());
   }
 
   forEach(
     callback: (this: unknown, token: string, index: number, list: DOMTokenList) => void,
     thisArg?: unknown
   ): void {
-    const callbackThis = thisArg ?? this.#element.ownerDocument?.defaultView;
-    this.#tokens().forEach((token, index) => callback.call(callbackThis, token, index, this));
+    const self = DOMTokenList.#target(this);
+    const callbackThis = thisArg ?? self.#element.ownerDocument?.defaultView;
+    self
+      .#tokens()
+      .slice()
+      .forEach((token, index) => callback.call(callbackThis, token, index, this));
   }
 
   toString(): string {
-    return this.value;
+    return DOMTokenList.#target(this).value;
   }
 
   [Symbol.iterator](): Iterator<string> {
-    return this.#tokens()[Symbol.iterator]();
+    return DOMTokenList.#target(this).#tokens().slice()[Symbol.iterator]();
   }
 
+  // The tokens are shared until the attribute value changes: callers must not modify them.
   #tokens(): string[] {
-    const value = this.value.trim();
-    return value === "" ? [] : [...new Set(value.split(/[\t\n\f\r ]+/))];
+    const value = this.#element.getAttribute(this.#attributeName) ?? "";
+    if (value !== this.#parsedValue) {
+      this.#parsedValue = value;
+      const trimmed = value.trim();
+      this.#parsedTokens = trimmed === "" ? [] : [...new Set(trimmed.split(/[\t\n\f\r ]+/))];
+    }
+    return this.#parsedTokens;
   }
 
   // The DOM Standard's update steps: an element without the attribute keeps
@@ -172,23 +243,16 @@ export class DOMTokenList {
       return;
     }
     this.#element.setAttribute(this.#attributeName, tokens.join(" "));
-    this.#syncIndexes(tokens);
   }
+}
 
-  #syncIndexes(tokens = this.#tokens()): void {
-    for (let index = 0; index < this.#indexedLength; index += 1) {
-      delete this[index];
-    }
-    for (let index = 0; index < tokens.length; index += 1) {
-      Object.defineProperty(this, index, {
-        configurable: true,
-        enumerable: true,
-        value: tokens[index],
-        writable: false
-      });
-    }
-    this.#indexedLength = tokens.length;
+/** A canonical array index, which DOMTokenList's indexed getter handles. */
+function isIndexProperty(property: string): boolean {
+  const first = property.charCodeAt(0);
+  if (first < 48 || first > 57) {
+    return false;
   }
+  return /^(0|[1-9]\d*)$/.test(property) && Number(property) < 4294967295;
 }
 
 function emptyTokenError(): DOMException {

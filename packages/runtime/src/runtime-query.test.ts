@@ -635,14 +635,15 @@ describe("querySelectorAll result storage", () => {
     const list = window.document.querySelectorAll("li");
     const item = (index: unknown) => list.item(index as number)?.id ?? null;
     expect([item(0), item(2), item(-0), item("1")]).toEqual(["r0", "r2", "r0", "r1"]);
+    // WebIDL's unsigned long conversion, as in Chromium: -1 is 2 ** 32 - 1, "x" and NaN are 0.
     expect([item(3), item(-1), item(1.5), item(NaN), item("01"), item(" 1"), item("x")]).toEqual([
       null,
       null,
-      null,
-      null,
-      null,
-      null,
-      null
+      "r1",
+      "r0",
+      "r1",
+      "r1",
+      "r0"
     ]);
     expect(Object.keys(list)).toEqual(["0", "1", "2"]);
     expect(2 in list).toBe(true);

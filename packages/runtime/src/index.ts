@@ -189,7 +189,8 @@ import {
   TransitionEvent,
   UIEvent,
   WebGLContextEvent,
-  WheelEvent
+  WheelEvent,
+  windowEvent
 } from "./events.js";
 import type { WheelEventInit as RuntimeWheelEventInit } from "./events.js";
 import { VisualViewport } from "./visual-viewport.js";
@@ -729,6 +730,53 @@ const otherElementNamePattern = /^[:_\u0080-\u{10ffff}][a-z0-9\-.:_\u0080-\u{10f
  */
 const htmlNodeNames = new Map<string, string>();
 
+/**
+ * Throws the InvalidCharacterError the DOM Standard gives for a name that is not a
+ * "valid attribute local name": empty, or containing ASCII whitespace, NUL, "/", "=" or ">".
+ */
+function validateAttributeName(name: unknown, method: string, interfaceName: string): void {
+  const value = typeof name === "string" ? name : String(name);
+  let valid = value.length > 0;
+  for (let index = 0; valid && index < value.length; index++) {
+    const code = value.charCodeAt(index);
+    // Letters, digits and "-" in the common case; the rest checked one by one.
+    if (code > 0x3e || (code >= 0x30 && code <= 0x39) || code === 0x2d) {
+      continue;
+    }
+    valid = !(
+      code === 0x09 ||
+      code === 0x0a ||
+      code === 0x0c ||
+      code === 0x0d ||
+      code === 0x20 ||
+      code === 0x00 ||
+      code === 0x2f ||
+      code === 0x3d ||
+      code === 0x3e
+    );
+  }
+  if (!valid) {
+    throw new DOMException(
+      `Failed to execute '${method}' on '${interfaceName}': '${value}' is not a valid attribute name.`,
+      "InvalidCharacterError"
+    );
+  }
+}
+
+/** WebIDL's TypeError for a call with fewer than `required` arguments. */
+function requireArguments(
+  count: number,
+  required: number,
+  method: string,
+  interfaceName: string
+): void {
+  if (count < required) {
+    throw new TypeError(
+      `Failed to execute '${method}' on '${interfaceName}': ${required} argument${required === 1 ? "" : "s"} required, but only ${count} present.`
+    );
+  }
+}
+
 /** The DOM Standard's "valid element local name". */
 function isValidElementLocalName(name: string): boolean {
   return (
@@ -1046,7 +1094,8 @@ function parseXmlIntoDocument(document: Document, markup: string): Element | nul
   const appendNode = (node: Node): void => {
     const parent = stack.at(-1);
     if (parent) {
-      parent.appendChild(node);
+      // As the HTML standard has XML parsers do, a template's children go in its content.
+      (parent instanceof HTMLTemplateElement ? parent.content : parent).appendChild(node);
     } else {
       topLevel.push(node);
     }
@@ -2012,6 +2061,20 @@ export class IdleDeadline {
   }
 }
 
+const windowEventDescriptor: PropertyDescriptor = {
+  configurable: true,
+  enumerable: true,
+  get: windowEvent,
+  set(this: object, value: unknown) {
+    Object.defineProperty(this, "event", {
+      configurable: true,
+      enumerable: true,
+      value,
+      writable: true
+    });
+  }
+};
+
 export class Window extends EventTarget {
   #animationFrameHandle = 0;
   /** Callbacks waiting for the next animation frame, by handle, in request order. */
@@ -2507,6 +2570,8 @@ export class Window extends EventTarget {
   constructor(options?: WindowOptions);
   constructor(htmlOrOptions: string | WindowOptions = "", url = "about:blank") {
     super();
+    // window.event is [Replaceable] and, as a [Global] interface's attribute, an own property.
+    Object.defineProperty(this, "event", windowEventDescriptor);
     const options = normalizeWindowOptions(htmlOrOptions, url);
     this._nativeLayout = options.layout;
     this.innerWidth = options.width;
@@ -3282,8 +3347,14 @@ export class Node extends EventTarget {
     return this.#nodeName;
   }
 
+  /** The native store's name: an element's local name in uppercase, whatever its namespace. */
+  get _nativeNodeName(): string {
+    this.#nodeName ??= this._document._native.nodeName(this._id);
+    return this.#nodeName;
+  }
+
   get nodeType(): number {
-    switch (this.nodeName) {
+    switch (this._nativeNodeName) {
       case "#document":
         return 9;
       case "#document-type":
@@ -3309,8 +3380,8 @@ export class Node extends EventTarget {
     if (runtimeStats.enabled) {
       recordOperation("nodeValueSet");
     }
-    // [LegacyNullToEmptyString]
-    const nextValue = value === null ? "" : String(value);
+    // A nullable DOMString: null and undefined both mean the empty string here.
+    const nextValue = value == null ? "" : String(value);
     this._replaceData(nextValue, 0, 0xffffffff, nextValue.length);
   }
 
@@ -3372,8 +3443,8 @@ export class Node extends EventTarget {
     if (this.nodeType === 9 || this.nodeType === 10) {
       return;
     }
-    // [LegacyNullToEmptyString]
-    const nextValue = value === null ? "" : String(value);
+    // A nullable DOMString: null and undefined both mean the empty string here.
+    const nextValue = value == null ? "" : String(value);
     const characterData = isCharacterDataNodeType(this.nodeType);
     if (!characterData) {
       blurRemovedFocusInChildren(this);
@@ -3727,6 +3798,16 @@ export class Node extends EventTarget {
         "Failed to execute 'insertBefore' on 'Node': 2 arguments required, but only 1 present."
       );
     }
+    if (!(child instanceof Node)) {
+      throw new TypeError(
+        "Failed to execute 'insertBefore' on 'Node': parameter 1 is not of type 'Node'."
+      );
+    }
+    if (referenceNode != null && !(referenceNode instanceof Node)) {
+      throw new TypeError(
+        "Failed to execute 'insertBefore' on 'Node': parameter 2 is not of type 'Node'."
+      );
+    }
     this.#assertInsertable(child, "insertBefore", referenceNode);
     flushPendingElementInit(this);
     child = this.#adoptForMutation(child);
@@ -3898,6 +3979,14 @@ export class Node extends EventTarget {
     }
     flushPendingElementInit(newChild);
     if (newChild instanceof DocumentFragment) {
+      if (this instanceof Document) {
+        // The fragment may hold the replacement document element, which a document only
+        // accepts once the old one is gone; validity was checked against the replacement.
+        const next = oldChild.nextSibling;
+        this.removeChild(oldChild);
+        this.insertBefore(newChild, next);
+        return oldChild;
+      }
       this.insertBefore(newChild, oldChild);
       this.removeChild(oldChild);
       return oldChild;
@@ -4002,12 +4091,12 @@ export class Node extends EventTarget {
     return this._document._contains(this._id, other._nativeId);
   }
 
-  getRootNode(options: { composed?: boolean } = {}): Node {
-    let current: Node = this;
-    while (current.parentNode) {
-      current = current.parentNode;
-    }
-    if (options.composed && current instanceof ShadowRoot && current.host.isConnected) {
+  getRootNode(options?: { composed?: boolean }): Node {
+    // One native call finds the root, instead of a wrapper per ancestor.
+    const document = this._document;
+    const rootId = document._native.rootNode(this._id);
+    const current = rootId === this._id ? (this as Node) : (document._wrap(rootId) as Node);
+    if (options?.composed && current instanceof ShadowRoot && current.host.isConnected) {
       return current.host.getRootNode(options);
     }
     return current;
@@ -4018,34 +4107,92 @@ export class Node extends EventTarget {
   }
 
   isEqualNode(other: Node | null): boolean {
-    if (!other || this.nodeType !== other.nodeType || this.nodeName !== other.nodeName) {
+    if (!other || this.nodeType !== other.nodeType) {
       return false;
     }
-    if (this.nodeValue !== other.nodeValue) {
-      return false;
-    }
-    if (this instanceof Element || other instanceof Element) {
-      if (!(this instanceof Element) || !(other instanceof Element)) {
-        return false;
-      }
-      const attributeNames = this.getAttributeNames();
-      const otherAttributeNames = other.getAttributeNames();
-      if (attributeNames.length !== otherAttributeNames.length) {
-        return false;
-      }
-      for (const name of attributeNames) {
-        if (getAttributeOf(this, name) !== other.getAttribute(name)) {
+    // The DOM standard's "equals": each node type compares its own fields.
+    switch (this.nodeType) {
+      case Node.DOCUMENT_TYPE_NODE: {
+        const doctype = this as unknown as DocumentType;
+        const otherDoctype = other as unknown as DocumentType;
+        if (
+          doctype.name !== otherDoctype.name ||
+          doctype.publicId !== otherDoctype.publicId ||
+          doctype.systemId !== otherDoctype.systemId
+        ) {
           return false;
         }
+        break;
       }
+      case Node.ELEMENT_NODE: {
+        const element = this as unknown as Element;
+        const otherElement = other as unknown as Element;
+        if (
+          element.namespaceURI !== otherElement.namespaceURI ||
+          element.prefix !== otherElement.prefix ||
+          element.localName !== otherElement.localName
+        ) {
+          return false;
+        }
+        // Without stored Attr records every attribute is in no namespace, so names and
+        // values are enough, and reading `attributes` would create the records.
+        if (!elementAttributeNodes.has(element) && !elementAttributeNodes.has(otherElement)) {
+          const names = element.getAttributeNames();
+          if (names.length !== otherElement.getAttributeNames().length) {
+            return false;
+          }
+          for (const name of names) {
+            if (getAttributeOf(element, name) !== getAttributeOf(otherElement, name)) {
+              return false;
+            }
+          }
+          break;
+        }
+        const attributes = element.attributes;
+        const otherAttributes = otherElement.attributes;
+        if (attributes.length !== otherAttributes.length) {
+          return false;
+        }
+        for (let index = 0; index < attributes.length; index++) {
+          const attribute = attributes[index]!;
+          const match = otherElement.getAttributeNodeNS(
+            attribute.namespaceURI,
+            attribute.localName
+          );
+          if (!match || match.value !== attribute.value) {
+            return false;
+          }
+        }
+        break;
+      }
+      case Node.PROCESSING_INSTRUCTION_NODE:
+        if (
+          (this as unknown as { target: string }).target !==
+            (other as unknown as { target: string }).target ||
+          this.nodeValue !== other.nodeValue
+        ) {
+          return false;
+        }
+        break;
+      case Node.TEXT_NODE:
+      case Node.CDATA_SECTION_NODE:
+      case Node.COMMENT_NODE:
+        if (this.nodeValue !== other.nodeValue) {
+          return false;
+        }
+        break;
     }
 
-    const children = [...this.childNodes];
-    const otherChildren = [...other.childNodes];
-    return (
-      children.length === otherChildren.length &&
-      children.every((child, index) => child.isEqualNode(otherChildren[index]))
-    );
+    let child = this.firstChild;
+    let otherChild = other.firstChild;
+    while (child && otherChild) {
+      if (!child.isEqualNode(otherChild)) {
+        return false;
+      }
+      child = child.nextSibling;
+      otherChild = otherChild.nextSibling;
+    }
+    return child === null && otherChild === null;
   }
 
   lookupPrefix(namespace: string | null): string | null {
@@ -4925,16 +5072,28 @@ export class Document extends Node {
   }
 
   getElementById(id: string): Element | null {
-    const nativeId = this._native.elementById(this.#documentNodeId, String(id));
+    const value = String(id);
+    if (value === "") {
+      return null;
+    }
+    const nativeId = this._native.elementById(this.#documentNodeId, value);
     return nativeId == null ? null : (this._wrap(nativeId) as Element);
   }
 
   createAttribute(name: string): Attr {
-    return new Attr(String(name).toLowerCase(), null, null, this);
+    validateAttributeName(name, "createAttribute", "Document");
+    const qualifiedName = String(name);
+    const attr = new Attr(
+      this.#contentType === "text/html" ? asciiLowercase(qualifiedName) : qualifiedName,
+      null,
+      "",
+      this
+    );
+    return attr;
   }
 
   createAttributeNS(namespaceURI: string | null, qualifiedName: string): Attr {
-    return new Attr(String(qualifiedName), namespaceURI, null, this);
+    return new Attr(String(qualifiedName), namespaceURI, "", this);
   }
 
   createElement(localName: string, options?: { is?: string }): HTMLElement {
@@ -5186,90 +5345,69 @@ export class Document extends Node {
   }
 
   createEvent(eventInterface: string): Event {
+    if (arguments.length === 0) {
+      throw new TypeError(
+        "Failed to execute 'createEvent' on 'Document': 1 argument required, but only 0 present."
+      );
+    }
+    // The DOM standard's table of legacy interface names, which Chromium follows; other
+    // event interfaces are only constructible.
+    let event: Event;
     switch (String(eventInterface).toLowerCase()) {
-      case "animationevent":
-      case "animationevents":
-        return new AnimationEvent("");
-      case "compositionevent":
-      case "compositionevents":
-        return new CompositionEvent("");
-      case "customevent":
-        return new CustomEvent("");
-      case "closeevent":
-      case "closeevents":
-        return new CloseEvent("");
-      case "errorevent":
-      case "errorevents":
-        return new ErrorEvent("");
       case "beforeunloadevent":
-        return new BeforeUnloadEvent("");
-      case "hashchangeevent":
-      case "hashchangeevents":
-        return new HashChangeEvent("");
+        event = new BeforeUnloadEvent("") as unknown as Event;
+        break;
+      case "compositionevent":
+        event = new CompositionEvent("");
+        break;
+      case "customevent":
+        event = new CustomEvent("");
+        break;
+      case "dragevent":
+        event = new DragEvent("");
+        break;
       case "event":
       case "events":
       case "htmlevents":
-        return new Event("");
-      case "uievent":
-      case "uievents":
-        return new UIEvent("");
+      case "svgevents":
+        event = new Event("");
+        break;
+      case "focusevent":
+        event = new FocusEvent("");
+        break;
+      case "hashchangeevent":
+        event = new HashChangeEvent("");
+        break;
+      case "keyboardevent":
+        event = new KeyboardEvent("");
+        break;
+      case "messageevent":
+        event = new MessageEvent("");
+        break;
       case "mouseevent":
       case "mouseevents":
-        return new MouseEvent("");
-      case "dragevent":
-      case "dragevents":
-        return new DragEvent("");
-      case "wheelevent":
-      case "wheelevents":
-        return new WheelEvent("");
-      case "pointerevent":
-      case "pointerevents":
-        return new PointerEvent("");
-      case "keyboardevent":
-      case "keyboardevents":
-        return new KeyboardEvent("");
-      case "messageevent":
-      case "messageevents":
-        return new MessageEvent("");
-      case "focusevent":
-      case "focusevents":
-        return new FocusEvent("");
-      case "inputevent":
-      case "inputevents":
-        return new InputEvent("");
-      case "beforeinputevent":
-      case "beforeinputevents":
-        return new BeforeInputEvent("");
-      case "mutationevent":
-      case "mutationevents":
-        return new MutationEvent("");
+        event = new MouseEvent("");
+        break;
+      case "storageevent":
+        event = new StorageEvent("");
+        break;
       case "textevent":
-      case "textevents":
-        return new TextEvent("");
-      case "timeevent":
-      case "timeevents":
-        return new TimeEvent("");
-      case "clipboardevent":
-      case "clipboardevents":
-        return new ClipboardEvent("");
-      case "trackevent":
-      case "trackevents":
-        return new TrackEvent("");
-      case "webglcontextevent":
-      case "webglcontextevents":
-        return new WebGLContextEvent("");
+        event = new TextEvent("");
+        break;
       case "touchevent":
-      case "touchevents":
-        return new TouchEvent("");
-      case "transitionevent":
-      case "transitionevents":
-        return new TransitionEvent("");
+        event = new TouchEvent("");
+        break;
+      case "uievent":
+      case "uievents":
+        event = new UIEvent("");
+        break;
       default:
         throw new DOMException(
           `The event interface "${eventInterface}" is not supported.`,
           "NotSupportedError"
         );
     }
+    return event._clearInitialized();
   }
 
   getSelection(): Selection {
@@ -5293,6 +5431,10 @@ export class Document extends Node {
   }
 
   importNode<T extends Node>(node: T, deep = false): T {
+    if (node instanceof Attr) {
+      // An Attr is cloned with its namespace, prefix and value, as the DOM standard has it.
+      return new Attr(node.name, node.namespaceURI, node.value, this) as unknown as T;
+    }
     const imported = importNodeIntoDocument(this, node, deep);
     if (!this._hasCustomElementDefinitions()) {
       return imported as T;
@@ -5323,10 +5465,10 @@ export class Document extends Node {
   }
 
   getElementsByClassName(classNames: string): HTMLCollection<Element> {
-    return new HTMLCollection(
-      this,
-      this._elementsByClassName(this.#documentNodeId, String(classNames))
-    );
+    const rootId = this.#documentNodeId;
+    const names = String(classNames);
+    // Live: the ids are read again once the document changes.
+    return new HTMLCollection(this, () => this._elementsByClassName(rootId, names));
   }
 
   getElementsByName(name: string): NativeNodeList<Element> {
@@ -5660,12 +5802,9 @@ export class Document extends Node {
     this.#documentElementId = NO_NODE;
     this.#headId = NO_NODE;
     this.#bodyId = NO_NODE;
+    // The given doctype itself is appended, and so adopted, as the DOM standard has it.
     if (docType) {
-      this.appendChild(
-        this._wrap(
-          this._native.createDocumentType(docType.name, docType.publicId, docType.systemId)
-        ) as DocumentType
-      );
+      this.appendChild(docType);
     }
     if (qualifiedName) {
       const root = this.createElementNS(namespaceURI, qualifiedName);
@@ -6270,7 +6409,12 @@ export class Document extends Node {
     const parentId = knownParent === undefined ? this._native.parentNode(id) : knownParent;
     if (parentId != null) {
       const parentNamespace = this._namespaceFor(parentId);
-      if (parentNamespace === SVG_NAMESPACE && localName !== "foreignobject") {
+      // Children of <foreignObject> are HTML; foreignObject itself is SVG.
+      if (
+        parentNamespace === SVG_NAMESPACE &&
+        (localName === "foreignobject" ||
+          this._native.nodeName(parentId).toLowerCase() !== "foreignobject")
+      ) {
         this.#namespaces.set(id, SVG_NAMESPACE);
         return SVG_NAMESPACE;
       }
@@ -6681,6 +6825,8 @@ export class Element extends Node {
   #classList: DOMTokenList | null = null;
   #dataset: DOMStringMap | null = null;
   #localName: string | null = null;
+  #tagName = "";
+  #tagNameDocument: Document | null = null;
   // Whether this HTML document lowercases this element's attribute names, once known.
   #lowercasesAttributeNames: boolean | null = null;
   #shadowRoot: ShadowRoot | null = null;
@@ -6724,16 +6870,41 @@ export class Element extends Node {
     return id == null ? null : (this._document._wrap(id) as Element);
   }
 
+  get nodeName(): string {
+    return this.tagName;
+  }
+
+  /**
+   * The DOM standard's HTML-uppercased qualified name: uppercase only for an HTML element
+   * in an HTML document, so an <svg> or an element adopted into an XML document keeps its
+   * case. Kept per document once the element's namespace is recorded.
+   */
   get tagName(): string {
     const tagName = (this as Record<symbol, unknown>)[elementTagNameSymbol];
     if (typeof tagName === "string") {
       return tagName;
     }
-    return this.nodeName;
+    const document = this._document;
+    if (this.#tagNameDocument === document) {
+      return this.#tagName;
+    }
+    const nativeName = this._nativeNodeName;
+    let name: string;
+    if (document.contentType === "text/html" && this.namespaceURI === HTML_NAMESPACE) {
+      name = nativeName;
+    } else {
+      const prefix = this.prefix;
+      name = prefix === null ? this.localName : `${prefix}:${this.localName}`;
+    }
+    if (document._hasRecordedNamespace(this._id)) {
+      this.#tagName = name;
+      this.#tagNameDocument = document;
+    }
+    return name;
   }
 
   get localName(): string {
-    this.#localName ??= this._document._localNameFor(this._id, this.nodeName);
+    this.#localName ??= this._document._localNameFor(this._id, this._nativeNodeName);
     return this.#localName;
   }
 
@@ -7231,6 +7402,7 @@ export class Element extends Node {
     if (runtimeStats.enabled) {
       recordOperation("setAttribute");
     }
+    validateAttributeName(name, "setAttribute", "Element");
     const normalizedName = this.#normalizeAttributeName(name);
     const shouldSyncFormNames =
       (normalizedName === "id" || normalizedName === "name") &&
@@ -7338,8 +7510,8 @@ export class Element extends Node {
     if (normalizedNamespace !== null) {
       recordParsedAttributeNamespaces(this);
     }
-    const normalizedLocalName =
-      normalizedNamespace === null ? this.#normalizeAttributeName(localName) : String(localName);
+    // The *NS methods match the local name exactly, without HTML's lowercasing.
+    const normalizedLocalName = String(localName);
     const stored = storedAttributeNode(this, normalizedNamespace, normalizedLocalName);
     if (stored) {
       return stored[attrValueSymbol];
@@ -7350,10 +7522,7 @@ export class Element extends Node {
   setAttributeNS(namespaceURI: string | null, qualifiedName: string, value: string): void {
     recordParsedAttributeNamespaces(this);
     const normalizedNamespace = normalizeAttributeNamespace(namespaceURI);
-    const normalizedName =
-      normalizedNamespace === null
-        ? this.#normalizeAttributeName(qualifiedName)
-        : String(qualifiedName);
+    const normalizedName = String(qualifiedName);
     const previousNullNamespaceValue =
       normalizedNamespace === null ? null : getAttributeOf(this, normalizedName);
     const storedAttributes = elementAttributeNodes.get(this);
@@ -7416,8 +7585,8 @@ export class Element extends Node {
     if (normalizedNamespace !== null) {
       recordParsedAttributeNamespaces(this);
     }
-    const normalizedLocalName =
-      normalizedNamespace === null ? this.#normalizeAttributeName(localName) : String(localName);
+    // The *NS methods match the local name exactly, without HTML's lowercasing.
+    const normalizedLocalName = String(localName);
     const stored = storedAttributeNode(this, normalizedNamespace, normalizedLocalName);
     if (stored) {
       detachStoredAttributeNode(this, normalizedNamespace, normalizedLocalName);
@@ -7601,6 +7770,10 @@ export class Element extends Node {
     }
   }
 
+  webkitMatchesSelector(selector: string): boolean {
+    return this.matches(selector);
+  }
+
   scrollIntoView(arg?: boolean | ScrollIntoViewOptions): void {
     if (nativeScrolling(this)) {
       scrollIntoView(this, arg);
@@ -7716,6 +7889,7 @@ export class Element extends Node {
   }
 
   toggleAttribute(name: string, force?: boolean): boolean {
+    validateAttributeName(name, "toggleAttribute", "Element");
     if (force === true) {
       setAttributeOf(this, name, "");
       return true;
@@ -7787,9 +7961,14 @@ export class Element extends Node {
 
   getElementsByClassName(classNames: string): HTMLCollection<Element> {
     flushPendingElementInit(this);
+    const names = String(classNames);
+    // Live: the ids are read again once the document changes, and follow the element
+    // when it is adopted.
     return new HTMLCollection(
       this._document,
-      this._document._elementsByClassName(this._id, String(classNames))
+      () => this._document._elementsByClassName(this._id, names),
+      undefined,
+      { owner: this }
     );
   }
 
@@ -7936,9 +8115,16 @@ export class Element extends Node {
         this.#lowercasesAttributeNames = lowercase;
       }
     }
-    return lowercase ? value.toLowerCase() : value;
+    if (!lowercase) {
+      return value;
+    }
+    // ASCII lowercase: toLowerCase() also maps letters such as "Ä".
+    const lower = value.toLowerCase();
+    return lower === value || !nonAsciiPattern.test(value) ? lower : asciiLowercase(value);
   }
 }
+
+const nonAsciiPattern = /[\u0080-\uffff]/;
 
 captureAttributeMethods(Element.prototype);
 
@@ -12988,14 +13174,6 @@ export class HTMLTemplateElement extends HTMLElement {
     return this.#content;
   }
 
-  get firstChild(): Node | null {
-    return this.#content.firstChild;
-  }
-
-  get lastChild(): Node | null {
-    return this.#content.lastChild;
-  }
-
   get innerHTML(): string {
     return this.#content.innerHTML;
   }
@@ -13011,37 +13189,8 @@ export class HTMLTemplateElement extends HTMLElement {
   getHTML(_options?: { serializableShadowRoots?: boolean; shadowRoots?: ShadowRoot[] }): string {
     return this.innerHTML;
   }
-
-  appendChild<T extends Node>(child: T): T {
-    return this.#content.appendChild(child);
-  }
-
-  append(...nodes: NodeInput[]): void {
-    nodes = nodesOrStrings(nodes);
-    this.#content.append(...nodes);
-  }
-
-  prepend(...nodes: NodeInput[]): void {
-    nodes = nodesOrStrings(nodes);
-    this.#content.prepend(...nodes);
-  }
-
-  insertBefore<T extends Node>(child: T, referenceNode: Node | null): T {
-    return this.#content.insertBefore(child, referenceNode);
-  }
-
-  removeChild<T extends Node>(child: T): T {
-    return this.#content.removeChild(child);
-  }
-
-  replaceChild<T extends Node>(newChild: Node, oldChild: T): T {
-    return this.#content.replaceChild(newChild, oldChild);
-  }
-
-  replaceChildren(...nodes: NodeInput[]): void {
-    nodes = nodesOrStrings(nodes);
-    this.#content.replaceChildren(...nodes);
-  }
+  // Its own tree methods act on the element, as in the DOM standard and Chromium; only
+  // the parser and innerHTML target the content fragment.
 }
 
 export class HTMLMeterElement extends HTMLElement {}
@@ -13699,7 +13848,8 @@ export class CharacterData extends Node {
   }
 
   set data(value: string) {
-    this.nodeValue = value;
+    // [LegacyNullToEmptyString] DOMString: undefined becomes "undefined", unlike nodeValue.
+    this.nodeValue = value === null ? "" : String(value);
   }
 
   get length(): number {
@@ -13707,22 +13857,27 @@ export class CharacterData extends Node {
   }
 
   appendData(data: string): void {
+    requireArguments(arguments.length, 1, "appendData", "CharacterData");
     replaceCharacterData(this, this.data.length, 0, String(data));
   }
 
   deleteData(offset: number, count: number): void {
+    requireArguments(arguments.length, 2, "deleteData", "CharacterData");
     replaceCharacterData(this, offset, count, "");
   }
 
   insertData(offset: number, data: string): void {
+    requireArguments(arguments.length, 2, "insertData", "CharacterData");
     replaceCharacterData(this, offset, 0, String(data));
   }
 
   replaceData(offset: number, count: number, data: string): void {
+    requireArguments(arguments.length, 3, "replaceData", "CharacterData");
     replaceCharacterData(this, offset, count, String(data));
   }
 
   substringData(offset: number, count: number): string {
+    requireArguments(arguments.length, 2, "substringData", "CharacterData");
     return substringCharacterData(this.data, offset, count);
   }
 }
@@ -13754,7 +13909,8 @@ export class Text extends CharacterData {
   }
 
   set data(value: string) {
-    this.nodeValue = value;
+    // [LegacyNullToEmptyString] DOMString: undefined becomes "undefined", unlike nodeValue.
+    this.nodeValue = value === null ? "" : String(value);
     const parent = this.parentElement;
     if (parent instanceof HTMLTextAreaElement) {
       setSelectionToEnd(parent);
@@ -13781,22 +13937,27 @@ export class Text extends CharacterData {
   }
 
   appendData(data: string): void {
+    requireArguments(arguments.length, 1, "appendData", "CharacterData");
     replaceCharacterData(this, this.data.length, 0, String(data));
   }
 
   deleteData(offset: number, count: number): void {
+    requireArguments(arguments.length, 2, "deleteData", "CharacterData");
     replaceCharacterData(this, offset, count, "");
   }
 
   insertData(offset: number, data: string): void {
+    requireArguments(arguments.length, 2, "insertData", "CharacterData");
     replaceCharacterData(this, offset, 0, String(data));
   }
 
   replaceData(offset: number, count: number, data: string): void {
+    requireArguments(arguments.length, 3, "replaceData", "CharacterData");
     replaceCharacterData(this, offset, count, String(data));
   }
 
   substringData(offset: number, count: number): string {
+    requireArguments(arguments.length, 2, "substringData", "CharacterData");
     return substringCharacterData(this.data, offset, count);
   }
 
@@ -13839,7 +14000,8 @@ export class Comment extends CharacterData {
   }
 
   set data(value: string) {
-    this.nodeValue = value;
+    // [LegacyNullToEmptyString] DOMString: undefined becomes "undefined", unlike nodeValue.
+    this.nodeValue = value === null ? "" : String(value);
   }
 
   get length(): number {
@@ -13847,22 +14009,27 @@ export class Comment extends CharacterData {
   }
 
   appendData(data: string): void {
+    requireArguments(arguments.length, 1, "appendData", "CharacterData");
     replaceCharacterData(this, this.data.length, 0, String(data));
   }
 
   deleteData(offset: number, count: number): void {
+    requireArguments(arguments.length, 2, "deleteData", "CharacterData");
     replaceCharacterData(this, offset, count, "");
   }
 
   insertData(offset: number, data: string): void {
+    requireArguments(arguments.length, 2, "insertData", "CharacterData");
     replaceCharacterData(this, offset, 0, String(data));
   }
 
   replaceData(offset: number, count: number, data: string): void {
+    requireArguments(arguments.length, 3, "replaceData", "CharacterData");
     replaceCharacterData(this, offset, count, String(data));
   }
 
   substringData(offset: number, count: number): string {
+    requireArguments(arguments.length, 2, "substringData", "CharacterData");
     return substringCharacterData(this.data, offset, count);
   }
 }
@@ -13924,7 +14091,8 @@ export class ProcessingInstruction extends CharacterData {
   }
 
   set data(value: string) {
-    this.nodeValue = value;
+    // [LegacyNullToEmptyString] DOMString: undefined becomes "undefined", unlike nodeValue.
+    this.nodeValue = value === null ? "" : String(value);
   }
 
   get length(): number {
@@ -13932,22 +14100,27 @@ export class ProcessingInstruction extends CharacterData {
   }
 
   appendData(data: string): void {
+    requireArguments(arguments.length, 1, "appendData", "CharacterData");
     replaceCharacterData(this, this.data.length, 0, String(data));
   }
 
   deleteData(offset: number, count: number): void {
+    requireArguments(arguments.length, 2, "deleteData", "CharacterData");
     replaceCharacterData(this, offset, count, "");
   }
 
   insertData(offset: number, data: string): void {
+    requireArguments(arguments.length, 2, "insertData", "CharacterData");
     replaceCharacterData(this, offset, 0, String(data));
   }
 
   replaceData(offset: number, count: number, data: string): void {
+    requireArguments(arguments.length, 3, "replaceData", "CharacterData");
     replaceCharacterData(this, offset, count, String(data));
   }
 
   substringData(offset: number, count: number): string {
+    requireArguments(arguments.length, 2, "substringData", "CharacterData");
     return substringCharacterData(this.data, offset, count);
   }
 
@@ -13984,7 +14157,8 @@ export class DocumentType extends Node {
   set nodeValue(_value: string | null) {}
 
   get textContent(): string {
-    return "";
+    // A doctype's textContent is null, as for documents.
+    return null as unknown as string;
   }
 
   set textContent(_value: string) {}
@@ -14094,7 +14268,11 @@ export class DocumentFragment extends Node {
   }
 
   getElementById(id: string): Element | null {
-    const nativeId = this._document._native.elementById(this._id, String(id));
+    const value = String(id);
+    if (value === "") {
+      return null;
+    }
+    const nativeId = this._document._native.elementById(this._id, value);
     return nativeId == null ? null : (this._document._wrap(nativeId) as Element);
   }
 }

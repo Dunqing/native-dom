@@ -65,45 +65,19 @@ describe("happy-dom selected core compatibility", () => {
     });
   });
 
-  it("matches template content mutation routing", () => {
-    compareWithHappyDom((window) => {
-      const template = window.document.createElement("template");
-      const div = window.document.createElement("div");
-      const span = window.document.createElement("span");
-      const em = window.document.createElement("em");
-      const strong = window.document.createElement("strong");
-
-      div.textContent = "A";
-      span.textContent = "B";
-      em.textContent = "C";
-      strong.textContent = "D";
-
-      template.appendChild(div);
-      template.appendChild(span);
-      template.insertBefore(em, span);
-      const removed = template.replaceChild(strong, em);
-      template.removeChild(div);
-      const afterRemove = {
-        childCount: template.childNodes.length,
-        contentCount: template.content.childNodes.length,
-        first: template.firstChild?.nodeName,
-        last: template.lastChild?.nodeName,
-        removedParent: removed.parentNode === null,
-        html: template.innerHTML
-      };
-
-      template.append("Start ", window.document.createElement("button"));
-
-      return {
-        afterRemove,
-        afterAppend: {
-          childCount: template.childNodes.length,
-          contentCount: template.content.childNodes.length,
-          first: template.firstChild?.nodeName,
-          html: template.innerHTML
-        }
-      };
-    });
+  // A deliberate difference: the DOM standard and Chromium keep a template's own tree
+  // methods on the element, with only the parser and innerHTML targeting its content;
+  // happy-dom routes them to the content fragment.
+  it("keeps template child mutations on the element, as Chromium does", () => {
+    const window = createNativeWindow();
+    const template = window.document.createElement("template");
+    template.appendChild(window.document.createElement("div"));
+    template.append("Start");
+    expect(template.childNodes.length).toBe(2);
+    expect(template.content.childNodes.length).toBe(0);
+    expect(template.innerHTML).toBe("");
+    template.innerHTML = "<p>Content</p>";
+    expect(template.content.childNodes.length).toBe(1);
   });
 
   it("matches DocumentFragment parent-node helpers", () => {
@@ -430,8 +404,9 @@ describe("happy-dom selected core compatibility", () => {
         name: parsed.doctype?.name,
         publicId: parsed.doctype?.publicId,
         systemId: parsed.doctype?.systemId,
+        // textContent is left out: it is null for a doctype in the DOM standard and Chromium,
+        // which native-dom follows, while happy-dom returns "".
         nodeValue: parsed.doctype?.nodeValue,
-        textContent: parsed.doctype?.textContent,
         childNodes: [...parsed.childNodes].map((node: any) => node.nodeName),
         body: parsed.body.innerHTML,
         createdNodeType: created.nodeType,

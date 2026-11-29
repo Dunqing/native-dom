@@ -90,12 +90,24 @@ describe("happy-dom selected event compatibility", () => {
         detail: event.detail,
         eventPhase: event.eventPhase,
         currentTarget: event.currentTarget,
-        path: event
-          .composedPath()
-          .map((target: any) => (target === window ? "window" : target.nodeName)),
         calls
       };
     });
+  });
+
+  // A deliberate difference: as the DOM standard and Chromium have it, composedPath() is
+  // empty once dispatch ends; happy-dom keeps the path.
+  it("clears the composed path after dispatch, as Chromium does", () => {
+    const window = createNativeWindow();
+    const button = window.document.body.appendChild(window.document.createElement("button"));
+    let during: unknown[] = [];
+    button.addEventListener("activate", (event: any) => {
+      during = event.composedPath();
+    });
+    const event = new window.Event("activate", { bubbles: true });
+    button.dispatchEvent(event);
+    expect(during.length).toBe(5);
+    expect(event.composedPath()).toEqual([]);
   });
 
   it("matches legacy document.createEvent basics", () => {

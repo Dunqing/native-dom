@@ -69,6 +69,10 @@ export class Attr {
     return 2;
   }
 
+  isSameNode(other: unknown): boolean {
+    return this === other;
+  }
+
   get nodeName(): string {
     return this.name;
   }
@@ -203,14 +207,24 @@ export class NamedNodeMap extends Array<Attr> {
     return new Proxy(this, {
       get(target, property, receiver) {
         target.#sync();
-        if (typeof property === "string" && !isArrayIndex(property)) {
+        // As WebIDL's named property visibility has it, an attribute never shadows a
+        // property of the map or its prototypes, such as item() or length.
+        if (
+          typeof property === "string" &&
+          !isArrayIndex(property) &&
+          !namedNodeMapVisibleNames.has(property) &&
+          !Object.hasOwn(target, property)
+        ) {
           const attribute = target.getNamedItem(property);
           if (attribute) {
             return attribute;
           }
         }
         const value = Reflect.get(target, property, receiver);
-        return typeof value === "function" ? target.#bound(value) : value;
+        // Methods are bound for the private fields; the constructor stays itself.
+        return typeof value === "function" && property !== "constructor"
+          ? target.#bound(value)
+          : value;
       },
       has(target, property) {
         target.#sync();
@@ -384,6 +398,17 @@ export class NamedNodeMap extends Array<Attr> {
     return bound!;
   }
 }
+
+/**
+ * The names an attribute cannot shadow: those of NamedNodeMap's prototype and
+ * Object.prototype, which is its chain in browsers. Array.prototype, which this
+ * implementation inherits from, is left out, so `attributes.fill` is an attribute.
+ */
+const namedNodeMapVisibleNames = new Set<string>([
+  ...Object.getOwnPropertyNames(NamedNodeMap.prototype),
+  ...Object.getOwnPropertyNames(Object.prototype),
+  "length"
+]);
 
 /** The document whose mutation version says when a live map's attributes changed. */
 interface OwnerDocumentVersion {

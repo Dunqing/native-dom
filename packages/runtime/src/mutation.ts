@@ -201,10 +201,15 @@ function normalizeMutationObserverOptions(options?: MutationObserverInit): Mutat
 
   const normalized: MutationObserverInit = {
     ...options,
+    // As in the DOM standard, a present attributeOldValue or attributeFilter (even false)
+    // turns on attributes, and a present characterDataOldValue turns on characterData.
     attributes:
       options.attributes ??
-      (options.attributeOldValue || options.attributeFilter ? true : undefined),
-    characterData: options.characterData ?? (options.characterDataOldValue ? true : undefined),
+      (options.attributeOldValue !== undefined || options.attributeFilter !== undefined
+        ? true
+        : undefined),
+    characterData:
+      options.characterData ?? (options.characterDataOldValue !== undefined ? true : undefined),
     attributeFilter: options.attributeFilter?.map((name) => name.toLowerCase())
   };
 

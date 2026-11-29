@@ -78,13 +78,23 @@ export class NodeCollection<T extends Node = Node> {
             return namedItem;
           }
         }
-        const value = Reflect.get(target, property, target);
-        // Object.prototype's methods, such as hasOwnProperty(), see the proxy, so
-        // index and named properties count as own; the class's own methods get
-        // the target, for its private fields.
-        return typeof value === "function" && !isObjectPrototypeMethod(property, value)
-          ? value.bind(target)
-          : value;
+        // Methods come back unbound, so `list.item === HTMLCollection.prototype.item`; they
+        // find the target behind the proxy themselves.
+        return Reflect.get(target, property, target);
+      },
+      // There is no indexed setter: an index cannot be set or defined, and a strict-mode
+      // assignment throws.
+      set(target, property, value): boolean {
+        if (typeof property === "string" && isArrayIndex(property)) {
+          return false;
+        }
+        return Reflect.set(target, property, value);
+      },
+      defineProperty(target, property, descriptor): boolean {
+        if (typeof property === "string" && isArrayIndex(property)) {
+          return false;
+        }
+        return Reflect.defineProperty(target, property, descriptor);
       },
       getOwnPropertyDescriptor(target, property): PropertyDescriptor | undefined {
         if (typeof property === "string" && isNodeListIndex(property, target.length)) {
@@ -129,7 +139,20 @@ export class NodeCollection<T extends Node = Node> {
       }
     });
     this.#proxy = proxy as NodeCollection<T>;
+    collectionTargets.set(proxy, this);
     return proxy;
+  }
+
+  /** The collection behind `value`, which is usually its proxy. */
+  static #target<T extends Node>(value: NodeCollection<T>): NodeCollection<T> {
+    if (#range in value) {
+      return value;
+    }
+    const target = collectionTargets.get(value);
+    if (target === undefined) {
+      throw new TypeError("Illegal invocation");
+    }
+    return target as NodeCollection<T>;
   }
 
   get length(): number {
@@ -137,25 +160,33 @@ export class NodeCollection<T extends Node = Node> {
   }
 
   item(index: number): T | null {
-    const range = this.#range;
+    const self = NodeCollection.#target(this);
+    // WebIDL's unsigned long conversion: "foo" is 0 and -1 is 2 ** 32 - 1.
+    const position =
+      typeof index === "number" && index >>> 0 === index ? index : Number(index) >>> 0;
+    const range = self.#range;
     if (range !== null) {
-      const position = rangePosition(index, range.length);
-      return position < 0 ? null : (this.#document()._wrap(range.idAt(position)) as T);
+      return position < range.length ? (self.#document()._wrap(range.idAt(position)) as T) : null;
     }
-    const id = this.#currentIds()[index];
-    return id == null ? null : (this.#document()._wrap(id) as T);
+    const id = self.#currentIds()[position];
+    return id == null ? null : (self.#document()._wrap(id) as T);
   }
 
   namedItem(name: string): T | T[] | null {
-    if (this.#namedItemMode === "none") {
+    const self = NodeCollection.#target(this);
+    if (self.#namedItemMode === "none") {
+      return null;
+    }
+    name = String(name);
+    if (name === "") {
       return null;
     }
     const matches: T[] = [];
-    for (let index = 0; index < this.length; index += 1) {
-      const item = this.item(index);
+    for (let index = 0; index < self.length; index += 1) {
+      const item = self.item(index);
       if (
         item instanceof Element &&
-        (item.id === name || (item instanceof HTMLElement && item.getAttribute("name") === name))
+        (item.id === name || (isHTMLNamespaced(item) && item.getAttribute("name") === name))
       ) {
         matches.push(item);
       }
@@ -163,7 +194,7 @@ export class NodeCollection<T extends Node = Node> {
     if (matches.length === 0) {
       return null;
     }
-    if (matches.length === 1 || this.#namedItemMode === "first") {
+    if (matches.length === 1 || self.#namedItemMode === "first") {
       return matches[0];
     }
     return new RadioNodeList(matches);
@@ -174,10 +205,11 @@ export class NodeCollection<T extends Node = Node> {
     callback: (value: T, index: number, list: NodeCollection<T>) => void,
     thisArg?: unknown
   ): void {
-    const receiver = thisArg ?? this.#document().defaultView;
-    const list = this.#proxy ?? this;
-    for (let index = 0; index < this.length; index++) {
-      const value = this.item(index);
+    const self = NodeCollection.#target(this);
+    const receiver = thisArg ?? self.#document().defaultView;
+    const list = self.#proxy ?? self;
+    for (let index = 0; index < self.length; index++) {
+      const value = self.item(index);
       if (value) {
         callback.call(receiver, value, index, list);
       }
@@ -185,13 +217,17 @@ export class NodeCollection<T extends Node = Node> {
   }
 
   [Symbol.iterator](): Iterator<T> {
+    const self = NodeCollection.#target(this);
     let index = 0;
     return {
       next: (): IteratorResult<T> => {
-        const value = this.item(index++);
+        const value = self.item(index++);
         return value == null ? { done: true, value: undefined } : { done: false, value };
+      },
+      [Symbol.iterator]() {
+        return this;
       }
-    };
+    } as IterableIterator<T>;
   }
 
   #document(): Document {
@@ -227,10 +263,13 @@ export class NodeCollection<T extends Node = Node> {
       if (!(item instanceof Element)) {
         continue;
       }
-      for (const key of [item.id, item.getAttribute("name")]) {
-        if (key && !Reflect.has(this, key) && !isNodeListIndex(key, this.length)) {
-          keys.add(key);
-        }
+      const id = item.id;
+      if (id && !Reflect.has(this, id) && !isNodeListIndex(id, this.length)) {
+        keys.add(id);
+      }
+      const name = isHTMLNamespaced(item) ? item.getAttribute("name") : null;
+      if (name && !Reflect.has(this, name) && !isNodeListIndex(name, this.length)) {
+        keys.add(name);
       }
     }
     return [...keys];
@@ -238,6 +277,16 @@ export class NodeCollection<T extends Node = Node> {
 }
 
 export class NativeNodeList<T extends Node = Node> extends NodeCollection<T> {
+  // keys() and entries() are Array.prototype's, as WebIDL defines for an iterable with an
+  // indexed getter. values(), forEach() and iteration keep their own versions: Array's
+  // read every index through the proxy, which made iterating a NodeList about 9x slower.
+  declare keys: () => IterableIterator<number>;
+  declare entries: () => IterableIterator<[number, T]>;
+
+  values(): IterableIterator<T> {
+    return this[Symbol.iterator]() as IterableIterator<T>;
+  }
+
   forEach(
     callback: (value: T, index: number, list: NativeNodeList<T>) => void,
     thisArg?: unknown
@@ -256,6 +305,14 @@ for (const [collection, name] of [
   Object.defineProperty(collection.prototype, Symbol.toStringTag, {
     configurable: true,
     value: name
+  });
+}
+for (const method of ["keys", "entries"] as const) {
+  Object.defineProperty(NativeNodeList.prototype, method, {
+    configurable: true,
+    enumerable: true,
+    writable: true,
+    value: Array.prototype[method]
   });
 }
 
@@ -317,6 +374,22 @@ function rangePosition(index: unknown, length: number): number {
     }
   }
   return Number.isInteger(position) && position >= 0 && position < length ? position + 0 : -1;
+}
+
+const collectionTargets = new WeakMap<object, NodeCollection<Node>>();
+
+const HTML_NAMESPACE_URI = "http://www.w3.org/1999/xhtml";
+
+function isHTMLNamespaced(element: Element): boolean {
+  return element.namespaceURI === HTML_NAMESPACE_URI;
+}
+
+/** An array index in ECMAScript's sense: a canonical integer below 2 ** 32 - 1. */
+function isArrayIndex(property: string): boolean {
+  if (!/^(0|[1-9]\d*)$/.test(property)) {
+    return false;
+  }
+  return Number(property) < 4294967295;
 }
 
 export function isNodeListIndex(property: string, length: number): boolean {

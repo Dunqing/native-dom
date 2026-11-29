@@ -219,12 +219,8 @@ describe("runtime events", () => {
       "#document",
       "window"
     ]);
-    // As in happy-dom, the path stays available after dispatch.
-    expect(
-      event
-        .composedPath()
-        .map((target) => (target instanceof window.Node ? target.nodeName : "window"))
-    ).toEqual(pathDuringDispatch);
+    // As in the DOM standard and Chromium, the path is cleared after dispatch.
+    expect(event.composedPath()).toEqual([]);
     expect(calls).toEqual([
       "parent-capture:1:true",
       "button-capture:2:true",
@@ -422,19 +418,20 @@ describe("runtime events", () => {
     target.attachEvent("onclick", legacy);
     expect(target.dispatchEvent(event)).toBe(true);
     expect(eventState[Symbol.for("dispatching")]).toBe(false);
-    expect(calls).toEqual(["one:false", "two:true", "legacy"]);
+    // listenerOne removed listenerTwo, so it does not run, as in the DOM standard.
+    expect(calls).toEqual(["one:false", "legacy"]);
 
     target.detachEvent("onclick", legacy);
     target.dispatchEvent(new window.Event("click"));
-    expect(calls).toEqual(["one:false", "two:true", "legacy", "one:false"]);
+    expect(calls).toEqual(["one:false", "legacy", "one:false"]);
 
     (target as unknown as { onclick: () => void }).onclick = () => calls.push("property");
     target.dispatchEvent(new window.Event("click"));
-    expect(calls).toEqual(["one:false", "two:true", "legacy", "one:false", "one:false"]);
+    expect(calls).toEqual(["one:false", "legacy", "one:false", "one:false"]);
 
     (target as unknown as Record<symbol, () => void>)[Symbol.for("destroy")]();
     target.dispatchEvent(new window.Event("click"));
-    expect(calls).toEqual(["one:false", "two:true", "legacy", "one:false", "one:false"]);
+    expect(calls).toEqual(["one:false", "legacy", "one:false", "one:false"]);
   });
 
   it("exposes specialized event constructors", () => {
@@ -468,14 +465,8 @@ describe("runtime events", () => {
     expect(time.detail).toBe(2);
     expect(trackEvent.track).toBe(track);
     expect(webgl.statusMessage).toBe("lost");
-    expect(window.document.createEvent("BeforeInputEvent")).toBeInstanceOf(window.BeforeInputEvent);
-    expect(window.document.createEvent("MutationEvent")).toBeInstanceOf(window.MutationEvent);
     expect(window.document.createEvent("TextEvent")).toBeInstanceOf(window.TextEvent);
-    expect(window.document.createEvent("TimeEvent")).toBeInstanceOf(window.TimeEvent);
-    expect(window.document.createEvent("TrackEvent")).toBeInstanceOf(window.TrackEvent);
-    expect(window.document.createEvent("WebGLContextEvent")).toBeInstanceOf(
-      window.WebGLContextEvent
-    );
+    expect(() => window.document.createEvent("WebGLContextEvent")).toThrow("is not supported");
   });
 
   it("builds composed paths through shadow roots only for composed events", () => {
@@ -570,21 +561,38 @@ describe("runtime events", () => {
     ]);
   });
 
+  it("reads modifiers, coalesced events and the real clock as Chromium does", () => {
+    const window = new Window();
+    const mouse = new window.MouseEvent("mousedown", { ctrlKey: true, modifierCapsLock: true });
+    expect(mouse.getModifierState("Control")).toBe(true);
+    expect(mouse.getModifierState("CapsLock")).toBe(true);
+    expect(mouse.getModifierState("NumLock")).toBe(false);
+    expect(new window.PointerEvent("pointermove").getCoalescedEvents()).toEqual([]);
+    expect(new window.PointerEvent("pointermove").getPredictedEvents()).toEqual([]);
+    expect(window.document.body.attributes.constructor).toBe(window.NamedNodeMap);
+
+    // Fake timers replace performance.now(); event time stamps keep the real clock.
+    const now = performance.now;
+    performance.now = () => 0;
+    try {
+      expect(new window.Event("x").timeStamp).toBeGreaterThan(0);
+    } finally {
+      performance.now = now;
+    }
+  });
+
   it("creates legacy events", () => {
     const window = new Window();
-    const animationEvent = window.document.createEvent("AnimationEvent");
     const event = window.document.createEvent("Event");
-    const closeEvent = window.document.createEvent("CloseEvent");
     const compositionEvent = window.document.createEvent("CompositionEvent");
     const customEvent = window.document.createEvent("CustomEvent") as any;
     const dragEvent = window.document.createEvent("DragEvent");
-    const errorEvent = window.document.createEvent("ErrorEvent");
     const hashChangeEvent = window.document.createEvent("HashChangeEvent");
     const messageEvent = window.document.createEvent("MessageEvent") as any;
-    const transitionEvent = window.document.createEvent("TransitionEvent");
-    const wheelEvent = window.document.createEvent("WheelEvent");
     const detail = { id: 1 };
 
+    // As in the DOM standard and Chromium, the event is not initialized until initEvent().
+    expect(() => window.document.dispatchEvent(event)).toThrow("has not been initialized");
     event.initEvent("click", true, true);
     customEvent.initCustomEvent("save", true, true, detail);
     messageEvent.initMessageEvent("message", true, true, "data", "https://example.test", "1");
@@ -593,14 +601,7 @@ describe("runtime events", () => {
     expect(event.type).toBe("click");
     expect(event.bubbles).toBe(true);
     expect(event.cancelable).toBe(true);
-    expect(animationEvent).toBeInstanceOf(window.AnimationEvent);
-    expect((animationEvent as InstanceType<typeof window.AnimationEvent>).animationName).toBe("");
-    expect((animationEvent as InstanceType<typeof window.AnimationEvent>).elapsedTime).toBe(0);
-    expect((animationEvent as InstanceType<typeof window.AnimationEvent>).pseudoElement).toBe("");
-    expect(closeEvent).toBeInstanceOf(window.CloseEvent);
-    expect((closeEvent as InstanceType<typeof window.CloseEvent>).code).toBe(0);
-    expect((closeEvent as InstanceType<typeof window.CloseEvent>).reason).toBe("");
-    expect((closeEvent as InstanceType<typeof window.CloseEvent>).wasClean).toBe(false);
+    expect(window.document.dispatchEvent(event)).toBe(true);
     expect(compositionEvent).toBeInstanceOf(window.CompositionEvent);
     expect((compositionEvent as InstanceType<typeof window.CompositionEvent>).data).toBe("");
     expect(customEvent).toBeInstanceOf(window.CustomEvent);
@@ -608,8 +609,6 @@ describe("runtime events", () => {
     expect(customEvent.detail).toBe(detail);
     expect(dragEvent).toBeInstanceOf(window.DragEvent);
     expect((dragEvent as InstanceType<typeof window.DragEvent>).dataTransfer).toBeNull();
-    expect(errorEvent).toBeInstanceOf(window.ErrorEvent);
-    expect((errorEvent as InstanceType<typeof window.ErrorEvent>).message).toBe("");
     expect(hashChangeEvent).toBeInstanceOf(window.HashChangeEvent);
     expect((hashChangeEvent as InstanceType<typeof window.HashChangeEvent>).oldURL).toBe("");
     expect((hashChangeEvent as InstanceType<typeof window.HashChangeEvent>).newURL).toBe("");
@@ -618,14 +617,16 @@ describe("runtime events", () => {
     expect(messageEvent.data).toBe("data");
     expect(messageEvent.origin).toBe("https://example.test");
     expect(messageEvent.lastEventId).toBe("1");
-    expect(transitionEvent).toBeInstanceOf(window.TransitionEvent);
-    expect((transitionEvent as InstanceType<typeof window.TransitionEvent>).propertyName).toBe("");
-    expect((transitionEvent as InstanceType<typeof window.TransitionEvent>).elapsedTime).toBe(0);
-    expect((transitionEvent as InstanceType<typeof window.TransitionEvent>).pseudoElement).toBe("");
-    expect(wheelEvent).toBeInstanceOf(window.WheelEvent);
-    expect((wheelEvent as InstanceType<typeof window.WheelEvent>).deltaMode).toBe(
-      window.WheelEvent.DOM_DELTA_PIXEL
-    );
+    // Interfaces outside the standard's legacy table are only constructible.
+    for (const name of [
+      "AnimationEvent",
+      "CloseEvent",
+      "ErrorEvent",
+      "TransitionEvent",
+      "WheelEvent"
+    ]) {
+      expect(() => window.document.createEvent(name)).toThrow("is not supported");
+    }
   });
 
   it("continues bubbling after a listener redefines currentTarget", () => {
@@ -1013,7 +1014,8 @@ describe("runtime events", () => {
     expect(keyboard.which).toBe(0);
     expect(keyboard.getModifierState("Control")).toBe(true);
     expect(keyboard.getModifierState("Shift")).toBe(true);
-    expect(keyboard.getModifierState("control")).toBe(true);
+    // Key names are case-sensitive, as in Chromium.
+    expect(keyboard.getModifierState("control")).toBe(false);
     expect(keyboard.getModifierState("AltGraph")).toBe(false);
     expect(keyboard.getModifierState("Alt")).toBe(false);
     expect(() => (keyboard.getModifierState as () => boolean)()).toThrow(TypeError);

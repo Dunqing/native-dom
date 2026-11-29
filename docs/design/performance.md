@@ -62,6 +62,12 @@ profile says otherwise.
   index needs one, but the computed styles behind `getComputedStyle` are the
   runtime's own and skip it (`internalDeclaration`); a trap that hands out
   methods binds each once per object, not on every access.
+- **Iterate a collection behind its Proxy.** `Array.prototype.values` and
+  `forEach` read every index through the Proxy's traps, which made iterating
+  `childNodes` about 9x slower than the collection's own iterator, so
+  NodeList keeps its own `values()`, `forEach()` and `@@iterator` and takes
+  only `keys()` and `entries()` from `Array.prototype`. The methods it hands
+  out are unbound and find the collection behind the Proxy themselves.
 - **Cache derived strings.** Converting case allocates a new string on every
   call; `createElement` keeps the node name of each tag it has seen, bounded,
   since callers choose the names.
