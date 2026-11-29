@@ -1,0 +1,15 @@
+{
+  "status": "landed",
+  "sha": "3b43e09",
+  "gate": "Full AGENTS.md gate plus native-core.yml steps and release:packages:pack passed on 3b43e09 (rebased on 53a83fe; rerun after the rebase). WPT css/selectors + css/cssom on the release binding, before the rebase: 6285/7980 subtests pass, 0 unexpected, pass counts unchanged (selectors 4681, cssom 1604). bench:real lexical and bench:real:guard pass. CI not checked.",
+  "summary": "Stylo parses word-break: break-word only behind layout.css.word-break.break-word.enabled, which Gecko turns on and the Servo build leaves off. init_prefs (stylo/mod.rs) now enables it, so it serializes and computes as break-word, as in Chromium. Recorded in docs/design/stylo-servo-gaps.md. Lexical: 242 of the 245 word-break known failures now pass (11722 pass / 3 fail before relisting); the other 3 (LexicalSelection #10, #12, #20) fail for a reason the gap hid, so they now have their own group in benchmarks/realworld-known-failures/lexical.json. Timing at 3b43e09's tree before the rebase, release binding, 3 interleaved runs + 1 warmup, nothing else running: native 106.62 s vs jsdom 160.86 s wall (1.51x); own cost native 35.92 s (16.65 env + 19.26 dom cpu) vs jsdom 188.93 s (5.26x, above the 2x target; no happy-dom command for lexical).",
+  "for_t23": "t19 didn't touch css.ts or the WPT realGaps. css/cssom counts are unchanged at 1604 pass / 424 real-gap, so t23's before numbers still hold.",
+  "gotchas": [
+    "Running WPT on a subset of folders overwrites tests/compat/wpt/report.json with only those folders; restore it with git checkout.",
+    "The wpt script takes --dom=native-dom (with an =); '--dom native-dom' errors with 'Unknown argument'.",
+    "The 3 remaining LexicalSelection failures (an extra empty text span, or a dropped format, after a selection change) may be selectionchange timing (t20's area); they're unclassified."
+  ],
+  "wip_branch": "wip/perf-2-t19 (same content as 3b43e09; safe to delete)",
+  "question": null,
+  "plan": null
+}
