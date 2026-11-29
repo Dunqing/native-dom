@@ -9,11 +9,11 @@
   ],
   "brief": "Under the user's memory direction (\"the less memory usage is our selling point ... zero allocation would be good\", decisions.md 2026-11-29 ~09:50) and \"speed up the development\". From t47 (results/t47-a1.json, research 31e5dc5, data/2026-11-29-memory/README.md). Main at 5f7870f when added. Targets: docs/design/defaults.md (real-world own cost >= 4x lower than happy-dom; browser mode >= 1.5x Chromium); follow Chromium. t47's probes show mimalloc RSS per element 25-80% above glibc for the same live bytes. Measure peak/steady PSS and own cost / browser-mode time with the release binding on mimalloc (current), System (glibc), and mimalloc with tuned options (e.g. purge delay, arena reset) on Vuetify and bits-ui browser mode and on react-query, vueuse and nuxt-ui real-world suites, interleaved rounds, with t47's PSS method. Land the switch only if memory falls clearly and own cost and browser-mode time don't regress beyond noise (state both); otherwise report the numbers and leave mimalloc. Full gate + native-core.yml + release:packages:pack if landing (check napi builds for all targets in native-core.yml still compile with the choice).",
   "model": null,
-  "status": "running",
+  "status": "landed",
   "session": "session_018ogydYQ4wkKGD2vt6nkzR1",
   "attempts": 1,
-  "wip_branch": null,
+  "wip_branch": "wip/perf-2-t52",
   "approval": null,
   "blocked_by": null,
-  "archived": false
+  "archived": true
 }
