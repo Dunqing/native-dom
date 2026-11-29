@@ -1,0 +1,16 @@
+{
+  "status": "landed",
+  "sha": "978a15a on main (rebased on 1eb1fe0)",
+  "gate": "Full AGENTS.md gate passed on 978a15a (cargo fmt --check, check, typecheck, test, build, pack:js:check, test:consumer, release:packages:pack); also passed on the pre-rebase tree (5c25d1b + change). native-core.yml not applicable (runtime and known-failures files only). WPT on the pre-rebase tree, release binding: 99035/106468 subtests, 12 unexpected, exactly the pre-existing custom-elements/state (11) and EventTarget-add-listener-platform-object (1). happy-dom upstream: 0 unexpected (report diff was only the timing message; reverted). MUI harness with the release stylo+layout binding, pre-rebase tree: --layout exit 0 with 764 known failures skipped (the 8 removed entries now run and pass), and layout off exit 0 (760 skipped); wall 77.6 s on vs 77.1 s before the known-failure removal, no obvious layout-path regression. WPT, happy-dom upstream and MUI were not rerun after the rebase (it brought e5600b8 and 1eb1fe0, which don't touch these paths; the gate was rerun). CI not run (billing).",
+  "summary": [
+    "The window keeps its viewport in _viewportWidth/_viewportHeight; innerWidth/innerHeight are own configurable accessors that report it. Layout (styloBindingFor, layout.ts viewportSize), media queries, documentElement.clientWidth/Height, IntersectionObserver root bounds, resizeBy/open, iframe viewport sync, setViewport and window reset read or write that state, never the script-visible properties. Assigning innerWidth still resizes (happy-dom/jsdom compatibility); redefining it with a getter, as MUI's MenuList tests do, doesn't recurse.",
+    "getComputedStyle reports fixed-length margins and padding as their computed value, as Chromium does (only percentages, calc() and auto margins go through layout units). This fixed both ModalManager scroll-lock tests (14.4px read as 14.3906px; the '' vs '0px' read followed from the same rounding).",
+    "Removed the MenuList (6) and ModalManager (2) layout-only groups from benchmarks/realworld-known-failures/mui-material.json. Regression tests in packages/runtime/src/runtime-layout.test.ts (both fail on main with a stack overflow and 14.3906px)."
+  ],
+  "gotchas": [
+    "Sheet media matching (rendering.ts sheetApplies) still calls the script-visible window.matchMedia, so a test that stubs matchMedia changes which sheets Stylo applies. Same class of bug as the innerWidth one; not changed here (out of this task's scope).",
+    "A fresh container has no /tmp/native-dom-realworld: MUI at a26374c0 must be cloned (a26374c0 isn't fetchable by short SHA, and gh api can't reach mui/material-ui from this session; a --filter=blob:none --shallow-since=2025-06-01 fetch of master worked) and installed with pnpm install --frozen-lockfile (20 s).",
+    "Fresh worktree: pnpm -w test fails in jest-environment until pnpm -w build runs (the known gotcha); vp then kills the other test tasks with exit 137, which looks like extra failures."
+  ],
+  "wip_branch": "wip/perf-2-t59 (same commit as main; can be deleted)"
+}
