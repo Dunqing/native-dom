@@ -1,0 +1,36 @@
+{
+  "status": "landed",
+  "sha": "54af3e5 (research/browser-mode-on-native-dom; measured on main 3b43e09)",
+  "gate": "Measurement only, no product code, so no gate. Ran: bench:real:raw --suite=ariakit --compare --runs=1 --warmup=0 --own-cost --own-cost-runs=2 --keep-profiles (release binding 15.3 MB, stylo, layout off, harness-checked; 4 cores, nothing else heavy; profiled runs interleaved native, happy, happy, native), then layers.cjs, ndentry.cjs, callers.cjs and a new gcshare.cjs on the kept CPU profiles, and one heap-sample.cjs run of the native-dom command (6 failures = the accepted known failures). Smoke check: the timed native run itself (2166 pass). CI not checked.",
+  "summary": {
+    "own_cost": "At 3b43e09 Ariakit own cost is native 97.5 s vs happy-dom 196.3 s = 2.01x (harness rule; 1.98x with the mean of the two profiled runs): at the 2x target with no margin (native domCpu 65.4 s / 70.4 s, env 32.1 s; happy domCpu 86.9 / 82.9 s, env 113.4 s). Was 1.78x at 3ed8477. Wall 265 s vs 295 s (one run each). Browser mode not measured.",
+    "top_costs": [
+      "1. Computed style reads, rendering.ts styloComputedStyleFor/computedStyleFor + StyloComputedStyle.getPropertyValue: 10.1-11.3 s self. Callers: IntersectionObserver.observe -> #queueRecord -> getBoundingClientRect (observers.ts, 2.7 s incl.), ResizeObserver resizeBoxFor (2.0), @ariakit/test isVisible -> checkVisibility (3.8), dom-accessibility-api isHidden (2.9), Floating UI style getters.",
+      "2. Inline style writes, css.ts setProperty -> #sync -> get cssText + setAttribute('style'): ~5 s (setProperty 6.2 s incl.).",
+      "3. Attributes, index.ts getAttribute 2.1 s, #setAttribute 1.8 s, #normalizeAttributeName 0.7-0.9 s.",
+      "4. Tree building, pending-element-init.ts appendPendingElementInit 1.8-2.8 s (mostly the appendChildWithElementInit napi call), #createHTMLElement 1.2-1.5 s.",
+      "5. Selectors: query-results.ts compileAndCacheSelector 1.5-1.6 s (per-worker compile misses from dom-testing-library role-helpers matches), dom-utils.ts closeUnterminatedSelector 0.9-1.0 s, normalizeSelectorForMethod 0.5 s.",
+      "6. mutation.ts MutationObserver #matchingOptions 0.6-0.7 s, 181 MB."
+    ],
+    "proposed_fix_tasks_by_expected_gain": [
+      "A. css.ts inline style: one native call that sets the property and the style attribute (or a lazy attribute sync), instead of parse + cssText serialize + full setAttribute per write. Est. 2.5-3.3 s.",
+      "B. observers.ts IntersectionObserver: compute entries at the rendering step, not synchronously in observe (Chromium); same check for ResizeObserver.observe. Est. 1.5-2.5 s.",
+      "C. rendering.ts: one native call returning the values elementBox/elementDisplay/checkVisibility need, instead of one styloComputedValue each. Est. 1-2 s.",
+      "D. t25 incremental restyle covers the restyle behind the first styloComputedValue after a mutation (most of styloComputedStyleFor's self time); up to 3-5 s, the JS/Rust split was not measured (no perf run).",
+      "E. Selectors: check compiledSelectors before normalizeSelectorForMethod/closeUnterminatedSelector (scan only on a miss); faster native compileSelector for per-worker misses. Est. 1-1.5 s.",
+      "F. index.ts attribute name normalization cache and napi-call count per setAttribute. Est. 0.5-1 s.",
+      "G. mutation.ts #matchingOptions: parallel arrays instead of Map iteration, no per-call record object. Est. 0.4 s, 180 MB."
+    ],
+    "allocation_and_gc_for_t26": "GC is 6.7-6.9% of worker on-CPU under native-dom (42.6 / 45.9 s) vs 7.4-7.5% under happy-dom (63.1 / 58.9 s). Sampling heap profile (heap-sample.cjs, collected objects kept, 53.2 GB sampled over 389 workers): app/test code 45.5% (React dev JSX runtime, Ariakit hooks), Node internals 24.4% (module loading: readFileSync, TextDecoder.decode, vm.Script, compileSourceTextModule), builtins 13.9%, Vitest 11.2%, native-dom JS only 6.6% (3.5 GB; runtime module eval 430 MB, #matchingOptions 181 MB, closeUnterminatedSelector 180 MB, cssQuadPixels 97 MB, addEventListener 97 MB). So native-dom drives at most ~7% of GC (~3 s); Rust allocations not included. Data: research/browser-mode/data/2026-11-29-ariakit-profile/ (heapcat-native-dom.txt, gcshare.txt, layers-*, ndentry-*, callers-native-dom-1.txt, README with regeneration commands; raw profiles, 747 MB per CPU run and 928 MB heap, not committed).",
+    "fixes_A_B_C_E_together": "about 6-9 s of 65-70 s domCpu, which would put Ariakit near 2.2x."
+  },
+  "gotchas": [
+    "layers.cjs (and ndentry.cjs) skip profiles without a native-dom frame, so they report 0 profiles for happy-dom runs; scripts/perf/gcshare.cjs gives the GC share for any DOM.",
+    "scripts/perf/napi-names.txt was missing connectedWindowNamedProperties, hostIncludingContains and rootNode; updated from index.d.ts.",
+    "ndentry's largest entry point is the window queueMicrotask wrapper (8.1 s): it only groups DOM work done inside user microtasks, so rank by self time.",
+    "The second native profiled run overlapped one single-threaded layers.cjs analysis; CPU samples are mostly unaffected but its domCpu (70.4 s) may be slightly high. Don't analyze kept profiles while bench:real is still running.",
+    "Rerunning the suite's Vitest command directly (for heap sampling) exits 1 on the 6 accepted known failures; that is expected.",
+    "The kept profiles land in <repo>/tmp/realworld/cpu-prof/, not packages/bench/tmp."
+  ],
+  "wip_branch": "none (results pushed directly to research/browser-mode-on-native-dom 54af3e5)"
+}
