@@ -1,0 +1,29 @@
+{
+  "task": "t61",
+  "attempt": 1,
+  "status": "landed",
+  "sha": {
+    "main": null,
+    "research": "16f130e (research/browser-mode-on-native-dom: research/browser-mode/data/2026-11-29-t61-bisect/, scripts/perf/t61/)"
+  },
+  "gate": "No product code or main change: research data and scripts only, so the AGENTS.md gate was not needed and not run; the new README was formatted with vp fmt. CI not run (billing).",
+  "summary": {
+    "finding": "No regression in main between 40808cd and 7f619be. Interleaved with Chromium in the same rounds, builds of 40808cd, 5f7870f, ad002d7, 12bebbf and main (25fac1a = 7f619be's runtime and Rust) run Vuetify and bits-ui at the same speed. No culprit commit, so nothing was fixed on main. The suspects (ad002d7's named-properties Proxy, 12bebbf's prefs, 5f7870f's root restyle) show no measurable effect.",
+    "builds": "Each commit built in its own worktree: napi build --platform --release --features layout (16.90-17.04 MB, research builds.txt), plus runtime and vitest dist. Swapped into cp -a copies of the packed @native-dom/vitest-browser install (t58 install.sh, package 25fac1a for every build). Checked that each copy runs its own commit (':modal' throws on 40808cd, parses on e255331/main). Node 22.23.5, 4 vCPU; Chromium headless shell r1243 symlinked; Vuetify 9a5ca3b (Vitest 4.1.11), bits-ui 951affd (Vitest 5.1.0).",
+    "method": "t58 mem-variants.mjs (t09/t36 method): warmup per variant, 3 rotating rounds, maxWorkers 4, d8e3211 full file lists, threads, Chromium in the same rounds. Figures are wall medians; ratio = Chromium/native.",
+    "package_vs_shim_at_7f619be": "Same build (main 25fac1a), same rounds. Vuetify (r1): Chromium 30.4 s, package 27.5 s (1.10x), shim 27.2 s (1.12x), package@40808cd 27.0 s (1.13x). bits-ui (r2): Chromium 35.7 s, package 25.5 s (1.40x), shim 25.1 s (1.42x), package@40808cd 26.5 s (1.35x). Package and shim are the same.",
+    "bisect_r3": "All builds in one run. Vuetify (Chromium 28.0 s): 40808cd 27.0 (1.04x), 5f7870f 28.2 (0.99x), ad002d7 27.9 (1.00x), 12bebbf 28.8 (0.97x), main 28.2 (0.99x); 423/423 every run. bits-ui (Chromium 33.5 s): 40808cd 24.9 (1.34x), 5f7870f 24.3 (1.38x), ad002d7 24.5 (1.37x), 12bebbf 23.8 (1.41x), main 24.1 (1.39x); 792/792 every run. The spread between builds is within run noise, so no further bisect steps were run. Possibly real but small: Vuetify's summed test time is 37.4 s at 40808cd vs 40.5-42.1 s later (about 1 s of wall); not chased.",
+    "cause_of_the_drop": "(1) Vuetify: the same commit (40808cd), suite and method now take 27 s instead of t36's 24 s, while Chromium moved less (28-30 s vs 31.5 s). Native setup sums to 20 s (t36: 16.5 s) and tests to 38-42 s (t36: 32-39 s). So the container class runs native-dom's single-threaded Node work slower relative to Chromium than during t36. That is unverified: no A/A run from t36's time exists. (2) bits-ui: Vitest 5's fsModuleCache (default on, node_modules/.vitest-cache) caches transformed modules with absolute import paths, and its key ignores which install ND_BROWSER_PACKAGE/ND_ENVIRONMENT points to. Variants with different install copies in one checkout load each other's modules. In r1 this gave two runner states, and alert-dialog's 23 tests each timed out (package@main 43 s, 769/792). t51 swapped installs between invocations in one checkout, so the same effect likely lowered its bits-ui numbers (not rerun). With a cache dir per variant (--fsModuleCachePath), all builds pass 792/792 at 1.34-1.41x.",
+    "final_vs_target": "main 25fac1a, release+layout 17,034,648 B, package: Vuetify 0.99-1.10x Chromium (r3 0.99x, r1 1.10x; gap to 1.5x 0.40-0.51x); bits-ui 1.39-1.40x (gap 0.10-0.11x). Target not met. The Vuetify gap is not a regression: it needs per-file profiling (native setup 20 s vs Chromium 5.5 s summed, collect 31 s vs 19 s).",
+    "memory": "Peak PSS r3 medians: Vuetify Chromium 2091 MB vs native 1220-1297 MB; bits-ui Chromium 2142 MB vs native 1317-1344 MB (40808cd 1632)."
+  },
+  "gotchas": [
+    "Vitest 5 suites (bits-ui) cache transformed modules on disk with absolute import paths and a key that ignores the install a variant points to. When install copies share a checkout, give each variant its own --fsModuleCachePath (scripts/perf/t61/mem-variants.mjs) or delete node_modules/.vitest-cache between variants, or runs silently mix packages. Vuetify (Vitest 4.1.11) has no such cache.",
+    "@native-dom/vitest-browser's dist isn't built by `pnpm -w build`'s runtime/vitest steps alone; run `pnpm --filter @native-dom/vitest-browser build` before t58's install.sh, or the import fails with ERR_MODULE_NOT_FOUND.",
+    "With a shared CARGO_TARGET_DIR, a release+layout build per commit takes about 35 s after the first (about 2 min), so building every bisect point up front is cheap.",
+    "The research branch's SHAs were rewritten (t36's e131d96 is now another commit); fetch with --deepen and find commits by message."
+  ],
+  "wip_branch": null,
+  "question": null,
+  "plan": null
+}
