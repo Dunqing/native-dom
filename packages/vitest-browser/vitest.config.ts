@@ -8,6 +8,8 @@ export default defineConfig({
   },
   test: {
     include: ["src/**/*.test.ts"],
+    // The gate's default binding has no layout; the layout tests skip themselves on it.
+    env: { NATIVE_DOM_VITEST_ALLOW_NO_LAYOUT: "1" },
     exclude: ["dist/**", "node_modules/**"]
   }
 });

@@ -2,6 +2,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vite-plus/test";
 import { startVitest } from "vitest/node";
 import { nativeDomBrowser } from "./index.js";
+import { bindingHasLayout, checkLayoutBinding } from "./layout-check.js";
 
 const fixture = fileURLToPath(new URL("../test/fixture/", import.meta.url));
 const source = (path: string) => fileURLToPath(new URL(path, import.meta.url));
@@ -45,6 +46,22 @@ describe("nativeDomBrowser()", () => {
     expect(test.server.deps.inline).toContain("my-lib");
     expect(test.server.deps.inline.length).toBeGreaterThan(1);
     expect(test.deps.optimizer.client).toEqual({ enabled: false, include: ["dep"] });
+  });
+
+  it("refuses a binding without layout", () => {
+    const allowed = process.env.NATIVE_DOM_VITEST_ALLOW_NO_LAYOUT;
+    delete process.env.NATIVE_DOM_VITEST_ALLOW_NO_LAYOUT;
+    try {
+      expect(() => checkLayoutBinding(() => false)).toThrow(
+        /browser mode needs a @native-dom\/native-core binding built with the `layout` feature.*--features layout/
+      );
+      expect(() => checkLayoutBinding(() => true)).not.toThrow();
+      // The binding this workspace built, whichever it is: the check reaches it.
+      if (bindingHasLayout()) expect(() => checkLayoutBinding()).not.toThrow();
+      else expect(() => checkLayoutBinding()).toThrow(/--features layout/);
+    } finally {
+      process.env.NATIVE_DOM_VITEST_ALLOW_NO_LAYOUT = allowed;
+    }
   });
 
   it("keeps the modules it resolves out of the client pre-bundle", () => {

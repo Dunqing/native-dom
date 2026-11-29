@@ -8,7 +8,8 @@ Moving a browser-mode suite, or keeping some tests on a real browser? See the [m
 
 `vitest/browser` (`page`, `userEvent`, locators, `expect.element`, `commands`) resolves to Vitest's own client code running in the test worker, on top of an in-process provider that acts on native-dom's DOM the way Playwright drives Chromium:
 
-- Layout is always on: actions happen at the element's center (or the `position` you pass), on the element hit there, with `clientX`/`clientY` set, and wait until the target receives events, as Playwright's actionability check does.
+- Layout is always on, so it needs a native-dom binding built with the `layout` feature (the published one is built without it for now); the plugin throws on a binding without it.
+- Actions happen at the element's center (or the `position` you pass), on the element hit there, with `clientX`/`clientY` set, and wait until the target receives events, as Playwright's actionability check does.
 - Pointer input follows Chromium's order: `pointerout`, `pointerleave` (inner to outer), `pointerover`, `pointerenter` (outer to inner), then the mouse equivalents, then the move events; a press focuses the nearest click-focusable ancestor; `click` is a `PointerEvent` on the nearest common ancestor of the press and the release.
 - The keyboard handles Chromium's editing shortcuts: `ControlOrMeta+V`, `+X` and `+C` paste, cut and copy through the clipboard (so `userEvent.paste()` works), and `Control+Backspace`/`Delete` delete a word.
 - `page.viewport()` resizes the window and re-evaluates media queries.

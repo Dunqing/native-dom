@@ -384,6 +384,25 @@ function layoutOption(options: unknown): boolean {
   return nativeDom?.layout === true;
 }
 
+/**
+ * Throws when layout is on and the binding was built without the `layout` feature, which would
+ * otherwise lay nothing out: every box empty, silently. native-dom's own tests of that binding
+ * set `NATIVE_DOM_VITEST_ALLOW_NO_LAYOUT=1` to keep geometry stubbed instead.
+ */
+function checkLayoutBinding(window: Window): void {
+  const native = (window.document as unknown as { _native: { layoutBox?: unknown } })._native;
+  if (typeof native.layoutBox === "function" || isMissingLayoutAllowed()) {
+    return;
+  }
+  throw new Error(
+    "@native-dom/vitest: environmentOptions.nativeDom.layout needs a @native-dom/native-core " +
+      "binding built with the `layout` feature, and the one loaded has none (the published " +
+      "binding is built without it). Build the binding with layout (in native-dom's " +
+      "packages/native-core: napi build --platform --release --features layout), or leave " +
+      "nativeDom.layout off for jsdom-style zero geometry."
+  );
+}
+
 const timerKeys = [
   "setTimeout",
   "clearTimeout",
@@ -420,6 +439,11 @@ export const environment: Environment = {
       url: "http://localhost:3000",
       layout: layoutOption(options)
     });
+    // NATIVE_DOM_LAYOUT=1 or 0 overrides the option (runtime layout.ts).
+    const layoutOverride = process.env.NATIVE_DOM_LAYOUT;
+    if (layoutOverride === "1" || (layoutOverride !== "0" && layoutOption(options))) {
+      checkLayoutBinding(window);
+    }
     if (isMatchMediaDisabled()) {
       Object.defineProperty(window, "matchMedia", {
         configurable: true,
@@ -988,6 +1012,13 @@ function isProfileEnabled(): boolean {
   return (
     typeof process !== "undefined" &&
     /^(1|true|yes)$/i.test(process.env.NATIVE_DOM_VITEST_PROFILE ?? "")
+  );
+}
+
+function isMissingLayoutAllowed(): boolean {
+  return (
+    typeof process !== "undefined" &&
+    /^(1|true|yes)$/i.test(process.env.NATIVE_DOM_VITEST_ALLOW_NO_LAYOUT ?? "")
   );
 }
 

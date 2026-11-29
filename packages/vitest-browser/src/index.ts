@@ -2,6 +2,7 @@ import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Plugin } from "vitest/config";
+import { checkLayoutBinding } from "./layout-check.js";
 
 // The package's own modules, next to this one: dist/*.js when built, src/*.ts in this repo's tests.
 const ownModule = (name: string) => {
@@ -70,7 +71,8 @@ const toArray = <T>(value: T | T[] | undefined): T[] =>
  * `vitest/browser` (`page`, `userEvent`, locators, `expect.element`,
  * `commands`) resolves to an in-process provider that acts on native-dom's
  * DOM with Chromium's input semantics. Add it to the browser project's
- * plugins; it turns `test.browser` off for that project.
+ * plugins; it turns `test.browser` off for that project. It throws when the
+ * native-dom binding is built without the `layout` feature.
  *
  * It leaves out `nativeDom()` from `@native-dom/vitest/config`: in browser
  * mode on threads its young-generation size added about a quarter to peak
@@ -84,6 +86,7 @@ export function nativeDomBrowser(): Plugin {
     name: "native-dom:browser",
     enforce: "pre",
     config(config) {
+      checkLayoutBinding();
       dist = findBrowserDist(resolve(config.root ?? "."));
       // Edited in place, as nativeDom() does: Vitest resolves projects from this object.
       const test = ((config as { test?: TestOptions }).test ??= {});

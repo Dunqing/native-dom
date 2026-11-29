@@ -50,7 +50,7 @@ describe("native-dom Vitest environment", () => {
     [{}, false],
     [{ nativeDom: { layout: true } }, true]
   ])("lays documents out only with nativeDom.layout (%j)", async (options, layout) => {
-    const { global, teardown } = await setupEnvironment(options);
+    const { global, teardown } = await withMissingLayoutAllowed(() => setupEnvironment(options));
     const laidOut = layout && hasLayoutBinding(global.document);
     try {
       global.document.body.innerHTML = '<div style="height: 10px"></div>';
@@ -59,6 +59,20 @@ describe("native-dom Vitest environment", () => {
       expect(box.offsetWidth).toBe(laidOut ? 1024 - 16 : 0);
     } finally {
       await teardown();
+    }
+  });
+
+  it("refuses nativeDom.layout on a binding without layout", async () => {
+    const { global, teardown } = await setupEnvironment();
+    const layoutBinding = hasLayoutBinding(global.document);
+    await teardown();
+    const setup = setupEnvironment({ nativeDom: { layout: true } });
+    if (layoutBinding) {
+      await (await setup).teardown();
+    } else {
+      await expect(setup).rejects.toThrow(
+        /nativeDom\.layout needs a @native-dom\/native-core binding built with the `layout` feature.*--features layout/
+      );
     }
   });
 
@@ -417,6 +431,18 @@ describe("native-dom Vitest environment", () => {
     }
   });
 });
+
+/** Runs `run` with NATIVE_DOM_VITEST_ALLOW_NO_LAYOUT set, as for a binding without layout. */
+async function withMissingLayoutAllowed<T>(run: () => Promise<T>): Promise<T> {
+  const previous = process.env.NATIVE_DOM_VITEST_ALLOW_NO_LAYOUT;
+  process.env.NATIVE_DOM_VITEST_ALLOW_NO_LAYOUT = "1";
+  try {
+    return await run();
+  } finally {
+    if (previous === undefined) delete process.env.NATIVE_DOM_VITEST_ALLOW_NO_LAYOUT;
+    else process.env.NATIVE_DOM_VITEST_ALLOW_NO_LAYOUT = previous;
+  }
+}
 
 async function setupEnvironment(options: Record<string, unknown> = {}): Promise<{
   global: typeof globalThis;

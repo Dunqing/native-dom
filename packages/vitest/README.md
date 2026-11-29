@@ -71,8 +71,9 @@ export default defineConfig({
 
 Geometry then follows Chromium: box sizes and client rects, hit testing, and scrolling with
 scroll events, smooth scrolling and scroll snapping. This needs a binding built with the
-`layout` feature. `NATIVE_DOM_LAYOUT=1` or `0` turns layout on or off for every window,
-overriding the option.
+`layout` feature; with layout on, the environment throws when the binding has none. The
+published binding is built without it for now. `NATIVE_DOM_LAYOUT=1` or `0` turns layout
+on or off for every window, overriding the option.
 
 ## Reused workers (`isolate: false`)
 

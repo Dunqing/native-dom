@@ -62,7 +62,11 @@ try {
 
   installLocalNativeBinding(nativeBindingPath);
   run("npm", ["test"], fixtureRoot, consumerEnv());
-  run("npm", ["run", "test:browser"], fixtureRoot, consumerEnv());
+  // The packed binding is the default build, without layout.
+  run("npm", ["run", "test:browser"], fixtureRoot, {
+    ...consumerEnv(),
+    NATIVE_DOM_VITEST_ALLOW_NO_LAYOUT: "1"
+  });
   run("npm", ["run", "test:jest"], fixtureRoot, consumerEnv());
 
   console.log("native-dom consumer smoke passed");
