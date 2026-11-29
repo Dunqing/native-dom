@@ -10,10 +10,11 @@
   ],
   "brief": "Under the user's \"Agree\" (decisions.md 2026-11-29 ~03:50). From results/t22-a1.json (Ariakit profile at 3b43e09; data research/browser-mode/data/2026-11-29-ariakit-profile/): B) IntersectionObserver.observe synchronously queues a record via getBoundingClientRect (2.7 s incl.) and ResizeObserver reads resizeBoxFor on observe (2.0 s): compute entries at the rendering step (update-the-rendering / the observers' own steps) as Chromium does, not inside observe(); est. 1.5-2.5 s. E) compileAndCacheSelector misses plus closeUnterminatedSelector/normalizeSelectorForMethod scans on every call: look up the compiled-selector cache with the raw selector string first and normalize only on a miss; consider a faster native compileSelector for per-worker misses; est. 1-1.5 s. F) cache attribute-name normalization (#normalizeAttributeName 0.7-0.9 s) and cut napi calls per getAttribute/setAttribute. Keep observer timing behavior per spec (WPT intersection-observer and resize-observer folders, if onboarded, at 0 unexpected; otherwise add them). Done when: landed on main with the full gate, WPT 0 unexpected, happy-dom upstream 0 unexpected, and an interleaved own-cost re-measure of Ariakit vs happy-dom (bench:real --own-cost, same method as t22) plus a microbench per fix, each with commit and build. Read native-dom's AGENTS.md (full gate, expensive suites, gotchas) and docs/design/defaults.md ('Performance targets'). Before timing: release binding, confirmed; nothing else heavy running; interleaved rounds, enough to judge noise; state the commit and build. Browser-mode method and scripts: research/browser-mode-on-native-dom, research/browser-mode/data/2026-11-28-timing-d8e3211/ and 2026-11-28-read-cache/ READMEs. Put timing data under research/browser-mode/data/<date>-<topic>/ on that branch. Report against the targets: browser mode >= 1.5x Chromium, real-world own cost >= 2x lower than happy-dom (bench:real --own-cost, cb4449d). Check that %an/%cn are Dunqing before your first commit and after any rebase; git config names an agent, so set GIT_AUTHOR_*/GIT_COMMITTER_* to the identity on recent main commits. Skills: none beyond the global guide.",
   "model": null,
-  "status": "running",
+  "status": "landed",
   "session": "session_018ogydaLj5QnfP7xZ6VvoEq",
   "attempts": 1,
   "wip_branch": null,
   "approval": null,
-  "blocked_by": null
+  "blocked_by": null,
+  "sha": "150ae36"
 }
