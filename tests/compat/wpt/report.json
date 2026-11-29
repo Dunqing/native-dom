@@ -14,11 +14,11 @@
       "durationMs": 1530717,
       "totals": {
         "files": 2612,
-        "subtests": 106354,
-        "pass": 98896,
+        "subtests": 106356,
+        "pass": 98930,
         "needs-layout": 436,
         "needs-navigation": 1834,
-        "real-gap": 4334,
+        "real-gap": 4302,
         "harness-limitation": 854,
         "unexpected": 0,
         "unclassified": 0
@@ -26,22 +26,22 @@
       "folders": {
         "css/cssom": {
           "files": 271,
-          "subtests": 2114,
-          "pass": 1662,
+          "subtests": 2113,
+          "pass": 1669,
           "needs-layout": 32,
           "needs-navigation": 23,
-          "real-gap": 390,
+          "real-gap": 382,
           "harness-limitation": 7,
           "unexpected": 0,
           "unclassified": 0
         },
         "css/selectors": {
           "files": 300,
-          "subtests": 5887,
-          "pass": 4686,
+          "subtests": 5890,
+          "pass": 4713,
           "needs-layout": 8,
           "needs-navigation": 623,
-          "real-gap": 505,
+          "real-gap": 481,
           "harness-limitation": 65,
           "unexpected": 0,
           "unclassified": 0
@@ -724,27 +724,15 @@
           "file": "css/cssom/CSS-supports.html",
           "harness": "OK",
           "subtests": 11,
-          "pass": 3,
+          "pass": 10,
           "failureCounts": {
-            "real-gap": 8
+            "real-gap": 1
           },
           "failureSamples": [
-            {
-              "name": "CSS.supports(property, value) with invalid inputs",
-              "status": "FAIL",
-              "message": "assert_false: Invalid property should return false expected false got true",
-              "classification": "real-gap"
-            },
             {
               "name": "CSS.supports(property, value) edge cases",
               "status": "FAIL",
               "message": "assert_false: Property names with leading/trailing spaces should return false expected false got true",
-              "classification": "real-gap"
-            },
-            {
-              "name": "CSS.supports(conditionText) with parentheses",
-              "status": "FAIL",
-              "message": "assert_false: (color: rainbow) is not supported expected false got true",
               "classification": "real-gap"
             }
           ]
@@ -1375,7 +1363,7 @@
             {
               "name": "Custom properties are included in computed style",
               "status": "FAIL",
-              "message": "assert_equals: Should show up in .length expected 281 but got 280",
+              "message": "assert_equals: Should show up in .length expected 329 but got 328",
               "classification": "real-gap"
             }
           ]
@@ -3512,10 +3500,10 @@
         {
           "file": "css/cssom/shorthand-values.html",
           "harness": "OK",
-          "subtests": 21,
+          "subtests": 20,
           "pass": 18,
           "failureCounts": {
-            "real-gap": 3
+            "real-gap": 2
           },
           "failureSamples": [
             {
@@ -3528,12 +3516,6 @@
               "name": "The serialization of outline-width: 2px; outline-style: dotted; outline-color: blue; should be canonical.",
               "status": "FAIL",
               "message": "assert_equals: expected \"outline: 2px dotted blue;\" but got \"outline: blue dotted 2px;\"",
-              "classification": "real-gap"
-            },
-            {
-              "name": "The serialization of -webkit-line-clamp: none; should be canonical.",
-              "status": "FAIL",
-              "message": "assert_equals: expected \"line-clamp: none;\" but got \"\"",
               "classification": "real-gap"
             }
           ]
@@ -5117,27 +5099,15 @@
           "file": "css/selectors/focus-within-009.html",
           "harness": "OK",
           "subtests": 12,
-          "pass": 8,
+          "pass": 11,
           "failureCounts": {
-            "real-gap": 4
+            "real-gap": 1
           },
           "failureSamples": [
             {
-              "name": "Initial State",
+              "name": "Move 'target1' in 'container2'",
               "status": "FAIL",
-              "message": "assert_array_equals: lengths differ, expected array [] length 0, got [\"html\", \"body\"] length 2",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Detach 'container1' from the document",
-              "status": "FAIL",
-              "message": "assert_array_equals: lengths differ, expected array [] length 0, got [\"html\", \"body\"] length 2",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Try to focus 'target1'",
-              "status": "FAIL",
-              "message": "assert_array_equals: lengths differ, expected array [] length 0, got [\"html\", \"body\"] length 2",
+              "message": "assert_array_equals: lengths differ, expected array [] length 0, got [\"html\", \"body\", \"test\", \"container2\", \"container1\", \"target1\"] length 6",
               "classification": "real-gap"
             }
           ]
@@ -6246,18 +6216,23 @@
         },
         {
           "file": "css/selectors/invalidation/media-loading-pseudo-classes-in-has.sub.html",
-          "harness": "TIMEOUT",
-          "harnessMessage": "runner timeout",
-          "subtests": 1,
+          "harness": "OK",
+          "subtests": 2,
           "pass": 0,
           "failureCounts": {
-            "real-gap": 1
+            "real-gap": 2
           },
           "failureSamples": [
             {
-              "name": "(harness)",
-              "status": "TIMEOUT",
-              "message": "runner timeout",
+              "name": "Test :has(:stalled) invalidation",
+              "status": "FAIL",
+              "message": "assert_implements: :stalled is not supported undefined",
+              "classification": "real-gap"
+            },
+            {
+              "name": "Test :has(:buffering) invalidation",
+              "status": "FAIL",
+              "message": "assert_implements: :buffering is not supported undefined",
               "classification": "real-gap"
             }
           ]
@@ -6274,19 +6249,19 @@
             {
               "name": "Test :playing pseudo-class",
               "status": "FAIL",
-              "message": "assert_equals: expected \"rgb(255, 165, 0)\" but got \"rgb(0, 0, 0)\"",
+              "message": "assert_implements: :playing is not supported undefined",
               "classification": "real-gap"
             },
             {
               "name": "Test :seeking pseudo-class",
               "status": "FAIL",
-              "message": "assert_equals: expected \"rgb(255, 165, 0)\" but got \"rgb(0, 0, 0)\"",
+              "message": "assert_implements: :seeking is not supported undefined",
               "classification": "real-gap"
             },
             {
               "name": "Test :muted pseudo-class",
               "status": "FAIL",
-              "message": "assert_equals: expected \"rgb(255, 0, 0)\" but got \"rgb(0, 0, 0)\"",
+              "message": "assert_implements: :muted is not supported undefined",
               "classification": "real-gap"
             }
           ]
@@ -6622,8 +6597,7 @@
         },
         {
           "file": "css/selectors/media/media-loading-state-timing.sub.html",
-          "harness": "TIMEOUT",
-          "harnessMessage": "runner timeout",
+          "harness": "OK",
           "subtests": 1,
           "pass": 0,
           "failureCounts": {
@@ -6631,27 +6605,38 @@
           },
           "failureSamples": [
             {
-              "name": "(harness)",
-              "status": "TIMEOUT",
-              "message": "runner timeout",
+              "name": "Test :stalled timing relative to waiting and timeupdate events",
+              "status": "FAIL",
+              "message": "assert_implements: :stalled is not supported undefined",
               "classification": "real-gap"
             }
           ]
         },
         {
           "file": "css/selectors/media/media-loading-state.sub.html",
-          "harness": "TIMEOUT",
-          "harnessMessage": "runner timeout",
-          "subtests": 1,
+          "harness": "OK",
+          "subtests": 3,
           "pass": 0,
           "failureCounts": {
-            "real-gap": 1
+            "real-gap": 3
           },
           "failureSamples": [
             {
               "name": "Test :pseudo-class syntax is supported without throwing a SyntaxError",
               "status": "FAIL",
               "message": "assert_unreached: :buffering is not supported Reached unreachable code",
+              "classification": "real-gap"
+            },
+            {
+              "name": "Test :stalled pseudo-class",
+              "status": "FAIL",
+              "message": "assert_implements: :stalled is not supported undefined",
+              "classification": "real-gap"
+            },
+            {
+              "name": "Test :buffering pseudo-class",
+              "status": "FAIL",
+              "message": "assert_implements: :buffering is not supported undefined",
               "classification": "real-gap"
             }
           ]
@@ -6668,19 +6653,19 @@
             {
               "name": "Test :playing and :paused timing without media resource",
               "status": "FAIL",
-              "message": "Failed to execute 'matches' on 'HTMLVideoElement': ':playing' is not a valid selector.",
+              "message": "assert_implements: :playing is not supported undefined",
               "classification": "real-gap"
             },
             {
               "name": "Test :playing and :paused timing with a media resource",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"SyntaxError: Failed to execute 'matches' on 'HTMLVideoElement': ':playing' is not a valid selector.\"",
+              "message": "assert_implements: :playing is not supported undefined",
               "classification": "real-gap"
             },
             {
               "name": "Test :seeking timing when setting currentTime",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"SyntaxError: Failed to execute 'matches' on 'HTMLVideoElement': ':seeking' is not a valid selector.\"",
+              "message": "assert_implements: :seeking is not supported undefined",
               "classification": "real-gap"
             }
           ]
@@ -6703,13 +6688,13 @@
             {
               "name": "Test that non-media elements do not match :playing, :paused, or :seeking",
               "status": "FAIL",
-              "message": "Failed to execute 'matches' on 'HTMLDivElement': ':playing' is not a valid selector.",
+              "message": "assert_implements: :playing is not supported undefined",
               "classification": "real-gap"
             },
             {
               "name": "Test :playing pseudo-class",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"SyntaxError: Failed to execute 'querySelector' on 'Document': 'video:playing' is not a valid selector.\"",
+              "message": "assert_implements: :playing is not supported undefined",
               "classification": "real-gap"
             }
           ]
@@ -6726,19 +6711,19 @@
             {
               "name": "CSS invalidation fires for :playing when no :paused rule is present",
               "status": "FAIL",
-              "message": "assert_equals: :playing rule must apply after play() expected \"rgb(0, 128, 0)\" but got \"rgb(0, 0, 0)\"",
+              "message": "assert_implements: :playing is not supported undefined",
               "classification": "real-gap"
             },
             {
               "name": "CSS invalidation fires for :paused when no :playing rule is present",
               "status": "FAIL",
-              "message": "assert_equals: :paused rule must apply while paused expected \"rgb(255, 165, 0)\" but got \"rgb(0, 0, 0)\"",
+              "message": "assert_implements: :paused is not supported undefined",
               "classification": "real-gap"
             },
             {
               "name": "CSS invalidation fires for both :playing and :paused rules",
               "status": "FAIL",
-              "message": "assert_equals: :paused rule must apply while paused expected \"rgb(255, 165, 0)\" but got \"rgb(0, 0, 0)\"",
+              "message": "assert_implements: :playing or :paused is not supported undefined",
               "classification": "real-gap"
             }
           ]
@@ -6761,13 +6746,13 @@
             {
               "name": "Test :muted matches .muted for content attribute default",
               "status": "FAIL",
-              "message": "Failed to execute 'matches' on 'HTMLVideoElement': ':muted' is not a valid selector.",
+              "message": "assert_implements: :muted is not supported undefined",
               "classification": "real-gap"
             },
             {
               "name": "Test :muted matches .muted for content attribute set",
               "status": "FAIL",
-              "message": "Failed to execute 'matches' on 'HTMLVideoElement': ':muted' is not a valid selector.",
+              "message": "assert_implements: :muted is not supported undefined",
               "classification": "real-gap"
             }
           ]
@@ -6893,9 +6878,9 @@
           "file": "css/selectors/parsing/parse-class-prefix.tentative.html",
           "harness": "OK",
           "subtests": 16,
-          "pass": 6,
+          "pass": 5,
           "failureCounts": {
-            "real-gap": 10
+            "real-gap": 11
           },
           "failureSamples": [
             {
@@ -6975,30 +6960,7 @@
           "file": "css/selectors/parsing/parse-has-forgiving-selector.html",
           "harness": "OK",
           "subtests": 3,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 3
-          },
-          "failureSamples": [
-            {
-              "name": "\":has(:is(:has(*)))\" should be a valid selector",
-              "status": "FAIL",
-              "message": "assert_equals: CSS.supports() reports the expected value expected false but got true",
-              "classification": "real-gap"
-            },
-            {
-              "name": "\":has(:where(:has(*)))\" should be a valid selector",
-              "status": "FAIL",
-              "message": "assert_equals: CSS.supports() reports the expected value expected false but got true",
-              "classification": "real-gap"
-            },
-            {
-              "name": "\":has(:is(.a, 123))\" should be a valid selector",
-              "status": "FAIL",
-              "message": "assert_equals: CSS.supports() reports the expected value expected false but got true",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 3
         },
         {
           "file": "css/selectors/parsing/parse-has-slotted.tentative.html",
@@ -7074,30 +7036,7 @@
           "file": "css/selectors/parsing/parse-is-where.html",
           "harness": "OK",
           "subtests": 45,
-          "pass": 27,
-          "failureCounts": {
-            "real-gap": 18
-          },
-          "failureSamples": [
-            {
-              "name": "\":host(:is(div .foo))\" should be a valid selector",
-              "status": "FAIL",
-              "message": "assert_equals: CSS.supports() reports the expected value expected false but got true",
-              "classification": "real-gap"
-            },
-            {
-              "name": "\":host(:where(div .foo))\" should be a valid selector",
-              "status": "FAIL",
-              "message": "assert_equals: CSS.supports() reports the expected value expected false but got true",
-              "classification": "real-gap"
-            },
-            {
-              "name": "\":is(::before)\" should be a valid selector",
-              "status": "FAIL",
-              "message": "assert_equals: CSS.supports() reports the expected value expected false but got true",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 45
         },
         {
           "file": "css/selectors/parsing/parse-is.html",
@@ -7115,9 +7054,9 @@
           "file": "css/selectors/parsing/parse-part.html",
           "harness": "OK",
           "subtests": 32,
-          "pass": 24,
+          "pass": 28,
           "failureCounts": {
-            "real-gap": 8
+            "real-gap": 4
           },
           "failureSamples": [
             {
@@ -14209,19 +14148,19 @@
             {
               "name": "Text.replaceData() splitting and creating surrogate pairs",
               "status": "FAIL",
-              "message": "assert_equals: expected \"U+d83c--st 🌠 TEST\" but got \"\\ufffd--st 🌠 TEST\"",
+              "message": "assert_equals: expected \"U+d83c--st \ud83c\udf20 TEST\" but got \"\\ufffd--st \ud83c\udf20 TEST\"",
               "classification": "real-gap"
             },
             {
               "name": "Text.deleteData() splitting and creating surrogate pairs",
               "status": "FAIL",
-              "message": "assert_equals: expected \"U+d83cst 🌠 TEST\" but got \"\\ufffdst 🌠 TEST\"",
+              "message": "assert_equals: expected \"U+d83cst \ud83c\udf20 TEST\" but got \"\\ufffdst \ud83c\udf20 TEST\"",
               "classification": "real-gap"
             },
             {
               "name": "Text.insertData() splitting and creating surrogate pairs",
               "status": "FAIL",
-              "message": "assert_equals: expected \"U+d83c--U+df20 test 🌠 TEST\" but got \"\\ufffd--\\ufffd test 🌠 TEST\"",
+              "message": "assert_equals: expected \"U+d83c--U+df20 test \ud83c\udf20 TEST\" but got \"\\ufffd--\\ufffd test \ud83c\udf20 TEST\"",
               "classification": "real-gap"
             }
           ]
@@ -18107,9 +18046,9 @@
               "classification": "real-gap"
             },
             {
-              "name": "\"zero�\" should match with \"#zero\\\\0\"",
+              "name": "\"zero\ufffd\" should match with \"#zero\\\\0\"",
               "status": "FAIL",
-              "message": "assert_equals: expected Element node <span id=\"zero�\"></span> but got null",
+              "message": "assert_equals: expected Element node <span id=\"zero\ufffd\"></span> but got null",
               "classification": "real-gap"
             }
           ]
@@ -19007,19 +18946,19 @@
             {
               "name": "testDiv.replaceChild(paras[0], paras[0]), with unselected range collapsed at (paras[0], 0)",
               "status": "FAIL",
-              "message": "assert_equals: Wrong start container expected Element node <div id=\"test\"><p id=\"a\">Äb̈c̈d̈ëf̈g̈ḧ\n</p><p id=\"b\" s... but got Element node <p id=\"a\">Äb̈c̈d̈e",
+              "message": "assert_equals: Wrong start container expected Element node <div id=\"test\"><p id=\"a\">A\u0308b\u0308c\u0308d\u0308e\u0308f\u0308g\u0308h\u0308\n</p><p id=\"b\" s... but got Element node <p id=\"a\">A\u0308b\u0308c\u0308d\u0308e",
               "classification": "real-gap"
             },
             {
               "name": "testDiv.replaceChild(paras[0], paras[0]), with selected range collapsed at (paras[0], 0)",
               "status": "FAIL",
-              "message": "assert_equals: Wrong start container expected Element node <div id=\"test\"><p id=\"a\">Äb̈c̈d̈ëf̈g̈ḧ\n</p><p id=\"b\" s... but got Element node <p id=\"a\">Äb̈c̈d̈e",
+              "message": "assert_equals: Wrong start container expected Element node <div id=\"test\"><p id=\"a\">A\u0308b\u0308c\u0308d\u0308e\u0308f\u0308g\u0308h\u0308\n</p><p id=\"b\" s... but got Element node <p id=\"a\">A\u0308b\u0308c\u0308d\u0308e",
               "classification": "real-gap"
             },
             {
               "name": "testDiv.replaceChild(paras[0], paras[0]), with unselected range on paras[0] from 0 to 1",
               "status": "FAIL",
-              "message": "assert_equals: Wrong start container expected Element node <div id=\"test\"><p id=\"a\">Äb̈c̈d̈ëf̈g̈ḧ\n</p><p id=\"b\" s... but got Element node <p id=\"a\">Äb̈c̈d̈e",
+              "message": "assert_equals: Wrong start container expected Element node <div id=\"test\"><p id=\"a\">A\u0308b\u0308c\u0308d\u0308e\u0308f\u0308g\u0308h\u0308\n</p><p id=\"b\" s... but got Element node <p id=\"a\">A\u0308b\u0308c\u0308d\u0308e",
               "classification": "real-gap"
             }
           ]
@@ -28429,19 +28368,19 @@
           },
           "failureSamples": [
             {
-              "name": "Invalid type weeK is treated as text (HTML)",
+              "name": "Invalid type wee\u212a is treated as text (HTML)",
               "status": "FAIL",
               "message": "assert_equals: expected \"text\" but got \"week\"",
               "classification": "real-gap"
             },
             {
-              "name": "Invalid type weeK is treated as text (DOM)",
+              "name": "Invalid type wee\u212a is treated as text (DOM)",
               "status": "FAIL",
               "message": "assert_equals: expected \"text\" but got \"week\"",
               "classification": "real-gap"
             },
             {
-              "name": "Invalid type checKbox is treated as text (HTML)",
+              "name": "Invalid type chec\u212abox is treated as text (HTML)",
               "status": "FAIL",
               "message": "assert_equals: expected \"text\" but got \"checkbox\"",
               "classification": "real-gap"
@@ -28496,19 +28435,19 @@
             {
               "name": "IDN domain in parser-created email value attribute is converted to ASCII",
               "status": "FAIL",
-              "message": "assert_equals: expected \"test@xn--exmle-hra.com\" but got \"test@exämle.com\"",
+              "message": "assert_equals: expected \"test@xn--exmle-hra.com\" but got \"test@ex\u00e4mle.com\"",
               "classification": "real-gap"
             },
             {
               "name": "IDN domain in dynamically-set email value attribute is converted to ASCII",
               "status": "FAIL",
-              "message": "assert_equals: expected \"user@xn--t8j.com\" but got \"user@お.com\"",
+              "message": "assert_equals: expected \"user@xn--t8j.com\" but got \"user@\u304a.com\"",
               "classification": "real-gap"
             },
             {
               "name": "IDN domains in multiple email value attribute are converted to ASCII",
               "status": "FAIL",
-              "message": "assert_equals: expected \"test@xn--exmle-hra.com,user@xn--t8j.com\" but got \"test@exämle.com,user@お.com\"",
+              "message": "assert_equals: expected \"test@xn--exmle-hra.com,user@xn--t8j.com\" but got \"test@ex\u00e4mle.com,user@\u304a.com\"",
               "classification": "real-gap"
             }
           ]

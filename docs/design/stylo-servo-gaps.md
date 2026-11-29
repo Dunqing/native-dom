@@ -51,8 +51,7 @@ since their multi-keyword forms have no `@property` syntax.
 Declarations of these properties are dropped: CSSOM does not keep them and
 getComputedStyle reads "". Each can be carried as above once a suite needs it.
 
-`accent-color`, `animation-range`, `appearance` (so `appearance: base-select`
-and customizable selects too), `break-after`, `break-before`, `break-inside`,
+`accent-color`, `animation-range`, `break-after`, `break-before`, `break-inside`,
 `clip-rule`, `color-interpolation`, `color-interpolation-filters`, `column-fill`,
 `column-rule` and its longhands, `contain-intrinsic-size` and its longhands,
 `container`, `flood-color`, `flood-opacity`, `font-palette`,
@@ -127,12 +126,50 @@ Limits:
 - Vendor pseudo-elements such as `::-webkit-scrollbar` do not parse, so their
   rules are dropped (Chromium keeps them; they only style scrollbars).
 
-## `zoom`
+## Servo prefs
 
-The Servo build computes `zoom` as 1 (`style="zoom: 2"` and `html { zoom: 1.25 }`
-both compute 1), so layout never applies it. Chromium's standardized zoom also
-needs lengths scaled by the effective zoom and `currentCSSZoom`. Three Vuetify
-util/box tests depend on it.
+Stylo's Servo build puts many properties Chromium ships behind Servo prefs, off by
+default. `init_prefs` (`stylo/mod.rs`) turns on the ones whose properties Stylo
+parses, computes and serializes as Chromium does (checked against Chromium's
+`getComputedStyle` and `CSS.supports`):
+
+`zoom`, `text-emphasis` and its longhands, `counter-reset`, `counter-increment`,
+`counter-set`, `writing-mode`, `text-orientation`, `text-overflow`, `hyphens`,
+`hyphenate-character`, `hyphenate-limit-chars`, `-webkit-text-fill-color`,
+`text-underline-position`, `text-combine-upright`, `text-autospace`, `text-box`
+and its longhands, `text-decoration-inset`, `initial-letter`, `scrollbar-color`,
+`scrollbar-width`, `font-synthesis` and its longhands, `font-size-adjust`,
+`font-variant-emoji`, `forced-color-adjust`, `dominant-baseline`, `math-depth`,
+`math-style`, `appearance` (with `-webkit-appearance`), `view-transition-name`,
+`view-transition-class`, `animation-timeline`, `animation-range-start`,
+`animation-range-end`, `offset-path`, the `corner-*-shape` properties and
+`flex-line-count`.
+
+Differences from Chromium that come with them:
+
+- `font-synthesis-position` parses too (Chromium lacks it), so `font-synthesis`
+  sets four longhands where Chromium sets three.
+- `appearance: base-select` does not parse.
+- `zoom` has no layout effect without layout. Stylo computes lengths zoomed and
+  getComputedStyle unzooms them, as Chromium does; `line-height` and the
+  `transform` matrix are unzoomed in `serialize_property`, which Stylo's Servo
+  build skips for them. `Element.currentCSSZoom` is not implemented.
+
+Prefs left off:
+
+- `anchor-positioning`: `stylo_taffy` reaches `unreachable!()` on `anchor()` and
+  `anchor-size()` values, so layout would panic.
+- `ruby`: Stylo's initial `ruby-position` is `alternate`, which Chromium neither
+  parses nor uses (its initial value is `over`).
+- `line-clamp`: Chromium has only `-webkit-line-clamp`, not the unprefixed
+  property.
+- `display-grid-lanes` (`fit-tolerance`, `display: grid-lanes`): Chromium has
+  neither.
+
+`CSS.supports()` asks Stylo (`declarations::supports`), so it agrees with what
+parses and with `@supports`. Carried properties are supported in the
+two-argument form and in a bare declaration, but not in a parenthesized
+condition, which `@supports` rules don't carry either.
 
 ## `word-break: break-word`
 

@@ -158,9 +158,31 @@ export class StylePropertyMap extends StylePropertyMapReadOnly {
   }
 }
 
+/** native-core's `styloSupports`: `CSS.supports()` as Stylo's `@supports` answers it. */
+let styloSupports: ((conditionOrProperty: string, value?: string) => boolean) | null = null;
+
+export function enableStyloSupports(
+  supports: (conditionOrProperty: string, value?: string) => boolean
+): void {
+  styloSupports = supports;
+}
+
 export const CSS = {
   escape: cssEscape,
-  supports: (_condition: string, _value?: string) => true,
+  supports(...args: [conditionText: string] | [property: string, value: string]): boolean {
+    const count: number = args.length;
+    if (count === 0) {
+      throw new TypeError(
+        "Failed to execute 'supports' on 'CSS': 1 argument required, but only 0 present."
+      );
+    }
+    if (!styloSupports) {
+      throw new Error("@native-dom/native-core was built without the stylo feature");
+    }
+    return count === 1
+      ? styloSupports(String(args[0]))
+      : styloSupports(String(args[0]), String(args[1]));
+  },
   Hz: cssUnitFactory("Hz"),
   Q: cssUnitFactory("Q"),
   ch: cssUnitFactory("ch"),

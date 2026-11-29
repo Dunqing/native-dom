@@ -97,6 +97,7 @@ fn reports_implicit_initial(shorthand: ShorthandId) -> bool {
             | ShorthandId::ListStyle
             | ShorthandId::TextDecoration
             | ShorthandId::Background
+            | ShorthandId::TextEmphasis
     )
 }
 
@@ -558,6 +559,14 @@ impl Declarations {
                 1,
             );
         }
+        if let Some(emphasis) = self.chromium_text_emphasis() {
+            let stylo = self.stylo_value(&PropertyId::NonCustom(ShorthandId::TextEmphasis.into()));
+            css = css.replacen(
+                &format!("text-emphasis: {stylo}"),
+                &format!("text-emphasis: {emphasis}"),
+                1,
+            );
+        }
         // Longhands a shorthand set implicitly, serialized on their own because the
         // shorthand is incomplete, read `initial` in Chromium.
         for longhand in &self.implicit {
@@ -578,6 +587,20 @@ impl Declarations {
             }
         }
         super::uncarry_unsupported(css)
+    }
+
+    /// The `text-emphasis` shorthand as Chromium serializes it, which leaves out the color
+    /// when the source did (Stylo writes `filled currentcolor` for `filled`). `None` when
+    /// Stylo's serialization needs no change.
+    fn chromium_text_emphasis(&self) -> Option<String> {
+        if !self.implicit.contains(&LonghandId::TextEmphasisColor) {
+            return None;
+        }
+        let stylo = self.stylo_value(&PropertyId::NonCustom(ShorthandId::TextEmphasis.into()));
+        stylo
+            .strip_suffix(" currentcolor")
+            .filter(|style| !style.is_empty())
+            .map(str::to_owned)
     }
 
     /// The `outline` shorthand as Chromium serializes it: the components the source gave
@@ -758,6 +781,11 @@ impl Declarations {
                 if non_custom.as_shorthand() == Some(ShorthandId::Outline) =>
             {
                 self.chromium_outline().unwrap_or(value)
+            }
+            PropertyId::NonCustom(non_custom)
+                if non_custom.as_shorthand() == Some(ShorthandId::TextEmphasis) =>
+            {
+                self.chromium_text_emphasis().unwrap_or(value)
             }
             _ => value,
         }
@@ -1138,6 +1166,35 @@ mod tests {
     }
 
     #[test]
+    fn serializes_text_emphasis_like_chromium() {
+        for (css, text, value) in [
+            ("text-emphasis: filled", "text-emphasis: filled;", "filled"),
+            (
+                "text-emphasis: filled red",
+                "text-emphasis: filled red;",
+                "filled red",
+            ),
+            (
+                "text-emphasis: open dot currentcolor",
+                "text-emphasis: open dot currentcolor;",
+                "open dot currentcolor",
+            ),
+        ] {
+            let mut declarations = Declarations::new();
+            declarations.set_css_text(css);
+            assert_eq!(declarations.css_text(), text, "{css}");
+            assert_eq!(declarations.property_value("text-emphasis"), value, "{css}");
+        }
+        let mut declarations = Declarations::new();
+        declarations.set_css_text("text-emphasis: filled");
+        assert_eq!(
+            declarations.property_value("text-emphasis-color"),
+            "initial"
+        );
+        assert_eq!(declarations.property_value("text-emphasis-style"), "filled");
+    }
+
+    #[test]
     fn serializes_outline_like_chromium() {
         let cases = [
             ("outline: none 0", "outline: none 0px;", "none 0px"),
@@ -1254,4 +1311,41 @@ mod tests {
         assert_eq!(declarations.css_text(), "width: 1px;");
         assert_eq!(declarations.item(0), "width");
     }
+}
+
+/// `CSS.supports()`: with one argument, whether `condition` is a supports condition (or
+/// a declaration, as if parenthesized) that holds; with a `value`, whether
+/// `property: value` parses as a declaration without `!important`. Both answer as
+/// `@supports` in a stylesheet does, carried properties included.
+pub fn supports(condition_or_property: &str, value: Option<&str>) -> bool {
+    let url = url_data();
+    with_context(&url, |context| match value {
+        Some(value) => {
+            let css = format!("{condition_or_property}:{value}");
+            let css = super::carry_unsupported(&css);
+            let mut input = Parser::new(&css);
+            input
+                .parse_entirely(|input| -> Result<(), cssparser::ParseError<()>> {
+                    let name = input
+                        .expect_ident_cloned()
+                        .map_err(|_| cssparser::ParseError::custom(()))?;
+                    input
+                        .expect_colon()
+                        .map_err(|_| cssparser::ParseError::custom(()))?;
+                    let id = PropertyId::parse(&name, context)
+                        .map_err(|_| cssparser::ParseError::custom(()))?;
+                    let mut declarations = SourcePropertyDeclaration::default();
+                    PropertyDeclaration::parse_into(&mut declarations, id, context, input)
+                        .map_err(|_| cssparser::ParseError::custom(()))
+                })
+                .is_ok()
+        }
+        None => {
+            let css = super::carry_unsupported(condition_or_property);
+            let mut input = Parser::new(&css);
+            input
+                .parse_entirely(style::stylesheets::supports_rule::parse_condition_or_declaration)
+                .is_ok_and(|condition| condition.eval(context))
+        }
+    })
 }

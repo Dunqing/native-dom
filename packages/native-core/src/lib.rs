@@ -75,6 +75,14 @@ pub fn selector_specificity(selector: String) -> i64 {
     query::selector_specificity(&selector).map_or(-1, i64::from)
 }
 
+/// `CSS.supports(conditionText)` and `CSS.supports(property, value)`, as Stylo's
+/// `@supports` evaluates them.
+#[cfg(feature = "stylo")]
+#[napi]
+pub fn stylo_supports(condition_or_property: String, value: Option<String>) -> bool {
+    stylo::declarations::supports(&condition_or_property, value.as_deref())
+}
+
 /// Frees a compiled selector. Returns false when the handle was not live.
 #[napi]
 pub fn release_selector(handle: i64) -> bool {

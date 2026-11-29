@@ -105,9 +105,21 @@ input {
   background-color: rgb(255, 255, 255);
 }
 
+/* Chromium's html.css gives the form controls a native appearance, except hidden
+ * inputs. */
+input,
+textarea,
+select,
+button,
+meter,
+progress {
+  appearance: auto;
+}
+
 /* https://html.spec.whatwg.org/#hidden-elements */
 input[type="hidden" i] {
   display: none !important;
+  appearance: none;
 }
 
 input[type="hidden" i],

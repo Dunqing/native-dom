@@ -6,6 +6,7 @@ import {
   type NativeDeclarations,
   type NativeStyleSheet,
   enableStyloStyleSheets,
+  enableStyloSupports,
   enablePresentationalHintAttributes,
   enableStyloDeclarations,
   internalDeclaration
@@ -66,11 +67,12 @@ export interface StyloBinding {
   styloSetWebAnimations(effects: number[]): number;
 }
 {
-  const { StyloDeclarations, StyloStyleSheet } = nativeCore as unknown as {
+  const { StyloDeclarations, StyloStyleSheet, styloSupports } = nativeCore as unknown as {
     StyloDeclarations?: new () => NativeDeclarations;
     StyloStyleSheet?: new (css: string) => NativeStyleSheet;
+    styloSupports?: (conditionOrProperty: string, value?: string) => boolean;
   };
-  if (!StyloDeclarations || !StyloStyleSheet) {
+  if (!StyloDeclarations || !StyloStyleSheet || !styloSupports) {
     throw new Error("@native-dom/native-core was built without the stylo feature");
   }
   // A changed value can change a text control's laid-out size (field-sizing: content),
@@ -80,6 +82,7 @@ export interface StyloBinding {
   enablePresentationalHintAttributes();
   enableStyloDeclarations(() => new StyloDeclarations());
   enableStyloStyleSheets(() => new StyloStyleSheet(""));
+  enableStyloSupports(styloSupports);
 }
 
 let styloReducedMotion = false;

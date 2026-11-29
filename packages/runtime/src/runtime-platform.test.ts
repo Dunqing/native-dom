@@ -210,6 +210,14 @@ describe("runtime platform", () => {
     expect(unitValue.unit).toBe("px");
     expect(unitValue.toString()).toBe("12px");
     expect(window.CSS.supports("display", "grid")).toBe(true);
+    // As Chromium answers: what Stylo parses, behind the prefs native-core enables.
+    expect(window.CSS.supports("display", "nonsense")).toBe(false);
+    expect(window.CSS.supports("frobnicate", "1")).toBe(false);
+    expect(window.CSS.supports("display", "grid !important")).toBe(false);
+    expect(window.CSS.supports("zoom", "2")).toBe(true);
+    expect(window.CSS.supports("text-emphasis: filled")).toBe(true);
+    expect(window.CSS.supports("(display: grid) and selector(:has(a))")).toBe(true);
+    expect(window.CSS.supports("not (line-clamp: 2)")).toBe(true);
     expect(keywordValue.toString()).toBe("block");
     expect(styleMap.get("display")).toBe(keywordValue);
     expect(styleMap.getAll("margin-left").map(String)).toEqual(["5percent", "auto"]);

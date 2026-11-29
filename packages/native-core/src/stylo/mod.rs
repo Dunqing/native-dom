@@ -115,6 +115,35 @@ pub(super) fn init_prefs() {
         // The legacy `word-break: break-word`, which Chromium parses, serializes and
         // computes as itself (Gecko enables it; the Servo build leaves it off).
         stylo_static_prefs::set_pref!("layout.css.word-break.break-word.enabled", true);
+        // Properties Chromium ships that the Servo build leaves behind prefs. The prefs
+        // still off, and why, are in docs/design/stylo-servo-gaps.md.
+        stylo_static_prefs::set_pref!("layout.css.zoom.enabled", true);
+        stylo_static_prefs::set_pref!("layout.css.text-emphasis.enabled", true);
+        stylo_static_prefs::set_pref!("layout.css.counters.enabled", true);
+        stylo_static_prefs::set_pref!("layout.css.writing-mode.enabled", true);
+        stylo_static_prefs::set_pref!("layout.css.writing-mode.text-orientation.enabled", true);
+        stylo_static_prefs::set_pref!("layout.css.text-overflow.enabled", true);
+        stylo_static_prefs::set_pref!("layout.css.hyphens.enabled", true);
+        stylo_static_prefs::set_pref!("layout.css.webkit-text-fill-color.enabled", true);
+        stylo_static_prefs::set_pref!("layout.css.text-underline-position.enabled", true);
+        stylo_static_prefs::set_pref!("layout.css.text-combine-upright.enabled", true);
+        stylo_static_prefs::set_pref!("layout.css.text-autospace.enabled", true);
+        stylo_static_prefs::set_pref!("layout.css.text-box.enabled", true);
+        stylo_static_prefs::set_pref!("layout.css.text-decoration-inset.enabled", true);
+        stylo_static_prefs::set_pref!("layout.css.initial-letter.enabled", true);
+        stylo_static_prefs::set_pref!("layout.css.scrollbar-styling.enabled", true);
+        stylo_static_prefs::set_pref!("layout.css.font-synthesis.enabled", true);
+        stylo_static_prefs::set_pref!("layout.css.font-size-adjust.enabled", true);
+        stylo_static_prefs::set_pref!("layout.css.font-variant-emoji.enabled", true);
+        stylo_static_prefs::set_pref!("layout.css.forced-color-adjust.enabled", true);
+        stylo_static_prefs::set_pref!("layout.css.dominant-baseline.enabled", true);
+        stylo_static_prefs::set_pref!("layout.css.math-properties.enabled", true);
+        stylo_static_prefs::set_pref!("layout.css.appearance.enabled", true);
+        stylo_static_prefs::set_pref!("layout.css.view-transitions.enabled", true);
+        stylo_static_prefs::set_pref!("layout.css.scroll-driven-animations.enabled", true);
+        stylo_static_prefs::set_pref!("layout.css.motion-path.enabled", true);
+        stylo_static_prefs::set_pref!("layout.css.corner-shape.enabled", true);
+        stylo_static_prefs::set_pref!("layout.css.flexbox-balance.enabled", true);
     });
 }
 
@@ -2571,18 +2600,32 @@ fn serialize_property(styles: &ComputedValues, name: &str, property_id: &Propert
         Ok(shorthand) => serialize_shorthand(styles, shorthand),
         Err(declaration_id) => styles.computed_value_to_string(declaration_id),
     };
+    if name == "line-height" && !styles.effective_zoom.is_one() {
+        return unzoom_pixels(styles, css);
+    }
     patch_chromium(name, css)
+}
+
+/// A `<length>` in pixels divided by the effective zoom. Stylo computes lengths zoomed,
+/// as Chromium does, and unzooms them for getComputedStyle, but the Servo build's
+/// resolved `line-height` skips that step.
+fn unzoom_pixels(styles: &ComputedValues, css: String) -> String {
+    match css.strip_suffix("px").and_then(|n| n.parse::<f32>().ok()) {
+        Some(px) => format!("{}px", styles.effective_zoom.unzoom(px)),
+        None => css,
+    }
 }
 
 /// The computed `transform` as Chromium serializes it: one `matrix()`, or `matrix3d()`
 /// when the result is not 2D, with six significant digits. Percentages resolve against
 /// the computed width and height when they are lengths (there is no layout box), else
-/// zero. `None` for `none`.
+/// zero. `None` for `none`. Under `zoom` the matrix is unzoomed, as Chromium reports it.
 fn chromium_transform(styles: &ComputedValues) -> Option<String> {
     let transform = &styles.get_box().transform;
     if transform.0.is_empty() {
         return None;
     }
+    let zoom = styles.effective_zoom.value();
     let pixels = |longhand: LonghandId| {
         styles
             .computed_value_to_string(PropertyDeclarationId::Longhand(longhand))
@@ -2596,11 +2639,21 @@ fn chromium_transform(styles: &ComputedValues) -> Option<String> {
             style::values::computed::Length::new(0.0),
         ),
         euclid::default::Size2D::new(
-            style::values::computed::Length::new(pixels(LonghandId::Width)),
-            style::values::computed::Length::new(pixels(LonghandId::Height)),
+            style::values::computed::Length::new(zoom * pixels(LonghandId::Width)),
+            style::values::computed::Length::new(zoom * pixels(LonghandId::Height)),
         ),
     );
-    let (m, _) = transform.to_transform_3d_matrix(Some(&reference)).ok()?;
+    let (mut m, _) = transform.to_transform_3d_matrix(Some(&reference)).ok()?;
+    // The transform's lengths are zoomed (the reference box above is too); scaling the
+    // translation down and the perspective terms up undoes the zoom.
+    if zoom != 1.0 {
+        m.m41 /= zoom;
+        m.m42 /= zoom;
+        m.m43 /= zoom;
+        m.m14 *= zoom;
+        m.m24 *= zoom;
+        m.m34 *= zoom;
+    }
     let number = |value: f32| chromium_number(value as f64);
     let values: Vec<String> = if m.is_2d() {
         [m.m11, m.m12, m.m21, m.m22, m.m41, m.m42]
@@ -4020,5 +4073,90 @@ mod tests {
         assert_eq!(value("b", "::placeholder", "color"), some("rgb(4, 5, 6)"));
         assert_eq!(value("c", "::marker", "color"), some("rgb(7, 8, 9)"));
         assert_eq!(value("a", "::nope", "color"), None);
+    }
+    /// The properties behind the Servo prefs `init_prefs` enables parse and compute, and
+    /// getComputedStyle reports zoomed elements' lengths unzoomed, as Chromium does.
+    #[test]
+    fn chromium_prefs_and_zoom() {
+        let mut store = parse_html_document(
+            "<div id=outer style='zoom: 2'><div id=zoomed style='line-height: 1.5; \
+             font-size: 10px; width: 20px; height: 10px; transform: translate(10px, 50%)'>\
+             </div><p id=em style='line-height: 2em; font-size: 10px'></p></div>\
+             <div id=emphasis style='text-emphasis: filled red'></div>\
+             <div id=plain style='counter-reset: a 2; writing-mode: vertical-rl; margin-inline-start: 5px; text-overflow: ellipsis; \
+             -webkit-text-fill-color: blue; scrollbar-width: thin; font-size-adjust: 0.5'></div>\
+             <input id=input><input id=hidden type=hidden><button id=button></button>",
+        )
+        .unwrap();
+        let mut engine = StyleEngine::new(1024, 768);
+        engine.flush(&mut store, 0.0);
+        let value = |id: &str, property: &str| {
+            let node = store
+                .element_by_id(store.document_node(), id)
+                .unwrap()
+                .unwrap();
+            engine.value(&store, node, property).unwrap()
+        };
+        assert_eq!(value("outer", "zoom"), "2");
+        assert_eq!(value("zoomed", "zoom"), "1");
+        assert_eq!(value("zoomed", "line-height"), "15px");
+        assert_eq!(value("em", "line-height"), "20px");
+        assert_eq!(value("zoomed", "width"), "20px");
+        assert_eq!(value("zoomed", "transform"), "matrix(1, 0, 0, 1, 10, 5)");
+        assert_eq!(value("plain", "zoom"), "1");
+        assert_eq!(value("emphasis", "text-emphasis-style"), "circle");
+        assert_eq!(value("emphasis", "text-emphasis-color"), "rgb(255, 0, 0)");
+        assert_eq!(value("plain", "counter-reset"), "a 2");
+        assert_eq!(value("plain", "writing-mode"), "vertical-rl");
+        assert_eq!(value("plain", "margin-top"), "5px");
+        assert_eq!(value("plain", "text-overflow"), "ellipsis");
+        assert_eq!(value("plain", "-webkit-text-fill-color"), "rgb(0, 0, 255)");
+        assert_eq!(value("plain", "scrollbar-width"), "thin");
+        assert_eq!(value("plain", "font-size-adjust"), "0.5");
+        assert_eq!(value("input", "appearance"), "auto");
+        assert_eq!(value("button", "appearance"), "auto");
+        assert_eq!(value("hidden", "appearance"), "none");
+        assert_eq!(value("plain", "appearance"), "none");
+    }
+
+    #[test]
+    fn css_supports_follows_what_parses() {
+        use super::declarations::supports;
+        for (condition, expected) in [
+            ("(display: grid)", true),
+            ("display: grid", true),
+            ("(zoom: 2)", true),
+            ("text-emphasis: filled", true),
+            ("(color: nonsense)", false),
+            ("(frobnicate: 1)", false),
+            ("not (frobnicate: 1)", true),
+            ("(display: grid) and (line-clamp: 2)", false),
+            ("selector(:has(a))", true),
+            ("selector(::-webkit-nope)", false),
+            ("resize: both", true),
+            ("display: grid; color: red", false),
+            ("", false),
+        ] {
+            assert_eq!(supports(condition, None), expected, "{condition:?}");
+        }
+        for (property, value, expected) in [
+            ("display", "grid", true),
+            ("DISPLAY", "grid", true),
+            ("display", "grid !important", false),
+            ("display", "nonsense", false),
+            ("display", "grid; color: red", false),
+            ("zoom", "150%", true),
+            ("appearance", "auto", true),
+            ("--custom", "anything [here]", true),
+            ("line-clamp", "2", false),
+            ("ruby-position", "under", false),
+            ("scroll-margin-top", "4px", true),
+        ] {
+            assert_eq!(
+                supports(property, Some(value)),
+                expected,
+                "{property}: {value}"
+            );
+        }
     }
 }
