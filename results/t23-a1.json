@@ -1,0 +1,17 @@
+{
+  "status": "landed",
+  "sha": "394b156",
+  "gate": "Full AGENTS.md gate passed on c49c34f+028f491 (cargo fmt --check, check, typecheck, test, build, pack:js:check, test:consumer); native-core.yml steps (cargo test 139 pass, clippy -D warnings, napi release build, runtime build+test 378 pass, native-core build, typecheck:dts, pack --dry-run) and release:packages:pack passed. 394b156 adds only happy-dom manifest/report JSON; pnpm -w check passed on it. main had not moved from de72472, so no rebase. WPT (release binding, 16 MB): css/cssom 1604/2093 -> 1620/2114 pass, html/semantics/document-metadata 94/315 -> 121/315 pass, both 0 unexpected after classification. happy-dom upstream: 5323 pass, 140 expected-fail, 0 unexpected. CI not checked.",
+  "summary": "c49c34f fix(runtime,native-core): ShadowRoot.styleSheets; CSSStyleSheet.rules/addRule/removeRule; a style element with a non-CSS type has no sheet, a child change replaces its sheet, and it fires load in a host task once connected or its text changes; element URLs resolve against the document base URL (the first <base href>, falling back to the document URL for data:/javascript:, cached per mutation version); link.fetchPriority (high/low/auto as Chromium, so script's \"normal\" now reads \"auto\"); <meta http-equiv=content-language> sets the document default language for :lang() in queries and the cascade (native-core content_language + setContentLanguage, stylo/dom.rs fallback).\n028f491 test(compat): 76 stale css/cssom and document-metadata realGaps removed, 43 reasons recounted, medialist-mutation-after-owner-gc added (a <style> sheet drops @import rules). report.json takes those two folders from this run, keeps the rest; README numbers updated.\n394b156 test(compat): happy-dom deliberate differences for script.fetchPriority \"normal\" and 11 Selection tests that expect a synchronous selectionchange.",
+  "gotchas": [
+    "happy-dom upstream had 11 unexpected Selection failures on main before t23: 048ee09 (t20) queues selectionchange but didn't rerun the upstream comparison. t23 classified them as deliberate differences (Chromium queues it).",
+    "Not done: meta color-scheme (11 files). It needs src/stylo: Stylo resolves color-scheme: normal and CanvasText from the device, so a page color-scheme flag has to reach the Device; left as real gaps. The dispatcher got a heads-up message and didn't reply before landing.",
+    "Content-language follows Chromium: content is taken verbatim, so http-equiv-lang-whitespace-start/end stay real gaps (Chromium fails both too). It is applied for meta elements inserted directly or present at Window construction; a meta inside an inserted subtree or set via innerHTML isn't processed (same limit as <link>).",
+    "A <style> sheet drops @import rules entirely (cssRules has no CSSImportRule): pre-existing, now visible in medialist-mutation-after-owner-gc and cssimportrule.html.",
+    "The style element's load events use host timers (hostScheduleTask), so fake timers don't capture them and vi.getTimerCount() is unaffected.",
+    "Merging a partial WPT run into report.json: keep the original file order of 'files' (sorting rewrites ~10k lines)."
+  ],
+  "wip_branch": "wip/perf-2-t23, wip/perf-2-t23b (both superseded by main; can be deleted)",
+  "question": null,
+  "plan": null
+}
