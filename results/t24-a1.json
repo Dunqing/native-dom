@@ -1,0 +1,27 @@
+{
+  "status": "landed",
+  "sha": "b26febf",
+  "gate": "Full AGENTS.md gate passed on b26febf (main fbf676c + this change; main did not move before the push): cargo fmt --check, check, typecheck, test, build, pack:js:check, test:consumer, release:packages:pack. No native-core, Cargo or workspace config files touched. CI not checked.",
+  "summary": {
+    "change": "@native-dom/vitest/reset (and vitest-environment-native-dom/reset), a setup file listed first under isolate: false, resets the window's own state after each file: document (same document/html/head/body objects, head style sheets kept), URL and one-entry history, storage, cookies, focus, scroll, viewport, fake timers. Pending timers/frames/idle callbacks are reported (NATIVE_DOM_VITEST_LEFTOVERS=1) and left alone; listeners, observers and globals are left alone. Runtime: resetWindow (window-reset.ts). Docs: packages/vitest README 'Reused workers' and 'Dependency optimizer'; decision in docs/design/defaults.md 'Reused workers'.",
+    "browser_mode": "Release layout binding, interleaved, 3 rounds, maxWorkers 4. Vuetify: Chromium 29.3 s; default 25.7 s (1.15x Chromium), 423/423 x3; isolate:false+threads 15.3 s (1.91x), 423/423 x3; +reset 15.9 s (1.87x), 423/423 x3. bits-ui: Chromium 33.0 s; default 25.3 s (1.30x), 792/792 x3; isolate:false+threads+svelte cleanup 24.3 s (1.38x), 788/788/792; +reset 16.4 s (1.99x), 792/792/788 (4 alert-dialog focus tests, bimodal). Target 1.5x met only on the configurations using isolate:false; only Vuetify matched default pass counts.",
+    "real_world_pass_counts": "Direct Vitest runs, known failures not skipped, Testing Library cleanup re-registered under isolate:false. default / isolate:false+threads no reset / with reset: tldraw-editor 1289/1289 / 1284 / 1283; tldraw-ui 395/396 / 392 / 386 (run-to-run noise up to ~14); vueuse 931 / 927 / 927; nuxt-ui 3493 / 3352 / 3359; mui-material 5331 / 5329 / 5328; ariakit 2175/2261 / 2119/2251 / 2175/2257; lexical default timed out (1500 s direct; harness passes in 140 s with known failures skipped) / timed out / 11418/11875. None matched; remaining failures come from the suites' own module state. Mantine is Jest (no isolate option), not measured.",
+    "leftover_report": "Clean in the sense the brief asks: 0 'notReset' lines in every final run (document fully reset after every file). Pending-work leftovers are reported per file (e.g. tldraw-editor 43 files, ariakit 318), by design left running.",
+    "wall_and_own_cost": "Wall: browser mode above; real-world isolate:false direct single runs, not timings (e.g. nuxt-ui 51.7 s vs 95.2 s default, mui 65.8 vs 119.1). Own cost under isolate:false not measured: the harness stops at a failing run and no real-world suite passes under it. Default-mode own cost unchanged by design: the environment does no extra work per file without the reset file (an earlier accessor takeover cost ~0.4 ms per setup and was removed).",
+    "recommendation": "isolate:false recommended only where pass counts matched (Vuetify browser mode); deps.optimizer.client.enabled recommended outright.",
+    "data": "research/browser-mode/data/2026-11-29-reused-workers/ on research/browser-mode-on-native-dom (README, browser-mode/, passcounts*/, keep*/); scripts in research/browser-mode/scripts/perf/t24/."
+  },
+  "gotchas": [
+    "Under isolate:false the dominant leak is module-load hooks: Testing Library adapters, vitest-browser-svelte and MSW servers in imported modules register hooks for the first file of a worker only. Re-register them in a setup file.",
+    "Undoing what tests set up breaks libraries that set things up lazily from module state: cancelling pending timers hung Ariakit, disconnecting mutation observers broke tldraw's command palette, restoring window globals undid vueuse's MSW fetch patch. The reset therefore only touches the window's own state.",
+    "The harness installs native-dom outside each suite, where Vite's server.fs.allow does not reach: a setup file there fails with \"Cannot find module '/@fs/...'\". t24's overlays copy it under the suite's node_modules/.cache.",
+    "Vitest re-evaluates setup files per file but not the modules they import, so a reset setup file must call its registration itself.",
+    "Hooks with a timeout start a timer on the window's setTimeout; the reset's afterAll uses timeout 0.",
+    "Which files share a worker changes per run under threads, so isolate:false pass counts vary (tldraw-ui 4-18 failures); judge with repeats.",
+    "Lexical's direct default run hangs past 1500 s; the harness passes it only because known failures are skipped.",
+    "Research branch history now holds a 56 MB Ariakit JSON report and a 38 MB log (GitHub large-file warning); gzipped in a later commit, history unchanged."
+  ],
+  "wip_branch": "wip/perf-2-t24 (WIP history, includes a measurement-only commit not landed), wip/perf-2-t24-land (same tree as main b26febf)",
+  "question": null,
+  "plan": null
+}
