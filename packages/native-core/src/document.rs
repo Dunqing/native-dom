@@ -491,11 +491,6 @@ impl DocumentStore {
             }
         }
         self.selector_focus = focus;
-        #[cfg(feature = "stylo")]
-        if self.selector_focus.is_empty() {
-            let body = self.body();
-            self.note_style_state(body);
-        }
     }
 
     #[cfg(feature = "stylo")]
@@ -552,11 +547,7 @@ impl DocumentStore {
 
     #[cfg(feature = "stylo")]
     pub(crate) fn selector_focus_ids(&self) -> Vec<NodeId> {
-        if self.selector_focus.is_empty() {
-            vec![self.body()]
-        } else {
-            self.selector_focus.clone()
-        }
+        self.selector_focus.clone()
     }
 
     pub(crate) fn set_selector_focus_visible(&mut self, visible: bool) {
@@ -569,13 +560,11 @@ impl DocumentStore {
         self.selector_focus_visible && self.selector_focus.contains(&id)
     }
 
+    /// `:focus`: the focused element and each shadow host it is retargeted to. Nothing
+    /// matches when nothing is focused: the body `activeElement` falls back to is not
+    /// focused, as in Chromium.
     pub(crate) fn selector_focus_matches(&self, id: NodeId) -> bool {
-        if self.selector_focus.is_empty() {
-            // Preserve the runtime's body fallback when nothing is explicitly focused.
-            id == self.body() && self.is_element_named(id, "body")
-        } else {
-            self.selector_focus.contains(&id)
-        }
+        self.selector_focus.contains(&id)
     }
 
     /// Whether `id` is the focused element or a shadow-including ancestor of

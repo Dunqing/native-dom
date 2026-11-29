@@ -591,7 +591,9 @@ describe("runtime core", () => {
     secondRadio.checked = true;
     expect(container.querySelector('input[name="op"]:checked')).toBe(secondRadio);
 
-    expect(window.document.querySelector(":focus")).toBe(window.document.body);
+    // The body activeElement falls back to is not focused, as in Chromium.
+    expect(window.document.activeElement).toBe(window.document.body);
+    expect(window.document.querySelector(":focus")).toBeNull();
     focusable.focus();
     expect(window.document.querySelector(":focus-visible")).toBe(focusable);
     expect(focusable.matches("span:focus")).toBe(true);

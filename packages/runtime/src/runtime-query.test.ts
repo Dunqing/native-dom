@@ -525,7 +525,10 @@ describe("querySelectorAll result storage", () => {
     expect(ids(document.querySelectorAll(branch))).toEqual(["host"]);
     expect(shadow.querySelector(":focus")).toBeNull();
     outside.remove();
-    expect(document.querySelector(":focus")).toBe(document.body);
+    expect(document.activeElement).toBe(document.body);
+    expect(document.querySelector(":focus")).toBeNull();
+    expect(document.body.matches(":focus")).toBe(false);
+    expect(document.querySelector(":focus-within")).toBeNull();
     expect(outside.matches(":focus")).toBe(false);
   });
 
