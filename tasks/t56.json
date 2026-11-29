@@ -1,0 +1,21 @@
+{
+  "id": "t56",
+  "title": "Memory stages 2-3: free removed nodes, links once, dense wrappers, weak detached wrappers",
+  "depends_on": [
+    "t55"
+  ],
+  "files": [
+    "packages/native-core/src/document/ slot lifecycle (free list, generation)",
+    "runtime wrapper cache (#wrappers, _wrap) and every place the runtime keeps raw node ids",
+    "the link mirror (d2dfefd)"
+  ],
+  "brief": "Under the user's memory direction (decisions.md 2026-11-29 ~09:50: \"I am open to refactor whole rust structure design to achieve this depend on research\") and \"why need to choose abc?\" (~10:40: go ahead with the research's plan). From t48 (research 10def43, data/2026-11-29-memory/t48-design-study.md) and t47 (research 31e5dc5, data/2026-11-29-memory/README.md); read both first. Every task: memory (peak PSS with t47's method, Rust bytes, allocations per op with t47's counter build or the zero-alloc tests) and CPU (own cost vs happy-dom with the gap to the 4x target; browser-mode Vuetify/bits-ui vs Chromium, target 1.5x) before/after on the release binding, no regression in either beyond noise, full gate + native-core.yml, NATIVE_DOM_STYLE_VERIFY clean where style code changes, WPT and happy-dom upstream 0 unexpected. Follow Chromium. Main at ad002d7 when added. t48 designs 1 and 6 (and stage 3): removed nodes are never freed today (344-557 B RSS retained per churned node, 174 MB after 200k nodes; t47: innerHTML replace of a 13-element component retains 11.1 KB per call). First audit every raw id the runtime holds (record it in docs/design/), then free subtrees no JS holds an id for (slot reuse with a generation), store links once in chunked slots, replace the #wrappers Map with a dense wrapper array, and hold wrappers of detached subtrees weakly if GC cost allows (measure survivors and scavenge time, t26). Node identity must stay exactly as Chromium (same wrapper for the same node while reachable). Starts after t55.",
+  "model": null,
+  "status": "todo",
+  "session": null,
+  "attempts": 0,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}
