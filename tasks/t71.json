@@ -11,11 +11,11 @@
   ],
   "brief": "Decided by the report session under the user's delegation (decisions.md 2026-11-29 ~17:25), from t70's follow-up (results/t70-a1.json): @native-dom/jest-environment's nativeDom.layout (via @native-dom/register's createWindowGlobals) throws the same clear error as t70 (57094ab) on a binding without layout, with a test. Reuse t70's check rather than duplicating it (move it to a shared place if needed, e.g. register or runtime, keeping @native-dom/vitest's behavior and message). The published-binding switch to --features layout stays held for the user. Gate as usual. Gotchas (t70): in a fresh checkout run pnpm -w build before pnpm -w test (jest-environment needs register's dist); in-repo tests on the default no-layout binding use NATIVE_DOM_VITEST_ALLOW_NO_LAYOUT=1 (reuse or generalize it consistently); auto-mode denied git reset --hard on a clean checkout, git checkout -b <branch> origin/main worked. t69 (Ariakit own cost) runs in parallel and may edit packages/vitest or register; keep the change small and rebase carefully.",
   "model": null,
-  "status": "running",
+  "status": "landed",
   "session": "session_018ogydapzwKKi691GadMR68",
   "attempts": 1,
-  "wip_branch": null,
+  "wip_branch": "wip/perf-2-t71",
   "approval": "Decided by the report session under the user's delegation (2026-11-29 ~17:25).",
   "blocked_by": null,
-  "archived": false
+  "archived": true
 }
