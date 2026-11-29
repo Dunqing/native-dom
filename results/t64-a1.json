@@ -1,0 +1,27 @@
+{
+  "task": "t64",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "b4a109c (main)",
+  "gate": "Full AGENTS.md gate passed on b4a109c (rebased on 35ecd49; reran after each rebase that brought commits): cargo fmt, check, typecheck, test, build, pack:js:check, test:consumer, release:packages:pack. WPT full manifest (2631 files) on the pre-rebase tree (38230ac + this change, release binding 16,443,984 B): 99052/106472 subtests, 0 unexpected. happy-dom upstream: 0 unexpected (report changes were message text only: object key counts that also show with the plain ESM bundle, so from earlier main commits; reverted). native-core.yml not needed (no native-core change). CI not run (billing).",
+  "summary": [
+    "vp pack + build/script-bundle.mjs: dist/index.script.js (the bundle as a classic 'use strict' function taking createRequire and the URL, lines and columns kept so index.script.js.map still applies), dist/index.js a small ESM entry, dist/code-cache-loader.js compiling it with vm.Script cachedData. Only the runtime's own code is cached.",
+    "Cache: node_modules/.cache/native-dom/ of the outermost node_modules (workspace: the package's own), else <tmpdir>/native-dom-<uid> only if owned by the user and not group/other-writable. File name = hash(bundle hash, Node + V8 version, platform/arch, execArgv, NODE_OPTIONS); header repeats the key plus a SHA-1 of the data (V8 release builds don't check payload contents: a flipped byte aborted the process in the deserializer). Missing/damaged/rejected data is rewritten after the first Window (code-cache-hook.ts, Symbol.for global hook, timer after construction), temp file + rename. NATIVE_DOM_CODE_CACHE=0 disables.",
+    "V8 bug (aac159d7de4a, 13.7): the build scans the script with oxc (vite-plus parseSync) for classes with a static private method and > 58 private names, writes dist/code-cache-hazards.json and a hazard flag in the entry; with a hazard the loader skips the cache on V8 < 13.7 and runtime-compile-cache.test.ts fails. Today none (Document 101 private names, no static private method; the largest with one is NodeCollection, 16). Test also: 5 warm runs (with NODE_COMPILE_CACHE set too), damaged data, a V8-rejected cache from --no-lazy under the same key, 6 concurrent cold writers, the off switch, and a synthetic 73-field repro class being flagged. Only Node 22.23.5 was run; Node 24 not available here.",
+    "Own cost (38230ac + change, release binding, Node 22.23.5, TanStack 635aad6, 5 interleaved rounds per variant, A/A control, all 40 runs exit 0): react-query A 1988 / A' 1953 -> B 1618 ms (env 1309 -> 922, dom 601 -> 702), happy-dom 6655: 3.35x -> 4.11x, gap to 4x +324 ms before, -45 ms (under) after. solid-query A 1009 / A' 1040 -> B 829 ms (env 681 -> 560), happy 3312: 3.28x -> 3.99x, gap +181 ms before, +1 ms after (dropping round 0: 4.02x, -4 ms). t44's undici-free happy-dom (~20 ms/file less: ~6175 / ~3052 ms) gives B 3.82x / 3.68x. nuxt-ui not measured (suite not installed; not cheap).",
+    "Memory: fresh process import + first Window, 12 interleaved runs: PSS 57.8 / 57.9 (A/A') -> 55.6 MB, JS heap 9.9 -> 9.4 MB, import 37.6 -> 23.4 ms, first window 7.7 -> 4.9 ms (t46 had predicted +1.9 MB; not reproduced). Suites (whole-tree PSS every 250 ms, t47's mem-run.mjs): median worker peak react-query 119/120 -> 120 MB, solid-query 56/58 -> 57 MB; tree peaks within A/A noise.",
+    "Pools and browser mode: solid-query passes 259/259 with --pool=threads and forks, one shared cache file; @native-dom/vitest-browser fixture via built dists passes 4/4 in threads and forks with the cache written. Vitest maps stack frames in index.script.js to src/index.ts through the map; plain node --enable-source-maps on Node 22 does not map vm.Script code (documented)."
+  ],
+  "gotchas": [
+    "V8 (release) does not verify a code cache's payload checksum: corrupted cachedData with an intact header aborts the process (Fatal error in Deserializer::ReadObject), so a loader must check its own digest.",
+    "bench:real's per-suite installs (.native-dom-install/suites/<suite>) are recreated by each harness run from the install; for a direct vitest run after an A/B swap, copy the variant into the suite copy too (cp --remove-destination).",
+    "bench JSON reports from realworld.ts --json have the text table before the JSON; parse from the first line starting with '{'.",
+    "The happy-dom upstream report's message text (e.g. Text{ ...(2) } -> ...(3)) drifts with earlier main changes to instance fields; statuses are what matter."
+  ],
+  "notes_for_other_tasks": {
+    "t45": "wip/perf-2-t45 touched docs/design/performance.md and packages/vitest/src/index.ts; it landed (e86ef32) before this, no conflict."
+  },
+  "research": "Scripts and raw results kept locally only (/home/user/t64-perf: ab.sh, summ.py, pss.mjs, run1/); the summary above has the numbers.",
+  "ci": "CI not run (billing)",
+  "wip_branch": "wip/perf-2-t64"
+}
