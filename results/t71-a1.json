@@ -1,0 +1,17 @@
+{
+  "task": "t71",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "3693412 (fix(jest-environment): refuse layout on a binding built without it), on main after 57094ab",
+  "gate": "Passed on 3693412's tree: cargo fmt --check, pnpm -w build (first, for the fresh checkout), check, typecheck, test, build, pack:js:check, test:consumer, release:packages:pack. native-core.yml steps not run (no native-core, Cargo or workspace config change). CI not run (billing).",
+  "summary": [
+    "t70's check moved to @native-dom/runtime (layout.ts, exported checkLayoutBinding(window, subject, option)): it throws when layout is on for the window (its option, or NATIVE_DOM_LAYOUT=1; =0 turns it off) and the binding has no layoutBox, unless NATIVE_DOM_VITEST_ALLOW_NO_LAYOUT=1. @native-dom/vitest calls it with the same message as 57094ab.",
+    "@native-dom/register's createWindowGlobals() calls it (so register({ layout: true }) throws '@native-dom/register: the layout option needs ...'); it takes an optional second argument naming the caller's setting, which @native-dom/jest-environment passes ('@native-dom/jest-environment: testEnvironmentOptions.nativeDom.layout needs ...'). Tests in register and jest-environment (refusal on a no-layout binding, real geometry on a layout one); READMEs of both say so.",
+    "Not changed: native-core.yml and the published build."
+  ],
+  "gotchas": [
+    "The runtime reads NATIVE_DOM_LAYOUT once at module load, so the shared check does too (the vitest-only check read it per setup); no test depended on that.",
+    "register() now throws under NATIVE_DOM_LAYOUT=1 on a no-layout binding, like the Vitest environment."
+  ],
+  "wip_branch": "wip/perf-2-t71 (same as main 3693412; can be deleted)"
+}
