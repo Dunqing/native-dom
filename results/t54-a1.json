@@ -1,0 +1,21 @@
+{
+  "status": "landed",
+  "sha": "fbd29d8 (main, rebased onto 8a4bdad)",
+  "gate": "Full AGENTS.md gate + native-core.yml steps + release:packages:pack pass locally on fbd29d8. CI not run (billing). happy-dom upstream: 0 unexpected (on the pre-rebase commit). WPT full run: 12 unexpected (11 custom-elements/state `states`, 1 dom/events addEventListener platform object); main 304fd5a shows the same 12 on custom-elements,dom/events, so pre-existing and unrelated (committed report covers 2612 files vs 2631 run now). NATIVE_DOM_STYLE_VERIFY not run: no style code changed.",
+  "summary": [
+    "Geometry (t48 design 7): native-core writes a layout box's 26 values into a per-document Float64Array over native memory (layoutGeometryBuffer, handed out once; null where external buffers are refused, detected via the finalizer as linkChunk does) and layoutBoxInto returns a status number; the runtime refills each element's cached box object in place instead of allocating box + transformed array + cache entry. layoutBox stays as the fallback.",
+    "Allocations per geometry read (clientWidth after a change, 2000 elements, cache miss each; release+layout+alloc-counter build, base 304fd5a vs change on 304fd5a, ABBA): JS heap 862 -> 192 B/read (the rest is clientWidth's other work, outside layoutBoxOf), Rust allocator calls 2 -> 0, time 2.6 -> 1.0-1.4 us/read.",
+    "Close (t48 design 9): close() now drops the Stylo and layout engines (NativeDocument.disposeRendering) and stops pushing sheets for that document; as in Chromium a document without a browsing context is not rendered, so styles/geometry fall back to the unrendered answers while nodes stay usable (Jest's after-teardown tasks). The store is kept (dropping it would alias node ids; t55 owns it).",
+    "Found a leak: rendering's animationTimeMemo strongly held the last document read, so its store, Stylo and layout outlived every reference to its window. Cleared on close.",
+    "Memory retained after close (same build/probe, window with 10,000 nodes + 400 rules, layout on): closed but still referenced 18.9 -> 5.5 MB Rust per window; all references dropped + GC 18.8 -> 0.3 MB. Without styles/layout nothing was leaked before either (0.01 MB).",
+    "Dropping the engines costs ~3.5 ms per close in that probe, so the Vitest environment (teardown only as the worker stops) closes with window._closeBeforeExit() and leaves them to the exit: Vitest per-file work is unchanged. Jest environments and user close() pay it.",
+    "Peak PSS, own cost vs happy-dom (4x target) and browser mode vs Chromium (1.5x target): NOT measured. The real-world and browser-mode suites are not set up in this container (no /tmp/native-dom-realworld); the time went to the probes and the gate. Expected effect by construction: own-cost runs have layout off and Vitest teardown is unchanged, so no change; browser mode (layout on) saves ~1.3 us and 670 B per box cache miss. Gaps to targets are therefore those of t28 (Ariakit 1.86x, nuxt-ui 2.20x vs 4x; Vuetify 1.21x, bits-ui 1.34x vs 1.5x). Follow-up: a browser-mode Vuetify/bits-ui interleaved run and a Jest (Mantine) PSS run for the dispose."
+  ],
+  "gotchas": [
+    "A standalone probe that creates windows in a top-level loop keeps the last one alive through the module's stack roots; create them inside a function before concluding there is a leak.",
+    "native-core reports no external memory to V8, so a dropped NativeDocument's native memory (tens of MB with styles+layout) is invisible to GC pressure until a finalizer runs; matters in Jest's reused workers.",
+    "The committed tests/compat/wpt/report.json (2612 files) is behind the current manifest (2631 files) and main already has 12 unexpected WPT failures in custom-elements/state and dom/events.",
+    "Local main in the session checkout had 50 stale commits not on origin/main; branch from origin/main."
+  ],
+  "wip_branch": "wip/perf-2-t54"
+}
