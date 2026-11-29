@@ -1,0 +1,31 @@
+{
+ "task": "t73",
+ "attempt": 1,
+ "status": "landed",
+ "sha": {
+  "main": "62c69e4",
+  "commits": [
+   "62c69e4 perf(native-core,runtime): hold wrappers of detached trees weakly"
+  ]
+ },
+ "gate": "Full AGENTS.md gate + native-core.yml steps + release:packages:pack passed on 62c69e4 (rebased on c375545, pnpm install first) and before that on 2a36266. WPT full manifest, release layout binding, 2a36266: 99,052/106,472 subtests, 0 unexpected (a first run on an earlier tree found 1: Range-set.html timed out, quadratic regrouping of a detached tree being built; fixed, dom/ranges rerun 0, then the full manifest). happy-dom upstream: 5290 pass, 173 expected-fail, 0 unexpected (reports reverted). CI not run (billing).",
+ "summary": {
+  "change": "Stage 3 parts 'dense wrappers' and 'weak wrappers for detached subtrees'. #wrappers is an array by slot index (wide ids and adopted-away wrappers in small Maps). A detached tree's wrappers live in one WrapperGroup (wrapper-groups.ts) that they all reference; the document holds the group by WeakRef + position per slot, and a FinalizationRegistry releases its ids in one batched releaseWrappers call; native-core then clears the wrapper marks and frees the tree. A tree with one wrapper skips the group object. Sweep every 4096 wrappers via native detachedWrapperTrees (candidates: removed held roots + script-created nodes; trees with pins, live ranges or iterators skipped). Invariant: a tree is all strong or all in one group; new wrappers join (mirror walk to the nearest wrapped ancestor, native wrappedNodesInTree fallback), insertion into a grouped parent joins the inserted tree, other insertions dissolve. Held bitmap now 3 bits/node: wrapped, pinned (raw ids: static lists, event paths; never cleared), grouped (sweep skips). Design: docs/design/node-lifetime.md.",
+  "memory": "Churn probe (research/browser-mode/scripts/perf/t73/churn.mjs, release+layout, Node 22, 4 interleaved rounds, base 05adf0b rebuilt in its own worktree): mountUnmount (31 nodes, all wrapped) JS heap 8602 -> 533 B/op (in-process RSS/op not comparable: sequential probes in one process, 14.2 vs 17.0 KB); createElement dropped heap 285 -> 37 B/op, RSS 503 -> 789 B/op (old-gen high-water until major GC); append+remove RSS 465 -> 33 B/op, heap 310 -> 23. innerHTML + qsa touched 8086 -> 7894 B/op heap (pins keep it; see not_done). Peak PSS not measured; browser-mode peak RSS of the node process (bm2, 3 rounds): bits-ui 1583 -> 1271 MB median (-20%), Vuetify 1196 -> 1218 MB (flat). Real-world peak PSS: not measured.",
+  "cpu": "Micro (us/op, medians of 4 rounds): mountUnmount 93.9 -> 95.8 (ranges overlap), innerHTMLTouched 83.5 -> 73.2, appendRemove 3.27 -> 3.29, createElement dropped 1.96 -> 2.70 (+0.7 us: registration + actual freeing). Own cost react-query (rw4: 4 alternating rounds x 3 profiled runs): own 1448 -> 1478 ms median (+2%), env 935 -> 903, domCpu median 542 -> 586 (+8%, 12 runs/side, within-side spread 447-677); identifiable cost ~12 ms/run in _wrap's tree walk. solid-query (rw3): own 705 -> 699 ms, domCpu 270 -> 271. Browser mode vs Chromium (bm2, 3 rotating rounds, release+layout): Vuetify 24.9 -> 25.2 s (Chromium 30.2 s; 1.22x -> 1.20x), bits-ui 24.8 -> 24.7 s (Chromium 33.6 s; 1.35x -> 1.36x); all tests pass both sides.",
+  "targets": "Browser mode >= 1.5x Chromium: Vuetify 1.20x (needs wall 30.2/1.5 = 20.1 s, -5.1 s), bits-ui 1.36x (needs 22.4 s, -2.3 s). Real-world own cost >= 4x lower than happy-dom: react-query 4.51x (rw3; met), solid-query 4.72x (met).",
+  "not_done": "Links stored once (u32 links in the node record or the mirror only, ~-20 B/node): not done; NodeData's five links are read at ~390 sites in 26 files, a separate mechanical refactor (docs 'Not done yet'). Counted pins: static lists pin ids forever, so a querySelectorAll over a tree keeps it (innerHTML+qsa churn still ~7.9 KB/op); needs pins released when the list is collected."
+ },
+ "gotchas": [
+  "Range-set.html (WPT): testharness builds its results table detached; dissolving the group on every append and regrouping the whole tree each sweep was quadratic (23M ids over 106 sweeps). Insertion into a grouped parent now joins, and a grouped mark bit lets the sweep skip grouped candidates.",
+  "#assertInsertable gets strings too (append('x')); the hook must not assume a Node, and the text node #toNode creates must join a grouped parent.",
+  "Adoption: static lists in the old document still name the old id and must resolve to the adopted wrapper (runtime-query test); kept in an adopted-wrappers Map.",
+  "reclaim_detached freed each root's subtree separately with index purges scanning from the end; collected trees are old, so it went O(n) per tree. Batched into one free_nodes call.",
+  "Own-cost domCpu on react-query is bimodal per run (~450 vs ~580 ms) on both sides; 3 profiled runs per side gave opposite signs in different sets. Use 12+ profiled runs per side.",
+  "In the WPT runner, pass folders as --folders=a (not '--folders a'); running worker.ts directly waits on IPC for the full timeout, so compare its CPU time, not wall.",
+  "Background commands default to a 30-minute limit; pass a timeout for long verification scripts.",
+  "A fresh worktree needs pnpm -w build before pnpm -w test (jest-environment imports @native-dom/register's dist)."
+ ],
+ "wip_branch": "wip/perf-2-t73 (can be deleted; force-updated to the landed commit)",
+ "research": "research/browser-mode-on-native-dom 2afd0ac: research/browser-mode/data/2026-11-29-t73/ and scripts/perf/t73/"
+}
