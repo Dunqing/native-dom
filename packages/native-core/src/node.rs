@@ -62,6 +62,13 @@ impl AttributeList {
         Self::default()
     }
 
+    /// Makes room for exactly `additional` more attributes. A parsed element's
+    /// attribute count is known up front, and `Vec`'s first growth would hold
+    /// four 48-byte entries for an element with one attribute.
+    pub(crate) fn reserve_exact(&mut self, additional: usize) {
+        self.entries.reserve_exact(additional);
+    }
+
     pub(crate) fn insert(&mut self, name: String, value: String) -> Option<String> {
         if let Some(attribute) = self
             .entries

@@ -749,6 +749,10 @@ impl DocumentStore {
     {
         let mut element = ElementData::new(local_name);
         element.namespace = namespace;
+        let attributes = attributes.into_iter();
+        if let Some(count) = attributes.size_hint().1 {
+            element.attributes.reserve_exact(count);
+        }
         for (name, value) in attributes {
             element.attributes.insert(name.into(), value.into());
         }
@@ -857,6 +861,26 @@ impl DocumentStore {
     ) -> Result<(), StoreError> {
         // Setting the data replaces all of it.
         self.replace_node_data(id, value, 0, u32::MAX, 0)
+    }
+
+    /// Appends `data` to a text or comment node's data in place, as the parser
+    /// does when html5ever delivers a text run in chunks. Appending at the end
+    /// moves no live range boundary point (replace data at offset = length,
+    /// count 0), so unlike `replace_node_data` this needs no UTF-16 length and
+    /// costs only the amortized growth of the node's buffer.
+    pub(crate) fn append_node_data(&mut self, id: NodeId, data: &str) -> Result<(), StoreError> {
+        match &mut self.node_mut(id)?.kind {
+            NodeKind::Text(text) | NodeKind::Comment(text) => text.push_str(data),
+            NodeKind::Document
+            | NodeKind::DocumentType(_)
+            | NodeKind::DocumentFragment
+            | NodeKind::Element(_) => return Ok(()),
+        }
+        self.bump_mutation();
+        if let Some(parent) = self.node(id)?.parent {
+            self.note_children_changed(parent);
+        }
+        Ok(())
     }
 
     /// Sets character data to `value`, the result of replacing `count` UTF-16

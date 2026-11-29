@@ -404,3 +404,41 @@ fn class_changes_reindex_only_changed_tokens() {
     store.set_attribute(div, "CLASS", "e").unwrap();
     assert_eq!(store.indexed_elements_by_class("e"), &[div]);
 }
+
+/// CSS shaped like a compiled framework stylesheet: short rules, one per line,
+/// so html5ever delivers the `<style>` text in many small chunks.
+fn stylesheet_text(bytes: usize) -> String {
+    let mut css = String::with_capacity(bytes + 64);
+    let mut index = 0;
+    while css.len() < bytes {
+        css.push_str(&format!(
+            ".v-btn--size-{index} {{\n  padding: 0 {index}px;\n  color: rgba(0,0,0,.87);\n}}\n"
+        ));
+        index += 1;
+    }
+    css
+}
+
+/// The parser used to merge each text chunk into the previous text node by
+/// cloning the node's whole string, so a long `<style>` cost time and memory
+/// quadratic in its length (50 KB of CSS requested 244 MB).
+#[test]
+fn parsed_text_runs_grow_in_place() {
+    let mut store = parse_html_document("<!doctype html><html><body></body></html>").unwrap();
+    let body = store.body();
+    for kb in [50, 200] {
+        let css = stylesheet_text(kb * 1024);
+        let html = format!("<style>{css}</style>");
+        let mut calls = 0;
+        let bytes = allocated_bytes(|| {
+            calls = allocator_calls(|| set_html_fragment(&mut store, body, &html, "body").unwrap());
+        });
+        let style = store.node(body).unwrap().first_child.unwrap();
+        let text = store.node(style).unwrap().first_child.unwrap();
+        assert!(matches!(&store.node(text).unwrap().kind, NodeKind::Text(value) if *value == css));
+        assert!(
+            bytes < 4 * css.len() as u64 + 64 * 1024 && calls < 200,
+            "a {kb} KB <style> made {calls} allocator calls for {bytes} bytes"
+        );
+    }
+}

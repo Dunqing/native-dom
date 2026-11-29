@@ -121,11 +121,14 @@ fn parse_fragment_into_sink(
     html: &str,
     context_name: &str,
 ) -> ParseOutput {
-    let context_name = QualName::new(
-        None,
-        ns!(html),
-        LocalName::from(context_name.to_ascii_lowercase()),
-    );
+    // Callers pass lowercase names; lowercasing only the others keeps a known
+    // name a static atom with no allocation.
+    let local_name = if context_name.bytes().any(|byte| byte.is_ascii_uppercase()) {
+        LocalName::from(context_name.to_ascii_lowercase())
+    } else {
+        LocalName::from(context_name)
+    };
+    let context_name = QualName::new(None, ns!(html), local_name);
     html5ever::parse_fragment(
         HtmlSink::new(store, document),
         Default::default(),

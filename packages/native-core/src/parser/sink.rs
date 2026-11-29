@@ -141,15 +141,15 @@ impl HtmlSink {
             return;
         }
 
-        if let Some((last_child, mut value)) = {
+        // html5ever delivers text in small chunks (a few bytes each inside
+        // <style>), so a chunk extends the previous text node in place.
+        if let Some(last_child) = {
             let store = self.store();
             match store.node(parent) {
-                Ok(parent_node) => parent_node.last_child.and_then(|last_child| {
-                    let child = store.node(last_child).ok()?;
-                    match &child.kind {
-                        NodeKind::Text(value) => Some((last_child, value.clone())),
-                        _ => None,
-                    }
+                Ok(parent_node) => parent_node.last_child.filter(|&last_child| {
+                    store
+                        .node(last_child)
+                        .is_ok_and(|child| matches!(child.kind, NodeKind::Text(_)))
                 }),
                 Err(error) => {
                     self.record_error(error);
@@ -157,8 +157,7 @@ impl HtmlSink {
                 }
             }
         } {
-            value.push_str(text.as_ref());
-            let result = self.store_mut().set_node_value(last_child, value);
+            let result = self.store_mut().append_node_data(last_child, &text);
             self.record_result(result);
             return;
         }
@@ -185,19 +184,16 @@ impl HtmlSink {
             let Some(parent) = sibling_node.parent else {
                 return;
             };
-            let previous_text = sibling_node.previous_sibling.and_then(|previous| {
-                let node = store.node(previous).ok()?;
-                match &node.kind {
-                    NodeKind::Text(value) => Some((previous, value.clone())),
-                    _ => None,
-                }
+            let previous_text = sibling_node.previous_sibling.filter(|&previous| {
+                store
+                    .node(previous)
+                    .is_ok_and(|node| matches!(node.kind, NodeKind::Text(_)))
             });
             (parent, previous_text)
         };
 
-        if let Some((previous, mut value)) = previous_text {
-            value.push_str(text.as_ref());
-            let result = self.store_mut().set_node_value(previous, value);
+        if let Some(previous) = previous_text {
+            let result = self.store_mut().append_node_data(previous, &text);
             self.record_result(result);
             return;
         }
