@@ -1,0 +1,18 @@
+{
+  "id": "t75",
+  "title": "Real-world peak PSS vs happy-dom/jsdom: measure every suite, attribute the excess per worker, fix our largest items",
+  "depends_on": [],
+  "files": [
+    "decided by the attribution, outside t73's files (node store, links, wrapper cache, held-node bitmap): anything in the store waits for t73 and is reported instead",
+    "research data on research/browser-mode-on-native-dom"
+  ],
+  "brief": "Decided by the report session under the user's delegation (decisions.md ~19:48). Memory is the user's chosen selling point; t72 (results/t72-a1.json, research a614714) shows native-dom 2-7% ABOVE happy-dom on real-world peak PSS at 05adf0b (react-query 674 vs 631 MB, solid-query 542 vs 527; jsdom 736/671). 1. Measure peak PSS for every suite in benchmarks/realworld-baselines.json: native-dom vs happy-dom vs jsdom, interleaved with an A/A control, separate install copies per side (fsModuleCache, per t61). 2. Attribute native-dom's excess per worker against happy-dom: mapped binding (.node size, shared vs private pages), V8 code cache (+1.9 MB per t64), Stylo stylist/stylesheets, young-generation settings if on, Rust heap, JS heap (wrappers, runtime objects), and allocator retention (t52: results/t52-a1.json, keep mimalloc v2; MIMALLOC_* env vars also tune rolldown/Vite's mimalloc, set options inside the binding). 3. Fix the largest native-dom-owned items with a measured peak-PSS drop and no own-cost regression (memory direction, decisions.md ~09:50/~10:40); report what's left and whether it's ours or fixed process cost. Gate (+ native-core.yml steps if native-core changes), WPT full manifest and happy-dom upstream 0 unexpected before landing. Gotchas (t72): a shared CARGO_TARGET_DIR treats an older worktree as fresh (touch sources, compare .node md5s); mem-variants.mjs outdir must be absolute; bench:real:raw --json prints a header first; suites pinning a node runtime run Vitest on that Node (t69: Ariakit on 26.13.1). Report each suite's PSS ratio and own-cost gap to 4x.",
+  "model": null,
+  "status": "running",
+  "session": null,
+  "attempts": 1,
+  "wip_branch": null,
+  "approval": "Decided by the report session under the user's delegation (2026-11-29 ~19:48).",
+  "blocked_by": null,
+  "archived": false
+}
