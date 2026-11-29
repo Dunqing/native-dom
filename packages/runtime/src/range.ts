@@ -235,11 +235,12 @@ export class Selection {
       setRangeBoundaries(range, focus.node, focus.offset, anchor.node, anchor.offset);
     }
 
-    this.#associateRange(range);
-    this.#direction =
+    this.#associateRange(
+      range,
       compareBoundaryPointsPosition(focus, anchor) === -1
         ? SELECTION_DIRECTION_BACKWARDS
-        : SELECTION_DIRECTION_FORWARDS;
+        : SELECTION_DIRECTION_FORWARDS
+    );
   }
 
   selectAllChildren(node: Node): void {
@@ -282,25 +283,54 @@ export class Selection {
     } else {
       setRangeBoundaries(range, focus.node, focus.offset, anchor.node, anchor.offset);
     }
-    this.#associateRange(range);
-    this.#direction =
+    this.#associateRange(
+      range,
       compareBoundaryPointsPosition(focus, anchor) === -1
         ? SELECTION_DIRECTION_BACKWARDS
-        : SELECTION_DIRECTION_FORWARDS;
+        : SELECTION_DIRECTION_FORWARDS
+    );
   }
 
   toString(): string {
     return this.#range ? this.#range.toString() : "";
   }
 
-  #associateRange(range: Range | null): void {
+  #associateRange(range: Range | null, direction = SELECTION_DIRECTION_FORWARDS): void {
     const oldRange = this.#range;
+    const oldDirection = this.#direction;
     this.#range = range;
-    this.#direction = range ? SELECTION_DIRECTION_FORWARDS : SELECTION_DIRECTION_DIRECTIONLESS;
-    if (oldRange !== this.#range) {
-      this.#ownerDocument.dispatchEvent(new Event("selectionchange"));
+    this.#direction = range ? direction : SELECTION_DIRECTION_DIRECTIONLESS;
+    if (oldRange === range || pendingSelectionChanges.has(this.#ownerDocument)) {
+      return;
     }
+    if (
+      oldRange &&
+      range &&
+      oldDirection === this.#direction &&
+      samePoints(readRangeBoundaries(oldRange), readRangeBoundaries(range))
+    ) {
+      return;
+    }
+    queueSelectionChange(this.#ownerDocument);
   }
+}
+
+// Documents with a selectionchange already queued. Like Chromium, a change
+// queues the event as a task, and further changes before it runs share it.
+const pendingSelectionChanges = new WeakSet<Document>();
+const hostSetTimeout = globalThis.setTimeout.bind(globalThis);
+
+function queueSelectionChange(document: Document): void {
+  pendingSelectionChanges.add(document);
+  // Host timers carry it, so fake timers do not hold it back.
+  hostSetTimeout(() => {
+    pendingSelectionChanges.delete(document);
+    document.dispatchEvent(new Event("selectionchange"));
+  }, 0);
+}
+
+function samePoints(a: RangePoints, b: RangePoints): boolean {
+  return a[0] === b[0] && a[1] === b[1] && a[2] === b[2] && a[3] === b[3];
 }
 
 export class Range {

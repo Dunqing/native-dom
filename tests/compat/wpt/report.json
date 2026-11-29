@@ -13,13 +13,13 @@
       "dom": "native-dom",
       "durationMs": 1292736,
       "totals": {
-        "files": 2268,
-        "subtests": 72536,
-        "pass": 63898,
-        "needs-layout": 193,
-        "needs-navigation": 1931,
-        "real-gap": 5397,
-        "harness-limitation": 1117,
+        "files": 2415,
+        "subtests": 107158,
+        "pass": 93749,
+        "needs-layout": 194,
+        "needs-navigation": 2010,
+        "real-gap": 9979,
+        "harness-limitation": 1226,
         "unexpected": 0,
         "unclassified": 0
       },
@@ -131,6 +131,28 @@
           "needs-navigation": 123,
           "real-gap": 1233,
           "harness-limitation": 324,
+          "unexpected": 0,
+          "unclassified": 0
+        },
+        "screen-orientation": {
+          "files": 15,
+          "subtests": 16,
+          "pass": 2,
+          "needs-layout": 0,
+          "needs-navigation": 0,
+          "real-gap": 1,
+          "harness-limitation": 13,
+          "unexpected": 0,
+          "unclassified": 0
+        },
+        "selection": {
+          "files": 132,
+          "subtests": 34606,
+          "pass": 29849,
+          "needs-layout": 1,
+          "needs-navigation": 79,
+          "real-gap": 4581,
+          "harness-limitation": 96,
           "unexpected": 0,
           "unclassified": 0
         }
@@ -37926,6 +37948,2841 @@
               "status": "FAIL",
               "message": "assert_equals: expected \"ABCDEFGHIJ\\nKLMNOPQRST\\nUVWXYZ\" but got \"ABCDEFGHIJKLMNOPQRSTUVWXYZ\"",
               "classification": "real-gap"
+            }
+          ]
+        },
+        {
+          "file": "screen-orientation/active-lock.html",
+          "harness": "ERROR",
+          "harnessMessage": "Cannot use import statement outside a module",
+          "subtests": 1,
+          "pass": 0,
+          "failureCounts": {
+            "harness-limitation": 1
+          },
+          "failureSamples": [
+            {
+              "name": "(harness)",
+              "status": "ERROR",
+              "message": "Cannot use import statement outside a module",
+              "classification": "harness-limitation"
+            }
+          ]
+        },
+        {
+          "file": "screen-orientation/event-before-promise.html",
+          "harness": "ERROR",
+          "harnessMessage": "Cannot use import statement outside a module",
+          "subtests": 1,
+          "pass": 0,
+          "failureCounts": {
+            "harness-limitation": 1
+          },
+          "failureSamples": [
+            {
+              "name": "(harness)",
+              "status": "ERROR",
+              "message": "Cannot use import statement outside a module",
+              "classification": "harness-limitation"
+            }
+          ]
+        },
+        {
+          "file": "screen-orientation/fullscreen-interactions.html",
+          "harness": "ERROR",
+          "harnessMessage": "Cannot use import statement outside a module",
+          "subtests": 1,
+          "pass": 0,
+          "failureCounts": {
+            "harness-limitation": 1
+          },
+          "failureSamples": [
+            {
+              "name": "(harness)",
+              "status": "ERROR",
+              "message": "Cannot use import statement outside a module",
+              "classification": "harness-limitation"
+            }
+          ]
+        },
+        {
+          "file": "screen-orientation/hidden_document.html",
+          "harness": "ERROR",
+          "harnessMessage": "Cannot use import statement outside a module",
+          "subtests": 1,
+          "pass": 0,
+          "failureCounts": {
+            "harness-limitation": 1
+          },
+          "failureSamples": [
+            {
+              "name": "(harness)",
+              "status": "ERROR",
+              "message": "Cannot use import statement outside a module",
+              "classification": "harness-limitation"
+            }
+          ]
+        },
+        {
+          "file": "screen-orientation/idlharness.window.js",
+          "harness": "ERROR",
+          "harnessMessage": "missing script /resources/WebIDLParser.js",
+          "subtests": 1,
+          "pass": 0,
+          "failureCounts": {
+            "real-gap": 1
+          },
+          "failureSamples": [
+            {
+              "name": "(harness)",
+              "status": "ERROR",
+              "message": "missing script /resources/WebIDLParser.js",
+              "classification": "real-gap"
+            }
+          ]
+        },
+        {
+          "file": "screen-orientation/lock-bad-argument.html",
+          "harness": "OK",
+          "subtests": 2,
+          "pass": 2
+        },
+        {
+          "file": "screen-orientation/lock-basic.html",
+          "harness": "ERROR",
+          "harnessMessage": "Cannot use import statement outside a module",
+          "subtests": 1,
+          "pass": 0,
+          "failureCounts": {
+            "harness-limitation": 1
+          },
+          "failureSamples": [
+            {
+              "name": "(harness)",
+              "status": "ERROR",
+              "message": "Cannot use import statement outside a module",
+              "classification": "harness-limitation"
+            }
+          ]
+        },
+        {
+          "file": "screen-orientation/lock-sandboxed-iframe.html",
+          "harness": "ERROR",
+          "harnessMessage": "Cannot use import statement outside a module",
+          "subtests": 1,
+          "pass": 0,
+          "failureCounts": {
+            "harness-limitation": 1
+          },
+          "failureSamples": [
+            {
+              "name": "(harness)",
+              "status": "ERROR",
+              "message": "Cannot use import statement outside a module",
+              "classification": "harness-limitation"
+            }
+          ]
+        },
+        {
+          "file": "screen-orientation/lock-unlock-check.html",
+          "harness": "ERROR",
+          "harnessMessage": "Cannot use import statement outside a module",
+          "subtests": 1,
+          "pass": 0,
+          "failureCounts": {
+            "harness-limitation": 1
+          },
+          "failureSamples": [
+            {
+              "name": "(harness)",
+              "status": "ERROR",
+              "message": "Cannot use import statement outside a module",
+              "classification": "harness-limitation"
+            }
+          ]
+        },
+        {
+          "file": "screen-orientation/nested-documents.html",
+          "harness": "ERROR",
+          "harnessMessage": "Cannot use import statement outside a module",
+          "subtests": 1,
+          "pass": 0,
+          "failureCounts": {
+            "harness-limitation": 1
+          },
+          "failureSamples": [
+            {
+              "name": "(harness)",
+              "status": "ERROR",
+              "message": "Cannot use import statement outside a module",
+              "classification": "harness-limitation"
+            }
+          ]
+        },
+        {
+          "file": "screen-orientation/non-fully-active.html",
+          "harness": "ERROR",
+          "harnessMessage": "Cannot use import statement outside a module",
+          "subtests": 1,
+          "pass": 0,
+          "failureCounts": {
+            "harness-limitation": 1
+          },
+          "failureSamples": [
+            {
+              "name": "(harness)",
+              "status": "ERROR",
+              "message": "Cannot use import statement outside a module",
+              "classification": "harness-limitation"
+            }
+          ]
+        },
+        {
+          "file": "screen-orientation/onchange-event-subframe.html",
+          "harness": "ERROR",
+          "harnessMessage": "Cannot use import statement outside a module",
+          "subtests": 1,
+          "pass": 0,
+          "failureCounts": {
+            "harness-limitation": 1
+          },
+          "failureSamples": [
+            {
+              "name": "(harness)",
+              "status": "ERROR",
+              "message": "Cannot use import statement outside a module",
+              "classification": "harness-limitation"
+            }
+          ]
+        },
+        {
+          "file": "screen-orientation/onchange-event.html",
+          "harness": "ERROR",
+          "harnessMessage": "Cannot use import statement outside a module",
+          "subtests": 1,
+          "pass": 0,
+          "failureCounts": {
+            "harness-limitation": 1
+          },
+          "failureSamples": [
+            {
+              "name": "(harness)",
+              "status": "ERROR",
+              "message": "Cannot use import statement outside a module",
+              "classification": "harness-limitation"
+            }
+          ]
+        },
+        {
+          "file": "screen-orientation/orientation-reading.html",
+          "harness": "ERROR",
+          "harnessMessage": "Cannot use import statement outside a module",
+          "subtests": 1,
+          "pass": 0,
+          "failureCounts": {
+            "harness-limitation": 1
+          },
+          "failureSamples": [
+            {
+              "name": "(harness)",
+              "status": "ERROR",
+              "message": "Cannot use import statement outside a module",
+              "classification": "harness-limitation"
+            }
+          ]
+        },
+        {
+          "file": "screen-orientation/unlock.html",
+          "harness": "ERROR",
+          "harnessMessage": "Cannot use import statement outside a module",
+          "subtests": 1,
+          "pass": 0,
+          "failureCounts": {
+            "harness-limitation": 1
+          },
+          "failureSamples": [
+            {
+              "name": "(harness)",
+              "status": "ERROR",
+              "message": "Cannot use import statement outside a module",
+              "classification": "harness-limitation"
+            }
+          ]
+        },
+        {
+          "file": "selection/addRange-00.html",
+          "harness": "OK",
+          "subtests": 1624,
+          "pass": 1624
+        },
+        {
+          "file": "selection/addRange-04.html",
+          "harness": "OK",
+          "subtests": 1624,
+          "pass": 1624
+        },
+        {
+          "file": "selection/addRange-08.html",
+          "harness": "OK",
+          "subtests": 406,
+          "pass": 232,
+          "failureCounts": {
+            "real-gap": 174
+          },
+          "failureSamples": [
+            {
+              "name": "Range 8 [detachedPara1.firstChild, 0, detachedPara1.firstChild, 0] followed by Range 0 [paras[0].firstChild, 0, paras[0].firstChild, 0]: first addRange() must do nothing",
+              "status": "FAIL",
+              "message": "assert_equals: The operation should not add Range expected 0 but got 1",
+              "classification": "real-gap"
+            },
+            {
+              "name": "Range 8 [detachedPara1.firstChild, 0, detachedPara1.firstChild, 0] followed by Range 1 [paras[0].firstChild, 0, paras[0].firstChild, 1]: first addRange() must do nothing",
+              "status": "FAIL",
+              "message": "assert_equals: The operation should not add Range expected 0 but got 1",
+              "classification": "real-gap"
+            },
+            {
+              "name": "Range 8 [detachedPara1.firstChild, 0, detachedPara1.firstChild, 0] followed by Range 2 [paras[0].firstChild, 2, paras[0].firstChild, 8]: first addRange() must do nothing",
+              "status": "FAIL",
+              "message": "assert_equals: The operation should not add Range expected 0 but got 1",
+              "classification": "real-gap"
+            }
+          ]
+        },
+        {
+          "file": "selection/addRange-12.html",
+          "harness": "OK",
+          "subtests": 928,
+          "pass": 928
+        },
+        {
+          "file": "selection/addRange-16.html",
+          "harness": "OK",
+          "subtests": 1276,
+          "pass": 1276
+        },
+        {
+          "file": "selection/addRange-20.html",
+          "harness": "OK",
+          "subtests": 928,
+          "pass": 928
+        },
+        {
+          "file": "selection/addRange-24.html",
+          "harness": "OK",
+          "subtests": 1044,
+          "pass": 928,
+          "failureCounts": {
+            "real-gap": 116
+          },
+          "failureSamples": [
+            {
+              "name": "Range 24 [detachedPara1, 0, detachedPara1, 0] followed by Range 0 [paras[0].firstChild, 0, paras[0].firstChild, 0]: first addRange() must do nothing",
+              "status": "FAIL",
+              "message": "assert_equals: The operation should not add Range expected 0 but got 1",
+              "classification": "real-gap"
+            },
+            {
+              "name": "Range 24 [detachedPara1, 0, detachedPara1, 0] followed by Range 1 [paras[0].firstChild, 0, paras[0].firstChild, 1]: first addRange() must do nothing",
+              "status": "FAIL",
+              "message": "assert_equals: The operation should not add Range expected 0 but got 1",
+              "classification": "real-gap"
+            },
+            {
+              "name": "Range 24 [detachedPara1, 0, detachedPara1, 0] followed by Range 2 [paras[0].firstChild, 2, paras[0].firstChild, 8]: first addRange() must do nothing",
+              "status": "FAIL",
+              "message": "assert_equals: The operation should not add Range expected 0 but got 1",
+              "classification": "real-gap"
+            }
+          ]
+        },
+        {
+          "file": "selection/addRange-28.html",
+          "harness": "OK",
+          "subtests": 1624,
+          "pass": 1624
+        },
+        {
+          "file": "selection/addRange-32.html",
+          "harness": "OK",
+          "subtests": 1276,
+          "pass": 1276
+        },
+        {
+          "file": "selection/addRange-36.html",
+          "harness": "OK",
+          "subtests": 1624,
+          "pass": 1624
+        },
+        {
+          "file": "selection/addRange-40.html",
+          "harness": "OK",
+          "subtests": 232,
+          "pass": 232
+        },
+        {
+          "file": "selection/addRange-44.html",
+          "harness": "OK",
+          "subtests": 290,
+          "pass": 232,
+          "failureCounts": {
+            "real-gap": 58
+          },
+          "failureSamples": [
+            {
+              "name": "Range 45 [detachedTextNode, 0, detachedTextNode, 8] followed by Range 0 [paras[0].firstChild, 0, paras[0].firstChild, 0]: first addRange() must do nothing",
+              "status": "FAIL",
+              "message": "assert_equals: The operation should not add Range expected 0 but got 1",
+              "classification": "real-gap"
+            },
+            {
+              "name": "Range 45 [detachedTextNode, 0, detachedTextNode, 8] followed by Range 1 [paras[0].firstChild, 0, paras[0].firstChild, 1]: first addRange() must do nothing",
+              "status": "FAIL",
+              "message": "assert_equals: The operation should not add Range expected 0 but got 1",
+              "classification": "real-gap"
+            },
+            {
+              "name": "Range 45 [detachedTextNode, 0, detachedTextNode, 8] followed by Range 2 [paras[0].firstChild, 2, paras[0].firstChild, 8]: first addRange() must do nothing",
+              "status": "FAIL",
+              "message": "assert_equals: The operation should not add Range expected 0 but got 1",
+              "classification": "real-gap"
+            }
+          ]
+        },
+        {
+          "file": "selection/addRange-48.html",
+          "harness": "OK",
+          "subtests": 348,
+          "pass": 232,
+          "failureCounts": {
+            "real-gap": 116
+          },
+          "failureSamples": [
+            {
+              "name": "Range 50 [detachedComment, 3, detachedComment, 4] followed by Range 0 [paras[0].firstChild, 0, paras[0].firstChild, 0]: first addRange() must do nothing",
+              "status": "FAIL",
+              "message": "assert_equals: The operation should not add Range expected 0 but got 1",
+              "classification": "real-gap"
+            },
+            {
+              "name": "Range 50 [detachedComment, 3, detachedComment, 4] followed by Range 1 [paras[0].firstChild, 0, paras[0].firstChild, 1]: first addRange() must do nothing",
+              "status": "FAIL",
+              "message": "assert_equals: The operation should not add Range expected 0 but got 1",
+              "classification": "real-gap"
+            },
+            {
+              "name": "Range 50 [detachedComment, 3, detachedComment, 4] followed by Range 2 [paras[0].firstChild, 2, paras[0].firstChild, 8]: first addRange() must do nothing",
+              "status": "FAIL",
+              "message": "assert_equals: The operation should not add Range expected 0 but got 1",
+              "classification": "real-gap"
+            }
+          ]
+        },
+        {
+          "file": "selection/addRange-52.html",
+          "harness": "OK",
+          "subtests": 290,
+          "pass": 232,
+          "failureCounts": {
+            "real-gap": 58
+          },
+          "failureSamples": [
+            {
+              "name": "Range 55 [docfrag, 0, docfrag, 0] followed by Range 0 [paras[0].firstChild, 0, paras[0].firstChild, 0]: first addRange() must do nothing",
+              "status": "FAIL",
+              "message": "assert_equals: The operation should not add Range expected 0 but got 1",
+              "classification": "real-gap"
+            },
+            {
+              "name": "Range 55 [docfrag, 0, docfrag, 0] followed by Range 1 [paras[0].firstChild, 0, paras[0].firstChild, 1]: first addRange() must do nothing",
+              "status": "FAIL",
+              "message": "assert_equals: The operation should not add Range expected 0 but got 1",
+              "classification": "real-gap"
+            },
+            {
+              "name": "Range 55 [docfrag, 0, docfrag, 0] followed by Range 2 [paras[0].firstChild, 2, paras[0].firstChild, 8]: first addRange() must do nothing",
+              "status": "FAIL",
+              "message": "assert_equals: The operation should not add Range expected 0 but got 1",
+              "classification": "real-gap"
+            }
+          ]
+        },
+        {
+          "file": "selection/addRange-56.html",
+          "harness": "OK",
+          "subtests": 116,
+          "pass": 116
+        },
+        {
+          "file": "selection/addRange.htm",
+          "harness": "OK",
+          "subtests": 1,
+          "pass": 1
+        },
+        {
+          "file": "selection/addRange.tentative.html",
+          "harness": "OK",
+          "subtests": 1,
+          "pass": 1
+        },
+        {
+          "file": "selection/anchor-removal.html",
+          "harness": "TIMEOUT",
+          "harnessMessage": "runner timeout",
+          "subtests": 2,
+          "pass": 0,
+          "failureCounts": {
+            "harness-limitation": 2
+          },
+          "failureSamples": [
+            {
+              "name": "anchorNode snaps up to parent when removed (no asserts)",
+              "status": "FAIL",
+              "message": "promise_test: Unhandled rejection with value: object \"ReferenceError: parentParagraph is not defined\"",
+              "classification": "harness-limitation"
+            },
+            {
+              "name": "anchorNode snaps up to parent when removed (with asserts)",
+              "status": "FAIL",
+              "message": "promise_test: Unhandled rejection with value: object \"ReferenceError: parentParagraph is not defined\"",
+              "classification": "harness-limitation"
+            }
+          ]
+        },
+        {
+          "file": "selection/anonymous/details-ancestor.html",
+          "harness": "OK",
+          "subtests": 1,
+          "pass": 0,
+          "failureCounts": {
+            "harness-limitation": 1
+          },
+          "failureSamples": [
+            {
+              "name": "Selecting the default summary of <details> should report a DOM-visible ancestor",
+              "status": "FAIL",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: action_sequence() is not implemented by testdriver-vendor.js\"",
+              "classification": "harness-limitation"
+            }
+          ]
+        },
+        {
+          "file": "selection/anonymous/details-mutate.html",
+          "harness": "OK",
+          "subtests": 1,
+          "pass": 0,
+          "failureCounts": {
+            "harness-limitation": 1
+          },
+          "failureSamples": [
+            {
+              "name": "Manipulating selection after clicking <details> shouldn't cause a crash",
+              "status": "FAIL",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: action_sequence() is not implemented by testdriver-vendor.js\"",
+              "classification": "harness-limitation"
+            }
+          ]
+        },
+        {
+          "file": "selection/anonymous/setBaseAndExtent-start-or-end-in-anonymous-shadow-container.html",
+          "harness": "OK",
+          "subtests": 11,
+          "pass": 11
+        },
+        {
+          "file": "selection/bidi/modify-extend-by-character.html",
+          "harness": "OK",
+          "subtests": 28,
+          "pass": 0,
+          "failureCounts": {
+            "real-gap": 28
+          },
+          "failureSamples": [
+            {
+              "name": "LTR text in LTR paragraph: extend forward 2 chars",
+              "status": "FAIL",
+              "message": "selection.modify is not a function",
+              "classification": "real-gap"
+            },
+            {
+              "name": "LTR text in LTR paragraph: extend backward 2 chars",
+              "status": "FAIL",
+              "message": "selection.modify is not a function",
+              "classification": "real-gap"
+            },
+            {
+              "name": "RTL text in RTL paragraph: extend forward 2 chars",
+              "status": "FAIL",
+              "message": "selection.modify is not a function",
+              "classification": "real-gap"
+            }
+          ]
+        },
+        {
+          "file": "selection/bidi/modify-move-by-character.html",
+          "harness": "OK",
+          "subtests": 28,
+          "pass": 0,
+          "failureCounts": {
+            "real-gap": 28
+          },
+          "failureSamples": [
+            {
+              "name": "LTR text in LTR paragraph: move forward 2 chars",
+              "status": "FAIL",
+              "message": "selection.modify is not a function",
+              "classification": "real-gap"
+            },
+            {
+              "name": "LTR text in LTR paragraph: move backward 2 chars",
+              "status": "FAIL",
+              "message": "selection.modify is not a function",
+              "classification": "real-gap"
+            },
+            {
+              "name": "RTL text in RTL paragraph: move forward 2 chars",
+              "status": "FAIL",
+              "message": "selection.modify is not a function",
+              "classification": "real-gap"
+            }
+          ]
+        },
+        {
+          "file": "selection/bidi/modify.tentative.html",
+          "harness": "OK",
+          "subtests": 36,
+          "pass": 0,
+          "failureCounts": {
+            "real-gap": 36
+          },
+          "failureSamples": [
+            {
+              "name": "LTR text with left direction in ltr context",
+              "status": "FAIL",
+              "message": "selection.modify is not a function",
+              "classification": "real-gap"
+            },
+            {
+              "name": "RTL text with left direction in ltr context",
+              "status": "FAIL",
+              "message": "selection.modify is not a function",
+              "classification": "real-gap"
+            },
+            {
+              "name": "RTL+LTR text with left direction in ltr context",
+              "status": "FAIL",
+              "message": "selection.modify is not a function",
+              "classification": "real-gap"
+            }
+          ]
+        },
+        {
+          "file": "selection/canvas-click.html",
+          "harness": "OK",
+          "subtests": 1,
+          "pass": 0,
+          "failureCounts": {
+            "harness-limitation": 1
+          },
+          "failureSamples": [
+            {
+              "name": "Clicking on a text-selectable canvas should not select it",
+              "status": "FAIL",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: element click intercepted error\"",
+              "classification": "harness-limitation"
+            }
+          ]
+        },
+        {
+          "file": "selection/canvas-drag.html",
+          "harness": "OK",
+          "subtests": 1,
+          "pass": 0,
+          "failureCounts": {
+            "harness-limitation": 1
+          },
+          "failureSamples": [
+            {
+              "name": "Dragging on a text-selectable canvas should not select it",
+              "status": "FAIL",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: action_sequence() is not implemented by testdriver-vendor.js\"",
+              "classification": "harness-limitation"
+            }
+          ]
+        },
+        {
+          "file": "selection/caret-position-should-be-correct-while-moveup-movedown.html",
+          "harness": "OK",
+          "subtests": 24,
+          "pass": 0,
+          "failureCounts": {
+            "real-gap": 24
+          },
+          "failureSamples": [
+            {
+              "name": "Caret position should be correct in moving up horizontal div when selection was left to right with line granularity",
+              "status": "FAIL",
+              "message": "selection.modify is not a function",
+              "classification": "real-gap"
+            },
+            {
+              "name": "Caret position should be correct in moving up horizontal div when selection was right to left with line granularity",
+              "status": "FAIL",
+              "message": "selection.modify is not a function",
+              "classification": "real-gap"
+            },
+            {
+              "name": "Caret position should be correct in moving down horizontal div when selection was left to right with line granularity",
+              "status": "FAIL",
+              "message": "selection.modify is not a function",
+              "classification": "real-gap"
+            }
+          ]
+        },
+        {
+          "file": "selection/caret/empty-elements.html",
+          "harness": "OK",
+          "subtests": 1,
+          "pass": 1
+        },
+        {
+          "file": "selection/caret/move-around-contenteditable-false.html",
+          "harness": "TIMEOUT",
+          "harnessMessage": "runner timeout",
+          "subtests": 1,
+          "pass": 0,
+          "failureCounts": {
+            "harness-limitation": 1
+          },
+          "failureSamples": [
+            {
+              "name": "(harness)",
+              "status": "TIMEOUT",
+              "message": "runner timeout",
+              "classification": "harness-limitation"
+            }
+          ]
+        },
+        {
+          "file": "selection/caret/move-around-generated-content.html",
+          "harness": "TIMEOUT",
+          "harnessMessage": "runner timeout",
+          "subtests": 1,
+          "pass": 0,
+          "failureCounts": {
+            "harness-limitation": 1
+          },
+          "failureSamples": [
+            {
+              "name": "(harness)",
+              "status": "TIMEOUT",
+              "message": "runner timeout",
+              "classification": "harness-limitation"
+            }
+          ]
+        },
+        {
+          "file": "selection/caret/move-through-overflow-scroll.html",
+          "harness": "TIMEOUT",
+          "harnessMessage": "runner timeout",
+          "subtests": 1,
+          "pass": 0,
+          "failureCounts": {
+            "harness-limitation": 1
+          },
+          "failureSamples": [
+            {
+              "name": "(harness)",
+              "status": "TIMEOUT",
+              "message": "runner timeout",
+              "classification": "harness-limitation"
+            }
+          ]
+        },
+        {
+          "file": "selection/collapse-00.html",
+          "harness": "OK",
+          "subtests": 2655,
+          "pass": 2175,
+          "failureCounts": {
+            "real-gap": 480
+          },
+          "failureSamples": [
+            {
+              "name": "collapse() on [] to [paras[0].firstChild, -1]",
+              "status": "FAIL",
+              "message": "assert_throws_dom: Must throw INDEX_SIZE_ERR when collapse()ing if the offset is negative or greater than the node's length function \"function() {\n            s",
+              "classification": "real-gap"
+            },
+            {
+              "name": "setPosition() on [] to [paras[0].firstChild, -1]",
+              "status": "FAIL",
+              "message": "assert_throws_dom: Must throw INDEX_SIZE_ERR when setPosition()ing if the offset is negative or greater than the node's length function \"function() {\n          ",
+              "classification": "real-gap"
+            },
+            {
+              "name": "collapse() on [] to [paras[1].firstChild, -1]",
+              "status": "FAIL",
+              "message": "assert_throws_dom: Must throw INDEX_SIZE_ERR when collapse()ing if the offset is negative or greater than the node's length function \"function() {\n            s",
+              "classification": "real-gap"
+            }
+          ]
+        },
+        {
+          "file": "selection/collapse-15.html",
+          "harness": "OK",
+          "subtests": 2655,
+          "pass": 2175,
+          "failureCounts": {
+            "real-gap": 480
+          },
+          "failureSamples": [
+            {
+              "name": "collapse() on [document.documentElement, 0, document.documentElement, 1] to [paras[0].firstChild, -1]",
+              "status": "FAIL",
+              "message": "assert_throws_dom: Must throw INDEX_SIZE_ERR when collapse()ing if the offset is negative or greater than the node's length function \"function() {\n            s",
+              "classification": "real-gap"
+            },
+            {
+              "name": "setPosition() on [document.documentElement, 0, document.documentElement, 1] to [paras[0].firstChild, -1]",
+              "status": "FAIL",
+              "message": "assert_throws_dom: Must throw INDEX_SIZE_ERR when setPosition()ing if the offset is negative or greater than the node's length function \"function() {\n          ",
+              "classification": "real-gap"
+            },
+            {
+              "name": "collapse() on [document.documentElement, 0, document.documentElement, 1] to [paras[1].firstChild, -1]",
+              "status": "FAIL",
+              "message": "assert_throws_dom: Must throw INDEX_SIZE_ERR when collapse()ing if the offset is negative or greater than the node's length function \"function() {\n            s",
+              "classification": "real-gap"
+            }
+          ]
+        },
+        {
+          "file": "selection/collapse-30.html",
+          "harness": "OK",
+          "subtests": 5133,
+          "pass": 4205,
+          "failureCounts": {
+            "real-gap": 928
+          },
+          "failureSamples": [
+            {
+              "name": "collapse() on [paras[0], 0, paras[0].firstChild, 7] to [paras[0].firstChild, -1]",
+              "status": "FAIL",
+              "message": "assert_throws_dom: Must throw INDEX_SIZE_ERR when collapse()ing if the offset is negative or greater than the node's length function \"function() {\n            s",
+              "classification": "real-gap"
+            },
+            {
+              "name": "setPosition() on [paras[0], 0, paras[0].firstChild, 7] to [paras[0].firstChild, -1]",
+              "status": "FAIL",
+              "message": "assert_throws_dom: Must throw INDEX_SIZE_ERR when setPosition()ing if the offset is negative or greater than the node's length function \"function() {\n          ",
+              "classification": "real-gap"
+            },
+            {
+              "name": "collapse() on [paras[0], 0, paras[0].firstChild, 7] to [paras[1].firstChild, -1]",
+              "status": "FAIL",
+              "message": "assert_throws_dom: Must throw INDEX_SIZE_ERR when collapse()ing if the offset is negative or greater than the node's length function \"function() {\n            s",
+              "classification": "real-gap"
+            }
+          ]
+        },
+        {
+          "file": "selection/collapse-45.html",
+          "harness": "OK",
+          "subtests": 2655,
+          "pass": 2175,
+          "failureCounts": {
+            "real-gap": 480
+          },
+          "failureSamples": [
+            {
+              "name": "collapse() on [paras[0], 0, paras[0].firstChild, 7] to [paras[0].firstChild, -1]",
+              "status": "FAIL",
+              "message": "assert_throws_dom: Must throw INDEX_SIZE_ERR when collapse()ing if the offset is negative or greater than the node's length function \"function() {\n            s",
+              "classification": "real-gap"
+            },
+            {
+              "name": "setPosition() on [paras[0], 0, paras[0].firstChild, 7] to [paras[0].firstChild, -1]",
+              "status": "FAIL",
+              "message": "assert_throws_dom: Must throw INDEX_SIZE_ERR when setPosition()ing if the offset is negative or greater than the node's length function \"function() {\n          ",
+              "classification": "real-gap"
+            },
+            {
+              "name": "collapse() on [paras[0], 0, paras[0].firstChild, 7] to [paras[1].firstChild, -1]",
+              "status": "FAIL",
+              "message": "assert_throws_dom: Must throw INDEX_SIZE_ERR when collapse()ing if the offset is negative or greater than the node's length function \"function() {\n            s",
+              "classification": "real-gap"
+            }
+          ]
+        },
+        {
+          "file": "selection/collapse.htm",
+          "harness": "OK",
+          "subtests": 1,
+          "pass": 1
+        },
+        {
+          "file": "selection/collapseToStartEnd.html",
+          "harness": "OK",
+          "subtests": 57,
+          "pass": 57
+        },
+        {
+          "file": "selection/contenteditable/cefalse-on-boundaries.html",
+          "harness": "OK",
+          "subtests": 4,
+          "pass": 4
+        },
+        {
+          "file": "selection/contenteditable/collapse.html",
+          "harness": "OK",
+          "subtests": 3,
+          "pass": 0,
+          "failureCounts": {
+            "real-gap": 3
+          },
+          "failureSamples": [
+            {
+              "name": "Selection.collapse() must succeed across siblings",
+              "status": "FAIL",
+              "message": "assert_equals: expected Element node <div contenteditable=\"\" id=\"host1\"></div> but got Element node <button id=\"button\"></button>",
+              "classification": "real-gap"
+            },
+            {
+              "name": "Selection.collapse() must succeed for the ancestor",
+              "status": "FAIL",
+              "message": "assert_equals: expected Element node <div contenteditable=\"\" id=\"host4\"></div> but got Element node <button id=\"button\"></button>",
+              "classification": "real-gap"
+            },
+            {
+              "name": "Selection.collapse() must succeed for the descendant",
+              "status": "FAIL",
+              "message": "assert_equals: expected Element node <div contenteditable=\"\" id=\"host3\">\n  <div contenteditabl... but got Element node <button id=\"button\"></button>",
+              "classification": "real-gap"
+            }
+          ]
+        },
+        {
+          "file": "selection/contenteditable/initial-selection-during-focus-event-propagation.html",
+          "harness": "OK",
+          "subtests": 1,
+          "pass": 0,
+          "failureCounts": {
+            "harness-limitation": 1
+          },
+          "failureSamples": [
+            {
+              "name": "Selection should've already been initialized into the editing host when `focus` event is dispatched",
+              "status": "FAIL",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: element click intercepted error\"",
+              "classification": "harness-limitation"
+            }
+          ]
+        },
+        {
+          "file": "selection/contenteditable/initial-selection-on-focus.tentative.html",
+          "harness": "ERROR",
+          "harnessMessage": "missing script ../../editing/include/tests.js",
+          "subtests": 1,
+          "pass": 0,
+          "failureCounts": {
+            "needs-layout": 1
+          },
+          "failureSamples": [
+            {
+              "name": "(harness)",
+              "status": "ERROR",
+              "message": "missing script ../../editing/include/tests.js",
+              "classification": "needs-layout"
+            }
+          ]
+        },
+        {
+          "file": "selection/contenteditable/modify-around-inline-element-boundary.tentative.html",
+          "harness": "OK",
+          "subtests": 36,
+          "pass": 0,
+          "failureCounts": {
+            "real-gap": 36
+          },
+          "failureSamples": [
+            {
+              "name": "Selection.modify(\"move\", \"right\", \"character\") when \"ab[]c<span>def</span>\"",
+              "status": "FAIL",
+              "message": "getSelection(...).modify is not a function",
+              "classification": "real-gap"
+            },
+            {
+              "name": "Selection.modify(\"move\", \"right\", \"character\") when \"abc[]<span>def</span>\"",
+              "status": "FAIL",
+              "message": "getSelection(...).modify is not a function",
+              "classification": "real-gap"
+            },
+            {
+              "name": "Selection.modify(\"move\", \"right\", \"character\") when \"<b>ab[]c</b><i>def</i>\"",
+              "status": "FAIL",
+              "message": "getSelection(...).modify is not a function",
+              "classification": "real-gap"
+            }
+          ]
+        },
+        {
+          "file": "selection/contenteditable/modify-around-non-editable-span.html",
+          "harness": "OK",
+          "subtests": 16,
+          "pass": 0,
+          "failureCounts": {
+            "real-gap": 16
+          },
+          "failureSamples": [
+            {
+              "name": "getSelection().modify(\"move\", \"forward\", \"character\") when \" []<span contenteditable=false>\"",
+              "status": "FAIL",
+              "message": "getSelection(...).modify is not a function",
+              "classification": "real-gap"
+            },
+            {
+              "name": "getSelection().modify(\"move\", \"forward\", \"character\") when \"editable[]<span contenteditable=false>\"",
+              "status": "FAIL",
+              "message": "getSelection(...).modify is not a function",
+              "classification": "real-gap"
+            },
+            {
+              "name": "getSelection().modify(\"move\", \"right\", \"character\") when \" []<span contenteditable=false>\"",
+              "status": "FAIL",
+              "message": "getSelection(...).modify is not a function",
+              "classification": "real-gap"
+            }
+          ]
+        },
+        {
+          "file": "selection/contenteditable/modify.tentative.html",
+          "harness": "OK",
+          "subtests": 15,
+          "pass": 0,
+          "failureCounts": {
+            "real-gap": 15
+          },
+          "failureSamples": [
+            {
+              "name": "Selection.modify() must not select outside of the host",
+              "status": "FAIL",
+              "message": "selection.modify is not a function",
+              "classification": "real-gap"
+            },
+            {
+              "name": "Selection.modify('move', 'forward', 'lineboundary') must be within the inline editing host: inline",
+              "status": "FAIL",
+              "message": "selection.modify is not a function",
+              "classification": "real-gap"
+            },
+            {
+              "name": "Selection.modify('move', 'backward', 'lineboundary') must be within the inline editing host: inline",
+              "status": "FAIL",
+              "message": "selection.modify is not a function",
+              "classification": "real-gap"
+            }
+          ]
+        },
+        {
+          "file": "selection/contenteditable/modifying-selection-with-non-primary-mouse-button.tentative.html",
+          "harness": "OK",
+          "subtests": 7,
+          "pass": 0,
+          "failureCounts": {
+            "harness-limitation": 7
+          },
+          "failureSamples": [
+            {
+              "name": " click should set focus to clicked editable element and collapse selection around the clicked point",
+              "status": "FAIL",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: action_sequence() is not implemented by testdriver-vendor.js\"",
+              "classification": "harness-limitation"
+            },
+            {
+              "name": " click should move caret in an editable element",
+              "status": "FAIL",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: action_sequence() is not implemented by testdriver-vendor.js\"",
+              "classification": "harness-limitation"
+            },
+            {
+              "name": " click shouldn't move caret in an editable element if the default of mousedown event is prevented",
+              "status": "FAIL",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: action_sequence() is not implemented by testdriver-vendor.js\"",
+              "classification": "harness-limitation"
+            }
+          ]
+        },
+        {
+          "file": "selection/contenteditable/modifying-selection-with-primary-mouse-button.tentative.html",
+          "harness": "OK",
+          "subtests": 7,
+          "pass": 0,
+          "failureCounts": {
+            "harness-limitation": 7
+          },
+          "failureSamples": [
+            {
+              "name": "Primary click should set focus to clicked editable element and collapse selection around the clicked point",
+              "status": "FAIL",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: action_sequence() is not implemented by testdriver-vendor.js\"",
+              "classification": "harness-limitation"
+            },
+            {
+              "name": "Primary click should move caret in an editable element",
+              "status": "FAIL",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: action_sequence() is not implemented by testdriver-vendor.js\"",
+              "classification": "harness-limitation"
+            },
+            {
+              "name": "Primary click shouldn't move caret in an editable element if the default of mousedown event is prevented",
+              "status": "FAIL",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: action_sequence() is not implemented by testdriver-vendor.js\"",
+              "classification": "harness-limitation"
+            }
+          ]
+        },
+        {
+          "file": "selection/contenteditable/selection-outside-focused-editing-host.tentative.html",
+          "harness": "OK",
+          "subtests": 3,
+          "pass": 1,
+          "failureCounts": {
+            "real-gap": 2
+          },
+          "failureSamples": [
+            {
+              "name": "Collapsing selection outside the focused editing host shouldn't cause the blur",
+              "status": "FAIL",
+              "message": "assert_equals: expected Element node <div contenteditable=\"\">editable text</div> but got Element node <body>\n<div><span>non-editable</span> text</div>\n<div con.",
+              "classification": "real-gap"
+            },
+            {
+              "name": "Modifying selection should do nothing",
+              "status": "FAIL",
+              "message": "getSelection(...).modify is not a function",
+              "classification": "real-gap"
+            }
+          ]
+        },
+        {
+          "file": "selection/deleteFromDocument-HTMLDetails.html",
+          "harness": "OK",
+          "subtests": 30,
+          "pass": 30
+        },
+        {
+          "file": "selection/deleteFromDocument.html",
+          "harness": "OK",
+          "subtests": 60,
+          "pass": 1,
+          "failureCounts": {
+            "needs-navigation": 59
+          },
+          "failureSamples": [
+            {
+              "name": "Range 0: empty",
+              "status": "FAIL",
+              "message": "iframe.contentWindow.setupRangeTests is not a function",
+              "classification": "needs-navigation"
+            },
+            {
+              "name": "Range 1: [paras[0].firstChild, 0, paras[0].firstChild, 0]",
+              "status": "FAIL",
+              "message": "iframe.contentWindow.setupRangeTests is not a function",
+              "classification": "needs-navigation"
+            },
+            {
+              "name": "Range 2: [paras[0].firstChild, 0, paras[0].firstChild, 1]",
+              "status": "FAIL",
+              "message": "iframe.contentWindow.setupRangeTests is not a function",
+              "classification": "needs-navigation"
+            }
+          ]
+        },
+        {
+          "file": "selection/Document-open.html",
+          "harness": "OK",
+          "subtests": 1,
+          "pass": 1
+        },
+        {
+          "file": "selection/document-selectionchange.html",
+          "harness": "OK",
+          "subtests": 5,
+          "pass": 5
+        },
+        {
+          "file": "selection/drag-disabled-textarea-shadow-dom.html",
+          "harness": "TIMEOUT",
+          "harnessMessage": "runner timeout",
+          "subtests": 1,
+          "pass": 0,
+          "failureCounts": {
+            "harness-limitation": 1
+          },
+          "failureSamples": [
+            {
+              "name": "(harness)",
+              "status": "TIMEOUT",
+              "message": "runner timeout",
+              "classification": "harness-limitation"
+            }
+          ]
+        },
+        {
+          "file": "selection/drag-out-of-floated-content.html",
+          "harness": "OK",
+          "subtests": 1,
+          "pass": 0,
+          "failureCounts": {
+            "harness-limitation": 1
+          },
+          "failureSamples": [
+            {
+              "name": "Drag rightward out of a floated block extends the selection forward, not backward to the start of the float's content.",
+              "status": "FAIL",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: action_sequence() is not implemented by testdriver-vendor.js\"",
+              "classification": "harness-limitation"
+            }
+          ]
+        },
+        {
+          "file": "selection/drag-selection-contenteditable-to-out-of-flow-user-select-none.html",
+          "harness": "OK",
+          "subtests": 1,
+          "pass": 0,
+          "failureCounts": {
+            "harness-limitation": 1
+          },
+          "failureSamples": [
+            {
+              "name": "Drag from contenteditable into out-of-flow user-select:none extends selection to editable boundary.",
+              "status": "FAIL",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: action_sequence() is not implemented by testdriver-vendor.js\"",
+              "classification": "harness-limitation"
+            }
+          ]
+        },
+        {
+          "file": "selection/drag-selection-extend-to-user-select-none.html",
+          "harness": "OK",
+          "subtests": 4,
+          "pass": 0,
+          "failureCounts": {
+            "harness-limitation": 4
+          },
+          "failureSamples": [
+            {
+              "name": "Text with user-select:text is selectable even if it is inside a user-select:none element.",
+              "status": "FAIL",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: action_sequence() is not implemented by testdriver-vendor.js\"",
+              "classification": "harness-limitation"
+            },
+            {
+              "name": "Select user-select:text content and then extend selection to user-select:none content.",
+              "status": "FAIL",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: action_sequence() is not implemented by testdriver-vendor.js\"",
+              "classification": "harness-limitation"
+            },
+            {
+              "name": "Selection starts with user-select:text content and then extends selection to user-select:none content.",
+              "status": "FAIL",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: action_sequence() is not implemented by testdriver-vendor.js\"",
+              "classification": "harness-limitation"
+            }
+          ]
+        },
+        {
+          "file": "selection/extend-00.html",
+          "harness": "OK",
+          "subtests": 2024,
+          "pass": 1656,
+          "failureCounts": {
+            "real-gap": 368
+          },
+          "failureSamples": [
+            {
+              "name": "extend() with range 1 [paras[0].firstChild, 0, paras[0].firstChild, 0] and point 0 [paras[0].firstChild, -1]",
+              "status": "FAIL",
+              "message": "assert_throws_dom: extend() to an offset that's greater than node length (17) must throw IndexSizeError function \"function() {\n            selection.extend(node",
+              "classification": "real-gap"
+            },
+            {
+              "name": "extend() with range 1 [paras[0].firstChild, 0, paras[0].firstChild, 0] and point 8 [paras[1].firstChild, -1]",
+              "status": "FAIL",
+              "message": "assert_throws_dom: extend() to an offset that's greater than node length (9) must throw IndexSizeError function \"function() {\n            selection.extend(node,",
+              "classification": "real-gap"
+            },
+            {
+              "name": "extend() with range 1 [paras[0].firstChild, 0, paras[0].firstChild, 0] and point 16 [detachedPara1.firstChild, 0]",
+              "status": "FAIL",
+              "message": "assert_equals: The operation should not update anchorNode expected Text node \"Äb̈c̈d̈ëf̈g̈ḧ\n\" but got Text node \"Opqrstuv\"",
+              "classification": "real-gap"
+            }
+          ]
+        },
+        {
+          "file": "selection/extend-20.html",
+          "harness": "OK",
+          "subtests": 2376,
+          "pass": 1944,
+          "failureCounts": {
+            "real-gap": 432
+          },
+          "failureSamples": [
+            {
+              "name": "extend() with range 23 [paras[0], 0, paras[0], 0] and point 0 [paras[0].firstChild, -1]",
+              "status": "FAIL",
+              "message": "assert_throws_dom: extend() to an offset that's greater than node length (17) must throw IndexSizeError function \"function() {\n            selection.extend(node",
+              "classification": "real-gap"
+            },
+            {
+              "name": "extend() with range 23 [paras[0], 0, paras[0], 0] and point 8 [paras[1].firstChild, -1]",
+              "status": "FAIL",
+              "message": "assert_throws_dom: extend() to an offset that's greater than node length (9) must throw IndexSizeError function \"function() {\n            selection.extend(node,",
+              "classification": "real-gap"
+            },
+            {
+              "name": "extend() with range 23 [paras[0], 0, paras[0], 0] and point 16 [detachedPara1.firstChild, 0]",
+              "status": "FAIL",
+              "message": "assert_equals: The operation should not update anchorNode expected Element node <p id=\"a\">Äb̈c̈d̈ëf̈g̈ḧ\n</p> but got Text node \"Opqrstuv\"",
+              "classification": "real-gap"
+            }
+          ]
+        },
+        {
+          "file": "selection/extend-40.html",
+          "harness": "OK",
+          "subtests": 176,
+          "pass": 144,
+          "failureCounts": {
+            "real-gap": 32
+          },
+          "failureSamples": [
+            {
+              "name": "extend() forwards with range 40 [paras[3], 1, comment, 8] and point 0 [paras[0].firstChild, -1]",
+              "status": "FAIL",
+              "message": "assert_throws_dom: extend() to an offset that's greater than node length (17) must throw IndexSizeError function \"function() {\n            selection.extend(node",
+              "classification": "real-gap"
+            },
+            {
+              "name": "extend() backwards with range 40 [paras[3], 1, comment, 8] and point 0 [paras[0].firstChild, -1]",
+              "status": "FAIL",
+              "message": "assert_throws_dom: extend() to an offset that's greater than node length (17) must throw IndexSizeError function \"function() {\n            selection.extend(node",
+              "classification": "real-gap"
+            },
+            {
+              "name": "extend() forwards with range 40 [paras[3], 1, comment, 8] and point 8 [paras[1].firstChild, -1]",
+              "status": "FAIL",
+              "message": "assert_throws_dom: extend() to an offset that's greater than node length (9) must throw IndexSizeError function \"function() {\n            selection.extend(node,",
+              "classification": "real-gap"
+            }
+          ]
+        },
+        {
+          "file": "selection/extend-exception.html",
+          "harness": "OK",
+          "subtests": 1,
+          "pass": 1
+        },
+        {
+          "file": "selection/extend-selection-backward-on-input.html",
+          "harness": "OK",
+          "subtests": 1,
+          "pass": 0,
+          "failureCounts": {
+            "real-gap": 1
+          },
+          "failureSamples": [
+            {
+              "name": "Should not crash if block node is in an inline node and block_flow is a pseudo node",
+              "status": "FAIL",
+              "message": "document.execCommand is not a function",
+              "classification": "real-gap"
+            }
+          ]
+        },
+        {
+          "file": "selection/extend-selection-in-shadow-tree.html",
+          "harness": "ERROR",
+          "harnessMessage": "Cannot read properties of null (reading 'getElementById')",
+          "subtests": 1,
+          "pass": 0,
+          "failureCounts": {
+            "harness-limitation": 1
+          },
+          "failureSamples": [
+            {
+              "name": "(harness)",
+              "status": "ERROR",
+              "message": "Cannot read properties of null (reading 'getElementById')",
+              "classification": "harness-limitation"
+            }
+          ]
+        },
+        {
+          "file": "selection/fire-selectionchange-event-on-deleting-single-character-inside-inline-element.html",
+          "harness": "OK",
+          "subtests": 3,
+          "pass": 0,
+          "failureCounts": {
+            "harness-limitation": 3
+          },
+          "failureSamples": [
+            {
+              "name": "selectionchange fires for single character deletion from contenteditable inline element",
+              "status": "FAIL",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: element click intercepted error\"",
+              "classification": "harness-limitation"
+            },
+            {
+              "name": "selectionchange fires for single character deletion from nested contenteditable elements",
+              "status": "FAIL",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: element click intercepted error\"",
+              "classification": "harness-limitation"
+            },
+            {
+              "name": "selectionchange fires for multi-character deletion from contenteditable inline element (baseline)",
+              "status": "FAIL",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: element click intercepted error\"",
+              "classification": "harness-limitation"
+            }
+          ]
+        },
+        {
+          "file": "selection/fire-selectionchange-event-on-document-if-textcontrol-element-is-in-shadow-tree.html",
+          "harness": "OK",
+          "subtests": 1,
+          "pass": 0,
+          "failureCounts": {
+            "real-gap": 1
+          },
+          "failureSamples": [
+            {
+              "name": "selectionchange event fired on the document in case TextControl element is in Shadow Tree",
+              "status": "FAIL",
+              "message": "promise_test: Unhandled rejection with value: object \"TypeError: document.execCommand is not a function\"",
+              "classification": "real-gap"
+            }
+          ]
+        },
+        {
+          "file": "selection/fire-selectionchange-event-on-pressing-backspace.html",
+          "harness": "OK",
+          "subtests": 2,
+          "pass": 0,
+          "failureCounts": {
+            "harness-limitation": 2
+          },
+          "failureSamples": [
+            {
+              "name": "Selectionchange event is fired after removing the character",
+              "status": "FAIL",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: element click intercepted error\"",
+              "classification": "harness-limitation"
+            },
+            {
+              "name": "Selectionchange event is fired after removing the range",
+              "status": "FAIL",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: element click intercepted error\"",
+              "classification": "harness-limitation"
+            }
+          ]
+        },
+        {
+          "file": "selection/fire-selectionchange-event-on-textcontrol-element-on-pressing-backspace.html",
+          "harness": "TIMEOUT",
+          "harnessMessage": "runner timeout",
+          "subtests": 1,
+          "pass": 0,
+          "failureCounts": {
+            "harness-limitation": 1
+          },
+          "failureSamples": [
+            {
+              "name": "(harness)",
+              "status": "TIMEOUT",
+              "message": "runner timeout",
+              "classification": "harness-limitation"
+            }
+          ]
+        },
+        {
+          "file": "selection/getRangeAt.html",
+          "harness": "OK",
+          "subtests": 4,
+          "pass": 4
+        },
+        {
+          "file": "selection/getSelection.html",
+          "harness": "OK",
+          "subtests": 18,
+          "pass": 14,
+          "failureCounts": {
+            "needs-navigation": 4
+          },
+          "failureSamples": [
+            {
+              "name": "getSelection() on HTML document with null defaultView must be null",
+              "status": "FAIL",
+              "message": "assert_equals: expected null but got object \"\"",
+              "classification": "needs-navigation"
+            },
+            {
+              "name": "getSelection() on XML document with null defaultView must be null",
+              "status": "FAIL",
+              "message": "assert_equals: expected null but got object \"\"",
+              "classification": "needs-navigation"
+            },
+            {
+              "name": "getSelection() on HTML document with null defaultView must be null inside an iframe onload",
+              "status": "FAIL",
+              "message": "assert_equals: expected null but got object \"\"",
+              "classification": "needs-navigation"
+            }
+          ]
+        },
+        {
+          "file": "selection/idlharness.window.js",
+          "harness": "ERROR",
+          "harnessMessage": "missing script /resources/WebIDLParser.js",
+          "subtests": 1,
+          "pass": 0,
+          "failureCounts": {
+            "real-gap": 1
+          },
+          "failureSamples": [
+            {
+              "name": "(harness)",
+              "status": "ERROR",
+              "message": "missing script /resources/WebIDLParser.js",
+              "classification": "real-gap"
+            }
+          ]
+        },
+        {
+          "file": "selection/isCollapsed.html",
+          "harness": "OK",
+          "subtests": 29,
+          "pass": 29
+        },
+        {
+          "file": "selection/longpress-selection.html",
+          "harness": "OK",
+          "subtests": 4,
+          "pass": 0,
+          "failureCounts": {
+            "harness-limitation": 4
+          },
+          "failureSamples": [
+            {
+              "name": "Gesture long-press with canceled selectstart should not change selection",
+              "status": "FAIL",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: action_sequence() is not implemented by testdriver-vendor.js\"",
+              "classification": "harness-limitation"
+            },
+            {
+              "name": "Gesture long-press with layout shift during selectstart should select target word",
+              "status": "FAIL",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: action_sequence() is not implemented by testdriver-vendor.js\"",
+              "classification": "harness-limitation"
+            },
+            {
+              "name": "Gesture long-press with pending user-select change to text should select target word",
+              "status": "FAIL",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: action_sequence() is not implemented by testdriver-vendor.js\"",
+              "classification": "harness-limitation"
+            }
+          ]
+        },
+        {
+          "file": "selection/modify-extend-word-trailing-inline-block.tentative.html",
+          "harness": "OK",
+          "subtests": 1,
+          "pass": 0,
+          "failureCounts": {
+            "real-gap": 1
+          },
+          "failureSamples": [
+            {
+              "name": "Selection.modify: Extending a word towards the end of a line ended by an inline-block.",
+              "status": "FAIL",
+              "message": "selection.modify is not a function",
+              "classification": "real-gap"
+            }
+          ]
+        },
+        {
+          "file": "selection/modify-line-flex-column.tentative.html",
+          "harness": "OK",
+          "subtests": 2,
+          "pass": 0,
+          "failureCounts": {
+            "real-gap": 2
+          },
+          "failureSamples": [
+            {
+              "name": "forward",
+              "status": "FAIL",
+              "message": "selection.modify is not a function",
+              "classification": "real-gap"
+            },
+            {
+              "name": "backward",
+              "status": "FAIL",
+              "message": "selection.modify is not a function",
+              "classification": "real-gap"
+            }
+          ]
+        },
+        {
+          "file": "selection/modify-line-flex-row.tentative.html",
+          "harness": "OK",
+          "subtests": 2,
+          "pass": 0,
+          "failureCounts": {
+            "real-gap": 2
+          },
+          "failureSamples": [
+            {
+              "name": "forward",
+              "status": "FAIL",
+              "message": "selection.modify is not a function",
+              "classification": "real-gap"
+            },
+            {
+              "name": "backward",
+              "status": "FAIL",
+              "message": "selection.modify is not a function",
+              "classification": "real-gap"
+            }
+          ]
+        },
+        {
+          "file": "selection/modify-line-grid-basic.tentative.html",
+          "harness": "OK",
+          "subtests": 2,
+          "pass": 0,
+          "failureCounts": {
+            "real-gap": 2
+          },
+          "failureSamples": [
+            {
+              "name": "forward",
+              "status": "FAIL",
+              "message": "selection.modify is not a function",
+              "classification": "real-gap"
+            },
+            {
+              "name": "backward",
+              "status": "FAIL",
+              "message": "selection.modify is not a function",
+              "classification": "real-gap"
+            }
+          ]
+        },
+        {
+          "file": "selection/modify.tentative.html",
+          "harness": "OK",
+          "subtests": 7,
+          "pass": 0,
+          "failureCounts": {
+            "real-gap": 7
+          },
+          "failureSamples": [
+            {
+              "name": "Stop at previous word boundary when whitespaces are trimmed",
+              "status": "FAIL",
+              "message": "selection.modify is not a function",
+              "classification": "real-gap"
+            },
+            {
+              "name": "Jump linefeed forward",
+              "status": "FAIL",
+              "message": "selection.modify is not a function",
+              "classification": "real-gap"
+            },
+            {
+              "name": "Jump linefeed backward",
+              "status": "FAIL",
+              "message": "selection.modify is not a function",
+              "classification": "real-gap"
+            }
+          ]
+        },
+        {
+          "file": "selection/move-by-word-korean.html",
+          "harness": "OK",
+          "subtests": 4,
+          "pass": 0,
+          "failureCounts": {
+            "real-gap": 2,
+            "harness-limitation": 2
+          },
+          "failureSamples": [
+            {
+              "name": "Korean/Latin transition should be considered a word boundary when moving forward",
+              "status": "FAIL",
+              "message": "selection.modify is not a function",
+              "classification": "real-gap"
+            },
+            {
+              "name": "Korean/Latin transition should be considered a word boundary when moving backward",
+              "status": "FAIL",
+              "message": "selection.modify is not a function",
+              "classification": "real-gap"
+            },
+            {
+              "name": "Latin/Korean transition should be considered a word boundary when moving forward",
+              "status": "FAIL",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: action_sequence() is not implemented by testdriver-vendor.js\"",
+              "classification": "harness-limitation"
+            }
+          ]
+        },
+        {
+          "file": "selection/move-by-word-with-symbol.html",
+          "harness": "OK",
+          "subtests": 6,
+          "pass": 0,
+          "failureCounts": {
+            "real-gap": 2,
+            "harness-limitation": 4
+          },
+          "failureSamples": [
+            {
+              "name": "Symbols should be included while moving backward by word",
+              "status": "FAIL",
+              "message": "selection.modify is not a function",
+              "classification": "real-gap"
+            },
+            {
+              "name": "Symbols should be included while moving forward by word",
+              "status": "FAIL",
+              "message": "selection.modify is not a function",
+              "classification": "real-gap"
+            },
+            {
+              "name": "Symbols should be included while moving backward by word in textarea element",
+              "status": "FAIL",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: action_sequence() is not implemented by testdriver-vendor.js\"",
+              "classification": "harness-limitation"
+            }
+          ]
+        },
+        {
+          "file": "selection/move-paragraph-cross-editing-boundary.tentative.html",
+          "harness": "OK",
+          "subtests": 2,
+          "pass": 0,
+          "failureCounts": {
+            "real-gap": 2
+          },
+          "failureSamples": [
+            {
+              "name": "cross editing boundary",
+              "status": "FAIL",
+              "message": "selection.modify is not a function",
+              "classification": "real-gap"
+            },
+            {
+              "name": "not cross editing boundary",
+              "status": "FAIL",
+              "message": "selection.modify is not a function",
+              "classification": "real-gap"
+            }
+          ]
+        },
+        {
+          "file": "selection/move-paragraphboundary-cross-editing-boundary.tentative.html",
+          "harness": "OK",
+          "subtests": 2,
+          "pass": 0,
+          "failureCounts": {
+            "real-gap": 2
+          },
+          "failureSamples": [
+            {
+              "name": "cross editing boundary",
+              "status": "FAIL",
+              "message": "selection.modify is not a function",
+              "classification": "real-gap"
+            },
+            {
+              "name": "Selection.modify(): move by paragraphboundary cross editing boundary",
+              "status": "FAIL",
+              "message": "selection.modify is not a function",
+              "classification": "real-gap"
+            }
+          ]
+        },
+        {
+          "file": "selection/move-selection-range-into-different-root.tentative.html",
+          "harness": "OK",
+          "subtests": 16,
+          "pass": 0,
+          "failureCounts": {
+            "needs-navigation": 16
+          },
+          "failureSamples": [
+            {
+              "name": "Set selection range into a document fragment with selectNode",
+              "status": "FAIL",
+              "message": "assert_equals: expected 0 but got 1",
+              "classification": "needs-navigation"
+            },
+            {
+              "name": "Set selection range into a sub-document with selectNode",
+              "status": "FAIL",
+              "message": "assert_equals: expected 0 but got 1",
+              "classification": "needs-navigation"
+            },
+            {
+              "name": "Set selection range into a document fragment with selectNodeContents",
+              "status": "FAIL",
+              "message": "assert_equals: expected 0 but got 1",
+              "classification": "needs-navigation"
+            }
+          ]
+        },
+        {
+          "file": "selection/onselectionchange-on-distinct-text-controls.html",
+          "harness": "OK",
+          "subtests": 2,
+          "pass": 2
+        },
+        {
+          "file": "selection/onselectionchange-on-document.html",
+          "harness": "OK",
+          "subtests": 4,
+          "pass": 4
+        },
+        {
+          "file": "selection/onselectstart-on-key-in-contenteditable.html",
+          "harness": "OK",
+          "subtests": 30,
+          "pass": 0,
+          "failureCounts": {
+            "harness-limitation": 30
+          },
+          "failureSamples": [
+            {
+              "name": "Shift+ArrowLeft when <div contenteditable>[]abc<br>",
+              "status": "FAIL",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: action_sequence() is not implemented by testdriver-vendor.js\"",
+              "classification": "harness-limitation"
+            },
+            {
+              "name": "Shift+ArrowLeft when <div contenteditable>a[]bc<br>",
+              "status": "FAIL",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: action_sequence() is not implemented by testdriver-vendor.js\"",
+              "classification": "harness-limitation"
+            },
+            {
+              "name": "Shift+ArrowRight when <div contenteditable>a[]bc<br>",
+              "status": "FAIL",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: action_sequence() is not implemented by testdriver-vendor.js\"",
+              "classification": "harness-limitation"
+            }
+          ]
+        },
+        {
+          "file": "selection/removeAllRanges.html",
+          "harness": "OK",
+          "subtests": 116,
+          "pass": 116
+        },
+        {
+          "file": "selection/removeRange.html",
+          "harness": "OK",
+          "subtests": 29,
+          "pass": 28,
+          "failureCounts": {
+            "real-gap": 1
+          },
+          "failureSamples": [
+            {
+              "name": "removeRange() argument is non-optional Range",
+              "status": "FAIL",
+              "message": "assert_throws_js: function \"function() { selection.removeRange(null); }\" threw object \"NotFoundError: Invalid range.\" (\"NotFoundError\") expected instance of fun",
+              "classification": "real-gap"
+            }
+          ]
+        },
+        {
+          "file": "selection/script-and-style-elements.html",
+          "harness": "OK",
+          "subtests": 1,
+          "pass": 0,
+          "failureCounts": {
+            "real-gap": 1
+          },
+          "failureSamples": [
+            {
+              "name": "Selection: STYLE and SCRIPT elements should be included in Selection.toString() if they are display!=none",
+              "status": "FAIL",
+              "message": "assert_equals: expected \"\\nstyle { display:block; color: green; } script { color: blue; }\\nfunction test_block_script() { let pre = document.createElement(\\\"pre",
+              "classification": "real-gap"
+            }
+          ]
+        },
+        {
+          "file": "selection/select-end-of-line-image.tentative.html",
+          "harness": "OK",
+          "subtests": 1,
+          "pass": 0,
+          "failureCounts": {
+            "harness-limitation": 1
+          },
+          "failureSamples": [
+            {
+              "name": "Select image at the end of the line.",
+              "status": "FAIL",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: action_sequence() is not implemented by testdriver-vendor.js\"",
+              "classification": "harness-limitation"
+            }
+          ]
+        },
+        {
+          "file": "selection/selectAllChildren.html",
+          "harness": "OK",
+          "subtests": 2242,
+          "pass": 1711,
+          "failureCounts": {
+            "real-gap": 531
+          },
+          "failureSamples": [
+            {
+              "name": "Range 0 [], node 6 detachedPara1",
+              "status": "FAIL",
+              "message": "assert_equals: selectAllChildren must do nothing expected 0 but got 1",
+              "classification": "real-gap"
+            },
+            {
+              "name": "Range 0 [], node 7 detachedPara1.firstChild",
+              "status": "FAIL",
+              "message": "assert_equals: selectAllChildren must do nothing expected 0 but got 1",
+              "classification": "real-gap"
+            },
+            {
+              "name": "Range 0 [], node 8 detachedPara1",
+              "status": "FAIL",
+              "message": "assert_equals: selectAllChildren must do nothing expected 0 but got 1",
+              "classification": "real-gap"
+            }
+          ]
+        },
+        {
+          "file": "selection/selection-content-visibility-hidden.html",
+          "harness": "OK",
+          "subtests": 1,
+          "pass": 0,
+          "failureCounts": {
+            "real-gap": 1
+          },
+          "failureSamples": [
+            {
+              "name": "Text with content-visibility: hidden is not selected",
+              "status": "FAIL",
+              "message": "assert_equals: Text with content-visibility: hidden should not be selected expected \"\" but got \"This is hidden text.\\n\\n  \\n    promise_test(async t => {\\n     ",
+              "classification": "real-gap"
+            }
+          ]
+        },
+        {
+          "file": "selection/selection-direction-on-double-click.tentative.html",
+          "harness": "OK",
+          "subtests": 1,
+          "pass": 0,
+          "failureCounts": {
+            "harness-limitation": 1
+          },
+          "failureSamples": [
+            {
+              "name": "direction returns \"none\" when there is a double click selection(directionless)",
+              "status": "FAIL",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: action_sequence() is not implemented by testdriver-vendor.js\"",
+              "classification": "harness-limitation"
+            }
+          ]
+        },
+        {
+          "file": "selection/selection-direction-on-single-click.html",
+          "harness": "OK",
+          "subtests": 1,
+          "pass": 0,
+          "failureCounts": {
+            "harness-limitation": 1
+          },
+          "failureSamples": [
+            {
+              "name": "direction returns \"none\" when the selection is collapsed",
+              "status": "FAIL",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: action_sequence() is not implemented by testdriver-vendor.js\"",
+              "classification": "harness-limitation"
+            }
+          ]
+        },
+        {
+          "file": "selection/selection-direction-on-triple-click.tentative.html",
+          "harness": "OK",
+          "subtests": 1,
+          "pass": 0,
+          "failureCounts": {
+            "harness-limitation": 1
+          },
+          "failureSamples": [
+            {
+              "name": "direction returns \"none\" when there is a triple click selection(directionless)",
+              "status": "FAIL",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: action_sequence() is not implemented by testdriver-vendor.js\"",
+              "classification": "harness-limitation"
+            }
+          ]
+        },
+        {
+          "file": "selection/selection-focused-element-becomes-nonfocusable.html",
+          "harness": "TIMEOUT",
+          "harnessMessage": "runner timeout",
+          "subtests": 1,
+          "pass": 0,
+          "failureCounts": {
+            "harness-limitation": 1
+          },
+          "failureSamples": [
+            {
+              "name": "(harness)",
+              "status": "TIMEOUT",
+              "message": "runner timeout",
+              "classification": "harness-limitation"
+            }
+          ]
+        },
+        {
+          "file": "selection/selection-modify-across-minimum-table.html",
+          "harness": "OK",
+          "subtests": 2,
+          "pass": 0,
+          "failureCounts": {
+            "real-gap": 2
+          },
+          "failureSamples": [
+            {
+              "name": "modify(\"move\", \"forward\", \"null\") should be reachable outside the table",
+              "status": "FAIL",
+              "message": "getSelection(...).modify is not a function",
+              "classification": "real-gap"
+            },
+            {
+              "name": "modify(\"move\", \"backward\", \"null\") should be reachable outside the table",
+              "status": "FAIL",
+              "message": "getSelection(...).modify is not a function",
+              "classification": "real-gap"
+            }
+          ]
+        },
+        {
+          "file": "selection/selection-modify-across-table-containing-caption.html",
+          "harness": "OK",
+          "subtests": 2,
+          "pass": 0,
+          "failureCounts": {
+            "real-gap": 2
+          },
+          "failureSamples": [
+            {
+              "name": "modify(\"move\", \"forward\", \"null\") should be reachable outside the table",
+              "status": "FAIL",
+              "message": "getSelection(...).modify is not a function",
+              "classification": "real-gap"
+            },
+            {
+              "name": "modify(\"move\", \"backward\", \"null\") should be reachable outside the table",
+              "status": "FAIL",
+              "message": "getSelection(...).modify is not a function",
+              "classification": "real-gap"
+            }
+          ]
+        },
+        {
+          "file": "selection/selection-modify-across-table-containing-col.html",
+          "harness": "OK",
+          "subtests": 2,
+          "pass": 0,
+          "failureCounts": {
+            "real-gap": 2
+          },
+          "failureSamples": [
+            {
+              "name": "modify(\"move\", \"forward\", \"null\") should be reachable outside the table",
+              "status": "FAIL",
+              "message": "getSelection(...).modify is not a function",
+              "classification": "real-gap"
+            },
+            {
+              "name": "modify(\"move\", \"backward\", \"null\") should be reachable outside the table",
+              "status": "FAIL",
+              "message": "getSelection(...).modify is not a function",
+              "classification": "real-gap"
+            }
+          ]
+        },
+        {
+          "file": "selection/selection-modify-across-table-containing-tfoot-after-tbody.html",
+          "harness": "OK",
+          "subtests": 2,
+          "pass": 0,
+          "failureCounts": {
+            "real-gap": 2
+          },
+          "failureSamples": [
+            {
+              "name": "modify(\"move\", \"forward\", \"null\") should be reachable outside the table",
+              "status": "FAIL",
+              "message": "getSelection(...).modify is not a function",
+              "classification": "real-gap"
+            },
+            {
+              "name": "modify(\"move\", \"backward\", \"null\") should be reachable outside the table",
+              "status": "FAIL",
+              "message": "getSelection(...).modify is not a function",
+              "classification": "real-gap"
+            }
+          ]
+        },
+        {
+          "file": "selection/selection-modify-across-table-containing-tfoot-before-tbody.html",
+          "harness": "OK",
+          "subtests": 2,
+          "pass": 0,
+          "failureCounts": {
+            "real-gap": 2
+          },
+          "failureSamples": [
+            {
+              "name": "modify(\"move\", \"forward\", \"null\") should be reachable outside the table",
+              "status": "FAIL",
+              "message": "getSelection(...).modify is not a function",
+              "classification": "real-gap"
+            },
+            {
+              "name": "modify(\"move\", \"backward\", \"null\") should be reachable outside the table",
+              "status": "FAIL",
+              "message": "getSelection(...).modify is not a function",
+              "classification": "real-gap"
+            }
+          ]
+        },
+        {
+          "file": "selection/selection-modify-across-table-containing-thead.html",
+          "harness": "OK",
+          "subtests": 2,
+          "pass": 0,
+          "failureCounts": {
+            "real-gap": 2
+          },
+          "failureSamples": [
+            {
+              "name": "modify(\"move\", \"forward\", \"null\") should be reachable outside the table",
+              "status": "FAIL",
+              "message": "getSelection(...).modify is not a function",
+              "classification": "real-gap"
+            },
+            {
+              "name": "modify(\"move\", \"backward\", \"null\") should be reachable outside the table",
+              "status": "FAIL",
+              "message": "getSelection(...).modify is not a function",
+              "classification": "real-gap"
+            }
+          ]
+        },
+        {
+          "file": "selection/selection-modify-extend-word-generated-content.html",
+          "harness": "OK",
+          "subtests": 2,
+          "pass": 0,
+          "failureCounts": {
+            "real-gap": 2
+          },
+          "failureSamples": [
+            {
+              "name": "extending selection from middle of first word of the middle line shouldn't extend the range to the previous line",
+              "status": "FAIL",
+              "message": "getSelection(...).modify is not a function",
+              "classification": "real-gap"
+            },
+            {
+              "name": "extending selection from middle of last word of the middle line shouldn't extend the range to the next line",
+              "status": "FAIL",
+              "message": "getSelection(...).modify is not a function",
+              "classification": "real-gap"
+            }
+          ]
+        },
+        {
+          "file": "selection/selection-nested-video.html",
+          "harness": "TIMEOUT",
+          "harnessMessage": "runner timeout",
+          "subtests": 1,
+          "pass": 0,
+          "failureCounts": {
+            "real-gap": 1
+          },
+          "failureSamples": [
+            {
+              "name": "(harness)",
+              "status": "TIMEOUT",
+              "message": "runner timeout",
+              "classification": "real-gap"
+            }
+          ]
+        },
+        {
+          "file": "selection/selection-range-after-editinghost-removed.html",
+          "harness": "OK",
+          "subtests": 4,
+          "pass": 2,
+          "failureCounts": {
+            "real-gap": 2
+          },
+          "failureSamples": [
+            {
+              "name": "Selection range in an editing host should be collapsed where the host was after it's replaced with itself (.replaceWith)",
+              "status": "FAIL",
+              "message": "assert_equals: focusNode should be the container expected Element node <div id=\"container\"><div contenteditable=\"true\">ABC<br></... but got Element node <div co",
+              "classification": "real-gap"
+            },
+            {
+              "name": "Selection range in an editing host should be collapsed where the host was after it's replaced with itself (.replaceChild)",
+              "status": "FAIL",
+              "message": "assert_equals: focusNode should be the container expected Element node <div id=\"container\"><div contenteditable=\"true\">ABC<br></... but got Element node <div co",
+              "classification": "real-gap"
+            }
+          ]
+        },
+        {
+          "file": "selection/selection-range-after-textcontrol-removed.html",
+          "harness": "OK",
+          "subtests": 2,
+          "pass": 2
+        },
+        {
+          "file": "selection/selection-range-in-shadow-after-the-shadow-removed.tentative.html",
+          "harness": "OK",
+          "subtests": 4,
+          "pass": 0,
+          "failureCounts": {
+            "real-gap": 4
+          },
+          "failureSamples": [
+            {
+              "name": "Selection range in shadow should not be as a selection range after the host is removed",
+              "status": "FAIL",
+              "message": "Shadow root mode must be \"open\" or \"closed\".",
+              "classification": "real-gap"
+            },
+            {
+              "name": "Selection range in shadow should not be as a selection range after the host parent is removed",
+              "status": "FAIL",
+              "message": "Shadow root mode must be \"open\" or \"closed\".",
+              "classification": "real-gap"
+            },
+            {
+              "name": "Selection range in shadow should not be as a selection range after the host is replaced with itself (.replaceWith)",
+              "status": "FAIL",
+              "message": "Shadow root mode must be \"open\" or \"closed\".",
+              "classification": "real-gap"
+            }
+          ]
+        },
+        {
+          "file": "selection/setBaseAndExtent.html",
+          "harness": "OK",
+          "subtests": 120,
+          "pass": 100,
+          "failureCounts": {
+            "real-gap": 20
+          },
+          "failureSamples": [
+            {
+              "name": "Range 8 [detachedPara1.firstChild, 0, detachedPara1.firstChild, 0] setBaseAndExtent()",
+              "status": "FAIL",
+              "message": "assert_equals: expected 0 but got 1",
+              "classification": "real-gap"
+            },
+            {
+              "name": "Reverse range 8 [detachedPara1.firstChild, 0, detachedPara1.firstChild, 0] setBaseAndExtent()",
+              "status": "FAIL",
+              "message": "assert_equals: expected 0 but got 1",
+              "classification": "real-gap"
+            },
+            {
+              "name": "Range 9 [detachedPara1.firstChild, 0, detachedPara1.firstChild, 1] setBaseAndExtent()",
+              "status": "FAIL",
+              "message": "assert_equals: expected 0 but got 1",
+              "classification": "real-gap"
+            }
+          ]
+        },
+        {
+          "file": "selection/shadow-dom/cross-shadow-boundary-extend.html",
+          "harness": "ERROR",
+          "harnessMessage": "Cannot read properties of null (reading 'querySelector')",
+          "subtests": 1,
+          "pass": 0,
+          "failureCounts": {
+            "real-gap": 1
+          },
+          "failureSamples": [
+            {
+              "name": "(harness)",
+              "status": "ERROR",
+              "message": "Cannot read properties of null (reading 'querySelector')",
+              "classification": "real-gap"
+            }
+          ]
+        },
+        {
+          "file": "selection/shadow-dom/selection-at-nodes-not-part-of-flattened-tree.html",
+          "harness": "OK",
+          "subtests": 16,
+          "pass": 11,
+          "failureCounts": {
+            "real-gap": 5
+          },
+          "failureSamples": [
+            {
+              "name": "containsNode of non-assigned node should return false (when all children of the host is selected)",
+              "status": "FAIL",
+              "message": "assert_false: expected false got true",
+              "classification": "real-gap"
+            },
+            {
+              "name": "containsNode of non-assigned node should return false (when the host is selected)",
+              "status": "FAIL",
+              "message": "assert_false: expected false got true",
+              "classification": "real-gap"
+            },
+            {
+              "name": "containsNode of non-assigned node child should return false (when all children of the host is selected)",
+              "status": "FAIL",
+              "message": "assert_false: expected false got true",
+              "classification": "real-gap"
+            }
+          ]
+        },
+        {
+          "file": "selection/shadow-dom/tentative/Range-isPointInRange.html",
+          "harness": "OK",
+          "subtests": 2,
+          "pass": 0,
+          "failureCounts": {
+            "real-gap": 2
+          },
+          "failureSamples": [
+            {
+              "name": "isPointInRange() test for collapsed selection",
+              "status": "FAIL",
+              "message": "assert_implements: GetComposedRanges is not supported undefined",
+              "classification": "real-gap"
+            },
+            {
+              "name": "isPointInRange() test for non-collapsed selection",
+              "status": "FAIL",
+              "message": "Cannot read properties of null (reading 'getElementById')",
+              "classification": "real-gap"
+            }
+          ]
+        },
+        {
+          "file": "selection/shadow-dom/tentative/Selection-anchor-focus-rescoping.tentative.html",
+          "harness": "OK",
+          "subtests": 21,
+          "pass": 5,
+          "failureCounts": {
+            "real-gap": 16
+          },
+          "failureSamples": [
+            {
+              "name": "Open shadow tree, setBaseAndExtent(openShadowText, 1, openShadowText, 5): anchorNode and focusNode are rescoped out of the shadow tree",
+              "status": "FAIL",
+              "message": "assert_false: anchorNode Text node \"Open shadow text\" is in a shadow tree expected false got true",
+              "classification": "real-gap"
+            },
+            {
+              "name": "Open shadow tree, setBaseAndExtent(openShadowText, 1, openShadowText, 5): anchor is (body, index of openHost), focus is (body, index of openHost + 1)",
+              "status": "FAIL",
+              "message": "assert_equals: anchorNode expected Element node <body>\n<div id=\"light\">Light text</div>\n<div id=\"openHost... but got Text node \"Open shadow text\"",
+              "classification": "real-gap"
+            },
+            {
+              "name": "Open shadow tree, setBaseAndExtent(openShadowText, 5, openShadowText, 1): anchorNode and focusNode are rescoped out of the shadow tree",
+              "status": "FAIL",
+              "message": "assert_false: anchorNode Text node \"Open shadow text\" is in a shadow tree expected false got true",
+              "classification": "real-gap"
+            }
+          ]
+        },
+        {
+          "file": "selection/shadow-dom/tentative/Selection-collapse-and-extend.html",
+          "harness": "OK",
+          "subtests": 4,
+          "pass": 0,
+          "failureCounts": {
+            "real-gap": 4
+          },
+          "failureSamples": [
+            {
+              "name": "collapse can set selection to a node inside a shadow tree",
+              "status": "FAIL",
+              "message": "getSelection(...).getComposedRanges is not a function",
+              "classification": "real-gap"
+            },
+            {
+              "name": "collapse abort steps when called with a disconnected node inside a shadow tree",
+              "status": "FAIL",
+              "message": "getSelection(...).getComposedRanges is not a function",
+              "classification": "real-gap"
+            },
+            {
+              "name": "extend can set selection to a node inside a shadow tree",
+              "status": "FAIL",
+              "message": "getSelection(...).getComposedRanges is not a function",
+              "classification": "real-gap"
+            }
+          ]
+        },
+        {
+          "file": "selection/shadow-dom/tentative/Selection-deleteFromDocument-around-shadow.html",
+          "harness": "TIMEOUT",
+          "harnessMessage": "runner timeout",
+          "subtests": 33,
+          "pass": 29,
+          "failureCounts": {
+            "real-gap": 4
+          },
+          "failureSamples": [
+            {
+              "name": "Selection.deleteFromDocument() when \"<p>abc[def</p><div><shadow-root><span>Inner]Text</span></shadow-root><span>UnassignedText</span></div>\": getSelection().deleteFromDocument() shouldn't delete the content in the shadow",
+              "status": "FAIL",
+              "message": "assert_equals: expected \"<span>InnerText</span>\" but got \"<span>Text</span>\"",
+              "classification": "real-gap"
+            },
+            {
+              "name": "Selection.deleteFromDocument() when \"<p>abc[def</p><div><shadow-root><span>Inner]Text</span></shadow-root><span>UnassignedText</span></div>\": getSelection().deleteFromDocument() shouldn't delete the content in the parent DOM",
+              "status": "FAIL",
+              "message": "assert_equals: expected \"<p>abcdef</p><div><span>UnassignedText</span></div>\" but got \"<p>abc</p>\"",
+              "classification": "real-gap"
+            },
+            {
+              "name": "Selection.deleteFromDocument() when \"<div><shadow-root><span>Inner[Text</span></shadow-root><span>UnassignedText</span></div><p>abc]def</p>\": getSelection().deleteFromDocument() shouldn't delete the content in the shadow",
+              "status": "FAIL",
+              "message": "assert_equals: expected \"<span>InnerText</span>\" but got \"<span>Inner</span>\"",
+              "classification": "real-gap"
+            }
+          ]
+        },
+        {
+          "file": "selection/shadow-dom/tentative/Selection-direction.html",
+          "harness": "OK",
+          "subtests": 7,
+          "pass": 0,
+          "failureCounts": {
+            "real-gap": 7
+          },
+          "failureSamples": [
+            {
+              "name": "direction returns \"none\" when there is no selection",
+              "status": "FAIL",
+              "message": "assert_equals: expected (string) \"none\" but got (undefined) undefined",
+              "classification": "real-gap"
+            },
+            {
+              "name": "direction returns \"forward\" when there is a forward-direction selection in the document tree",
+              "status": "FAIL",
+              "message": "assert_equals: expected (string) \"forward\" but got (undefined) undefined",
+              "classification": "real-gap"
+            },
+            {
+              "name": "direction returns \"backward\" when there is a backward-direction selection in the document tree",
+              "status": "FAIL",
+              "message": "assert_equals: expected (string) \"backward\" but got (undefined) undefined",
+              "classification": "real-gap"
+            }
+          ]
+        },
+        {
+          "file": "selection/shadow-dom/tentative/Selection-getComposedRanges-collapsed.html",
+          "harness": "OK",
+          "subtests": 1,
+          "pass": 0,
+          "failureCounts": {
+            "real-gap": 1
+          },
+          "failureSamples": [
+            {
+              "name": "Setting the range to nodes in different shadow trees collapses ordinary ranges, but does not collapse composed ranges.",
+              "status": "FAIL",
+              "message": "Cannot read properties of null (reading 'nodeType')",
+              "classification": "real-gap"
+            }
+          ]
+        },
+        {
+          "file": "selection/shadow-dom/tentative/Selection-getComposedRanges-dom-mutations-removal.html",
+          "harness": "OK",
+          "subtests": 6,
+          "pass": 0,
+          "failureCounts": {
+            "real-gap": 6
+          },
+          "failureSamples": [
+            {
+              "name": "Range is fully in shadow tree. Removing shadow host collapses composed StaticRange. Note it does not update previously returned composed StaticRange.",
+              "status": "FAIL",
+              "message": "Shadow root mode must be \"open\" or \"closed\".",
+              "classification": "real-gap"
+            },
+            {
+              "name": "Range is fully in shadow tree. Removing parent of shadow host collapses composed StaticRange.",
+              "status": "FAIL",
+              "message": "Shadow root mode must be \"open\" or \"closed\".",
+              "classification": "real-gap"
+            },
+            {
+              "name": "Range is in light DOM. Removing startContainer rescopes new composed range to its parent.",
+              "status": "FAIL",
+              "message": "hello is not defined",
+              "classification": "real-gap"
+            }
+          ]
+        },
+        {
+          "file": "selection/shadow-dom/tentative/Selection-getComposedRanges-range-update.html",
+          "harness": "ERROR",
+          "harnessMessage": "Cannot read properties of null (reading 'getElementById')",
+          "subtests": 1,
+          "pass": 0,
+          "failureCounts": {
+            "real-gap": 1
+          },
+          "failureSamples": [
+            {
+              "name": "(harness)",
+              "status": "ERROR",
+              "message": "Cannot read properties of null (reading 'getElementById')",
+              "classification": "real-gap"
+            }
+          ]
+        },
+        {
+          "file": "selection/shadow-dom/tentative/Selection-getComposedRanges-slot.html",
+          "harness": "OK",
+          "subtests": 3,
+          "pass": 0,
+          "failureCounts": {
+            "real-gap": 3
+          },
+          "failureSamples": [
+            {
+              "name": "Setting the range to start on slotted content and end in shadow tree, should follow DOM tree order.",
+              "status": "FAIL",
+              "message": "host is not defined",
+              "classification": "real-gap"
+            },
+            {
+              "name": "Setting the range to start and end on slotted content, should follow DOM tree order.",
+              "status": "FAIL",
+              "message": "host is not defined",
+              "classification": "real-gap"
+            },
+            {
+              "name": "Setting the range to start on unslotted content and end in shadow tree, should follow DOM tree order.",
+              "status": "FAIL",
+              "message": "host is not defined",
+              "classification": "real-gap"
+            }
+          ]
+        },
+        {
+          "file": "selection/shadow-dom/tentative/Selection-getComposedRanges.html",
+          "harness": "OK",
+          "subtests": 12,
+          "pass": 1,
+          "failureCounts": {
+            "real-gap": 11
+          },
+          "failureSamples": [
+            {
+              "name": "getComposedRanges returns an empty sequence when there is no selection",
+              "status": "FAIL",
+              "message": "getSelection(...).getComposedRanges is not a function",
+              "classification": "real-gap"
+            },
+            {
+              "name": "getComposedRanges returns a sequence with a static range when there is a forward-direction selection in the document tree",
+              "status": "FAIL",
+              "message": "getSelection(...).getComposedRanges is not a function",
+              "classification": "real-gap"
+            },
+            {
+              "name": "getComposedRanges returns a sequence with a static range when there is a backward-direction selection in the document tree",
+              "status": "FAIL",
+              "message": "getSelection(...).getComposedRanges is not a function",
+              "classification": "real-gap"
+            }
+          ]
+        },
+        {
+          "file": "selection/shadow-dom/tentative/Selection-isCollapsed.html",
+          "harness": "ERROR",
+          "harnessMessage": "Cannot read properties of null (reading 'getElementById')",
+          "subtests": 1,
+          "pass": 0,
+          "failureCounts": {
+            "real-gap": 1
+          },
+          "failureSamples": [
+            {
+              "name": "(harness)",
+              "status": "ERROR",
+              "message": "Cannot read properties of null (reading 'getElementById')",
+              "classification": "real-gap"
+            }
+          ]
+        },
+        {
+          "file": "selection/shadow-dom/tentative/Selection-later-become-slotted-content.html",
+          "harness": "OK",
+          "subtests": 1,
+          "pass": 0,
+          "failureCounts": {
+            "real-gap": 1
+          },
+          "failureSamples": [
+            {
+              "name": "test to select a light DOM element and it becomes a slotted content after the selection",
+              "status": "FAIL",
+              "message": "sel.getComposedRanges is not a function",
+              "classification": "real-gap"
+            }
+          ]
+        },
+        {
+          "file": "selection/stringifier_editable_element.tentative.html",
+          "harness": "TIMEOUT",
+          "harnessMessage": "runner timeout",
+          "subtests": 6,
+          "pass": 1,
+          "failureCounts": {
+            "harness-limitation": 5
+          },
+          "failureSamples": [
+            {
+              "name": "select the entire input should result all the content",
+              "status": "FAIL",
+              "message": "assert_equals: expected Element node <input id=\"textInput\" value=\"This is a text\"></input> but got Element node <input id=\"dummyInput\"></input>",
+              "classification": "harness-limitation"
+            },
+            {
+              "name": "toString() works with selectionStart and selectionEnd for input",
+              "status": "FAIL",
+              "message": "assert_equals: expected \"s is\" but got \"\"",
+              "classification": "harness-limitation"
+            },
+            {
+              "name": "select the entire textarea should result all the content",
+              "status": "FAIL",
+              "message": "assert_equals: expected Element node <textarea id=\"textArea\" rows=\"5\" cols=\"40\">\n  Line one\n  ... but got Element node <input id=\"dummyInput\"></input>",
+              "classification": "harness-limitation"
+            }
+          ]
+        },
+        {
+          "file": "selection/stringifier.tentative.html",
+          "harness": "OK",
+          "subtests": 1,
+          "pass": 1
+        },
+        {
+          "file": "selection/textcontrols/click-input-after-iframe-focus.html",
+          "harness": "OK",
+          "subtests": 1,
+          "pass": 0,
+          "failureCounts": {
+            "harness-limitation": 1
+          },
+          "failureSamples": [
+            {
+              "name": "Selection behavior when selection doesn't change",
+              "status": "FAIL",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: element click intercepted error\"",
+              "classification": "harness-limitation"
+            }
+          ]
+        },
+        {
+          "file": "selection/textcontrols/focus.html",
+          "harness": "ERROR",
+          "harnessMessage": "Cannot destructure property 'p' of 'document.all' as it is undefined.",
+          "subtests": 1,
+          "pass": 0,
+          "failureCounts": {
+            "harness-limitation": 1
+          },
+          "failureSamples": [
+            {
+              "name": "(harness)",
+              "status": "ERROR",
+              "message": "Cannot destructure property 'p' of 'document.all' as it is undefined.",
+              "classification": "harness-limitation"
+            }
+          ]
+        },
+        {
+          "file": "selection/textcontrols/initial-selection-during-focus-event-propagation.html",
+          "harness": "OK",
+          "subtests": 1,
+          "pass": 0,
+          "failureCounts": {
+            "harness-limitation": 1
+          },
+          "failureSamples": [
+            {
+              "name": "Selection should've already been initialized in the text control when `focus` event is dispatched",
+              "status": "FAIL",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: element click intercepted error\"",
+              "classification": "harness-limitation"
+            }
+          ]
+        },
+        {
+          "file": "selection/textcontrols/onselectionchange-content-attribute.html",
+          "harness": "OK",
+          "subtests": 2,
+          "pass": 2
+        },
+        {
+          "file": "selection/textcontrols/selectionchange-bubble.html",
+          "harness": "OK",
+          "subtests": 4,
+          "pass": 4
+        },
+        {
+          "file": "selection/textcontrols/selectionchange-on-shadow-dom.html",
+          "harness": "OK",
+          "subtests": 1,
+          "pass": 0,
+          "failureCounts": {
+            "real-gap": 1
+          },
+          "failureSamples": [
+            {
+              "name": "selectionchange event fired on a shadow dom bubble to the document",
+              "status": "FAIL",
+              "message": "assert_equals: expected 1 but got 0",
+              "classification": "real-gap"
+            }
+          ]
+        },
+        {
+          "file": "selection/textcontrols/selectionchange.html",
+          "harness": "OK",
+          "subtests": 60,
+          "pass": 56,
+          "failureCounts": {
+            "real-gap": 4
+          },
+          "failureSamples": [
+            {
+              "name": "Calling setRangeText() on empty the input element",
+              "status": "FAIL",
+              "message": "assert_equals: expected 0 but got 1",
+              "classification": "real-gap"
+            },
+            {
+              "name": "Calling setRangeText() on empty the disconnected input element",
+              "status": "FAIL",
+              "message": "assert_equals: expected 0 but got 1",
+              "classification": "real-gap"
+            },
+            {
+              "name": "Calling setRangeText() on empty the textarea element",
+              "status": "FAIL",
+              "message": "assert_equals: expected 0 but got 1",
+              "classification": "real-gap"
+            }
+          ]
+        },
+        {
+          "file": "selection/toString-ff-bug-001.html",
+          "harness": "OK",
+          "subtests": 1,
+          "pass": 1
+        },
+        {
+          "file": "selection/toString-user-select-none.html",
+          "harness": "OK",
+          "subtests": 3,
+          "pass": 0,
+          "failureCounts": {
+            "real-gap": 3
+          },
+          "failureSamples": [
+            {
+              "name": "Selection.toString() excludes basic user-select: none content",
+              "status": "FAIL",
+              "message": "assert_equals: Basic user-select: none content should be excluded expected \"ac\" but got \"\\n    abc\\n  \"",
+              "classification": "real-gap"
+            },
+            {
+              "name": "Selection.toString() excludes nested user-select: none content",
+              "status": "FAIL",
+              "message": "assert_equals: Nested user-select: none content should be excluded expected \"start  end\" but got \"\\n    start unselectable nested\\n    text end\\n  \"",
+              "classification": "real-gap"
+            },
+            {
+              "name": "Selection.toString() includes selectable children in unselectable container",
+              "status": "FAIL",
+              "message": "assert_equals: Selectable children should be included even in unselectable container expected \"selectabletext\" but got \"\\n    selectable unselectable\\n    text\\",
+              "classification": "real-gap"
+            }
+          ]
+        },
+        {
+          "file": "selection/type.html",
+          "harness": "OK",
+          "subtests": 29,
+          "pass": 29
+        },
+        {
+          "file": "selection/user-select-on-input-and-contenteditable.html",
+          "harness": "OK",
+          "subtests": 5,
+          "pass": 0,
+          "failureCounts": {
+            "harness-limitation": 5
+          },
+          "failureSamples": [
+            {
+              "name": "selection for auto",
+              "status": "FAIL",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: element click intercepted error\"",
+              "classification": "harness-limitation"
+            },
+            {
+              "name": "selection for text",
+              "status": "FAIL",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: element click intercepted error\"",
+              "classification": "harness-limitation"
+            },
+            {
+              "name": "selection for none",
+              "status": "FAIL",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: element click intercepted error\"",
+              "classification": "harness-limitation"
             }
           ]
         }

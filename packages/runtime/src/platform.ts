@@ -1,6 +1,8 @@
 import type { Element } from "./index.js";
 import { EventTarget, HashChangeEvent, type Event } from "./events.js";
 import { Blob, File as NativeDOMFile } from "./file.js";
+import { DOMException } from "./errors.js";
+import { ILLEGAL_CONSTRUCTOR_SYMBOL } from "./internal-symbols.js";
 
 type PlatformFile = NativeDOMFile | InstanceType<typeof globalThis.File>;
 type LocationEventTarget = EventTarget & {
@@ -698,9 +700,65 @@ Object.defineProperties(Navigator.prototype, {
   }
 });
 
-export class ScreenOrientation {
-  readonly angle = 0;
-  readonly type = "landscape-primary";
+const ORIENTATION_LOCK_TYPES = new Set([
+  "any",
+  "natural",
+  "landscape",
+  "portrait",
+  "portrait-primary",
+  "portrait-secondary",
+  "landscape-primary",
+  "landscape-secondary"
+]);
+
+/**
+ * `screen.orientation`. Like Chromium on a desktop, it is a fixed landscape
+ * screen: `lock()` rejects with NotSupportedError, `unlock()` does nothing,
+ * and `change` never fires on its own.
+ */
+export class ScreenOrientation extends EventTarget {
+  // The accessor comes from EventTarget's event handler attributes.
+  declare onchange: ((event: Event) => void) | null;
+
+  constructor(symbol?: symbol) {
+    if (symbol !== ILLEGAL_CONSTRUCTOR_SYMBOL) {
+      throw new TypeError("Illegal constructor");
+    }
+    super();
+  }
+
+  get angle(): number {
+    return 0;
+  }
+
+  get type(): string {
+    return "landscape-primary";
+  }
+
+  lock(orientation: string): Promise<void> {
+    if (arguments.length === 0) {
+      return Promise.reject(
+        new TypeError(
+          "Failed to execute 'lock' on 'ScreenOrientation': 1 argument required, but only 0 present."
+        )
+      );
+    }
+    if (!ORIENTATION_LOCK_TYPES.has(String(orientation))) {
+      return Promise.reject(
+        new TypeError(
+          `Failed to execute 'lock' on 'ScreenOrientation': The provided value '${String(orientation)}' is not a valid enum value of type OrientationLockType.`
+        )
+      );
+    }
+    return Promise.reject(
+      new DOMException(
+        "screen.orientation.lock() is not available on this device.",
+        "NotSupportedError"
+      )
+    );
+  }
+
+  unlock(): void {}
 }
 
 export class Screen extends EventTarget {
@@ -710,7 +768,7 @@ export class Screen extends EventTarget {
   readonly availHeight: number;
   readonly colorDepth = 24;
   readonly pixelDepth = 24;
-  readonly orientation = new ScreenOrientation();
+  readonly orientation = new ScreenOrientation(ILLEGAL_CONSTRUCTOR_SYMBOL);
   onchange: ((event: Event) => void) | null = null;
 
   constructor(width = 1024, height = 768) {

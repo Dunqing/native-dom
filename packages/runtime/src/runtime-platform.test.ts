@@ -450,6 +450,64 @@ describe("runtime platform", () => {
     expect(dataTransfer.files.item(0)).toBe(file);
   });
 
+  it("exposes screen.orientation as a ScreenOrientation EventTarget, as Chromium does", async () => {
+    const window = new Window();
+    const orientation = window.screen.orientation;
+    expect(orientation).toBeInstanceOf(window.ScreenOrientation);
+    expect(orientation).toBeInstanceOf(EventTarget);
+    expect(() => new window.ScreenOrientation()).toThrow(TypeError);
+    expect(orientation.angle).toBe(0);
+    expect(orientation.type).toBe("landscape-primary");
+    expect(orientation.onchange).toBeNull();
+    const events: string[] = [];
+    orientation.onchange = () => events.push("handler");
+    orientation.addEventListener("change", () => events.push("listener"));
+    orientation.dispatchEvent(new window.Event("change"));
+    expect(events.sort()).toEqual(["handler", "listener"]);
+    await expect(orientation.lock("portrait")).rejects.toMatchObject({ name: "NotSupportedError" });
+    await expect(orientation.lock("sideways")).rejects.toBeInstanceOf(TypeError);
+    expect(orientation.unlock()).toBeUndefined();
+  });
+
+  it("queues one selectionchange per batch of document selection changes, as Chromium does", async () => {
+    const window = new Window();
+    const { document } = window;
+    document.body.innerHTML = "<p>one</p><p>two</p>";
+    const [first, second] = document.querySelectorAll("p");
+    const selection = window.getSelection()!;
+    let events = 0;
+    document.addEventListener("selectionchange", () => events++);
+    const nextTask = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+    selection.collapse(first!.firstChild, 1);
+    selection.extend(second!.firstChild!, 2);
+    expect(events).toBe(0);
+    await nextTask();
+    expect(events).toBe(1);
+
+    // The same selection again changes nothing.
+    selection.setBaseAndExtent(first!.firstChild!, 1, second!.firstChild!, 2);
+    selection.removeAllRanges();
+    selection.removeAllRanges();
+    await nextTask();
+    expect(events).toBe(2);
+    selection.removeAllRanges();
+    selection.collapse(first!.firstChild, 1);
+    selection.collapse(first!.firstChild, 1);
+    await nextTask();
+    expect(events).toBe(3);
+    selection.collapse(first!.firstChild, 1);
+    await nextTask();
+    expect(events).toBe(3);
+
+    // A changed direction is a change.
+    selection.setBaseAndExtent(first!.firstChild!, 1, second!.firstChild!, 2);
+    await nextTask();
+    selection.setBaseAndExtent(second!.firstChild!, 2, first!.firstChild!, 1);
+    await nextTask();
+    expect(events).toBe(5);
+  });
+
   it("supports screen details and navigator beacons", async () => {
     const window = new Window();
     const fetchCalls: Array<[string, RequestInit | undefined]> = [];
