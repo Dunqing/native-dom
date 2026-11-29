@@ -2,7 +2,7 @@
 
 Jest environment adapter for `native-dom`.
 
-The environment extends `jest-environment-node`, calls `register()` from `@native-dom/register` during setup, and restores globals during teardown.
+The environment extends `jest-environment-node` and makes Jest's global the window, as `jest-environment-jsdom` does.
 
 ## Usage
 
@@ -33,7 +33,9 @@ export default {
 
 ## Behavior
 
-Setup installs `window`, `document`, and the DOM globals provided by `@native-dom/register`. Teardown calls `unregister()` and removes the environment's `window` and `document` references from Jest's global object.
+Setup creates a window with `createWindowGlobals()` from `@native-dom/register` and installs its members on Jest's global, which is also `window`, `self`, `top`, `parent` and `document.defaultView`. So `jest.useFakeTimers()` reaches `window.setTimeout`, and `jest.spyOn(window, …)` or `Object.defineProperty(window, …)` reaches the globals. Methods are data properties; window state such as `innerWidth` forwards to the window. Node's own globals, such as `fetch` and `URL`, stay in place.
+
+Teardown closes the window, which stops its timers, and leaves the globals defined: tasks a test queued, such as React's scheduler `setImmediate`, still find `window` and `document` when they run. The host process's global object is never touched.
 
 ## Development
 

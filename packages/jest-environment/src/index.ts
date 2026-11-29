@@ -1,12 +1,30 @@
 import { TestEnvironment } from "jest-environment-node";
-import { nativeDomGlobalNames, register, unregister } from "@native-dom/register";
+import { createWindowGlobals } from "@native-dom/register";
 
 type EnvironmentConfig = ConstructorParameters<typeof TestEnvironment>[0];
 type EnvironmentContext = ConstructorParameters<typeof TestEnvironment>[1];
 
+// Jest's globals cleanup (jest-util's protectProperties) skips values carrying this
+// registered symbol. The installed constructors are shared by every test file in the
+// worker, and the window and document must stay usable after teardown.
+const jestProtectSymbol = Symbol.for("$$jest-protect-from-deletion");
+
+// Names that refer to the window itself, which is the Jest global.
+const windowSelfNames = ["window", "self", "top", "parent", "frames"];
+
+// Node's deprecated aliases for the global, which Jest leaves out.
+const skippedNames = new Set(["GLOBAL", "root", ...windowSelfNames]);
+
+/**
+ * A Jest environment whose global is the window, as with jest-environment-jsdom:
+ * `window === globalThis`, so `jest.useFakeTimers()` reaches `window.setTimeout` and
+ * `jest.spyOn(window, …)` reaches the globals. Teardown closes the window, which stops
+ * its timers, but leaves the globals defined, so tasks a test queued (React's scheduler
+ * uses `setImmediate`) still find `window` and `document` when they run.
+ */
 export default class NativeDomEnvironment extends TestEnvironment {
-  readonly #installedGlobals = new Map<string, PropertyDescriptor | undefined>();
   readonly #layout: boolean;
+  #window: { close(): void } | null = null;
 
   /** `testEnvironmentOptions: { nativeDom: { layout: true } }` turns native layout on. */
   constructor(config: EnvironmentConfig, context: EnvironmentContext) {
@@ -19,39 +37,130 @@ export default class NativeDomEnvironment extends TestEnvironment {
 
   async setup(): Promise<void> {
     await super.setup();
-    register({ layout: this.#layout });
-
-    for (const name of nativeDomGlobalNames) {
-      this.#installGlobal(name, (globalThis as Record<string, unknown>)[name]);
-    }
+    const { window, globals } = createWindowGlobals({ layout: this.#layout });
+    this.#window = window;
+    installWindow(this.global as unknown as Record<string, unknown>, window, globals);
   }
 
   async teardown(): Promise<void> {
-    this.#restoreGlobals();
-    unregister();
+    this.#window?.close();
+    this.#window = null;
     await super.teardown();
   }
+}
 
-  #installGlobal(name: string, value: unknown): void {
-    if (!this.#installedGlobals.has(name)) {
-      this.#installedGlobals.set(name, Object.getOwnPropertyDescriptor(this.global, name));
+function installWindow(
+  global: Record<string, unknown>,
+  window: object,
+  globals: ReadonlyMap<string, unknown>
+): void {
+  const target = window as Record<string, unknown>;
+  const installed = new Set<string>();
+
+  for (const [name, value] of globals) {
+    if (skippedNames.has(name)) {
+      continue;
     }
+    installed.add(name);
+    // Window state such as innerWidth stays live: assigning it reaches the window,
+    // whose matchMedia reads it.
+    if (value === null || (typeof value !== "object" && typeof value !== "function")) {
+      forward(global, target, name);
+    } else {
+      defineValue(global, name, value);
+    }
+  }
 
-    Object.defineProperty(this.global, name, {
+  // The rest of the window's members (addEventListener, scrollTo, the event handler
+  // attributes, …), leaving Node's own globals, such as fetch and URL, in place.
+  for (let proto: object | null = window; proto && proto !== Object.prototype;) {
+    for (const name of Object.getOwnPropertyNames(proto)) {
+      if (
+        installed.has(name) ||
+        skippedNames.has(name) ||
+        name === "constructor" ||
+        name.startsWith("_") ||
+        name in global
+      ) {
+        continue;
+      }
+      installed.add(name);
+      const descriptor = Object.getOwnPropertyDescriptor(proto, name)!;
+      const value = descriptor.value;
+      if (typeof value === "function") {
+        // Methods are data properties, so spies can replace them.
+        defineValue(global, name, isClassLike(name) ? value : value.bind(window));
+      } else {
+        forward(global, target, name);
+      }
+    }
+    proto = Object.getPrototypeOf(proto) as object | null;
+  }
+
+  for (const name of windowSelfNames) {
+    Object.defineProperty(global, name, {
       configurable: true,
-      writable: true,
-      value
+      enumerable: true,
+      get: () => global
     });
   }
 
-  #restoreGlobals(): void {
-    for (const [name, descriptor] of this.#installedGlobals) {
-      if (descriptor) {
-        Object.defineProperty(this.global, name, descriptor);
-      } else {
-        Reflect.deleteProperty(this.global, name);
+  const document = target.document as object;
+  Object.defineProperty(document, "defaultView", {
+    configurable: true,
+    enumerable: true,
+    get: () => global
+  });
+}
+
+function isClassLike(name: string): boolean {
+  return name[0] === name[0].toUpperCase();
+}
+
+function defineValue(global: Record<string, unknown>, name: string, value: unknown): void {
+  protect(value);
+  Object.defineProperty(global, name, {
+    configurable: true,
+    enumerable: true,
+    writable: true,
+    value
+  });
+}
+
+function forward(
+  global: Record<string, unknown>,
+  window: Record<string, unknown>,
+  name: string
+): void {
+  Object.defineProperty(global, name, {
+    configurable: true,
+    enumerable: true,
+    get: () => window[name],
+    set: (value: unknown) => {
+      // A read-only member is replaced on the global, as a browser replaces
+      // [Replaceable] attributes such as scrollX.
+      if (!Reflect.set(window, name, value)) {
+        defineValue(global, name, value);
       }
     }
-    this.#installedGlobals.clear();
+  });
+}
+
+function protect(value: unknown): void {
+  if ((typeof value !== "object" && typeof value !== "function") || value === null) {
+    return;
+  }
+  if (jestProtectSymbol in value) {
+    return;
+  }
+  try {
+    Object.defineProperty(value, jestProtectSymbol, {
+      configurable: true,
+      enumerable: false,
+      writable: true,
+      value: []
+    });
+  } catch {
+    // A frozen or non-extensible value has no properties Jest could remove.
   }
 }

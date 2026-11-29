@@ -34,6 +34,8 @@ scrolling, with a binding built with the `layout` feature). It is off by default
 
 `unregister()` restores values that existed before registration and removes globals that were created by this package.
 
+`createWindowGlobals()` creates the window and returns the same globals as a `Map` by name, without installing them, for environments with their own global object, as `@native-dom/jest-environment` uses.
+
 ## Development
 
 ```sh

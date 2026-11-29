@@ -1,0 +1,122 @@
+import { runInContext } from "node:vm";
+import { describe, expect, it } from "vite-plus/test";
+import NativeDomEnvironment from "./index.js";
+
+type EnvironmentConfig = ConstructorParameters<typeof NativeDomEnvironment>[0];
+
+function createEnvironment(): NativeDomEnvironment {
+  const config = {
+    globalConfig: {},
+    projectConfig: {
+      testEnvironmentOptions: {},
+      fakeTimers: {},
+      globals: {},
+      injectGlobals: true
+    }
+  } as unknown as EnvironmentConfig;
+  return new NativeDomEnvironment(config, {
+    console,
+    docblockPragmas: {},
+    testPath: "test.js"
+  } as unknown as ConstructorParameters<typeof NativeDomEnvironment>[1]);
+}
+
+function run<T>(environment: NativeDomEnvironment, code: string): T {
+  return runInContext(code, environment.getVmContext()!) as T;
+}
+
+describe("@native-dom/jest-environment", () => {
+  it("makes the Jest global the window", async () => {
+    const environment = createEnvironment();
+    await environment.setup();
+    expect(
+      run(
+        environment,
+        `[window === globalThis, self === window, top === window, parent === window,
+          document.defaultView === window, typeof window.addEventListener,
+          document.createElement("div") instanceof HTMLElement]`
+      )
+    ).toEqual([true, true, true, true, true, "function", true]);
+    await environment.teardown();
+  });
+
+  it("dispatches events added on the global to the window", async () => {
+    const environment = createEnvironment();
+    await environment.setup();
+    expect(
+      run(
+        environment,
+        `let count = 0;
+         addEventListener("resize", () => count++);
+         window.onresize = () => count++;
+         window.dispatchEvent(new Event("resize"));
+         count`
+      )
+    ).toBe(2);
+    await environment.teardown();
+  });
+
+  it("fakes window.setTimeout with Jest's fake timers", async () => {
+    const environment = createEnvironment();
+    await environment.setup();
+    environment.fakeTimersModern!.useFakeTimers();
+    run(environment, `globalThis.fired = false; window.setTimeout(() => { fired = true; }, 1000);`);
+    environment.fakeTimersModern!.advanceTimersByTime(1000);
+    expect(run(environment, `fired`)).toBe(true);
+    environment.fakeTimersModern!.useRealTimers();
+    await environment.teardown();
+  });
+
+  it("lets window-level mocks reach the globals", async () => {
+    const environment = createEnvironment();
+    await environment.setup();
+    expect(
+      run(
+        environment,
+        `Object.defineProperty(window, "matchMedia", { configurable: true, value: () => "mocked" });
+         const spied = [];
+         const original = window.getComputedStyle;
+         window.getComputedStyle = (element) => { spied.push(element); return original(element); };
+         getComputedStyle(document.body);
+         [matchMedia("(min-width: 1px)"), spied.length]`
+      )
+    ).toEqual(["mocked", 1]);
+    await environment.teardown();
+  });
+
+  it("keeps window state live and lets read-only members be replaced", async () => {
+    const environment = createEnvironment();
+    await environment.setup();
+    expect(
+      run(
+        environment,
+        `window.innerWidth = 500;
+         window.scrollY = 12;
+         [innerWidth, matchMedia("(max-width: 600px)").matches, scrollY]`
+      )
+    ).toEqual([500, true, 12]);
+    await environment.teardown();
+  });
+
+  it("keeps window and document defined for tasks that run after teardown", async () => {
+    const environment = createEnvironment();
+    await environment.setup();
+    const context = environment.getVmContext()!;
+    const result = new Promise<unknown>((resolve, reject) => {
+      context.resolve = resolve;
+      context.reject = reject;
+    });
+    runInContext(
+      `setImmediate(() => {
+         try {
+           resolve([typeof window, window.document.createElement("p").tagName]);
+         } catch (error) {
+           reject(error);
+         }
+       });`,
+      context
+    );
+    await environment.teardown();
+    await expect(result).resolves.toEqual(["object", "P"]);
+  });
+});
