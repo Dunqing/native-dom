@@ -116,10 +116,20 @@ evaluation. So:
   ephemerons, and their backing stores grow by copying. `addEventListener`
   scans short listener lists and keeps a `WeakSet` of callbacks only for lists
   of 32 or more.
-- Young-generation sizing is a user setting, not a runtime one: the README
-  shows `execArgv: ["--min-semi-space-size=32", "--max-semi-space-size=64"]`.
-  Measurements are in `research/browser-mode/data/2026-11-29-gc/` on the
-  research branch.
+- Young-generation sizing comes from the `nativeDom()` plugin
+  (`@native-dom/vitest/config`): `--min-semi-space-size=32
+  --max-semi-space-size=64`, up to about 100 MB more peak heap per worker. It
+  can't be part of the environment, because the environment loads inside a
+  worker that has already started, and V8 reads these flags only when an
+  isolate starts (`v8.setFlagsFromString` in a running worker changes
+  nothing). Process pools get the flags through `test.execArgv`, after the
+  user's own, written into the root and each inline project (Vitest reads
+  `execArgv` per project, and an extending project starts from the root
+  options as written, before plugins); thread pools get them through
+  `v8.setFlagsFromString` in the main process, which new worker isolates read. Measurements are in
+  `research/browser-mode/data/2026-11-29-gc/` (hand-set flags) and
+  `2026-11-29-semi-space-default/` (the plugin, including a threads-pool run)
+  on the research branch.
 
 ## Measuring
 

@@ -27,6 +27,31 @@ For CLI experiments you can also point Vitest at the built environment file:
 pnpm exec vitest run --environment ./node_modules/@native-dom/vitest/dist/index.js
 ```
 
+## Young generation
+
+Vitest starts a fresh worker for each test file with V8's default 1 MB young generation, so the module loading at the start of every file causes many scavenges, and scavenge time grows with what survives. Add the `nativeDom()` plugin to start workers with `--min-semi-space-size=32 --max-semi-space-size=64`:
+
+```ts
+// vitest.config.ts
+import { defineConfig } from "vitest/config";
+import { nativeDom } from "@native-dom/vitest/config";
+
+export default defineConfig({
+  plugins: [nativeDom()],
+  test: {
+    environment: "native-dom"
+  }
+});
+```
+
+This cuts garbage collection by about 32% on Nuxt UI's suite (wall time by about 3%) and by 13-18% on Ariakit's (wall time by up to 5%), under both process and thread pools. The cost is up to about 100 MB more peak heap per worker. It helps any DOM environment equally.
+
+- `forks` and `vmForks` (the default is `forks`): the plugin appends the flags to `test.execArgv`, at the root and in each inline project, skipping any flag you already set there or a project inherits, so your own values win. Projects listed by file or glob don't see the root's plugins; add `nativeDom()` to their own configs.
+- `threads` and `vmThreads`: Node refuses V8 flags in a worker thread's `execArgv`, but a new thread reads the process's V8 flags, so the plugin sets them in Vitest's main process. Flags Node itself was started with win.
+- Opt out with `nativeDom({ youngGeneration: false })`, or leave the plugin out.
+
+Vitest gives an environment no say over how its workers start, which is why this is a plugin rather than part of `environment: "native-dom"`. `@native-dom/vitest/config` doesn't load the runtime.
+
 ## Layout
 
 Native layout is off by default. Without it, geometry behaves as in jsdom: boxes are

@@ -16,6 +16,11 @@
       "import": "./dist/reset.js",
       "default": "./dist/reset.js"
     },
+    "./config": {
+      "types": "./dist/config.d.ts",
+      "import": "./dist/config.js",
+      "default": "./dist/config.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -42,7 +47,7 @@
     "access": "public"
   },
   "scripts": {
-    "build": "vp pack src/index.ts src/reset.ts",
+    "build": "vp pack src/index.ts src/reset.ts src/config.ts",
     "test": "vp test run --passWithNoTests",
     "typecheck": "vp check --no-fmt --no-lint --no-error-on-unmatched-pattern"
   },

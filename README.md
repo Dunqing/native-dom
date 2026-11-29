@@ -109,18 +109,21 @@ export default defineConfig({
 
 Install `vitest-environment-native-dom` for that config. Vitest loads custom environments through `vitest-environment-${name}` package names, so the scoped `@native-dom/vitest` package remains the implementation module rather than the config string.
 
-Vitest starts a fresh worker process for each test file, and each starts with a 1 MB young generation, so most of its garbage collection is scavenges of module-loading data that survives anyway. A larger young generation from the start cuts that work:
+Vitest starts a fresh worker for each test file, and each starts with a 1 MB young generation, so most of its garbage collection is scavenges of module-loading data that survives anyway. The `nativeDom()` plugin gives the workers a larger young generation from the start (`--min-semi-space-size=32 --max-semi-space-size=64`):
 
 ```ts
+import { defineConfig } from "vitest/config";
+import { nativeDom } from "@native-dom/vitest/config";
+
 export default defineConfig({
+  plugins: [nativeDom()],
   test: {
-    environment: "native-dom",
-    execArgv: ["--min-semi-space-size=32", "--max-semi-space-size=64"]
+    environment: "native-dom"
   }
 });
 ```
 
-On Ariakit's suite this cut garbage collection by 18% and wall time by about 5%; on Nuxt UI's, GC by 31% and wall time by about 3%. Workers use up to about 100 MB more memory at peak. It works the same with any DOM environment. `--min-semi-space-size` must go in `execArgv`, because Node refuses it in `NODE_OPTIONS`.
+On Nuxt UI's suite this cuts garbage collection by about 32% and wall time by about 3%; on Ariakit's, GC by 13-18% and wall time by up to 5%. Workers use up to about 100 MB more memory at peak. Your own `test.execArgv` values for either flag win, and `nativeDom({ youngGeneration: false })` turns it off. Vitest gives an environment no say over how its workers start, so this takes the plugin; the flags can't go in `NODE_OPTIONS`, which refuses `--min-semi-space-size`. See the [`@native-dom/vitest` README](packages/vitest/README.md#young-generation) for the pools it covers.
 
 Jest:
 
