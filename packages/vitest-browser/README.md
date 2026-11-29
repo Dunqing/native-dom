@@ -46,6 +46,7 @@ The plugin sets:
 - `test.css`: `{ include: /.+/ }`, unless the project sets it.
 - A setup file of its own, before the project's.
 - `test.server.deps.inline`: `@vitest/browser*`, `vitest-browser-*` and this package, so their imports of `vitest/browser` reach the in-process version. Add any other dependency that imports `vitest/browser`.
+- `test.deps.optimizer.client.enabled`: `true`, unless the project sets it. In the browser, Vite pre-bundles dependencies; in Node, Vitest's client optimizer bundles the ones `optimizeDeps.include` lists the same way (it doesn't discover others). The plugin keeps `vitest`, `vitest/browser` and the packages it inlines out of that bundle.
 
 The keyboard and pointer actions run through `@testing-library/user-event`, which the package loads on the first action of a test file, not with its setup file.
 

@@ -22,6 +22,7 @@ const inlineDependencies = [
 interface TestOptions {
   browser?: Record<string, unknown>;
   css?: unknown;
+  deps?: { optimizer?: Record<string, { enabled?: boolean } | undefined> };
   environment?: string;
   environmentOptions?: Record<string, unknown> & { nativeDom?: Record<string, unknown> };
   pool?: string;
@@ -52,6 +53,13 @@ function findBrowserDist(root: string): BrowserDist {
   }
   const browserEntry = createRequire(playwrightEntry).resolve("@vitest/browser");
   return { browser: dirname(browserEntry), playwright: dirname(playwrightEntry) };
+}
+
+// An optimizeDeps.include entry ("pkg", "pkg/sub" or "parent > pkg") naming a
+// module this plugin inlines or resolves.
+function handledByPlugin(entry: string): boolean {
+  const id = entry.split(">").pop()!.trim();
+  return /^vitest(\/|$)/.test(id) || inlineDependencies.some((pattern) => pattern.test(`/${id}/`));
 }
 
 const toArray = <T>(value: T | T[] | undefined): T[] =>
@@ -93,6 +101,20 @@ export function nativeDomBrowser(): Plugin {
       test.setupFiles = [ownModule("setup"), ...toArray(test.setupFiles)];
       const deps = ((test.server ??= {}).deps ??= {});
       if (deps.inline !== true) deps.inline = [...inlineDependencies, ...toArray(deps.inline)];
+      // A browser loads the dependencies Vite pre-bundles; in Node, Vitest's client
+      // optimizer bundles those listed in optimizeDeps.include the same way (bits-ui:
+      // its svelte entries, 0.15 of the suite's time).
+      const optimizer = ((test.deps ??= {}).optimizer ??= {});
+      optimizer.client = { ...optimizer.client, enabled: optimizer.client?.enabled ?? true };
+    },
+    // Before Vitest's own hook (order "post") reads optimizeDeps: modules this
+    // plugin resolves or inlines stay out of the pre-bundle, or a bundle would get
+    // its own copy of the in-process `vitest/browser`.
+    configEnvironment(name, config) {
+      if (name !== "client") return;
+      const optimizeDeps = config.optimizeDeps;
+      const own = (optimizeDeps?.include ?? []).filter(handledByPlugin);
+      if (own.length) optimizeDeps!.exclude = [...(optimizeDeps!.exclude ?? []), ...own];
     },
     resolveId(source, importer) {
       if (source === "vitest/browser" || source === "@vitest/browser/context") return context;

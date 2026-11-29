@@ -64,6 +64,14 @@ turns `test.browser` off for that project (see the package README). Decided
   wall time.
 - Testing Library is not inlined: Vite transforming it per file cost Vuetify
   about 1 s of wall time; only packages that import `vitest/browser` are.
+- Vitest's client dependency optimizer is on unless the project sets it
+  (`test.deps.optimizer.client.enabled`): a browser loads the dependencies
+  Vite pre-bundles, and in Node the optimizer bundles those
+  `optimizeDeps.include` lists the same way. bits-ui (svelte's entries, from
+  SvelteKit's plugin) went from 1.32-1.43x to 1.55-1.68x Chromium with 15-20%
+  less CPU and no more memory; Vuetify, which lists none, is unchanged (t62).
+  The plugin keeps `vitest`, `vitest/browser` and the packages it inlines out
+  of the bundle.
 - `@testing-library/user-event`, which the provider's keyboard and pointer
   actions use, loads on a test file's first action, not with the setup file:
   it brings a second `@testing-library/dom` and aria-query next to the

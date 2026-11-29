@@ -22,6 +22,7 @@ describe("nativeDomBrowser()", () => {
     expect(test.environmentOptions).toEqual({ nativeDom: { layout: true } });
     expect(test.pool).toBe("threads");
     expect(test.css).toEqual({ include: /.+/ });
+    expect(test.deps.optimizer.client).toEqual({ enabled: true });
   });
 
   it("puts its setup file first and keeps the project's settings", () => {
@@ -30,7 +31,8 @@ describe("nativeDomBrowser()", () => {
       pool: "forks",
       css: false,
       environmentOptions: { nativeDom: { url: "http://localhost/" } },
-      server: { deps: { inline: ["my-lib"] } }
+      server: { deps: { inline: ["my-lib"] } },
+      deps: { optimizer: { client: { enabled: false, include: ["dep"] } } }
     });
     expect(test.setupFiles).toHaveLength(2);
     expect(test.setupFiles[0]).toMatch(/setup\.(ts|js)$/);
@@ -42,6 +44,26 @@ describe("nativeDomBrowser()", () => {
     });
     expect(test.server.deps.inline).toContain("my-lib");
     expect(test.server.deps.inline.length).toBeGreaterThan(1);
+    expect(test.deps.optimizer.client).toEqual({ enabled: false, include: ["dep"] });
+  });
+
+  it("keeps the modules it resolves out of the client pre-bundle", () => {
+    const plugin = nativeDomBrowser();
+    const configEnvironment = plugin.configEnvironment as (name: string, config: any) => void;
+    const optimizeDeps = {
+      include: ["svelte", "vitest-browser-svelte", "a > @vitest/browser/context", "vitest/browser"],
+      exclude: ["other"]
+    };
+    configEnvironment("client", { optimizeDeps });
+    expect(optimizeDeps.exclude).toEqual([
+      "other",
+      "vitest-browser-svelte",
+      "a > @vitest/browser/context",
+      "vitest/browser"
+    ]);
+    const ssr = { optimizeDeps: { include: ["vitest-browser-svelte"] } };
+    configEnvironment("ssr", ssr);
+    expect(ssr.optimizeDeps).toEqual({ include: ["vitest-browser-svelte"] });
   });
 
   it("runs browser-mode tests in process", { timeout: 60_000 }, async () => {
