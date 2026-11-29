@@ -4,7 +4,7 @@
   "branch": "coord/perf-2",
   "default_branch": "main",
   "main_at_start": "75111f1",
-  "run_limit": 7,
+  "run_limit": 10,
   "dispatcher": "session_018ogydc3L7sFN2jJJhbt7UQ",
   "pending_check": "trig_0151BEkhzDQAfMyW9ngSWtg6",
   "report_session": "session_018ogydaePCys4c1PsLuw7xg",
@@ -16,8 +16,10 @@
     "targets": "docs/design/defaults.md 'Performance targets': browser mode >= 1.5x Chromium; real-world own cost >= 2x lower than happy-dom"
   },
   "queue_order": [
-    "t41",
-    "t33",
-    "t39"
+    "t42",
+    "t43",
+    "t44",
+    "t45",
+    "t46"
   ]
 }

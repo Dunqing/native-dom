@@ -1,0 +1,21 @@
+{
+  "id": "t46",
+  "title": "Profile-driven own-cost fixes: tanstack react-query and solid-query",
+  "depends_on": [
+    "t33",
+    "t39"
+  ],
+  "files": [
+    "decided by fresh react-query/solid-query profiles; NOT files t45 is changing (check its wip branch and coordinate in your result) or t37's, not css.ts/rendering.ts (t28) unless landed",
+    "research data on research/browser-mode-on-native-dom"
+  ],
+  "brief": "Under the user's \"I just reset usage, we need to speed up the development to achieve more\" (decisions.md 2026-11-29 ~09:30). After t33 (runtime module evaluation) and t39 (element creation) land, take a fresh release-binding profile of tanstack react-query and solid-query on the latest main and fix the top own-cost items until the suite reaches 4x lower own cost than happy-dom or the remaining items are each under ~2% (then report what's left, ranked). Latest numbers: react-query 3.19x (gap 409 ms), solid-query 3.40x (gap 150 ms) at t32 (5c22b82); nuxt-ui 2.36x (23.40 vs 55.25 s, gap 9.6 s) at t38 (d2dfefd); t38 found the tree-link getters are only ~0.36 s of nuxt-ui's DOM CPU, so the rest of the 'small functions' needs a breakdown. Each fix lands with the full gate (+native-core.yml if native-core changes), WPT 0 unexpected, happy-dom upstream 0 unexpected, and an interleaved own-cost before/after with commit and build. Another profile task (t45 nuxt-ui / t46 tanstack / t37 Ariakit) runs in parallel: before editing a file, check the other tasks' wip branches and result notes, and leave hotspots in files they're changing as notes. Targets: docs/design/defaults.md (a68fd1f): real-world own cost >= 4x lower than happy-dom (state each suite's gap to 4x); browser mode >= 1.5x Chromium. Main at d2dfefd when added. Follow Chromium (docs/design/defaults.md).",
+  "model": null,
+  "status": "todo",
+  "session": null,
+  "attempts": 0,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}

@@ -1,0 +1,20 @@
+{
+  "id": "t43",
+  "title": "meta color-scheme through Stylo's Device",
+  "depends_on": [],
+  "files": [
+    "native-core: the page color-scheme flag (document/, stylo Device setup in src/stylo/media.rs or where the Device is built)",
+    "runtime meta element handling for name=color-scheme (next to t23's content-language handling)",
+    "WPT html/semantics/document-metadata expectations",
+    "not Stylo flush/traversal code; not css.ts/rendering.ts (t28)"
+  ],
+  "brief": "Under the user's \"I just reset usage, we need to speed up the development to achieve more\" (decisions.md 2026-11-29 ~09:30). t23 (results/t23-a1.json) left meta color-scheme (11 WPT document-metadata files) because Stylo resolves color-scheme: normal and CanvasText from the device: the page's color-scheme (from <meta name=color-scheme>, dynamic changes included) has to reach Stylo's Device, as Chromium. t34 (40808cd) and t35 (e255331) have landed. Done: those files pass or are recorded as real gaps with a reason, 0 unexpected in document-metadata and css folders, happy-dom upstream 0 unexpected, full gate + native-core.yml, NATIVE_DOM_STYLE_VERIFY clean on a Stylo test. Note any Stylo change in docs/design/stylo-servo-gaps.md. Correctness: don't time it. Targets: docs/design/defaults.md (a68fd1f): real-world own cost >= 4x lower than happy-dom (state each suite's gap to 4x); browser mode >= 1.5x Chromium. Main at d2dfefd when added. Follow Chromium (docs/design/defaults.md).",
+  "model": null,
+  "status": "running",
+  "session": null,
+  "attempts": 1,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}
