@@ -511,10 +511,14 @@ export function styloBindingFor(element: Element): StyloBinding | null {
     return null;
   }
   const binding = document._native as unknown as StyloBinding;
-  const view = document.defaultView as { innerWidth?: number; innerHeight?: number } | null;
+  // The window's own viewport, not the script-visible innerWidth (see Window).
+  const view = document.defaultView as {
+    _viewportWidth?: number;
+    _viewportHeight?: number;
+  } | null;
   syncStyloReducedMotion(view);
-  const width = view?.innerWidth ?? 1024;
-  const height = view?.innerHeight ?? 768;
+  const width = view?._viewportWidth ?? 1024;
+  const height = view?._viewportHeight ?? 768;
   const viewport = `${Math.round(width)}x${Math.round(height)}`;
   const known = styloSheetInputs.get(document);
   if (known && sheetInputsCurrent(known, binding, document, viewport)) {

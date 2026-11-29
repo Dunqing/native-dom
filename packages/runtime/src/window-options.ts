@@ -65,8 +65,8 @@ interface HappyDOMWindowLike {
   devicePixelRatio: number;
   dispatchEvent?(event: unknown): boolean;
   Event?: new (type: string) => unknown;
-  innerHeight: number;
-  innerWidth: number;
+  _viewportHeight: number;
+  _viewportWidth: number;
   location: { href: string };
   navigator: { userAgent: string };
   outerHeight: number;
@@ -198,19 +198,19 @@ function applyWindowSize(
   const width = numberOption(size.width, Number.NaN);
   const height = numberOption(size.height, Number.NaN);
   if (Number.isFinite(width)) {
-    window.innerWidth = width;
+    window._viewportWidth = width;
     window.outerWidth = width;
   }
   if (Number.isFinite(height)) {
-    window.innerHeight = height;
+    window._viewportHeight = height;
     window.outerHeight = height;
   }
 }
 
 function syncViewportSetting(settings: Record<string, unknown>, window: HappyDOMWindowLike): void {
   settings.viewport = {
-    height: window.innerHeight,
-    width: window.innerWidth
+    height: window._viewportHeight,
+    width: window._viewportWidth
   };
 }
 

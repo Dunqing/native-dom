@@ -253,6 +253,18 @@ describe.skipIf(!hasLayout)("getComputedStyle", () => {
     // Inline boxes and elements without a box keep their computed values.
     expect([style("s").width, style("n").width]).toEqual(["auto", "50%"]);
   });
+
+  it("keeps fixed-length margins and padding at their computed values", () => {
+    const window = page(
+      "",
+      `<div id=d style="padding-right: 14.4px; margin-left: 3.3px; width: 10.3px"></div>`
+    );
+    const style = window.getComputedStyle(window.document.getElementById("d")!);
+    // Chromium rounds only the laid-out width to layout units here.
+    expect(
+      ["padding-right", "margin-left", "width"].map((name) => style.getPropertyValue(name))
+    ).toEqual(["14.4px", "3.3px", "10.2969px"]);
+  });
 });
 
 describe.skipIf(!hasLayout)("size containment", () => {
@@ -913,5 +925,33 @@ describe.skipIf(!hasLayout)("SVG geometry", () => {
         .map((e) => e.id || e.localName)
         .slice(0, 3)
     ).toEqual(["r", "g", "s"]);
+  });
+});
+
+describe.skipIf(!hasLayout)("the viewport", () => {
+  it("is not read from the script-visible innerWidth and innerHeight", () => {
+    const window = page("", `<div id=d style="width: 50vw; height: 10px"></div>`);
+    const { documentElement } = window.document;
+    // A test can make innerWidth read clientWidth, which Chromium computes without it.
+    Object.defineProperty(window, "innerWidth", {
+      configurable: true,
+      get: () => documentElement.clientWidth + 1
+    });
+    Object.defineProperty(window, "innerHeight", { configurable: true, value: 10 });
+    expect(documentElement.clientWidth).toBe(800);
+    expect(window.innerWidth).toBe(801);
+    expect(documentElement.clientHeight).toBe(600);
+    expect(window.document.getElementById("d")!.getBoundingClientRect().width).toBe(400);
+    expect(window.matchMedia("(min-width: 800px)").matches).toBe(true);
+  });
+
+  it("follows innerWidth assignments and resizes", () => {
+    const window = page("", `<div id=d style="width: 50vw; height: 10px"></div>`);
+    const box = window.document.getElementById("d")!;
+    window.innerWidth = 600;
+    expect(box.getBoundingClientRect().width).toBe(300);
+    window.resizeTo(400, 300);
+    expect([window.innerWidth, window.innerHeight]).toEqual([400, 300]);
+    expect(box.getBoundingClientRect().width).toBe(200);
   });
 });

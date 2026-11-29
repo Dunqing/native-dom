@@ -1932,20 +1932,21 @@ function evaluateMediaCondition(condition: string, window: Window): boolean {
   const value = rawValue.trim();
   switch (feature) {
     case "min-width":
-      return !value || window.innerWidth >= parseMediaLength(value, window, "width");
+      return !value || window._viewportWidth >= parseMediaLength(value, window, "width");
     case "max-width":
-      return !value || window.innerWidth <= parseMediaLength(value, window, "width");
+      return !value || window._viewportWidth <= parseMediaLength(value, window, "width");
     case "width":
-      return !value || window.innerWidth === parseMediaLength(value, window, "width");
+      return !value || window._viewportWidth === parseMediaLength(value, window, "width");
     case "min-height":
-      return !value || window.innerHeight >= parseMediaLength(value, window, "height");
+      return !value || window._viewportHeight >= parseMediaLength(value, window, "height");
     case "max-height":
-      return !value || window.innerHeight <= parseMediaLength(value, window, "height");
+      return !value || window._viewportHeight <= parseMediaLength(value, window, "height");
     case "height":
-      return !value || window.innerHeight === parseMediaLength(value, window, "height");
+      return !value || window._viewportHeight === parseMediaLength(value, window, "height");
     case "orientation":
       return (
-        !value || value === (window.innerWidth >= window.innerHeight ? "landscape" : "portrait")
+        !value ||
+        value === (window._viewportWidth >= window._viewportHeight ? "landscape" : "portrait")
       );
     case "prefers-color-scheme":
       return !value || value === mediaDeviceSetting(window, "prefersColorScheme", "light");
@@ -2033,7 +2034,7 @@ function compareMediaRange(left: number, operator: string, right: number): boole
 }
 
 function mediaFeatureSize(window: Window, feature: "height" | "width"): number {
-  return feature === "width" ? window.innerWidth : window.innerHeight;
+  return feature === "width" ? window._viewportWidth : window._viewportHeight;
 }
 
 function parseMediaLength(value: string, window: Window, viewportAxis: "height" | "width"): number {
@@ -2049,15 +2050,15 @@ function parseMediaLength(value: string, window: Window, viewportAxis: "height" 
     case "em":
       return numeric * mediaRootFontSize(window);
     case "vw":
-      return (numeric * window.innerWidth) / 100;
+      return (numeric * window._viewportWidth) / 100;
     case "vh":
-      return (numeric * window.innerHeight) / 100;
+      return (numeric * window._viewportHeight) / 100;
     case "vmin":
-      return (numeric * Math.min(window.innerWidth, window.innerHeight)) / 100;
+      return (numeric * Math.min(window._viewportWidth, window._viewportHeight)) / 100;
     case "vmax":
-      return (numeric * Math.max(window.innerWidth, window.innerHeight)) / 100;
+      return (numeric * Math.max(window._viewportWidth, window._viewportHeight)) / 100;
     default:
-      return viewportAxis === "width" ? window.innerWidth : window.innerHeight;
+      return viewportAxis === "width" ? window._viewportWidth : window._viewportHeight;
   }
 }
 
@@ -2071,7 +2072,7 @@ function mediaRootFontSize(window: Window): number {
 }
 
 function mediaAspectRatio(window: Window): number {
-  return window.innerWidth / window.innerHeight;
+  return window._viewportWidth / window._viewportHeight;
 }
 
 function parseMediaRatio(value: string): number {
@@ -2146,6 +2147,35 @@ const windowEventDescriptor: PropertyDescriptor = {
       value,
       writable: true
     });
+  }
+};
+
+// innerWidth and innerHeight report the viewport, which the window keeps in
+// _viewportWidth and _viewportHeight. Layout, media queries and the root element's
+// client size read those, never the script-visible properties: a test may redefine
+// innerWidth with a getter that reads documentElement.clientWidth, which in Chromium
+// doesn't call back into the property. Assigning innerWidth still resizes the
+// viewport, as happy-dom and jsdom suites expect.
+const windowViewportDescriptors: PropertyDescriptorMap = {
+  innerWidth: {
+    configurable: true,
+    enumerable: true,
+    get(this: Window) {
+      return this._viewportWidth;
+    },
+    set(this: Window, value: number) {
+      this._viewportWidth = value;
+    }
+  },
+  innerHeight: {
+    configurable: true,
+    enumerable: true,
+    get(this: Window) {
+      return this._viewportHeight;
+    },
+    set(this: Window, value: number) {
+      this._viewportHeight = value;
+    }
   }
 };
 
@@ -2285,8 +2315,11 @@ export class Window extends EventTarget {
   readonly escape = globalThis.escape;
   readonly unescape = globalThis.unescape;
   readonly customElements = new CustomElementRegistry();
-  innerWidth: number;
-  innerHeight: number;
+  declare innerWidth: number;
+  declare innerHeight: number;
+  /** The viewport size, which innerWidth and innerHeight report. */
+  _viewportWidth: number;
+  _viewportHeight: number;
   outerWidth: number;
   outerHeight: number;
   devicePixelRatio = 1;
@@ -2650,11 +2683,12 @@ export class Window extends EventTarget {
     super();
     // window.event is [Replaceable] and, as a [Global] interface's attribute, an own property.
     Object.defineProperty(this, "event", windowEventDescriptor);
+    Object.defineProperties(this, windowViewportDescriptors);
     Object.defineProperties(this, windowLazyHostProperties);
     const options = normalizeWindowOptions(htmlOrOptions, url);
     this._nativeLayout = options.layout;
-    this.innerWidth = options.width;
-    this.innerHeight = options.height;
+    this._viewportWidth = options.width;
+    this._viewportHeight = options.height;
     this.outerWidth = options.width;
     this.outerHeight = options.height;
     this.navigator = new Navigator({
@@ -2995,8 +3029,8 @@ export class Window extends EventTarget {
 
   resizeBy(width: number, height: number): void {
     this.resizeTo(
-      this.innerWidth + (Number.isFinite(Number(width)) ? Number(width) : 0),
-      this.innerHeight + (Number.isFinite(Number(height)) ? Number(height) : 0)
+      this._viewportWidth + (Number.isFinite(Number(width)) ? Number(width) : 0),
+      this._viewportHeight + (Number.isFinite(Number(height)) ? Number(height) : 0)
     );
   }
 
@@ -3020,11 +3054,11 @@ export class Window extends EventTarget {
 
     const parsedFeatures = parseWindowOpenFeatures(features);
     const openedWindow = new Window({
-      height: parsedFeatures.height ?? this.innerHeight,
+      height: parsedFeatures.height ?? this._viewportHeight,
       layout: this._nativeLayout,
       settings: this[HAPPY_DOM_API].settings as WindowOptions["settings"],
       url: resolvedUrl,
-      width: parsedFeatures.width ?? this.innerWidth
+      width: parsedFeatures.width ?? this._viewportWidth
     });
     if (normalizedTarget !== "_blank") {
       openedWindow.name = normalizedTarget;
@@ -7517,7 +7551,7 @@ export class Element extends Node {
       return layoutClientSize(this, box, "width");
     }
     const viewport = this.#viewportWindow();
-    return viewport ? viewport.innerWidth : elementBox(this).width;
+    return viewport ? viewport._viewportWidth : elementBox(this).width;
   }
 
   get clientHeight(): number {
@@ -7526,7 +7560,7 @@ export class Element extends Node {
       return layoutClientSize(this, box, "height");
     }
     const viewport = this.#viewportWindow();
-    return viewport ? viewport.innerHeight : elementBox(this).height;
+    return viewport ? viewport._viewportHeight : elementBox(this).height;
   }
 
   // Without native layout, the root element's client area is still the
@@ -11630,7 +11664,7 @@ export class HTMLIFrameElement extends HTMLElement {
     if (frame._nativeLayout && hasNativeLayout(this) && layoutBoxOf(this)) {
       const width = this.clientWidth;
       const height = this.clientHeight;
-      if (width !== frame.innerWidth || height !== frame.innerHeight) {
+      if (width !== frame._viewportWidth || height !== frame._viewportHeight) {
         frame[HAPPY_DOM_API].setViewport({ width, height });
       }
     }

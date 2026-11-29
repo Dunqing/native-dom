@@ -712,14 +712,22 @@ function layoutIntersectionEntry(
     return null;
   }
   const document = target.ownerDocument;
-  const view = document?.defaultView as { innerWidth?: number; innerHeight?: number } | null;
+  const view = document?.defaultView as {
+    _viewportWidth?: number;
+    _viewportHeight?: number;
+  } | null;
   const rootElement =
     root && (root as { nodeType?: unknown }).nodeType === 1 ? (root as Element) : null;
   let bounds: Box;
   if (rootElement) {
     bounds = paddingBox(rootElement);
   } else {
-    bounds = { left: 0, top: 0, right: view?.innerWidth ?? 1024, bottom: view?.innerHeight ?? 768 };
+    bounds = {
+      left: 0,
+      top: 0,
+      right: view?._viewportWidth ?? 1024,
+      bottom: view?._viewportHeight ?? 768
+    };
   }
   const [mt, mr, mb, ml] = rootMargin.split(" ");
   const width = bounds.right - bounds.left;

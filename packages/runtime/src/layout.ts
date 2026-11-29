@@ -314,6 +314,8 @@ function readLayoutBox(
   return box;
 }
 
+const fixedLength = /^-?[\d.]+(?:e[+-]?\d+)?px$/;
+
 const usedValueProperties = new Set([
   "width",
   "height",
@@ -334,6 +336,15 @@ const usedValueProperties = new Set([
  */
 export function usedStyleValue(element: Element, property: string): string | null {
   if (!usedValueProperties.has(property) || !hasNativeLayout(element)) {
+    return null;
+  }
+  // Chromium reports a margin or padding that is a fixed length as its computed value,
+  // not rounded to layout units: only percentages, calc() and auto margins resolve
+  // against layout. Width and height always report the laid-out size.
+  if (
+    (property.startsWith("margin") || property.startsWith("padding")) &&
+    fixedLength.test(computedStyleFor(element).getPropertyValue(property))
+  ) {
     return null;
   }
   const box = layoutBoxOf(element);
@@ -526,10 +537,10 @@ export function isInlineBox(element: Element): boolean {
 
 function viewportSize(element: Element): { width: number; height: number } {
   const view = element.ownerDocument?.defaultView as
-    | { innerWidth?: number; innerHeight?: number }
+    | { _viewportWidth?: number; _viewportHeight?: number }
     | null
     | undefined;
-  return { width: view?.innerWidth ?? 1024, height: view?.innerHeight ?? 768 };
+  return { width: view?._viewportWidth ?? 1024, height: view?._viewportHeight ?? 768 };
 }
 
 export function layoutClientSize(

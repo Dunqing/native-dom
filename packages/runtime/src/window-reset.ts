@@ -63,8 +63,8 @@ export function resetWindow(window: Window): WindowPendingTasks {
   window.localStorage.clear();
   window.sessionStorage.clear();
   if (
-    window.innerWidth !== initial.width ||
-    window.innerHeight !== initial.height ||
+    window._viewportWidth !== initial.width ||
+    window._viewportHeight !== initial.height ||
     window.devicePixelRatio !== 1
   ) {
     happyDOMApiOf(window)!.setViewport({
