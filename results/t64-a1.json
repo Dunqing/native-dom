@@ -21,7 +21,7 @@
   "notes_for_other_tasks": {
     "t45": "wip/perf-2-t45 touched docs/design/performance.md and packages/vitest/src/index.ts; it landed (e86ef32) before this, no conflict."
   },
-  "research": "Scripts and raw results kept locally only (/home/user/t64-perf: ab.sh, summ.py, pss.mjs, run1/); the summary above has the numbers.",
+  "research": "wip/perf-2-t64 53f8e3b: wip-t64/ (ab.sh, summ.py, pss.mjs, run1/ raw reports and mem.jsonl, summary.txt)",
   "ci": "CI not run (billing)",
   "wip_branch": "wip/perf-2-t64"
 }
