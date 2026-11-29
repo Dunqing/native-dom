@@ -463,7 +463,9 @@ export const environment: Environment = {
       teardown(global) {
         const teardownProfile = startProfile();
         const teardownStart = mark(teardownProfile);
-        window.close();
+        // Vitest runs this only as the worker stops, so dropping native state now would
+        // cost time and free nothing the exit doesn't.
+        window._closeBeforeExit();
         if (runtimeStatsEnabled) {
           emitRuntimeStats();
           setRuntimeStatsEnabled(false);

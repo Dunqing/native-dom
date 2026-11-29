@@ -151,6 +151,71 @@ pub struct NativeDocument {
     stylo_queued_sheets: Vec<stylo::SheetHandle>,
     #[cfg(feature = "layout")]
     layout: Option<Box<layout::LayoutEngine>>,
+    /// The values `layout_box_into` writes, shared with the runtime as one `Float64Array`
+    /// (`layout_geometry_buffer`), so a geometry read allocates nothing on either side.
+    #[cfg(feature = "layout")]
+    geometry: std::rc::Rc<GeometryBuffer>,
+}
+
+#[napi]
+impl NativeDocument {
+    /// Drops the document's style and layout engines when its window closes, so their
+    /// memory goes now rather than when V8 finalizes the document. The nodes stay. Style
+    /// and layout reads then answer as before styles were pushed; pushing sheets again
+    /// starts a new engine.
+    #[napi]
+    pub fn dispose_rendering(&mut self) {
+        #[cfg(feature = "stylo")]
+        {
+            self.stylo = None;
+            self.stylo_queued_sheets = Vec::new();
+        }
+        #[cfg(feature = "layout")]
+        {
+            self.layout = None;
+        }
+    }
+}
+
+/// The number of values in a layout box (see `NativeDocument::layout_box`).
+#[cfg(feature = "layout")]
+const GEOMETRY_LEN: usize = 26;
+
+#[cfg(feature = "layout")]
+type GeometryBuffer = [std::cell::Cell<f64>; GEOMETRY_LEN];
+
+#[cfg(feature = "layout")]
+fn geometry_values(g: &layout::BoxGeometry) -> [f64; GEOMETRY_LEN] {
+    let flag = |b: bool| if b { 1.0 } else { 0.0 };
+    [
+        g.x,
+        g.y,
+        g.width,
+        g.height,
+        g.border.left,
+        g.border.top,
+        g.border.right,
+        g.border.bottom,
+        g.padding.left,
+        g.padding.top,
+        g.padding.right,
+        g.padding.bottom,
+        g.scroll_width,
+        g.scroll_height,
+        flag(g.position_fixed),
+        g.transformed.left,
+        g.transformed.top,
+        g.transformed.right,
+        g.transformed.bottom,
+        flag(g.scroll_reversed_x),
+        flag(g.scroll_reversed_y),
+        g.margin.left,
+        g.margin.top,
+        g.margin.right,
+        g.margin.bottom,
+        flag(g.inline),
+    ]
+    .map(|v| v as f64)
 }
 
 #[cfg(feature = "layout")]
@@ -171,42 +236,63 @@ impl NativeDocument {
             return Ok(None);
         }
         let engine = self.layout.as_ref().unwrap();
-        let Some(g) = engine.geometry(id) else {
-            return Ok(Some(Vec::new()));
-        };
         Ok(Some(
-            [
-                g.x,
-                g.y,
-                g.width,
-                g.height,
-                g.border.left,
-                g.border.top,
-                g.border.right,
-                g.border.bottom,
-                g.padding.left,
-                g.padding.top,
-                g.padding.right,
-                g.padding.bottom,
-                g.scroll_width,
-                g.scroll_height,
-                if g.position_fixed { 1.0 } else { 0.0 },
-                g.transformed.left,
-                g.transformed.top,
-                g.transformed.right,
-                g.transformed.bottom,
-                if g.scroll_reversed_x { 1.0 } else { 0.0 },
-                if g.scroll_reversed_y { 1.0 } else { 0.0 },
-                g.margin.left,
-                g.margin.top,
-                g.margin.right,
-                g.margin.bottom,
-                if g.inline { 1.0 } else { 0.0 },
-            ]
-            .iter()
-            .map(|v| *v as f64)
-            .collect(),
+            engine
+                .geometry(id)
+                .map(|g| geometry_values(&g).to_vec())
+                .unwrap_or_default(),
         ))
+    }
+
+    /// `layout_box` without a result array: writes the values into the document's geometry
+    /// buffer (`layout_geometry_buffer`) and returns 1, or returns 0 when the element
+    /// generates no box and -1 when styles were never pushed.
+    #[napi]
+    pub fn layout_box_into(&mut self, element_id: i64, version: f64) -> Result<i32> {
+        let id = decode_node_id(element_id)?;
+        if !self.layout_flush(version) {
+            return Ok(-1);
+        }
+        let Some(g) = self.layout.as_ref().unwrap().geometry(id) else {
+            return Ok(0);
+        };
+        for (cell, value) in self.geometry.iter().zip(geometry_values(&g)) {
+            cell.set(value);
+        }
+        Ok(1)
+    }
+
+    /// The buffer `layout_box_into` writes, as a `Float64Array` over the document's memory,
+    /// or `null` where the runtime doesn't allow external buffers (the runtime then calls
+    /// `layout_box`). The runtime asks once per document and keeps the array.
+    #[napi]
+    pub fn layout_geometry_buffer<'env>(
+        &self,
+        env: &'env napi::Env,
+    ) -> Result<Option<napi::bindgen_prelude::Float64ArraySlice<'env>>> {
+        use std::{cell::Cell, rc::Rc};
+        let buffer = self.geometry.clone();
+        // Cell<f64> has f64's layout.
+        let data = buffer.as_ptr() as *mut f64;
+        let copied = Rc::new(Cell::new(false));
+        let hint = (buffer, copied.clone());
+        // SAFETY: `data` points to GEOMETRY_LEN f64s owned by the buffer, which the hint
+        // keeps alive until the array is collected; the buffer never moves.
+        let array = unsafe {
+            napi::bindgen_prelude::Float64ArraySlice::from_external(
+                env,
+                data,
+                GEOMETRY_LEN,
+                hint,
+                |_, hint| {
+                    hint.1.set(true);
+                    drop(hint.0);
+                },
+            )
+        }?;
+        // Without external buffers napi-rs copies the data and finalizes at once; a copy
+        // would go stale.
+        Ok(if copied.get() { None } else { Some(array) })
     }
 
     /// The border boxes of the fragments of `element_id` (one per line box an inline
@@ -871,6 +957,8 @@ impl NativeDocument {
             stylo_queued_sheets: Vec::new(),
             #[cfg(feature = "layout")]
             layout: None,
+            #[cfg(feature = "layout")]
+            geometry: Default::default(),
         }
     }
 
@@ -2238,6 +2326,8 @@ pub fn parse_html_document_native(html: String) -> Result<NativeDocument> {
         stylo_queued_sheets: Vec::new(),
         #[cfg(feature = "layout")]
         layout: None,
+        #[cfg(feature = "layout")]
+        geometry: Default::default(),
     })
 }
 

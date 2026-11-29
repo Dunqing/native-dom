@@ -17,6 +17,9 @@ import type { Element } from "./index.js";
 
 interface LayoutBinding extends StyloBinding {
   layoutBox(id: number, version: number): number[] | null;
+  /** 1: the box is in the geometry buffer; 0: no box; -1: styles were never pushed. */
+  layoutBoxInto?(id: number, version: number): number;
+  layoutGeometryBuffer?(): Float64Array | null;
   layoutHitTest(
     x: number,
     y: number,
@@ -87,7 +90,11 @@ interface Native {
   version: number;
 }
 
-function nativeFor(element: Element): Native | null {
+/**
+ * The layout binding of `element`'s document, after the flushes a layout read needs, or
+ * null when native layout does not cover the element.
+ */
+function layoutBindingFor(element: Element): LayoutBinding | null {
   if (!layoutEnabled(element)) {
     return null;
   }
@@ -101,9 +108,17 @@ function nativeFor(element: Element): Native | null {
   if (!binding || typeof binding.layoutBox !== "function") {
     return null;
   }
+  return binding as LayoutBinding;
+}
+
+function nativeFor(element: Element): Native | null {
+  const binding = layoutBindingFor(element);
+  if (!binding) {
+    return null;
+  }
   const document = element.ownerDocument as unknown as { _styleVersion(): number };
   return {
-    binding: binding as LayoutBinding,
+    binding,
     id: (element as unknown as { _nativeId: number })._nativeId,
     version: document._styleVersion()
   };
@@ -136,75 +151,167 @@ export function hasNativeLayout(element: Element): boolean {
  * caller falls back to the stubs), `null` when it generates no box.
  */
 export function layoutBoxOf(element: Element): LayoutBox | null | undefined {
-  const native = nativeFor(element);
-  if (!native) {
+  const binding = layoutBindingFor(element);
+  if (!binding) {
     // Detached elements have no box once layout is native.
     return hasNativeLayout(element) && !element.isConnected ? null : undefined;
   }
   // Boxes stay the same until the document mutates or the engine gets other inputs (see
   // renderInputs in rendering.ts), and scrolling and visibility checks read the same ones
-  // many times in between. nativeFor has pushed any changed sheets by now.
-  const document = element.ownerDocument as unknown as { _mutationVersion(): number };
+  // many times in between. layoutBindingFor has pushed any changed sheets by now.
+  const document = element.ownerDocument as unknown as LayoutDocument;
   const mutationVersion = document._mutationVersion();
   const inputs = renderInputsVersion();
-  const cached = layoutBoxCache.get(element);
+  let cached = layoutBoxCache.get(element);
   if (
-    cached?.document === document &&
-    cached.binding === native.binding &&
+    cached !== undefined &&
+    cached.document === document &&
+    cached.binding === binding &&
     cached.mutationVersion === mutationVersion &&
     cached.inputs === inputs
   ) {
     return cached.box;
   }
-  const box = readLayoutBox(native);
-  layoutBoxCache.set(element, { document, binding: native.binding, mutationVersion, inputs, box });
-  return box;
+  if (cached === undefined) {
+    cached = { document, binding, mutationVersion, inputs, box: undefined, storage: null };
+    layoutBoxCache.set(element, cached);
+  } else {
+    cached.document = document;
+    cached.binding = binding;
+    cached.mutationVersion = mutationVersion;
+    cached.inputs = inputs;
+  }
+  cached.box = readLayoutBox(
+    binding,
+    document,
+    (element as unknown as { _nativeId: number })._nativeId,
+    cached
+  );
+  return cached.box;
 }
 
-const layoutBoxCache = new WeakMap<
-  Element,
-  {
-    document: object;
-    binding: object;
-    mutationVersion: number;
-    inputs: number;
-    box: LayoutBox | null | undefined;
-  }
->();
+interface LayoutDocument {
+  _mutationVersion(): number;
+  _styleVersion(): number;
+}
 
-function readLayoutBox(native: Native): LayoutBox | null | undefined {
-  const values = native.binding.layoutBox(native.id, native.version);
-  if (values === null) {
-    return undefined;
+interface LayoutBoxCacheEntry {
+  document: object;
+  binding: object;
+  mutationVersion: number;
+  inputs: number;
+  box: LayoutBox | null | undefined;
+  /** The element's box object, refilled in place when its geometry is read again. */
+  storage: LayoutBox | null;
+}
+
+const layoutBoxCache = new WeakMap<Element, LayoutBoxCacheEntry>();
+
+/**
+ * Each document's geometry buffer (`layoutGeometryBuffer`), which `layoutBoxInto` writes,
+ * or null where the binding has none or external buffers are refused (Electron).
+ */
+const geometryBuffers = new WeakMap<object, Float64Array | null>();
+
+function geometryBufferOf(binding: LayoutBinding): Float64Array | null {
+  let buffer = geometryBuffers.get(binding);
+  if (buffer === undefined) {
+    buffer =
+      typeof binding.layoutGeometryBuffer === "function" &&
+      typeof binding.layoutBoxInto === "function"
+        ? binding.layoutGeometryBuffer()
+        : null;
+    geometryBuffers.set(binding, buffer);
   }
-  if (values.length === 0) {
-    return null;
+  return buffer;
+}
+
+/**
+ * Reads the element's box: one napi call that writes the values into the document's
+ * geometry buffer and returns a number, so a read allocates nothing once the element has a
+ * box object; without the buffer, from the array `layoutBox` returns.
+ */
+function readLayoutBox(
+  binding: LayoutBinding,
+  document: LayoutDocument,
+  id: number,
+  entry: LayoutBoxCacheEntry
+): LayoutBox | null | undefined {
+  const buffer = geometryBufferOf(binding);
+  let values: ArrayLike<number>;
+  if (buffer !== null) {
+    const status = binding.layoutBoxInto!(id, document._styleVersion());
+    if (status !== 1) {
+      return status === 0 ? null : undefined;
+    }
+    values = buffer;
+  } else {
+    const array = binding.layoutBox(id, document._styleVersion());
+    if (array === null) {
+      return undefined;
+    }
+    if (array.length === 0) {
+      return null;
+    }
+    values = array;
   }
-  return {
-    x: values[0],
-    y: values[1],
-    width: values[2],
-    height: values[3],
-    borderLeft: values[4],
-    borderTop: values[5],
-    borderRight: values[6],
-    borderBottom: values[7],
-    paddingLeft: values[8],
-    paddingTop: values[9],
-    paddingRight: values[10],
-    paddingBottom: values[11],
-    scrollWidth: values[12],
-    scrollHeight: values[13],
-    scrollReversedX: values[19] === 1,
-    scrollReversedY: values[20] === 1,
-    fixed: values[14] === 1,
-    transformed: [values[15], values[16], values[17], values[18]],
-    marginLeft: values[21],
-    marginTop: values[22],
-    marginRight: values[23],
-    marginBottom: values[24],
-    inline: values[25] === 1
-  };
+  const box = entry.storage;
+  if (box === null) {
+    entry.storage = {
+      x: values[0],
+      y: values[1],
+      width: values[2],
+      height: values[3],
+      borderLeft: values[4],
+      borderTop: values[5],
+      borderRight: values[6],
+      borderBottom: values[7],
+      paddingLeft: values[8],
+      paddingTop: values[9],
+      paddingRight: values[10],
+      paddingBottom: values[11],
+      scrollWidth: values[12],
+      scrollHeight: values[13],
+      scrollReversedX: values[19] === 1,
+      scrollReversedY: values[20] === 1,
+      fixed: values[14] === 1,
+      transformed: [values[15], values[16], values[17], values[18]],
+      marginLeft: values[21],
+      marginTop: values[22],
+      marginRight: values[23],
+      marginBottom: values[24],
+      inline: values[25] === 1
+    };
+    return entry.storage;
+  }
+  box.x = values[0];
+  box.y = values[1];
+  box.width = values[2];
+  box.height = values[3];
+  box.borderLeft = values[4];
+  box.borderTop = values[5];
+  box.borderRight = values[6];
+  box.borderBottom = values[7];
+  box.paddingLeft = values[8];
+  box.paddingTop = values[9];
+  box.paddingRight = values[10];
+  box.paddingBottom = values[11];
+  box.scrollWidth = values[12];
+  box.scrollHeight = values[13];
+  box.scrollReversedX = values[19] === 1;
+  box.scrollReversedY = values[20] === 1;
+  box.fixed = values[14] === 1;
+  const transformed = box.transformed;
+  transformed[0] = values[15];
+  transformed[1] = values[16];
+  transformed[2] = values[17];
+  transformed[3] = values[18];
+  box.marginLeft = values[21];
+  box.marginTop = values[22];
+  box.marginRight = values[23];
+  box.marginBottom = values[24];
+  box.inline = values[25] === 1;
+  return box;
 }
 
 const usedValueProperties = new Set([

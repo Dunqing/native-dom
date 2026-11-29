@@ -367,6 +367,7 @@ import { Range, Selection, StaticRange } from "./range.js";
 import {
   applyElementScroll,
   computedStyleFor,
+  disposeDocumentRendering,
   elementBox,
   elementDisplay,
   normalizeScrollValue,
@@ -2678,7 +2679,7 @@ export class Window extends EventTarget {
     this[HAPPY_DOM_API] = createHappyDOMApi(
       this,
       options,
-      () => this.#closeWindow(),
+      () => this.#closeWindow(true),
       () => this.#waitUntilComplete()
     );
     syncStyloReducedMotion(this);
@@ -3135,7 +3136,16 @@ export class Window extends EventTarget {
   }
 
   close(): void {
-    this.#closeWindow();
+    this.#closeWindow(true);
+  }
+
+  /**
+   * Closes the window as its process or worker stops: as `close()`, but leaves the
+   * native style and layout engines to the exit, which frees them anyway (Vitest
+   * tears environments down only as the worker stops).
+   */
+  _closeBeforeExit(): void {
+    this.#closeWindow(false);
   }
 
   async #waitUntilComplete(): Promise<void> {
@@ -3224,9 +3234,12 @@ export class Window extends EventTarget {
     this.#trackAsyncTask(value);
   }
 
-  #closeWindow(): void {
+  #closeWindow(disposeRendering: boolean): void {
     this.#closed = true;
     disconnectMutationObserversForDocument(this.document);
+    if (disposeRendering) {
+      disposeDocumentRendering(this.document);
+    }
     for (const handle of this.#timeouts) {
       hostClearTimeout(handle);
     }

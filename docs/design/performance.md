@@ -39,6 +39,14 @@ profile says otherwise.
   JavaScript (`styloComputedValues`). An inline style write is one call that
   sets the property and returns the new `cssText` for the style attribute, and
   `checkVisibility` is one call that walks the flat tree natively.
+- **Return fixed-size numbers through a shared typed array.** A layout box is
+  26 numbers: `layoutBoxInto` writes them into the document's geometry buffer, a
+  `Float64Array` over native memory handed out once (`layoutGeometryBuffer`),
+  and returns a status number, and the runtime refills the element's cached box
+  object in place. A box read after a change went from 862 to 192 B of JS heap
+  and 2 to 0 Rust allocator calls, 2.6 to 1.0-1.4 µs (`clientWidth`, 304fd5a,
+  release+layout). Without external buffers the runtime calls `layoutBox` as
+  before.
 - **Walk the tree in Rust, not through wrappers.** A JavaScript loop over
   `parentNode` or `getRootNode()` costs a napi call and a wrapper per
   ancestor. Insertion's host-including ancestor check is one
@@ -132,6 +140,20 @@ cold, once per file, and count in full towards own cost.
   event with its own `EventTarget`, as a `BroadcastChannel` message on VueUse
   showed): until undici has loaded, those three globals give Node's classes
   to a caller inside undici, found from a three-frame stack.
+
+## Closing a window
+
+`close()` drops the document's native style and layout engines
+(`disposeRendering`), most of its native memory: a closed window still
+referenced kept 18.9 MB of Rust for 10,000 nodes and 400 rules, 5.5 MB after.
+As in Chromium, a document without a browsing context is not rendered, so
+styles and geometry then fall back to the unrendered answers, and its nodes
+stay usable for tasks that run after a Jest teardown. Dropping the engines
+costs about 3.5 ms there, so the Vitest environment, whose teardown runs only
+as the worker stops, closes with `_closeBeforeExit()` and leaves them to the
+exit. Rendering keeps no strong reference to a document: the animation-time
+memo used to hold the last one read, with all its native state, after every
+reference to its window was gone (18.8 MB in the same probe, 0.3 MB now).
 
 ## Code caching
 

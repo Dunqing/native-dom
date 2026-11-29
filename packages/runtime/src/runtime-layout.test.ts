@@ -88,6 +88,34 @@ describe.skipIf(!hasLayout)("native layout", () => {
     expect(box.offsetParent).toBe(null);
   });
 
+  it("keeps each element's box apart from the next read's", () => {
+    const window = page(
+      "body { margin: 0 }",
+      `<div id=a style="width: 10px; height: 1px"></div><div id=b style="width: 20px; height: 2px"></div>`
+    );
+    const a = window.document.getElementById("a") as HTMLElement;
+    const b = window.document.getElementById("b") as HTMLElement;
+    expect([a.offsetWidth, b.offsetWidth, a.offsetHeight, b.offsetTop]).toEqual([10, 20, 1, 1]);
+    a.style.width = "30px";
+    expect([b.offsetWidth, a.offsetWidth, b.offsetWidth]).toEqual([20, 30, 20]);
+  });
+
+  it("stops rendering a closed window's document, which stays usable", () => {
+    const window = page(
+      "body { margin: 0 } #box { width: 50px; color: red }",
+      `<div id=box></div>`
+    );
+    const box = window.document.getElementById("box") as HTMLElement;
+    expect(box.offsetWidth).toBe(50);
+    expect(window.getComputedStyle(box).color).toBe("rgb(255, 0, 0)");
+    window.close();
+    expect(box.offsetWidth).toBe(0);
+    window.document.head.append(window.document.createElement("style"));
+    const p = window.document.createElement("p");
+    box.append(p);
+    expect([p.tagName, p.parentNode]).toEqual(["P", box]);
+  });
+
   it("breaks text into lines and reports inline fragments", () => {
     const window = page(
       "body { margin: 0; font: 16px Arial }",

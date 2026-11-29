@@ -332,6 +332,33 @@ export function bumpRenderInputs(): void {
   renderInputs++;
 }
 
+// Documents whose window closed (disposeDocumentRendering).
+const renderingDisposed = new WeakSet<object>();
+
+/**
+ * Ends the rendering of `document`, whose window closed: as in Chromium, a document
+ * without a browsing context is not rendered, so computed styles and geometry fall back
+ * to what unrendered documents get. The native style and layout engines (most of a
+ * document's native memory, more than its nodes) are dropped now instead of when V8
+ * finalizes the document; the nodes stay, so scripts that run after the window closed
+ * can still use the document.
+ */
+export function disposeDocumentRendering(document: Document): void {
+  if (renderingDisposed.has(document)) {
+    return;
+  }
+  renderingDisposed.add(document);
+  styloSheetInputs.delete(document);
+  styloPushedSheets.delete(document);
+  // The memo is the one strong reference rendering keeps to a document.
+  if (animationTimeMemo.document === document) {
+    clearAnimationTimeMemo();
+  }
+  (document._native as unknown as { disposeRendering?(): void }).disposeRendering?.();
+  // Cached boxes and styles were computed with the engines.
+  bumpRenderInputs();
+}
+
 /** See `renderInputs`. */
 export function renderInputsVersion(): number {
   return renderInputs;
@@ -493,6 +520,9 @@ export function styloBindingFor(element: Element): StyloBinding | null {
   if (known && sheetInputsCurrent(known, binding, document, viewport)) {
     syncWebAnimations(document, binding);
     return binding;
+  }
+  if (renderingDisposed.has(document)) {
+    return null;
   }
   const inputs: StyloSheetInputs = {
     binding,
