@@ -127,7 +127,8 @@ pub struct DocumentStore {
     /// matches. Few at once, so a list.
     modal_dialogs: Vec<NodeId>,
     /// Document fragments that are a template element's contents.
-    template_contents: FxHashSet<NodeId>,
+    /// Template contents fragments, each with its template element.
+    template_contents: FxHashMap<NodeId, NodeId>,
     /// Custom elements a constructor ran for.
     constructed_custom_elements: FxHashSet<NodeId>,
     /// The `is` value of customized built-in elements, which serialization
@@ -177,6 +178,9 @@ pub struct DocumentStore {
     freed_slots: Vec<u32>,
     /// Roots of subtrees removed since the last `reclaim_detached`.
     detached_roots: Vec<NodeId>,
+    /// Nodes that may be wrapped roots of detached trees: removed while held, or created
+    /// by script, since the runtime last asked (`detached_wrapper_trees`).
+    wrapped_detached: Vec<NodeId>,
     reclaim_scratch: Vec<NodeId>,
     reclaim_keys: Vec<(u8, CompactString, NodeId)>,
     /// Whether the runtime marks the nodes it holds, so removed ones can be freed. A
@@ -286,7 +290,7 @@ impl DocumentStore {
             undefined_custom_elements: FxHashSet::default(),
             custom_states: FxHashMap::default(),
             modal_dialogs: Vec::new(),
-            template_contents: FxHashSet::default(),
+            template_contents: FxHashMap::default(),
             constructed_custom_elements: FxHashSet::default(),
             is_values: FxHashMap::default(),
             cdata_sections: FxHashSet::default(),
@@ -307,6 +311,7 @@ impl DocumentStore {
             free_slots: Vec::new(),
             freed_slots: Vec::new(),
             detached_roots: Vec::new(),
+            wrapped_detached: Vec::new(),
             reclaim_scratch: Vec::new(),
             reclaim_keys: Vec::new(),
             node_freeing: FreeingSwitch(false),
@@ -351,7 +356,7 @@ impl DocumentStore {
             undefined_custom_elements: FxHashSet::default(),
             custom_states: FxHashMap::default(),
             modal_dialogs: Vec::new(),
-            template_contents: FxHashSet::default(),
+            template_contents: FxHashMap::default(),
             constructed_custom_elements: FxHashSet::default(),
             is_values: FxHashMap::default(),
             cdata_sections: FxHashSet::default(),
@@ -372,6 +377,7 @@ impl DocumentStore {
             free_slots: Vec::new(),
             freed_slots: Vec::new(),
             detached_roots: Vec::new(),
+            wrapped_detached: Vec::new(),
             reclaim_scratch: Vec::new(),
             reclaim_keys: Vec::new(),
             node_freeing: FreeingSwitch(false),
@@ -1030,7 +1036,7 @@ impl DocumentStore {
         while let Some(parent) = self.node(current).ok().and_then(|node| node.parent) {
             current = parent;
         }
-        self.template_contents.contains(&current)
+        self.template_contents.contains_key(&current)
     }
 
     pub(crate) fn set_template_content(
@@ -1042,7 +1048,7 @@ impl DocumentStore {
         match &mut self.node_mut(element_id)?.kind {
             NodeKind::Element(element) => {
                 element.template_content = Some(content_id);
-                self.template_contents.insert(content_id);
+                self.template_contents.insert(content_id, element_id);
                 Ok(())
             }
             _ => Err(StoreError::InvalidNode(element_id)),

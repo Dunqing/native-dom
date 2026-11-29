@@ -11,6 +11,7 @@ import {
   LINK_PREVIOUS_SIBLING,
   TreeLinks
 } from "./tree-links.js";
+import { WrapperGroup } from "./wrapper-groups.js";
 import {
   Attr,
   NamedNodeMap,
@@ -3536,6 +3537,8 @@ export class Node extends EventTarget {
   #textContentCacheVersion = -1;
   /** Attributes and text an element without a parent hasn't sent to native-core yet. */
   _pendingInit: PendingElementInit | null = null;
+  /** The group the document holds this wrapper's detached tree in (wrapper-groups.ts). */
+  _lifetimeGroup: WrapperGroup | null = null;
 
   constructor(document: Document, id: NodeId, nodeName: string | null = null) {
     super();
@@ -4745,6 +4748,10 @@ export class Node extends EventTarget {
     replaced: Node | null = null
   ): void {
     ensurePreInsertionValidity(this, node, child, method, replaced);
+    // An inserted node's tree and the parent's become one, with one state (wrapper-groups.ts).
+    if (this._lifetimeGroup !== null || (node instanceof Node && node._lifetimeGroup !== null)) {
+      this._document._keepTreesForInsertion(this, node instanceof Node ? node : null);
+    }
   }
 
   #assertAllInsertable(nodes: readonly NodeInput[], method: string): void {
@@ -4797,7 +4804,15 @@ export class Node extends EventTarget {
   }
 
   #toNode(node: NodeInput): Node {
-    return typeof node === "string" ? this._document.createTextNode(node) : node;
+    if (typeof node !== "string") {
+      return node;
+    }
+    const text = this._document.createTextNode(node);
+    // It is inserted here next: a tree the document holds weakly takes it now.
+    if (this._lifetimeGroup !== null) {
+      this._document._keepTreesForInsertion(this, text);
+    }
+    return text;
   }
 
   #toMutationNodes(nodes: NodeInput[]): Node[] | null {
@@ -4892,6 +4907,14 @@ Object.defineProperties(Node.prototype, {
 
 // Read both slots into locals before constructing a wrapper or recursing.
 const wrapMetadata = new Float64Array(2);
+/** Node ids past this aren't mirrored or marked, so their wrappers sit in a `Map`. */
+const MAX_DENSE_NODE_ID = 0x7fffffff;
+/** A node id's slot index plus one (`NodeId::to_js_number`). */
+const NODE_ID_INDEX_MASK = 0xffffff;
+/** Wrappers made between sweeps of detached trees (`#sweepDetachedWrappers`). */
+const WRAPPER_SWEEP_INTERVAL = 4096;
+/** Ancestors `#groupOfTree` reads before it asks native-core. */
+const MAX_GROUP_WALK = 32;
 
 export class Document extends Node {
   #children: HTMLCollection<Element> | null = null;
@@ -4901,7 +4924,27 @@ export class Document extends Node {
   _native: NativeDocumentBinding;
   /** The native tree links, read without a napi call; replaced with `_native`. */
   _links: TreeLinks;
-  #wrappers = new Map<NodeId, Node>();
+  /** Wrappers by slot index (`#wrapperFor`); a wrapper whose id differs is another node's. */
+  #wrappers: (Node | undefined)[] = [];
+  /** Wrappers of ids past the mirrored range, which have no dense slot. */
+  #wideWrappers: Map<NodeId, Node> | null = null;
+  /** Wrappers adopted into another document, by their old id here. */
+  #adoptedWrappers: Map<NodeId, Node> | null = null;
+  /**
+   * Wrappers of swept detached trees, held weakly (wrapper-groups.ts): the group of each slot's
+   * wrapper, and the wrapper's position in it.
+   */
+  #weakGroups: (WeakRef<WrapperGroup | Node> | undefined)[] = [];
+  #weakPositions: number[] = [];
+  #weakCount = 0;
+  #wrappersSinceSweep = 0;
+  #groupRegistry: FinalizationRegistry<number[] | number> | null = null;
+  /** The group of wrappers alone in their trees (`WrapperGroup.single`). */
+  #singleGroup: WrapperGroup | null = null;
+  /** Ids of collected groups, released to native-core in one call per batch. */
+  #releasedIds: number[] = [];
+  /** Advances when the native store is replaced, so releases for the old one are ignored. */
+  #storeEpoch = 0;
   /** Whether a form has a wrapper, whose named properties insertions must then keep current. */
   #hasFormWrappers = false;
   #activeElement: Element | null = null;
@@ -5965,7 +6008,7 @@ export class Document extends Node {
     }
     let changed = false;
     for (const id of ids) {
-      const element = this.#wrappers.get(id) as HTMLElement | undefined;
+      const element = this.#wrapperFor(id) as HTMLElement | undefined;
       const state = element && htmlElementState.get(element);
       if (!state) {
         continue;
@@ -6084,7 +6127,11 @@ export class Document extends Node {
     }
     this._native = prepareNativeDocument(parseHtmlDocumentNative(html));
     this.#contentType = "text/html";
-    this.#wrappers = new Map();
+    this.#storeEpoch++;
+    this.#groupRegistry = null;
+    this.#singleGroup = null;
+    this.#releasedIds = [];
+    this.#resetWrappers();
     this.#activeElement = null;
     this.#selectorFocusIds = [];
     this.#selectorTargetId = null;
@@ -6174,7 +6221,7 @@ export class Document extends Node {
     this._native.setHtmlDocument(contentType === "text/html");
     // A document created by script is in no-quirks mode.
     this._native.setQuirksMode(false);
-    this.#wrappers = new Map();
+    this.#resetWrappers();
     this._setActiveElement(null);
     this.#namespaces.clear();
     this.#localNames.clear();
@@ -6230,7 +6277,7 @@ export class Document extends Node {
 
   /** The existing wrapper for `id`, without creating one. */
   _existingWrapper(id: NodeId): Node | undefined {
-    return this.#wrappers.get(id);
+    return this.#wrapperFor(id);
   }
 
   /** Whether this is the document its window shows, so events propagate on to the window. */
@@ -6259,24 +6306,498 @@ export class Document extends Node {
 
   /** Replacement stores may reuse the numeric ids held by old wrappers. */
   _ownsWrapper(node: Node): boolean {
-    return this.#wrappers.get(node._nativeId) === node;
+    return this.#wrapperFor(node._nativeId) === node;
   }
 
-  /** Caches `node` as `id`'s wrapper and marks the node held, so it is never freed. */
+  /** `id`'s wrapper, if it has one. */
+  #wrapperFor(id: NodeId): Node | undefined {
+    if (id > MAX_DENSE_NODE_ID) {
+      return this.#wideWrappers?.get(id);
+    }
+    const index = (id & NODE_ID_INDEX_MASK) - 1;
+    const node = this.#wrappers[index];
+    if (node !== undefined && node._nativeId === id) {
+      return node;
+    }
+    if (this.#weakCount !== 0) {
+      const weak = this.#weakWrapperFor(id, index);
+      if (weak !== undefined) {
+        return weak;
+      }
+    }
+    return this.#adoptedWrappers === null ? undefined : this.#adoptedWrappers.get(id);
+  }
+
+  #weakWrapperFor(id: NodeId, index: number): Node | undefined {
+    const target = this.#weakGroups[index]?.deref();
+    if (target === undefined) {
+      return undefined;
+    }
+    const node =
+      target instanceof WrapperGroup
+        ? (target.nodes[this.#weakPositions[index]!] as Node | undefined)
+        : target;
+    return node !== undefined && node._nativeId === id ? node : undefined;
+  }
+
+  /**
+   * Caches `node` as the wrapper of `id`, a node just created (it has no other wrapped node
+   * in its tree), and marks the node held, so it is never freed.
+   */
   #remember(id: NodeId, node: Node): void {
-    this.#wrappers.set(id, node);
+    if (id > MAX_DENSE_NODE_ID) {
+      (this.#wideWrappers ??= new Map()).set(id, node);
+      return;
+    }
+    const index = (id & NODE_ID_INDEX_MASK) - 1;
+    const wrappers = this.#wrappers;
+    // Fill up to the slot, so the array stays dense rather than turn into a dictionary.
+    while (wrappers.length < index) {
+      wrappers.push(undefined);
+    }
+    wrappers[index] = node;
     this._links.hold(id);
+    if (++this.#wrappersSinceSweep >= WRAPPER_SWEEP_INTERVAL) {
+      this._sweepDetachedWrappers();
+    }
   }
 
-  /** Marks ids the runtime keeps without wrappers (static lists, event paths) as held. */
+  /**
+   * `#remember` for a node that may be in a tree whose wrappers the document holds weakly:
+   * the new wrapper joins that tree's group, so it lives and dies with the others.
+   */
+  #rememberFound(id: NodeId, node: Node): void {
+    this.#remember(id, node);
+    if (this.#weakCount !== 0 && id <= MAX_DENSE_NODE_ID && node._lifetimeGroup === null) {
+      const group = this.#groupOfTree(id);
+      if (group !== null) {
+        this.#joinGroup(group, id, node);
+      }
+    }
+  }
+
+  /** Marks ids the runtime keeps without wrappers (static lists, event paths) as pinned. */
   _holdIds(ids: ArrayLike<NodeId>): void {
-    this._links.holdAll(ids);
+    this._links.pinAll(ids);
+  }
+
+  /**
+   * Keeps `node`, a wrapper moving to another document, as the wrapper of its old id here,
+   * which static lists and event paths may still name. Its id is about to change.
+   */
+  _wrapperAdoptedAway(node: Node): void {
+    const id = node._nativeId;
+    if (this.#wrapperFor(id) !== node) {
+      return;
+    }
+    const group = node._lifetimeGroup;
+    if (group !== null) {
+      this._dissolveWrapperGroup(group, node);
+    }
+    if (id <= MAX_DENSE_NODE_ID) {
+      this.#wrappers[(id & NODE_ID_INDEX_MASK) - 1] = undefined;
+      (this.#adoptedWrappers ??= new Map()).set(id, node);
+    }
+  }
+
+  /**
+   * Keeps `node`, wrapped just now, with `anchor`'s tree: in `anchor`'s group when the
+   * document holds that tree weakly (a shadow root attached to a grouped host).
+   */
+  _keepWithTree(anchor: Node, node: Node): void {
+    if (
+      anchor._lifetimeGroup !== null &&
+      node._lifetimeGroup === null &&
+      this.#wrapperFor(node._nativeId) === node
+    ) {
+      this.#joinGroup(this.#groupFor(anchor), node._nativeId, node);
+    }
+  }
+
+  /**
+   * Before `node` is inserted under `parent`, one of which the document holds weakly: a
+   * grouped parent takes the node's tree into its group, as a detached tree being built
+   * does, and a node joining a strongly held tree goes back to strong entries.
+   */
+  _keepTreesForInsertion(parent: Node, node: Node | null): void {
+    const parentGroup = parent._lifetimeGroup;
+    if (node === null) {
+      // A string: `#toNode` makes its text node join the parent's group.
+      return;
+    }
+    const nodeGroup = node._lifetimeGroup;
+    if (parentGroup !== null && parentGroup.document === this && node.ownerDocument === this) {
+      if (nodeGroup !== null) {
+        this.#groupFor(parent).link(this.#groupFor(node));
+        return;
+      }
+      // A strong node that roots its own tree joins; one moved out of another tree (a
+      // connected one, possibly) leaves the parent's tree strong instead.
+      const id = node._nativeId;
+      const links = this._links;
+      if (id <= MAX_DENSE_NODE_ID && links.parentOrHost(id) === 0) {
+        const group = this.#groupFor(parent);
+        if (links.read(id, LINK_FIRST_CHILD) === null) {
+          if (this.#wrapperFor(id) === node) {
+            this.#joinGroup(group, id, node);
+          }
+          return;
+        }
+        const wrapped = this._native.wrappedNodesInTree?.(id);
+        if (wrapped !== undefined && wrapped !== null) {
+          for (let position = 0; position < wrapped.length; position++) {
+            const other = wrapped[position]!;
+            const wrapper = this.#wrappers[(other & NODE_ID_INDEX_MASK) - 1];
+            if (wrapper !== undefined && wrapper._nativeId === other) {
+              this.#joinGroup(group, other, wrapper);
+            }
+          }
+          return;
+        }
+      }
+      parentGroup.document._dissolveWrapperGroup(parentGroup, parent);
+      return;
+    }
+    if (parentGroup !== null) {
+      parentGroup.document._dissolveWrapperGroup(parentGroup, parent);
+    }
+    if (nodeGroup !== null) {
+      nodeGroup.document._dissolveWrapperGroup(nodeGroup, node);
+    }
+  }
+
+  #resetWrappers(): void {
+    this.#wrappers = [];
+    this.#wideWrappers = null;
+    this.#adoptedWrappers = null;
+    this.#weakGroups = [];
+    this.#weakPositions = [];
+    this.#weakCount = 0;
+    this.#wrappersSinceSweep = 0;
+  }
+
+  /**
+   * Moves the wrappers of detached trees nothing but wrappers keeps into groups the document
+   * holds weakly (wrapper-groups.ts). Runs every `WRAPPER_SWEEP_INTERVAL` wrappers.
+   */
+  _sweepDetachedWrappers(): void {
+    this.#wrappersSinceSweep = 0;
+    const native = this._native;
+    if (native.detachedWrapperTrees === undefined || !this._links.freeing) {
+      return;
+    }
+    const trees = native.detachedWrapperTrees();
+    let position = 0;
+    while (position < trees.length) {
+      const count = trees[position++]!;
+      this.#groupTree(trees, position, position + count);
+      position += count;
+    }
+  }
+
+  #groupTree(ids: Uint32Array, start: number, end: number): void {
+    const nodes: Node[] = [];
+    const groupIds: number[] = [];
+    let joined: WrapperGroup | null = null;
+    let others: WrapperGroup[] | null = null;
+    for (let position = start; position < end; position++) {
+      const id = ids[position]!;
+      const index = (id & NODE_ID_INDEX_MASK) - 1;
+      const strong = this.#wrappers[index];
+      if (strong !== undefined && strong._nativeId === id) {
+        nodes.push(strong);
+        groupIds.push(id);
+        continue;
+      }
+      const weak = this.#weakCount === 0 ? undefined : this.#weakWrapperFor(id, index);
+      const group =
+        weak === undefined || weak._lifetimeGroup === null ? null : this.#groupFor(weak);
+      if (group === null) {
+        // Marked without a wrapper here (a wrapper adopted into another document, or
+        // collected and not yet released): leave the tree as it is.
+        return;
+      }
+      if (joined === null) {
+        joined = group;
+      } else if (group !== joined && !(others ??= []).includes(group)) {
+        others.push(group);
+      }
+    }
+    if (nodes.length === 0) {
+      return;
+    }
+    if (nodes.length === 1 && joined === null) {
+      this.#holdAlone(groupIds[0]!, nodes[0]!);
+      return;
+    }
+    let group: WrapperGroup;
+    if (joined !== null) {
+      group = joined;
+      for (let position = 0; position < nodes.length; position++) {
+        this.#joinGroup(group, groupIds[position]!, nodes[position]!);
+      }
+    } else {
+      group = new WrapperGroup(this, nodes, groupIds, this.#storeEpoch);
+      for (let position = 0; position < nodes.length; position++) {
+        this.#holdWeakly(groupIds[position]!, nodes[position]!, group, position);
+      }
+      this.#registerGroup(group);
+    }
+    if (others !== null) {
+      for (const other of others) {
+        group.link(other);
+      }
+    }
+  }
+
+  #registry(): FinalizationRegistry<number[] | number> {
+    if (this.#groupRegistry === null) {
+      // A replaced store gets a new registry; the old one's groups are ignored.
+      const epoch = this.#storeEpoch;
+      this.#groupRegistry = new FinalizationRegistry((ids) => {
+        if (epoch === this.#storeEpoch) {
+          this.#releaseGroup(ids);
+        }
+      });
+    }
+    return this.#groupRegistry;
+  }
+
+  #registerGroup(group: WrapperGroup): void {
+    this.#registry().register(group, group.ids, group);
+  }
+
+  /** Holds `node`, the only wrapper in its detached tree, weakly without a group object. */
+  #holdAlone(id: NodeId, node: Node): void {
+    const index = (id & NODE_ID_INDEX_MASK) - 1;
+    node._lifetimeGroup = this.#singleGroup ??= new WrapperGroup(
+      this,
+      [],
+      [],
+      this.#storeEpoch,
+      true
+    );
+    this.#wrappers[index] = undefined;
+    const groups = this.#weakGroups;
+    while (groups.length < index) {
+      groups.push(undefined);
+      this.#weakPositions.push(0);
+    }
+    groups[index] = new WeakRef(node);
+    this.#weakCount++;
+    this._links.setGrouped(id, true);
+    this.#registry().register(node, id, node);
+  }
+
+  /** The group of `node`, which the document holds weakly: its own once it is alone no more. */
+  #groupFor(node: Node): WrapperGroup {
+    const group = node._lifetimeGroup!;
+    if (!group.single) {
+      return group;
+    }
+    this.#groupRegistry?.unregister(node);
+    const id = node._nativeId;
+    const own = new WrapperGroup(this, [node], [id], this.#storeEpoch);
+    this.#weakCount--;
+    this.#holdWeakly(id, node, own, 0);
+    this.#registerGroup(own);
+    return own;
+  }
+
+  /** Moves `node`, at `position` in `group`, from its strong entry to a weak one. */
+  #holdWeakly(id: NodeId, node: Node, group: WrapperGroup, position: number): void {
+    const index = (id & NODE_ID_INDEX_MASK) - 1;
+    node._lifetimeGroup = group;
+    this.#wrappers[index] = undefined;
+    const groups = this.#weakGroups;
+    const positions = this.#weakPositions;
+    while (groups.length < index) {
+      groups.push(undefined);
+      positions.push(0);
+    }
+    groups[index] = group.ref;
+    positions[index] = position;
+    this.#weakCount++;
+    this._links.setGrouped(id, true);
+  }
+
+  #joinGroup(group: WrapperGroup, id: NodeId, node: Node): void {
+    const position = group.nodes.length;
+    group.nodes.push(node);
+    group.ids.push(id);
+    this.#holdWeakly(id, node, group, position);
+  }
+
+  /**
+   * The group of the tree `id` is in, or null when the document holds that tree's wrappers
+   * strongly. Asks the nearest wrapped ancestor, as a tree's wrappers are all in one group or
+   * all strong; native-core answers when no ancestor has a wrapper.
+   */
+  #groupOfTree(id: NodeId): WrapperGroup | null {
+    const links = this._links;
+    let current = id;
+    for (let depth = 0; depth < MAX_GROUP_WALK; depth++) {
+      const next = links.parentOrHost(current);
+      if (next === undefined) {
+        break;
+      }
+      if (next === 0) {
+        if (current === this.#documentNodeId) {
+          return null;
+        }
+        if (current === id && links.read(id, LINK_FIRST_CHILD) === null) {
+          // A node by itself: no other wrapper shares its tree, unless it is a
+          // template's contents.
+          if (!this._native.isInTemplateContents(id)) {
+            return null;
+          }
+        }
+        break;
+      }
+      current = next;
+      if (current > MAX_DENSE_NODE_ID) {
+        break;
+      }
+      const index = (current & NODE_ID_INDEX_MASK) - 1;
+      const strong = this.#wrappers[index];
+      if (strong !== undefined && strong._nativeId === current) {
+        return null;
+      }
+      const weak = this.#weakWrapperFor(current, index);
+      if (weak !== undefined) {
+        return this.#groupFor(weak);
+      }
+    }
+    const wrapped = this._native.wrappedNodesInTree?.(id);
+    if (wrapped === undefined || wrapped === null) {
+      this.#wrapWalkEnd(id, current);
+      return null;
+    }
+    for (let position = 0; position < wrapped.length; position++) {
+      const other = wrapped[position]!;
+      if (other === id) {
+        continue;
+      }
+      const index = (other & NODE_ID_INDEX_MASK) - 1;
+      const wrapper = this.#wrappers[index];
+      if (wrapper !== undefined && wrapper._nativeId === other) {
+        break;
+      }
+      const weak = this.#weakWrapperFor(other, index);
+      if (weak !== undefined) {
+        return this.#groupFor(weak);
+      }
+    }
+    this.#wrapWalkEnd(id, current);
+    return null;
+  }
+
+  /**
+   * Wraps `current`, the ancestor of `id` a walk of `#groupOfTree` ended at without finding
+   * a wrapper, in a tree held strongly: the next walk from that tree ends there instead of
+   * asking native-core again. Wrapping node after node of such a tree (Range-set.html does)
+   * was otherwise quadratic.
+   */
+  #wrapWalkEnd(id: NodeId, current: NodeId): void {
+    if (current !== id && current <= MAX_DENSE_NODE_ID && this.#wrapperFor(current) === undefined) {
+      this._wrap(current);
+    }
+  }
+
+  /**
+   * Holds the wrappers of `group`, and of every group joined with it, strongly again: one of
+   * its nodes is being inserted, or a node into one of them.
+   */
+  _dissolveWrapperGroup(group: WrapperGroup, node: Node): void {
+    if (group.single) {
+      this.#groupRegistry?.unregister(node);
+      if (node._lifetimeGroup === group) {
+        node._lifetimeGroup = null;
+        const id = node._nativeId;
+        const index = (id & NODE_ID_INDEX_MASK) - 1;
+        if (group.epoch === this.#storeEpoch && this.#weakWrapperFor(id, index) === node) {
+          this.#weakGroups[index] = undefined;
+          this.#weakCount--;
+          this.#wrappers[index] = node;
+          this._links.setGrouped(id, false);
+        }
+      }
+      return;
+    }
+    const pending = [group];
+    while (pending.length > 0) {
+      const current = pending.pop()!;
+      if (current.dissolved) {
+        continue;
+      }
+      current.dissolved = true;
+      this.#groupRegistry?.unregister(current);
+      const currentStore = current.epoch === this.#storeEpoch;
+      const ids = current.ids;
+      const nodes = current.nodes as Node[];
+      for (let position = 0; position < nodes.length; position++) {
+        const node = nodes[position]!;
+        if (node._lifetimeGroup !== current) {
+          continue;
+        }
+        node._lifetimeGroup = null;
+        const id = ids[position]!;
+        const index = (id & NODE_ID_INDEX_MASK) - 1;
+        if (currentStore && this.#weakWrapperFor(id, index) === node) {
+          this.#weakGroups[index] = undefined;
+          this.#weakCount--;
+          this.#wrappers[index] = node;
+          this._links.setGrouped(id, false);
+        }
+      }
+      if (current.links !== null) {
+        pending.push(...current.links);
+      }
+    }
+  }
+
+  /** A group's finalizer: its wrappers are gone, so the store may free their nodes. */
+  #releaseGroup(held: number[] | number): void {
+    const ids = typeof held === "number" ? [held] : held;
+    const released = this.#releasedIds;
+    if (released.length === 0) {
+      // Finalizers run together after a collection: release them in one call.
+      queueMicrotask(() => this.#flushReleasedIds());
+    }
+    for (const id of ids) {
+      const index = (id & NODE_ID_INDEX_MASK) - 1;
+      const weak = this.#weakGroups[index];
+      if (weak !== undefined && weak.deref() === undefined) {
+        this.#weakGroups[index] = undefined;
+        this.#weakCount--;
+      }
+      // A wrapper made since for the same node keeps it.
+      const strong = this.#wrappers[index];
+      if (strong !== undefined && strong._nativeId === id) {
+        continue;
+      }
+      released.push(id);
+    }
+  }
+
+  #flushReleasedIds(): void {
+    const released = this.#releasedIds;
+    if (released.length > 0) {
+      this.#releasedIds = [];
+      this._native.releaseWrappers?.(Uint32Array.from(released));
+    }
   }
 
   _storeWrapper(id: NodeId, node: Node): void {
     // A new wrapper for the same element, as an upgrade makes, keeps the namespace the
     // old one recorded.
-    const previous = this.#wrappers.get(id);
+    const previous = this.#wrapperFor(id);
+    if (previous !== undefined && previous._lifetimeGroup !== null) {
+      this._dissolveWrapperGroup(previous._lifetimeGroup, previous);
+    }
+    if (node._lifetimeGroup !== null) {
+      node._lifetimeGroup.document._dissolveWrapperGroup(node._lifetimeGroup, node);
+    }
     if (
       previous !== node &&
       previous instanceof Element &&
@@ -6285,7 +6806,7 @@ export class Document extends Node {
     ) {
       node._recordedNamespace = previous._recordedNamespace;
     }
-    this.#remember(id, node);
+    this.#rememberFound(id, node);
     if (node instanceof HTMLFormElement) {
       this.#hasFormWrappers = true;
     }
@@ -6415,7 +6936,7 @@ export class Document extends Node {
     }
     // A form without a wrapper cannot be observed; `_wrap` syncs its names when it is created.
     for (const formId of formIds) {
-      const form = this.#wrappers.get(formId);
+      const form = this.#wrapperFor(formId);
       if (form instanceof HTMLElement && form.nodeName === "FORM") {
         syncFormNamedProperties(form);
       }
@@ -6441,7 +6962,7 @@ export class Document extends Node {
     }
     let forms: HTMLElement[] | null = null;
     for (const formId of inserted.formIds) {
-      const wrapper = this.#wrappers.get(formId);
+      const wrapper = this.#wrapperFor(formId);
       if (wrapper instanceof HTMLElement && wrapper.nodeName === "FORM") {
         (forms ??= []).push(wrapper);
       }
@@ -6763,7 +7284,7 @@ export class Document extends Node {
 
   /** The namespace an element created by createElement keeps on its wrapper. */
   #wrapperNamespace(id: NodeId): string | null | undefined {
-    const wrapper = this.#wrappers.get(id);
+    const wrapper = this.#wrapperFor(id);
     return wrapper instanceof Element ? wrapper._recordedNamespace : undefined;
   }
 
@@ -7032,7 +7553,7 @@ export class Document extends Node {
 
   /** Whether `_wrap(id)` is or would be an HTMLElement, without creating the wrapper. */
   #isHTMLElementId(id: NodeId): boolean {
-    const wrapper = this.#wrappers.get(id);
+    const wrapper = this.#wrapperFor(id);
     if (wrapper) {
       return wrapper instanceof HTMLElement;
     }
@@ -7149,7 +7670,7 @@ export class Document extends Node {
       return this;
     }
 
-    const existing = this.#wrappers.get(id);
+    const existing = this.#wrapperFor(id);
     if (existing) {
       if (runtimeStats.enabled) {
         runtimeStats.wrappers.cacheHits++;
@@ -7168,7 +7689,7 @@ export class Document extends Node {
               : knownNodeName === "#document-fragment"
                 ? new DocumentFragment(this, id, knownNodeName)
                 : this.#createElementWrapper(id, knownNodeName, this._namespaceFor(id));
-      this.#remember(id, wrapper);
+      this.#rememberFound(id, wrapper);
       if (runtimeStats.enabled) {
         recordWrapperCreated(knownNodeName);
       }
@@ -7200,7 +7721,7 @@ export class Document extends Node {
                       ? (this.#namespaces.get(id) ?? null)
                       : this.#inferNamespaceFor(id, nodeName, parentId)
                   );
-    this.#remember(id, wrapper);
+    this.#rememberFound(id, wrapper);
     if (runtimeStats.enabled) {
       recordWrapperCreated(nodeName);
     }
@@ -7382,6 +7903,7 @@ export class Element extends Node {
     );
     this._document._storeWrapper(root._nativeId, root);
     this._document._native.attachShadowRoot(this._id, root._nativeId);
+    this._document._keepWithTree(this, root);
     noteShadowRootForStyle(root);
     this.#shadowRoot = root;
     Object.defineProperty(this, elementShadowRootSymbol, {

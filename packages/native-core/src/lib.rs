@@ -198,6 +198,33 @@ impl NativeDocument {
         self.store.enable_node_freeing();
     }
 
+    /// The detached trees whose wrappers the runtime may hold weakly
+    /// (`DocumentStore::detached_wrapper_trees`): for each, a count and that many ids.
+    #[napi]
+    pub fn detached_wrapper_trees(&mut self) -> napi::bindgen_prelude::Uint32Array {
+        napi::bindgen_prelude::Uint32Array::new(self.store.detached_wrapper_trees())
+    }
+
+    /// The wrapped nodes in `nodeId`'s detached tree, or `null` when it is connected
+    /// (`DocumentStore::wrapped_nodes_in_tree`).
+    #[napi]
+    pub fn wrapped_nodes_in_tree(
+        &self,
+        node_id: i64,
+    ) -> Result<Option<napi::bindgen_prelude::Uint32Array>> {
+        Ok(self
+            .store
+            .wrapped_nodes_in_tree(decode_node_id(node_id)?)
+            .map(napi::bindgen_prelude::Uint32Array::new))
+    }
+
+    /// Clears the wrapper marks of nodes whose wrappers were collected, so their trees
+    /// can be freed (`DocumentStore::release_wrappers`).
+    #[napi]
+    pub fn release_wrappers(&mut self, ids: napi::bindgen_prelude::Uint32Array) {
+        self.store.release_wrappers(&ids);
+    }
+
     /// Frees removed subtrees nothing holds now, for tests and probes; returns how many
     /// nodes were freed. Node-creating calls do this on their own.
     #[napi]
@@ -1741,7 +1768,9 @@ impl NativeDocument {
     #[napi]
     pub fn create_element(&mut self, #[napi(ts_arg_type = "string")] local_name: StrArg) -> i64 {
         self.reclaim_detached();
-        encode_node_id(self.store.create_element(local_name.as_str()))
+        let id = self.store.create_element(local_name.as_str());
+        self.store.note_created(id);
+        encode_node_id(id)
     }
 
     /// The namespace of element `element_id` as a code: 0 HTML, 1 SVG, 2 MathML, 3 another
@@ -1784,6 +1813,7 @@ impl NativeDocument {
     ) -> Result<i64> {
         self.reclaim_detached();
         let id = self.store.create_element(qualified_name.as_str());
+        self.store.note_created(id);
         let namespace = ElementNamespace::from_uri(namespace_uri.as_deref());
         if namespace != ElementNamespace::Html {
             self.store
@@ -1796,20 +1826,26 @@ impl NativeDocument {
     #[napi]
     pub fn create_text_node(&mut self, #[napi(ts_arg_type = "string")] value: StrArg) -> i64 {
         self.reclaim_detached();
-        encode_node_id(self.store.create_text(value.as_str()))
+        let id = self.store.create_text(value.as_str());
+        self.store.note_created(id);
+        encode_node_id(id)
     }
 
     /// A text node that is a CDATA section, for XML documents.
     #[napi(js_name = "createCDATASection")]
     pub fn create_cdata_section(&mut self, #[napi(ts_arg_type = "string")] value: StrArg) -> i64 {
         self.reclaim_detached();
-        encode_node_id(self.store.create_cdata_section(value.as_str()))
+        let id = self.store.create_cdata_section(value.as_str());
+        self.store.note_created(id);
+        encode_node_id(id)
     }
 
     #[napi]
     pub fn create_comment(&mut self, #[napi(ts_arg_type = "string")] value: StrArg) -> i64 {
         self.reclaim_detached();
-        encode_node_id(self.store.create_comment(value.as_str()))
+        let id = self.store.create_comment(value.as_str());
+        self.store.note_created(id);
+        encode_node_id(id)
     }
 
     #[napi]
@@ -1820,21 +1856,26 @@ impl NativeDocument {
         system_id: String,
     ) -> i64 {
         self.reclaim_detached();
-        encode_node_id(self.store.create_document_type(name, public_id, system_id))
+        let id = self.store.create_document_type(name, public_id, system_id);
+        self.store.note_created(id);
+        encode_node_id(id)
     }
 
     #[napi]
     pub fn create_document_fragment(&mut self) -> i64 {
         self.reclaim_detached();
-        encode_node_id(self.store.create_document_fragment())
+        let id = self.store.create_document_fragment();
+        self.store.note_created(id);
+        encode_node_id(id)
     }
 
     #[napi]
     pub fn create_html_fragment(&mut self, html: String, context_name: String) -> Result<i64> {
         self.reclaim_detached();
-        create_html_fragment(&mut self.store, &html, &context_name)
-            .map(encode_node_id)
-            .map_err(to_napi_error)
+        let id =
+            create_html_fragment(&mut self.store, &html, &context_name).map_err(to_napi_error)?;
+        self.store.note_created(id);
+        Ok(encode_node_id(id))
     }
 
     #[napi]
@@ -2054,6 +2095,7 @@ impl NativeDocument {
             .store
             .clone_node(decode_node_id(node_id)?, deep)
             .map_err(to_napi_error)?;
+        self.store.note_created(clone);
         Ok(encode_node_id(clone))
     }
 

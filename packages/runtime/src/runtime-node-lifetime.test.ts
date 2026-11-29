@@ -1,5 +1,19 @@
+import { setFlagsFromString } from "node:v8";
+import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vite-plus/test";
 import { Window } from "./index.js";
+import type { Document, Element, Node } from "./index.js";
+
+setFlagsFromString("--expose-gc");
+const gc = runInNewContext("gc") as () => void;
+
+/** Collects garbage and lets the wrapper groups' finalizers run. */
+async function collect(): Promise<void> {
+  for (let round = 0; round < 3; round++) {
+    gc();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+}
 
 // docs/design/node-lifetime.md: removed subtrees the runtime holds nothing in are freed.
 describe("node lifetime", () => {
@@ -67,5 +81,174 @@ describe("node lifetime", () => {
       }
     }
     expect(reused).toBeGreaterThan(200);
+  });
+
+  describe("wrappers of detached trees", () => {
+    // A framework render: every node made and wrapped by script.
+    function mount(document: Document, host: Element): Element {
+      const card = document.createElement("div");
+      for (let i = 0; i < 4; i++) {
+        const item = document.createElement("p");
+        item.append(document.createTextNode(`item ${i}`));
+        card.append(item);
+      }
+      host.append(card);
+      return card;
+    }
+
+    it("frees unmounted trees once script drops their wrappers", async () => {
+      const { document, host, reclaim } = setup();
+      for (let i = 0; i < 50; i++) {
+        mount(document, host).remove();
+      }
+      document._sweepDetachedWrappers();
+      await collect();
+      // 50 trees of 9 nodes.
+      expect(reclaim()).toBeGreaterThanOrEqual(400);
+      expect(host.childNodes).toHaveLength(0);
+      mount(document, host);
+      expect(host.textContent).toBe("item 0item 1item 2item 3");
+    });
+
+    it("keeps a tree's wrappers while script holds any of them", async () => {
+      const { document, host, reclaim } = setup();
+      const card = mount(document, host);
+      const first = card.firstChild as Element & { expando?: number };
+      first.expando = 1;
+      let clicks = 0;
+      first.addEventListener("click", () => clicks++);
+      const last = card.lastChild!;
+      card.remove();
+      document._sweepDetachedWrappers();
+      await collect();
+      expect(reclaim()).toBe(0);
+      const again = last.parentNode!.firstChild as Element & { expando?: number };
+      expect(again).toBe(first);
+      expect(again.expando).toBe(1);
+      host.append(last.parentNode!);
+      document._sweepDetachedWrappers();
+      await collect();
+      (host.querySelector("p") as Element & { click(): void }).click();
+      expect(clicks).toBe(1);
+      expect((host.querySelector("p") as Element & { expando?: number }).expando).toBe(1);
+    });
+
+    it("keeps wrappers made after the sweep with the tree", async () => {
+      const { document, host } = setup();
+      host.innerHTML = "<section><div><p><b>x</b></p></div></section>";
+      const b = host.querySelector("b")!;
+      const section = host.firstChild!;
+      section.remove();
+      document._sweepDetachedWrappers();
+      // Wrapped after the sweep, in the swept tree: it joins the tree's group.
+      const div = b.parentNode!.parentNode as Element & { expando?: number };
+      div.expando = 2;
+      await collect();
+      expect((section.firstChild as Element & { expando?: number }).expando).toBe(2);
+      // Only the text node is held now; the rest stays with it.
+      const text = b.firstChild!;
+      document._sweepDetachedWrappers();
+      await collect();
+      expect(text.parentNode!.parentNode!.parentNode).toBe(div);
+      expect(
+        (text.parentNode!.parentNode!.parentNode as Element & { expando?: number }).expando
+      ).toBe(2);
+    });
+
+    it("gives a lone wrapper a group when another joins it", async () => {
+      const { document, host, reclaim } = setup();
+      const div = document.createElement("div");
+      div.innerHTML = "<p><b>x</b></p>";
+      // The parser's own temporary nodes.
+      reclaim();
+      host.append(div);
+      div.remove();
+      // The div is its tree's only wrapper.
+      document._sweepDetachedWrappers();
+      const p = div.firstChild as Element & { expando?: number };
+      p.expando = 5;
+      await collect();
+      expect((div.firstChild as Element & { expando?: number }).expando).toBe(5);
+      host.append(div);
+      expect(host.querySelector("p")).toBe(div.firstChild);
+      div.remove();
+      document._sweepDetachedWrappers();
+      await collect();
+      expect(reclaim()).toBe(0);
+      expect((div.firstChild as Element & { expando?: number }).expando).toBe(5);
+    });
+
+    it("keeps nodes added to a swept tree, and moved ones, with it", async () => {
+      const { document, host } = setup();
+      const table = document.createElement("table");
+      document._sweepDetachedWrappers();
+      const added: (Element & { expando?: number })[] = [];
+      for (let i = 0; i < 3; i++) {
+        // A new node, a new subtree, and a node moved out of the document.
+        const row = document.createElement("tr") as Element & { expando?: number };
+        if (i === 1) {
+          row.append(document.createElement("td"));
+        }
+        if (i === 2) {
+          host.append(row);
+        }
+        row.expando = i;
+        table.append(row);
+        added.push(row);
+        document._sweepDetachedWrappers();
+      }
+      const last = added[2]!;
+      added.length = 0;
+      await collect();
+      expect(
+        [...(last.parentNode as Element).childNodes].map(
+          (row) => (row as Element & { expando?: number }).expando
+        )
+      ).toEqual([0, 1, 2]);
+      host.append(table);
+      expect(host.querySelector("td")!.parentNode).toBe(table.childNodes.item(1));
+    });
+
+    it("keeps a shadow root and template contents with their tree", async () => {
+      const { document, host } = setup();
+      const element = document.createElement("div") as unknown as Element & {
+        attachShadow(init: { mode: "open" }): Node;
+      };
+      const shadow = element.attachShadow({ mode: "open" }) as Node & { expando?: number };
+      shadow.expando = 3;
+      shadow.appendChild(document.createElement("span"));
+      const template = document.createElement("template") as unknown as Element & {
+        content: Node & { expando?: number };
+      };
+      template.innerHTML = "<i>t</i>";
+      template.content.expando = 4;
+      element.append(template);
+      host.append(element);
+      element.remove();
+      const span = shadow.firstChild!;
+      document._sweepDetachedWrappers();
+      await collect();
+      const root = span.parentNode as Node & { host: Element };
+      expect((root as Node & { expando?: number }).expando).toBe(3);
+      const kept = root.host.firstChild as typeof template;
+      expect(kept.content.expando).toBe(4);
+      expect(kept.content.textContent).toBe("t");
+    });
+
+    it("keeps nodes a static list holds", async () => {
+      const { document, host, reclaim } = setup();
+      const card = mount(document, host);
+      card.remove();
+      const list = card.querySelectorAll("p");
+      document._sweepDetachedWrappers();
+      await collect();
+      reclaim();
+      expect([...list].map((node) => node.textContent)).toEqual([
+        "item 0",
+        "item 1",
+        "item 2",
+        "item 3"
+      ]);
+    });
   });
 });

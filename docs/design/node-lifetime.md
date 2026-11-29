@@ -18,25 +18,29 @@ A removed subtree is freed when nothing can reach it:
 - it isn't the document, its document element, head, body or `:target`.
 
 Identity is unchanged: a node with a wrapper is never freed, so the same node
-always has the same wrapper. Wrappers are still never released (see "Not done yet").
+always has the same wrapper. The document holds the wrappers of detached trees
+weakly, so a tree script no longer reaches loses its wrappers and is then freed
+("Wrappers of detached trees", 2026-11-29, t73).
 
 ## How the runtime marks what it holds
 
 The runtime marks each node it holds in a bitmap native-core shares like the link
-mirror (`document/link_mirror.rs`): chunks of 1024 nodes, one bit each, exposed as
-`Uint32Array`s (`heldChunk`). It sets the bit with `TreeLinks.hold(id)`, one array
-write, from:
+mirror (`document/link_mirror.rs`): chunks of 1024 nodes, three bits each, exposed as
+`Uint32Array`s (`heldChunk`). The first 32 words of a chunk mark wrapped nodes, the
+next 32 pin nodes whose ids the runtime keeps without a wrapper, and the last 32 mark
+wrappers held weakly (below). One array write sets
+either: `TreeLinks.hold(id)` from `Document.#remember`, which every wrapper table write
+goes through, and `TreeLinks.pin(id)` from:
 
-- `Document.#remember`, which every wrapper table write goes through, and
-  `_storeWrapper`;
 - static node lists (`NodeCollection` over a `NodeIdRange` or an id array:
   `querySelectorAll`, `getElementsByName`, `fieldset.elements`);
 - lazy event paths, whose ancestor ids are wrapped after listeners ran;
 - id loops that run user code before wrapping (`upgradeCustomElementsInSubtree`,
   `_formControlIds`) and a custom element constructor's element before `super()`.
 
-A bitmap chunk costs 128 bytes per 1024 nodes, so marking doesn't load the 24-byte
-link records of nodes the runtime never traverses. The runtime enables freeing
+The runtime clears a wrapper mark when the wrapper is collected (below); nothing clears
+a pin. A bitmap chunk costs 384 bytes per 1024 nodes, so marking doesn't load the
+24-byte link records of nodes the runtime never traverses. The runtime enables freeing
 (`enableNodeFreeing`) once its first bitmap chunk loads; without external buffers
 freeing stays off and nothing changes. A cloned store starts with freeing off, since
 it has no marks.
@@ -94,12 +98,62 @@ Two assumptions changed with slot reuse:
 - Adoption leaves the old store's wrapper entry, which keeps the old copy held, as
   before.
 
+## Wrappers of detached trees
+
+The document keeps its wrappers in an array by slot index (`#wrappers`; a wrapper
+whose id differs is another node's, ids past the mirrored range go in a `Map`, and
+wrappers adopted into another document stay under their old id in a small `Map`, for
+static lists that still name it). A wrapper of a connected node is held strongly. A
+detached tree's wrappers move to a group (`wrapper-groups.ts`) the document holds
+weakly: the group holds the tree's wrappers, each of them holds the group
+(`Node._lifetimeGroup`), and the document keeps a `WeakRef` to the group and each
+wrapper's position in it. So a tree keeps all its wrappers, with their expandos,
+listeners and per-element state, while script reaches any of them, and loses them
+together. When the group is collected, a `FinalizationRegistry` callback queues its ids,
+and one `releaseWrappers` call per batch clears their wrapper marks and records their
+trees for `reclaim_detached`, which frees them at the next node-creating call.
+
+- **Sweeps.** Every 4096 wrappers made, `_sweepDetachedWrappers` asks native-core for
+  the detached trees recorded since the last sweep (`detachedWrapperTrees`: roots removed
+  while held, and nodes created by script) that nothing but wrappers keeps: a tree with
+  a pinned node, a live range or a node iterator in it is left strong. It returns each
+  tree's wrapped ids, and the runtime groups the tree's wrappers. A tree whose only
+  wrapper is the root itself, as a node created or removed alone mostly is, skips the
+  group object: the document refers to and registers that wrapper directly, and gives it
+  a group when another wrapper joins it.
+- **One state per tree.** A tree's wrappers are all strong or all in one group (groups
+  joined in one tree link to each other and die together), so the state of any wrapper is
+  the tree's. A wrapper made for a node in a grouped tree joins the group: `_wrap` walks
+  to the nearest wrapped ancestor through the link mirror, and native-core lists the
+  tree's wrapped nodes (`wrappedNodesInTree`) when no ancestor has a wrapper, as for
+  template contents. A shadow root attached to a grouped host joins it.
+- **Insertion.** Every insertion method checks the parent and the inserted node
+  (`#assertInsertable`, `_keepTreesForInsertion`). Into a grouped parent, the inserted
+  tree joins the parent's group, as a detached tree being built does (a grouped node's
+  group links to the parent's; a strong node rooting its own tree joins with its
+  wrappers, listed by `wrappedNodesInTree`; a text node made from a string joins in
+  `#toNode`). Otherwise a grouped node, or one moved out of another tree, goes back to
+  strong entries, since its tree is joining another, possibly connected, one, and a later
+  sweep groups it again if it is detached. Regrouping a tree on every insertion made
+  testharness's detached results table quadratic (Range-set.html timed out).
+- **Group marks.** A wrapper the document holds weakly also has a third mark bit, so the
+  sweep skips candidates whose tree is grouped without walking it.
+- **Stores.** Replacing the document's store (`_replaceWithHtml`) starts a new registry
+  and ignores the old one's groups.
+
+Measured on the churn probe (`research/browser-mode/scripts/perf/t73/churn.mjs` on the
+research branch, release binding, Node 22, base 05adf0b, 4 interleaved rounds): a
+framework-style mount and unmount of a 31-node tree, every node wrapped, kept 8.6 KB
+of JavaScript heap per operation and now 0.5 KB, at the same time per operation; a
+created and dropped element 285 B and now 37 B, but 0.7 µs slower (1.96 to 2.70 µs:
+its group registration and its freeing, which base skipped). Peak memory in browser
+mode fell 20% on bits-ui (1583 to 1271 MB) and stayed level on Vuetify. CPU and the
+suites are in the board's `results/t73-a1.json`.
+
 ## Not done yet
 
-- **Wrappers are never released.** A node whose wrapper JavaScript dropped stays,
-  with the wrapper, as before. Frameworks wrap every node they create, so most
-  render/unmount churn needs wrappers of detached subtrees held weakly (t48 design 1
-  stage B): a detached tree's wrappers kept by one group object they all point to,
-  the document holding the group weakly and freeing the tree when it is collected.
-- Links are still stored twice (the node record and the mirror), and the wrapper
-  table is a `Map`, not a dense array (t48 designs 2 and 6).
+- Links are still stored twice (the node record and the mirror; t48 design 2).
+- Pins are never cleared, so a static list over a tree (`querySelectorAll` in a test)
+  keeps that tree and its wrappers for the document's life: innerHTML replaced after a
+  `querySelectorAll` of it still keeps about 7.9 KB per replace. Releasing pins when the
+  list is collected needs counted pins.

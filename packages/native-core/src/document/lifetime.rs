@@ -30,8 +30,178 @@ impl DocumentStore {
     pub(super) fn note_detached(&mut self, root: NodeId) {
         // A held node stays held, so its subtree can never be freed: most removals the
         // runtime makes are of nodes it wrapped, and cost one mirror read here.
-        if *self.node_freeing && !self.link_mirror.is_held(root.index()) {
+        if !*self.node_freeing {
+            return;
+        }
+        if self.link_mirror.is_held(root.index()) {
+            // Freed once the runtime collects the tree's wrappers (`release_wrappers`).
+            self.wrapped_detached.push(root);
+        } else {
             self.detached_roots.push(root);
+        }
+    }
+
+    /// Records a node script just created, which is a detached root until inserted.
+    pub fn note_created(&mut self, id: NodeId) {
+        if *self.node_freeing {
+            self.wrapped_detached.push(id);
+        }
+    }
+
+    /// The root [`Self::reclaim_detached`] starts from for `id`: past its ancestors,
+    /// shadow hosts and template elements.
+    fn detached_root_of(&self, id: NodeId) -> Option<NodeId> {
+        let mut current = id;
+        loop {
+            let node = self.node(current).ok()?;
+            if let Some(parent) = node.parent {
+                current = parent;
+            } else if let Some(&host) = self.shadow_hosts.get(&current) {
+                current = host;
+            } else if let Some(&template) = self.template_contents.get(&current) {
+                current = template;
+            } else {
+                return Some(current);
+            }
+        }
+    }
+
+    /// Whether the store keeps `id` whatever happens to its wrapper: the runtime pinned
+    /// its id, or the store needs it.
+    fn is_pinned(&self, id: NodeId) -> bool {
+        id.index() >= SMALL_SLOTS
+            || id == self.document_node
+            || id == self.document_element
+            || id == self.head
+            || id == self.body
+            || self.selector_target == Some(id)
+            || self.link_mirror.is_pinned(id.index())
+            || self.live_ranges.references(id)
+    }
+
+    /// The detached trees with wrapped nodes the runtime may hold weakly: for each tree
+    /// that roots a node recorded since the last call, that is detached, and that nothing
+    /// but wrappers keeps, its node count and then the JavaScript ids of its wrapped
+    /// nodes. A tree with a pinned node, a live range or a node iterator in it is left
+    /// out: it stays whatever happens to its wrappers.
+    pub fn detached_wrapper_trees(&mut self) -> Vec<u32> {
+        let mut candidates = std::mem::take(&mut self.wrapped_detached);
+        let mut roots: Vec<NodeId> = Vec::with_capacity(candidates.len());
+        for &id in &candidates {
+            // A tree's wrappers are all strong or all in a group: one grouped is enough.
+            if self.node(id).is_err() || self.link_mirror.is_grouped(id.index()) {
+                continue;
+            }
+            if let Some(root) = self.detached_root_of(id) {
+                if root != self.document_node {
+                    roots.push(root);
+                }
+            }
+        }
+        candidates.clear();
+        if self.wrapped_detached.is_empty() {
+            self.wrapped_detached = candidates;
+        }
+        roots.sort_unstable_by_key(|id| id.to_js_number());
+        roots.dedup();
+        let iterators = self.node_iterators.referenced_nodes();
+        let mut out = Vec::new();
+        let mut subtree = std::mem::take(&mut self.reclaim_scratch);
+        'trees: for root in roots {
+            subtree.clear();
+            subtree.push(root);
+            let count_at = out.len();
+            out.push(0);
+            let mut next = 0;
+            while next < subtree.len() {
+                let id = subtree[next];
+                next += 1;
+                if self.is_pinned(id) || iterators.contains(&id) {
+                    out.truncate(count_at);
+                    continue 'trees;
+                }
+                if self.link_mirror.is_wrapped(id.index()) {
+                    out.push(id.to_js_number() as u32);
+                }
+                let Ok(node) = self.node(id) else {
+                    out.truncate(count_at);
+                    continue 'trees;
+                };
+                let mut child = node.first_child;
+                while let Some(child_id) = child {
+                    subtree.push(child_id);
+                    child = self.node(child_id).ok().and_then(|n| n.next_sibling);
+                }
+                if let NodeKind::Element(element) = &node.kind {
+                    if let Some(content) = element.template_content {
+                        subtree.push(content);
+                    }
+                }
+                if let Some(&shadow) = self.shadow_roots.get(&id) {
+                    subtree.push(shadow);
+                }
+            }
+            let wrapped = out.len() - count_at - 1;
+            if wrapped == 0 {
+                out.truncate(count_at);
+            } else {
+                out[count_at] = wrapped as u32;
+            }
+        }
+        subtree.clear();
+        self.reclaim_scratch = subtree;
+        out
+    }
+
+    /// The JavaScript ids of the wrapped nodes in `id`'s tree, shadow trees and template
+    /// contents included, or `None` when the tree is the document's.
+    pub fn wrapped_nodes_in_tree(&self, id: NodeId) -> Option<Vec<u32>> {
+        let root = self.detached_root_of(id)?;
+        if root == self.document_node {
+            return None;
+        }
+        let mut out = Vec::new();
+        let mut pending = vec![root];
+        while let Some(current) = pending.pop() {
+            let Ok(node) = self.node(current) else {
+                continue;
+            };
+            if current.is_small() && self.link_mirror.is_wrapped(current.index()) {
+                out.push(current.to_js_number() as u32);
+            }
+            let mut child = node.first_child;
+            while let Some(child_id) = child {
+                pending.push(child_id);
+                child = self.node(child_id).ok().and_then(|n| n.next_sibling);
+            }
+            if let NodeKind::Element(element) = &node.kind {
+                if let Some(content) = element.template_content {
+                    pending.push(content);
+                }
+            }
+            if let Some(&shadow) = self.shadow_roots.get(&current) {
+                pending.push(shadow);
+            }
+        }
+        Some(out)
+    }
+
+    /// Clears the wrapper marks of `ids`, whose wrappers the runtime collected, and
+    /// records their trees for [`Self::reclaim_detached`]. Ids of freed nodes are skipped.
+    pub fn release_wrappers(&mut self, ids: &[u32]) {
+        let mut last_root = None;
+        for &js in ids {
+            let id = NodeId::from_js_number(u64::from(js));
+            if self.node(id).is_err() {
+                continue;
+            }
+            self.link_mirror.clear_wrapped(id.index());
+            if let Some(root) = self.detached_root_of(id) {
+                if root != self.document_node && last_root != Some(root) {
+                    last_root = Some(root);
+                    self.detached_roots.push(root);
+                }
+            }
         }
     }
 
@@ -68,15 +238,24 @@ impl DocumentStore {
             return 0;
         }
         let roots = std::mem::take(&mut self.detached_roots);
-        let mut freed = 0;
+        // One batch, so each index list is purged once however many trees go: trees the
+        // runtime released after a collection are old, far from the lists' ends.
         let mut subtree = std::mem::take(&mut self.reclaim_scratch);
+        subtree.clear();
+        let iterators = self.node_iterators.referenced_nodes();
         for &root in &roots {
-            subtree.clear();
-            if self.collect_unheld_subtree(root, &mut subtree) {
-                freed += subtree.len();
-                self.free_nodes(&subtree);
+            let start = subtree.len();
+            if !self.collect_unheld_subtree(root, &iterators, &mut subtree) {
+                subtree.truncate(start);
             }
         }
+        // A root recorded twice is collected twice.
+        if roots.len() > 1 {
+            subtree.sort_unstable_by_key(|id| id.to_js_number());
+            subtree.dedup();
+        }
+        let freed = subtree.len();
+        self.free_nodes(&subtree);
         subtree.clear();
         self.reclaim_scratch = subtree;
         // Keep the list's capacity for the next batch of removals.
@@ -101,30 +280,35 @@ impl DocumentStore {
             || self.live_ranges.references(id)
     }
 
-    /// Collects `root`'s shadow-including subtree, template contents included, when
+    /// Appends `root`'s shadow-including subtree, template contents included, to `out` when
     /// `root` is still a detached root and no node in it is held. Returns false, leaving
     /// `out` partly filled, when the subtree must stay.
-    fn collect_unheld_subtree(&self, root: NodeId, out: &mut Vec<NodeId>) -> bool {
+    fn collect_unheld_subtree(
+        &self,
+        root: NodeId,
+        iterators: &[NodeId],
+        out: &mut Vec<NodeId>,
+    ) -> bool {
         let Ok(node) = self.node(root) else {
             return false;
         };
         if node.parent.is_some()
             || self.shadow_hosts.contains_key(&root)
-            || self.template_contents.contains(&root)
+            || self.template_contents.contains_key(&root)
             || self.is_held(root)
         {
             return false;
         }
-        let iterators = self.node_iterators.referenced_nodes();
+        let start = out.len();
         out.push(root);
-        let mut next = 0;
+        let mut next = start;
         while next < out.len() {
             let id = out[next];
             next += 1;
             let Ok(node) = self.node(id) else {
                 return false;
             };
-            if next > 1 && self.is_held(id) {
+            if next > start + 1 && self.is_held(id) {
                 return false;
             }
             if iterators.contains(&id) {
@@ -259,6 +443,20 @@ impl DocumentStore {
 
 #[cfg(test)]
 impl DocumentStore {
+    /// What the runtime does when it keeps `id` without a wrapper.
+    pub(crate) fn pin_for_test(&mut self, id: NodeId) {
+        let nodes = super::link_mirror::LINK_CHUNK_NODES;
+        let chunk = self.held_chunk(id.index() / nodes);
+        let bit = id.index() % nodes;
+        // SAFETY: a test-only write to the chunk, as the runtime makes between calls.
+        unsafe {
+            let p = chunk
+                .as_ptr()
+                .add(super::link_mirror::HELD_WORDS + bit / 32);
+            p.write(p.read() | (1 << (bit % 32)));
+        }
+    }
+
     /// What the runtime does when it wraps or keeps `id`.
     pub(crate) fn mark_held_for_test(&mut self, id: NodeId) {
         let nodes = super::link_mirror::LINK_CHUNK_NODES;
@@ -322,6 +520,68 @@ mod tests {
         assert!(new.to_js_number() < 1 << 31, "reused ids stay Smis");
         assert_eq!(NodeId::from_js_number(new.to_js_number()), new);
         assert!(store.node(old).is_err());
+    }
+
+    #[test]
+    fn wrapped_detached_trees_are_listed_and_freed_once_released() {
+        let mut store = freeing_store();
+        let body = store.body();
+        let a = card(&mut store, body);
+        let span = store.node(a).unwrap().first_child.unwrap();
+        store.mark_held_for_test(a);
+        store.mark_held_for_test(span);
+        let b = card(&mut store, body);
+        store.mark_held_for_test(b);
+        store.remove_child(body, a).unwrap();
+        store.remove_child(body, b).unwrap();
+        // A pinned node keeps its tree whatever happens to the wrappers: b's is left out.
+        let b_text = store
+            .node(store.node(b).unwrap().first_child.unwrap())
+            .unwrap()
+            .first_child
+            .unwrap();
+        store.pin_for_test(b_text);
+        let js = |id: NodeId| id.to_js_number() as u32;
+        let trees = store.detached_wrapper_trees();
+        assert_eq!(trees, vec![2, js(a), js(span)]);
+        assert!(store.detached_wrapper_trees().is_empty(), "listed once");
+        assert_eq!(store.reclaim_detached(), 0);
+        assert_eq!(
+            store.wrapped_nodes_in_tree(span),
+            Some(vec![js(a), js(span)])
+        );
+        assert_eq!(store.wrapped_nodes_in_tree(body), None);
+        store.release_wrappers(&[js(a), js(span)]);
+        assert_eq!(store.reclaim_detached(), 3);
+        assert!(store.node(a).is_err());
+        // Ids of freed nodes are skipped.
+        store.release_wrappers(&[js(a)]);
+        assert_eq!(store.reclaim_detached(), 0);
+        assert!(store.node(b).is_ok());
+    }
+
+    #[test]
+    fn created_nodes_and_template_contents_go_with_their_tree() {
+        let mut store = freeing_store();
+        let template = store.create_element("template");
+        store.note_created(template);
+        let content = store.create_document_fragment();
+        store.set_template_content(template, content).unwrap();
+        let inner = store.create_element("i");
+        store.append_child(content, inner).unwrap();
+        store.mark_held_for_test(template);
+        store.mark_held_for_test(inner);
+        let js = |id: NodeId| id.to_js_number() as u32;
+        assert_eq!(
+            store.detached_wrapper_trees(),
+            vec![2, js(template), js(inner)]
+        );
+        assert_eq!(
+            store.wrapped_nodes_in_tree(content),
+            Some(vec![js(template), js(inner)])
+        );
+        store.release_wrappers(&[js(inner), js(template)]);
+        assert_eq!(store.reclaim_detached(), 3);
     }
 
     #[test]

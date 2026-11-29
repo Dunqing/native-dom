@@ -10,9 +10,11 @@
 // index plus one and the bits above them its slot's generation (`NodeId::to_js_number`);
 // ids of 2^31 and up aren't mirrored.
 //
-// `hold` marks every node the runtime keeps a wrapper or an id for in a second set of
-// chunks, one bit per node (`heldChunk`), and native-core frees removed subtrees with no
-// marks (docs/design/node-lifetime.md).
+// `hold` marks every node the runtime keeps a wrapper for, `pin` every node whose id it keeps
+// without one, and `setGrouped` the wrappers it holds weakly, in a second set of chunks, three
+// bits per node (`heldChunk`). native-core
+// frees removed subtrees with no marks, and the runtime clears a wrapper mark once a
+// detached tree's wrappers are collected (docs/design/node-lifetime.md).
 import type { NativeDocument } from "@native-dom/native-core";
 
 export const LINK_PARENT = 0;
@@ -29,6 +31,8 @@ const UNKNOWN = 0xffffffff;
 const MAX_CONNECTED_WALK = 12;
 
 const MAX_MIRRORED_ID = 0x7fffffff;
+/** Words of wrapper marks per held chunk; pin marks follow them. */
+const HELD_WORDS = (1 << CHUNK_SHIFT) >>> 5;
 const INDEX_MASK = 0xffffff;
 
 type LinkSource = Pick<NativeDocument, "linkChunk"> &
@@ -67,11 +71,47 @@ export class TreeLinks {
     }
   }
 
-  /** `hold` for each id of a list the runtime keeps. */
-  holdAll(ids: ArrayLike<number>): void {
-    for (let i = 0; i < ids.length; i++) {
-      this.hold(ids[i]!);
+  /**
+   * Marks `id` as kept by the runtime without a wrapper, for good: a static list's or an
+   * event path's id. Unlike a wrapper mark, nothing clears it.
+   */
+  pin(id: number): void {
+    if (id > MAX_MIRRORED_ID) {
+      return;
     }
+    const index = (id & INDEX_MASK) - 1;
+    const held = this.#held[index >>> CHUNK_SHIFT] ?? this.#loadHeld(index >>> CHUNK_SHIFT);
+    if (held !== undefined) {
+      held[HELD_WORDS + ((index & CHUNK_MASK) >>> 5)] |= 1 << (index & 31);
+    }
+  }
+
+  /**
+   * Marks or unmarks `id` as a wrapper the document holds weakly, in a group, so native-core's
+   * sweep skips its tree (wrapper-groups.ts).
+   */
+  setGrouped(id: number, grouped: boolean): void {
+    if (id > MAX_MIRRORED_ID) {
+      return;
+    }
+    const index = (id & INDEX_MASK) - 1;
+    const held = this.#held[index >>> CHUNK_SHIFT] ?? this.#loadHeld(index >>> CHUNK_SHIFT);
+    if (held !== undefined) {
+      const word = 2 * HELD_WORDS + ((index & CHUNK_MASK) >>> 5);
+      held[word] = grouped ? held[word]! | (1 << (index & 31)) : held[word]! & ~(1 << (index & 31));
+    }
+  }
+
+  /** `pin` for each id of a list the runtime keeps. */
+  pinAll(ids: ArrayLike<number>): void {
+    for (let i = 0; i < ids.length; i++) {
+      this.pin(ids[i]!);
+    }
+  }
+
+  /** Whether freeing is on: the store frees what the runtime doesn't mark. */
+  get freeing(): boolean {
+    return this.#held.length > 0;
   }
 
   /** The node linked from `id` in `slot`, null for none, undefined when native must answer. */
@@ -86,6 +126,27 @@ export class TreeLinks {
     }
     const value = chunk[(index & CHUNK_MASK) * SLOTS + slot]!;
     return value === 0 ? null : value === UNKNOWN ? undefined : value;
+  }
+
+  /**
+   * The parent of `id`, or a shadow root's host: 0 when it has neither, undefined when
+   * native must answer.
+   */
+  parentOrHost(id: number): number | undefined {
+    if (id > MAX_MIRRORED_ID) {
+      return undefined;
+    }
+    const index = (id & INDEX_MASK) - 1;
+    const chunk = this.#chunks[index >>> CHUNK_SHIFT] ?? this.#load(index >>> CHUNK_SHIFT);
+    if (chunk === undefined) {
+      return undefined;
+    }
+    const base = (index & CHUNK_MASK) * SLOTS;
+    let next = chunk[base + LINK_PARENT]!;
+    if (next === 0) {
+      next = chunk[base + LINK_HOST]!;
+    }
+    return next === UNKNOWN ? undefined : next;
   }
 
   /**

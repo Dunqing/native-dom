@@ -88,9 +88,12 @@ impl Drop for LinkChunk {
 #[derive(Default)]
 pub struct LinkMirror {
     chunks: Vec<Option<Arc<LinkChunk>>>,
-    /// The runtime's held marks, one bit per node, in chunks of [`LINK_CHUNK_NODES`]
-    /// nodes: set for every node the runtime keeps a wrapper or an id for, so the store
-    /// never frees it (`lifetime`). A chunk the runtime never asked for has no marks.
+    /// The runtime's held marks, three bits per node, in chunks of [`LINK_CHUNK_NODES`]
+    /// nodes: the first [`HELD_WORDS`] words mark nodes with a wrapper, which the runtime
+    /// clears when a detached tree's wrappers are collected, and the next [`HELD_WORDS`]
+    /// pin nodes whose ids it keeps without a wrapper, for good, and the last
+    /// [`HELD_WORDS`] mark wrappers it holds weakly. The store never frees a wrapped or
+    /// pinned node (`lifetime`). A chunk the runtime never asked for has no marks.
     held: Vec<Option<Arc<LinkChunk>>>,
 }
 
@@ -101,7 +104,12 @@ impl Clone for LinkMirror {
     }
 }
 
-const HELD_CHUNK_LEN: usize = LINK_CHUNK_NODES / 32;
+/// Words of one kind of held mark per chunk.
+pub(crate) const HELD_WORDS: usize = LINK_CHUNK_NODES / 32;
+/// Words after the pins mark wrapped nodes the runtime holds weakly, in a group
+/// (`wrapper-groups.ts`): their tree needs no sweep.
+const GROUPED_OFFSET: usize = HELD_WORDS * 2;
+const HELD_CHUNK_LEN: usize = HELD_WORDS * 3;
 
 impl fmt::Debug for LinkMirror {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -145,18 +153,57 @@ impl LinkMirror {
         }
     }
 
-    /// Whether the runtime marked the node at `index` as held.
-    pub(crate) fn is_held(&self, index: usize) -> bool {
+    fn held_for(&self, index: usize) -> Option<&LinkChunk> {
         self.held
             .get(index / LINK_CHUNK_NODES)
             .and_then(|chunk| chunk.as_deref())
-            .is_some_and(|chunk| {
-                let bit = index % LINK_CHUNK_NODES;
-                chunk.read(bit / 32) & (1 << (bit % 32)) != 0
-            })
     }
 
-    /// Zeroes a freed slot's links and held mark.
+    /// Whether the runtime marked the node at `index` as held, wrapped or pinned.
+    pub(crate) fn is_held(&self, index: usize) -> bool {
+        self.held_for(index).is_some_and(|chunk| {
+            let bit = index % LINK_CHUNK_NODES;
+            (chunk.read(bit / 32) | chunk.read(HELD_WORDS + bit / 32)) & (1 << (bit % 32)) != 0
+        })
+    }
+
+    /// Whether the runtime pinned the node at `index`: it keeps the id without a wrapper.
+    pub(crate) fn is_pinned(&self, index: usize) -> bool {
+        self.held_for(index).is_some_and(|chunk| {
+            let bit = index % LINK_CHUNK_NODES;
+            chunk.read(HELD_WORDS + bit / 32) & (1 << (bit % 32)) != 0
+        })
+    }
+
+    /// Whether the node at `index` has a wrapper mark.
+    pub(crate) fn is_wrapped(&self, index: usize) -> bool {
+        self.held_for(index).is_some_and(|chunk| {
+            let bit = index % LINK_CHUNK_NODES;
+            chunk.read(bit / 32) & (1 << (bit % 32)) != 0
+        })
+    }
+
+    /// Whether the runtime holds the wrapper of the node at `index` weakly, in a group.
+    pub(crate) fn is_grouped(&self, index: usize) -> bool {
+        self.held_for(index).is_some_and(|chunk| {
+            let bit = index % LINK_CHUNK_NODES;
+            chunk.read(GROUPED_OFFSET + bit / 32) & (1 << (bit % 32)) != 0
+        })
+    }
+
+    /// Clears the wrapper and group marks of the node at `index`, whose wrapper was
+    /// collected.
+    pub(crate) fn clear_wrapped(&self, index: usize) {
+        if let Some(chunk) = self.held_for(index) {
+            let bit = index % LINK_CHUNK_NODES;
+            let mask = !(1 << (bit % 32));
+            chunk.write(bit / 32, chunk.read(bit / 32) & mask);
+            let grouped = GROUPED_OFFSET + bit / 32;
+            chunk.write(grouped, chunk.read(grouped) & mask);
+        }
+    }
+
+    /// Zeroes a freed slot's links and held marks.
     pub(crate) fn clear(&self, index: usize) {
         if let Some(chunk) = self.chunk_for(index) {
             let base = (index % LINK_CHUNK_NODES) * LINK_SLOTS;
@@ -164,13 +211,14 @@ impl LinkMirror {
                 chunk.write(base + slot, 0);
             }
         }
-        if let Some(chunk) = self
-            .held
-            .get(index / LINK_CHUNK_NODES)
-            .and_then(|c| c.as_deref())
-        {
+        if let Some(chunk) = self.held_for(index) {
             let bit = index % LINK_CHUNK_NODES;
-            chunk.write(bit / 32, chunk.read(bit / 32) & !(1 << (bit % 32)));
+            let mask = !(1 << (bit % 32));
+            chunk.write(bit / 32, chunk.read(bit / 32) & mask);
+            chunk.write(
+                HELD_WORDS + bit / 32,
+                chunk.read(HELD_WORDS + bit / 32) & mask,
+            );
         }
     }
 
