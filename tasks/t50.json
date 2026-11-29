@@ -1,0 +1,19 @@
+{
+  "id": "t50",
+  "title": "Window named access for elements inserted with innerHTML",
+  "depends_on": [],
+  "files": [
+    "Window named property access (named properties object / window[id] lookup) in packages/runtime",
+    "its id/name index invalidation on tree mutation (not query-results.ts caches beyond what named access needs)",
+    "not createElement/pending-element-init.ts (t39), not module top-level code (t33), not css.ts/rendering.ts (t28)"
+  ],
+  "brief": "Under the user's \"we need to speed up the development to achieve more\" (decisions.md 2026-11-29 ~09:30). t42 (results/t42-a1.json gotcha) found window named access misses ids inserted with innerHTML in some WPT selection tests ('host is not defined'). Make window[name] / bare-identifier access follow the HTML named properties algorithm as Chromium does (ids and the name attribute of the listed elements, for elements inserted by any path: parser, innerHTML, insertAdjacentHTML, appendChild, shadow trees excluded), with correct update on removal and id/name changes, and no cost when nothing reads named properties (keep it lazy; check own cost isn't hurt: no full timing needed unless the index is eager). Done: regression tests, the affected selection WPT files and html/browsers/the-window-object named-access tests (onboard if not in the manifest) improve with 0 unexpected, happy-dom upstream 0 unexpected, full gate. Main at 0ba7e9a when added. Targets: docs/design/defaults.md; follow Chromium.",
+  "model": null,
+  "status": "running",
+  "session": null,
+  "attempts": 1,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}
