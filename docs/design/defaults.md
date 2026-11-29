@@ -76,6 +76,21 @@ pass. On the timed file sets native-dom is 1.12x (Vuetify) and 1.33x (bits-ui)
 faster than Chromium, and uses 1.61x and 1.18x less peak PSS; the research
 shim timed the same as the package on that build.
 
+## Compare command
+
+`native-dom compare` (`@native-dom/cli`, a package of its own so that the
+environment packages carry no CLI code) runs a project's Vitest suite under
+its current environment and under native-dom through a generated wrapper of
+the project's config, reruns the files that differ with the layout, box and
+hit measurement passes, and groups the differing tests by cause, linking the
+migration guide. The passes are setup files of that package, copied next to
+the project's config for each run (Vite refuses setup files outside the
+project); the environment packages keep no measurement switches. `--split`
+writes a projects config that keeps the differing files on their environment.
+Decided 2026-11-29 (t67, from the research classifier on
+`research/browser-mode-on-native-dom`); the package is not in the release
+lists yet.
+
 ## Default document
 
 The Vitest and Jest environments start every test with a `<!DOCTYPE html>`
