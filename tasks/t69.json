@@ -8,11 +8,11 @@
   ],
   "brief": "Decided by the report session under the user's delegation (decisions.md 2026-11-29 ~16:08). Ariakit is furthest from the 4x own-cost target: t37 (results/t37-a1.json; profile research 0b1c396, research/browser-mode/data/2026-11-29-t37-ariakit-profile/README.md) had ~2.2x at d2dfefd; t39 (1eb1fe0) measured ~2.52x against an older happy-dom baseline. Since then: t45 e86ef32 (window globals as data properties), t55 3c4449a..ba1598c (compact node record), t64 b4a109c (runtime V8 code cache), t62 (vitest-browser only). First re-measure Ariakit own cost vs happy-dom at current main (release binding, interleaved rounds per side, A/A control; happy-dom in the same run; profiled runs can truncate .cpuprofile at 6/10 MiB, rerun or use an unprofiled own-cost method), and state the gap to 4x. Then use t37's profile plus a new release-binding profile to rank the top costs, and fix those with a measured gain (Chromium behavior kept; memory and CPU no regression; full gate, WPT full manifest and happy-dom upstream 0 unexpected). If nothing clears noise, report the ranked costs and stop. t45 found the binding's own Rust code is ~0.3% of nuxt-ui instructions; most DOM CPU is V8 running runtime JS plus per-worker warm-up; @ariakit/test takes its real-browser path since 3b35f0d (37 known failures, 150 ms sleeps).",
   "model": null,
-  "status": "running",
+  "status": "landed",
   "session": "session_018ogydaxGjgEXDcpV1x1EK7",
   "attempts": 1,
-  "wip_branch": null,
+  "wip_branch": "wip/perf-2-t69",
   "approval": null,
   "blocked_by": null,
-  "archived": false
+  "archived": true
 }
