@@ -1,0 +1,25 @@
+{
+  "task": "t37",
+  "status": "failed",
+  "sha": null,
+  "gate": "full gate passed on wip/perf-2-t37 349541a (rebased on main d2dfefd): cargo fmt, check, typecheck, test, build, pack:js:check, test:consumer, release:packages:pack. WPT 94938/106876 subtests pass, 0 unexpected, and happy-dom upstream 5301 pass, 0 unexpected, both on the pre-rebase tree 68e8679. CI not checked.",
+  "summary": [
+    "Not landed. The only hotspot in this task's own files was checkVisibility, which wip 349541a memoizes. On Ariakit the memo never hits, because a mutation happens between calls.",
+    "In a profiled pair (release binding), checkVisibility's entry time was 3.98 s at main d2dfefd and 4.23 s at 349541a.",
+    "Interleaved Ariakit own cost (release binding, only the runtime dist swapped): d2dfefd 106.3 (with --compare), 93.4, 83.1, 91.7 s; 349541a 87.6, 96.7, 96.8 s. The difference is within noise.",
+    "The microbenchmark gain (repeat checks 4.9 -> 0.58 us) does not carry over to Ariakit.",
+    "Ranked profile at 40808cd: own cost 84.6 s (env 28.3 s, DOM CPU 56.3 s). The largest share is computed-style/CSS in t28's files, about 25% of DOM CPU, followed by appendPendingElementInit/createElement (t39) and window setup (t32, Window constructor 9.75 s). Per-task notes: research/browser-mode-on-native-dom 0b1c396, research/browser-mode/data/2026-11-29-t37-ariakit-profile/README.md.",
+    "Gap to 4x, Ariakit at d2dfefd (release binding): happy-dom own cost 203.6 s in the same run (sample 1); native-dom median 92.5 s over 4 samples, so about 2.2x. 4x needs 50.9 s, about 42 s (45%) less. Other suites and browser mode were not measured."
+  ],
+  "gotchas": [
+    "A gate chained in a (set -e; ...) subshell did not stop on failures; check each step's exit code.",
+    "In a fresh tree, jest-environment's test needs pnpm -w build first, or it cannot resolve @native-dom/register.",
+    "bench:real refuses a swapped runtime dist unless the workspace dist matches the install; copy into both.",
+    "pnpm run bench:real:raw --json prints the pnpm banner before the JSON; use pnpm --silent.",
+    "An Ariakit own-cost run takes about 27 min; an A/B batch needs the 2 h background timeout.",
+    "The research clone is shallow, so git rebase replays unrelated history; cherry-pick onto FETCH_HEAD instead.",
+    "Ariakit own cost varies about ±10% between runs, so one sample per side cannot show a change under 10%."
+  ],
+  "wip_branch": "wip/perf-2-t37",
+  "ci": "CI not checked"
+}
