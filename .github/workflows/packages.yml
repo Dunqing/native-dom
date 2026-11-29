@@ -14,6 +14,7 @@ on:
       - packages/vitest/**
       - packages/vitest-environment/**
       - packages/vitest-browser/**
+      - packages/cli/**
       - packages/jest-environment/**
       - .github/workflows/packages.yml
   push:
@@ -33,6 +34,7 @@ on:
       - packages/vitest/**
       - packages/vitest-environment/**
       - packages/vitest-browser/**
+      - packages/cli/**
       - packages/jest-environment/**
       - .github/workflows/packages.yml
   workflow_dispatch:
@@ -81,6 +83,7 @@ jobs:
           vp run --filter @native-dom/vitest typecheck
           vp run --filter vitest-environment-native-dom typecheck
           vp run --filter @native-dom/vitest-browser typecheck
+          vp run --filter @native-dom/cli typecheck
           vp run --filter @native-dom/jest-environment typecheck
 
       - name: Test packages
@@ -90,6 +93,7 @@ jobs:
           vp run --filter @native-dom/vitest test
           vp run --filter vitest-environment-native-dom test
           vp run --filter @native-dom/vitest-browser test
+          vp run --filter @native-dom/cli test
           vp run --filter @native-dom/jest-environment test
 
       - name: Build packages
@@ -99,6 +103,7 @@ jobs:
           vp run --filter @native-dom/vitest build
           vp run --filter vitest-environment-native-dom build
           vp run --filter @native-dom/vitest-browser build
+          vp run --filter @native-dom/cli build
           vp run --filter @native-dom/jest-environment build
 
       - name: Vite+ pack check
@@ -114,6 +119,7 @@ jobs:
           vp pm pack --filter @native-dom/vitest -- --dry-run
           vp pm pack --filter vitest-environment-native-dom -- --dry-run
           vp pm pack --filter @native-dom/vitest-browser -- --dry-run
+          vp pm pack --filter @native-dom/cli -- --dry-run
           vp pm pack --filter @native-dom/jest-environment -- --dry-run
 
   publish:
@@ -158,6 +164,7 @@ jobs:
             "packages/register/package.json",
             "packages/vitest/package.json",
             "packages/vitest-browser/package.json",
+            "packages/cli/package.json",
             "packages/vitest-environment/package.json",
             "packages/jest-environment/package.json",
           ];
@@ -191,6 +198,7 @@ jobs:
           vp run --filter @native-dom/vitest build
           vp run --filter vitest-environment-native-dom build
           vp run --filter @native-dom/vitest-browser build
+          vp run --filter @native-dom/cli build
           vp run --filter @native-dom/jest-environment build
 
       - name: Vite+ pack check
@@ -205,6 +213,7 @@ jobs:
           vp pm pack --filter @native-dom/vitest --pack-destination "${pack_dir}"
           vp pm pack --filter vitest-environment-native-dom --pack-destination "${pack_dir}"
           vp pm pack --filter @native-dom/vitest-browser --pack-destination "${pack_dir}"
+          vp pm pack --filter @native-dom/cli --pack-destination "${pack_dir}"
           vp pm pack --filter @native-dom/jest-environment --pack-destination "${pack_dir}"
           find "${pack_dir}" -maxdepth 1 -type f -name '*.tgz' | sort
 
@@ -232,6 +241,7 @@ jobs:
           publish_package "@native-dom/register" "native-dom-register-${version}.tgz"
           publish_package "@native-dom/vitest" "native-dom-vitest-${version}.tgz"
           publish_package "@native-dom/vitest-browser" "native-dom-vitest-browser-${version}.tgz"
+          publish_package "@native-dom/cli" "native-dom-cli-${version}.tgz"
           publish_package "vitest-environment-native-dom" "vitest-environment-native-dom-${version}.tgz"
           publish_package "@native-dom/jest-environment" "native-dom-jest-environment-${version}.tgz"
 
@@ -244,6 +254,7 @@ jobs:
             "@native-dom/register"
             "@native-dom/vitest"
             "@native-dom/vitest-browser"
+            "@native-dom/cli"
             "vitest-environment-native-dom"
             "@native-dom/jest-environment"
           )
@@ -278,6 +289,7 @@ jobs:
           - \`@native-dom/register@${version}\`
           - \`@native-dom/vitest@${version}\`
           - \`@native-dom/vitest-browser@${version}\`
+          - \`@native-dom/cli@${version}\`
           - \`vitest-environment-native-dom@${version}\`
           - \`@native-dom/jest-environment@${version}\`
 
