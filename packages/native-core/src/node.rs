@@ -1,4 +1,30 @@
+use html5ever::LocalName;
 use std::num::NonZeroU32;
+
+/// The atom for `name` ASCII-lowercased, without building a lowercase copy on the heap
+/// for names up to 64 bytes.
+pub(crate) fn lowercase_atom(name: &str) -> LocalName {
+    if name.bytes().any(|b| b.is_ascii_uppercase()) {
+        let mut buffer = [0u8; 64];
+        if let Some(prefix) = buffer.get_mut(..name.len()) {
+            prefix.copy_from_slice(name.as_bytes());
+            prefix.make_ascii_lowercase();
+            // Lowercasing ASCII bytes keeps the string valid UTF-8.
+            return LocalName::from(std::str::from_utf8(prefix).unwrap());
+        }
+        return LocalName::from(name.to_ascii_lowercase());
+    }
+    LocalName::from(name)
+}
+
+/// `name` ASCII-lowercased, reusing the atom when it already is lowercase.
+pub(crate) fn lowercase_local_name(name: LocalName) -> LocalName {
+    if name.bytes().any(|b| b.is_ascii_uppercase()) {
+        lowercase_atom(&name)
+    } else {
+        name
+    }
+}
 
 /// A node's slot and the slot's generation. Eight bytes, and `Option<NodeId>` too: the
 /// slot is stored as `index + 1`, so zero is the `None` niche. Slots are `u32`-indexed,
@@ -169,16 +195,22 @@ impl ElementNamespace {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ElementData {
-    pub local_name: String,
+    /// The ASCII-lowercase local name, interned: HTML, SVG, and MathML names are static
+    /// atoms (no allocation), and Stylo matches on the same atom.
+    pub local_name: LocalName,
     pub namespace: ElementNamespace,
     pub attributes: AttributeList,
     pub template_content: Option<NodeId>,
 }
 
 impl ElementData {
-    pub(crate) fn new(local_name: impl Into<String>) -> Self {
-        let mut local_name = local_name.into();
-        local_name.make_ascii_lowercase();
+    pub(crate) fn new(local_name: &str) -> Self {
+        Self::with_atom(lowercase_atom(local_name))
+    }
+
+    /// An element named `local_name`, which must already be ASCII-lowercase.
+    pub(crate) fn with_atom(local_name: LocalName) -> Self {
+        debug_assert!(!local_name.bytes().any(|b| b.is_ascii_uppercase()));
         Self {
             local_name,
             namespace: ElementNamespace::Html,

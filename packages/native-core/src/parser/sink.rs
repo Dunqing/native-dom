@@ -307,7 +307,7 @@ impl TreeSink for HtmlSink {
         flags: ElementFlags,
     ) -> Self::Handle {
         let element = self.store_mut().create_element_with_attributes(
-            name.local.to_string(),
+            name.local.clone(),
             element_namespace(&name.ns),
             attrs
                 .iter()

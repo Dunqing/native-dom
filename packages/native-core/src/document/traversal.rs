@@ -249,7 +249,7 @@ impl DocumentStore {
                         name_values.push(name.clone());
                     }
                 }
-                if element.local_name == "form" {
+                if element.local_name == html5ever::local_name!("form") {
                     forms.push(id);
                 }
             }
@@ -509,14 +509,14 @@ impl DocumentStore {
         self.node(root)?;
         let mut result = Vec::new();
         self.collect_descendant_elements_matching(root, &mut result, &mut |_, element| {
-            element.local_name == "option"
+            element.local_name == html5ever::local_name!("option")
         })?;
         Ok(result)
     }
 
     pub fn form_control_ids(&self, form: NodeId) -> Result<Vec<NodeId>, StoreError> {
         let form_element = self.element_data(form)?;
-        if form_element.local_name != "form" {
+        if form_element.local_name != html5ever::local_name!("form") {
             return Err(StoreError::InvalidNode(form));
         }
 
@@ -567,7 +567,8 @@ impl DocumentStore {
         let mut current = Some(parent);
         while let Some(id) = current {
             let node = self.node(id)?;
-            if matches!(&node.kind, NodeKind::Element(element) if element.local_name == "form") {
+            if matches!(&node.kind, NodeKind::Element(element) if element.local_name == html5ever::local_name!("form"))
+            {
                 forms.push(id);
             }
             current = node.parent;
@@ -604,7 +605,7 @@ impl DocumentStore {
 
     pub fn label_control_id(&self, label: NodeId) -> Result<Option<NodeId>, StoreError> {
         let label_element = self.element_data(label)?;
-        if label_element.local_name != "label" {
+        if label_element.local_name != html5ever::local_name!("label") {
             return Err(StoreError::InvalidNode(label));
         }
 
@@ -629,7 +630,7 @@ impl DocumentStore {
         let control_id = control_element.attributes.get("id").cloned();
         let root = self.root_node(control)?;
         let mut labels = |id: NodeId, element: &ElementData| {
-            if element.local_name != "label" {
+            if element.local_name != html5ever::local_name!("label") {
                 return false;
             }
             if let Some(for_id) = element.attributes.get("for") {
@@ -788,7 +789,7 @@ fn is_labelable_element(element: &ElementData) -> bool {
     if element.namespace != ElementNamespace::Html {
         return false;
     }
-    if element.local_name == "input"
+    if element.local_name == html5ever::local_name!("input")
         && element
             .attributes
             .get("type")

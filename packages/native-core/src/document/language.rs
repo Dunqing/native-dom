@@ -32,7 +32,7 @@ fn dir_attribute(element: &ElementData) -> Option<DirAttribute> {
 }
 
 fn is_html(element: &ElementData, local_name: &str) -> bool {
-    element.namespace == ElementNamespace::Html && element.local_name == local_name
+    element.namespace == ElementNamespace::Html && *element.local_name == *local_name
 }
 
 /// Input types whose value decides `dir=auto`.

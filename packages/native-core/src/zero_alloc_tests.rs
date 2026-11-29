@@ -313,7 +313,7 @@ fn fragment_parsing_allocates_independent_of_arena_size() {
     let small = allocated_bytes(|| set_html_fragment(&mut store, list, html, "ul").unwrap());
 
     for _ in 0..200_000 {
-        store.create_element("span".to_string());
+        store.create_element("span");
     }
     let large = allocated_bytes(|| set_html_fragment(&mut store, list, html, "ul").unwrap());
 

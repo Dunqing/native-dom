@@ -1967,8 +1967,8 @@ impl NativeDocument {
         let node_id = decode_node_id(node_id)?;
         let context_name = match &self.store.node(node_id).map_err(to_napi_error)?.kind {
             NodeKind::Element(element) => element.local_name.clone(),
-            NodeKind::Document => "html".to_string(),
-            NodeKind::DocumentFragment => "div".to_string(),
+            NodeKind::Document => html5ever::local_name!("html"),
+            NodeKind::DocumentFragment => html5ever::local_name!("div"),
             _ => return Err(to_napi_error(StoreError::InvalidParent(node_id))),
         };
         set_html_fragment(&mut self.store, node_id, &html, &context_name).map_err(to_napi_error)

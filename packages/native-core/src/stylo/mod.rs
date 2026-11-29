@@ -1431,7 +1431,7 @@ impl StyleEngine {
                 id: existing,
                 el: Some(sty),
                 ..
-            }) if *existing == id && &*sty.local == element.local_name.as_str() => Some(sty),
+            }) if *existing == id && sty.local == element.local_name => Some(sty),
             _ => None,
         };
         let fresh = existing.is_none();
@@ -1465,7 +1465,7 @@ impl StyleEngine {
         });
         let local = match existing {
             Some(sty) => sty.local.clone(),
-            None => LocalName::from(element.local_name.as_str()),
+            None => element.local_name.clone(),
         };
         let ns = namespace(element.namespace);
         let children: Vec<NodeId> = if children_changed {
@@ -1789,7 +1789,9 @@ impl StyleEngine {
             while let Some(id) = stack.pop() {
                 let Ok(node) = store.node(id) else { continue };
                 if let NodeKind::Element(element) = &node.kind {
-                    if element.namespace == ElementNamespace::Html && element.local_name == "slot" {
+                    if element.namespace == ElementNamespace::Html
+                        && element.local_name == html5ever::local_name!("slot")
+                    {
                         let name = element.attributes.get("name").cloned().unwrap_or_default();
                         if !by_name.iter().any(|(n, _)| *n == name) {
                             by_name.push((name, id));

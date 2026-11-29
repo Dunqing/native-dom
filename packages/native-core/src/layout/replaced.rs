@@ -115,12 +115,12 @@ pub(crate) fn classify(
                 while let Some(c) = child {
                     let Ok(child_data) = store.node(c) else { break };
                     if let NodeKind::Element(e) = &child_data.kind {
-                        if e.local_name == "option" {
+                        if e.local_name == html5ever::local_name!("option") {
                             let text =
                                 crate::serializer::text_content(store, c).unwrap_or_default();
                             let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
                             widest = widest.max(font.measure(&text));
-                        } else if e.local_name == "optgroup" {
+                        } else if e.local_name == html5ever::local_name!("optgroup") {
                             stack.push(c);
                         }
                     }
@@ -167,7 +167,7 @@ pub(crate) fn control_text(store: &DocumentStore, id: DomId) -> String {
     else {
         return String::new();
     };
-    if element.local_name == "textarea" {
+    if element.local_name == html5ever::local_name!("textarea") {
         let text = crate::serializer::text_content(store, id).unwrap_or_default();
         // The HTML parser drops a newline right after <textarea>.
         let text = text.replace("\r\n", "\n").replace('\r', "\n");

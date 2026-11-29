@@ -15,7 +15,7 @@ fn element(store: &DocumentStore, id: NodeId) -> Option<&ElementData> {
 }
 
 pub(super) fn is(store: &DocumentStore, id: NodeId, name: &str) -> bool {
-    element(store, id).is_some_and(|e| e.local_name == name)
+    element(store, id).is_some_and(|e| *e.local_name == *name)
 }
 
 fn attr<'a>(store: &'a DocumentStore, id: NodeId, name: &str) -> Option<&'a str> {

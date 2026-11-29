@@ -1,4 +1,5 @@
 use crate::node::{DocumentTypeData, ElementData, ElementNamespace, NodeData, NodeId, NodeKind};
+use html5ever::LocalName;
 use rustc_hash::{FxHashMap, FxHashSet};
 use std::fmt;
 
@@ -722,12 +723,13 @@ impl DocumentStore {
         self.selector_target == Some(id)
     }
 
-    pub fn create_element(&mut self, local_name: impl Into<String>) -> NodeId {
-        let local_name = local_name.into();
+    pub fn create_element(&mut self, local_name: &str) -> NodeId {
         // An element starts in the HTML namespace; set_element_namespace
-        // clears the mark for any other.
-        let undefined = self.starts_undefined(&local_name, None);
-        let id = self.insert_node(NodeKind::Element(ElementData::new(local_name)));
+        // clears the mark for any other. Validity is checked on the name as
+        // given: an uppercase name (from createElementNS) is no custom element name.
+        let undefined = self.starts_undefined(local_name, None);
+        let element = ElementData::new(local_name);
+        let id = self.insert_node(NodeKind::Element(element));
         if undefined {
             self.undefined_custom_elements.insert(id);
         }
@@ -738,7 +740,7 @@ impl DocumentStore {
 
     pub(crate) fn create_element_with_attributes<I, K, V>(
         &mut self,
-        local_name: impl Into<String>,
+        local_name: LocalName,
         namespace: ElementNamespace,
         attributes: I,
     ) -> NodeId
@@ -747,7 +749,7 @@ impl DocumentStore {
         K: Into<String>,
         V: Into<String>,
     {
-        let mut element = ElementData::new(local_name);
+        let mut element = ElementData::with_atom(crate::node::lowercase_local_name(local_name));
         element.namespace = namespace;
         let attributes = attributes.into_iter();
         if let Some(count) = attributes.size_hint().1 {
@@ -943,7 +945,7 @@ impl DocumentStore {
             return false;
         };
         match &node.kind {
-            NodeKind::Element(element) => element.local_name == local_name.as_ref(),
+            NodeKind::Element(element) => *element.local_name == *local_name.as_ref(),
             _ => false,
         }
     }

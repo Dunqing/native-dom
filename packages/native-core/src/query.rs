@@ -926,7 +926,7 @@ fn element_type_position(store: &DocumentStore, id: NodeId) -> Option<usize> {
     while let Some(current_id) = current {
         let node = store.node(current_id).ok()?;
         if let NodeKind::Element(element) = &node.kind {
-            if element.local_name == tag_name {
+            if *element.local_name == *tag_name {
                 position += 1;
                 if current_id == id {
                     return Some(position);
@@ -946,7 +946,7 @@ fn element_type_reverse_position(store: &DocumentStore, id: NodeId) -> Option<us
     while let Some(current_id) = current {
         let node = store.node(current_id).ok()?;
         if let NodeKind::Element(element) = &node.kind {
-            if element.local_name == tag_name {
+            if *element.local_name == *tag_name {
                 position += 1;
                 if current_id == id {
                     return Some(position);
@@ -990,7 +990,7 @@ fn is_last_element_of_type(store: &DocumentStore, id: NodeId) -> bool {
             return false;
         };
         if let NodeKind::Element(element) = &node.kind {
-            if element.local_name == tag_name {
+            if *element.local_name == *tag_name {
                 last_element = Some(current_id);
             }
         }

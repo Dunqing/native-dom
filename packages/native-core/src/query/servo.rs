@@ -644,7 +644,7 @@ impl<'a> El<'a> {
 
     fn is_html(&self, name: &str) -> bool {
         let data = self.data();
-        data.namespace == ElementNamespace::Html && data.local_name == name
+        data.namespace == ElementNamespace::Html && *data.local_name == *name
     }
 }
 
@@ -700,7 +700,7 @@ impl<'a> Element for El<'a> {
         } else {
             // The store indexes lowercased names. Preserve the indexed matcher's
             // case-insensitive XML type-selector behavior until it stores original names.
-            self.data().local_name.eq_ignore_ascii_case(local_name)
+            (*self.data().local_name).eq_ignore_ascii_case(local_name)
         }
     }
     fn has_namespace(&self, ns: &str) -> bool {
