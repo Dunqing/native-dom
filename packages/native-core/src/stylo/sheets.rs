@@ -16,8 +16,8 @@ use style::shared_lock::{Locked, SharedRwLock, SharedRwLockReadGuard, ToCssWithG
 use style::stylesheets::import_rule::{ImportLayer, ImportSheet, ImportSupportsCondition};
 use style::stylesheets::keyframes_rule::Keyframe;
 use style::stylesheets::{
-    AllowImportRules, CssRule, CssRuleType, CssRuleTypes, CssRules, Origin, RulesMutateError,
-    Stylesheet, StylesheetContents, UrlExtraData,
+    AllowImportRules, CssRule, CssRuleType, CssRuleTypes, CssRules, NestedDeclarationsRule, Origin,
+    RulesMutateError, Stylesheet, StylesheetContents, UrlExtraData,
 };
 use style::stylesheets::{ImportRule, StylesheetLoader};
 use style::values::CssUrl;
@@ -205,6 +205,178 @@ fn parse_contents(
     )
 }
 
+/// Parsed sheet contents shared between the CSSOM sheets of the process whose text is
+/// the same, as Chromium shares a StyleSheetContents between documents: test files
+/// that each get a new Window load the same framework CSS again, and parsing it is
+/// most of a large sheet's memory (Vuetify's 694 KB of CSS parses to 5 MB) and time.
+/// The cache is process-wide because Vitest's threads pool runs each test file on a
+/// new thread. Each thread has its own lock (`lock`), so cached contents are cloned
+/// under Stylo's read-only lock, which any thread's guard can read and none can write
+/// (Gecko keeps its shared UA sheets the same way).
+///
+/// The text is the whole key because the other parse inputs are the same for every
+/// sheet: the about:blank URL data, the author origin, no-quirks mode and the
+/// process-wide prefs. A sheet keeps its own `Stylesheet` (media list, disabled flag,
+/// segments), and deep-clones the contents before its first edit, or before handing
+/// out a rule's declarations, so a CSSOM change never reaches another document.
+/// Sheets with `@import` rules aren't shared: the runtime loads text into their
+/// imported sheets.
+struct ContentsCache {
+    entries: rustc_hash::FxHashMap<Box<str>, CachedContents>,
+    /// Advanced on every lookup, to evict the entries no sheet has used for longest.
+    clock: u64,
+}
+
+struct CachedContents {
+    contents: Arc<StylesheetContents>,
+    used: u64,
+}
+
+/// Texts shorter than this parse quickly, and CSS-in-JS libraries write many of them.
+const SHARE_MIN_LEN: usize = 1024;
+/// Entries no sheet holds are kept while their texts total at most this, so that the
+/// next test file finds them; the oldest go first beyond it.
+const UNUSED_TEXT_BUDGET: usize = 2 * 1024 * 1024;
+
+static CONTENTS: std::sync::Mutex<ContentsCache> = std::sync::Mutex::new(ContentsCache {
+    entries: rustc_hash::FxHashMap::with_hasher(rustc_hash::FxBuildHasher),
+    clock: 0,
+});
+
+fn cache() -> std::sync::MutexGuard<'static, ContentsCache> {
+    CONTENTS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+impl ContentsCache {
+    fn evict_unused(&mut self) {
+        let mut unused: Vec<(u64, usize)> = self
+            .entries
+            .iter()
+            .filter(|(_, entry)| entry.contents.is_unique())
+            .map(|(text, entry)| (entry.used, text.len()))
+            .collect();
+        let mut total: usize = unused.iter().map(|&(_, len)| len).sum();
+        if total <= UNUSED_TEXT_BUDGET {
+            return;
+        }
+        // Every lookup gets its own stamp, so the oldest entries are those up to a cutoff.
+        unused.sort_unstable();
+        let mut cutoff = 0;
+        for (used, len) in unused {
+            if total <= UNUSED_TEXT_BUDGET {
+                break;
+            }
+            cutoff = used;
+            total -= len;
+        }
+        self.entries
+            .retain(|_, entry| entry.used > cutoff || !entry.contents.is_unique());
+    }
+}
+
+fn parse_normalized(css: &str, lock: &SharedRwLock) -> Arc<StylesheetContents> {
+    let contents = parse_contents(&carry_sheet(css), url_data(), lock);
+    let rules = {
+        let guard = lock.read();
+        contents.rules.read_with(&guard).0.clone()
+    };
+    normalize_rule_fonts(&rules, lock);
+    contents
+}
+
+/// Puts the declarations of the nested-declarations rules under `rules` under the
+/// read-only lock. Stylo's deep clone of a nested-declarations rule keeps its block
+/// (`CssRule::deep_clone_with_lock` clones the rule instead of deep-cloning it), so
+/// without this a read-only clone would still hold blocks under this thread's lock,
+/// and another thread's flush would panic reading them.
+fn rewrap_nested_declarations(rules: &Arc<Locked<CssRules>>, lock: &SharedRwLock) {
+    let read_only = SharedRwLock::read_only();
+    let (children, rewrapped) = {
+        let guard = lock.read();
+        let list = &rules.read_with(&guard).0;
+        let children: Vec<_> = list
+            .iter()
+            .filter_map(|rule| match rule {
+                CssRule::AppearanceBase(rule) => Some(rule.rules.clone()),
+                _ => child_rules(rule, &guard),
+            })
+            .collect();
+        let rewrapped: Vec<_> = list
+            .iter()
+            .enumerate()
+            .filter_map(|(index, rule)| {
+                let CssRule::NestedDeclarations(rule) = rule else {
+                    return None;
+                };
+                let rule = rule.read_with(&guard);
+                let block = rule.block.read_with(&guard).clone();
+                let rule = NestedDeclarationsRule {
+                    block: Arc::new(read_only.wrap(block)),
+                    source_location: rule.source_location,
+                };
+                Some((
+                    index,
+                    CssRule::NestedDeclarations(Arc::new(lock.wrap(rule))),
+                ))
+            })
+            .collect();
+        (children, rewrapped)
+    };
+    if !rewrapped.is_empty() {
+        let mut guard = lock.write();
+        let list = &mut rules.write_with(&mut guard).0;
+        for (index, rule) in rewrapped {
+            list[index] = rule;
+        }
+    }
+    for child in &children {
+        rewrap_nested_declarations(child, lock);
+    }
+}
+
+/// Parsed, font-normalized contents for `css`, and whether they are shared.
+fn contents_for(css: &str, lock: &SharedRwLock) -> (Arc<StylesheetContents>, bool) {
+    let parse = || parse_normalized(css, lock);
+    if css.len() < SHARE_MIN_LEN || css.contains("@import") || !shared_contents_enabled() {
+        return (parse(), false);
+    }
+    {
+        let mut cache = cache();
+        cache.clock += 1;
+        let clock = cache.clock;
+        if let Some(entry) = cache.entries.get_mut(css) {
+            entry.used = clock;
+            return (entry.contents.clone(), true);
+        }
+    }
+    // Parsed outside the cache's mutex, so other threads aren't held up.
+    let contents = {
+        let parsed = parse();
+        rewrap_nested_declarations(&parsed.rules, lock);
+        let guard = lock.read();
+        parsed.deep_clone(&SharedRwLock::read_only(), None, &guard)
+    };
+    let mut cache = cache();
+    cache.clock += 1;
+    let clock = cache.clock;
+    let entry = cache.entries.entry(css.into()).or_insert(CachedContents {
+        contents,
+        used: clock,
+    });
+    entry.used = clock;
+    let contents = entry.contents.clone();
+    cache.evict_unused();
+    (contents, true)
+}
+
+/// NATIVE_DOM_SHARE_SHEETS=0 turns sharing off, to compare against.
+fn shared_contents_enabled() -> bool {
+    static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ENABLED.get_or_init(|| std::env::var_os("NATIVE_DOM_SHARE_SHEETS").is_none_or(|v| v != "0"))
+}
+
 /// Gives each `@import` rule an empty sheet holding its media list. The runtime loads
 /// the imported text (data: and file: URLs, as for `<link>`) into it afterwards.
 /// Constructed sheets can't import; the runtime strips or rejects their @import rules.
@@ -317,13 +489,15 @@ pub struct CssomSheet {
     /// An @import rule's sheet: it shares the state of the sheet the engine cascades,
     /// which reaches its rules through the import, so it has no segments of its own.
     imported: bool,
+    /// Whether the contents are still shared with other sheets of the same text, and
+    /// must be cloned before an edit (`ContentsCache`).
+    shared: std::cell::Cell<bool>,
 }
 
 impl CssomSheet {
     pub fn new(css: &str) -> Self {
         let lock = lock();
-        let carried = carry_sheet(css);
-        let contents = parse_contents(&carried, url_data(), &lock);
+        let (contents, shared) = contents_for(css, &lock);
         let sheet = Stylesheet {
             contents: lock.wrap(contents),
             shared_lock: lock.clone(),
@@ -337,14 +511,33 @@ impl CssomSheet {
             sheet,
             state: std::rc::Rc::new(state),
             imported: false,
+            shared: std::cell::Cell::new(shared),
         };
         sheet
             .state
             .has_relative_selectors
             .set(css.contains(":has("));
         sheet.state.may_animate.set(mentions_animation(css));
-        sheet.normalize_fonts();
         sheet
+    }
+
+    /// Gives the sheet contents of its own before they are edited, or before a rule's
+    /// declarations are handed out to be edited. The engine needn't rebuild: the clone
+    /// cascades the same, and the edit that follows bumps the generation.
+    fn unshare(&self) {
+        if !self.shared.replace(false) {
+            return;
+        }
+        let lock = self.lock();
+        let clone = {
+            let guard = lock.read();
+            self.sheet
+                .contents
+                .read_with(&guard)
+                .deep_clone(lock, None, &guard)
+        };
+        let mut guard = lock.write();
+        *self.sheet.contents.write_with(&mut guard) = clone;
     }
 
     pub fn state(&self) -> &std::rc::Rc<SheetState> {
@@ -420,22 +613,19 @@ impl CssomSheet {
         segments.extend(added);
     }
 
-    fn normalize_fonts(&self) {
-        let rules = {
-            let guard = self.lock().read();
-            self.top_rules(&guard).read_with(&guard).0.clone()
-        };
-        normalize_rule_fonts(&rules, self.lock());
-    }
-
     fn top_rules(&self, guard: &SharedRwLockReadGuard) -> Arc<Locked<CssRules>> {
         self.sheet.contents.read_with(guard).rules.clone()
     }
 
     /// CSSOM replaceSync: the sheet keeps its identity, with new rules.
     pub fn replace(&mut self, css: &str) {
-        let carried = carry_sheet(css);
-        let contents = parse_contents(&carried, url_data(), self.lock());
+        // An imported sheet's contents are the importing sheet's, which isn't shared.
+        let (contents, shared) = if self.imported {
+            (parse_normalized(css, self.lock()), false)
+        } else {
+            contents_for(css, self.lock())
+        };
+        self.shared.set(shared);
         {
             let mut guard = self.lock().write();
             *self.sheet.contents.write_with(&mut guard) = contents;
@@ -449,7 +639,6 @@ impl CssomSheet {
             self.state.may_animate.set(mentions_animation(css));
             self.state.bump();
         }
-        self.normalize_fonts();
     }
 
     /// The @import rule at `path`.
@@ -506,6 +695,7 @@ impl CssomSheet {
 
     /// Sets the media list of the @import rule at `path`.
     pub fn set_import_media(&mut self, path: &[u32], text: &str) -> bool {
+        self.unshare();
         let Some(sheet) = self.import_stylesheet(path) else {
             return false;
         };
@@ -538,6 +728,7 @@ impl CssomSheet {
             sheet,
             state: self.state.clone(),
             imported: true,
+            shared: std::cell::Cell::new(false),
         })
     }
 
@@ -676,6 +867,7 @@ impl CssomSheet {
 
     /// Sets a style rule's selectorText; false when it doesn't parse (nothing changes).
     pub fn set_selector_text(&mut self, path: &[u32], text: &str) -> bool {
+        self.unshare();
         let (rule, contents) = {
             let guard = self.lock().read();
             let Some(RuleRef::Rule(CssRule::Style(rule))) = self.resolve(path, &guard) else {
@@ -715,6 +907,7 @@ impl CssomSheet {
         index: u32,
         text: &str,
     ) -> Result<u32, MutateError> {
+        self.unshare();
         let lock = self.lock().clone();
         let carried = carry_sheet(text);
         let rule = {
@@ -766,6 +959,7 @@ impl CssomSheet {
 
     /// CSSOM deleteRule from the rule list at `path`.
     pub fn delete_rule(&mut self, path: &[u32], index: u32) -> Result<(), MutateError> {
+        self.unshare();
         let lock = self.lock().clone();
         let rules = {
             let guard = lock.read();
@@ -789,6 +983,7 @@ impl CssomSheet {
 
     /// CSSKeyframesRule appendRule; false when the keyframe doesn't parse.
     pub fn append_keyframe(&mut self, path: &[u32], text: &str) -> bool {
+        self.unshare();
         let lock = self.lock().clone();
         let (keyframes, keyframe) = {
             let guard = lock.read();
@@ -825,6 +1020,7 @@ impl CssomSheet {
 
     /// Removes the keyframe at `index` of the @keyframes rule at `path`.
     pub fn delete_keyframe(&mut self, path: &[u32], index: u32) -> bool {
+        self.unshare();
         let lock = self.lock().clone();
         let keyframes = {
             let guard = lock.read();
@@ -847,6 +1043,7 @@ impl CssomSheet {
 
     /// The declaration block of the style rule or keyframe at `path`.
     pub fn rule_block(&self, path: &[u32]) -> Option<Arc<Locked<PropertyDeclarationBlock>>> {
+        self.unshare();
         let guard = self.lock().read();
         match self.resolve(path, &guard)? {
             RuleRef::Rule(CssRule::Style(rule)) => Some(rule.read_with(&guard).block.clone()),
@@ -938,5 +1135,139 @@ mod tests {
             sheet.rule_css_text(&[0]),
             ".z { pointer-events: visiblepainted; }"
         );
+    }
+
+    fn contents(sheet: &CssomSheet) -> Arc<StylesheetContents> {
+        let guard = sheet.lock().read();
+        sheet.sheet.contents.read_with(&guard).clone()
+    }
+
+    /// CSS at least `SHARE_MIN_LEN` long, unique to `tag`.
+    fn long_css(tag: &str) -> String {
+        let mut css = format!(".{tag} {{ color: red; font-family: 'Arial' }} ");
+        css += "@keyframes k { from { opacity: 0 } to { opacity: 1 } } ";
+        // Nested declarations after a nested rule, which Stylo's deep clone shares.
+        css += &format!(
+            "@layer l {{ @media all {{ .{tag}-n {{ color: red; & b {{ top: 0 }} margin: 1px; }} }} }} "
+        );
+        while css.len() < SHARE_MIN_LEN {
+            css += &format!(".{tag}-{} {{ margin: 1px }} ", css.len());
+        }
+        css
+    }
+
+    #[test]
+    fn sheets_of_the_same_text_share_contents_until_edited() {
+        let css = long_css("share");
+        let a = CssomSheet::new(&css);
+        let mut b = CssomSheet::new("");
+        b.replace(&css);
+        assert!(Arc::ptr_eq(&contents(&a), &contents(&b)));
+        assert!(!Arc::ptr_eq(&a.sheet, &b.sheet), "each keeps its own sheet");
+        assert!(
+            !Arc::ptr_eq(
+                &contents(&CssomSheet::new(".x {}")),
+                &contents(&CssomSheet::new(".x {}"))
+            ),
+            "short texts aren't shared"
+        );
+        let import = format!("@import url(data:text/css,p{{}}); {css}");
+        assert!(!Arc::ptr_eq(
+            &contents(&CssomSheet::new(&import)),
+            &contents(&CssomSheet::new(&import))
+        ));
+
+        let first = a.rule_css_text(&[0]);
+        assert_eq!(
+            first, ".share { color: red; font-family: Arial; }",
+            "shared contents are font-normalized once"
+        );
+        let edits: [&dyn Fn(&mut CssomSheet); 6] = [
+            &|s| assert_eq!(s.insert_rule(&[], 0, "p {}"), Ok(0)),
+            &|s| s.delete_rule(&[], 0).unwrap(),
+            &|s| assert!(s.set_selector_text(&[0], "q")),
+            &|s| assert!(s.append_keyframe(&[1], "50% { opacity: 0.5 }")),
+            &|s| assert!(s.delete_keyframe(&[1], 0)),
+            &|s| {
+                let block = s.rule_block(&[0]).unwrap();
+                let mut style =
+                    super::super::declarations::Declarations::shared(block, s.state().clone());
+                style.set_property("color", "blue", false);
+            },
+        ];
+        for edit in edits {
+            let mut edited = CssomSheet::new(&css);
+            edit(&mut edited);
+            assert!(!Arc::ptr_eq(&contents(&a), &contents(&edited)));
+            assert_eq!(a.rule_css_text(&[0]), first);
+            assert_eq!(a.rule_count(&[]), b.rule_count(&[]));
+            assert_eq!(a.rule_count(&[1]), 2);
+        }
+        assert!(Arc::ptr_eq(&contents(&a), &contents(&b)));
+        b.replace(".other {}");
+        assert_eq!(a.rule_css_text(&[0]), first);
+    }
+
+    #[test]
+    fn unused_shared_contents_are_evicted_past_the_budget() {
+        let count = |css: &str| cache().entries.contains_key(css);
+        let held = CssomSheet::new(&long_css("held"));
+        let first = long_css("evict-0");
+        drop(CssomSheet::new(&first));
+        assert!(count(&first), "kept for the next document");
+        let mut n = 1;
+        while count(&first) {
+            drop(CssomSheet::new(&long_css(&format!("evict-{n}"))));
+            n += 1;
+            assert!(n < 10_000);
+        }
+        assert!(n * SHARE_MIN_LEN > UNUSED_TEXT_BUDGET / 2);
+        assert!(count(&long_css("held")), "a held entry stays");
+        drop(held);
+    }
+
+    #[test]
+    fn threads_share_contents_and_style_from_them() {
+        let css = long_css("threads");
+        let held = CssomSheet::new(&css);
+        let results: Vec<_> = (0..4)
+            .map(|i| {
+                let css = css.clone();
+                std::thread::spawn(move || {
+                    let mut store = crate::parse_html_document(
+                        "<p class='threads threads-n'>a</p><p class=threads-x>b</p>",
+                    )
+                    .unwrap();
+                    let p = store.node(store.document_element()).unwrap().last_child;
+                    let p = store.node(p.unwrap()).unwrap().first_child.unwrap();
+                    let mut sheet = CssomSheet::new(&css);
+                    let shared = cache()
+                        .entries
+                        .get(css.as_str())
+                        .map(|e| e.contents.clone());
+                    assert!(Arc::ptr_eq(&contents(&sheet), &shared.unwrap()));
+                    let mut engine = super::super::StyleEngine::new(1024, 768);
+                    engine.set_author_stylesheets(vec![super::super::sheet_handle(&sheet)], 0);
+                    engine.flush(&mut store, 0.0);
+                    let before = engine.value(&store, p, "color");
+                    assert_eq!(
+                        engine.value(&store, p, "margin-top").as_deref(),
+                        Some("1px")
+                    );
+                    if i % 2 == 0 {
+                        // An edit on this thread clones the contents onto its own lock.
+                        assert!(sheet.set_selector_text(&[0], "p"));
+                        engine.flush(&mut store, 0.0);
+                    }
+                    (before, engine.value(&store, p, "color"))
+                })
+            })
+            .collect();
+        for (i, result) in results.into_iter().enumerate() {
+            let (before, after) = result.join().unwrap();
+            assert_eq!(before.as_deref(), Some("rgb(255, 0, 0)"), "{i}");
+            assert_eq!(after, before, "{i}");
+        }
+        assert_eq!(held.rule_prelude(&[0]), ".threads");
     }
 }

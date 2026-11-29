@@ -140,6 +140,23 @@ cold, once per file, and count in full towards own cost.
   event with its own `EventTarget`, as a `BroadcastChannel` message on VueUse
   showed): until undici has loaded, those three globals give Node's classes
   to a caller inside undici, found from a three-frame stack.
+- **Parse a stylesheet once per process.** Test files load the same framework
+  CSS into each new window, and parsing is most of a large sheet's cost (733 KB
+  of Vuetify CSS: about 25 ms and 7 MB of Rust per window). Sheets of the same
+  text share one parsed `StylesheetContents`, as Chromium shares a
+  StyleSheetContents (`stylo/sheets.rs`, `ContentsCache`): each sheet keeps its
+  own Stylo sheet, media list and CSSOM state, and clones the contents onto its
+  own lock before its first edit or before handing out a rule's declarations.
+  The text is the whole key, because the URL data, origin, quirks mode and
+  prefs are the same for every sheet; sheets under 1 KB or with `@import` rules
+  aren't shared. The cache is process-wide, because Vitest's threads pool runs
+  each test file on a new thread, so the cached copy is held under Stylo's
+  read-only lock, which any thread can read and none can write. Stylo's deep
+  clone keeps a nested-declarations rule's block under its old lock, so those
+  blocks are rewrapped before the clone. Contents no sheet holds stay cached up
+  to 2 MB of text. `NATIVE_DOM_SHARE_SHEETS=0` turns sharing off for
+  comparisons. Stylo builds cascade data per document, so the stylist (1.5 MB
+  for Vuetify) isn't shared.
 
 ## Closing a window
 
