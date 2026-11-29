@@ -8710,11 +8710,39 @@ export class HTMLElement extends Element {
   }
 
   show(): void {
+    if (this.localName === "dialog" && this.open) {
+      if (this._document._native.isDialogModal(this._id)) {
+        throw new DOMException(
+          "Failed to execute 'show' on 'HTMLDialogElement': The dialog is already open as a modal dialog, and therefore cannot be opened as a non-modal dialog.",
+          "InvalidStateError"
+        );
+      }
+      return;
+    }
     this.open = true;
   }
 
   showModal(): void {
+    const native = this._document._native;
+    if (this.open) {
+      if (native.isDialogModal(this._id)) {
+        return;
+      }
+      throw new DOMException(
+        "Failed to execute 'showModal' on 'HTMLDialogElement': The dialog is already open as a non-modal dialog, and therefore cannot be opened as a modal dialog.",
+        "InvalidStateError"
+      );
+    }
+    if (!native.isConnected(this._id)) {
+      throw new DOMException(
+        "Failed to execute 'showModal' on 'HTMLDialogElement': The element is not in a Document.",
+        "InvalidStateError"
+      );
+    }
     this.open = true;
+    // The "is modal" flag, which `:modal` matches. Native code clears it when
+    // the open attribute or the dialog is removed.
+    native.setDialogModal(this._id, true);
   }
 
   close(returnValue?: string): void {

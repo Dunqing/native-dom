@@ -791,6 +791,43 @@ fn matches_lang_dir_and_state_as_chromium_does() {
 }
 
 #[test]
+fn matches_modal_and_open() {
+    let mut store = parse_html_document(
+        "<dialog id=d></dialog><details id=x open></details><select id=s></select><div id=v open></div>",
+    )
+    .unwrap();
+    let body = store.body();
+    let ids = |store: &DocumentStore, selector: &str| -> Vec<String> {
+        query_selector_all(store, body, selector)
+            .unwrap()
+            .into_iter()
+            .map(|id| store.get_attribute(id, "id").unwrap().unwrap_or_default())
+            .collect()
+    };
+    let dialog = query_selector(&store, body, "#d").unwrap().unwrap();
+    assert!(ids(&store, ":modal").is_empty());
+    assert_eq!(ids(&store, ":open"), ["x"]);
+    assert_eq!(ids(&store, ":OPEN"), ["x"]);
+    // showModal()
+    store.set_attribute(dialog, "open", "").unwrap();
+    store.set_dialog_modal(dialog, true);
+    assert_eq!(ids(&store, ":modal"), ["d"]);
+    assert_eq!(ids(&store, "dialog:open"), ["d"]);
+    // Removing the open attribute without close() clears the modal flag,
+    // and adding it back does not restore it.
+    store.remove_attribute(dialog, "open").unwrap();
+    assert!(ids(&store, ":modal").is_empty());
+    store.set_attribute(dialog, "open", "").unwrap();
+    assert!(ids(&store, ":modal").is_empty());
+    // A removed modal dialog stops being modal.
+    store.set_dialog_modal(dialog, true);
+    store.remove_child(body, dialog).unwrap();
+    store.append_child(body, dialog).unwrap();
+    assert!(ids(&store, ":modal").is_empty());
+    assert_eq!(ids(&store, ":open"), ["x", "d"]);
+}
+
+#[test]
 fn template_contents_and_failed_custom_elements_do_not_match_defined() {
     let mut store =
         parse_html_document("<x-a id=out></x-a><template><x-a id=in></x-a></template>").unwrap();

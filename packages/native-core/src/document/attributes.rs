@@ -109,6 +109,10 @@ impl DocumentStore {
             self.update_id_index(element_id, old_value.as_deref(), None);
         } else if name.eq_ignore_ascii_case("class") {
             self.update_class_index(element_id, old_value.as_deref(), None);
+        } else if name == "open" && old_value.is_some() {
+            // As Chromium, removing a modal dialog's open attribute (without
+            // close()) clears its modal flag.
+            self.set_dialog_modal(element_id, false);
         }
 
         self.bump_mutation();

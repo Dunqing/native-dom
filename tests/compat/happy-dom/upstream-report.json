@@ -4,7 +4,7 @@
     "license": "MIT",
     "commit": "cd6f87ff6bcf9636294272e49c8265d12d8439ec"
   },
-  "generatedAt": "2026-11-29T07:08:26.567Z",
+  "generatedAt": "2026-11-29T08:39:22.992Z",
   "runner": {
     "command": "scripts/happy-dom-upstream-compat.mjs",
     "areas": [
@@ -40,8 +40,8 @@
     "areas": 21,
     "files": 211,
     "total": 5463,
-    "pass": 5301,
-    "expectedFail": 162,
+    "pass": 5296,
+    "expectedFail": 167,
     "outOfScope": 0,
     "unexpectedFail": 0,
     "skipped": 0
@@ -53,8 +53,8 @@
       "files": 167,
       "tests": {
         "total": 4020,
-        "pass": 3935,
-        "expectedFail": 85,
+        "pass": 3930,
+        "expectedFail": 90,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
@@ -372,6 +372,12 @@
         "count": 6
       },
       {
+        "area": "packages/happy-dom/test/nodes",
+        "status": "expected-fail",
+        "category": "runtime-error",
+        "count": 6
+      },
+      {
         "area": "packages/happy-dom/test/event",
         "status": "expected-fail",
         "category": "behavior-mismatch",
@@ -391,12 +397,6 @@
       },
       {
         "area": "packages/happy-dom/test/dom-implementation",
-        "status": "expected-fail",
-        "category": "runtime-error",
-        "count": 1
-      },
-      {
-        "area": "packages/happy-dom/test/nodes",
         "status": "expected-fail",
         "category": "runtime-error",
         "count": 1
@@ -462,6 +462,12 @@
         "status": "expected-fail",
         "category": "behavior-mismatch",
         "count": 6
+      },
+      {
+        "file": "packages/happy-dom/test/nodes/html-dialog-element/HTMLDialogElement.test.ts",
+        "status": "expected-fail",
+        "category": "runtime-error",
+        "count": 5
       },
       {
         "file": "packages/happy-dom/test/nodes/html-element/HTMLElementUtility.test.ts",
@@ -937,7 +943,7 @@
           "fullName": "Event get timeStamp() Returns the value returned by performance.now() at the time it was created.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected 296.86 to be 12345 // Object.is equality"
+          "message": "AssertionError: expected 258.11 to be 12345 // Object.is equality"
         }
       ]
     },
@@ -1616,17 +1622,48 @@
     {
       "path": "packages/happy-dom/test/nodes/html-dialog-element/HTMLDialogElement.test.ts",
       "area": "packages/happy-dom/test/nodes",
-      "status": "pass",
+      "status": "expected-fail",
       "tests": {
         "total": 21,
-        "pass": 21,
-        "expectedFail": 0,
+        "pass": 16,
+        "expectedFail": 5,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 0,
-      "failureSamples": []
+      "failureCount": 5,
+      "failureSamples": [
+        {
+          "fullName": "HTMLDialogElement get open() Should be open when showModal has been called",
+          "status": "expected-fail",
+          "category": "runtime-error",
+          "message": "InvalidStateError: Failed to execute 'showModal' on 'HTMLDialogElement': The element is not in a Document."
+        },
+        {
+          "fullName": "HTMLDialogElement close() Should be possible to close an open modal dialog",
+          "status": "expected-fail",
+          "category": "runtime-error",
+          "message": "InvalidStateError: Failed to execute 'showModal' on 'HTMLDialogElement': The element is not in a Document."
+        },
+        {
+          "fullName": "HTMLDialogElement close() Should be possible to close the modal dialog with a return value",
+          "status": "expected-fail",
+          "category": "runtime-error",
+          "message": "InvalidStateError: Failed to execute 'showModal' on 'HTMLDialogElement': The element is not in a Document."
+        },
+        {
+          "fullName": "HTMLDialogElement close() Should dispatch a close event when closing a modal",
+          "status": "expected-fail",
+          "category": "runtime-error",
+          "message": "InvalidStateError: Failed to execute 'showModal' on 'HTMLDialogElement': The element is not in a Document."
+        },
+        {
+          "fullName": "HTMLDialogElement showModal() Should be possible to show a modal dialog",
+          "status": "expected-fail",
+          "category": "runtime-error",
+          "message": "InvalidStateError: Failed to execute 'showModal' on 'HTMLDialogElement': The element is not in a Document."
+        }
+      ]
     },
     {
       "path": "packages/happy-dom/test/nodes/html-div-element/HTMLDivElement.test.ts",
@@ -4509,7 +4546,7 @@
       "test": "Event get timeStamp() Returns the value returned by performance.now() at the time it was created.",
       "status": "expected-fail",
       "category": "behavior-mismatch",
-      "message": "AssertionError: expected 296.86 to be 12345 // Object.is equality"
+      "message": "AssertionError: expected 258.11 to be 12345 // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/event",
@@ -4678,6 +4715,46 @@
       "status": "expected-fail",
       "category": "behavior-mismatch",
       "message": "AssertionError: expected CanvasRenderingContext2D{ …(9) } to be null // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-dialog-element/HTMLDialogElement.test.ts",
+      "test": "HTMLDialogElement get open() Should be open when showModal has been called",
+      "status": "expected-fail",
+      "category": "runtime-error",
+      "message": "InvalidStateError: Failed to execute 'showModal' on 'HTMLDialogElement': The element is not in a Document."
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-dialog-element/HTMLDialogElement.test.ts",
+      "test": "HTMLDialogElement close() Should be possible to close an open modal dialog",
+      "status": "expected-fail",
+      "category": "runtime-error",
+      "message": "InvalidStateError: Failed to execute 'showModal' on 'HTMLDialogElement': The element is not in a Document."
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-dialog-element/HTMLDialogElement.test.ts",
+      "test": "HTMLDialogElement close() Should be possible to close the modal dialog with a return value",
+      "status": "expected-fail",
+      "category": "runtime-error",
+      "message": "InvalidStateError: Failed to execute 'showModal' on 'HTMLDialogElement': The element is not in a Document."
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-dialog-element/HTMLDialogElement.test.ts",
+      "test": "HTMLDialogElement close() Should dispatch a close event when closing a modal",
+      "status": "expected-fail",
+      "category": "runtime-error",
+      "message": "InvalidStateError: Failed to execute 'showModal' on 'HTMLDialogElement': The element is not in a Document."
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-dialog-element/HTMLDialogElement.test.ts",
+      "test": "HTMLDialogElement showModal() Should be possible to show a modal dialog",
+      "status": "expected-fail",
+      "category": "runtime-error",
+      "message": "InvalidStateError: Failed to execute 'showModal' on 'HTMLDialogElement': The element is not in a Document."
     },
     {
       "area": "packages/happy-dom/test/nodes",

@@ -1296,6 +1296,21 @@ impl NativeDocument {
         self.store.set_selector_focus_visible(visible);
     }
 
+    /// Sets or clears a dialog's "is modal" flag (`showModal()`, `close()`),
+    /// which `:modal` matches.
+    #[napi]
+    pub fn set_dialog_modal(&mut self, node_id: i64, modal: bool) -> Result<()> {
+        self.store.set_dialog_modal(decode_node_id(node_id)?, modal);
+        Ok(())
+    }
+
+    /// Whether a dialog's "is modal" flag is set. Removing its open attribute
+    /// or removing it from the document clears the flag.
+    #[napi]
+    pub fn is_dialog_modal(&self, node_id: i64) -> Result<bool> {
+        Ok(self.store.is_modal(decode_node_id(node_id)?))
+    }
+
     /// The focused node and the shadow hosts through which focus is retargeted.
     #[napi]
     pub fn set_selector_focus(&mut self, ids: Vec<i64>) -> Result<()> {

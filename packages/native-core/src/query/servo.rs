@@ -75,6 +75,11 @@ enum PseudoClass {
     Visited,
     Defined,
     PopoverOpen,
+    /// `:modal`: a dialog shown with `showModal()`.
+    Modal,
+    /// `:open`: an open `<details>` or `<dialog>`. native-dom models no
+    /// `<select>` or `<input>` picker, so those never match.
+    Open,
     /// `:lang(ident)`: Chromium takes one identifier, not a string or list.
     Lang(String),
     /// `:dir(ident)`: true for rtl, false for ltr, None for any other
@@ -100,6 +105,8 @@ impl ToCss for PseudoClass {
             Self::Visited => ":visited",
             Self::Defined => ":defined",
             Self::PopoverOpen => ":popover-open",
+            Self::Modal => ":modal",
+            Self::Open => ":open",
             Self::Lang(range) => return functional_to_css(dest, ":lang(", range),
             Self::Dir(Some(true)) => ":dir(rtl)",
             Self::Dir(Some(false)) => ":dir(ltr)",
@@ -260,6 +267,8 @@ impl<'i> selectors::Parser<'i> for DomParser {
             "visited" => return Ok(PseudoClass::Visited),
             "defined" => return Ok(PseudoClass::Defined),
             "popover-open" => return Ok(PseudoClass::PopoverOpen),
+            "modal" => return Ok(PseudoClass::Modal),
+            "open" => return Ok(PseudoClass::Open),
             _ => {}
         }
         Err(SelectorParseError::custom(
@@ -741,6 +750,12 @@ impl<'a> Element for El<'a> {
             PseudoClass::Hover | PseudoClass::Active | PseudoClass::Visited => false,
             // The runtime has no popover API, so no popover is showing.
             PseudoClass::PopoverOpen => false,
+            PseudoClass::Modal => self.store.is_modal(self.id),
+            PseudoClass::Open => {
+                data.namespace == ElementNamespace::Html
+                    && matches!(data.local_name.as_str(), "details" | "dialog")
+                    && self.attr("open").is_some()
+            }
             PseudoClass::Defined => self.store.element_is_defined(self.id),
             PseudoClass::Lang(range) => self.store.element_matches_lang(self.id, range),
             PseudoClass::Dir(direction) => {

@@ -485,6 +485,31 @@
   "outOfScope": [],
   "deliberateDifferences": [
     {
+      "file": "packages/happy-dom/test/nodes/html-dialog-element/HTMLDialogElement.test.ts",
+      "test": "HTMLDialogElement get open() Should be open when showModal has been called",
+      "reason": "showModal() throws InvalidStateError for a dialog that is not in a document, per the HTML Standard and Chromium; happy-dom shows it."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-dialog-element/HTMLDialogElement.test.ts",
+      "test": "HTMLDialogElement close() Should be possible to close an open modal dialog",
+      "reason": "showModal() throws InvalidStateError for a dialog that is not in a document, per the HTML Standard and Chromium; happy-dom shows it."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-dialog-element/HTMLDialogElement.test.ts",
+      "test": "HTMLDialogElement close() Should be possible to close the modal dialog with a return value",
+      "reason": "showModal() throws InvalidStateError for a dialog that is not in a document, per the HTML Standard and Chromium; happy-dom shows it."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-dialog-element/HTMLDialogElement.test.ts",
+      "test": "HTMLDialogElement close() Should dispatch a close event when closing a modal",
+      "reason": "showModal() throws InvalidStateError for a dialog that is not in a document, per the HTML Standard and Chromium; happy-dom shows it."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-dialog-element/HTMLDialogElement.test.ts",
+      "test": "HTMLDialogElement showModal() Should be possible to show a modal dialog",
+      "reason": "showModal() throws InvalidStateError for a dialog that is not in a document, per the HTML Standard and Chromium; happy-dom shows it."
+    },
+    {
       "file": "packages/happy-dom/test/event/DataTransfer.test.ts",
       "test": "DataTransfer get items() Returns items.",
       "reason": "DataTransferItemList.add() throws NotSupportedError for a second string item of the same type, per the HTML Standard and Chromium; happy-dom adds it."

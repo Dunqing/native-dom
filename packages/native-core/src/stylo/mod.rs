@@ -2284,6 +2284,9 @@ fn element_state(
     if matches!(&**local, "details" | "dialog") && attr("open").is_some() {
         state |= ElementState::OPEN;
     }
+    if store.is_modal(id) {
+        state |= ElementState::MODAL;
+    }
     state
 }
 
@@ -3217,6 +3220,48 @@ mod tests {
         engine.flush(&mut store, 0.0);
         assert_eq!(width(&engine, &store, "a"), "auto");
         assert_eq!(width(&engine, &store, "b"), "1px");
+    }
+
+    #[test]
+    fn restyles_modal_and_open_state_changes() {
+        let mut store = parse_html_document(
+            "<dialog id=a></dialog><dialog id=b></dialog><details id=c></details>",
+        )
+        .unwrap();
+        let mut engine = StyleEngine::new(1024, 768);
+        engine.set_author_sheets(vec![
+            "dialog { width: 1px } :modal { width: 2px } details:open { width: 3px }".to_owned(),
+        ]);
+        engine.flush(&mut store, 0.0);
+        let all = elements(&store);
+        let find = |store: &DocumentStore, name: &str| {
+            *all.iter()
+                .find(|n| {
+                    matches!(&store.node(**n).unwrap().kind, NodeKind::Element(e)
+                        if e.attributes.get("id").map(String::as_str) == Some(name))
+                })
+                .unwrap()
+        };
+        let width = |engine: &StyleEngine, store: &DocumentStore, name: &str| {
+            engine.value(store, find(store, name), "width").unwrap()
+        };
+        let (a, c) = (find(&store, "a"), find(&store, "c"));
+        assert_eq!(width(&engine, &store, "c"), "auto");
+        // showModal() on one of two sibling dialogs: the other must not
+        // share its style.
+        store.set_attribute(a, "open", "").unwrap();
+        store.set_dialog_modal(a, true);
+        store.set_attribute(c, "open", "").unwrap();
+        engine.flush(&mut store, 0.0);
+        assert_eq!(width(&engine, &store, "a"), "2px");
+        assert_eq!(width(&engine, &store, "b"), "1px");
+        assert_eq!(width(&engine, &store, "c"), "3px");
+        // close()
+        store.remove_attribute(a, "open").unwrap();
+        store.remove_attribute(c, "open").unwrap();
+        engine.flush(&mut store, 0.0);
+        assert_eq!(width(&engine, &store, "a"), "1px");
+        assert_eq!(width(&engine, &store, "c"), "auto");
     }
 
     #[test]

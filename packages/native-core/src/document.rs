@@ -118,6 +118,9 @@ pub struct DocumentStore {
     pub(crate) undefined_custom_elements: FxHashSet<NodeId>,
     /// Custom states from `ElementInternals.states`, which `:state()` matches.
     custom_states: FxHashMap<NodeId, Vec<String>>,
+    /// Dialogs whose "is modal" flag is set (`showModal()`), which `:modal`
+    /// matches. Few at once, so a list.
+    modal_dialogs: Vec<NodeId>,
     /// Document fragments that are a template element's contents.
     template_contents: FxHashSet<NodeId>,
     /// Custom elements a constructor ran for.
@@ -244,6 +247,7 @@ impl DocumentStore {
             defined_custom_elements: FxHashSet::default(),
             undefined_custom_elements: FxHashSet::default(),
             custom_states: FxHashMap::default(),
+            modal_dialogs: Vec::new(),
             template_contents: FxHashSet::default(),
             constructed_custom_elements: FxHashSet::default(),
             is_values: FxHashMap::default(),
@@ -300,6 +304,7 @@ impl DocumentStore {
             defined_custom_elements: FxHashSet::default(),
             undefined_custom_elements: FxHashSet::default(),
             custom_states: FxHashMap::default(),
+            modal_dialogs: Vec::new(),
             template_contents: FxHashSet::default(),
             constructed_custom_elements: FxHashSet::default(),
             is_values: FxHashMap::default(),
@@ -422,6 +427,45 @@ impl DocumentStore {
         #[cfg(feature = "stylo")]
         self.note_style_state(id);
         Ok(true)
+    }
+
+    /// Sets or clears a dialog's "is modal" flag, which `:modal` matches.
+    pub(crate) fn set_dialog_modal(&mut self, id: NodeId, modal: bool) {
+        let position = self.modal_dialogs.iter().position(|&dialog| dialog == id);
+        match (position, modal) {
+            (None, true) => self.modal_dialogs.push(id),
+            (Some(position), false) => {
+                self.modal_dialogs.swap_remove(position);
+            }
+            _ => return,
+        }
+        #[cfg(feature = "stylo")]
+        self.note_style_state(id);
+    }
+
+    /// Whether `:modal` matches: a dialog shown with `showModal()` that has
+    /// not been closed or removed since. native-dom has no fullscreen.
+    pub(crate) fn is_modal(&self, id: NodeId) -> bool {
+        self.modal_dialogs.contains(&id)
+    }
+
+    /// The dialog removing steps: a modal dialog inside a removed subtree,
+    /// shadow trees included, leaves the top layer and stops being modal.
+    pub(super) fn modal_dialogs_before_remove(&mut self, removed: NodeId) {
+        let mut index = 0;
+        while index < self.modal_dialogs.len() {
+            let dialog = self.modal_dialogs[index];
+            if self
+                .host_including_contains(removed, dialog)
+                .unwrap_or(true)
+            {
+                self.modal_dialogs.swap_remove(index);
+                #[cfg(feature = "stylo")]
+                self.note_style_state(dialog);
+            } else {
+                index += 1;
+            }
+        }
     }
 
     pub(crate) fn set_selector_focus(&mut self, focus: Vec<NodeId>) {

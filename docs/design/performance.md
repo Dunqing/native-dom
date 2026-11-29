@@ -81,8 +81,10 @@ profile says otherwise.
   Observers find the frame through the document's runtime window, as test
   environments populate a global as `defaultView`.
 - **Cache failures callers probe for.** Libraries test support in a loop
-  (Floating UI calls `matches(":modal")` in try/catch on every position update),
-  so a selector that fails to compile is cached with its error like a handle.
+  (Floating UI calls `matches()` in try/catch for top-layer pseudo-classes on
+  every position update, which threw for `:modal` until native-dom supported
+  it), so a selector that fails to compile is cached with its error like a
+  handle.
 - **Skip type checks a lookup already implies.** `flushPendingElementInit`
   runs on every tree read; only elements are keys of its `WeakMap`, so it looks
   up the node without an `instanceof Element` first.
