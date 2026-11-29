@@ -1,0 +1,19 @@
+{
+  "task": "t60",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "38230ac",
+  "gate": "AGENTS.md gate + release:packages:pack passed on 38230ac (rebased on 978a15a; also passed on the pre-rebase 1fb5298 over 1eb1fe0). Full WPT manifest (2631 files, release binding, no layout) on the fix over 1eb1fe0: 99,052/106,472 subtests, 0 unexpected (was 99,035 with 12 unexpected); after the rebase onto 978a15a, custom-elements, dom/events, intersection-observer and resize-observer: 4,524/5,868, 0 unexpected. happy-dom upstream: 0 unexpected (report differed only in a timing message, reverted). CI not run (billing). Correctness only, not timed.",
+  "summary": [
+    "One cause for all 12: customElements.define() scans the document with _wrap(id); for an element parsed before define() with no wrapper yet, that first wrap ran the new constructor directly (createCustomElementWrapper), so the scan saw it as upgraded and skipped the upgrade reaction and its connectedCallback. Both tests set elementInternals / addEventListener in connectedCallback.",
+    "Bisect: the bug is older than b2a9dd4 (a never-wrapped element without an id fails there too). ad002d7 (window named properties looked up live) exposed it in WPT: before it, every element with an id got a wrapper at window setup. Confirmed with a repro that has an id'd element and installed globals: 5f7870f (its parent) calls 1, ad002d7 calls 0. Not t35, t40, t49 or t50.",
+    "Fix (custom-element-lifecycle.ts): the define() scan and customElements.upgrade() wrap candidates with custom-element construction suppressed, so upgradeCustomElement runs the upgrade reaction (connectedCallback when connected), as in Chromium. Regression test in runtime-core.test.ts fails without the fix.",
+    "report.json now holds every folder from a single full-manifest run (2631 files); the WPT README records the run and the cause; AGENTS.md (Expensive suites, WPT) says to run the full manifest, or every folder a change can reach, before landing."
+  ],
+  "gotchas": [
+    "report.json mixed folders from different runs, so a file could stay green long after it broke; a runtime change to elements, events or custom elements reaches most folders.",
+    "A WPT failure that appears without touching its area can be a latent bug that some other code path (here eager named-property wrappers) was hiding: bisect with the runner's setup (installWindowGlobals, ids), not a minimal repro, or the bisect walks past the exposing commit.",
+    "A Stop hook complains about a local branch with no remote counterpart; naming the local branch after the wip branch quiets it."
+  ],
+  "wip_branch": "wip/perf-2-t60"
+}
