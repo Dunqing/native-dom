@@ -5,7 +5,7 @@
   "attempts": 1,
   "wip_branch": "wip/perf-2-t73",
   "blocked_by": null,
-  "archived": false,
+  "archived": true,
   "depends_on": [],
   "id": "t73",
   "title": "Node lifetime stage 3: links once, dense wrappers, weak wrappers for detached subtrees",
