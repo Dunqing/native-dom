@@ -1,0 +1,66 @@
+{
+  "task": "t66",
+  "attempt": 1,
+  "status": "landed",
+  "sha": {
+    "main": "472784e docs: add a migration guide and refresh the README (on 7bbf6c1)"
+  },
+  "gate": "Docs only: pnpm -w fmt passed on 472784e (rerun after rebasing onto 7bbf6c1, a docs-only commit). Also ran pnpm -w build and pnpm -w test:consumer (passed, on the pre-rebase tree; the rebase brought docs only). CI not run (billing).",
+  "summary": [
+    "docs/migration.md (new): from jsdom, from happy-dom (window.happyDOM gone since 3b35f0d; @ariakit/test and vite-plugin-solid take their browser path; the upstream shim is only for happy-dom's own suite), from browser mode (@native-dom/vitest-browser, what needs a real browser vs native-dom gaps to report), speed settings (links the new docs/design/vitest-integration.md), 'Tests that stay on a real browser' with two ready-to-copy project configs and per-file docblocks, and notes per library (Ariakit, MUI, Mantine, Vuetify, Lexical, VueUse, Nuxt UI, TanStack, plus Element Plus/reka-ui/tldraw) from benchmarks/realworld-known-failures/ and board results.",
+    "Both configs checked: installed from the packed packages (test:consumer fixture, Vitest 5.1.2, Playwright 1.65.1, Chromium headless shell r1243 substituted for r1255), one test per project asserting the user agent, 2/2 passed each, and --project native-dom alone.",
+    "README: goal now 'follows Chromium' (defaults.md), migration-guide links, vitest-browser in the package map and versioned list, layout included in published bindings, new 'Measured Numbers' section: WPT 99,052/106,472 at 38230ac; own cost nuxt-ui 2.42x, react-query 3.29x, solid-query 3.42x at 1eb1fe0 (t45/t46), VueUse 4.0-4.2x at 5c25d1b (t53); browser mode 0.99-1.10x Vuetify, 1.39-1.40x bits-ui and peak PSS at 25fac1a (t61); jsdom-style peak PSS at b2652fa (t47); shared-sheet memory e5600b8 (t57). Each marked as this project's harness.",
+    "Package READMEs (runtime, register, vitest, vitest-environment, jest-environment, vitest-browser): one link line each to the guide."
+  ],
+  "gotchas": [
+    "A fixture with symlinked workspace packages fails nativeDomBrowser() ('Cannot find module /@fs/.../vitest-browser/dist/setup.js'); use the test:consumer fixture (NATIVE_DOM_KEEP_CONSUMER_SMOKE=1 keeps it, under <repo>/tmp/).",
+    "The consumer fixture installs Playwright 1.65.1 (wants headless shell r1255; workspace 1.64.1 wants r1248); only r1243 is preinstalled, so point PLAYWRIGHT_BROWSERS_PATH at a dir with symlinks named for the wanted revision.",
+    "Not used: t39's Ariakit ratio (happy-dom from a different run) and t52's allocator numbers; the Ariakit and MUI 'turn layout on' advice is marked unmeasured, because the known-failure runs skip those tests."
+  ],
+  "wip_branch": "wip/perf-2-t66 (472784e, same as main)",
+  "fix_anchors_for_t67": {
+    "file": "docs/migration.md",
+    "anchors": [
+      "fix-detached-computed-style",
+      "fix-resolved-computed-style",
+      "fix-chromium-css-serialization-in-snapshots",
+      "fix-attribute-escaping-in-snapshots",
+      "fix-layout-is-off-by-default",
+      "fix-tests-calibrated-to-zero-geometry",
+      "fix-the-viewport-has-a-width",
+      "fix-libraries-that-take-native-dom-for-a-browser",
+      "fix-resizeobserver-and-intersectionobserver-deliver",
+      "fix-aria-reflection",
+      "fix-elementanimate-exists",
+      "fix-windowevent",
+      "fix-validation-messages",
+      "fix-event-timestamp-under-fake-timers",
+      "fix-errors-in-microtasks",
+      "fix-domrect-in-mocks",
+      "fix-no-windowhappydom",
+      "fix-chromium-behavior-happy-dom-lacks",
+      "fix-needs-a-real-browser",
+      "fix-native-dom-gaps-to-report",
+      "fix-split-by-file-name",
+      "fix-per-file-environment"
+    ],
+    "other_stable_anchors": [
+      "from-jsdom",
+      "from-happy-dom",
+      "from-vitest-browser-mode",
+      "speed-settings",
+      "tests-that-stay-on-a-real-browser",
+      "reused-workers",
+      "notes-per-library",
+      "ariakit",
+      "mui",
+      "mantine",
+      "vuetify-browser-mode",
+      "lexical",
+      "vueuse",
+      "nuxt-ui",
+      "tanstack-query",
+      "element-plus-reka-ui-tldraw"
+    ]
+  }
+}
