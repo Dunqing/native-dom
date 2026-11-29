@@ -1,9 +1,9 @@
 {
   "model": null,
-  "status": "running",
+  "status": "landed",
   "session": "session_018ogydc39TJSx5Lz4mskimN",
   "attempts": 1,
-  "wip_branch": null,
+  "wip_branch": "wip/perf-2-t72",
   "blocked_by": null,
   "archived": false,
   "depends_on": [],
