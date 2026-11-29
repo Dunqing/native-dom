@@ -71,6 +71,18 @@ profile says otherwise.
 - **Cache derived strings.** Converting case allocates a new string on every
   call; `createElement` keeps the node name of each tag it has seen, bounded,
   since callers choose the names.
+- **Read layout and styles for observers at the rendering step.** Resize and
+  intersection observers mark targets on `observe()` and on style, class or id
+  writes, and the window's rendering frame reads each marked target once, as
+  Chromium gathers observations while it updates the rendering. Reading in
+  `observe()` and on every write made a style write on an observed element
+  about 28 µs (now 3 µs). Without native layout an intersection entry reads its
+  rects only when asked: they cost a restyle, and callers mostly read the ratio.
+  Observers find the frame through the document's runtime window, as test
+  environments populate a global as `defaultView`.
+- **Cache failures callers probe for.** Libraries test support in a loop
+  (Floating UI calls `matches(":modal")` in try/catch on every position update),
+  so a selector that fails to compile is cached with its error like a handle.
 - **Skip type checks a lookup already implies.** `flushPendingElementInit`
   runs on every tree read; only elements are keys of its `WeakMap`, so it looks
   up the node without an `instanceof Element` first.

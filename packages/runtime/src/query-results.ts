@@ -70,6 +70,12 @@ export class NodeIdRange {
 }
 
 const compiledSelectors = new Map<string, number>();
+/**
+ * What compiling each invalid selector threw. Libraries probe for support in a loop, such
+ * as Floating UI's `matches(":modal")` inside try/catch on every position update, so a
+ * failure is kept like a handle instead of compiled again.
+ */
+const invalidSelectors = new Map<string, unknown>();
 
 /** The handle of `selector` compiled by native code; throws for invalid selectors. */
 export function compiledSelector(selector: string): number {
@@ -78,10 +84,22 @@ export function compiledSelector(selector: string): number {
 }
 
 function compileAndCacheSelector(selector: string): number {
+  if (invalidSelectors.has(selector)) {
+    throw invalidSelectors.get(selector);
+  }
   if (runtimeStats.enabled) {
     recordNativeCall("compileSelector");
   }
-  const handle = compileSelector(selector);
+  let handle: number;
+  try {
+    handle = compileSelector(selector);
+  } catch (error) {
+    if (invalidSelectors.size >= COMPILED_SELECTOR_LIMIT) {
+      invalidSelectors.clear();
+    }
+    invalidSelectors.set(selector, error);
+    throw error;
+  }
   if (compiledSelectors.size >= COMPILED_SELECTOR_LIMIT) {
     // Release the oldest entry; handles are only held during a query.
     for (const [oldestSelector, oldestHandle] of compiledSelectors) {

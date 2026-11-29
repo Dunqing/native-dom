@@ -539,6 +539,8 @@ describe.skipIf(!hasLayout)("layout-driven observers", () => {
       `<div id=s style="height: 100px; overflow: auto"><div style="height: 150px"></div><div id=t style="height: 50px"></div></div><div id=r></div>`
     );
     const { document } = window;
+    const frame = () =>
+      new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
     const entries: Array<[boolean, number]> = [];
     const io = new window.IntersectionObserver(
       (list) => {
@@ -547,11 +549,10 @@ describe.skipIf(!hasLayout)("layout-driven observers", () => {
       { root: document.getElementById("s"), threshold: [0, 0.5, 1] }
     );
     io.observe(document.getElementById("t")!);
-    await Promise.resolve();
+    await frame();
     expect(entries).toEqual([[false, 0]]);
     document.getElementById("s")!.scrollTop = 75;
-    await Promise.resolve();
-    await Promise.resolve();
+    await frame();
     expect(entries).toEqual([
       [false, 0],
       [true, 0.5]
@@ -563,11 +564,10 @@ describe.skipIf(!hasLayout)("layout-driven observers", () => {
     });
     const r = document.getElementById("r")!;
     ro.observe(r);
-    await Promise.resolve();
+    await frame();
     // The parent's width change resizes the observed child.
     document.body.style.width = "300px";
-    await Promise.resolve();
-    await Promise.resolve();
+    await frame();
     expect(sizes).toEqual([800, 300]);
     io.disconnect();
     ro.disconnect();

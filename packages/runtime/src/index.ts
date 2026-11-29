@@ -329,8 +329,10 @@ import { installNumericElementAccessors } from "./numeric-elements.js";
 import {
   IntersectionObserver,
   IntersectionObserverEntry,
+  hasPendingObservationSteps,
   notifyIntersectionObservers,
   notifyResizeObservers,
+  runWindowObservationSteps,
   ResizeObserver,
   ResizeObserverEntry,
   ResizeObserverSize
@@ -1516,19 +1518,44 @@ function invalidSelectorError(
 /** The last selector whose unterminated parts were closed, for error messages. */
 let lastClosedSelector = { closed: "", written: "" };
 
+/**
+ * Selectors as written, closed where they were unterminated, so a repeated selector is
+ * looked up instead of scanned again. Bounded, since pages choose the strings.
+ */
+const closedSelectors = new Map<string, string>();
+const CLOSED_SELECTOR_LIMIT = 1024;
+
 function normalizeSelectorForMethod(
   selector: unknown,
   method: string,
-  receiverName: string
+  receiverName: string | Element
 ): string {
+  if (typeof selector === "string") {
+    const known = closedSelectors.get(selector);
+    if (known !== undefined) {
+      if (known !== selector) {
+        lastClosedSelector = { closed: known, written: selector };
+      }
+      return known;
+    }
+  }
   try {
     const written = normalizeSelectorInput(selector);
     const closed = closeUnterminatedSelector(written);
     if (closed !== written) {
       lastClosedSelector = { closed, written };
     }
+    if (typeof selector === "string") {
+      if (closedSelectors.size >= CLOSED_SELECTOR_LIMIT) {
+        closedSelectors.clear();
+      }
+      closedSelectors.set(selector, closed);
+    }
     return closed;
   } catch (error) {
+    if (typeof receiverName !== "string") {
+      receiverName = selectorReceiverName(receiverName);
+    }
     if (error instanceof TypeError) {
       if (method === "matches" && typeof selector === "symbol") {
         throw new SyntaxError(error.message);
@@ -2759,7 +2786,8 @@ export class Window extends EventTarget {
     if (
       this.#animationFrames.size === 0 &&
       this.#cancelAnimationFrameTask &&
-      !hasPendingScrollWork(this)
+      !hasPendingScrollWork(this) &&
+      !hasPendingObservationSteps(this)
     ) {
       this.#cancelAnimationFrameTask();
       this.#cancelAnimationFrameTask = null;
@@ -2797,7 +2825,15 @@ export class Window extends EventTarget {
         return;
       }
     }
+    // Resize and intersection observations follow the frame's callbacks.
+    runWindowObservationSteps(this, this.#invokeObserverCallback);
   }
+
+  readonly #invokeObserverCallback = (callback: () => void): void => {
+    if (!this.#closed) {
+      this.#runTimerHandler(callback, []);
+    }
+  };
 
   // An idle period starts on the macrotask after the pending animation
   // frame, as browsers run idle callbacks after rendering. Callbacks
@@ -3072,6 +3108,7 @@ export class Window extends EventTarget {
       this.#intervals.size +
       this.#animationFrames.size +
       (hasPendingScrollWork(this) ? 1 : 0) +
+      (hasPendingObservationSteps(this) ? 1 : 0) +
       this.#asyncTasks.size
     );
   }
@@ -7504,7 +7541,11 @@ export class Element extends Node {
       }
     }
     if (!hasObservers && !hasCustomElements) {
-      if (canDeferElementInit(this, hasObservers, hasCustomElements)) {
+      // A connected element has a parent, so asking whether it is connected first saves
+      // the parent lookup that decides whether its init can be deferred.
+      const connected =
+        !pendingElementInits.has(this) && this._document._native.isConnected(this._id);
+      if (!connected && canDeferElementInit(this, hasObservers, hasCustomElements)) {
         setPendingElementAttribute(this, normalizedName, stringValue);
         this.#syncStyleObjectFromAttribute(normalizedName, stringValue);
         // A deferred element has no parent, so it is not rendered and asking costs a napi call.
@@ -7517,11 +7558,12 @@ export class Element extends Node {
       this._document._native.setAttribute(this._id, normalizedName, stringValue);
       this.#syncStyleObjectFromAttribute(normalizedName, stringValue);
       this._document._bumpMutationVersion(
-        isStyleRelevantAttribute(normalizedName, this) && this._document._isRenderedForStyle(this),
+        isStyleRelevantAttribute(normalizedName, this) &&
+          (connected || this._document._isRenderedForStyle(this)),
         false
       );
       notifyResizeObserversForAttribute(this, normalizedName);
-      if (shouldSyncWindowName && this.isConnected) {
+      if (shouldSyncWindowName && (connected || this.isConnected)) {
         this._document._installWindowNamedProperty(stringValue);
       }
       if (shouldSyncFormNames) {
@@ -7832,13 +7874,12 @@ export class Element extends Node {
   }
 
   matches(selector: string): boolean {
-    const receiverName = selectorReceiverName(this);
-    const normalizedSelector = normalizeSelectorForMethod(selector, "matches", receiverName);
+    const normalizedSelector = normalizeSelectorForMethod(selector, "matches", this);
     try {
       flushPendingElementInit(this);
       return this._document._matchesSelector(this._id, normalizedSelector);
     } catch {
-      throw invalidSelectorError("matches", receiverName, normalizedSelector);
+      throw invalidSelectorError("matches", selectorReceiverName(this), normalizedSelector);
     }
   }
 
@@ -7979,44 +8020,41 @@ export class Element extends Node {
   }
 
   querySelector(selector: string): Element | null {
-    const receiverName = selectorReceiverName(this);
-    const normalizedSelector = normalizeSelectorForMethod(selector, "querySelector", receiverName);
+    const normalizedSelector = normalizeSelectorForMethod(selector, "querySelector", this);
     flushPendingElementInit(this);
     let id: NodeId | null;
     try {
       id = this._document._querySelector(this._id, normalizedSelector);
     } catch {
-      throw invalidSelectorError("querySelector", receiverName, normalizedSelector);
+      throw invalidSelectorError("querySelector", selectorReceiverName(this), normalizedSelector);
     }
     return id == null ? null : (this._document._wrap(id) as Element);
   }
 
   querySelectorAll(selector: string): NativeNodeList<Element> {
-    const receiverName = selectorReceiverName(this);
-    const normalizedSelector = normalizeSelectorForMethod(
-      selector,
-      "querySelectorAll",
-      receiverName
-    );
+    const normalizedSelector = normalizeSelectorForMethod(selector, "querySelectorAll", this);
     flushPendingElementInit(this);
     let result: NodeIdRange | readonly NodeId[];
     try {
       result = this._document._querySelectorAllResult(this._id, normalizedSelector);
     } catch {
-      throw invalidSelectorError("querySelectorAll", receiverName, normalizedSelector);
+      throw invalidSelectorError(
+        "querySelectorAll",
+        selectorReceiverName(this),
+        normalizedSelector
+      );
     }
     return new NativeNodeList(this._document, result);
   }
 
   closest(selector: string): Element | null {
     flushPendingElementInit(this);
-    const receiverName = selectorReceiverName(this);
-    const normalizedSelector = normalizeSelectorForMethod(selector, "closest", receiverName);
+    const normalizedSelector = normalizeSelectorForMethod(selector, "closest", this);
     let id: NodeId | null;
     try {
       id = this._document._closest(this._id, normalizedSelector);
     } catch {
-      throw invalidSelectorError("closest", receiverName, normalizedSelector);
+      throw invalidSelectorError("closest", selectorReceiverName(this), normalizedSelector);
     }
     return id == null ? null : (this._document._wrap(id) as Element);
   }
@@ -8173,7 +8211,11 @@ export class Element extends Node {
   }
 
   #normalizeAttributeName(name: string): string {
-    const value = String(name);
+    const value = typeof name === "string" ? name : String(name);
+    // Most names have no uppercase, so lowercasing would not change them.
+    if (lowercaseAttributeNames.has(value)) {
+      return value;
+    }
     let lowercase = this.#lowercasesAttributeNames;
     if (lowercase === null) {
       lowercase =
@@ -8187,16 +8229,27 @@ export class Element extends Node {
         this.#lowercasesAttributeNames = lowercase;
       }
     }
+    // ASCII lowercase: toLowerCase() also maps letters such as "Ä".
+    const lower = value.toLowerCase();
+    if (lower === value) {
+      // toLowerCase() maps A-Z too, so the name has no ASCII uppercase.
+      if (lowercaseAttributeNames.size >= LOWERCASE_ATTRIBUTE_NAME_LIMIT) {
+        lowercaseAttributeNames.clear();
+      }
+      lowercaseAttributeNames.add(value);
+      return value;
+    }
     if (!lowercase) {
       return value;
     }
-    // ASCII lowercase: toLowerCase() also maps letters such as "Ä".
-    const lower = value.toLowerCase();
-    return lower === value || !nonAsciiPattern.test(value) ? lower : asciiLowercase(value);
+    return !nonAsciiPattern.test(value) ? lower : asciiLowercase(value);
   }
 }
 
 const nonAsciiPattern = /[\u0080-\uffff]/;
+/** Attribute names without ASCII uppercase, which every element keeps as they are; bounded. */
+const lowercaseAttributeNames = new Set<string>();
+const LOWERCASE_ATTRIBUTE_NAME_LIMIT = 4096;
 
 captureAttributeMethods(Element.prototype);
 

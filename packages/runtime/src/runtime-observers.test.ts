@@ -28,6 +28,11 @@ import {
   resetRuntimeStats
 } from "./index.js";
 
+/** Resolves after `window`'s next rendering step, where observations are gathered. */
+function frame(window: Window): Promise<void> {
+  return new Promise((resolve) => window.requestAnimationFrame(() => resolve()));
+}
+
 describe("runtime observers", () => {
   it("supports DOMParser and XMLSerializer basics", () => {
     const window = new Window();
@@ -284,7 +289,8 @@ describe("runtime observers", () => {
     });
 
     observer.observe(element);
-    expect(observer.takeRecords()[0]?.target).toBe(element);
+    // Sizes are read at the next rendering step, as in browsers.
+    expect(observer.takeRecords()).toEqual([]);
     observer.observe(element);
     expect(() => observer.observe(element, { box: "bad" as never })).toThrow(TypeError);
     expect(() => observer.observe(element, null as never)).not.toThrow();
@@ -293,7 +299,7 @@ describe("runtime observers", () => {
 
     observer.unobserve(element);
     observer.observe(element, { box: "content-box" });
-    await Promise.resolve();
+    await frame(window);
 
     expect(batches).toHaveLength(1);
     expect(batches[0][0]).toBeInstanceOf(window.ResizeObserverEntry);
@@ -306,24 +312,27 @@ describe("runtime observers", () => {
     expect(batches[0][0].borderBoxSize[0].blockSize).toBe(52);
     expect(batches[0][0].devicePixelContentBoxSize[0].inlineSize).toBe(240);
 
+    // Several changes before a rendering step are one observation.
     element.style.width = "180px";
     element.style.height = "50px";
     element.style.width = "200px";
-    const resized = observer.takeRecords();
-    expect(resized).toHaveLength(1);
-    expect(resized[0].contentRect.width).toBe(200);
-    expect(resized[0].contentRect.height).toBe(50);
+    expect(observer.takeRecords()).toEqual([]);
     await Promise.resolve();
     expect(batches).toHaveLength(1);
+    await frame(window);
+    expect(batches).toHaveLength(2);
+    expect(batches[1][0].contentRect.width).toBe(200);
+    expect(batches[1][0].contentRect.height).toBe(50);
+    batches.splice(1, 1);
 
     element.style.height = "75px";
-    await Promise.resolve();
+    await frame(window);
     expect(batches).toHaveLength(2);
     expect(batches[1][0].contentRect.width).toBe(200);
     expect(batches[1][0].contentRect.height).toBe(75);
 
     element.style.height = "75px";
-    await Promise.resolve();
+    await frame(window);
     expect(batches).toHaveLength(2);
 
     const style = window.document.createElement("style");
@@ -331,7 +340,7 @@ describe("runtime observers", () => {
     window.document.head.appendChild(style);
     element.removeAttribute("style");
     element.className = "wide";
-    await Promise.resolve();
+    await frame(window);
     expect(batches).toHaveLength(3);
     expect(batches[2][0].contentRect.width).toBe(260);
     expect(batches[2][0].contentRect.height).toBe(90);
@@ -515,7 +524,7 @@ describe("runtime observers", () => {
 
     observer.observe(element, { box: "border-box" });
     element.style.padding = "6px";
-    await Promise.resolve();
+    await frame(window);
 
     expect(mockedCalls).toBe(0);
     expect(batches).toHaveLength(1);
@@ -535,19 +544,19 @@ describe("runtime observers", () => {
     window.document.body.appendChild(element);
 
     observer.observe(element, { box: "content-box" });
-    await Promise.resolve();
+    await frame(window);
     expect(batches).toHaveLength(1);
     element.style.padding = "10px";
-    await Promise.resolve();
+    await frame(window);
     expect(batches).toHaveLength(1);
 
     observer.observe(element, { box: "border-box" });
-    await Promise.resolve();
+    await frame(window);
     expect(batches).toHaveLength(2);
     expect(batches[1][0].borderBoxSize[0].inlineSize).toBe(122);
 
     element.style.padding = "12px";
-    await Promise.resolve();
+    await frame(window);
     expect(batches).toHaveLength(3);
     expect(batches[2][0].contentBoxSize[0].inlineSize).toBe(100);
     expect(batches[2][0].borderBoxSize[0].inlineSize).toBe(126);
@@ -600,24 +609,28 @@ describe("runtime observers", () => {
     expect(() => observer.unobserve({} as never)).toThrow(TypeError);
 
     observer.observe(target);
-    const pending = observer.takeRecords();
-    expect(pending).toHaveLength(1);
-    expect(pending[0]).toBeInstanceOf(window.IntersectionObserverEntry);
-    expect(pending[0].target).toBe(target);
-    expect(pending[0].boundingClientRect.width).toBe(80);
-    expect(pending[0].rootBounds?.width).toBe(200);
-    expect(pending[0].isIntersecting).toBe(false);
-    expect(pending[0].intersectionRatio).toBe(0);
+    // The first entry is computed at the next rendering step, as in browsers.
+    expect(observer.takeRecords()).toEqual([]);
     await Promise.resolve();
     expect(batches).toEqual([]);
+    await frame(window);
+    expect(batches).toHaveLength(1);
+    const [entry] = batches[0];
+    expect(entry).toBeInstanceOf(window.IntersectionObserverEntry);
+    expect(entry.target).toBe(target);
+    expect(entry.boundingClientRect.width).toBe(80);
+    expect(entry.rootBounds?.width).toBe(200);
+    expect(entry.isIntersecting).toBe(false);
+    expect(entry.intersectionRatio).toBe(0);
 
     observer.observe(target);
-    expect(observer.takeRecords()).toEqual([]);
+    await frame(window);
+    expect(batches).toHaveLength(1);
 
     observer.unobserve(target);
     observer.observe(target);
     observer.disconnect();
-    await Promise.resolve();
-    expect(batches).toEqual([]);
+    await frame(window);
+    expect(batches).toHaveLength(1);
   });
 });

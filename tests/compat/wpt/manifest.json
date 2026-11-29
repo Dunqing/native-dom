@@ -13,7 +13,9 @@
     "html/semantics/document-metadata",
     "custom-elements",
     "selection",
-    "screen-orientation"
+    "screen-orientation",
+    "intersection-observer",
+    "resize-observer"
   ],
   "rules": [
     {
@@ -3157,6 +3159,10 @@
     {
       "file": "html/semantics/forms/the-textarea-element/wrapping-transformation.window.js",
       "reason": "3 of 8 subtests fail; first: assert_equals: expected \"a\\nb\\nc\\nd\\n\\ne\" but got \"a\\nb\\rc\\r\\nd\\n\\re\""
+    },
+    {
+      "file": "intersection-observer/img-lazy-loading-not-blocked-by-img-outside-viewport.html",
+      "reason": "Times out: a loading=lazy image never fires load, as native-dom does not tell which lazy images are in the viewport."
     },
     {
       "file": "screen-orientation/idlharness.window.js",

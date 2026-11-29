@@ -24,7 +24,8 @@ export interface ResizeObserverOptions {
 type ResizeObserverBox = NonNullable<ResizeObserverOptions["box"]>;
 type ObservedBox = {
   box: ResizeObserverBox;
-  snapshot: ResizeBoxSnapshot;
+  /** The sizes last reported, or null before the first report (which always happens). */
+  snapshot: ResizeBoxSnapshot | null;
   /** What the target's size was last checked against: its document's layout generation. */
   checked?: { document: Document | null; generation: number; devicePixelRatio: number };
 };
@@ -43,8 +44,9 @@ const validResizeObserverBoxes = new Set(["border-box", "content-box", "device-p
 export class ResizeObserver {
   readonly #callback: ResizeObserverCallback;
   readonly #observed = new Map<Element, ObservedBox>();
+  // Targets whose size may have changed since the last rendering step.
+  readonly #dirty = new Set<Element>();
   readonly #records: ResizeObserverEntry[] = [];
-  #scheduled = false;
 
   constructor(callback: ResizeObserverCallback) {
     if (typeof callback !== "function") {
@@ -56,12 +58,12 @@ export class ResizeObserver {
   observe(target: Element, options: ResizeObserverOptions = {}): void {
     assertElementTarget(target, "observe", "ResizeObserver");
     const box = normalizeResizeObserverBox(options);
-    const snapshot = resizeBoxFor(target);
     const previous = this.#observed.get(target);
     if (previous?.box === box) {
       return;
     }
-    this.#observed.set(target, { box, snapshot });
+    // Sizes are read at the next rendering step, as in browsers, not here.
+    this.#observed.set(target, { box, snapshot: null });
     let observers = resizeObserversByTarget.get(target);
     if (!observers) {
       observers = new Set();
@@ -71,7 +73,7 @@ export class ResizeObserver {
     if (layoutBoxOf(target) !== undefined) {
       layoutResizeObservers.add(this);
     }
-    this.#queueRecord(target);
+    this._notifyTargetMayHaveResized(target);
   }
 
   /**
@@ -79,16 +81,16 @@ export class ResizeObserver {
    * targets whose document laid no box out differently since their last check.
    */
   _checkAllTargets(): void {
-    const generations = new Map<Document | null, number | undefined>();
-    for (const target of [...this.#observed.keys()]) {
+    let lastDocument: Document | null | undefined;
+    let generation: number | undefined;
+    for (const [target, observed] of this.#observed) {
       const document = target.ownerDocument as Document | null;
-      let generation = generations.get(document);
-      if (!generations.has(document)) {
+      if (document !== lastDocument) {
+        lastDocument = document;
         generation = layoutGenerationOf(document?.documentElement ?? target);
-        generations.set(document, generation);
       }
       const devicePixelRatio = document?.defaultView?.devicePixelRatio ?? 1;
-      const checked = this.#observed.get(target)?.checked;
+      const checked = observed.checked;
       if (
         generation !== undefined &&
         checked?.document === document &&
@@ -98,9 +100,7 @@ export class ResizeObserver {
         continue;
       }
       this._notifyTargetMayHaveResized(target);
-      // Only sizes native layout gave (the read above is cached) follow the generation.
-      const observed = this.#observed.get(target);
-      if (observed && generation !== undefined && layoutBoxOf(target) !== undefined) {
+      if (generation !== undefined && layoutBoxOf(target) !== undefined) {
         observed.checked = { document, generation, devicePixelRatio };
       }
     }
@@ -109,6 +109,7 @@ export class ResizeObserver {
   unobserve(target: Element): void {
     assertElementTarget(target, "unobserve", "ResizeObserver");
     this.#observed.delete(target);
+    this.#dirty.delete(target);
     const observers = resizeObserversByTarget.get(target);
     observers?.delete(this);
     for (let index = this.#records.length - 1; index >= 0; index--) {
@@ -123,6 +124,7 @@ export class ResizeObserver {
       resizeObserversByTarget.get(target)?.delete(this);
     }
     this.#observed.clear();
+    this.#dirty.clear();
     this.#records.length = 0;
     layoutResizeObservers.delete(this);
   }
@@ -131,41 +133,48 @@ export class ResizeObserver {
     return this.#records.splice(0);
   }
 
-  #queueRecord(target: Element): void {
-    const observed = this.#observed.get(target);
-    if (!observed) {
+  /** Marks `target` for a size check at the next rendering step. */
+  _notifyTargetMayHaveResized(target: Element): void {
+    if (!this.#observed.has(target)) {
       return;
     }
-    const snapshot = resizeBoxFor(target);
-    this.#observed.set(target, { ...observed, snapshot });
-    for (let index = this.#records.length - 1; index >= 0; index--) {
-      if (this.#records[index].target === target) {
-        this.#records.splice(index, 1);
-      }
-    }
-    this.#records.push(new ResizeObserverEntry(target, snapshot));
-    if (this.#scheduled) {
-      return;
-    }
-    this.#scheduled = true;
-    queueMicrotask(() => {
-      this.#scheduled = false;
-      const records = this.takeRecords().filter((record) => this.#observed.has(record.target));
-      if (records.length > 0) {
-        this.#callback(records, this);
-      }
-    });
+    this.#dirty.add(target);
+    scheduleObservationStep(this, target);
   }
 
-  _notifyTargetMayHaveResized(target: Element): void {
-    const observed = this.#observed.get(target);
-    if (!observed) {
+  /**
+   * The rendering step's gather and broadcast (Resize Observer §3.4): reads the size of each
+   * target that may have changed, then calls back with the ones that did.
+   */
+  _runObservationStep(invoke: (callback: () => void) => void): void {
+    if (this.#dirty.size > 0) {
+      for (const target of this.#dirty) {
+        const observed = this.#observed.get(target);
+        if (!observed) {
+          continue;
+        }
+        const current = resizeBoxFor(target);
+        if (
+          observed.snapshot !== null &&
+          !resizeBoxChanged(observed.snapshot, current, observed.box)
+        ) {
+          continue;
+        }
+        observed.snapshot = current;
+        for (let index = this.#records.length - 1; index >= 0; index--) {
+          if (this.#records[index].target === target) {
+            this.#records.splice(index, 1);
+          }
+        }
+        this.#records.push(new ResizeObserverEntry(target, current));
+      }
+      this.#dirty.clear();
+    }
+    if (this.#records.length === 0) {
       return;
     }
-    const current = resizeBoxFor(target);
-    if (resizeBoxChanged(observed.snapshot, current, observed.box)) {
-      this.#queueRecord(target);
-    }
+    const records = this.#records.splice(0);
+    invoke(() => this.#callback(records, this));
   }
 }
 
@@ -202,7 +211,7 @@ export function notifyResizeObservers(target: Element): void {
   if (!observers) {
     return;
   }
-  for (const observer of [...observers]) {
+  for (const observer of observers) {
     observer._notifyTargetMayHaveResized(target);
   }
 }
@@ -244,12 +253,15 @@ function resizeBoxFor(target: Element): ResizeBoxSnapshot {
       ? target.getBoundingClientRect()
       : new DOMRectReadOnly();
   const style = computedStyleForElement(target);
+  // Computed longhands always resolve, so the shorthands add nothing.
   const horizontalPadding =
-    sidePixels(style, "padding", "left") + sidePixels(style, "padding", "right");
+    longhandPixels(style, "padding-left") + longhandPixels(style, "padding-right");
   const verticalPadding =
-    sidePixels(style, "padding", "top") + sidePixels(style, "padding", "bottom");
-  const horizontalBorder = borderSidePixels(style, "left") + borderSidePixels(style, "right");
-  const verticalBorder = borderSidePixels(style, "top") + borderSidePixels(style, "bottom");
+    longhandPixels(style, "padding-top") + longhandPixels(style, "padding-bottom");
+  const horizontalBorder =
+    longhandPixels(style, "border-left-width") + longhandPixels(style, "border-right-width");
+  const verticalBorder =
+    longhandPixels(style, "border-top-width") + longhandPixels(style, "border-bottom-width");
   const borderBoxSizing = style?.getPropertyValue("box-sizing") === "border-box";
   const contentWidth = borderBoxSizing
     ? Math.max(0, rect.width - horizontalPadding - horizontalBorder)
@@ -295,28 +307,21 @@ function resizeBoxChanged(
   current: ResizeBoxSnapshot,
   box: ResizeObserverBox
 ): boolean {
-  const previousSize = resizeObservedSize(previous, box);
-  const currentSize = resizeObservedSize(current, box);
-  return (
-    previousSize.inlineSize !== currentSize.inlineSize ||
-    previousSize.blockSize !== currentSize.blockSize
-  );
-}
-
-function resizeObservedSize(
-  snapshot: ResizeBoxSnapshot,
-  box: ResizeObserverBox
-): { blockSize: number; inlineSize: number } {
   if (box === "border-box") {
-    return { blockSize: snapshot.borderHeight, inlineSize: snapshot.borderWidth };
+    return (
+      previous.borderWidth !== current.borderWidth || previous.borderHeight !== current.borderHeight
+    );
   }
   if (box === "device-pixel-content-box") {
-    return {
-      blockSize: snapshot.devicePixelContentHeight,
-      inlineSize: snapshot.devicePixelContentWidth
-    };
+    return (
+      previous.devicePixelContentWidth !== current.devicePixelContentWidth ||
+      previous.devicePixelContentHeight !== current.devicePixelContentHeight
+    );
   }
-  return { blockSize: snapshot.contentHeight, inlineSize: snapshot.contentWidth };
+  return (
+    previous.contentWidth !== current.contentWidth ||
+    previous.contentHeight !== current.contentHeight
+  );
 }
 
 function computedStyleForElement(
@@ -327,66 +332,11 @@ function computedStyleForElement(
   return target.ownerDocument ? computedStyleFor(target) : null;
 }
 
-function sidePixels(
+function longhandPixels(
   style: { getPropertyValue(name: string): string } | null,
-  property: string,
-  side: "bottom" | "left" | "right" | "top"
+  property: string
 ): number {
-  if (!style) {
-    return 0;
-  }
-  const direct = pixelValue(style.getPropertyValue(`${property}-${side}`));
-  if (direct !== 0) {
-    return direct;
-  }
-  const [top, right, bottom, left] = cssQuadPixels(style.getPropertyValue(property));
-  switch (side) {
-    case "top":
-      return top;
-    case "right":
-      return right;
-    case "bottom":
-      return bottom;
-    case "left":
-      return left;
-  }
-}
-
-function borderSidePixels(
-  style: { getPropertyValue(name: string): string } | null,
-  side: "bottom" | "left" | "right" | "top"
-): number {
-  if (!style) {
-    return 0;
-  }
-  return (
-    pixelValue(style.getPropertyValue(`border-${side}-width`)) ||
-    pixelValue(style.getPropertyValue(`border-${side}`)) ||
-    cssQuadPixels(style.getPropertyValue("border-width"))[sideIndex(side)] ||
-    pixelValue(style.getPropertyValue("border"))
-  );
-}
-
-function cssQuadPixels(value: string): [number, number, number, number] {
-  const parts = value.trim().split(/\s+/).filter(Boolean).map(pixelValue);
-  if (parts.length === 0) {
-    return [0, 0, 0, 0];
-  }
-  const [top, right = top, bottom = top, left = right] = parts;
-  return [top, right, bottom, left];
-}
-
-function sideIndex(side: "bottom" | "left" | "right" | "top"): number {
-  switch (side) {
-    case "top":
-      return 0;
-    case "right":
-      return 1;
-    case "bottom":
-      return 2;
-    case "left":
-      return 3;
-  }
+  return style ? pixelValue(style.getPropertyValue(property)) : 0;
 }
 
 function pixelValue(value: string): number {
@@ -400,82 +350,207 @@ export interface IntersectionObserverInit {
   threshold?: number | number[];
 }
 
+type LazyEntryRects = { root: Element | Document | null };
+
 export class IntersectionObserverEntry {
   readonly time: number;
-  readonly rootBounds: DOMRectReadOnly | null;
-  readonly boundingClientRect: DOMRectReadOnly;
-  readonly intersectionRect: DOMRectReadOnly;
   readonly isIntersecting: boolean;
   readonly intersectionRatio: number;
   readonly target: Element;
+  #rootBounds: DOMRectReadOnly | null;
+  #boundingClientRect: DOMRectReadOnly | null;
+  #intersectionRect: DOMRectReadOnly | null;
+  // Set for an entry without native layout, whose rects are read when first asked for.
+  #lazy: LazyEntryRects | null;
 
-  constructor(init: {
-    target: Element;
-    time?: number;
-    rootBounds?: DOMRectReadOnly | null;
-    boundingClientRect?: DOMRectReadOnly;
-    intersectionRect?: DOMRectReadOnly;
-    isIntersecting?: boolean;
-    intersectionRatio?: number;
-  }) {
+  constructor(
+    init: {
+      target: Element;
+      time?: number;
+      rootBounds?: DOMRectReadOnly | null;
+      boundingClientRect?: DOMRectReadOnly;
+      intersectionRect?: DOMRectReadOnly;
+      isIntersecting?: boolean;
+      intersectionRatio?: number;
+    },
+    lazy: LazyEntryRects | null = null
+  ) {
     this.time = init.time ?? Date.now();
-    this.rootBounds = init.rootBounds ?? null;
-    this.boundingClientRect = init.boundingClientRect ?? new DOMRectReadOnly();
-    this.intersectionRect = init.intersectionRect ?? new DOMRectReadOnly();
+    this.#rootBounds = init.rootBounds ?? null;
+    this.#boundingClientRect = init.boundingClientRect ?? null;
+    this.#intersectionRect = init.intersectionRect ?? null;
     this.isIntersecting = init.isIntersecting ?? false;
     this.intersectionRatio = init.intersectionRatio ?? 0;
     this.target = init.target;
+    this.#lazy = lazy;
+  }
+
+  get rootBounds(): DOMRectReadOnly | null {
+    this.#readLazyRects();
+    return this.#rootBounds;
+  }
+
+  get boundingClientRect(): DOMRectReadOnly {
+    this.#readLazyRects();
+    return (this.#boundingClientRect ??= new DOMRectReadOnly());
+  }
+
+  get intersectionRect(): DOMRectReadOnly {
+    return (this.#intersectionRect ??= new DOMRectReadOnly());
+  }
+
+  /**
+   * Without native layout a target never intersects, and its rects come from styles, which
+   * cost a restyle after a mutation; most callbacks read only the ratio, so they are read
+   * when first asked for.
+   */
+  #readLazyRects(): void {
+    const lazy = this.#lazy;
+    if (lazy === null) {
+      return;
+    }
+    this.#lazy = null;
+    const target = this.target;
+    this.#boundingClientRect =
+      typeof target.getBoundingClientRect === "function"
+        ? target.getBoundingClientRect()
+        : new DOMRectReadOnly();
+    this.#rootBounds = intersectionRootBounds(lazy.root);
   }
 }
 
 // Observers whose targets have native layout. Boxes move and resize after any
-// mutation or scroll, so they are re-checked after those, once per microtask
-// checkpoint; a run of checks with no macrotask in between is capped so observer
-// callbacks that keep resizing their targets cannot starve the event loop.
+// mutation or scroll, so their targets are marked for a check after those, once per
+// microtask checkpoint; the check itself runs at the rendering step.
 const layoutIntersectionObservers = new Set<IntersectionObserver>();
 const layoutResizeObservers = new Set<ResizeObserver>();
 let layoutCheckScheduled = false;
-let layoutChecksInARow = 0;
-const maxLayoutChecksInARow = 16;
-// Captured before tests can install fake timers, which would never reset the cap.
+// Captured before tests can install fake timers, which would hold back the fallback step.
 const realSetTimeout = globalThis.setTimeout;
 
 /** Schedules a re-check of the layout-backed observers. */
 export function notifyIntersectionObservers(): void {
   if (
     (layoutIntersectionObservers.size === 0 && layoutResizeObservers.size === 0) ||
-    layoutCheckScheduled ||
-    layoutChecksInARow >= maxLayoutChecksInARow
+    layoutCheckScheduled
   ) {
     return;
   }
   layoutCheckScheduled = true;
-  if (layoutChecksInARow++ === 0) {
-    realSetTimeout(() => {
-      layoutChecksInARow = 0;
-    }, 0);
-  }
   queueMicrotask(() => {
     layoutCheckScheduled = false;
-    for (const observer of [...layoutResizeObservers]) {
+    for (const observer of layoutResizeObservers) {
       observer._checkAllTargets();
     }
-    for (const observer of [...layoutIntersectionObservers]) {
+    for (const observer of layoutIntersectionObservers) {
       observer._checkIntersections();
     }
   });
 }
 
+type ObservationStepObserver = ResizeObserver | IntersectionObserver;
+type RenderingWindow = { _scheduleRenderingFrame?: (delay?: number) => void };
+
+// Observers with work for the next rendering step, by the window whose frame runs it.
+// Targets without a window (in a document that has no browsing context) use a host task.
+const pendingObservationSteps = new WeakMap<object, Set<ObservationStepObserver>>();
+const windowlessObservationStep = new Set<ObservationStepObserver>();
+let windowlessStepScheduled = false;
+
+/**
+ * Asks for a rendering step that runs `observer`'s observation steps, as browsers gather
+ * resize and intersection observations while they update the rendering.
+ */
+function scheduleObservationStep(observer: ObservationStepObserver, target: Element): void {
+  // The runtime's own window: under test environments, defaultView is the global they
+  // populate, which has no rendering frame of its own.
+  const document = target.ownerDocument as
+    | (Document & { _associatedWindow?: RenderingWindow })
+    | null;
+  const view = document?.defaultView ? (document._associatedWindow ?? null) : null;
+  if (view !== null && typeof view._scheduleRenderingFrame === "function") {
+    let pending = pendingObservationSteps.get(view);
+    if (pending === undefined) {
+      pending = new Set();
+      pendingObservationSteps.set(view, pending);
+    }
+    if (!pending.has(observer)) {
+      pending.add(observer);
+      view._scheduleRenderingFrame();
+    }
+    return;
+  }
+  windowlessObservationStep.add(observer);
+  if (!windowlessStepScheduled) {
+    windowlessStepScheduled = true;
+    realSetTimeout(() => {
+      windowlessStepScheduled = false;
+      runObservationSteps(windowlessObservationStep, invokeObserverCallback);
+    }, 0);
+  }
+}
+
+function invokeObserverCallback(callback: () => void): void {
+  try {
+    callback();
+  } catch (error) {
+    // Reported without stopping the other observers, as a frame reports its callbacks' errors.
+    queueMicrotask(() => {
+      throw error;
+    });
+  }
+}
+
+/** Whether `window`'s next rendering step has observations to run. */
+export function hasPendingObservationSteps(window: object): boolean {
+  return (pendingObservationSteps.get(window)?.size ?? 0) > 0;
+}
+
+/**
+ * The observer part of `window`'s rendering step, after its animation frame callbacks:
+ * resize observations, then intersection observations (HTML "update the rendering").
+ * `invoke` runs each callback and reports what it throws.
+ */
+export function runWindowObservationSteps(
+  window: object,
+  invoke: (callback: () => void) => void
+): void {
+  const pending = pendingObservationSteps.get(window);
+  if (pending !== undefined && pending.size > 0) {
+    runObservationSteps(pending, invoke);
+  }
+}
+
+function runObservationSteps(
+  pending: Set<ObservationStepObserver>,
+  invoke: (callback: () => void) => void
+): void {
+  const observers = [...pending];
+  pending.clear();
+  for (const observer of observers) {
+    if (observer instanceof ResizeObserver) {
+      observer._runObservationStep(invoke);
+    }
+  }
+  for (const observer of observers) {
+    if (observer instanceof IntersectionObserver) {
+      observer._runObservationStep(invoke);
+    }
+  }
+}
+
 export class IntersectionObserver {
   readonly #callback: IntersectionObserverCallback;
   readonly #observed = new Set<Element>();
-  // The threshold index and intersecting state last reported, by target (layout only).
+  // The threshold index and intersecting state last reported, by target; none before the
+  // first report, which always happens.
   readonly #state = new Map<Element, number>();
+  // Targets to check at the next rendering step.
+  readonly #pending = new Set<Element>();
   readonly #records: IntersectionObserverEntry[] = [];
   readonly root: Element | Document | null;
   readonly rootMargin: string;
   readonly thresholds: number[];
-  #scheduled = false;
 
   constructor(callback: IntersectionObserverCallback, options: IntersectionObserverInit = {}) {
     if (typeof callback !== "function") {
@@ -493,13 +568,16 @@ export class IntersectionObserver {
       return;
     }
     this.#observed.add(target);
-    this.#queueRecord(target);
+    // The first entry is computed at the next rendering step, as in browsers, not here.
+    this.#pending.add(target);
+    scheduleObservationStep(this, target);
   }
 
   unobserve(target: Element): void {
     assertElementTarget(target, "unobserve", "IntersectionObserver");
     this.#observed.delete(target);
     this.#state.delete(target);
+    this.#pending.delete(target);
     if (this.#observed.size === 0) {
       layoutIntersectionObservers.delete(this);
     }
@@ -513,22 +591,20 @@ export class IntersectionObserver {
   disconnect(): void {
     this.#observed.clear();
     this.#state.clear();
+    this.#pending.clear();
     this.#records.length = 0;
     layoutIntersectionObservers.delete(this);
   }
 
-  /** Queues entries for targets whose intersection crossed a threshold. */
+  /** Marks every target for a check at the next rendering step (native layout). */
   _checkIntersections(): void {
+    let first: Element | undefined;
     for (const target of this.#observed) {
-      const entry = layoutIntersectionEntry(target, this.root, this.rootMargin);
-      if (!entry) {
-        continue;
-      }
-      const index = thresholdIndex(entry, this.thresholds);
-      if (this.#state.get(target) !== index) {
-        this.#state.set(target, index);
-        this.#queue(entry);
-      }
+      first ??= target;
+      this.#pending.add(target);
+    }
+    if (first !== undefined) {
+      scheduleObservationStep(this, first);
     }
   }
 
@@ -536,30 +612,39 @@ export class IntersectionObserver {
     return this.#records.splice(0);
   }
 
-  #queueRecord(target: Element): void {
-    const entry = layoutIntersectionEntry(target, this.root, this.rootMargin);
-    if (entry) {
-      layoutIntersectionObservers.add(this);
-      this.#state.set(target, thresholdIndex(entry, this.thresholds));
-      this.#queue(entry);
-      return;
-    }
-    this.#queue(createIntersectionObserverEntry(target, this.root));
-  }
-
-  #queue(entry: IntersectionObserverEntry): void {
-    this.#records.push(entry);
-    if (this.#scheduled) {
-      return;
-    }
-    this.#scheduled = true;
-    queueMicrotask(() => {
-      this.#scheduled = false;
-      const records = this.takeRecords().filter((record) => this.#observed.has(record.target));
-      if (records.length > 0) {
-        this.#callback(records, this);
+  /**
+   * The rendering step's intersection observations (Intersection Observer §3.2.8): queues
+   * an entry for each pending target that crossed a threshold, or was never reported, then
+   * calls back with them.
+   */
+  _runObservationStep(invoke: (callback: () => void) => void): void {
+    if (this.#pending.size > 0) {
+      for (const target of this.#pending) {
+        if (!this.#observed.has(target)) {
+          continue;
+        }
+        let entry = layoutIntersectionEntry(target, this.root, this.rootMargin);
+        if (entry) {
+          layoutIntersectionObservers.add(this);
+        } else if (!this.#state.has(target)) {
+          // Without native layout only the first entry is reported.
+          entry = createIntersectionObserverEntry(target, this.root);
+        } else {
+          continue;
+        }
+        const index = thresholdIndex(entry, this.thresholds);
+        if (this.#state.get(target) !== index) {
+          this.#state.set(target, index);
+          this.#records.push(entry);
+        }
       }
-    });
+      this.#pending.clear();
+    }
+    if (this.#records.length === 0) {
+      return;
+    }
+    const records = this.#records.splice(0);
+    invoke(() => this.#callback(records, this));
   }
 }
 
@@ -568,7 +653,13 @@ function thresholdIndex(entry: IntersectionObserverEntry, thresholds: number[]):
   if (!entry.isIntersecting) {
     return -1;
   }
-  return thresholds.filter((t) => entry.intersectionRatio >= t).length;
+  let count = 0;
+  for (const threshold of thresholds) {
+    if (entry.intersectionRatio >= threshold) {
+      count++;
+    }
+  }
+  return count;
 }
 
 interface Box {
@@ -695,18 +786,7 @@ function createIntersectionObserverEntry(
   target: Element,
   root: Element | Document | null
 ): IntersectionObserverEntry {
-  const boundingClientRect =
-    typeof target.getBoundingClientRect === "function"
-      ? target.getBoundingClientRect()
-      : new DOMRectReadOnly();
-  return new IntersectionObserverEntry({
-    boundingClientRect,
-    intersectionRect: new DOMRectReadOnly(),
-    intersectionRatio: 0,
-    isIntersecting: false,
-    rootBounds: intersectionRootBounds(root),
-    target
-  });
+  return new IntersectionObserverEntry({ target }, { root });
 }
 
 function intersectionRootBounds(root: Element | Document | null): DOMRectReadOnly | null {
