@@ -1,0 +1,28 @@
+{
+  "task": "t72",
+  "attempt": 1,
+  "status": "landed",
+  "sha": {
+    "main": null,
+    "research": "a614714 (research/browser-mode-on-native-dom: research/browser-mode/data/2026-11-29-t72-stages/, scripts/perf/t72/)"
+  },
+  "gate": "Research only, no main change, so the AGENTS.md gate was not needed and not run; the README was formatted with vp fmt. Smoke check before measuring: one bits-ui and one Vuetify file through the package on e86ef32/05adf0b and Chromium (57/57). CI not run (billing).",
+  "summary": {
+    "stages": "e86ef32 (t55 base, the parent of 3c4449a; not e5600b8, which is also before t39), ba1598c (after t55), 3693412 (t56's parent: adds b4a109c V8 code cache, 9144e45 and f52b235 vitest-browser; Rust identical to ba1598c), 05adf0b (after t56). Each was built from its exact SHA in its own worktree.",
+    "browser_mode": "Chromium/native wall medians from the same 3 rotating rounds, with an A/A second copy of 05adf0b. bits-ui (Chromium 31.1 s): 1.41x -> 1.42x -> 1.62x -> 1.62x (A/A 1.61x). Vuetify (26.9 s): 1.14x -> 1.21x -> 1.26x -> 1.24x (A/A 1.25x). t55 gained Vuetify 1.2 s (23.5 -> 22.3 s, ranges don't overlap) and nothing on bits-ui. ba1598c..3693412 (code cache and vitest-browser, not t55/t56) halved bits-ui's summed setup (4.7 -> 2.2 s) and took Vuetify's from 16.1 to 12.0 s. t56 had no effect. All native runs passed (792/792, 423/423).",
+    "browser_peak_pss": "MB medians. bits-ui: Chromium 2043, native 1605 -> 1346 -> 1384 -> 1365 (A/A 1364). The t55 step is not shown: each side has one round at the other's level. Vuetify: Chromium 2022, native 1264 -> 1253 -> 1242 -> 1239 (A/A 1282), flat.",
+    "realworld_own_cost": "tanstack only; stage medians of 3 rounds of --compare --runs=2 --warmup=1 --own-cost, each stage with its own install and suite copy. react-query: native 1578 -> 1514 -> 1241 -> 1242 ms; happy/native 3.43x -> 3.45x -> 4.37x -> 4.11x. solid-query: 764 -> 808 -> 568 -> 633 ms; 3.51x -> 3.35x -> 4.54x -> 4.01x (rounds 3.83-4.69x). t55 within noise; the step is environment time (about -30%, V8 code cache); t56 within noise (solid domCpu 186 vs 256 ms, overlapping ranges).",
+    "realworld_peak_pss": "MB medians, at 05adf0b: react-query native 674 vs happy-dom 631 vs jsdom 736; solid-query 542 vs 527 vs 671. No stage effect beyond the spread (react 658-704, solid 499-542 across stages).",
+    "gaps_at_05adf0b": "Browser mode >= 1.5x: bits-ui 1.62x met (+0.12x); Vuetify 1.24x misses by 0.26x (needs 17.9 s vs 21.7 s, -3.8 s). Real-world own cost >= 4x: react-query 4.11x met (42 ms margin); solid-query 4.01x on the line (-1 ms, not reliably met). The other suites in realworld-baselines.json were not measured."
+  },
+  "gotchas": [
+    "A shared CARGO_TARGET_DIR treats a worktree that was checked out before the last build as fresh (its sources are older than the artifact). The first real-world install of 05adf0b silently got ba1598c's binding. Touch the worktree's *.rs/Cargo.toml before building, or create the worktree right before its build, and compare md5s of the .node files.",
+    "In bits-ui/tests, `npx svelte-kit sync` fails with 'could not determine executable to run' (npm ignores the tests/.npmrc workspace config); ./node_modules/.bin/svelte-kit sync works.",
+    "mem-variants.mjs outdir must be absolute: the JSON reporter writes relative to the suite's cwd, and the results then show 0 passed/0 files.",
+    "bench:real:raw --json prints a header before the JSON; parse from the first line that is '{'.",
+    "Between t55 and t56, main gained the V8 code cache and vitest-browser pre-bundling; measure t56's parent (3693412) separately, or their gain is credited to t56."
+  ],
+  "wip_branch": "wip/perf-2-t72 (= a614714; can be deleted)",
+  "question": null,
+  "plan": null
+}
