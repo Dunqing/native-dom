@@ -11,7 +11,7 @@
   "brief": "Decided by the report session under the user's delegation (decisions.md 2026-11-29 ~16:02; same shape as the user-approved t65). (1) Wire @native-dom/cli into releases per t67's release_plan (results/t67-a1.json): add packages/cli/package.json to release:packages (bump list); @native-dom/cli to release:packages:pack and pack:js:check (vp pack src/bin.ts src/wrap.ts src/passes/box.ts src/passes/hit.ts); packages/cli/** to .github/workflows/packages.yml paths, a pack --dry-run step, Build/Pack steps, and publish_package \"@native-dom/cli\" \"native-dom-cli-${version}.tgz\" with its npm propagation wait and release-notes list (follow how t65 affff1d did vitest-browser); scripts/smoke-published.mjs if it smokes every package; version 0.0.10 in lockstep. Do NOT tag, publish, or run the release. (2) Run `native-dom compare` once on Vuetify in browser mode (its browser path is only unit-tested): report the differing tests grouped by cause, fix bugs in the command you find. (3) Make nuxt-ui's ~1001 snapshot differences collapse into one grouped 'serialization snapshot' line with the guide's fix (docs/migration.md anchor), if they don't already; rerun nuxt-ui to show it. Gate + release:packages:pack + cli pack --dry-run. CI not run (billing): say the workflow change is unexercised.",
   "model": null,
   "status": "running",
-  "session": null,
+  "session": "session_018ogydb4NrNN1sNZxzFjCqm",
   "attempts": 1,
   "wip_branch": null,
   "approval": "Decided by the report session under the user's delegation (2026-11-29 ~16:02): wire @native-dom/cli into the release lists like t65. Covers script/workflow changes on main; not a tag, publish or release run.",
