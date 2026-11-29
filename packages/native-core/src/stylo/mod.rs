@@ -14,6 +14,7 @@ mod forms;
 mod hints;
 mod media;
 pub mod sheets;
+mod verify;
 
 pub use effects::ActiveEffect;
 pub use media::set_prefers_reduced_motion;
@@ -65,7 +66,6 @@ use crate::document::StyleChange;
 use crate::{DocumentStore, ElementNamespace, NodeId, NodeKind};
 
 struct Synced {
-    children: Vec<NodeId>,
     added: Vec<NodeId>,
     /// An attribute that descendants' styles or states read changed (lang, dir,
     /// contenteditable, a table's cellpadding, border or rules).
@@ -224,6 +224,12 @@ pub struct StyleEngine {
     shadow_sources: rustc_hash::FxHashMap<NodeId, Vec<String>>,
     /// Shadow roots whose stylesheets changed since the last flush.
     shadow_sheets_changed: Vec<NodeId>,
+    /// How many syncs found an element's inputs changed, which the verify mode checks.
+    sync_changes: u64,
+    /// The flush each element was last synced in, indexed by node index, so a flush
+    /// syncs an element the style log names several times only once.
+    synced_in: Vec<u32>,
+    flush_count: u32,
     pub stats: EngineStats,
 }
 
@@ -294,6 +300,9 @@ impl StyleEngine {
             stateful: rustc_hash::FxHashSet::default(),
             shadow_sources: rustc_hash::FxHashMap::default(),
             shadow_sheets_changed: Vec::new(),
+            sync_changes: 0,
+            synced_in: Vec::new(),
+            flush_count: 0,
             stats: EngineStats::default(),
         }
     }
@@ -446,6 +455,11 @@ impl StyleEngine {
         self.sheets_dirty = false;
         let store = &*store;
         self.stats.flushes += 1;
+        self.flush_count = self.flush_count.wrapping_add(1);
+        if self.flush_count == 0 {
+            self.synced_in.fill(0);
+            self.flush_count = 1;
+        }
         let start = std::time::Instant::now();
         let root = store.document_element();
         if !matches!(store.node(root).map(|n| &n.kind), Ok(NodeKind::Element(_))) {
@@ -464,46 +478,47 @@ impl StyleEngine {
                 self.stateful.contains(&id) || forms::in_form_context(store, id)
             });
             for change in changes {
-                match change {
-                    StyleChange::Attributes(id) | StyleChange::State(id) => {
-                        if !is_connected(store, id) {
-                            continue;
-                        }
-                        if let Some(synced) = self.sync_node(store, id, &focus_within) {
-                            if synced.affects_descendants {
-                                self.sync_subtree(store, id, &focus_within);
-                                self.restyle_subtree(store, id);
-                            } else {
-                                // Children added since the last flush, which a later
-                                // Children change for this element no longer reports.
-                                for child in synced.added {
-                                    self.sync_subtree(store, child, &focus_within);
-                                }
+                let (StyleChange::Attributes(id)
+                | StyleChange::State(id)
+                | StyleChange::Children(id)) = change;
+                // A sync reads the store as it is now, so syncing an element again in
+                // the same flush finds nothing new.
+                if self.synced_in.get(id.index()) == Some(&self.flush_count)
+                    || !is_connected(store, id)
+                {
+                    continue;
+                }
+                match self.sync_node(store, id, &focus_within) {
+                    Some(synced) => {
+                        if synced.affects_descendants {
+                            self.sync_subtree(store, id, &focus_within);
+                            self.restyle_subtree(store, id);
+                        } else {
+                            // Children added since the last flush.
+                            for child in synced.added {
+                                self.sync_subtree(store, child, &focus_within);
                             }
                         }
                     }
-                    StyleChange::Children(id) => {
-                        if !is_connected(store, id) {
-                            continue;
+                    None if matches!(change, StyleChange::Children(_)) => {
+                        // The document or a shadow root, which sync_node does not mark.
+                        if self.synced_in.len() <= id.index() {
+                            self.synced_in.resize(id.index() + 1, 0);
                         }
-                        let Some(synced) = self.sync_node(store, id, &focus_within) else {
-                            if store
-                                .node(id)
-                                .is_ok_and(|n| matches!(n.kind, NodeKind::Document))
-                            {
-                                self.sync_subtree(store, root, &focus_within);
-                            } else if let Some(host) = store.shadow_host_of(id) {
-                                // A shadow root's children changed: resync its tree and
-                                // restyle the host's flat subtree.
-                                self.sync_subtree(store, id, &focus_within);
-                                self.restyle_subtree(store, host);
-                            }
-                            continue;
-                        };
-                        for child in synced.added {
-                            self.sync_subtree(store, child, &focus_within);
+                        self.synced_in[id.index()] = self.flush_count;
+                        if store
+                            .node(id)
+                            .is_ok_and(|n| matches!(n.kind, NodeKind::Document))
+                        {
+                            self.sync_subtree(store, root, &focus_within);
+                        } else if let Some(host) = store.shadow_host_of(id) {
+                            // A shadow root's children changed: resync its tree and
+                            // restyle the host's flat subtree.
+                            self.sync_subtree(store, id, &focus_within);
+                            self.restyle_subtree(store, host);
                         }
                     }
+                    None => {}
                 }
             }
         }
@@ -512,6 +527,9 @@ impl StyleEngine {
         if form_changed {
             let stateful: Vec<NodeId> = self.stateful.iter().copied().collect();
             for id in stateful {
+                if self.synced_in.get(id.index()) == Some(&self.flush_count) {
+                    continue;
+                }
                 if is_connected(store, id) {
                     self.sync_node(store, id, &focus_within);
                 } else {
@@ -581,6 +599,9 @@ impl StyleEngine {
         self.settle_animations();
         thread_state::exit(ThreadState::LAYOUT);
         self.stats.traverse_ns += synced.elapsed().as_nanos() as u64;
+        if verify::enabled() {
+            self.verify_full(store, root);
+        }
     }
 
     /// Sets the document timeline's time, in seconds. Time only moves forward; when
@@ -1290,7 +1311,16 @@ impl StyleEngine {
         while let Some(id) = stack.pop() {
             match self.sync_node(store, id, focus_within) {
                 Some(synced) => {
-                    stack.extend(synced.children.into_iter().rev());
+                    if synced.affects_descendants {
+                        self.restyle_subtree(store, id);
+                    }
+                    let start = stack.len();
+                    let mut child = store.node(id).ok().and_then(|n| n.first_child);
+                    while let Some(c) = child {
+                        stack.push(c);
+                        child = store.node(c).ok().and_then(|n| n.next_sibling);
+                    }
+                    stack[start..].reverse();
                     if let Some(shadow_root) = store.shadow_root_of(id) {
                         stack.push(shadow_root);
                     }
@@ -1325,45 +1355,95 @@ impl StyleEngine {
         if self.nodes.len() <= index {
             self.nodes.resize_with(index + 1, || None);
         }
-        let local = LocalName::from(element.local_name.as_str());
-        let ns = namespace(element.namespace);
-        let mut children = Vec::new();
-        let mut child = node.first_child;
-        while let Some(c) = child {
-            children.push(c);
-            child = store.node(c).ok().and_then(|n| n.next_sibling);
+        if self.synced_in.len() <= index {
+            self.synced_in.resize(index + 1, 0);
         }
-        let attrs: Vec<(LocalName, String)> = element
-            .attributes
-            .iter()
-            .map(|(n, v)| (LocalName::from(n), v.to_owned()))
-            .collect();
-        if !self.inline_may_animate
+        self.synced_in[index] = self.flush_count;
+        // Compare with the synced copy in place, and copy only what changed.
+        let existing = match self.nodes[index].as_deref() {
+            Some(Entry {
+                id: existing,
+                el: Some(sty),
+                ..
+            }) if *existing == id && &*sty.local == element.local_name.as_str() => Some(sty),
+            _ => None,
+        };
+        let fresh = existing.is_none();
+        let children_changed = existing.is_none_or(|sty| {
+            let mut synced = sty.children.iter();
+            let mut child = node.first_child;
+            while let Some(c) = child {
+                if synced.next() != Some(&c) {
+                    return true;
+                }
+                child = store.node(c).ok().and_then(|n| n.next_sibling);
+            }
+            synced.next().is_some()
+        });
+        let attrs_changed = existing.is_none_or(|sty| {
+            sty.attrs.len() != element.attributes.len()
+                || !sty
+                    .attrs
+                    .iter()
+                    .zip(element.attributes.iter())
+                    .all(|((a, av), (b, bv))| &**a == b && av == bv)
+        });
+        let custom_states_changed_any = existing.is_none_or(|sty| {
+            let new = store.custom_states(id);
+            sty.custom_states.len() != new.len()
+                || !sty
+                    .custom_states
+                    .iter()
+                    .zip(new)
+                    .all(|(a, b)| &**a == b.as_str())
+        });
+        let local = match existing {
+            Some(sty) => sty.local.clone(),
+            None => LocalName::from(element.local_name.as_str()),
+        };
+        let ns = namespace(element.namespace);
+        let children: Vec<NodeId> = if children_changed {
+            let mut children = Vec::new();
+            let mut child = node.first_child;
+            while let Some(c) = child {
+                children.push(c);
+                child = store.node(c).ok().and_then(|n| n.next_sibling);
+            }
+            children
+        } else {
+            Vec::new()
+        };
+        let attrs: Vec<(LocalName, String)> = if attrs_changed {
+            element
+                .attributes
+                .iter()
+                .map(|(n, v)| (LocalName::from(n), v.to_owned()))
+                .collect()
+        } else {
+            Vec::new()
+        };
+        if attrs_changed
+            && !self.inline_may_animate
             && attrs
                 .iter()
                 .any(|(n, v)| *n == local_name!("style") && sheets::mentions_animation(v))
         {
             self.inline_may_animate = true;
         }
-        let state = element_state(store, id, &local, &ns, &attrs, focus_within);
+        let state = element_state(store, id, &local, &ns, &element.attributes, focus_within);
         if ns == ns!(html) && forms::has_dependent_state(&local) {
             self.stateful.insert(id);
         }
         let mut affects_descendants = false;
-
-        let fresh = match self.nodes[index].as_deref() {
-            Some(Entry {
-                id: existing,
-                el: Some(sty),
-                ..
-            }) => *existing != id || sty.local != local,
-            _ => true,
+        let custom_states: Vec<Atom> = if custom_states_changed_any {
+            store
+                .custom_states(id)
+                .iter()
+                .map(|state| Atom::from(state.as_str()))
+                .collect()
+        } else {
+            Vec::new()
         };
-        let custom_states: Vec<Atom> = store
-            .custom_states(id)
-            .iter()
-            .map(|state| Atom::from(state.as_str()))
-            .collect();
         let mut dirty = false;
         let mut added;
         let mut custom_states_changed = Vec::new();
@@ -1387,7 +1467,6 @@ impl StyleEngine {
             let containing_shadow = self.containing_shadow_of(store, node.parent);
             let sty = self.nodes[index].as_mut().unwrap().el.as_mut().unwrap();
             sty.containing_shadow = containing_shadow;
-            let attrs_changed = sty.attrs != attrs;
             let state_changed = sty.state != state;
             // An unstyled element (under `display: none`) can still match a `:has()`
             // argument, so it needs a snapshot when a sheet uses `:has()`.
@@ -1453,7 +1532,7 @@ impl StyleEngine {
                 sty.dirty_descendants.store(true, Ordering::Relaxed);
                 dirty = true;
             }
-            if sty.custom_states != custom_states {
+            if custom_states_changed_any {
                 if sty.is_styled() {
                     // Servo's snapshots do not record custom states, so restyle what
                     // `:state()` can reach outside `:has()`: the element, its
@@ -1476,7 +1555,7 @@ impl StyleEngine {
                 }
                 sty.custom_states = custom_states;
             }
-            if sty.children != children {
+            if children_changed {
                 if conservative_children && sty.is_styled() {
                     self.child_lists.push((id, sty.children.clone()));
                 }
@@ -1488,10 +1567,12 @@ impl StyleEngine {
                 // New children are styled because they have no data. Existing children
                 // only need restyling when a selector depends on sibling position or
                 // emptiness, which Stylo records as selector flags on this element.
+                // `:has()` subjects the change affects are invalidated at flush time
+                // (`invalidate_relative_selectors_for_child_lists`).
                 let flags = selectors::matching::ElementSelectorFlags::from_bits_retain(
                     sty.selector_flags.load(Ordering::Relaxed),
                 );
-                if conservative_children || !flags.is_empty() {
+                if !flags.is_empty() {
                     if let Some(mut data) = sty.element_data_mut() {
                         data.hint.insert(RestyleHint::restyle_subtree());
                     }
@@ -1518,6 +1599,7 @@ impl StyleEngine {
             }
         }
         if dirty {
+            self.sync_changes += 1;
             self.mark_ancestors_dirty(store, id);
         }
         for c in &children {
@@ -1526,7 +1608,6 @@ impl StyleEngine {
             }
         }
         Some(Synced {
-            children,
             added,
             affects_descendants,
         })
@@ -2167,19 +2248,14 @@ fn element_state(
     id: NodeId,
     local: &LocalName,
     ns: &Namespace,
-    attrs: &[(LocalName, String)],
+    attrs: &crate::node::AttributeList,
     focus_within: &[NodeId],
 ) -> ElementState {
     let mut state = ElementState::empty();
     if store.element_is_defined(id) {
         state |= ElementState::DEFINED;
     }
-    let attr = |name: &str| {
-        attrs
-            .iter()
-            .find(|(n, _)| &**n == name)
-            .map(|(_, v)| v.as_str())
-    };
+    let attr = |name: &str| attrs.get(name).map(String::as_str);
     if *ns != ns!(html) {
         return state;
     }

@@ -106,6 +106,10 @@ impl AttributeList {
         self.entries.iter().map(|attribute| &attribute.name)
     }
 
+    pub(crate) fn len(&self) -> usize {
+        self.entries.len()
+    }
+
     pub(crate) fn iter(&self) -> impl Iterator<Item = (&str, &str)> {
         self.entries
             .iter()
