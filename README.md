@@ -4,7 +4,9 @@ A DOM runtime for frontend tests, with the hot DOM paths backed by Rust.
 
 `native-dom` is an experiment in keeping the JavaScript-facing API familiar while moving the expensive parts of a test DOM into a native core: node storage, HTML parsing, serialization, selector queries, indexed lookup, and a few high-volume mutation paths.
 
-The target is not "a browser in Node". The target is narrower and more practical: Vitest, Jest, Testing Library, and framework component tests that currently use `happy-dom` or `jsdom` and spend noticeable time building, querying, or rewriting DOM fixtures.
+The target is not "a browser in Node". The target is narrower and more practical: Vitest, Jest, Testing Library, and framework component tests that currently use `happy-dom`, `jsdom`, or Vitest browser mode and spend noticeable time building, querying, or rewriting DOM fixtures. Where those disagree, native-dom does what Chromium does.
+
+Moving a suite over? Start with the [migration guide](docs/migration.md): what changes coming from jsdom, happy-dom, or browser mode, which tests should stay on a real browser, and notes per library.
 
 This repo is still pre-release. The runtime, test-runner adapters, and native core are published for testing; the benchmark harness remains workspace-private.
 
@@ -30,6 +32,7 @@ Pure JavaScript DOM implementations are easy to install and easy to debug, but l
 | `@native-dom/vitest`            | Scoped implementation module for the Vitest environment.                                                                                            |
 | `vitest-environment-native-dom` | Vitest package-name adapter. Install this and configure `environment: "native-dom"`.                                                                |
 | `@native-dom/jest-environment`  | Jest environment adapter backed by `@native-dom/register`.                                                                                          |
+| `@native-dom/vitest-browser`    | Runs Vitest browser-mode suites in Node on native-dom, without starting a browser.                                                                  |
 | `@native-dom/bench`             | Private workspace package for microbenchmarks, selected happy-dom compatibility checks, Testing Library smoke tests, and real-world repo harnesses. |
 
 ## Getting Started
@@ -135,7 +138,7 @@ export default {
 
 ## Compatibility
 
-The goal is useful happy-dom-style compatibility for frontend tests, not full jsdom parity and not browser parity.
+Behavior follows Chromium ([`docs/design/defaults.md`](docs/design/defaults.md)): where Chromium, happy-dom, and jsdom disagree, native-dom does what Chromium does, and Chromium-specific choices are labeled so another browser profile can be added later. It is not a full browser: what needs pixels, a network, or navigation is out of scope.
 
 Covered or partially covered today:
 
@@ -146,8 +149,9 @@ Covered or partially covered today:
 - events, delegated event dispatch, and basic observer behavior
 - basic forms, style objects, storage, timers, custom elements, and shadow root support
 - Testing Library smoke coverage
-- opt-in layout (`environmentOptions: { nativeDom: { layout: true } }`, with a binding built
-  with the `layout` feature): Chromium-like geometry, hit testing and scrolling
+- opt-in layout (`environmentOptions: { nativeDom: { layout: true } }`; published bindings
+  include it): Chromium-like geometry, hit testing and scrolling
+- Vitest browser-mode suites through `@native-dom/vitest-browser`, with layout always on
 
 Intentionally out of scope for now:
 
@@ -169,10 +173,16 @@ The detailed compatibility checklist lives in [`tests/compat/happy-dom/CHECKLIST
 
 The practical migration path is not "replace every jsdom use". Start with component tests, Testing Library tests, and suites already using happy-dom.
 
-Coming from jsdom, two style differences show up most, both of which follow Chromium:
+Coming from jsdom, two style differences show up most, both of which follow Chromium: `getComputedStyle()` of a detached element is empty, and inline styles serialize as Chromium does, so snapshots may need updating. The [migration guide](docs/migration.md) lists these and the other differences real suites hit, with the fix for each.
 
-- `getComputedStyle()` on an element outside the document returns an empty style, as in Chromium and happy-dom; jsdom computes one. Tests that mount components without attaching them (for example `@vue/test-utils`' `mount()` without `attachTo`) and then read computed styles or call `isVisible()` see the difference. Attach the component, or read `element.style`.
-- Inline styles and CSSOM serialize as Chromium does: shorthands fold (`flex: 1 1 0px`), lengths get units (`translate(0px, …)`), colors read `rgb()`. Snapshots recorded under jsdom or happy-dom may need updating.
+## Measured Numbers
+
+Measured on this project's harness (4-vCPU Linux container, Node 22, release binding), each at the commit named. They describe these suites on that machine, not every workload.
+
+- WPT: the full manifest (2,631 files) passes 99,052 of 106,472 subtests (93.0%) with 0 unexpected failures, at `38230ac`, without layout ([`tests/compat/wpt/README.md`](tests/compat/wpt/README.md)).
+- Own cost, which is Vitest's environment setup plus the CPU the DOM library spends itself (`packages/bench/README.md`, "Own cost"), against happy-dom on the same run: Nuxt UI 20.52 s vs 49.66 s (2.42x lower) and TanStack React Query 1.93 s vs 6.37 s (3.29x), Solid Query 0.97 s vs 3.31 s (3.42x), at `1eb1fe0`; VueUse 4.0-4.2x lower at `5c25d1b`. The target is 4x (`docs/design/defaults.md`, "Performance targets").
+- Browser mode, through `@native-dom/vitest-browser` against Playwright's Chromium in the same rounds, at `25fac1a`: native-dom runs Vuetify 0.99-1.10x and bits-ui 1.39-1.40x as fast as Chromium; peak memory (whole process tree PSS) Vuetify 1220-1297 MB vs 2091 MB, bits-ui 1317-1344 MB vs 2142 MB. The target is 1.5x.
+- Memory in jsdom-style suites, peak PSS at `b2652fa`: TanStack React Query 713 MB (happy-dom 686, jsdom 798), VueUse 640 MB (happy-dom 647, jsdom 767). Sheets with the same text share one parse since `e5600b8`: 2.4 MB instead of 7.1 MB of Rust memory per extra window loading Vuetify's CSS.
 
 ## Benchmarks
 
@@ -265,6 +275,7 @@ The versioned packages are:
 - `@native-dom/vitest`
 - `vitest-environment-native-dom`
 - `@native-dom/jest-environment`
+- `@native-dom/vitest-browser`
 
 It intentionally does not release `@native-dom/bench`.
 

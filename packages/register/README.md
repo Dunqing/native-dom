@@ -4,6 +4,8 @@ Manual global installer for `native-dom`.
 
 Use this package when a test runner or script needs DOM globals but does not use the Vitest or Jest environment packages.
 
+Moving a suite from jsdom, happy-dom or browser mode? See the [migration guide](https://github.com/Dunqing/native-dom/blob/main/docs/migration.md).
+
 ## Usage
 
 ```ts

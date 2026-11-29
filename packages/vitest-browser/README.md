@@ -4,6 +4,8 @@ Runs Vitest browser-mode tests in Node on `native-dom`, without starting a brows
 
 It supports Vitest 5, the latest major, with `@vitest/browser-playwright` as the project's provider.
 
+Moving a browser-mode suite, or keeping some tests on a real browser? See the [migration guide](https://github.com/Dunqing/native-dom/blob/main/docs/migration.md#from-vitest-browser-mode).
+
 `vitest/browser` (`page`, `userEvent`, locators, `expect.element`, `commands`) resolves to Vitest's own client code running in the test worker, on top of an in-process provider that acts on native-dom's DOM the way Playwright drives Chromium:
 
 - Layout is always on: actions happen at the element's center (or the `position` you pass), on the element hit there, with `clientX`/`clientY` set, and wait until the target receives events, as Playwright's actionability check does.

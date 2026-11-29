@@ -4,6 +4,8 @@ TypeScript DOM runtime facade for `native-dom`.
 
 This package exposes browser-facing classes such as `Window`, `Document`, `Node`, `Element`, `HTMLElement`, events, observers, forms, CSS objects, and storage. It wraps `@native-dom/native-core` for native parse, query, serialize, and mutation operations.
 
+Moving a suite from jsdom, happy-dom or browser mode? See the [migration guide](https://github.com/Dunqing/native-dom/blob/main/docs/migration.md).
+
 ## Usage
 
 ```ts

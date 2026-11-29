@@ -4,6 +4,8 @@ Jest environment adapter for `native-dom`.
 
 The environment extends `jest-environment-node` and makes Jest's global the window, as `jest-environment-jsdom` does.
 
+Moving a suite from jsdom, happy-dom or browser mode? See the [migration guide](https://github.com/Dunqing/native-dom/blob/main/docs/migration.md).
+
 ## Usage
 
 ```js
