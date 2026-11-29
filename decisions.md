@@ -11,3 +11,10 @@ Standing decisions live in native-dom's docs/design/ (defaults.md, stylo-servo-g
 - 2026-11-28, module reuse measurement (relayed by the report session): to the proposal "one measurement run: native-dom with workers that persist across files (Vitest's isolate: false) against the default, plus a Chromium profile of where its import time goes", the user said "Yes". Added t09 (research branch only; the design choice comes back to the user).
 - 2026-11-28, t09 extended (relayed by the report session): to the proposal "extend t09 to measure all three: isolate: false, the vm pools, and the dependency optimizer, each against the default with test counts, on Vuetify, bits-ui and one real-world suite", the user said "Yes". t09's brief gained (d) vm pools, (e) the dependency optimizer, (f) a V8 code-cache prototype, and the comparison table.
 - 2026-11-28, compile cache (relayed by the report session): module.enableCompileCache() is not to be on by default until a task shows it's safe. To the proposal "a small investigation task into the compile-cache segfault, then enable the cache only where it's safe", the user said "Yes". Added t10.
+- 2026-11-29, open questions (relayed by the report session): the user said "> Document reused workers — If we can make native-dom more safe to use this option, we then can recommend it" and "All other can follow your recommendations". Recorded:
+  - Reused workers (isolate: false): recommend them only once native-dom makes them safe (t24).
+  - Recommend the dependency optimizer in the docs.
+  - Hold the vm pools, and hold the upstream Vitest module-runner code cache (it would hit the same V8 crash t10 found).
+  - t07: no separate timing run. Its changes (8aff13c) are on main, and the next browser-mode timing covers them.
+  - <link> network fetching: not now. Add it only if a real suite needs it, and then only as opt-in.
+  - The V8 compile-cache crash report is handled in a standalone session, outside this board.
