@@ -4,7 +4,7 @@
     "license": "MIT",
     "commit": "cd6f87ff6bcf9636294272e49c8265d12d8439ec"
   },
-  "generatedAt": "2026-11-29T00:20:43.596Z",
+  "generatedAt": "2026-11-29T02:33:37.318Z",
   "runner": {
     "command": "scripts/happy-dom-upstream-compat.mjs",
     "areas": [
@@ -40,8 +40,8 @@
     "areas": 21,
     "files": 211,
     "total": 5463,
-    "pass": 5335,
-    "expectedFail": 128,
+    "pass": 5323,
+    "expectedFail": 140,
     "outOfScope": 0,
     "unexpectedFail": 0,
     "skipped": 0
@@ -53,8 +53,8 @@
       "files": 167,
       "tests": {
         "total": 4020,
-        "pass": 3957,
-        "expectedFail": 63,
+        "pass": 3956,
+        "expectedFail": 64,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
@@ -166,12 +166,12 @@
     },
     {
       "path": "packages/happy-dom/test/selection",
-      "status": "pass",
+      "status": "expected-fail",
       "files": 1,
       "tests": {
         "total": 82,
-        "pass": 82,
-        "expectedFail": 0,
+        "pass": 71,
+        "expectedFail": 11,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
@@ -327,7 +327,7 @@
         "area": "packages/happy-dom/test/nodes",
         "status": "expected-fail",
         "category": "behavior-mismatch",
-        "count": 51
+        "count": 52
       },
       {
         "area": "packages/happy-dom/test/window",
@@ -337,6 +337,12 @@
       },
       {
         "area": "packages/happy-dom/test/nodes",
+        "status": "expected-fail",
+        "category": "missing-api",
+        "count": 11
+      },
+      {
+        "area": "packages/happy-dom/test/selection",
         "status": "expected-fail",
         "category": "missing-api",
         "count": 11
@@ -408,6 +414,12 @@
         "status": "expected-fail",
         "category": "behavior-mismatch",
         "count": 14
+      },
+      {
+        "file": "packages/happy-dom/test/selection/Selection.test.ts",
+        "status": "expected-fail",
+        "category": "missing-api",
+        "count": 11
       },
       {
         "file": "packages/happy-dom/test/query-selector/QuerySelector.test.ts",
@@ -563,6 +575,12 @@
         "file": "packages/happy-dom/test/nodes/html-input-element/FileList.test.ts",
         "status": "expected-fail",
         "category": "missing-api",
+        "count": 1
+      },
+      {
+        "file": "packages/happy-dom/test/nodes/html-script-element/HTMLScriptElement.test.ts",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
         "count": 1
       },
       {
@@ -895,7 +913,7 @@
           "fullName": "Event get timeStamp() Returns the value returned by performance.now() at the time it was created.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected 246.86 to be 12345 // Object.is equality"
+          "message": "AssertionError: expected 249.155 to be 12345 // Object.is equality"
         }
       ]
     },
@@ -2407,14 +2425,20 @@
       "status": "expected-fail",
       "tests": {
         "total": 80,
-        "pass": 79,
-        "expectedFail": 1,
+        "pass": 78,
+        "expectedFail": 2,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 1,
+      "failureCount": 2,
       "failureSamples": [
+        {
+          "fullName": "HTMLScriptElement get fetchPriority() Returns valid fetch priority value.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected 'auto' to be 'normal' // Object.is equality"
+        },
         {
           "fullName": "HTMLScriptElement set isConnected() Doesn't evaluate the text content as code when using DOMParser.parseFromString().",
           "status": "expected-fail",
@@ -4015,17 +4039,48 @@
     {
       "path": "packages/happy-dom/test/selection/Selection.test.ts",
       "area": "packages/happy-dom/test/selection",
-      "status": "pass",
+      "status": "expected-fail",
       "tests": {
         "total": 82,
-        "pass": 82,
-        "expectedFail": 0,
+        "pass": 71,
+        "expectedFail": 11,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 0,
-      "failureSamples": []
+      "failureCount": 11,
+      "failureSamples": [
+        {
+          "fullName": "Selection addRange() Triggers a \"selectionchange\" event.",
+          "status": "expected-fail",
+          "category": "missing-api",
+          "message": "TypeError: Cannot read properties of null (reading 'bubbles')"
+        },
+        {
+          "fullName": "Selection removeRange() Triggers a \"selectionchange\" event.",
+          "status": "expected-fail",
+          "category": "missing-api",
+          "message": "TypeError: Cannot read properties of null (reading 'bubbles')"
+        },
+        {
+          "fullName": "Selection removeAllRanges() Triggers a \"selectionchange\" event.",
+          "status": "expected-fail",
+          "category": "missing-api",
+          "message": "TypeError: Cannot read properties of null (reading 'bubbles')"
+        },
+        {
+          "fullName": "Selection empty() Triggers a \"selectionchange\" event.",
+          "status": "expected-fail",
+          "category": "missing-api",
+          "message": "TypeError: Cannot read properties of null (reading 'bubbles')"
+        },
+        {
+          "fullName": "Selection collapse() Triggers a \"selectionchange\" event.",
+          "status": "expected-fail",
+          "category": "missing-api",
+          "message": "TypeError: Cannot read properties of null (reading 'bubbles')"
+        }
+      ]
     },
     {
       "path": "packages/happy-dom/test/tree-walker/NodeIterator.test.ts",
@@ -4323,7 +4378,7 @@
       "test": "Event get timeStamp() Returns the value returned by performance.now() at the time it was created.",
       "status": "expected-fail",
       "category": "behavior-mismatch",
-      "message": "AssertionError: expected 246.86 to be 12345 // Object.is equality"
+      "message": "AssertionError: expected 249.155 to be 12345 // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/event",
@@ -4712,6 +4767,14 @@
     {
       "area": "packages/happy-dom/test/nodes",
       "file": "packages/happy-dom/test/nodes/html-script-element/HTMLScriptElement.test.ts",
+      "test": "HTMLScriptElement get fetchPriority() Returns valid fetch priority value.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 'auto' to be 'normal' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-script-element/HTMLScriptElement.test.ts",
       "test": "HTMLScriptElement set isConnected() Doesn't evaluate the text content as code when using DOMParser.parseFromString().",
       "status": "expected-fail",
       "category": "runtime-error",
@@ -4988,6 +5051,94 @@
       "status": "expected-fail",
       "category": "behavior-mismatch",
       "message": "AssertionError: expected a thrown error to be DOMException{ stack: 'Error: Failed …' }"
+    },
+    {
+      "area": "packages/happy-dom/test/selection",
+      "file": "packages/happy-dom/test/selection/Selection.test.ts",
+      "test": "Selection addRange() Triggers a \"selectionchange\" event.",
+      "status": "expected-fail",
+      "category": "missing-api",
+      "message": "TypeError: Cannot read properties of null (reading 'bubbles')"
+    },
+    {
+      "area": "packages/happy-dom/test/selection",
+      "file": "packages/happy-dom/test/selection/Selection.test.ts",
+      "test": "Selection removeRange() Triggers a \"selectionchange\" event.",
+      "status": "expected-fail",
+      "category": "missing-api",
+      "message": "TypeError: Cannot read properties of null (reading 'bubbles')"
+    },
+    {
+      "area": "packages/happy-dom/test/selection",
+      "file": "packages/happy-dom/test/selection/Selection.test.ts",
+      "test": "Selection removeAllRanges() Triggers a \"selectionchange\" event.",
+      "status": "expected-fail",
+      "category": "missing-api",
+      "message": "TypeError: Cannot read properties of null (reading 'bubbles')"
+    },
+    {
+      "area": "packages/happy-dom/test/selection",
+      "file": "packages/happy-dom/test/selection/Selection.test.ts",
+      "test": "Selection empty() Triggers a \"selectionchange\" event.",
+      "status": "expected-fail",
+      "category": "missing-api",
+      "message": "TypeError: Cannot read properties of null (reading 'bubbles')"
+    },
+    {
+      "area": "packages/happy-dom/test/selection",
+      "file": "packages/happy-dom/test/selection/Selection.test.ts",
+      "test": "Selection collapse() Triggers a \"selectionchange\" event.",
+      "status": "expected-fail",
+      "category": "missing-api",
+      "message": "TypeError: Cannot read properties of null (reading 'bubbles')"
+    },
+    {
+      "area": "packages/happy-dom/test/selection",
+      "file": "packages/happy-dom/test/selection/Selection.test.ts",
+      "test": "Selection setPosition() Triggers a \"selectionchange\" event.",
+      "status": "expected-fail",
+      "category": "missing-api",
+      "message": "TypeError: Cannot read properties of null (reading 'bubbles')"
+    },
+    {
+      "area": "packages/happy-dom/test/selection",
+      "file": "packages/happy-dom/test/selection/Selection.test.ts",
+      "test": "Selection collapseToEnd() Triggers a \"selectionchange\" event.",
+      "status": "expected-fail",
+      "category": "missing-api",
+      "message": "TypeError: Cannot read properties of null (reading 'bubbles')"
+    },
+    {
+      "area": "packages/happy-dom/test/selection",
+      "file": "packages/happy-dom/test/selection/Selection.test.ts",
+      "test": "Selection collapseToStart() Triggers a \"selectionchange\" event.",
+      "status": "expected-fail",
+      "category": "missing-api",
+      "message": "TypeError: Cannot read properties of null (reading 'bubbles')"
+    },
+    {
+      "area": "packages/happy-dom/test/selection",
+      "file": "packages/happy-dom/test/selection/Selection.test.ts",
+      "test": "Selection extend() Triggers a \"selectionchange\" event.",
+      "status": "expected-fail",
+      "category": "missing-api",
+      "message": "TypeError: Cannot read properties of null (reading 'bubbles')"
+    },
+    {
+      "area": "packages/happy-dom/test/selection",
+      "file": "packages/happy-dom/test/selection/Selection.test.ts",
+      "test": "Selection selectAllChildren() Triggers a \"selectionchange\" event.",
+      "status": "expected-fail",
+      "category": "missing-api",
+      "message": "TypeError: Cannot read properties of null (reading 'bubbles')"
+    },
+    {
+      "area": "packages/happy-dom/test/selection",
+      "file": "packages/happy-dom/test/selection/Selection.test.ts",
+      "test": "Selection setBaseAndExtent() Triggers a \"selectionchange\" event.",
+      "status": "expected-fail",
+      "category": "missing-api",
+      "message": "TypeError: Cannot read properties of null (reading 'bubbles')"
     },
     {
       "area": "packages/happy-dom/test/tree-walker",

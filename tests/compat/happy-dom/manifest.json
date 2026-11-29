@@ -1103,6 +1103,66 @@
       "file": "packages/happy-dom/test/event/Event.test.ts",
       "test": "Event get timeStamp() Returns the value returned by performance.now() at the time it was created.",
       "reason": "Event.timeStamp reads the clock captured when the runtime loads, so a page replacing performance.now() (fake timers) doesn't change it, as in Chromium and jsdom; the test stubs performance.now()."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-script-element/HTMLScriptElement.test.ts",
+      "test": "HTMLScriptElement get fetchPriority() Returns valid fetch priority value.",
+      "reason": "fetchPriority reflects only high, low and auto, as the HTML Standard and Chromium do, so \"normal\" reads as \"auto\"; happy-dom also keeps \"normal\"."
+    },
+    {
+      "file": "packages/happy-dom/test/selection/Selection.test.ts",
+      "test": "Selection addRange() Triggers a \"selectionchange\" event.",
+      "reason": "selectionchange is queued as a task, as in Chromium, so it hasn't fired when the method returns; happy-dom dispatches it synchronously and checks right away."
+    },
+    {
+      "file": "packages/happy-dom/test/selection/Selection.test.ts",
+      "test": "Selection removeRange() Triggers a \"selectionchange\" event.",
+      "reason": "selectionchange is queued as a task, as in Chromium, so it hasn't fired when the method returns; happy-dom dispatches it synchronously and checks right away."
+    },
+    {
+      "file": "packages/happy-dom/test/selection/Selection.test.ts",
+      "test": "Selection removeAllRanges() Triggers a \"selectionchange\" event.",
+      "reason": "selectionchange is queued as a task, as in Chromium, so it hasn't fired when the method returns; happy-dom dispatches it synchronously and checks right away."
+    },
+    {
+      "file": "packages/happy-dom/test/selection/Selection.test.ts",
+      "test": "Selection empty() Triggers a \"selectionchange\" event.",
+      "reason": "selectionchange is queued as a task, as in Chromium, so it hasn't fired when the method returns; happy-dom dispatches it synchronously and checks right away."
+    },
+    {
+      "file": "packages/happy-dom/test/selection/Selection.test.ts",
+      "test": "Selection collapse() Triggers a \"selectionchange\" event.",
+      "reason": "selectionchange is queued as a task, as in Chromium, so it hasn't fired when the method returns; happy-dom dispatches it synchronously and checks right away."
+    },
+    {
+      "file": "packages/happy-dom/test/selection/Selection.test.ts",
+      "test": "Selection setPosition() Triggers a \"selectionchange\" event.",
+      "reason": "selectionchange is queued as a task, as in Chromium, so it hasn't fired when the method returns; happy-dom dispatches it synchronously and checks right away."
+    },
+    {
+      "file": "packages/happy-dom/test/selection/Selection.test.ts",
+      "test": "Selection collapseToEnd() Triggers a \"selectionchange\" event.",
+      "reason": "selectionchange is queued as a task, as in Chromium, so it hasn't fired when the method returns; happy-dom dispatches it synchronously and checks right away."
+    },
+    {
+      "file": "packages/happy-dom/test/selection/Selection.test.ts",
+      "test": "Selection collapseToStart() Triggers a \"selectionchange\" event.",
+      "reason": "selectionchange is queued as a task, as in Chromium, so it hasn't fired when the method returns; happy-dom dispatches it synchronously and checks right away."
+    },
+    {
+      "file": "packages/happy-dom/test/selection/Selection.test.ts",
+      "test": "Selection extend() Triggers a \"selectionchange\" event.",
+      "reason": "selectionchange is queued as a task, as in Chromium, so it hasn't fired when the method returns; happy-dom dispatches it synchronously and checks right away."
+    },
+    {
+      "file": "packages/happy-dom/test/selection/Selection.test.ts",
+      "test": "Selection selectAllChildren() Triggers a \"selectionchange\" event.",
+      "reason": "selectionchange is queued as a task, as in Chromium, so it hasn't fired when the method returns; happy-dom dispatches it synchronously and checks right away."
+    },
+    {
+      "file": "packages/happy-dom/test/selection/Selection.test.ts",
+      "test": "Selection setBaseAndExtent() Triggers a \"selectionchange\" event.",
+      "reason": "selectionchange is queued as a task, as in Chromium, so it hasn't fired when the method returns; happy-dom dispatches it synchronously and checks right away."
     }
   ],
   "knownGaps": [
