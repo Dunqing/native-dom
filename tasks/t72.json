@@ -5,7 +5,7 @@
   "attempts": 1,
   "wip_branch": "wip/perf-2-t72",
   "blocked_by": null,
-  "archived": false,
+  "archived": true,
   "depends_on": [],
   "id": "t72",
   "title": "Measure peak PSS and browser mode per stage: before t55, after t55, after t56",
