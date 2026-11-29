@@ -1,0 +1,20 @@
+{
+  "id": "t64",
+  "title": "Runtime-only V8 code cache for native-dom's runtime bundle",
+  "depends_on": [],
+  "files": [
+    "packages/runtime build config (vp pack outputs), packages/runtime dist entry shim and code-cache loader",
+    "packages/runtime/src/runtime-compile-cache.test.ts",
+    "README and docs/design/performance.md code-cache section",
+    "not packages/vitest-browser/ or packages/vitest/ setup (t62) beyond reading; not the node store (t55)"
+  ],
+  "brief": "Under the user's \"Agree\" (decisions.md 2026-11-29 ~14:35) to building t46's runtime-only V8 code cache. Read results/t46-a1.json (plan, numbers) and its prototype on wip/perf-2-t46 a1e383c (research copy e1042fa); continue from that prototype. Build: a V8 code cache for native-dom's own runtime bundle only (vm.Script cachedData; not t10's process-wide module.enableCompileCache): vp pack also emits dist/index.script.js (the bundle as a classic script returning its exports), dist/index.js becomes a small ESM shim compiling it with vm.Script. Cache under node_modules/.cache/native-dom/ (fallback os.tmpdir()); NATIVE_DOM_CODE_CACHE=0 disables. Conditions from the user: (1) verify it does not hit the V8 compile-cache bug fixed in V8 aac159d7de4a (13.7; Node 22/24 affected; see research/browser-mode/data/2026-11-28-compile-cache/ on research/browser-mode-on-native-dom) on the supported Node versions, and disable it where it would; (2) atomic cache writes (temp file + rename) so concurrent workers never read a partial file; (3) rejected or mismatched cachedData (other V8 version, flags, or bundle hash) is discarded and rebuilt, never trusted; key the file by bundle hash + Node/V8 version + relevant flags. Also check browser mode (@native-dom/vitest-browser) and both pools (threads, forks). Measure own cost and peak PSS before/after (interleaved, with an A/A control; t47's PSS method): t46 expected react-query 3.29x -> 4.21x, solid-query 3.42x -> 4.26x vs happy-dom (3.89x / 3.93x without happy-dom's undici loading, t44), +1.9 MB PSS per process; report each suite's gap to 4x both ways, plus nuxt-ui if cheap. Docs in README/docs/design/performance.md. Land with the full gate, release:packages:pack, WPT (full manifest, per AGENTS.md since t60) and happy-dom upstream 0 unexpected. Stack traces showing index.script.js is an accepted cost; keep source maps working if they exist.",
+  "model": null,
+  "status": "running",
+  "session": null,
+  "attempts": 1,
+  "wip_branch": "wip/perf-2-t46",
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}
