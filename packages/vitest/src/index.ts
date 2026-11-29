@@ -711,6 +711,12 @@ function populateWindowGlobals(
     if (window._isNamedProperty(key)) {
       return;
     }
+    // The window's ECMAScript built-ins and the host classes it shares are the
+    // global's own values: an accessor would only add a call to every read of
+    // Math, Promise or Uint8Array.
+    if (hasSameOwnValue(window, global, key)) {
+      return;
+    }
     keys.add(key);
   };
   for (const key of additionalKeys) {
@@ -771,6 +777,20 @@ function populateWindowGlobals(
     keys.add(undiciGlobalOrigin);
   }
   return keys;
+}
+
+// Whether `key` is a data property of both objects with the same value. Node's lazy
+// globals are left out: reading their descriptor loads their module.
+function hasSameOwnValue(window: object, global: object, key: string): boolean {
+  if (hostLazyGlobalNames.has(key)) {
+    return false;
+  }
+  const own = Object.getOwnPropertyDescriptor(window, key);
+  if (!own || !("value" in own)) {
+    return false;
+  }
+  const host = Object.getOwnPropertyDescriptor(global, key);
+  return host !== undefined && "value" in host && host.value === own.value;
 }
 
 // The accessors populateGlobal installs: a value written to the global wins over the

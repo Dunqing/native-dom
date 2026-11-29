@@ -152,6 +152,14 @@ cold, once per file, and count in full towards own cost.
   event with its own `EventTarget`, as a `BroadcastChannel` message on VueUse
   showed): until undici has loaded, those three globals give Node's classes
   to a caller inside undici, found from a three-frame stack.
+- **Leave shared values as data properties.** The window's ECMAScript
+  built-ins and the host classes it shares (`Math`, `Promise`, `Map`,
+  `Reflect`, the typed arrays) are the global's own objects, so the
+  environment leaves them as they are instead of installing a forwarding
+  accessor: with one, every `Math.max` or `new Map` in test and app code ran a
+  getter and a megamorphic load, 0.97 s (about 8% of DOM CPU) on nuxt-ui (t45).
+  Writes to those globals then no longer reach the window object, which
+  doesn't read them.
 - **Parse a stylesheet once per process.** Test files load the same framework
   CSS into each new window, and parsing is most of a large sheet's cost (733 KB
   of Vuetify CSS: about 25 ms and 7 MB of Rust per window). Sheets of the same
