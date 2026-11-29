@@ -100,6 +100,27 @@ per-name window descriptor factory is a static private field holding an arrow
 function, not a static private method. `runtime-compile-cache.test.ts` loads
 the bundle from a warm cache.
 
+## Garbage collection
+
+In real suites, most GC time is scavenges (83% on Nuxt UI), and scavenge time
+grows with the objects that survive, not with garbage: dead objects cost
+nothing, so cutting short-lived allocation does not lower GC time (t06 cut a
+microbenchmark's allocation by 29% with no GC change). Profiled with only the
+objects that outlived a scavenge (`HEAP_SAMPLE_SURVIVORS=1`), Nuxt UI's
+survivors are 58% Node's module loading, 22% app and test code, 6% Vitest and
+about 6% native-dom, most of that per-window setup and the runtime's module
+evaluation. So:
+
+- What helps is allocating less that lives: per-object side tables (a
+  `WeakMap` or `WeakSet` entry per node, listener or callback) survive as
+  ephemerons, and their backing stores grow by copying. `addEventListener`
+  scans short listener lists and keeps a `WeakSet` of callbacks only for lists
+  of 32 or more.
+- Young-generation sizing is a user setting, not a runtime one: the README
+  shows `execArgv: ["--min-semi-space-size=32", "--max-semi-space-size=64"]`.
+  Measurements are in `research/browser-mode/data/2026-11-29-gc/` on the
+  research branch.
+
 ## Measuring
 
 Measure an allocation change with `scripts/perf/heap-sample.cjs` on the

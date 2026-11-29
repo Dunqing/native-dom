@@ -109,6 +109,19 @@ export default defineConfig({
 
 Install `vitest-environment-native-dom` for that config. Vitest loads custom environments through `vitest-environment-${name}` package names, so the scoped `@native-dom/vitest` package remains the implementation module rather than the config string.
 
+Vitest starts a fresh worker process for each test file, and each starts with a 1 MB young generation, so most of its garbage collection is scavenges of module-loading data that survives anyway. A larger young generation from the start cuts that work:
+
+```ts
+export default defineConfig({
+  test: {
+    environment: "native-dom",
+    execArgv: ["--min-semi-space-size=32", "--max-semi-space-size=64"]
+  }
+});
+```
+
+On Ariakit's suite this cut garbage collection by 18% and wall time by about 5%; on Nuxt UI's, GC by 31% and wall time by about 3%. Workers use up to about 100 MB more memory at peak. It works the same with any DOM environment. `--min-semi-space-size` must go in `execArgv`, because Node refuses it in `NODE_OPTIONS`.
+
 Jest:
 
 ```js
