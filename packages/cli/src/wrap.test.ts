@@ -48,6 +48,40 @@ describe("transformConfig", () => {
     ).rejects.toThrow(/install @native-dom\/vitest-browser/);
   });
 
+  it("adds --setup files to the swapped projects and lists browser commands", async () => {
+    const config = {
+      test: {
+        setupFiles: ["root.ts"],
+        projects: [
+          { extends: true, test: { name: "unit", environment: "jsdom" } },
+          {
+            extends: true,
+            test: { name: "browser", browser: { enabled: true, commands: { waitStable() {} } } }
+          },
+          { extends: true, test: { name: "node" } }
+        ]
+      }
+    };
+    const { config: out, info } = await transformConfig(config, {
+      ...base,
+      variant: "native",
+      nativeBrowser: new URL("../fixtures/browser-plugin.mjs", import.meta.url).pathname,
+      nativeSetupFiles: ["/commands.ts"]
+    });
+    expect(out.test.setupFiles).toEqual(["root.ts"]);
+    const [unit, browser, node] = out.test.projects;
+    expect(unit.test.setupFiles).toEqual(["/commands.ts"]);
+    expect(browser.test.setupFiles).toEqual(["/commands.ts"]);
+    expect(node.test.setupFiles).toBeUndefined();
+    expect(info.scopes.find((s) => s.scope === "browser")?.commands).toEqual(["waitStable"]);
+    const baseline = await transformConfig(config, {
+      ...base,
+      variant: "baseline",
+      nativeSetupFiles: ["/commands.ts"]
+    });
+    expect(baseline.config.test.projects[1].test.setupFiles).toBeUndefined();
+  });
+
   it("resolves function configs", async () => {
     const wrapped = wrapConfig(() => ({ test: { environment: "happy-dom" } }), {
       ...base,

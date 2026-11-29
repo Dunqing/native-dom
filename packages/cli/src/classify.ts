@@ -15,6 +15,7 @@ export type CauseId =
   | "hit-testing"
   | "load-error"
   | "needs-browser"
+  | "custom-command"
   | "missing-api"
   | "old-environment"
   | "snapshot"
@@ -72,6 +73,13 @@ export const CAUSES: Record<CauseId, Cause> = {
     fix: "Read the file's error: usually a missing API at import time. Keep the file on its current environment until it loads.",
     remedy: "stay"
   },
+  "custom-command": {
+    id: "custom-command",
+    title: "Calls a custom browser command native-dom has no version of",
+    anchor: "from-vitest-browser-mode",
+    fix: "test.browser.commands run in the browser provider's Node process: register in-process versions with registerCommands() from @native-dom/vitest-browser/commands in a setup file, and pass it to compare with --setup.",
+    remedy: "config"
+  },
   "needs-browser": {
     id: "needs-browser",
     title: "Needs a real browser (media, canvas, CDP, real input devices)",
@@ -95,9 +103,9 @@ export const CAUSES: Record<CauseId, Cause> = {
   },
   snapshot: {
     id: "snapshot",
-    title: "Snapshot differs",
+    title: "Snapshot differs (Chromium serialization)",
     anchor: "fix-chromium-css-serialization-in-snapshots",
-    fix: "native-dom serializes as Chromium does; review the diff and update the snapshots (vitest -u).",
+    fix: "native-dom serializes markup and CSS as Chromium does; review a few diffs, then update the snapshots (vitest -u).",
     remedy: "test"
   },
   "computed-style": {
@@ -205,14 +213,18 @@ const BROWSER_ONLY_API =
 // Ordered: the first match wins. The patterns are general (Testing Library,
 // Vitest, browser mode, Vue/React/Svelte suites), not tied to one project.
 export const RULES: Rule[] = [
+  ["custom-command", (e) => /browser command "[^"]+" needs a real browser/.test(e.message)],
   [
     "needs-browser",
     (e) =>
       /NeedsBrowserError|needs a (real )?browser|is not supported by the|CDP session|cdp\(\)/.test(
         e.message
       ) ||
-      (/is not (defined|a function|a constructor)|Not implemented/.test(e.first) &&
-        BROWSER_ONLY_API.test(e.first))
+      (/ReferenceError|is not (defined|a function|a constructor)|Not implemented/.test(e.first) &&
+        BROWSER_ONLY_API.test(e.first)) ||
+      // Media that never loads: no decoder, so no duration, no loaded events.
+      (/\b(audio|video)\b/i.test(e.line) &&
+        /expect\.poll|waitFor|\.duration|\bNaN\b/.test(e.line + e.first))
   ],
   [
     "old-environment",
@@ -236,7 +248,8 @@ export const RULES: Rule[] = [
   [
     "animations",
     (e) =>
-      /\b(animate|getAnimations) is not a function|AnimationEvent|TransitionEvent/.test(e.first)
+      /\b(animate|getAnimations) is not a function|AnimationEvent|TransitionEvent/.test(e.first) ||
+      /\.getAnimations\(\)/.test(e.line)
   ],
   [
     "missing-api",
@@ -274,6 +287,7 @@ export const RULES: Rule[] = [
         e.line
       ) ||
       (/toBeVisible\(\)|toBeInViewport/.test(e.first) && !/\.not\./.test(e.first)) ||
+      /getTotalLength|getPointAtLength|getBBox|\bzoom\b/.test(e.line + "\n" + e.name) ||
       /\bscroll(To|By|IntoView)?\(|\bwheel\(/.test(e.body)
   ],
   [
@@ -397,17 +411,25 @@ export function compareReports(
   let failingOnBoth = 0;
   let fixedOnNative = 0;
   const passed = (r: Report | undefined, key: string) => r?.tests.get(key)?.status === "passed";
+  const renamed = pairRenamed(baseline, native);
   for (const [key, base] of baseline.tests) {
-    const nd = native.tests.get(key);
-    if (!nd) {
+    const nd = native.tests.get(key) ?? native.tests.get(renamed.get(key) ?? "");
+    const fileError = native.files.get(base.file)?.error;
+    // A file whose hooks or imports throw reports its tests as skipped.
+    if (
+      !nd ||
+      (base.status === "passed" && nd.status !== "passed" && nd.status !== "failed" && fileError)
+    ) {
       if (base.status !== "passed") continue;
-      const fileError = native.files.get(base.file)?.error;
+      const message = (fileError ?? "did not run on native-dom").split("\n")[0]!;
+      const e = { message, first: message, line: "", body: base.name, name: base.name, source: "" };
+      const cause = fileError ? classifyByRules(e, kind) : "unclassified";
       differences.push({
         file: base.file,
         name: base.name,
-        cause: "load-error",
+        cause: cause === "unclassified" || cause === "timing" ? "load-error" : cause,
         evidence: "did not run",
-        message: (fileError ?? "did not run on native-dom").split("\n")[0]!.slice(0, 300),
+        message: message.slice(0, 300),
         line: ""
       });
       continue;
@@ -438,6 +460,32 @@ export function compareReports(
     });
   }
   return { differences, compared, failingOnBoth, fixedOnNative };
+}
+
+/**
+ * Pairs tests whose names differ between the runs, file by file and in order:
+ * titles built from run-time values (`it.each` over `new Date()`, random ids)
+ * change on every run, yet name the same test.
+ */
+function pairRenamed(baseline: Report, native: Report): Map<string, string> {
+  const unmatched = (from: Report, other: Report) => {
+    const byFile = new Map<string, string[]>();
+    for (const [key, t] of from.tests) {
+      if (other.tests.has(key)) continue;
+      if (!byFile.has(t.file)) byFile.set(t.file, []);
+      byFile.get(t.file)!.push(key);
+    }
+    return byFile;
+  };
+  const nativeOnly = unmatched(native, baseline);
+  const pairs = new Map<string, string>();
+  for (const [file, keys] of unmatched(baseline, native)) {
+    const candidates = nativeOnly.get(file) ?? [];
+    keys.forEach((key, i) => {
+      if (candidates[i]) pairs.set(key, candidates[i]!);
+    });
+  }
+  return pairs;
 }
 
 /** Differences grouped by cause, the largest group first. */

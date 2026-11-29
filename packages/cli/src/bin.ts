@@ -19,6 +19,8 @@ Options:
   --json <file>        write the comparison as JSON
   --out-dir <dir>      reports and logs (default: node_modules/.native-dom-compare)
   --environment <path> native-dom environment module (default: @native-dom/vitest)
+  --setup <file>       a setup file for the native-dom runs only, such as in-process
+                       versions of custom browser commands (repeatable)
   --all                list every differing test, not the first 10 per cause
   -h, --help           show this help
 `;
@@ -56,6 +58,7 @@ async function main(argv: string[]): Promise<number> {
       json: { type: "string" },
       "out-dir": { type: "string" },
       environment: { type: "string" },
+      setup: { type: "string", multiple: true },
       all: { type: "boolean", default: false },
       help: { type: "boolean", short: "h", default: false }
     }
@@ -73,6 +76,7 @@ async function main(argv: string[]): Promise<number> {
     json: values.json,
     outDir: values["out-dir"],
     environment: values.environment,
+    setup: values.setup,
     limit: values.all ? Infinity : 10,
     vitestArgs,
     log: (line) => process.stdout.write(line + "\n")

@@ -19,7 +19,10 @@ describe("split", () => {
   it("lists each differing file with its causes", () => {
     expect([...stayReasons([...differences])]).toEqual([
       ["a.test.ts", "Needs a real browser (media, canvas, CDP, real input devices) (1)"],
-      ["b.test.ts", "Snapshot differs (2); Times out (waitFor, timers, events that never come) (1)"]
+      [
+        "b.test.ts",
+        "Snapshot differs (Chromium serialization) (2); Times out (waitFor, timers, events that never come) (1)"
+      ]
     ]);
   });
 

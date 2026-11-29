@@ -2,7 +2,7 @@
 // environment and under native-dom, reruns the files that differ with the
 // measurement passes, and prints the differing tests grouped by cause.
 import { spawn } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { basename, dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -28,6 +28,8 @@ export interface CompareOptions {
   json?: string;
   outDir?: string;
   environment?: string;
+  /** Setup files for the native-dom runs only, such as in-process browser commands. */
+  setup?: string[];
   /** Tests shown per cause; Infinity for all. */
   limit: number;
   vitestArgs: string[];
@@ -142,7 +144,11 @@ export async function compare(options: CompareOptions): Promise<Comparison & { k
   const passModule = (name: string) => {
     const source = ownModule(`passes/${name}`);
     const copy = join(configDir, `native-dom-compare-${name}-${process.pid}${extname(source)}`);
-    copyFileSync(source, copy);
+    // Without its map, which isn't copied: Vite warns about a missing one.
+    writeFileSync(
+      copy,
+      readFileSync(source, "utf8").replace(/\n\/\/# sourceMappingURL=\S+\s*$/, "\n")
+    );
     copies.push(copy);
     return copy;
   };
@@ -162,6 +168,7 @@ export async function compare(options: CompareOptions): Promise<Comparison & { k
       nativeEnvironment: environment,
       nativeBrowser,
       setupFiles: run.setupFiles,
+      nativeSetupFiles: options.setup?.map((file) => resolve(root, file)),
       fsModuleCachePath: join(outDir, "cache", name)
     };
     const args = [
@@ -227,10 +234,23 @@ export async function compare(options: CompareOptions): Promise<Comparison & { k
       );
     }
     const kind = swappable[0]!.kind;
-    for (const s of info.scopes)
-      log(
-        `  ${s.scope}: ${s.kind}${["jsdom", "happy-dom", "browser"].includes(s.kind) ? " -> native-dom" : ""}`
+    if (kind === "browser" && !hasLayout) {
+      // Browser mode lays out; without the feature every box is empty and
+      // most tests would fail for that reason alone.
+      throw new Error(
+        "native-dom compare: browser mode needs a native-dom binding built with layout (napi build --features layout)"
       );
+    }
+    for (const s of info.scopes) {
+      const swaps = ["jsdom", "happy-dom", "browser"].includes(s.kind);
+      const off = swaps && !selected.includes(s) ? " (not selected)" : "";
+      log(`  ${s.scope}: ${s.kind}${swaps ? " -> native-dom" : ""}${off}`);
+      if (s.commands?.length && selected.includes(s)) {
+        log(
+          `    custom browser commands, which need in-process versions on native-dom (--setup): ${s.commands.join(", ")}`
+        );
+      }
+    }
     for (const p of info.unhandledProjects)
       log(`  not compared: project ${p} (given as a path; compare its config directly)`);
     const pinned = pinnedFiles(configDir, baseline.report);
@@ -251,7 +271,7 @@ export async function compare(options: CompareOptions): Promise<Comparison & { k
     let result = compareReports(configDir, kind, baseline.report, native.report);
     const passes: Passes = {};
     const files = [
-      ...new Set(result.differences.filter((d) => d.cause !== "load-error").map((d) => d.file))
+      ...new Set(result.differences.filter((d) => d.evidence !== "did not run").map((d) => d.file))
     ];
     if (options.passes && files.length) {
       const runs: [keyof Passes, Run][] = [];
@@ -375,6 +395,14 @@ export function printComparison(
     log(`${cause.title}: ${plural(list.length, "test")} in ${plural(files.size, "file")}`);
     log(`  fix: ${cause.fix}`);
     log(`  guide: ${guideLink(cause)}`);
+    if (cause.id === "snapshot" && list.length > options.limit) {
+      // One update fixes them all: list files, not tests.
+      const counts = [...files].map((f) => [f, list.filter((d) => d.file === f).length] as const);
+      for (const [f, n] of counts.slice(0, options.limit)) log(`  ${f}: ${plural(n, "test")}`);
+      if (counts.length > options.limit)
+        log(`  ... ${plural(counts.length - options.limit, "more file")} (--all lists the tests)`);
+      continue;
+    }
     const shown = list.slice(0, options.limit);
     let file = "";
     for (const d of shown) {

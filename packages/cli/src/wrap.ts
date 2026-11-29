@@ -16,6 +16,8 @@ export interface WrapOptions {
   nativeBrowser?: string;
   /** Setup files to run first in every project (the measurement passes). */
   setupFiles?: string[];
+  /** Setup files the native run adds to the projects it swaps (`--setup`). */
+  nativeSetupFiles?: string[];
   /** Vitest's on-disk module cache for this run, so runs don't share transforms. */
   fsModuleCachePath?: string;
 }
@@ -29,6 +31,8 @@ export interface ScopeInfo {
   environment?: string;
   /** Whether the native run swaps this scope to native-dom. */
   swapped: boolean;
+  /** Browser mode: the names of the project's custom `test.browser.commands`. */
+  commands?: string[];
 }
 
 export interface WrapInfo {
@@ -73,12 +77,26 @@ export async function transformConfig(
     scope: Config,
     name: string,
     inherited: string | undefined,
-    addSetup: boolean
+    addSetup: boolean,
+    parentSwapped = false
   ) => {
     const test = (scope.test ??= {});
     const kind = kindOf(test, inherited);
     const swapped = native && (kind === "jsdom" || kind === "happy-dom" || kind === "browser");
-    info.scopes.push({ scope: name, kind, environment: test.environment ?? inherited, swapped });
+    const entry: ScopeInfo = {
+      scope: name,
+      kind,
+      environment: test.environment ?? inherited,
+      swapped
+    };
+    if (kind === "browser" && test.browser?.commands) {
+      entry.commands = Object.keys(test.browser.commands);
+    }
+    info.scopes.push(entry);
+    if (swapped && !parentSwapped && options.nativeSetupFiles?.length) {
+      const own = test.setupFiles === undefined ? [] : [test.setupFiles].flat();
+      test.setupFiles = [...options.nativeSetupFiles, ...own];
+    }
     if (swapped) {
       if (kind === "browser") {
         const plugin = (await loadBrowserPlugin())();
@@ -96,7 +114,8 @@ export async function transformConfig(
 
   const out: Config = { ...config, test: { ...config.test } };
   const rootEnvironment: string | undefined = out.test.environment;
-  await rewrite(out, "root", undefined, true);
+  const rootKind = await rewrite(out, "root", undefined, true);
+  const rootSwapped = native && rootKind !== "node" && rootKind !== "other";
   if (options.fsModuleCachePath) out.test.fsModuleCachePath = options.fsModuleCachePath;
   if (Array.isArray(out.test.projects)) {
     const projects = [];
@@ -115,7 +134,13 @@ export async function transformConfig(
       // A project that extends the root inherits its environment and setup files.
       const inherits = copy.extends === true;
       const name = copy.test.name?.label ?? copy.test.name ?? String(index);
-      await rewrite(copy, String(name), inherits ? rootEnvironment : undefined, !inherits);
+      await rewrite(
+        copy,
+        String(name),
+        inherits ? rootEnvironment : undefined,
+        !inherits,
+        inherits && rootSwapped
+      );
       projects.push(copy);
     }
     out.test.projects = projects;
