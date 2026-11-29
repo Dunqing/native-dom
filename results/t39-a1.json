@@ -1,0 +1,17 @@
+{
+  "status": "landed",
+  "sha": "1eb1fe08462b2c28781ed710bd7e5ca1a9c85ef1",
+  "gate": "passed on 1eb1fe0 (after rebase on e5600b8): full AGENTS.md gate + native-core.yml steps + release:packages:pack. WPT 94944/106882 (88.8%), 0 unexpected; happy-dom upstream 0 unexpected (both on the pre-rebase tree, same t39 diff). CI not checked.",
+  "summary": "Element creation keeps namespace on the wrapper (_recordedNamespace) instead of Document #namespaces/#localNames maps (entries only for custom-element definitions and non-ASCII names); new createElementNS napi with StrArg; pending element init moved from a WeakMap to a node field with a pool; one-attribute and zero-attribute appends use fixed-arity napi calls (appendChildWithAttributeAndTextInit / appendChildWithTextInit) instead of appendChildWithElementInit's array conversion. Microbench (release binding, b2652fa vs t39, 10 interleaved runs): React-order rows 7.5 -> 5.5 us, append order 7.7 -> 5.2 us; retained 344 -> 287 B/element. Ariakit own cost (release stylo binding, 2 interleaved rounds, base 8a4bdad vs a134b22 = same diff): base 105.2/119.1 s (median 112.1), new 100.7/93.2 s (median 97.0), about -13% but base spread is 14 s. Happy-dom Ariakit own cost could not be measured (truncated cpuprofile); against benchmarks/realworld-baselines.json happy 244.66 s (other commit/run) the ratio is 2.52x, gap to 4x ~36 s (needs <= 61.2 s). nuxt-ui own cost (3 interleaved rounds, b2652fa vs t39): base 22.27 s, new 22.38 s, no measurable change; happy-dom 58.12 s, ratio 2.60x, gap to 4x ~7.85 s. Browser mode vs Chromium not measured in this task.",
+  "gotchas": [
+    "Profiled real-world runs sometimes leave a truncated .cpuprofile (cut at exactly 6 or 10 MiB) and the own-cost parse fails with exit 1; seen on both native-dom and happy-dom Ariakit runs, so happy-dom Ariakit own cost was unavailable. Harness issue in realworld-own-cost / cpu-prof exit, not in t39.",
+    "Ariakit profiled runs flake on the timing test menu-tooltip-variants 'do not show tooltip with timeout...'; the unprofiled run of the same build passed.",
+    "Running Ariakit test files alone fails several Solid tests ('multiple instances of Solid') on base too; use the full suite for A/B. Single-file runs need NATIVE_DOM_REALWORLD_ENVIRONMENT pointing at .native-dom-install/suites/ariakit/node_modules/@native-dom/vitest/dist/index.js.",
+    "After swapping packages/runtime/dist for an A/B, rebuild the runtime before the gate: jest-environment tests read runtime dist and fail on a stale build.",
+    "After rebasing over a commit that adds a package (vitest-browser), run pnpm install before the gate or pnpm -w check fails with TS2307.",
+    "The happy-dom upstream compat run rewrites tests/compat/happy-dom/upstream-report.json; discard it before rebasing.",
+    "A napi method whose name ends in NS needs #[napi(js_name = \"createElementNS\")], or it is generated as createElementNs.",
+    "Main moved four times during landing; a rebase/gate/push-if-unchanged script avoided another manual round."
+  ],
+  "wip_branch": "wip/perf-2-t39"
+}
