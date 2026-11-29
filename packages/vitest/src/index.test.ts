@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { environment } from "./index.js";
+import { environment, fileResetKey, type FileReset } from "./index.js";
 
 /** Whether the binding is built with the `layout` feature. */
 const hasLayoutBinding = (document: Document) =>
@@ -244,6 +244,75 @@ describe("native-dom Vitest environment", () => {
       }
       expect(teardownError).toBeUndefined();
       expect(changed).toEqual([]);
+    }
+  });
+
+  it("resets the window between test files that share it", async () => {
+    const { global, teardown } = await setupEnvironment();
+    const window = global.window;
+    const document = global.document;
+    const fileReset = (global as unknown as Record<symbol, FileReset>)[fileResetKey];
+    const stderrWrite = process.stderr.write;
+    const leftovers: string[] = [];
+    const previous = process.env.NATIVE_DOM_VITEST_LEFTOVERS;
+    process.env.NATIVE_DOM_VITEST_LEFTOVERS = "1";
+    process.stderr.write = ((chunk: string) => {
+      leftovers.push(String(chunk));
+      return true;
+    }) as typeof process.stderr.write;
+
+    try {
+      const html = document.documentElement;
+      const body = document.body;
+      html.className = "dark";
+      body.innerHTML = "<button>Save</button>";
+      (body.firstElementChild as HTMLElement).focus();
+      document.title = "Page";
+      const style = document.createElement("style");
+      style.textContent = ".a { color: red }";
+      document.head.append(style);
+      document.cookie = "session=1";
+      window.localStorage.setItem("key", "value");
+      window.sessionStorage.setItem("key", "value");
+      window.history.pushState({ page: 2 }, "", "/other#hash");
+      const fired: string[] = [];
+      const listener = () => fired.push("listener");
+      window.addEventListener("custom", listener);
+      window.setTimeout(() => fired.push("timeout"), 0);
+
+      fileReset.end("a.test.ts");
+
+      expect(document.documentElement).toBe(html);
+      expect(document.body).toBe(body);
+      expect(html.outerHTML).toBe(
+        "<html><head><style>.a { color: red }</style></head><body></body></html>"
+      );
+      expect(document.title).toBe("");
+      expect(document.activeElement).toBe(body);
+      expect(document.cookie).toBe("");
+      expect(window.localStorage.length).toBe(0);
+      expect(window.sessionStorage.length).toBe(0);
+      expect(window.location.href).toBe("http://localhost:3000/");
+      expect(window.history.length).toBe(1);
+      expect(window.history.state).toBeNull();
+
+      // Listeners and pending work stay: libraries set some up from module state that a
+      // reused worker keeps. Pending work is reported.
+      window.dispatchEvent(new window.Event("custom"));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      window.removeEventListener("custom", listener);
+      expect(fired).toEqual(["listener", "timeout"]);
+      expect(
+        leftovers.map((line) => JSON.parse(line.replace("[native-dom:leftovers] ", "")))
+      ).toEqual([{ file: "a.test.ts", timeouts: 1 }]);
+    } finally {
+      process.stderr.write = stderrWrite;
+      if (previous === undefined) {
+        delete process.env.NATIVE_DOM_VITEST_LEFTOVERS;
+      } else {
+        process.env.NATIVE_DOM_VITEST_LEFTOVERS = previous;
+      }
+      await teardown();
     }
   });
 

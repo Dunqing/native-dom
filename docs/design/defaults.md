@@ -82,6 +82,32 @@ Known gaps: a link inside an inserted subtree (rather than inserted itself or
 present in the initial markup) loads when the document's sheets are next read,
 so its event waits for that. `@import` in a linked sheet doesn't load.
 
+## Reused workers
+
+Decided 2026-11-29 (the user: "If we can make native-dom more safe to use this option,
+we then can recommend it"). Vitest's `isolate: false` keeps a worker's modules and
+environment from one test file to the next. Native-dom's part is
+`@native-dom/vitest/reset`, a setup file that resets the window's own state after each
+file: the document (keeping the `document`, `<html>`, `<head>` and `<body>` objects and the
+style sheets in `<head>`), the URL and history, storage, cookies, focus, scroll and
+viewport, and fake timers. It reports pending timers, frames and idle callbacks
+(`NATIVE_DOM_VITEST_LEFTOVERS=1`) and leaves them, listeners, observers and globals alone:
+libraries set those up lazily from module state that the worker keeps, and undoing them
+broke later files (a cancelled timer hung Ariakit, a disconnected observer broke tldraw's
+command palette, restoring `fetch` undid vueuse's mock server).
+
+The docs recommend `isolate: false` only where it passed the same tests as the default.
+Of the measured configurations, that is one: Vuetify's browser-mode suite on the research
+shim with `pool: "threads"` and the reset, 423/423 in 3 of 3 rounds, at 1.87x Chromium
+(1.15x by default). bits-ui reached 1.99x but failed four focus tests in 1 run of 3, and
+none of the real-world suites (tldraw-editor, tldraw-ui, nuxt-ui, MUI, VueUse, Ariakit;
+Lexical had no direct default run to compare) matched, even with Testing Library's
+cleanup registered again. Their remaining failures come from module state the suites
+share across files, not from the window. The package README lists those leaks and the
+Vitest settings for them. `deps.optimizer.client.enabled` is recommended outright: it
+changed no result in t09's runs and cut bits-ui's run by 12–13%. Data:
+`research/browser-mode/data/2026-11-29-reused-workers/` on the research branch.
+
 ## Performance targets
 
 Set on 2026-11-28; the real-world target was restated the same day. Measured with a release binding as `AGENTS.md` describes:

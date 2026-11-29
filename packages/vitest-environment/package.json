@@ -11,6 +11,11 @@
       "import": "./dist/index.js",
       "default": "./dist/index.js"
     },
+    "./reset": {
+      "types": "./dist/reset.d.ts",
+      "import": "./dist/reset.js",
+      "default": "./dist/reset.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -37,7 +42,7 @@
     "access": "public"
   },
   "scripts": {
-    "build": "vp pack src/index.ts",
+    "build": "vp pack src/index.ts src/reset.ts",
     "test": "vp test run --passWithNoTests",
     "typecheck": "vp check --no-fmt --no-lint --no-error-on-unmatched-pattern"
   },

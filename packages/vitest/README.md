@@ -47,6 +47,89 @@ scroll events, smooth scrolling and scroll snapping. This needs a binding built 
 `layout` feature. `NATIVE_DOM_LAYOUT=1` or `0` turns layout on or off for every window,
 overriding the option.
 
+## Reused workers (`isolate: false`)
+
+By default Vitest gives every test file a fresh worker state: its modules are imported
+again and native-dom builds a new window. With `isolate: false`, a worker keeps its modules
+and its environment from one file to the next, which saves the module loading that
+dominates small test files. The files a worker runs then share one window and one set of
+modules, so what one file leaves behind, the next one sees.
+
+Use it only if your suite passes the same tests with it as without: compare the counts
+over a few runs, since which files share a worker changes from run to run. Of the suites
+native-dom measures, only Vuetify's browser-mode suite did (with `pool: "threads"` and the
+reset, 1.6x faster than the default); every other suite shared state between files in its
+own modules (see `docs/design/defaults.md`, "Reused workers"). With it,
+`@native-dom/vitest/reset` (or `vitest-environment-native-dom/reset`) resets the window's
+own state after every file. List it first, so it runs after your setup files' `afterAll`
+hooks:
+
+```ts
+export default defineConfig({
+  test: {
+    environment: "native-dom",
+    isolate: false,
+    pool: "threads",
+    setupFiles: ["vitest-environment-native-dom/reset", "./test/setup.ts"]
+  }
+});
+```
+
+After each file it empties the document back to `<html><head></head><body></body></html>`,
+keeping the same `document`, `<html>`, `<head>` and `<body>` objects and the style sheets in
+`<head>` (CSS-in-JS libraries record what they inserted in module state). It goes back to
+the starting URL with a one-entry history, clears `localStorage`, `sessionStorage`,
+cookies, `window.name`, the selection and focus, restores the scroll position and viewport,
+and turns fake timers off.
+
+It leaves listeners, observers, timers and globals alone. Libraries set those up lazily,
+on first use, from module state that a reused worker keeps, and removing them broke later
+files: a cancelled timer hung Ariakit's tests, a disconnected observer broke tldraw's
+command palette, and restoring `fetch` undid a mock server's patch. Set
+`NATIVE_DOM_VITEST_LEFTOVERS=1` to print, for each file, the timers, frames and idle
+callbacks still pending when it ended
+(`[native-dom:leftovers] {"file":…,"timeouts":2}`). Whatever the setting, a line with
+`"notReset": true` means the reset left the document dirty.
+
+These leak between files under `isolate: false` whatever the environment, and native-dom
+cannot reset them:
+
+- Hooks a module registers when it loads run for the first file only. Testing Library's
+  adapters (`@testing-library/react`, `/vue`, `/svelte`) register their `afterEach(cleanup)`
+  that way, so later files never unmount what they render: register the cleanup again in a
+  setup file. `vitest-browser-svelte` and mock servers set up in imported modules (MSW's
+  `beforeAll(() => server.listen())`) need the same.
+- State in library and helper modules: caches, singletons, stores, and listeners,
+  observers and timers they created.
+- Mocks created in shared modules keep their calls and implementations: set `clearMocks`,
+  `mockReset` or `restoreMocks`. Vitest restores `vi.spyOn` spies after every file, but
+  not patches made by assignment, such as `HTMLCanvasElement.prototype.getContext = …`.
+- Values assigned to globals (`window.matchMedia = vi.fn()`) and globals a test adds:
+  use `vi.stubGlobal` with `unstubGlobals`, and `vi.stubEnv` with `unstubEnvs`.
+- Pending work outside the window: Node timers, sockets, child processes. Vitest's
+  `detectAsyncLeaks` reports them.
+- `pool: "threads"`, which reused workers are usually paired with, runs workers in one
+  process: vueuse's `useDateFormat` tests, which depend on the time zone, failed there and
+  passed in forked workers.
+
+## Dependency optimizer
+
+Native-dom recommends turning on Vitest's client dependency optimizer, which pre-bundles
+dependencies so each test file loads fewer, larger modules:
+
+```ts
+export default defineConfig({
+  test: {
+    environment: "native-dom",
+    deps: { optimizer: { client: { enabled: true } } }
+  }
+});
+```
+
+It changed no test result in any suite native-dom measured, and cut bits-ui's browser-mode
+run by 12–13%; Vuetify and tldraw were unchanged. As with any pre-bundling, a dependency
+can behave differently bundled, for example in CommonJS interop.
+
 ## Profiling
 
 Set `NATIVE_DOM_VITEST_PROFILE=1` to emit setup and teardown timing records to stderr:

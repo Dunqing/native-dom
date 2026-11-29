@@ -96,6 +96,7 @@ import {
   markCustomElementCandidateSubtree
 } from "./custom-element-candidates.js";
 import { cookieKey, parseDocumentCookie, type CookieEntry } from "./cookies.js";
+import { setWindowInternals } from "./window-reset.js";
 import {
   createDOMParserConstructor,
   DOMImplementation,
@@ -651,6 +652,7 @@ export {
 
 export { inputDateIsoWeek, inputIsoWeekDate } from "./input-values.js";
 export { FileReader } from "./file-reader.js";
+export { resetWindow, type WindowPendingTasks } from "./window-reset.js";
 export { VisualViewport } from "./visual-viewport.js";
 export {
   Animation,
@@ -2100,6 +2102,8 @@ export class Window extends EventTarget {
   #waitUntilCompletePromise: Promise<void> | null = null;
   #closed = false;
   readonly #selection: Selection;
+  /** The URL and viewport the window started with, which `resetWindow` restores. */
+  readonly #initialState: { url: string; width: number; height: number };
   readonly document: Document;
   readonly Window = Window;
   readonly window = this;
@@ -2603,6 +2607,7 @@ export class Window extends EventTarget {
     this.document = new Document(this, options.html);
     this.customElements._setDocument(this.document);
     this.#selection = new Selection(this.document);
+    this.#initialState = { url: this.location.href, width: options.width, height: options.height };
     this.FileReader = createFileReaderConstructor(this);
     this.XMLHttpRequest = createXMLHttpRequestConstructor(this);
     this.DOMParser = createDOMParserConstructor(this);
@@ -3132,6 +3137,19 @@ export class Window extends EventTarget {
 
   cancelAsync(): void {
     this.close();
+  }
+
+  static {
+    setWindowInternals({
+      pendingTasks: (window) => ({
+        timeouts: window.#timeouts.size,
+        intervals: window.#intervals.size,
+        animationFrames: window.#animationFrames.size,
+        idleCallbacks: window.#idleCallbacks.size,
+        asyncTasks: window.#asyncTasks.size
+      }),
+      initialState: (window) => window.#initialState
+    });
   }
 
   [evaluateScriptSymbol](code: string): unknown {
@@ -4958,6 +4976,13 @@ export class Document extends Node {
 
   get hidden(): boolean {
     return this.visibilityState !== "visible";
+  }
+
+  /** Forgets every cookie, and returns how many there were (window-reset.ts). */
+  _clearCookies(): number {
+    const count = this.#cookies.size;
+    this.#cookies.clear();
+    return count;
   }
 
   get cookie(): string {

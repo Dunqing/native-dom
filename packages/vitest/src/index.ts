@@ -1,11 +1,21 @@
 import type { Environment } from "vitest/runtime";
 import { populateGlobal } from "vitest/runtime";
+import { fileResetKey, type FileReset } from "./file-reset.js";
 import {
   Window,
   getRuntimeStats,
   resetRuntimeStats,
-  setRuntimeStatsEnabled
+  resetWindow,
+  setRuntimeStatsEnabled,
+  type WindowPendingTasks
 } from "@native-dom/runtime";
+
+export {
+  fileResetKey,
+  registerFileReset,
+  type FileReset,
+  type FileResetHooks
+} from "./file-reset.js";
 
 const hostCompatKeys = [
   "AbortController",
@@ -428,11 +438,18 @@ export const environment: Environment = {
     // Teardown restores from this snapshot rather than from `originals`: Vitest 4
     // reports replaced globals as bare values (losing their attributes) and
     // Vitest 5 as property descriptors.
-    const globalDescriptors = new Map(Object.entries(Object.getOwnPropertyDescriptors(global)));
-    const { keys, hostCompatKeyCount } = installWindowGlobals(global, window, {
-      resizeObserverDisabled,
-      profile
+    const globalDescriptors = new Map<string | symbol, PropertyDescriptor>(
+      Object.entries(Object.getOwnPropertyDescriptors(global))
+    );
+    const installed = installWindowGlobals(global, window, { resizeObserverDisabled, profile });
+    const { hostCompatKeyCount } = installed;
+    const keys: Set<string | symbol> = installed.keys;
+    // For `@native-dom/vitest/reset`, which setup files load in every test file.
+    defineProperty(global, fileResetKey, {
+      configurable: true,
+      value: createFileReset(window)
     });
+    keys.add(fileResetKey);
     profileRecord(profile, "totalMs", setupStart);
     emitProfile("setup", profile, {
       hostCompatKeys: hostCompatKeyCount,
@@ -467,8 +484,8 @@ const { deleteProperty } = Reflect;
 
 function restoreGlobals(
   global: object,
-  keys: Iterable<string>,
-  descriptors: ReadonlyMap<string, PropertyDescriptor>
+  keys: Iterable<string | symbol>,
+  descriptors: ReadonlyMap<string | symbol, PropertyDescriptor>
 ): void {
   for (const key of keys) {
     deleteProperty(global, key);
@@ -477,6 +494,32 @@ function restoreGlobals(
       defineProperty(global, key, descriptor);
     }
   }
+}
+
+function createFileReset(window: Window): FileReset {
+  return {
+    end(file, leftovers = {}) {
+      const pending = resetWindow(window);
+      const left: Record<string, number | boolean> = {};
+      for (const key of Object.keys(pending) as (keyof WindowPendingTasks)[]) {
+        if (pending[key] > 0) {
+          left[key] = pending[key];
+        }
+      }
+      if (leftovers.fakeTimers) {
+        left.fakeTimers = true;
+      }
+      if (Object.keys(left).length > 0 && isLeftoverReportEnabled()) {
+        process.stderr.write(`[native-dom:leftovers] ${JSON.stringify({ file, ...left })}\n`);
+      }
+      const document = window.document;
+      if (document.body?.firstChild || document.documentElement?.attributes.length) {
+        process.stderr.write(
+          `[native-dom:leftovers] ${JSON.stringify({ file, notReset: true })}\n`
+        );
+      }
+    }
+  };
 }
 
 /**
@@ -649,6 +692,13 @@ function isResizeObserverDisabled(): boolean {
   return (
     typeof process !== "undefined" &&
     /^(1|true|yes)$/i.test(process.env.NATIVE_DOM_VITEST_DISABLE_RESIZE_OBSERVER ?? "")
+  );
+}
+
+function isLeftoverReportEnabled(): boolean {
+  return (
+    typeof process !== "undefined" &&
+    /^(1|true|yes)$/i.test(process.env.NATIVE_DOM_VITEST_LEFTOVERS ?? "")
   );
 }
 

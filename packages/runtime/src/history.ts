@@ -19,6 +19,14 @@ export class History {
     this.#entries = [{ state: null, url: location.href }];
   }
 
+  /** Drops every entry and starts over at the location's current URL (window-reset.ts). */
+  _reset(): void {
+    this.#entries.length = 0;
+    this.#entries.push({ state: null, url: this.#location.href });
+    this.#index = 0;
+    this.#scrollRestoration = "auto";
+  }
+
   get length(): number {
     return this.#entries.length;
   }

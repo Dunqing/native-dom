@@ -1,0 +1,149 @@
+// Puts a window's own state back as a test file starts with it, so one window can serve
+// several test files in a reused worker (Vitest's `isolate: false`). See
+// docs/design/defaults.md, "Reused workers".
+import type { Document, Element, Window } from "./index.js";
+
+/** Work a window has scheduled and not run yet, by kind. */
+export interface WindowPendingTasks {
+  timeouts: number;
+  intervals: number;
+  animationFrames: number;
+  idleCallbacks: number;
+  /** Promises returned by timer and event callbacks that have not settled. */
+  asyncTasks: number;
+}
+
+interface WindowInternals {
+  pendingTasks(window: Window): WindowPendingTasks;
+  initialState(window: Window): { readonly url: string; width: number; height: number };
+}
+
+let internals: WindowInternals;
+
+/** Called once by Window's static block, which can read its private fields. */
+export function setWindowInternals(value: WindowInternals): void {
+  internals = value;
+}
+
+/**
+ * Returns the window's own state to how it started, for the next test file: the document
+ * back to an empty `<html><head></head><body></body></html>` (keeping the same document,
+ * `<html>`, `<head>` and `<body>` objects, and the style sheets in `<head>`), the starting
+ * URL with a one-entry history, empty storage and cookies, no selection or focus, and the
+ * starting scroll position and viewport. Returns the work still scheduled, which it leaves
+ * alone.
+ *
+ * It resets only state that test code sets and libraries don't keep in module state. A
+ * reused worker keeps its modules, so what libraries set up lazily, on first use, must
+ * survive: listeners, observers, timers, patched globals. Undoing any of those broke later
+ * files in the real-world suites (Ariakit hung on a cancelled timer, tldraw's command
+ * palette lost its observer, vueuse's mocked fetch was unpatched); see
+ * research/browser-mode/data/2026-11-29-reused-workers/ on the research branch.
+ */
+export function resetWindow(window: Window): WindowPendingTasks {
+  const pending = internals.pendingTasks(window);
+  const document = window.document;
+
+  window.getSelection().removeAllRanges();
+  const active = document.activeElement as (Element & { blur?: () => void }) | null;
+  if (active && active !== document.body) {
+    active.blur?.();
+  }
+  if (window.scrollX !== 0 || window.scrollY !== 0) {
+    window.scrollTo({ left: 0, top: 0, behavior: "instant" });
+  }
+  resetDocumentTree(document);
+  document._clearCookies();
+
+  const initial = internals.initialState(window);
+  window.location.href = initial.url;
+  window.history._reset();
+  window.name = "";
+  window.localStorage.clear();
+  window.sessionStorage.clear();
+  if (
+    window.innerWidth !== initial.width ||
+    window.innerHeight !== initial.height ||
+    window.devicePixelRatio !== 1
+  ) {
+    window.happyDOM.setViewport({
+      width: initial.width,
+      height: initial.height,
+      devicePixelRatio: 1
+    });
+  }
+  return pending;
+}
+
+const htmlNamespace = "http://www.w3.org/1999/xhtml";
+
+function resetDocumentTree(document: Document): void {
+  let html: Element | null = document.documentElement;
+  if (html && (html.localName !== "html" || html.namespaceURI !== htmlNamespace)) {
+    html.remove();
+    html = null;
+  }
+  for (const child of [...document.childNodes]) {
+    if (child !== html && child.nodeType !== 10) {
+      child.remove();
+    }
+  }
+  if (!document.doctype) {
+    document.insertBefore(
+      document.implementation.createDocumentType("html", "", ""),
+      document.firstChild
+    );
+  }
+  if (!html) {
+    html = document.createElement("html");
+    document.appendChild(html);
+  }
+  clearAttributes(html);
+
+  let head: Element | null = null;
+  let body: Element | null = null;
+  for (const child of [...html.childNodes]) {
+    const name = (child as Element).localName;
+    if (!head && name === "head") {
+      head = child as Element;
+    } else if (!body && name === "body") {
+      body = child as Element;
+    } else {
+      child.remove();
+    }
+  }
+  head ??= html.insertBefore(document.createElement("head"), html.firstChild);
+  body ??= html.appendChild(document.createElement("body"));
+  if (head.nextSibling !== body) {
+    html.insertBefore(head, body);
+  }
+
+  clearAttributes(head);
+  // Style sheets stay: CSS-in-JS libraries (Emotion, styled-components) record what they
+  // inserted in module state that a reused worker keeps, and would not insert it again.
+  for (const child of [...head.childNodes]) {
+    if (!isStyleSheetOwner(child as Element)) {
+      child.remove();
+    }
+  }
+  clearAttributes(body);
+  body.replaceChildren();
+}
+
+function clearAttributes(element: Element): void {
+  for (const name of element.getAttributeNames()) {
+    element.removeAttribute(name);
+  }
+}
+
+function isStyleSheetOwner(node: Element): boolean {
+  if (node.nodeType !== 1) {
+    return false;
+  }
+  if (node.localName === "style") {
+    return true;
+  }
+  return (
+    node.localName === "link" && /(^|\s)stylesheet(\s|$)/i.test(node.getAttribute("rel") ?? "")
+  );
+}
