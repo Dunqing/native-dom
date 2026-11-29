@@ -1,0 +1,15 @@
+{
+  "status": "landed",
+  "sha": "50d59d4 on main (rebased on b47a36c)",
+  "gate": "Full AGENTS.md gate passed on fc630ce (= 50d59d4 with only the commit message amended): cargo fmt --check, check, typecheck, test, build, pack:js:check, test:consumer, release:packages:pack. Also passed on the earlier rebase onto e86ef32. native-core.yml not applicable (runtime only). WPT, full manifest, release binding, tree on e86ef32: 99052/106472 subtests, 0 unexpected. happy-dom upstream on the same tree: 0 unexpected (report diff was only generatedAt and assertion-message text; reverted). WPT and happy-dom were not rerun after the final rebase onto b47a36c (gate was). Not timed (correctness). CI not run (billing).",
+  "summary": [
+    "Sheet media (rendering.ts sheetApplies, document and shadow-root sheets, adopted sheets) is evaluated by a new Window._mediaMatches(query) on document._associatedWindow, the same evaluateMediaQuery that matchMedia uses, reading _viewportWidth/_viewportHeight and settings.device. Documents without a browsing context (defaultView null) still apply every sheet, as before.",
+    "Not defaultView: the Vitest environments make document.defaultView the global object, where tests stub matchMedia (vi.stubGlobal) and where Window's prototype methods aren't present. A first version read defaultView._mediaMatches and regressed 3 WPT subtests (the-style-element/style_media*.html) because the WPT runner installs globals the same way; caught by the full WPT run.",
+    "Regression test in runtime-platform.test.ts: stubbed window.matchMedia (true/false) and a defaultView replaced by a global with a stubbed matchMedia don't change the applied sheets, and the stub is never called; fails on main."
+  ],
+  "gotchas": [
+    "In the Vitest environments and the WPT runner, document.defaultView is globalThis: own Window fields (_viewportWidth) are forwarded as accessors, but Window prototype methods with a leading underscore are not. Internal code that needs the real window should use document._associatedWindow.",
+    "Other internal reads of script-visible window properties, outside this task's files (notes, not changed): observers.ts:92 and :220 read defaultView.devicePixelRatio for ResizeObserver device-pixel boxes (a test assigning devicePixelRatio changes them; Chromium's devicePixelRatio is replaceable, so script assignment doesn't change rendering); selection-modify.ts:352 and :373 call view.getComputedStyle (a stubbed getComputedStyle changes Selection.modify). rendering.ts itself has no other such read: its viewport reads use _viewportWidth/_viewportHeight (t59), and layout.ts viewportSize reads _viewportWidth through the forwarded accessor."
+  ],
+  "wip_branch": "wip/perf-2-t63 (same commit as main; can be deleted)"
+}
