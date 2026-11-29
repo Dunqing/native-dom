@@ -11,10 +11,11 @@
   ],
   "brief": "t17's leftover gaps (results/t17-a1.json; 84d7deb, cc7ffc6): ShadowRoot.styleSheets and CSSStyleSheet.rules are missing; meta color-scheme (11 files); the content-language pragma; style element type handling and load events; link.fetchPriority; <base> removal updating the document base URL. Follow Chromium. Then prune stale css/cssom and document-metadata realGaps on a full rerun of those folders. Done when: landed with the full gate, those WPT folders at 0 unexpected with the before/after pass counts, and happy-dom upstream at 0 unexpected. Under the user's standing request: \"We still need to increase compatibility by testing/benchmarking in more real world large projects\". Correctness work: don't time it. Check that %an/%cn are Dunqing before your first commit and after any rebase; git config names an agent, so set GIT_AUTHOR_*/GIT_COMMITTER_* to the identity on recent main commits.",
   "model": null,
-  "status": "running",
+  "status": "landed",
   "session": "session_018ogydYd5n4yDnBNHyTz4EP",
   "attempts": 1,
   "wip_branch": null,
   "approval": null,
-  "blocked_by": null
+  "blocked_by": null,
+  "sha": "c49c34f 028f491 394b156"
 }
