@@ -40,6 +40,17 @@ export interface StyloBinding {
   // `pseudo` names a pseudo-element of the element, as getComputedStyle's pseudoElt does.
   styloComputedValue(id: number, property: string, version: number, pseudo?: string): string | null;
   styloComputedAll(id: number, version: number, pseudo?: string): string[] | null;
+  // styloComputedValue for several properties, named with spaces between them: their
+  // values in order, separated by NUL.
+  styloComputedValues(
+    id: number,
+    properties: string,
+    version: number,
+    pseudo?: string
+  ): string | null;
+  // checkVisibility()'s style checks over the flat tree; flags: 1 display, 2 opacity,
+  // 4 visibility.
+  styloCheckVisibility(id: number, version: number, flags: number): boolean;
   // CSS animations and transitions: the timeline time, in milliseconds; a restyle that
   // returns their events as [type, element id, name, elapsed seconds, pseudo, ...].
   styloSetAnimationTime(time: number): void;
@@ -330,6 +341,10 @@ class StyloComputedStyle extends CSSStyleDeclaration {
   _styloValues!: Map<string, string>;
   _styloAll!: string[] | null;
   _styloPseudo: string | undefined;
+  // checkVisibility results by flags: bit `flags` says one is known, bit `8 + flags` is it.
+  _styloVisibility!: number;
+  // The last list _styloPrefetch read, whose values are all in _styloValues.
+  _styloPrefetched!: string | null;
 
   _styloInit(
     native: StyloBinding,
@@ -344,7 +359,56 @@ class StyloComputedStyle extends CSSStyleDeclaration {
     this._styloPseudo = pseudo;
     this._styloValues = new Map([["display", display]]);
     this._styloAll = null;
+    this._styloVisibility = 0;
+    this._styloPrefetched = null;
     return this;
+  }
+
+  /**
+   * Reads the values of `properties` (`list` is their names joined with spaces) that
+   * aren't read yet in one native call, instead of one call each.
+   */
+  _styloPrefetch(list: string, properties: readonly string[]): void {
+    if (this._styloPrefetched === list) {
+      return;
+    }
+    this._styloPrefetched = list;
+    const values = this._styloValues;
+    let missing = false;
+    for (let index = 0; index < properties.length; index++) {
+      if (!values.has(properties[index]!)) {
+        missing = true;
+        break;
+      }
+    }
+    if (!missing) {
+      return;
+    }
+    const read = this._styloNative.styloComputedValues(
+      this._styloId,
+      list,
+      this._styloVersion,
+      this._styloPseudo
+    );
+    const parts = read === null ? null : read.split("\0");
+    for (let index = 0; index < properties.length; index++) {
+      values.set(properties[index]!, parts?.[index] ?? "");
+    }
+  }
+
+  /** checkVisibility()'s style checks (see StyloBinding), cached with these values. */
+  _styloVisible(flags: number): boolean {
+    const known = this._styloVisibility;
+    if (known & (1 << flags)) {
+      return (known & (1 << (8 + flags))) !== 0;
+    }
+    const visible = this._styloNative.styloCheckVisibility(
+      this._styloId,
+      this._styloVersion,
+      flags
+    );
+    this._styloVisibility = known | (1 << flags) | (visible ? 1 << (8 + flags) : 0);
+    return visible;
   }
 
   override getPropertyValue(name: string): string {
@@ -677,12 +741,26 @@ export function elementBox(element: Element): {
     return { left: 0, top: 0, width: 0, height: 0 };
   }
   const style = computedStyleFor(element);
+  if (style instanceof StyloComputedStyle) {
+    style._styloPrefetch("left top width height", boxProperties);
+  }
   return {
     left: pixelValue(style.getPropertyValue("left")),
     top: pixelValue(style.getPropertyValue("top")),
     width: pixelValue(style.getPropertyValue("width")),
     height: pixelValue(style.getPropertyValue("height"))
   };
+}
+
+const boxProperties = ["left", "top", "width", "height"] as const;
+
+/**
+ * checkVisibility()'s style checks in one native call (flags as StyloBinding's
+ * styloCheckVisibility), given the element's computed style; null when it has no Stylo
+ * style, and the caller checks the values itself.
+ */
+export function styloCheckVisibility(style: CSSStyleDeclaration, flags: number): boolean | null {
+  return style instanceof StyloComputedStyle ? style._styloVisible(flags) : null;
 }
 
 export function elementDisplay(element: Element): string {

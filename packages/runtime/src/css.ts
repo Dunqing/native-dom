@@ -422,6 +422,10 @@ export interface NativeDeclarations {
   /** -1 for an invalid property or value, 0 when nothing changed, 1 when changed. */
   setProperty(name: string, value: string, important: boolean): number;
   removeProperty(name: string): string;
+  /** setProperty, then the new cssText when the declarations changed, else null. */
+  setPropertyCssText(name: string, value: string, important: boolean): string | null;
+  /** removeProperty: [removed value], or [removed value, new cssText] when one was removed. */
+  removePropertyCssText(name: string): string[];
   length(): number;
   item(index: number): string;
 }
@@ -1240,9 +1244,16 @@ export class CSSStyleDeclaration {
     }
     const stylo = this.#stylo();
     if (stylo) {
-      if (stylo.setProperty(normalized, text, lowerPriority === "important") === 1) {
+      // An inline style writes its attribute back, so it takes the new text in the same
+      // call; a rule's block isn't serialized on every write.
+      if (this.#element) {
+        const cssText = stylo.setPropertyCssText(normalized, text, lowerPriority === "important");
+        if (cssText !== null) {
+          this.#changed();
+          this.#syncText(cssText);
+        }
+      } else if (stylo.setProperty(normalized, text, lowerPriority === "important") === 1) {
         this.#changed();
-        this.#sync();
       }
       return;
     }
@@ -1257,13 +1268,12 @@ export class CSSStyleDeclaration {
     const normalized = normalizeStyleName(name);
     const stylo = this.#stylo();
     if (stylo) {
-      const length = stylo.length();
-      const previous = stylo.removeProperty(normalized);
-      if (stylo.length() !== length) {
+      const result = stylo.removePropertyCssText(normalized);
+      if (result.length === 2) {
         this.#changed();
-        this.#sync();
+        this.#syncText(result[1]!);
       }
-      return previous;
+      return result[0]!;
     }
     const previous = this.#descriptors?.get(normalized)?.value ?? "";
     if (this.#descriptors?.delete(normalized)) {
@@ -1287,6 +1297,18 @@ export class CSSStyleDeclaration {
    */
   #sync(): void {
     this.#element?.setAttribute("style", this.cssText);
+  }
+
+  /** #sync with the declarations' new text, already serialized, which cssText then reads. */
+  #syncText(cssText: string): void {
+    if (this.#nativeReads === null) {
+      this.#nativeReads = new Map();
+    } else {
+      this.#nativeReads.clear();
+    }
+    this.#nativeReadVersion = this.#version;
+    this.#nativeReads.set("", cssText);
+    this.#element?.setAttribute("style", cssText);
   }
 }
 

@@ -13,7 +13,9 @@ use cssparser::{
 };
 use selectors::matching::QuirksMode;
 use style::parser::ParserContext;
-use style::properties::declaration_block::parse_one_declaration_into;
+use style::properties::declaration_block::{
+    append_serialization, parse_one_declaration_into, AppendableValue,
+};
 use style::properties::{
     Importance, LonghandId, PropertyDeclaration, PropertyDeclarationBlock, PropertyDeclarationId,
     PropertyId, ShorthandId, SourcePropertyDeclaration,
@@ -311,6 +313,63 @@ pub struct Declarations {
     outline_from_source: bool,
 }
 
+/// The number of longhands the `all` shorthand covers, which a block must hold for it to
+/// serialize as `all`.
+fn all_longhand_count() -> usize {
+    static COUNT: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    *COUNT.get_or_init(|| ShorthandId::All.longhands().count())
+}
+
+/// Serializes `block` into the empty `dest` as `PropertyDeclarationBlock::to_css` does,
+/// when no shorthand can apply: then every declaration serializes on its own, in order.
+/// Returns false, writing nothing, when the block holds every longhand of some shorthand;
+/// the caller then uses `to_css`. Stylo's `to_css` builds the set of every longhand of
+/// `all` for each block, about 0.9 us, which made it most of the cost of an inline style
+/// write.
+fn serialize_without_shorthands(
+    block: &PropertyDeclarationBlock,
+    dest: &mut CssStringWriter,
+) -> bool {
+    let declarations = block.declarations();
+    let longhands = declarations
+        .iter()
+        .filter(|declaration| matches!(declaration.id(), PropertyDeclarationId::Longhand(_)))
+        .count();
+    if longhands >= all_longhand_count() {
+        return false;
+    }
+    for declaration in declarations {
+        let PropertyDeclarationId::Longhand(longhand) = declaration.id() else {
+            continue;
+        };
+        for shorthand in longhand.shorthands() {
+            // `to_css` skips legacy shorthands (`-webkit-transform`), except some whose
+            // subproperties a pref disables, which this leaves to `to_css`.
+            let skipped =
+                shorthand.is_legacy_shorthand() && !shorthand.allows_disabled_subproperties();
+            if shorthand != ShorthandId::All
+                && !skipped
+                && shorthand
+                    .longhands()
+                    .all(|other| block.contains(PropertyDeclarationId::Longhand(other)))
+            {
+                return false;
+            }
+        }
+    }
+    let mut first = true;
+    for (declaration, importance) in block.declaration_importance_iter() {
+        let _ = append_serialization(
+            dest,
+            &declaration.id(),
+            AppendableValue::Declaration(declaration),
+            importance,
+            &mut first,
+        );
+    }
+    true
+}
+
 /// The outcome of `set_property`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SetResult {
@@ -469,7 +528,9 @@ impl Declarations {
 
     pub fn css_text(&self) -> String {
         let mut css = CssStringWriter::new();
-        let _ = self.block.to_css(&mut css);
+        if !serialize_without_shorthands(&self.block, &mut css) {
+            let _ = self.block.to_css(&mut css);
+        }
         let stylo = self.stylo_value(&PropertyId::NonCustom(ShorthandId::Animation.into()));
         if !stylo.is_empty() {
             if let Some(chromium) = self.chromium_animation() {
@@ -959,6 +1020,56 @@ mod tests {
         let mut declarations = Declarations::new();
         declarations.set_css_text(css);
         declarations
+    }
+
+    #[test]
+    fn serializes_without_shorthands_as_to_css_does() {
+        let cases = [
+            "width: 1px",
+            "color: red; width: 1px !important; --a: 1",
+            "top: 1px; left: 2px; position: absolute",
+            "top: 1px; right: 2px; bottom: 3px; left: 4px",
+            "margin-top: 1px; margin-right: 1px; margin-bottom: 1px",
+            "margin-top: 1px; margin-right: 1px; margin-bottom: 1px; margin-left: 1px",
+            "margin-top: 1px !important; margin-right: 1px; margin-bottom: 1px; margin-left: 1px",
+            "margin-top: 1px; margin-inline-start: 2px; margin-right: 1px; margin-bottom: 1px; margin-left: 1px",
+            "border: 1px solid red; color: blue",
+            "border-top-width: 1px; border-top-style: solid",
+            "overflow-x: hidden; overflow-y: auto",
+            "transform: translateX(1px); opacity: 0.5; transition: opacity 1s",
+            "color: blue; width: 1px; transform: translateX(1px); top: 1px; left: 3px; position: absolute",
+            "-webkit-transform: scale(2); -webkit-box-flex: 1",
+            "font: 12px serif",
+            "font-size: 12px; font-family: serif",
+            "flex: 1; display: flex; gap: 2px",
+            "grid-template-columns: 1fr 1fr; inset-inline-start: 0",
+            "all: initial",
+            "all: unset; color: red",
+            "--x: 1; --y: calc(1px + 2px)",
+            "",
+        ];
+        for css in cases {
+            let declarations = parsed(css);
+            let mut expected = CssStringWriter::new();
+            let _ = declarations.block.to_css(&mut expected);
+            let mut fast = CssStringWriter::new();
+            if serialize_without_shorthands(&declarations.block, &mut fast) {
+                assert_eq!(fast, expected, "{css}");
+            } else {
+                assert!(fast.is_empty(), "{css}");
+            }
+        }
+        // The common inline-style cases take the fast path.
+        let mut out = CssStringWriter::new();
+        assert!(serialize_without_shorthands(
+            &parsed("top: 1px; left: 2px; width: 3px; transform: none").block,
+            &mut out
+        ));
+        let mut out = CssStringWriter::new();
+        assert!(!serialize_without_shorthands(
+            &parsed("margin: 1px").block,
+            &mut out
+        ));
     }
 
     #[test]

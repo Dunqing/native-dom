@@ -503,6 +503,64 @@ impl NativeDocument {
         })
     }
 
+    /// [`Self::stylo_computed_value`] for several properties in one call: `properties`
+    /// is their names separated by spaces, and the values come back in that order,
+    /// separated by NUL (which CSS input never keeps: parsing replaces it with U+FFFD).
+    /// One string costs less to return than an array of them.
+    #[napi]
+    pub fn stylo_computed_values(
+        &mut self,
+        element_id: i64,
+        #[napi(ts_arg_type = "string")] properties: StrArg,
+        version: f64,
+        #[napi(ts_arg_type = "string | undefined | null")] pseudo: Option<StrArg>,
+    ) -> Result<Option<String>> {
+        let id = decode_node_id(element_id)?;
+        let Some(engine) = self.stylo.as_mut() else {
+            return Ok(None);
+        };
+        engine.flush(&mut self.store, version);
+        let mut values = String::new();
+        for (index, property) in properties.split(' ').enumerate() {
+            let value = match pseudo.as_deref() {
+                Some(pseudo) => engine.pseudo_value(&self.store, id, pseudo, property),
+                None => engine.value(&self.store, id, property),
+            };
+            let Some(value) = value else {
+                return Ok(None);
+            };
+            if index > 0 {
+                values.push('\0');
+            }
+            values.push_str(&value);
+        }
+        Ok(Some(values))
+    }
+
+    /// checkVisibility()'s style checks, walking the flat tree natively (see
+    /// `StyleEngine::check_visibility`). `flags`: 1 checks display (no layout boxes), 2
+    /// opacity, 4 visibility.
+    #[napi]
+    pub fn stylo_check_visibility(
+        &mut self,
+        element_id: i64,
+        version: f64,
+        flags: u32,
+    ) -> Result<bool> {
+        let id = decode_node_id(element_id)?;
+        let Some(engine) = self.stylo.as_mut() else {
+            return Ok(true);
+        };
+        engine.flush(&mut self.store, version);
+        Ok(engine.check_visibility(
+            &self.store,
+            id,
+            flags & 1 != 0,
+            flags & 2 != 0,
+            flags & 4 != 0,
+        ))
+    }
+
     /// Spike: every longhand of `element_id` as `[name, value, ...]`.
     #[napi]
     pub fn stylo_computed_all(
@@ -729,6 +787,37 @@ impl StyloDeclarations {
     #[napi]
     pub fn remove_property(&mut self, name: String) -> String {
         self.inner.remove_property(&name)
+    }
+
+    /// `set_property` and, when the declarations changed, their new `css_text`, in one
+    /// call for an inline style write: null when the value is invalid or changed nothing.
+    #[napi]
+    pub fn set_property_css_text(
+        &mut self,
+        #[napi(ts_arg_type = "string")] name: StrArg,
+        #[napi(ts_arg_type = "string")] value: StrArg,
+        important: bool,
+    ) -> Option<String> {
+        match self.inner.set_property(&name, &value, important) {
+            stylo::declarations::SetResult::Changed => Some(self.inner.css_text()),
+            _ => None,
+        }
+    }
+
+    /// `remove_property` in one call for an inline style: `[removed value]` when nothing
+    /// was removed, else `[removed value, new css_text]`.
+    #[napi]
+    pub fn remove_property_css_text(
+        &mut self,
+        #[napi(ts_arg_type = "string")] name: StrArg,
+    ) -> Vec<String> {
+        let length = self.inner.length();
+        let previous = self.inner.remove_property(&name);
+        if self.inner.length() == length {
+            vec![previous]
+        } else {
+            vec![previous, self.inner.css_text()]
+        }
     }
 
     #[napi]

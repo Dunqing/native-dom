@@ -373,6 +373,7 @@ import {
   noteShadowRootForStyle,
   noteStyleMutation,
   renderedInnerText,
+  styloCheckVisibility,
   syncStyloReducedMotion
 } from "./rendering.js";
 import {
@@ -7613,7 +7614,16 @@ export class Element extends Node {
       return false;
     }
     const checkOpacity = Boolean(options?.checkOpacity || options?.opacityProperty);
+    const checkVisibilityCSS = Boolean(options?.checkVisibilityCSS || options?.visibilityProperty);
     const own = computedStyleFor(this);
+    // Stylo walks the flat tree itself, in one call.
+    const visible = styloCheckVisibility(
+      own,
+      (box === undefined ? 1 : 0) | (checkOpacity ? 2 : 0) | (checkVisibilityCSS ? 4 : 0)
+    );
+    if (visible !== null) {
+      return visible;
+    }
     if (box === undefined && own.display === "contents") {
       return false;
     }
@@ -7630,7 +7640,7 @@ export class Element extends Node {
         return false;
       }
     }
-    if (options?.checkVisibilityCSS || options?.visibilityProperty) {
+    if (checkVisibilityCSS) {
       return own.visibility !== "hidden" && own.visibility !== "collapse";
     }
     return true;

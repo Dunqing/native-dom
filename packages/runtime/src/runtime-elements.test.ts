@@ -5260,6 +5260,38 @@ describe("Element.checkVisibility", () => {
     ]);
     expect(document.createElement("div").checkVisibility()).toBe(false);
   });
+
+  it("walks the flat tree and follows mutations of ancestors", () => {
+    const window = new Window();
+    const { document } = window;
+    document.body.innerHTML =
+      `<div id=open><span id=a>a</span></div><div id=closed><span id=b>b</span></div>` +
+      `<div id=outer><p id=c>c</p></div>`;
+    for (const [id, mode] of [
+      ["open", "open"],
+      ["closed", "closed"]
+    ] as const) {
+      const root = document.getElementById(id)!.attachShadow({ mode });
+      root.innerHTML = `<div style="opacity: 0"><slot></slot></div>`;
+    }
+    // Like Chromium, slotted content inherits from its slot in either mode.
+    expect(document.getElementById("a")!.checkVisibility({ checkOpacity: true })).toBe(false);
+    expect(document.getElementById("b")!.checkVisibility({ checkOpacity: true })).toBe(false);
+    expect(document.getElementById("a")!.checkVisibility()).toBe(true);
+
+    const outer = document.getElementById("outer")!;
+    const c = document.getElementById("c")!;
+    expect(c.checkVisibility()).toBe(true);
+    outer.style.display = "none";
+    expect(c.checkVisibility()).toBe(false);
+    outer.style.removeProperty("display");
+    expect(c.checkVisibility()).toBe(true);
+    c.style.visibility = "collapse";
+    expect([c.checkVisibility(), c.checkVisibility({ checkVisibilityCSS: true })]).toEqual([
+      true,
+      false
+    ]);
+  });
 });
 
 describe("form controls as in Chromium", () => {

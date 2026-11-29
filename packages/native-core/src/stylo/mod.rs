@@ -1902,6 +1902,79 @@ impl StyleEngine {
         style
     }
 
+    /// checkVisibility()'s style checks for `id`, walking the flat tree in one call:
+    /// false for `display: contents` on it or `display: none` on it or an ancestor (when
+    /// `check_display`, i.e. without layout boxes), `content-visibility: hidden` on an
+    /// ancestor, `opacity: 0` on it or an ancestor (when `check_opacity`), or a
+    /// `visibility` other than visible on it (when `check_visibility`). Reads the values
+    /// getComputedStyle reports, as the runtime's walk did.
+    pub fn check_visibility(
+        &self,
+        store: &DocumentStore,
+        id: NodeId,
+        check_display: bool,
+        check_opacity: bool,
+        check_visibility: bool,
+    ) -> bool {
+        use style::values::computed::Display;
+        // The typed values rule most elements out; a possible match is confirmed with the
+        // serialized value, which is what the checks compare.
+        let is = |element: NodeId, property: &str, expected: &str| {
+            self.value(store, element, property).as_deref() == Some(expected)
+        };
+        let Some(own) = self.computed_values(store, id) else {
+            return true;
+        };
+        // content-visibility is carried (see `carried`): its computed value is its
+        // carrier's, trimmed.
+        let content_visibility = carried::carrier("content-visibility");
+        let content_visibility = PropertyDeclarationId::Custom(
+            &style::custom_properties::Name::from(&content_visibility[2..]),
+        );
+        if check_display
+            && own.get_box().display == Display::Contents
+            && is(id, "display", "contents")
+        {
+            return false;
+        }
+        let mut current = Some(id);
+        while let Some(element) = current {
+            if !matches!(
+                store.node(element).map(|n| &n.kind),
+                Ok(NodeKind::Element(_))
+            ) {
+                break;
+            }
+            let Some(styles) = self.computed_values(store, element) else {
+                break;
+            };
+            if check_display && styles.get_box().display.is_none() && is(element, "display", "none")
+            {
+                return false;
+            }
+            if element != id
+                && styles
+                    .computed_value_to_string(content_visibility)
+                    .trim()
+                    .eq("hidden")
+            {
+                return false;
+            }
+            if check_opacity && styles.get_effects().opacity <= 0.0 && is(element, "opacity", "0") {
+                return false;
+            }
+            current = self.flat_parent(store, element);
+        }
+        if check_visibility {
+            use style::computed_values::visibility::T as Visibility;
+            if own.get_inherited_box().visibility != Visibility::Visible {
+                let visibility = self.value(store, id, "visibility");
+                return !matches!(visibility.as_deref(), Some("hidden" | "collapse"));
+            }
+        }
+        true
+    }
+
     /// getComputedStyle's value of `property` for `id`'s `pseudo` pseudo-element.
     pub fn pseudo_value(
         &self,

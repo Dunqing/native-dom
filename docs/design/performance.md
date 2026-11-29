@@ -33,6 +33,12 @@ profile says otherwise.
   chunk. Without external buffers (Electron) `linkChunk` returns null and
   the getters call native as before. `isConnected` walks at most 12
   ancestors in JavaScript (about 7 ns each) and asks native past that.
+- **Return one string, not an array, from a native call.** Building a
+  JavaScript array costs about 130 ns per element: four computed values came
+  back in 708 ns as an array and 497 ns as one NUL-separated string, split in
+  JavaScript (`styloComputedValues`). An inline style write is one call that
+  sets the property and returns the new `cssText` for the style attribute, and
+  `checkVisibility` is one call that walks the flat tree natively.
 - **Walk the tree in Rust, not through wrappers.** A JavaScript loop over
   `parentNode` or `getRootNode()` costs a napi call and a wrapper per
   ancestor. Insertion's host-including ancestor check is one
