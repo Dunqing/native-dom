@@ -1,0 +1,34 @@
+{
+  "task": "t46",
+  "status": "blocked",
+  "sha": null,
+  "research": "e1042fa (research/browser-mode-on-native-dom, research/browser-mode/data/2026-11-29-t46-tanstack-profile/README.md)",
+  "gate": "not run: nothing landed (no product change)",
+  "question": "The top item (~25% of own cost) is V8 compiling the 1 MB runtime bundle in every test file. A runtime-only V8 code cache (vm.Script cachedData for the runtime's own bundle, not the process-wide module.enableCompileCache that t10 kept off) takes react-query from 3.29x to 4.21x and solid-query from 3.42x to 4.26x, both past the 4x target, at +1.9 MB PSS per process. Should a task build it (plan below), or stays code caching off?",
+  "plan": [
+    "Build: vp pack also emits dist/index.script.js (the bundle as a classic script returning its exports) and dist/index.js becomes a small ESM shim that compiles it with vm.Script.",
+    "Cache: written on first use after the first Window, atomically (tmp + rename), under node_modules/.cache/native-dom/ (fallback os.tmpdir()), keyed by bundle hash + process.version + V8 flag hash; rejected or missing caches recompile and rewrite. NATIVE_DOM_CODE_CACHE=0 turns it off.",
+    "Safety: only the runtime's own code is compiled with cached data, so users' classes are not exposed to t10's V8 bug; runtime-compile-cache.test.ts extended to the vm.Script path.",
+    "Costs to accept: +1.9 MB PSS per process (fresh-process import + first Window, 29.8 -> 31.7 MB; ~1.7% of a react-query worker's 114 MB peak), one cache-file write per machine and Node version, stack traces show index.script.js.",
+    "Landing: full gate + native-core.yml not needed (runtime/vitest only), WPT and happy-dom upstream 0 unexpected, interleaved own cost and PSS before/after."
+  ],
+  "summary": [
+    "Fresh profile at 1eb1fe0 (release binding 16,443,088 B, stylo, layout off; TanStack 635aad6): react-query own cost 1934 ms median of 6 rounds (env 1246 + DOM CPU 682), happy-dom 6370 ms (3 runs): 3.29x, gap to 4x -342 ms. solid-query 968 ms (662 + 326) vs 3311 ms: 3.42x, gap -140 ms. Without happy-dom's undici loading (t44, ~20 ms/file): 3.05x / 3.15x.",
+    "Ranked (react-query, share of own cost): (1) runtime bundle compile in env, ~25%: code cache prototype removes 489 ms of env (react) and 250 ms (solid); (2) Window construction 9% spread out (installInterfaceTags 2.3%, rest <0.4% each); (3) packages/vitest installWindowGlobals 6.5% plus 3.3% at test time from window accessors installed for 30 ECMAScript built-ins (note for t62 below); (4) native-core load ~5% (dlopen + napi init); (5) DOM CPU outside setup: every item <= 4.4% of DOM CPU, < 2% of own cost (appendChild, fireEvent dispatch, matches, createElement, computed style, document.body refresh 1.4%, timer wrappers).",
+    "Code cache A/B (measurement only: dist swapped in workspace + install, 3 interleaved rounds, all tests pass, no cache rejections): react-query 1934 -> 1514 ms (4.21x), solid-query 968 -> 777 ms (4.26x); without undici 3.89x / 3.93x.",
+    "t50 named-properties Proxy: get+has traps 24 ms on react-query (1.1%), <1% on solid-query. t47 memory findings: GC is not charged and nothing memory-related shows in CPU.",
+    "Not landed: the remaining items in files this task may edit are each < ~2.3% of own cost; the vitest built-ins fix is in t62's files. Browser mode vs Chromium not measured (no browser-mode change)."
+  ],
+  "notes_for_other_tasks": {
+    "t62": "packages/vitest/src/index.ts populateWindowGlobals: additionalKeys/hostCompatKeys contain 30 ECMAScript intrinsics (Boolean, Reflect, Set, Map, Math, String, Symbol, Number, Promise, Date, RegExp, JSON, Intl, WeakMap, WeakSet, BigInt, ArrayBuffer, DataView, typed arrays), so they become windowValueAccessor getters on the global although Window's values are the global's own. useQuery.test.tsx made 99k accessor reads, ~85% of them these; the getter is 0.07 s self on react-query (3.3% of own cost). Skip a key in consider() when it's an intrinsic and the global's own data value === win[key]. Also emitProfile's console.error output costs ~70 ms inclusive per react-query run when NATIVE_DOM_VITEST_PROFILE is on (the harness turns it on).",
+    "t45": "No t45 wip branch existed during this task; nothing edited."
+  },
+  "memory": "No product change. Prototype: +1.9 MB PSS per fresh process (29.8 -> 31.7 MB, 5 runs each), JS heap +77 KB.",
+  "ci": "CI not run (billing)",
+  "gotchas": [
+    "The suite installs under .native-dom-install/suites/<suite> are hard-link copies recreated each harness run; to instrument a single direct vitest run, patch the suite copy with cp --remove-destination (the shared install has no vitest to resolve).",
+    "An ESM shim that exports the runtime's names can't use URL (or any exported name) itself before its export binding initializes: TDZ 'Cannot access URL before initialization'.",
+    "A direct suite run needs NATIVE_DOM_REALWORLD_DOM=native-dom and NATIVE_DOM_REALWORLD_ENVIRONMENT pointing at the suite copy's @native-dom/vitest/dist/index.js; the process 'exit' event doesn't fire in forks workers, so dump counters on an unref'd interval."
+  ],
+  "wip_branch": null
+}
