@@ -1226,7 +1226,12 @@ interface ListenerRecord {
   passive: boolean;
   // Set when the listener is removed, so a dispatch that copied the list skips it.
   removed: boolean;
+  // `on${type}` for the slot an event handler property holds among the listeners, else null.
+  handler: string | null;
 }
+
+// The callback of an event handler's slot. It is never called; the slot runs the handler.
+const eventHandlerSlotCallback: EventListenerCallback = () => {};
 
 // Set by EventTarget's static block, which can read its private field.
 let eventListenersFor: (
@@ -1501,7 +1506,8 @@ export class EventTarget {
       capture,
       once,
       passive: passive ?? defaultPassive(this, type),
-      removed: false
+      removed: false,
+      handler: null
     });
   }
 
@@ -1621,27 +1627,47 @@ export class EventTarget {
 
   _invoke(event: Event, capture: boolean): void {
     const listeners = eventListenersFor(this, false)?.get(event.type);
+    // A handler set through its property runs from its slot among the listeners, as in
+    // Chromium; one that only a content attribute set runs after them.
+    let ranHandlerSlot = false;
     if (listeners !== undefined && listeners.length > 0) {
       if (listeners.length === 1) {
         // Nothing a lone listener adds or removes changes what runs, so it needs no copy.
         const record = listeners[0];
-        if (record.capture === capture) {
+        if (record.handler !== null) {
+          ranHandlerSlot = true;
+          if (!capture) {
+            runEventHandler(this, event, record.handler);
+          }
+        } else if (record.capture === capture) {
           runListener(this, event, record);
         }
       } else {
         // The listeners registered when the phase starts run, even if one removes another.
         for (const record of listeners.slice()) {
+          if (record.handler !== null) {
+            ranHandlerSlot = true;
+          }
           if (record.capture !== capture || record.removed) {
             continue;
           }
-          runListener(this, event, record);
+          if (record.handler !== null) {
+            runEventHandler(this, event, record.handler);
+          } else {
+            runListener(this, event, record);
+          }
           if (event._immediatePropagationStopped) {
             break;
           }
         }
       }
     }
-    if (!capture && !event._immediatePropagationStopped && this.constructor !== EventTarget) {
+    if (
+      !capture &&
+      !ranHandlerSlot &&
+      !event._immediatePropagationStopped &&
+      this.constructor !== EventTarget
+    ) {
       const handler = (this as Record<string, unknown>)[eventHandlerPropertyName(event.type)];
       if (typeof handler === "function") {
         try {
@@ -1663,6 +1689,17 @@ export class EventTarget {
   [eventTargetDestroySymbol](): void {
     eventListenersFor(this, false)?.clear();
     eventHandlers.delete(this);
+  }
+}
+
+function runEventHandler(target: EventTarget, event: Event, name: string): void {
+  const handler = (target as unknown as Record<string, unknown>)[name];
+  if (typeof handler === "function") {
+    try {
+      invokeEventHandler(target, event, handler);
+    } catch (error) {
+      reportListenerError(target, error);
+    }
   }
 }
 
@@ -2054,10 +2091,55 @@ export function defineEventHandlerAttributes(
           ownHandlers = new Map();
           eventHandlers.set(this, ownHandlers);
         }
-        ownHandlers.set(type, typeof value === "function" ? (value as EventHandler) : null);
+        const handler = typeof value === "function" ? (value as EventHandler) : null;
+        ownHandlers.set(type, handler);
+        if (this.constructor !== EventTarget) {
+          updateEventHandlerSlot(this, type, handler !== null);
+        }
       }
     });
   }
+}
+
+/**
+ * Keeps the slot an event handler holds among the target's listeners: the handler takes
+ * it when first set, keeps it when replaced, and loses it when set to null, as Chromium does.
+ */
+function updateEventHandlerSlot(target: EventTarget, type: string, active: boolean): void {
+  const name = eventHandlerPropertyName(type);
+  const listenerMap = eventListenersFor(target, active);
+  if (listenerMap === undefined) {
+    return;
+  }
+  let listeners = listenerMap.get(type);
+  if (listeners !== undefined) {
+    for (let index = 0; index < listeners.length; index++) {
+      const record = listeners[index];
+      if (record.handler === name) {
+        if (!active) {
+          record.removed = true;
+          listeners.splice(index, 1);
+        }
+        return;
+      }
+    }
+  }
+  if (!active) {
+    return;
+  }
+  if (listeners === undefined) {
+    listeners = [];
+    listenerMap.set(type, listeners);
+  }
+  listeners.push({
+    callback: eventHandlerSlotCallback,
+    capture: false,
+    once: false,
+    // Like the tail call for an attribute handler, the slot doesn't mark the event passive.
+    passive: false,
+    removed: false,
+    handler: name
+  });
 }
 
 defineEventHandlerAttributes(EventTarget.prototype, eventHandlerAttributes);

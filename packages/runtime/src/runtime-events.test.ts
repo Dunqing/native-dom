@@ -455,6 +455,42 @@ describe("runtime events", () => {
     expect(calls).toEqual(["one:false", "legacy", "one:false", "one:false"]);
   });
 
+  it("runs an event handler property in its listener slot", () => {
+    const window = new Window();
+    const button = window.document.createElement("button") as unknown as HTMLElement & {
+      onclick: (() => unknown) | null;
+    };
+    const calls: string[] = [];
+    button.addEventListener("click", () => calls.push("before"));
+    button.onclick = () => calls.push("handler");
+    button.addEventListener("click", () => calls.push("after"));
+    button.dispatchEvent(new window.Event("click"));
+    expect(calls).toEqual(["before", "handler", "after"]);
+
+    // Replacing the handler keeps its slot; clearing it gives the slot up.
+    calls.length = 0;
+    button.onclick = () => calls.push("replaced");
+    button.dispatchEvent(new window.Event("click"));
+    expect(calls).toEqual(["before", "replaced", "after"]);
+    calls.length = 0;
+    button.onclick = null;
+    button.onclick = () => calls.push("again");
+    button.dispatchEvent(new window.Event("click"));
+    expect(calls).toEqual(["before", "after", "again"]);
+
+    // Its slot is in the bubbling phase, and stopImmediatePropagation skips it.
+    calls.length = 0;
+    button.addEventListener("click", () => calls.push("capture"), true);
+    button.addEventListener("click", (event) => event.stopImmediatePropagation(), {
+      capture: false,
+      once: true
+    });
+    button.onclick = null;
+    button.onclick = () => calls.push("stopped");
+    button.dispatchEvent(new window.Event("click"));
+    expect(calls).toEqual(["capture", "before", "after"]);
+  });
+
   it("exposes specialized event constructors", () => {
     const window = new Window();
     const target = new window.EventTarget();
