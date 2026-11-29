@@ -2115,6 +2115,17 @@ describe("runtime platform", () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(order).toEqual(["timeout", "frame", "second frame"]);
 
+    // Also when a frame was already scheduled for rendering work before the timeout was
+    // set: observe() asks for a rendering step (element-plus's dropdown opens on a
+    // zero-delay timeout and expects it to run before the test's next frame).
+    order.length = 0;
+    new window.ResizeObserver(() => {}).observe(window.document.body);
+    window.setTimeout(() => order.push("timeout"), 0);
+    window.requestAnimationFrame(() => order.push("frame"));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(order).toEqual(["timeout", "frame"]);
+
     // Nothing runs once the window is closed.
     window.requestAnimationFrame(() => calls.push(["closed", 0]));
     window.close();

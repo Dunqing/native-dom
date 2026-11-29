@@ -2187,6 +2187,13 @@ export class Window extends EventTarget {
   /** Callbacks waiting for the next animation frame, by handle, in request order. */
   readonly #animationFrames = new Map<number, (time: number) => void>();
   #cancelAnimationFrameTask: (() => void) | null = null;
+  /**
+   * `#timeoutCount` when the pending frame was scheduled on the next macrotask, or -1 when
+   * no frame is pending or it waits for a delay (a smooth scroll's next step).
+   */
+  #frameTaskTimeoutCount = -1;
+  /** How many timeouts this window has set, to order frames after earlier timeouts. */
+  #timeoutCount = 0;
   #idleCallbackHandle = 0;
   /** Idle callbacks waiting for the next idle period, by handle, in request order. */
   readonly #idleCallbacks = new Map<
@@ -2753,6 +2760,7 @@ export class Window extends EventTarget {
   }
 
   setTimeout(handler: TimerHandler, timeout?: number, ...arguments_: unknown[]): TimerHandle {
+    this.#timeoutCount++;
     const handle = hostSetTimeout(() => {
       this.#timeouts.delete(handle);
       if (this.#closed) {
@@ -2815,7 +2823,20 @@ export class Window extends EventTarget {
       return id;
     }
     this.#animationFrames.set(id, callback);
-    this.#cancelAnimationFrameTask ??= hostScheduleTask(() => this.#runAnimationFrame());
+    // A frame already scheduled for rendering work (observations, scroll events) before
+    // the page set a timeout would run ahead of it. Chromium runs a timeout set before
+    // requestAnimationFrame first, so the frame moves behind it.
+    if (
+      this.#cancelAnimationFrameTask &&
+      this.#frameTaskTimeoutCount !== -1 &&
+      this.#frameTaskTimeoutCount !== this.#timeoutCount
+    ) {
+      this.#cancelAnimationFrameTask();
+      this.#cancelAnimationFrameTask = null;
+    }
+    if (!this.#cancelAnimationFrameTask) {
+      this.#scheduleFrameTask();
+    }
     return id;
   }
 
@@ -2849,11 +2870,18 @@ export class Window extends EventTarget {
       return;
     }
     if (delay === 0) {
-      this.#cancelAnimationFrameTask = hostScheduleTask(() => this.#runAnimationFrame());
+      this.#scheduleFrameTask();
       return;
     }
     const handle = hostSetTimeout(() => this.#runAnimationFrame(), delay);
     this.#cancelAnimationFrameTask = () => hostClearTimeout(handle);
+    this.#frameTaskTimeoutCount = -1;
+  }
+
+  /** Schedules the next frame on the next macrotask. */
+  #scheduleFrameTask(): void {
+    this.#cancelAnimationFrameTask = hostScheduleTask(() => this.#runAnimationFrame());
+    this.#frameTaskTimeoutCount = this.#timeoutCount;
   }
 
   cancelAnimationFrame(id: number): void {
