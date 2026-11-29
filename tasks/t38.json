@@ -10,7 +10,7 @@
   "brief": "Under the user's \"explore more doable tasks start together\". These getters are one napi call each (~50-85 ns, results/t06-a1.json). On nuxt-ui, traversal getters and other small functions cost ~4.5 s per run; browser mode ~0.6 s Vuetify, ~0.7 s bits-ui. Idea: native-core exposes node links in a shared typed array JS reads directly, so no cache invalidation is needed (stay off t32's version counter). Microbench first; if it holds, land with the full gate, native-core.yml steps, WPT dom/* 0 unexpected, happy-dom upstream 0 unexpected, and nuxt-ui own cost plus Vuetify/bits-ui timing before/after. Rebase over t32 if it lands first (both in index.ts, different regions). Targets (docs/design/defaults.md, a68fd1f): browser mode >= 1.5x Chromium; real-world own cost >= 4x lower than happy-dom; report each suite's gap to 4x. Main at 3b35f0d when added.",
   "model": null,
   "status": "running",
-  "session": null,
+  "session": "session_018ogydb3L6uLChTgQYTLk9x",
   "attempts": 1,
   "wip_branch": null,
   "approval": null,

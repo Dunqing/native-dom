@@ -10,7 +10,7 @@
   "brief": "Under the user's \"explore more doable tasks start together\" (decisions.md 2026-11-29 ~08:10). Module loading is 36-41% of worker CPU in browser mode; the forks pool's IPC writeBuffer costs 3.6 s CPU on Vuetify and 4.1 s on bits-ui, and bits-ui waits 10.0 s on module fetches of 24.6 s import (research READMEs data/2026-11-28-profile-75111f1/ and data/2026-11-28-module-reuse/). t09/t24 timed threads only with isolate: false; threads with the default isolate: true were never timed; t30 showed native-dom runs in thread workers. Done: interleaved timing (t09's method) of Chromium vs forks vs threads (isolate: true) on Vuetify and bits-ui, with pass counts, commit and build; if threads win with equal pass counts, set them in the shim configs and docs. Research data to the research branch (pre-approved pushes). Targets (docs/design/defaults.md, a68fd1f): browser mode >= 1.5x Chromium; real-world own cost >= 4x lower than happy-dom; report each suite's gap to 4x. Main at 3b35f0d when added.",
   "model": null,
   "status": "running",
-  "session": null,
+  "session": "session_018ogydZTdHND5s4FkKurmG8",
   "attempts": 1,
   "wip_branch": null,
   "approval": null,
