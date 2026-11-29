@@ -546,6 +546,101 @@ describe("runtime platform", () => {
     expect(events).toBe(5);
   });
 
+  it("checks Selection arguments and ignores nodes outside the document, as Chromium does", () => {
+    const window = new Window();
+    const { document } = window;
+    document.body.innerHTML = "<p>one</p>";
+    const text = document.querySelector("p")!.firstChild!;
+    const detached = document.createElement("p");
+    const selection = window.getSelection()!;
+
+    expect(() => selection.collapse(text, -1)).toThrow(
+      expect.objectContaining({ name: "IndexSizeError" })
+    );
+    selection.collapse(detached, 0);
+    expect(selection.rangeCount).toBe(0);
+    const outside = document.createRange();
+    outside.setStart(detached, 0);
+    selection.addRange(outside);
+    expect(selection.rangeCount).toBe(0);
+    expect(() => selection.removeRange(null as never)).toThrow(TypeError);
+
+    selection.collapse(text, 1);
+    expect(selection.direction).toBe("none");
+    selection.extend(detached, 0);
+    expect(selection.focusOffset).toBe(1);
+    expect(() => selection.extend(text, 9)).toThrow(
+      expect.objectContaining({ name: "IndexSizeError" })
+    );
+    selection.extend(text, 0);
+    expect(selection.direction).toBe("backward");
+    expect([selection.anchorOffset, selection.focusOffset]).toEqual([1, 0]);
+    selection.selectAllChildren(detached);
+    expect(selection.anchorOffset).toBe(1);
+    expect(() =>
+      (selection.setBaseAndExtent as (...args: unknown[]) => void)(text, 0, text)
+    ).toThrow(TypeError);
+
+    // Moving the selection's range out of the document removes it.
+    const range = selection.getRangeAt(0);
+    range.setStart(detached, 0);
+    expect(selection.rangeCount).toBe(0);
+  });
+
+  it("keeps a selection across shadow boundaries for getComposedRanges, as Chromium does", () => {
+    const window = new Window();
+    const { document } = window;
+    document.body.innerHTML = "a<div></div>b";
+    const host = document.querySelector("div")!;
+    const shadowRoot = host.attachShadow({ mode: "closed" });
+    shadowRoot.innerHTML = "hello, world";
+    const shadowText = shadowRoot.firstChild!;
+    const selection = window.getSelection()!;
+
+    selection.setBaseAndExtent(shadowText, 7, document.body, 2);
+    expect(selection.direction).toBe("forward");
+    // The live range collapses, as a range's start and end in two trees do.
+    expect(selection.isCollapsed).toBe(true);
+    const [rescoped] = selection.getComposedRanges();
+    expect([rescoped!.startContainer, rescoped!.startOffset]).toEqual([document.body, 1]);
+    expect([rescoped!.endContainer, rescoped!.endOffset]).toEqual([document.body, 2]);
+    const [composed] = selection.getComposedRanges({ shadowRoots: [shadowRoot] });
+    expect([composed!.startContainer, composed!.startOffset]).toEqual([shadowText, 7]);
+    expect(() => selection.getComposedRanges({ shadowRoots: [host] } as never)).toThrow(TypeError);
+    selection.setBaseAndExtent(shadowText, 7, document.body, 1);
+    expect(selection.direction).toBe("backward");
+  });
+
+  it("moves the selection with modify() by character, word and line boundary", () => {
+    const window = new Window();
+    const { document } = window;
+    document.body.innerHTML =
+      "<div contenteditable>Test, these are <b> strong </b>words<br>next</div><p>outside</p>";
+    const [first, bold, words, , next] = document.querySelector("div")!.childNodes;
+    const strong = bold!.firstChild!;
+    const selection = window.getSelection()!;
+
+    selection.collapse(strong, 4);
+    selection.modify("extend", "backward", "word");
+    expect([selection.focusNode, selection.focusOffset]).toEqual([strong, 1]);
+    expect(selection.direction).toBe("backward");
+    selection.collapse(first, 16);
+    // The collapsed space at the start of " strong " is skipped.
+    selection.modify("move", "forward", "character");
+    expect([selection.focusNode, selection.focusOffset]).toEqual([strong, 2]);
+    selection.modify("move", "forward", "lineboundary");
+    expect([selection.focusNode, selection.focusOffset]).toEqual([words, 5]);
+    selection.modify("move", "forward", "character");
+    expect([selection.focusNode, selection.focusOffset]).toEqual([next, 0]);
+    // The editing host bounds the caret.
+    selection.modify("extend", "forward", "documentboundary");
+    selection.modify("extend", "forward", "word");
+    expect([selection.focusNode, selection.focusOffset]).toEqual([next, 4]);
+    // Line moves need layout and do nothing.
+    selection.modify("move", "forward", "line");
+    expect(selection.isCollapsed).toBe(false);
+  });
+
   it("supports screen details and navigator beacons", async () => {
     const window = new Window();
     const fetchCalls: Array<[string, RequestInit | undefined]> = [];

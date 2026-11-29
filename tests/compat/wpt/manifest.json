@@ -3169,88 +3169,28 @@
       "reason": "1 of 1 subtests fail; first: missing script /resources/WebIDLParser.js The sparse checkout leaves out resources/WebIDLParser.js."
     },
     {
-      "file": "selection/addRange-08.html",
-      "reason": "174 of 406 subtests fail; first: assert_equals: The operation should not add Range expected 0 but got 1"
-    },
-    {
-      "file": "selection/addRange-24.html",
-      "reason": "116 of 1044 subtests fail; first: assert_equals: The operation should not add Range expected 0 but got 1"
-    },
-    {
-      "file": "selection/addRange-44.html",
-      "reason": "58 of 290 subtests fail; first: assert_equals: The operation should not add Range expected 0 but got 1"
-    },
-    {
-      "file": "selection/addRange-48.html",
-      "reason": "116 of 348 subtests fail; first: assert_equals: The operation should not add Range expected 0 but got 1"
-    },
-    {
-      "file": "selection/addRange-52.html",
-      "reason": "58 of 290 subtests fail; first: assert_equals: The operation should not add Range expected 0 but got 1"
-    },
-    {
       "file": "selection/bidi/modify-extend-by-character.html",
-      "reason": "28 of 28 subtests fail; first: selection.modify is not a function"
+      "reason": "10 of 28 subtests fail: left/right move in visual order, which needs bidi resolution of the line. First: assert_equals: focusOffset after extend expected 2 but got 6"
     },
     {
       "file": "selection/bidi/modify-move-by-character.html",
-      "reason": "28 of 28 subtests fail; first: selection.modify is not a function"
-    },
-    {
-      "file": "selection/bidi/modify.tentative.html",
-      "reason": "36 of 36 subtests fail; first: selection.modify is not a function"
+      "reason": "10 of 28 subtests fail: left/right move in visual order, which needs bidi resolution of the line. First: assert_equals: expected 2 but got 6"
     },
     {
       "file": "selection/caret-position-should-be-correct-while-moveup-movedown.html",
-      "reason": "24 of 24 subtests fail; first: selection.modify is not a function"
-    },
-    {
-      "file": "selection/collapse-00.html",
-      "reason": "480 of 2655 subtests fail; first: assert_throws_dom: Must throw INDEX_SIZE_ERR when collapse()ing if the offset is negative or greater than the node's length function \"function() { selection[method](point[0], point[1]); }\" did not thr…"
-    },
-    {
-      "file": "selection/collapse-15.html",
-      "reason": "480 of 2655 subtests fail; first: assert_throws_dom: Must throw INDEX_SIZE_ERR when collapse()ing if the offset is negative or greater than the node's length function \"function() { selection[method](point[0], point[1]); }\" did not thr…"
-    },
-    {
-      "file": "selection/collapse-30.html",
-      "reason": "928 of 5133 subtests fail; first: assert_throws_dom: Must throw INDEX_SIZE_ERR when collapse()ing if the offset is negative or greater than the node's length function \"function() { selection[method](point[0], point[1]); }\" did not thr…"
-    },
-    {
-      "file": "selection/collapse-45.html",
-      "reason": "480 of 2655 subtests fail; first: assert_throws_dom: Must throw INDEX_SIZE_ERR when collapse()ing if the offset is negative or greater than the node's length function \"function() { selection[method](point[0], point[1]); }\" did not thr…"
+      "reason": "24 of 24 subtests fail: modify() by line needs layout. First: assert_true: expected true got false"
     },
     {
       "file": "selection/contenteditable/collapse.html",
       "reason": "3 of 3 subtests fail; first: assert_equals: expected Element node <div contenteditable=\"\" id=\"host1\"></div> but got Element node <button id=\"button\"></button>"
     },
     {
-      "file": "selection/contenteditable/modify-around-inline-element-boundary.tentative.html",
-      "reason": "36 of 36 subtests fail; first: getSelection(...).modify is not a function"
-    },
-    {
       "file": "selection/contenteditable/modify-around-non-editable-span.html",
-      "reason": "16 of 16 subtests fail; first: getSelection(...).modify is not a function"
-    },
-    {
-      "file": "selection/contenteditable/modify.tentative.html",
-      "reason": "15 of 15 subtests fail; first: selection.modify is not a function"
+      "reason": "4 of 16 subtests fail: Chromium puts the caret after invisible trailing white space; the text model skips it. First: assert_in_array: value \"(<div contenteditable=\\\"\\\">, 4)\" not in array [\"(<div contenteditable=\\\"\\\">, 3)\", \"(#text \\\"editable\\\", 8)\"]"
     },
     {
       "file": "selection/contenteditable/selection-outside-focused-editing-host.tentative.html",
-      "reason": "2 of 3 subtests fail; first: assert_equals: expected Element node <div contenteditable=\"\">editable text</div> but got Element node <body> <div><span>non-editable</span> text</div> <div con..."
-    },
-    {
-      "file": "selection/extend-00.html",
-      "reason": "368 of 2024 subtests fail; first: assert_throws_dom: extend() to an offset that's greater than node length (17) must throw IndexSizeError function \"function() { selection.extend(node, offset); }\" did not throw"
-    },
-    {
-      "file": "selection/extend-20.html",
-      "reason": "432 of 2376 subtests fail; first: assert_throws_dom: extend() to an offset that's greater than node length (17) must throw IndexSizeError function \"function() { selection.extend(node, offset); }\" did not throw"
-    },
-    {
-      "file": "selection/extend-40.html",
-      "reason": "32 of 176 subtests fail; first: assert_throws_dom: extend() to an offset that's greater than node length (17) must throw IndexSizeError function \"function() { selection.extend(node, offset); }\" did not throw"
+      "reason": "2 of 3 subtests fail; first: assert_equals: expected Element node <div contenteditable=\"\">editable text</div> but got Element node <body> <div><span>non-editable</span> text</div…"
     },
     {
       "file": "selection/extend-selection-backward-on-input.html",
@@ -3265,100 +3205,60 @@
       "reason": "1 of 1 subtests fail; first: missing script /resources/WebIDLParser.js The sparse checkout leaves out resources/WebIDLParser.js."
     },
     {
-      "file": "selection/modify-extend-word-trailing-inline-block.tentative.html",
-      "reason": "1 of 1 subtests fail; first: selection.modify is not a function"
-    },
-    {
       "file": "selection/modify-line-flex-column.tentative.html",
-      "reason": "2 of 2 subtests fail; first: selection.modify is not a function"
+      "reason": "2 of 2 subtests fail: modify() by line needs layout. First: assert_equals: expected Text node \"Two\" but got Text node \"One\""
     },
     {
       "file": "selection/modify-line-flex-row.tentative.html",
-      "reason": "2 of 2 subtests fail; first: selection.modify is not a function"
+      "reason": "2 of 2 subtests fail: modify() by line needs layout. First: assert_equals: expected Text node \"Two\" but got Text node \"One\""
     },
     {
       "file": "selection/modify-line-grid-basic.tentative.html",
-      "reason": "2 of 2 subtests fail; first: selection.modify is not a function"
-    },
-    {
-      "file": "selection/modify.tentative.html",
-      "reason": "7 of 7 subtests fail; first: selection.modify is not a function"
-    },
-    {
-      "file": "selection/move-by-word-korean.html",
-      "reason": "4 of 4 subtests fail; first: selection.modify is not a function"
-    },
-    {
-      "file": "selection/move-by-word-with-symbol.html",
-      "reason": "6 of 6 subtests fail; first: selection.modify is not a function"
+      "reason": "2 of 2 subtests fail: modify() by line needs layout. First: assert_equals: expected Text node \"Two\" but got Text node \"One\""
     },
     {
       "file": "selection/move-paragraph-cross-editing-boundary.tentative.html",
-      "reason": "2 of 2 subtests fail; first: selection.modify is not a function"
-    },
-    {
-      "file": "selection/move-paragraphboundary-cross-editing-boundary.tentative.html",
-      "reason": "2 of 2 subtests fail; first: selection.modify is not a function"
-    },
-    {
-      "file": "selection/removeRange.html",
-      "reason": "1 of 29 subtests fail; first: assert_throws_js: function \"function() { selection.removeRange(null); }\" threw object \"NotFoundError: Invalid range.\" (\"NotFoundError\") expected instance of function \"function TypeError() { [native co…"
+      "reason": "2 of 2 subtests fail: modify() by paragraph needs layout. First: assert_equals: expected \"P1\" but got \"World\""
     },
     {
       "file": "selection/script-and-style-elements.html",
-      "reason": "1 of 1 subtests fail; first: assert_equals: expected \"\\nstyle { display:block; color: green; } script { color: blue; }\\nfunction test_block_script() { let pre = document.createElement(\\\"pre\\\"); pre.append(document.createTextNode(…"
-    },
-    {
-      "file": "selection/selectAllChildren.html",
-      "reason": "531 of 2242 subtests fail; first: assert_equals: selectAllChildren must do nothing expected 0 but got 1"
+      "reason": "1 of 1 subtests fail; first: assert_equals: expected \"\\nstyle { display:block; color: green; } script { color: blue; }\\nfunction test_block_script() { let pre = document.createEl…"
     },
     {
       "file": "selection/selection-content-visibility-hidden.html",
-      "reason": "1 of 1 subtests fail; first: assert_equals: Text with content-visibility: hidden should not be selected expected \"\" but got \"This is hidden text.\\n\\n \\n promise_test(async t => {\\n const range = document.createRange();\\n range.se…"
+      "reason": "1 of 1 subtests fail; first: assert_equals: Text with content-visibility: hidden should not be selected expected \"\" but got \"This is hidden text.\\n\\n \\n promise_test(async t => {…"
     },
     {
       "file": "selection/selection-modify-across-minimum-table.html",
-      "reason": "2 of 2 subtests fail; first: getSelection(...).modify is not a function"
+      "reason": "2 of 2 subtests fail: the runner loads no ?granularity= variant, so modify() gets granularity null. First: assert_false: expected false got true"
     },
     {
       "file": "selection/selection-modify-across-table-containing-caption.html",
-      "reason": "2 of 2 subtests fail; first: getSelection(...).modify is not a function"
+      "reason": "2 of 2 subtests fail: the runner loads no ?granularity= variant, so modify() gets granularity null. First: assert_false: expected false got true"
     },
     {
       "file": "selection/selection-modify-across-table-containing-col.html",
-      "reason": "2 of 2 subtests fail; first: getSelection(...).modify is not a function"
+      "reason": "2 of 2 subtests fail: the runner loads no ?granularity= variant, so modify() gets granularity null. First: assert_false: expected false got true"
     },
     {
       "file": "selection/selection-modify-across-table-containing-tfoot-after-tbody.html",
-      "reason": "2 of 2 subtests fail; first: getSelection(...).modify is not a function"
+      "reason": "2 of 2 subtests fail: the runner loads no ?granularity= variant, so modify() gets granularity null. First: assert_false: expected false got true"
     },
     {
       "file": "selection/selection-modify-across-table-containing-tfoot-before-tbody.html",
-      "reason": "2 of 2 subtests fail; first: getSelection(...).modify is not a function"
+      "reason": "2 of 2 subtests fail: the runner loads no ?granularity= variant, so modify() gets granularity null. First: assert_false: expected false got true"
     },
     {
       "file": "selection/selection-modify-across-table-containing-thead.html",
-      "reason": "2 of 2 subtests fail; first: getSelection(...).modify is not a function"
-    },
-    {
-      "file": "selection/selection-modify-extend-word-generated-content.html",
-      "reason": "2 of 2 subtests fail; first: getSelection(...).modify is not a function"
-    },
-    {
-      "file": "selection/selection-nested-video.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
+      "reason": "2 of 2 subtests fail: the runner loads no ?granularity= variant, so modify() gets granularity null. First: assert_false: expected false got true"
     },
     {
       "file": "selection/selection-range-after-editinghost-removed.html",
-      "reason": "2 of 4 subtests fail; first: assert_equals: focusNode should be the container expected Element node <div id=\"container\"><div contenteditable=\"true\">ABC<br></... but got Element node <div contenteditable=\"true\">ABC<br></div>"
+      "reason": "2 of 4 subtests fail; first: assert_equals: focusNode should be the container expected Element node <div id=\"container\"><div contenteditable=\"true\">ABC<br></... but got Element n…"
     },
     {
       "file": "selection/selection-range-in-shadow-after-the-shadow-removed.tentative.html",
       "reason": "4 of 4 subtests fail; first: Shadow root mode must be \"open\" or \"closed\"."
-    },
-    {
-      "file": "selection/setBaseAndExtent.html",
-      "reason": "20 of 120 subtests fail; first: assert_equals: expected 0 but got 1"
     },
     {
       "file": "selection/shadow-dom/cross-shadow-boundary-extend.html",
@@ -3370,27 +3270,19 @@
     },
     {
       "file": "selection/shadow-dom/tentative/Range-isPointInRange.html",
-      "reason": "2 of 2 subtests fail; first: assert_implements: GetComposedRanges is not supported undefined"
+      "reason": "2 of 2 subtests fail; first: Cannot read properties of null (reading 'getElementById')"
     },
     {
       "file": "selection/shadow-dom/tentative/Selection-anchor-focus-rescoping.tentative.html",
-      "reason": "16 of 21 subtests fail; first: assert_false: anchorNode Text node \"Open shadow text\" is in a shadow tree expected false got true"
-    },
-    {
-      "file": "selection/shadow-dom/tentative/Selection-collapse-and-extend.html",
-      "reason": "4 of 4 subtests fail; first: getSelection(...).getComposedRanges is not a function"
-    },
-    {
-      "file": "selection/shadow-dom/tentative/Selection-deleteFromDocument-around-shadow.html",
-      "reason": "4 of 33 subtests fail; first: assert_equals: expected \"<span>InnerText</span>\" but got \"<span>Text</span>\""
+      "reason": "16 of 21 subtests fail: anchorNode/focusNode are not rescoped out of shadow trees; Chromium does not rescope them either (selection-api#361). First: assert_false: anchorNode Text node \"Open shadow text\" is in a shadow tree expected false got true"
     },
     {
       "file": "selection/shadow-dom/tentative/Selection-direction.html",
-      "reason": "7 of 7 subtests fail; first: assert_equals: expected (string) \"none\" but got (undefined) undefined"
+      "reason": "4 of 7 subtests fail: window named access misses ids inserted with innerHTML (host is not defined). First: host is not defined"
     },
     {
       "file": "selection/shadow-dom/tentative/Selection-getComposedRanges-collapsed.html",
-      "reason": "1 of 1 subtests fail; first: Cannot read properties of null (reading 'nodeType')"
+      "reason": "1 of 1 subtests fail; first: Failed to execute 'setBaseAndExtent' on 'Selection': parameter 1 is not of type 'Node'."
     },
     {
       "file": "selection/shadow-dom/tentative/Selection-getComposedRanges-dom-mutations-removal.html",
@@ -3402,19 +3294,11 @@
     },
     {
       "file": "selection/shadow-dom/tentative/Selection-getComposedRanges-slot.html",
-      "reason": "3 of 3 subtests fail; first: host is not defined"
-    },
-    {
-      "file": "selection/shadow-dom/tentative/Selection-getComposedRanges.html",
-      "reason": "11 of 12 subtests fail; first: getSelection(...).getComposedRanges is not a function"
+      "reason": "3 of 3 subtests fail: window named access misses ids inserted with innerHTML (host is not defined). First: host is not defined"
     },
     {
       "file": "selection/shadow-dom/tentative/Selection-isCollapsed.html",
       "reason": "1 of 1 subtests fail; first: Cannot read properties of null (reading 'getElementById')"
-    },
-    {
-      "file": "selection/shadow-dom/tentative/Selection-later-become-slotted-content.html",
-      "reason": "1 of 1 subtests fail; first: sel.getComposedRanges is not a function"
     },
     {
       "file": "selection/textcontrols/selectionchange-on-shadow-dom.html",

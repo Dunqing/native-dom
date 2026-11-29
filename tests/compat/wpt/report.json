@@ -14,11 +14,11 @@
       "durationMs": 1530717,
       "totals": {
         "files": 2612,
-        "subtests": 106876,
-        "pass": 94937,
+        "subtests": 106354,
+        "pass": 98880,
         "needs-layout": 436,
-        "needs-navigation": 1850,
-        "real-gap": 8794,
+        "needs-navigation": 1834,
+        "real-gap": 4345,
         "harness-limitation": 859,
         "unexpected": 0,
         "unclassified": 0
@@ -169,11 +169,11 @@
         },
         "selection": {
           "files": 132,
-          "subtests": 34606,
-          "pass": 29849,
+          "subtests": 34084,
+          "pass": 33792,
           "needs-layout": 1,
-          "needs-navigation": 79,
-          "real-gap": 4581,
+          "needs-navigation": 63,
+          "real-gap": 132,
           "harness-limitation": 96,
           "unexpected": 0,
           "unclassified": 0
@@ -37341,31 +37341,8 @@
         {
           "file": "selection/addRange-08.html",
           "harness": "OK",
-          "subtests": 406,
-          "pass": 232,
-          "failureCounts": {
-            "real-gap": 174
-          },
-          "failureSamples": [
-            {
-              "name": "Range 8 [detachedPara1.firstChild, 0, detachedPara1.firstChild, 0] followed by Range 0 [paras[0].firstChild, 0, paras[0].firstChild, 0]: first addRange() must do nothing",
-              "status": "FAIL",
-              "message": "assert_equals: The operation should not add Range expected 0 but got 1",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Range 8 [detachedPara1.firstChild, 0, detachedPara1.firstChild, 0] followed by Range 1 [paras[0].firstChild, 0, paras[0].firstChild, 1]: first addRange() must do nothing",
-              "status": "FAIL",
-              "message": "assert_equals: The operation should not add Range expected 0 but got 1",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Range 8 [detachedPara1.firstChild, 0, detachedPara1.firstChild, 0] followed by Range 2 [paras[0].firstChild, 2, paras[0].firstChild, 8]: first addRange() must do nothing",
-              "status": "FAIL",
-              "message": "assert_equals: The operation should not add Range expected 0 but got 1",
-              "classification": "real-gap"
-            }
-          ]
+          "subtests": 232,
+          "pass": 232
         },
         {
           "file": "selection/addRange-12.html",
@@ -37388,31 +37365,8 @@
         {
           "file": "selection/addRange-24.html",
           "harness": "OK",
-          "subtests": 1044,
-          "pass": 928,
-          "failureCounts": {
-            "real-gap": 116
-          },
-          "failureSamples": [
-            {
-              "name": "Range 24 [detachedPara1, 0, detachedPara1, 0] followed by Range 0 [paras[0].firstChild, 0, paras[0].firstChild, 0]: first addRange() must do nothing",
-              "status": "FAIL",
-              "message": "assert_equals: The operation should not add Range expected 0 but got 1",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Range 24 [detachedPara1, 0, detachedPara1, 0] followed by Range 1 [paras[0].firstChild, 0, paras[0].firstChild, 1]: first addRange() must do nothing",
-              "status": "FAIL",
-              "message": "assert_equals: The operation should not add Range expected 0 but got 1",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Range 24 [detachedPara1, 0, detachedPara1, 0] followed by Range 2 [paras[0].firstChild, 2, paras[0].firstChild, 8]: first addRange() must do nothing",
-              "status": "FAIL",
-              "message": "assert_equals: The operation should not add Range expected 0 but got 1",
-              "classification": "real-gap"
-            }
-          ]
+          "subtests": 928,
+          "pass": 928
         },
         {
           "file": "selection/addRange-28.html",
@@ -37441,89 +37395,20 @@
         {
           "file": "selection/addRange-44.html",
           "harness": "OK",
-          "subtests": 290,
-          "pass": 232,
-          "failureCounts": {
-            "real-gap": 58
-          },
-          "failureSamples": [
-            {
-              "name": "Range 45 [detachedTextNode, 0, detachedTextNode, 8] followed by Range 0 [paras[0].firstChild, 0, paras[0].firstChild, 0]: first addRange() must do nothing",
-              "status": "FAIL",
-              "message": "assert_equals: The operation should not add Range expected 0 but got 1",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Range 45 [detachedTextNode, 0, detachedTextNode, 8] followed by Range 1 [paras[0].firstChild, 0, paras[0].firstChild, 1]: first addRange() must do nothing",
-              "status": "FAIL",
-              "message": "assert_equals: The operation should not add Range expected 0 but got 1",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Range 45 [detachedTextNode, 0, detachedTextNode, 8] followed by Range 2 [paras[0].firstChild, 2, paras[0].firstChild, 8]: first addRange() must do nothing",
-              "status": "FAIL",
-              "message": "assert_equals: The operation should not add Range expected 0 but got 1",
-              "classification": "real-gap"
-            }
-          ]
+          "subtests": 232,
+          "pass": 232
         },
         {
           "file": "selection/addRange-48.html",
           "harness": "OK",
-          "subtests": 348,
-          "pass": 232,
-          "failureCounts": {
-            "real-gap": 116
-          },
-          "failureSamples": [
-            {
-              "name": "Range 50 [detachedComment, 3, detachedComment, 4] followed by Range 0 [paras[0].firstChild, 0, paras[0].firstChild, 0]: first addRange() must do nothing",
-              "status": "FAIL",
-              "message": "assert_equals: The operation should not add Range expected 0 but got 1",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Range 50 [detachedComment, 3, detachedComment, 4] followed by Range 1 [paras[0].firstChild, 0, paras[0].firstChild, 1]: first addRange() must do nothing",
-              "status": "FAIL",
-              "message": "assert_equals: The operation should not add Range expected 0 but got 1",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Range 50 [detachedComment, 3, detachedComment, 4] followed by Range 2 [paras[0].firstChild, 2, paras[0].firstChild, 8]: first addRange() must do nothing",
-              "status": "FAIL",
-              "message": "assert_equals: The operation should not add Range expected 0 but got 1",
-              "classification": "real-gap"
-            }
-          ]
+          "subtests": 232,
+          "pass": 232
         },
         {
           "file": "selection/addRange-52.html",
           "harness": "OK",
-          "subtests": 290,
-          "pass": 232,
-          "failureCounts": {
-            "real-gap": 58
-          },
-          "failureSamples": [
-            {
-              "name": "Range 55 [docfrag, 0, docfrag, 0] followed by Range 0 [paras[0].firstChild, 0, paras[0].firstChild, 0]: first addRange() must do nothing",
-              "status": "FAIL",
-              "message": "assert_equals: The operation should not add Range expected 0 but got 1",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Range 55 [docfrag, 0, docfrag, 0] followed by Range 1 [paras[0].firstChild, 0, paras[0].firstChild, 1]: first addRange() must do nothing",
-              "status": "FAIL",
-              "message": "assert_equals: The operation should not add Range expected 0 but got 1",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Range 55 [docfrag, 0, docfrag, 0] followed by Range 2 [paras[0].firstChild, 2, paras[0].firstChild, 8]: first addRange() must do nothing",
-              "status": "FAIL",
-              "message": "assert_equals: The operation should not add Range expected 0 but got 1",
-              "classification": "real-gap"
-            }
-          ]
+          "subtests": 232,
+          "pass": 232
         },
         {
           "file": "selection/addRange-56.html",
@@ -37611,27 +37496,27 @@
           "file": "selection/bidi/modify-extend-by-character.html",
           "harness": "OK",
           "subtests": 28,
-          "pass": 0,
+          "pass": 18,
           "failureCounts": {
-            "real-gap": 28
+            "real-gap": 10
           },
           "failureSamples": [
             {
-              "name": "LTR text in LTR paragraph: extend forward 2 chars",
+              "name": "RTL text in LTR paragraph: extend right 2 chars",
               "status": "FAIL",
-              "message": "selection.modify is not a function",
+              "message": "assert_equals: focusOffset after extend expected 2 but got 6",
               "classification": "real-gap"
             },
             {
-              "name": "LTR text in LTR paragraph: extend backward 2 chars",
+              "name": "RTL text in LTR paragraph: extend left 2 chars",
               "status": "FAIL",
-              "message": "selection.modify is not a function",
+              "message": "assert_equals: focusOffset after extend expected 4 but got 0",
               "classification": "real-gap"
             },
             {
-              "name": "RTL text in RTL paragraph: extend forward 2 chars",
+              "name": "LTR text in RTL paragraph: extend right 2 chars",
               "status": "FAIL",
-              "message": "selection.modify is not a function",
+              "message": "assert_equals: focusOffset after extend expected 5 but got 1",
               "classification": "real-gap"
             }
           ]
@@ -37640,27 +37525,27 @@
           "file": "selection/bidi/modify-move-by-character.html",
           "harness": "OK",
           "subtests": 28,
-          "pass": 0,
+          "pass": 18,
           "failureCounts": {
-            "real-gap": 28
+            "real-gap": 10
           },
           "failureSamples": [
             {
-              "name": "LTR text in LTR paragraph: move forward 2 chars",
+              "name": "RTL text in LTR paragraph: move right 2 chars",
               "status": "FAIL",
-              "message": "selection.modify is not a function",
+              "message": "assert_equals: expected 2 but got 6",
               "classification": "real-gap"
             },
             {
-              "name": "LTR text in LTR paragraph: move backward 2 chars",
+              "name": "RTL text in LTR paragraph: move left 2 chars",
               "status": "FAIL",
-              "message": "selection.modify is not a function",
+              "message": "assert_equals: expected 4 but got 0",
               "classification": "real-gap"
             },
             {
-              "name": "RTL text in RTL paragraph: move forward 2 chars",
+              "name": "LTR text in RTL paragraph: move right 2 chars",
               "status": "FAIL",
-              "message": "selection.modify is not a function",
+              "message": "assert_equals: expected 5 but got 1",
               "classification": "real-gap"
             }
           ]
@@ -37669,30 +37554,7 @@
           "file": "selection/bidi/modify.tentative.html",
           "harness": "OK",
           "subtests": 36,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 36
-          },
-          "failureSamples": [
-            {
-              "name": "LTR text with left direction in ltr context",
-              "status": "FAIL",
-              "message": "selection.modify is not a function",
-              "classification": "real-gap"
-            },
-            {
-              "name": "RTL text with left direction in ltr context",
-              "status": "FAIL",
-              "message": "selection.modify is not a function",
-              "classification": "real-gap"
-            },
-            {
-              "name": "RTL+LTR text with left direction in ltr context",
-              "status": "FAIL",
-              "message": "selection.modify is not a function",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 36
         },
         {
           "file": "selection/canvas-click.html",
@@ -37740,19 +37602,19 @@
             {
               "name": "Caret position should be correct in moving up horizontal div when selection was left to right with line granularity",
               "status": "FAIL",
-              "message": "selection.modify is not a function",
+              "message": "assert_true: expected true got false",
               "classification": "real-gap"
             },
             {
               "name": "Caret position should be correct in moving up horizontal div when selection was right to left with line granularity",
               "status": "FAIL",
-              "message": "selection.modify is not a function",
+              "message": "assert_true: expected true got false",
               "classification": "real-gap"
             },
             {
               "name": "Caret position should be correct in moving down horizontal div when selection was left to right with line granularity",
               "status": "FAIL",
-              "message": "selection.modify is not a function",
+              "message": "assert_true: expected true got false",
               "classification": "real-gap"
             }
           ]
@@ -37821,117 +37683,25 @@
           "file": "selection/collapse-00.html",
           "harness": "OK",
           "subtests": 2655,
-          "pass": 2175,
-          "failureCounts": {
-            "real-gap": 480
-          },
-          "failureSamples": [
-            {
-              "name": "collapse() on [] to [paras[0].firstChild, -1]",
-              "status": "FAIL",
-              "message": "assert_throws_dom: Must throw INDEX_SIZE_ERR when collapse()ing if the offset is negative or greater than the node's length function \"function() {\n            s",
-              "classification": "real-gap"
-            },
-            {
-              "name": "setPosition() on [] to [paras[0].firstChild, -1]",
-              "status": "FAIL",
-              "message": "assert_throws_dom: Must throw INDEX_SIZE_ERR when setPosition()ing if the offset is negative or greater than the node's length function \"function() {\n          ",
-              "classification": "real-gap"
-            },
-            {
-              "name": "collapse() on [] to [paras[1].firstChild, -1]",
-              "status": "FAIL",
-              "message": "assert_throws_dom: Must throw INDEX_SIZE_ERR when collapse()ing if the offset is negative or greater than the node's length function \"function() {\n            s",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 2655
         },
         {
           "file": "selection/collapse-15.html",
           "harness": "OK",
           "subtests": 2655,
-          "pass": 2175,
-          "failureCounts": {
-            "real-gap": 480
-          },
-          "failureSamples": [
-            {
-              "name": "collapse() on [document.documentElement, 0, document.documentElement, 1] to [paras[0].firstChild, -1]",
-              "status": "FAIL",
-              "message": "assert_throws_dom: Must throw INDEX_SIZE_ERR when collapse()ing if the offset is negative or greater than the node's length function \"function() {\n            s",
-              "classification": "real-gap"
-            },
-            {
-              "name": "setPosition() on [document.documentElement, 0, document.documentElement, 1] to [paras[0].firstChild, -1]",
-              "status": "FAIL",
-              "message": "assert_throws_dom: Must throw INDEX_SIZE_ERR when setPosition()ing if the offset is negative or greater than the node's length function \"function() {\n          ",
-              "classification": "real-gap"
-            },
-            {
-              "name": "collapse() on [document.documentElement, 0, document.documentElement, 1] to [paras[1].firstChild, -1]",
-              "status": "FAIL",
-              "message": "assert_throws_dom: Must throw INDEX_SIZE_ERR when collapse()ing if the offset is negative or greater than the node's length function \"function() {\n            s",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 2655
         },
         {
           "file": "selection/collapse-30.html",
           "harness": "OK",
           "subtests": 5133,
-          "pass": 4205,
-          "failureCounts": {
-            "real-gap": 928
-          },
-          "failureSamples": [
-            {
-              "name": "collapse() on [paras[0], 0, paras[0].firstChild, 7] to [paras[0].firstChild, -1]",
-              "status": "FAIL",
-              "message": "assert_throws_dom: Must throw INDEX_SIZE_ERR when collapse()ing if the offset is negative or greater than the node's length function \"function() {\n            s",
-              "classification": "real-gap"
-            },
-            {
-              "name": "setPosition() on [paras[0], 0, paras[0].firstChild, 7] to [paras[0].firstChild, -1]",
-              "status": "FAIL",
-              "message": "assert_throws_dom: Must throw INDEX_SIZE_ERR when setPosition()ing if the offset is negative or greater than the node's length function \"function() {\n          ",
-              "classification": "real-gap"
-            },
-            {
-              "name": "collapse() on [paras[0], 0, paras[0].firstChild, 7] to [paras[1].firstChild, -1]",
-              "status": "FAIL",
-              "message": "assert_throws_dom: Must throw INDEX_SIZE_ERR when collapse()ing if the offset is negative or greater than the node's length function \"function() {\n            s",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 5133
         },
         {
           "file": "selection/collapse-45.html",
           "harness": "OK",
           "subtests": 2655,
-          "pass": 2175,
-          "failureCounts": {
-            "real-gap": 480
-          },
-          "failureSamples": [
-            {
-              "name": "collapse() on [paras[0], 0, paras[0].firstChild, 7] to [paras[0].firstChild, -1]",
-              "status": "FAIL",
-              "message": "assert_throws_dom: Must throw INDEX_SIZE_ERR when collapse()ing if the offset is negative or greater than the node's length function \"function() {\n            s",
-              "classification": "real-gap"
-            },
-            {
-              "name": "setPosition() on [paras[0], 0, paras[0].firstChild, 7] to [paras[0].firstChild, -1]",
-              "status": "FAIL",
-              "message": "assert_throws_dom: Must throw INDEX_SIZE_ERR when setPosition()ing if the offset is negative or greater than the node's length function \"function() {\n          ",
-              "classification": "real-gap"
-            },
-            {
-              "name": "collapse() on [paras[0], 0, paras[0].firstChild, 7] to [paras[1].firstChild, -1]",
-              "status": "FAIL",
-              "message": "assert_throws_dom: Must throw INDEX_SIZE_ERR when collapse()ing if the offset is negative or greater than the node's length function \"function() {\n            s",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 2655
         },
         {
           "file": "selection/collapse.htm",
@@ -38019,56 +37789,33 @@
           "file": "selection/contenteditable/modify-around-inline-element-boundary.tentative.html",
           "harness": "OK",
           "subtests": 36,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 36
-          },
-          "failureSamples": [
-            {
-              "name": "Selection.modify(\"move\", \"right\", \"character\") when \"ab[]c<span>def</span>\"",
-              "status": "FAIL",
-              "message": "getSelection(...).modify is not a function",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Selection.modify(\"move\", \"right\", \"character\") when \"abc[]<span>def</span>\"",
-              "status": "FAIL",
-              "message": "getSelection(...).modify is not a function",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Selection.modify(\"move\", \"right\", \"character\") when \"<b>ab[]c</b><i>def</i>\"",
-              "status": "FAIL",
-              "message": "getSelection(...).modify is not a function",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 36
         },
         {
           "file": "selection/contenteditable/modify-around-non-editable-span.html",
           "harness": "OK",
           "subtests": 16,
-          "pass": 0,
+          "pass": 12,
           "failureCounts": {
-            "real-gap": 16
+            "real-gap": 4
           },
           "failureSamples": [
             {
-              "name": "getSelection().modify(\"move\", \"forward\", \"character\") when \" []<span contenteditable=false>\"",
+              "name": "getSelection().modify(\"move\", \"backward\", \"character\") when \"editable<span contenteditable=false>...</span>[] \"",
               "status": "FAIL",
-              "message": "getSelection(...).modify is not a function",
+              "message": "assert_in_array: value \"(<div contenteditable=\\\"\\\">, 4)\" not in array [\"(<div contenteditable=\\\"\\\">, 3)\", \"(#text \\\"editable\\\", 8)\"]",
               "classification": "real-gap"
             },
             {
-              "name": "getSelection().modify(\"move\", \"forward\", \"character\") when \"editable[]<span contenteditable=false>\"",
+              "name": "getSelection().modify(\"move\", \"left\", \"character\") when \"editable<span contenteditable=false>...</span>[] \"",
               "status": "FAIL",
-              "message": "getSelection(...).modify is not a function",
+              "message": "assert_in_array: value \"(<div contenteditable=\\\"\\\">, 4)\" not in array [\"(<div contenteditable=\\\"\\\">, 3)\", \"(#text \\\"editable\\\", 8)\"]",
               "classification": "real-gap"
             },
             {
-              "name": "getSelection().modify(\"move\", \"right\", \"character\") when \" []<span contenteditable=false>\"",
+              "name": "getSelection().modify(\"move\", \"backward\", \"character\") after getSelection().selectAllChildren(editingHost) when \"editable<span contenteditable=false>...</span>[] \"",
               "status": "FAIL",
-              "message": "getSelection(...).modify is not a function",
+              "message": "assert_in_array: value \"(<div contenteditable=\\\"\\\">, 4)\" not in array [\"(<div contenteditable=\\\"\\\">, 3)\", \"(#text \\\"editable\\\", 8)\"]",
               "classification": "real-gap"
             }
           ]
@@ -38077,30 +37824,7 @@
           "file": "selection/contenteditable/modify.tentative.html",
           "harness": "OK",
           "subtests": 15,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 15
-          },
-          "failureSamples": [
-            {
-              "name": "Selection.modify() must not select outside of the host",
-              "status": "FAIL",
-              "message": "selection.modify is not a function",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Selection.modify('move', 'forward', 'lineboundary') must be within the inline editing host: inline",
-              "status": "FAIL",
-              "message": "selection.modify is not a function",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Selection.modify('move', 'backward', 'lineboundary') must be within the inline editing host: inline",
-              "status": "FAIL",
-              "message": "selection.modify is not a function",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 15
         },
         {
           "file": "selection/contenteditable/modifying-selection-with-non-primary-mouse-button.tentative.html",
@@ -38178,7 +37902,7 @@
             {
               "name": "Modifying selection should do nothing",
               "status": "FAIL",
-              "message": "getSelection(...).modify is not a function",
+              "message": "assert_true: expected true got false",
               "classification": "real-gap"
             }
           ]
@@ -38315,88 +38039,19 @@
           "file": "selection/extend-00.html",
           "harness": "OK",
           "subtests": 2024,
-          "pass": 1656,
-          "failureCounts": {
-            "real-gap": 368
-          },
-          "failureSamples": [
-            {
-              "name": "extend() with range 1 [paras[0].firstChild, 0, paras[0].firstChild, 0] and point 0 [paras[0].firstChild, -1]",
-              "status": "FAIL",
-              "message": "assert_throws_dom: extend() to an offset that's greater than node length (17) must throw IndexSizeError function \"function() {\n            selection.extend(node",
-              "classification": "real-gap"
-            },
-            {
-              "name": "extend() with range 1 [paras[0].firstChild, 0, paras[0].firstChild, 0] and point 8 [paras[1].firstChild, -1]",
-              "status": "FAIL",
-              "message": "assert_throws_dom: extend() to an offset that's greater than node length (9) must throw IndexSizeError function \"function() {\n            selection.extend(node,",
-              "classification": "real-gap"
-            },
-            {
-              "name": "extend() with range 1 [paras[0].firstChild, 0, paras[0].firstChild, 0] and point 16 [detachedPara1.firstChild, 0]",
-              "status": "FAIL",
-              "message": "assert_equals: The operation should not update anchorNode expected Text node \"Äb̈c̈d̈ëf̈g̈ḧ\n\" but got Text node \"Opqrstuv\"",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 2024
         },
         {
           "file": "selection/extend-20.html",
           "harness": "OK",
           "subtests": 2376,
-          "pass": 1944,
-          "failureCounts": {
-            "real-gap": 432
-          },
-          "failureSamples": [
-            {
-              "name": "extend() with range 23 [paras[0], 0, paras[0], 0] and point 0 [paras[0].firstChild, -1]",
-              "status": "FAIL",
-              "message": "assert_throws_dom: extend() to an offset that's greater than node length (17) must throw IndexSizeError function \"function() {\n            selection.extend(node",
-              "classification": "real-gap"
-            },
-            {
-              "name": "extend() with range 23 [paras[0], 0, paras[0], 0] and point 8 [paras[1].firstChild, -1]",
-              "status": "FAIL",
-              "message": "assert_throws_dom: extend() to an offset that's greater than node length (9) must throw IndexSizeError function \"function() {\n            selection.extend(node,",
-              "classification": "real-gap"
-            },
-            {
-              "name": "extend() with range 23 [paras[0], 0, paras[0], 0] and point 16 [detachedPara1.firstChild, 0]",
-              "status": "FAIL",
-              "message": "assert_equals: The operation should not update anchorNode expected Element node <p id=\"a\">Äb̈c̈d̈ëf̈g̈ḧ\n</p> but got Text node \"Opqrstuv\"",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 2376
         },
         {
           "file": "selection/extend-40.html",
           "harness": "OK",
           "subtests": 176,
-          "pass": 144,
-          "failureCounts": {
-            "real-gap": 32
-          },
-          "failureSamples": [
-            {
-              "name": "extend() forwards with range 40 [paras[3], 1, comment, 8] and point 0 [paras[0].firstChild, -1]",
-              "status": "FAIL",
-              "message": "assert_throws_dom: extend() to an offset that's greater than node length (17) must throw IndexSizeError function \"function() {\n            selection.extend(node",
-              "classification": "real-gap"
-            },
-            {
-              "name": "extend() backwards with range 40 [paras[3], 1, comment, 8] and point 0 [paras[0].firstChild, -1]",
-              "status": "FAIL",
-              "message": "assert_throws_dom: extend() to an offset that's greater than node length (17) must throw IndexSizeError function \"function() {\n            selection.extend(node",
-              "classification": "real-gap"
-            },
-            {
-              "name": "extend() forwards with range 40 [paras[3], 1, comment, 8] and point 8 [paras[1].firstChild, -1]",
-              "status": "FAIL",
-              "message": "assert_throws_dom: extend() to an offset that's greater than node length (9) must throw IndexSizeError function \"function() {\n            selection.extend(node,",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 176
         },
         {
           "file": "selection/extend-exception.html",
@@ -38618,18 +38273,7 @@
           "file": "selection/modify-extend-word-trailing-inline-block.tentative.html",
           "harness": "OK",
           "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "Selection.modify: Extending a word towards the end of a line ended by an inline-block.",
-              "status": "FAIL",
-              "message": "selection.modify is not a function",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 1
         },
         {
           "file": "selection/modify-line-flex-column.tentative.html",
@@ -38643,13 +38287,13 @@
             {
               "name": "forward",
               "status": "FAIL",
-              "message": "selection.modify is not a function",
+              "message": "assert_equals: expected Text node \"Two\" but got Text node \"One\"",
               "classification": "real-gap"
             },
             {
               "name": "backward",
               "status": "FAIL",
-              "message": "selection.modify is not a function",
+              "message": "assert_equals: expected Text node \"Two\" but got Text node \"Three\"",
               "classification": "real-gap"
             }
           ]
@@ -38666,13 +38310,13 @@
             {
               "name": "forward",
               "status": "FAIL",
-              "message": "selection.modify is not a function",
+              "message": "assert_equals: expected Text node \"Two\" but got Text node \"One\"",
               "classification": "real-gap"
             },
             {
               "name": "backward",
               "status": "FAIL",
-              "message": "selection.modify is not a function",
+              "message": "assert_equals: expected Text node \"Two\" but got Text node \"Three\"",
               "classification": "real-gap"
             }
           ]
@@ -38689,13 +38333,13 @@
             {
               "name": "forward",
               "status": "FAIL",
-              "message": "selection.modify is not a function",
+              "message": "assert_equals: expected Text node \"Two\" but got Text node \"One\"",
               "classification": "real-gap"
             },
             {
               "name": "backward",
               "status": "FAIL",
-              "message": "selection.modify is not a function",
+              "message": "assert_equals: expected Text node \"Two\" but got Text node \"Three\"",
               "classification": "real-gap"
             }
           ]
@@ -38704,55 +38348,25 @@
           "file": "selection/modify.tentative.html",
           "harness": "OK",
           "subtests": 7,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 7
-          },
-          "failureSamples": [
-            {
-              "name": "Stop at previous word boundary when whitespaces are trimmed",
-              "status": "FAIL",
-              "message": "selection.modify is not a function",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Jump linefeed forward",
-              "status": "FAIL",
-              "message": "selection.modify is not a function",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Jump linefeed backward",
-              "status": "FAIL",
-              "message": "selection.modify is not a function",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 7
         },
         {
           "file": "selection/move-by-word-korean.html",
           "harness": "OK",
           "subtests": 4,
-          "pass": 0,
+          "pass": 2,
           "failureCounts": {
-            "real-gap": 2,
             "harness-limitation": 2
           },
           "failureSamples": [
             {
-              "name": "Korean/Latin transition should be considered a word boundary when moving forward",
-              "status": "FAIL",
-              "message": "selection.modify is not a function",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Korean/Latin transition should be considered a word boundary when moving backward",
-              "status": "FAIL",
-              "message": "selection.modify is not a function",
-              "classification": "real-gap"
-            },
-            {
               "name": "Latin/Korean transition should be considered a word boundary when moving forward",
+              "status": "FAIL",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: action_sequence() is not implemented by testdriver-vendor.js\"",
+              "classification": "harness-limitation"
+            },
+            {
+              "name": "Latin/Korean transition should be considered a word boundary when moving backward",
               "status": "FAIL",
               "message": "promise_test: Unhandled rejection with value: object \"Error: action_sequence() is not implemented by testdriver-vendor.js\"",
               "classification": "harness-limitation"
@@ -38763,26 +38377,25 @@
           "file": "selection/move-by-word-with-symbol.html",
           "harness": "OK",
           "subtests": 6,
-          "pass": 0,
+          "pass": 2,
           "failureCounts": {
-            "real-gap": 2,
             "harness-limitation": 4
           },
           "failureSamples": [
             {
-              "name": "Symbols should be included while moving backward by word",
-              "status": "FAIL",
-              "message": "selection.modify is not a function",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Symbols should be included while moving forward by word",
-              "status": "FAIL",
-              "message": "selection.modify is not a function",
-              "classification": "real-gap"
-            },
-            {
               "name": "Symbols should be included while moving backward by word in textarea element",
+              "status": "FAIL",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: action_sequence() is not implemented by testdriver-vendor.js\"",
+              "classification": "harness-limitation"
+            },
+            {
+              "name": "Symbols should be included while moving forward by word in textarea element",
+              "status": "FAIL",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: action_sequence() is not implemented by testdriver-vendor.js\"",
+              "classification": "harness-limitation"
+            },
+            {
+              "name": "Symbols should be included while moving backward by word in input element",
               "status": "FAIL",
               "message": "promise_test: Unhandled rejection with value: object \"Error: action_sequence() is not implemented by testdriver-vendor.js\"",
               "classification": "harness-limitation"
@@ -38801,13 +38414,13 @@
             {
               "name": "cross editing boundary",
               "status": "FAIL",
-              "message": "selection.modify is not a function",
+              "message": "assert_equals: expected \"P1\" but got \"World\"",
               "classification": "real-gap"
             },
             {
               "name": "not cross editing boundary",
               "status": "FAIL",
-              "message": "selection.modify is not a function",
+              "message": "assert_equals: expected \"P1\" but got \"World\"",
               "classification": "real-gap"
             }
           ]
@@ -38816,53 +38429,13 @@
           "file": "selection/move-paragraphboundary-cross-editing-boundary.tentative.html",
           "harness": "OK",
           "subtests": 2,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 2
-          },
-          "failureSamples": [
-            {
-              "name": "cross editing boundary",
-              "status": "FAIL",
-              "message": "selection.modify is not a function",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Selection.modify(): move by paragraphboundary cross editing boundary",
-              "status": "FAIL",
-              "message": "selection.modify is not a function",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 2
         },
         {
           "file": "selection/move-selection-range-into-different-root.tentative.html",
           "harness": "OK",
           "subtests": 16,
-          "pass": 0,
-          "failureCounts": {
-            "needs-navigation": 16
-          },
-          "failureSamples": [
-            {
-              "name": "Set selection range into a document fragment with selectNode",
-              "status": "FAIL",
-              "message": "assert_equals: expected 0 but got 1",
-              "classification": "needs-navigation"
-            },
-            {
-              "name": "Set selection range into a sub-document with selectNode",
-              "status": "FAIL",
-              "message": "assert_equals: expected 0 but got 1",
-              "classification": "needs-navigation"
-            },
-            {
-              "name": "Set selection range into a document fragment with selectNodeContents",
-              "status": "FAIL",
-              "message": "assert_equals: expected 0 but got 1",
-              "classification": "needs-navigation"
-            }
-          ]
+          "pass": 16
         },
         {
           "file": "selection/onselectionchange-on-distinct-text-controls.html",
@@ -38915,18 +38488,7 @@
           "file": "selection/removeRange.html",
           "harness": "OK",
           "subtests": 29,
-          "pass": 28,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "removeRange() argument is non-optional Range",
-              "status": "FAIL",
-              "message": "assert_throws_js: function \"function() { selection.removeRange(null); }\" threw object \"NotFoundError: Invalid range.\" (\"NotFoundError\") expected instance of fun",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 29
         },
         {
           "file": "selection/script-and-style-elements.html",
@@ -38966,30 +38528,7 @@
           "file": "selection/selectAllChildren.html",
           "harness": "OK",
           "subtests": 2242,
-          "pass": 1711,
-          "failureCounts": {
-            "real-gap": 531
-          },
-          "failureSamples": [
-            {
-              "name": "Range 0 [], node 6 detachedPara1",
-              "status": "FAIL",
-              "message": "assert_equals: selectAllChildren must do nothing expected 0 but got 1",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Range 0 [], node 7 detachedPara1.firstChild",
-              "status": "FAIL",
-              "message": "assert_equals: selectAllChildren must do nothing expected 0 but got 1",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Range 0 [], node 8 detachedPara1",
-              "status": "FAIL",
-              "message": "assert_equals: selectAllChildren must do nothing expected 0 but got 1",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 2242
         },
         {
           "file": "selection/selection-content-visibility-hidden.html",
@@ -39089,13 +38628,13 @@
             {
               "name": "modify(\"move\", \"forward\", \"null\") should be reachable outside the table",
               "status": "FAIL",
-              "message": "getSelection(...).modify is not a function",
+              "message": "assert_false: expected false got true",
               "classification": "real-gap"
             },
             {
               "name": "modify(\"move\", \"backward\", \"null\") should be reachable outside the table",
               "status": "FAIL",
-              "message": "getSelection(...).modify is not a function",
+              "message": "assert_false: expected false got true",
               "classification": "real-gap"
             }
           ]
@@ -39112,13 +38651,13 @@
             {
               "name": "modify(\"move\", \"forward\", \"null\") should be reachable outside the table",
               "status": "FAIL",
-              "message": "getSelection(...).modify is not a function",
+              "message": "assert_false: expected false got true",
               "classification": "real-gap"
             },
             {
               "name": "modify(\"move\", \"backward\", \"null\") should be reachable outside the table",
               "status": "FAIL",
-              "message": "getSelection(...).modify is not a function",
+              "message": "assert_false: expected false got true",
               "classification": "real-gap"
             }
           ]
@@ -39135,13 +38674,13 @@
             {
               "name": "modify(\"move\", \"forward\", \"null\") should be reachable outside the table",
               "status": "FAIL",
-              "message": "getSelection(...).modify is not a function",
+              "message": "assert_false: expected false got true",
               "classification": "real-gap"
             },
             {
               "name": "modify(\"move\", \"backward\", \"null\") should be reachable outside the table",
               "status": "FAIL",
-              "message": "getSelection(...).modify is not a function",
+              "message": "assert_false: expected false got true",
               "classification": "real-gap"
             }
           ]
@@ -39158,13 +38697,13 @@
             {
               "name": "modify(\"move\", \"forward\", \"null\") should be reachable outside the table",
               "status": "FAIL",
-              "message": "getSelection(...).modify is not a function",
+              "message": "assert_false: expected false got true",
               "classification": "real-gap"
             },
             {
               "name": "modify(\"move\", \"backward\", \"null\") should be reachable outside the table",
               "status": "FAIL",
-              "message": "getSelection(...).modify is not a function",
+              "message": "assert_false: expected false got true",
               "classification": "real-gap"
             }
           ]
@@ -39181,13 +38720,13 @@
             {
               "name": "modify(\"move\", \"forward\", \"null\") should be reachable outside the table",
               "status": "FAIL",
-              "message": "getSelection(...).modify is not a function",
+              "message": "assert_false: expected false got true",
               "classification": "real-gap"
             },
             {
               "name": "modify(\"move\", \"backward\", \"null\") should be reachable outside the table",
               "status": "FAIL",
-              "message": "getSelection(...).modify is not a function",
+              "message": "assert_false: expected false got true",
               "classification": "real-gap"
             }
           ]
@@ -39204,13 +38743,13 @@
             {
               "name": "modify(\"move\", \"forward\", \"null\") should be reachable outside the table",
               "status": "FAIL",
-              "message": "getSelection(...).modify is not a function",
+              "message": "assert_false: expected false got true",
               "classification": "real-gap"
             },
             {
               "name": "modify(\"move\", \"backward\", \"null\") should be reachable outside the table",
               "status": "FAIL",
-              "message": "getSelection(...).modify is not a function",
+              "message": "assert_false: expected false got true",
               "classification": "real-gap"
             }
           ]
@@ -39219,42 +38758,13 @@
           "file": "selection/selection-modify-extend-word-generated-content.html",
           "harness": "OK",
           "subtests": 2,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 2
-          },
-          "failureSamples": [
-            {
-              "name": "extending selection from middle of first word of the middle line shouldn't extend the range to the previous line",
-              "status": "FAIL",
-              "message": "getSelection(...).modify is not a function",
-              "classification": "real-gap"
-            },
-            {
-              "name": "extending selection from middle of last word of the middle line shouldn't extend the range to the next line",
-              "status": "FAIL",
-              "message": "getSelection(...).modify is not a function",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 2
         },
         {
           "file": "selection/selection-nested-video.html",
-          "harness": "TIMEOUT",
-          "harnessMessage": "runner timeout",
+          "harness": "OK",
           "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "(harness)",
-              "status": "TIMEOUT",
-              "message": "runner timeout",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 1
         },
         {
           "file": "selection/selection-range-after-editinghost-removed.html",
@@ -39318,30 +38828,7 @@
           "file": "selection/setBaseAndExtent.html",
           "harness": "OK",
           "subtests": 120,
-          "pass": 100,
-          "failureCounts": {
-            "real-gap": 20
-          },
-          "failureSamples": [
-            {
-              "name": "Range 8 [detachedPara1.firstChild, 0, detachedPara1.firstChild, 0] setBaseAndExtent()",
-              "status": "FAIL",
-              "message": "assert_equals: expected 0 but got 1",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Reverse range 8 [detachedPara1.firstChild, 0, detachedPara1.firstChild, 0] setBaseAndExtent()",
-              "status": "FAIL",
-              "message": "assert_equals: expected 0 but got 1",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Range 9 [detachedPara1.firstChild, 0, detachedPara1.firstChild, 1] setBaseAndExtent()",
-              "status": "FAIL",
-              "message": "assert_equals: expected 0 but got 1",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 120
         },
         {
           "file": "selection/shadow-dom/cross-shadow-boundary-extend.html",
@@ -39402,7 +38889,7 @@
             {
               "name": "isPointInRange() test for collapsed selection",
               "status": "FAIL",
-              "message": "assert_implements: GetComposedRanges is not supported undefined",
+              "message": "Cannot read properties of null (reading 'getElementById')",
               "classification": "real-gap"
             },
             {
@@ -39446,86 +38933,39 @@
           "file": "selection/shadow-dom/tentative/Selection-collapse-and-extend.html",
           "harness": "OK",
           "subtests": 4,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 4
-          },
-          "failureSamples": [
-            {
-              "name": "collapse can set selection to a node inside a shadow tree",
-              "status": "FAIL",
-              "message": "getSelection(...).getComposedRanges is not a function",
-              "classification": "real-gap"
-            },
-            {
-              "name": "collapse abort steps when called with a disconnected node inside a shadow tree",
-              "status": "FAIL",
-              "message": "getSelection(...).getComposedRanges is not a function",
-              "classification": "real-gap"
-            },
-            {
-              "name": "extend can set selection to a node inside a shadow tree",
-              "status": "FAIL",
-              "message": "getSelection(...).getComposedRanges is not a function",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 4
         },
         {
           "file": "selection/shadow-dom/tentative/Selection-deleteFromDocument-around-shadow.html",
-          "harness": "TIMEOUT",
-          "harnessMessage": "runner timeout",
+          "harness": "OK",
           "subtests": 33,
-          "pass": 29,
-          "failureCounts": {
-            "real-gap": 4
-          },
-          "failureSamples": [
-            {
-              "name": "Selection.deleteFromDocument() when \"<p>abc[def</p><div><shadow-root><span>Inner]Text</span></shadow-root><span>UnassignedText</span></div>\": getSelection().deleteFromDocument() shouldn't delete the content in the shadow",
-              "status": "FAIL",
-              "message": "assert_equals: expected \"<span>InnerText</span>\" but got \"<span>Text</span>\"",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Selection.deleteFromDocument() when \"<p>abc[def</p><div><shadow-root><span>Inner]Text</span></shadow-root><span>UnassignedText</span></div>\": getSelection().deleteFromDocument() shouldn't delete the content in the parent DOM",
-              "status": "FAIL",
-              "message": "assert_equals: expected \"<p>abcdef</p><div><span>UnassignedText</span></div>\" but got \"<p>abc</p>\"",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Selection.deleteFromDocument() when \"<div><shadow-root><span>Inner[Text</span></shadow-root><span>UnassignedText</span></div><p>abc]def</p>\": getSelection().deleteFromDocument() shouldn't delete the content in the shadow",
-              "status": "FAIL",
-              "message": "assert_equals: expected \"<span>InnerText</span>\" but got \"<span>Inner</span>\"",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 33
         },
         {
           "file": "selection/shadow-dom/tentative/Selection-direction.html",
           "harness": "OK",
           "subtests": 7,
-          "pass": 0,
+          "pass": 3,
           "failureCounts": {
-            "real-gap": 7
+            "real-gap": 4
           },
           "failureSamples": [
             {
-              "name": "direction returns \"none\" when there is no selection",
+              "name": "direction returns \"forward\" when there is a forward selection in the shadow tree",
               "status": "FAIL",
-              "message": "assert_equals: expected (string) \"none\" but got (undefined) undefined",
+              "message": "host is not defined",
               "classification": "real-gap"
             },
             {
-              "name": "direction returns \"forward\" when there is a forward-direction selection in the document tree",
+              "name": "direction returns \"backward\" when there is a backward selection in the shadow tree",
               "status": "FAIL",
-              "message": "assert_equals: expected (string) \"forward\" but got (undefined) undefined",
+              "message": "host is not defined",
               "classification": "real-gap"
             },
             {
-              "name": "direction returns \"backward\" when there is a backward-direction selection in the document tree",
+              "name": "direction returns \"forward\" when there is a forward selection that crosses shadow boundaries",
               "status": "FAIL",
-              "message": "assert_equals: expected (string) \"backward\" but got (undefined) undefined",
+              "message": "host is not defined",
               "classification": "real-gap"
             }
           ]
@@ -39542,7 +38982,7 @@
             {
               "name": "Setting the range to nodes in different shadow trees collapses ordinary ranges, but does not collapse composed ranges.",
               "status": "FAIL",
-              "message": "Cannot read properties of null (reading 'nodeType')",
+              "message": "Failed to execute 'setBaseAndExtent' on 'Selection': parameter 1 is not of type 'Node'.",
               "classification": "real-gap"
             }
           ]
@@ -39627,30 +39067,7 @@
           "file": "selection/shadow-dom/tentative/Selection-getComposedRanges.html",
           "harness": "OK",
           "subtests": 12,
-          "pass": 1,
-          "failureCounts": {
-            "real-gap": 11
-          },
-          "failureSamples": [
-            {
-              "name": "getComposedRanges returns an empty sequence when there is no selection",
-              "status": "FAIL",
-              "message": "getSelection(...).getComposedRanges is not a function",
-              "classification": "real-gap"
-            },
-            {
-              "name": "getComposedRanges returns a sequence with a static range when there is a forward-direction selection in the document tree",
-              "status": "FAIL",
-              "message": "getSelection(...).getComposedRanges is not a function",
-              "classification": "real-gap"
-            },
-            {
-              "name": "getComposedRanges returns a sequence with a static range when there is a backward-direction selection in the document tree",
-              "status": "FAIL",
-              "message": "getSelection(...).getComposedRanges is not a function",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 12
         },
         {
           "file": "selection/shadow-dom/tentative/Selection-isCollapsed.html",
@@ -39674,18 +39091,7 @@
           "file": "selection/shadow-dom/tentative/Selection-later-become-slotted-content.html",
           "harness": "OK",
           "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "test to select a light DOM element and it becomes a slotted content after the selection",
-              "status": "FAIL",
-              "message": "sel.getComposedRanges is not a function",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 1
         },
         {
           "file": "selection/stringifier_editable_element.tentative.html",

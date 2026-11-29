@@ -4,6 +4,7 @@ import { DOMRect, DOMRectList } from "./geometry.js";
 import { fragmentFromHtml } from "./html-fragment.js";
 import { activeDocument } from "./character-data-utils.js";
 import { ILLEGAL_CONSTRUCTOR_SYMBOL } from "./internal-symbols.js";
+import { isLeftToRight, modifyGranularity, moveCaret } from "./selection-modify.js";
 import type { Document, DocumentFragment, Node } from "./index.js";
 
 const ATTRIBUTE_NODE = 2;
@@ -29,11 +30,30 @@ let setRangeBoundaries: (
   endOffset: number
 ) => void;
 let readRangeBoundaries: (range: Range) => RangePoints;
+let setRangeSelection: (range: Range, selection: Selection | null) => void;
+// Set by Selection's static block, for Range.
+let rangeWillMove: (
+  selection: Selection,
+  range: Range,
+  isStart: boolean,
+  node: Node,
+  offset: number
+) => void;
 
 export class Selection {
   readonly #ownerDocument: Document;
   #range: Range | null = null;
   #direction = SELECTION_DIRECTION_DIRECTIONLESS;
+  // Whether script set the selection with a direction (setBaseAndExtent,
+  // extend). Like Chromium off macOS, collapse() and addRange() keep it, and
+  // removing the ranges clears it; a directionless selection reads "none".
+  #directional = false;
+  // A selection whose anchor and focus are in different trees (across a
+  // shadow boundary) has a collapsed live range, but its composed start and
+  // end stay apart, as Chromium keeps them for getComposedRanges(). Two
+  // collapsed live ranges hold them so mutations move them; null otherwise.
+  #composedStart: Range | null = null;
+  #composedEnd: Range | null = null;
 
   constructor(ownerDocument: Document) {
     this.#ownerDocument = ownerDocument;
@@ -47,18 +67,18 @@ export class Selection {
     if (!this.#range) {
       return null;
     }
-    return this.#direction === SELECTION_DIRECTION_FORWARDS
-      ? this.#range.startContainer
-      : this.#range.endContainer;
+    return this.#direction === SELECTION_DIRECTION_BACKWARDS
+      ? this.#range.endContainer
+      : this.#range.startContainer;
   }
 
   get anchorOffset(): number {
     if (!this.#range) {
       return 0;
     }
-    return this.#direction === SELECTION_DIRECTION_FORWARDS
-      ? this.#range.startOffset
-      : this.#range.endOffset;
+    return this.#direction === SELECTION_DIRECTION_BACKWARDS
+      ? this.#range.endOffset
+      : this.#range.startOffset;
   }
 
   get baseNode(): Node | null {
@@ -73,18 +93,18 @@ export class Selection {
     if (!this.#range) {
       return null;
     }
-    return this.#direction === SELECTION_DIRECTION_FORWARDS
-      ? this.#range.endContainer
-      : this.#range.startContainer;
+    return this.#direction === SELECTION_DIRECTION_BACKWARDS
+      ? this.#range.startContainer
+      : this.#range.endContainer;
   }
 
   get focusOffset(): number {
     if (!this.#range) {
       return 0;
     }
-    return this.#direction === SELECTION_DIRECTION_FORWARDS
-      ? this.#range.endOffset
-      : this.#range.startOffset;
+    return this.#direction === SELECTION_DIRECTION_BACKWARDS
+      ? this.#range.startOffset
+      : this.#range.endOffset;
   }
 
   get extentNode(): Node | null {
@@ -106,17 +126,28 @@ export class Selection {
     return this.#range.collapsed ? "Caret" : "Range";
   }
 
-  addRange(range: Range): void {
-    if (
-      !this.#range &&
-      rangeOwnerDocument(range) === this.#ownerDocument &&
-      belongsToDocument(range.startContainer, this.#ownerDocument)
-    ) {
-      this.#associateRange(range);
+  get direction(): string {
+    if (!this.#range || this.#direction === SELECTION_DIRECTION_DIRECTIONLESS) {
+      return "none";
     }
+    return this.#direction === SELECTION_DIRECTION_FORWARDS ? "forward" : "backward";
+  }
+
+  addRange(range: Range): void {
+    assertRange(range, "addRange");
+    if (this.#range) {
+      return;
+    }
+    const [startNode] = readRangeBoundaries(range);
+    // Like Chromium, a range outside the document is ignored.
+    if (!belongsToDocument(startNode, this.#ownerDocument)) {
+      return;
+    }
+    this.#associateRange(range, this.#keptDirection());
   }
 
   removeRange(range: Range): void {
+    assertRange(range, "removeRange");
     if (this.#range !== range) {
       throw new DOMException("Invalid range.", "NotFoundError");
     }
@@ -132,17 +163,40 @@ export class Selection {
   }
 
   getRangeAt(index: number): Range {
-    if (!this.#range || index !== 0) {
+    if (!this.#range || toUnsignedLong(index) !== 0) {
       throw new DOMException("Invalid range index.", "IndexSizeError");
     }
     return this.#range;
   }
 
-  collapse(node: Node | null, offset = 0): void {
+  // The selection's ranges as static ranges, with each boundary point in a
+  // shadow tree not listed moved out to its host, as Chromium does. Takes a
+  // `{ shadowRoots }` dictionary, or the shadow roots as arguments, as
+  // Chromium also still does.
+  getComposedRanges(...args: unknown[]): StaticRange[] {
+    const shadowRoots = composedRangeRoots(args);
+    if (!this.#range) {
+      return [];
+    }
+    const [startNode, startOffset, endNode, endOffset] = this.#composedPoints();
+    const start = rescopePoint(startNode, startOffset, shadowRoots, false);
+    const end = rescopePoint(endNode, endOffset, shadowRoots, true);
+    return [
+      new StaticRange({
+        startContainer: start.node,
+        startOffset: start.offset,
+        endContainer: end.node,
+        endOffset: end.offset
+      })
+    ];
+  }
+
+  collapse(node: Node | null, offset: number = 0): void {
     if (node === null) {
       this.removeAllRanges();
       return;
     }
+    offset = toUnsignedLong(offset);
     if (node.nodeType === DOCUMENT_TYPE_NODE) {
       throw new DOMException(
         "DocumentType Node can't be used as boundary point.",
@@ -158,10 +212,10 @@ export class Selection {
 
     const range = new Range(this.#ownerDocument);
     setRangeBoundaries(range, node, offset, node, offset);
-    this.#associateRange(range);
+    this.#associateRange(range, this.#keptDirection());
   }
 
-  setPosition(node: Node | null, offset = 0): void {
+  setPosition(node: Node | null, offset: number = 0): void {
     this.collapse(node, offset);
   }
 
@@ -169,45 +223,39 @@ export class Selection {
     if (!this.#range) {
       throw new DOMException("There is no selection to collapse.", "InvalidStateError");
     }
+    const [, , endNode, endOffset] = this.#composedPoints();
     const range = new Range(this.#ownerDocument);
-    setRangeBoundaries(
-      range,
-      this.#range.endContainer,
-      this.#range.endOffset,
-      this.#range.endContainer,
-      this.#range.endOffset
-    );
-    this.#associateRange(range);
+    setRangeBoundaries(range, endNode, endOffset, endNode, endOffset);
+    this.#associateRange(range, this.#keptDirection());
   }
 
   collapseToStart(): void {
     if (!this.#range) {
       throw new DOMException("There is no selection to collapse.", "InvalidStateError");
     }
+    const [startNode, startOffset] = this.#composedPoints();
     const range = new Range(this.#ownerDocument);
-    setRangeBoundaries(
-      range,
-      this.#range.startContainer,
-      this.#range.startOffset,
-      this.#range.startContainer,
-      this.#range.startOffset
-    );
-    this.#associateRange(range);
+    setRangeBoundaries(range, startNode, startOffset, startNode, startOffset);
+    this.#associateRange(range, this.#keptDirection());
   }
 
   containsNode(node: Node, allowPartialContainment = false): boolean {
     if (!this.#range || !belongsToDocument(node, this.#ownerDocument)) {
       return false;
     }
+    const [startNode, startOffset, endNode, endOffset] = readRangeBoundaries(this.#range);
+    if (!inSameTree(node, startNode)) {
+      return false;
+    }
 
     const startIsBeforeNode =
       compareBoundaryPointsPosition(
-        { node: this.#range.startContainer, offset: this.#range.startOffset },
+        { node: startNode, offset: startOffset },
         { node, offset: 0 }
       ) === -1;
     const endIsAfterNode =
       compareBoundaryPointsPosition(
-        { node: this.#range.endContainer, offset: this.#range.endOffset },
+        { node: endNode, offset: endOffset },
         { node, offset: nodeLength(node) }
       ) === 1;
 
@@ -220,7 +268,8 @@ export class Selection {
     this.#range?.deleteContents();
   }
 
-  extend(node: Node, offset = 0): void {
+  extend(node: Node, offset: number = 0): void {
+    offset = toUnsignedLong(offset);
     if (!belongsToDocument(node, this.#ownerDocument)) {
       return;
     }
@@ -228,23 +277,12 @@ export class Selection {
       throw new DOMException("There is no selection to extend.", "InvalidStateError");
     }
     validateBoundaryPoint(node, offset);
-
-    const anchor = { node: this.anchorNode!, offset: this.anchorOffset };
-    const focus = { node, offset };
-    const range = new Range(this.#ownerDocument);
-
-    if (compareBoundaryPointsPosition(anchor, focus) <= 0) {
-      setRangeBoundaries(range, anchor.node, anchor.offset, focus.node, focus.offset);
+    const [startNode, startOffset, endNode, endOffset] = this.#composedPoints();
+    if (this.#direction === SELECTION_DIRECTION_BACKWARDS) {
+      this.#select(endNode, endOffset, node, offset, true);
     } else {
-      setRangeBoundaries(range, focus.node, focus.offset, anchor.node, anchor.offset);
+      this.#select(startNode, startOffset, node, offset, true);
     }
-
-    this.#associateRange(
-      range,
-      compareBoundaryPointsPosition(focus, anchor) === -1
-        ? SELECTION_DIRECTION_BACKWARDS
-        : SELECTION_DIRECTION_FORWARDS
-    );
   }
 
   selectAllChildren(node: Node): void {
@@ -257,10 +295,7 @@ export class Selection {
     if (!belongsToDocument(node, this.#ownerDocument)) {
       return;
     }
-
-    const range = new Range(this.#ownerDocument);
-    setRangeBoundaries(range, node, 0, node, node.childNodes.length);
-    this.#associateRange(range);
+    this.#select(node, 0, node, node.childNodes.length);
   }
 
   setBaseAndExtent(
@@ -269,6 +304,15 @@ export class Selection {
     focusNode: Node,
     focusOffset: number
   ): void {
+    if (arguments.length < 4) {
+      throw new TypeError(
+        `Failed to execute 'setBaseAndExtent' on 'Selection': 4 arguments required, but only ${arguments.length} present.`
+      );
+    }
+    assertSelectionNode(anchorNode, "setBaseAndExtent", 1);
+    assertSelectionNode(focusNode, "setBaseAndExtent", 3);
+    anchorOffset = toUnsignedLong(anchorOffset);
+    focusOffset = toUnsignedLong(focusOffset);
     if (anchorOffset > nodeLength(anchorNode) || focusOffset > nodeLength(focusNode)) {
       throw new DOMException("Invalid anchor or focus offset.", "IndexSizeError");
     }
@@ -278,32 +322,195 @@ export class Selection {
     ) {
       return;
     }
-
-    const anchor = { node: anchorNode, offset: anchorOffset };
-    const focus = { node: focusNode, offset: focusOffset };
-    const range = new Range(this.#ownerDocument);
-    if (compareBoundaryPointsPosition(anchor, focus) === -1) {
-      setRangeBoundaries(range, anchor.node, anchor.offset, focus.node, focus.offset);
-    } else {
-      setRangeBoundaries(range, focus.node, focus.offset, anchor.node, anchor.offset);
-    }
-    this.#associateRange(
-      range,
-      compareBoundaryPointsPosition(focus, anchor) === -1
-        ? SELECTION_DIRECTION_BACKWARDS
-        : SELECTION_DIRECTION_FORWARDS
-    );
+    validateBoundaryPoint(anchorNode, anchorOffset);
+    validateBoundaryPoint(focusNode, focusOffset);
+    this.#select(anchorNode, anchorOffset, focusNode, focusOffset);
   }
 
   toString(): string {
     return this.#range ? this.#range.toString() : "";
   }
 
-  #associateRange(range: Range | null, direction = SELECTION_DIRECTION_FORWARDS): void {
+  // Moves the focus, or the caret, by a granularity, as Chromium does; see
+  // selection-modify.ts for what works without layout.
+  modify(alter?: string, direction?: string, granularity?: string): void {
+    if (!this.#range) {
+      return;
+    }
+    const alterValue = String(alter).toLowerCase();
+    if (alterValue !== "move" && alterValue !== "extend") {
+      return;
+    }
+    const unit = modifyGranularity(String(granularity));
+    if (unit === null || unit === "layout") {
+      return;
+    }
+    const focusNode = this.focusNode!;
+    let forward: boolean;
+    switch (String(direction).toLowerCase()) {
+      case "forward":
+        forward = true;
+        break;
+      case "backward":
+        forward = false;
+        break;
+      case "right":
+        forward = isLeftToRight(this.#ownerDocument, focusNode);
+        break;
+      case "left":
+        forward = !isLeftToRight(this.#ownerDocument, focusNode);
+        break;
+      default:
+        return;
+    }
+    const [startNode, startOffset, endNode, endOffset] = this.#composedPoints();
+    if (alterValue === "move" && !this.#range.collapsed) {
+      // A move collapses a range to the side it moves to; by a character
+      // that is all it does.
+      const [node, offset] = forward ? [endNode, endOffset] : [startNode, startOffset];
+      if (unit === "character") {
+        this.#select(node, offset, node, offset);
+        return;
+      }
+      const target = moveCaret(this.#ownerDocument, node, offset, forward, unit);
+      if (target) {
+        this.#select(target.node, target.offset, target.node, target.offset);
+      }
+      return;
+    }
+    const target = moveCaret(this.#ownerDocument, focusNode, this.focusOffset, forward, unit);
+    if (!target) {
+      return;
+    }
+    if (alterValue === "move") {
+      this.#select(target.node, target.offset, target.node, target.offset);
+      return;
+    }
+    const backwards = this.#direction === SELECTION_DIRECTION_BACKWARDS;
+    const [anchorNode, anchorOffset] = backwards ? [endNode, endOffset] : [startNode, startOffset];
+    this.#select(anchorNode, anchorOffset, target.node, target.offset);
+  }
+
+  // Selects from anchor to focus with a direction. In one tree that is the
+  // live range between them. Across trees, like setting a live range's start
+  // and then its end, the live range collapses at the later point set, and
+  // the composed start and end keep both points; extend() collapses it at
+  // the new focus instead.
+  #select(
+    anchorNode: Node,
+    anchorOffset: number,
+    focusNode: Node,
+    focusOffset: number,
+    collapseAtFocus = false
+  ): void {
+    const backwards =
+      compareComposedPoints(focusNode, focusOffset, anchorNode, anchorOffset) === -1;
+    const [startNode, startOffset, endNode, endOffset] = backwards
+      ? [focusNode, focusOffset, anchorNode, anchorOffset]
+      : [anchorNode, anchorOffset, focusNode, focusOffset];
+    const range = new Range(this.#ownerDocument);
+    const direction = backwards ? SELECTION_DIRECTION_BACKWARDS : SELECTION_DIRECTION_FORWARDS;
+    this.#directional = true;
+    if (inSameTree(startNode, endNode)) {
+      setRangeBoundaries(range, startNode, startOffset, endNode, endOffset);
+      this.#associateRange(range, direction);
+      return;
+    }
+    const [caretNode, caretOffset] = collapseAtFocus
+      ? [focusNode, focusOffset]
+      : [endNode, endOffset];
+    setRangeBoundaries(range, caretNode, caretOffset, caretNode, caretOffset);
+    this.#associateRange(range, direction, startNode, startOffset, endNode, endOffset);
+  }
+
+  #keptDirection(): number {
+    return this.#directional ? SELECTION_DIRECTION_FORWARDS : SELECTION_DIRECTION_DIRECTIONLESS;
+  }
+
+  #composedPoints(): RangePoints {
+    if (this.#composedStart && this.#composedEnd) {
+      const [startNode, startOffset] = readRangeBoundaries(this.#composedStart);
+      const [endNode, endOffset] = readRangeBoundaries(this.#composedEnd);
+      return [startNode, startOffset, endNode, endOffset];
+    }
+    return readRangeBoundaries(this.#range!);
+  }
+
+  // A script moved a boundary of the selection's range (`range.setStart()`
+  // and the like), before the range itself moves. Like Chromium, a point
+  // outside the document removes the range from the selection, and a point
+  // in another tree collapses the live range but not the composed range.
+  #rangeWillMove(range: Range, isStart: boolean, node: Node, offset: number): void {
+    if (range !== this.#range) {
+      return;
+    }
+    if (!belongsToDocument(node, this.#ownerDocument)) {
+      this.#associateRange(null);
+      return;
+    }
+    const [startNode, startOffset, endNode, endOffset] = this.#composedPoints();
+    let composed: RangePoints | null = null;
+    if (isStart) {
+      if (
+        !inSameTree(node, endNode) &&
+        compareComposedPoints(node, offset, endNode, endOffset) !== 1
+      ) {
+        composed = [node, offset, endNode, endOffset];
+      }
+    } else if (
+      !inSameTree(node, startNode) &&
+      compareComposedPoints(node, offset, startNode, startOffset) !== -1
+    ) {
+      composed = [startNode, startOffset, node, offset];
+    }
+    this.#setComposed(composed);
+    // The live range moves after this returns, before the event's task runs.
+    if (!pendingSelectionChanges.has(this.#ownerDocument)) {
+      queueSelectionChange(this.#ownerDocument);
+    }
+  }
+
+  #setComposed(points: RangePoints | null): void {
+    if (!points) {
+      this.#composedStart = null;
+      this.#composedEnd = null;
+      return;
+    }
+    const start = new Range(this.#ownerDocument);
+    setRangeBoundaries(start, points[0], points[1], points[0], points[1]);
+    const end = new Range(this.#ownerDocument);
+    setRangeBoundaries(end, points[2], points[3], points[2], points[3]);
+    this.#composedStart = start;
+    this.#composedEnd = end;
+  }
+
+  static {
+    rangeWillMove = (selection, range, isStart, node, offset) =>
+      selection.#rangeWillMove(range, isStart, node, offset);
+  }
+
+  #associateRange(
+    range: Range | null,
+    direction = SELECTION_DIRECTION_DIRECTIONLESS,
+    ...composed: [] | RangePoints
+  ): void {
     const oldRange = this.#range;
     const oldDirection = this.#direction;
+    const hadComposed = this.#composedStart !== null;
     this.#range = range;
     this.#direction = range ? direction : SELECTION_DIRECTION_DIRECTIONLESS;
+    if (!range) {
+      this.#directional = false;
+    }
+    this.#setComposed(composed.length === 4 ? (composed as RangePoints) : null);
+    if (oldRange !== range) {
+      if (oldRange) {
+        setRangeSelection(oldRange, null);
+      }
+      if (range) {
+        setRangeSelection(range, this);
+      }
+    }
     if (oldRange === range || pendingSelectionChanges.has(this.#ownerDocument)) {
       return;
     }
@@ -311,6 +518,8 @@ export class Selection {
       oldRange &&
       range &&
       oldDirection === this.#direction &&
+      !hadComposed &&
+      composed.length === 0 &&
       samePoints(readRangeBoundaries(oldRange), readRangeBoundaries(range))
     ) {
       return;
@@ -352,11 +561,18 @@ export class Range {
   readonly #slot: LiveRangeSlot;
   // Whether collecting the range releases its native live range.
   #finalized = false;
+  // The selection whose range this is, told before a script moves it.
+  #selection: Selection | null = null;
 
   constructor(document: Document = activeDocument()) {
     this.#document = document;
     (this as unknown as Record<symbol, Document>)[ownerDocumentSymbol] = document;
-    this.#slot = { store: null, handle: -1, points: [document, 0, document, 0], version: -1 };
+    this.#slot = {
+      store: null,
+      handle: -1,
+      points: [document, 0, document, 0],
+      version: -1
+    };
   }
 
   get startContainer(): Node {
@@ -397,6 +613,9 @@ export class Range {
   setStart(node: Node, offset: number): void {
     offset = toUnsignedLong(offset);
     validateBoundaryPoint(node, offset);
+    if (this.#selection) {
+      rangeWillMove(this.#selection, this, true, node, offset);
+    }
     const [, , endNode, endOffset] = this.#read();
     if (
       !inSameTree(node, endNode) ||
@@ -413,6 +632,9 @@ export class Range {
   setEnd(node: Node, offset: number): void {
     offset = toUnsignedLong(offset);
     validateBoundaryPoint(node, offset);
+    if (this.#selection) {
+      rangeWillMove(this.#selection, this, false, node, offset);
+    }
     const [startNode, startOffset] = this.#read();
     if (
       !inSameTree(node, startNode) ||
@@ -442,6 +664,9 @@ export class Range {
     setRangeBoundaries = (range, startNode, startOffset, endNode, endOffset) =>
       range.#write(startNode, startOffset, endNode, endOffset);
     readRangeBoundaries = (range) => range.#read();
+    setRangeSelection = (range, selection) => {
+      range.#selection = selection;
+    };
   }
 
   setStartBefore(node: Node): void {
@@ -540,10 +765,20 @@ export class Range {
     }
     validateBoundaryPoint(node, offset);
     const point = { node, offset };
-    if (compareBoundaryPointsPosition(point, { node: startNode, offset: startOffset }) === -1) {
+    if (
+      compareBoundaryPointsPosition(point, {
+        node: startNode,
+        offset: startOffset
+      }) === -1
+    ) {
       return -1;
     }
-    if (compareBoundaryPointsPosition(point, { node: endNode, offset: endOffset }) === 1) {
+    if (
+      compareBoundaryPointsPosition(point, {
+        node: endNode,
+        offset: endOffset
+      }) === 1
+    ) {
       return 1;
     }
     return 0;
@@ -752,8 +987,14 @@ export class Range {
     validateBoundaryPoint(node, offset);
     const point = { node, offset };
     return (
-      compareBoundaryPointsPosition(point, { node: startNode, offset: startOffset }) !== -1 &&
-      compareBoundaryPointsPosition(point, { node: endNode, offset: endOffset }) !== 1
+      compareBoundaryPointsPosition(point, {
+        node: startNode,
+        offset: startOffset
+      }) !== -1 &&
+      compareBoundaryPointsPosition(point, {
+        node: endNode,
+        offset: endOffset
+      }) !== 1
     );
   }
 
@@ -921,6 +1162,152 @@ function rangeOwnerDocument(range: Range): Document | undefined {
  */
 function belongsToDocument(node: Node, document: Document): boolean {
   return node === document || (node.ownerDocument === document && node.isConnected);
+}
+
+function assertRange(range: unknown, method: string): asserts range is Range {
+  if (!(range instanceof Range)) {
+    throw new TypeError(
+      `Failed to execute '${method}' on 'Selection': parameter 1 is not of type 'Range'.`
+    );
+  }
+}
+
+function isShadowRoot(node: Node | null): node is DocumentFragment & { host: Node } {
+  return (
+    node !== null &&
+    node.nodeType === DOCUMENT_FRAGMENT_NODE &&
+    (node as unknown as { host?: unknown }).host != null
+  );
+}
+
+function composedRangeRoots(args: unknown[]): Node[] {
+  const first = args[0];
+  let roots: unknown[];
+  if (first === undefined || first === null) {
+    roots = [];
+  } else if (typeof first === "object" && isNodeLike(first) && isShadowRoot(first as Node)) {
+    roots = args;
+  } else if (typeof first === "object" || typeof first === "function") {
+    const list = (first as { shadowRoots?: Iterable<unknown> }).shadowRoots;
+    roots = list === undefined ? [] : [...list];
+  } else {
+    throw new TypeError(
+      "Failed to execute 'getComposedRanges' on 'Selection': The provided value is not of type 'GetComposedRangesOptions'."
+    );
+  }
+  for (const root of roots) {
+    if (!isNodeLike(root) || !isShadowRoot(root as Node)) {
+      throw new TypeError(
+        "Failed to execute 'getComposedRanges' on 'Selection': Failed to read the 'shadowRoots' property from 'GetComposedRangesOptions': Failed to convert value to 'ShadowRoot'."
+      );
+    }
+  }
+  return roots as Node[];
+}
+
+function isNodeLike(value: unknown): boolean {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    typeof (value as { nodeType?: unknown }).nodeType === "number"
+  );
+}
+
+function assertSelectionNode(node: unknown, method: string, index: number): asserts node is Node {
+  if (!isNodeLike(node)) {
+    throw new TypeError(
+      `Failed to execute '${method}' on 'Selection': parameter ${index} is not of type 'Node'.`
+    );
+  }
+}
+
+// Moves a boundary point out of each shadow tree that is neither listed nor
+// holds a listed one, to just before its host (a start) or just after it (an
+// end).
+function rescopePoint(
+  node: Node,
+  offset: number,
+  shadowRoots: readonly Node[],
+  isEnd: boolean
+): BoundaryPoint {
+  let root = node.getRootNode();
+  while (isShadowRoot(root) && !holdsShadowRoot(root, shadowRoots)) {
+    const host = root.host;
+    const parent = host.parentNode;
+    if (!parent) {
+      return { node: host, offset: isEnd ? nodeLength(host) : 0 };
+    }
+    node = parent;
+    offset = nodeIndex(host) + (isEnd ? 1 : 0);
+    root = node.getRootNode();
+  }
+  return { node, offset };
+}
+
+// Whether root is one of shadowRoots or a shadow-including ancestor of one.
+function holdsShadowRoot(root: Node, shadowRoots: readonly Node[]): boolean {
+  for (const shadowRoot of shadowRoots) {
+    let current: Node = shadowRoot;
+    while (true) {
+      if (current === root) {
+        return true;
+      }
+      if (!isShadowRoot(current)) {
+        break;
+      }
+      current = current.host.getRootNode();
+    }
+  }
+  return false;
+}
+
+// Compares two boundary points in shadow-including tree order, where a
+// shadow tree comes after its host's start and before the host's children.
+// Points in unrelated trees compare as -1.
+function compareComposedPoints(nodeA: Node, offsetA: number, nodeB: Node, offsetB: number): number {
+  if (inSameTree(nodeA, nodeB)) {
+    return compareBoundaryPointsPosition(
+      { node: nodeA, offset: offsetA },
+      { node: nodeB, offset: offsetB }
+    );
+  }
+  const rootsB = shadowIncludingRoots(nodeB);
+  let a: BoundaryPoint = { node: nodeA, offset: offsetA };
+  let liftedA = false;
+  let rootA = nodeA.getRootNode();
+  while (!rootsB.includes(rootA)) {
+    if (!isShadowRoot(rootA)) {
+      return -1;
+    }
+    a = { node: rootA.host, offset: 0 };
+    liftedA = true;
+    rootA = rootA.host.getRootNode();
+  }
+  let b: BoundaryPoint = { node: nodeB, offset: offsetB };
+  let liftedB = false;
+  let rootB = nodeB.getRootNode();
+  while (rootB !== rootA && isShadowRoot(rootB)) {
+    b = { node: rootB.host, offset: 0 };
+    liftedB = true;
+    rootB = rootB.host.getRootNode();
+  }
+  const order = compareBoundaryPointsPosition(a, b);
+  if (order !== 0 || liftedA === liftedB) {
+    return order;
+  }
+  // Inside a host's shadow tree is after the host's start.
+  return liftedA ? 1 : -1;
+}
+
+function shadowIncludingRoots(node: Node): Node[] {
+  const roots: Node[] = [];
+  let root = node.getRootNode();
+  roots.push(root);
+  while (isShadowRoot(root)) {
+    root = root.host.getRootNode();
+    roots.push(root);
+  }
+  return roots;
 }
 
 // A Text node in the DOM Standard's sense, which includes CDATA sections.

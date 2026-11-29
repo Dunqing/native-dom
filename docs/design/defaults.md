@@ -34,6 +34,18 @@ left for a later major version.
 
 Without the option, geometry APIs behave as they do today.
 
+### Selection.modify
+
+`Selection.modify()` does not use layout, even when it is on
+(`packages/runtime/src/selection-modify.ts`). It moves over a text model of the
+editing host or the body: rendered text with collapsible white space
+collapsed, and a break for each `<br>`, preserved newline and block boundary.
+Character, word, line-boundary, paragraph-boundary and document-boundary moves
+follow Chromium on that model. A line ends only at a hard break, as on an
+infinitely wide page; `line`, `paragraph` and `sentence` moves do nothing, and
+`left`/`right` move in logical order by the block's `direction`, not in visual
+order across bidi text (2026-11-29, t42).
+
 ## Browser mode
 
 The research shim on `research/browser-mode-on-native-dom` runs Vitest
