@@ -1,0 +1,22 @@
+{
+  "id": "t32",
+  "title": "Check turbo-dom ideas 1-4 against native-dom and implement the ones with a measured gain",
+  "depends_on": [
+    "t27"
+  ],
+  "files": [
+    "parse-result path across napi (runtime parser glue and native-core napi glue, not src/stylo or src/layout)",
+    "packages/runtime/src/mutation.ts (MutationRecord creation)",
+    "runtime caches and their version checks (query-results.ts, collections, attribute caches)",
+    "per-window setup in index.ts (window globals)",
+    "not rendering.ts or css.ts (t25, t28); research data on the research branch"
+  ],
+  "brief": "Under the user's \"Yes\" (decisions.md 2026-11-29 ~06:00). From t31's static study of turbo-dom (results/t31-a1.json; research/browser-mode/data/2026-11-29-turbo-dom/README.md on research/browser-mode-on-native-dom). Check ideas (1) one string blob across napi for parse results, (2) skip MutationRecord creation when no MutationObserver is registered, (3) one document version counter that all caches check, (4) shared static window globals with lazy per-file ones. First step: profile native-dom on real suites (release binding) and record for each idea whether native-dom already does it and how much of own cost it could save. Then implement only those with a measured real-suite gain, keeping Chromium behavior (MutationObserver semantics, WPT 0 unexpected, happy-dom upstream 0 unexpected). Report own cost vs happy-dom before/after per t11's method. Ideas (5) parse cache and (6) lazy materialization stay out. Builds on t27 (observers, selector cache, attribute-name cache) and t26 (4b5990a listener lists; per-window setup ~100 MB of survivors): read their results first. Done when: the profile findings are on the research branch and each implemented idea is landed on main with the full gate (plus native-core.yml if native-core changes), WPT 0 unexpected, happy-dom upstream 0 unexpected, and an interleaved own-cost before/after with commit and build. Read native-dom's AGENTS.md (full gate, expensive suites, gotchas) and docs/design/defaults.md ('Performance targets'). Before timing: release binding, confirmed; nothing else heavy running; interleaved rounds, enough to judge noise; state the commit and build. Browser-mode method and scripts: research/browser-mode-on-native-dom, research/browser-mode/data/2026-11-28-timing-d8e3211/ and 2026-11-28-read-cache/ READMEs. Put timing data under research/browser-mode/data/<date>-<topic>/ on that branch. Report against the targets: browser mode >= 1.5x Chromium, real-world own cost >= 2x lower than happy-dom (bench:real --own-cost, cb4449d). Check that %an/%cn are Dunqing before your first commit and after any rebase; git config names an agent, so set GIT_AUTHOR_*/GIT_COMMITTER_* to the identity on recent main commits. Skills: none beyond the global guide.",
+  "model": null,
+  "status": "todo",
+  "session": null,
+  "attempts": 0,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null
+}
