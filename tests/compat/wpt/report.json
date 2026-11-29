@@ -14,11 +14,11 @@
       "durationMs": 1292736,
       "totals": {
         "files": 2415,
-        "subtests": 107158,
-        "pass": 93749,
-        "needs-layout": 194,
-        "needs-navigation": 2010,
-        "real-gap": 9979,
+        "subtests": 107179,
+        "pass": 93792,
+        "needs-layout": 193,
+        "needs-navigation": 2006,
+        "real-gap": 9962,
         "harness-limitation": 1226,
         "unexpected": 0,
         "unclassified": 0
@@ -26,11 +26,11 @@
       "folders": {
         "css/cssom": {
           "files": 271,
-          "subtests": 2093,
-          "pass": 1604,
-          "needs-layout": 33,
-          "needs-navigation": 25,
-          "real-gap": 424,
+          "subtests": 2114,
+          "pass": 1620,
+          "needs-layout": 32,
+          "needs-navigation": 23,
+          "real-gap": 432,
           "harness-limitation": 7,
           "unexpected": 0,
           "unclassified": 0
@@ -115,10 +115,10 @@
         "html/semantics/document-metadata": {
           "files": 128,
           "subtests": 315,
-          "pass": 94,
+          "pass": 121,
           "needs-layout": 0,
-          "needs-navigation": 74,
-          "real-gap": 127,
+          "needs-navigation": 72,
+          "real-gap": 102,
           "harness-limitation": 20,
           "unexpected": 0,
           "unclassified": 0
@@ -685,21 +685,15 @@
           "file": "css/cssom/css-style-reparse.html",
           "harness": "OK",
           "subtests": 2,
-          "pass": 0,
+          "pass": 1,
           "failureCounts": {
-            "real-gap": 2
+            "real-gap": 1
           },
           "failureSamples": [
             {
-              "name": "style.textContent modification",
-              "status": "FAIL",
-              "message": "assert_equals: expected \"0px\" but got \"42px\"",
-              "classification": "real-gap"
-            },
-            {
               "name": "style.innerHTML modification",
               "status": "FAIL",
-              "message": "assert_equals: expected \"0px\" but got \"42px\"",
+              "message": "assert_equals: expected \"42px\" but got \"0px\"",
               "classification": "real-gap"
             }
           ]
@@ -862,36 +856,58 @@
         },
         {
           "file": "css/cssom/CSSImportRule-layer-false-positive.html",
-          "harness": "TIMEOUT",
-          "harnessMessage": "runner timeout",
-          "subtests": 1,
+          "harness": "OK",
+          "subtests": 11,
           "pass": 0,
           "failureCounts": {
-            "real-gap": 1
+            "real-gap": 11
           },
           "failureSamples": [
             {
-              "name": "(harness)",
-              "status": "TIMEOUT",
-              "message": "runner timeout",
+              "name": "@import with layer identifier inside supports declaration should not set layerName",
+              "status": "FAIL",
+              "message": "promise_test: Unhandled rejection with value: object \"TypeError: Cannot read properties of undefined (reading 'layerName')\"",
+              "classification": "real-gap"
+            },
+            {
+              "name": "@import with layer() inside supports() condition should not set layerName",
+              "status": "FAIL",
+              "message": "promise_test: Unhandled rejection with value: object \"TypeError: Cannot read properties of undefined (reading 'layerName')\"",
+              "classification": "real-gap"
+            },
+            {
+              "name": "@import with layer() inside media query should not set layerName",
+              "status": "FAIL",
+              "message": "promise_test: Unhandled rejection with value: object \"TypeError: Cannot read properties of undefined (reading 'layerName')\"",
               "classification": "real-gap"
             }
           ]
         },
         {
           "file": "css/cssom/CSSImportRule-layer-media.html",
-          "harness": "TIMEOUT",
-          "harnessMessage": "runner timeout",
-          "subtests": 1,
+          "harness": "OK",
+          "subtests": 6,
           "pass": 0,
           "failureCounts": {
-            "real-gap": 1
+            "real-gap": 6
           },
           "failureSamples": [
             {
-              "name": "(harness)",
-              "status": "TIMEOUT",
-              "message": "runner timeout",
+              "name": "@import with bare layer keyword and media query",
+              "status": "FAIL",
+              "message": "promise_test: Unhandled rejection with value: object \"TypeError: Cannot read properties of undefined (reading 'layerName')\"",
+              "classification": "real-gap"
+            },
+            {
+              "name": "@import with layer() function and media query",
+              "status": "FAIL",
+              "message": "promise_test: Unhandled rejection with value: object \"TypeError: Cannot read properties of undefined (reading 'layerName')\"",
+              "classification": "real-gap"
+            },
+            {
+              "name": "@import with layer and compound media query",
+              "status": "FAIL",
+              "message": "promise_test: Unhandled rejection with value: object \"TypeError: Cannot read properties of undefined (reading 'layerName')\"",
               "classification": "real-gap"
             }
           ]
@@ -1739,30 +1755,7 @@
           "file": "css/cssom/CSSStyleSheet-constructable-invalidation.html",
           "harness": "OK",
           "subtests": 3,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 3
-          },
-          "failureSamples": [
-            {
-              "name": "mutating constructed CSSStyleSheet applied to root invalidates styles",
-              "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"TypeError: Cannot read properties of undefined (reading '0')\"",
-              "classification": "real-gap"
-            },
-            {
-              "name": "mutating constructed CSSStyleSheet applied to shadowdom invalidates styles",
-              "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"TypeError: Cannot read properties of undefined (reading '0')\"",
-              "classification": "real-gap"
-            },
-            {
-              "name": "mutating dependent constructed CSSStyleSheet applied to shadowdom invalidates styles",
-              "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"TypeError: Cannot read properties of undefined (reading '0')\"",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 3
         },
         {
           "file": "css/cssom/CSSStyleSheet-constructable-replace-cssRules.html",
@@ -1885,9 +1878,9 @@
           "file": "css/cssom/CSSStyleSheet.html",
           "harness": "OK",
           "subtests": 17,
-          "pass": 7,
+          "pass": 12,
           "failureCounts": {
-            "real-gap": 10
+            "real-gap": 5
           },
           "failureSamples": [
             {
@@ -1905,7 +1898,7 @@
             {
               "name": "removeRule with no argument removes first rule",
               "status": "FAIL",
-              "message": "styleSheet.removeRule is not a function",
+              "message": "assert_equals: CSSStyleSheet cssRules attribute after removeRule function expected 1 but got 0",
               "classification": "real-gap"
             }
           ]
@@ -3041,24 +3034,7 @@
           "file": "css/cssom/insertRule-across-context.html",
           "harness": "OK",
           "subtests": 2,
-          "pass": 0,
-          "failureCounts": {
-            "needs-navigation": 2
-          },
-          "failureSamples": [
-            {
-              "name": "The constructor of inserted rule object must be from iframe",
-              "status": "FAIL",
-              "message": "Cannot read properties of undefined (reading '0')",
-              "classification": "needs-navigation"
-            },
-            {
-              "name": "The constructor of inserted rule object must be from iframe for new CSSStyleSheet()",
-              "status": "FAIL",
-              "message": "Cannot read properties of undefined (reading '0')",
-              "classification": "needs-navigation"
-            }
-          ]
+          "pass": 2
         },
         {
           "file": "css/cssom/insertRule-charset-no-index.html",
@@ -3287,10 +3263,32 @@
         },
         {
           "file": "css/cssom/medialist-mutation-after-owner-gc.html",
-          "harness": "TIMEOUT",
-          "harnessMessage": "runner timeout",
-          "subtests": 3,
-          "pass": 3
+          "harness": "OK",
+          "subtests": 9,
+          "pass": 6,
+          "failureCounts": {
+            "real-gap": 3
+          },
+          "failureSamples": [
+            {
+              "name": "CSSImportRule media: mediaText setter after owner GC",
+              "status": "FAIL",
+              "message": "promise_test: Unhandled rejection with value: object \"TypeError: Cannot read properties of undefined (reading 'media')\"",
+              "classification": "real-gap"
+            },
+            {
+              "name": "CSSImportRule media: appendMedium() after owner GC",
+              "status": "FAIL",
+              "message": "promise_test: Unhandled rejection with value: object \"TypeError: Cannot read properties of undefined (reading 'media')\"",
+              "classification": "real-gap"
+            },
+            {
+              "name": "CSSImportRule media: deleteMedium() after owner GC",
+              "status": "FAIL",
+              "message": "promise_test: Unhandled rejection with value: object \"TypeError: Cannot read properties of undefined (reading 'media')\"",
+              "classification": "real-gap"
+            }
+          ]
         },
         {
           "file": "css/cssom/MediaList-parsing.html",
@@ -3456,7 +3454,7 @@
             {
               "name": "Check that color changes correctly after shadow stylesheet selector and #container class is changed.",
               "status": "FAIL",
-              "message": "Cannot read properties of undefined (reading '0')",
+              "message": "assert_equals: Color should be green after stylesheet change. expected \"rgb(0, 128, 0)\" but got \"rgb(255, 192, 203)\"",
               "classification": "real-gap"
             }
           ]
@@ -3963,35 +3961,13 @@
           "file": "css/cssom/StyleSheetList-constructable-shadow-with-style-recalc.html",
           "harness": "OK",
           "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "needs-layout": 1
-          },
-          "failureSamples": [
-            {
-              "name": "shadowRoot.styleSheets does not include adopted style sheets",
-              "status": "FAIL",
-              "message": "Cannot read properties of undefined (reading 'length')",
-              "classification": "needs-layout"
-            }
-          ]
+          "pass": 1
         },
         {
           "file": "css/cssom/StyleSheetList-constructable-shadow.html",
           "harness": "OK",
           "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "shadowRoot.styleSheets does not include adopted style sheets",
-              "status": "FAIL",
-              "message": "Cannot read properties of undefined (reading 'length')",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 1
         },
         {
           "file": "css/cssom/StyleSheetList-constructable-with-style-recalc.html",
@@ -26431,17 +26407,11 @@
           "file": "html/semantics/document-metadata/styling/LinkStyle.html",
           "harness": "OK",
           "subtests": 5,
-          "pass": 3,
+          "pass": 4,
           "failureCounts": {
-            "real-gap": 2
+            "real-gap": 1
           },
           "failureSamples": [
-            {
-              "name": "The LinkStyle interface's sheet attribute must return null; the disabled attribute must be false",
-              "status": "FAIL",
-              "message": "assert_equals: The sheet attribute of style4 should be null. expected null but got object \"[object CSSStyleSheet]\"",
-              "classification": "real-gap"
-            },
             {
               "name": "The LinkStyle interface's sheet attribute must return StyleSheet object; the disabled attribute must be same as the StyleSheet's disabled attribute",
               "status": "FAIL",
@@ -26471,24 +26441,7 @@
           "file": "html/semantics/document-metadata/the-base-element/base_href_empty.html",
           "harness": "OK",
           "subtests": 2,
-          "pass": 0,
-          "failureCounts": {
-            "needs-navigation": 2
-          },
-          "failureSamples": [
-            {
-              "name": "The value of the href attribute must be the document's address if it is empty",
-              "status": "FAIL",
-              "message": "assert_equals: The href of base element is incorrect. expected \"http://web-platform.test:8000/html/semantics/document-metadata/the-base-element/base_href_empty.",
-              "classification": "needs-navigation"
-            },
-            {
-              "name": "The src attribute of the img element must relative to document's address",
-              "status": "FAIL",
-              "message": "assert_true: The src of img element is incorrect. expected true got false",
-              "classification": "needs-navigation"
-            }
-          ]
+          "pass": 2
         },
         {
           "file": "html/semantics/document-metadata/the-base-element/base_href_invalid.html",
@@ -26599,58 +26552,19 @@
           "file": "html/semantics/document-metadata/the-base-element/base-data.html",
           "harness": "OK",
           "subtests": 3,
-          "pass": 2,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "First <base> is removed so second is used",
-              "status": "FAIL",
-              "message": "assert_equals: expected \"https://example.com/blah\" but got \"http://web-platform.test:8000/html/semantics/document-metadata/the-base-element/blah\"",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 3
         },
         {
           "file": "html/semantics/document-metadata/the-base-element/base-javascript.html",
           "harness": "OK",
           "subtests": 3,
-          "pass": 2,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "First <base> is removed so second is used",
-              "status": "FAIL",
-              "message": "assert_equals: expected \"https://example.com/blah\" but got \"http://web-platform.test:8000/html/semantics/document-metadata/the-base-element/blah\"",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 3
         },
         {
           "file": "html/semantics/document-metadata/the-link-element/attr-link-fetchpriority.html",
           "harness": "OK",
           "subtests": 2,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 2
-          },
-          "failureSamples": [
-            {
-              "name": "fetchpriority attribute on <link> elements should reflect valid IDL values",
-              "status": "FAIL",
-              "message": "assert_equals: high fetchPriority is a valid IDL value on the link element expected (string) \"high\" but got (undefined) undefined",
-              "classification": "real-gap"
-            },
-            {
-              "name": "default fetchpriority attribute on <link> elements should be 'auto'",
-              "status": "FAIL",
-              "message": "assert_equals: expected (string) \"auto\" but got (undefined) undefined",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 2
         },
         {
           "file": "html/semantics/document-metadata/the-link-element/document-without-browsing-context.html",
@@ -27711,18 +27625,7 @@
           "file": "html/semantics/document-metadata/the-meta-element/http-equiv-and-name-2.html",
           "harness": "OK",
           "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "<meta> set the content-language to de-DE",
-              "status": "FAIL",
-              "message": "assert_equals: expected Element node <html><head><title>Setting both http-equiv and name attri... but got null",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 1
         },
         {
           "file": "html/semantics/document-metadata/the-meta-element/pragma-directives/attr-meta-http-equiv-refresh/allow-scripts-flag-changing-1.html",
@@ -27851,18 +27754,7 @@
           "file": "html/semantics/document-metadata/the-meta-element/pragma-directives/http-equiv-lang-removal.html",
           "harness": "OK",
           "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "Removal of <meta> with content-language should not reset pragma directive",
-              "status": "FAIL",
-              "message": "assert_equals: expected Element node <html><head><title>Removal of meta element with content-l... but got null",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 1
         },
         {
           "file": "html/semantics/document-metadata/the-meta-element/pragma-directives/http-equiv-lang-whitespace-after-comma.html",
@@ -27920,30 +27812,7 @@
           "file": "html/semantics/document-metadata/the-style-element/mutations.window.js",
           "harness": "OK",
           "subtests": 5,
-          "pass": 1,
-          "failureCounts": {
-            "real-gap": 4
-          },
-          "failureSamples": [
-            {
-              "name": "Mutating the style element: inserting a Comment node",
-              "status": "FAIL",
-              "message": "assert_not_equals: got disallowed value object \"[object CSSStyleSheet]\"",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Mutating the style element: mutating a Comment node",
-              "status": "FAIL",
-              "message": "assert_not_equals: got disallowed value object \"[object CSSStyleSheet]\"",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Mutating the style element: using normalize()",
-              "status": "FAIL",
-              "message": "assert_not_equals: got disallowed value object \"[object CSSStyleSheet]\"",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 5
         },
         {
           "file": "html/semantics/document-metadata/the-style-element/no-browsing-context-import.html",
@@ -28015,36 +27884,13 @@
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
           "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "(harness)",
-              "status": "TIMEOUT",
-              "message": "runner timeout",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 1
         },
         {
           "file": "html/semantics/document-metadata/the-style-element/style_load_async.html",
-          "harness": "TIMEOUT",
-          "harnessMessage": "runner timeout",
+          "harness": "OK",
           "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "(harness)",
-              "status": "TIMEOUT",
-              "message": "runner timeout",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 1
         },
         {
           "file": "html/semantics/document-metadata/the-style-element/style_load_event.html",
@@ -28085,53 +27931,13 @@
           "file": "html/semantics/document-metadata/the-style-element/style_type_change.html",
           "harness": "OK",
           "subtests": 3,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 3
-          },
-          "failureSamples": [
-            {
-              "name": "Check initial styleSheets length type",
-              "status": "FAIL",
-              "message": "assert_equals: expected 0 but got 1",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Change type from invalid type to valid type",
-              "status": "FAIL",
-              "message": "assert_not_equals: got disallowed value \"rgb(0, 128, 0)\"",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Change type from valid type to invalid type",
-              "status": "FAIL",
-              "message": "assert_not_equals: got disallowed value \"rgb(0, 128, 0)\"",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 3
         },
         {
           "file": "html/semantics/document-metadata/the-style-element/style_type_html.html",
           "harness": "OK",
           "subtests": 5,
-          "pass": 3,
-          "failureCounts": {
-            "real-gap": 2
-          },
-          "failureSamples": [
-            {
-              "name": "With a whitespace-surrounded type attribute, the style should not apply",
-              "status": "FAIL",
-              "message": "assert_not_equals: got disallowed value \"rgb(0, 128, 0)\"",
-              "classification": "real-gap"
-            },
-            {
-              "name": "With a charset parameter in the type attribute, the style should not apply",
-              "status": "FAIL",
-              "message": "assert_not_equals: got disallowed value \"rgb(0, 128, 0)\"",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 5
         },
         {
           "file": "html/semantics/document-metadata/the-style-element/style-error-01.html",
@@ -28153,21 +27959,9 @@
         },
         {
           "file": "html/semantics/document-metadata/the-style-element/style-load-after-mutate.html",
-          "harness": "TIMEOUT",
-          "harnessMessage": "runner timeout",
+          "harness": "OK",
           "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "(harness)",
-              "status": "TIMEOUT",
-              "message": "runner timeout",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 1
         },
         {
           "file": "html/semantics/document-metadata/the-style-element/tentative/style-element-basic-import.html",
@@ -28210,36 +28004,14 @@
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
           "subtests": 2,
-          "pass": 1,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "style-src CSP can block Declarative CSS Modules.",
-              "status": "FAIL",
-              "message": "assert_equals: Declarative styles were blocked via CSP. expected \"rgb(0, 0, 0)\" but got \"rgb(0, 0, 255)\"",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 2
         },
         {
           "file": "html/semantics/document-metadata/the-style-element/tentative/style-element-csp-both-blocked.html",
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
           "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "Both style-src and script-src CSP block Declarative CSS Modules.",
-              "status": "FAIL",
-              "message": "assert_equals: Declarative styles were blocked when both style-src and script-src CSP deny. expected \"rgb(0, 0, 0)\" but got \"rgb(0, 0, 255)\"",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 1
         },
         {
           "file": "html/semantics/document-metadata/the-style-element/tentative/style-element-csp-nonce-allowed.html",
@@ -28264,36 +28036,14 @@
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
           "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "A nonce matching only script-src does not satisfy style-src CSP for style modules.",
-              "status": "FAIL",
-              "message": "assert_equals: Declarative styles were blocked when nonce only satisfies script-src. expected \"rgb(0, 0, 0)\" but got \"rgb(0, 0, 255)\"",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 1
         },
         {
           "file": "html/semantics/document-metadata/the-style-element/tentative/style-element-csp-nonce-style-only.html",
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
           "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "A nonce matching only style-src does not satisfy script-src CSP for style modules.",
-              "status": "FAIL",
-              "message": "assert_equals: Declarative styles were blocked when nonce only satisfies style-src. expected \"rgb(0, 0, 0)\" but got \"rgb(0, 0, 255)\"",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 1
         },
         {
           "file": "html/semantics/document-metadata/the-style-element/tentative/style-element-csp-script-src-allowed.html",
@@ -28318,36 +28068,14 @@
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
           "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "script-src CSP can block Declarative CSS Modules.",
-              "status": "FAIL",
-              "message": "assert_equals: Declarative styles were blocked via script-src CSP. expected \"rgb(0, 0, 0)\" but got \"rgb(0, 0, 255)\"",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 1
         },
         {
           "file": "html/semantics/document-metadata/the-style-element/tentative/style-element-csp-style-src-blocked-script-src-allowed.html",
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
           "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "style-src CSP blocks Declarative CSS Modules even when script-src allows inline.",
-              "status": "FAIL",
-              "message": "assert_equals: Declarative styles were blocked via style-src CSP even though script-src allows. expected \"rgb(0, 0, 0)\" but got \"rgb(0, 0, 255)\"",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 1
         },
         {
           "file": "html/semantics/document-metadata/the-style-element/tentative/style-element-fixed.html",
