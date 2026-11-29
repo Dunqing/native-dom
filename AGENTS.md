@@ -48,7 +48,11 @@ These are not part of the gate. Run one only when the change can affect it,
 once per batch of related fixes, and before pushing, not after:
 
 - WPT: `pnpm --filter @native-dom/bench wpt`, for changes to spec-defined DOM or
-  CSS behavior.
+  CSS behavior. Before landing, run the full manifest, or every folder the
+  change can reach (a runtime change to elements, events or custom elements
+  reaches most of them): a per-folder run misses regressions elsewhere, and
+  `report.json` mixes folders from different runs, so a file can stay green in
+  it long after it broke.
 - happy-dom upstream compatibility: `pnpm -w compat:happy-dom:upstream`, for
   changes to runtime DOM APIs.
 - Real-world harness: `pnpm --filter @native-dom/bench bench:real` (see

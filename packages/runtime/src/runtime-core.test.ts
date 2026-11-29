@@ -1235,6 +1235,33 @@ describe("customElements.define", () => {
     ]);
     await expect(customElements.whenDefined("x-logged")).resolves.toBe(Logged);
   });
+
+  it("runs connectedCallback when define() upgrades a parsed element never wrapped", () => {
+    // No wrapper exists for <x-parsed> before define(), so the upgrade scan
+    // creates the first one; it must still go through the upgrade reaction.
+    const window = new Window("<x-parsed id=a></x-parsed><div><x-parsed id=b></x-parsed></div>");
+    const calls: string[] = [];
+    class Parsed extends window.HTMLElement {
+      connectedCallback() {
+        calls.push(`connected ${this.id}`);
+      }
+    }
+    window.customElements.define("x-parsed", Parsed);
+    expect(calls).toEqual(["connected a", "connected b"]);
+    expect(window.document.getElementById("a")).toBeInstanceOf(Parsed);
+
+    const detached = window.document.createElement("div");
+    detached.innerHTML = "<x-later></x-later>";
+    class Later extends window.HTMLElement {
+      connectedCallback() {
+        calls.push("connected later");
+      }
+    }
+    window.customElements.define("x-later", Later);
+    window.customElements.upgrade(detached);
+    expect(detached.firstChild).toBeInstanceOf(Later);
+    expect(calls).toEqual(["connected a", "connected b"]);
+  });
 });
 
 describe("live ranges", () => {

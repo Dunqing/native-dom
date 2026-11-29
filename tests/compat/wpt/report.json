@@ -3,7 +3,7 @@
     "repository": "https://github.com/web-platform-tests/wpt",
     "commit": "9b7a0c053ee44a9dac18000b6872596e5ff024ca"
   },
-  "generatedAt": "2026-11-29T06:41:32.832Z",
+  "generatedAt": "2026-11-29T14:11:18.207Z",
   "skippedFiles": {
     "reason": "XHTML tests need an XML parser for the test page",
     "count": 51
@@ -11,15 +11,15 @@
   "environments": {
     "native-dom": {
       "dom": "native-dom",
-      "durationMs": 1530717,
+      "durationMs": 1520511,
       "totals": {
-        "files": 2612,
-        "subtests": 106356,
-        "pass": 98930,
-        "needs-layout": 436,
-        "needs-navigation": 1834,
-        "real-gap": 4302,
-        "harness-limitation": 854,
+        "files": 2631,
+        "subtests": 106472,
+        "pass": 99052,
+        "needs-layout": 435,
+        "needs-navigation": 1848,
+        "real-gap": 4277,
+        "harness-limitation": 860,
         "unexpected": 0,
         "unclassified": 0
       },
@@ -37,8 +37,8 @@
         },
         "css/selectors": {
           "files": 300,
-          "subtests": 5890,
-          "pass": 4713,
+          "subtests": 5908,
+          "pass": 4731,
           "needs-layout": 8,
           "needs-navigation": 623,
           "real-gap": 481,
@@ -60,10 +60,10 @@
         "dom/events": {
           "files": 182,
           "subtests": 756,
-          "pass": 539,
+          "pass": 547,
           "needs-layout": 19,
           "needs-navigation": 35,
-          "real-gap": 133,
+          "real-gap": 125,
           "harness-limitation": 30,
           "unexpected": 0,
           "unclassified": 0
@@ -71,10 +71,10 @@
         "dom/nodes": {
           "files": 369,
           "subtests": 10785,
-          "pass": 8375,
-          "needs-layout": 11,
+          "pass": 8385,
+          "needs-layout": 10,
           "needs-navigation": 607,
-          "real-gap": 1781,
+          "real-gap": 1772,
           "harness-limitation": 11,
           "unexpected": 0,
           "unclassified": 0
@@ -82,10 +82,10 @@
         "dom/ranges": {
           "files": 68,
           "subtests": 40548,
-          "pass": 40326,
+          "pass": 40330,
           "needs-layout": 79,
           "needs-navigation": 2,
-          "real-gap": 111,
+          "real-gap": 107,
           "harness-limitation": 30,
           "unexpected": 0,
           "unclassified": 0
@@ -93,10 +93,21 @@
         "dom/traversal": {
           "files": 18,
           "subtests": 1610,
-          "pass": 1604,
+          "pass": 1607,
           "needs-layout": 0,
-          "needs-navigation": 6,
+          "needs-navigation": 3,
           "real-gap": 0,
+          "harness-limitation": 0,
+          "unexpected": 0,
+          "unclassified": 0
+        },
+        "html/browsers/the-window-object/named-access-on-the-window-object": {
+          "files": 19,
+          "subtests": 92,
+          "pass": 69,
+          "needs-layout": 0,
+          "needs-navigation": 17,
+          "real-gap": 6,
           "harness-limitation": 0,
           "unexpected": 0,
           "unclassified": 0
@@ -125,12 +136,12 @@
         },
         "html/semantics/forms": {
           "files": 522,
-          "subtests": 4552,
-          "pass": 3601,
+          "subtests": 4558,
+          "pass": 3602,
           "needs-layout": 23,
           "needs-navigation": 89,
-          "real-gap": 578,
-          "harness-limitation": 261,
+          "real-gap": 577,
+          "harness-limitation": 267,
           "unexpected": 0,
           "unclassified": 0
         },
@@ -170,10 +181,10 @@
         "selection": {
           "files": 132,
           "subtests": 34084,
-          "pass": 33792,
+          "pass": 33801,
           "needs-layout": 1,
           "needs-navigation": 63,
-          "real-gap": 132,
+          "real-gap": 123,
           "harness-limitation": 96,
           "unexpected": 0,
           "unclassified": 0
@@ -2890,9 +2901,9 @@
           },
           "failureSamples": [
             {
-              "name": "(harness)",
-              "status": "TIMEOUT",
-              "message": "runner timeout",
+              "name": "Link element load event doesn't block the parser.",
+              "status": "FAIL",
+              "message": "assert_equals: Should expose both sheets to the OM before running second script expected 2 but got 1",
               "classification": "real-gap"
             }
           ]
@@ -5692,10 +5703,9 @@
         },
         {
           "file": "css/selectors/invalidation/attribute-or-elemental-selectors-in-has.html",
-          "harness": "ERROR",
-          "harnessMessage": "div_descendant is not defined",
-          "subtests": 14,
-          "pass": 14
+          "harness": "OK",
+          "subtests": 31,
+          "pass": 31
         },
         {
           "file": "css/selectors/invalidation/attribute.html",
@@ -5848,10 +5858,9 @@
         },
         {
           "file": "css/selectors/invalidation/has-invalidation-for-wiping-an-element.html",
-          "harness": "ERROR",
-          "harnessMessage": "child is not defined",
-          "subtests": 4,
-          "pass": 4
+          "harness": "OK",
+          "subtests": 5,
+          "pass": 5
         },
         {
           "file": "css/selectors/invalidation/has-non-identifying-compound-insertion.html",
@@ -8733,7 +8742,7 @@
             {
               "name": "HTML parser must create a fallback HTMLUnknownElement when a custom element constructor returns a Text node",
               "status": "FAIL",
-              "message": "assert_false: HTML parser must NOT instantiate a custom element when the constructor returns a Text node expected false got true",
+              "message": "assert_true: The fallback element created by HTML parser must be an instance of HTMLUnknownElement expected true got false",
               "classification": "real-gap"
             },
             {
@@ -11222,30 +11231,7 @@
           "file": "dom/events/AddEventListenerOptions-signal.any.js",
           "harness": "OK",
           "subtests": 11,
-          "pass": 3,
-          "failureCounts": {
-            "real-gap": 8
-          },
-          "failureSamples": [
-            {
-              "name": "Passing an AbortSignal to addEventListener options should allow removing a listener",
-              "status": "FAIL",
-              "message": "assert_equals: Aborting on the controller removes the listener expected 2 but got 3",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Passing an AbortSignal to addEventListener works with the once flag",
-              "status": "FAIL",
-              "message": "assert_equals: The listener was still removed expected 0 but got 1",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Passing an AbortSignal to multiple listeners",
-              "status": "FAIL",
-              "message": "assert_equals: The listener was still removed expected 0 but got 2",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 11
         },
         {
           "file": "dom/events/Body-FrameSet-Event-Handlers.html",
@@ -11604,7 +11590,7 @@
             {
               "name": "When clicking child <FORM><INPUT type=submit></INPUT></FORM> of parent <DETAILS><SUMMARY></SUMMARY></DETAILS>, only child should be activated.",
               "status": "FAIL",
-              "message": "assert_array_equals: lengths differ, expected array [Element node <form onsubmit=\"activated(this); return false\" class=\"act...] length 1, got [Element node <det",
+              "message": "assert_array_equals: lengths differ, expected array [Element node <form onsubmit=\"activated(this); return false\" class=\"act...] length 1, got [Element node <for",
               "classification": "real-gap"
             }
           ]
@@ -12008,19 +11994,19 @@
             {
               "name": "EventListener is cross-realm plain object without 'handleEvent' property",
               "status": "FAIL",
-              "message": "eventListenerGlobalObject is not defined",
+              "message": "record.callback.handleEvent is not a function",
               "classification": "needs-navigation"
             },
             {
               "name": "EventListener is cross-realm plain object with non-callable 'handleEvent' property",
               "status": "FAIL",
-              "message": "eventListenerGlobalObject is not defined",
+              "message": "record.callback.handleEvent is not a function",
               "classification": "needs-navigation"
             },
             {
               "name": "EventListener is cross-realm plain object with revoked Proxy as 'handleEvent' property",
               "status": "FAIL",
-              "message": "eventListenerGlobalObject is not defined",
+              "message": "Cannot perform 'apply' on a proxy that has been revoked",
               "classification": "needs-navigation"
             }
           ]
@@ -14148,19 +14134,19 @@
             {
               "name": "Text.replaceData() splitting and creating surrogate pairs",
               "status": "FAIL",
-              "message": "assert_equals: expected \"U+d83c--st \ud83c\udf20 TEST\" but got \"\\ufffd--st \ud83c\udf20 TEST\"",
+              "message": "assert_equals: expected \"U+d83c--st 🌠 TEST\" but got \"\\ufffd--st 🌠 TEST\"",
               "classification": "real-gap"
             },
             {
               "name": "Text.deleteData() splitting and creating surrogate pairs",
               "status": "FAIL",
-              "message": "assert_equals: expected \"U+d83cst \ud83c\udf20 TEST\" but got \"\\ufffdst \ud83c\udf20 TEST\"",
+              "message": "assert_equals: expected \"U+d83cst 🌠 TEST\" but got \"\\ufffdst 🌠 TEST\"",
               "classification": "real-gap"
             },
             {
               "name": "Text.insertData() splitting and creating surrogate pairs",
               "status": "FAIL",
-              "message": "assert_equals: expected \"U+d83c--U+df20 test \ud83c\udf20 TEST\" but got \"\\ufffd--\\ufffd test \ud83c\udf20 TEST\"",
+              "message": "assert_equals: expected \"U+d83c--U+df20 test 🌠 TEST\" but got \"\\ufffd--\\ufffd test 🌠 TEST\"",
               "classification": "real-gap"
             }
           ]
@@ -16083,18 +16069,7 @@
           "file": "dom/nodes/moveBefore/continue-css-transition-left-pseudo.html",
           "harness": "OK",
           "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "needs-layout": 1
-          },
-          "failureSamples": [
-            {
-              "name": "Node.moveBefore should preserve CSS transition state on pseudo-elements (left)",
-              "status": "FAIL",
-              "message": "assert_equals: expected \"200px\" but got \"400px\"",
-              "classification": "needs-layout"
-            }
-          ]
+          "pass": 1
         },
         {
           "file": "dom/nodes/moveBefore/continue-css-transition-left.html",
@@ -16462,30 +16437,7 @@
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
           "subtests": 3,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 3
-          },
-          "failureSamples": [
-            {
-              "name": "moveBefore still results in range startContainer snapping up to parent when startContainer is moved",
-              "status": "FAIL",
-              "message": "start is not defined",
-              "classification": "real-gap"
-            },
-            {
-              "name": "moveBefore still causes range startContainer to snap up to parent, when startContainer ancestor is moved",
-              "status": "FAIL",
-              "message": "start is not defined",
-              "classification": "real-gap"
-            },
-            {
-              "name": "moveBefore still causes range endContainer to snap up to parent, when endContainer ancestor is moved",
-              "status": "FAIL",
-              "message": "start is not defined",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 3
         },
         {
           "file": "dom/nodes/moveBefore/modal-dialog.html",
@@ -16499,7 +16451,7 @@
             {
               "name": "when reparenting a modal dialog, the dialog should stay modal",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"SyntaxError: Failed to execute 'matches' on 'HTMLDialogElement': ':modal' is not a valid selector.\"",
+              "message": "assert_true: expected true got false",
               "classification": "real-gap"
             }
           ]
@@ -16549,18 +16501,7 @@
           "file": "dom/nodes/moveBefore/moveBefore-disconnected-id-map.html",
           "harness": "OK",
           "subtests": 4,
-          "pass": 3,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "moveBefore() of an element with a name in a disconnected tree leaves the document's name maps alone",
-              "status": "FAIL",
-              "message": "assert_equals: expected (object) Element node <img name=\"shared-name\" data-document=\"\"></img> but got (undefined) undefined",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 4
         },
         {
           "file": "dom/nodes/moveBefore/moveBefore-from-light-to-shadow.html",
@@ -16583,18 +16524,7 @@
           "file": "dom/nodes/moveBefore/moveBefore-id-map.html",
           "harness": "OK",
           "subtests": 4,
-          "pass": 3,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "moveBefore() correctly updates window map when moving id-mapped element into shadow root",
-              "status": "FAIL",
-              "message": "assert_equals: expected (undefined) undefined but got (object) Element node <div id=\"target2\"></div>",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 4
         },
         {
           "file": "dom/nodes/moveBefore/moveBefore-image-map.html",
@@ -16652,21 +16582,15 @@
           "file": "dom/nodes/moveBefore/moveBefore-name-map.html",
           "harness": "OK",
           "subtests": 3,
-          "pass": 0,
+          "pass": 1,
           "failureCounts": {
-            "real-gap": 3
+            "real-gap": 2
           },
           "failureSamples": [
             {
               "name": "moveBefore() correctly updates name map when moving into shadow root",
               "status": "FAIL",
               "message": "assert_equals: expected 0 but got 1",
-              "classification": "real-gap"
-            },
-            {
-              "name": "moveBefore() correctly updates window map",
-              "status": "FAIL",
-              "message": "assert_equals: expected (object) Element node <img name=\"target2\" data-target2=\"\"></img> but got (undefined) undefined",
               "classification": "real-gap"
             },
             {
@@ -16728,41 +16652,13 @@
           "file": "dom/nodes/moveBefore/moveBefore-shadow-boundary-id-change.html",
           "harness": "OK",
           "subtests": 2,
-          "pass": 1,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "Changing the id of an element moved out of a shadow root updates the document's id and name maps",
-              "status": "FAIL",
-              "message": "assert_equals: expected (object) Element node <div id=\"moved-out-of-shadow\"></div> but got (undefined) undefined",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 2
         },
         {
           "file": "dom/nodes/moveBefore/moveBefore-shadow-host-id-map.html",
           "harness": "OK",
           "subtests": 4,
-          "pass": 2,
-          "failureCounts": {
-            "real-gap": 2
-          },
-          "failureSamples": [
-            {
-              "name": "moveBefore() of a <select> element leaves the document's id and name maps alone",
-              "status": "FAIL",
-              "message": "assert_equals: expected (object) Element node <img name=\"shared-name\" data-document=\"\"></img> but got (undefined) undefined",
-              "classification": "real-gap"
-            },
-            {
-              "name": "moveBefore() of a <details> element leaves the document's id and name maps alone",
-              "status": "FAIL",
-              "message": "assert_equals: expected (object) Element node <img name=\"shared-name\" data-document=\"\"></img> but got (undefined) undefined",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 4
         },
         {
           "file": "dom/nodes/moveBefore/moveBefore-shadow-inside.html",
@@ -17024,19 +16920,19 @@
             {
               "name": "moveBefore should not reset selection with preceding text",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"ReferenceError: text is not defined\"",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: action_sequence() is not implemented by testdriver-vendor.js\"",
               "classification": "harness-limitation"
             },
             {
               "name": "moveBefore resets selection that enters a subtree, when the whole selection is moved",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"ReferenceError: parentParagraph is not defined\"",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: action_sequence() is not implemented by testdriver-vendor.js\"",
               "classification": "harness-limitation"
             },
             {
               "name": "moveBefore anchor node moved up to expand selection and absorb nodes",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"ReferenceError: parentParagraph is not defined\"",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: action_sequence() is not implemented by testdriver-vendor.js\"",
               "classification": "harness-limitation"
             }
           ]
@@ -18046,9 +17942,9 @@
               "classification": "real-gap"
             },
             {
-              "name": "\"zero\ufffd\" should match with \"#zero\\\\0\"",
+              "name": "\"zero�\" should match with \"#zero\\\\0\"",
               "status": "FAIL",
-              "message": "assert_equals: expected Element node <span id=\"zero\ufffd\"></span> but got null",
+              "message": "assert_equals: expected Element node <span id=\"zero�\"></span> but got null",
               "classification": "real-gap"
             }
           ]
@@ -18697,33 +18593,9 @@
         },
         {
           "file": "dom/ranges/Range-deleteContents-around-shadow.tentative.html",
-          "harness": "TIMEOUT",
-          "harnessMessage": "runner timeout",
+          "harness": "OK",
           "subtests": 6,
-          "pass": 2,
-          "failureCounts": {
-            "real-gap": 4
-          },
-          "failureSamples": [
-            {
-              "name": "Range.deleteContents() when \"<p>abc[def</p><div><shadow-root><span>Inner]Text</span></shadow-root><span>UnassignedText</span></div>\": range.deleteContents() shouldn't delete the content in the shadow",
-              "status": "FAIL",
-              "message": "assert_equals: expected \"<span>InnerText</span>\" but got \"<span>Text</span>\"",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Range.deleteContents() when \"<p>abc[def</p><div><shadow-root><span>Inner]Text</span></shadow-root><span>UnassignedText</span></div>\": range.deleteContents() shouldn't delete the content in the parent DOM",
-              "status": "FAIL",
-              "message": "assert_equals: expected \"<p>abcdef</p><div><span>UnassignedText</span></div>\" but got \"<p>abc</p>\"",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Range.deleteContents() when \"<div><shadow-root><span>Inner[Text</span></shadow-root><span>UnassignedText</span></div><p>abc]def</p>\": range.deleteContents() shouldn't delete the content in the shadow",
-              "status": "FAIL",
-              "message": "assert_equals: expected \"<span>InnerText</span>\" but got \"<span>Inner</span>\"",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 6
         },
         {
           "file": "dom/ranges/Range-deleteContents-in-ShadowRoot.html",
@@ -18946,19 +18818,19 @@
             {
               "name": "testDiv.replaceChild(paras[0], paras[0]), with unselected range collapsed at (paras[0], 0)",
               "status": "FAIL",
-              "message": "assert_equals: Wrong start container expected Element node <div id=\"test\"><p id=\"a\">A\u0308b\u0308c\u0308d\u0308e\u0308f\u0308g\u0308h\u0308\n</p><p id=\"b\" s... but got Element node <p id=\"a\">A\u0308b\u0308c\u0308d\u0308e",
+              "message": "assert_equals: Wrong start container expected Element node <div id=\"test\"><p id=\"a\">Äb̈c̈d̈ëf̈g̈ḧ\n</p><p id=\"b\" s... but got Element node <p id=\"a\">Äb̈c̈d̈e",
               "classification": "real-gap"
             },
             {
               "name": "testDiv.replaceChild(paras[0], paras[0]), with selected range collapsed at (paras[0], 0)",
               "status": "FAIL",
-              "message": "assert_equals: Wrong start container expected Element node <div id=\"test\"><p id=\"a\">A\u0308b\u0308c\u0308d\u0308e\u0308f\u0308g\u0308h\u0308\n</p><p id=\"b\" s... but got Element node <p id=\"a\">A\u0308b\u0308c\u0308d\u0308e",
+              "message": "assert_equals: Wrong start container expected Element node <div id=\"test\"><p id=\"a\">Äb̈c̈d̈ëf̈g̈ḧ\n</p><p id=\"b\" s... but got Element node <p id=\"a\">Äb̈c̈d̈e",
               "classification": "real-gap"
             },
             {
               "name": "testDiv.replaceChild(paras[0], paras[0]), with unselected range on paras[0] from 0 to 1",
               "status": "FAIL",
-              "message": "assert_equals: Wrong start container expected Element node <div id=\"test\"><p id=\"a\">A\u0308b\u0308c\u0308d\u0308e\u0308f\u0308g\u0308h\u0308\n</p><p id=\"b\" s... but got Element node <p id=\"a\">A\u0308b\u0308c\u0308d\u0308e",
+              "message": "assert_equals: Wrong start container expected Element node <div id=\"test\"><p id=\"a\">Äb̈c̈d̈ëf̈g̈ḧ\n</p><p id=\"b\" s... but got Element node <p id=\"a\">Äb̈c̈d̈e",
               "classification": "real-gap"
             }
           ]
@@ -19610,27 +19482,21 @@
           "file": "dom/traversal/TreeWalker-acceptNode-filter-cross-realm.html",
           "harness": "OK",
           "subtests": 5,
-          "pass": 0,
+          "pass": 3,
           "failureCounts": {
-            "needs-navigation": 5
+            "needs-navigation": 2
           },
           "failureSamples": [
             {
-              "name": "NodeFilter is cross-realm plain object without 'acceptNode' property",
+              "name": "NodeFilter is cross-realm non-callable revoked Proxy",
               "status": "FAIL",
-              "message": "nodeFilterGlobalObject is not defined",
+              "message": "Cannot read properties of undefined (reading 'revocable')",
               "classification": "needs-navigation"
             },
             {
-              "name": "NodeFilter is cross-realm plain object with non-callable 'acceptNode' property",
+              "name": "NodeFilter is cross-realm callable revoked Proxy",
               "status": "FAIL",
-              "message": "nodeFilterGlobalObject is not defined",
-              "classification": "needs-navigation"
-            },
-            {
-              "name": "NodeFilter is cross-realm plain object with revoked Proxy as 'acceptNode' property",
-              "status": "FAIL",
-              "message": "nodeFilterGlobalObject is not defined",
+              "message": "Cannot read properties of undefined (reading 'revocable')",
               "classification": "needs-navigation"
             }
           ]
@@ -19706,6 +19572,231 @@
           "harness": "OK",
           "subtests": 761,
           "pass": 761
+        },
+        {
+          "file": "html/browsers/the-window-object/named-access-on-the-window-object/basics.html",
+          "harness": "OK",
+          "subtests": 6,
+          "pass": 6
+        },
+        {
+          "file": "html/browsers/the-window-object/named-access-on-the-window-object/changing.html",
+          "harness": "OK",
+          "subtests": 5,
+          "pass": 5
+        },
+        {
+          "file": "html/browsers/the-window-object/named-access-on-the-window-object/cross-global-npo.html",
+          "harness": "OK",
+          "subtests": 1,
+          "pass": 0,
+          "failureCounts": {
+            "needs-navigation": 1
+          },
+          "failureSamples": [
+            {
+              "name": "Named access across globals",
+              "status": "FAIL",
+              "message": "assert_equals: [[Get]] on window expected (object) null but got (undefined) undefined",
+              "classification": "needs-navigation"
+            }
+          ]
+        },
+        {
+          "file": "html/browsers/the-window-object/named-access-on-the-window-object/cross-origin-named-access.sub.html",
+          "harness": "TIMEOUT",
+          "harnessMessage": "runner timeout",
+          "subtests": 1,
+          "pass": 0,
+          "failureCounts": {
+            "needs-navigation": 1
+          },
+          "failureSamples": [
+            {
+              "name": "(harness)",
+              "status": "TIMEOUT",
+              "message": "runner timeout",
+              "classification": "needs-navigation"
+            }
+          ]
+        },
+        {
+          "file": "html/browsers/the-window-object/named-access-on-the-window-object/doc-no-window.html",
+          "harness": "OK",
+          "subtests": 1,
+          "pass": 1
+        },
+        {
+          "file": "html/browsers/the-window-object/named-access-on-the-window-object/existing-prop.html",
+          "harness": "OK",
+          "subtests": 4,
+          "pass": 4
+        },
+        {
+          "file": "html/browsers/the-window-object/named-access-on-the-window-object/id-non-html-elements.html",
+          "harness": "OK",
+          "subtests": 30,
+          "pass": 28,
+          "failureCounts": {
+            "real-gap": 2
+          },
+          "failureSamples": [
+            {
+              "name": "An id attribute in a namespace other than null is not exposed",
+              "status": "FAIL",
+              "message": "assert_false: expected false got true",
+              "classification": "real-gap"
+            },
+            {
+              "name": "A name attribute in a namespace other than null on an img element is not exposed",
+              "status": "FAIL",
+              "message": "assert_false: expected false got true",
+              "classification": "real-gap"
+            }
+          ]
+        },
+        {
+          "file": "html/browsers/the-window-object/named-access-on-the-window-object/live-collection.html",
+          "harness": "OK",
+          "subtests": 2,
+          "pass": 2
+        },
+        {
+          "file": "html/browsers/the-window-object/named-access-on-the-window-object/multi-match.html",
+          "harness": "OK",
+          "subtests": 1,
+          "pass": 1
+        },
+        {
+          "file": "html/browsers/the-window-object/named-access-on-the-window-object/name-attribute-elements.html",
+          "harness": "OK",
+          "subtests": 3,
+          "pass": 3
+        },
+        {
+          "file": "html/browsers/the-window-object/named-access-on-the-window-object/named-objects.html",
+          "harness": "TIMEOUT",
+          "harnessMessage": "runner timeout",
+          "subtests": 5,
+          "pass": 5
+        },
+        {
+          "file": "html/browsers/the-window-object/named-access-on-the-window-object/navigated-named-objects.window.js",
+          "harness": "OK",
+          "subtests": 12,
+          "pass": 0,
+          "failureCounts": {
+            "needs-navigation": 12
+          },
+          "failureSamples": [
+            {
+              "name": "Window's associated Document object is used for finding named objects (<div> via srcdoc <iframe>)",
+              "status": "FAIL",
+              "message": "f is not a function",
+              "classification": "needs-navigation"
+            },
+            {
+              "name": "Window's associated Document object is used for finding named objects (<object> via srcdoc <iframe>)",
+              "status": "FAIL",
+              "message": "f is not a function",
+              "classification": "needs-navigation"
+            },
+            {
+              "name": "Window's associated Document object is used for finding named objects (<iframe> via srcdoc <iframe>)",
+              "status": "FAIL",
+              "message": "f is not a function",
+              "classification": "needs-navigation"
+            }
+          ]
+        },
+        {
+          "file": "html/browsers/the-window-object/named-access-on-the-window-object/nested-context.html",
+          "harness": "OK",
+          "subtests": 2,
+          "pass": 2
+        },
+        {
+          "file": "html/browsers/the-window-object/named-access-on-the-window-object/prototype.html",
+          "harness": "OK",
+          "subtests": 4,
+          "pass": 0,
+          "failureCounts": {
+            "real-gap": 4
+          },
+          "failureSamples": [
+            {
+              "name": "Property on window.",
+              "status": "FAIL",
+              "message": "assert_equals: expected (object) Element node <span id=\"named1\"></span> but got (undefined) undefined",
+              "classification": "real-gap"
+            },
+            {
+              "name": "Property on Window.prototype.",
+              "status": "FAIL",
+              "message": "assert_equals: expected (string) \"shadowing\" but got (object) Element node <span id=\"named2\"></span>",
+              "classification": "real-gap"
+            },
+            {
+              "name": "Property on EventTarget.prototype.",
+              "status": "FAIL",
+              "message": "assert_equals: expected (string) \"shadowing\" but got (object) Element node <span id=\"named3\"></span>",
+              "classification": "real-gap"
+            }
+          ]
+        },
+        {
+          "file": "html/browsers/the-window-object/named-access-on-the-window-object/removing.html",
+          "harness": "OK",
+          "subtests": 2,
+          "pass": 2
+        },
+        {
+          "file": "html/browsers/the-window-object/named-access-on-the-window-object/scoped-to-associated-document.html",
+          "harness": "OK",
+          "subtests": 6,
+          "pass": 6
+        },
+        {
+          "file": "html/browsers/the-window-object/named-access-on-the-window-object/strict-mode-redefine-readonly-property.html",
+          "harness": "OK",
+          "subtests": 1,
+          "pass": 1
+        },
+        {
+          "file": "html/browsers/the-window-object/named-access-on-the-window-object/window-named-properties.html",
+          "harness": "TIMEOUT",
+          "harnessMessage": "runner timeout",
+          "subtests": 5,
+          "pass": 2,
+          "failureCounts": {
+            "needs-navigation": 3
+          },
+          "failureSamples": [
+            {
+              "name": "Static name on the prototype",
+              "status": "FAIL",
+              "message": "assert_true: bar in Window.prototype expected true got false",
+              "classification": "needs-navigation"
+            },
+            {
+              "name": "constructor",
+              "status": "FAIL",
+              "message": "assert_equals: expected (function) function \"class Window extends EventTarget {\n\t#animationFrameHandle = 0;\n\t/** Callbacks waiting for the next animation frame,",
+              "classification": "needs-navigation"
+            },
+            {
+              "name": "duplicate property names",
+              "status": "FAIL",
+              "message": "assert_equals: expected (object) object \"[object Window]\" but got (undefined) undefined",
+              "classification": "needs-navigation"
+            }
+          ]
+        },
+        {
+          "file": "html/browsers/the-window-object/named-access-on-the-window-object/window-null-names.html",
+          "harness": "OK",
+          "subtests": 1,
+          "pass": 1
         },
         {
           "file": "html/interaction/focus/chrome-object-tab-focus-bug.html",
@@ -27553,7 +27644,7 @@
             {
               "name": "Disable deep-nested fieldsets should not hang",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"ReferenceError: input2 is not defined\"",
+              "message": "assert_not_equals: got disallowed value Element node <input id=\"input2\"></input>",
               "classification": "real-gap"
             }
           ]
@@ -27930,7 +28021,7 @@
             {
               "name": "form indexed property names",
               "status": "FAIL",
-              "message": "assert_array_equals: lengths differ, expected array [\"0\", \"1\", \"2\"] length 3, got [\"_document\", \"_id\"] length 2",
+              "message": "assert_array_equals: lengths differ, expected array [\"0\", \"1\", \"2\"] length 3, got [\"_document\", \"_id\", \"_pendingInit\", \"_recordedNamespace\"] length 4",
               "classification": "real-gap"
             }
           ]
@@ -28368,19 +28459,19 @@
           },
           "failureSamples": [
             {
-              "name": "Invalid type wee\u212a is treated as text (HTML)",
+              "name": "Invalid type weeK is treated as text (HTML)",
               "status": "FAIL",
               "message": "assert_equals: expected \"text\" but got \"week\"",
               "classification": "real-gap"
             },
             {
-              "name": "Invalid type wee\u212a is treated as text (DOM)",
+              "name": "Invalid type weeK is treated as text (DOM)",
               "status": "FAIL",
               "message": "assert_equals: expected \"text\" but got \"week\"",
               "classification": "real-gap"
             },
             {
-              "name": "Invalid type chec\u212abox is treated as text (HTML)",
+              "name": "Invalid type checKbox is treated as text (HTML)",
               "status": "FAIL",
               "message": "assert_equals: expected \"text\" but got \"checkbox\"",
               "classification": "real-gap"
@@ -28435,19 +28526,19 @@
             {
               "name": "IDN domain in parser-created email value attribute is converted to ASCII",
               "status": "FAIL",
-              "message": "assert_equals: expected \"test@xn--exmle-hra.com\" but got \"test@ex\u00e4mle.com\"",
+              "message": "assert_equals: expected \"test@xn--exmle-hra.com\" but got \"test@exämle.com\"",
               "classification": "real-gap"
             },
             {
               "name": "IDN domain in dynamically-set email value attribute is converted to ASCII",
               "status": "FAIL",
-              "message": "assert_equals: expected \"user@xn--t8j.com\" but got \"user@\u304a.com\"",
+              "message": "assert_equals: expected \"user@xn--t8j.com\" but got \"user@お.com\"",
               "classification": "real-gap"
             },
             {
               "name": "IDN domains in multiple email value attribute are converted to ASCII",
               "status": "FAIL",
-              "message": "assert_equals: expected \"test@xn--exmle-hra.com,user@xn--t8j.com\" but got \"test@ex\u00e4mle.com,user@\u304a.com\"",
+              "message": "assert_equals: expected \"test@xn--exmle-hra.com,user@xn--t8j.com\" but got \"test@exämle.com,user@お.com\"",
               "classification": "real-gap"
             }
           ]
@@ -30286,19 +30377,19 @@
             {
               "name": "<select size=10>: options and optgroups have a box",
               "status": "FAIL",
-              "message": "assert_equals: appearance:base-select must be supported in order to run this test. expected \"base-select\" but got \"\"",
+              "message": "assert_equals: appearance:base-select must be supported in order to run this test. expected \"base-select\" but got \"auto\"",
               "classification": "needs-layout"
             },
             {
               "name": "<select size=10>: option and optgroup boxes are laid out in order in the list box",
               "status": "FAIL",
-              "message": "assert_equals: appearance:base-select must be supported in order to run this test. expected \"base-select\" but got \"\"",
+              "message": "assert_equals: appearance:base-select must be supported in order to run this test. expected \"base-select\" but got \"auto\"",
               "classification": "needs-layout"
             },
             {
               "name": "<select size=10>: hit testing in the box of an option or optgroup finds it",
               "status": "FAIL",
-              "message": "assert_equals: appearance:base-select must be supported in order to run this test. expected \"base-select\" but got \"\"",
+              "message": "assert_equals: appearance:base-select must be supported in order to run this test. expected \"base-select\" but got \"auto\"",
               "classification": "needs-layout"
             }
           ]
@@ -30315,13 +30406,13 @@
             {
               "name": "<select>: Typeahead should focus options without checking them.",
               "status": "FAIL",
-              "message": "assert_equals: appearance: base-select must be supported to run this test. expected \"base-select\" but got \"\"",
+              "message": "assert_equals: appearance: base-select must be supported to run this test. expected \"base-select\" but got \"auto\"",
               "classification": "harness-limitation"
             },
             {
               "name": "<select multiple>: Typeahead should focus options without checking them.",
               "status": "FAIL",
-              "message": "assert_equals: appearance: base-select must be supported to run this test. expected \"base-select\" but got \"\"",
+              "message": "assert_equals: appearance: base-select must be supported to run this test. expected \"base-select\" but got \"auto\"",
               "classification": "harness-limitation"
             }
           ]
@@ -30355,7 +30446,7 @@
             {
               "name": "Keyboard behavior for base appearance <select multiple size=1>",
               "status": "FAIL",
-              "message": "assert_equals: appearance:base-select must be supported to run this test. expected \"base-select\" but got \"\"",
+              "message": "assert_equals: appearance:base-select must be supported to run this test. expected \"base-select\" but got \"auto\"",
               "classification": "harness-limitation"
             }
           ]
@@ -30372,7 +30463,7 @@
             {
               "name": "Mouse behavior for base appearance <select multiple size=1>",
               "status": "FAIL",
-              "message": "assert_equals: appearance:base-select must be supported to run this test. expected \"base-select\" but got \"\"",
+              "message": "assert_equals: appearance:base-select must be supported to run this test. expected \"base-select\" but got \"auto\"",
               "classification": "harness-limitation"
             }
           ]
@@ -30464,13 +30555,13 @@
             {
               "name": "Buttons in the popover should be rendered and should not close the popover when clicked.",
               "status": "FAIL",
-              "message": "assert_equals: appearance:base-select must be supported in order to run this test. expected \"base-select\" but got \"\"",
+              "message": "assert_equals: appearance:base-select must be supported in order to run this test. expected \"base-select\" but got \"auto\"",
               "classification": "harness-limitation"
             },
             {
               "name": "Non-interactive content in the popover should not close the popover when clicked.",
               "status": "FAIL",
-              "message": "assert_equals: appearance:base-select must be supported in order to run this test. expected \"base-select\" but got \"\"",
+              "message": "assert_equals: appearance:base-select must be supported in order to run this test. expected \"base-select\" but got \"auto\"",
               "classification": "harness-limitation"
             }
           ]
@@ -30774,13 +30865,13 @@
             {
               "name": "Deselecting the selected option of a base appearance select with a closed picker selects its first option",
               "status": "FAIL",
-              "message": "assert_equals: appearance:base-select must be supported in order to run this test. expected \"base-select\" but got \"\"",
+              "message": "assert_equals: appearance:base-select must be supported in order to run this test. expected \"base-select\" but got \"auto\"",
               "classification": "real-gap"
             },
             {
               "name": "Removing the selected attribute of the selected option of a base appearance select with a closed picker selects its first option",
               "status": "FAIL",
-              "message": "assert_equals: appearance:base-select must be supported in order to run this test. expected \"base-select\" but got \"\"",
+              "message": "assert_equals: appearance:base-select must be supported in order to run this test. expected \"base-select\" but got \"auto\"",
               "classification": "real-gap"
             }
           ]
@@ -30843,19 +30934,19 @@
             {
               "name": "Clicking the invoker button and dragging to an option should choose that option and close the picker.",
               "status": "FAIL",
-              "message": "assert_equals: appearance:base-select must be supported in order to run this test. expected \"base-select\" but got \"\"",
+              "message": "assert_equals: appearance:base-select must be supported in order to run this test. expected \"base-select\" but got \"auto\"",
               "classification": "harness-limitation"
             },
             {
               "name": "mouse: Releasing the pointer on an option positioned on top of the invoker button should not close the picker.",
               "status": "FAIL",
-              "message": "assert_equals: appearance:base-select must be supported in order to run this test. expected \"base-select\" but got \"\"",
+              "message": "assert_equals: appearance:base-select must be supported in order to run this test. expected \"base-select\" but got \"auto\"",
               "classification": "harness-limitation"
             },
             {
               "name": "touch: Releasing the pointer on an option positioned on top of the invoker button should not close the picker.",
               "status": "FAIL",
-              "message": "assert_equals: appearance:base-select must be supported in order to run this test. expected \"base-select\" but got \"\"",
+              "message": "assert_equals: appearance:base-select must be supported in order to run this test. expected \"base-select\" but got \"auto\"",
               "classification": "harness-limitation"
             }
           ]
@@ -30879,23 +30970,18 @@
         },
         {
           "file": "html/semantics/forms/the-select-element/customizable-select/select-dialog-mode-focus.optional.html",
-          "harness": "OK",
-          "subtests": 2,
+          "harness": "TIMEOUT",
+          "harnessMessage": "runner timeout",
+          "subtests": 1,
           "pass": 0,
           "failureCounts": {
-            "harness-limitation": 2
+            "harness-limitation": 1
           },
           "failureSamples": [
             {
-              "name": "In dialog mode the first focusable element should get focus.",
-              "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"SyntaxError: Failed to execute 'matches' on 'HTMLSelectElement': ':open' is not a valid selector.\"",
-              "classification": "harness-limitation"
-            },
-            {
-              "name": "In dialog mode tab should not close the picker.",
-              "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"SyntaxError: Failed to execute 'matches' on 'HTMLSelectElement': ':open' is not a valid selector.\"",
+              "name": "(harness)",
+              "status": "TIMEOUT",
+              "message": "runner timeout",
               "classification": "harness-limitation"
             }
           ]
@@ -30912,13 +30998,13 @@
             {
               "name": "defaultbutton: <select disabled> should prevent focus and activation with appearance:base-select.",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"Error: element click intercepted error\"",
+              "message": "assert_true: This test requires appearance:base-select in order to run. expected true got false",
               "classification": "harness-limitation"
             },
             {
               "name": "custombutton: <select disabled> should prevent focus and activation with appearance:base-select.",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"Error: element click intercepted error\"",
+              "message": "assert_true: This test requires appearance:base-select in order to run. expected true got false",
               "classification": "harness-limitation"
             }
           ]
@@ -30936,7 +31022,7 @@
             {
               "name": "Button controller code should not run if the mousedown event is preventDefaulted.",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"SyntaxError: Failed to execute 'matches' on 'HTMLSelectElement': ':open' is not a valid selector.\"",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: action_sequence() is not implemented by testdriver-vendor.js\"",
               "classification": "harness-limitation"
             },
             {
@@ -30965,13 +31051,13 @@
             {
               "name": "Events, implicit button",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"SyntaxError: Failed to execute 'matches' on 'HTMLSelectElement': ':open' is not a valid selector.\"",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: action_sequence() is not implemented by testdriver-vendor.js\"",
               "classification": "harness-limitation"
             },
             {
               "name": "Events, explicit button",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"SyntaxError: Failed to execute 'matches' on 'HTMLSelectElement': ':open' is not a valid selector.\"",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: action_sequence() is not implemented by testdriver-vendor.js\"",
               "classification": "harness-limitation"
             }
           ]
@@ -31005,19 +31091,19 @@
             {
               "name": "Behavior of Home and End for customizable-<select>",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"SyntaxError: Failed to execute 'matches' on 'HTMLSelectElement': ':open' is not a valid selector.\"",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: element click intercepted error\"",
               "classification": "harness-limitation"
             },
             {
               "name": "Behavior of Home and End for customizable-<select>, starting at the top",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"SyntaxError: Failed to execute 'matches' on 'HTMLSelectElement': ':open' is not a valid selector.\"",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: element click intercepted error\"",
               "classification": "harness-limitation"
             },
             {
               "name": "Behavior of Home and End for customizable-<select>, starting at the bottom",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"SyntaxError: Failed to execute 'matches' on 'HTMLSelectElement': ':open' is not a valid selector.\"",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: element click intercepted error\"",
               "classification": "harness-limitation"
             }
           ]
@@ -31034,19 +31120,19 @@
             {
               "name": "Behavior of Home for customizable-<select>",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"SyntaxError: Failed to execute 'matches' on 'HTMLSelectElement': ':open' is not a valid selector.\"",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: element click intercepted error\"",
               "classification": "harness-limitation"
             },
             {
               "name": "Behavior of End for customizable-<select>",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"SyntaxError: Failed to execute 'matches' on 'HTMLSelectElement': ':open' is not a valid selector.\"",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: element click intercepted error\"",
               "classification": "harness-limitation"
             },
             {
               "name": "Behavior of PageUp for customizable-<select>",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"SyntaxError: Failed to execute 'matches' on 'HTMLSelectElement': ':open' is not a valid selector.\"",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: element click intercepted error\"",
               "classification": "harness-limitation"
             }
           ]
@@ -31127,21 +31213,21 @@
             {
               "name": "Attempting to focus the previous option while focused on the first option should not crash.",
               "status": "FAIL",
-              "message": "assert_equals: appearance:base-select must be supported in order to run this test. expected \"base-select\" but got \"\"",
+              "message": "assert_equals: appearance:base-select must be supported in order to run this test. expected \"base-select\" but got \"auto\"",
               "classification": "harness-limitation"
             },
             {
               "name": "Keyboard navigating backwards over an <hr> and <optgroup> should not crash.",
               "status": "FAIL",
-              "message": "assert_equals: appearance:base-select must be supported in order to run this test. expected \"base-select\" but got \"\"",
+              "message": "assert_equals: appearance:base-select must be supported in order to run this test. expected \"base-select\" but got \"auto\"",
               "classification": "harness-limitation"
             }
           ]
         },
         {
           "file": "html/semantics/forms/the-select-element/customizable-select/select-keyboard-behavior.optional.html",
-          "harness": "ERROR",
-          "harnessMessage": "Test named 'defaultbutton: When the listbox is closed, spacebar should open the listbox.' specified 1 'cleanup' function, and 1 failed.",
+          "harness": "TIMEOUT",
+          "harnessMessage": "runner timeout",
           "subtests": 1,
           "pass": 0,
           "failureCounts": {
@@ -31149,16 +31235,17 @@
           },
           "failureSamples": [
             {
-              "name": "defaultbutton: When the listbox is closed, spacebar should open the listbox.",
-              "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"SyntaxError: Failed to execute 'matches' on 'HTMLSelectElement': ':open' is not a valid selector.\"",
+              "name": "(harness)",
+              "status": "TIMEOUT",
+              "message": "runner timeout",
               "classification": "harness-limitation"
             }
           ]
         },
         {
           "file": "html/semantics/forms/the-select-element/customizable-select/select-keyboard-focus-change-for-hidden-options.optional.html",
-          "harness": "OK",
+          "harness": "TIMEOUT",
+          "harnessMessage": "runner timeout",
           "subtests": 1,
           "pass": 0,
           "failureCounts": {
@@ -31166,9 +31253,9 @@
           },
           "failureSamples": [
             {
-              "name": "Hidden options should be skipped when changing focus using the up and down keys.",
-              "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"SyntaxError: Failed to execute 'matches' on 'HTMLSelectElement': ':open' is not a valid selector.\"",
+              "name": "(harness)",
+              "status": "TIMEOUT",
+              "message": "runner timeout",
               "classification": "harness-limitation"
             }
           ]
@@ -31185,19 +31272,19 @@
             {
               "name": "fallbackbutton: Select with appearance:base-select should open and close when clicking the button.",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"SyntaxError: Failed to execute 'matches' on 'HTMLSelectElement': ':open' is not a valid selector.\"",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: element click intercepted error\"",
               "classification": "harness-limitation"
             },
             {
               "name": "fallbackbutton: Right clicking the button should not open the picker.",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"SyntaxError: Failed to execute 'matches' on 'HTMLSelectElement': ':open' is not a valid selector.\"",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: action_sequence() is not implemented by testdriver-vendor.js\"",
               "classification": "harness-limitation"
             },
             {
               "name": "fallbackbutton: Clicking an option in an appearance:base-select select should choose the option and close the popover.",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"SyntaxError: Failed to execute 'matches' on 'HTMLSelectElement': ':open' is not a valid selector.\"",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: element click intercepted error\"",
               "classification": "harness-limitation"
             }
           ]
@@ -31214,13 +31301,13 @@
             {
               "name": "Select opens when options are mutated during mousedown",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"SyntaxError: Failed to execute 'matches' on 'HTMLSelectElement': ':open' is not a valid selector.\"",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: action_sequence() is not implemented by testdriver-vendor.js\"",
               "classification": "harness-limitation"
             },
             {
               "name": "Select options work correctly after mousedown mutation",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"SyntaxError: Failed to execute 'matches' on 'HTMLSelectElement': ':open' is not a valid selector.\"",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: action_sequence() is not implemented by testdriver-vendor.js\"",
               "classification": "harness-limitation"
             }
           ]
@@ -31243,7 +31330,7 @@
             {
               "name": "Keyboard navigation forwards and backwards should visit each option with optgroups.",
               "status": "FAIL",
-              "message": "assert_equals: appearance:base-select must be supported to run this test. expected \"base-select\" but got \"\"",
+              "message": "assert_equals: appearance:base-select must be supported to run this test. expected \"base-select\" but got \"auto\"",
               "classification": "harness-limitation"
             }
           ]
@@ -31260,7 +31347,7 @@
             {
               "name": "An optgroup with a tabindex in a base appearance picker is focusable",
               "status": "FAIL",
-              "message": "assert_equals: appearance:base-select must be supported in order to run this test. expected \"base-select\" but got \"\"",
+              "message": "assert_equals: appearance:base-select must be supported in order to run this test. expected \"base-select\" but got \"auto\"",
               "classification": "harness-limitation"
             }
           ]
@@ -31300,7 +31387,7 @@
             {
               "name": "Hover styles should be present for appearance:base-select options.",
               "status": "FAIL",
-              "message": "assert_equals: appearance:base-select must be supported in order to run this test. expected \"base-select\" but got \"\"",
+              "message": "assert_equals: appearance:base-select must be supported in order to run this test. expected \"base-select\" but got \"auto\"",
               "classification": "harness-limitation"
             }
           ]
@@ -31329,13 +31416,13 @@
             {
               "name": "Picking an option that is already selected sets its dirtiness.",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"SyntaxError: Failed to execute 'matches' on 'HTMLSelectElement': ':open' is not a valid selector.\"",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: element click intercepted error\"",
               "classification": "harness-limitation"
             },
             {
               "name": "Picking an option that is not selected sets its dirtiness.",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"SyntaxError: Failed to execute 'matches' on 'HTMLSelectElement': ':open' is not a valid selector.\"",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: element click intercepted error\"",
               "classification": "harness-limitation"
             }
           ]
@@ -31352,7 +31439,7 @@
             {
               "name": "Canceling keypress does not prevent an option from being picked.",
               "status": "FAIL",
-              "message": "assert_equals: appearance:base-select must be supported in order to run this test. expected \"base-select\" but got \"\"",
+              "message": "assert_equals: appearance:base-select must be supported in order to run this test. expected \"base-select\" but got \"auto\"",
               "classification": "harness-limitation"
             }
           ]
@@ -31403,19 +31490,19 @@
             {
               "name": "defaultbutton: select should match :hover and :active when interacting with button.",
               "status": "FAIL",
-              "message": "assert_equals: appearance:base-select must be supported in order to run this test. expected \"base-select\" but got \"\"",
+              "message": "assert_equals: appearance:base-select must be supported in order to run this test. expected \"base-select\" but got \"auto\"",
               "classification": "harness-limitation"
             },
             {
               "name": "defaultbutton: select should not match :hover or :active when interacting with elements in the picker.",
               "status": "FAIL",
-              "message": "assert_equals: appearance:base-select must be supported in order to run this test. expected \"base-select\" but got \"\"",
+              "message": "assert_equals: appearance:base-select must be supported in order to run this test. expected \"base-select\" but got \"auto\"",
               "classification": "harness-limitation"
             },
             {
               "name": "custombutton: select should match :hover and :active when interacting with button.",
               "status": "FAIL",
-              "message": "assert_equals: appearance:base-select must be supported in order to run this test. expected \"base-select\" but got \"\"",
+              "message": "assert_equals: appearance:base-select must be supported in order to run this test. expected \"base-select\" but got \"auto\"",
               "classification": "harness-limitation"
             }
           ]
@@ -31432,7 +31519,7 @@
             {
               "name": "Hover still applies after picking an option hides the picker.",
               "status": "FAIL",
-              "message": "assert_equals: appearance:base-select must be supported in order to run this test. expected \"base-select\" but got \"\"",
+              "message": "assert_equals: appearance:base-select must be supported in order to run this test. expected \"base-select\" but got \"auto\"",
               "classification": "harness-limitation"
             }
           ]
@@ -31483,13 +31570,13 @@
             {
               "name": "An option matches :hover while the pointer is dragged over it with the button held.",
               "status": "FAIL",
-              "message": "assert_equals: appearance:base-select must be supported in order to run this test. expected \"base-select\" but got \"\"",
+              "message": "assert_equals: appearance:base-select must be supported in order to run this test. expected \"base-select\" but got \"auto\"",
               "classification": "harness-limitation"
             },
             {
               "name": "Dragging out of the picker does not leave an element matching :hover.",
               "status": "FAIL",
-              "message": "assert_equals: appearance:base-select must be supported in order to run this test. expected \"base-select\" but got \"\"",
+              "message": "assert_equals: appearance:base-select must be supported in order to run this test. expected \"base-select\" but got \"auto\"",
               "classification": "harness-limitation"
             }
           ]
@@ -31506,7 +31593,7 @@
             {
               "name": "Options and optgroups have no box while the picker is closed",
               "status": "FAIL",
-              "message": "assert_equals: appearance:base-select must be supported in order to run this test. expected \"base-select\" but got \"\"",
+              "message": "assert_equals: appearance:base-select must be supported in order to run this test. expected \"base-select\" but got \"auto\"",
               "classification": "harness-limitation"
             },
             {
@@ -31518,7 +31605,7 @@
             {
               "name": "Options and optgroups have a box while the picker is open",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"SyntaxError: Failed to execute 'matches' on 'HTMLSelectElement': ':open' is not a valid selector.\"",
+              "message": "assert_true: the picker is open expected true got false",
               "classification": "harness-limitation"
             }
           ]
@@ -31674,13 +31761,13 @@
             {
               "name": "select should support :open pseudo selector.",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"SyntaxError: Failed to execute 'matches' on 'HTMLSelectElement': ':open' is not a valid selector.\"",
+              "message": "assert_true: This test requires appearance:base-select in order to run. expected true got false",
               "classification": "harness-limitation"
             },
             {
               "name": "select :open and :not(:open) should invalidate correctly.",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"Error: element click intercepted error\"",
+              "message": "assert_true: This test requires appearance:base-select in order to run. expected true got false",
               "classification": "harness-limitation"
             }
           ]
@@ -31703,13 +31790,13 @@
             {
               "name": "defaultbutton: Synthetic events should not trigger behaviors of select element.",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"SyntaxError: Failed to execute 'matches' on 'HTMLSelectElement': ':open' is not a valid selector.\"",
+              "message": "assert_true: This test requires appearance:base-select in order to run. expected true got false",
               "classification": "harness-limitation"
             },
             {
               "name": "custombutton: Synthetic events should not trigger behaviors of select element.",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"SyntaxError: Failed to execute 'matches' on 'HTMLSelectElement': ':open' is not a valid selector.\"",
+              "message": "assert_true: This test requires appearance:base-select in order to run. expected true got false",
               "classification": "harness-limitation"
             }
           ]
@@ -31734,7 +31821,8 @@
         },
         {
           "file": "html/semantics/forms/the-select-element/customizable-select/select-type-to-search.tentative.html",
-          "harness": "OK",
+          "harness": "TIMEOUT",
+          "harnessMessage": "runner timeout",
           "subtests": 1,
           "pass": 0,
           "failureCounts": {
@@ -31742,9 +31830,9 @@
           },
           "failureSamples": [
             {
-              "name": "Type to search should focus but not select an option until selection is confirmed.",
-              "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"SyntaxError: Failed to execute 'matches' on 'HTMLSelectElement': ':open' is not a valid selector.\"",
+              "name": "(harness)",
+              "status": "TIMEOUT",
+              "message": "runner timeout",
               "classification": "harness-limitation"
             }
           ]
@@ -31780,16 +31868,27 @@
         },
         {
           "file": "html/semantics/forms/the-select-element/customizable-select/select-vertical-writing-mode-navigation.optional.html",
-          "harness": "ERROR",
-          "harnessMessage": "Test named 'vertical-lr: Right/Left keys navigate as primary axis' specified 1 'cleanup' function, and 1 failed.",
-          "subtests": 1,
+          "harness": "OK",
+          "subtests": 8,
           "pass": 0,
           "failureCounts": {
-            "harness-limitation": 1
+            "harness-limitation": 8
           },
           "failureSamples": [
             {
               "name": "vertical-lr: Right/Left keys navigate as primary axis",
+              "status": "FAIL",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: action_sequence() is not implemented by testdriver-vendor.js\"",
+              "classification": "harness-limitation"
+            },
+            {
+              "name": "vertical-lr: Down/Up keys navigate as secondary axis",
+              "status": "FAIL",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: action_sequence() is not implemented by testdriver-vendor.js\"",
+              "classification": "harness-limitation"
+            },
+            {
+              "name": "vertical-rl: Left/Right keys navigate as primary axis (block-flipped)",
               "status": "FAIL",
               "message": "promise_test: Unhandled rejection with value: object \"Error: action_sequence() is not implemented by testdriver-vendor.js\"",
               "classification": "harness-limitation"
@@ -32501,18 +32600,7 @@
           "file": "html/semantics/forms/the-select-element/select-click-does-not-open-picker.html",
           "harness": "OK",
           "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "Synthetic click events do not open select picker",
-              "status": "FAIL",
-              "message": "Failed to execute 'matches' on 'HTMLSelectElement': ':open' is not a valid selector.",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 1
         },
         {
           "file": "html/semantics/forms/the-select-element/select-csp-style-src-attr.html",
@@ -32545,7 +32633,7 @@
             {
               "name": "Clicking label opens select picker: appearance:auto with label[for]",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"SyntaxError: Failed to execute 'matches' on 'HTMLSelectElement': ':open' is not a valid selector.\"",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: element click intercepted error\"",
               "classification": "harness-limitation"
             }
           ]
@@ -32648,7 +32736,7 @@
             {
               "name": "Validate <option> is focusable when is a descendant of <select>",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"SyntaxError: Failed to execute 'matches' on 'HTMLSelectElement': ':open' is not a valid selector.\"",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: action_sequence() is not implemented by testdriver-vendor.js\"",
               "classification": "harness-limitation"
             }
           ]
@@ -35611,7 +35699,7 @@
             {
               "name": "First rAF.",
               "status": "FAIL",
-              "message": "assert_equals: Occluded if -webkit-box-reflect is supported. expected (boolean) false but got (undefined) undefined",
+              "message": "assert_equals: Occluded if -webkit-box-reflect is supported. expected (boolean) true but got (undefined) undefined",
               "classification": "needs-layout"
             }
           ]
@@ -36614,7 +36702,7 @@
             {
               "name": "simple observation with vertical writing mode",
               "status": "FAIL",
-              "message": "assert_equals: target width expected 75 but got 50",
+              "message": "assert_equals: target content-box inline size expected 50 but got 75",
               "classification": "needs-layout"
             }
           ]
@@ -36631,7 +36719,7 @@
             {
               "name": "no observation is fired after the change of writing mode when box's specified size comes from logical size properties.",
               "status": "FAIL",
-              "message": "assert_equals: target width expected 50 but got 100",
+              "message": "assert_equals: target content-box inline size expected 100 but got 50",
               "classification": "needs-layout"
             }
           ]
@@ -36827,13 +36915,13 @@
             {
               "name": "contentRect, contentBoxSize and borderBoxSize are not rounded",
               "status": "FAIL",
-              "message": "assert_approx_equals: zoom: NaN contentRect.left expected 2 +/- 0.001 but got 0",
+              "message": "assert_approx_equals: zoom: 3 contentRect.left expected 2 +/- 0.001 but got 0",
               "classification": "needs-layout"
             },
             {
               "name": "devicePixelContentBoxSize is the content box in device pixels",
               "status": "FAIL",
-              "message": "assert_approx_equals: zoom: NaN devicePixelContentBoxSize.inlineSize expected NaN +/- 1 but got 0",
+              "message": "assert_approx_equals: zoom: 3 devicePixelContentBoxSize.inlineSize expected 289 +/- 1 but got 0",
               "classification": "needs-layout"
             },
             {
@@ -37234,13 +37322,13 @@
             {
               "name": "anchorNode snaps up to parent when removed (no asserts)",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"ReferenceError: parentParagraph is not defined\"",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: action_sequence() is not implemented by testdriver-vendor.js\"",
               "classification": "harness-limitation"
             },
             {
               "name": "anchorNode snaps up to parent when removed (with asserts)",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"ReferenceError: parentParagraph is not defined\"",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: action_sequence() is not implemented by testdriver-vendor.js\"",
               "classification": "harness-limitation"
             }
           ]
@@ -38738,30 +38826,7 @@
           "file": "selection/shadow-dom/tentative/Selection-direction.html",
           "harness": "OK",
           "subtests": 7,
-          "pass": 3,
-          "failureCounts": {
-            "real-gap": 4
-          },
-          "failureSamples": [
-            {
-              "name": "direction returns \"forward\" when there is a forward selection in the shadow tree",
-              "status": "FAIL",
-              "message": "host is not defined",
-              "classification": "real-gap"
-            },
-            {
-              "name": "direction returns \"backward\" when there is a backward selection in the shadow tree",
-              "status": "FAIL",
-              "message": "host is not defined",
-              "classification": "real-gap"
-            },
-            {
-              "name": "direction returns \"forward\" when there is a forward selection that crosses shadow boundaries",
-              "status": "FAIL",
-              "message": "host is not defined",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 7
         },
         {
           "file": "selection/shadow-dom/tentative/Selection-getComposedRanges-collapsed.html",
@@ -38784,9 +38849,9 @@
           "file": "selection/shadow-dom/tentative/Selection-getComposedRanges-dom-mutations-removal.html",
           "harness": "OK",
           "subtests": 6,
-          "pass": 0,
+          "pass": 2,
           "failureCounts": {
-            "real-gap": 6
+            "real-gap": 4
           },
           "failureSamples": [
             {
@@ -38802,9 +38867,9 @@
               "classification": "real-gap"
             },
             {
-              "name": "Range is in light DOM. Removing startContainer rescopes new composed range to its parent.",
+              "name": "Range is across shadow trees. Replacing shadowRoot content rescopes new composed range to the shadowRoot.",
               "status": "FAIL",
-              "message": "hello is not defined",
+              "message": "Shadow root mode must be \"open\" or \"closed\".",
               "classification": "real-gap"
             }
           ]
@@ -38831,30 +38896,7 @@
           "file": "selection/shadow-dom/tentative/Selection-getComposedRanges-slot.html",
           "harness": "OK",
           "subtests": 3,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 3
-          },
-          "failureSamples": [
-            {
-              "name": "Setting the range to start on slotted content and end in shadow tree, should follow DOM tree order.",
-              "status": "FAIL",
-              "message": "host is not defined",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Setting the range to start and end on slotted content, should follow DOM tree order.",
-              "status": "FAIL",
-              "message": "host is not defined",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Setting the range to start on unslotted content and end in shadow tree, should follow DOM tree order.",
-              "status": "FAIL",
-              "message": "host is not defined",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 3
         },
         {
           "file": "selection/shadow-dom/tentative/Selection-getComposedRanges.html",

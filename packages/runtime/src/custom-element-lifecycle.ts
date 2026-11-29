@@ -251,7 +251,22 @@ export function queueCustomElementUpgradesInSubtree(node: Node, forceScan = fals
         .filter((id) => document._native.nodeType(id) === Node.ELEMENT_NODE)
     : (document._native.customElementCandidateIds(node._nativeId) ?? []);
   for (const id of candidateIds) {
-    queueCustomElementUpgrade(document._wrap(id));
+    queueCustomElementUpgrade(wrapWithoutConstruction(document, id));
+  }
+}
+
+/**
+ * Wraps `id` as an un-upgraded element. Without this, the first wrap of an
+ * element whose name is already defined would run its constructor directly,
+ * and the scan would then see it as upgraded and skip the upgrade reaction
+ * that enqueues connectedCallback.
+ */
+function wrapWithoutConstruction(document: Document, id: NodeId): Node {
+  document._customElementConstructionSuppressed++;
+  try {
+    return document._wrap(id);
+  } finally {
+    document._customElementConstructionSuppressed--;
   }
 }
 
@@ -338,7 +353,7 @@ export function upgradeCustomElementsInSubtree(node: Node): void {
     upgradeCustomElement(node, false);
   }
   for (const id of ids) {
-    const candidate = document._wrap(id);
+    const candidate = wrapWithoutConstruction(document, id);
     if (candidate instanceof HTMLElement) {
       upgradeCustomElement(candidate, false);
     }
