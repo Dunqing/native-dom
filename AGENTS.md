@@ -90,6 +90,26 @@ Gotchas:
   `packages/native-core` before `bench:real:install`.
 - `bench:real` stops at the first failing suite, so when several suites may
   fail, run them one at a time to see every failure.
+- Vitest 5's default `fsModuleCache` is `<workspace root>/node_modules/.vitest-cache`,
+  shared by every package of a monorepo, and it mixes install copies across
+  variants: give each timed variant its own install and `--fsModuleCachePath`.
+  `experimental.*` and `fsModuleCache` are read per project, so set them in
+  inline projects too.
+- `NODE_OPTIONS=--cpu-prof` doesn't reach forked workers; pass it with
+  `--execArgv`. To see whether semi-space flags took effect, count scavenges,
+  not new-space size. Vitest's error for V8 flags in a threads pool's
+  `execArgv` says "bug in Vitest"; the real cause is under "Caused by".
+- Vitest 5 prints its Duration phases as percentages; for seconds use
+  `packages/bench/src/realworld-phase-reporter.ts`.
+- `--pool` on the command line overrides `nativeDomBrowser()`'s pool default.
+- An out-of-tree `@native-dom/vitest` install needs the suite's `vitest`
+  symlinked. Install standalone reproductions with `pnpm --ignore-workspace`, or
+  with npm, `--legacy-peer-deps` and `vite` listed explicitly.
+- Rebasing a worktree while a run uses it kills the run (`uv_cwd` ENOENT).
+- Lists of files to keep isolated under `isolate: false` depend on file order;
+  confirm one over 6 or more rounds.
+- vueuse's `useDateFormat` tests fail under any threads pool: the time zone is
+  process-wide.
 
 ## Supported versions
 
