@@ -110,6 +110,13 @@ Gotchas:
   confirm one over 6 or more rounds.
 - vueuse's `useDateFormat` tests fail under any threads pool: the time zone is
   process-wide.
+- Real-world suites installed with pnpm 11 keep their packages in its global
+  virtual store, so editing an installed file in place (a Vitest patch) changes
+  it for every install sharing the inode: write a new file and rename it over
+  the original.
+- Under `isolate: false` with forks, not every fork writes a CPU profile, so
+  summed profiles are a lower bound. Vitest charges a reused worker's single
+  environment load to every file's Duration.
 
 ## Supported versions
 
