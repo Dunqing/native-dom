@@ -8,7 +8,7 @@
 
 use std::cell::{Cell, UnsafeCell};
 use std::ptr::NonNull;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 
 use html5ever::{local_name, ns, LocalName, LocalNameStaticSet, Namespace, NamespaceStaticSet};
 use selectors::attr::{AttrSelectorOperation, CaseSensitivity, NamespaceConstraint};
@@ -63,6 +63,8 @@ pub(crate) struct StyNode {
     pub(crate) may_have_animations: AtomicBool,
     /// The values of the element's Web Animations effects (`effects.rs`).
     pub(crate) web_effects: Option<Arc<Locked<PropertyDeclarationBlock>>>,
+    /// The stamp of the last traversal that visited this element (`RecalcStyle`).
+    pub(crate) traversed: AtomicU32,
 }
 
 // SAFETY: the engine runs Stylo's traversal sequentially, and Stylo only mutates
@@ -119,6 +121,7 @@ impl StyNode {
             may_have_animations: AtomicBool::new(false),
             web_effects: None,
             custom_states: Vec::new(),
+            traversed: AtomicU32::new(0),
         }
     }
 
@@ -179,7 +182,8 @@ pub(crate) struct ShadowState {
 pub(crate) struct Entry {
     pub(crate) id: NodeId,
     pub(crate) shared: *const Shared,
-    pub(crate) el: Option<StyNode>,
+    /// Boxed, so the entries of text, comments and the document stay 32 B.
+    pub(crate) el: Option<Box<StyNode>>,
 }
 
 // SAFETY: see `StyNode`; the traversal is sequential, and the pointers are refreshed before
@@ -248,7 +252,7 @@ impl<'a> SN<'a> {
             .map(SN)
     }
     pub(crate) fn sty(&self) -> &'a StyNode {
-        self.0.el.as_ref().expect("element has no style node")
+        self.0.el.as_deref().expect("element has no style node")
     }
     fn is_elem(&self) -> bool {
         self.0.el.is_some()

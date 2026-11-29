@@ -315,7 +315,7 @@ impl StyleEngine {
             .get_mut(id.index())
             .and_then(|e| e.as_deref_mut())
             .filter(|entry| entry.id == id)
-            .and_then(|entry| entry.el.as_mut())
+            .and_then(|entry| entry.el.as_deref_mut())
         else {
             return;
         };

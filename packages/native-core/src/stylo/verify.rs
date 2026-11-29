@@ -157,7 +157,7 @@ impl StyleEngine {
 
     fn styled(&self, id: NodeId) -> Option<&super::dom::StyNode> {
         let entry = self.nodes.get(id.index())?.as_deref()?;
-        (entry.id == id).then_some(entry.el.as_ref()?)
+        (entry.id == id).then_some(entry.el.as_deref()?)
     }
 
     fn element_styles(&self, id: NodeId) -> Option<ElementStyles> {
@@ -165,7 +165,7 @@ impl StyleEngine {
         if entry.id != id {
             return None;
         }
-        let data = entry.el.as_ref()?.element_data()?;
+        let data = entry.el.as_deref()?.element_data()?;
         data.styles.get_primary()?;
         Some(data.styles.clone())
     }
@@ -239,7 +239,12 @@ impl StyleEngine {
             };
             let token = RecalcStyle::pre_traverse(root_el, &context);
             if token.should_traverse() {
-                let traversal = RecalcStyle { context };
+                // Every element has a hint until this traversal stamps it, so no sibling
+                // is offered to the sharing cache and the stamp only has to be constant.
+                let traversal = RecalcStyle {
+                    context,
+                    stamp: u32::MAX,
+                };
                 style::driver::traverse_dom(&traversal, token, None);
             }
         }

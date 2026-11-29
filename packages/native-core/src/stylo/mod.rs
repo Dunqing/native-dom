@@ -30,6 +30,7 @@ use style::context::{
     RegisteredSpeculativePainter, RegisteredSpeculativePainters, SharedStyleContext, StyleContext,
     ThreadLocalStyleContext,
 };
+use style::data::RestyleKind;
 use style::device::servo::{FontMetricsProvider, MediaData};
 use style::device::Device;
 use style::dom::{TElement, TNode};
@@ -48,6 +49,7 @@ use style::selector_parser::{PseudoElement, ServoElementSnapshot, SnapshotMap};
 use style::servo::media_features::PointerCapabilities;
 use style::servo_arc::Arc;
 use style::shared_lock::{SharedRwLock, StylesheetGuards};
+use style::style_resolver::{PrimaryStyle, ResolvedStyle};
 use style::stylesheets::{
     AllowImportRules, CssRuleType, DocumentStyleSheet, Origin, Stylesheet, UrlExtraData,
 };
@@ -259,6 +261,8 @@ pub struct StyleEngine {
     /// syncs an element the style log names several times only once.
     synced_in: Vec<u32>,
     flush_count: u32,
+    /// The other half of the style log's change buffer (`flush`).
+    change_scratch: Vec<StyleChange>,
     pub stats: EngineStats,
 }
 
@@ -332,6 +336,7 @@ impl StyleEngine {
             sync_changes: 0,
             synced_in: Vec::new(),
             flush_count: 0,
+            change_scratch: Vec::new(),
             stats: EngineStats::default(),
         }
     }
@@ -478,7 +483,12 @@ impl StyleEngine {
     /// Brings styles up to date with the store: re-syncs the nodes its style log names
     /// (or the whole document when the log cannot be trusted) and runs Stylo.
     pub fn flush(&mut self, store: &mut DocumentStore, _version: f64) {
-        let changes = std::mem::take(&mut store.style_log.changes);
+        // The log's buffer and `change_scratch` swap places each flush, so neither
+        // side allocates once both have grown.
+        let mut changes = std::mem::replace(
+            &mut store.style_log.changes,
+            std::mem::take(&mut self.change_scratch),
+        );
         let overflowed = std::mem::take(&mut store.style_log.overflowed);
         let full = overflowed || self.epoch != Some(store.style_log.epoch);
         if !full
@@ -487,6 +497,7 @@ impl StyleEngine {
             && !self.time_dirty
             && !self.web_effects.dirty
         {
+            self.change_scratch = changes;
             return;
         }
         if full
@@ -524,7 +535,7 @@ impl StyleEngine {
                 | StyleChange::Children(id)) = *change;
                 self.stateful.contains(&id) || forms::in_form_context(store, id)
             });
-            for change in changes {
+            for change in changes.drain(..) {
                 let (StyleChange::Attributes(id)
                 | StyleChange::State(id)
                 | StyleChange::Children(id)) = change;
@@ -569,6 +580,8 @@ impl StyleEngine {
                 }
             }
         }
+        changes.clear();
+        self.change_scratch = changes;
         // Form states depend on other elements (fieldsets, radio groups, a form's
         // controls, a select's options), so recompute them all after any change.
         if form_changed {
@@ -631,7 +644,10 @@ impl StyleEngine {
             };
             let token = RecalcStyle::pre_traverse(root_el, &context);
             if token.should_traverse() {
-                let traversal = RecalcStyle { context };
+                let traversal = RecalcStyle {
+                    context,
+                    stamp: self.flush_count.wrapping_mul(2).wrapping_add(pass),
+                };
                 style::driver::traverse_dom(&traversal, token, None);
             }
         }
@@ -818,7 +834,10 @@ impl StyleEngine {
         self.animation_events
             .extend(events.into_iter().map(|(_, event)| event));
         for id in animated {
-            if let Some(sty) = self.nodes[id.index()].as_ref().and_then(|e| e.el.as_ref()) {
+            if let Some(sty) = self.nodes[id.index()]
+                .as_ref()
+                .and_then(|e| e.el.as_deref())
+            {
                 if let Some(mut data) = sty.element_data_mut() {
                     data.hint.insert(RestyleHint::RESTYLE_SELF);
                 }
@@ -909,7 +928,7 @@ impl StyleEngine {
                 .nodes
                 .get(node.0 - 1)
                 .and_then(|e| e.as_deref())
-                .and_then(|e| e.el.as_ref())
+                .and_then(|e| e.el.as_deref())
             {
                 sty.may_have_animations.store(false, Ordering::Relaxed);
             }
@@ -1294,7 +1313,7 @@ impl StyleEngine {
         if entry.id != id {
             return None;
         }
-        entry.el.as_mut().filter(|sty| sty.is_styled())
+        entry.el.as_deref_mut().filter(|sty| sty.is_styled())
     }
 
     /// Invalidates the subjects of `:has()` selectors whose arguments test custom states
@@ -1306,7 +1325,7 @@ impl StyleEngine {
             let Some(Some(entry)) = self.nodes.get(id.index()).map(|e| e.as_deref()) else {
                 continue;
             };
-            if entry.id != *id || entry.el.as_ref().is_none_or(|sty| !sty.is_styled()) {
+            if entry.id != *id || entry.el.as_deref().is_none_or(|sty| !sty.is_styled()) {
                 continue;
             }
             let invalidator = RelativeSelectorInvalidator {
@@ -1460,7 +1479,18 @@ impl StyleEngine {
         } else {
             Vec::new()
         };
-        let attrs: Vec<(LocalName, String)> = if attrs_changed {
+        // A value change keeps the names in order: update the synced copy in place
+        // below instead of building a new list.
+        let in_place = attrs_changed
+            && existing.is_some_and(|sty| {
+                sty.attrs.len() == element.attributes.len()
+                    && sty
+                        .attrs
+                        .iter()
+                        .zip(element.attributes.iter())
+                        .all(|((a, _), (b, _))| &**a == b)
+            });
+        let attrs: Vec<(LocalName, String)> = if attrs_changed && !in_place {
             element
                 .attributes
                 .iter()
@@ -1471,9 +1501,10 @@ impl StyleEngine {
         };
         if attrs_changed
             && !self.inline_may_animate
-            && attrs
+            && element
+                .attributes
                 .iter()
-                .any(|(n, v)| *n == local_name!("style") && sheets::mentions_animation(v))
+                .any(|(n, v)| n == "style" && sheets::mentions_animation(v))
         {
             self.inline_may_animate = true;
         }
@@ -1505,27 +1536,44 @@ impl StyleEngine {
             self.nodes[index] = Some(Box::new(Entry {
                 id,
                 shared: &*self.shared,
-                el: Some(sty),
+                el: Some(Box::new(sty)),
             }));
             added = children.clone();
             dirty = true;
         } else {
             let conservative_children = self.sheets_have_relative_selectors;
             let containing_shadow = self.containing_shadow_of(store, node.parent);
-            let sty = self.nodes[index].as_mut().unwrap().el.as_mut().unwrap();
+            let sty = self.nodes[index]
+                .as_mut()
+                .unwrap()
+                .el
+                .as_deref_mut()
+                .unwrap();
             sty.containing_shadow = containing_shadow;
             let state_changed = sty.state != state;
             // An unstyled element (under `display: none`) can still match a `:has()`
             // argument, so it needs a snapshot when a sheet uses `:has()`.
+            let changed = if !attrs_changed {
+                Vec::new()
+            } else if in_place {
+                sty.attrs
+                    .iter()
+                    .zip(element.attributes.iter())
+                    .filter(|((_, a), (_, b))| a != b)
+                    .map(|((name, _), _)| GenericAtomIdent(name.clone()))
+                    .collect()
+            } else {
+                changed_attr_names(&sty.attrs, &attrs)
+            };
+            let style_changed = changed.iter().any(|n| n.0 == local_name!("style"));
+            affects_descendants = changed
+                .iter()
+                .any(|n| matches!(&*n.0, "lang" | "dir" | "contenteditable"));
             if (attrs_changed || state_changed) && (sty.is_styled() || conservative_children) {
                 let snapshot = ServoElementSnapshot {
                     state: Some(sty.state),
                     attrs: attrs_changed.then(|| snapshot_attrs(&sty.attrs)),
-                    changed_attrs: if attrs_changed {
-                        changed_attr_names(&sty.attrs, &attrs)
-                    } else {
-                        Vec::new()
-                    },
+                    changed_attrs: changed.clone(),
                     class_changed: attrs_changed,
                     id_changed: attrs_changed,
                     other_attributes_changed: attrs_changed,
@@ -1537,18 +1585,21 @@ impl StyleEngine {
                 dirty = true;
             }
             if attrs_changed {
-                let style_of = |list: &[(LocalName, String)]| {
-                    list.iter()
-                        .find(|(n, _)| *n == local_name!("style"))
-                        .map(|(_, v)| v.clone())
-                };
-                let style_changed = style_of(&sty.attrs) != style_of(&attrs);
-                affects_descendants = changed_attr_names(&sty.attrs, &attrs)
-                    .iter()
-                    .any(|n| matches!(&*n.0, "lang" | "dir" | "contenteditable"));
                 let had_hints = sty.hints.is_some();
                 let had_cell_style = sty.cell_style.is_some();
-                apply_attrs(sty, attrs, &self.shared.lock, &self.url);
+                if in_place {
+                    for ((_, value), (_, new)) in
+                        sty.attrs.iter_mut().zip(element.attributes.iter())
+                    {
+                        if value != new {
+                            value.clear();
+                            value.push_str(new);
+                        }
+                    }
+                    derive_from_attrs(sty, Some(&changed), &self.shared.lock, &self.url);
+                } else {
+                    apply_attrs(sty, attrs, &self.shared.lock, &self.url);
+                }
                 // Snapshots only drive selector invalidation; a new style attribute or
                 // presentational attribute needs its own hint, as in Servo.
                 if had_hints || sty.hints.is_some() {
@@ -1814,7 +1865,7 @@ impl StyleEngine {
         if entry.id != id {
             return None;
         }
-        let sty = entry.el.as_ref()?;
+        let sty = entry.el.as_deref()?;
         self.shared.store.set(store);
         self.shared.nodes.set(&self.nodes);
         self.shared.shadow.set(&*self.shadow);
@@ -2290,18 +2341,42 @@ fn apply_attrs(
     lock: &SharedRwLock,
     url: &UrlExtraData,
 ) {
-    sty.id = None;
-    sty.classes.clear();
-    sty.style_attr = None;
-    let (hints, cell_style) = hints::compute(&sty.local, &sty.ns, &attrs, url);
+    sty.attrs = attrs;
+    derive_from_attrs(sty, None, lock, url);
+}
+
+/// Recomputes what the engine derives from the synced attributes: presentational hints
+/// always, and the id, classes and parsed `style` attribute when `changed` names them
+/// (all of them for `None`).
+fn derive_from_attrs(
+    sty: &mut StyNode,
+    changed: Option<&[style::LocalName]>,
+    lock: &SharedRwLock,
+    url: &UrlExtraData,
+) {
+    fn value(sty: &StyNode, name: LocalName) -> Option<&str> {
+        sty.attrs
+            .iter()
+            .find(|(n, _)| *n == name)
+            .map(|(_, v)| v.as_str())
+    }
+    let redo = |name: LocalName| changed.is_none_or(|c| c.iter().any(|n| n.0 == name));
+    let (hints, cell_style) = hints::compute(&sty.local, &sty.ns, &sty.attrs, url);
     sty.hints = hints.map(|block| Arc::new(lock.wrap(block)));
     sty.cell_style = cell_style.map(|block| Arc::new(lock.wrap(block)));
-    for (name, value) in &attrs {
-        if *name == local_name!("id") {
-            sty.id = Some(Atom::from(value.as_str()));
-        } else if *name == local_name!("class") {
-            sty.classes = value.split_ascii_whitespace().map(Atom::from).collect();
-        } else if *name == local_name!("style") {
+    if redo(local_name!("id")) {
+        sty.id = value(sty, local_name!("id")).map(Atom::from);
+    }
+    if redo(local_name!("class")) {
+        let mut classes = std::mem::take(&mut sty.classes);
+        classes.clear();
+        if let Some(value) = value(sty, local_name!("class")) {
+            classes.extend(value.split_ascii_whitespace().map(Atom::from));
+        }
+        sty.classes = classes;
+    }
+    if redo(local_name!("style")) {
+        sty.style_attr = value(sty, local_name!("style")).map(|value| {
             let block = parse_style_attribute(
                 &carry_unsupported(value),
                 url,
@@ -2309,10 +2384,9 @@ fn apply_attrs(
                 QuirksMode::NoQuirks,
                 CssRuleType::Style,
             );
-            sty.style_attr = Some(Arc::new(lock.wrap(block)));
-        }
+            Arc::new(lock.wrap(block))
+        });
     }
-    sty.attrs = attrs;
 }
 
 fn snapshot_attrs(attrs: &[(LocalName, String)]) -> Vec<(AttrIdentifier, AttrValue)> {
@@ -2752,6 +2826,71 @@ fn quote_font_families(css: &str) -> String {
 
 struct RecalcStyle<'a> {
     context: SharedStyleContext<'a>,
+    /// Marks the elements this traversal has visited (`StyNode::traversed`).
+    stamp: u32,
+}
+
+impl RecalcStyle<'_> {
+    /// Offers Stylo's style sharing cache the styled siblings of an element about to be
+    /// matched again, before `recalc_style_at` looks it up there.
+    ///
+    /// The cache only holds elements styled earlier in the same traversal. An incremental
+    /// restyle of one element (an attribute or state change) visits none of its siblings,
+    /// so the element would get a ComputedValues of its own (about 1.4 KB) even when a
+    /// sibling has the same style, and keep it after it matches its siblings again.
+    /// Stylo's candidate test decides whether sharing is valid, as for any candidate. A
+    /// sibling is offered only while its style is current: no pending hint or unhandled
+    /// snapshot (invalidation has set every hint at this depth before the traversal
+    /// reaches it), and not visited by this traversal, which inserted it already.
+    fn offer_siblings<'dom>(&self, context: &mut StyleContext<SN<'dom>>, el: SN<'dom>) {
+        const PER_SIDE: usize = 2;
+        // A visited previous sibling means a broad restyle: the traversal inserted it
+        // already, and the siblings after this element still have hints.
+        if selectors::Element::prev_sibling_element(&el)
+            .is_some_and(|s| s.sty().traversed.load(Ordering::Relaxed) == self.stamp)
+        {
+            return;
+        }
+        let depth = context.thread_local.current_dom_depth;
+        let parent = TElement::traversal_parent(&el);
+        let mut offer = |candidate: SN<'dom>| {
+            let sty = candidate.sty();
+            if sty.traversed.load(Ordering::Relaxed) == self.stamp {
+                return;
+            }
+            let Some(data) = sty.element_data() else {
+                return;
+            };
+            let Some(style) = data.styles.get_primary() else {
+                return;
+            };
+            if !data.hint.is_empty()
+                || (candidate.has_snapshot() && !candidate.handled_snapshot())
+                || TElement::traversal_parent(&candidate) != parent
+            {
+                return;
+            }
+            let primary = PrimaryStyle {
+                style: ResolvedStyle(style.clone()),
+                reused_via_rule_node: false,
+            };
+            context.thread_local.sharing_cache.insert_if_possible(
+                &candidate,
+                &primary,
+                None,
+                depth,
+                context.shared,
+            );
+        };
+        let walk = |from: Option<SN<'dom>>, next: fn(&SN<'dom>) -> Option<SN<'dom>>| {
+            std::iter::successors(from, next).take(PER_SIDE)
+        };
+        let prev = |s: &SN<'dom>| selectors::Element::prev_sibling_element(s);
+        let next = |s: &SN<'dom>| selectors::Element::next_sibling_element(s);
+        for sibling in walk(prev(&el), prev).chain(walk(next(&el), next)) {
+            offer(sibling);
+        }
+    }
 }
 
 impl<'dom> DomTraversal<SN<'dom>> for RecalcStyle<'_> {
@@ -2762,7 +2901,16 @@ impl<'dom> DomTraversal<SN<'dom>> for RecalcStyle<'_> {
         note_child: F,
     ) {
         if let Some(el) = node.as_element() {
+            el.sty().traversed.store(self.stamp, Ordering::Relaxed);
             let mut data = unsafe { el.ensure_data() };
+            if data.has_styles()
+                && matches!(
+                    data.restyle_kind(context.shared),
+                    Some(RestyleKind::MatchAndCascade)
+                )
+            {
+                self.offer_siblings(context, el);
+            }
             recalc_style_at(self, context, el, &mut data, note_child);
             unsafe { el.unset_dirty_descendants() };
         }
@@ -2843,6 +2991,45 @@ mod tests {
                     "{step}: {prop} of {id:?}"
                 );
             }
+        }
+    }
+
+    /// An element restyled alone shares its ComputedValues with a sibling of the same
+    /// style instead of keeping one of its own (`RecalcStyle::offer_siblings`).
+    #[test]
+    fn incremental_restyle_shares_with_siblings() {
+        let css = "li[aria-selected=true] { color: rgb(9, 0, 0) }";
+        let mut store = parse_html_document(
+            "<ul><li aria-selected=false>a</li><li aria-selected=true>b</li>\
+             <li aria-selected=false>c</li></ul>",
+        )
+        .unwrap();
+        let mut engine = StyleEngine::new(1024, 768);
+        engine.set_author_sheets(vec![css.to_owned()]);
+        engine.flush(&mut store, 0.0);
+        let items: Vec<NodeId> = elements(&store)
+            .into_iter()
+            .filter(|id| store.attribute(*id, "aria-selected").unwrap().is_some())
+            .collect();
+        let primary = |engine: &StyleEngine, id: NodeId| {
+            let entry = engine.nodes[id.index()].as_deref().unwrap();
+            let data = entry.el.as_deref().unwrap().element_data().unwrap();
+            &**data.styles.primary() as *const style::properties::ComputedValues
+        };
+        let selected = |store: &DocumentStore, id: NodeId| {
+            store.attribute(id, "aria-selected").unwrap() == Some("true")
+        };
+        let (on, off): (Vec<NodeId>, Vec<NodeId>) =
+            items.into_iter().partition(|id| selected(&store, *id));
+        let on = on[0];
+        for id in off {
+            store.set_attribute(id, "aria-selected", "true").unwrap();
+            assert_matches_fresh_with(&mut store, &mut engine, css, "select");
+            assert_eq!(
+                engine.value(&store, id, "color"),
+                engine.value(&store, on, "color")
+            );
+            assert_eq!(primary(&engine, id), primary(&engine, on), "{id:?} shares");
         }
     }
 
