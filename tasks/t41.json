@@ -10,7 +10,7 @@
   "brief": "Under the user's \"yes\" (decisions.md 2026-11-29 ~08:20) to \"Do you want to queue the layout run?\". Run the Ariakit and MUI real-world suites with native-dom's opt-in layout enabled (the layout feature/binding and the environment option that turns it on). Why: since t29 (3b35f0d) hid window.happyDOM, @ariakit/test treats native-dom as a real browser and skips its getClientRects/focus shims, giving 37 known failures; with real layout native-dom may pass those itself. MUI also has layout-related known failures (589 + 145 per the t36-t40 survey). Report per suite: pass counts with and without layout; which of Ariakit's 37 known failures (and MUI's) layout fixes and which new failures it causes, by category; own cost vs happy-dom and wall time with and without layout (release binding, interleaved rounds, commit and build). If layout fixes most of them, propose (don't implement) how the bench and the docs should recommend layout for these suites. Measurement plus bench config only (packages/bench / benchmarks realworld configs); no runtime/native-core changes. t40 owns benchmarks/realworld-known-failures/*.json while it runs: put proposed layout-specific known-failure entries in your result (or add them after t40 lands, rebasing on its changes). t37 is profiling Ariakit own cost at the same time: don't change Ariakit's default config. Research data to research/browser-mode-on-native-dom. Targets (docs/design/defaults.md, a68fd1f): real-world own cost >= 4x lower than happy-dom; state each suite's gap to 4x.",
   "model": null,
   "status": "running",
-  "session": null,
+  "session": "session_018ogydbtEBQfEe9h2qafAcX",
   "attempts": 1,
   "wip_branch": null,
   "approval": null,
