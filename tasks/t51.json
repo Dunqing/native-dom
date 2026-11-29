@@ -9,11 +9,11 @@
   ],
   "brief": "Under the user's memory direction (\"the less memory usage is our selling point ... zero allocation would be good\", decisions.md 2026-11-29 ~09:50) and \"speed up the development\". From t47 (results/t47-a1.json, research 31e5dc5, data/2026-11-29-memory/README.md). Main at 5f7870f when added. Targets: docs/design/defaults.md (real-world own cost >= 4x lower than happy-dom; browser mode >= 1.5x Chromium); follow Chromium. t47 found the HTML parser clones the whole text node per chunk (parser/sink.rs:139-210): innerHTML of a 694 KB <style> requests 33.5 GB and takes 953 ms (50 KB: 244 MB); 234 of 261 MB Rust allocation in Vuetify VBtn.spec, likely most of the 6.5 GB / 9.6 M Rust allocations over Vuetify's files. Fix with in-place appends, plus a regression test that bounds allocations (the zero-alloc test harness in native-core). Then cut innerHTML's 13 allocations per element (owned Strings for names/attrs/text: use atoms or the store's existing interning where cheap) if it doesn't conflict with t48's later compact-record plan (read research data/2026-11-29-memory/t48-design-study.md). Done: allocation counts before/after (innerHTML of the 694 KB style, the 13-element component), browser-mode Vuetify and bits-ui timing and peak PSS before/after (t47's method), WPT html parsing folders and dom/* 0 unexpected, happy-dom upstream 0 unexpected, full gate + native-core.yml.",
   "model": null,
-  "status": "running",
+  "status": "landed",
   "session": "session_018ogydbRemkRLK3HcCA1Gn6",
   "attempts": 1,
-  "wip_branch": null,
+  "wip_branch": "wip/perf-2-t51 (superseded by main)",
   "approval": null,
   "blocked_by": null,
-  "archived": false
+  "archived": true
 }
