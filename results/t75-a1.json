@@ -1,0 +1,53 @@
+{
+ "task": "t75",
+ "status": "landed",
+ "sha": {
+  "main": "454a282",
+  "research": "5350cc3"
+ },
+ "gate": "AGENTS.md gate passed on 454a282 (cargo fmt, check, typecheck, test, build, pack:js:check, test:consumer); native-core not touched. WPT full manifest with the release binding: 99052/106472 subtests, 0 unexpected failures. happy-dom upstream: 5290 pass, 173 expected-fail, 0 unexpected. CI not run (billing).",
+ "summary": {
+  "method": "Tree PSS from smaps_rollup every 250 ms over the harness tree, smaps class split at each node process's peak, and V8 heap stats from a preloaded probe. Rounds 1-2 rotate the DOM order, with an A/A copy of native-dom per suite. Round 0 was warmup because the first run fills Vitest's transform cache. Release binding from c375545 (stylo). Numbers are medians of 2 runs, MB; compare only within this run. Data and scripts: research/browser-mode/data/2026-11-29-t75-pss and scripts/perf/t75 on the research branch.",
+  "peak_pss_mb": {
+   "tanstack-solid-query": "native 568 (A/A 578) / happy-dom 606 / jsdom 710",
+   "tanstack-react-query": "native 747 (A/A 710) / happy-dom 710 / jsdom 760",
+   "vueuse": "native 621 (A/A 647) / happy-dom 619 / jsdom 737",
+   "tldraw-editor": "native 640 (A/A 641) / happy-dom 646 / jsdom 770",
+   "tldraw-ui": "native 1537 (A/A 1443) / jsdom 2125",
+   "nuxt-ui": "native 1386 (A/A 1381) / happy-dom 1576",
+   "element-plus": "native 1335 (A/A 1341) / jsdom 1557",
+   "mui-material": "native 1103 (A/A 1095) / jsdom 1104",
+   "lexical": "native 2678 (1 run; A/A 2467) / jsdom 2388 (1 run)",
+   "ariakit": "native 2708 / happy-dom 2728 (1 run each)",
+   "mantine": "native 2089 (A/A 2046) / jsdom 1998",
+   "reka-ui-core": "native 1760 (A/A 1733) / jsdom 1244"
+  },
+  "attribution_per_worker": "Per worker, native-dom's V8 physical heap and anon PSS are at or below happy-dom's and jsdom's on every vitest suite. V8 heap, native / other: solid 40/46 happy, vueuse 41/46 happy, element-plus 61/94 jsdom, lexical 71/110 jsdom, mui 63/98 jsdom, reka 95/118 jsdom (median worker). Native-only cost per worker is the binding's file pages, 1.6-4.5 MB PSS (8.4 MB text, nearly all touched after one page, shared across workers), plus 0.4 MB of private dirty relro. That is fixed process cost unless the binary shrinks. Node storage, measured as native heap outside V8 (anon minus V8 physical), is about 5-10 MB per worker against jsdom's 4-5 MB. It is not where the excess is: 'links stored once' (~20 B/node) would save about 2 MB per 100k live nodes. The suites where native-dom's tree peak is above the others' are reka-ui-core, mantine and the one lexical run. Each comes from one or a few large processes, not from per-worker overhead: atPeak shows the processes alive at the tree-peak sample.",
+  "largest_item_reka_ui_core": "One worker, running src/agent/contract.test.ts (1482 tests), keeps 950 MB of live JS heap on native-dom against 203 MB on jsdom. It OOMs under --max-old-space-size=300, so the memory is live. The file empties body after each test. A heap snapshot shows retained Vue component trees (16k componentUpdateFn) reached through Document #wrappers (strong entries), on c375545 and on main 62c69e4 alike, so t73's weak groups don't release them. With TreeLinks.pin stubbed out in a copy of the installed runtime, the worker ends at 145 MB heapUsed (RSS 1159 -> 562 MB) and all 1482 tests pass. Cause: pins from static node lists and lazy event paths are never cleared, so each detached tree stays strong. This is t76's area (counted pins), so it is not fixed here. Fixing it should take about 600 MB off reka-ui-core's tree peak (1760 -> ~1150-1250, near jsdom's 1244). The file is a ready regression case for t76.",
+  "fixes": [
+   {
+    "sha": "454a282",
+    "change": "realworld.ts loaded @native-dom/native-core into the harness process to read the binding's features, which kept the binding and a runtime instance (about 25 MB PSS) alive for the whole run. inspectInstalledBinding now does that in a short child process. The debug-build check reads the file in 1 MB chunks instead of the whole 16-25 MB file.",
+    "before_after": "Harness process on solid-query: 70.3 MB before, 46.6 after (happy-dom 45). Rounds 1-2, mean tree PSS, native (A/A) -> fix: solid 378/372 -> 358, vueuse 505/505 -> 496, tldraw-editor 500/505 -> 482, reka 1141/1135 -> 1118, nuxt-ui 963/951 -> 932, element-plus 661/656 -> 647, tldraw-ui 898/898 -> 885. Peak PSS falls on 7 of 11 suites by 10-45 MB and is within noise on the rest (round-to-round spread 20-50 MB).",
+    "own_cost": "No change by construction: the child process runs once before the suite starts, outside any measured test time. Wall time in rounds 1-2 is level, e.g. vueuse 22.8 -> 22.3 s, element-plus 55.2 -> 54.6 s, reka 139.8 -> 141.1 s. No separate own-cost run."
+   }
+  ],
+  "remaining": [
+   "reka-ui-core: about 600 MB, ours (pins never cleared; t76's area).",
+   "mantine (Jest): native workers are 685 MB against jsdom's 637 at the median. V8 heap is level (507 vs 515), anon is 563 vs 526 and V8 external 52 vs 45. Ours but small, about 5-8% per worker, and not attributed further.",
+   "lexical: 1 run at 2678 against A/A 2467 and jsdom 2388. Within run-to-run variance from worker concurrency at the peak; per worker, native's V8 heap is 71 MB against jsdom's 110.",
+   "Fixed process cost: binding text and relro, 2-5 MB per worker."
+  ],
+  "own_cost_gap_to_4x": "Defined against happy-dom. vueuse 3.22x (baselines file, 35b076c), ariakit 1.76x (baselines), react-query 4.51x and solid-query 4.72x (t73 rw3; met). nuxt-ui and tldraw-editor have happy-dom ratio budgets but no recorded own-cost numbers. The others (tldraw-ui, element-plus, reka-ui-core, mui, lexical, mantine) have no happy-dom side. Not remeasured in t75.",
+  "other_findings": "element-plus dropdown.test.ts 'Dropdown > accessibility > Trigger dropdown via click/focus' fail deterministically on c375545 (activeElement is body, not the menu ul) and are not known failures. Not bisected; outside t75 (findings.md in the data dir)."
+ },
+ "gotchas": [
+  "bench:real:install without NATIVE_DOM_REALWORLD_ROOT installs into /tmp/native-dom-realworld, not the suites' root.",
+  "Running one suite file directly needs the suite's copy of the install (.native-dom-install/suites/<suite>/node_modules, made by the harness each run) because the shared install has no vitest. Its files are hard links: write a new file and rename it rather than editing in place.",
+  "The first run in a fresh suite root is far larger (Vitest's transform cache fill in the main process, e.g. tldraw-editor 1612 vs 643 MB); treat it as warmup.",
+  "Forked Vitest workers don't fire 'exit', so a probe must write as it goes.",
+  "compat:happy-dom:upstream rewrites tests/compat/happy-dom/upstream-report.json with new timestamps; restore it before committing.",
+  "A 12-suite x 4-variant x 2-round PSS run exceeds the 2 h background limit; split it."
+ ],
+ "wip_branch": "wip/perf-2-t75 (at 454a282, landed; can be deleted)"
+}
