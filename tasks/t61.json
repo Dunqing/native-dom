@@ -8,11 +8,11 @@
   ],
   "brief": "Under the user's \"speed up the development\" (decisions.md 2026-11-29 ~09:30). Browser mode vs Chromium dropped: t36 measured Vuetify 1.32x / bits-ui 1.46x at 40808cd (threads); t51 measured 1.14x / 1.35x at 5f7870f and t58 1.12x / 1.33x at 7f619be (the research shim times the same as the new @native-dom/vitest-browser on that build, so the cause is on main). Bisect the main commits between 40808cd and 7f619be (e255331 :modal/:open, 5c22b82 lazy globals, d2dfefd link mirror, b2652fa t40 fixes, 0ba7e9a Selection, 5c688c2 ASCII bundle, 5f7870f color-scheme, ad002d7 window named-properties Proxy, 304fd5a inline styles, 12bebbf Stylo prefs, 8a4bdad, fbd29d8 geometry buffer/close, 7f619be parser) with t09/t36's interleaved method (Chromium in the same rounds; compare ratios, since Chromium itself moved 7 s between invocations in t51), find the commit(s), and fix them without losing their behavior (WPT and happy-dom upstream 0 unexpected, full gate + native-core.yml if native-core changes). Suspects to check first: ad002d7's Proxy on every global miss, 12bebbf's newly enabled properties (more cascade work), 5f7870f's root restyle. Report both suites' ratio per bisect step and the final ratio with the gap to 1.5x. Use @native-dom/vitest-browser (25fac1a) for the runs. Additions under the user's \"figure out a regression.\" (~12:25): bisect on the release+layout binding with the t36/t09 method (a shortened file list is fine for bisect steps if it reproduces the gap; confirm the culprit with the full method); first check that t58's package vs the research shim isn't itself the difference (run both at 7f619be); report the culprit commit and the cause, fix it without losing that commit's benefit, and re-measure both suites.",
   "model": null,
-  "status": "running",
+  "status": "landed",
   "session": "session_018ogydZs5fd7Npvx1K7C376",
   "attempts": 1,
   "wip_branch": null,
   "approval": null,
   "blocked_by": null,
-  "archived": false
+  "archived": true
 }
