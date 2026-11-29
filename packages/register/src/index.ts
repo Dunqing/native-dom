@@ -5,6 +5,7 @@ import {
   BeforeUnloadEvent,
   BlobEvent,
   CharacterData,
+  checkLayoutBinding,
   Clipboard,
   ClipboardEvent,
   ClipboardItem,
@@ -532,9 +533,16 @@ export interface RegisterOptions {
 /**
  * Creates a window and the globals `register` installs for it, by name, without
  * installing them. Test environments with their own global object (Jest's) install
- * these on it.
+ * these on it, and name their own layout setting in `layoutSetting`, for the error
+ * thrown when layout is on and the binding was built without it.
  */
-export function createWindowGlobals(options: RegisterOptions = {}): {
+export function createWindowGlobals(
+  options: RegisterOptions = {},
+  layoutSetting: { subject: string; option: string } = {
+    subject: "@native-dom/register: the layout option",
+    option: "layout"
+  }
+): {
   window: Window;
   globals: Map<string, unknown>;
 } {
@@ -545,6 +553,7 @@ export function createWindowGlobals(options: RegisterOptions = {}): {
     url: "http://localhost:3000",
     layout: options.layout === true
   });
+  checkLayoutBinding(window, layoutSetting.subject, layoutSetting.option);
   const globals = new Map<string, unknown>();
   globals.set("window", window);
   globals.set("GLOBAL", window.GLOBAL);

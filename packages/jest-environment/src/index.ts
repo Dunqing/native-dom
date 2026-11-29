@@ -39,7 +39,13 @@ export default class NativeDomEnvironment extends TestEnvironment {
 
   async setup(): Promise<void> {
     await super.setup();
-    const { window, globals } = createWindowGlobals({ layout: this.#layout });
+    const { window, globals } = createWindowGlobals(
+      { layout: this.#layout },
+      {
+        subject: "@native-dom/jest-environment: testEnvironmentOptions.nativeDom.layout",
+        option: "nativeDom.layout"
+      }
+    );
     this.#window = window;
     installWindow(this.global as unknown as Record<string, unknown>, window, globals);
     // The modern fake timers pick the timers they fake from the global when they are

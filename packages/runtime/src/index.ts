@@ -669,6 +669,7 @@ export {
   XMLSerializer
 };
 
+export { checkLayoutBinding } from "./layout.js";
 export { inputDateIsoWeek, inputIsoWeekDate } from "./input-values.js";
 export { FileReader } from "./file-reader.js";
 export { resetWindow, type WindowPendingTasks } from "./window-reset.js";

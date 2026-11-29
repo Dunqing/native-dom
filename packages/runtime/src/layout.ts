@@ -43,6 +43,37 @@ const layoutOverride =
       ? false
       : null;
 
+/**
+ * Throws when layout is on for `window` (its `layout` option, or `NATIVE_DOM_LAYOUT=1`) and the
+ * binding was built without the `layout` feature, which would otherwise lay nothing out: every
+ * box empty, silently. `subject` names the setting in the message, as
+ * "@native-dom/vitest: environmentOptions.nativeDom.layout", and `option` how to turn it off.
+ * native-dom's own tests of that binding set `NATIVE_DOM_VITEST_ALLOW_NO_LAYOUT=1` to keep
+ * geometry stubbed instead.
+ */
+export function checkLayoutBinding(
+  window: { _nativeLayout: boolean; document: unknown },
+  subject: string,
+  option: string
+): void {
+  if (!(layoutOverride ?? window._nativeLayout)) {
+    return;
+  }
+  const native = (window.document as { _native?: Partial<LayoutBinding> })._native;
+  if (
+    typeof native?.layoutBox === "function" ||
+    /^(1|true|yes)$/i.test(process.env.NATIVE_DOM_VITEST_ALLOW_NO_LAYOUT ?? "")
+  ) {
+    return;
+  }
+  throw new Error(
+    `${subject} needs a @native-dom/native-core binding built with the \`layout\` feature, ` +
+      "and the one loaded has none (the published binding is built without it). Build the " +
+      "binding with layout (in native-dom's packages/native-core: napi build --platform " +
+      `--release --features layout), or leave ${option} off for jsdom-style zero geometry.`
+  );
+}
+
 /** Whether native layout is on for the element's window. */
 function layoutEnabled(element: Element): boolean {
   if (layoutOverride !== null) {

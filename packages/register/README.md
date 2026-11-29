@@ -22,7 +22,9 @@ try {
 ```
 
 `register({ layout: true })` turns on native layout (real geometry, hit testing and
-scrolling, with a binding built with the `layout` feature). It is off by default.
+scrolling, with a binding built with the `layout` feature). It is off by default. With
+layout on, `register()` and `createWindowGlobals()` throw when the binding has none; the
+published binding is built without it for now.
 
 ## Behavior
 

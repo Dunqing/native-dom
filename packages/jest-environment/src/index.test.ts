@@ -4,11 +4,11 @@ import NativeDomEnvironment from "./index.js";
 
 type EnvironmentConfig = ConstructorParameters<typeof NativeDomEnvironment>[0];
 
-function createEnvironment(): NativeDomEnvironment {
+function createEnvironment(testEnvironmentOptions: object = {}): NativeDomEnvironment {
   const config = {
     globalConfig: {},
     projectConfig: {
-      testEnvironmentOptions: {},
+      testEnvironmentOptions,
       fakeTimers: {},
       globals: {},
       injectGlobals: true
@@ -38,6 +38,23 @@ describe("@native-dom/jest-environment", () => {
       )
     ).toEqual([true, true, true, true, true, "function", true]);
     await environment.teardown();
+  });
+
+  it("refuses nativeDom.layout on a binding without layout", async () => {
+    const plain = createEnvironment();
+    await plain.setup();
+    const layoutBinding = run<boolean>(plain, `typeof document._native.layoutBox === "function"`);
+    await plain.teardown();
+    const environment = createEnvironment({ nativeDom: { layout: true } });
+    if (layoutBinding) {
+      await environment.setup();
+      expect(run(environment, `document.body.offsetWidth`)).toBe(1024 - 16);
+      await environment.teardown();
+    } else {
+      await expect(environment.setup()).rejects.toThrow(
+        /^@native-dom\/jest-environment: testEnvironmentOptions\.nativeDom\.layout needs a @native-dom\/native-core binding built with the `layout` feature.*--features layout/
+      );
+    }
   });
 
   it("dispatches events added on the global to the window", async () => {

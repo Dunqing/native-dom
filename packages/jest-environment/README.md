@@ -33,6 +33,10 @@ export default {
 };
 ```
 
+With layout on, setup throws when the binding has none. The published binding is built
+without it for now; build one with `napi build --platform --release --features layout` in
+native-dom's `packages/native-core`.
+
 ## Behavior
 
 Setup creates a window with `createWindowGlobals()` from `@native-dom/register` and installs its members on Jest's global, which is also `window`, `self`, `top`, `parent` and `document.defaultView`. So `jest.useFakeTimers()` reaches `window.setTimeout`, and `jest.spyOn(window, …)` or `Object.defineProperty(window, …)` reaches the globals. Methods are data properties; window state such as `innerWidth` forwards to the window. Node's own globals, such as `fetch` and `URL`, stay in place.
