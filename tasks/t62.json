@@ -11,7 +11,7 @@
   "brief": "Under the user's \"yes, add it\" (decisions.md 2026-11-29 ~13:50). Vuetify browser mode via @native-dom/vitest-browser (main 25fac1a: 0.99-1.10x Chromium, 0.40-0.51x short of 1.5x; t61 results/t61-a1.json; t57 e5600b8 since measured 1.15x). Profile per test file: environment setup, collect (module fetch/transform/evaluate, Vite optimizer behavior, the fsModuleCache issue t61 found), and test time, on native-dom vs Chromium; rank the top costs and fix those in native-dom's packages (runtime, vitest-browser, vitest) without breaking Chromium behavior or pass counts (1332/1410 through the package; 423/423 on t61's file list). Measurement rules: always interleaved with Chromium in the same run, with an A/A control on the same machine; never compare numbers across runs; isolate the Vitest 5 fsModuleCache effect per t61 (separate install copies, own --fsModuleCachePath per variant; scripts/perf/t61/mem-variants.mjs on research/browser-mode-on-native-dom). Report before/after for Vuetify and bits-ui, each suite's gap to 1.5x, and memory and CPU with no regression in either (the user's memory direction). Avoid files of running tasks (t39 createElement/pending-element-init, t52 allocator, t59 rendering.ts viewport sizing, t60 custom-elements state/addEventListener and WPT report); hotspots there go into your result as notes. Land with the full gate, WPT 0 unexpected (except the 12 pre-existing ones t60 is fixing, if not yet landed), happy-dom upstream 0 unexpected. Research data on research/browser-mode-on-native-dom.",
   "model": null,
   "status": "running",
-  "session": null,
+  "session": "session_018ogydbpWwcY7Ks7h7sqpa9",
   "attempts": 1,
   "wip_branch": null,
   "approval": null,
