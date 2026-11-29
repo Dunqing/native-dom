@@ -1,0 +1,33 @@
+{
+ "task": "t62",
+ "attempt": 1,
+ "status": "landed",
+ "sha": {
+  "main": "9144e45 perf(vitest-browser): load user-event on the first action; f52b235 perf(vitest-browser): pre-bundle optimizeDeps.include in Node as the browser does (on b4a109c)",
+  "research": "f379f0c (research/browser-mode-on-native-dom: research/browser-mode/data/2026-11-29-t62-profile/, scripts/perf/t62/)"
+ },
+ "gate": "Full AGENTS.md gate passed on f52b235, the exact tree pushed (cargo fmt --check, pnpm -w check/typecheck/build/test/pack:js:check/test:consumer, release:packages:pack); also on the three earlier rebases (0d4f126, 654f307, fdede7b) as main moved. native-core.yml not needed (no native-core or workspace config change). WPT full: 99052/106472, 0 unexpected; happy-dom upstream: 0 unexpected (both on 0d4f126 = affff1d + this change, release binding; reports changed only in timestamps, reverted). CI not run (billing).",
+ "summary": {
+  "profile": "Per file at e5600b8 (release+layout), Vuetify 51 files summed: setup 7.1 s Chromium vs 20.4 s native (median file 83 vs 339 ms), collect 22.6 vs 35.9 s, tests 50.4 vs 43.1 s, environment 0 vs 4.2 s. Worker CPU profiles: each file's new worker thread spends ~175 ms booting Node+Vitest, ~50 ms runtime+environment (window ~16 ms), ~100 ms the package's user-event -> its own @testing-library/dom + aria-query, ~175 ms @testing-library/vue -> Vue CJS with compiler + the suite's dom/aria-query (Vuetify aliases dom to a fork and has its own user-event, so a real install also loads two DOM testing stacks), ~275 ms Vuetify sources through the module runner (a third idle on fetch RPC). The main thread is not the bottleneck (~25% busy after the first 7 s).",
+  "changes": "(1) nativeDomBrowser() turns on Vitest's client dependency optimizer unless set (deps.optimizer.client.enabled), as the browser pre-bundles deps; like Vitest it bundles only optimizeDeps.include, and a configEnvironment hook excludes include entries naming vitest, vitest/browser or a package the plugin inlines (no second copy of the in-process vitest/browser). (2) user-event is loaded on the first keyboard/pointer action, not in the setup file. Recorded in docs/design/defaults.md 'Browser mode' and the package README.",
+  "before_after": "r3, all variants in the same rounds, 3 rounds, medians, ratio Chromium/native (paired). Vuetify: Chromium 33.7 s; main 28.4 s 1.19x, A/A 30.1 s 1.12x; new 28.3 s 1.19x (1.06/1.18/1.27); 423/423 all. bits-ui: Chromium 35.4 s; main 26.9 s 1.32x, A/A 25.8 s 1.37x; new 22.8 s 1.55x (1.45/1.57/1.55); 792/792 all. r2: bits-ui 1.47/1.49 -> 1.66x, Vuetify 1.07/1.12 -> 1.14x. Optimizer alone (r1): bits-ui 1.43 -> 1.68x, Vuetify unchanged (lists no deps).",
+  "gap_to_1_5x": "bits-ui +0.05x (1.55x; r2 1.66x): met. Vuetify -0.31x (1.19x): not met.",
+  "memory_cpu": "No regression. CPU (Vitest process tree): bits-ui 85.1/81.5 -> 69.4 s, Vuetify 90.3/95.7 -> 88.7 s. Peak/mean PSS: bits-ui 1682/1055 and 1433/783 (A/A) -> 1389/724 MB; Vuetify 1282/885 and 1335/900 -> 1290/901 MB.",
+  "pass_counts": "Whole suites, one run each: Vuetify 1329/1410 Chromium-passing (main 1328; the one difference is VMenu gliding activator, flaky); bits-ui 1579/1612 both. t58's 1332 on Vuetify was at ad002d7; that gap predates this change.",
+  "not_done": "NODE_COMPILE_CACHE (worker threads inherit it from the parent): Vuetify -3 to -8% wall, CPU -3 s, but Vuetify PSS +65 MB peak / +56 MB mean in 2 of 3 rounds, so not made a default (memory direction). Sharing the project's user-event (one DOM testing stack): ~40 ms/file in an 8-file check, but it changes the user-event version and Testing Library wrapper config the provider runs with: not done. Vuetify's remaining gap is per-file module loading in a fresh worker (Node loader for externals, Vitest's module runner for its sources); measured ways past it are t09's (isolate:false 2.0x, vm pools with a realm-aware runtime, upstream module-runner code cache)."
+ },
+ "notes_for_other_tasks": [
+  "t45's hasSameOwnValue (now main e86ef32) was neutral in browser mode: Vuetify 28.3 vs 28.0 s, bits-ui 22.8 vs 23.9 s, same run.",
+  "Main b4a109c (runtime bundle V8 code cache) landed during t62 and was not measured here; t62's compile-cache numbers showed more PSS per worker for the Node compile cache, worth checking for that change in browser mode."
+ ],
+ "gotchas": [
+  "Vitest's Node client optimizer bundles only optimizeDeps.include (noDiscovery: true); deps Chromium's optimizer discovers aren't bundled, and externalized ones (Testing Library adapters) never go through it.",
+  "In bash, `times` inside $( ) reports 0 (a subshell has no children); print it directly to measure a process tree's CPU.",
+  "CPU via bash times doesn't include Chromium's processes (Playwright doesn't reap them into the tree); compare CPU between native variants only.",
+  "bits-ui `npx svelte-kit sync` in tests/ fails with 'could not determine executable' (npm ignores the workspace .npmrc); use pnpm exec.",
+  "Main moved four times during landing; each rebase took a ~15 min gate rerun."
+ ],
+ "wip_branch": "wip/perf-2-t62 (WIP history, includes a reverted t45 cherry-pick), wip/perf-2-t62-land (= main f52b235); both can be deleted",
+ "question": null,
+ "plan": null
+}
