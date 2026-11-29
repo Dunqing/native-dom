@@ -9,7 +9,7 @@
   "brief": "Under the user's memory direction (decisions.md 2026-11-29 ~09:50: \"I am open to refactor whole rust structure design to achieve this depend on research\") and \"why need to choose abc?\" (~10:40: go ahead with the research's plan). From t48 (research 10def43, data/2026-11-29-memory/t48-design-study.md) and t47 (research 31e5dc5, data/2026-11-29-memory/README.md); read both first. Every task: memory (peak PSS with t47's method, Rust bytes, allocations per op with t47's counter build or the zero-alloc tests) and CPU (own cost vs happy-dom with the gap to the 4x target; browser-mode Vuetify/bits-ui vs Chromium, target 1.5x) before/after on the release binding, no regression in either beyond noise, full gate + native-core.yml, NATIVE_DOM_STYLE_VERIFY clean where style code changes, WPT and happy-dom upstream 0 unexpected. Follow Chromium. Main at ad002d7 when added. t48 design 4a: every node, text included, gets a 280 B boxed style Entry (1.4 MB of 5.96 MB style memory on its fixture; ~256 B per non-element node, 23% of style memory): store an Option<Box<StyNode>> or a small text entry instead. t48 design 8: an incremental flush after one attribute change makes 35.5 allocator calls and retains +1.4 KB per flush (cause not found): find and fix it, reuse scratch buffers. Done: bytes per node and allocations per flush before/after, the retained growth gone, plus the common checks above.",
   "model": null,
   "status": "running",
-  "session": null,
+  "session": "session_018ogydaK8L7HYw19qo7JnxB",
   "attempts": 1,
   "wip_branch": null,
   "approval": null,
