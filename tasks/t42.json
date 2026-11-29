@@ -11,7 +11,7 @@
   "brief": "Under the user's \"I just reset usage, we need to speed up the development to achieve more\" (decisions.md 2026-11-29 ~09:30). t20 (results/t20-a1.json) left about 4,600 selection WPT subtests failing: Selection.modify, getComposedRanges, direction, IndexSizeError checks and detached-node handling in collapse/extend/addRange/selectAllChildren. Implement them as Chromium does (Selection.modify needs no layout for the character/word granularities Chromium supports without it; record what layout-dependent granularities can't do). Done: the selection WPT folders improve with 0 unexpected; happy-dom upstream 0 unexpected (keep t23's deliberate selectionchange differences); full gate. Correctness: don't time it. t33 and t39 also edit index.ts in other regions: rebase as needed. Targets: docs/design/defaults.md (a68fd1f): real-world own cost >= 4x lower than happy-dom (state each suite's gap to 4x); browser mode >= 1.5x Chromium. Main at d2dfefd when added. Follow Chromium (docs/design/defaults.md).",
   "model": null,
   "status": "running",
-  "session": null,
+  "session": "session_018ogydbaCUQtTKjhAZQ4LPg",
   "attempts": 1,
   "wip_branch": null,
   "approval": null,
