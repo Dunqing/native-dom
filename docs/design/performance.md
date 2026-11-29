@@ -151,7 +151,12 @@ cold, once per file, and count in full towards own cost.
   as it loads (its `MessageEvent` extends `Event`, and Node dispatches that
   event with its own `EventTarget`, as a `BroadcastChannel` message on VueUse
   showed): until undici has loaded, those three globals give Node's classes
-  to a caller inside undici, found from a three-frame stack.
+  to a caller inside undici, found from a three-frame stack. Node 26 adds
+  undici's `CloseEvent` and `ErrorEvent`, which windows also define, to the
+  lazy globals: until `hostLazyGlobalNames` listed them, the first window's
+  interface tagging read the host's `ErrorEvent` and loaded undici, about 21 ms
+  per worker and 24% of Ariakit's environment time (its pnpm install runs Vitest
+  on Node 26; t69). Recheck the list against each new Node major.
 - **Leave shared values as data properties.** The window's ECMAScript
   built-ins and the host classes it shares (`Math`, `Promise`, `Map`,
   `Reflect`, the typed arrays) are the global's own objects, so the

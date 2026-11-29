@@ -11,13 +11,18 @@
 // global, since reading one is what loads it.
 import { createRequestConstructor } from "./window-options.js";
 
-/** Node globals whose first read loads a module (Node 22-25). */
+/**
+ * Node globals whose first read loads a module (Node 22-26; Node 26 adds
+ * undici's CloseEvent and ErrorEvent).
+ */
 export const hostLazyGlobalNames: ReadonlySet<string> = new Set([
   "BroadcastChannel",
+  "CloseEvent",
   "CompressionStream",
   "Crypto",
   "CryptoKey",
   "DecompressionStream",
+  "ErrorEvent",
   "FormData",
   "Headers",
   "MessageChannel",
