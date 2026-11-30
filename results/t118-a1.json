@@ -1,0 +1,21 @@
+{
+ "task": "t118",
+ "attempt": 1,
+ "status": "landed",
+ "sha": "c606896 fix(vitest-browser): start each test file at Vitest's browser.viewport (on f7e3407)",
+ "gate": "Full AGENTS.md gate on c606896, the tree pushed (fmt --check, check, typecheck, build, test, pack:js:check, test:consumer, layout debug build + package tests, release:packages:pack: each exit 0); also passed on a9be048 before the rebase onto f7e3407. native-core untouched, native-core.yml not run. No WPT or happy-dom run (no runtime change). CI not run, billing.",
+ "summary": [
+  "setup.ts resizes the window to test.browser.viewport (Vitest's resolved default 414x896) before each file, as Vitest's orchestrator sizes the tester iframe; page.viewport() unchanged. Regression fixture test/fixture/viewport.test.ts (start size + media query, click on a fixed element at y=800, page.viewport) fails on main with bits-ui's exact error, passes on the change and under @vitest/browser-playwright in Chromium 158. Docs: README, migration.md 'Fix: the viewport is browser.viewport'.",
+  "Suites (package mode, release layout binding, main 49d6156 A vs change B): bits-ui 1587-1588 -> 1591-1593/1620: the 3 dropdown-menu CheckboxGroup tests and 2 popover openOnHover 'close when leaving content' tests pass, nothing new fails. Vuetify 1410 -> 1410/1491, same tests (its config sets 1280x800, which the package configs now pass through).",
+  "Timing (wall s, interleaved A/A first, 3 rounds): bits-ui A/A 34.2/34.9, A 35.3-35.6, B 34.4-35.2, Chromium 56-57; Vuetify A/A 128.3/124.9, A 126.5-132.4, B 125.6-131.1, Chromium 127.8-133.5. B within the A/A spread on both. No shared baseline existed for 49d6156.",
+  "pin-input ArrowLeft flake: not caused by this change and cause not found. Both sides pass 12/12 file-only runs unloaded; under 4 busy cores A fails 3/8 runs, B 5/8 (both ArrowLeft tests). Queuing text-control selectionchange with setImmediate instead of a 1 ms host timer did not help (6/8). Details: research/browser-mode-on-native-dom f71fce2, data/2026-11-30-t118-viewport/."
+ ],
+ "gotchas": [
+  "A copied install at another path poisons Vitest 5's shared node_modules/.vitest-cache: bits-ui B fell to 1069/1620 at ~100 s (formatAriaTree crashes after locator misses) until the cache was cleared. The t58 package configs now take ND_FS_CACHE (fsModuleCachePath); pass a per-side path in timing runs.",
+  "The t58 package configs used to drop the project's browser options; they now pass browser.viewport through. Without that Vuetify (1280x800) would run at 414x896.",
+  "In Chromium, resize after page.viewport() fires after the command resolves; native-dom fires it synchronously. Fixture doesn't assert the timing.",
+  "runner-state's fake browser state has no `aria` (generateAriaTree), so a locator error formatted with errorFormat 'all' throws a TypeError instead of the element error. Seen only in the poisoned-cache runs; possible follow-up.",
+  "Suite numbers were measured on 49d6156; main gained 10 commits (incl. 89750d7 fieldset :disabled, f7e3407 Node timers) before landing; not re-measured."
+ ],
+ "wip_branch": "wip/perf-2-t118 (= c606896, landed; can be deleted)"
+}
