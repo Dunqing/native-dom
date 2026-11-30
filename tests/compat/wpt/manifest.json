@@ -1299,7 +1299,7 @@
     },
     {
       "file": "dom/events/Event-dispatch-click.html",
-      "reason": "6 of 32 subtests fail; first: assert_true: expected true got false"
+      "reason": "4 of 32 subtests fail; first: assert_true: expected true got false"
     },
     {
       "file": "dom/events/Event-dispatch-click.tentative.html",
@@ -1324,10 +1324,6 @@
     {
       "file": "dom/events/Event-dispatch-reenter.html",
       "reason": "1 of 1 subtests fail; first: assert_array_equals: actual_targets expected property 0 to be object \"[object global]\" but got object \"[object Window]\" (expected array [object \"[obje…"
-    },
-    {
-      "file": "dom/events/Event-dispatch-single-activation-behavior.html",
-      "reason": "47 of 132 subtests fail; first: assert_array_equals: lengths differ, expected array [Element node <form onsubmit=\"activated(this); return false\" class=\"act...] length 1, got [Element…"
     },
     {
       "file": "dom/events/Event-dispatch-target-moved.html",
@@ -2438,26 +2434,6 @@
       "reason": "3 of 7 subtests fail; first: assert_throws_js: 0 arguments function \"() => { new SubmitEvent() }\" did not throw"
     },
     {
-      "file": "html/semantics/forms/form-submission-0/form-double-submit-default-action.html",
-      "reason": "3 of 3 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
-    },
-    {
-      "file": "html/semantics/forms/form-submission-0/form-double-submit-input-type-change.html",
-      "reason": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
-    },
-    {
-      "file": "html/semantics/forms/form-submission-0/form-double-submit-preventdefault-click.html",
-      "reason": "3 of 3 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
-    },
-    {
-      "file": "html/semantics/forms/form-submission-0/form-double-submit-preventdefault.html",
-      "reason": "1 of 1 subtests fail; first: not run: harness TIMEOUT (worker did not finish)"
-    },
-    {
-      "file": "html/semantics/forms/form-submission-0/form-double-submit-requestsubmit.html",
-      "reason": "12 of 12 subtests fail; first: not run: harness TIMEOUT (worker did not finish)"
-    },
-    {
       "file": "html/semantics/forms/form-submission-0/historical.window.js",
       "reason": "1 of 1 subtests fail; first: assert_array_equals: lengths differ, expected array [\"input\", \"input\"] length 2, got [\"input\", \"input\", \"input\", \"input\"] length 4"
     },
@@ -2544,10 +2520,6 @@
     {
       "file": "html/semantics/forms/the-button-element/button-click-submits-with-commandfor.html",
       "reason": "3 of 6 subtests fail; first: assert_false: submit should not have been dispatched expected false got true"
-    },
-    {
-      "file": "html/semantics/forms/the-button-element/button-click-submits.html",
-      "reason": "4 of 12 subtests fail; first: assert_unreached: Form should not be submitted Reached unreachable code"
     },
     {
       "file": "html/semantics/forms/the-button-element/button-events.html",
@@ -2696,10 +2668,6 @@
     {
       "file": "html/semantics/forms/the-input-element/input-stepup.html",
       "reason": "1 of 53 subtests fail; first: assert_equals: expected 2000 but got 0"
-    },
-    {
-      "file": "html/semantics/forms/the-input-element/input-type-change-submit.html",
-      "reason": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
     },
     {
       "file": "html/semantics/forms/the-input-element/input-type-change-value.html",

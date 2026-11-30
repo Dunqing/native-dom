@@ -4444,6 +4444,58 @@ describe("runtime elements", () => {
     expect(window.location.href).toBe("https://example.test/next?action=first&action=&action=last");
   });
 
+  it("activates only the nearest element with activation behavior", () => {
+    const window = new Window("", "https://example.test/page");
+    const { document } = window;
+    document.body.innerHTML =
+      '<a href="#link"><form><button id=submit>Go</button></form></a><details><summary><label><button type=button id=plain></button></label></summary></details>';
+    const events: string[] = [];
+    document.querySelector("form")!.addEventListener("submit", (event) => {
+      event.preventDefault();
+      events.push("submit");
+    });
+    document.querySelector("details")!.addEventListener("toggle", () => events.push("toggle"));
+    (document.getElementById("submit") as HTMLButtonElement).click();
+    (document.getElementById("plain") as HTMLButtonElement).click();
+    expect(events).toEqual(["submit"]);
+    expect(window.location.hash).toBe("");
+  });
+
+  it("submits a form once, letting the last planned navigation of a frame win", async () => {
+    const window = new Window(
+      '<iframe name=frame></iframe><form action="/done" target=frame><input name=n value=v1><input type=submit></form>',
+      "https://example.test/page"
+    );
+    const { document } = window;
+    const form = document.querySelector("form") as HTMLFormElement;
+    const input = document.querySelector("input[name=n]") as HTMLInputElement;
+    const submitter = document.querySelector("input[type=submit]") as HTMLInputElement;
+    const iframe = document.querySelector("iframe") as HTMLIFrameElement;
+    const events: string[] = [];
+    form.addEventListener("submit", (event) => {
+      events.push(`submit:${(event as unknown as { submitter: Element }).submitter === submitter}`);
+      // Fires no submit event, and a submission during one does nothing.
+      form.submit();
+      form.requestSubmit();
+    });
+    form.addEventListener("formdata", (event) => {
+      events.push(`formdata:${(event as unknown as { formData: FormData }).formData.get("n")}`);
+    });
+    submitter.addEventListener("click", () => {
+      input.value = "v2";
+      form.submit();
+      input.value = "v3";
+    });
+    const loaded = new Promise<string>((resolve) => {
+      iframe.onload = () => resolve(iframe.contentWindow!.location.href);
+    });
+    submitter.click();
+    expect(await loaded).toBe("https://example.test/done?n=v3");
+    expect(events).toEqual(["formdata:v2", "submit:true", "formdata:v3", "formdata:v3"]);
+    expect(window.location.href).toBe("https://example.test/page");
+    expect(() => form.requestSubmit(input)).toThrow(TypeError);
+  });
+
   it("allows form-control methods to be replaced on individual elements", () => {
     const window = new Window("<form><input></form>");
     const input = window.document.querySelector("input") as HTMLInputElement;

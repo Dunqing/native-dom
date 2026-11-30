@@ -3,7 +3,7 @@
     "repository": "https://github.com/web-platform-tests/wpt",
     "commit": "9b7a0c053ee44a9dac18000b6872596e5ff024ca"
   },
-  "generatedAt": "2026-11-29T14:11:18.207Z",
+  "generatedAt": "2026-11-30T02:48:42.713Z",
   "skippedFiles": {
     "reason": "XHTML tests need an XML parser for the test page",
     "count": 51
@@ -11,14 +11,14 @@
   "environments": {
     "native-dom": {
       "dom": "native-dom",
-      "durationMs": 1520511,
+      "durationMs": 1381579,
       "totals": {
         "files": 2631,
-        "subtests": 106472,
-        "pass": 99052,
+        "subtests": 106585,
+        "pass": 99213,
         "needs-layout": 435,
-        "needs-navigation": 1848,
-        "real-gap": 4277,
+        "needs-navigation": 1838,
+        "real-gap": 4239,
         "harness-limitation": 860,
         "unexpected": 0,
         "unclassified": 0
@@ -48,10 +48,10 @@
         },
         "custom-elements": {
           "files": 204,
-          "subtests": 4720,
-          "pass": 3874,
+          "subtests": 4728,
+          "pass": 3881,
           "needs-layout": 0,
-          "needs-navigation": 236,
+          "needs-navigation": 237,
           "real-gap": 537,
           "harness-limitation": 73,
           "unexpected": 0,
@@ -60,10 +60,10 @@
         "dom/events": {
           "files": 182,
           "subtests": 756,
-          "pass": 547,
+          "pass": 574,
           "needs-layout": 19,
           "needs-navigation": 35,
-          "real-gap": 125,
+          "real-gap": 98,
           "harness-limitation": 30,
           "unexpected": 0,
           "unclassified": 0
@@ -136,11 +136,11 @@
         },
         "html/semantics/forms": {
           "files": 522,
-          "subtests": 4558,
-          "pass": 3602,
+          "subtests": 4663,
+          "pass": 3729,
           "needs-layout": 23,
-          "needs-navigation": 89,
-          "real-gap": 577,
+          "needs-navigation": 78,
+          "real-gap": 566,
           "harness-limitation": 267,
           "unexpected": 0,
           "unclassified": 0
@@ -8123,16 +8123,22 @@
           "file": "custom-elements/form-associated/ElementInternals-setFormValue.html",
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
-          "subtests": 1,
-          "pass": 0,
+          "subtests": 8,
+          "pass": 6,
           "failureCounts": {
-            "needs-navigation": 1
+            "needs-navigation": 2
           },
           "failureSamples": [
             {
               "name": "ElementInternals.setFormValue() should throw NotSupportedError if the target element is not a form-associated custom element",
               "status": "FAIL",
               "message": "assert_throws_dom: function \"() => i.setFormValue(\"test\")\" did not throw",
+              "classification": "needs-navigation"
+            },
+            {
+              "name": "Newline normalization - \\n in name (urlencoded)",
+              "status": "FAIL",
+              "message": "assert_equals: expected \"?a%0D%0Ab=c\" but got \"?a%0Ab=c\"",
               "classification": "needs-navigation"
             }
           ]
@@ -8377,10 +8383,9 @@
         },
         {
           "file": "custom-elements/form-associated/form-disabled-callback.html",
-          "harness": "TIMEOUT",
-          "harnessMessage": "runner timeout",
-          "subtests": 9,
-          "pass": 1,
+          "harness": "OK",
+          "subtests": 10,
+          "pass": 2,
           "failureCounts": {
             "real-gap": 8
           },
@@ -11367,9 +11372,9 @@
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
           "subtests": 32,
-          "pass": 27,
+          "pass": 28,
           "failureCounts": {
-            "real-gap": 5
+            "real-gap": 4
           },
           "failureSamples": [
             {
@@ -11570,30 +11575,7 @@
           "file": "dom/events/Event-dispatch-single-activation-behavior.html",
           "harness": "OK",
           "subtests": 132,
-          "pass": 106,
-          "failureCounts": {
-            "real-gap": 26
-          },
-          "failureSamples": [
-            {
-              "name": "When clicking child <FORM><INPUT type=submit></INPUT></FORM> of parent <FORM><INPUT type=image></INPUT></FORM>, only child should be activated.",
-              "status": "FAIL",
-              "message": "assert_array_equals: lengths differ, expected array [Element node <form onsubmit=\"activated(this); return false\" class=\"act...] length 1, got [Element node <for",
-              "classification": "real-gap"
-            },
-            {
-              "name": "When clicking child <FORM><INPUT type=submit></INPUT></FORM> of parent <FORM><BUTTON type=submit></BUTTON></FORM>, only child should be activated.",
-              "status": "FAIL",
-              "message": "assert_array_equals: lengths differ, expected array [Element node <form onsubmit=\"activated(this); return false\" class=\"act...] length 1, got [Element node <for",
-              "classification": "real-gap"
-            },
-            {
-              "name": "When clicking child <FORM><INPUT type=submit></INPUT></FORM> of parent <DETAILS><SUMMARY></SUMMARY></DETAILS>, only child should be activated.",
-              "status": "FAIL",
-              "message": "assert_array_equals: lengths differ, expected array [Element node <form onsubmit=\"activated(this); return false\" class=\"act...] length 1, got [Element node <for",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 132
         },
         {
           "file": "dom/events/Event-dispatch-target-moved.html",
@@ -25324,30 +25306,34 @@
         },
         {
           "file": "html/semantics/forms/attributes-common-to-form-controls/dirname-ltr.html",
-          "harness": "TIMEOUT",
-          "harnessMessage": "runner timeout",
-          "subtests": 1,
+          "harness": "OK",
+          "subtests": 2,
           "pass": 0,
           "failureCounts": {
-            "needs-navigation": 1
+            "needs-navigation": 2
           },
           "failureSamples": [
             {
-              "name": "(harness)",
-              "status": "TIMEOUT",
-              "message": "runner timeout",
+              "name": "submit input element directionality",
+              "status": "FAIL",
+              "message": "assert_equals: expected (string) \"ltr\" but got (object) null",
+              "classification": "needs-navigation"
+            },
+            {
+              "name": "submit textarea element directionality",
+              "status": "FAIL",
+              "message": "assert_equals: expected (string) \"ltr\" but got (object) null",
               "classification": "needs-navigation"
             }
           ]
         },
         {
           "file": "html/semantics/forms/attributes-common-to-form-controls/dirname-only-if-applies.html",
-          "harness": "TIMEOUT",
-          "harnessMessage": "runner timeout",
-          "subtests": 2,
+          "harness": "OK",
+          "subtests": 4,
           "pass": 0,
           "failureCounts": {
-            "needs-navigation": 2
+            "needs-navigation": 4
           },
           "failureSamples": [
             {
@@ -25361,41 +25347,57 @@
               "status": "FAIL",
               "message": "assert_equals: Submit ltr for textarea expected (string) \"ltr\" but got (object) null",
               "classification": "needs-navigation"
+            },
+            {
+              "name": "Submit input element directionality, if dirname applies.",
+              "status": "FAIL",
+              "message": "assert_equals: Submit ltr for input type=hidden expected (string) \"ltr\" but got (object) null",
+              "classification": "needs-navigation"
             }
           ]
         },
         {
           "file": "html/semantics/forms/attributes-common-to-form-controls/dirname-rtl-auto.html",
-          "harness": "TIMEOUT",
-          "harnessMessage": "runner timeout",
-          "subtests": 1,
+          "harness": "OK",
+          "subtests": 2,
           "pass": 0,
           "failureCounts": {
-            "needs-navigation": 1
+            "needs-navigation": 2
           },
           "failureSamples": [
             {
-              "name": "(harness)",
-              "status": "TIMEOUT",
-              "message": "runner timeout",
+              "name": "submit input element directionality",
+              "status": "FAIL",
+              "message": "assert_equals: expected (string) \"rtl\" but got (object) null",
+              "classification": "needs-navigation"
+            },
+            {
+              "name": "submit textarea element directionality",
+              "status": "FAIL",
+              "message": "assert_equals: expected (string) \"rtl\" but got (object) null",
               "classification": "needs-navigation"
             }
           ]
         },
         {
           "file": "html/semantics/forms/attributes-common-to-form-controls/dirname-rtl-inherited.html",
-          "harness": "TIMEOUT",
-          "harnessMessage": "runner timeout",
-          "subtests": 1,
+          "harness": "OK",
+          "subtests": 2,
           "pass": 0,
           "failureCounts": {
-            "needs-navigation": 1
+            "needs-navigation": 2
           },
           "failureSamples": [
             {
-              "name": "(harness)",
-              "status": "TIMEOUT",
-              "message": "runner timeout",
+              "name": "submit input element directionality",
+              "status": "FAIL",
+              "message": "assert_equals: expected (string) \"rtl\" but got (object) null",
+              "classification": "needs-navigation"
+            },
+            {
+              "name": "submit textarea element directionality",
+              "status": "FAIL",
+              "message": "assert_equals: expected (string) \"rtl\" but got (object) null",
               "classification": "needs-navigation"
             }
           ]
@@ -26053,12 +26055,11 @@
         },
         {
           "file": "html/semantics/forms/form-submission-0/constructing-form-data-set.html",
-          "harness": "TIMEOUT",
-          "harnessMessage": "runner timeout",
-          "subtests": 11,
-          "pass": 5,
+          "harness": "OK",
+          "subtests": 13,
+          "pass": 10,
           "failureCounts": {
-            "needs-navigation": 6
+            "needs-navigation": 3
           },
           "failureSamples": [
             {
@@ -26074,9 +26075,9 @@
               "classification": "needs-navigation"
             },
             {
-              "name": "\"formdata\" event bubbles, and is not cancelable.",
+              "name": "_charset_ control sets the expected encoding name.",
               "status": "FAIL",
-              "message": "assert_true: expected true got false",
+              "message": "assert_not_equals: should see _charset_=windows-1252 in http://web-platform.test:8000/common/blank.html?_charset_= got disallowed value -1",
               "classification": "needs-navigation"
             }
           ]
@@ -26124,75 +26125,27 @@
         },
         {
           "file": "html/semantics/forms/form-submission-0/form-double-submit-2.html",
-          "harness": "TIMEOUT",
-          "harnessMessage": "runner timeout",
+          "harness": "OK",
           "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "needs-navigation": 1
-          },
-          "failureSamples": [
-            {
-              "name": "(harness)",
-              "status": "TIMEOUT",
-              "message": "runner timeout",
-              "classification": "needs-navigation"
-            }
-          ]
+          "pass": 1
         },
         {
           "file": "html/semantics/forms/form-submission-0/form-double-submit-3.html",
-          "harness": "TIMEOUT",
-          "harnessMessage": "runner timeout",
+          "harness": "OK",
           "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "needs-navigation": 1
-          },
-          "failureSamples": [
-            {
-              "name": "(harness)",
-              "status": "TIMEOUT",
-              "message": "runner timeout",
-              "classification": "needs-navigation"
-            }
-          ]
+          "pass": 1
         },
         {
           "file": "html/semantics/forms/form-submission-0/form-double-submit-default-action.html",
-          "harness": "TIMEOUT",
-          "harnessMessage": "runner timeout",
-          "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "(harness)",
-              "status": "TIMEOUT",
-              "message": "runner timeout",
-              "classification": "real-gap"
-            }
-          ]
+          "harness": "OK",
+          "subtests": 5,
+          "pass": 5
         },
         {
           "file": "html/semantics/forms/form-submission-0/form-double-submit-input-type-change.html",
-          "harness": "TIMEOUT",
-          "harnessMessage": "runner timeout",
-          "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "(harness)",
-              "status": "TIMEOUT",
-              "message": "runner timeout",
-              "classification": "real-gap"
-            }
-          ]
+          "harness": "OK",
+          "subtests": 20,
+          "pass": 20
         },
         {
           "file": "html/semantics/forms/form-submission-0/form-double-submit-multiple-targets.html",
@@ -26214,57 +26167,21 @@
         },
         {
           "file": "html/semantics/forms/form-submission-0/form-double-submit-preventdefault-click.html",
-          "harness": "TIMEOUT",
-          "harnessMessage": "runner timeout",
-          "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "(harness)",
-              "status": "TIMEOUT",
-              "message": "runner timeout",
-              "classification": "real-gap"
-            }
-          ]
+          "harness": "OK",
+          "subtests": 3,
+          "pass": 3
         },
         {
           "file": "html/semantics/forms/form-submission-0/form-double-submit-preventdefault.html",
-          "harness": "TIMEOUT",
-          "harnessMessage": "worker did not finish",
-          "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "(harness)",
-              "status": "TIMEOUT",
-              "message": "worker did not finish",
-              "classification": "real-gap"
-            }
-          ]
+          "harness": "OK",
+          "subtests": 2,
+          "pass": 2
         },
         {
           "file": "html/semantics/forms/form-submission-0/form-double-submit-requestsubmit.html",
-          "harness": "TIMEOUT",
-          "harnessMessage": "worker did not finish",
-          "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "(harness)",
-              "status": "TIMEOUT",
-              "message": "worker did not finish",
-              "classification": "real-gap"
-            }
-          ]
+          "harness": "OK",
+          "subtests": 36,
+          "pass": 36
         },
         {
           "file": "html/semantics/forms/form-submission-0/form-double-submit-to-different-origin-frame.html",
@@ -26286,74 +26203,60 @@
         },
         {
           "file": "html/semantics/forms/form-submission-0/form-double-submit.html",
-          "harness": "TIMEOUT",
-          "harnessMessage": "runner timeout",
+          "harness": "OK",
           "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "needs-navigation": 1
-          },
-          "failureSamples": [
-            {
-              "name": "(harness)",
-              "status": "TIMEOUT",
-              "message": "runner timeout",
-              "classification": "needs-navigation"
-            }
-          ]
+          "pass": 1
         },
         {
           "file": "html/semantics/forms/form-submission-0/form-submission-algorithm.html",
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
-          "subtests": 3,
-          "pass": 0,
+          "subtests": 9,
+          "pass": 7,
           "failureCounts": {
-            "needs-navigation": 3
+            "needs-navigation": 2
           },
           "failureSamples": [
             {
-              "name": "If constructing entry list flag of form is true, then return",
+              "name": "firing an event named submit; form.requestSubmit()",
               "status": "FAIL",
-              "message": "assert_equals: expected 1 but got 0",
+              "message": "assert_equals: expected null but got Element node <form action=\"/common/blank.html\" target=\"form-test-targe...",
               "classification": "needs-navigation"
             },
             {
-              "name": "If firing submission events flag of form is true, then return",
+              "name": "firing an event named submit; form.requestSubmit(null)",
               "status": "FAIL",
-              "message": "assert_equals: expected 0 but got 1",
-              "classification": "needs-navigation"
-            },
-            {
-              "name": "If form's firing submission events is true, then return; 'invalid' event",
-              "status": "FAIL",
-              "message": "assert_equals: expected 1 but got 379",
+              "message": "assert_equals: expected null but got Element node <form action=\"/common/blank.html\" target=\"form-test-targe...",
               "classification": "needs-navigation"
             }
           ]
         },
         {
           "file": "html/semantics/forms/form-submission-0/form-submit-action.html",
-          "harness": "TIMEOUT",
-          "harnessMessage": "runner timeout",
-          "subtests": 1,
-          "pass": 0,
+          "harness": "OK",
+          "subtests": 10,
+          "pass": 8,
           "failureCounts": {
-            "needs-navigation": 1
+            "needs-navigation": 2
           },
           "failureSamples": [
             {
-              "name": "(harness)",
-              "status": "TIMEOUT",
-              "message": "runner timeout",
+              "name": "button - no formaction, expect to navigate to document URL (base URL in this case)",
+              "status": "FAIL",
+              "message": "assert_equals: expected \"/html/semantics/forms/form-submission-0/form-submit-action.html\" but got \"/html/semantics/forms/form-submission-0/a.html\"",
+              "classification": "needs-navigation"
+            },
+            {
+              "name": "input - no formaction, expect to navigate to document URL (base URL in this case)",
+              "status": "FAIL",
+              "message": "assert_equals: expected \"/html/semantics/forms/form-submission-0/form-submit-action.html\" but got \"/html/semantics/forms/form-submission-0/a.html\"",
               "classification": "needs-navigation"
             }
           ]
         },
         {
           "file": "html/semantics/forms/form-submission-0/form-submit-iframe-then-location-navigate.html",
-          "harness": "TIMEOUT",
-          "harnessMessage": "runner timeout",
+          "harness": "OK",
           "subtests": 1,
           "pass": 0,
           "failureCounts": {
@@ -26361,9 +26264,9 @@
           },
           "failureSamples": [
             {
-              "name": "(harness)",
-              "status": "TIMEOUT",
-              "message": "runner timeout",
+              "name": "Verifies that location navigations take precedence when following form submissions.",
+              "status": "FAIL",
+              "message": "assert_equals: expected \"/html/semantics/forms/form-submission-0/resources/location.html\" but got \"/html/semantics/forms/form-submission-0/resources/form.html\"",
               "classification": "needs-navigation"
             }
           ]
@@ -26384,24 +26287,7 @@
           "file": "html/semantics/forms/form-submission-0/FormDataEvent.window.js",
           "harness": "OK",
           "subtests": 2,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 2
-          },
-          "failureSamples": [
-            {
-              "name": "Failing FormDataEvent constructor",
-              "status": "FAIL",
-              "message": "assert_throws_js: Calling FormDataEvent constructor without 'new' must throw function \"() => { FormDataEvent('', {formData:fd}) }\" threw object \"ReferenceError:",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Successful FormDataEvent constructor",
-              "status": "FAIL",
-              "message": "FormDataEvent is not defined",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 2
         },
         {
           "file": "html/semantics/forms/form-submission-0/getactionurl.html",
@@ -26535,21 +26421,9 @@
         },
         {
           "file": "html/semantics/forms/form-submission-0/request-submit-activation.html",
-          "harness": "TIMEOUT",
-          "harnessMessage": "runner timeout",
-          "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "needs-navigation": 1
-          },
-          "failureSamples": [
-            {
-              "name": "(harness)",
-              "status": "TIMEOUT",
-              "message": "runner timeout",
-              "classification": "needs-navigation"
-            }
-          ]
+          "harness": "OK",
+          "subtests": 2,
+          "pass": 2
         },
         {
           "file": "html/semantics/forms/form-submission-0/submission-checks.window.js",
@@ -26582,21 +26456,9 @@
         },
         {
           "file": "html/semantics/forms/form-submission-0/submit-button-clicked-in-data-document.html",
-          "harness": "TIMEOUT",
-          "harnessMessage": "runner timeout",
+          "harness": "OK",
           "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "needs-navigation": 1
-          },
-          "failureSamples": [
-            {
-              "name": "(harness)",
-              "status": "TIMEOUT",
-              "message": "runner timeout",
-              "classification": "needs-navigation"
-            }
-          ]
+          "pass": 1
         },
         {
           "file": "html/semantics/forms/form-submission-0/submit-entity-body.html",
@@ -26920,10 +26782,9 @@
         },
         {
           "file": "html/semantics/forms/historical.html",
-          "harness": "TIMEOUT",
-          "harnessMessage": "runner timeout",
-          "subtests": 14,
-          "pass": 11,
+          "harness": "OK",
+          "subtests": 15,
+          "pass": 12,
           "failureCounts": {
             "needs-navigation": 3
           },
@@ -27337,30 +27198,7 @@
           "file": "html/semantics/forms/the-button-element/button-click-submits.html",
           "harness": "OK",
           "subtests": 12,
-          "pass": 9,
-          "failureCounts": {
-            "real-gap": 3
-          },
-          "failureSamples": [
-            {
-              "name": "clicking a button with .click() should not trigger a submit (form disconnected)",
-              "status": "FAIL",
-              "message": "assert_unreached: Form should not be submitted Reached unreachable code",
-              "classification": "real-gap"
-            },
-            {
-              "name": "clicking a button by dispatching an event should not trigger a submit (form disconnected)",
-              "status": "FAIL",
-              "message": "assert_unreached: Form should not be submitted Reached unreachable code",
-              "classification": "real-gap"
-            },
-            {
-              "name": "clicking the child of a button by dispatching a non-bubbling event should not trigger submit",
-              "status": "FAIL",
-              "message": "assert_unreached: Form should not be submitted Reached unreachable code",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 12
         },
         {
           "file": "html/semantics/forms/the-button-element/button-events.html",
@@ -27416,75 +27254,27 @@
         },
         {
           "file": "html/semantics/forms/the-button-element/button-submit-children.html",
-          "harness": "TIMEOUT",
-          "harnessMessage": "runner timeout",
-          "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "needs-navigation": 1
-          },
-          "failureSamples": [
-            {
-              "name": "(harness)",
-              "status": "TIMEOUT",
-              "message": "runner timeout",
-              "classification": "needs-navigation"
-            }
-          ]
+          "harness": "OK",
+          "subtests": 2,
+          "pass": 2
         },
         {
           "file": "html/semantics/forms/the-button-element/button-submit-remove-children-jssubmit.html",
-          "harness": "TIMEOUT",
-          "harnessMessage": "runner timeout",
+          "harness": "OK",
           "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "needs-navigation": 1
-          },
-          "failureSamples": [
-            {
-              "name": "(harness)",
-              "status": "TIMEOUT",
-              "message": "runner timeout",
-              "classification": "needs-navigation"
-            }
-          ]
+          "pass": 1
         },
         {
           "file": "html/semantics/forms/the-button-element/button-submit-remove-children.html",
-          "harness": "TIMEOUT",
-          "harnessMessage": "runner timeout",
+          "harness": "OK",
           "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "needs-navigation": 1
-          },
-          "failureSamples": [
-            {
-              "name": "(harness)",
-              "status": "TIMEOUT",
-              "message": "runner timeout",
-              "classification": "needs-navigation"
-            }
-          ]
+          "pass": 1
         },
         {
           "file": "html/semantics/forms/the-button-element/button-submit-remove-jssubmit.html",
-          "harness": "TIMEOUT",
-          "harnessMessage": "runner timeout",
+          "harness": "OK",
           "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "needs-navigation": 1
-          },
-          "failureSamples": [
-            {
-              "name": "(harness)",
-              "status": "TIMEOUT",
-              "message": "runner timeout",
-              "classification": "needs-navigation"
-            }
-          ]
+          "pass": 1
         },
         {
           "file": "html/semantics/forms/the-button-element/button-type-enumerated-ascii-case-insensitive.html",
@@ -28021,7 +27811,7 @@
             {
               "name": "form indexed property names",
               "status": "FAIL",
-              "message": "assert_array_equals: lengths differ, expected array [\"0\", \"1\", \"2\"] length 3, got [\"_document\", \"_id\", \"_pendingInit\", \"_recordedNamespace\"] length 4",
+              "message": "assert_array_equals: lengths differ, expected array [\"0\", \"1\", \"2\"] length 3, got [\"_document\", \"_id\", \"_pendingInit\", \"_lifetimeGroup\", \"_recordedNamespace\"] l",
               "classification": "real-gap"
             }
           ]
@@ -28065,27 +27855,27 @@
           "file": "html/semantics/forms/the-form-element/form-requestsubmit.html",
           "harness": "OK",
           "subtests": 10,
-          "pass": 4,
+          "pass": 7,
           "failureCounts": {
-            "needs-navigation": 6
+            "needs-navigation": 3
           },
           "failureSamples": [
-            {
-              "name": "Passing an element which is not a submit button should throw",
-              "status": "FAIL",
-              "message": "assert_throws_js: function \"() => {\n    form.requestSubmit(document.body);\n  }\" did not throw",
-              "classification": "needs-navigation"
-            },
-            {
-              "name": "Passing a submit button not owned by the context object should throw",
-              "status": "FAIL",
-              "message": "assert_throws_dom: function \"() => {\n    form.requestSubmit(submitButton);\n  }\" did not throw",
-              "classification": "needs-navigation"
-            },
             {
               "name": "requestSubmit() should accept button[type=submit], input[type=submit], and input[type=image]",
               "status": "FAIL",
               "message": "assert_equals: expected 5 but got 6",
+              "classification": "needs-navigation"
+            },
+            {
+              "name": "requestSubmit() should trigger interactive form validation",
+              "status": "FAIL",
+              "message": "Failed to execute 'querySelector' on 'HTMLFormElement': 'input:invalid' is not a valid selector.",
+              "classification": "needs-navigation"
+            },
+            {
+              "name": "The value of the submitter should be appended, and form* attributes of the submitter should be handled.",
+              "status": "FAIL",
+              "message": "Failed to execute 'matches' on 'HTMLFormElement': ':invalid' is not a valid selector.",
               "classification": "needs-navigation"
             }
           ]
@@ -28749,21 +28539,9 @@
         },
         {
           "file": "html/semantics/forms/the-input-element/input-submit-remove-jssubmit.html",
-          "harness": "TIMEOUT",
-          "harnessMessage": "runner timeout",
+          "harness": "OK",
           "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "needs-navigation": 1
-          },
-          "failureSamples": [
-            {
-              "name": "(harness)",
-              "status": "TIMEOUT",
-              "message": "runner timeout",
-              "classification": "needs-navigation"
-            }
-          ]
+          "pass": 1
         },
         {
           "file": "html/semantics/forms/the-input-element/input-type-button.html",
@@ -28784,21 +28562,9 @@
         },
         {
           "file": "html/semantics/forms/the-input-element/input-type-change-submit.html",
-          "harness": "TIMEOUT",
-          "harnessMessage": "runner timeout",
-          "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "(harness)",
-              "status": "TIMEOUT",
-              "message": "runner timeout",
-              "classification": "real-gap"
-            }
-          ]
+          "harness": "OK",
+          "subtests": 20,
+          "pass": 20
         },
         {
           "file": "html/semantics/forms/the-input-element/input-type-change-value.html",

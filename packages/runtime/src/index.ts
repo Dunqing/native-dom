@@ -146,10 +146,7 @@ import {
   ElementInternals
 } from "./element-internals.js";
 import {
-  activateDetailsForClick,
-  activateFormControlForClick,
-  activateHyperlinkForClick,
-  activateLabelControlForClick,
+  activationTargetFor,
   addFormNamedProperties,
   hasValidityState,
   isBarredFromConstraintValidation,
@@ -158,7 +155,9 @@ import {
   isLabelableElement,
   radioGroupElementsFor,
   setCheckedness,
-  submitFormToLocation,
+  isSubmitButton,
+  runActivationBehavior,
+  submitForm,
   syncAssociatedFormNamedProperties,
   syncFormNamedProperties,
   type FormNamedPropertiesInsertion
@@ -180,6 +179,7 @@ import {
   Event,
   EventTarget,
   FocusEvent,
+  FormDataEvent,
   HashChangeEvent,
   InputEvent,
   KeyboardEvent,
@@ -563,6 +563,7 @@ export {
   File,
   FileList,
   FocusEvent,
+  FormDataEvent,
   FormData,
   getRuntimeStats,
   HashChangeEvent,
@@ -2588,6 +2589,7 @@ export class Window extends EventTarget {
   readonly FocusEvent = FocusEvent;
   readonly ProgressEvent = ProgressEvent;
   readonly SubmitEvent = SubmitEvent;
+  readonly FormDataEvent = FormDataEvent;
   readonly PopStateEvent = PopStateEvent;
   readonly PageTransitionEvent = PageTransitionEvent;
   readonly StorageEvent = StorageEvent;
@@ -10521,32 +10523,37 @@ export class HTMLElement extends Element {
       }
       return super.dispatchEvent(event);
     }
+    // One click activates one element, the nearest on its path with activation
+    // behavior (DOM's activation target), even when the click targets a descendant.
+    const target = activationTargetFor(this, event);
+    if (target === null) {
+      return super.dispatchEvent(event);
+    }
     if (
-      !(this instanceof HTMLInputElement) ||
-      !["checkbox", "radio"].includes(this.type.toLowerCase())
+      !(target instanceof HTMLInputElement) ||
+      !["checkbox", "radio"].includes(target.type.toLowerCase())
     ) {
       const result = super.dispatchEvent(event);
       if (result) {
-        activateLabelControlForClick(this);
-        activateDetailsForClick(this);
-        activateFormControlForClick(this);
-        activateHyperlinkForClick(this);
+        runActivationBehavior(target, this);
       }
       return result;
     }
 
-    const type = this.type.toLowerCase();
+    // A checkbox or radio's legacy-pre-activation behavior toggles it before dispatch,
+    // and a canceled click restores it.
+    const type = target.type.toLowerCase();
     const group =
       type === "radio"
-        ? radioGroupElementsFor(this).map((radio) => [radio, radio.checked] as const)
+        ? radioGroupElementsFor(target).map((radio) => [radio, radio.checked] as const)
         : [];
-    const previousChecked = this.checked;
-    const previousIndeterminate = this.indeterminate;
+    const previousChecked = target.checked;
+    const previousIndeterminate = target.indeterminate;
     // Like browsers, activation changes checkedness without going through the
     // `checked` and `indeterminate` setters, which pages may wrap per instance.
     // React's value tracker does, and only reports a change it did not see set.
-    setCheckedness(this, type === "checkbox" ? !previousChecked : true);
-    getHTMLElementState(this).indeterminate = false;
+    setCheckedness(target, type === "checkbox" ? !previousChecked : true);
+    getHTMLElementState(target).indeterminate = false;
     const result = super.dispatchEvent(event);
     if (!result) {
       if (type === "radio") {
@@ -10554,13 +10561,18 @@ export class HTMLElement extends Element {
           setSelectorFormState(radio, "checked", checked);
         }
       } else {
-        setSelectorFormState(this, "checked", previousChecked);
+        setSelectorFormState(target, "checked", previousChecked);
       }
-      getHTMLElementState(this).indeterminate = previousIndeterminate;
+      getHTMLElementState(target).indeterminate = previousIndeterminate;
+      return result;
     }
-    if (result && this.checked !== previousChecked && this.isConnected) {
-      super.dispatchEvent(new Event("input", { bubbles: true }));
-      super.dispatchEvent(new Event("change", { bubbles: true }));
+    if (!["checkbox", "radio"].includes(target.type.toLowerCase())) {
+      // A listener changed the input's type: as in Chromium, the new type's
+      // activation behavior runs (WPT form-double-submit-input-type-change.html).
+      runActivationBehavior(target, this);
+    } else if (target.checked !== previousChecked && target.isConnected) {
+      target.dispatchEvent(new Event("input", { bubbles: true }));
+      target.dispatchEvent(new Event("change", { bubbles: true }));
     }
     return result;
   }
@@ -10572,33 +10584,31 @@ export class HTMLElement extends Element {
   }
 
   submit(): void {
-    this.requestSubmit();
+    if (this.localName !== "form") {
+      return;
+    }
+    // As in browsers, submit() neither validates nor fires submit.
+    submitForm(this, null, true);
   }
 
   requestSubmit(submitter: HTMLElement | null = null): void {
     if (this.localName !== "form") {
       return;
     }
-    const effectiveSubmitter = submitter ?? this;
-    const skipsValidation =
-      hasAttributeOf(this, "novalidate") || Boolean(submitter?.formNoValidate);
-    if (!skipsValidation && !this.checkValidity()) {
-      return;
+    if (submitter !== null && submitter !== undefined) {
+      if (!isSubmitButton(submitter)) {
+        throw new TypeError(
+          "Failed to execute 'requestSubmit' on 'HTMLFormElement': The specified element is not a submit button."
+        );
+      }
+      if ((submitter as HTMLButtonElement).form !== this) {
+        throw new DOMException(
+          "Failed to execute 'requestSubmit' on 'HTMLFormElement': The specified element is not owned by this form element.",
+          "NotFoundError"
+        );
+      }
     }
-    const event = new SubmitEvent("submit", {
-      bubbles: true,
-      cancelable: true,
-      submitter: effectiveSubmitter
-    });
-    if (!this.dispatchEvent(event)) {
-      return;
-    }
-    if ((getAttributeOf(this, "method") ?? "get").toLowerCase() === "dialog") {
-      const dialog = this.closest("dialog") as HTMLElement | null;
-      dialog?.close(submitter?.value ?? "");
-      return;
-    }
-    submitFormToLocation(this, submitter);
+    submitForm(this, submitter ?? null, false);
   }
 
   reset(): void {
@@ -12332,6 +12342,21 @@ export class HTMLIFrameElement extends HTMLElement {
 
   get contentDocument(): Document | null {
     return this.contentWindow?.document ?? null;
+  }
+
+  /**
+   * Navigates the frame to `url`, as a form submission targeting it does: the frame
+   * gets an empty document at that URL, and the iframe fires load. native-dom fetches
+   * nothing, so the document's URL is what a test can read.
+   */
+  _navigate(url: string): void {
+    if (!this.isConnected) {
+      return;
+    }
+    const frame = new Window("", url);
+    frame._nativeLayout = this._document._associatedWindow?._nativeLayout ?? false;
+    this.#contentWindow = frame;
+    this.dispatchEvent(new Event("load"));
   }
 
   /**

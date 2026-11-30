@@ -1,4 +1,5 @@
-import { formDataEntriesFor } from "./forms.js";
+import { DOMException } from "./errors.js";
+import { fireFormDataEvent, formDataEntriesFor, isConstructingEntryList } from "./forms.js";
 import { Blob, File } from "./file.js";
 import { HTMLElement } from "./index.js";
 
@@ -14,6 +15,12 @@ export class FormData {
     if (!(form instanceof HTMLElement) || form.localName !== "form") {
       throw new TypeError("FormData constructor argument must be a form element");
     }
+    if (isConstructingEntryList(form)) {
+      throw new DOMException(
+        "Failed to construct 'FormData': The form is already constructing an entry list.",
+        "InvalidStateError"
+      );
+    }
     for (const element of form.elements ?? []) {
       for (const entry of formDataEntriesFor(element)) {
         this.#entries.push(entry);
@@ -23,6 +30,8 @@ export class FormData {
     if (submitterEntry) {
       this.#entries.push(submitterEntry);
     }
+    // As in browsers, building a form's entry list fires formdata with it.
+    fireFormDataEvent(form, this);
   }
 
   append(name: string, value: Blob | FormDataEntryValue, filename?: string): void {

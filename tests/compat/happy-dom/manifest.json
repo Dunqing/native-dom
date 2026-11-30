@@ -1230,6 +1230,16 @@
       "reason": "checkValidity()/reportValidity() fire invalid at every invalid control, each radio of a required group included (9 events), per the HTML Standard and Chromium; happy-dom fires one per radio group (7)."
     },
     {
+      "file": "packages/happy-dom/test/nodes/html-form-element/HTMLFormElement.test.ts",
+      "test": "HTMLFormElement submit() Fallbacks to set location URL when in the main frame of a detached Window.",
+      "reason": "A form that is not in a document cannot navigate, so submit() and requestSubmit() on it do nothing, per the HTML Standard's form submission algorithm and Chromium (\"Form submission canceled because the form is not connected\"); happy-dom navigates the window from a detached form."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-form-element/HTMLFormElement.test.ts",
+      "test": "HTMLFormElement requestSubmit() Fallbacks to set location URL when in the main frame of a detached Window.",
+      "reason": "A form that is not in a document cannot navigate, so submit() and requestSubmit() on it do nothing, per the HTML Standard's form submission algorithm and Chromium (\"Form submission canceled because the form is not connected\"); happy-dom navigates the window from a detached form."
+    },
+    {
       "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
       "test": "HTMLInputElement get valueAsNumber() With valid value Should return valid number for type range",
       "reason": "A range input's value is snapped to its step (12.5 becomes 13 with the default step of 1), per the HTML Standard's value sanitization and Chromium; happy-dom keeps 12.5."

@@ -4,7 +4,9 @@ import {
   customElementFormDataEntries,
   isFormAssociatedCustomElement
 } from "./element-internals.js";
+import { FormDataEvent, SubmitEvent } from "./events.js";
 import { File } from "./file.js";
+import { FormData } from "./form-data.js";
 import { setSelectorFormState } from "./html-state.js";
 import { URL } from "./platform.js";
 import {
@@ -147,14 +149,11 @@ export function activateDetailsForClick(target: HTMLElement): void {
  * A link's activation behavior, for same-document URLs: a click on `<a href="#x">` (or
  * `<area>`) that nothing canceled updates the URL's fragment, which fires hashchange, and
  * scrolls to the element the fragment indicates (the top for `#` and `#top`). native-dom
- * does not navigate to other documents, so other links do nothing.
+ * does not navigate to other documents, so other links do nothing. `target` is the
+ * click's activation target, an `a` or `area` element.
  */
-export function activateHyperlinkForClick(clicked: HTMLElement): void {
-  // The activation target is the nearest element with activation behavior.
-  const target = clicked.closest(
-    "a[href], area[href], button, input, label, select, summary, textarea"
-  );
-  if (!target || (target.localName !== "a" && target.localName !== "area")) {
+export function activateHyperlinkForClick(target: HTMLElement): void {
+  if (!target.hasAttribute("href")) {
     return;
   }
   const browsingContext = (target.getAttribute("target") ?? "").trim().toLowerCase();
@@ -199,13 +198,99 @@ export function activateHyperlinkForClick(clicked: HTMLElement): void {
   }
 }
 
-export function activateFormControlForClick(clicked: HTMLElement): void {
-  // The activation target is the nearest element on the event path with activation
-  // behavior: a click on a button's content activates the button.
-  const target =
-    clicked instanceof HTMLButtonElement || clicked instanceof HTMLInputElement
-      ? clicked
-      : clicked.closest("button");
+/**
+ * The DOM Standard's activation target of a click dispatched at `target`: the nearest
+ * element on the event path with activation behavior, so that one click activates
+ * one element (a button inside a link submits its form and doesn't follow the link).
+ * As in Chromium, links (`a` and `area` with an `href`), `button`, `label`, `summary`
+ * and every `input` but a hidden one have activation behavior, even one whose behavior
+ * then does nothing (a `type=button` button), while a click on a link with no `href`
+ * inside a label still clicks the label's control (WPT
+ * clicking-noninteractive-unlabelable-content.html). A click that doesn't bubble only
+ * activates its target.
+ */
+export function activationTargetFor(target: HTMLElement, event: Event): HTMLElement | null {
+  if (hasActivationBehavior(target)) {
+    return target;
+  }
+  if (!event.bubbles) {
+    return null;
+  }
+  // The event path's parents: a slotted node's slot, and a shadow root's host unless
+  // the event isn't composed and the shadow root is the target's own root.
+  const ownRoot = event.composed ? null : target.getRootNode();
+  let node: Element = target;
+  for (;;) {
+    const slot = (node as HTMLElement).assignedSlot;
+    let parent: Element | null = slot;
+    if (!parent) {
+      const parentNode = node.parentNode as (Node & { host?: Element }) | null;
+      if (!parentNode) {
+        return null;
+      }
+      if (parentNode.nodeType === 11) {
+        if ((parentNode as unknown) === ownRoot || !parentNode.host) {
+          return null;
+        }
+        parent = parentNode.host;
+      } else if (parentNode.nodeType === 1) {
+        parent = parentNode as unknown as Element;
+      } else {
+        return null;
+      }
+    }
+    if (parent instanceof HTMLElement && hasActivationBehavior(parent)) {
+      return parent;
+    }
+    node = parent;
+  }
+}
+
+function hasActivationBehavior(element: HTMLElement): boolean {
+  if (element.namespaceURI !== HTML_NAMESPACE) {
+    return false;
+  }
+  switch (element.localName) {
+    case "a":
+    case "area":
+      return hasAttributeOf(element, "href");
+    case "input":
+      return getAttributeOf(element, "type")?.toLowerCase() !== "hidden";
+    case "button":
+    case "label":
+    case "summary":
+      return true;
+    default:
+      return false;
+  }
+}
+
+/**
+ * Runs the activation behavior of `target`, the activation target of a click on
+ * `clicked` that nothing canceled. Checkboxes and radios have their own pre-activation
+ * steps, so their activation runs in `HTMLElement.dispatchEvent`.
+ */
+export function runActivationBehavior(target: HTMLElement, clicked: HTMLElement): void {
+  switch (target.localName) {
+    case "a":
+    case "area":
+      activateHyperlinkForClick(target);
+      return;
+    case "label":
+      activateLabelControlForClick(clicked);
+      return;
+    case "summary":
+      activateDetailsForClick(target);
+      return;
+    case "button":
+    case "input":
+      activateFormControl(target);
+      return;
+  }
+}
+
+/** A submit or reset button's activation behavior: submit or reset its form owner. */
+function activateFormControl(target: HTMLElement): void {
   if (!(target instanceof HTMLButtonElement || target instanceof HTMLInputElement)) {
     return;
   }
@@ -224,7 +309,214 @@ export function activateFormControlForClick(clicked: HTMLElement): void {
     form.reset();
     return;
   }
-  form.requestSubmit(target);
+  // Through requestSubmit, which runs the same steps for a submit button of the form:
+  // test environments wrap it to route submissions into their own navigation (the
+  // happy-dom upstream comparison's Browser frames).
+  (form as HTMLElement & { requestSubmit(submitter: HTMLElement): void }).requestSubmit(target);
+}
+
+interface FormSubmissionState {
+  /** The HTML Standard's "firing submission events" flag. */
+  firingSubmissionEvents: boolean;
+  /** The HTML Standard's "constructing entry list" flag. */
+  constructingEntryList: boolean;
+  /** The task of the form's planned navigation, which a later submission replaces. */
+  plannedNavigation: ReturnType<typeof setTimeout> | null;
+}
+
+const formSubmissionStates = new WeakMap<HTMLElement, FormSubmissionState>();
+
+function formSubmissionState(form: HTMLElement): FormSubmissionState {
+  let state = formSubmissionStates.get(form);
+  if (!state) {
+    state = {
+      firingSubmissionEvents: false,
+      constructingEntryList: false,
+      plannedNavigation: null
+    };
+    formSubmissionStates.set(form, state);
+  }
+  return state;
+}
+
+/**
+ * The HTML Standard's form submission algorithm. `submit()` passes
+ * `fromSubmitMethod`, which skips validation and the submit event. A submission
+ * started while the form fires its submit event, or builds its entry list, does
+ * nothing, and one that navigates a frame replaces the form's planned navigation, so
+ * of several submissions in one task only the last one loads (WPT
+ * form-double-submit-*.html).
+ */
+export function submitForm(
+  form: HTMLElement,
+  submitter: HTMLElement | null,
+  fromSubmitMethod: boolean
+): void {
+  if (!form.isConnected) {
+    return;
+  }
+  const state = formSubmissionState(form);
+  if (state.constructingEntryList) {
+    return;
+  }
+  if (!fromSubmitMethod) {
+    if (state.firingSubmissionEvents) {
+      return;
+    }
+    state.firingSubmissionEvents = true;
+    try {
+      const skipsValidation =
+        hasAttributeOf(form, "novalidate") ||
+        Boolean((submitter as HTMLButtonElement | null)?.formNoValidate);
+      if (!skipsValidation && !form.checkValidity()) {
+        return;
+      }
+      const event = new SubmitEvent("submit", {
+        bubbles: true,
+        cancelable: true,
+        submitter: submitter ?? form
+      });
+      if (!form.dispatchEvent(event)) {
+        return;
+      }
+    } finally {
+      state.firingSubmissionEvents = false;
+    }
+    if (!form.isConnected) {
+      return;
+    }
+  }
+  const entries = constructEntryList(form, submitter);
+  if (!form.isConnected) {
+    return;
+  }
+  const method = (
+    (submitter && hasAttributeOf(submitter, "formmethod")
+      ? (submitter as HTMLButtonElement).formMethod
+      : "") ||
+    getAttributeOf(form, "method") ||
+    "get"
+  ).toLowerCase();
+  if (method === "dialog") {
+    const dialog = form.closest("dialog") as HTMLElement | null;
+    dialog?.close((submitter as HTMLButtonElement | null)?.value ?? "");
+    return;
+  }
+  if (method !== "get") {
+    return;
+  }
+  const url = submissionUrl(form, submitter, entries);
+  if (!url) {
+    return;
+  }
+  const document = form.ownerDocument;
+  const window = document?.defaultView;
+  if (!document || !window) {
+    return;
+  }
+  if (state.plannedNavigation !== null) {
+    window.clearTimeout(state.plannedNavigation);
+    state.plannedNavigation = null;
+  }
+  const targetName = submissionTargetName(form, submitter);
+  const lowered = targetName.toLowerCase();
+  if (lowered === "" || lowered === "_self" || lowered === "_parent" || lowered === "_top") {
+    window.location.href = url;
+    return;
+  }
+  const frame = namedFrame(document, targetName);
+  if (!frame) {
+    // Browsers open a new window for any other name; native-dom has none to open.
+    return;
+  }
+  state.plannedNavigation = window.setTimeout(() => {
+    state.plannedNavigation = null;
+    (frame as unknown as { _navigate(url: string): void })._navigate(url);
+  }, 0);
+}
+
+/**
+ * Builds the entry list for a submission, firing `formdata` with it as the HTML
+ * Standard's "constructing the entry list" does. Files submit their names in a GET
+ * URL.
+ */
+function constructEntryList(
+  form: HTMLElement,
+  submitter: HTMLElement | null
+): Array<[string, string]> {
+  const formData = new FormData();
+  for (const [name, value] of successfulFormEntries(form, submitter)) {
+    formData.append(name, value);
+  }
+  fireFormDataEvent(form, formData);
+  const entries: Array<[string, string]> = [];
+  for (const [name, value] of formData) {
+    entries.push([name, typeof value === "string" ? value : value.name]);
+  }
+  return entries;
+}
+
+/** Whether `form` is building an entry list, during which `new FormData(form)` throws. */
+export function isConstructingEntryList(form: HTMLElement): boolean {
+  return formSubmissionStates.get(form)?.constructingEntryList ?? false;
+}
+
+/** Fires `formdata` at `form` with the FormData being built, under the constructing flag. */
+export function fireFormDataEvent(form: HTMLElement, formData: FormData): void {
+  const state = formSubmissionState(form);
+  state.constructingEntryList = true;
+  try {
+    form.dispatchEvent(new FormDataEvent("formdata", { bubbles: true, formData }));
+  } finally {
+    state.constructingEntryList = false;
+  }
+}
+
+function submissionUrl(
+  form: HTMLElement,
+  submitter: HTMLElement | null,
+  entries: Array<[string, string]>
+): string | null {
+  const action =
+    (submitter && getAttributeOf(submitter, "formaction")) ||
+    getAttributeOf(form, "action") ||
+    form.ownerDocument?.URL ||
+    "";
+  if (!action) {
+    return null;
+  }
+  let url: URL;
+  try {
+    url = new URL(action, form.ownerDocument?.baseURI ?? form.ownerDocument?.URL ?? "about:blank");
+  } catch {
+    return null;
+  }
+  url.search = "";
+  for (const [name, value] of entries) {
+    url.searchParams.append(name, value);
+  }
+  return url.href;
+}
+
+/** A submitter's `formtarget`, else the form's `target`, else the first `base` element's. */
+function submissionTargetName(form: HTMLElement, submitter: HTMLElement | null): string {
+  if (submitter && submitter !== form && hasAttributeOf(submitter, "formtarget")) {
+    return getAttributeOf(submitter, "formtarget") ?? "";
+  }
+  if (hasAttributeOf(form, "target")) {
+    return getAttributeOf(form, "target") ?? "";
+  }
+  return form.ownerDocument?.querySelector("base[target]")?.getAttribute("target") ?? "";
+}
+
+/** The first connected `iframe` of `document` named `name`, the frame a target names. */
+function namedFrame(document: Document, name: string): HTMLElement | null {
+  for (const frame of document.querySelectorAll("iframe")) {
+    if (frame.getAttribute("name") === name) {
+      return frame as HTMLElement;
+    }
+  }
+  return null;
 }
 
 export function isLabelableElement(element: Element): element is HTMLElement {
@@ -278,40 +570,11 @@ export function isDisabledFormElement(element: HTMLElement): boolean {
   return false;
 }
 
-export function submitFormToLocation(form: HTMLElement, submitter: HTMLElement | null): void {
-  const method = (submitter?.formMethod || form.getAttribute("method") || "get").toLowerCase();
-  if (method !== "get") {
-    return;
-  }
-  const action =
-    submitter?.getAttribute("formaction") ||
-    form.getAttribute("action") ||
-    form.ownerDocument?.URL ||
-    "";
-  if (!action) {
-    return;
-  }
-  let url: URL;
-  try {
-    url = new URL(action, form.ownerDocument?.URL ?? "about:blank");
-  } catch {
-    return;
-  }
-  url.search = "";
-  for (const [name, value] of successfulFormEntries(form, submitter)) {
-    url.searchParams.append(name, value);
-  }
-  const window = form.ownerDocument?.defaultView;
-  if (window) {
-    window.location.href = url.href;
-  }
-}
-
 function successfulFormEntries(
   form: HTMLElement,
   submitter: HTMLElement | null
-): Array<[string, string]> {
-  const entries: Array<[string, string]> = [];
+): Array<[string, string | File]> {
+  const entries: Array<[string, string | File]> = [];
   for (const control of form.elements ?? []) {
     if (!isSuccessfulFormControl(control, submitter)) {
       continue;
@@ -327,8 +590,8 @@ function successfulFormEntries(
       }
       continue;
     }
-    for (const [name, value] of formDataEntriesFor(control)) {
-      entries.push([name, String(value)]);
+    for (const entry of formDataEntriesFor(control)) {
+      entries.push(entry);
     }
   }
   if (
@@ -361,7 +624,7 @@ function isSuccessfulFormControl(control: HTMLElement, submitter: HTMLElement | 
   return true;
 }
 
-function isSubmitButton(element: HTMLElement): boolean {
+export function isSubmitButton(element: HTMLElement): boolean {
   if (element instanceof HTMLButtonElement) {
     return element.type === "submit";
   }

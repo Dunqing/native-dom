@@ -4,7 +4,7 @@
     "license": "MIT",
     "commit": "cd6f87ff6bcf9636294272e49c8265d12d8439ec"
   },
-  "generatedAt": "2026-11-29T10:02:16.455Z",
+  "generatedAt": "2026-11-30T03:25:00.502Z",
   "runner": {
     "command": "scripts/happy-dom-upstream-compat.mjs",
     "areas": [
@@ -40,8 +40,8 @@
     "areas": 21,
     "files": 211,
     "total": 5463,
-    "pass": 5290,
-    "expectedFail": 173,
+    "pass": 5288,
+    "expectedFail": 175,
     "outOfScope": 0,
     "unexpectedFail": 0,
     "skipped": 0
@@ -53,8 +53,8 @@
       "files": 167,
       "tests": {
         "total": 4020,
-        "pass": 3928,
-        "expectedFail": 92,
+        "pass": 3926,
+        "expectedFail": 94,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
@@ -327,7 +327,7 @@
         "area": "packages/happy-dom/test/nodes",
         "status": "expected-fail",
         "category": "behavior-mismatch",
-        "count": 75
+        "count": 77
       },
       {
         "area": "packages/happy-dom/test/window",
@@ -470,6 +470,12 @@
         "count": 7
       },
       {
+        "file": "packages/happy-dom/test/nodes/html-form-element/HTMLFormElement.test.ts",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 6
+      },
+      {
         "file": "packages/happy-dom/test/nodes/shadow-root/ShadowRoot.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
@@ -491,12 +497,6 @@
         "file": "packages/happy-dom/test/event/DataTransferItemList.test.ts",
         "status": "expected-fail",
         "category": "runtime-error",
-        "count": 4
-      },
-      {
-        "file": "packages/happy-dom/test/nodes/html-form-element/HTMLFormElement.test.ts",
-        "status": "expected-fail",
-        "category": "behavior-mismatch",
         "count": 4
       },
       {
@@ -979,7 +979,7 @@
           "fullName": "Event get timeStamp() Returns the value returned by performance.now() at the time it was created.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected 218.99 to be 12345 // Object.is equality"
+          "message": "AssertionError: expected 226.065 to be 12345 // Object.is equality"
         }
       ]
     },
@@ -1826,13 +1826,13 @@
       "status": "expected-fail",
       "tests": {
         "total": 59,
-        "pass": 55,
-        "expectedFail": 4,
+        "pass": 53,
+        "expectedFail": 6,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 4,
+      "failureCount": 6,
       "failureSamples": [
         {
           "fullName": "HTMLFormElement get elements() Returns control elements.",
@@ -1841,19 +1841,25 @@
           "message": "AssertionError: expected '' to be 'value2' // Object.is equality"
         },
         {
+          "fullName": "HTMLFormElement submit() Fallbacks to set location URL when in the main frame of a detached Window.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected 'about:blank' to be 'https://localhost:3000/' // Object.is equality"
+        },
+        {
           "fullName": "HTMLFormElement requestSubmit() Validates form and triggers a \"submit\" event when valid.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
           "message": "AssertionError: expected 'https://localhost:3000/?text1=value&b…' to be 'https://localhost:3000/?text1=value&c…' // Object.is equality"
         },
         {
-          "fullName": "HTMLFormElement checkValidity() Validates the form.",
+          "fullName": "HTMLFormElement requestSubmit() Fallbacks to set location URL when in the main frame of a detached Window.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected 9 to be 7 // Object.is equality"
+          "message": "AssertionError: expected 'about:blank' to be 'https://localhost:3000/' // Object.is equality"
         },
         {
-          "fullName": "HTMLFormElement reportValidity() Validates the form.",
+          "fullName": "HTMLFormElement checkValidity() Validates the form.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
           "message": "AssertionError: expected 9 to be 7 // Object.is equality"
@@ -2691,7 +2697,7 @@
           "fullName": "HTMLSlotElement assignedNodes() Returns assigned nodes.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected [ Text{ …(2) }, …(1) ] to deeply equal [ Text{ …(2) }, Comment{ …(2) }, …(1) ]"
+          "message": "AssertionError: expected [ Text{ …(4) }, …(1) ] to deeply equal [ Text{ …(4) }, Comment{ …(4) }, …(1) ]"
         }
       ]
     },
@@ -3104,7 +3110,7 @@
           "fullName": "ShadowRoot get activeElement() Returns the first custom element when the active element is not a child of the ShadowRoot, but is a child of a custom element within it.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected null to be HTMLElement{ …(2), …(1) } // Object.is equality"
+          "message": "AssertionError: expected null to be HTMLElement{ …(5), …(1) } // Object.is equality"
         },
         {
           "fullName": "ShadowRoot toString() Returns the innerHTML of the shadow root.",
@@ -4228,7 +4234,7 @@
           "fullName": "QuerySelector querySelectorAll() Returns true for selector with CSS pseudo \":focus\" and \":focus-visible\"",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected undefined to be HTMLBodyElement{ …(2) } // Object.is equality"
+          "message": "AssertionError: expected undefined to be HTMLBodyElement{ …(5) } // Object.is equality"
         },
         {
           "fullName": "QuerySelector querySelectorAll() Should throw error when ending with \",\"",
@@ -4595,7 +4601,7 @@
       "test": "Event get timeStamp() Returns the value returned by performance.now() at the time it was created.",
       "status": "expected-fail",
       "category": "behavior-mismatch",
-      "message": "AssertionError: expected 218.99 to be 12345 // Object.is equality"
+      "message": "AssertionError: expected 226.065 to be 12345 // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/event",
@@ -4872,10 +4878,26 @@
     {
       "area": "packages/happy-dom/test/nodes",
       "file": "packages/happy-dom/test/nodes/html-form-element/HTMLFormElement.test.ts",
+      "test": "HTMLFormElement submit() Fallbacks to set location URL when in the main frame of a detached Window.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 'about:blank' to be 'https://localhost:3000/' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-form-element/HTMLFormElement.test.ts",
       "test": "HTMLFormElement requestSubmit() Validates form and triggers a \"submit\" event when valid.",
       "status": "expected-fail",
       "category": "behavior-mismatch",
       "message": "AssertionError: expected 'https://localhost:3000/?text1=value&b…' to be 'https://localhost:3000/?text1=value&c…' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-form-element/HTMLFormElement.test.ts",
+      "test": "HTMLFormElement requestSubmit() Fallbacks to set location URL when in the main frame of a detached Window.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 'about:blank' to be 'https://localhost:3000/' // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/nodes",
@@ -5219,7 +5241,7 @@
       "test": "HTMLSlotElement assignedNodes() Returns assigned nodes.",
       "status": "expected-fail",
       "category": "behavior-mismatch",
-      "message": "AssertionError: expected [ Text{ …(2) }, …(1) ] to deeply equal [ Text{ …(2) }, Comment{ …(2) }, …(1) ]"
+      "message": "AssertionError: expected [ Text{ …(4) }, …(1) ] to deeply equal [ Text{ …(4) }, Comment{ …(4) }, …(1) ]"
     },
     {
       "area": "packages/happy-dom/test/nodes",
@@ -5379,7 +5401,7 @@
       "test": "ShadowRoot get activeElement() Returns the first custom element when the active element is not a child of the ShadowRoot, but is a child of a custom element within it.",
       "status": "expected-fail",
       "category": "behavior-mismatch",
-      "message": "AssertionError: expected null to be HTMLElement{ …(2), …(1) } // Object.is equality"
+      "message": "AssertionError: expected null to be HTMLElement{ …(5), …(1) } // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/nodes",
@@ -5443,7 +5465,7 @@
       "test": "QuerySelector querySelectorAll() Returns true for selector with CSS pseudo \":focus\" and \":focus-visible\"",
       "status": "expected-fail",
       "category": "behavior-mismatch",
-      "message": "AssertionError: expected undefined to be HTMLBodyElement{ …(2) } // Object.is equality"
+      "message": "AssertionError: expected undefined to be HTMLBodyElement{ …(5) } // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/query-selector",
@@ -5467,7 +5489,7 @@
       "test": "QuerySelector querySelector() Returns true for selector with CSS pseudo \":focus\" and \":focus-visible\"",
       "status": "expected-fail",
       "category": "behavior-mismatch",
-      "message": "AssertionError: expected null to be HTMLBodyElement{ …(2) } // Object.is equality"
+      "message": "AssertionError: expected null to be HTMLBodyElement{ …(5) } // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/query-selector",

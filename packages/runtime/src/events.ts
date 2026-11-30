@@ -1,5 +1,6 @@
 import { DOMException } from "./errors.js";
 import type { Blob } from "./file.js";
+import { FormData } from "./form-data.js";
 import type { DataTransfer, Storage } from "./platform.js";
 import { happyDOMApiOf } from "./internal-symbols.js";
 import type { HTMLElement, Window } from "./index.js";
@@ -163,6 +164,11 @@ function requireModifierKey(count: number, interfaceName: string): void {
       `Failed to execute 'getModifierState' on '${interfaceName}': 1 argument required, but only 0 present.`
     );
   }
+}
+
+function isHTMLFormElement(target: EventTarget): boolean {
+  const element = target as { localName?: unknown; namespaceURI?: unknown };
+  return element.localName === "form" && element.namespaceURI === "http://www.w3.org/1999/xhtml";
 }
 
 export class Event {
@@ -1048,6 +1054,36 @@ export class SubmitEvent extends Event {
   }
 }
 
+export interface FormDataEventInit extends EventInit {
+  formData: FormData;
+}
+
+/** The event a form fires while it constructs its entry list, with the FormData being built. */
+export class FormDataEvent extends Event {
+  readonly formData: FormData;
+
+  constructor(type: string, init: FormDataEventInit) {
+    if (arguments.length < 2) {
+      throw new TypeError(
+        `Failed to construct 'FormDataEvent': 2 arguments required, but only ${arguments.length} present.`
+      );
+    }
+    const formData = init?.formData;
+    if (formData === undefined || formData === null) {
+      throw new TypeError(
+        "Failed to construct 'FormDataEvent': Failed to read the 'formData' property from 'FormDataEventInit': Required member is undefined."
+      );
+    }
+    if (!(formData instanceof FormData)) {
+      throw new TypeError(
+        "Failed to construct 'FormDataEvent': Failed to read the 'formData' property from 'FormDataEventInit': Failed to convert value to 'FormData'."
+      );
+    }
+    super(type, init);
+    this.formData = formData;
+  }
+}
+
 export class ClipboardEvent extends Event {
   readonly clipboardData: DataTransfer | null;
 
@@ -1638,6 +1674,10 @@ export class EventTarget {
 
     const bubbles = event.bubbles;
     if (!event._propagationStopped && (bubbles || retargeted)) {
+      // As in Chromium (HTMLFormElement::HandleLocalEvents), a submit or reset event
+      // that bubbles to a form other than its target stops there, so an outer form's
+      // listeners don't see a nested form's submission.
+      const stopsAtForm = event.type === "submit" || event.type === "reset";
       for (let index = 1; index < path.length; index++) {
         const entry = path[index];
         const target = retargeted ? retargeted[index] : this;
@@ -1651,6 +1691,10 @@ export class EventTarget {
         }
         if (retargeted) {
           currentWindowEvent = isInShadowTree(current) ? undefined : event;
+        }
+        if (stopsAtForm && current !== target && isHTMLFormElement(current)) {
+          event.stopPropagation();
+          break;
         }
         event._setTarget(target);
         event._setCurrentTarget(current);
@@ -2413,6 +2457,7 @@ for (const [name, eventInterface] of [
   ["FocusEvent", FocusEvent],
   ["ProgressEvent", ProgressEvent],
   ["SubmitEvent", SubmitEvent],
+  ["FormDataEvent", FormDataEvent],
   ["ClipboardEvent", ClipboardEvent],
   ["MutationEvent", MutationEvent],
   ["TextEvent", TextEvent],
