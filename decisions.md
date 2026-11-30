@@ -91,3 +91,7 @@ The user said "Yes, apply 1, 2 and 5, and queue 4". Applied to every new brief f
 ## 2026-11-30 ~08:06 turbo-dom rematch (relayed by the report session)
 
 The user said "Yes, queue the turbo-dom comparison": same-run own cost at current main, native-dom vs @miaskiewicz/turbo-dom (latest) vs happy-dom (and jsdom) on tanstack-react-query and solid-query, interleaved with A/A, separate installs and fsModuleCachePaths per side, adaptive rounds; plus a recheck of turbo-dom on vueuse/nuxt-ui. Research data only. Added as t95.
+
+## 2026-11-30 ~08:09 Drop t94 (relayed by the report session)
+
+The user said "Drop t94". Reason: ~2 min saved per cold build isn't worth the history growth, new approvals or proxy risk. t94 cancelled; its measurements stay in results/t94-a1.json (cold release build 142 s default / 139 s layout, warm shared target dir 29 s, sccache ~10%). A one-line note goes into AGENTS.md's Performance measurements (reuse one target dir within a container; sccache not worth it): t96.
