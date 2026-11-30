@@ -103,3 +103,7 @@ The user said "Yes, queue all three": (1) profile and fix native-dom's DOM CPU o
 ## 2026-11-30 ~09:19 Audit fixes (relayed by the report session)
 
 The user said "go, queue the audit fixes". Source: the independent audit, research/browser-mode/data/2026-11-30-audit/README.md on research/browser-mode-on-native-dom (cbc29f8, main 382ecfa vs Chromium 158). Each brief: reproduce with the probe, fix to Chromium behavior, regression test, gate plus reachable WPT folders (full manifest for runtime element/event changes), land on main. Order: A1 (t100); A2 (t101) and A3+A4 (t102); C1-C3 (t103, no runtime code); B4 (t104, propose the gate change with its time cost and block with the plan before landing; re-verify 978a15a's MUI known failures); then A8 with the happy-dom leftovers A10/A11 (t105), A12 (t106), A19-A21 (t107), A5-A7 (t108), B1 (t109, estimate native-dom's own HTTP client first). queue_order set to t100-t109. Still open with the user, no action: t97's candidate bde0b01.
+
+## 2026-11-30 ~11:41 t102 pattern follow-up (relayed by the report session)
+
+The user answered "b" to t102's question (options: (a) regress crate in native-core, +1.34 MB binding; (b) runtime-evaluated pattern cache, no size cost, ~1 day; (c) leave the gap). So CSS :valid/:invalid and querySelector/matches honor the pattern attribute by evaluating it in JS with V8's RegExp (Chromium's 'v' flag semantics) and caching the result for the native side; no new native regex dependency. Added as t110 (after t106 and t108, whose files overlap). t104's gate question stays open.
