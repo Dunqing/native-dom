@@ -1,0 +1,25 @@
+{
+  "task": "t94",
+  "attempt": 1,
+  "status": "blocked",
+  "sha": null,
+  "gate": "Not run: nothing landed (blocked before committing binaries or scripts). CI not run (billing).",
+  "question": "Every scheme that stores a binding per main commit either exceeds the ~100 MB/day history limit or needs an action outside the standing approvals (force-push, remote branch/tag deletion, or a release + tag). Which of A, C or D below should t94 implement? Recommendation: D if a release/tag is acceptable (no git history growth, real pruning), otherwise A.",
+  "summary": [
+    "Measured on c22bae0 (main), linux-x64-gnu, napi build --platform --release (the profile build:native uses, not stripped), 4 vCPU, separate cold target dirs: .node 16,480,696 B default / 17,180,968 B layout (+ index.js 37 KB, index.d.ts 24/26 KB). gzip -9: 5.27 / 5.56 MB. Both variants in one git commit after gc --aggressive: 7.9 MB pack.",
+    "Delta between consecutive bindings: default binding of 62c69e4 then c22bae0 (the two most recent native-touching commits, 3 h apart) packs as 5.30 MB + 1.88 MB delta (gc --aggressive). So ~4 MB per stored commit for both variants once a base exists; one sample, larger native changes delta worse.",
+    "Commit rate: 74 commits on main on 2026-11-29, 25 of them touching packages/native-core/Cargo.toml/Cargo.lock (34 on 11-28). Keying bindings by native inputs (tree hash of packages/native-core + Cargo.toml + Cargo.lock) instead of main sha already removes the other ~2/3 of commits.",
+    "History growth estimate: every native-changing main commit = 25-34/day x ~4 MB = 100-135 MB/day (plus 7.9 MB first copy), over the ~100 MB limit. Per main sha without keying: ~300 MB/day. Pruning old copies on a branch that is never force-pushed only removes them from the tip tree, not from history, so 'prune old ones' cannot shrink history without a force-push or ref deletion.",
+    "Plan A (fits the standing approvals): append-only data branch `bindings` (orphan, never force-pushed). Layout: <key>/{default,layout}/{native_dom_native_core.linux-x64-gnu.node,index.js,index.d.ts} + <key>/meta.json (main sha, rustc, build time), key = git tree hash of the native inputs; the tip keeps only the last 10 keys. Stored on demand (scripts/fetch-binding.sh <sha> --publish, run by a worker that times a commit or records a baseline), not for every commit: ~5-10 keys/day = 20-40 MB/day. fetch-binding.sh <sha>: compute key, `git fetch --depth 1 origin bindings` (downloads only the tip, ~40-80 MB at 10 keys... or `--filter=blob:none` + sparse checkout of <key>/ for ~8 MB), verify meta, copy into packages/native-core via temp name + mv; on a miss print the build command. Cost: history grows forever (~1 GB in 3-6 months); trimming it later needs one approved branch replacement.",
+    "Plan C: weekly branches bindings-YYYY-Www with every native-changing commit; drop branches older than 2 weeks. Needs standing approval for remote branch deletion (and the cloud proxy may refuse deletion, leaving it to the user).",
+    "Plan D: one prerelease (e.g. tag `bindings-cache`, marked prerelease, never npm-related) whose assets are <key>-{default,layout}.tar.zst (~5.3 MB each), uploaded via gh api for every native-changing main commit, oldest assets deleted via the API beyond N=50. No git history growth at all, true pruning, fetch = one HTTPS download. Needs approval to create the tag/release (and asset deletes); check that uploads.github.com is reachable through the proxy (github.com release downloads returned 403 here for a public mozilla/sccache URL, so downloads may need gh api with the asset id).",
+    "Cold vs cached time to a usable release binding: cold default 142 s, cold layout 139 s (fresh target dirs, c22bae0; t70's 181/202 s was the stripped fat-LTO dist profile). Warm shared target dir, rebuilding after a one-commit native change (62c69e4 over c22bae0's target): 29 s. Fetch from storage: not measured (nothing stored); expected seconds (8 MB per variant).",
+    "sccache: `cargo install sccache --locked` works from crates.io (362 s). Default build in a fresh target dir with RUSTC_WRAPPER=sccache: populate 150 s (+8 s overhead vs 142 s), second fresh target dir with the cache warm 128 s (-14 s, ~10%); hit rate 42% overall, the final cdylib/LTO step and 110 non-cacheable calls (linking, build scripts) dominate. Cache is local to the container (no shared S3/GHA backend reachable), so it does not help across sessions; a shared CARGO_TARGET_DIR within a container (29 s warm) is far better. Not recommended."
+  ],
+  "gotchas": [
+    "Release builds in different target dirs give different .node md5s for the same source (paths embedded), so verify a fetched binding by meta.json key, not by md5 against a local build.",
+    "github.com release-download URLs returned 403 through the agent proxy here (mozilla/sccache latest); crates.io worked.",
+    "build:native is not the stripped dist profile: 16.5 MB vs t70's 8.6 MB dist .node; storing the dist profile would halve size but takes ~40 s longer to build and differs from what timing workers use."
+  ],
+  "wip_branch": null
+}
