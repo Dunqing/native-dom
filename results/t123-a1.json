@@ -1,0 +1,33 @@
+{
+ "task": "t123",
+ "attempt": 1,
+ "status": "landed",
+ "sha": {
+  "main": "cd164955",
+  "main_commits": [
+   "cd164955 perf(native-core): share parsed contents of short style sheets"
+  ],
+  "base": "f6982107",
+  "research": "04b7dc17 (research/browser-mode-on-native-dom, research/browser-mode/data/2026-11-30-t123-mui/, scripts/perf/t123/)"
+ },
+ "measured_at_main": "fdda04a (A) vs fdda04a + the native change (B), release binding (stylo, layout off), Node 22, 4-core machines; only the .node was swapped. The container was replaced mid-task, so the A/B ran on two machines (machine 2 about 15% slower and noisier); each machine's numbers are compared only with each other.",
+ "gate": "Passed on cd164955 (rebased on f6982107): cargo fmt --check, pnpm -w fmt, check, typecheck, test, build, pack:js:check, test:consumer, layout debug binding + package tests, cargo test/clippy --features layout, napi release --features layout, runtime build+test, native-core build, typecheck:dts, pack --dry-run, release:packages:pack. Except 2 tests in packages/bench/src/realworld-own-cost.test.ts that time out on this VM only: their fake worker pids 101/102 are live thread ids of the container's environment-manager (/proc/101 exists), so analyzeOwnCost waits its 60 s limit; unrelated to the change (native-only). On 4d18739 (main 893c215 + change, release binding): WPT full manifest 99309/106580, 0 unexpected, 2 more subtests pass (recorded in pass-counts.json, reproduced A 1686 vs B 1688 twice on css/cssom); happy-dom upstream 5286 pass / 177 expected-fail, 0 unexpected; all 12 real-world suites exit 0 on native-dom. WPT/upstream/suites not rerun after the rebases over a35dce6 (t116) and t121's bench commits. CI not run, billing.",
+ "summary": {
+  "ratio": "mui-material same run with the change (--compare --own-cost, 1 timed + 2 profiled): native-dom 21.58 s (env 7.40 + domCpu 14.18) vs happy-dom 69.17 s (env 43.49 + domCpu 25.68) = 3.21x; jsdom 128.24 s = 5.94x. 4x needs native at 17.29 s: 4.29 s (20%) more. t81's 2.76x (1e9f30d, other machine, 710ff6a harness) is not comparable with this run.",
+  "fix": "MUI's Emotion writes one rule per <style> (~200 B) and its tests rewrite them after each test's cleanup: an instrumented run counted 63,461 sheet parses for 13,007 distinct texts per worker (~4.9x). The native contents cache only shared texts >= 1 KB. Now every non-empty text without @import is shared (Chromium caches inline sheets by text whatever their size); eviction runs once per 512 KB of newly cached text instead of walking every entry on every miss; and the cache keeps one map per prefers-reduced-motion setting, which parsing bakes in (a latent bug for >= 1 KB sheets that a native test exposed once short sheets were shared).",
+  "ab": "Machine 1, rounds A B B A: domCpu A 14.77/14.56/15.06/14.72 s, B 14.37/14.27/14.21/14.34 s, every B below every A, median -0.44 s (-3% of domCpu, -2% own cost). Machine 2, rounds A B B A A B: whole-suite domCpu within the A/A spread (A 16.5-21.1, B 15.7-19.3 s), but per-API inclusive time in the same 6 profiles per side separates cleanly: #replaceRules A 1.01-1.35 s vs B 0.44-0.60 s; get styleSheets A 2.09-2.88 vs B 1.52-1.98 s; styloComputedStyleFor A 3.82-5.07 vs B 3.23-4.09 s.",
+  "memory": "Peak whole-tree PSS (warm timed run, A B B A A B): A 1091/1018/1081 MB, B 1077/1077/1028 MB; mean A 817/800/815, B 799/833/811 MB. No regression.",
+  "profile": "Own cost at fdda04a about 22.1 s = env 7.33 + domCpu ~14.7. Entries: appendChild 1.43 s, CSS declaration Proxy get 1.19 (getComputedStyle().visibility from Testing Library), createElement 0.87, focus 0.79, insertBefore 0.72, getPropertyValue 0.71, setAttribute 0.70, getBoundingClientRect 0.65 s. Computed style is the largest funnel (3.5 s inclusive), 2.3 s of it styloBindingFor re-reading document.styleSheets after every mutation. Native profile: Rust 3.0 s = 2.3% of 130.8 s worker CPU (stylo_computed_value 0.74, CssomSheet::replace 0.55 s); JS 30%, compilers 23%, parse/compile 20%.",
+  "next": "(1) After the fix, re-reading the sheet list after every mutation is still 1.5-2.0 s: ~51 owners per walk, each reading type/media/title and a children stamp. A version that advances only when a style/link owner, its children or its attributes change would skip most walks; it touches insertion/attribute paths (t111's area). (2) Tree building (appendChild/createElement/insertBefore/setAttribute/createTextNode ~4.2 s) is t111's area. (3) env 7.3 s (38 ms/worker; Window setup 9.6 ms, the rest loading the runtime from its code cache). (4) Why 2 cssom WPT subtests start passing with shared contents (CSSStyleSheet-constructable, selectorText-modification-restyle-002) was not investigated: the unshared path (still used for @import sheets) may have a CSSOM edit/restyle bug."
+ },
+ "finding": "positive (small): -0.44 s domCpu on machine 1, per-API -0.6 s on machine 2; ratio 3.21x vs happy-dom, 4.29 s (20%) from 4x",
+ "gotchas": [
+  "realworld-own-cost.test.ts uses fake worker pids 101/102; on a VM where those are live thread ids (here the environment-manager's threads), process.kill(pid, 0) succeeds and two tests time out after 61 s. Pick pids that can't exist (e.g. above /proc/sys/kernel/pid_max) or mock isRunning.",
+  "A replaced container can be a much noisier machine (whole-suite domCpu spread 3 s vs 0.5 s before): per-API inclusive time from the kept profiles (scripts/perf/t123/callers.mjs) still separates A and B when domCpu doesn't.",
+  "The sheet contents cache key must include parse-time inputs: prefers-reduced-motion is baked into parsed sheets per thread.",
+  "pnpm -w test after a rebase can fail on a stale dist (jest-environment test from 765194e); run pnpm -w build first.",
+  "bench:real:raw prints text, not JSON, unless the option is passed through after '--'; --json without '--' was ignored here."
+ ],
+ "wip_branch": "wip/perf-2-t123 (cd164955, same as main; can be deleted)",
+ "ci": "CI not run, billing"
+}
