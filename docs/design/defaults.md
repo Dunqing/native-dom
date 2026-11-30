@@ -58,6 +58,12 @@ turns `test.browser` off for that project (see the package README). Decided
   pointer boundary-event order, clicks at the element hit at the action point,
   and clipboard paste through `ControlOrMeta+V`. Actions wait for Playwright's
   actionability checks and fail when the action times out, as in Chromium (t107).
+- Timers return integer ids, as in Chromium (internally `timers: "window"`), not the Node
+  `Timeout` objects of the other test environments ([Timer handles](#timer-handles)):
+  browser-mode tests are written against a browser, and bits-ui's pin-input test counts
+  only `typeof id === "number"` handles as cleared. The window's `fetch()` keeps the
+  timer-free undici Agent, so browser mode has no fetch timeouts, as before t115.
+  Decided 2026-11-30 (t126).
 - `pool: "threads"` unless the project sets a pool: as fast as forks or faster
   with less memory and the same pass counts (t36).
 - No young-generation flags (`nativeDom()` from `@native-dom/vitest/config`):
@@ -136,7 +142,7 @@ which dropped undici's connect, headers and body timeouts, kept-alive connection
 HTTP/2. The window still tracks a `Timeout` it returns and clears it on close. The
 `timers: "window"` option returns integer ids, as Chromium does, for tests that compare
 them with `typeof id === "number"`; with it, the window's `fetch()` keeps the timer-free
-Agent.
+Agent. `@native-dom/vitest-browser` selects it ([Browser mode](#browser-mode)).
 
 Callbacks of undici's own timers (Node's bundled copy and npm's) still get a Node
 `Timeout` the window doesn't track: a closed window skips the callbacks of its timers,

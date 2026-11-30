@@ -383,6 +383,10 @@ What changes:
 - Layout is always on, and input follows Chromium: actions at the element's center on the
   element hit there, Chromium's pointer event order, clipboard shortcuts.
 - The pool is `threads` unless you set one.
+- `setTimeout()` and `setInterval()` return integer ids, as in Chromium, not the Node
+  `Timeout` objects of `@native-dom/vitest` ([timer handles](#fix-timer-handles-are-node-timeout-objects)).
+  The window's `fetch()` keeps the timer-free undici Agent, so it has no connect, headers
+  or body timeouts, as before.
 - Your `test.browser.commands` run in the provider's Node process, which isn't there:
   register in-process versions with `registerCommands()` (see the package README).
 - With `test.projects`, put the plugin in the browser project's own `plugins`.
