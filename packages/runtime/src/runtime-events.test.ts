@@ -1555,3 +1555,44 @@ async function captureHostErrors(body: () => Promise<void>): Promise<string[]> {
   }
   return reported;
 }
+
+describe("focusing elements that are not rendered", () => {
+  // Checked against Chromium.
+  it("does nothing under display: none or with visibility other than visible", () => {
+    const window = new Window();
+    const { document } = window;
+    document.body.innerHTML =
+      `<button id=a style="visibility: hidden">a</button><div style="visibility: hidden"><button id=b>b</button></div>` +
+      `<div style="display: none"><button id=c>c</button></div><div tabindex=-1 id=d style="opacity: 0">d</div>` +
+      `<div style="visibility: hidden"><div id=e tabindex=-1 style="visibility: visible">e</div></div>`;
+    const focuses = (id: string) => {
+      const element = document.getElementById(id) as unknown as { focus(): void };
+      element.focus();
+      return document.activeElement === (element as unknown);
+    };
+    expect(["a", "b", "c", "d", "e"].map(focuses)).toEqual([false, false, false, true, true]);
+  });
+
+  it("follows Chromium for display: contents, content-visibility and image map areas", () => {
+    const window = new Window();
+    const { document } = window;
+    document.body.innerHTML =
+      `<div id=a tabindex=-1 style="display: contents">a</div><div style="display: contents"><button id=b>b</button></div>` +
+      `<div style="content-visibility: hidden"><button id=c>c</button></div><button id=d style="content-visibility: hidden">d</button>` +
+      `<map name=m><area id=e href="#" shape=rect coords="0,0,10,10"></map><img usemap="#m" width=20 height=20>` +
+      `<map name=n><area id=f href="#" shape=rect coords="0,0,10,10"></map>`;
+    const focuses = (id: string) => {
+      const element = document.getElementById(id) as unknown as { focus(): void };
+      element.focus();
+      return document.activeElement === (element as unknown);
+    };
+    expect(["a", "b", "c", "d", "e", "f"].map(focuses)).toEqual([
+      false,
+      true,
+      false,
+      true,
+      true,
+      false
+    ]);
+  });
+});

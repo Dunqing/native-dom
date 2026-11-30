@@ -216,6 +216,15 @@ or catches it in the callback. A `new Window()` created outside the test environ
 keeps these errors in its virtual console; pass `uncaughtErrors: "host"` to report them to
 Node too.
 
+### Fix: focus on hidden elements
+
+`focus()` does nothing on an element that isn't rendered, as in Chromium: one with
+`visibility: hidden` or `display: contents`, under `display: none` or `hidden`, or inside
+another element's `content-visibility: hidden`. An `<area>` takes focus only while an
+image that uses its map is rendered. jsdom and happy-dom focus these elements. A test that
+focuses a hidden element and checks `document.activeElement` needs to show the element
+first, or expect focus to stay where it was. This needs no layout: computed style decides.
+
 ### Fix: timer handles are integers
 
 `setTimeout()` and `setInterval()` return integer ids, as in Chromium. In

@@ -5,6 +5,8 @@ import { getHTMLElementState, htmlElementState } from "./html-state.js";
 import { elementShadowRootSymbol } from "./element-symbols.js";
 import { Element, HTMLElement, ShadowRoot, type Document, type Node } from "./index.js";
 import { queueDocumentSelectionChange } from "./range.js";
+import { computedStyleFor } from "./rendering.js";
+import { flatParent } from "./scrolling.js";
 
 const MODIFIER_KEYS = new Set(["Alt", "AltGraph", "CapsLock", "Control", "Meta", "Shift"]);
 
@@ -89,7 +91,8 @@ export function focusElement(target: Element, focusVisible?: boolean): void {
   }
   if (
     (element instanceof HTMLElement && isDisabledFormElement(element)) ||
-    isInertElement(element)
+    isInertElement(element) ||
+    !isRenderedForFocus(element)
   ) {
     return;
   }
@@ -303,6 +306,51 @@ function blurFocusedElement(element: Element, relatedTarget: Element | null): vo
   element.dispatchEvent(
     trustedEvent(new FocusEvent("focusout", { bubbles: true, composed: true, relatedTarget }))
   );
+}
+
+/**
+ * A focusable area must be being rendered, as Chromium requires: not under display: none
+ * or another element's content-visibility: hidden, with visibility: visible, and with a
+ * box of its own (Chromium 158 doesn't focus an element with display: contents, though
+ * its children can take focus). An area element has no box; Chromium focuses it when an
+ * image that uses its map is rendered. Reads the runtime's computed styles, not the
+ * page-replaceable getComputedStyle.
+ */
+function isRenderedForFocus(element: Element): boolean {
+  if (element.localName === "area" && element.namespaceURI === HTML_NAMESPACE) {
+    const image = imageUsingMap(element);
+    return image !== null && isRenderedForFocus(image);
+  }
+  const own = computedStyleFor(element);
+  if (own.visibility === "hidden" || own.visibility === "collapse" || own.display === "contents") {
+    return false;
+  }
+  for (let current: Element | null = element; current; current = flatParent(current)) {
+    const style = current === element ? own : computedStyleFor(current);
+    if (style.display === "none") {
+      return false;
+    }
+    if (current !== element && style.getPropertyValue("content-visibility") === "hidden") {
+      return false;
+    }
+  }
+  return true;
+}
+
+/** The first img element in `area`'s tree whose usemap names the area's map. */
+function imageUsingMap(area: Element): Element | null {
+  const map = area.closest("map");
+  const name = map?.getAttribute("name") || map?.id;
+  if (!map || !name) {
+    return null;
+  }
+  const root = map.getRootNode() as unknown as { querySelectorAll?(s: string): Iterable<Element> };
+  for (const image of root.querySelectorAll?.("img[usemap]") ?? []) {
+    if (image.getAttribute("usemap") === `#${name}`) {
+      return image;
+    }
+  }
+  return null;
 }
 
 export function isConnectedForFocus(element: Element): boolean {
