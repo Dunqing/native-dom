@@ -149,6 +149,11 @@ release `.node` file is about 15 MB, the debug one about 25 MB. Size alone is a
 weak check now that the two are close; the bench harness checks the build
 profile itself (see `packages/bench/README.md`).
 
+Reuse one Cargo target dir within a container: a release rebuild after a
+one-commit native change takes about 29 s, against about 140 s cold (measured on
+c22bae0). sccache isn't worth it here: about 10% faster, and its cache stays
+local to the container.
+
 ## Decisions
 
 Design decisions live in `docs/design/`. Record a new one there in the commit
