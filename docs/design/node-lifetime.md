@@ -38,8 +38,8 @@ goes through, and `TreeLinks.pin(id)` from:
 - id loops that run user code before wrapping (`upgradeCustomElementsInSubtree`,
   `_formControlIds`) and a custom element constructor's element before `super()`.
 
-The runtime clears a wrapper mark when the wrapper is collected (below); nothing clears
-a pin. A bitmap chunk costs 384 bytes per 1024 nodes, so marking doesn't load the
+The runtime clears a wrapper mark when the wrapper is collected (below), and a pin when
+its last holder lets go ("Counted pins", below). A bitmap chunk costs 384 bytes per 1024 nodes, so marking doesn't load the
 24-byte link records of nodes the runtime never traverses. The runtime enables freeing
 (`enableNodeFreeing`) once its first bitmap chunk loads; without external buffers
 freeing stays off and nothing changes. A cloned store starts with freeing off, since
@@ -83,9 +83,9 @@ wide form `generation * 2^32 + index`, aren't mirrored, and count as held.
 | `#selectorFocusIds`, web animation targets, control and custom states, shadow sheet owners                                               | taken from wrappers                                                                                                                                                                                 |
 | `#selectorTargetId`                                                                                                                      | native pins `:target`                                                                                                                                                                               |
 | live ranges, `NodeIterator`                                                                                                              | native: live boundaries and iterator nodes pin their subtree                                                                                                                                        |
-| static node lists (`NodeIdRange`, id arrays)                                                                                             | `hold` when the list is made                                                                                                                                                                        |
-| lazy event paths (`lazyEventPaths`)                                                                                                      | `hold` when a path skips wrappers                                                                                                                                                                   |
-| `upgradeCustomElementsInSubtree`, `_formControlIds`, construction stack id                                                               | `hold` before user code runs                                                                                                                                                                        |
+| static node lists (`NodeIdRange`, id arrays)                                                                                             | `pin` while the list lives                                                                                                                                                                          |
+| lazy event paths (`lazyEventPaths`)                                                                                                      | `pin` per dispatch, when it skips wrappers                                                                                                                                                          |
+| `upgradeCustomElementsInSubtree`, `_formControlIds`, construction stack id                                                               | `pin` before user code runs, until the next microtask checkpoint                                                                                                                                    |
 | query, `closest`, `matches`, `contains`, `compareDocumentPosition` and tag name caches; live collections' `#cachedIds`; `ancestorIdSets` | gated on the mutation or tree version. A freed node was removed, which changed the version, and nodes reachable from a held node are never freed. Ids never repeat, so equality checks can't alias. |
 | `#namespaces`, `#localNames`, `#prefixes`, `failedCustomElements`                                                                        | never pruned. Ids never repeat, so a stale entry can't apply to a new node; entries for freed unwrapped clones stay (a small leak)                                                                  |
 | `clone-state.ts`, `layoutHitTest` results                                                                                                | wrapped in the same call                                                                                                                                                                            |
@@ -150,10 +150,58 @@ its group registration and its freeing, which base skipped). Peak memory in brow
 mode fell 20% on bits-ui (1583 to 1271 MB) and stayed level on Vuetify. CPU and the
 suites are in the board's `results/t73-a1.json`.
 
+## Counted pins
+
+A pin counts its holders (2026-11-29, t76): `TreeLinks` keeps a `Uint16Array` of counts
+per held chunk next to the bits, allocated when the chunk's first node is pinned, and the
+pin bit is set while the count is above zero. A count that reaches 65535 stays, so the node
+stays pinned for good. Holders release their pins in two ways:
+
+- **Collected holders.** A static list pins its ids with `pinWhileAlive`, which registers
+  the list in a `FinalizationRegistry` with its ids (a `NodeIdRange` stays valid: a
+  published query result is never written again). Once the list is collected, its ids are
+  unpinned.
+- **Brief pins.** Id loops that run user code before wrapping, a custom element
+  constructor's element, and a lazy event path's skipped ancestors pin with `pinBriefly`:
+  the ids are unpinned at the next microtask checkpoint. No microtask runs while the
+  runtime's call is on the stack, so the pins cover every constructor, handler and
+  listener it runs. An event path is pinned again by each dispatch that reuses it from the
+  target's cache. Only dispatches resolve its skipped entries, and the cache is reused only
+  at the mutation version it was made at, when nothing in the target's tree can have been
+  freed. Pinning the path while it lived made a cycle: the target's wrapper keeps the cached
+  path, whose pins keep the tree, whose wrappers the document then holds strongly.
+
+The last unpin of a node clears its bit and queues its id. One `releasePins` call per
+microtask checkpoint hands the ids to native-core, which records each one's detached root
+(once per batch, looking up shared ancestors once) for `reclaim_detached` and for the next
+wrapper sweep, as removing it again would: a tree with no wrappers left is freed at the
+next node-creating call, one with wrappers is grouped by the next sweep and freed once
+they're collected. Ids in the document's tree are skipped.
+
+A removed tree whose root has no mark goes only to `reclaim_detached`, so one with a wrapper
+below its root (an `innerHTML` tree removed after script touched one of its nodes) used to
+stay strong for good: the sweep never saw it. A reclaim that fails on a root still detached
+now hands it to the next sweep too.
+
+One `FinalizationRegistry` serves every store, and each entry names the `TreeLinks` it
+pinned in, so a replaced store's old holders release into the old store. A registry per
+store didn't work: when one was collected with its document while its entries were due,
+every registry's cleanup in the process, the wrapper groups' included, stopped for good,
+about half the time under CPU load (Node 22.23; `runtime-node-lifetime.test.ts` under
+`pnpm -w test`). The document's wrapper-group registry is still per document; it didn't
+stall these tests at the base commit, but it may be exposed to the same failure.
+
+Measured against 62c69e4 (release binding with layout, Node 22; board `results/t76-a1.json`,
+data in `research/browser-mode/data/2026-11-29-t76/` on the research branch): JS heap kept
+after collection fell from 7980 to 1108 B per `innerHTML` replace of a queried and touched
+31-node component, and from 8426 to 363 B per mount, query and unmount. reka-ui's
+`contract.test.ts` passes under a 300 MB old-space cap, where base runs out of heap. Freed
+trees go only when V8 runs a major GC, which can come late: without one, peak RSS of the
+touched-component churn rose from 13.1 to 15.2 KB per replace (the trees' wrapper groups wait
+for the collection), and with a full collection every 5000 replaces it stayed at 280 MB
+against base's 560 MB. Native memory isn't reported to V8, so it doesn't bring a
+collection sooner.
+
 ## Not done yet
 
 - Links are still stored twice (the node record and the mirror; t48 design 2).
-- Pins are never cleared, so a static list over a tree (`querySelectorAll` in a test)
-  keeps that tree and its wrappers for the document's life: innerHTML replaced after a
-  `querySelectorAll` of it still keeps about 7.9 KB per replace. Releasing pins when the
-  list is collected needs counted pins.

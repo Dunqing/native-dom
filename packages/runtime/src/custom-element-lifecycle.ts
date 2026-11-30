@@ -70,7 +70,7 @@ export function constructCustomElement(
   };
   customElementConstruction = construction;
   // The constructor runs before super() stores the wrapper, and may remove the element.
-  document._links.pin(id);
+  document._links.pinBriefly([id]);
   try {
     const result: unknown = new definition.constructor();
     if (construction.upgrade) {

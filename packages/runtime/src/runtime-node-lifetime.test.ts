@@ -7,7 +7,7 @@ import type { Document, Element, Node } from "./index.js";
 setFlagsFromString("--expose-gc");
 const gc = runInNewContext("gc") as () => void;
 
-/** Collects garbage and lets the wrapper groups' finalizers run. */
+/** Collects garbage and lets the wrapper groups' and static lists' finalizers run. */
 async function collect(): Promise<void> {
   for (let round = 0; round < 3; round++) {
     gc();
@@ -60,6 +60,27 @@ describe("node lifetime", () => {
     host.innerHTML = "";
     reclaim();
     expect([...list].map((node) => node.textContent)).toEqual(["1", "2"]);
+  });
+
+  it("frees a tree once the static lists naming it are collected", async () => {
+    const { document, host, reclaim } = setup();
+    const query = (): number => host.querySelectorAll("b").length;
+    for (let i = 0; i < 20; i++) {
+      host.innerHTML = `<p><b>${i}</b></p><p><b>x</b></p>`;
+      expect(query()).toBe(2);
+    }
+    let kept: Iterable<Element> | null = host.querySelectorAll("b");
+    host.innerHTML = "";
+    await collect();
+    // 20 trees of 6 nodes; the last one stays while `kept` lives.
+    expect(reclaim()).toBeGreaterThanOrEqual(19 * 6);
+    expect([...kept].map((node) => node.textContent)).toEqual(["19", "x"]);
+    kept = null;
+    await collect();
+    // Reading the list wrapped its nodes: the released tree is grouped by the next sweep.
+    document._sweepDetachedWrappers();
+    await collect();
+    expect(reclaim()).toBeGreaterThanOrEqual(6);
   });
 
   it("gives nodes in reused slots new ids that stay small integers", () => {
@@ -233,6 +254,61 @@ describe("node lifetime", () => {
       const kept = root.host.firstChild as typeof template;
       expect(kept.content.expando).toBe(4);
       expect(kept.content.textContent).toBe("t");
+    });
+
+    it("frees a swept tree once the static lists over it are collected", async () => {
+      const { document, host, reclaim } = setup();
+      const unmount = (): void => {
+        const card = mount(document, host);
+        card.remove();
+        expect(card.querySelectorAll("p")).toHaveLength(4);
+      };
+      for (let i = 0; i < 20; i++) {
+        unmount();
+      }
+      document._sweepDetachedWrappers();
+      await collect();
+      // The lists' trees were left strong; their released pins queue them for the next sweep.
+      document._sweepDetachedWrappers();
+      await collect();
+      expect(reclaim()).toBeGreaterThanOrEqual(20 * 9);
+    });
+
+    it("frees custom elements once their constructors ran and script dropped them", async () => {
+      const { document, reclaim } = setup();
+      const window = document.defaultView!;
+      window.customElements.define("x-card", class extends window.HTMLElement {});
+      for (let i = 0; i < 20; i++) {
+        document.createElement("x-card").append(document.createElement("span"));
+      }
+      await collect();
+      document._sweepDetachedWrappers();
+      await collect();
+      expect(reclaim()).toBeGreaterThanOrEqual(40);
+    });
+
+    it("frees parsed trees script touched, with or without events dispatched in them", async () => {
+      const { document, host, reclaim } = setup();
+      const window = document.defaultView!;
+      const once = (dispatch: boolean): void => {
+        host.innerHTML = "<div><section><p><button>x</button></p></section></div>";
+        const button = host.querySelector("button")!;
+        if (dispatch) {
+          // The event path skips the unwrapped ancestors and caches them by id.
+          button.dispatchEvent(new window.Event("click", { bubbles: true }));
+        }
+        host.innerHTML = "";
+      };
+      for (let i = 0; i < 20; i++) {
+        once(i % 2 === 0);
+      }
+      // The trees' roots had no wrapper: a failed reclaim hands them to the sweep, once the
+      // dispatches' brief pins are gone.
+      reclaim();
+      await Promise.resolve();
+      document._sweepDetachedWrappers();
+      await collect();
+      expect(reclaim()).toBeGreaterThanOrEqual(20 * 5);
     });
 
     it("keeps nodes a static list holds", async () => {

@@ -4648,7 +4648,13 @@ export class Node extends EventTarget {
     const document = this._document;
     const mutationVersion = document._mutationVersion();
     if (canUseCache && this.#eventPathCacheVersion === mutationVersion && this.#eventPathCache) {
-      return this.#eventPathCache;
+      const cached = this.#eventPathCache;
+      const lazyPath = lazyEventPaths.get(cached);
+      if (lazyPath !== undefined) {
+        // This dispatch's listeners may free the skipped ancestors otherwise.
+        lazyPath.document._links.pinBriefly(lazyPath.ids);
+      }
+      return cached;
     }
     // The native ancestor walk does not know slots, so documents with shadow
     // trees take the walk below, which follows each slottable to its slot.
@@ -4673,8 +4679,11 @@ export class Node extends EventTarget {
           }
         }
         if (skipped) {
-          // Wrapped later, after listeners may have removed and freed them otherwise.
-          document._holdIds(ids);
+          // Wrapped later, after listeners may have removed and freed them otherwise. Only
+          // dispatches resolve them, and the path is reused only while the tree is unchanged,
+          // when nothing in it can be freed: pinned per dispatch, not while the path lives,
+          // which the target's cache keeps as long as the target (a cycle through the pins).
+          document._links.pinBriefly(ids);
           lazyEventPaths.set(path, { document, ids });
         }
         if (path[lastIndex] === document && document._isShownInWindow()) {
@@ -6404,9 +6413,12 @@ export class Document extends Node {
     }
   }
 
-  /** Marks ids the runtime keeps without wrappers (static lists, event paths) as pinned. */
+  /**
+   * Pins ids an id loop keeps without wrappers while the user code it runs may remove them,
+   * until the next microtask checkpoint.
+   */
   _holdIds(ids: ArrayLike<NodeId>): void {
-    this._links.pinAll(ids);
+    this._links.pinBriefly(ids);
   }
 
   /**

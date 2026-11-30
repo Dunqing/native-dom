@@ -11,7 +11,7 @@
 // ids of 2^31 and up aren't mirrored.
 //
 // `hold` marks every node the runtime keeps a wrapper for, `pin` every node whose id it keeps
-// without one, and `setGrouped` the wrappers it holds weakly, in a second set of chunks, three
+// without one (counted, and released when the list or event path keeping it is collected), and `setGrouped` the wrappers it holds weakly, in a second set of chunks, three
 // bits per node (`heldChunk`). native-core
 // frees removed subtrees with no marks, and the runtime clears a wrapper mark once a
 // detached tree's wrappers are collected (docs/design/node-lifetime.md).
@@ -35,14 +35,45 @@ const MAX_MIRRORED_ID = 0x7fffffff;
 const HELD_WORDS = (1 << CHUNK_SHIFT) >>> 5;
 const INDEX_MASK = 0xffffff;
 
+const MAX_PIN_COUNT = 0xffff;
+
 type LinkSource = Pick<NativeDocument, "linkChunk"> &
-  Partial<Pick<NativeDocument, "enableNodeFreeing" | "heldChunk">>;
+  Partial<Pick<NativeDocument, "enableNodeFreeing" | "heldChunk" | "releasePins">>;
+
+/** Ids the runtime pins: an array or a published query result range (`NodeIdRange`). */
+export type PinnedIds = ArrayLike<number> | IdRange;
+
+interface IdRange {
+  readonly length: number;
+  idAt(position: number): number;
+}
+
+function isIdRange(ids: PinnedIds): ids is IdRange {
+  return typeof (ids as Partial<IdRange>).idAt === "function";
+}
+
+/**
+ * The holders `pinWhileAlive` registered, for every store. One registry for the process,
+ * never collected itself: with a registry per store, collected with its document while
+ * its entries were due, every registry's cleanup in the process stopped for good about
+ * half the time under CPU load (Node 22.23, runtime-node-lifetime.test.ts).
+ */
+const pinHolders = new FinalizationRegistry<{ links: TreeLinks; ids: PinnedIds }>(
+  ({ links, ids }) => links.unpinAll(ids)
+);
 
 export class TreeLinks {
   readonly #native: LinkSource;
   readonly #documentNodeId: number;
   readonly #chunks: (Uint32Array | undefined)[] = [];
   readonly #held: (Uint32Array | undefined)[] = [];
+  /** How many holders pin each node, by held chunk (`pin`). */
+  readonly #pinCounts: (Uint16Array | undefined)[] = [];
+  /** Ids whose last pin went, for one `releasePins` call. */
+  #releasedPins: number[] = [];
+  /** Lists `pinBriefly` pinned, unpinned at the next microtask checkpoint. */
+  #unpinSoon: PinnedIds[] = [];
+  #flushQueued = false;
   /** False when the runtime gave no chunk (no external buffers): every read misses. */
   #available = true;
 
@@ -72,17 +103,53 @@ export class TreeLinks {
   }
 
   /**
-   * Marks `id` as kept by the runtime without a wrapper, for good: a static list's or an
-   * event path's id. Unlike a wrapper mark, nothing clears it.
+   * Marks `id` as kept by the runtime without a wrapper, counted: each `pin` needs an `unpin`
+   * (or a holder collected after `pinWhileAlive`) before native-core may free the node. A
+   * slot whose count saturates stays pinned.
    */
   pin(id: number): void {
     if (id > MAX_MIRRORED_ID) {
       return;
     }
     const index = (id & INDEX_MASK) - 1;
-    const held = this.#held[index >>> CHUNK_SHIFT] ?? this.#loadHeld(index >>> CHUNK_SHIFT);
-    if (held !== undefined) {
-      held[HELD_WORDS + ((index & CHUNK_MASK) >>> 5)] |= 1 << (index & 31);
+    const chunk = index >>> CHUNK_SHIFT;
+    const held = this.#held[chunk] ?? this.#loadHeld(chunk);
+    if (held === undefined) {
+      return;
+    }
+    const counts = (this.#pinCounts[chunk] ??= new Uint16Array(1 << CHUNK_SHIFT));
+    const slot = index & CHUNK_MASK;
+    const count = counts[slot]!;
+    if (count === 0) {
+      held[HELD_WORDS + (slot >>> 5)] |= 1 << (index & 31);
+    }
+    if (count !== MAX_PIN_COUNT) {
+      counts[slot] = count + 1;
+    }
+  }
+
+  /** Drops one `pin` of `id`; the last one clears its mark and tells native-core, batched. */
+  unpin(id: number): void {
+    if (id > MAX_MIRRORED_ID) {
+      return;
+    }
+    const index = (id & INDEX_MASK) - 1;
+    const chunk = index >>> CHUNK_SHIFT;
+    const counts = this.#pinCounts[chunk];
+    if (counts === undefined) {
+      return;
+    }
+    const slot = index & CHUNK_MASK;
+    const count = counts[slot]!;
+    if (count === 0 || count === MAX_PIN_COUNT) {
+      return;
+    }
+    counts[slot] = count - 1;
+    if (count === 1) {
+      const held = this.#held[chunk]!;
+      held[HELD_WORDS + (slot >>> 5)] &= ~(1 << (index & 31));
+      this.#scheduleFlush();
+      this.#releasedPins.push(id);
     }
   }
 
@@ -103,11 +170,84 @@ export class TreeLinks {
   }
 
   /** `pin` for each id of a list the runtime keeps. */
-  pinAll(ids: ArrayLike<number>): void {
-    for (let i = 0; i < ids.length; i++) {
-      this.pin(ids[i]!);
+  pinAll(ids: PinnedIds): void {
+    if (this.#held.length === 0) {
+      return;
+    }
+    if (isIdRange(ids)) {
+      for (let i = 0; i < ids.length; i++) {
+        this.pin(ids.idAt(i));
+      }
+    } else {
+      for (let i = 0; i < ids.length; i++) {
+        this.pin(ids[i]!);
+      }
     }
   }
+
+  /** `unpin` for each id of a list given to `pinAll`. */
+  unpinAll(ids: PinnedIds): void {
+    if (isIdRange(ids)) {
+      for (let i = 0; i < ids.length; i++) {
+        this.unpin(ids.idAt(i));
+      }
+    } else {
+      for (let i = 0; i < ids.length; i++) {
+        this.unpin(ids[i]!);
+      }
+    }
+  }
+
+  /**
+   * Pins `ids` while `holder` (a static node list, an event path) lives: they are unpinned
+   * once it is collected.
+   */
+  pinWhileAlive(holder: object, ids: PinnedIds): void {
+    if (this.#held.length === 0 || ids.length === 0) {
+      return;
+    }
+    this.pinAll(ids);
+    pinHolders.register(holder, { links: this, ids });
+  }
+
+  /**
+   * Pins `ids` until the current task's microtasks run, so they outlast the user code the
+   * current call runs (constructors, event handlers): an id loop's or a construction's ids.
+   */
+  pinBriefly(ids: PinnedIds): void {
+    if (this.#held.length === 0 || ids.length === 0) {
+      return;
+    }
+    this.pinAll(ids);
+    this.#scheduleFlush();
+    this.#unpinSoon.push(ids);
+  }
+
+  #scheduleFlush(): void {
+    if (!this.#flushQueued) {
+      this.#flushQueued = true;
+      queueMicrotask(this.#flush);
+    }
+  }
+
+  readonly #flush = (): void => {
+    try {
+      const soon = this.#unpinSoon;
+      if (soon.length !== 0) {
+        this.#unpinSoon = [];
+        for (const ids of soon) {
+          this.unpinAll(ids);
+        }
+      }
+      const released = this.#releasedPins;
+      if (released.length !== 0) {
+        this.#releasedPins = [];
+        this.#native.releasePins?.(Uint32Array.from(released));
+      }
+    } finally {
+      this.#flushQueued = false;
+    }
+  };
 
   /** Whether freeing is on: the store frees what the runtime doesn't mark. */
   get freeing(): boolean {

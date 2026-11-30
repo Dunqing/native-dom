@@ -14,6 +14,7 @@
 use super::{DocumentStore, NodeId, NodeKind};
 use crate::node::{MAX_SMI_GENERATION, SMALL_SLOTS};
 use compact_str::CompactString;
+use rustc_hash::{FxHashMap, FxHashSet};
 
 impl DocumentStore {
     /// Lets the store free removed subtrees. The runtime calls it once it can mark the
@@ -205,6 +206,56 @@ impl DocumentStore {
         }
     }
 
+    /// Records the trees of `ids`, whose pins the runtime released (the last static list or
+    /// event path naming them was collected), for [`Self::reclaim_detached`] and, when they
+    /// have wrappers, for [`Self::detached_wrapper_trees`]. Ids of freed nodes and nodes in
+    /// the document's tree are skipped.
+    pub fn release_pins(&mut self, ids: &[u32]) {
+        if !*self.node_freeing {
+            return;
+        }
+        // A list's ids share ancestors: each node's root is found once.
+        let mut roots: FxHashMap<NodeId, NodeId> = FxHashMap::default();
+        let mut path: Vec<NodeId> = Vec::new();
+        let mut recorded: FxHashSet<NodeId> = FxHashSet::default();
+        for &js in ids {
+            let id = NodeId::from_js_number(u64::from(js));
+            if self.node(id).is_err() {
+                continue;
+            }
+            path.clear();
+            let mut current = id;
+            let root = loop {
+                if let Some(&root) = roots.get(&current) {
+                    break Some(root);
+                }
+                path.push(current);
+                let Ok(node) = self.node(current) else {
+                    break None;
+                };
+                if let Some(parent) = node.parent {
+                    current = parent;
+                } else if let Some(&host) = self.shadow_hosts.get(&current) {
+                    current = host;
+                } else if let Some(&template) = self.template_contents.get(&current) {
+                    current = template;
+                } else {
+                    break Some(current);
+                }
+            };
+            let Some(root) = root else {
+                continue;
+            };
+            for &node in &path {
+                roots.insert(node, root);
+            }
+            if root != self.document_node && recorded.insert(root) {
+                self.detached_roots.push(root);
+                self.wrapped_detached.push(root);
+            }
+        }
+    }
+
     /// Records the parentless nodes among `indexes`, which a parse just created, for
     /// [`Self::reclaim_detached`].
     pub(crate) fn note_parser_roots(&mut self, indexes: impl Iterator<Item = usize>) {
@@ -247,6 +298,12 @@ impl DocumentStore {
             let start = subtree.len();
             if !self.collect_unheld_subtree(root, &iterators, &mut subtree) {
                 subtree.truncate(start);
+                // Kept by a wrapper below an unwrapped root (an innerHTML tree removed after
+                // script touched one of its nodes): the wrapper sweep may group the tree, which
+                // `note_detached` left out since the root itself had no mark.
+                if self.node(root).is_ok_and(|node| node.parent.is_none()) {
+                    self.wrapped_detached.push(root);
+                }
             }
         }
         // A root recorded twice is collected twice.
@@ -457,6 +514,20 @@ impl DocumentStore {
         }
     }
 
+    /// What the runtime does when the last holder of a pinned `id` is collected.
+    pub(crate) fn unpin_for_test(&mut self, id: NodeId) {
+        let nodes = super::link_mirror::LINK_CHUNK_NODES;
+        let chunk = self.held_chunk(id.index() / nodes);
+        let bit = id.index() % nodes;
+        // SAFETY: a test-only write to the chunk, as the runtime makes between calls.
+        unsafe {
+            let p = chunk
+                .as_ptr()
+                .add(super::link_mirror::HELD_WORDS + bit / 32);
+            p.write(p.read() & !(1 << (bit % 32)));
+        }
+    }
+
     /// What the runtime does when it wraps or keeps `id`.
     pub(crate) fn mark_held_for_test(&mut self, id: NodeId) {
         let nodes = super::link_mirror::LINK_CHUNK_NODES;
@@ -558,6 +629,61 @@ mod tests {
         store.release_wrappers(&[js(a)]);
         assert_eq!(store.reclaim_detached(), 0);
         assert!(store.node(b).is_ok());
+    }
+
+    #[test]
+    fn trees_kept_by_a_wrapper_below_their_root_go_to_the_sweep() {
+        let mut store = freeing_store();
+        let body = store.body();
+        let js = |id: NodeId| id.to_js_number() as u32;
+        let a = card(&mut store, body);
+        let span = store.node(a).unwrap().first_child.unwrap();
+        store.mark_held_for_test(span);
+        store.remove_child(body, a).unwrap();
+        assert!(
+            store.detached_wrapper_trees().is_empty(),
+            "the root had no mark"
+        );
+        assert_eq!(store.reclaim_detached(), 0);
+        assert_eq!(store.detached_wrapper_trees(), vec![1, js(span)]);
+        store.release_wrappers(&[js(span)]);
+        assert_eq!(store.reclaim_detached(), 3);
+    }
+
+    #[test]
+    fn released_pins_let_their_trees_go() {
+        let mut store = freeing_store();
+        let body = store.body();
+        let js = |id: NodeId| id.to_js_number() as u32;
+        // An unwrapped tree a static list names, and a wrapped one an event path names.
+        let a = card(&mut store, body);
+        let a_span = store.node(a).unwrap().first_child.unwrap();
+        store.pin_for_test(a);
+        store.pin_for_test(a_span);
+        let b = card(&mut store, body);
+        let b_span = store.node(b).unwrap().first_child.unwrap();
+        store.mark_held_for_test(b);
+        store.pin_for_test(b_span);
+        let connected = card(&mut store, body);
+        store.pin_for_test(connected);
+        store.remove_child(body, a).unwrap();
+        store.remove_child(body, b).unwrap();
+        assert_eq!(store.reclaim_detached(), 0);
+        assert!(
+            store.detached_wrapper_trees().is_empty(),
+            "pinned trees stay strong"
+        );
+        for id in [a, a_span, b_span, connected] {
+            store.unpin_for_test(id);
+        }
+        store.release_pins(&[js(a), js(a_span), js(b_span), js(connected)]);
+        assert_eq!(store.detached_wrapper_trees(), vec![1, js(b)]);
+        assert_eq!(store.reclaim_detached(), 3, "a's tree, recorded once");
+        assert!(store.node(a).is_err());
+        assert!(store.node(b).is_ok() && store.node(connected).is_ok());
+        // Ids of freed nodes are skipped.
+        store.release_pins(&[js(a)]);
+        assert_eq!(store.reclaim_detached(), 0);
     }
 
     #[test]

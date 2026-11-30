@@ -58,14 +58,12 @@ export class NodeCollection<T extends Node = Node> {
       this.#range = ids;
       this.#ids = EMPTY_IDS;
       // A static list keeps its nodes, wrapped or not, as long as it lives.
-      for (let position = 0; position < ids.length; position++) {
-        document._links.pin(ids.idAt(position));
-      }
+      document._links.pinWhileAlive(this, ids);
     } else {
       this.#range = null;
       this.#ids = ids;
       if (typeof ids !== "function") {
-        document._holdIds(ids);
+        document._links.pinWhileAlive(this, ids);
       }
     }
     this.#namedItemMode = options?.namedItemMode ?? "first";

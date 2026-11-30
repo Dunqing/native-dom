@@ -225,6 +225,13 @@ impl NativeDocument {
         self.store.release_wrappers(&ids);
     }
 
+    /// Records the trees of nodes whose pins the runtime released, so they can be freed
+    /// (`DocumentStore::release_pins`).
+    #[napi]
+    pub fn release_pins(&mut self, ids: napi::bindgen_prelude::Uint32Array) {
+        self.store.release_pins(&ids);
+    }
+
     /// Frees removed subtrees nothing holds now, for tests and probes; returns how many
     /// nodes were freed. Node-creating calls do this on their own.
     #[napi]
