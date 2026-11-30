@@ -1,0 +1,240 @@
+// Input and actionability cases, checked against @vitest/browser-playwright in Chromium.
+import { expect, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
+
+// Needs a binding built with the `layout` feature; without it boxes have no size.
+const hasLayout = () => document.documentElement.getBoundingClientRect().width > 0;
+const layoutTest = test.skipIf(!hasLayout());
+
+const name = (target: EventTarget | null) =>
+  target instanceof Element ? target.id || target.localName : String(target);
+
+function record(types: string[], elements: Element[]) {
+  const log: string[] = [];
+  for (const el of elements) {
+    for (const type of types) {
+      el.addEventListener(type, (event) => {
+        if (event.target !== el) return;
+        const related = (event as MouseEvent).relatedTarget;
+        log.push(`${name(el)}:${type}${related === undefined ? "" : `(${name(related)})`}`);
+      });
+    }
+  }
+  return log;
+}
+
+layoutTest("a click after a hover leaves the hovered element first", async () => {
+  document.body.innerHTML = `<button id=a>A</button><button id=b>B</button>`;
+  const [a, b] = document.querySelectorAll("button");
+  await page.getByRole("button", { name: "A" }).hover();
+  const log = record(
+    [
+      "pointerover",
+      "pointerout",
+      "pointerenter",
+      "pointerleave",
+      "mouseover",
+      "mouseout",
+      "mouseenter",
+      "mouseleave"
+    ],
+    [a!, b!]
+  );
+  await page.getByRole("button", { name: "B" }).click();
+  expect(log).toEqual([
+    "a:pointerout(b)",
+    "a:pointerleave(b)",
+    "b:pointerover(a)",
+    "b:pointerenter(a)",
+    "a:mouseout(b)",
+    "a:mouseleave(b)",
+    "b:mouseover(a)",
+    "b:mouseenter(a)"
+  ]);
+});
+
+layoutTest("click, dblClick and tripleClick send Chromium's click counts", async () => {
+  document.body.innerHTML = `<button>B</button>`;
+  const button = document.querySelector("button")!;
+  const log: string[] = [];
+  for (const type of ["mousedown", "mouseup", "click", "dblclick"]) {
+    button.addEventListener(type, (event) => log.push(`${type}${(event as MouseEvent).detail}`));
+  }
+  const locator = page.getByRole("button");
+  await locator.click();
+  await locator.click();
+  expect(log.splice(0)).toEqual([
+    "mousedown1",
+    "mouseup1",
+    "click1",
+    "mousedown1",
+    "mouseup1",
+    "click1"
+  ]);
+  await locator.dblClick();
+  expect(log.splice(0)).toEqual([
+    "mousedown1",
+    "mouseup1",
+    "click1",
+    "mousedown2",
+    "mouseup2",
+    "click2",
+    "dblclick2"
+  ]);
+  await locator.tripleClick();
+  expect(log.splice(0)).toEqual([
+    "mousedown1",
+    "mouseup1",
+    "click1",
+    "mousedown2",
+    "mouseup2",
+    "click2",
+    "dblclick2",
+    "mousedown3",
+    "mouseup3",
+    "click3"
+  ]);
+});
+
+layoutTest("clicks carry the held modifiers and activate controls", async () => {
+  document.body.innerHTML = `<label for=box>Check</label><input id=box type=checkbox><input id=text value=abc>`;
+  const checkbox = document.querySelector<HTMLInputElement>("input[type=checkbox]")!;
+  const label = document.querySelector("label")!;
+  const keys: string[] = [];
+  label.addEventListener("click", (event) => {
+    if (event.target === label) keys.push(`shift:${event.shiftKey}`);
+  });
+  checkbox.addEventListener("click", (event) => keys.push(`ctrl:${event.ctrlKey}`));
+  await page.getByText("Check").click({ modifiers: ["Shift"] });
+  expect(checkbox.checked).toBe(true);
+  await userEvent.keyboard("{Control>}");
+  await page.getByRole("checkbox").click();
+  await userEvent.keyboard("{/Control}");
+  expect(checkbox.checked).toBe(false);
+  expect(keys).toEqual(["shift:true", "ctrl:false", "ctrl:true"]);
+
+  const text = document.querySelector<HTMLInputElement>("#text")!;
+  await page.getByRole("textbox").click();
+  expect(document.activeElement).toBe(text);
+  expect([text.selectionStart, text.selectionEnd]).toEqual([3, 3]);
+});
+
+layoutTest("a right click sends contextmenu after mousedown and auxclick", async () => {
+  document.body.innerHTML = `<button>B</button>`;
+  const button = document.querySelector("button")!;
+  const log: string[] = [];
+  for (const type of ["mousedown", "contextmenu", "mouseup", "click", "auxclick"]) {
+    button.addEventListener(type, (event) => log.push(`${type}${(event as MouseEvent).button}`));
+  }
+  await page.getByRole("button").click({ button: "right" });
+  expect(log).toEqual(["mousedown2", "contextmenu2", "mouseup2", "auxclick2"]);
+});
+
+layoutTest("actions time out on elements that can't receive them", async () => {
+  document.body.innerHTML = `<button id=none style="display: none">None</button>
+    <button id=hidden style="visibility: hidden">Hidden</button>
+    <button id=under style="width: 100px; height: 40px">Under</button>
+    <div id=overlay style="position: fixed; inset: 0"></div>`;
+  const hits: string[] = [];
+  document.addEventListener("click", (event) => hits.push(name(event.target)));
+  const options = { timeout: 300 };
+  await expect(page.getByText("None").click(options)).rejects.toThrow();
+  await expect(page.getByText("Hidden").click(options)).rejects.toThrow();
+  await expect(page.getByText("Under").click(options)).rejects.toThrow();
+  await expect(page.getByText("Under").dblClick(options)).rejects.toThrow();
+  expect(hits).toEqual([]);
+});
+
+layoutTest("actions wait for the located element to become enabled", async () => {
+  document.body.innerHTML = `<button disabled>Later</button><input disabled>
+    <button disabled><span>Inner</span></button>`;
+  const [later, inner] = [...document.querySelectorAll("button")];
+  const input = document.querySelector("input")!;
+  const clicks: string[] = [];
+  later!.addEventListener("click", () => clicks.push("later"));
+  setTimeout(() => {
+    later!.disabled = false;
+    input.disabled = false;
+  }, 200);
+  await page.getByRole("button", { name: "Later" }).click();
+  await page.getByRole("textbox").fill("x");
+  expect(clicks).toEqual(["later"]);
+  expect(input.value).toBe("x");
+
+  input.readOnly = true;
+  await expect(page.getByRole("textbox").fill("y", { timeout: 300 })).rejects.toThrow();
+  await expect(page.getByRole("textbox").clear({ timeout: 300 })).rejects.toThrow();
+  expect(input.value).toBe("x");
+
+  inner!.addEventListener("click", () => clicks.push("inner"));
+  await expect(page.getByText("Inner").click({ timeout: 300 })).rejects.toThrow();
+  expect(clicks).toEqual(["later"]);
+
+  // force skips the checks; Chromium sends pointer events but no mouse events to a disabled control.
+  const log: string[] = [];
+  for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup", "click"]) {
+    inner!.addEventListener(type, () => log.push(type));
+    later!.addEventListener(type, () => log.push(type));
+  }
+  await page.getByText("Inner").click({ force: true });
+  later!.disabled = true;
+  await page.getByRole("button", { name: "Later" }).click({ force: true });
+  expect(log).toEqual(["pointerdown", "pointerup", "pointerdown", "pointerup"]);
+  expect(clicks).toEqual(["later"]);
+});
+
+layoutTest("fill and selectOptions wait for the element to be visible", async () => {
+  document.body.innerHTML = `<input style="display: none"><select style="display: none"><option>a</option><option>b</option></select>`;
+  const input = document.querySelector("input")!;
+  const select = document.querySelector("select")!;
+  await expect(
+    page.getByRole("textbox", { includeHidden: true }).fill("x", { timeout: 300 })
+  ).rejects.toThrow();
+  setTimeout(() => {
+    input.style.display = "";
+    select.style.display = "";
+  }, 100);
+  await page.getByRole("textbox").fill("y");
+  await userEvent.selectOptions(page.getByRole("combobox"), "b");
+  expect([input.value, select.value]).toEqual(["y", "b"]);
+});
+
+layoutTest(
+  "a click moves the mouse once, and repeated presses select a word, then the line",
+  async () => {
+    document.body.innerHTML = `<button>B</button><input value="12/25/2025">`;
+    const moves: string[] = [];
+    document.addEventListener("mousemove", (event) => moves.push(name(event.target)));
+    await page.getByRole("button").click();
+    await page.getByRole("button").dblClick();
+    expect(moves).toEqual(["button", "button"]);
+
+    const input = document.querySelector("input")!;
+    await page.getByRole("textbox").dblClick();
+    expect([input.selectionStart, input.selectionEnd]).toEqual([6, 10]);
+    await page.getByRole("textbox").tripleClick();
+    expect([input.selectionStart, input.selectionEnd]).toEqual([0, 10]);
+  }
+);
+
+layoutTest(
+  "a triple click selects an element's text, a click collapses the selection",
+  async () => {
+    document.body.innerHTML = `<div id=copy>123-456 abc</div>`;
+    await page.getByText("123-456 abc").tripleClick();
+    expect(getSelection()!.toString().trim()).toBe("123-456 abc");
+    await page.getByText("123-456 abc").click();
+    expect(getSelection()!.isCollapsed).toBe(true);
+  }
+);
+
+layoutTest("actions scroll the element into view first", async () => {
+  document.body.innerHTML = `<div style="height: 2000px"></div><button>Below</button><div style="height: 2000px"></div>`;
+  const clicks: string[] = [];
+  document.querySelector("button")!.addEventListener("click", () => clicks.push("below"));
+  await page.getByRole("button").click();
+  expect(clicks).toEqual(["below"]);
+  const r = document.querySelector("button")!.getBoundingClientRect();
+  expect(r.top > 0 && r.bottom < document.documentElement.clientHeight).toBe(true);
+  scrollTo(0, 0);
+});

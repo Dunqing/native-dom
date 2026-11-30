@@ -97,16 +97,3 @@ test("viewport resizes the window", async () => {
 test("unknown commands need a browser", async () => {
   await expect((commands as any).nope()).rejects.toThrow(/needs a real browser/);
 });
-
-// Needs a binding built with the `layout` feature; without it boxes have no size.
-const hasLayout = () => document.documentElement.getBoundingClientRect().width > 0;
-
-test.skipIf(!hasLayout())("clicks land on the element hit at the center", async () => {
-  document.body.innerHTML = `<button style="width: 100px; height: 40px">Under</button>
-    <div id=overlay style="position: fixed; inset: 0"></div>`;
-  const hits: string[] = [];
-  document.addEventListener("click", (event) => hits.push((event.target as Element).localName));
-  await expect(page.getByRole("button").click({ timeout: 300 })).resolves.toBeUndefined();
-  expect(hits).toEqual(["div"]);
-  await expect.element(page.getByRole("button")).toBeVisible();
-});

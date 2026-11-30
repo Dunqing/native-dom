@@ -56,7 +56,8 @@ turns `test.browser` off for that project (see the package README). Decided
 
 - Layout is always on, and the package keeps Chromium's input semantics:
   pointer boundary-event order, clicks at the element hit at the action point,
-  and clipboard paste through `ControlOrMeta+V`.
+  and clipboard paste through `ControlOrMeta+V`. Actions wait for Playwright's
+  actionability checks and fail when the action times out, as in Chromium (t107).
 - `pool: "threads"` unless the project sets a pool: as fast as forks or faster
   with less memory and the same pass counts (t36).
 - No young-generation flags (`nativeDom()` from `@native-dom/vitest/config`):
@@ -72,8 +73,8 @@ turns `test.browser` off for that project (see the package README). Decided
   less CPU and no more memory; Vuetify, which lists none, is unchanged (t62).
   The plugin keeps `vitest`, `vitest/browser` and the packages it inlines out
   of the bundle.
-- `@testing-library/user-event`, which the provider's keyboard and pointer
-  actions use, loads on a test file's first action, not with the setup file:
+- `@testing-library/user-event`, which the provider's keyboard and form
+  actions use (clicks and hovers go through its own `pointer.ts`), loads on a test file's first action, not with the setup file:
   it brings a second `@testing-library/dom` and aria-query next to the
   framework's Testing Library, about 0.1 s of each Vuetify file's setup (t62).
 - `isolate: false` with `@native-dom/vitest/reset` stays optional (see

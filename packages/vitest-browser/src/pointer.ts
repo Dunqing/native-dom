@@ -1,21 +1,37 @@
-// Mouse input at client coordinates, dispatched in Chromium's order (ND_POINTER=1).
-// user-event's pointer API leaves relatedTarget unset on boundary events, interleaves
-// mouse and pointer boundary events, and fires pointerenter inner to outer; Chromium
-// sends pointerout, pointerleave (inner to outer), pointerover, pointerenter (outer to
-// inner), then the mouse equivalents, then pointermove and mousemove, all with the new
-// position. Presses focus the click-focusable ancestor on mousedown, as Chromium does.
+// Mouse input at client coordinates, dispatched in Chromium's order: the
+// provider's hovers and clicks (commands.ts) go through here. user-event's
+// pointer API leaves relatedTarget unset on boundary events, interleaves mouse
+// and pointer boundary events, and fires pointerenter inner to outer; Chromium
+// sends pointerout, pointerleave (inner to outer), pointerover, pointerenter
+// (outer to inner), then the mouse equivalents, then pointermove and mousemove,
+// all with the new position. Presses focus the click-focusable ancestor on
+// mousedown, as Chromium does.
 const w = globalThis as any;
 
 let hovered: Element | null = null;
+let position: Point | null = null;
 let pressedTarget: Element | null = null;
 let buttonsDown = 0;
-let lastClick: { target: Element; time: number; count: number } | null = null;
+let modifierState: Modifiers = {};
 
 export function resetPointer() {
   hovered = null;
+  position = null;
   pressedTarget = null;
   buttonsDown = 0;
-  lastClick = null;
+  modifierState = {};
+}
+
+/** The modifier keys held during the next events. */
+export interface Modifiers {
+  ctrlKey?: boolean;
+  shiftKey?: boolean;
+  altKey?: boolean;
+  metaKey?: boolean;
+}
+
+export function setModifiers(modifiers: Modifiers) {
+  modifierState = modifiers;
 }
 
 /** The element and its flat-tree ancestors, innermost first. */
@@ -46,6 +62,7 @@ function init(point: Point, extra: Record<string, unknown> = {}) {
     screenY: point.y,
     buttons: buttonsDown,
     button: 0,
+    ...modifierState,
     ...extra
   };
 }
@@ -59,6 +76,14 @@ function pointerInit(point: Point, extra: Record<string, unknown> = {}) {
     height: 1,
     ...extra
   });
+}
+
+// Chromium dispatches pointer events, but no mouse events or clicks, to a
+// disabled form control and its descendants.
+function inDisabledControl(target: Element): boolean {
+  return ancestors(target).some(
+    (e) => /^(BUTTON|INPUT|SELECT|TEXTAREA)$/.test(e.tagName) && e.matches(":disabled")
+  );
 }
 
 function fire(target: Element, type: string, eventInit: Record<string, unknown>, pointer: boolean) {
@@ -100,8 +125,17 @@ export function moveTo(target: Element, point: Point) {
     }
     hovered = target;
   }
+  position = point;
   fire(target, "pointermove", pointerInit(point), true);
   fire(target, "mousemove", init(point), false);
+}
+
+// A press or release moves the mouse first only when it isn't there already:
+// Playwright's mouse.down and mouse.up send no move.
+function moveIfNeeded(target: Element, point: Point) {
+  if (hovered !== target || position?.x !== point.x || position?.y !== point.y) {
+    moveTo(target, point);
+  }
 }
 
 const FOCUSABLE =
@@ -122,14 +156,72 @@ function focusForPress(target: Element) {
 const buttonBit = (button: number) =>
   button === 0 ? 1 : button === 1 ? 4 : button === 2 ? 2 : 1 << button;
 
-export function press(target: Element, point: Point, button = 0) {
-  moveTo(target, point);
+// After a primary press, the caret goes to the end of the pressed text, as
+// user-event placed it (Chromium places it at the press point, which for
+// Playwright's center point of a short value is the end); a second press selects
+// the word there and a third the whole text, as Chromium does.
+const wordChar = /[\p{L}\p{N}_]/u;
+function wordStart(text: string, end: number): number {
+  let start = end;
+  while (start > 0 && wordChar.test(text[start - 1]!)) start--;
+  return start === end && end > 0 ? end - 1 : start;
+}
+
+function placeCaret(target: Element, clickCount: number) {
+  const el = target as any;
+  if (typeof el.setSelectionRange === "function" && typeof el.value === "string") {
+    if (w.document.activeElement !== el) return;
+    const value: string = el.value;
+    const end = value.length;
+    const start = clickCount % 3 === 0 ? 0 : clickCount % 3 === 2 ? wordStart(value, end) : end;
+    try {
+      el.setSelectionRange(start, end);
+    } catch {
+      // Input types without a selection (number, email...).
+    }
+    return;
+  }
+  const selection = w.document.getSelection?.();
+  if (!selection || w.getComputedStyle?.(target)?.userSelect === "none") return;
+  if (clickCount % 3 === 0) {
+    selection.selectAllChildren(target);
+    return;
+  }
+  const walker = w.document.createTreeWalker(target, 4 /* NodeFilter.SHOW_TEXT */);
+  let last: Text | null = null;
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) if (n.data.trim()) last = n;
+  if (!last) {
+    selection.collapse(target, target.childNodes.length);
+    return;
+  }
+  const end = last.data.trimEnd().length;
+  selection.setBaseAndExtent(
+    last,
+    clickCount % 3 === 2 ? wordStart(last.data, end) : end,
+    last,
+    end
+  );
+}
+
+/**
+ * A press at `point` over `target`. `clickCount` is the `detail` Chromium gives
+ * the press and its release: Playwright sends it with each input event, so
+ * separate clicks never count as a double click.
+ */
+export function press(target: Element, point: Point, button = 0, clickCount = 1) {
+  moveIfNeeded(target, point);
   buttonsDown |= buttonBit(button);
   pressedTarget = target;
+  const extra = { button, detail: clickCount };
   const allowed = fire(target, "pointerdown", pointerInit(point, { button }), true);
-  const mouseAllowed = allowed ? fire(target, "mousedown", init(point, { button }), false) : false;
-  if (mouseAllowed && button === 0) focusForPress(target);
-  if (button === 2) fire(target, "contextmenu", init(point, { button }), false);
+  if (inDisabledControl(target)) return;
+  const mouseAllowed = allowed ? fire(target, "mousedown", init(point, extra), false) : false;
+  if (mouseAllowed && button === 0) {
+    focusForPress(target);
+    placeCaret(target, clickCount);
+  }
+  // Chromium on Linux and macOS opens the context menu on the press.
+  if (button === 2) fire(target, "contextmenu", init(point, extra), false);
 }
 
 /** The nearest common flat-tree ancestor of two elements. */
@@ -138,30 +230,21 @@ function commonAncestor(a: Element, b: Element): Element | null {
   return ancestors(b).find((e) => ofA.includes(e)) ?? null;
 }
 
-export function release(target: Element, point: Point, button = 0) {
-  moveTo(target, point);
+export function release(target: Element, point: Point, button = 0, clickCount = 1) {
+  moveIfNeeded(target, point);
   buttonsDown &= ~buttonBit(button);
   fire(target, "pointerup", pointerInit(point, { button }), true);
-  fire(target, "mouseup", init(point, { button }), false);
   const clickTarget = pressedTarget ? commonAncestor(pressedTarget, target) : null;
   pressedTarget = null;
-  if (!clickTarget) return;
+  if (inDisabledControl(target)) return;
+  const extra = { button, detail: clickCount };
+  fire(target, "mouseup", init(point, extra), false);
+  if (!clickTarget || inDisabledControl(clickTarget)) return;
+  // Chromium dispatches click and auxclick as PointerEvents.
   if (button !== 0) {
-    fire(clickTarget, "auxclick", init(point, { button }), true);
+    fire(clickTarget, "auxclick", pointerInit(point, extra), true);
     return;
   }
-  const now = Date.now();
-  const count =
-    lastClick && lastClick.target === clickTarget && now - lastClick.time < 500
-      ? lastClick.count + 1
-      : 1;
-  lastClick = { target: clickTarget, time: now, count };
-  // Chromium dispatches click as a PointerEvent.
-  fire(clickTarget, "click", pointerInit(point, { button, detail: count }), true);
-  if (count === 2) fire(clickTarget, "dblclick", init(point, { button, detail: 2 }), false);
-}
-
-export function clickAt(target: Element, point: Point, button = 0) {
-  press(target, point, button);
-  release(target, point, button);
+  fire(clickTarget, "click", pointerInit(point, extra), true);
+  if (clickCount === 2) fire(clickTarget, "dblclick", init(point, extra), false);
 }

@@ -1,19 +1,23 @@
 // In-process replacement for the browser provider. Vitest's client code sends
 // `__vitest_*` commands (and project-defined commands) over RPC to Playwright;
-// here they run against native-dom's DOM, acting where Chromium would: at the
-// element hit at the action point, with Chromium's event order (pointer.ts),
-// and with @testing-library/user-event for keyboard and form input.
+// here they run against native-dom's DOM, acting where Chromium would: once
+// the target passes Playwright's actionability checks, at the element hit at
+// the action point, with Chromium's event order (pointer.ts), and with
+// @testing-library/user-event for keyboard and form input.
 import { readFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import type { UserEvent, userEvent as UserEventApi } from "@testing-library/user-event";
 import * as internalBrowser from "vitest/internal/browser";
-import { moveTo, resetPointer } from "./pointer.js";
+import { moveTo, press, release, resetPointer, setModifiers } from "./pointer.js";
 
 // Vitest's locator internals (_createLocator, _asLocator), untyped.
 const __INTERNAL = (internalBrowser as any).__INTERNAL;
 
 // Captured before tests can install fake timers.
 export const realSetTimeout = globalThis.setTimeout.bind(globalThis);
+const realSetImmediate = globalThis.setImmediate.bind(globalThis);
+const realNow = performance.now.bind(performance);
+const sleep = (ms: number) => new Promise<void>((done) => realSetTimeout(done, ms));
 
 // A browser-mode action is an RPC round trip to the provider, so the page's
 // pending microtasks and a few macrotasks settle before the action resolves.
@@ -153,41 +157,225 @@ export function resolveSelector(selector: SelectorArg): Element {
   return locator.element();
 }
 
+interface ActionOptions {
+  force?: boolean;
+  timeout?: number;
+  position?: { x: number; y: number };
+}
+
+// The action timeout: the one the client passes (a locator option, or derived
+// from the test's deadline when no actionTimeout is configured), else the
+// provider's actionTimeout. 0 waits without limit, as in Playwright.
+function actionTimeout(options?: ActionOptions): number {
+  const configured = (globalThis as any).__vitest_browser_runner__?.config?.browser?.providerOptions
+    ?.actionTimeout;
+  const timeout = options?.timeout ?? configured ?? 30_000;
+  return timeout > 0 ? timeout : Infinity;
+}
+
+class ActionTimeoutError extends Error {
+  constructor(action: string, timeout: number, reason: string) {
+    super(`[native-dom] locator.${action}: Timeout ${timeout}ms exceeded: ${reason}`);
+    this.name = "TimeoutError";
+  }
+}
+
 // Playwright actions wait (up to the action timeout) for the target to be
 // attached; findElement() is the locator's own polling lookup.
-export async function waitForSelector(selector: SelectorArg): Promise<Element> {
+export async function waitForSelector(
+  selector: SelectorArg,
+  timeout = actionTimeout()
+): Promise<Element> {
   const value = selectorOf(selector);
   const named = namedElement(value);
+  const wait = Number.isFinite(timeout) ? timeout : 0;
   if (named) {
     if (named.isConnected) return named;
     return __INTERNAL
       ._createLocator(generatedSelector(named))
-      .findElement({ timeout: 2000, strict: true });
+      .findElement({ timeout: wait, strict: true });
   }
   if (pageRooted(value) !== undefined) {
-    const deadline = Date.now() + 2000;
+    const deadline = realNow() + timeout;
     for (;;) {
       const el = pageRooted(value);
       if (el) return el;
-      if (Date.now() > deadline) throw new Error(`[native-dom] no element matches ${value}`);
-      await new Promise((r) => realSetTimeout(r, 20));
+      if (realNow() > deadline) throw new Error(`[native-dom] no element matches ${value}`);
+      await sleep(20);
     }
   }
   const locator = __INTERNAL._createLocator(value);
-  return locator.findElement({ timeout: 2000, strict: true });
+  return locator.findElement({ timeout: wait, strict: true });
 }
 
-// Playwright's "enabled" actionability check (skipped with force: true).
-// The visible/stable/receives-events checks need layout and are not emulated.
-function assertEnabled(el: Element, options?: { force?: boolean }) {
-  if (options?.force) return;
-  const isControl = /^(BUTTON|INPUT|SELECT|TEXTAREA|OPTION|OPTGROUP)$/.test(el.tagName);
-  const disabled =
-    (isControl && (el as any).disabled) ||
-    (isControl && el.closest("fieldset[disabled]") && !el.closest("legend")) ||
-    el.closest("[aria-disabled=true]") !== null;
-  if (disabled) {
-    throw new Error("[native-dom] element is not enabled (Playwright actionability)");
+// Playwright's actionability checks (packages/injected/src/injectedScript.ts
+// and roleUtils.ts in Playwright): "visible" on the element itself, "enabled"
+// and "editable" on the element retargeted to the enclosing button or the
+// control of the enclosing label.
+type ActionState = "visible" | "enabled" | "editable";
+
+function retarget(el: Element): Element {
+  if (el.matches("input, textarea, select") || (el as any).isContentEditable) return el;
+  const target = el.closest("button, [role=button], [role=checkbox], [role=radio]") ?? el;
+  if (
+    !target.matches(
+      "a, input, textarea, button, select, [role=link], [role=button], [role=checkbox], [role=radio]"
+    ) &&
+    !(target as any).isContentEditable
+  ) {
+    const control = (target.closest("label") as HTMLLabelElement | null)?.control;
+    if (control) return control;
+  }
+  return target;
+}
+
+const parentOrHost = (el: Element): Element | null =>
+  el.parentElement ?? ((el.parentNode as ShadowRoot | null)?.host as Element | undefined) ?? null;
+
+function isVisible(el: Element): boolean {
+  const style = getComputedStyle(el);
+  if (style.display === "contents") {
+    for (const child of el.children) if (isVisible(child)) return true;
+    return false;
+  }
+  if ((el as any).checkVisibility?.() === false || style.visibility !== "visible") return false;
+  const r = el.getBoundingClientRect();
+  return r.width > 0 && r.height > 0;
+}
+
+// The roles whose aria-disabled Playwright reads (kAriaDisabledRoles), and an
+// element's role: its explicit role, else the implicit role of the elements
+// actions target.
+const ariaDisabledRoles = new Set(
+  "application button composite gridcell group input link menuitem scrollbar separator tab checkbox columnheader combobox grid listbox menu menubar menuitemcheckbox menuitemradio option radio radiogroup row rowheader searchbox select slider spinbutton switch tablist textbox toolbar tree treegrid treeitem".split(
+    " "
+  )
+);
+const inputRoles: Record<string, string> = {
+  button: "button",
+  image: "button",
+  reset: "button",
+  submit: "button",
+  checkbox: "checkbox",
+  radio: "radio",
+  range: "slider",
+  number: "spinbutton",
+  search: "searchbox"
+};
+function roleOf(el: Element): string {
+  const explicit = el.getAttribute("role")?.trim().split(/\s+/)[0];
+  if (explicit) return explicit;
+  switch (el.localName) {
+    case "button":
+      return "button";
+    case "a":
+    case "area":
+      return el.hasAttribute("href") ? "link" : "";
+    case "input":
+      return inputRoles[(el as HTMLInputElement).type] ?? "textbox";
+    case "textarea":
+      return "textbox";
+    case "select":
+      return (el as HTMLSelectElement).multiple || (el as HTMLSelectElement).size > 1
+        ? "listbox"
+        : "combobox";
+    case "option":
+      return "option";
+    case "fieldset":
+    case "optgroup":
+    case "details":
+      return "group";
+    default:
+      return "";
+  }
+}
+
+function isDisabled(el: Element): boolean {
+  if (/^(BUTTON|INPUT|SELECT|TEXTAREA|OPTION|OPTGROUP)$/.test(el.tagName)) {
+    if (el.hasAttribute("disabled")) return true;
+    if (el.tagName === "OPTION" && el.closest("optgroup[disabled]")) return true;
+    const fieldset = el.closest("fieldset[disabled]");
+    const legend = fieldset?.querySelector(":scope > legend");
+    if (fieldset && (!legend || !legend.contains(el))) return true;
+  }
+  if (!ariaDisabledRoles.has(roleOf(el))) return false;
+  for (let n: Element | null = el; n; n = parentOrHost(n)) {
+    const value = (n.getAttribute("aria-disabled") ?? "").toLowerCase();
+    if (value === "true") return true;
+    if (value === "false") return false;
+  }
+  return false;
+}
+
+/** Why `el` fails `state`, or null when it passes. */
+function missingState(el: Element, state: ActionState): string | null {
+  if (state === "visible") return isVisible(el) ? null : "element is not visible";
+  const target = retarget(el);
+  if (isDisabled(target)) return "element is not enabled";
+  if (state === "editable") {
+    const readonly = /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)
+      ? target.hasAttribute("readonly")
+      : target.getAttribute("aria-readonly") === "true";
+    if (readonly) return "element is not editable";
+  }
+  return null;
+}
+
+// Without the layout feature (this repository's gate binding) nothing has a
+// box, so the visible and hit-target checks are skipped and actions go to the
+// located element.
+const hasLayout = (doc: Document) => doc.documentElement.getBoundingClientRect().width > 0;
+
+// Playwright scrolls the target into view before acting (DOM.scrollIntoViewIfNeeded):
+// Chromium leaves a fully visible element alone and centers any other.
+function scrollIntoViewIfNeeded(el: Element) {
+  const r = el.getBoundingClientRect();
+  const root = el.ownerDocument.documentElement;
+  if (r.top >= 0 && r.left >= 0 && r.bottom <= root.clientHeight && r.right <= root.clientWidth) {
+    return;
+  }
+  el.scrollIntoView({ block: "center", inline: "center" });
+}
+
+/**
+ * Waits, as a Playwright action does, until the located element passes
+ * `states` and, with `hit`, receives pointer events at the action point (it or
+ * a descendant is hit there, as when an overlay drops pointer-events:none at
+ * the end of its enter animation). Throws once the action timeout passes.
+ * `force` skips the checks, as in Playwright.
+ */
+async function actionable(
+  action: string,
+  selector: SelectorArg,
+  states: ActionState[],
+  options: ActionOptions | undefined,
+  hit = false
+): Promise<{ element: Element; point: ReturnType<typeof pointAt> }> {
+  const timeout = actionTimeout(options);
+  const deadline = realNow() + timeout;
+  const delays = [0, 20, 100, 100, 500];
+  for (let attempt = 0; ; attempt++) {
+    const element = await waitForSelector(selector, Math.max(0, deadline - realNow()));
+    const layout = hasLayout(element.ownerDocument);
+    let reason: string | null = null;
+    if (!options?.force) {
+      for (const state of states) {
+        if (state === "visible" && !layout) continue;
+        reason = missingState(element, state);
+        if (reason) break;
+      }
+    }
+    let point: ReturnType<typeof pointAt> = null;
+    if (!reason && hit && layout) {
+      scrollIntoViewIfNeeded(element);
+      point = pointAt(element, options?.position);
+      if (!point) reason = "element is not visible";
+      else if (!options?.force && !hitsElement(element, point.target))
+        reason = `${point.target.localName} intercepts pointer events`;
+    }
+    if (!reason) return { element, point };
+    if (realNow() >= deadline) throw new ActionTimeoutError(action, timeout, reason);
+    await sleep(Math.min(delays[attempt] ?? 500, Math.max(0, deadline - realNow())));
   }
 }
 
@@ -233,7 +421,7 @@ async function fill(el: any, text: string) {
 
 async function withModifiers(modifiers: string[] | undefined, action: () => Promise<void>) {
   if (!modifiers?.length) return action();
-  const keys = modifiers.map((m) => (m === "ControlOrMeta" ? "Control" : m));
+  const keys = modifiers.map(modifierKey);
   await (await user()).keyboard(keys.map((k) => `{${k}>}`).join(""));
   try {
     await action();
@@ -270,27 +458,12 @@ export function pointAt(el: Element, position?: { x: number; y: number }) {
   return { target: hit, coords: { clientX, clientY, x: clientX, y: clientY } };
 }
 
-/** Whether `hit` is `el` or inside it, across open shadow roots. */
+/** Whether `hit` is `el` or inside it, in the flat tree (slots, open shadow roots). */
 export function hitsElement(el: Element, hit: Element): boolean {
-  for (let n: any = hit; n; n = n.parentNode ?? n.host) {
+  for (let n: any = hit; n; n = n.assignedSlot ?? n.parentNode ?? n.host) {
     if (n === el) return true;
   }
   return false;
-}
-
-// Playwright's "receives events" actionability check (clicks and hovers): retry until the element
-// (or a descendant) is the one hit at the action point, as when an overlay drops
-// pointer-events:none at the end of its enter animation. Playwright retries until
-// the action times out; after about a second this gives up and acts on whatever
-// is hit, as before.
-async function pointAtReceiving(el: Element, position?: { x: number; y: number }) {
-  let point = pointAt(el, position);
-  for (const delay of [0, 20, 100, 100, 500, 500]) {
-    if (!point || hitsElement(el, point.target)) return point;
-    await new Promise((r) => realSetTimeout(r, delay));
-    point = pointAt(el, position);
-  }
-  return point;
 }
 
 /** A mouse click at client coordinates on the element hit there, as Playwright's page.mouse.click does. */
@@ -298,21 +471,42 @@ export async function clickAtPoint(x: number, y: number): Promise<void> {
   const doc = (globalThis as any).document;
   const target = deepElementFromPoint(doc, x, y);
   if (!target) throw new NeedsBrowserError("click at coordinates outside the viewport");
-  const coords = { clientX: x, clientY: y, x, y };
-  await pressAndRelease(target, coords, "[MouseLeft]");
+  await clickTarget(target, { x, y }, 0, 1);
 }
 
-// Playwright's click sends the move, the press and the release as separate input events,
-// so the page runs microtasks (Vue's watchers, for one) between the press and the release.
-async function pressAndRelease(target: Element, coords: object, keys: string) {
-  await (
-    await user()
-  ).pointer([
-    { target, coords },
-    { keys: keys.replace("]", ">]"), target, coords }
-  ]);
-  await (await user()).pointer({ keys: keys.replace("[", "[/"), target, coords });
+// Playwright's click sends the move, the press and the release as separate
+// input events, so the page runs a task's worth of work (Vue's watchers, for
+// one) between them. The modifiers are the ones held by the action's
+// `modifiers` and by earlier keyboard() calls.
+async function clickTarget(
+  target: Element,
+  point: { x: number; y: number },
+  button: number,
+  clicks: number,
+  modifiers: string[] = []
+) {
+  const held = new Set([...heldModifiers, ...modifiers.map(modifierKey)]);
+  setModifiers({
+    ctrlKey: held.has("Control"),
+    shiftKey: held.has("Shift"),
+    altKey: held.has("Alt"),
+    metaKey: held.has("Meta")
+  });
+  try {
+    // Playwright moves the mouse to the point once, then presses and releases there.
+    moveTo(target, point);
+    for (let count = 1; count <= clicks; count++) {
+      press(target, point, button, count);
+      await new Promise<void>((done) => realSetImmediate(done));
+      release(target, point, button, count);
+      if (count < clicks) await new Promise<void>((done) => realSetImmediate(done));
+    }
+  } finally {
+    setModifiers({});
+  }
 }
+
+const modifierKey = (m: string) => (m === "ControlOrMeta" ? "Control" : m);
 
 // Keyboard input with the editing shortcuts Chromium handles and
 // user-event does not: Ctrl/Meta+V, +X and +C paste, cut and copy through
@@ -658,63 +852,77 @@ function moveCaretByKey(
   target.dispatchEvent(new KeyboardEventCtor("keyup", init));
 }
 
+// Playwright's click, dblclick and click({ clickCount }): wait until the element
+// is visible, enabled and receives events at the action point, then press and
+// release there `clicks` times.
+async function clickAction(action: string, selector: any, options: any, clicks: number) {
+  const { element, point } = await actionable(
+    action,
+    selector,
+    ["visible", "enabled"],
+    options,
+    true
+  );
+  const button = options?.button === "right" ? 2 : options?.button === "middle" ? 1 : 0;
+  const target = point ? point.target : element;
+  const at = point ? { x: point.coords.clientX, y: point.coords.clientY } : { x: 0, y: 0 };
+  // Playwright holds the modifiers down (keydown, keyup) around the click.
+  await withModifiers(options?.modifiers, () =>
+    clickTarget(target, at, button, clicks, options?.modifiers)
+  );
+}
+
 const builtins: Record<string, Handler> = {
   async __vitest_click(selector: any, options?: any) {
-    const found = await waitForSelector(selector);
-    const point = await pointAtReceiving(found, options?.position);
-    const el = point ? point.target : found;
-    assertEnabled(el, options);
-    const button = options?.button;
-    const keys =
-      button === "right" ? "[MouseRight]" : button === "middle" ? "[MouseMiddle]" : "[MouseLeft]";
-    await withModifiers(options?.modifiers, async () =>
-      point
-        ? pressAndRelease(el, point.coords, keys)
-        : button === "right" || button === "middle"
-          ? (await user()).pointer({ keys, target: el })
-          : (await user()).click(el)
-    );
+    await clickAction("click", selector, options, options?.clickCount ?? 1);
   },
   async __vitest_dblClick(selector: any, options?: any) {
-    const found = await waitForSelector(selector);
-    const point = await pointAtReceiving(found, options?.position);
-    const el = point ? point.target : found;
-    assertEnabled(el, options);
-    await (await user()).dblClick(el);
+    await clickAction("dblclick", selector, options, 2);
   },
-  async __vitest_tripleClick(selector: any) {
-    await (await user()).tripleClick(await waitForSelector(selector));
+  async __vitest_tripleClick(selector: any, options?: any) {
+    await clickAction("click", selector, options, 3);
   },
-  async __vitest_fill(selector: any, text: string) {
-    await fill(await waitForSelector(selector), text);
+  async __vitest_fill(selector: any, text: string, options?: any) {
+    const { element } = await actionable(
+      "fill",
+      selector,
+      ["visible", "enabled", "editable"],
+      options
+    );
+    await fill(retarget(element), text);
   },
-  async __vitest_clear(selector: any) {
-    await fill(await waitForSelector(selector), "");
+  async __vitest_clear(selector: any, options?: any) {
+    const { element } = await actionable(
+      "clear",
+      selector,
+      ["visible", "enabled", "editable"],
+      options
+    );
+    await fill(retarget(element), "");
   },
-  async __vitest_hover(selector: any) {
-    const found = await waitForSelector(selector);
+  async __vitest_hover(selector: any, options?: any) {
+    const found = await waitForSelector(selector, actionTimeout(options));
     // unhover is hover("html > body"); its center can lie over the element being
     // left, so leave by moving to the body itself.
-    const isRoot = /^(BODY|HTML)$/.test(found.tagName);
-    const point = isRoot ? null : await pointAtReceiving(found);
-    if (point) {
-      moveTo(point.target, { x: point.coords.clientX, y: point.coords.clientY });
-      await providerLatency();
-    } else if (isRoot) {
+    if (/^(BODY|HTML)$/.test(found.tagName)) {
       const r = found.getBoundingClientRect();
       moveTo(found, { x: r.left + r.width / 2, y: r.top + r.height / 2 });
       await providerLatency();
-    } else {
-      await (await user()).hover(found);
+      return;
     }
+    const { element, point } = await actionable("hover", selector, ["visible"], options, true);
+    if (point) moveTo(point.target, { x: point.coords.clientX, y: point.coords.clientY });
+    else moveTo(element, { x: 0, y: 0 });
+    await providerLatency();
   },
-  async __vitest_selectOptions(selector: any, values: any[]) {
-    const el = await waitForSelector(selector);
+  async __vitest_selectOptions(selector: any, values: any[], options?: any) {
+    const { element } = await actionable("selectOption", selector, ["visible", "enabled"], options);
     const resolved = values.map((v) => (typeof v === "string" ? v : resolveSelector(v.element)));
-    await (await user()).selectOptions(el, resolved as any);
+    await (await user()).selectOptions(retarget(element), resolved as any);
   },
-  async __vitest_upload(selector: any, files: any[]) {
-    const el = resolveSelector(selector);
+  async __vitest_upload(selector: any, files: any[], options?: any) {
+    // Playwright's setInputFiles has no actionability checks beyond attachment.
+    const el = retarget(await waitForSelector(selector, actionTimeout(options)));
     const list = files.map((f) => {
       if (typeof f === "string") {
         const path = resolve(f);
@@ -729,14 +937,19 @@ const builtins: Record<string, Handler> = {
     throw new NeedsBrowserError("userEvent.dragAndDrop (pointer coordinates and hit testing)");
   },
   async __vitest_wheel(selector: any, options: any) {
-    const el = resolveSelector(selector) as any;
     const times = options?.times ?? 1;
     // As Playwright: hover the element's center, then wheel there through
     // native-dom's user-input hook, which scrolls unless the page cancels the event.
+    const { element: el, point } = (await actionable(
+      "hover",
+      selector,
+      ["visible"],
+      undefined,
+      true
+    )) as { element: any; point: ReturnType<typeof pointAt> };
     const ndWindow = (globalThis as any).document?._associatedWindow;
     const userWheel = ndWindow?.[Symbol.for("nativeDom.userWheel")];
-    const point = typeof userWheel === "function" ? pointAt(el) : null;
-    if (point) {
+    if (point && typeof userWheel === "function") {
       const at = { x: point.coords.clientX, y: point.coords.clientY };
       moveTo(point.target, at);
       for (let i = 0; i < times; i++) {

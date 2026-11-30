@@ -357,6 +357,18 @@ What changes:
   register in-process versions with `registerCommands()` (see the package README).
 - With `test.projects`, put the plugin in the browser project's own `plugins`.
 
+### Fix: actions that time out
+
+Actions wait for Playwright's actionability checks and fail when the action timeout
+passes, as they do in Chromium: a click on an element that is `display: none`,
+`visibility: hidden`, disabled or covered by another element, and a `fill()` on a
+disabled or read-only control, throw a `TimeoutError` instead of acting. Earlier
+versions acted anyway: on whatever was hit after about a second, on the element itself
+when it had no box, and they threw at once on a disabled element instead of waiting for
+it to be enabled. A test that now times out fails in
+Chromium too; fix the test (wait for the element, or pass `force: true` where Chromium
+would accept it).
+
 ### Fix: needs a real browser
 
 These throw `NeedsBrowserError` or can't match Chromium, and stay on a real browser:
