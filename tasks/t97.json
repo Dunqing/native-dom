@@ -9,11 +9,13 @@
   ],
   "brief": "From the user's \"Yes, queue all three\" (decisions.md ~08:37), item 1. native-dom's DOM CPU on tanstack-react-query is 0.76 s vs turbo-dom's 0.34 s at c22bae0 (t95, results/t95-a1.json, research dace540; native env time is already lower, 1.08 vs 1.29 s). Profile native-dom's DOM CPU on react-query (release binding; JS profile plus feature-gated native timing/sampling if t80 has built it by then, else counters only, e.g. EngineStats/styloStats), rank by API and native call, and fix the top items with a measured own-cost gain and no memory regression (the user's memory direction); keep Chromium behavior (no laziness that breaks MutationObserver, computed style or WPT). Gate, WPT full manifest and happy-dom upstream 0 unexpected, real-world pass counts not lower. Report react-query and solid-query own cost vs happy-dom and vs turbo-dom (same-run, as t95 did, if turbo-dom installs; t95's scripts/rematch.sh on the research branch). If nothing clears noise, report the ranking and stop. Measurement rules (the user said \"Yes, apply 1, 2 and 5, and queue 4\", decisions.md ~07:48): 1. Adaptive rounds: run 2-3 interleaved A/B rounds plus the A/A control first; stop there when the difference is clearly outside the A/A spread (say so with the numbers); go to 6 rounds only when the effect is within ~2x the A/A spread. 2. Reuse baselines: record each main commit's baseline (own cost per suite, browser mode vs Chromium, peak PSS, with A/A spread, machine, binding build) in a shared file on the research branch (research/browser-mode/data/baselines/<main-sha>.json); a worker whose base is a recorded main commit reuses it and times only the B side interleaved with a short A re-check (1 round) to confirm the machine matches, instead of re-timing A fully. 5. Bisects use a shortened file subset that reproduces the effect; confirm the culprit with the full method only once.",
   "model": null,
-  "status": "running",
+  "status": "landed",
   "session": "session_018ogydbRGhYpzVWGTkFA6J9",
   "attempts": 1,
-  "wip_branch": null,
+  "wip_branch": "wip/perf-2-t97",
   "approval": "The user said \"Yes, queue all three\" (2026-11-30, relayed by the report session).",
   "blocked_by": null,
-  "archived": false
+  "archived": false,
+  "finding": "negative",
+  "note": "Worker wrote 'failed', but the brief's stop condition ('If nothing clears noise, report the ranking and stop') was met: dispatcher 7 records it as landed with a negative finding (research b522d53), not requeued."
 }
