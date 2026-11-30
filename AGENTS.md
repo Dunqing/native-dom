@@ -117,6 +117,13 @@ Gotchas:
 - Under `isolate: false` with forks, not every fork writes a CPU profile, so
   summed profiles are a lower bound. Vitest charges a reused worker's single
   environment load to every file's Duration.
+- `pnpm -w release:packages:pack` leaves a debug `.node` in
+  `packages/native-core`; rebuild with `build:native` before WPT or timing.
+- `bench:real:install` wipes the per-suite install copies
+  (`.native-dom-install/suites/<suite>`), and `bench:real`'s JSON has no pass
+  counts.
+- The WPT runner and `scripts/happy-dom-upstream-compat.mjs` take options only
+  as `--opt=value`.
 
 ## Supported versions
 
