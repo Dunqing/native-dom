@@ -1,0 +1,19 @@
+{
+  "task": "t125",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "70eefa3 (fix(bench): skip truncated CPU profiles in the own-cost pass), on c606896",
+  "gate": "Passed on the pushed tree (70eefa3 on c606896), and earlier on the 3b90340 and f7e3407 bases: cargo fmt --check, pnpm -w check, typecheck, test, build, pack:js:check, test:consumer, the layout binding build + layout-gated package tests. native-core and published packages untouched, so native-core.yml steps and release:packages:pack not run. No real-world own-cost run (harness error-path change, covered by the unit test). CI not run (billing).",
+  "summary": [
+    "analyzeOwnCost no longer throws on an unreadable .cpuprofile (truncated JSON or read error): it skips the file, lists it in unreadableProfiles (file names) and counts unreadableWorkerProfiles, the ones that may be a test worker's (a marked Vitest worker's pid, or any profile when no worker is marked, i.e. Jest).",
+    "Harness (realworld.ts, outside the task's file list but needed for the output): an unreadable worker profile fails the profiled run exactly like a lost one (missingWorkerProfiles): error naming the files, profiles kept and their directory printed, exitCode 1; runs before it are still in the JSON/table, which the crash used to lose. An unreadable non-worker profile (Vitest's main process) is a warning; the run continues and its JSON lists the file in unreadableProfiles. The per-run 'own cost profile:' line shows unreadable=N when >0. A worker with an unreadable profile isn't also counted as missing.",
+    "Test: realworld-own-cost.test.ts adds a run with a truncated worker profile and a truncated main-process profile (Vitest markers), and the same without markers (Jest).",
+    "packages/bench/README.md: one sentence in the 'Own cost' section (not the WPT or baseline-format sections) says what a lost or unreadable profile does."
+  ],
+  "gotchas": [
+    "main moved twice while the gate ran (f7e3407, c606896): each rebase needed a full gate rerun (~20 min each here).",
+    "The local git identity is preconfigured as Claude; commits and rebases used GIT_AUTHOR_*/GIT_COMMITTER_* for Dunqing (verified %an/%cn).",
+    "A 'git reset --hard' to sync the checkout was denied by the permission classifier; the checkout was already at main, so a branch was used instead."
+  ],
+  "wip_branch": "wip/perf-2-t125 (70eefa3, same as main; can be deleted)"
+}
