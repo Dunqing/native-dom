@@ -10,7 +10,7 @@
   ],
   "brief": "The user said \"Yes, apply 1, 2 and 5, and queue 4\" (2026-11-30, relayed by the report session; decisions.md ~07:48), item 4. Cached release bindings: store the release binding (.node + index.js/index.d.ts, default and --features layout) for each main commit somewhere workers can fetch (a research-branch artifact path or a separate data branch). Keep the repo history small: one copy per commit, prune old ones. Force-updating a branch is not covered by the standing approvals for content changes, so use a non-force-pushed path, or write status 'blocked' with the exact plan for the report session to put to the user. Before committing binaries, estimate the history growth (a .node is ~8.6 MB, ~9.3 MB with layout; t70) and if the scheme would add more than ~100 MB to any branch's history over a day of commits, stop and report blocked with the estimate and alternatives (the research branch already carries 94 MB of large files, t24). Also a shared Rust build cache option (sccache) if it works in these containers. Add a helper script (e.g. scripts/fetch-binding.sh <sha>) and document it in AGENTS.md's Performance measurements section. Measure: cold vs cached time to a usable release binding (both builds). Done: script + docs landed on main (gate as AGENTS.md requires for scripts/docs), the binding for the current main stored and fetched in a fresh worktree, timings reported.",
   "model": null,
-  "status": "running",
+  "status": "blocked",
   "session": "session_018ogydbN6DUWhD2CPbraJMR",
   "attempts": 1,
   "wip_branch": null,
