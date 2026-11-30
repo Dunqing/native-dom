@@ -16,5 +16,5 @@
   "wip_branch": null,
   "approval": "The user said \"Go with (a), queue it as a task\" and \"Yes, queue (a) with the opt-in option\" (2026-11-30).",
   "blocked_by": null,
-  "archived": false
+  "archived": true
 }
