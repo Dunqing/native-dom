@@ -1,0 +1,22 @@
+{
+ "id": "t109",
+ "title": "B1: global fetch under an npm undici dispatcher (estimate the native HTTP client first)",
+ "depends_on": [
+  "t100"
+ ],
+ "files": [
+  "packages/runtime/src/index.ts (~765-806, undici timer interception)",
+  "packages/runtime/src/window-options.ts (~337, undici dispatcher symbols)",
+  "packages/vitest/src/index.ts (~846-874, 919)",
+  "docs/migration.md"
+ ],
+ "brief": "Audit item B1 (from the independent audit, research/browser-mode/data/2026-11-30-audit/README.md on research/browser-mode-on-native-dom (cbc29f8; measured at main 382ecfa vs Chromium 158; probe scripts in probes/ next to it, paths absolute to the audit container: adjust before running; run.mjs evaluates cases in Playwright Chromium and in new Window({layout:true}) side by side); probe undici.test.js): t93/t98's undici timer interception (32b379f, 382ecfa) depends on Node internals (function-name matching, stack sniffing, private dispatcher symbols undici.globalDispatcher.1/.2), breaks with npm undici as the global dispatcher ('fastNowTimeout?.unref is not a function'), and the replacement Agent has no timeouts. The user asked to consider native-dom's own HTTP client as the sturdier fix, estimate first: write the options (e.g. own HTTP client for window fetch/XHR using Node timers internally; or a narrower fix keeping Node's fetch) with estimated size, behavior differences (keep-alive, HTTP/2, proxies, MockAgent/msw interception that suites rely on) and risk, and write status 'blocked' with that plan for the user before implementing a large change. A small fix that makes the npm-undici case work without new internals may land first if clearly safe. Read the audit's section for your items, reproduce with the probe (or a minimal case run in Chromium via Playwright where no probe is named), fix to Chromium behavior (AGENTS.md 'Browser behavior'; keep Chromium-specific behavior labeled), add a regression test, run the gate plus the WPT folders the change can reach (the full manifest for runtime element/event changes, as AGENTS.md says) and happy-dom upstream for runtime DOM API changes (0 unexpected; a newly passing WPT subtest is fine, a newly failing one is a regression unless Chromium fails it too), and land on main. A behavior change users can observe gets a docs/migration.md note. Real-world suites: run the ones the change can reach (bench:real, one suite at a time when several may fail); a test that now fails because it relied on the old non-Chromium behavior and fails in Chromium too becomes a known failure with that reason. If timing anything, the measurement rules in decisions.md (~07:48) apply. CI not run (billing): record that.",
+ "model": null,
+ "status": "todo",
+ "session": null,
+ "attempts": 0,
+ "wip_branch": null,
+ "approval": "The user said \"go, queue the audit fixes\" (2026-11-30 ~09:19, relayed by the report session).",
+ "blocked_by": null,
+ "archived": false
+}
