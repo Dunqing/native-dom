@@ -67,3 +67,7 @@ Standing decisions live in native-dom's docs/design/ (defaults.md, stylo-servo-g
 ## 2026-11-30 ~04:05 Native profiling for t80 (relayed by the report session)
 
 The user said "Yes, add it to t80's brief". Added to t80: native profiling without perf permissions (no perf_event_paranoid writes): an in-process sampling profiler (e.g. pprof-rs via SIGPROF/setitimer) behind a cargo feature, or feature-gated timing counters around the Stylo and CSS-proxy entry points, or callgrind on a small reproduction; feature off by default and out of the published build; nuxt-ui first, then Ariakit's native leads from t74 (research 69ae30a), both breakdowns in the result; if the classifier denies installing or running the profiler, report blocked.
+
+## 2026-11-30 ~04:37 bits-ui pin-input follow-up (relayed by the report session)
+
+The user said "Yes, add it" to a follow-up for bits-ui pin-input's 4 failures (t87): keyboard default actions (arrows/Home/End caret moves, Shift extension, Backspace/Delete with beforeinput/input inputType) under user-event in @native-dom/vitest-browser, and the 'selection-sync timers' window.setTimeout spy vs bits-ui's domContext window (fix if native-dom differs from Chromium, else document a known failure). Added as t90.
