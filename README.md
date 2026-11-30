@@ -69,7 +69,7 @@ pnpm --filter @native-dom/native-core test
 pnpm --filter @native-dom/native-core test:binding
 ```
 
-CI currently uses Node 24 and Rust stable. The native package itself is configured for Node `>=18`.
+CI runs on Node 22, 24 and 26 with Rust stable. The published packages support Vitest 5's Node range, `^22.12.0 || ^24.0.0 || >=26.0.0`.
 
 ## Using the Runtime
 

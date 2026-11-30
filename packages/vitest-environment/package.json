@@ -36,7 +36,7 @@
     "directory": "packages/vitest-environment"
   },
   "engines": {
-    "node": ">=18"
+    "node": "^22.12.0 || ^24.0.0 || >=26.0.0"
   },
   "publishConfig": {
     "access": "public"

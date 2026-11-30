@@ -117,6 +117,68 @@ describe("native-dom Vitest environment", () => {
     }
   );
 
+  it("runs HTTPS requests that could use HTTP/2 on Node's timers", async () => {
+    // Node 26's undici negotiates HTTP/2, whose sessions arm idle and ping timers on the
+    // global setTimeout and unref them. The window's fetch stays on HTTP/1.1; a suite's
+    // own HTTP/2 Agent gets Node timers from the window's setTimeout.
+    const [{ readFileSync }, { createSecureServer }] = await Promise.all([
+      import("node:fs"),
+      import("node:http2")
+    ]);
+    const fixture = (name: string) => readFileSync(new URL(`fixtures/${name}`, import.meta.url));
+    const server = createSecureServer(
+      {
+        key: fixture("localhost-key.pem"),
+        cert: fixture("localhost-cert.pem"),
+        allowHTTP1: true
+      },
+      (request, response) => response.end(`ok ${request.httpVersion}`)
+    );
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const url = `https://127.0.0.1:${(server.address() as AddressInfo).port}/`;
+    // The window's fetch builds its Agent itself, so the test certificate is trusted this way.
+    const rejectUnauthorized = process.env.NODE_TLS_REJECT_UNAUTHORIZED;
+    process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
+    const errors: unknown[] = [];
+    const record = (error: unknown) => errors.push(error);
+    process.on("uncaughtException", record);
+    process.on("unhandledRejection", record);
+    const result = environment.setup(globalThis, {}) as { teardown(global: object): void };
+    let agent: { close(): Promise<void> } | undefined;
+    try {
+      vi.useFakeTimers({
+        toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"]
+      });
+      try {
+        expect(await (await fetch(url)).text()).toBe("ok 1.1");
+        await new Promise((resolve) => setImmediate(resolve));
+      } finally {
+        vi.useRealTimers();
+      }
+      const global = globalThis as unknown as Record<symbol, object | undefined>;
+      const Agent = (global[Symbol.for("undici.globalDispatcher.2")] ??
+        global[Symbol.for("undici.globalDispatcher.1")])!.constructor as new (options: object) => {
+        close(): Promise<void>;
+      };
+      agent = new Agent({ allowH2: true, connect: { rejectUnauthorized: false } });
+      const response = await fetch(url, { dispatcher: agent } as RequestInit);
+      expect(await response.text()).toBe("ok 2.0");
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(errors).toEqual([]);
+    } finally {
+      await agent?.close();
+      result.teardown(globalThis);
+      process.off("uncaughtException", record);
+      process.off("unhandledRejection", record);
+      if (rejectUnauthorized === undefined) {
+        delete process.env.NODE_TLS_REJECT_UNAUTHORIZED;
+      } else {
+        process.env.NODE_TLS_REJECT_UNAUTHORIZED = rejectUnauthorized;
+      }
+      server.close();
+    }
+  });
+
   it("refuses nativeDom.layout on a binding without layout", async () => {
     const { global, teardown } = await setupEnvironment();
     const layoutBinding = hasLayoutBinding(global.document);

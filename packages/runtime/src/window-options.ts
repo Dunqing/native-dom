@@ -327,10 +327,22 @@ interface UndiciDispatcher {
 // setTimeout, which test environments make the window's (integer ids) and fake-timer
 // libraries replace, and calls unref() and refresh() on what it gets back. In place of
 // Node's default Agent, requests go through an Agent of the same class that sets no
-// timers: no connect, headers or body timeouts, and no kept-alive sockets, whose idle
-// timer is the one undici arms after every response. A dispatcher the caller or the
-// suite installed (a MockAgent, a proxy) is used as it is.
-const globalDispatcherKey = Symbol.for("undici.globalDispatcher.1");
+// timers: no connect, headers or body timeouts, no kept-alive sockets, whose idle
+// timer is the one undici arms after every response, and no HTTP/2, whose sessions arm
+// idle and ping timers (Node 26's undici 8 negotiates it by default). A dispatcher the
+// caller or the suite installed (a MockAgent, a proxy) is used as it is.
+// The global dispatcher is the one Node's fetch reads: undici 8 (Node 26) reads
+// globalDispatcher.2 and keeps an HTTP/1.1-only wrapper for older undici copies under
+// .1; undici 7 and earlier (Node 22 and 24) read .1.
+const globalDispatcherKey = Symbol.for(
+  Number.parseInt(
+    (globalThis as { process?: { versions?: { undici?: string } } }).process?.versions?.undici ??
+      "",
+    10
+  ) >= 8
+    ? "undici.globalDispatcher.2"
+    : "undici.globalDispatcher.1"
+);
 let seenGlobalDispatcher: UndiciDispatcher | undefined;
 let timerFreeAgent: UndiciDispatcher | null = null;
 
@@ -342,7 +354,12 @@ const hostDispatcher = {
     if (current !== seenGlobalDispatcher) {
       seenGlobalDispatcher = current;
       timerFreeAgent = isDefaultAgent(current)
-        ? new current.constructor({ headersTimeout: 0, bodyTimeout: 0, connect: { timeout: 0 } })
+        ? new current.constructor({
+            headersTimeout: 0,
+            bodyTimeout: 0,
+            connect: { timeout: 0 },
+            allowH2: false
+          })
         : null;
     }
     return timerFreeAgent
