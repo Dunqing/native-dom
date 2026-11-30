@@ -1,0 +1,29 @@
+{
+ "task": "t97",
+ "attempt": 1,
+ "status": "failed",
+ "sha": {
+  "main": null,
+  "candidates": [
+   "bde0b01 perf(runtime): cache matches() results without allocating, read childNodes from the link mirror (wip/perf-2-t97, not landed)"
+  ]
+ },
+ "gate": "Not run: the candidate did not clear the A/A spread on real suites, so nothing was landed. Its runtime tests passed (runtime-query incl. a new collision/handle-reuse test, tree-links, core, node-lifetime). WPT, happy-dom upstream and memory not run. CI not run (billing).",
+ "summary": {
+  "baseline": "Main 32b379f, release binding md5 c59c0e91 (stylo, layout off), Node 22.23.5, 4 cores. react-query domCpu 510-649 ms/run (4 profiled runs), own cost ~1.45 s.",
+  "ranking": "Per run, react-query (ndentry nearest-frame rule): computed style for accessibility checks (dom-accessibility-api isHidden, testing-library isInaccessible, jest-dom isStyleVisible) ~90 ms (native styloComputedValue ~28, styloApplySheets ~13; css.ts/computed-style, out of scope); createElement 48; fireEvent dispatch 48; appendChild 48; matches 46 (role helpers, queryAllByText); querySelectorAll 26 (static list Proxy + pins); childNodes iteration 24 (getNodeText); addEventListener 22 (~160 ns/call, tuned); activeElement->body #refreshTreeRoots 20; contentEditable 11; Vitest env window accessor 9. Env setup (setup 202 + module eval 131) is env time. No in-scope item above ~50 ms/run; the turbo-dom gap is spread over React's DOM calls and testing-library queries plus computed style.",
+  "changes_tried": "(1) matches(): fixed 2048-slot per-document result table keyed by compiled handle + node id, generation-invalidated, no per-version Maps (micro hit rate 2% of 162k calls); one ':' gate before the :target/:dir(/focus syncs. (2) childNodes ids from the link mirror instead of a native array. Micro (React render + getByText/getByRole/fireEvent, interleaved A B A x3): 4.04-4.60 -> 3.70-3.87 ms/iter (-12%); matches 182 -> 115 ms in the micro profile.",
+  "ab": "6 rotated rounds, sides base (32b379f worktree, own root), base-aa (same install, own fsModuleCache), change; 1 timed + 4 profiled runs per invocation, 24 profiled runs per side. react-query domCpu median base 582, base-aa 582, change 554 (means 567/574/557); own cost 1454/1432/1449 ms; change lower than base in 3 of 6 rounds; per-round medians 470-640. solid-query domCpu 286/261/250 (A/A gap 25), own 789/786/730. After 3 rounds the effect was within 2x the A/A gap (34 ms), so 6 rounds were run; it stays inside the spread. Not landed.",
+  "vs_happy_turbo": "No new rematch, as nothing landed; t95 (c22bae0) stands: react-query own native 1.81, turbo 1.62, happy 7.36 s; solid-query 0.83/0.77/3.53 s. This run's base sides (different run, not comparable): react-query 1.43-1.45 s, solid-query 0.79 s.",
+  "memory": "Not measured (nothing landed). The candidate adds about 40 KB per document that calls matches(), allocated on first use, and drops the per-version Maps.",
+  "next": "Larger wins need computed style for accessibility checks (native restyle and the JS around it; t85/t80 areas) or env setup. In-scope items are 10-50 ms/run each; they need a combined batch of 60+ ms/run, or a lower-noise measure, to show against react-query's bimodal domCpu."
+ },
+ "gotchas": [
+  "A runtime dist copied outside packages/runtime can't resolve @native-dom/native-core; keep A/B dist copies under packages/runtime/node_modules/.t97/.",
+  "A second realworld root can symlink the suite checkout (rw-base/tanstack-query -> rw/tanstack-query): the harness passes the environment by absolute path into each root's install, so two roots give two independent native-dom installs over one suite clone.",
+  "A Stop hook asks for a remote branch with the local branch's name; name the local work branch after the wip branch (wip/perf-2-t97) instead of creating another remote branch.",
+  "Per-API profile numbers swing about 20% between 4-run profile sets (matches read 185 then 219 ms with the change in); rank from several sets or use a micro before deciding."
+ ],
+ "wip_branch": "wip/perf-2-t97 (bde0b01; 8f00a89 is the measurement-only harness tweak; can be deleted)",
+ "research": "research/browser-mode-on-native-dom b522d53: research/browser-mode/data/2026-11-30-t97/"
+}
