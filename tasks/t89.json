@@ -3,13 +3,13 @@
   "session": "session_018ogydYaD8yjQS8T2pTqXgk",
   "wip_branch": null,
   "blocked_by": null,
-  "archived": false,
+  "archived": true,
   "id": "t89",
   "title": "Perf: Vuetify getAnimations polling (Animation.effect/replaceState reads)",
   "depends_on": [
     "t84"
   ],
-  "status": "running",
+  "status": "landed",
   "attempts": 1,
   "approval": "The user said \"Yes, go ahead with that order\" (2026-11-30, relayed by the report session).",
   "files": [
