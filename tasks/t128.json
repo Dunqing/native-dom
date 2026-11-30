@@ -1,0 +1,19 @@
+{
+  "id": "t128",
+  "title": ":disabled/:enabled match only form controls and form-associated custom elements",
+  "depends_on": [],
+  "files": [
+    "packages/native-core/src/query.rs and query/servo.rs (:disabled/:enabled helper from 89750d7 only; t110 edits form-state/pattern matching nearby)",
+    "packages/native-core/src/stylo/forms.rs is_disabled (t116, todo, edits radio-group code there)",
+    "packages/runtime custom element define path (passing static formAssociated to native-core) and runtime-query.test.ts"
+  ],
+  "brief": "The user's decision (decisions.md ~16:12) on t119's kept deviation: :disabled/:enabled match only form controls (button, input, select, textarea, optgroup, option, fieldset) and form-associated custom elements, as Chromium 158; a <div disabled> or a non-form-associated custom element no longer matches. Replace the pinned compatibility test in packages/runtime/src/runtime-query.test.ts. native-core needs to know which custom elements are form-associated (the runtime sees static formAssociated at customElements.define time; pass it through cheaply, no per-match JS call). Start from t119's helper query::element_matches_disabled (89750d7, results/t119-a1.json). Run the native-core.yml steps + gate + WPT folders it reaches (dom/nodes, html/semantics/forms, html/semantics/selectors, custom-elements, css/selectors; full manifest if custom element behavior changes broadly) + happy-dom upstream + the real-world suites (a suite relying on div[disabled] would now fail: report any, and make it a known failure only if it also fails in Chromium). Migration note in docs/migration.md. Fix to Chromium 158 behavior (AGENTS.md 'Browser behavior'), add a regression test, run the gate and land on main. Compare WPT per-file pass counts against the previous report.json. In a fresh container run pnpm install and pnpm -w build before pnpm -w test; rebuild the release binding before WPT. Shared files: before editing a file, check tasks/*.json with status running for overlaps, keep to separate regions, and resolve rebase conflicts yourself. CI not run (billing): record that.",
+  "model": null,
+  "status": "running",
+  "session": null,
+  "attempts": 1,
+  "wip_branch": null,
+  "approval": "The report session relayed (2026-11-30 16:12) that the user said \"yes\" to its recommendations on the open items.",
+  "blocked_by": null,
+  "archived": false
+}
