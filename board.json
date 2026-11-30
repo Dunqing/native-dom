@@ -4,7 +4,7 @@
   "branch": "coord/perf-2",
   "default_branch": "main",
   "main_at_start": "75111f1",
-  "run_limit": 8,
+  "run_limit": 7,
   "dispatcher": "session_018ogydYrJ1aGxfPU98nYRqU",
   "pending_check": "trig_01C2nKEz3gXd41axQQqgxoKA",
   "report_session": "session_018ogydcD8UiNVHxUUEz2nss",
@@ -46,6 +46,5 @@
     "t123",
     "t124",
     "t128"
-  ],
-  "run_limit_note": "Raised 7 -> 8 for t111 (user, decisions.md ~18:23); restore to 7 when the next task finishes."
+  ]
 }
