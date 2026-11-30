@@ -14,7 +14,12 @@ import {
 import { createRequire } from "node:module";
 import { happyDOMApiOf } from "./internal-symbols.js";
 import { nativeScrolling, scrollDestination, scrollElement } from "./scrolling.js";
-import { enableStyloControlTracking, htmlElementState, styloDirtyControls } from "./html-state.js";
+import {
+  controlStateFlags,
+  enableStyloControlTracking,
+  htmlElementState,
+  styloDirtyControls
+} from "./html-state.js";
 import {
   Element,
   SVGElement,
@@ -114,21 +119,9 @@ export function flushStyloControls(): void {
     const state = htmlElementState.get(element);
     const value = state?.files ? (state.files.length > 0 ? "file" : null) : (state?.value ?? null);
     const native = document._native as unknown as {
-      setControlState?(
-        id: number,
-        value: string | null,
-        indeterminate: boolean,
-        customError: boolean
-      ): boolean;
+      setControlState?(id: number, value: string | null, flags: number): boolean;
     };
-    if (
-      native.setControlState?.(
-        element._nativeId,
-        value,
-        Boolean(state?.indeterminate),
-        Boolean(state?.customValidityMessage)
-      )
-    ) {
+    if (native.setControlState?.(element._nativeId, value, controlStateFlags(state))) {
       document._bumpMutationVersion(true, false);
     }
   }

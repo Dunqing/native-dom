@@ -87,6 +87,71 @@ enum PseudoClass {
     Dir(Option<bool>),
     /// `:state(ident)`, compared case-sensitively.
     State(String),
+    /// A form or editing state, matched as stylesheets match it.
+    Form(FormPseudo),
+    /// `:user-invalid`, `:user-valid`: there is no user interaction, so never.
+    UserInvalid,
+    UserValid,
+    /// `:autofill` (and Chromium's `:-webkit-autofill`): nothing is autofilled.
+    Autofill,
+    WebkitAutofill,
+    /// `:fullscreen`: the runtime has no Fullscreen API.
+    Fullscreen,
+    /// `:playing`, `:paused`: an audio or video element, as the runtime plays it.
+    Playing,
+    Paused,
+}
+
+/// The pseudo-classes for form and editing states, computed by `stylo::forms` for
+/// stylesheets and selector APIs alike.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum FormPseudo {
+    Required,
+    Optional,
+    ReadOnly,
+    ReadWrite,
+    PlaceholderShown,
+    Indeterminate,
+    Default,
+    InRange,
+    OutOfRange,
+    Valid,
+    Invalid,
+}
+impl FormPseudo {
+    const ALL: [(&'static str, Self); 11] = [
+        ("required", Self::Required),
+        ("optional", Self::Optional),
+        ("read-only", Self::ReadOnly),
+        ("read-write", Self::ReadWrite),
+        ("placeholder-shown", Self::PlaceholderShown),
+        ("indeterminate", Self::Indeterminate),
+        ("default", Self::Default),
+        ("in-range", Self::InRange),
+        ("out-of-range", Self::OutOfRange),
+        ("valid", Self::Valid),
+        ("invalid", Self::Invalid),
+    ];
+    fn name(self) -> &'static str {
+        Self::ALL.iter().find(|(_, p)| *p == self).unwrap().0
+    }
+    #[cfg(feature = "stylo")]
+    fn state(self) -> stylo_dom::ElementState {
+        use stylo_dom::ElementState as S;
+        match self {
+            Self::Required => S::REQUIRED,
+            Self::Optional => S::OPTIONAL_,
+            Self::ReadOnly => S::READONLY,
+            Self::ReadWrite => S::READWRITE,
+            Self::PlaceholderShown => S::PLACEHOLDER_SHOWN,
+            Self::Indeterminate => S::INDETERMINATE,
+            Self::Default => S::DEFAULT,
+            Self::InRange => S::INRANGE,
+            Self::OutOfRange => S::OUTOFRANGE,
+            Self::Valid => S::VALID,
+            Self::Invalid => S::INVALID,
+        }
+    }
 }
 impl ToCss for PseudoClass {
     fn to_css<W: fmt::Write>(&self, dest: &mut W) -> fmt::Result {
@@ -112,6 +177,18 @@ impl ToCss for PseudoClass {
             Self::Dir(Some(false)) => ":dir(ltr)",
             Self::Dir(None) => ":dir(none)",
             Self::State(name) => return functional_to_css(dest, ":state(", name),
+            Self::Form(form) => {
+                return dest
+                    .write_char(':')
+                    .and_then(|()| dest.write_str(form.name()));
+            }
+            Self::UserInvalid => ":user-invalid",
+            Self::UserValid => ":user-valid",
+            Self::Autofill => ":autofill",
+            Self::WebkitAutofill => ":-webkit-autofill",
+            Self::Fullscreen => ":fullscreen",
+            Self::Playing => ":playing",
+            Self::Paused => ":paused",
         })
     }
 }
@@ -269,7 +346,20 @@ impl<'i> selectors::Parser<'i> for DomParser {
             "popover-open" => return Ok(PseudoClass::PopoverOpen),
             "modal" => return Ok(PseudoClass::Modal),
             "open" => return Ok(PseudoClass::Open),
+            "user-invalid" => return Ok(PseudoClass::UserInvalid),
+            "user-valid" => return Ok(PseudoClass::UserValid),
+            "autofill" => return Ok(PseudoClass::Autofill),
+            "-webkit-autofill" => return Ok(PseudoClass::WebkitAutofill),
+            "fullscreen" => return Ok(PseudoClass::Fullscreen),
+            "playing" => return Ok(PseudoClass::Playing),
+            "paused" => return Ok(PseudoClass::Paused),
             _ => {}
+        }
+        if let Some((_, form)) = FormPseudo::ALL
+            .iter()
+            .find(|(n, _)| n.eq_ignore_ascii_case(name))
+        {
+            return Ok(PseudoClass::Form(*form));
         }
         Err(SelectorParseError::custom(
             SelectorParseErrorKind::UnsupportedPseudoClassOrElement,
@@ -762,6 +852,31 @@ impl<'a> Element for El<'a> {
                 direction.is_some_and(|rtl| self.store.element_is_rtl(self.id) == rtl)
             }
             PseudoClass::State(name) => self.store.has_custom_state(self.id, name),
+            #[cfg(feature = "stylo")]
+            PseudoClass::Form(form) => {
+                data.namespace == ElementNamespace::Html && {
+                    let state = form.state();
+                    crate::stylo::forms::form_states_for(
+                        self.store,
+                        self.id,
+                        &data.local_name,
+                        state,
+                    )
+                    .contains(state)
+                }
+            }
+            #[cfg(not(feature = "stylo"))]
+            PseudoClass::Form(_) => false,
+            PseudoClass::UserInvalid
+            | PseudoClass::UserValid
+            | PseudoClass::Autofill
+            | PseudoClass::WebkitAutofill
+            | PseudoClass::Fullscreen => false,
+            PseudoClass::Playing | PseudoClass::Paused => {
+                data.namespace == ElementNamespace::Html
+                    && matches!(data.local_name.as_str(), "audio" | "video")
+                    && self.store.media_playing(self.id) == matches!(pc, PseudoClass::Playing)
+            }
         }
     }
     fn match_pseudo_element(

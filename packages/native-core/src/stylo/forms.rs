@@ -5,6 +5,7 @@
 
 use stylo_dom::ElementState;
 
+use super::validity;
 use crate::{DocumentStore, ElementData, ElementNamespace, NodeId, NodeKind};
 
 fn element(store: &DocumentStore, id: NodeId) -> Option<&ElementData> {
@@ -200,6 +201,23 @@ fn select_options(store: &DocumentStore, select: NodeId) -> Vec<NodeId> {
         .collect()
 }
 
+/// The number of rows a select shows: its `size`, else 4 with `multiple`, else 1.
+fn select_display_size(store: &DocumentStore, select: NodeId) -> u32 {
+    attr(store, select, "size")
+        .map(|s| s.trim_start_matches(['\t', '\n', '\x0c', '\r', ' ']))
+        .map(|s| s.strip_prefix('+').unwrap_or(s))
+        .and_then(|s| {
+            let end = s.find(|c: char| !c.is_ascii_digit()).unwrap_or(s.len());
+            s[..end].parse::<u32>().ok()
+        })
+        .filter(|size| *size > 0)
+        .unwrap_or(if attr(store, select, "multiple").is_some() {
+            4
+        } else {
+            1
+        })
+}
+
 /// The option a single-selection select shows as selected, following explicit
 /// selectedness, then the `selected` attribute, then the first enabled option.
 fn selected_option(store: &DocumentStore, select: NodeId) -> Option<NodeId> {
@@ -214,7 +232,9 @@ fn selected_option(store: &DocumentStore, select: NodeId) -> Option<NodeId> {
     {
         return Some(*o);
     }
+    // Only a single-row select falls back to its first enabled option.
     if attr(store, select, "multiple").is_some()
+        || select_display_size(store, select) > 1
         || store.selector_form_state(select).no_selected_option
     {
         return None;
@@ -242,21 +262,6 @@ fn option_select(store: &DocumentStore, option: NodeId) -> Option<NodeId> {
     }
     let gp = parent(store, p)?;
     (is(store, p, "optgroup") && is(store, gp, "select")).then_some(gp)
-}
-
-fn is_valid_email(value: &str) -> bool {
-    let Some((local, domain)) = value.split_once('@') else {
-        return false;
-    };
-    !local.is_empty()
-        && !local.contains(char::is_whitespace)
-        && !domain.is_empty()
-        && domain.split('.').all(|label| {
-            !label.is_empty()
-                && label.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
-                && !label.starts_with('-')
-                && !label.ends_with('-')
-        })
 }
 
 /// Whether the control is a candidate for constraint validation.
@@ -292,78 +297,282 @@ fn will_validate(store: &DocumentStore, id: NodeId) -> bool {
     }
 }
 
-/// Whether a candidate control fails its constraints. Not checked: pattern, step,
-/// tooLong/tooShort and date ranges.
-fn is_invalid(store: &DocumentStore, id: NodeId) -> bool {
-    if store.control_state(id).is_some_and(|s| s.custom_error) {
-        return true;
+// ValidityState flags, as `validity()` returns them.
+pub(crate) const VALUE_MISSING: u32 = 1 << 0;
+pub(crate) const TYPE_MISMATCH: u32 = 1 << 1;
+pub(crate) const TOO_LONG: u32 = 1 << 3;
+pub(crate) const TOO_SHORT: u32 = 1 << 4;
+pub(crate) const RANGE_UNDERFLOW: u32 = 1 << 5;
+pub(crate) const RANGE_OVERFLOW: u32 = 1 << 6;
+pub(crate) const STEP_MISMATCH: u32 = 1 << 7;
+pub(crate) const CUSTOM_ERROR: u32 = 1 << 9;
+
+/// The input's value as constraint validation sees it: the runtime's current value or the
+/// `value` attribute, sanitized for the input's type.
+fn input_value(store: &DocumentStore, id: NodeId, kind: &str) -> String {
+    if kind == "file" {
+        return store
+            .control_state(id)
+            .and_then(|s| s.value.clone())
+            .unwrap_or_default();
     }
-    let required = attr(store, id, "required").is_some();
-    if is(store, id, "select") {
-        if !required || attr(store, id, "multiple").is_some() {
-            return false;
-        }
-        return match selected_option(store, id) {
-            None => true,
-            // The placeholder label option: the select's first option child, with an
-            // empty value, in a single-row select.
-            Some(o) => {
-                parent(store, o) == Some(id)
-                    && select_options(store, id).first() == Some(&o)
-                    && option_value(store, o).is_empty()
-                    && attr(store, id, "size")
-                        .and_then(|s| s.trim().parse::<u32>().ok())
-                        .unwrap_or(1)
-                        <= 1
-            }
-        };
-    }
-    if is(store, id, "button") {
-        return false;
-    }
-    let kind = if is(store, id, "textarea") {
-        "textarea"
-    } else {
-        input_type(store, id)
+    validity::sanitize(
+        kind,
+        control_value(store, id),
+        attr(store, id, "multiple").is_some(),
+    )
+}
+
+/// The radios in `id`'s group: same name, same form owner (only itself when unnamed).
+fn radio_group(store: &DocumentStore, id: NodeId) -> Vec<NodeId> {
+    let Some(name) = attr(store, id, "name").filter(|n| !n.is_empty()) else {
+        return vec![id];
     };
-    match kind {
-        "checkbox" => required && !is_checked(store, id),
-        "radio" => required && !radio_group_checked(store, id),
-        "file" => {
-            required
-                && store
-                    .control_state(id)
-                    .and_then(|s| s.value.as_ref())
-                    .is_none_or(|v| v.is_empty())
+    let scope = form_scope(store, id);
+    descendants(store, scope)
+        .filter(|other| {
+            is(store, *other, "input")
+                && input_type(store, *other) == "radio"
+                && attr(store, *other, "name") == Some(name)
+                && form_scope(store, *other) == scope
+        })
+        .collect()
+}
+
+/// A steppable input's value against its range and step, as the HTML Standard defines
+/// them.
+struct RangeCheck {
+    underflow: bool,
+    overflow: bool,
+    step_mismatch: bool,
+    /// The input has a minimum or a maximum.
+    has_limits: bool,
+    /// The value parses as a number.
+    has_value: bool,
+}
+
+fn range_check(store: &DocumentStore, id: NodeId, kind: &str, value: &str) -> Option<RangeCheck> {
+    let (default_step, scale, default_base) = validity::step_parameters(kind)?;
+    let bound = |name| attr(store, id, name).and_then(|v| validity::value_as_number(kind, v));
+    let (mut min, mut max) = (bound("min"), bound("max"));
+    if kind == "range" {
+        min = min.or(Some(0.0));
+        max = max.or(Some(100.0));
+    }
+    let has_limits = min.is_some() || max.is_some();
+    let Some(number) = validity::value_as_number(kind, value) else {
+        return Some(RangeCheck {
+            underflow: false,
+            overflow: false,
+            step_mismatch: false,
+            has_limits,
+            has_value: false,
+        });
+    };
+    let mut underflow = min.is_some_and(|min| number < min);
+    let mut overflow = max.is_some_and(|max| number > max);
+    // A time range may wrap past midnight: then only the gap between them is out of range.
+    if let (Some(min), Some(max)) = (min, max) {
+        if kind == "time" && min > max {
+            underflow = number < min && number > max;
+            overflow = underflow;
         }
-        "submit" | "color" | "range" => false,
-        _ => {
+    }
+    let step = match attr(store, id, "step") {
+        Some(step) if step.trim().eq_ignore_ascii_case("any") => None,
+        step => Some(
+            step.and_then(js_parse_float)
+                .filter(|s| s.is_finite() && *s > 0.0)
+                .unwrap_or(default_step)
+                * scale,
+        ),
+    };
+    let step_mismatch = step.is_some_and(|step| {
+        let base = min
+            .or_else(|| attr(store, id, "value").and_then(|v| validity::value_as_number(kind, v)))
+            .unwrap_or(default_base);
+        let offset = (number - base) / step;
+        (offset - offset.round()).abs() > 1e-9 * offset.abs().max(1.0)
+    });
+    Some(RangeCheck {
+        underflow,
+        overflow,
+        step_mismatch,
+        has_limits,
+        has_value: true,
+    })
+}
+
+/// JavaScript's `parseFloat`: the longest leading decimal number.
+fn js_parse_float(value: &str) -> Option<f64> {
+    let value = value.trim_start();
+    let bytes = value.as_bytes();
+    let mut end = usize::from(matches!(bytes.first(), Some(b'+' | b'-')));
+    let mut longest = None;
+    let mut seen_dot = false;
+    while let Some(&b) = bytes.get(end) {
+        if b.is_ascii_digit() {
+            end += 1;
+            longest = Some(end);
+        } else if b == b'.' && !seen_dot {
+            seen_dot = true;
+            end += 1;
+        } else {
+            break;
+        }
+    }
+    let mut longest = longest?;
+    if matches!(bytes.get(longest), Some(b'e' | b'E')) {
+        let mut exp = longest + 1;
+        if matches!(bytes.get(exp), Some(b'+' | b'-')) {
+            exp += 1;
+        }
+        let digits = bytes[exp..]
+            .iter()
+            .take_while(|b| b.is_ascii_digit())
+            .count();
+        if digits > 0 {
+            longest = exp + digits;
+        }
+    }
+    value[..longest].parse().ok()
+}
+
+/// Whether a `required` text control has no value, as Chromium checks it: a control that
+/// is disabled or read-only doesn't need one.
+fn text_value_missing(store: &DocumentStore, id: NodeId, value: &str) -> bool {
+    attr(store, id, "required").is_some()
+        && attr(store, id, "readonly").is_none()
+        && !is_disabled(store, id)
+        && value.is_empty()
+}
+
+fn length_flags(store: &DocumentStore, id: NodeId, value: &str) -> u32 {
+    // tooShort and tooLong apply only to a value the user edited: Chromium reports neither
+    // for a value set by script.
+    if value.is_empty() || !store.control_state(id).is_some_and(|s| s.edited) {
+        return 0;
+    }
+    let length = value.encode_utf16().count();
+    let limit = |name| attr(store, id, name).and_then(validity::non_negative_integer);
+    let mut flags = 0;
+    if limit("maxlength").is_some_and(|max| length > max) {
+        flags |= TOO_LONG;
+    }
+    if limit("minlength").is_some_and(|min| length < min) {
+        flags |= TOO_SHORT;
+    }
+    flags
+}
+
+/// The input types `minlength` and `maxlength` (and `pattern`) apply to.
+fn is_text_field(kind: &str) -> bool {
+    matches!(
+        kind,
+        "email" | "password" | "search" | "tel" | "text" | "url"
+    )
+}
+
+/// The element's ValidityState as flags (`VALUE_MISSING`, ...), whether or not it is a
+/// candidate for constraint validation: the single source for `:valid`, `:invalid` and the
+/// runtime's `validity`, except `patternMismatch` (flag 4). The `pattern` attribute is an
+/// ECMAScript regular expression, which only the runtime evaluates, so `:invalid` doesn't
+/// see a pattern mismatch yet (an ECMAScript regex engine here would add about 1.3 MB to the
+/// binding).
+pub(crate) fn validity(store: &DocumentStore, id: NodeId) -> u32 {
+    let mut flags = 0;
+    if store.control_state(id).is_some_and(|s| s.custom_error) {
+        flags |= CUSTOM_ERROR;
+    }
+    let Some(e) = element(store, id) else {
+        return flags;
+    };
+    let required = e.attributes.get("required").is_some();
+    match e.local_name.as_str() {
+        "select" if required && select_value_missing(store, id) => flags |= VALUE_MISSING,
+        "textarea" => {
             let value = control_value(store, id);
-            if value.is_empty() {
-                return required;
+            if text_value_missing(store, id, &value) {
+                flags |= VALUE_MISSING;
             }
-            match kind {
-                "email" => {
-                    if attr(store, id, "multiple").is_some() {
-                        value.split(',').any(|v| !is_valid_email(v.trim()))
-                    } else {
-                        !is_valid_email(&value)
-                    }
+            flags |= length_flags(store, id, &value);
+        }
+        "input" => {
+            let kind = input_type(store, id);
+            let value = input_value(store, id, kind);
+            let missing = match kind {
+                "checkbox" => required && !is_checked(store, id),
+                // Any required radio in the group makes the group need a checked one.
+                "radio" => {
+                    let group = radio_group(store, id);
+                    group.iter().any(|r| attr(store, *r, "required").is_some())
+                        && !group.iter().any(|r| is_checked(store, *r))
                 }
-                "url" => url::Url::parse(&value).is_err(),
-                "number" => match value.trim().parse::<f64>() {
-                    Ok(v) => out_of_range(store, id, v),
-                    Err(_) => false,
-                },
+                "file" => required && value.is_empty(),
+                _ if is_text_like(kind) => text_value_missing(store, id, &value),
                 _ => false,
+            };
+            if missing {
+                flags |= VALUE_MISSING;
             }
+            if value.is_empty() || kind == "file" {
+                return flags;
+            }
+            let multiple = e.attributes.get("multiple").is_some();
+            let type_mismatch = match kind {
+                "email" if multiple => value.split(',').any(|v| !validity::is_valid_email(v)),
+                "email" => !validity::is_valid_email(&value),
+                "url" => url::Url::parse(&value).is_err(),
+                _ => false,
+            };
+            if type_mismatch {
+                flags |= TYPE_MISMATCH;
+            }
+            if let Some(range) = range_check(store, id, kind, &value) {
+                if range.underflow {
+                    flags |= RANGE_UNDERFLOW;
+                }
+                if range.overflow {
+                    flags |= RANGE_OVERFLOW;
+                }
+                if range.step_mismatch {
+                    flags |= STEP_MISMATCH;
+                }
+            }
+            if is_text_field(kind) {
+                flags |= length_flags(store, id, &value);
+            }
+        }
+        _ => {}
+    }
+    flags
+}
+
+/// A required select is missing its value when no option is selected, or the only
+/// selected one is its placeholder label option: the select's first option child, with an
+/// empty value, in a single-row select.
+fn select_value_missing(store: &DocumentStore, id: NodeId) -> bool {
+    if attr(store, id, "multiple").is_some() {
+        return !select_options(store, id).into_iter().any(|o| {
+            store
+                .selector_form_state(o)
+                .selected
+                .unwrap_or_else(|| attr(store, o, "selected").is_some())
+        });
+    }
+    match selected_option(store, id) {
+        None => true,
+        Some(o) => {
+            parent(store, o) == Some(id)
+                && select_options(store, id).first() == Some(&o)
+                && option_value(store, o).is_empty()
+                && select_display_size(store, id) == 1
         }
     }
 }
 
-fn out_of_range(store: &DocumentStore, id: NodeId, value: f64) -> bool {
-    let bound = |name| attr(store, id, name).and_then(|v| v.trim().parse::<f64>().ok());
-    bound("min").is_some_and(|min| value < min) || bound("max").is_some_and(|max| value > max)
+fn is_invalid(store: &DocumentStore, id: NodeId) -> bool {
+    validity(store, id) != 0
 }
 
 /// Whether `id` is the default button of its form: its first submit button.
@@ -407,8 +616,19 @@ fn is_content_editable(store: &DocumentStore, id: NodeId) -> bool {
     false
 }
 
-/// Form and editing states of an HTML element (`local`), on top of `state`.
+/// Form and editing states of an HTML element (`local`).
 pub(super) fn form_states(store: &DocumentStore, id: NodeId, local: &str) -> ElementState {
+    form_states_for(store, id, local, ElementState::all())
+}
+
+/// `form_states`, skipping the costlier states outside `want` (validity, ranges, `:default`
+/// and a radio group's `:indeterminate`): those may be missing from the result.
+pub(crate) fn form_states_for(
+    store: &DocumentStore,
+    id: NodeId,
+    local: &str,
+    want: ElementState,
+) -> ElementState {
     let mut state = ElementState::empty();
     let form_control = matches!(
         local,
@@ -466,30 +686,38 @@ pub(super) fn form_states(store: &DocumentStore, id: NodeId, local: &str) -> Ele
                 "radio" => {
                     if is_checked(store, id) {
                         state |= ElementState::CHECKED;
-                    } else if !radio_group_checked(store, id) {
+                    } else if want.contains(ElementState::INDETERMINATE)
+                        && !radio_group_checked(store, id)
+                    {
                         state |= ElementState::INDETERMINATE;
                     }
                     if attr(store, id, "checked").is_some() {
                         state |= ElementState::DEFAULT;
                     }
                 }
-                "submit" | "image" if is_default_button(store, id) => {
+                "submit" | "image"
+                    if want.contains(ElementState::DEFAULT) && is_default_button(store, id) =>
+                {
                     state |= ElementState::DEFAULT;
                 }
                 _ => {}
             }
-            if matches!(kind, "number" | "range") && will_validate(store, id) {
-                let has_range = kind == "range"
-                    || attr(store, id, "min").is_some()
-                    || attr(store, id, "max").is_some();
-                if has_range {
-                    let value = control_value(store, id).trim().parse::<f64>().ok();
-                    state |=
-                        if kind == "number" && value.is_some_and(|v| out_of_range(store, id, v)) {
+            // Chromium: an empty steppable value is in range; one with a value is in or
+            // out of range only when the input has a minimum or a maximum.
+            if want.intersects(ElementState::INRANGE | ElementState::OUTOFRANGE)
+                && will_validate(store, id)
+            {
+                let value = input_value(store, id, kind);
+                if let Some(range) = range_check(store, id, kind, &value) {
+                    if !range.has_value {
+                        state |= ElementState::INRANGE;
+                    } else if range.has_limits {
+                        state |= if range.underflow || range.overflow {
                             ElementState::OUTOFRANGE
                         } else {
                             ElementState::INRANGE
                         };
+                    }
                 }
             }
         }
@@ -530,8 +758,12 @@ pub(super) fn form_states(store: &DocumentStore, id: NodeId, local: &str) -> Ele
                 state |= ElementState::DEFAULT;
             }
         }
-        "button" if is_default_button(store, id) => {
-            state |= ElementState::DEFAULT;
+        "button" => {
+            // Chromium matches :optional on buttons.
+            state |= ElementState::OPTIONAL_;
+            if want.contains(ElementState::DEFAULT) && is_default_button(store, id) {
+                state |= ElementState::DEFAULT;
+            }
         }
         "progress" if attr(store, id, "value").is_none() => {
             state |= ElementState::INDETERMINATE;
@@ -546,6 +778,9 @@ pub(super) fn form_states(store: &DocumentStore, id: NodeId, local: &str) -> Ele
         };
     }
     // Validity: candidates report their own; forms and fieldsets report their controls'.
+    if !want.intersects(ElementState::VALID | ElementState::INVALID) {
+        return state;
+    }
     if matches!(local, "input" | "textarea" | "select" | "button") {
         if will_validate(store, id) {
             state |= if is_invalid(store, id) {

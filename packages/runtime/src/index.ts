@@ -265,10 +265,12 @@ import {
 } from "./html-constants.js";
 import { fragmentFromHtml } from "./html-fragment.js";
 import {
+  controlStateFlags,
   getHTMLElementState,
   htmlElementState,
   htmlElementToStringTag,
   setSelectorFormState,
+  styloDirtyControls,
   type SelectionDirection
 } from "./html-state.js";
 import {
@@ -301,7 +303,6 @@ import { installIndexedCollectionAccessors, toggleBooleanAttribute } from "./htm
 import {
   inputDateToValue,
   inputNumberToValue,
-  inputRangeValidity,
   inputValueAsDate,
   inputValueAsNumber,
   sanitizeInputValue,
@@ -385,6 +386,7 @@ import {
   elementDisplay,
   normalizeScrollValue,
   noteShadowRootForStyle,
+  flushStyloControls,
   noteStyleMutation,
   renderedInnerText,
   styloCheckVisibility,
@@ -6176,6 +6178,10 @@ export class Document extends Node {
   }
 
   #syncSelectorState(selector: string, subject?: NodeId): void {
+    // Form pseudo-classes read the runtime's control state (values, custom validity).
+    if (styloDirtyControls.size > 0) {
+      flushStyloControls();
+    }
     // Syncing the target can bump the mutation version, which the focus sync records.
     this.#syncSelectorTarget(selector);
     this.#syncSelectorDirection(selector, subject);
@@ -6207,12 +6213,7 @@ export class Document extends Node {
         continue;
       }
       changed =
-        this._native.setControlState(
-          id,
-          state.value ?? null,
-          Boolean(state.indeterminate),
-          Boolean(state.customValidityMessage)
-        ) || changed;
+        this._native.setControlState(id, state.value ?? null, controlStateFlags(state)) || changed;
     }
     if (changed) {
       this._bumpMutationVersion(true, false);
@@ -10585,22 +10586,48 @@ export class HTMLElement extends Element {
     if (customValidity) {
       return customValidity;
     }
-    const range =
-      this.localName === "input"
-        ? inputRangeValidity(this)
-        : { rangeOverflow: false, rangeUnderflow: false, stepMismatch: false };
+    // native-core computes it for :valid and :invalid too.
+    flushPendingElementInit(this);
+    if (styloDirtyControls.size > 0) {
+      flushStyloControls();
+    }
+    const flags = this._document._native.validityFlags(this._id);
     return new ValidityState({
-      badInput: this.#isBadInput(),
-      customError: (htmlElementState.get(this)?.customValidityMessage ?? "") !== "",
+      badInput: false,
+      customError: (flags & 512) !== 0,
+      // An ECMAScript regular expression, which native-core doesn't evaluate.
       patternMismatch: this.#isPatternMismatch(),
-      rangeOverflow: range.rangeOverflow,
-      rangeUnderflow: range.rangeUnderflow,
-      stepMismatch: range.stepMismatch,
-      tooLong: this.#isTooLong(),
-      tooShort: this.#isTooShort(),
-      typeMismatch: this.#isTypeMismatch(),
-      valueMissing: this.#isValueMissing()
+      rangeOverflow: (flags & 64) !== 0,
+      rangeUnderflow: (flags & 32) !== 0,
+      stepMismatch: (flags & 128) !== 0,
+      tooLong: (flags & 8) !== 0,
+      tooShort: (flags & 16) !== 0,
+      typeMismatch: (flags & 2) !== 0,
+      valueMissing: (flags & 1) !== 0
     });
+  }
+
+  #isPatternMismatch(): boolean {
+    if (this.localName !== "input" || this.value === "") {
+      return false;
+    }
+    const type = canonicalInputType(this);
+    const pattern = getAttributeOf(this, "pattern");
+    if (!pattern || !PATTERN_INPUT_TYPES.has(type)) {
+      return false;
+    }
+    let regExp: RegExp;
+    try {
+      // The pattern must compile by itself, so it can't close the wrapping group.
+      new RegExp(pattern, "v");
+      regExp = new RegExp(`^(?:${pattern})$`, "v");
+    } catch {
+      // An invalid pattern is ignored.
+      return false;
+    }
+    return type === "email" && hasAttributeOf(this, "multiple")
+      ? this.value.split(",").some((address) => !regExp.test(address))
+      : !regExp.test(this.value);
   }
 
   get validationMessage(): string {
@@ -10812,135 +10839,6 @@ export class HTMLElement extends Element {
       this.textContent = defaultValue;
       outputDefaultValueOverrides.delete(this);
     }
-  }
-
-  #isValueMissing(): boolean {
-    if (!["input", "select", "textarea"].includes(this.localName)) {
-      return false;
-    }
-    // A radio button is missing its value when any button in its group is
-    // required and none is checked.
-    if (this.localName === "input" && canonicalInputType(this) === "radio") {
-      const group = radioGroupElementsFor(this);
-      return (
-        group.some((radio) => hasAttributeOf(radio, "required")) &&
-        !group.some((radio) => radio.checked)
-      );
-    }
-    if (!hasAttributeOf(this, "required")) {
-      return false;
-    }
-    if (this.localName === "select") {
-      return isSelectValueMissing(this);
-    }
-    if (this.localName === "input") {
-      const type = canonicalInputType(this);
-      if (type === "checkbox") {
-        return !this.checked;
-      }
-      // A text-like input that is not mutable (disabled or readonly) is not
-      // required to have a value, as in Chromium; a checkbox or select still is.
-      if (
-        readonlyInputTypes.has(type) &&
-        (isDisabledFormElement(this) || hasAttributeOf(this, "readonly"))
-      ) {
-        return false;
-      }
-    }
-    if (
-      this.localName === "textarea" &&
-      (isDisabledFormElement(this) || hasAttributeOf(this, "readonly"))
-    ) {
-      return false;
-    }
-    return this.value === "";
-  }
-
-  #isTypeMismatch(): boolean {
-    if (this.localName !== "input" || this.value === "") {
-      return false;
-    }
-    const type = this.type.toLowerCase();
-    if (type === "email") {
-      return hasAttributeOf(this, "multiple")
-        ? this.value.split(",").some((address) => !VALID_EMAIL.test(address))
-        : !VALID_EMAIL.test(this.value);
-    }
-    if (type === "url") {
-      try {
-        new URL(this.value);
-        return false;
-      } catch {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  #isPatternMismatch(): boolean {
-    if (this.localName !== "input" || this.value === "") {
-      return false;
-    }
-    const type = canonicalInputType(this);
-    const pattern = getAttributeOf(this, "pattern");
-    if (!pattern || !PATTERN_INPUT_TYPES.has(type)) {
-      return false;
-    }
-    let regExp: RegExp;
-    try {
-      // The pattern must compile by itself, so it can't close the wrapping group.
-      new RegExp(pattern, "v");
-      regExp = new RegExp(`^(?:${pattern})$`, "v");
-    } catch {
-      // An invalid pattern is ignored.
-      return false;
-    }
-    return type === "email" && hasAttributeOf(this, "multiple")
-      ? this.value.split(",").some((address) => !regExp.test(address))
-      : !regExp.test(this.value);
-  }
-
-  #isBadInput(): boolean {
-    if (!this.#isNumericValidationInput()) {
-      return false;
-    }
-    return this.value !== "" && !Number.isFinite(Number(this.value));
-  }
-
-  #isNumericValidationInput(): boolean {
-    return (
-      this.localName === "input" &&
-      (this.type.toLowerCase() === "number" || this.type.toLowerCase() === "range") &&
-      this.value !== ""
-    );
-  }
-
-  // tooShort and tooLong apply only to a value the user edited: Chromium
-  // reports neither for a value set by script. native-dom has no real
-  // editing, so an input event at the control, as user-event and other
-  // input simulators dispatch, counts as an edit.
-  #isTooShort(): boolean {
-    if (
-      !["input", "textarea"].includes(this.localName) ||
-      this.value === "" ||
-      !htmlElementState.get(this)?.valueEditedByUser
-    ) {
-      return false;
-    }
-    const minLength = Number.parseInt(getAttributeOf(this, "minlength") ?? "", 10);
-    return Number.isFinite(minLength) && this.value.length < minLength;
-  }
-
-  #isTooLong(): boolean {
-    if (
-      !["input", "textarea"].includes(this.localName) ||
-      this.value === "" ||
-      !htmlElementState.get(this)?.valueEditedByUser
-    ) {
-      return false;
-    }
-    const maxLength = Number.parseInt(getAttributeOf(this, "maxlength") ?? "", 10);
-    return Number.isFinite(maxLength) && this.value.length > maxLength;
   }
 }
 
@@ -12955,6 +12853,7 @@ export class HTMLMediaElement extends HTMLElement {
       return;
     }
     this.#paused = true;
+    getHTMLElementState(this).playing = false;
     this.dispatchEvent(mediaEvent("pause"));
   }
 
@@ -12963,6 +12862,7 @@ export class HTMLMediaElement extends HTMLElement {
       return Promise.resolve();
     }
     this.#paused = false;
+    getHTMLElementState(this).playing = true;
     this.dispatchEvent(mediaEvent("play"));
     this.dispatchEvent(mediaEvent("playing"));
     return Promise.resolve();

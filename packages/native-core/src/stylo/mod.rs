@@ -10,10 +10,11 @@ mod carried;
 pub mod declarations;
 mod dom;
 mod effects;
-mod forms;
+pub(crate) mod forms;
 mod hints;
 mod media;
 pub mod sheets;
+mod validity;
 mod verify;
 
 pub use effects::ActiveEffect;

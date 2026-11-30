@@ -7,7 +7,8 @@ import {
   type HTMLFormElement,
   type HTMLElement,
   type HTMLInputElement,
-  type HTMLSelectElement
+  type HTMLSelectElement,
+  type HTMLVideoElement
 } from "./index.js";
 
 describe("wrapper metadata binding", () => {
@@ -670,5 +671,65 @@ describe("querySelectorAll result storage", () => {
       expect(ids(fieldset.elements)).toEqual(["i1", "i2"]);
     }
     expect(ids(list)).toEqual(["r0", "r1", "r2", "r3"]);
+  });
+});
+
+describe("form pseudo-classes", () => {
+  // Expected values from Chromium.
+  const html = `<style>input:invalid { color: rgb(255, 0, 0) }</style><form id=f>
+    <input id=pat pattern="\\d+" value=abc><input id=num type=number required value=abc>
+    <input id=date type=date min=2020-01-01 value=2019-01-01><input id=step type=number step=2 value=3>
+    <input id=ph placeholder=x><input id=len minlength=3><video id=v></video></form>`;
+  const ids = (list: Iterable<Element>) => Array.from(list, (element) => element.id);
+
+  it("match in selector APIs as in stylesheets, from the element's own validity", () => {
+    const window = new Window({ html });
+    const { document } = window;
+    // Chromium also matches #pat (a pattern mismatch), which native-core doesn't check yet.
+    expect(ids(document.querySelectorAll(":invalid"))).toEqual(["f", "num", "date"]);
+    expect(ids(document.querySelectorAll(":out-of-range"))).toEqual(["date"]);
+    expect(ids(document.querySelectorAll(":in-range"))).toEqual(["num"]);
+    expect(ids(document.querySelectorAll(":paused"))).toEqual(["v"]);
+    for (const element of document.querySelectorAll("input:not([pattern])")) {
+      const input = element as HTMLInputElement;
+      const invalid = input.validity?.valid === false;
+      expect(input.matches(":invalid"), input.id).toBe(invalid);
+      expect(window.getComputedStyle(input).color, input.id).toBe(
+        invalid ? "rgb(255, 0, 0)" : "rgb(0, 0, 0)"
+      );
+    }
+    expect(document.getElementById("num")!.matches("form :invalid")).toBe(true);
+    expect(() => document.querySelector(":bogus")).toThrow(window.DOMException);
+  });
+
+  it("see script changes made just before the query", () => {
+    const { document } = new Window({ html });
+    const pat = document.getElementById("pat") as HTMLInputElement;
+    pat.setAttribute("pattern", "[a-c]+");
+    expect(pat.validity?.patternMismatch).toBe(false);
+    pat.value = "12";
+    expect(pat.validity?.patternMismatch).toBe(true);
+    const date = document.getElementById("date") as HTMLInputElement;
+    date.value = "2021-01-01";
+    expect(date.matches(":invalid")).toBe(false);
+    date.setAttribute("min", "2022-01-01");
+    expect(date.matches(":out-of-range")).toBe(true);
+    date.setCustomValidity("bad");
+    date.removeAttribute("min");
+    expect(date.matches(":invalid")).toBe(true);
+    expect(date.validity?.customError).toBe(true);
+    const ph = document.getElementById("ph") as HTMLInputElement;
+    ph.value = "q";
+    expect(ph.matches(":placeholder-shown")).toBe(false);
+    // minlength applies only to a value the user edited.
+    const len = document.getElementById("len") as HTMLInputElement;
+    len.value = "ab";
+    expect(len.matches(":invalid")).toBe(false);
+    len.dispatchEvent(new (document.defaultView as Window).InputEvent("input"));
+    expect(len.validity?.tooShort).toBe(true);
+    expect(len.matches(":invalid")).toBe(true);
+    const video = document.getElementById("v") as HTMLVideoElement;
+    void video.play();
+    expect(ids(document.querySelectorAll(":playing"))).toEqual(["v"]);
   });
 });

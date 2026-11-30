@@ -899,3 +899,53 @@ fn queries_a_small_subtree_among_many_indexed_elements() {
         64
     );
 }
+
+#[cfg(feature = "stylo")]
+#[test]
+fn matches_form_pseudo_classes_as_stylesheets_do() {
+    // Expected lists from Chromium.
+    let store = parse_html_document(
+        "<form id=f><input id=req required><input id=ro readonly><input id=ph placeholder=x>\
+         <input id=num type=number min=1 max=5 value=9><input id=empty type=number required value=abc>\
+         <input id=d type=date min=2020-01-01 value=2019-01-01><input id=st type=number step=2 value=3>\
+         <input id=pat pattern=\"\\d+\" value=abc><input id=ok pattern=\"\\d+\" value=12>\
+         <button id=b>b</button><input id=dis disabled required><video id=v></video></form>",
+    )
+    .unwrap();
+    let doc = store.document_node();
+    let ids = |selector: &str| -> Vec<String> {
+        query_selector_all(&store, doc, selector)
+            .unwrap()
+            .into_iter()
+            .map(|id| match &store.node(id).unwrap().kind {
+                crate::NodeKind::Element(e) => e.attributes.get("id").unwrap_or("").to_owned(),
+                _ => unreachable!(),
+            })
+            .collect()
+    };
+    assert_eq!(ids(":required"), ["req", "empty", "dis"]);
+    assert_eq!(ids(":placeholder-shown"), ["ph"]);
+    assert_eq!(ids("input:read-only"), ["ro", "dis"]);
+    assert_eq!(ids(":in-range"), ["empty"]);
+    assert_eq!(ids(":out-of-range"), ["num", "d"]);
+    // Chromium also counts #pat's pattern mismatch, which only the runtime checks.
+    assert_eq!(ids(":invalid"), ["f", "req", "num", "empty", "d"]);
+    assert_eq!(ids(":valid"), ["ph", "st", "pat", "ok", "b"]);
+    assert_eq!(ids(":default"), ["b"]);
+    assert_eq!(ids("button:optional"), ["b"]);
+    assert_eq!(ids(":paused"), ["v"]);
+    for never in [
+        ":playing",
+        ":user-invalid",
+        ":user-valid",
+        ":autofill",
+        ":-webkit-autofill",
+        ":fullscreen",
+    ] {
+        assert!(ids(never).is_empty(), "{never}");
+    }
+    assert!(matches!(
+        query_selector_all(&store, doc, ":bogus"),
+        Err(SelectorError::Unsupported(_))
+    ));
+}

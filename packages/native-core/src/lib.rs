@@ -1655,26 +1655,43 @@ impl NativeDocument {
             .map_err(to_napi_error)
     }
 
-    /// Mirrors a form control's runtime-only state (current value when dirty,
-    /// `indeterminate`, a custom validity message) for selector matching.
+    /// Mirrors an element's runtime-only state for selector matching and validation:
+    /// a form control's current value when dirty, and `flags`: 1 `indeterminate`,
+    /// 2 a custom validity message, 4 the user edited the value, 8 a media element
+    /// is playing.
     #[napi]
     pub fn set_control_state(
         &mut self,
         element_id: i64,
         value: Option<String>,
-        indeterminate: bool,
-        custom_error: bool,
+        flags: u32,
     ) -> Result<bool> {
         self.store
             .set_control_state(
                 decode_node_id(element_id)?,
                 document::ControlState {
                     value,
-                    indeterminate,
-                    custom_error,
+                    indeterminate: flags & 1 != 0,
+                    custom_error: flags & 2 != 0,
+                    edited: flags & 4 != 0,
+                    playing: flags & 8 != 0,
                 },
             )
             .map_err(to_napi_error)
+    }
+
+    /// An HTML form control's ValidityState as flags: 1 valueMissing, 2 typeMismatch,
+    /// 8 tooLong, 16 tooShort, 32 rangeUnderflow, 64 rangeOverflow,
+    /// 128 stepMismatch, 512 customError. The same check `:valid` and `:invalid` use;
+    /// the runtime adds patternMismatch.
+    #[napi]
+    pub fn validity_flags(&self, element_id: i64) -> Result<u32> {
+        let id = decode_node_id(element_id)?;
+        self.store.node(id).map_err(to_napi_error)?;
+        #[cfg(feature = "stylo")]
+        return Ok(stylo::forms::validity(&self.store, id));
+        #[cfg(not(feature = "stylo"))]
+        Ok(0)
     }
 
     /// Records the document fragment `root_id` as the shadow root of `host_id`.

@@ -91,6 +91,11 @@ pub(crate) struct ControlState {
     pub(crate) value: Option<String>,
     pub(crate) indeterminate: bool,
     pub(crate) custom_error: bool,
+    /// The user edited the value (an `input` event reached the control), which arms
+    /// `tooLong` and `tooShort`.
+    pub(crate) edited: bool,
+    /// A media element is playing (`:playing`, `:paused`).
+    pub(crate) playing: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -464,6 +469,11 @@ impl DocumentStore {
     #[cfg(feature = "stylo")]
     pub(crate) fn control_state(&self, id: NodeId) -> Option<&ControlState> {
         self.control_states.get(&id)
+    }
+
+    /// Whether the runtime is playing the media element `id`.
+    pub(crate) fn media_playing(&self, id: NodeId) -> bool {
+        self.control_states.get(&id).is_some_and(|s| s.playing)
     }
 
     /// Mirrors runtime-only control state; returns whether it changed.

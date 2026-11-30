@@ -7,6 +7,8 @@ export interface HTMLElementState {
   files?: FileList;
   height?: number;
   indeterminate?: boolean;
+  /** A media element is playing, for `:playing` and `:paused`. */
+  playing?: boolean;
   popoverTargetElement?: HTMLElement | null;
   returnValue?: string;
   selected?: boolean | null;
@@ -32,6 +34,16 @@ export const htmlElementState = new WeakMap<HTMLElement, HTMLElementState>();
  * Stylo; see `enableStyloControlTracking`.
  */
 export const styloDirtyControls = new Set<HTMLElement>();
+
+/** The flags native-core's `setControlState` takes for `state`. */
+export function controlStateFlags(state: HTMLElementState | undefined): number {
+  return (
+    (state?.indeterminate ? 1 : 0) |
+    (state?.customValidityMessage ? 2 : 0) |
+    (state?.valueEditedByUser ? 4 : 0) |
+    (state?.playing ? 8 : 0)
+  );
+}
 let styloTracksControls = false;
 
 let onFirstDirtyControl: (() => void) | null = null;
