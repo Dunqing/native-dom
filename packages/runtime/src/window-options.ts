@@ -29,6 +29,12 @@ export interface WindowOptions {
       width?: number;
     };
   };
+  /**
+   * What setTimeout and setInterval return: `"window"` (the default) returns integer ids,
+   * as browsers do; `"node"` returns Node's Timeout objects, for Node libraries that call
+   * `unref()` or `ref()` on them once the window's timers are the globals.
+   */
+  timers?: "window" | "node";
   url?: string;
   width?: number;
 }
@@ -41,6 +47,7 @@ export interface NormalizedWindowOptions {
   layout: boolean;
   navigatorUserAgent?: string;
   settings?: WindowOptions["settings"];
+  timers: "window" | "node";
   url: string;
   width: number;
 }
@@ -95,6 +102,7 @@ export function normalizeWindowOptions(
       layout: htmlOrOptions.layout === true,
       navigatorUserAgent: htmlOrOptions.settings?.navigator?.userAgent,
       settings: htmlOrOptions.settings,
+      timers: htmlOrOptions.timers === "node" ? "node" : "window",
       url: htmlOrOptions.url ?? url,
       width
     };
@@ -107,6 +115,7 @@ export function normalizeWindowOptions(
     html: htmlOrOptions ?? "",
     layout: false,
     settings: undefined,
+    timers: "window",
     url,
     width: 1024
   };
@@ -281,11 +290,92 @@ export function createRequestConstructor(location: { href: string }): typeof glo
   return NativeDOMRequest as typeof globalThis.Request;
 }
 
+// Node's own fetch, before test code or libraries replace the global.
+const nodeFetch = globalThis.fetch;
+
 export function createFetchFunction(location: { href: string }): typeof globalThis.fetch {
   // Test environments can install this wrapper as globalThis.fetch after setup.
   const hostFetch = globalThis.fetch;
+  if (hostFetch !== nodeFetch) {
+    return (input, init) =>
+      hostFetch.call(globalThis, resolveRequestInput(input, location.href), init);
+  }
   return (input, init) =>
-    hostFetch.call(globalThis, resolveRequestInput(input, location.href), init);
+    hostFetch.call(globalThis, resolveRequestInput(input, location.href), withHostDispatcher(init));
+}
+
+/** The caller's init, read through, with the host dispatcher unless it names one. */
+function withHostDispatcher(init: RequestInit | undefined): RequestInit {
+  if (init == null) {
+    return { dispatcher: hostDispatcher } as RequestInit;
+  }
+  if ((init as { dispatcher?: unknown }).dispatcher !== undefined) {
+    return init;
+  }
+  const hostInit = Object.create(init) as RequestInit & { dispatcher?: unknown };
+  hostInit.dispatcher = hostDispatcher;
+  return hostInit;
+}
+
+interface UndiciDispatcher {
+  constructor: new (options?: object) => UndiciDispatcher;
+  dispatch(options: object, handler: object): boolean;
+}
+
+// Host networking runs on Node's timers, not the page's. Node's bundled undici, behind
+// fetch and so behind the window's fetch and XMLHttpRequest, calls the global
+// setTimeout, which test environments make the window's (integer ids) and fake-timer
+// libraries replace, and calls unref() and refresh() on what it gets back. In place of
+// Node's default Agent, requests go through an Agent of the same class that sets no
+// timers: no connect, headers or body timeouts, and no kept-alive sockets, whose idle
+// timer is the one undici arms after every response. A dispatcher the caller or the
+// suite installed (a MockAgent, a proxy) is used as it is.
+const globalDispatcherKey = Symbol.for("undici.globalDispatcher.1");
+let seenGlobalDispatcher: UndiciDispatcher | undefined;
+let timerFreeAgent: UndiciDispatcher | null = null;
+
+const hostDispatcher = {
+  dispatch(options: object, handler: object): boolean {
+    const current = (globalThis as unknown as Record<symbol, UndiciDispatcher>)[
+      globalDispatcherKey
+    ];
+    if (current !== seenGlobalDispatcher) {
+      seenGlobalDispatcher = current;
+      timerFreeAgent = isDefaultAgent(current)
+        ? new current.constructor({ headersTimeout: 0, bodyTimeout: 0, connect: { timeout: 0 } })
+        : null;
+    }
+    return timerFreeAgent
+      ? timerFreeAgent.dispatch({ ...options, reset: true }, handler)
+      : current.dispatch(options, handler);
+  }
+};
+
+/** Whether undici's Agent has the options a new Agent of its class has. */
+function isDefaultAgent(dispatcher: UndiciDispatcher | undefined): dispatcher is UndiciDispatcher {
+  if (dispatcher?.constructor?.name !== "Agent") {
+    return false;
+  }
+  const options = agentOptions(dispatcher);
+  const defaults = agentOptions(new dispatcher.constructor());
+  if (options === null || defaults === null) {
+    return false;
+  }
+  const keys = Object.keys(options);
+  return (
+    keys.length === Object.keys(defaults).length &&
+    keys.every((key) => Object.is(options[key], defaults[key]))
+  );
+}
+
+function agentOptions(agent: object): Record<string, unknown> | null {
+  const key = Object.getOwnPropertySymbols(agent).find(
+    (symbol) => symbol.description === "options"
+  );
+  const options = key === undefined ? undefined : (agent as Record<symbol, unknown>)[key];
+  return typeof options === "object" && options !== null
+    ? (options as Record<string, unknown>)
+    : null;
 }
 
 function resolveRequestInput(

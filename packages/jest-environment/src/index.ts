@@ -24,24 +24,30 @@ const skippedNames = new Set(["GLOBAL", "root", ...windowSelfNames]);
  */
 export default class NativeDomEnvironment extends TestEnvironment {
   readonly #layout: boolean;
+  readonly #timers: "window" | "node";
   readonly #projectConfig: EnvironmentConfig["projectConfig"];
   #window: { close(): void } | null = null;
   #restoreInterfaces: (() => void) | null = null;
 
-  /** `testEnvironmentOptions: { nativeDom: { layout: true } }` turns native layout on. */
+  /**
+   * `testEnvironmentOptions: { nativeDom: { layout: true } }` turns native layout on, and
+   * `nativeDom: { timers: "node" }` makes the timers return Node's `Timeout` objects
+   * instead of integer ids.
+   */
   constructor(config: EnvironmentConfig, context: EnvironmentContext) {
     super(config, context);
     const options = config.projectConfig.testEnvironmentOptions as {
-      nativeDom?: { layout?: unknown };
+      nativeDom?: { layout?: unknown; timers?: unknown };
     };
     this.#layout = options?.nativeDom?.layout === true;
+    this.#timers = options?.nativeDom?.timers === "node" ? "node" : "window";
     this.#projectConfig = config.projectConfig;
   }
 
   async setup(): Promise<void> {
     await super.setup();
     const { window, globals } = createWindowGlobals(
-      { layout: this.#layout },
+      { layout: this.#layout, timers: this.#timers },
       {
         subject: "@native-dom/jest-environment: testEnvironmentOptions.nativeDom.layout",
         option: "nativeDom.layout"

@@ -40,6 +40,26 @@ describe("@native-dom/jest-environment", () => {
     await environment.teardown();
   });
 
+  it.each([
+    [{}, ["number", "undefined"]],
+    [{ nativeDom: { timers: "node" } }, ["object", "function"]]
+  ])("returns the timer handles nativeDom.timers names (%j)", async (options, expected) => {
+    const environment = createEnvironment(options);
+    await environment.setup();
+    try {
+      expect(
+        run(
+          environment,
+          `const timer = setTimeout(() => {}, 0);
+           clearTimeout(timer);
+           [typeof timer, typeof timer.unref]`
+        )
+      ).toEqual(expected);
+    } finally {
+      await environment.teardown();
+    }
+  });
+
   it("refuses nativeDom.layout on a binding without layout", async () => {
     const plain = createEnvironment();
     await plain.setup();

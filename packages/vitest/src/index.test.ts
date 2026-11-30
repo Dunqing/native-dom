@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vite-plus/test";
+import type { AddressInfo } from "node:net";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { hostLazyGlobalNames } from "@native-dom/runtime";
 import { environment, fileResetKey, type FileReset } from "./index.js";
 
@@ -61,6 +62,60 @@ describe("native-dom Vitest environment", () => {
       await teardown();
     }
   });
+
+  it.each([
+    [{}, "number"],
+    [{ nativeDom: { timers: "node" } }, "object"]
+  ])(
+    "runs real fetch and XMLHttpRequest requests on Node's timers (%j)",
+    async (options, handle) => {
+      // Node's bundled undici calls the global setTimeout, which is the window's here, and
+      // unrefs what it returns, as its keep-alive timer does once a response completes.
+      // Imported here: node:http loads undici, which the first test checks is unloaded.
+      const { createServer } = await import("node:http");
+      const server = createServer((_request, response) => response.end("ok"));
+      await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+      const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
+      const errors: unknown[] = [];
+      const record = (error: unknown) => errors.push(error);
+      process.on("uncaughtException", record);
+      process.on("unhandledRejection", record);
+      const result = environment.setup(globalThis, options) as { teardown(global: object): void };
+      try {
+        const timer = setTimeout(() => {}, 0);
+        expect(typeof timer).toBe(handle);
+        clearTimeout(timer);
+        expect(await (await fetch(url)).text()).toBe("ok");
+        const request = new XMLHttpRequest();
+        request.open("GET", url);
+        const loaded = new Promise((resolve, reject) => {
+          request.onload = resolve;
+          request.onerror = reject;
+        });
+        request.send();
+        await loaded;
+        expect(request.responseText).toBe("ok");
+        // Fake timers probe the window's and return integer ids as well.
+        vi.useFakeTimers({
+          toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"]
+        });
+        try {
+          expect(await (await fetch(url)).text()).toBe("ok");
+          await new Promise((resolve) => setImmediate(resolve));
+        } finally {
+          vi.useRealTimers();
+        }
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        expect(errors).toEqual([]);
+      } finally {
+        result.teardown(globalThis);
+        process.off("uncaughtException", record);
+        process.off("unhandledRejection", record);
+        server.closeAllConnections();
+        server.close();
+      }
+    }
+  );
 
   it("refuses nativeDom.layout on a binding without layout", async () => {
     const { global, teardown } = await setupEnvironment();

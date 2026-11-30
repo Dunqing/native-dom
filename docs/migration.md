@@ -212,7 +212,25 @@ calls them without `window.` too. Vitest's jsdom and happy-dom environments leav
 Node's timers in place, which return `Timeout` objects, so code that calls `.unref()`,
 `.ref()`, `.hasRef()` or `.refresh()` on a handle throws a `TypeError` here. Cancel with
 `clearTimeout(id)` or `clearInterval(id)`, which take the integer; for a Node-only timer,
-call `.unref?.()` or import the timers from `node:timers`.
+call `.unref?.()` or import the timers from `node:timers`. Jest's jsdom environment
+returns integers as well.
+
+native-dom's own networking stays off the page's timers: Node's bundled undici, behind
+`fetch()` and `XMLHttpRequest`, calls the global `setTimeout()` and unrefs the timer, so
+the window's `fetch()` runs it without timeouts or kept-alive connections, which works
+under fake timers too, and its other timers get a Node `Timeout`. A dispatcher the suite
+installs (an undici `MockAgent` or `ProxyAgent`) is used as it is. When a suite's other Node libraries (database clients, `ws`,
+`node-fetch`) call `.unref()` or `.ref()` on the global timers' handles, set the `timers`
+option to `"node"`, which makes the global timers return Node's `Timeout` objects:
+
+```ts
+// vitest.config.ts
+export default defineConfig({
+  test: { environment: "native-dom", environmentOptions: { nativeDom: { timers: "node" } } }
+});
+```
+
+With Jest, set `testEnvironmentOptions: { nativeDom: { timers: "node" } }`.
 
 ### Fix: DOMRect in mocks
 

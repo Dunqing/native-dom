@@ -2131,6 +2131,18 @@ describe("runtime platform", () => {
     await new Promise((resolve) => setTimeout(resolve, 5));
     expect(fired).toEqual([]);
 
+    // timers: "node" returns Node's Timeout objects, which clear the timer they name.
+    const nodeTimers = new Window({ timers: "node" });
+    const nodeTimeout = nodeTimers.setTimeout(() => fired.push("node timeout"), 0);
+    const nodeInterval = nodeTimers.setInterval(() => fired.push("node interval"), 0);
+    expect(typeof (nodeTimeout as unknown as NodeJS.Timeout).unref).toBe("function");
+    expect(typeof (nodeInterval as unknown as NodeJS.Timeout).unref).toBe("function");
+    nodeTimers.clearTimeout(nodeTimeout);
+    nodeTimers.clearInterval(nodeInterval);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(fired).toEqual([]);
+    nodeTimers.close();
+
     // A zero-delay timeout set before a frame was requested runs first.
     const order: string[] = [];
     window.setTimeout(() => order.push("timeout"), 0);

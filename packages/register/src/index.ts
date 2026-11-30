@@ -528,6 +528,11 @@ export interface RegisterOptions {
    * feature): real geometry, hit testing and scrolling. Off by default.
    */
   layout?: boolean;
+  /**
+   * `"node"` makes setTimeout and setInterval return Node's `Timeout` objects instead of
+   * integer ids, for Node libraries that call `unref()` or `ref()` on them.
+   */
+  timers?: "window" | "node";
 }
 
 /**
@@ -551,7 +556,8 @@ export function createWindowGlobals(
   const window = new Window({
     html: "<!DOCTYPE html>",
     url: "http://localhost:3000",
-    layout: options.layout === true
+    layout: options.layout === true,
+    timers: options.timers === "node" ? "node" : "window"
   });
   checkLayoutBinding(window, layoutSetting.subject, layoutSetting.option);
   const globals = new Map<string, unknown>();

@@ -761,6 +761,41 @@ const hostClearInterval = globalThis.clearInterval.bind(globalThis);
 function timerId(handle: unknown): number {
   return typeof handle === "number" ? handle : Number(handle);
 }
+
+// Host timers are separate from page timers. Node's bundled undici calls the global
+// setTimeout and setInterval, which test environments make the window's, and calls
+// unref() and refresh() on the Timeout it gets back. The window's fetch runs it without
+// timers (window-options.ts); this covers its other uses, such as WebSocket's connect
+// timeout. These are the names of the callbacks it passes (Node 22 and 24), so a page
+// timer pays one Set lookup; a match is confirmed by the caller's file before the call
+// gets a Node Timeout of its own, untracked by the window.
+const hostTimerCallbackNames = new Set(["onParserTimeout", "onTick", "onHttp2SendPing"]);
+const hostTimerCallerPrefix = "node:internal/deps/undici/";
+const hostTimerStackHolder: { stack?: unknown } = {};
+
+function isHostTimerCall(handler: unknown): boolean {
+  if (typeof handler !== "function" || !hostTimerCallbackNames.has(handler.name)) {
+    return false;
+  }
+  const errorConstructor = Error as ErrorConstructor & {
+    prepareStackTrace?: (error: Error, frames: NodeJS.CallSite[]) => unknown;
+  };
+  const prepare = errorConstructor.prepareStackTrace;
+  const limit = Error.stackTraceLimit;
+  // A few frames: the global may be a wrapper (a spy, the environment's binding)
+  // around the window's method.
+  Error.stackTraceLimit = 8;
+  errorConstructor.prepareStackTrace = (_, frames) =>
+    frames.some((frame) => frame.getFileName()?.startsWith(hostTimerCallerPrefix) === true);
+  try {
+    Error.captureStackTrace(hostTimerStackHolder, isHostTimerCall);
+    return hostTimerStackHolder.stack === true;
+  } finally {
+    hostTimerStackHolder.stack = undefined;
+    errorConstructor.prepareStackTrace = prepare;
+    Error.stackTraceLimit = limit;
+  }
+}
 const hostQueueMicrotask = globalThis.queueMicrotask.bind(globalThis);
 const simpleElementNamePattern = /^[a-z][a-z0-9-]*$/i;
 const asciiAlphaStartedNamePattern = /^[a-z][^\t\n\f\r \0/>]*$/i;
@@ -2216,6 +2251,7 @@ export class Window extends EventTarget {
   #idlePeriodAfterFrame = false;
   readonly #timeouts = new Set<TimerHandle | number>();
   readonly #intervals = new Set<TimerHandle | number>();
+  readonly #nodeTimers: boolean;
   readonly #asyncTasks = new Set<Promise<unknown>>();
   #waitUntilCompletePromise: Promise<void> | null = null;
   #closed = false;
@@ -2751,6 +2787,7 @@ export class Window extends EventTarget {
     Object.defineProperties(this, windowLazyHostProperties);
     const options = normalizeWindowOptions(htmlOrOptions, url);
     this._nativeLayout = options.layout;
+    this.#nodeTimers = options.timers === "node";
     this._viewportWidth = options.width;
     this._viewportHeight = options.height;
     this.outerWidth = options.width;
@@ -2815,20 +2852,24 @@ export class Window extends EventTarget {
 
   // Timer handles are integers, as in browsers: code compares them with
   // `typeof id === "number"` or keys maps by them. Node's Timeout converts to
-  // its id, and Node's clearTimeout and clearInterval take that id.
+  // its id, and Node's clearTimeout and clearInterval take that id. The
+  // `timers: "node"` option returns the Timeout itself, for Node libraries that
+  // call unref() or ref() on the global timers' handles.
   setTimeout(handler: TimerHandler, timeout?: number, ...arguments_: unknown[]): number {
+    if (isHostTimerCall(handler)) {
+      return hostSetTimeout(handler as () => void, timeout, ...arguments_) as unknown as number;
+    }
     this.#timeoutCount++;
-    const handle = timerId(
-      hostSetTimeout(() => {
-        this.#timeouts.delete(handle);
-        if (this.#closed) {
-          return;
-        }
-        this.#runTimerHandler(handler, arguments_);
-      }, timeout)
-    );
+    const timer = hostSetTimeout(() => {
+      this.#timeouts.delete(handle);
+      if (this.#closed) {
+        return;
+      }
+      this.#runTimerHandler(handler, arguments_);
+    }, timeout);
+    const handle = this.#nodeTimers ? timer : timerId(timer);
     this.#timeouts.add(handle);
-    return handle;
+    return handle as number;
   }
 
   clearTimeout(handle?: TimerHandle | number): void {
@@ -2840,16 +2881,18 @@ export class Window extends EventTarget {
   }
 
   setInterval(handler: TimerHandler, timeout?: number, ...arguments_: unknown[]): number {
-    const handle = timerId(
-      hostSetInterval(() => {
-        if (this.#closed) {
-          return;
-        }
-        this.#runTimerHandler(handler, arguments_);
-      }, timeout)
-    );
+    if (isHostTimerCall(handler)) {
+      return hostSetInterval(handler as () => void, timeout, ...arguments_) as unknown as number;
+    }
+    const timer = hostSetInterval(() => {
+      if (this.#closed) {
+        return;
+      }
+      this.#runTimerHandler(handler, arguments_);
+    }, timeout);
+    const handle = this.#nodeTimers ? timer : timerId(timer);
     this.#intervals.add(handle);
-    return handle;
+    return handle as number;
   }
 
   clearInterval(handle?: TimerHandle | number): void {

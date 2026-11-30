@@ -390,6 +390,16 @@ function layoutOption(options: unknown): boolean {
   return nativeDom?.layout === true;
 }
 
+/**
+ * `environmentOptions: { nativeDom: { timers: "node" } }` makes the global timers return
+ * Node's `Timeout` objects instead of integer ids, for suites whose Node libraries call
+ * `unref()` or `ref()` on them. The default, `"window"`, returns integers, as browsers do.
+ */
+function timersOption(options: unknown): "window" | "node" {
+  const nativeDom = (options as { nativeDom?: { timers?: unknown } } | undefined)?.nativeDom;
+  return nativeDom?.timers === "node" ? "node" : "window";
+}
+
 const timerKeys = [
   "setTimeout",
   "clearTimeout",
@@ -424,7 +434,8 @@ export const environment: Environment = {
     const window = new Window({
       html: "<!DOCTYPE html>",
       url: "http://localhost:3000",
-      layout: layoutOption(options)
+      layout: layoutOption(options),
+      timers: timersOption(options)
     });
     checkLayoutBinding(
       window,
