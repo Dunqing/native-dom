@@ -1,0 +1,43 @@
+{
+ "task": "t103",
+ "status": "landed",
+ "sha": "30bada5",
+ "wip_branch": "wip/perf-2-t103",
+ "gate": "pass on 7a00405 (rebased on 384aef5): cargo fmt, check, typecheck, test, build, pack:js:check, test:consumer; the final amend changed only manifest/report/README data (pnpm -w fmt clean). CI not run (billing).",
+ "wpt": "full manifest at 384aef5 + this change, release binding without layout: 99,245/106,579 (93.1%), 0 unexpected; real-gap 4,791, needs-navigation 1,434, needs-layout 330, harness-limitation 779; without dom/ranges+selection 25,109/31,947 (78.6%); 1,151/2,631 files pass whole. report.json holds this run.",
+ "summary": [
+  "C1: realGaps now precede source rules; source rules get exceptMessage (missing API / wrong result messages not routed through an iframe or testdriver) so they no longer swallow real failures.",
+  "At 382ecfa this moved 597 failures in 47 files to real-gap, each with a reason checked against Chromium 158 (probe api.cjs in the worker container).",
+  "C2: Range-mutations-replaceChild reason corrected (Chromium 60/60, [1,1] vs native-dom [2,2]); the runtime Range bug is a follow-up.",
+  "C3: README headline gives 93.1% overall and 78.6% without dom/ranges and selection, file pass count, and what '0 unexpected' means; tests/compat/wpt/README.md documents the new order."
+ ],
+ "newly_real_groups_at_382ecfa": {
+  "attribute selector '[foo i =\\'bar\\']' accepted (attribute-case/syntax.html)": 194,
+  "scoped custom element registries missing (initialize, customElementRegistry; 9 files)": 179,
+  "createValueRange/OpaqueRange missing (9 files; Chromium 158 has it)": 98,
+  "showPopover missing (7 files)": 23,
+  "form validity pseudo-classes invalid selectors (fixed by 384aef5; entries removed except select-button-behaviors :default)": 21,
+  "caretPositionFromPoint/caretRangeFromPoint missing (5 files)": 18,
+  "setHTMLUnsafe missing (3 files)": 13,
+  ":filtered/:active-option (Chromium rejects too)": 10,
+  "customElements.define extends:'bgsound' etc. no NotSupportedError": 8,
+  "IntersectionObserver constructor error types (rootMargin, threshold)": 7,
+  "appendChild(null) throws HierarchyRequestError not TypeError": 6,
+  "dialog.requestClose missing": 5,
+  "CSSStyleSheet invalid baseURL no NotAllowedError": 3,
+  "form named property form.submit not returning the control": 3,
+  "constructor-from-another-window (really needs iframe; counted real-gap)": 3,
+  "ElementInternals.setFormValue on non-form-associated no NotSupportedError": 2,
+  "HTMLSelectElement.showPicker missing": 2,
+  "HTMLSubmitButtonBehavior / setSequentialFocusStartingPoint (tentative, Chromium lacks too)": 2
+ },
+ "follow_ups": [
+  "Range-mutations-replaceChild: replaceChild(node, node) must remove and reinsert (live ranges), 10 subtests.",
+  "384aef5 regressed WPT subtests that whole-file realGaps hide: radio-disconnected-group-owner 6->1/8, moveBefore-radio-groups 6->5, radio.html 9->8, form-validation-validity-valid 35->34, valueMissing 77->76 (compared against the 202b496 run). Not triaged here.",
+  "Whole-file realGaps still hide new failures inside listed files (audit C3); per-subtest or pass-count entries would catch regressions like the above."
+ ],
+ "gotchas": [
+  "Two other landings arrived mid-task (718aea2/202b496, then 384aef5/c200def); each needed a fresh full-manifest run before report.json matched main.",
+  "--reclassify paths are joined to packages/bench: use ../../tmp/wpt-raw-report.json for the default raw report."
+ ]
+}
