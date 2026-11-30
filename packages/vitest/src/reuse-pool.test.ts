@@ -139,6 +139,23 @@ describe("loadedCleanups", () => {
     expect(loadedCleanups(modules, { RTL_SKIP_AUTO_CLEANUP: "1" })).toEqual(new Set([vueCleanup]));
   });
 
+  test("doesn't read the exports of other modules, which a mock may make throw", () => {
+    const mocked = new Proxy(
+      {},
+      {
+        get() {
+          throw new Error('No "cleanup" export is defined on the mock');
+        }
+      }
+    );
+    const withMocks = new Map<string, { exports?: { cleanup?: unknown } }>([
+      ["/p/src/breakpoints.ts", { exports: mocked }],
+      ["/p/node_modules/@testing-library/react/dist/index.js", { exports: mocked }],
+      ...modules
+    ]);
+    expect(loadedCleanups(withMocks, {})).toEqual(new Set([cleanup, vueCleanup]));
+  });
+
   test("skips a `pure` entry when it is the only one loaded", () => {
     const pure = new Map([
       ["/p/node_modules/@testing-library/react/dist/pure.js", { exports: { cleanup } }]

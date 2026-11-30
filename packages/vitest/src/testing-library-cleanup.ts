@@ -37,10 +37,16 @@ export function loadedCleanups(
   const cleanups = new Set<() => unknown>();
   if (!modules) return cleanups;
   for (const [id, node] of modules) {
-    const cleanup = node.exports?.cleanup;
-    if (typeof cleanup !== "function" || pureEntry.test(id)) continue;
+    // Match the id first: a `vi.mock` module's exports throw on a name the mock doesn't define.
     const adapter = adapters.find(([path]) => path.test(id));
-    if (adapter && !env[adapter[1]]) cleanups.add(cleanup as () => unknown);
+    if (!adapter || env[adapter[1]] || pureEntry.test(id)) continue;
+    let cleanup: unknown;
+    try {
+      cleanup = node.exports?.cleanup;
+    } catch {
+      continue;
+    }
+    if (typeof cleanup === "function") cleanups.add(cleanup as () => unknown);
   }
   return cleanups;
 }
