@@ -1295,6 +1295,27 @@ describe("live ranges", () => {
     expect(points(range)).toEqual([paragraph, 1, text, 0]);
   });
 
+  it("collapse on replaceChild(node, node) as on a removal and reinsertion", () => {
+    const { document, MutationObserver } = new Window();
+    document.body.innerHTML = "<div><span></span><b></b><i></i></div>";
+    const div = document.querySelector("div")!;
+    const bold = div.children.item(1)!;
+    const range = document.createRange();
+    range.setStart(div, 2);
+    range.setEnd(div, 2);
+    const observer = new MutationObserver(() => {});
+    observer.observe(div, { childList: true });
+
+    expect(div.replaceChild(bold, bold)).toBe(bold);
+    expect(points(range)).toEqual([div, 1, div, 1]);
+    expect(div.children.item(1)).toBe(bold);
+    const records = observer.takeRecords();
+    expect(records.map((r) => [r.removedNodes.length, r.addedNodes.length])).toEqual([
+      [1, 0],
+      [0, 1]
+    ]);
+  });
+
   it("move into the new node on splitText and back on normalize", () => {
     const { document } = new Window();
     document.body.innerHTML = "<p>abcdef</p>";

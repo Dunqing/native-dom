@@ -3,7 +3,7 @@
     "repository": "https://github.com/web-platform-tests/wpt",
     "commit": "9b7a0c053ee44a9dac18000b6872596e5ff024ca"
   },
-  "generatedAt": "2026-11-30T13:10:38.908Z",
+  "generatedAt": "2026-11-30T13:41:37.812Z",
   "skippedFiles": {
     "reason": "XHTML tests need an XML parser for the test page",
     "count": 51
@@ -11,14 +11,14 @@
   "environments": {
     "native-dom": {
       "dom": "native-dom",
-      "durationMs": 1356789,
+      "durationMs": 1375276,
       "totals": {
         "files": 2631,
-        "subtests": 106579,
-        "pass": 99258,
+        "subtests": 106580,
+        "pass": 99271,
         "needs-layout": 330,
         "needs-navigation": 1434,
-        "real-gap": 4778,
+        "real-gap": 4766,
         "harness-limitation": 779,
         "unexpected": 0,
         "unclassified": 0
@@ -70,8 +70,8 @@
         },
         "dom/nodes": {
           "files": 369,
-          "subtests": 10785,
-          "pass": 8389,
+          "subtests": 10786,
+          "pass": 8390,
           "needs-layout": 9,
           "needs-navigation": 597,
           "real-gap": 1779,
@@ -82,10 +82,10 @@
         "dom/ranges": {
           "files": 68,
           "subtests": 40548,
-          "pass": 40330,
+          "pass": 40340,
           "needs-layout": 11,
           "needs-navigation": 2,
-          "real-gap": 205,
+          "real-gap": 195,
           "harness-limitation": 0,
           "unexpected": 0,
           "unclassified": 0
@@ -181,10 +181,10 @@
         "selection": {
           "files": 132,
           "subtests": 34084,
-          "pass": 33807,
+          "pass": 33809,
           "needs-layout": 1,
           "needs-navigation": 63,
-          "real-gap": 117,
+          "real-gap": 115,
           "harness-limitation": 96,
           "unexpected": 0,
           "unclassified": 0
@@ -16917,10 +16917,9 @@
         },
         {
           "file": "dom/nodes/MutationObserver-childList.html",
-          "harness": "TIMEOUT",
-          "harnessMessage": "runner timeout",
-          "subtests": 39,
-          "pass": 23,
+          "harness": "OK",
+          "subtests": 40,
+          "pass": 24,
           "failureCounts": {
             "real-gap": 16
           },
@@ -17570,7 +17569,7 @@
         {
           "file": "dom/nodes/NodeList-static-length-getter-tampered-2.html",
           "harness": "TIMEOUT",
-          "harnessMessage": "runner timeout",
+          "harnessMessage": "worker did not finish",
           "subtests": 1,
           "pass": 0,
           "failureCounts": {
@@ -17578,9 +17577,9 @@
           },
           "failureSamples": [
             {
-              "name": "NodeList (static collection) \"length\" getter tampered",
-              "status": "FAIL",
-              "message": "target.namedItem is not a function",
+              "name": "(harness)",
+              "status": "TIMEOUT",
+              "message": "worker did not finish",
               "classification": "real-gap"
             }
           ]
@@ -18654,30 +18653,7 @@
           "file": "dom/ranges/Range-mutations-replaceChild.html",
           "harness": "OK",
           "subtests": 60,
-          "pass": 50,
-          "failureCounts": {
-            "real-gap": 10
-          },
-          "failureSamples": [
-            {
-              "name": "testDiv.replaceChild(paras[0], paras[0]), with unselected range collapsed at (paras[0], 0)",
-              "status": "FAIL",
-              "message": "assert_equals: Wrong start container expected Element node <div id=\"test\"><p id=\"a\">Äb̈c̈d̈ëf̈g̈ḧ\n</p><p id=\"b\" s... but got Element node <p id=\"a\">Äb̈c̈d̈e",
-              "classification": "real-gap"
-            },
-            {
-              "name": "testDiv.replaceChild(paras[0], paras[0]), with selected range collapsed at (paras[0], 0)",
-              "status": "FAIL",
-              "message": "assert_equals: Wrong start container expected Element node <div id=\"test\"><p id=\"a\">Äb̈c̈d̈ëf̈g̈ḧ\n</p><p id=\"b\" s... but got Element node <p id=\"a\">Äb̈c̈d̈e",
-              "classification": "real-gap"
-            },
-            {
-              "name": "testDiv.replaceChild(paras[0], paras[0]), with unselected range on paras[0] from 0 to 1",
-              "status": "FAIL",
-              "message": "assert_equals: Wrong start container expected Element node <div id=\"test\"><p id=\"a\">Äb̈c̈d̈ëf̈g̈ḧ\n</p><p id=\"b\" s... but got Element node <p id=\"a\">Äb̈c̈d̈e",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 60
         },
         {
           "file": "dom/ranges/Range-mutations-replaceData.html",
@@ -38118,24 +38094,7 @@
           "file": "selection/selection-range-after-editinghost-removed.html",
           "harness": "OK",
           "subtests": 4,
-          "pass": 2,
-          "failureCounts": {
-            "real-gap": 2
-          },
-          "failureSamples": [
-            {
-              "name": "Selection range in an editing host should be collapsed where the host was after it's replaced with itself (.replaceWith)",
-              "status": "FAIL",
-              "message": "assert_equals: focusNode should be the container expected Element node <div id=\"container\"><div contenteditable=\"true\">ABC<br></... but got Element node <div co",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Selection range in an editing host should be collapsed where the host was after it's replaced with itself (.replaceChild)",
-              "status": "FAIL",
-              "message": "assert_equals: focusNode should be the container expected Element node <div id=\"container\"><div contenteditable=\"true\">ABC<br></... but got Element node <div co",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 4
         },
         {
           "file": "selection/selection-range-after-textcontrol-removed.html",

@@ -4467,6 +4467,11 @@ export class Node extends EventTarget {
     newChild = this.#adoptForMutation(newChild);
     this.#assertSameDocument(oldChild);
     if (newChild === oldChild) {
+      // The DOM Standard (and Chromium) still remove and reinsert the node, so live
+      // ranges and mutation observers see both steps; the reference child is its next sibling.
+      const next = oldChild.nextSibling;
+      this.removeChild(oldChild);
+      this.insertBefore(oldChild, next);
       return oldChild;
     }
     flushPendingElementInit(newChild);

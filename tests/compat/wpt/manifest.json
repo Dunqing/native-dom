@@ -1759,7 +1759,7 @@
     },
     {
       "file": "dom/nodes/MutationObserver-childList.html",
-      "reason": "18 of 40 subtests fail; first: r100.surroundContents is not a function"
+      "reason": "16 of 40 subtests fail; first: assert_equals: mutation records must match expected 1 but got 2"
     },
     {
       "file": "dom/nodes/MutationObserver-document.html",
@@ -2132,10 +2132,6 @@
     {
       "file": "dom/ranges/Range-in-shadow-after-the-shadow-removed.html",
       "reason": "2 of 2 subtests fail; first: Shadow root mode must be \"open\" or \"closed\"."
-    },
-    {
-      "file": "dom/ranges/Range-mutations-replaceChild.html",
-      "reason": "10 of 60 subtests fail, all replaceChild(node, node): native-dom leaves live ranges in place when the old and new child are the same node, where the DOM Standard removes and reinserts it. Chromium follows the standard and passes 60/60 (a range at (div, 2) ends at [1,1], native-dom gives [2,2]); a native-dom bug."
     },
     {
       "file": "dom/ranges/tentative/OpaqueRange-auto-disconnect.html",
@@ -3356,10 +3352,6 @@
     {
       "file": "selection/selection-modify-across-table-containing-thead.html",
       "reason": "2 of 2 subtests fail: the runner loads no ?granularity= variant, so modify() gets granularity null. First: assert_false: expected false got true"
-    },
-    {
-      "file": "selection/selection-range-after-editinghost-removed.html",
-      "reason": "2 of 4 subtests fail; first: assert_equals: focusNode should be the container expected Element node <div id=\"container\"><div contenteditable=\"true\">ABC<br></... but got Element n…"
     },
     {
       "file": "selection/selection-range-in-shadow-after-the-shadow-removed.tentative.html",
