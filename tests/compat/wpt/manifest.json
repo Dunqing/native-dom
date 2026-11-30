@@ -42,22 +42,26 @@
     {
       "category": "harness-limitation",
       "reason": "Drives input through testdriver.js, which a Node runner cannot provide.",
-      "source": "test_driver\\.(click|send_keys|Actions|bless|action_sequence)|new test_driver\\.Actions"
+      "source": "test_driver\\.(click|send_keys|Actions|bless|action_sequence)|new test_driver\\.Actions",
+      "exceptMessage": "^(?![\\s\\S]*(contentWindow|contentDocument|iframe|test_driver|\\bf is not a function|callback\\.handleEvent))[\\s\\S]*(is not a function|is not a constructor|is not defined|did not throw|is not a valid selector|threw object [\\s\\S]* expected)"
     },
     {
       "category": "harness-limitation",
       "reason": "Uses focusgroup-utils.js, which moves focus with arrow keys through test_driver.send_keys; a Node runner cannot send them.",
-      "source": "focusgroup-utils\\.js"
+      "source": "focusgroup-utils\\.js",
+      "exceptMessage": "^(?![\\s\\S]*(contentWindow|contentDocument|iframe|test_driver|\\bf is not a function|callback\\.handleEvent))[\\s\\S]*(is not a function|is not a constructor|is not defined|did not throw|is not a valid selector|threw object [\\s\\S]* expected)"
     },
     {
       "category": "needs-navigation",
       "reason": "Loads a nested or auxiliary browsing context (iframe, object, window.open, workers) or navigates, which native-dom does not do.",
-      "source": "<iframe|<object|<embed|\\.contentWindow|\\.contentDocument|window\\.open\\(|srcdoc|location\\.(href|assign|replace|reload)|history\\.(back|forward|go|pushState)|new (Shared)?Worker\\(|createHTMLDocument\\(.*\\)\\.defaultView"
+      "source": "<iframe|<object|<embed|\\.contentWindow|\\.contentDocument|window\\.open\\(|srcdoc|location\\.(href|assign|replace|reload)|history\\.(back|forward|go|pushState)|new (Shared)?Worker\\(|createHTMLDocument\\(.*\\)\\.defaultView",
+      "exceptMessage": "^(?![\\s\\S]*(contentWindow|contentDocument|iframe|test_driver|\\bf is not a function|callback\\.handleEvent))[\\s\\S]*(is not a function|is not a constructor|is not defined|did not throw|is not a valid selector|threw object [\\s\\S]* expected)"
     },
     {
       "category": "needs-layout",
       "reason": "Reads geometry or hit testing (getBoundingClientRect, offset*, client*, scroll*, elementFromPoint, observers), which needs layout native-dom does not do.",
-      "source": "getBoundingClientRect|getClientRects|\\boffset(Width|Height|Top|Left)\\b|\\bclient(Width|Height|Top|Left)\\b|\\bscroll(Top|Left|Width|Height|By|To|IntoView)\\b|elementsFromPoint|elementFromPoint|caretPositionFromPoint|caretRangeFromPoint|IntersectionObserver|ResizeObserver"
+      "source": "getBoundingClientRect|getClientRects|\\boffset(Width|Height|Top|Left)\\b|\\bclient(Width|Height|Top|Left)\\b|\\bscroll(Top|Left|Width|Height|By|To|IntoView)\\b|elementsFromPoint|elementFromPoint|caretPositionFromPoint|caretRangeFromPoint|IntersectionObserver|ResizeObserver",
+      "exceptMessage": "^(?![\\s\\S]*(contentWindow|contentDocument|iframe|test_driver|\\bf is not a function|callback\\.handleEvent))[\\s\\S]*(is not a function|is not a constructor|is not defined|did not throw|is not a valid selector|threw object [\\s\\S]* expected)"
     }
   ],
   "realGaps": [
@@ -150,6 +154,10 @@
       "reason": "9 of 10 subtests fail; first: assert_equals: expected (number) 1 but got (undefined) undefined"
     },
     {
+      "file": "css/cssom/CSSStyleSheet-constructable-baseURL.html",
+      "reason": "new CSSStyleSheet({baseURL}) with an invalid base URL does not throw NotAllowedError; Chromium throws."
+    },
+    {
       "file": "css/cssom/CSSStyleSheet-constructable-disallow-import.tentative.html",
       "reason": "1 of 4 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
     },
@@ -212,6 +220,34 @@
     {
       "file": "css/cssom/base-uri.html",
       "reason": "3 of 3 subtests fail; first: assert_true: url(something.png) expected true got false"
+    },
+    {
+      "file": "css/cssom/caretPositionFromPoint-audioVideo.html",
+      "reason": "Missing API: Element.prototype.setHTMLUnsafe() is undefined (and with it declarative shadow roots from it); Chromium has it. The file also loads iframes, whose failures count here too."
+    },
+    {
+      "file": "css/cssom/caretPositionFromPoint-in-flex-container.html",
+      "reason": "Missing API: document.caretPositionFromPoint() and caretRangeFromPoint() are undefined; Chromium has both. Their results also need layout."
+    },
+    {
+      "file": "css/cssom/caretPositionFromPoint-textarea.html",
+      "reason": "Missing API: document.caretPositionFromPoint() and caretRangeFromPoint() are undefined; Chromium has both. Their results also need layout."
+    },
+    {
+      "file": "css/cssom/caretPositionFromPoint.html",
+      "reason": "Missing API: Element.prototype.setHTMLUnsafe() is undefined (and with it declarative shadow roots from it); Chromium has it. The file also loads iframes, whose failures count here too."
+    },
+    {
+      "file": "css/cssom/caretRangeFromPoint-replace-document.tentative.html",
+      "reason": "Missing API: document.caretPositionFromPoint() and caretRangeFromPoint() are undefined; Chromium has both. Their results also need layout."
+    },
+    {
+      "file": "css/cssom/caretRangeFromPoint-textarea-transform.tentative.html",
+      "reason": "Missing API: document.caretPositionFromPoint() and caretRangeFromPoint() are undefined; Chromium has both. Their results also need layout."
+    },
+    {
+      "file": "css/cssom/caretRangeFromPoint.tentative.html",
+      "reason": "Missing API: document.caretPositionFromPoint() and caretRangeFromPoint() are undefined; Chromium has both. Their results also need layout."
     },
     {
       "file": "css/cssom/computed-style-001.html",
@@ -482,12 +518,20 @@
       "reason": "6 of 6 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
     },
     {
+      "file": "css/selectors/active-toplayer-001.html",
+      "reason": "Missing API: HTMLElement.prototype.showPopover() is undefined; Chromium has it. The tests also drive input through testdriver.js."
+    },
+    {
       "file": "css/selectors/attribute-selector-escape.html",
       "reason": "1 of 1 subtests fail; first: assert_equals: expected Element node <div id=\"div\" style=\" \">hell... but got null"
     },
     {
       "file": "css/selectors/attribute-selectors/attribute-case/cssom.html",
       "reason": "26 of 96 subtests fail; first: assert_equals: expected \"[foo=\\\"bar\\\"]\" but got \"[foo=\\\"bar\\\"] /* sanity check */\""
+    },
+    {
+      "file": "css/selectors/attribute-selectors/attribute-case/syntax.html",
+      "reason": "Selector parsing: '[foo i ='bar']' and two similar forms with whitespace before '=' are accepted; Chromium throws SyntaxError. The quirks-mode and XHTML iframes are not loaded, so their subtests fail too."
     },
     {
       "file": "css/selectors/attribute-selectors/attribute-case/value-case-sensitivity-svg.html",
@@ -598,6 +642,10 @@
       "reason": "182 of 182 subtests fail; first: Failed to execute 'matches' on 'HTMLHeadingElement': ':heading' is not a valid selector."
     },
     {
+      "file": "css/selectors/hover-toplayer-001.html",
+      "reason": "Missing API: HTMLElement.prototype.showPopover() is undefined; Chromium has it. The tests also drive input through testdriver.js."
+    },
+    {
       "file": "css/selectors/i18n/lang-pseudo-class-disconnected.html",
       "reason": "1 of 1 subtests fail; first: Failed to execute 'matches' on 'HTMLSpanElement': ':lang(zh)' is not a valid selector."
     },
@@ -676,6 +724,10 @@
     {
       "file": "css/selectors/invalidation/media-pseudo-classes-in-has.html",
       "reason": "3 of 3 subtests fail; first: assert_equals: expected \"rgb(0, 0, 0)\" but got \"\""
+    },
+    {
+      "file": "css/selectors/invalidation/open-pseudo-class-in-has.html",
+      "reason": "Missing API: HTMLDialogElement.prototype.requestClose() is undefined; Chromium has it."
     },
     {
       "file": "css/selectors/invalidation/option-disabled-when-ancestor-changes.html",
@@ -826,16 +878,12 @@
       "reason": "7 of 7 subtests fail; first: assert_equals: No placeholder attribute expected \"rgb(0, 128, 0)\" but got \"rgb(0, 0, 0)\""
     },
     {
-      "file": "css/selectors/selector-placeholder-shown-emptify-placeholder.html",
-      "reason": "2 of 2 subtests fail; first: Failed to execute 'matches' on 'HTMLInputElement': ':placeholder-shown' is not a valid selector."
-    },
-    {
       "file": "css/selectors/selectors-4/lang-singleton-subtag-matching.html",
       "reason": "10 of 10 subtests fail; first: Failed to execute 'querySelectorAll' on 'Document': ':lang(fr-x)' is not a valid selector."
     },
     {
-      "file": "css/selectors/valid-invalid-pseudo.html",
-      "reason": "4 of 4 subtests fail; first: Failed to execute 'querySelectorAll' on 'Document': 'input:valid' is not a valid selector."
+      "file": "css/selectors/toplayer-transition-001.html",
+      "reason": "Missing API: HTMLElement.prototype.showPopover() is undefined; Chromium has it. The tests also drive input through testdriver.js."
     },
     {
       "file": "css/selectors/webkit-pseudo-element.html",
@@ -946,12 +994,20 @@
       "reason": "1 of 2 subtests fail; first: assert_false: expected false got true"
     },
     {
+      "file": "custom-elements/form-associated/ElementInternals-setFormValue.html",
+      "reason": "ElementInternals.setFormValue() on an element that is not form-associated does not throw NotSupportedError; Chromium throws."
+    },
+    {
       "file": "custom-elements/form-associated/ElementInternals-setValidity-normalize-newlines.html",
       "reason": "2 of 2 subtests fail; first: assert_equals: expected \"First line\\nSecond line\\nThird line\\nFourth line\" but got \"First line\\rSecond line\\r\\nThird line\\nFourth line\""
     },
     {
       "file": "custom-elements/form-associated/ElementInternals-submit-behavior-dialog.tentative.html",
       "reason": "1 of 1 subtests fail; first: HTMLSubmitButtonBehavior is not defined"
+    },
+    {
+      "file": "custom-elements/form-associated/ElementInternals-submit-behavior.tentative.html",
+      "reason": "HTMLSubmitButtonBehavior is not defined (tentative). Chromium 158 lacks it too."
     },
     {
       "file": "custom-elements/form-associated/ElementInternals-validation.html",
@@ -1174,12 +1230,32 @@
       "reason": "4 of 4 subtests fail; first: assert_true: expected true got false"
     },
     {
+      "file": "custom-elements/registries/adoption-before-upgrade.window.js",
+      "reason": "Missing API: scoped custom element registries (CustomElementRegistry.prototype.initialize(), document/element customElementRegistry, setHTMLUnsafe()) are not implemented; Chromium has them. The file also uses other documents or iframes."
+    },
+    {
+      "file": "custom-elements/registries/adoption-global-registry.window.js",
+      "reason": "Missing API: scoped custom element registries (CustomElementRegistry.prototype.initialize(), document/element customElementRegistry, setHTMLUnsafe()) are not implemented; Chromium has them. The file also uses other documents or iframes."
+    },
+    {
+      "file": "custom-elements/registries/adoption-inherited-scoped-registry.window.js",
+      "reason": "Missing API: scoped custom element registries (CustomElementRegistry.prototype.initialize(), document/element customElementRegistry, setHTMLUnsafe()) are not implemented; Chromium has them. The file also uses other documents or iframes."
+    },
+    {
+      "file": "custom-elements/registries/adoption-null-registry-element.window.js",
+      "reason": "Missing API: scoped custom element registries (CustomElementRegistry.prototype.initialize(), document/element customElementRegistry, setHTMLUnsafe()) are not implemented; Chromium has them. The file also uses other documents or iframes."
+    },
+    {
       "file": "custom-elements/registries/adoption-null-registry-shadow-root.window.js",
       "reason": "7 of 7 subtests fail; first: (intermediate value).initialize is not a function"
     },
     {
       "file": "custom-elements/registries/constructor-direct-call-fallback-registry.window.js",
       "reason": "2 of 2 subtests fail; first: assert_true: expected true got false"
+    },
+    {
+      "file": "custom-elements/registries/constructor-from-another-window.window.js",
+      "reason": "Defines the element through an iframe's customElements, which the runner does not load (needs navigation); the failure reads as a missing throw because the iframe has no window of its own."
     },
     {
       "file": "custom-elements/registries/constructor-reentry-createElement.window.js",
@@ -1190,12 +1266,20 @@
       "reason": "4 of 4 subtests fail; first: assert_true: expected true got false"
     },
     {
+      "file": "custom-elements/registries/define-customized-builtins.html",
+      "reason": "customElements.define(..., {extends}) does not throw NotSupportedError for names that are not valid customized-builtin bases (bgsound and others); Chromium throws, passing 15/15."
+    },
+    {
       "file": "custom-elements/registries/element-mutation-null-registry-removal.html",
       "reason": "2 of 2 subtests fail; first: Cannot read properties of null (reading 'querySelector')"
     },
     {
       "file": "custom-elements/registries/element-mutation.html",
       "reason": "15 of 15 subtests fail; first: assert_equals: expected (object) object \"[object CustomElementRegistry]\" but got (undefined) undefined"
+    },
+    {
+      "file": "custom-elements/registries/global-registry-access-timing.window.js",
+      "reason": "Missing API: scoped custom element registries (CustomElementRegistry.prototype.initialize(), document/element customElementRegistry, setHTMLUnsafe()) are not implemented; Chromium has them. The file also uses other documents or iframes."
     },
     {
       "file": "custom-elements/registries/global.window.js",
@@ -1210,12 +1294,28 @@
       "reason": "3 of 3 subtests fail; first: registry.initialize is not a function"
     },
     {
+      "file": "custom-elements/registries/scoped-custom-element-registry-customelementregistry-attribute-keep-null.html",
+      "reason": "Missing API: scoped custom element registries (CustomElementRegistry.prototype.initialize(), document/element customElementRegistry, setHTMLUnsafe()) are not implemented; Chromium has them. The file also uses other documents or iframes."
+    },
+    {
+      "file": "custom-elements/registries/scoped-custom-element-registry-customelementregistry-attribute.html",
+      "reason": "Missing API: scoped custom element registries (CustomElementRegistry.prototype.initialize(), document/element customElementRegistry, setHTMLUnsafe()) are not implemented; Chromium has them. The file also uses other documents or iframes."
+    },
+    {
       "file": "custom-elements/registries/scoped-custom-element-registry-serialization.html",
       "reason": "23 of 25 subtests fail; first: assert_equals: expected (object) object \"[object CustomElementRegistry]\" but got (undefined) undefined"
     },
     {
       "file": "custom-elements/registries/scoped-custom-element-registry-xml-serialization.html",
       "reason": "17 of 23 subtests fail; first: assert_equals: expected (object) object \"[object CustomElementRegistry]\" but got (undefined) undefined"
+    },
+    {
+      "file": "custom-elements/registries/scoped-registry-append.html",
+      "reason": "Missing API: scoped custom element registries (CustomElementRegistry.prototype.initialize(), document/element customElementRegistry, setHTMLUnsafe()) are not implemented; Chromium has them. The file also uses other documents or iframes."
+    },
+    {
+      "file": "custom-elements/registries/scoped-registry-effective-global-registry.html",
+      "reason": "Missing API: scoped custom element registries (CustomElementRegistry.prototype.initialize(), document/element customElementRegistry, setHTMLUnsafe()) are not implemented; Chromium has them. The file also uses other documents or iframes."
     },
     {
       "file": "custom-elements/registries/scoped-registry-initialize-upgrades.html",
@@ -1686,6 +1786,10 @@
       "reason": "1 of 1 subtests fail; first: assert_array_equals: lengths differ, expected array [\"s1\", \"s2\", \"ce connected s1\", \"ce connected s2\"] length 4, got [\"ce connected s1\", \"ce connected…"
     },
     {
+      "file": "dom/nodes/Node-appendChild.html",
+      "reason": "node.appendChild(null) throws HierarchyRequestError where WebIDL requires TypeError (Chromium throws TypeError)."
+    },
+    {
       "file": "dom/nodes/Node-childNodes.html",
       "reason": "4 of 6 subtests fail; first: assert_array_equals: expected property 0 to be \"present\" but was \"missing\" (expected array [Element node <p></p>] got object \"[object Object]\")"
     },
@@ -1934,6 +2038,10 @@
       "reason": "2 of 4 subtests fail; first: assert_equals: expected (object) Element node <img name=\"shared-name\" data-document=\"\"></img> but got (undefined) undefined"
     },
     {
+      "file": "dom/nodes/moveBefore/moveBefore-shadow-root.html",
+      "reason": "Missing API: Element.prototype.setHTMLUnsafe() is undefined (and with it declarative shadow roots from it); Chromium has it. The file also loads iframes, whose failures count here too."
+    },
+    {
       "file": "dom/nodes/moveBefore/mutation-observer-moved-subtree.window.js",
       "reason": "1 of 1 subtests fail; first: assert_equals: number of records expected 2 but got 1"
     },
@@ -2027,7 +2135,7 @@
     },
     {
       "file": "dom/ranges/Range-mutations-replaceChild.html",
-      "reason": "10 of 60 subtests fail, all replaceChild(node, node): Chromium's ContainerNode::ReplaceChild returns early when the old and new child are the same node, so live ranges stay put, where the DOM Standard removes and reinserts the node."
+      "reason": "10 of 60 subtests fail, all replaceChild(node, node): native-dom leaves live ranges in place when the old and new child are the same node, where the DOM Standard removes and reinserts it. Chromium follows the standard and passes 60/60 (a range at (div, 2) ends at [1,1], native-dom gives [2,2]); a native-dom bug."
     },
     {
       "file": "dom/ranges/tentative/OpaqueRange-auto-disconnect.html",
@@ -2038,8 +2146,40 @@
       "reason": "3 of 3 subtests fail; first: textarea.createValueRange is not a function"
     },
     {
+      "file": "dom/ranges/tentative/OpaqueRange-disconnect.html",
+      "reason": "Missing API: createValueRange() (OpaqueRange, tentative) is undefined on input and textarea; Chromium 158 has it. The geometry subtests also need layout."
+    },
+    {
+      "file": "dom/ranges/tentative/OpaqueRange-display-none.html",
+      "reason": "Missing API: createValueRange() (OpaqueRange, tentative) is undefined on input and textarea; Chromium 158 has it. The geometry subtests also need layout."
+    },
+    {
+      "file": "dom/ranges/tentative/OpaqueRange-geometry-basic.html",
+      "reason": "Missing API: createValueRange() (OpaqueRange, tentative) is undefined on input and textarea; Chromium 158 has it. The geometry subtests also need layout."
+    },
+    {
+      "file": "dom/ranges/tentative/OpaqueRange-geometry-complexity-and-visibility.html",
+      "reason": "Missing API: createValueRange() (OpaqueRange, tentative) is undefined on input and textarea; Chromium 158 has it. The geometry subtests also need layout."
+    },
+    {
+      "file": "dom/ranges/tentative/OpaqueRange-geometry-multiline.html",
+      "reason": "Missing API: createValueRange() (OpaqueRange, tentative) is undefined on input and textarea; Chromium 158 has it. The geometry subtests also need layout."
+    },
+    {
+      "file": "dom/ranges/tentative/OpaqueRange-geometry-mutations.html",
+      "reason": "Missing API: createValueRange() (OpaqueRange, tentative) is undefined on input and textarea; Chromium 158 has it. The geometry subtests also need layout."
+    },
+    {
       "file": "dom/ranges/tentative/OpaqueRange-highlight.html",
       "reason": "8 of 8 subtests fail; first: Cannot read properties of undefined (reading 'clear')"
+    },
+    {
+      "file": "dom/ranges/tentative/OpaqueRange-interactive-basic.html",
+      "reason": "Missing API: createValueRange() (OpaqueRange, tentative) is undefined on input and textarea; Chromium 158 has it. The geometry subtests also need layout."
+    },
+    {
+      "file": "dom/ranges/tentative/OpaqueRange-interactive-overlap-and-selection.html",
+      "reason": "Missing API: createValueRange() (OpaqueRange, tentative) is undefined on input and textarea; Chromium 158 has it. The geometry subtests also need layout."
     },
     {
       "file": "dom/ranges/tentative/OpaqueRange-offset.html",
@@ -2060,6 +2200,10 @@
     {
       "file": "dom/ranges/tentative/OpaqueRange-unsupported-elements.html",
       "reason": "1 of 1 subtests fail; first: assert_throws_dom: createValueRange should throw NotSupportedError for <input type=\"hidden\" value=\"test\"> function \"() => {"
+    },
+    {
+      "file": "dom/ranges/tentative/OpaqueRange-update-event-order.html",
+      "reason": "Missing API: createValueRange() (OpaqueRange, tentative) is undefined on input and textarea; Chromium 158 has it. The geometry subtests also need layout."
     },
     {
       "file": "dom/ranges/tentative/OpaqueRange-validation.html",
@@ -2086,8 +2230,24 @@
       "reason": "1 of 2 subtests fail; first: promise_test: Unhandled rejection with value: object \"TypeError: pop.showPopover is not a function\""
     },
     {
+      "file": "html/interaction/focus/focusgroup/tentative/focusgroupstart-scope-owners.html",
+      "reason": "Missing API: HTMLElement.prototype.showPopover() is undefined; Chromium has it. The tests also drive input through testdriver.js."
+    },
+    {
       "file": "html/interaction/focus/focusgroup/tentative/idl-reflection.html",
       "reason": "20 of 21 subtests fail; first: assert_true: focusGroup should be a DOMTokenList instance expected true got false"
+    },
+    {
+      "file": "html/interaction/focus/focusgroup/tentative/top-layer-inner-focusgroup.html",
+      "reason": "Missing API: HTMLElement.prototype.showPopover() is undefined; Chromium has it. The tests also drive input through testdriver.js."
+    },
+    {
+      "file": "html/interaction/focus/focusgroup/tentative/top-layer-popover-excluded.html",
+      "reason": "Missing API: HTMLElement.prototype.showPopover() is undefined; Chromium has it. The tests also drive input through testdriver.js."
+    },
+    {
+      "file": "html/interaction/focus/focusgroup/tentative/top-layer-popover-invoker.html",
+      "reason": "Missing API: HTMLElement.prototype.showPopover() is undefined; Chromium has it. The tests also drive input through testdriver.js."
     },
     {
       "file": "html/interaction/focus/focusreset/focusreset-basic.tentative.html",
@@ -2116,6 +2276,10 @@
     {
       "file": "html/interaction/focus/processing-model/preventScroll-textarea.html",
       "reason": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+    },
+    {
+      "file": "html/interaction/focus/setSequentialFocusStartingPoint.tentative.html",
+      "reason": "document.setSequentialFocusStartingPoint() is undefined (tentative). Chromium 158 lacks it too."
     },
     {
       "file": "html/interaction/focus/the-autofocus-attribute/autofocus-area.html",
@@ -2374,10 +2538,6 @@
       "reason": "1 of 1 subtests fail; first: document.execCommand is not a function"
     },
     {
-      "file": "html/semantics/forms/constraints/input-number-validity-dynamic-value-no-change.html",
-      "reason": "1 of 1 subtests fail; first: Failed to execute 'matches' on 'HTMLInputElement': ':invalid' is not a valid selector."
-    },
-    {
       "file": "html/semantics/forms/constraints/input-pattern-dynamic-value.html",
       "reason": "1 of 1 subtests fail; first: Failed to execute 'matches' on 'HTMLInputElement': ':invalid' is not a valid selector."
     },
@@ -2392,6 +2552,10 @@
     {
       "file": "html/semantics/forms/customizable-combobox/customizable-combobox-beforefilter.tentative.html",
       "reason": "1 of 1 subtests fail; first: assert_true: Datalist should open after focusing the input. expected true got false"
+    },
+    {
+      "file": "html/semantics/forms/customizable-combobox/customizable-combobox-filtered-pseudo.tentative.html",
+      "reason": "Selector gap: ':filtered' / ':active-option' are not valid selectors. Chromium 158 rejects ':filtered' too (tentative feature)."
     },
     {
       "file": "html/semantics/forms/customizable-combobox/datalist-popover.tentative.html",
@@ -2428,6 +2592,10 @@
     {
       "file": "html/semantics/forms/form-submission-0/SubmitEvent.window.js",
       "reason": "3 of 7 subtests fail; first: assert_throws_js: 0 arguments function \"() => { new SubmitEvent() }\" did not throw"
+    },
+    {
+      "file": "html/semantics/forms/form-submission-0/constructing-form-data-set.html",
+      "reason": "Form named-property access: form.submit does not return the control named 'submit' (it still returns the method); Chromium returns the control."
     },
     {
       "file": "html/semantics/forms/form-submission-0/historical.window.js",
@@ -2842,10 +3010,6 @@
       "reason": "1 of 2 subtests fail; first: assert_equals: expected \"\" but got \"custom error\""
     },
     {
-      "file": "html/semantics/forms/the-output-element/output-validity.html",
-      "reason": "1 of 1 subtests fail; first: Failed to execute 'matches' on 'HTMLOutputElement': ':valid' is not a valid selector."
-    },
-    {
       "file": "html/semantics/forms/the-output-element/output.html",
       "reason": "2 of 2 subtests fail; first: assert_equals: textContent is set to 5: defaultValue is updated expected \"5\" but got \"\""
     },
@@ -2920,6 +3084,10 @@
     {
       "file": "html/semantics/forms/the-select-element/customizable-select/select-base-appearance-computed-style.html",
       "reason": "10 of 11 subtests fail; first: assert_equals: background-color expected (string) \"rgba(0, 0, 0, 0)\" but got (undefined) undefined"
+    },
+    {
+      "file": "html/semantics/forms/the-select-element/customizable-select/select-button-behaviors.html",
+      "reason": "A <button> inside a customizable <select> matches :default; Chromium does not match it (it is not the form's default button)."
     },
     {
       "file": "html/semantics/forms/the-select-element/customizable-select/select-input-parsing.tentative.html",
@@ -3010,6 +3178,14 @@
       "reason": "1 of 1 subtests fail; first: assert_equals: Setting the selectedcontentelement attribute via setAttribute should synchronously assign the contents of <selectedcontent>. expected \"…"
     },
     {
+      "file": "html/semantics/forms/the-select-element/filterable-select/filterable-select-filtered-pseudo.tentative.html",
+      "reason": "Selector gap: ':filtered' / ':active-option' are not valid selectors. Chromium 158 rejects ':filtered' too (tentative feature)."
+    },
+    {
+      "file": "html/semantics/forms/the-select-element/filterable-select/filterable-select-keyboard-behavior.tentative.html",
+      "reason": "Selector gap: ':filtered' / ':active-option' are not valid selectors. Chromium 158 rejects ':filtered' too (tentative feature)."
+    },
+    {
       "file": "html/semantics/forms/the-select-element/filterable-select/select-beforefilter.tentative.html",
       "reason": "1 of 1 subtests fail; first: promise_test: Unhandled rejection with value: object \"SyntaxError: Failed to execute 'querySelectorAll' on 'Document': 'option:not(:filtered)' is not …"
     },
@@ -3062,16 +3238,12 @@
       "reason": "8 of 10 subtests fail; first: assert_array_equals: expected property 0 to be \"present\" but was \"missing\" (expected array [Element node <option>One</option>] got object \"[object Obj…"
     },
     {
-      "file": "html/semantics/forms/the-select-element/select-validity-option-descendants.html",
-      "reason": "4 of 4 subtests fail; first: Failed to execute 'matches' on 'HTMLSelectElement': ':invalid' is not a valid selector."
-    },
-    {
-      "file": "html/semantics/forms/the-select-element/select-validity.tentative.html",
-      "reason": "2 of 2 subtests fail; first: assert_true: An empty non-placeholder option should be a valid choice. expected true got false"
-    },
-    {
       "file": "html/semantics/forms/the-select-element/show-picker-disabled.html",
       "reason": "1 of 1 subtests fail; first: assert_throws_dom: function \"() => { select.showPicker(); }\" threw object \"TypeError: select.showPicker is not a function\" that is not a DOMException …"
+    },
+    {
+      "file": "html/semantics/forms/the-select-element/show-picker-user-gesture.html",
+      "reason": "Missing API: HTMLSelectElement.prototype.showPicker() is undefined; Chromium has it."
     },
     {
       "file": "html/semantics/forms/the-textarea-element/textarea-maxlength.html",
@@ -3092,6 +3264,10 @@
     {
       "file": "intersection-observer/img-lazy-loading-not-blocked-by-img-outside-viewport.html",
       "reason": "Times out: a loading=lazy image never fires load, as native-dom does not tell which lazy images are in the viewport."
+    },
+    {
+      "file": "intersection-observer/observer-exceptions.html",
+      "reason": "IntersectionObserver constructor validation: an invalid rootMargin throws a plain SyntaxError instead of a DOMException, and an invalid threshold throws RangeError instead of TypeError; Chromium throws the spec's types."
     },
     {
       "file": "screen-orientation/idlharness.window.js",

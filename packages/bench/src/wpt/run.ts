@@ -33,6 +33,11 @@ interface Rule {
   message?: string;
   /** Matches the test file's source. */
   source?: string;
+  /**
+   * Failure messages a source rule leaves alone: they say an API is missing or
+   * behaves wrongly, which no browsing context, layout or input would fix.
+   */
+  exceptMessage?: string;
 }
 
 interface Manifest {
@@ -67,7 +72,8 @@ interface SummaryFile {
 const rules = manifest.rules.map((rule) => ({
   ...rule,
   messagePattern: rule.message ? new RegExp(rule.message, "i") : undefined,
-  sourcePattern: rule.source ? new RegExp(rule.source, "i") : undefined
+  sourcePattern: rule.source ? new RegExp(rule.source, "i") : undefined,
+  exceptMessagePattern: rule.exceptMessage ? new RegExp(rule.exceptMessage, "i") : undefined
 }));
 const sources = new Map<string, string>();
 
@@ -321,20 +327,19 @@ function summarize(dom: Dom, results: FileResult[], durationMs: number) {
   return { dom, durationMs: Math.round(durationMs), totals, folders, files: fileReports };
 }
 
-// Rules mark failures that need something the runner cannot provide; the
-// realGaps list names native-dom's remaining failures by file. Failures neither
-// covers are unexpected, so a newly failing file stands out.
+// Message rules mark failures that need something the runner cannot provide.
+// The realGaps list then names native-dom's known failures by file, ahead of
+// source rules, so a listed file's failures count against native-dom. A source
+// rule only says the file uses a capability the runner lacks, so it skips
+// failures whose message names a missing API or a wrong result. Failures none
+// of these cover are unexpected, so a newly failing file stands out.
 
 function classify(dom: Dom, file: string, subtest: string, message: string): string | undefined {
-  const source = sources.get(file) ?? readFileSync(join(wptRoot, file), "utf8");
-  sources.set(file, source);
-  const rule = rules.find(
-    (candidate) =>
-      (candidate.messagePattern?.test(message) ?? true) &&
-      (candidate.sourcePattern?.test(source) ?? true)
+  const messageRule = rules.find(
+    (candidate) => candidate.sourcePattern === undefined && candidate.messagePattern?.test(message)
   );
-  if (rule) {
-    return rule.category;
+  if (messageRule) {
+    return messageRule.category;
   }
   if (
     dom === "native-dom" &&
@@ -344,7 +349,15 @@ function classify(dom: Dom, file: string, subtest: string, message: string): str
   ) {
     return "real-gap";
   }
-  return undefined;
+  const source = sources.get(file) ?? readFileSync(join(wptRoot, file), "utf8");
+  sources.set(file, source);
+  const sourceRule = rules.find(
+    (candidate) =>
+      candidate.sourcePattern?.test(source) &&
+      (candidate.messagePattern?.test(message) ?? true) &&
+      !(candidate.exceptMessagePattern?.test(message) ?? false)
+  );
+  return sourceRule?.category;
 }
 
 // Applies the current manifest to a saved report, without running tests, so

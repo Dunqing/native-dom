@@ -3,7 +3,7 @@
     "repository": "https://github.com/web-platform-tests/wpt",
     "commit": "9b7a0c053ee44a9dac18000b6872596e5ff024ca"
   },
-  "generatedAt": "2026-11-30T09:38:37.414Z",
+  "generatedAt": "2026-11-30T11:29:58.237Z",
   "skippedFiles": {
     "reason": "XHTML tests need an XML parser for the test page",
     "count": 51
@@ -11,15 +11,15 @@
   "environments": {
     "native-dom": {
       "dom": "native-dom",
-      "durationMs": 1408019,
+      "durationMs": 1377262,
       "totals": {
         "files": 2631,
-        "subtests": 106588,
-        "pass": 99233,
-        "needs-layout": 433,
-        "needs-navigation": 1838,
-        "real-gap": 4224,
-        "harness-limitation": 860,
+        "subtests": 106579,
+        "pass": 99245,
+        "needs-layout": 330,
+        "needs-navigation": 1434,
+        "real-gap": 4791,
+        "harness-limitation": 779,
         "unexpected": 0,
         "unclassified": 0
       },
@@ -28,21 +28,21 @@
           "files": 271,
           "subtests": 2113,
           "pass": 1669,
-          "needs-layout": 32,
-          "needs-navigation": 23,
-          "real-gap": 382,
+          "needs-layout": 5,
+          "needs-navigation": 20,
+          "real-gap": 412,
           "harness-limitation": 7,
           "unexpected": 0,
           "unclassified": 0
         },
         "css/selectors": {
           "files": 300,
-          "subtests": 5908,
-          "pass": 4731,
+          "subtests": 5900,
+          "pass": 4737,
           "needs-layout": 8,
-          "needs-navigation": 623,
-          "real-gap": 481,
-          "harness-limitation": 65,
+          "needs-navigation": 429,
+          "real-gap": 679,
+          "harness-limitation": 47,
           "unexpected": 0,
           "unclassified": 0
         },
@@ -51,9 +51,9 @@
           "subtests": 4728,
           "pass": 3881,
           "needs-layout": 0,
-          "needs-navigation": 237,
-          "real-gap": 537,
-          "harness-limitation": 73,
+          "needs-navigation": 45,
+          "real-gap": 730,
+          "harness-limitation": 72,
           "unexpected": 0,
           "unclassified": 0
         },
@@ -71,10 +71,10 @@
         "dom/nodes": {
           "files": 369,
           "subtests": 10785,
-          "pass": 8385,
-          "needs-layout": 10,
-          "needs-navigation": 607,
-          "real-gap": 1772,
+          "pass": 8386,
+          "needs-layout": 9,
+          "needs-navigation": 597,
+          "real-gap": 1782,
           "harness-limitation": 11,
           "unexpected": 0,
           "unclassified": 0
@@ -83,10 +83,10 @@
           "files": 68,
           "subtests": 40548,
           "pass": 40330,
-          "needs-layout": 79,
+          "needs-layout": 11,
           "needs-navigation": 2,
-          "real-gap": 107,
-          "harness-limitation": 30,
+          "real-gap": 205,
+          "harness-limitation": 0,
           "unexpected": 0,
           "unclassified": 0
         },
@@ -118,8 +118,8 @@
           "pass": 198,
           "needs-layout": 17,
           "needs-navigation": 34,
-          "real-gap": 78,
-          "harness-limitation": 248,
+          "real-gap": 97,
+          "harness-limitation": 229,
           "unexpected": 0,
           "unclassified": 0
         },
@@ -136,12 +136,12 @@
         },
         "html/semantics/forms": {
           "files": 522,
-          "subtests": 4663,
-          "pass": 3735,
+          "subtests": 4662,
+          "pass": 3740,
           "needs-layout": 23,
-          "needs-navigation": 78,
-          "real-gap": 560,
-          "harness-limitation": 267,
+          "needs-navigation": 73,
+          "real-gap": 572,
+          "harness-limitation": 254,
           "unexpected": 0,
           "unclassified": 0
         },
@@ -149,9 +149,9 @@
           "files": 161,
           "subtests": 344,
           "pass": 81,
-          "needs-layout": 221,
+          "needs-layout": 214,
           "needs-navigation": 41,
-          "real-gap": 1,
+          "real-gap": 8,
           "harness-limitation": 0,
           "unexpected": 0,
           "unclassified": 0
@@ -262,20 +262,20 @@
           "subtests": 2,
           "pass": 0,
           "failureCounts": {
-            "needs-layout": 2
+            "real-gap": 2
           },
           "failureSamples": [
             {
               "name": "document.caretPositionFromPoint() should return a CaretPosition over audio elements",
               "status": "FAIL",
               "message": "container.setHTMLUnsafe is not a function",
-              "classification": "needs-layout"
+              "classification": "real-gap"
             },
             {
               "name": "document.caretPositionFromPoint() should return a CaretPosition over video elements",
               "status": "FAIL",
               "message": "container.setHTMLUnsafe is not a function",
-              "classification": "needs-layout"
+              "classification": "real-gap"
             }
           ]
         },
@@ -285,26 +285,26 @@
           "subtests": 3,
           "pass": 0,
           "failureCounts": {
-            "needs-layout": 3
+            "real-gap": 3
           },
           "failureSamples": [
             {
               "name": "caretPositionFromPoint just inside a tall flex child resolves to that child",
               "status": "FAIL",
               "message": "document.caretPositionFromPoint is not a function",
-              "classification": "needs-layout"
+              "classification": "real-gap"
             },
             {
               "name": "caretPositionFromPoint well inside a tall flex child resolves to that child",
               "status": "FAIL",
               "message": "document.caretPositionFromPoint is not a function",
-              "classification": "needs-layout"
+              "classification": "real-gap"
             },
             {
               "name": "caretPositionFromPoint inside the short flex child resolves correctly",
               "status": "FAIL",
               "message": "document.caretPositionFromPoint is not a function",
-              "classification": "needs-layout"
+              "classification": "real-gap"
             }
           ]
         },
@@ -337,26 +337,26 @@
           "subtests": 4,
           "pass": 0,
           "failureCounts": {
-            "needs-layout": 4
+            "real-gap": 4
           },
           "failureSamples": [
             {
               "name": "Point in blank space below the text of a textarea resolves to the end of the value",
               "status": "FAIL",
               "message": "document.caretPositionFromPoint is not a function",
-              "classification": "needs-layout"
+              "classification": "real-gap"
             },
             {
               "name": "Point at the start of the first line of a textarea resolves to offset 0",
               "status": "FAIL",
               "message": "document.caretPositionFromPoint is not a function",
-              "classification": "needs-layout"
+              "classification": "real-gap"
             },
             {
               "name": "Point past the end of the first line of a textarea resolves to the end of the value",
               "status": "FAIL",
               "message": "document.caretPositionFromPoint is not a function",
-              "classification": "needs-layout"
+              "classification": "real-gap"
             }
           ]
         },
@@ -384,26 +384,26 @@
           "subtests": 7,
           "pass": 0,
           "failureCounts": {
-            "needs-layout": 7
+            "real-gap": 7
           },
           "failureSamples": [
             {
               "name": "document.caretPositionFromPoint() throws when called without the correct parameters",
               "status": "FAIL",
               "message": "container.setHTMLUnsafe is not a function",
-              "classification": "needs-layout"
+              "classification": "real-gap"
             },
             {
               "name": "document.caretPositionFromPoint() should return null for a document with no viewport",
               "status": "FAIL",
               "message": "container.setHTMLUnsafe is not a function",
-              "classification": "needs-layout"
+              "classification": "real-gap"
             },
             {
               "name": "document.caretPositionFromPoint() should return null if given coordinates outside of the viewport",
               "status": "FAIL",
               "message": "container.setHTMLUnsafe is not a function",
-              "classification": "needs-layout"
+              "classification": "real-gap"
             }
           ]
         },
@@ -414,14 +414,14 @@
           "subtests": 1,
           "pass": 0,
           "failureCounts": {
-            "needs-layout": 1
+            "real-gap": 1
           },
           "failureSamples": [
             {
               "name": "document.caretRangeFromPoint(0, 0)",
               "status": "FAIL",
               "message": "document.caretRangeFromPoint is not a function",
-              "classification": "needs-layout"
+              "classification": "real-gap"
             }
           ]
         },
@@ -431,20 +431,20 @@
           "subtests": 2,
           "pass": 0,
           "failureCounts": {
-            "needs-layout": 2
+            "real-gap": 2
           },
           "failureSamples": [
             {
               "name": "document.caretRangeFromPoint(0, 0)",
               "status": "FAIL",
               "message": "document.caretRangeFromPoint is not a function",
-              "classification": "needs-layout"
+              "classification": "real-gap"
             },
             {
               "name": "document.caretRangeFromPoint(10, 10)",
               "status": "FAIL",
               "message": "document.caretRangeFromPoint is not a function",
-              "classification": "needs-layout"
+              "classification": "real-gap"
             }
           ]
         },
@@ -454,26 +454,26 @@
           "subtests": 8,
           "pass": 0,
           "failureCounts": {
-            "needs-layout": 8
+            "real-gap": 8
           },
           "failureSamples": [
             {
               "name": "document.caretRangeFromPoint() (no supplied coordinates) returns Range with 0 0 values",
               "status": "FAIL",
               "message": "document.caretRangeFromPoint is not a function",
-              "classification": "needs-layout"
+              "classification": "real-gap"
             },
             {
               "name": "document.caretRangeFromPoint() should return null for a document with no viewport",
               "status": "FAIL",
               "message": "doc.caretRangeFromPoint is not a function",
-              "classification": "needs-layout"
+              "classification": "real-gap"
             },
             {
               "name": "document.caretRangeFromPoint() should return null if given coordinates outside of the viewport",
               "status": "FAIL",
               "message": "document.caretRangeFromPoint is not a function",
-              "classification": "needs-layout"
+              "classification": "real-gap"
             }
           ]
         },
@@ -1629,26 +1629,26 @@
           "subtests": 3,
           "pass": 0,
           "failureCounts": {
-            "needs-navigation": 3
+            "real-gap": 3
           },
           "failureSamples": [
             {
               "name": "Constructing sheet with custom base URL ueses that URL for CSS rules",
               "status": "FAIL",
               "message": "assert_equals: expected \"url(\\\"http://web-platform.test:8000/custom/path/example.png\\\")\" but got \"url(\\\"example.png\\\")\"",
-              "classification": "needs-navigation"
+              "classification": "real-gap"
             },
             {
               "name": "Constructing sheet with relative URL adds to the constructor document's base URL",
               "status": "FAIL",
               "message": "assert_equals: expected \"url(\\\"http://web-platform.test:8000/css/cssom/custom/path/example.png\\\")\" but got \"url(\\\"example.png\\\")\"",
-              "classification": "needs-navigation"
+              "classification": "real-gap"
             },
             {
               "name": "Constructing sheet with invalid base URL throws a NotAllowedError",
               "status": "FAIL",
               "message": "assert_throws_dom: function \"() => { new CSSStyleSheet({ baseURL: \"https://test:test/\"}) }\" did not throw",
-              "classification": "needs-navigation"
+              "classification": "real-gap"
             }
           ]
         },
@@ -4041,7 +4041,8 @@
           "subtests": 3,
           "pass": 0,
           "failureCounts": {
-            "harness-limitation": 3
+            "harness-limitation": 1,
+            "real-gap": 2
           },
           "failureSamples": [
             {
@@ -4054,13 +4055,13 @@
               "name": "Clicking inside a popover should not propagate :active beyond the popover.",
               "status": "FAIL",
               "message": "promise_test: Unhandled rejection with value: object \"TypeError: popover.showPopover is not a function\"",
-              "classification": "harness-limitation"
+              "classification": "real-gap"
             },
             {
               "name": "With nested top layer elements, :active should stop at the innermost top layer boundary.",
               "status": "FAIL",
               "message": "promise_test: Unhandled rejection with value: object \"TypeError: nestPopover.showPopover is not a function\"",
-              "classification": "harness-limitation"
+              "classification": "real-gap"
             }
           ]
         },
@@ -4124,26 +4125,26 @@
           "subtests": 528,
           "pass": 334,
           "failureCounts": {
-            "needs-navigation": 194
+            "real-gap": 194
           },
           "failureSamples": [
             {
               "name": "[foo i ='bar'] with querySelector in standards mode",
               "status": "FAIL",
               "message": "assert_throws_dom: invalid selector function \"function() {\n          global.document.querySelector(s);\n        }\" did not throw",
-              "classification": "needs-navigation"
+              "classification": "real-gap"
             },
             {
               "name": "[foo= i 'bar'] with querySelector in standards mode",
               "status": "FAIL",
               "message": "assert_throws_dom: invalid selector function \"function() {\n          global.document.querySelector(s);\n        }\" did not throw",
-              "classification": "needs-navigation"
+              "classification": "real-gap"
             },
             {
               "name": "[i foo='bar'] with querySelector in standards mode",
               "status": "FAIL",
               "message": "assert_throws_dom: invalid selector function \"function() {\n          global.document.querySelector(s);\n        }\" did not throw",
-              "classification": "needs-navigation"
+              "classification": "real-gap"
             }
           ]
         },
@@ -5414,7 +5415,8 @@
           "subtests": 3,
           "pass": 0,
           "failureCounts": {
-            "harness-limitation": 3
+            "harness-limitation": 1,
+            "real-gap": 2
           },
           "failureSamples": [
             {
@@ -5427,13 +5429,13 @@
               "name": "Hovering inside a popover should not propagate :hover beyond the popover.",
               "status": "FAIL",
               "message": "promise_test: Unhandled rejection with value: object \"TypeError: popover.showPopover is not a function\"",
-              "classification": "harness-limitation"
+              "classification": "real-gap"
             },
             {
               "name": "With nested top layer elements, :hover should stop at the innermost top layer boundary.",
               "status": "FAIL",
               "message": "promise_test: Unhandled rejection with value: object \"TypeError: nestPopover.showPopover is not a function\"",
-              "classification": "harness-limitation"
+              "classification": "real-gap"
             }
           ]
         },
@@ -6318,26 +6320,26 @@
           "subtests": 9,
           "pass": 4,
           "failureCounts": {
-            "harness-limitation": 5
+            "real-gap": 5
           },
           "failureSamples": [
             {
               "name": ":open pseudo-class invalidation with dialog.show() + dialog.requestClose()",
               "status": "FAIL",
               "message": "dialog.requestClose is not a function",
-              "classification": "harness-limitation"
+              "classification": "real-gap"
             },
             {
               "name": ":open pseudo-class invalidation with dialog.show() + dialog.open = false",
               "status": "FAIL",
               "message": "assert_equals: ancestor should be black expected \"rgb(0, 0, 0)\" but got \"rgb(0, 128, 0)\"",
-              "classification": "harness-limitation"
+              "classification": "real-gap"
             },
             {
               "name": ":open pseudo-class invalidation with dialog.showModal() + dialog.requestClose()",
               "status": "FAIL",
               "message": "dialog.requestClose is not a function",
-              "classification": "harness-limitation"
+              "classification": "real-gap"
             }
           ]
         },
@@ -6691,7 +6693,7 @@
             {
               "name": "Test :pseudo-class syntax is supported without throwing a SyntaxError",
               "status": "FAIL",
-              "message": "assert_unreached: :playing is not supported Reached unreachable code",
+              "message": "assert_unreached: :seeking is not supported Reached unreachable code",
               "classification": "real-gap"
             },
             {
@@ -7164,24 +7166,7 @@
           "file": "css/selectors/selector-placeholder-shown-emptify-placeholder.html",
           "harness": "OK",
           "subtests": 2,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 2
-          },
-          "failureSamples": [
-            {
-              "name": "input:placeholder-shown should not be matched",
-              "status": "FAIL",
-              "message": "Failed to execute 'matches' on 'HTMLInputElement': ':placeholder-shown' is not a valid selector.",
-              "classification": "real-gap"
-            },
-            {
-              "name": "textarea:placeholder-shown should not be matched",
-              "status": "FAIL",
-              "message": "Failed to execute 'matches' on 'HTMLTextAreaElement': ':placeholder-shown' is not a valid selector.",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 2
         },
         {
           "file": "css/selectors/selector-specificity.html",
@@ -7235,14 +7220,15 @@
           "subtests": 2,
           "pass": 0,
           "failureCounts": {
-            "harness-limitation": 2
+            "real-gap": 1,
+            "harness-limitation": 1
           },
           "failureSamples": [
             {
               "name": ":focus-within should be adjusted on ancestors when popover enters/exits top layer.",
               "status": "FAIL",
               "message": "promise_test: Unhandled rejection with value: object \"TypeError: popover.showPopover is not a function\"",
-              "classification": "harness-limitation"
+              "classification": "real-gap"
             },
             {
               "name": ":hover should be adjusted on ancestors when popover enters/exits top layer.",
@@ -7272,87 +7258,72 @@
         },
         {
           "file": "css/selectors/user-invalid.html",
-          "harness": "OK",
-          "subtests": 8,
+          "harness": "TIMEOUT",
+          "harnessMessage": "runner timeout",
+          "subtests": 3,
           "pass": 1,
           "failureCounts": {
-            "harness-limitation": 7
+            "harness-limitation": 2
           },
           "failureSamples": [
             {
               "name": ":user-invalid selector should respond to user action",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"SyntaxError: Failed to execute 'matches' on 'HTMLInputElement': ':user-invalid' is not a valid selector.\"",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: element click intercepted error\"",
               "classification": "harness-limitation"
             },
             {
               "name": ":user-invalid selector properly interacts with submit & reset buttons",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"SyntaxError: Failed to execute 'matches' on 'HTMLInputElement': ':user-valid' is not a valid selector.\"",
-              "classification": "harness-limitation"
-            },
-            {
-              "name": "required-input: A required input or textarea should match :user-invalid if a user types into it and then clears it before blurring.",
-              "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"SyntaxError: Failed to execute 'matches' on 'HTMLInputElement': ':user-invalid' is not a valid selector.\"",
+              "message": "assert_true: Submitted the form, input is validated expected true got false",
               "classification": "harness-limitation"
             }
           ]
         },
         {
           "file": "css/selectors/user-valid-user-invalid-multifield-inputs.tentative.html",
-          "harness": "OK",
-          "subtests": 3,
+          "harness": "TIMEOUT",
+          "harnessMessage": "runner timeout",
+          "subtests": 1,
           "pass": 0,
           "failureCounts": {
-            "harness-limitation": 3
+            "harness-limitation": 1
           },
           "failureSamples": [
             {
-              "name": "<input type=date> keyboard behavior for :user-valid/:user-invalid.",
-              "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"SyntaxError: Failed to execute 'matches' on 'HTMLInputElement': ':user-valid' is not a valid selector.\"",
-              "classification": "harness-limitation"
-            },
-            {
-              "name": "<input type=time> keyboard behavior for :user-valid/:user-invalid.",
-              "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"SyntaxError: Failed to execute 'matches' on 'HTMLInputElement': ':user-valid' is not a valid selector.\"",
-              "classification": "harness-limitation"
-            },
-            {
-              "name": "<input type=datetime-local> keyboard behavior for :user-valid/:user-invalid.",
-              "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"SyntaxError: Failed to execute 'matches' on 'HTMLInputElement': ':user-valid' is not a valid selector.\"",
+              "name": "(harness)",
+              "status": "TIMEOUT",
+              "message": "runner timeout",
               "classification": "harness-limitation"
             }
           ]
         },
         {
           "file": "css/selectors/user-valid.html",
-          "harness": "OK",
-          "subtests": 5,
+          "harness": "TIMEOUT",
+          "harnessMessage": "runner timeout",
+          "subtests": 4,
           "pass": 0,
           "failureCounts": {
-            "harness-limitation": 5
+            "harness-limitation": 4
           },
           "failureSamples": [
             {
               "name": ":user-valid selector should respond to user action",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"SyntaxError: Failed to execute 'matches' on 'HTMLInputElement': ':user-valid' is not a valid selector.\"",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: element click intercepted error\"",
               "classification": "harness-limitation"
             },
             {
               "name": ":user-valid selector properly interacts with submit & reset buttons",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"SyntaxError: Failed to execute 'matches' on 'HTMLInputElement': ':user-valid' is not a valid selector.\"",
+              "message": "assert_true: Submitted the form, input is validated expected true got false",
               "classification": "harness-limitation"
             },
             {
               "name": "Checkboxes should match :user-valid after the user clicks on it.",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"SyntaxError: Failed to execute 'matches' on 'HTMLInputElement': ':user-valid' is not a valid selector.\"",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: element click intercepted error\"",
               "classification": "harness-limitation"
             }
           ]
@@ -7369,7 +7340,7 @@
             {
               "name": "form and fieldset elements should match :valid/:invalid but not :user-valid/:user-invalid.",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"SyntaxError: Failed to execute 'matches' on 'HTMLFormElement': ':invalid' is not a valid selector.\"",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: element click intercepted error\"",
               "classification": "harness-limitation"
             }
           ]
@@ -7378,30 +7349,7 @@
           "file": "css/selectors/valid-invalid-pseudo.html",
           "harness": "OK",
           "subtests": 4,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 4
-          },
-          "failureSamples": [
-            {
-              "name": "Does not fire event when querying valid input",
-              "status": "FAIL",
-              "message": "Failed to execute 'querySelectorAll' on 'Document': 'input:valid' is not a valid selector.",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Does not fire event when querying invalid input",
-              "status": "FAIL",
-              "message": "Failed to execute 'querySelectorAll' on 'Document': 'input:invalid' is not a valid selector.",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Does not fire event when querying valid form",
-              "status": "FAIL",
-              "message": "Failed to execute 'querySelectorAll' on 'Document': 'form:valid' is not a valid selector.",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 4
         },
         {
           "file": "css/selectors/webkit-pseudo-element.html",
@@ -8126,20 +8074,20 @@
           "subtests": 8,
           "pass": 6,
           "failureCounts": {
-            "needs-navigation": 2
+            "real-gap": 2
           },
           "failureSamples": [
             {
               "name": "ElementInternals.setFormValue() should throw NotSupportedError if the target element is not a form-associated custom element",
               "status": "FAIL",
               "message": "assert_throws_dom: function \"() => i.setFormValue(\"test\")\" did not throw",
-              "classification": "needs-navigation"
+              "classification": "real-gap"
             },
             {
               "name": "Newline normalization - \\n in name (urlencoded)",
               "status": "FAIL",
               "message": "assert_equals: expected \"?a%0D%0Ab=c\" but got \"?a%0Ab=c\"",
-              "classification": "needs-navigation"
+              "classification": "real-gap"
             }
           ]
         },
@@ -8191,14 +8139,14 @@
           "subtests": 1,
           "pass": 0,
           "failureCounts": {
-            "harness-limitation": 1
+            "real-gap": 1
           },
           "failureSamples": [
             {
               "name": "(harness)",
               "status": "ERROR",
               "message": "HTMLSubmitButtonBehavior is not defined",
-              "classification": "harness-limitation"
+              "classification": "real-gap"
             }
           ]
         },
@@ -9617,26 +9565,26 @@
           "subtests": 5,
           "pass": 0,
           "failureCounts": {
-            "needs-navigation": 5
+            "real-gap": 5
           },
           "failureSamples": [
             {
               "name": "Upgrade after adoption with global registry",
               "status": "FAIL",
               "message": "assert_equals: reported exceptions expected 1 but got 0",
-              "classification": "needs-navigation"
+              "classification": "real-gap"
             },
             {
               "name": "Upgrade after adoption with global registry (customElements of target not accessed before)",
               "status": "FAIL",
               "message": "assert_equals: reported exceptions expected 1 but got 0",
-              "classification": "needs-navigation"
+              "classification": "real-gap"
             },
             {
               "name": "Upgrade after adoption with global registry (null registry target)",
               "status": "FAIL",
               "message": "assert_true: upgraded expected true got false",
-              "classification": "needs-navigation"
+              "classification": "real-gap"
             }
           ]
         },
@@ -9646,26 +9594,26 @@
           "subtests": 17,
           "pass": 0,
           "failureCounts": {
-            "needs-navigation": 17
+            "real-gap": 17
           },
           "failureSamples": [
             {
               "name": "Element with the global registry in a shadow root with a scoped registry, whose host is adopted into a document with a global registry",
               "status": "FAIL",
               "message": "assert_equals: before adoption expected (object) object \"[object CustomElementRegistry]\" but got (undefined) undefined",
-              "classification": "needs-navigation"
+              "classification": "real-gap"
             },
             {
               "name": "Element with the global registry in a shadow root with a scoped registry, adopted into a document with a global registry",
               "status": "FAIL",
               "message": "assert_equals: before adoption expected (object) object \"[object CustomElementRegistry]\" but got (undefined) undefined",
-              "classification": "needs-navigation"
+              "classification": "real-gap"
             },
             {
               "name": "Element with the global registry in a shadow root with a null registry, whose host is adopted into a document with a global registry",
               "status": "FAIL",
               "message": "assert_equals: before adoption expected (object) object \"[object CustomElementRegistry]\" but got (undefined) undefined",
-              "classification": "needs-navigation"
+              "classification": "real-gap"
             }
           ]
         },
@@ -9675,26 +9623,26 @@
           "subtests": 14,
           "pass": 0,
           "failureCounts": {
-            "needs-navigation": 14
+            "real-gap": 14
           },
           "failureSamples": [
             {
               "name": "Element of a document with a scoped registry, adopted into a document with a global registry",
               "status": "FAIL",
               "message": "registry.initialize is not a function",
-              "classification": "needs-navigation"
+              "classification": "real-gap"
             },
             {
               "name": "Element in a document with a scoped registry, whose parent is adopted into a document with a global registry",
               "status": "FAIL",
               "message": "registry.initialize is not a function",
-              "classification": "needs-navigation"
+              "classification": "real-gap"
             },
             {
               "name": "Element parsed into a shadow root with a scoped registry, whose host is adopted into a document with a global registry",
               "status": "FAIL",
               "message": "assert_equals: expected (object) object \"[object CustomElementRegistry]\" but got (undefined) undefined",
-              "classification": "needs-navigation"
+              "classification": "real-gap"
             }
           ]
         },
@@ -9704,26 +9652,26 @@
           "subtests": 3,
           "pass": 0,
           "failureCounts": {
-            "needs-navigation": 3
+            "real-gap": 3
           },
           "failureSamples": [
             {
               "name": "Null registry elements adopted in a shadow root with a null registry stay null when appended elsewhere",
               "status": "FAIL",
               "message": "container.setHTMLUnsafe is not a function",
-              "classification": "needs-navigation"
+              "classification": "real-gap"
             },
             {
               "name": "Null registry elements appended from a document with a null registry into a shadow root with a scoped registry",
               "status": "FAIL",
               "message": "assert_equals: parent registry expected (object) object \"[object CustomElementRegistry]\" but got (undefined) undefined",
-              "classification": "needs-navigation"
+              "classification": "real-gap"
             },
             {
               "name": "Null registry element appended from a shadow root with a scoped registry to another document",
               "status": "FAIL",
               "message": "assert_equals: expected (object) object \"[object CustomElementRegistry]\" but got (undefined) undefined",
-              "classification": "needs-navigation"
+              "classification": "real-gap"
             }
           ]
         },
@@ -9826,26 +9774,26 @@
           "subtests": 3,
           "pass": 0,
           "failureCounts": {
-            "needs-navigation": 3
+            "real-gap": 3
           },
           "failureSamples": [
             {
               "name": "Upgrade with another window's global registry and a constructor from this window",
               "status": "FAIL",
               "message": "assert_true: upgraded expected true got false",
-              "classification": "needs-navigation"
+              "classification": "real-gap"
             },
             {
               "name": "Upgrade with a scoped registry and a constructor from another window",
               "status": "FAIL",
               "message": "assert_true: upgraded expected true got false",
-              "classification": "needs-navigation"
+              "classification": "real-gap"
             },
             {
               "name": "Constructing directly uses the registry of the HTMLElement constructor's window",
               "status": "FAIL",
               "message": "assert_throws_js: function \"() => new ThisWindowElement()\" did not throw",
-              "classification": "needs-navigation"
+              "classification": "real-gap"
             }
           ]
         },
@@ -9983,26 +9931,26 @@
           "subtests": 15,
           "pass": 7,
           "failureCounts": {
-            "needs-navigation": 8
+            "real-gap": 8
           },
           "failureSamples": [
             {
               "name": "If extends is a-, should throw a NotSupportedError",
               "status": "FAIL",
               "message": "assert_throws_dom: function \"() =>  {\n        customElements.define('test-define-extend-valid-name', class {}, { extends: name });\n      }\" did not throw",
-              "classification": "needs-navigation"
+              "classification": "real-gap"
             },
             {
               "name": "If extends is bgsound, should throw a NotSupportedError",
               "status": "FAIL",
               "message": "assert_throws_dom: function \"() =>  {\n        customElements.define('test-define-extend-' + name, class {}, { extends: name });\n      }\" did not throw",
-              "classification": "needs-navigation"
+              "classification": "real-gap"
             },
             {
               "name": "If extends is blink, should throw a NotSupportedError",
               "status": "FAIL",
               "message": "assert_throws_dom: function \"() =>  {\n        customElements.define('test-define-extend-' + name, class {}, { extends: name });\n      }\" did not throw",
-              "classification": "needs-navigation"
+              "classification": "real-gap"
             }
           ]
         },
@@ -10349,26 +10297,26 @@
           "subtests": 16,
           "pass": 0,
           "failureCounts": {
-            "needs-navigation": 16
+            "real-gap": 16
           },
           "failureSamples": [
             {
               "name": "Shadow root attached before customElements is accessed",
               "status": "FAIL",
               "message": "assert_true: upgraded expected true got false",
-              "classification": "needs-navigation"
+              "classification": "real-gap"
             },
             {
               "name": "Declarative shadow root attached before customElements is accessed",
               "status": "FAIL",
               "message": "container.setHTMLUnsafe is not a function",
-              "classification": "needs-navigation"
+              "classification": "real-gap"
             },
             {
               "name": "Shadow root cloned before customElements is accessed",
               "status": "FAIL",
               "message": "assert_true: upgraded expected true got false",
-              "classification": "needs-navigation"
+              "classification": "real-gap"
             }
           ]
         },
@@ -10484,26 +10432,26 @@
           "subtests": 19,
           "pass": 0,
           "failureCounts": {
-            "needs-navigation": 19
+            "real-gap": 19
           },
           "failureSamples": [
             {
               "name": "htmlCustomElementRegistry reflects as a string",
               "status": "FAIL",
               "message": "assert_equals: expected (string) \"\" but got (undefined) undefined",
-              "classification": "needs-navigation"
+              "classification": "real-gap"
             },
             {
               "name": "A non-empty customelementregistry value has boolean attribute semantics",
               "status": "FAIL",
               "message": "container.setHTMLUnsafe is not a function",
-              "classification": "needs-navigation"
+              "classification": "real-gap"
             },
             {
               "name": "innerHTML gives an element with customelementregistry and its descendants a null registry",
               "status": "FAIL",
               "message": "assert_equals: expected (object) null but got (undefined) undefined",
-              "classification": "needs-navigation"
+              "classification": "real-gap"
             }
           ]
         },
@@ -10513,26 +10461,26 @@
           "subtests": 23,
           "pass": 1,
           "failureCounts": {
-            "needs-navigation": 22
+            "real-gap": 22
           },
           "failureSamples": [
             {
               "name": "HTML parser should create a builtin element with null registry if customelementregistry is set",
               "status": "FAIL",
               "message": "doc.documentElement.setHTMLUnsafe is not a function",
-              "classification": "needs-navigation"
+              "classification": "real-gap"
             },
             {
               "name": "Setting customelementregistry content attribute after a builtin element had finishsed parsing should not set null registry",
               "status": "FAIL",
               "message": "assert_equals: expected (object) object \"[object CustomElementRegistry]\" but got (undefined) undefined",
-              "classification": "needs-navigation"
+              "classification": "real-gap"
             },
             {
               "name": "Cloning a builtin element with null regsitry should create an element with null registry",
               "status": "FAIL",
               "message": "assert_equals: expected (object) null but got (undefined) undefined",
-              "classification": "needs-navigation"
+              "classification": "real-gap"
             }
           ]
         },
@@ -10600,26 +10548,26 @@
           "subtests": 17,
           "pass": 0,
           "failureCounts": {
-            "needs-navigation": 17
+            "real-gap": 17
           },
           "failureSamples": [
             {
               "name": "customElementRegistry of an upgrade candidate created in a document without a browsing context uses null regsitry by default",
               "status": "FAIL",
               "message": "assert_equals: expected (object) null but got (undefined) undefined",
-              "classification": "needs-navigation"
+              "classification": "real-gap"
             },
             {
               "name": "Connecting a custom element candiate in a shadow root with a scoped custom element registry has null registry by default",
               "status": "FAIL",
               "message": "doc.documentElement.setHTMLUnsafe is not a function",
-              "classification": "needs-navigation"
+              "classification": "real-gap"
             },
             {
               "name": "Connecting a custom element candiate with null registry does not set the registry",
               "status": "FAIL",
               "message": "doc.documentElement.setHTMLUnsafe is not a function",
-              "classification": "needs-navigation"
+              "classification": "real-gap"
             }
           ]
         },
@@ -10687,26 +10635,26 @@
           "subtests": 66,
           "pass": 0,
           "failureCounts": {
-            "needs-navigation": 66
+            "real-gap": 66
           },
           "failureSamples": [
             {
               "name": "Null registry element with element parent without custom element registry attribute (null registry) appended to new document",
               "status": "FAIL",
               "message": "assert_equals: expected (object) object \"[object CustomElementRegistry]\" but got (undefined) undefined",
-              "classification": "needs-navigation"
+              "classification": "real-gap"
             },
             {
               "name": "Null registry element with element parent without custom element registry attribute (global registry) appended to new document",
               "status": "FAIL",
               "message": "assert_equals: expected (object) object \"[object CustomElementRegistry]\" but got (undefined) undefined",
-              "classification": "needs-navigation"
+              "classification": "real-gap"
             },
             {
               "name": "Null registry element with element parent without custom element registry attribute (scoped registry) appended to new document",
               "status": "FAIL",
               "message": "assert_equals: expected (object) null but got (undefined) undefined",
-              "classification": "needs-navigation"
+              "classification": "real-gap"
             }
           ]
         },
@@ -14987,17 +14935,11 @@
           "file": "dom/nodes/Element-closest.html",
           "harness": "OK",
           "subtests": 29,
-          "pass": 27,
+          "pass": 28,
           "failureCounts": {
-            "real-gap": 2
+            "real-gap": 1
           },
           "failureSamples": [
-            {
-              "name": "Element.closest with context node 'test11' and selector ':invalid'",
-              "status": "FAIL",
-              "message": "Failed to execute 'closest' on 'HTMLOptionElement': ':invalid' is not a valid selector.",
-              "classification": "real-gap"
-            },
             {
               "name": "Element.closest with context node 'test4' and selector ':has(> :scope)'",
               "status": "FAIL",
@@ -16455,9 +16397,9 @@
           "file": "dom/nodes/moveBefore/moveBefore-image-map.html",
           "harness": "OK",
           "subtests": 3,
-          "pass": 0,
+          "pass": 1,
           "failureCounts": {
-            "needs-layout": 3
+            "needs-layout": 2
           },
           "failureSamples": [
             {
@@ -16470,12 +16412,6 @@
               "name": "An image moved into a shadow root uses a map in the shadow root",
               "status": "FAIL",
               "message": "assert_equals: the image uses the map in its new tree expected Element node <area shape=\"rect\" coords=\"0,0,100,100\" href=\"#map2\"></area> but got null",
-              "classification": "needs-layout"
-            },
-            {
-              "name": "An area whose image was moved into a shadow root is no longer focusable",
-              "status": "FAIL",
-              "message": "assert_not_equals: no image in the area's tree uses its map got disallowed value Element node <area shape=\"rect\" coords=\"0,0,100,100\" href=\"#map3\"></area>",
               "classification": "needs-layout"
             }
           ]
@@ -16548,21 +16484,27 @@
           "file": "dom/nodes/moveBefore/moveBefore-radio-groups.html",
           "harness": "OK",
           "subtests": 8,
-          "pass": 6,
+          "pass": 5,
           "failureCounts": {
-            "real-gap": 2
+            "real-gap": 3
           },
           "failureSamples": [
             {
+              "name": "Required radio group validity is updated when the checked radio moves to another tree",
+              "status": "FAIL",
+              "message": "assert_false: the moved radio is checked in its new group expected false got true",
+              "classification": "real-gap"
+            },
+            {
               "name": "A required radio moved into a group with a checked radio matches :valid",
               "status": "FAIL",
-              "message": "Failed to execute 'matches' on 'HTMLInputElement': ':invalid' is not a valid selector.",
+              "message": "assert_true: the shadow root's group has a checked radio expected true got false",
               "classification": "real-gap"
             },
             {
               "name": "A required radio moved into a group without a checked radio matches :invalid",
               "status": "FAIL",
-              "message": "Failed to execute 'matches' on 'HTMLInputElement': ':valid' is not a valid selector.",
+              "message": "assert_true: no radio in the shadow root's group is checked expected true got false",
               "classification": "real-gap"
             }
           ]
@@ -16608,26 +16550,26 @@
           "subtests": 5,
           "pass": 1,
           "failureCounts": {
-            "needs-navigation": 4
+            "real-gap": 4
           },
           "failureSamples": [
             {
               "name": "moveBefore() into ShadowRoot, shadow host, and <slot> invalidates style and detaches unslotted elements",
               "status": "FAIL",
               "message": "container.setHTMLUnsafe is not a function",
-              "classification": "needs-navigation"
+              "classification": "real-gap"
             },
             {
               "name": "moveBefore() preserves active fallback state and invalidates style across same-task slot roundtrips",
               "status": "FAIL",
               "message": "container.setHTMLUnsafe is not a function",
-              "classification": "needs-navigation"
+              "classification": "real-gap"
             },
             {
               "name": "moveBefore() of a subtree across trees detaches assigned nodes only for slots in the source TreeScope",
               "status": "FAIL",
               "message": "container.setHTMLUnsafe is not a function",
-              "classification": "needs-navigation"
+              "classification": "real-gap"
             }
           ]
         },
@@ -17264,26 +17206,26 @@
           "subtests": 11,
           "pass": 5,
           "failureCounts": {
-            "needs-navigation": 6
+            "real-gap": 6
           },
           "failureSamples": [
             {
               "name": "Appending null to a text node",
               "status": "FAIL",
               "message": "assert_throws_js: function \"function() { node.appendChild(null) }\" threw object \"HierarchyRequestError: Failed to execute 'appendChild' on 'Node': This node typ",
-              "classification": "needs-navigation"
+              "classification": "real-gap"
             },
             {
               "name": "Appending null to a comment",
               "status": "FAIL",
               "message": "assert_throws_js: function \"function() { node.appendChild(null) }\" threw object \"HierarchyRequestError: Failed to execute 'appendChild' on 'Node': This node typ",
-              "classification": "needs-navigation"
+              "classification": "real-gap"
             },
             {
               "name": "Appending null to a doctype",
               "status": "FAIL",
               "message": "assert_throws_js: function \"function() { node.appendChild(null) }\" threw object \"HierarchyRequestError: Failed to execute 'appendChild' on 'Node': This node typ",
-              "classification": "needs-navigation"
+              "classification": "real-gap"
             }
           ]
         },
@@ -17651,7 +17593,7 @@
         {
           "file": "dom/nodes/NodeList-static-length-getter-tampered-2.html",
           "harness": "TIMEOUT",
-          "harnessMessage": "worker did not finish",
+          "harnessMessage": "runner timeout",
           "subtests": 1,
           "pass": 0,
           "failureCounts": {
@@ -17659,9 +17601,9 @@
           },
           "failureSamples": [
             {
-              "name": "(harness)",
-              "status": "TIMEOUT",
-              "message": "worker did not finish",
+              "name": "NodeList (static collection) \"length\" getter tampered",
+              "status": "FAIL",
+              "message": "target.namedItem is not a function",
               "classification": "real-gap"
             }
           ]
@@ -18881,26 +18823,26 @@
           "subtests": 5,
           "pass": 0,
           "failureCounts": {
-            "needs-layout": 5
+            "real-gap": 5
           },
           "failureSamples": [
             {
               "name": "disconnect() resets range state and geometry.",
               "status": "FAIL",
               "message": "textarea.createValueRange is not a function",
-              "classification": "needs-layout"
+              "classification": "real-gap"
             },
             {
               "name": "disconnect() is idempotent.",
               "status": "FAIL",
               "message": "textarea.createValueRange is not a function",
-              "classification": "needs-layout"
+              "classification": "real-gap"
             },
             {
               "name": "disconnect() stops live offset updates.",
               "status": "FAIL",
               "message": "textarea.createValueRange is not a function",
-              "classification": "needs-layout"
+              "classification": "real-gap"
             }
           ]
         },
@@ -18911,26 +18853,26 @@
           "subtests": 18,
           "pass": 0,
           "failureCounts": {
-            "needs-layout": 18
+            "real-gap": 18
           },
           "failureSamples": [
             {
               "name": "createValueRange works on display:none element (input)",
               "status": "FAIL",
               "message": "element.createValueRange is not a function",
-              "classification": "needs-layout"
+              "classification": "real-gap"
             },
             {
               "name": "OpaqueRange offsets survive repeated display:none cycles (input)",
               "status": "FAIL",
               "message": "element.createValueRange is not a function",
-              "classification": "needs-layout"
+              "classification": "real-gap"
             },
             {
               "name": "element.value replacement updates range during display:none (input)",
               "status": "FAIL",
               "message": "element.createValueRange is not a function",
-              "classification": "needs-layout"
+              "classification": "real-gap"
             }
           ]
         },
@@ -18941,26 +18883,26 @@
           "subtests": 14,
           "pass": 0,
           "failureCounts": {
-            "needs-layout": 14
+            "real-gap": 14
           },
           "failureSamples": [
             {
               "name": "Collapsed caret geometry (input)",
               "status": "FAIL",
               "message": "element.createValueRange is not a function",
-              "classification": "needs-layout"
+              "classification": "real-gap"
             },
             {
               "name": "Simple selection geometry (input)",
               "status": "FAIL",
               "message": "element.createValueRange is not a function",
-              "classification": "needs-layout"
+              "classification": "real-gap"
             },
             {
               "name": "Geometry empty after control removal (input)",
               "status": "FAIL",
               "message": "element.createValueRange is not a function",
-              "classification": "needs-layout"
+              "classification": "real-gap"
             }
           ]
         },
@@ -18971,26 +18913,26 @@
           "subtests": 6,
           "pass": 0,
           "failureCounts": {
-            "needs-layout": 6
+            "real-gap": 6
           },
           "failureSamples": [
             {
               "name": "Bidirectional mixed text full selection geometry (input)",
               "status": "FAIL",
               "message": "element.createValueRange is not a function",
-              "classification": "needs-layout"
+              "classification": "real-gap"
             },
             {
               "name": "Surrogate pair width normalization invariants (input)",
               "status": "FAIL",
               "message": "element.createValueRange is not a function",
-              "classification": "needs-layout"
+              "classification": "real-gap"
             },
             {
               "name": "visibility:hidden caret geometry (input)",
               "status": "FAIL",
               "message": "hidden.createValueRange is not a function",
-              "classification": "needs-layout"
+              "classification": "real-gap"
             }
           ]
         },
@@ -19001,26 +18943,26 @@
           "subtests": 13,
           "pass": 0,
           "failureCounts": {
-            "needs-layout": 13
+            "real-gap": 13
           },
           "failureSamples": [
             {
               "name": "OpaqueRange on first line of multiline textarea",
               "status": "FAIL",
               "message": "el.createValueRange is not a function",
-              "classification": "needs-layout"
+              "classification": "real-gap"
             },
             {
               "name": "OpaqueRange on second line of textarea",
               "status": "FAIL",
               "message": "el.createValueRange is not a function",
-              "classification": "needs-layout"
+              "classification": "real-gap"
             },
             {
               "name": "OpaqueRange on third line of textarea",
               "status": "FAIL",
               "message": "el.createValueRange is not a function",
-              "classification": "needs-layout"
+              "classification": "real-gap"
             }
           ]
         },
@@ -19031,26 +18973,26 @@
           "subtests": 12,
           "pass": 0,
           "failureCounts": {
-            "needs-layout": 12
+            "real-gap": 12
           },
           "failureSamples": [
             {
               "name": "Input live insertion/deletion adjustments",
               "status": "FAIL",
               "message": "el.createValueRange is not a function",
-              "classification": "needs-layout"
+              "classification": "real-gap"
             },
             {
               "name": "Textarea interior deletion & insertion adjustments",
               "status": "FAIL",
               "message": "el.createValueRange is not a function",
-              "classification": "needs-layout"
+              "classification": "real-gap"
             },
             {
               "name": "Insertion inside expands width (input)",
               "status": "FAIL",
               "message": "el.createValueRange is not a function",
-              "classification": "needs-layout"
+              "classification": "real-gap"
             }
           ]
         },
@@ -19119,26 +19061,26 @@
           "subtests": 16,
           "pass": 0,
           "failureCounts": {
-            "harness-limitation": 16
+            "real-gap": 16
           },
           "failureSamples": [
             {
               "name": "Insertion: at start boundary keeps start; end extends (multi-char) (input).",
               "status": "FAIL",
               "message": "promise_test: Unhandled rejection with value: object \"TypeError: element.createValueRange is not a function\"",
-              "classification": "harness-limitation"
+              "classification": "real-gap"
             },
             {
               "name": "Insertion: inside range extends end by length (input).",
               "status": "FAIL",
               "message": "promise_test: Unhandled rejection with value: object \"TypeError: element.createValueRange is not a function\"",
-              "classification": "harness-limitation"
+              "classification": "real-gap"
             },
             {
               "name": "Insertion: at end boundary leaves offsets unchanged (multi-char) (input).",
               "status": "FAIL",
               "message": "promise_test: Unhandled rejection with value: object \"TypeError: element.createValueRange is not a function\"",
-              "classification": "harness-limitation"
+              "classification": "real-gap"
             }
           ]
         },
@@ -19149,26 +19091,26 @@
           "subtests": 10,
           "pass": 0,
           "failureCounts": {
-            "harness-limitation": 10
+            "real-gap": 10
           },
           "failureSamples": [
             {
               "name": "Overlap: partial overlap at start (delete selection) (input).",
               "status": "FAIL",
               "message": "promise_test: Unhandled rejection with value: object \"TypeError: element.createValueRange is not a function\"",
-              "classification": "harness-limitation"
+              "classification": "real-gap"
             },
             {
               "name": "Overlap: partial overlap at end (delete selection) (input).",
               "status": "FAIL",
               "message": "promise_test: Unhandled rejection with value: object \"TypeError: element.createValueRange is not a function\"",
-              "classification": "harness-limitation"
+              "classification": "real-gap"
             },
             {
               "name": "Selection deletion: delete selection exactly equal to range (collapse) (input).",
               "status": "FAIL",
               "message": "promise_test: Unhandled rejection with value: object \"TypeError: element.createValueRange is not a function\"",
-              "classification": "harness-limitation"
+              "classification": "real-gap"
             }
           ]
         },
@@ -19316,26 +19258,26 @@
           "subtests": 4,
           "pass": 0,
           "failureCounts": {
-            "harness-limitation": 4
+            "real-gap": 4
           },
           "failureSamples": [
             {
               "name": "Event order: OpaqueRange updates between beforeinput and input (input).",
               "status": "FAIL",
               "message": "promise_test: Unhandled rejection with value: object \"TypeError: element.createValueRange is not a function\"",
-              "classification": "harness-limitation"
+              "classification": "real-gap"
             },
             {
               "name": "Canceled beforeinput leaves OpaqueRange unchanged (input).",
               "status": "FAIL",
               "message": "promise_test: Unhandled rejection with value: object \"TypeError: element.createValueRange is not a function\"",
-              "classification": "harness-limitation"
+              "classification": "real-gap"
             },
             {
               "name": "Event order: OpaqueRange updates between beforeinput and input (textarea).",
               "status": "FAIL",
               "message": "promise_test: Unhandled rejection with value: object \"TypeError: element.createValueRange is not a function\"",
-              "classification": "harness-limitation"
+              "classification": "real-gap"
             }
           ]
         },
@@ -20785,20 +20727,20 @@
           "subtests": 2,
           "pass": 0,
           "failureCounts": {
-            "harness-limitation": 2
+            "real-gap": 2
           },
           "failureSamples": [
             {
               "name": "Setup sanity: Tab from invoker enters manual popover",
               "status": "FAIL",
               "message": "promise_test: Unhandled rejection with value: object \"TypeError: pop.showPopover is not a function\"",
-              "classification": "harness-limitation"
+              "classification": "real-gap"
             },
             {
               "name": "Popover invoker: Shift+Tab from manual popover skips non-entry invoker",
               "status": "FAIL",
               "message": "promise_test: Unhandled rejection with value: object \"TypeError: pop.showPopover is not a function\"",
-              "classification": "harness-limitation"
+              "classification": "real-gap"
             }
           ]
         },
@@ -22434,26 +22376,26 @@
           "subtests": 3,
           "pass": 0,
           "failureCounts": {
-            "harness-limitation": 3
+            "real-gap": 3
           },
           "failureSamples": [
             {
               "name": "Popover with own focusgroup is excluded from ancestor arrow navigation",
               "status": "FAIL",
               "message": "promise_test: Unhandled rejection with value: object \"TypeError: pop.showPopover is not a function\"",
-              "classification": "harness-limitation"
+              "classification": "real-gap"
             },
             {
               "name": "Inner focusgroup on a shown popover operates independently",
               "status": "FAIL",
               "message": "promise_test: Unhandled rejection with value: object \"TypeError: pop.showPopover is not a function\"",
-              "classification": "harness-limitation"
+              "classification": "real-gap"
             },
             {
               "name": "Focusable top-layer element with own focusgroup is not an outer entry",
               "status": "FAIL",
               "message": "promise_test: Unhandled rejection with value: object \"TypeError: pop.showPopover is not a function\"",
-              "classification": "harness-limitation"
+              "classification": "real-gap"
             }
           ]
         },
@@ -22463,26 +22405,26 @@
           "subtests": 6,
           "pass": 0,
           "failureCounts": {
-            "harness-limitation": 6
+            "real-gap": 6
           },
           "failureSamples": [
             {
               "name": "Arrow navigation skips a shown popover in ancestor focusgroup",
               "status": "FAIL",
               "message": "promise_test: Unhandled rejection with value: object \"TypeError: pop.showPopover is not a function\"",
-              "classification": "harness-limitation"
+              "classification": "real-gap"
             },
             {
               "name": "Arrow keys do not navigate from inside a top-layer popover without own focusgroup",
               "status": "FAIL",
               "message": "promise_test: Unhandled rejection with value: object \"TypeError: pop.showPopover is not a function\"",
-              "classification": "harness-limitation"
+              "classification": "real-gap"
             },
             {
               "name": "Popover as the first focusgroup child does not break Home/arrow navigation",
               "status": "FAIL",
               "message": "promise_test: Unhandled rejection with value: object \"TypeError: pop.showPopover is not a function\"",
-              "classification": "harness-limitation"
+              "classification": "real-gap"
             }
           ]
         },
@@ -22492,26 +22434,26 @@
           "subtests": 7,
           "pass": 0,
           "failureCounts": {
-            "harness-limitation": 7
+            "real-gap": 7
           },
           "failureSamples": [
             {
               "name": "Arrow keys skip a popover opened by a focusgroup-item invoker",
               "status": "FAIL",
               "message": "assert_true: popover should be open after click expected true got false",
-              "classification": "harness-limitation"
+              "classification": "real-gap"
             },
             {
               "name": "Tab from a focusgroup-item invoker enters the open popover",
               "status": "FAIL",
               "message": "assert_true: popover should be open after click expected true got false",
-              "classification": "harness-limitation"
+              "classification": "real-gap"
             },
             {
               "name": "Shift+Tab from popover content opened by an invoker returns to the invoker",
               "status": "FAIL",
               "message": "assert_true: popover should be open after click expected true got false",
-              "classification": "harness-limitation"
+              "classification": "real-gap"
             }
           ]
         },
@@ -23072,14 +23014,14 @@
           "subtests": 1,
           "pass": 0,
           "failureCounts": {
-            "harness-limitation": 1
+            "real-gap": 1
           },
           "failureSamples": [
             {
               "name": "document.setSequentialFocusStartingPoint should set the sequential focus starting point on any element.",
               "status": "FAIL",
               "message": "promise_test: Unhandled rejection with value: object \"TypeError: document.setSequentialFocusStartingPoint is not a function\"",
-              "classification": "harness-limitation"
+              "classification": "real-gap"
             }
           ]
         },
@@ -25534,7 +25476,18 @@
           "file": "html/semantics/forms/constraints/form-validation-validity-valid.html",
           "harness": "OK",
           "subtests": 35,
-          "pass": 35
+          "pass": 34,
+          "failureCounts": {
+            "real-gap": 1
+          },
+          "failureSamples": [
+            {
+              "name": "[INPUT in RADIO status] validity.valid must be false if validity.valueMissing is true",
+              "status": "FAIL",
+              "message": "assert_false: The validity.valid should be false. expected false got true",
+              "classification": "real-gap"
+            }
+          ]
         },
         {
           "file": "html/semantics/forms/constraints/form-validation-validity-valueMissing-weekmonth.html",
@@ -25546,11 +25499,17 @@
           "file": "html/semantics/forms/constraints/form-validation-validity-valueMissing.html",
           "harness": "OK",
           "subtests": 78,
-          "pass": 77,
+          "pass": 76,
           "failureCounts": {
-            "real-gap": 1
+            "real-gap": 2
           },
           "failureSamples": [
+            {
+              "name": "[INPUT in RADIO status] The checked attribute is false",
+              "status": "FAIL",
+              "message": "assert_true: The validity.valueMissing should be true. expected true got false",
+              "classification": "real-gap"
+            },
             {
               "name": "[INPUT in RADIO status] The checked attribute is false and the name attribute is empty",
               "status": "FAIL",
@@ -25583,7 +25542,7 @@
             {
               "name": "Infinite backtracking pattern terminates",
               "status": "FAIL",
-              "message": "Failed to execute 'querySelectorAll' on 'Document': ':invalid' is not a valid selector.",
+              "message": "assert_array_equals: lengths differ, expected array [Element node <input type=\"text\" id=\"badinput\" value=\"12345678901234567...] length 1, got object \"[object No",
               "classification": "real-gap"
             }
           ]
@@ -25609,18 +25568,7 @@
           "file": "html/semantics/forms/constraints/input-number-validity-dynamic-value-no-change.html",
           "harness": "OK",
           "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "number input number validation is updated correctly after value attribute change which doesn't change input value",
-              "status": "FAIL",
-              "message": "Failed to execute 'matches' on 'HTMLInputElement': ':invalid' is not a valid selector.",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 1
         },
         {
           "file": "html/semantics/forms/constraints/input-pattern-dynamic-value.html",
@@ -25634,7 +25582,7 @@
             {
               "name": "input validation is updated after pattern attribute change",
               "status": "FAIL",
-              "message": "Failed to execute 'matches' on 'HTMLInputElement': ':invalid' is not a valid selector.",
+              "message": "assert_true: expected true got false",
               "classification": "real-gap"
             }
           ]
@@ -25686,20 +25634,20 @@
           "subtests": 2,
           "pass": 0,
           "failureCounts": {
-            "harness-limitation": 2
+            "real-gap": 2
           },
           "failureSamples": [
             {
               "name": "Customizable combobox option:filtered behavior",
               "status": "FAIL",
               "message": "promise_test: Unhandled rejection with value: object \"SyntaxError: Failed to execute 'matches' on 'HTMLOptionElement': ':filtered' is not a valid selector.\"",
-              "classification": "harness-limitation"
+              "classification": "real-gap"
             },
             {
               "name": "Case folding",
               "status": "FAIL",
               "message": "promise_test: Unhandled rejection with value: object \"SyntaxError: Failed to execute 'matches' on 'HTMLOptionElement': ':filtered' is not a valid selector.\"",
-              "classification": "harness-limitation"
+              "classification": "real-gap"
             }
           ]
         },
@@ -26009,26 +25957,26 @@
           "subtests": 13,
           "pass": 10,
           "failureCounts": {
-            "needs-navigation": 3
+            "real-gap": 3
           },
           "failureSamples": [
             {
               "name": "FormData constructor always produces UTF-8 _charset_ value.",
               "status": "FAIL",
               "message": "assert_equals: expected \"UTF-8\" but got \"\"",
-              "classification": "needs-navigation"
+              "classification": "real-gap"
             },
             {
               "name": "The button cannot be setted if it is not a submitter.",
               "status": "FAIL",
               "message": "form2.submit.click is not a function",
-              "classification": "needs-navigation"
+              "classification": "real-gap"
             },
             {
               "name": "_charset_ control sets the expected encoding name.",
               "status": "FAIL",
               "message": "assert_not_equals: should see _charset_=windows-1252 in http://web-platform.test:8000/common/blank.html?_charset_= got disallowed value -1",
-              "classification": "needs-navigation"
+              "classification": "real-gap"
             }
           ]
         },
@@ -27788,27 +27736,15 @@
           "file": "html/semantics/forms/the-form-element/form-requestsubmit.html",
           "harness": "OK",
           "subtests": 10,
-          "pass": 7,
+          "pass": 9,
           "failureCounts": {
-            "needs-navigation": 3
+            "needs-navigation": 1
           },
           "failureSamples": [
             {
               "name": "requestSubmit() should accept button[type=submit], input[type=submit], and input[type=image]",
               "status": "FAIL",
               "message": "assert_equals: expected 5 but got 6",
-              "classification": "needs-navigation"
-            },
-            {
-              "name": "requestSubmit() should trigger interactive form validation",
-              "status": "FAIL",
-              "message": "Failed to execute 'querySelector' on 'HTMLFormElement': 'input:invalid' is not a valid selector.",
-              "classification": "needs-navigation"
-            },
-            {
-              "name": "The value of the submitter should be appended, and form* attributes of the submitter should be handled.",
-              "status": "FAIL",
-              "message": "Failed to execute 'matches' on 'HTMLFormElement': ':invalid' is not a valid selector.",
               "classification": "needs-navigation"
             }
           ]
@@ -28927,27 +28863,21 @@
           "file": "html/semantics/forms/the-input-element/pattern_attribute_v_flag.html",
           "harness": "OK",
           "subtests": 3,
-          "pass": 0,
+          "pass": 1,
           "failureCounts": {
-            "real-gap": 3
+            "real-gap": 2
           },
           "failureSamples": [
             {
               "name": "<input pattern> supports set difference syntax",
               "status": "FAIL",
-              "message": "Failed to execute 'matches' on 'HTMLInputElement': ':valid' is not a valid selector.",
+              "message": "assert_false: expected false got true",
               "classification": "real-gap"
             },
             {
               "name": "<input pattern> supports string literal syntax",
               "status": "FAIL",
-              "message": "Failed to execute 'matches' on 'HTMLInputElement': ':invalid' is not a valid selector.",
-              "classification": "real-gap"
-            },
-            {
-              "name": "<input pattern> enables the RegExp v flag",
-              "status": "FAIL",
-              "message": "Failed to execute 'matches' on 'HTMLInputElement': ':valid' is not a valid selector.",
+              "message": "assert_true: expected true got false",
               "classification": "real-gap"
             }
           ]
@@ -28956,27 +28886,15 @@
           "file": "html/semantics/forms/the-input-element/pattern_attribute.html",
           "harness": "OK",
           "subtests": 4,
-          "pass": 0,
+          "pass": 3,
           "failureCounts": {
-            "real-gap": 4
+            "real-gap": 1
           },
           "failureSamples": [
             {
               "name": "basic <input pattern> support",
               "status": "FAIL",
-              "message": "Failed to execute 'matches' on 'HTMLInputElement': ':invalid' is not a valid selector.",
-              "classification": "real-gap"
-            },
-            {
-              "name": "<input pattern> is Unicode code point-aware",
-              "status": "FAIL",
-              "message": "Failed to execute 'matches' on 'HTMLInputElement': ':valid' is not a valid selector.",
-              "classification": "real-gap"
-            },
-            {
-              "name": "<input pattern> supports Unicode property escape syntax",
-              "status": "FAIL",
-              "message": "Failed to execute 'matches' on 'HTMLInputElement': ':valid' is not a valid selector.",
+              "message": "assert_true: expected true got false",
               "classification": "real-gap"
             }
           ]
@@ -28991,9 +28909,9 @@
           "file": "html/semantics/forms/the-input-element/radio-disconnected-group-owner.html",
           "harness": "OK",
           "subtests": 8,
-          "pass": 6,
+          "pass": 1,
           "failureCounts": {
-            "real-gap": 2
+            "real-gap": 7
           },
           "failureSamples": [
             {
@@ -29003,9 +28921,15 @@
               "classification": "real-gap"
             },
             {
-              "name": "Appending input radio input into a disconnect form should update the other radio inputs in the same radio group.",
+              "name": "Disconnected radio buttons should be contained by their tree root.",
               "status": "FAIL",
-              "message": "assert_false: radio1 should no longer be checked expected false got true",
+              "message": "assert_true: Element should suffer from value missing expected true got false",
+              "classification": "real-gap"
+            },
+            {
+              "name": "Disconnected radio buttons can serve as radio group containers.",
+              "status": "FAIL",
+              "message": "assert_true: Element should suffer from value missing expected true got false",
               "classification": "real-gap"
             }
           ]
@@ -29234,9 +29158,9 @@
           "file": "html/semantics/forms/the-input-element/radio.html",
           "harness": "OK",
           "subtests": 12,
-          "pass": 9,
+          "pass": 8,
           "failureCounts": {
-            "real-gap": 3
+            "real-gap": 4
           },
           "failureSamples": [
             {
@@ -29607,19 +29531,8 @@
           "file": "html/semantics/forms/the-label-element/forward-focus-to-associated-element.html",
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
-          "subtests": 3,
-          "pass": 2,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "focusing a hidden label with tabindex should forward focus to the labelable element",
-              "status": "FAIL",
-              "message": "assert_unreached: Label should not receive focus Reached unreachable code",
-              "classification": "real-gap"
-            }
-          ]
+          "subtests": 2,
+          "pass": 2
         },
         {
           "file": "html/semantics/forms/the-label-element/label-attributes.sub.html",
@@ -29894,18 +29807,7 @@
           "file": "html/semantics/forms/the-output-element/output-validity.html",
           "harness": "OK",
           "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": ":valid and :invalid pseudo-class on output element",
-              "status": "FAIL",
-              "message": "Failed to execute 'matches' on 'HTMLOutputElement': ':valid' is not a valid selector.",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 1
         },
         {
           "file": "html/semantics/forms/the-output-element/output.html",
@@ -30179,7 +30081,7 @@
             {
               "name": "select-multiple-validity-invalidation",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"SyntaxError: Failed to execute 'matches' on 'HTMLSelectElement': ':valid' is not a valid selector.\"",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: action_sequence() is not implemented by testdriver-vendor.js\"",
               "classification": "harness-limitation"
             }
           ]
@@ -30610,14 +30512,14 @@
           "subtests": 2,
           "pass": 1,
           "failureCounts": {
-            "harness-limitation": 1
+            "real-gap": 1
           },
           "failureSamples": [
             {
               "name": "Select button should not be the default form submit button.",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"SyntaxError: Failed to execute 'matches' on 'HTMLButtonElement': ':default' is not a valid selector.\"",
-              "classification": "harness-limitation"
+              "message": "assert_false: Button in select should not match :default. expected false got true",
+              "classification": "real-gap"
             }
           ]
         },
@@ -32104,20 +32006,21 @@
           "subtests": 7,
           "pass": 2,
           "failureCounts": {
-            "harness-limitation": 5
+            "real-gap": 4,
+            "harness-limitation": 1
           },
           "failureSamples": [
             {
               "name": "sibling idref: Filterable select option:filtered behavior",
               "status": "FAIL",
               "message": "promise_test: Unhandled rejection with value: object \"SyntaxError: Failed to execute 'matches' on 'HTMLOptionElement': ':filtered' is not a valid selector.\"",
-              "classification": "harness-limitation"
+              "classification": "real-gap"
             },
             {
               "name": "sibling idref: Case folding",
               "status": "FAIL",
               "message": "promise_test: Unhandled rejection with value: object \"SyntaxError: Failed to execute 'matches' on 'HTMLOptionElement': ':filtered' is not a valid selector.\"",
-              "classification": "harness-limitation"
+              "classification": "real-gap"
             },
             {
               "name": "nested listbox: Filterable select option:filtered behavior",
@@ -32133,26 +32036,27 @@
           "subtests": 5,
           "pass": 0,
           "failureCounts": {
-            "harness-limitation": 5
+            "real-gap": 4,
+            "harness-limitation": 1
           },
           "failureSamples": [
             {
               "name": "appearance:auto sibling input and select: Keyboard behavior for filterable select.",
               "status": "FAIL",
               "message": "promise_test: Unhandled rejection with value: object \"SyntaxError: Failed to execute 'querySelectorAll' on 'HTMLDivElement': ':active-option' is not a valid sel",
-              "classification": "harness-limitation"
+              "classification": "real-gap"
             },
             {
               "name": "appearance:base-select sibling input and select: Keyboard behavior for filterable select.",
               "status": "FAIL",
               "message": "promise_test: Unhandled rejection with value: object \"SyntaxError: Failed to execute 'querySelectorAll' on 'HTMLDivElement': ':active-option' is not a valid sel",
-              "classification": "harness-limitation"
+              "classification": "real-gap"
             },
             {
               "name": "nested input in listbox select: Keyboard behavior for filterable select.",
               "status": "FAIL",
               "message": "promise_test: Unhandled rejection with value: object \"SyntaxError: Failed to execute 'querySelectorAll' on 'HTMLDivElement': ':active-option' is not a valid sel",
-              "classification": "harness-limitation"
+              "classification": "real-gap"
             }
           ]
         },
@@ -32604,30 +32508,7 @@
           "file": "html/semantics/forms/the-select-element/select-validity-option-descendants.html",
           "harness": "OK",
           "subtests": 4,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 4
-          },
-          "failureSamples": [
-            {
-              "name": "Inserting and removing text in a descendant of the placeholder label option",
-              "status": "FAIL",
-              "message": "Failed to execute 'matches' on 'HTMLSelectElement': ':invalid' is not a valid selector.",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Changing the data of text in a descendant of the placeholder label option",
-              "status": "FAIL",
-              "message": "Failed to execute 'matches' on 'HTMLSelectElement': ':invalid' is not a valid selector.",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Inserting and removing an element containing text in a descendant of the placeholder label option",
-              "status": "FAIL",
-              "message": "Failed to execute 'matches' on 'HTMLSelectElement': ':invalid' is not a valid selector.",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 4
         },
         {
           "file": "html/semantics/forms/the-select-element/select-validity.html",
@@ -32639,18 +32520,7 @@
           "file": "html/semantics/forms/the-select-element/select-validity.tentative.html",
           "harness": "OK",
           "subtests": 2,
-          "pass": 1,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "Check form not submitted for invalid select",
-              "status": "FAIL",
-              "message": "Failed to execute 'querySelector' on 'HTMLFormElement': 'select:invalid' is not a valid selector.",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 2
         },
         {
           "file": "html/semantics/forms/the-select-element/select-value-option.tentative.html",
@@ -32796,20 +32666,20 @@
           "subtests": 2,
           "pass": 0,
           "failureCounts": {
-            "harness-limitation": 2
+            "real-gap": 2
           },
           "failureSamples": [
             {
               "name": "select showPicker() requires a user gesture",
               "status": "FAIL",
               "message": "assert_throws_dom: function \"() => { select.showPicker(); }\" threw object \"TypeError: select.showPicker is not a function\" that is not a DOMException NotAllowed",
-              "classification": "harness-limitation"
+              "classification": "real-gap"
             },
             {
               "name": "select showPicker() does not throw when user activation is active.",
               "status": "FAIL",
               "message": "promise_test: Unhandled rejection with value: object \"Error: element click intercepted error\"",
-              "classification": "harness-limitation"
+              "classification": "real-gap"
             }
           ]
         },
@@ -33800,26 +33670,26 @@
           "subtests": 9,
           "pass": 2,
           "failureCounts": {
-            "needs-layout": 7
+            "real-gap": 7
           },
           "failureSamples": [
             {
               "name": "IntersectionObserver constructor with { threshold: [\"foo\"] }",
               "status": "FAIL",
               "message": "assert_throws_js: function \"function() {\n    new IntersectionObserver(e => {}, {threshold: [\"foo\"]})\n  }\" threw object \"RangeError: IntersectionObserver thresho",
-              "classification": "needs-layout"
+              "classification": "real-gap"
             },
             {
               "name": "IntersectionObserver constructor with { rootMargin: \"1\" }",
               "status": "FAIL",
               "message": "assert_throws_dom: function \"function() {\n    new IntersectionObserver(e => {}, {rootMargin: \"1\"})\n  }\" threw object \"SyntaxError: IntersectionObserver rootMarg",
-              "classification": "needs-layout"
+              "classification": "real-gap"
             },
             {
               "name": "IntersectionObserver constructor with { rootMargin: \"2em\" }",
               "status": "FAIL",
               "message": "assert_throws_dom: function \"function() {\n    new IntersectionObserver(e => {}, {rootMargin: \"2em\"})\n  }\" threw object \"SyntaxError: IntersectionObserver rootMa",
-              "classification": "needs-layout"
+              "classification": "real-gap"
             }
           ]
         },
