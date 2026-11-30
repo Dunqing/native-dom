@@ -1,0 +1,29 @@
+{
+  "task": "t116",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "a35dce6 (fix(native-core,runtime): uncheck a radio group when a checked radio joins it), on 893c215",
+  "gate": "Full AGENTS.md gate plus every native-core.yml step and release:packages:pack on a35dce6 (also on d309f6b and ab427c6 before the rebases): all exit 0 except packages/bench src/realworld-own-cost.test.ts (2 tests time out), which fails identically at origin/main in this container: its fixture marks PID 101 as a Vitest worker and 101 is a live thread id here, so settledProfiles waits 60 s. Earlier in the session (gate on 1d3f134) the same tests passed. cargo test --features layout and clippy -D warnings pass. CI not run (billing).",
+  "wpt": "Full manifest, release binding without layout, at 765194e + this fix: 99,309/106,580 (93.2%), 0 unexpected, 0 below-pass-count. Per file vs main's report.json (99,307): only radio-disconnected-group-owner.html 6 -> 8 (all subtests); its realGaps entry dropped, pass-counts.json raised to 8, report.json, README.md and tests/compat/wpt/README.md updated. Same result at fdda04a before the rebase (99,308 vs 99,306).",
+  "happy_dom_upstream": "At d309f6b: 5,286 pass, 177 expected-fail, 0 unexpected (report unchanged except a timestamp-dependent message; not committed).",
+  "realworld": "All 14 suites (default + extended), native-dom only, 1 run each, release binding, at d309f6b: every suite exits 0. No timing claims from these runs.",
+  "insertion_benchmark": {
+    "method": "Release bindings (no layout), A = main fdda04a dist+binding (worktree), B = this change. Both runtimes loaded in one Node process, batches of 2,000 ops interleaved A/B (60 batches each, median per batch), plus an A/A control (main's dist copied to a second path) in the same process; 6 rounds of A/A and A/B. Per-process runs were unusable on this 4-core box (A/A spread 50-100%).",
+    "result_median_B_over_A": "Doc without checked elements: appendChild+remove div +3.4% (A/A range -3.2..+2.2), insertBefore 20-node subtree +0.2% (A/A -2.9..+3.1), append(3 nodes) +2.2% (A/A -3.2..-0.2), fragment of 3 +1.9% (A/A -2.7..+2.2). Doc with a checked radio elsewhere: appendChild +0.8% (A/A -2.7..+5.6), insertBefore subtree +2.7% (A/A -2.9..+9.6), append(3) +2.7% (A/A +0.4..+3.5), fragment +3.1% (A/A -4.6..+0.5).",
+    "verdict": "Within the A/A spread on every workload; append(3) and fragment show a consistent ~2% median shift that sits at the edge of the spread. Raw data: /tmp only (not kept)."
+  },
+  "summary": [
+    "Chromium 158 behavior: inserting a checked radio that is connected or gets a form owner unchecks the rest of its group (same tree root, form owner, non-empty name, t112's rule); several inserted together leave the last in tree order checked; a disconnected radio without a form owner unchecks nothing. Fixes the 2 failing subtests of radio-disconnected-group-owner.html.",
+    "native-core keeps checked_candidates, the set of elements with a checked attribute or checked selector state (maintained on attribute set/remove, node creation incl. parser and clone, selector state, node reclaim). An insertion scans only those candidates (tree links first) instead of walking the inserted subtree, and returns at once when the set is empty.",
+    "No extra napi call on the hot path: the native appendChild/insertBefore/replaceChild return the radios to uncheck (null usually) instead of the unused child id; appendChildren/replaceChildren/append|insertDocumentFragment return false | true | ids instead of a bool. innerHTML, DocumentFragment innerHTML, outerHTML and insertAdjacentHTML call radiosUncheckedByInsertion after parsing (behind mayHaveCheckedElements for the range paths). Pending-init (new element) appends check only HTMLInputElement children.",
+    "Regression tests: runtime-elements.test.ts (connected insertion, disconnected div vs form, unnamed, fragment, append(a,b), innerHTML, insertAdjacentHTML) and a native-core unit test for the candidate set."
+  ],
+  "gotchas": [
+    "bench's realworld-own-cost.test.ts uses literal PIDs 101/102 for marked workers; in a long-running container 101 can be a live thread id (process.kill(101, 0) succeeds though ps shows nothing), and both tests then time out. Fails on main too; the fixture should use PIDs that cannot exist.",
+    "Real-world suite commits in packages/bench/README.md are short SHAs for tanstack-query, nuxt-ui, element-plus, reka-ui and tldraw; git fetch --depth 1 <short sha> fails, so clone with --filter=blob:none and checkout. Installing all 13 checkouts took about 25 minutes here.",
+    "The gate runs pnpm -w test before pnpm -w build, so right after a rebase that changes a package's options (765194e), jest-environment's test can fail against a stale dist; it passed on rerun after the build.",
+    "Same-process A/B (both dists imported in one Node process, interleaved batches) gave a 2-5% A/A spread where separate processes gave 50-100% on this machine."
+  ],
+  "finding": "radio-form-owner.html (1 subtest) and radio-form-owner-reset.html (5) still fail: changing the form attribute or the form's id must reassociate a radio and uncheck the destination group (form-owner change without insertion). Not in this task's scope; a follow-up could reuse checked_candidates/radios_unchecked_by_insertion from the attribute paths.",
+  "wip_branch": "wip/perf-2-t116 (= a35dce6, landed; can be deleted)"
+}
