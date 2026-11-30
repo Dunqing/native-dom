@@ -99,6 +99,31 @@ describe("runtime code cache", () => {
     expect(statSync(join(cacheDir, file)).mtimeMs).toBe(written);
   }, 60_000);
 
+  it("rewrites the cache when a window closes, so it holds what the DOM calls compiled", () => {
+    // Exits before the first window's timer can write, so only the close writes.
+    const closing = (dist: string) => `
+      const { Window } = await import(${JSON.stringify(join(dist, "index.js"))});
+      const window = new Window();
+      window.document.body.innerHTML = '<p id="named">x</p>';
+      console.log(window.named.id);
+      window.close();
+      process.exit(0);
+    `;
+    const runClosing = () =>
+      spawnSync(process.execPath, ["--input-type=module", "-e", closing(distDir)], {
+        encoding: "utf8",
+        env: { ...process.env, NATIVE_DOM_CODE_CACHE: "" }
+      });
+    rmSync(cacheDir, { recursive: true, force: true });
+    expectRuns(runClosing(), "cold");
+    const [file, ...others] = cacheFiles();
+    expect(others).toEqual([]);
+    const written = statSync(join(cacheDir, file)).mtimeMs;
+    expectRuns(runClosing(), "warm");
+    // A process that read a usable cache doesn't write one.
+    expect(statSync(join(cacheDir, file)).mtimeMs).toBe(written);
+  }, 60_000);
+
   it("rebuilds a damaged or rejected cache", () => {
     rmSync(cacheDir, { recursive: true, force: true });
     expectRuns(run(), "cold");

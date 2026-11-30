@@ -16,6 +16,7 @@ import { Script } from "node:vm";
 const magic = "native-dom code cache 1\n";
 const digestLength = 40;
 const firstWindowHook = Symbol.for("native-dom.codeCache.firstWindow");
+const windowClosedHook = Symbol.for("native-dom.codeCache.windowClosed");
 
 /**
  * @param {string} entryUrl import.meta.url of dist/index.js
@@ -140,6 +141,15 @@ function scheduleWrite(script, cache) {
     value() {
       const timer = setTimeout(() => writeCache(script, cache), 0);
       timer.unref?.();
+    }
+  });
+  // Written again, replacing it, when a window closes: by then the cache also holds the DOM
+  // functions a test file compiled lazily, which every later process would otherwise compile
+  // again. Vitest closes the window as the worker stops, so this write can't wait for a timer.
+  Object.defineProperty(globalThis, windowClosedHook, {
+    configurable: true,
+    value() {
+      writeCache(script, cache);
     }
   });
 }

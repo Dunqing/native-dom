@@ -518,7 +518,7 @@ import {
   installSVGElementAccessors
 } from "./svg.js";
 import { createHTMLElementWrapper, createSVGElementWrapper } from "./wrapper-factory.js";
-import { notifyWindowCreated } from "./code-cache-hook.js";
+import { notifyWindowClosed, notifyWindowCreated } from "./code-cache-hook.js";
 
 export {
   Attr,
@@ -3565,6 +3565,7 @@ export class Window extends EventTarget {
     }
     this.#idleCallbacks.clear();
     this.#asyncTasks.clear();
+    notifyWindowClosed();
   }
 
   cancelAsync(): void {

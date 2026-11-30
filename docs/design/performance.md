@@ -224,8 +224,18 @@ since Vitest runs every test file in a fresh worker.
 - **When.** A process without a usable cache writes one after the first
   `Window` is built (`code-cache-hook.ts`; the write runs on a timer after
   that), so the cache also holds the functions a window's construction
-  compiles. The file is written to a temporary name and renamed into place,
-  so concurrent workers read a whole file or none, and the last writer wins.
+  compiles. It writes it again, synchronously, when a window closes (Vitest
+  and Jest close it as the worker stops), so the cache also holds the DOM
+  functions that file's tests compiled lazily; later workers would otherwise
+  compile each of them again. The file is written to a temporary name and
+  renamed into place, so concurrent workers read a whole file or none, and the
+  last writer wins.
+- **Effect of the write at close** (70eefa3, release binding, Node 22.23.5,
+  Nuxt UI, 6 interleaved rounds, 12 profiled runs per side). Own cost fell
+  from 19.25 s to 17.22 s, with DOM CPU 13.32 s to 11.34 s and DOM's share
+  of worker CPU 5.8% to 5.0% in every round. The cache grew from 748 KB to
+  949 KB, and with a warm cache environment time rose by 0.1-0.5 s from
+  reading it. Wall time and peak PSS did not change.
 - **Effect** (38230ac, release binding, Node 22.23.5, 5 interleaved rounds
   with an A/A control). Own cost on TanStack Query: react-query 1988 and
   1953 ms (A, A') to 1618 ms, 3.35x to 4.11x less than happy-dom; solid-query
