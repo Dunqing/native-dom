@@ -1,0 +1,14 @@
+{
+ "task": "t77",
+ "status": "landed",
+ "sha": "1e9f30d",
+ "breaking_commit": "150ae36 (perf(runtime): gather observations at the rendering step). Confirmed with the same release binding and only the runtime and vitest dist swapped: 150ae36^ passes all 32 dropdown tests, 150ae36 fails the two accessibility tests.",
+ "gate": "AGENTS.md gate passed on 1e9f30d (cargo fmt, check, typecheck, test, build, pack:js:check, test:consumer); native-core not touched. WPT full manifest with the release binding: 99052/106472 subtests, 0 unexpected failures. element-plus (bench:real, native-dom, release binding): exit 0 in warmup + 5 runs, wall median 65.65 s, no new known failures. happy-dom upstream: 5290 pass, 173 expected-fail, 0 unexpected. Main had not moved (454a282), so no rebase. CI not run (billing).",
+ "summary": "Since 150ae36, observe() on a ResizeObserver/IntersectionObserver schedules a rendering frame task. A later requestAnimationFrame joined that task, so the frame ran ahead of a zero-delay setTimeout the page set in between; Chromium (and the runtime's own hostScheduleTask contract) runs that timeout first. Element Plus opens the dropdown on a setTimeout(0) show delay, so Vue's Transition started a frame late and after-enter (which focuses the menu) came after the test's double rAF: activeElement stayed body. Fix: the window counts setTimeout calls; requestAnimationFrame reschedules a pending 0-delay frame task that predates the latest timeout (delayed smooth-scroll frames are left alone). Regression test in runtime-platform.test.ts ('runs animation frames on the next task with frame semantics'), failing without the fix. Not a focus() bug: focus handling is unchanged.",
+ "gotchas": [
+  "Vitest output in element-plus swallows console.log from test files; write traces with fs.appendFileSync to a file.",
+  "To bisect a runtime-only commit without rebuilding the binding: build @native-dom/runtime and @native-dom/vitest in a worktree at each commit (copy native-core index.js/index.d.ts in, pnpm install --offline) and swap their dist .js files into .native-dom-install/suites/<suite>/node_modules (write a new file and rename; hard links). The runtime and vitest must come from the same commit (checkLayoutBinding export).",
+  "compat:happy-dom:upstream also changes failure message text (object preview sizes) in upstream-report.json, not only timestamps; restore it before committing."
+ ],
+ "wip_branch": "wip/perf-2-t77 (at 1e9f30d, landed; can be deleted)"
+}
