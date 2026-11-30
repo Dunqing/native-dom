@@ -945,13 +945,17 @@ describe.skipIf(!hasLayout)("the viewport", () => {
     expect(window.matchMedia("(min-width: 800px)").matches).toBe(true);
   });
 
-  it("follows innerWidth assignments and resizes", () => {
+  it("follows resizes, not innerWidth assignments", () => {
     const window = page("", `<div id=d style="width: 50vw; height: 10px"></div>`);
     const box = window.document.getElementById("d")!;
-    window.innerWidth = 600;
-    expect(box.getBoundingClientRect().width).toBe(300);
     window.resizeTo(400, 300);
     expect([window.innerWidth, window.innerHeight]).toEqual([400, 300]);
     expect(box.getBoundingClientRect().width).toBe(200);
+    // innerWidth is [Replaceable], as in Chromium: the assigned value shadows it.
+    window.innerWidth = 600;
+    expect(window.innerWidth).toBe(600);
+    expect(box.getBoundingClientRect().width).toBe(200);
+    expect(window.document.documentElement.clientWidth).toBe(400);
+    expect(window.matchMedia("(max-width: 500px)").matches).toBe(true);
   });
 });

@@ -169,11 +169,12 @@ describe("@native-dom/jest-environment", () => {
     expect(
       run(
         environment,
+        // innerWidth is [Replaceable]: assigning it leaves the 1024px viewport as it is.
         `window.innerWidth = 500;
          window.scrollY = 12;
          [innerWidth, matchMedia("(max-width: 600px)").matches, scrollY]`
       )
-    ).toEqual([500, true, 12]);
+    ).toEqual([500, false, 12]);
     await environment.teardown();
   });
 

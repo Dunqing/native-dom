@@ -3075,8 +3075,23 @@ describe("runtime elements", () => {
     expect(anchor.toString()).toBe("https://www.somesite.com/test");
     expect(anchor.origin).toBe("https://www.somesite.com");
     expect(window.document.domain).toBe("www.somesite.com");
-    expect(window.document.queryCommandSupported("copy")).toBe(true);
+    // Chromium's answers; no editing command runs, so execCommand() returns false.
+    expect(
+      ["copy", "BOLD", "paste", "bogus"].map((command) =>
+        window.document.queryCommandSupported(command)
+      )
+    ).toEqual([true, true, false, false]);
+    // @ts-expect-error -- the command argument is required.
     expect(() => window.document.queryCommandSupported()).toThrow(TypeError);
+    expect([
+      window.document.execCommand("copy"),
+      window.document.execCommand("bogus"),
+      window.document.queryCommandEnabled("copy"),
+      window.document.queryCommandState("bold"),
+      window.document.queryCommandValue("bogus")
+    ]).toEqual([false, false, false, false, ""]);
+    // @ts-expect-error -- the command argument is required.
+    expect(() => window.document.execCommand()).toThrow(TypeError);
     // With native layout, as in Chromium, the root element is under every point.
     expect(window.document.elementFromPoint(0, 0)).toBe(null);
     expect(window.document.createTextNode(1).data).toBe("1");

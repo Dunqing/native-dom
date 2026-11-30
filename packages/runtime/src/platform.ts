@@ -391,8 +391,43 @@ function navigatorAppVersion(userAgent: string): string {
   return userAgent.startsWith("Mozilla/") ? userAgent.slice("Mozilla/".length) : userAgent;
 }
 
+// Chromium: the reduced user agent and navigator.platform Chrome reports on the host's
+// OS (Chrome 158, the version Playwright's Chromium was at when this was set). The OS
+// part is frozen as in Chrome's reduced user agent ("Intel Mac OS X 10_15_7" on every
+// Mac), and there is no engine-specific token, so user-agent checks for jsdom or
+// happy-dom don't match and sniffers see Chrome.
+const chromiumMajorVersion = 158;
+
+function hostOS(): string | undefined {
+  return (globalThis as { process?: { platform?: string } }).process?.platform;
+}
+
+function chromiumUserAgentOS(os = hostOS()): string {
+  switch (os) {
+    case "darwin":
+      return "Macintosh; Intel Mac OS X 10_15_7";
+    case "win32":
+      return "Windows NT 10.0; Win64; x64";
+    default:
+      return "X11; Linux x86_64";
+  }
+}
+
+const defaultUserAgent = `Mozilla/5.0 (${chromiumUserAgentOS()}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${chromiumMajorVersion}.0.0.0 Safari/537.36`;
+
+// Chromium's navigator.platform for the OS the user agent names, or for the host OS
+// when it names none of Chrome's desktop ones.
 function navigatorPlatform(userAgent: string): string {
-  return userAgent.match(/^Mozilla\/5\.0 \(([^)]+)\)/)?.[1] ?? "X11; Darwin arm64";
+  if (userAgent.includes("Windows")) {
+    return "Win32";
+  }
+  if (userAgent.includes("Macintosh")) {
+    return "MacIntel";
+  }
+  if (userAgent.includes("Linux")) {
+    return "Linux x86_64";
+  }
+  return navigatorPlatform(chromiumUserAgentOS());
 }
 
 export class MimeType {
@@ -547,8 +582,9 @@ export class Navigator {
   readonly platform: string;
   readonly plugins = new PluginArray();
   readonly product = "Gecko";
-  readonly productSub = "20100101";
-  readonly vendor = "";
+  // Chromium's productSub and vendor (Firefox: "20100101" and "").
+  readonly productSub = "20030107";
+  readonly vendor = "Google Inc.";
   readonly vendorSub = "";
   readonly webdriver = true;
   readonly #sendBeacon: (url: string, data?: BodyInit | null) => boolean;
@@ -556,9 +592,7 @@ export class Navigator {
   constructor(
     init: { userAgent?: string; sendBeacon?: (url: string, data?: BodyInit | null) => boolean } = {}
   ) {
-    this.userAgent =
-      init.userAgent ??
-      "Mozilla/5.0 (X11; Darwin arm64) AppleWebKit/537.36 (KHTML, like Gecko) NativeDOM/0.0.0";
+    this.userAgent = init.userAgent ?? defaultUserAgent;
     this.appVersion = navigatorAppVersion(this.userAgent);
     this.platform = navigatorPlatform(this.userAgent);
     this.permissions = new Permissions();
@@ -700,10 +734,11 @@ Object.defineProperties(Navigator.prototype, {
       return navigatorOwnValue(this, "product", "Gecko");
     }
   },
+  // Chromium's productSub and vendor (Firefox: "20100101" and "").
   productSub: {
     configurable: true,
     get(this: Navigator): string {
-      return navigatorOwnValue(this, "productSub", "20100101");
+      return navigatorOwnValue(this, "productSub", "20030107");
     }
   },
   toString: {
@@ -715,17 +750,13 @@ Object.defineProperties(Navigator.prototype, {
   userAgent: {
     configurable: true,
     get(this: Navigator): string {
-      return navigatorOwnValue(
-        this,
-        "userAgent",
-        "Mozilla/5.0 (X11; Darwin arm64) AppleWebKit/537.36 (KHTML, like Gecko) NativeDOM/0.0.0"
-      );
+      return navigatorOwnValue(this, "userAgent", defaultUserAgent);
     }
   },
   vendor: {
     configurable: true,
     get(this: Navigator): string {
-      return navigatorOwnValue(this, "vendor", "");
+      return navigatorOwnValue(this, "vendor", "Google Inc.");
     }
   },
   vendorSub: {

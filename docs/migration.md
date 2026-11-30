@@ -138,10 +138,26 @@ measures the scrollbar as `innerWidth - documentElement.clientWidth` gets 0, as 
 Chromium without a scrollbar, so scroll locks add no gutter padding. Tests that expect a
 gutter need it to come from a mock of `innerWidth`.
 
+### Fix: assigning innerWidth doesn't resize
+
+`innerWidth` and `innerHeight` are [Replaceable], as in Chromium: `window.innerWidth = 500`
+replaces the property with the value 500 and leaves the viewport as it is, so media
+queries, `vw` units and `documentElement.clientWidth` keep the old width, and no `resize`
+event fires. Responsive tests that assign `innerWidth` to reach a breakpoint pass under
+happy-dom and in earlier native-dom versions, and fail in Chromium and now here. Resize with
+`window.resizeTo(width, height)`, the `width` and `height` window options, or, in Vitest
+browser mode, `page.viewport()`; a mock of `innerWidth` still changes what code reading the
+property sees.
+
 ### Fix: libraries that take native-dom for a browser
 
-native-dom's user agent names neither jsdom nor happy-dom, so libraries that check for
-those take their real-browser path. MUI's `isLayoutSupported()` and its browser-only
+native-dom's user agent is Chrome's reduced user agent for the host OS
+(`Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36`
+on Linux), with Chrome's `navigator.platform` (`Linux x86_64`, `MacIntel`, `Win32`) and
+`vendor` (`Google Inc.`). Earlier versions reported
+`Mozilla/5.0 (X11; Darwin arm64) … NativeDOM/0.0.0`, with that platform, on every OS. It
+names neither jsdom nor happy-dom, so libraries that check for those, or sniff for
+Chrome, take their real-browser path. MUI's `isLayoutSupported()` and its browser-only
 tests, for example, expect a laid-out page: with layout off, anchors measure zero and
 warn ("anchorEl prop provided to the component is invalid"). Turn
 [layout on](#fix-layout-is-off-by-default) for those suites.
@@ -169,6 +185,16 @@ named `arialabel`. Read the `aria-*` attribute in the test.
 The Web Animations API is there (`Element.prototype.animate`, `getAnimations()`), as in
 Chromium. Code that checks for it takes its animated path; tests that expect it to be
 `undefined` fail.
+
+### Fix: document.execCommand exists
+
+`document.execCommand()` exists and, as no editing command is implemented, returns
+`false`, as Chromium does when a command can't run; `queryCommandEnabled()` and
+`queryCommandState()` return `false`. `queryCommandSupported()` gives Chromium's answers
+(`true` for `copy` and `bold`, `false` for `paste` and unknown commands); earlier
+versions returned `true` for any command while `execCommand` was missing, so a guarded
+`execCommand("copy")` threw a TypeError. Copy helpers now take their fallback: mock
+`navigator.clipboard` or `document.execCommand` to assert on what was copied.
 
 ### Fix: window.event
 

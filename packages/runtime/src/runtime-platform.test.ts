@@ -156,7 +156,23 @@ describe("runtime platform", () => {
     expect(window.location.host).toBe("");
     expect(window.location.pathname).toBe("blank");
     expect(window.closed).toBe(false);
-    expect(window.navigator.userAgent).toContain("NativeDOM");
+    // Chromium's reduced user agent and platform for the host OS.
+    const [userAgentOS, platform] =
+      process.platform === "darwin"
+        ? ["Macintosh; Intel Mac OS X 10_15_7", "MacIntel"]
+        : process.platform === "win32"
+          ? ["Windows NT 10.0; Win64; x64", "Win32"]
+          : ["X11; Linux x86_64", "Linux x86_64"];
+    expect(window.navigator.userAgent).toMatch(
+      new RegExp(
+        `^Mozilla/5\\.0 \\(${userAgentOS.replace(/[.()]/g, "\\$&")}\\) AppleWebKit/537\\.36 \\(KHTML, like Gecko\\) Chrome/\\d+\\.0\\.0\\.0 Safari/537\\.36$`
+      )
+    );
+    expect([
+      window.navigator.platform,
+      window.navigator.vendor,
+      window.navigator.productSub
+    ]).toEqual([platform, "Google Inc.", "20030107"]);
     expect(window.screen).toBeInstanceOf(EventTarget);
     expect(window.screen.orientation.type).toBe("landscape-primary");
     expect(window.screen.onchange).toBeNull();
@@ -810,6 +826,19 @@ describe("runtime platform", () => {
     expect(window.innerHeight).toBe(150);
     expect(window.screen.width).toBe(800);
     expect(window.screen.height).toBe(600);
+    expect(resizes).toEqual(["100x200", "120x150"]);
+    // innerWidth and innerHeight are [Replaceable], as in Chromium: assigning one shadows
+    // it with a data property and doesn't resize.
+    window.innerWidth = 50;
+    window.innerHeight = "tall" as unknown as number;
+    expect([window.innerWidth, window.innerHeight]).toEqual([50, "tall"]);
+    expect(Object.getOwnPropertyDescriptor(window, "innerWidth")).toEqual({
+      configurable: true,
+      enumerable: true,
+      value: 50,
+      writable: true
+    });
+    expect(window.matchMedia("(min-width: 100px)").matches).toBe(true);
     expect(resizes).toEqual(["100x200", "120x150"]);
     expect(window.console).toBe(customConsole);
     expect(window.name).toBe("");

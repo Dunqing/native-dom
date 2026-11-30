@@ -2225,33 +2225,98 @@ const windowEventDescriptor: PropertyDescriptor = {
   }
 };
 
+// Chromium: the editing commands document.queryCommandSupported() reports (Chrome 158).
+const chromiumEditingCommands = new Set(
+  [
+    "backColor",
+    "bold",
+    "copy",
+    "createLink",
+    "cut",
+    "defaultParagraphSeparator",
+    "delete",
+    "findString",
+    "fontName",
+    "fontSize",
+    "fontSizeDelta",
+    "foreColor",
+    "formatBlock",
+    "forwardDelete",
+    "hiliteColor",
+    "indent",
+    "insertHorizontalRule",
+    "insertHTML",
+    "insertImage",
+    "insertLineBreak",
+    "insertNewlineInQuotedContent",
+    "insertOrderedList",
+    "insertParagraph",
+    "insertText",
+    "insertUnorderedList",
+    "italic",
+    "justifyCenter",
+    "justifyFull",
+    "justifyLeft",
+    "justifyNone",
+    "justifyRight",
+    "outdent",
+    "pasteAndMatchStyle",
+    "print",
+    "redo",
+    "removeFormat",
+    "selectAll",
+    "strikethrough",
+    "styleWithCSS",
+    "subscript",
+    "superscript",
+    "transpose",
+    "underline",
+    "undo",
+    "unlink",
+    "unselect",
+    "useCSS"
+  ].map((command) => command.toLowerCase())
+);
+
+function requireCommandArgument(method: string, argumentCount: number): void {
+  if (argumentCount === 0) {
+    throw new TypeError(
+      `Failed to execute '${method}' on 'Document': 1 argument required, but only 0 present.`
+    );
+  }
+}
+
 // innerWidth and innerHeight report the viewport, which the window keeps in
 // _viewportWidth and _viewportHeight. Layout, media queries and the root element's
 // client size read those, never the script-visible properties: a test may redefine
 // innerWidth with a getter that reads documentElement.clientWidth, which in Chromium
-// doesn't call back into the property. Assigning innerWidth still resizes the
-// viewport, as happy-dom and jsdom suites expect.
+// doesn't call back into the property. Both are [Replaceable]: assigning one replaces
+// it with a data property holding the value and leaves the viewport as it is, as in
+// Chromium. resizeTo() or the width and height options resize it.
+function replaceableViewportDescriptor(
+  name: "innerHeight" | "innerWidth",
+  read: (window: Window) => number
+): PropertyDescriptor {
+  return {
+    configurable: true,
+    enumerable: true,
+    get(this: Window) {
+      return read(this);
+    },
+    set(this: Window, value: unknown) {
+      Object.defineProperty(this, name, {
+        configurable: true,
+        enumerable: true,
+        value,
+        writable: true
+      });
+    }
+  };
+}
+
 const windowViewportDescriptors: PropertyDescriptorMap = {
-  innerWidth: {
-    configurable: true,
-    enumerable: true,
-    get(this: Window) {
-      return this._viewportWidth;
-    },
-    set(this: Window, value: number) {
-      this._viewportWidth = value;
-    }
-  },
-  innerHeight: {
-    configurable: true,
-    enumerable: true,
-    get(this: Window) {
-      return this._viewportHeight;
-    },
-    set(this: Window, value: number) {
-      this._viewportHeight = value;
-    }
-  }
+  innerWidth: replaceableViewportDescriptor("innerWidth", (window) => window._viewportWidth),
+  innerHeight: replaceableViewportDescriptor("innerHeight", (window) => window._viewportHeight)
 };
 
 export class Window extends EventTarget {
@@ -6079,14 +6144,45 @@ export class Document extends Node {
     );
   }
 
-  queryCommandSupported(command?: string): boolean {
-    if (arguments.length === 0) {
-      throw new TypeError(
-        "Failed to execute 'queryCommandSupported' on 'Document': 1 argument required, but only 0 present."
-      );
-    }
-    void command;
-    return true;
+  // Editing commands aren't implemented: execCommand() runs none and returns false, and
+  // no command is enabled, as in Chromium with nothing editable selected and no clipboard
+  // access. queryCommandSupported() gives Chromium's answers, so feature checks see the
+  // commands Chrome has and then take the fallback execCommand()'s false leads to.
+  execCommand(commandId: string, showUI?: boolean, value?: string): boolean {
+    requireCommandArgument("execCommand", arguments.length);
+    void commandId;
+    void showUI;
+    void value;
+    return false;
+  }
+
+  queryCommandEnabled(commandId: string): boolean {
+    requireCommandArgument("queryCommandEnabled", arguments.length);
+    void commandId;
+    return false;
+  }
+
+  queryCommandIndeterm(commandId: string): boolean {
+    requireCommandArgument("queryCommandIndeterm", arguments.length);
+    void commandId;
+    return false;
+  }
+
+  queryCommandState(commandId: string): boolean {
+    requireCommandArgument("queryCommandState", arguments.length);
+    void commandId;
+    return false;
+  }
+
+  queryCommandSupported(commandId: string): boolean {
+    requireCommandArgument("queryCommandSupported", arguments.length);
+    return chromiumEditingCommands.has(String(commandId).toLowerCase());
+  }
+
+  queryCommandValue(commandId: string): string {
+    requireCommandArgument("queryCommandValue", arguments.length);
+    void commandId;
+    return "";
   }
 
   elementFromPoint(x: number, y: number): Element | null {

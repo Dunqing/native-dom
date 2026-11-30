@@ -3,7 +3,7 @@
     "repository": "https://github.com/web-platform-tests/wpt",
     "commit": "9b7a0c053ee44a9dac18000b6872596e5ff024ca"
   },
-  "generatedAt": "2026-11-30T12:32:33.501Z",
+  "generatedAt": "2026-11-30T13:10:38.908Z",
   "skippedFiles": {
     "reason": "XHTML tests need an XML parser for the test page",
     "count": 51
@@ -11,14 +11,14 @@
   "environments": {
     "native-dom": {
       "dom": "native-dom",
-      "durationMs": 1410146,
+      "durationMs": 1356789,
       "totals": {
         "files": 2631,
         "subtests": 106579,
-        "pass": 99257,
+        "pass": 99258,
         "needs-layout": 330,
         "needs-navigation": 1434,
-        "real-gap": 4779,
+        "real-gap": 4778,
         "harness-limitation": 779,
         "unexpected": 0,
         "unclassified": 0
@@ -181,10 +181,10 @@
         "selection": {
           "files": 132,
           "subtests": 34084,
-          "pass": 33806,
+          "pass": 33807,
           "needs-layout": 1,
           "needs-navigation": 63,
-          "real-gap": 118,
+          "real-gap": 117,
           "harness-limitation": 96,
           "unexpected": 0,
           "unclassified": 0
@@ -9196,7 +9196,7 @@
             {
               "name": "execCommand on Document must enqueue a disconnected reaction when deleting a custom element from a contenteditable element",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"TypeError: contentDocument.execCommand is not a function\"",
+              "message": "assert_array_equals: lengths differ, expected array [\"disconnected\"] length 1, got [] length 0",
               "classification": "real-gap"
             },
             {
@@ -17570,7 +17570,7 @@
         {
           "file": "dom/nodes/NodeList-static-length-getter-tampered-2.html",
           "harness": "TIMEOUT",
-          "harnessMessage": "worker did not finish",
+          "harnessMessage": "runner timeout",
           "subtests": 1,
           "pass": 0,
           "failureCounts": {
@@ -17578,9 +17578,9 @@
           },
           "failureSamples": [
             {
-              "name": "(harness)",
-              "status": "TIMEOUT",
-              "message": "worker did not finish",
+              "name": "NodeList (static collection) \"length\" getter tampered",
+              "status": "FAIL",
+              "message": "target.namedItem is not a function",
               "classification": "real-gap"
             }
           ]
@@ -25508,7 +25508,7 @@
             {
               "name": "Emoji gets truncated due to maxlength attribute",
               "status": "FAIL",
-              "message": "document.execCommand is not a function",
+              "message": "assert_equals: expected \"👨‍👩‍👧‍\" but got \"\"",
               "classification": "real-gap"
             }
           ]
@@ -37422,18 +37422,7 @@
           "file": "selection/extend-selection-backward-on-input.html",
           "harness": "OK",
           "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "Should not crash if block node is in an inline node and block_flow is a pseudo node",
-              "status": "FAIL",
-              "message": "document.execCommand is not a function",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 1
         },
         {
           "file": "selection/extend-selection-in-shadow-tree.html",
@@ -37494,7 +37483,7 @@
             {
               "name": "selectionchange event fired on the document in case TextControl element is in Shadow Tree",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"TypeError: document.execCommand is not a function\"",
+              "message": "assert_equals: element.value should be hell expected \"hell\" but got \"hello\"",
               "classification": "real-gap"
             }
           ]
