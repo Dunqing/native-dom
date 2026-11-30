@@ -41,8 +41,8 @@ describe("@native-dom/jest-environment", () => {
   });
 
   it.each([
-    [{}, ["number", "undefined"]],
-    [{ nativeDom: { timers: "node" } }, ["object", "function"]]
+    [{}, ["object", "function"]],
+    [{ nativeDom: { timers: "window" } }, ["number", "undefined"]]
   ])("returns the timer handles nativeDom.timers names (%j)", async (options, expected) => {
     const environment = createEnvironment(options);
     await environment.setup();

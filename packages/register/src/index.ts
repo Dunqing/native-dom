@@ -531,8 +531,9 @@ export interface RegisterOptions {
    */
   layout?: boolean;
   /**
-   * `"node"` makes setTimeout and setInterval return Node's `Timeout` objects instead of
-   * integer ids, for Node libraries that call `unref()` or `ref()` on them.
+   * What setTimeout and setInterval return: `"node"` (the default) returns Node's `Timeout`
+   * objects, for Node code that calls `unref()` or `ref()` on them; `"window"` returns
+   * integer ids, as browsers do.
    */
   timers?: "window" | "node";
 }
@@ -559,7 +560,7 @@ export function createWindowGlobals(
     html: "<!DOCTYPE html>",
     url: "http://localhost:3000",
     layout: options.layout === true,
-    timers: options.timers === "node" ? "node" : "window",
+    timers: options.timers === "window" ? "window" : "node",
     // Uncaught errors fail the test, as under jsdom and happy-dom.
     uncaughtErrors: "host"
   });

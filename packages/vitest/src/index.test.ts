@@ -64,16 +64,20 @@ describe("native-dom Vitest environment", () => {
   });
 
   it.each([
-    [{}, "number"],
-    [{ nativeDom: { timers: "node" } }, "object"]
+    [{}, "object", 1],
+    [{ nativeDom: { timers: "window" } }, "number", 2]
   ])(
     "runs real fetch and XMLHttpRequest requests on Node's timers (%j)",
-    async (options, handle) => {
+    async (options, handle, connections) => {
       // Node's bundled undici calls the global setTimeout, which is the window's here, and
       // unrefs what it returns, as its keep-alive timer does once a response completes.
+      // With integer ids the window's fetch runs undici without timers, so without kept-alive
+      // sockets; with Node's Timeouts it keeps them, and its timeouts.
       // Imported here: node:http loads undici, which the first test checks is unloaded.
       const { createServer } = await import("node:http");
       const server = createServer((_request, response) => response.end("ok"));
+      let opened = 0;
+      server.on("connection", () => opened++);
       await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
       const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
       const errors: unknown[] = [];
@@ -86,6 +90,8 @@ describe("native-dom Vitest environment", () => {
         expect(typeof timer).toBe(handle);
         clearTimeout(timer);
         expect(await (await fetch(url)).text()).toBe("ok");
+        // undici puts the socket back in its pool once the response's end is parsed.
+        await new Promise((resolve) => setImmediate(resolve));
         const request = new XMLHttpRequest();
         request.open("GET", url);
         const loaded = new Promise((resolve, reject) => {
@@ -95,7 +101,9 @@ describe("native-dom Vitest environment", () => {
         request.send();
         await loaded;
         expect(request.responseText).toBe("ok");
-        // Fake timers probe the window's and return integer ids as well.
+        expect(opened).toBe(connections);
+        // Fake timers probe the global setTimeout once per worker, here under the first
+        // case, and return the same kind of handle from then on.
         vi.useFakeTimers({
           toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"]
         });
@@ -117,67 +125,79 @@ describe("native-dom Vitest environment", () => {
     }
   );
 
-  it("runs HTTPS requests that could use HTTP/2 on Node's timers", async () => {
-    // Node 26's undici negotiates HTTP/2, whose sessions arm idle and ping timers on the
-    // global setTimeout and unref them. The window's fetch stays on HTTP/1.1; a suite's
-    // own HTTP/2 Agent gets Node timers from the window's setTimeout.
-    const [{ readFileSync }, { createSecureServer }] = await Promise.all([
-      import("node:fs"),
-      import("node:http2")
-    ]);
-    const fixture = (name: string) => readFileSync(new URL(`fixtures/${name}`, import.meta.url));
-    const server = createSecureServer(
-      {
-        key: fixture("localhost-key.pem"),
-        cert: fixture("localhost-cert.pem"),
-        allowHTTP1: true
-      },
-      (request, response) => response.end(`ok ${request.httpVersion}`)
-    );
-    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-    const url = `https://127.0.0.1:${(server.address() as AddressInfo).port}/`;
-    // The window's fetch builds its Agent itself, so the test certificate is trusted this way.
-    const rejectUnauthorized = process.env.NODE_TLS_REJECT_UNAUTHORIZED;
-    process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
-    const errors: unknown[] = [];
-    const record = (error: unknown) => errors.push(error);
-    process.on("uncaughtException", record);
-    process.on("unhandledRejection", record);
-    const result = environment.setup(globalThis, {}) as { teardown(global: object): void };
-    let agent: { close(): Promise<void> } | undefined;
-    try {
-      vi.useFakeTimers({
-        toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"]
-      });
+  // Node 26's undici negotiates HTTP/2 (Node 22 and 24 stay on HTTP/1.1), whose sessions
+  // arm idle and ping timers on the global setTimeout and unref them.
+  const nodeFetchVersion =
+    Number.parseInt(process.versions.undici ?? "", 10) >= 8 ? "ok 2.0" : "ok 1.1";
+  it.each([
+    [{}, nodeFetchVersion],
+    [{ nativeDom: { timers: "window" } }, "ok 1.1"]
+  ])(
+    "runs HTTPS requests that could use HTTP/2 on Node's timers (%j)",
+    async (options, version) => {
+      // With Node's Timeouts the window's fetch negotiates as Node's own does; with integer
+      // ids it stays on HTTP/1.1. A suite's own HTTP/2 Agent gets Node timers from the
+      // window's setTimeout.
+      const [{ readFileSync }, { createSecureServer }] = await Promise.all([
+        import("node:fs"),
+        import("node:http2")
+      ]);
+      const fixture = (name: string) => readFileSync(new URL(`fixtures/${name}`, import.meta.url));
+      const server = createSecureServer(
+        {
+          key: fixture("localhost-key.pem"),
+          cert: fixture("localhost-cert.pem"),
+          allowHTTP1: true
+        },
+        (request, response) => response.end(`ok ${request.httpVersion}`)
+      );
+      await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+      const url = `https://127.0.0.1:${(server.address() as AddressInfo).port}/`;
+      // The window's fetch builds its Agent itself, so the test certificate is trusted this way.
+      const rejectUnauthorized = process.env.NODE_TLS_REJECT_UNAUTHORIZED;
+      process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
+      const errors: unknown[] = [];
+      const record = (error: unknown) => errors.push(error);
+      process.on("uncaughtException", record);
+      process.on("unhandledRejection", record);
+      const result = environment.setup(globalThis, options) as { teardown(global: object): void };
+      let agent: { close(): Promise<void> } | undefined;
       try {
-        expect(await (await fetch(url)).text()).toBe("ok 1.1");
-        await new Promise((resolve) => setImmediate(resolve));
+        vi.useFakeTimers({
+          toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"]
+        });
+        try {
+          expect(await (await fetch(url)).text()).toBe(version);
+          await new Promise((resolve) => setImmediate(resolve));
+        } finally {
+          vi.useRealTimers();
+        }
+        const global = globalThis as unknown as Record<symbol, object | undefined>;
+        const Agent = (global[Symbol.for("undici.globalDispatcher.2")] ??
+          global[Symbol.for("undici.globalDispatcher.1")])!.constructor as new (
+          options: object
+        ) => {
+          close(): Promise<void>;
+        };
+        agent = new Agent({ allowH2: true, connect: { rejectUnauthorized: false } });
+        const response = await fetch(url, { dispatcher: agent } as RequestInit);
+        expect(await response.text()).toBe("ok 2.0");
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        expect(errors).toEqual([]);
       } finally {
-        vi.useRealTimers();
+        await agent?.close();
+        result.teardown(globalThis);
+        process.off("uncaughtException", record);
+        process.off("unhandledRejection", record);
+        if (rejectUnauthorized === undefined) {
+          delete process.env.NODE_TLS_REJECT_UNAUTHORIZED;
+        } else {
+          process.env.NODE_TLS_REJECT_UNAUTHORIZED = rejectUnauthorized;
+        }
+        server.close();
       }
-      const global = globalThis as unknown as Record<symbol, object | undefined>;
-      const Agent = (global[Symbol.for("undici.globalDispatcher.2")] ??
-        global[Symbol.for("undici.globalDispatcher.1")])!.constructor as new (options: object) => {
-        close(): Promise<void>;
-      };
-      agent = new Agent({ allowH2: true, connect: { rejectUnauthorized: false } });
-      const response = await fetch(url, { dispatcher: agent } as RequestInit);
-      expect(await response.text()).toBe("ok 2.0");
-      await new Promise((resolve) => setTimeout(resolve, 20));
-      expect(errors).toEqual([]);
-    } finally {
-      await agent?.close();
-      result.teardown(globalThis);
-      process.off("uncaughtException", record);
-      process.off("unhandledRejection", record);
-      if (rejectUnauthorized === undefined) {
-        delete process.env.NODE_TLS_REJECT_UNAUTHORIZED;
-      } else {
-        process.env.NODE_TLS_REJECT_UNAUTHORIZED = rejectUnauthorized;
-      }
-      server.close();
     }
-  });
+  );
 
   it("runs requests through undici installed from npm on Node's timers", async () => {
     // npm undici calls the global setTimeout, the window's here, and unrefs what it gets
@@ -211,6 +231,43 @@ describe("native-dom Vitest environment", () => {
       process.off("unhandledRejection", record);
       server.closeAllConnections();
       server.close();
+    }
+  });
+
+  it("keeps undici's timers running after the window that started them closes", async () => {
+    // undici shares one timer tick per process; started from a window that later closes,
+    // it would stop with the window's timers, and the next window's requests would never
+    // time out.
+    const [{ createServer }, undici] = await Promise.all([import("node:http"), import("undici")]);
+    const server = createServer((request, response) => {
+      if (request.url !== "/hang") {
+        response.end("ok");
+      }
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
+    const agent = new undici.Agent({ headersTimeout: 1000, keepAliveTimeout: 1000 });
+    const first = environment.setup(globalThis, {}) as { teardown(global: object): void };
+    try {
+      expect(await (await undici.request(url, { dispatcher: agent })).body.text()).toBe("ok");
+    } finally {
+      first.teardown(globalThis);
+    }
+    const second = environment.setup(globalThis, {}) as { teardown(global: object): void };
+    try {
+      const outcome = await Promise.race([
+        undici.request(`${url}hang`, { dispatcher: agent }).then(
+          () => "response",
+          (error: { code?: string }) => error.code
+        ),
+        new Promise((resolve) => setTimeout(() => resolve("no timeout"), 5000))
+      ]);
+      expect(outcome).toBe("UND_ERR_HEADERS_TIMEOUT");
+    } finally {
+      second.teardown(globalThis);
+      server.closeAllConnections();
+      server.close();
+      await agent.destroy();
     }
   });
 

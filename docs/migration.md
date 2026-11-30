@@ -263,35 +263,36 @@ image that uses its map is rendered. jsdom and happy-dom focus these elements. A
 focuses a hidden element and checks `document.activeElement` needs to show the element
 first, or expect focus to stay where it was. This needs no layout: computed style decides.
 
-### Fix: timer handles are integers
+### Fix: timer handles are Node `Timeout` objects
 
-`setTimeout()` and `setInterval()` return integer ids, as in Chromium. In
-`@native-dom/vitest` the global timers are the window's, so this holds for code that
-calls them without `window.` too. Vitest's jsdom and happy-dom environments leave
-Node's timers in place, which return `Timeout` objects, so code that calls `.unref()`,
-`.ref()`, `.hasRef()` or `.refresh()` on a handle throws a `TypeError` here. Cancel with
-`clearTimeout(id)` or `clearInterval(id)`, which take the integer; for a Node-only timer,
-call `.unref?.()` or import the timers from `node:timers`. Jest's jsdom environment
-returns integers as well.
+`setTimeout()` and `setInterval()` return Node's `Timeout` objects, as under Vitest's jsdom
+and happy-dom environments, not the integer ids Chromium and Jest's jsdom environment
+return (since t115; `c22bae0` to t115 returned integers). In `@native-dom/vitest` and
+`@native-dom/jest-environment` the global timers are the window's, so this holds for code
+that calls them without `window.` too. Node code that calls `.unref()`, `.ref()` or
+`.refresh()` on a handle works; a test that checks `typeof id === "number"` or keys a map
+by the id doesn't. Cancel with `clearTimeout(id)` or `clearInterval(id)`, which take the
+`Timeout`, or `Number(id)`, which is its integer id. Why this deviates from Chromium:
+[Timer handles](design/defaults.md#timer-handles).
 
-native-dom's own networking stays off the page's timers: Node's bundled undici, behind
-`fetch()` and `XMLHttpRequest`, calls the global `setTimeout()` and unrefs the timer, so
-the window's `fetch()` runs it without timeouts or kept-alive connections, which works
-under fake timers too, and its other timers get a Node `Timeout`. A dispatcher the suite
-installs (an undici `MockAgent` or `ProxyAgent`) is used as it is. undici installed from
-npm, called directly or installed with `setGlobalDispatcher()`, gets Node `Timeout`
-objects as well. When a suite's other Node libraries (database clients, `ws`,
-`node-fetch`) call `.unref()` or `.ref()` on the global timers' handles, set the `timers`
-option to `"node"`, which makes the global timers return Node's `Timeout` objects:
+For integer ids, as in Chromium, set the `timers` option to `"window"`:
 
 ```ts
 // vitest.config.ts
 export default defineConfig({
-  test: { environment: "native-dom", environmentOptions: { nativeDom: { timers: "node" } } }
+  test: { environment: "native-dom", environmentOptions: { nativeDom: { timers: "window" } } }
 });
 ```
 
-With Jest, set `testEnvironmentOptions: { nativeDom: { timers: "node" } }`.
+With Jest, set `testEnvironmentOptions: { nativeDom: { timers: "window" } }`. Node code
+that calls `.unref()` on the global timers' handles (database clients, `ws`, `node-fetch`)
+then throws a `TypeError`; call `.unref?.()` or import the timers from `node:timers`.
+native-dom's own networking stays off the page's timers either way: Node's bundled undici,
+behind `fetch()` and `XMLHttpRequest`, and undici installed from npm get Node `Timeout`
+objects the window doesn't track. With `"window"` the window's `fetch()` also runs undici
+without timeouts or kept-alive connections, so it works under fake timers, which return
+integers too then; a dispatcher the suite installs (an undici `MockAgent` or `ProxyAgent`)
+is used as it is.
 
 ### Fix: DOMRect in mocks
 
@@ -338,8 +339,6 @@ Tests written against happy-dom's gaps fail where native-dom does what Chromium 
 - `MouseEvent` has `getModifierState()`, `KeyboardEvent` takes the modifier init keys,
   `appendChild()` on a `<template>` inserts into its children (not its content), and
   `Event.timeStamp` uses the real clock under fake timers.
-- [Timer handles are integers](#fix-timer-handles-are-integers), not Node `Timeout`
-  objects.
 - `new FormData(form)` and form submission include every selected option of a
   `<select multiple>` (minus disabled options), not only the first as happy-dom does.
 - Snapshots differ in [CSS serialization](#fix-chromium-css-serialization-in-snapshots)

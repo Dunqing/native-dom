@@ -2149,28 +2149,28 @@ describe("runtime platform", () => {
     expect(calls.map(([name]) => name)).toEqual(["first", "second", "after-error", "nested"]);
     expect(calls[3][1]).toBeGreaterThanOrEqual(frameTime);
 
-    // Timer handles are integers, as in browsers, and clear the timer they name.
+    // Timer handles are Node's Timeout objects by default, and clear the timer they name.
     const fired: string[] = [];
-    const timeout = window.setTimeout(() => fired.push("cleared timeout"), 0);
-    const interval = window.setInterval(() => fired.push("cleared interval"), 0);
-    expect([typeof timeout, typeof interval]).toEqual(["number", "number"]);
-    expect(Number.isInteger(timeout) && timeout > 0 && timeout !== interval).toBe(true);
-    window.clearTimeout(timeout);
-    window.clearInterval(interval);
+    const nodeTimeout = window.setTimeout(() => fired.push("node timeout"), 0);
+    const nodeInterval = window.setInterval(() => fired.push("node interval"), 0);
+    expect(typeof (nodeTimeout as unknown as NodeJS.Timeout).unref).toBe("function");
+    expect(typeof (nodeInterval as unknown as NodeJS.Timeout).unref).toBe("function");
+    window.clearTimeout(nodeTimeout);
+    window.clearInterval(nodeInterval);
     await new Promise((resolve) => setTimeout(resolve, 5));
     expect(fired).toEqual([]);
 
-    // timers: "node" returns Node's Timeout objects, which clear the timer they name.
-    const nodeTimers = new Window({ timers: "node" });
-    const nodeTimeout = nodeTimers.setTimeout(() => fired.push("node timeout"), 0);
-    const nodeInterval = nodeTimers.setInterval(() => fired.push("node interval"), 0);
-    expect(typeof (nodeTimeout as unknown as NodeJS.Timeout).unref).toBe("function");
-    expect(typeof (nodeInterval as unknown as NodeJS.Timeout).unref).toBe("function");
-    nodeTimers.clearTimeout(nodeTimeout);
-    nodeTimers.clearInterval(nodeInterval);
+    // timers: "window" returns integers, as Chromium does, which clear the timer they name.
+    const windowTimers = new Window({ timers: "window" });
+    const timeout = windowTimers.setTimeout(() => fired.push("cleared timeout"), 0);
+    const interval = windowTimers.setInterval(() => fired.push("cleared interval"), 0);
+    expect([typeof timeout, typeof interval]).toEqual(["number", "number"]);
+    expect(Number.isInteger(timeout) && timeout > 0 && timeout !== interval).toBe(true);
+    windowTimers.clearTimeout(timeout);
+    windowTimers.clearInterval(interval);
     await new Promise((resolve) => setTimeout(resolve, 5));
     expect(fired).toEqual([]);
-    nodeTimers.close();
+    windowTimers.close();
 
     // A zero-delay timeout set before a frame was requested runs first.
     const order: string[] = [];

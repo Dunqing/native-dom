@@ -30,9 +30,9 @@ export interface WindowOptions {
     };
   };
   /**
-   * What setTimeout and setInterval return: `"window"` (the default) returns integer ids,
-   * as browsers do; `"node"` returns Node's Timeout objects, for Node libraries that call
-   * `unref()` or `ref()` on them once the window's timers are the globals.
+   * What setTimeout and setInterval return: `"node"` (the default) returns Node's Timeout
+   * objects, for Node code that calls `unref()` or `ref()` on them once the window's timers
+   * are the globals; `"window"` returns integer ids, as browsers do.
    */
   timers?: "window" | "node";
   /**
@@ -112,7 +112,7 @@ export function normalizeWindowOptions(
       layout: htmlOrOptions.layout === true,
       navigatorUserAgent: htmlOrOptions.settings?.navigator?.userAgent,
       settings: htmlOrOptions.settings,
-      timers: htmlOrOptions.timers === "node" ? "node" : "window",
+      timers: htmlOrOptions.timers === "window" ? "window" : "node",
       uncaughtErrors: htmlOrOptions.uncaughtErrors === "host" ? "host" : "console",
       url: htmlOrOptions.url ?? url,
       width
@@ -126,7 +126,7 @@ export function normalizeWindowOptions(
     html: htmlOrOptions ?? "",
     layout: false,
     settings: undefined,
-    timers: "window",
+    timers: "node",
     uncaughtErrors: "console",
     url,
     width: 1024
@@ -305,10 +305,15 @@ export function createRequestConstructor(location: { href: string }): typeof glo
 // Node's own fetch, before test code or libraries replace the global.
 const nodeFetch = globalThis.fetch;
 
-export function createFetchFunction(location: { href: string }): typeof globalThis.fetch {
+export function createFetchFunction(
+  location: { href: string },
+  timers: "window" | "node" = "node"
+): typeof globalThis.fetch {
   // Test environments can install this wrapper as globalThis.fetch after setup.
   const hostFetch = globalThis.fetch;
-  if (hostFetch !== nodeFetch) {
+  // With Node's Timeout objects, undici gets timers it can unref(), so requests keep its
+  // connect, headers and body timeouts and kept-alive sockets.
+  if (hostFetch !== nodeFetch || timers === "node") {
     return (input, init) =>
       hostFetch.call(globalThis, resolveRequestInput(input, location.href), init);
   }
@@ -334,10 +339,11 @@ interface UndiciDispatcher {
   dispatch(options: object, handler: object): boolean;
 }
 
-// Host networking runs on Node's timers, not the page's. Node's bundled undici, behind
-// fetch and so behind the window's fetch and XMLHttpRequest, calls the global
-// setTimeout, which test environments make the window's (integer ids) and fake-timer
-// libraries replace, and calls unref() and refresh() on what it gets back. In place of
+// With `timers: "window"`, host networking runs off the page's timers. Node's bundled
+// undici, behind fetch and so behind the window's fetch and XMLHttpRequest, calls the
+// global setTimeout, which test environments make the window's (integer ids) and
+// fake-timer libraries replace (with integer ids too, once the global returns them), and
+// calls unref() and refresh() on what it gets back. In place of
 // Node's default Agent, requests go through an Agent of the same class that sets no
 // timers: no connect, headers or body timeouts, no kept-alive sockets, whose idle
 // timer is the one undici arms after every response, and no HTTP/2, whose sessions arm

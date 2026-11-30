@@ -31,8 +31,8 @@ export default class NativeDomEnvironment extends TestEnvironment {
 
   /**
    * `testEnvironmentOptions: { nativeDom: { layout: true } }` turns native layout on, and
-   * `nativeDom: { timers: "node" }` makes the timers return Node's `Timeout` objects
-   * instead of integer ids.
+   * `nativeDom: { timers: "window" }` makes the timers return integer ids, as browsers
+   * do, instead of Node's `Timeout` objects.
    */
   constructor(config: EnvironmentConfig, context: EnvironmentContext) {
     super(config, context);
@@ -40,7 +40,7 @@ export default class NativeDomEnvironment extends TestEnvironment {
       nativeDom?: { layout?: unknown; timers?: unknown };
     };
     this.#layout = options?.nativeDom?.layout === true;
-    this.#timers = options?.nativeDom?.timers === "node" ? "node" : "window";
+    this.#timers = options?.nativeDom?.timers === "window" ? "window" : "node";
     this.#projectConfig = config.projectConfig;
   }
 

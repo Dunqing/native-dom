@@ -114,6 +114,30 @@ a doctype, is in quirks mode (`"BackCompat"`), as Chromium puts a page without
 a doctype; documents created by script (`createHTMLDocument()`,
 `createDocument()`, `new Document()`) are in no-quirks mode.
 
+## Timer handles
+
+`setTimeout()` and `setInterval()` return Node's `Timeout` objects by default, not the
+integer ids Chromium returns: a deliberate deviation from Chromium. Test environments make
+the window's timers the globals, and Node code in a test process calls `.unref()`,
+`.ref()` or `.refresh()` on what they return: Node's bundled undici (behind `fetch()`),
+undici from npm, database clients, `ws`. Vitest's jsdom and happy-dom environments leave
+Node's timers in place, so suites moving from them expect `Timeout` objects. Integer ids
+broke real suites (vueuse, reka-ui-core: undici's `this.timeout.unref is not a function`),
+and keeping them took an undici-specific timer-free Agent behind the window's `fetch()`,
+which dropped undici's connect, headers and body timeouts, kept-alive connections and
+HTTP/2. The window still tracks a `Timeout` it returns and clears it on close. The
+`timers: "window"` option returns integer ids, as Chromium does, for tests that compare
+them with `typeof id === "number"`; with it, the window's `fetch()` keeps the timer-free
+Agent.
+
+Callbacks of undici's own timers (Node's bundled copy and npm's) still get a Node
+`Timeout` the window doesn't track: a closed window skips the callbacks of its timers,
+which would stop undici's shared timer tick for every later window in the worker, and
+happy-dom's `whenAsyncComplete()` would wait for undici's keep-alive timers.
+
+Decided 2026-11-30 (t115, the user's answer "d" to t109's options), reversing `a6cbfb7`
+(t90) and `32b379f` (t93), which made integers the default.
+
 ## Linked style sheets
 
 `<link rel="stylesheet">` gets a sheet, as in Chromium: `link.sheet` exists

@@ -774,10 +774,13 @@ function timerId(handle: unknown): number {
 
 // Host timers are separate from page timers. Node's bundled undici calls the global
 // setTimeout and setInterval, which test environments make the window's, and calls
-// unref() and refresh() on the Timeout it gets back. The window's fetch runs it without
-// timers (window-options.ts); this covers its other uses, such as WebSocket's connect
-// timeout and HTTP/2 sessions. undici installed from npm does the same, and a suite can
-// make its Agent the global dispatcher, behind the window's fetch too. These are the
+// unref() and refresh() on the Timeout it gets back. undici installed from npm does the
+// same, and a suite can make its Agent the global dispatcher, behind the window's fetch
+// too. Its timers outlive the window: a closed window skips its timers' callbacks, which
+// would stop undici's process-wide timer tick for every later window, and counts them as
+// pending work. With integer ids, the window's fetch also runs undici without timers
+// (window-options.ts), and this gives integer-unsafe callers such as WebSocket's connect
+// timeout and HTTP/2 sessions a Timeout. These are the
 // names of the callbacks both pass (Node 22, 24 and 26 and npm undici 7; the last three
 // are undici 8's HTTP/2 session timers), so a page timer pays one Set lookup; a match is
 // confirmed by the caller's file, Node's bundled undici or an npm undici package, before
@@ -2902,7 +2905,7 @@ export class Window extends EventTarget {
     this.screen = new Screen(options.width, options.height);
     this.#location = new Location(options.url, this);
     this.history = new History(this.location, this);
-    this.fetch = createFetchFunction(this.location);
+    this.fetch = createFetchFunction(this.location, options.timers);
     this.#document = new Document(this, options.html);
     this.customElements._setDocument(this.document);
     this.#selection = new Selection(this.document);
@@ -2946,11 +2949,12 @@ export class Window extends EventTarget {
     notifyWindowCreated();
   }
 
-  // Timer handles are integers, as in browsers: code compares them with
-  // `typeof id === "number"` or keys maps by them. Node's Timeout converts to
-  // its id, and Node's clearTimeout and clearInterval take that id. The
-  // `timers: "node"` option returns the Timeout itself, for Node libraries that
-  // call unref() or ref() on the global timers' handles.
+  // Timer handles are Node's Timeout objects by default, not the integers browsers
+  // return: test environments make these the global timers, and Node code (undici,
+  // libraries, test helpers) calls unref(), ref() or refresh() on what they return,
+  // as it can under Vitest's jsdom and happy-dom environments (docs/design/defaults.md).
+  // The `timers: "window"` option returns integer ids, as Chromium does; Node's
+  // Timeout converts to its id, and Node's clearTimeout and clearInterval take it.
   setTimeout(handler: TimerHandler, timeout?: number, ...arguments_: unknown[]): number {
     if (isHostTimerCall(handler)) {
       return hostSetTimeout(handler as () => void, timeout, ...arguments_) as unknown as number;

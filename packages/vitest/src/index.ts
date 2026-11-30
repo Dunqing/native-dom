@@ -391,13 +391,14 @@ function layoutOption(options: unknown): boolean {
 }
 
 /**
- * `environmentOptions: { nativeDom: { timers: "node" } }` makes the global timers return
- * Node's `Timeout` objects instead of integer ids, for suites whose Node libraries call
- * `unref()` or `ref()` on them. The default, `"window"`, returns integers, as browsers do.
+ * `environmentOptions: { nativeDom: { timers: "window" } }` makes the global timers return
+ * integer ids, as browsers do. The default, `"node"`, returns Node's `Timeout` objects, as
+ * Vitest's jsdom and happy-dom environments do, for Node code that calls `unref()` or
+ * `ref()` on them.
  */
 function timersOption(options: unknown): "window" | "node" {
   const nativeDom = (options as { nativeDom?: { timers?: unknown } } | undefined)?.nativeDom;
-  return nativeDom?.timers === "node" ? "node" : "window";
+  return nativeDom?.timers === "window" ? "window" : "node";
 }
 
 const timerKeys = [
