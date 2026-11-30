@@ -1,0 +1,145 @@
+{
+  "task": "t81",
+  "attempt": 1,
+  "status": "landed",
+  "sha": {
+    "main": "710ff6a",
+    "main_commits": [
+      "1288f39 feat(bench): run every real-world suite on happy-dom",
+      "f87102c fix(bench): count every Vitest worker's CPU in own cost",
+      "710ff6a chore(bench): update real-world own-cost baselines"
+    ],
+    "research": "76f79bb (research/browser-mode-on-native-dom, research/browser-mode/data/2026-11-30-t81-own-cost)"
+  },
+  "measured_at_main": "1e9f30d (runtime and native-core), release binding (stylo, layout off), 4-core machine, Node 22; harness wip/perf-2-t81 82bf742 = the landed commits",
+  "gate": "Passed on 710ff6a, rebased on main 49d6156: cargo fmt --check, pnpm -w check, typecheck, test, build, pack:js:check, test:consumer, release:packages:pack. Also a happy-dom mui-material run on the rebased harness (exit 0), since main removed 48 mui known failures after the measurement. native-core untouched, so native-core.yml steps not run. CI not run (billing).",
+  "summary": {
+    "table": [
+      {
+        "suite": "element-plus",
+        "native_own_s": 21.92,
+        "native_aa_own_s": 20.76,
+        "happy_own_s": 96.63,
+        "jsdom_own_s": 118.72,
+        "happy_native": 4.41,
+        "jsdom_native": 5.42,
+        "gap_to_4x": "met",
+        "profiled_runs_per_side": 4
+      },
+      {
+        "suite": "mui-material",
+        "native_own_s": 24.2,
+        "native_aa_own_s": 24.96,
+        "happy_own_s": 66.88,
+        "jsdom_own_s": 138.59,
+        "happy_native": 2.76,
+        "jsdom_native": 5.73,
+        "gap_to_4x": "native must fall 7.48 s (31%)",
+        "profiled_runs_per_side": 4
+      },
+      {
+        "suite": "nuxt-ui",
+        "native_own_s": 22.1,
+        "native_aa_own_s": 22.5,
+        "happy_own_s": 55.69,
+        "jsdom_own_s": null,
+        "happy_native": 2.52,
+        "jsdom_native": null,
+        "gap_to_4x": "native must fall 8.17 s (37%)",
+        "profiled_runs_per_side": 4
+      },
+      {
+        "suite": "tanstack-react-query",
+        "native_own_s": 1.52,
+        "native_aa_own_s": 1.53,
+        "happy_own_s": 5.89,
+        "jsdom_own_s": 14.04,
+        "happy_native": 3.86,
+        "jsdom_native": 9.21,
+        "gap_to_4x": "native must fall 0.05 s (3%)",
+        "profiled_runs_per_side": 12
+      },
+      {
+        "suite": "tanstack-solid-query",
+        "native_own_s": 0.88,
+        "native_aa_own_s": 0.79,
+        "happy_own_s": 3.25,
+        "jsdom_own_s": 7.89,
+        "happy_native": 3.71,
+        "jsdom_native": 9.0,
+        "gap_to_4x": "native must fall 0.06 s (7%)",
+        "profiled_runs_per_side": 12
+      },
+      {
+        "suite": "tldraw-editor",
+        "native_own_s": 3.19,
+        "native_aa_own_s": 3.17,
+        "happy_own_s": 15.19,
+        "jsdom_own_s": 43.34,
+        "happy_native": 4.76,
+        "jsdom_native": 13.59,
+        "gap_to_4x": "met",
+        "profiled_runs_per_side": 12
+      },
+      {
+        "suite": "tldraw-ui",
+        "native_own_s": 12.8,
+        "native_aa_own_s": 12.48,
+        "happy_own_s": 17.81,
+        "jsdom_own_s": 33.9,
+        "happy_native": 1.39,
+        "jsdom_native": 2.65,
+        "gap_to_4x": "native must fall 8.34 s (65%)",
+        "profiled_runs_per_side": 4
+      },
+      {
+        "suite": "vueuse",
+        "native_own_s": 4.99,
+        "native_aa_own_s": 4.99,
+        "happy_own_s": 28.91,
+        "jsdom_own_s": 77.71,
+        "happy_native": 5.79,
+        "jsdom_native": 15.57,
+        "gap_to_4x": "met",
+        "profiled_runs_per_side": 12
+      }
+    ],
+    "method": "Per round: bench:real:raw --compare (main root) then --dom=native-dom on an A/A root (cp -al copy, separate install, caches deleted), --own-cost; 3 rounds x 4 profiled runs for the 4 cheap suites (12/side), 2 x 2 for the rest (4/side). Own cost = median env + median profiled domCpu.",
+    "below_4x": "tldraw-ui 1.39x, nuxt-ui 2.52x, mui-material 2.76x, tanstack-solid-query 3.71x, tanstack-react-query 3.86x. Met: element-plus 4.41x, tldraw-editor 4.76x, vueuse 5.79x.",
+    "harness_fix": "Earlier own cost (all suites, all DOMs) undercounted Vitest workers' CPU: in ~50% of profiled runs a worker lost its profile (it starts exiting once its message listeners are removed, then the pool's SIGTERM kills it mid-write). The preload now keeps workers alive until SIGTERM, treats Vitest 5.0's signal-less kill() as SIGTERM, delays the pool's and Vitest 5.1 watchdog's SIGKILL during profile writes, and marks workers; the analysis waits for them and the harness fails a run that loses one. Own-cost numbers from before 710ff6a are not comparable.",
+    "baselines": "baseline{Native,Happy,Jsdom}OwnCostMs set for the 8 measured suites in benchmarks/realworld-baselines.json, with a note; reka-ui-core, mantine, lexical, ariakit keep earlier (undercounted) values or none."
+  },
+  "happy_dom_known_failures": "benchmarks/realworld-known-failures/{tldraw-ui,element-plus,mui-material,mantine,lexical,reka-ui-core}.json, groups starting 'fails on happy-dom 20.9.0', skipped in every environment. Excluded files: element-plus image mock files; lexical LexicalElementNode.test.tsx (V8 fatal error in WeakRef bookkeeping crashes happy-dom's worker, Node 22). mantine uses @happy-dom/jest-environment installed by bench:real:install.",
+  "follow_up": [
+    {
+      "suite": "reka-ui-core",
+      "needs": "2 measure.sh rounds (--runs=1 --own-cost-runs=1+), ~50 min; then baseline*OwnCostMs incl. happy (new side)."
+    },
+    {
+      "suite": "mantine",
+      "needs": "2 rounds (Jest; env from profiles), ~30 min; first own-cost baselines (none recorded)."
+    },
+    {
+      "suite": "lexical",
+      "needs": "2 rounds, ~60 min (happy-dom ~11-13 min/run); confirm the .tsx exclusion is reported and happy-dom passes; baselines incl. happy."
+    },
+    {
+      "suite": "ariakit",
+      "needs": "2 rounds at --runs=1, ~90+ min each; replace its undercounted own-cost baselines."
+    },
+    {
+      "suite": "(expensive suites)",
+      "needs": "element-plus, nuxt-ui, tldraw-ui, mui-material have 4 profiled runs/side, not 12; more rounds if a decision depends on them (domCpu is bimodal)."
+    }
+  ],
+  "gotchas": [
+    "Vitest worker SIGTERM/exit race lost CPU profiles in ~half of profiled runs; logging hid it. Fixed in f87102c.",
+    "Vitest 5.0's forks pool stops workers with kill() and no signal; Vitest 5.1 adds a watchdog that SIGKILLs on disconnect.",
+    "After a rebase that brings new dependencies (undici in packages/vitest), run pnpm install before the gate or pnpm -w check fails with TS2307.",
+    "In a fresh checkout run pnpm -w build before the gate's tests.",
+    "Skipping happy-dom's failures in every environment changes each suite's workload: own-cost and wall numbers from before t81 are not comparable.",
+    "Main removing native-dom known failures can expose tests the happy-dom side never ran; rerun the happy-dom side after such changes.",
+    "cut -c truncation once hid a .tsx extension in an exclusion glob."
+  ],
+  "wip_branch": "wip/perf-2-t81 (now equal to main 710ff6a; can be deleted)"
+}
