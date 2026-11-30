@@ -15,7 +15,7 @@
   "wip_branch": "wip/perf-2-t97",
   "approval": "The user said \"Yes, queue all three\" (2026-11-30, relayed by the report session).",
   "blocked_by": null,
-  "archived": false,
+  "archived": true,
   "finding": "negative",
   "note": "Worker wrote 'failed', but the brief's stop condition ('If nothing clears noise, report the ranking and stop') was met: dispatcher 7 records it as landed with a negative finding (research b522d53), not requeued."
 }
