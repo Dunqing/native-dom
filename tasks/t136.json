@@ -1,0 +1,25 @@
+{
+  "id": "t136",
+  "title": "D2, D5, D6: clipboard exclusion reason, prune stale realGaps, fix a false Chromium claim",
+  "depends_on": [
+    "t129",
+    "t130",
+    "t131",
+    "t132",
+    "t133"
+  ],
+  "files": [
+    "packages/bench/src/realworld.ts tldraw-ui exclusion reason (~378)",
+    "packages/runtime/src/platform.ts navigator.clipboard (~641-645) and docs/migration.md, only for D2",
+    "tests/compat/wpt/manifest.json realGaps entries and reasons"
+  ],
+  "brief": "Package 2 (after package 1 and t133, which edits realworld.ts). D2: tldraw-ui's four excluded files 'assign navigator.clipboard, which happy-dom defines with a getter only', but Chromium defines it the same way (strict assignment throws TypeError in a secure context); native-dom accepts it (navigatorOwnValue), so those files load only through that leniency. Either throw as Chromium does (then report what that does to tldraw-ui) or record the leniency in docs/migration.md; reword the reason either way. Probe: clipboard-secure.cjs. D5: prune the 135 realGaps entries for files that now pass every subtest, and regenerate the 272 stale generated 'N of M subtests fail' reasons from report.json (one absorbed a drop: focus-fixup-rule-disabled.tentative.html says 2 of 7 but fails 7 of 7 since 718aea2: report it). D6: manifest.json ~157 CSSStyleSheet-constructable-baseURL.html says 'Chromium throws'; reword to 'Chromium 158 fails it too'. Use a fresh full-manifest WPT run on current main (release binding) and t132's pass-count format.\nSource: the second audit, research/browser-mode/data/2026-11-30-audit-2/README.md on research/browser-mode-on-native-dom (439f473; audited main 705ab54; probes in probes/ and the .mjs case files next to it); the first audit's findings are in its 'First-audit findings on main' table and the first audit's report it links.\nMethod (user, decisions.md ~23:57): reproduce with the audit's probe at current main first (if it no longer reproduces, say so and land nothing for that item), fix to Chromium 158 behavior (AGENTS.md 'Browser behavior'; keep Chromium-specific behavior labeled), add a regression test, run the gate plus the WPT folders and real-world suites the change reaches (lighter verification, decisions.md ~14:00; the full WPT manifest, happy-dom comparison and every suite when it changes elements/events/custom elements), land on main. Commit tests/compat/wpt/pass-counts.json updates when you land (a drop below a recorded count is unexpected unless this task intends it; say which and why). Commits on main must have Dunqing as both %an and %cn (GIT_AUTHOR_*/GIT_COMMITTER_* from Dunqing's recent commits, also for rebases). Main is past the v0.0.11 release commit 893c215 whose tags are not pushed: don't touch versions or tags. Other tasks may edit the same files in other regions (check tasks/*.json with status running): keep to your region and rebase over theirs when landing. In a fresh container run pnpm install and pnpm -w build before pnpm -w test. CI not run (billing): record that.",
+  "model": null,
+  "status": "todo",
+  "session": null,
+  "attempts": 0,
+  "wip_branch": null,
+  "approval": "The report session relayed (2026-11-30 ~23:57) that the user answered \"2\" (\"audit-2 fix packages: queue all three in order, package 1 first\").",
+  "blocked_by": null,
+  "archived": false
+}
