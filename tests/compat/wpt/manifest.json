@@ -1555,19 +1555,15 @@
     },
     {
       "file": "dom/events/webkit-animation-end-event.html",
-      "reason": "5 of 8 subtests fail; first: assert_equals: prefixed listener and handler received event expected 2 but got 1"
+      "reason": "The harness times out: a 1ms CSS animation set through style.animation fires no events, so the tests that wait for one never finish"
     },
     {
       "file": "dom/events/webkit-animation-iteration-event.html",
-      "reason": "5 of 8 subtests fail; first: assert_equals: prefixed listener and handler received event expected 2 but got 1"
+      "reason": "The harness times out: a 1ms CSS animation set through style.animation fires no events, so the tests that wait for one never finish"
     },
     {
       "file": "dom/events/webkit-animation-start-event.html",
-      "reason": "5 of 8 subtests fail; first: assert_equals: prefixed listener and handler received event expected 2 but got 1"
-    },
-    {
-      "file": "dom/events/webkit-transition-end-event.html",
-      "reason": "5 of 8 subtests fail; first: assert_equals: prefixed listener and handler received event expected 2 but got 1"
+      "reason": "The harness times out: a 1ms CSS animation set through style.animation fires no events, so the tests that wait for one never finish"
     },
     {
       "file": "dom/events/window-composed-path.html",
@@ -3039,11 +3035,7 @@
     },
     {
       "file": "html/semantics/forms/the-select-element/select-ask-for-reset.html",
-      "reason": "3 of 4 subtests fail; first: assert_true: option should be selected. expected true got false"
-    },
-    {
-      "file": "html/semantics/forms/the-select-element/select-attribute-change-reset.html",
-      "reason": "5 of 8 subtests fail; first: assert_equals: No option should be selected while the display size is greater than 1. expected \"\" but got \"A\""
+      "reason": "1 of 4 subtests fail; first: assert_true: option should be selected. expected true got false"
     },
     {
       "file": "html/semantics/forms/the-select-element/select-click-does-not-open-picker.html",
@@ -3072,10 +3064,6 @@
     {
       "file": "html/semantics/forms/the-select-element/select-validity-option-descendants.html",
       "reason": "4 of 4 subtests fail; first: Failed to execute 'matches' on 'HTMLSelectElement': ':invalid' is not a valid selector."
-    },
-    {
-      "file": "html/semantics/forms/the-select-element/select-validity.html",
-      "reason": "4 of 6 subtests fail; first: assert_true: An empty non-placeholder option should be a valid choice. expected true got false"
     },
     {
       "file": "html/semantics/forms/the-select-element/select-validity.tentative.html",

@@ -47,6 +47,13 @@ export function ownerSelectOf(option: HTMLElement): HTMLElement | null {
   return parent instanceof HTMLElement && parent.localName === "select" ? parent : null;
 }
 
+/** select.size: the size attribute as a non-negative integer in a long's range, else 0. */
+export function selectSize(select: HTMLElement): number {
+  const size = /^[\t\n\f\r ]*\+?(\d+)/.exec(getAttributeOf(select, "size") ?? "");
+  const value = size ? Number(size[1]) : 0;
+  return value <= 2147483647 ? value : 0;
+}
+
 /** The HTML Standard's display size: the size attribute, or 4 for a multiple select, else 1. */
 export function selectDisplaySize(select: HTMLElement): number {
   const size = /^[\t\n\f\r ]*\+?(\d+)/.exec(getAttributeOf(select, "size") ?? "");

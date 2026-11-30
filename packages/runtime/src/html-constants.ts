@@ -33,3 +33,23 @@ export const VALID_REFERRER_POLICIES = new Set([
   "strict-origin-when-cross-origin",
   "unsafe-url"
 ]);
+
+/** The HTML Standard's autocapitalize keywords, by lowercase attribute value, and their states. */
+export const AUTOCAPITALIZE_STATES = new Map([
+  ["off", "none"],
+  ["none", "none"],
+  ["on", "sentences"],
+  ["sentences", "sentences"],
+  ["words", "words"],
+  ["characters", "characters"]
+]);
+
+/** Elements whose autocapitalize defaults to their form owner's. */
+export const AUTOCAPITALIZE_INHERITING_ELEMENTS = new Set([
+  "button",
+  "fieldset",
+  "input",
+  "output",
+  "select",
+  "textarea"
+]);

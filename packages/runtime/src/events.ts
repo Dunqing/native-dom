@@ -394,6 +394,11 @@ export class Event {
     this.#passiveListener = passive;
   }
 
+  /** Renames the event while the DOM Standard's invoke runs listeners of its legacy type. */
+  _setType(type: string): void {
+    this.#type = type;
+  }
+
   _finishDispatch(): void {
     // As in the DOM standard and Chromium, composedPath() is empty after dispatch, and a
     // stopPropagation() call only lasts for the dispatch it was made in.
@@ -1460,6 +1465,22 @@ const eventHandlerAttributes = [
   "wheel"
 ] as const;
 const eventHandlers = new WeakMap<EventTarget, Map<string, EventHandler | null>>();
+// The prefixed handlers listen for camel-cased event types (the HTML Standard's event handler
+// event types), unlike their lowercase attribute names.
+const legacyHandlerEventTypes: Record<string, string> = {
+  webkitanimationend: "webkitAnimationEnd",
+  webkitanimationiteration: "webkitAnimationIteration",
+  webkitanimationstart: "webkitAnimationStart",
+  webkittransitionend: "webkitTransitionEnd"
+};
+// The DOM Standard's invoke runs these legacy types' listeners for a trusted event when the
+// target has no listener of its own type.
+const legacyEventTypes = new Map([
+  ["animationend", "webkitAnimationEnd"],
+  ["animationiteration", "webkitAnimationIteration"],
+  ["animationstart", "webkitAnimationStart"],
+  ["transitionend", "webkitTransitionEnd"]
+]);
 
 type EventPath = (EventTarget | null)[];
 /** A target whose event path may leave ancestors that cannot observe the event as null. */
@@ -1749,6 +1770,7 @@ export class EventTarget {
         }
       }
     }
+    let ranAttributeHandler = false;
     if (
       !capture &&
       !ranHandlerSlot &&
@@ -1757,12 +1779,20 @@ export class EventTarget {
     ) {
       const handler = (this as Record<string, unknown>)[eventHandlerPropertyName(event.type)];
       if (typeof handler === "function") {
+        ranAttributeHandler = true;
         try {
           invokeEventHandler(this, event, handler);
         } catch (error) {
           reportListenerError(this, error);
         }
       }
+    }
+    if (
+      (listeners === undefined || listeners.length === 0) &&
+      !ranAttributeHandler &&
+      event.isTrusted
+    ) {
+      invokeLegacyType(this, event, capture);
     }
   }
   attachEvent(type: string, listener: EventListenerCallback | null): void {
@@ -1776,6 +1806,32 @@ export class EventTarget {
   [eventTargetDestroySymbol](): void {
     eventListenersFor(this, false)?.clear();
     eventHandlers.delete(this);
+  }
+}
+
+/**
+ * Runs a trusted animation or transition event's listeners of its legacy type when the target
+ * has none of its own type, which an attribute-only handler counts as in the capture phase.
+ */
+function invokeLegacyType(target: EventTarget, event: Event, capture: boolean): void {
+  const type = event.type;
+  const legacyType = legacyEventTypes.get(type);
+  if (legacyType === undefined) {
+    return;
+  }
+  if (
+    capture &&
+    target.constructor !== EventTarget &&
+    typeof (target as unknown as Record<string, unknown>)[eventHandlerPropertyName(type)] ===
+      "function"
+  ) {
+    return;
+  }
+  event._setType(legacyType);
+  try {
+    target._invoke(event, capture);
+  } finally {
+    event._setType(type);
   }
 }
 
@@ -1838,7 +1894,8 @@ function eventHandlerPropertyName(type: string): string {
     if (eventHandlerPropertyNames.size >= 1024) {
       eventHandlerPropertyNames.clear();
     }
-    name = `on${type}`;
+    // A prefixed type's handler is lowercase: onwebkitanimationend for webkitAnimationEnd.
+    name = type.startsWith("webkit") ? `on${type.toLowerCase()}` : `on${type}`;
     eventHandlerPropertyNames.set(type, name);
   }
   return name;
@@ -2161,8 +2218,9 @@ export function defineEventHandlerAttributes(
   prototype: object,
   attributes: readonly string[]
 ): void {
-  for (const type of attributes) {
-    Object.defineProperty(prototype, `on${type}`, {
+  for (const attribute of attributes) {
+    const type = legacyHandlerEventTypes[attribute] ?? attribute;
+    Object.defineProperty(prototype, `on${attribute}`, {
       configurable: true,
       enumerable: true,
       get(this: EventTarget): EventHandler | null {
@@ -2243,7 +2301,7 @@ function attributeEventHandlerFor(target: EventTarget, type: string): EventHandl
   if (cached?.version === version) {
     return cached.handler;
   }
-  const source = withAttribute.getAttribute?.(`on${type}`);
+  const source = withAttribute.getAttribute?.(eventHandlerPropertyName(type));
   if (source === null || source === undefined) {
     cachedHandlers ??= new Map();
     cachedHandlers.set(type, { handler: null, version });

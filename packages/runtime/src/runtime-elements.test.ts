@@ -2236,6 +2236,95 @@ describe("runtime elements", () => {
     }
   });
 
+  it("runs prefixed animation listeners for trusted events without unprefixed ones", () => {
+    // As in Chromium (WPT dom/events/webkit-*-event.html).
+    vi.useFakeTimers();
+    try {
+      const window = new Window({ width: 800, height: 600 });
+      const { document } = window;
+      document.head.innerHTML =
+        "<style>@keyframes grow { to { height: 100px } } .anim { animation: grow 100ms linear }</style>";
+      document.body.innerHTML =
+        '<div id="parent"><div id="child" style="height: 0px"></div></div>' +
+        '<div id="b" style="height: 0px"></div>';
+      const parent = document.getElementById("parent") as HTMLElement;
+      const child = document.getElementById("child") as HTMLElement;
+      const other = document.getElementById("b") as HTMLElement;
+      const events: string[] = [];
+      const handlers = (element: HTMLElement) =>
+        element as unknown as Record<string, ((event: Event) => void) | null>;
+      handlers(parent).onanimationstart = (event) =>
+        events.push(`parent ${event.type} ${event.isTrusted}`);
+      handlers(child).onwebkitanimationstart = (event) => events.push(`child ${event.type}`);
+      other.addEventListener("webkitAnimationStart", (event) => events.push(`b ${event.type}`));
+      other.addEventListener("animationstart", () => events.push("b animationstart"), {
+        capture: true
+      });
+      handlers(other).onwebkitanimationstart = () => events.push("b handler");
+      const childStyle = window.getComputedStyle(child);
+      const otherStyle = window.getComputedStyle(other);
+      expect([childStyle.height, otherStyle.height]).toEqual(["0px", "0px"]);
+      child.className = "anim";
+      other.className = "anim";
+      vi.advanceTimersByTime(50);
+      // b has an unprefixed listener, so its prefixed listener and handler don't run.
+      expect(events.sort()).toEqual([
+        "b animationstart",
+        "child webkitAnimationStart",
+        "parent animationstart true"
+      ]);
+
+      // Untrusted events run the listeners of their own type only.
+      events.length = 0;
+      child.dispatchEvent(new window.AnimationEvent("animationstart", { bubbles: true }));
+      child.dispatchEvent(new window.AnimationEvent("webkitAnimationStart"));
+      expect(events).toEqual(["parent animationstart false", "child webkitAnimationStart"]);
+      expect(handlers(child).onwebkitanimationstart).not.toBe(handlers(child).onanimationstart);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("reflects select.size, autocapitalize and nonce as Chromium does", () => {
+    const window = new Window();
+    const { document } = window;
+    const select = document.createElement("select") as HTMLElement & { size: number };
+    expect(select.size).toBe(0);
+    select.setAttribute("size", " +7x");
+    expect(select.size).toBe(7);
+    select.setAttribute("size", "3000000000");
+    expect(select.size).toBe(0);
+    select.size = -1;
+    expect(select.getAttribute("size")).toBe("0");
+
+    const div = document.createElement("div");
+    expect(div.autocapitalize).toBe("");
+    div.autocapitalize = "off";
+    expect([div.autocapitalize, div.getAttribute("autocapitalize")]).toEqual(["none", "off"]);
+    div.setAttribute("autocapitalize", "Foo");
+    expect(div.autocapitalize).toBe("sentences");
+    // Form controls default to their form owner's state; other elements don't.
+    const form = document.createElement("form");
+    form.setAttribute("autocapitalize", "words");
+    const input = document.createElement("input");
+    const image = document.createElement("img");
+    form.append(input, image);
+    expect([input.autocapitalize, image.autocapitalize]).toEqual(["words", ""]);
+
+    // Setting the nonce property leaves the attribute; changing the attribute sets the nonce.
+    div.setAttribute("nonce", "abc");
+    div.nonce = "xyz";
+    expect([div.nonce, div.getAttribute("nonce")]).toEqual(["xyz", "abc"]);
+    div.setAttribute("nonce", "q");
+    expect(div.nonce).toBe("q");
+    div.removeAttribute("nonce");
+    expect(div.nonce).toBe("");
+    expect("nonce" in document.createElementNS("http://www.w3.org/2000/svg", "svg")).toBe(true);
+
+    expect((document as unknown as { onreadystatechange: unknown }).onreadystatechange).toBeNull();
+    expect("onreadystatechange" in div).toBe(false);
+  });
+
   it("keeps fake timers finite under an infinite CSS animation", () => {
     vi.useFakeTimers();
     try {

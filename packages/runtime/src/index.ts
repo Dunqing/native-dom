@@ -253,7 +253,12 @@ import {
 import { DOMMatrix, DOMMatrixReadOnly, type DOMMatrixInit } from "./dom-matrix.js";
 import { Blob, File } from "./file.js";
 import { History } from "./history.js";
-import { VALID_INPUT_TYPES, VALID_REFERRER_POLICIES } from "./html-constants.js";
+import {
+  AUTOCAPITALIZE_INHERITING_ELEMENTS,
+  AUTOCAPITALIZE_STATES,
+  VALID_INPUT_TYPES,
+  VALID_REFERRER_POLICIES
+} from "./html-constants.js";
 import { fragmentFromHtml } from "./html-fragment.js";
 import {
   getHTMLElementState,
@@ -385,6 +390,7 @@ import {
   optionSelectedness,
   ownerSelectOf,
   selectDisplaySize,
+  selectSize,
   selectedIndexOfSingleSelect,
   syncOwnerSelectAfterOptionSelected
 } from "./select-options.js";
@@ -9442,6 +9448,18 @@ for (const property of ariaPropertyNames) {
 }
 installAriaElementReferenceProperties(Element.prototype);
 
+/** Element.autocapitalize's own state for an attribute value: "" when missing or empty. */
+function autocapitalizeState(value: string | null): string {
+  if (!value) {
+    return "";
+  }
+  return AUTOCAPITALIZE_STATES.get(value.toLowerCase()) ?? "sentences";
+}
+
+// Nonces script set through the nonce property, which the attribute doesn't show, with the
+// attribute value at the time; few elements have one, so it isn't a field on every element.
+const nonceOverrides = new WeakMap<Element, { attribute: string | null; nonce: string }>();
+
 export class HTMLElement extends Element {
   #formOwnerCacheVersion = -1;
   #formOwnerCache: HTMLElement | null = null;
@@ -9578,6 +9596,19 @@ export class HTMLElement extends Element {
     return parent instanceof HTMLElement ? parent.isContentEditable : false;
   }
 
+  get autocapitalize(): string {
+    const own = autocapitalizeState(getAttributeOf(this, "autocapitalize"));
+    if (own !== "" || !AUTOCAPITALIZE_INHERITING_ELEMENTS.has(this.localName)) {
+      return own;
+    }
+    const form = sharedHTMLElementMember(this, "form");
+    return form ? autocapitalizeState(getAttributeOf(form, "autocapitalize")) : "";
+  }
+
+  set autocapitalize(value: string) {
+    setAttributeOf(this, "autocapitalize", String(value));
+  }
+
   get dir(): string {
     return getAttributeOf(this, "dir") ?? "";
   }
@@ -9612,6 +9643,24 @@ export class HTMLElement extends Element {
 
   set lang(value: string) {
     setAttributeOf(this, "lang", String(value));
+  }
+
+  /** The HTML Standard's cryptographic nonce: the nonce attribute, unless script set another. */
+  get nonce(): string {
+    const attribute = getAttributeOf(this, "nonce");
+    const override = nonceOverrides.get(this);
+    if (override !== undefined) {
+      // Changing the attribute sets the nonce to its value.
+      if (override.attribute === attribute) {
+        return override.nonce;
+      }
+      nonceOverrides.delete(this);
+    }
+    return attribute ?? "";
+  }
+
+  set nonce(value: string) {
+    nonceOverrides.set(this, { attribute: getAttributeOf(this, "nonce"), nonce: String(value) });
   }
 
   get title(): string {
@@ -11832,6 +11881,12 @@ defineEventHandlerAttributes(HTMLBodyElement.prototype, [
   "unhandledrejection",
   "unload"
 ]);
+
+// nonce belongs to the HTMLOrSVGElement mixin, which SVG and MathML elements include too.
+const nonceDescriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "nonce")!;
+Object.defineProperty(SVGElement.prototype, "nonce", nonceDescriptor);
+Object.defineProperty(MathMLElement.prototype, "nonce", nonceDescriptor);
+defineEventHandlerAttributes(Document.prototype, ["readystatechange"]);
 
 export class HTMLUnknownElement extends HTMLElement {}
 
@@ -14995,6 +15050,16 @@ export class HTMLSelectElement extends HTMLElement {
 
   set required(value: boolean) {
     toggleBooleanAttribute(this, "required", value);
+  }
+
+  get size(): number {
+    return selectSize(this);
+  }
+
+  // An unsigned long's setter: values past a long's range set the default, 0.
+  set size(value: number) {
+    const size = Number(value) >>> 0;
+    setAttributeOf(this, "size", String(size <= 2147483647 ? size : 0));
   }
 }
 

@@ -23,7 +23,7 @@ import {
   type Node,
   type ShadowRoot
 } from "./index.js";
-import { AnimationEvent, TransitionEvent } from "./events.js";
+import { AnimationEvent, TransitionEvent, trustedEvent } from "./events.js";
 import { webAnimationEffects } from "./animations.js";
 
 // Keep the CommonJS addon loader in Node when Vite evaluates a linked runtime.
@@ -1041,7 +1041,7 @@ function runAnimationTick(document: Document): void {
     if (!target.isConnected) {
       continue;
     }
-    // As in Chromium, these events bubble and are cancelable.
+    // As in Chromium, these events are trusted, bubble and are cancelable.
     const init = {
       bubbles: true,
       cancelable: true,
@@ -1049,9 +1049,11 @@ function runAnimationTick(document: Document): void {
       pseudoElement: pseudo
     };
     target.dispatchEvent(
-      transitionEventTypes.has(type)
-        ? new TransitionEvent(type, { ...init, propertyName: name })
-        : new AnimationEvent(type, { ...init, animationName: name })
+      trustedEvent(
+        transitionEventTypes.has(type)
+          ? new TransitionEvent(type, { ...init, propertyName: name })
+          : new AnimationEvent(type, { ...init, animationName: name })
+      )
     );
   }
   // Frames continue while events are due: an infinite animation alone schedules none, so
