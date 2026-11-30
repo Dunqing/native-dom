@@ -204,6 +204,16 @@ An error thrown in a `queueMicrotask()` callback is reported to the window's `er
 event, as in Chromium. A test that listens for Node's `uncaughtException` doesn't see it;
 listen with `window.addEventListener("error", …)`.
 
+### Fix: timer handles are integers
+
+`setTimeout()` and `setInterval()` return integer ids, as in Chromium. In
+`@native-dom/vitest` the global timers are the window's, so this holds for code that
+calls them without `window.` too. Vitest's jsdom and happy-dom environments leave
+Node's timers in place, which return `Timeout` objects, so code that calls `.unref()`,
+`.ref()`, `.hasRef()` or `.refresh()` on a handle throws a `TypeError` here. Cancel with
+`clearTimeout(id)` or `clearInterval(id)`, which take the integer; for a Node-only timer,
+call `.unref?.()` or import the timers from `node:timers`.
+
 ### Fix: DOMRect in mocks
 
 `DOMRect`'s members are prototype getters, so `{ ...rect, left: 10 }` drops them, as in
@@ -249,6 +259,8 @@ Tests written against happy-dom's gaps fail where native-dom does what Chromium 
 - `MouseEvent` has `getModifierState()`, `KeyboardEvent` takes the modifier init keys,
   `appendChild()` on a `<template>` inserts into its children (not its content), and
   `Event.timeStamp` uses the real clock under fake timers.
+- [Timer handles are integers](#fix-timer-handles-are-integers), not Node `Timeout`
+  objects.
 - Snapshots differ in [CSS serialization](#fix-chromium-css-serialization-in-snapshots)
   and [attribute escaping](#fix-attribute-escaping-in-snapshots).
 - Resize observations are gathered at the rendering step, as Chromium does, so an
