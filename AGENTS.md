@@ -18,7 +18,13 @@ pnpm -w test
 pnpm -w build
 pnpm -w pack:js:check
 pnpm -w test:consumer
+# The default binding has no layout, so layout-gated tests skip above
+(cd packages/native-core && pnpm exec napi build --platform --features layout)
+pnpm exec vp run --filter './packages/*' --filter '!@native-dom/native-core' test
 ```
+
+The last two lines leave a debug layout binding in `packages/native-core`;
+rebuild with `build:native` before WPT or timing.
 
 For a docs-only change, `pnpm -w fmt` is the gate: it checks Markdown formatting
 without rebuilding the native binding.

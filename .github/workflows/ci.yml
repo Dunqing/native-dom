@@ -78,3 +78,14 @@ jobs:
 
       - name: Consumer Vitest environment smoke
         run: vp run -w test:consumer
+
+      # The default binding has no layout, so the steps above skip every
+      # layout-gated test. Layout is native code, so one Node version is enough.
+      - name: Build layout binding
+        if: matrix.node == 24
+        working-directory: packages/native-core
+        run: vp exec napi build --platform --features layout
+
+      - name: Layout tests
+        if: matrix.node == 24
+        run: vp run --filter './packages/*' --filter '!@native-dom/native-core' test
