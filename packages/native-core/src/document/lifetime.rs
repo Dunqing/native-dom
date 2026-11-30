@@ -492,6 +492,12 @@ impl DocumentStore {
         self.free_slots.pop().map(|index| index as usize)
     }
 
+    /// Slots that aren't free: the store's nodes, and the retired slots, which keep an
+    /// empty record.
+    pub fn live_slot_count(&self) -> usize {
+        self.nodes.len() - self.free_slots.len()
+    }
+
     /// Live and free slot counts, for tests and probes.
     pub fn slot_counts(&self) -> (usize, usize) {
         (self.nodes.len(), self.free_slots.len())

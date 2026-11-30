@@ -100,6 +100,20 @@ describe("node lifetime", () => {
     expect(documents.map((document) => document.deref() === undefined)).toEqual([true, true]);
   });
 
+  it("reports the store's native memory to V8 as it grows and shrinks", () => {
+    const { document, host, reclaim } = setup();
+    const reported = (): number => document._native.reportedExternalMemory();
+    const before = reported();
+    // 30,000 nodes, at least 280 B each in the estimate (8.4 MB).
+    host.innerHTML = "<p><b>x</b></p>".repeat(10_000);
+    reclaim();
+    const grown = reported();
+    expect(grown - before).toBeGreaterThan(6 * 2 ** 20);
+    host.innerHTML = "";
+    reclaim();
+    expect(grown - reported()).toBeGreaterThan(6 * 2 ** 20);
+  });
+
   it("gives nodes in reused slots new ids that stay small integers", () => {
     const { document, host } = setup();
     const seen = new Set<number>();

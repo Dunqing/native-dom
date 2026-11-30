@@ -25,6 +25,7 @@ mod stylo;
 
 use document::{BoundaryPoint, IteratorPointer};
 use napi::bindgen_prelude::Result;
+use napi::Env;
 use napi_derive::napi;
 use napi_helpers::{
     decode_node_id, encode_node_id, invalid_arg_error, to_napi_error, NodeIdBuffer, StrArg, StrRet,
@@ -140,9 +141,12 @@ pub struct WindowNamedObjects {
     pub element_ids: Vec<i64>,
 }
 
-#[napi]
+#[napi(custom_finalize)]
 pub struct NativeDocument {
     store: DocumentStore,
+    /// The bytes of native memory this document has reported to V8 as external memory
+    /// (`report_external_memory`).
+    external_memory: i64,
     selector_cache: RefCell<HashMap<String, query::ParsedSelector>>,
     #[cfg(feature = "stylo")]
     stylo: Option<Box<stylo::StyleEngine>>,
@@ -161,7 +165,12 @@ impl NativeDocument {
     /// Frees removed subtrees nothing holds (`document/lifetime.rs`), at the start of the
     /// calls that create nodes, so the new ones can take their slots. Between N-API calls
     /// no native algorithm is midway through moving a node.
-    fn reclaim_detached(&mut self) {
+    fn reclaim_detached(&mut self, env: &Env) {
+        self.free_detached();
+        self.report_external_memory(env);
+    }
+
+    fn free_detached(&mut self) {
         if !self.store.has_detached_roots() {
             return;
         }
@@ -186,6 +195,52 @@ impl NativeDocument {
         if let Some(engine) = self.layout.as_mut() {
             engine.forget_slots(&freed);
         }
+    }
+
+    /// Tells V8 how much native memory the document's nodes keep, so that a store
+    /// growing with nodes brings garbage collections sooner and the wrappers of removed
+    /// trees are collected (and their trees freed) before the process grows: V8 sees
+    /// only the wrappers otherwise. Batched to steps of `EXTERNAL_MEMORY_STEP`, so the
+    /// calls that create nodes make the N-API call only when the store has grown or
+    /// shrunk by that much since the last report.
+    fn report_external_memory(&mut self, env: &Env) {
+        #[allow(unused_mut)]
+        let mut per_node = NODE_EXTERNAL_BYTES;
+        #[cfg(feature = "stylo")]
+        if self.stylo.is_some() {
+            per_node += STYLED_NODE_EXTERNAL_BYTES;
+        }
+        let estimate = self.store.live_slot_count() as i64 * per_node;
+        let delta = estimate - self.external_memory;
+        if delta.abs() < EXTERNAL_MEMORY_STEP {
+            return;
+        }
+        if env.adjust_external_memory(delta).is_ok() {
+            self.external_memory = estimate;
+        }
+    }
+}
+
+/// The native memory a live node costs on average: its record and links, its index
+/// entries, and its attributes and text (measured at 265-277 B: see
+/// docs/design/node-lifetime.md, "Reporting native memory to V8").
+const NODE_EXTERNAL_BYTES: i64 = 280;
+
+/// What style entries add per node once the document has a style engine (measured at
+/// about 190 B per node of a styled component, text nodes included).
+#[cfg(feature = "stylo")]
+const STYLED_NODE_EXTERNAL_BYTES: i64 = 190;
+
+/// How far the store's estimate must move before it is reported again (256 KB, about
+/// 870 nodes).
+const EXTERNAL_MEMORY_STEP: i64 = 256 * 1024;
+
+impl napi::bindgen_prelude::ObjectFinalize for NativeDocument {
+    fn finalize(self, env: Env) -> Result<()> {
+        if self.external_memory != 0 {
+            env.adjust_external_memory(-self.external_memory)?;
+        }
+        Ok(())
     }
 }
 
@@ -235,10 +290,17 @@ impl NativeDocument {
     /// Frees removed subtrees nothing holds now, for tests and probes; returns how many
     /// nodes were freed. Node-creating calls do this on their own.
     #[napi]
-    pub fn reclaim_removed_nodes(&mut self) -> u32 {
+    pub fn reclaim_removed_nodes(&mut self, env: Env) -> u32 {
         let before = self.store.slot_counts().1;
-        self.reclaim_detached();
+        self.reclaim_detached(&env);
         (self.store.slot_counts().1 - before) as u32
+    }
+
+    /// The bytes this document has reported to V8 as external memory, for tests and
+    /// probes. Node's `process.memoryUsage().external` doesn't include them.
+    #[napi]
+    pub fn reported_external_memory(&self) -> f64 {
+        self.external_memory as f64
     }
 
     /// Drops the document's style and layout engines when its window closes, so their
@@ -1032,6 +1094,7 @@ impl NativeDocument {
     pub fn new() -> Self {
         Self {
             store: DocumentStore::new(),
+            external_memory: 0,
             selector_cache: RefCell::new(HashMap::new()),
             #[cfg(feature = "stylo")]
             stylo: None,
@@ -1790,8 +1853,12 @@ impl NativeDocument {
     }
 
     #[napi]
-    pub fn create_element(&mut self, #[napi(ts_arg_type = "string")] local_name: StrArg) -> i64 {
-        self.reclaim_detached();
+    pub fn create_element(
+        &mut self,
+        env: Env,
+        #[napi(ts_arg_type = "string")] local_name: StrArg,
+    ) -> i64 {
+        self.reclaim_detached(&env);
         let id = self.store.create_element(local_name.as_str());
         self.store.note_created(id);
         encode_node_id(id)
@@ -1832,10 +1899,11 @@ impl NativeDocument {
     #[napi(js_name = "createElementNS")]
     pub fn create_element_ns(
         &mut self,
+        env: Env,
         #[napi(ts_arg_type = "string")] qualified_name: StrArg,
         #[napi(ts_arg_type = "string | undefined | null")] namespace_uri: Option<StrArg>,
     ) -> Result<i64> {
-        self.reclaim_detached();
+        self.reclaim_detached(&env);
         let id = self.store.create_element(qualified_name.as_str());
         self.store.note_created(id);
         let namespace = ElementNamespace::from_uri(namespace_uri.as_deref());
@@ -1848,8 +1916,12 @@ impl NativeDocument {
     }
 
     #[napi]
-    pub fn create_text_node(&mut self, #[napi(ts_arg_type = "string")] value: StrArg) -> i64 {
-        self.reclaim_detached();
+    pub fn create_text_node(
+        &mut self,
+        env: Env,
+        #[napi(ts_arg_type = "string")] value: StrArg,
+    ) -> i64 {
+        self.reclaim_detached(&env);
         let id = self.store.create_text(value.as_str());
         self.store.note_created(id);
         encode_node_id(id)
@@ -1857,16 +1929,24 @@ impl NativeDocument {
 
     /// A text node that is a CDATA section, for XML documents.
     #[napi(js_name = "createCDATASection")]
-    pub fn create_cdata_section(&mut self, #[napi(ts_arg_type = "string")] value: StrArg) -> i64 {
-        self.reclaim_detached();
+    pub fn create_cdata_section(
+        &mut self,
+        env: Env,
+        #[napi(ts_arg_type = "string")] value: StrArg,
+    ) -> i64 {
+        self.reclaim_detached(&env);
         let id = self.store.create_cdata_section(value.as_str());
         self.store.note_created(id);
         encode_node_id(id)
     }
 
     #[napi]
-    pub fn create_comment(&mut self, #[napi(ts_arg_type = "string")] value: StrArg) -> i64 {
-        self.reclaim_detached();
+    pub fn create_comment(
+        &mut self,
+        env: Env,
+        #[napi(ts_arg_type = "string")] value: StrArg,
+    ) -> i64 {
+        self.reclaim_detached(&env);
         let id = self.store.create_comment(value.as_str());
         self.store.note_created(id);
         encode_node_id(id)
@@ -1875,27 +1955,33 @@ impl NativeDocument {
     #[napi]
     pub fn create_document_type(
         &mut self,
+        env: Env,
         name: String,
         public_id: String,
         system_id: String,
     ) -> i64 {
-        self.reclaim_detached();
+        self.reclaim_detached(&env);
         let id = self.store.create_document_type(name, public_id, system_id);
         self.store.note_created(id);
         encode_node_id(id)
     }
 
     #[napi]
-    pub fn create_document_fragment(&mut self) -> i64 {
-        self.reclaim_detached();
+    pub fn create_document_fragment(&mut self, env: Env) -> i64 {
+        self.reclaim_detached(&env);
         let id = self.store.create_document_fragment();
         self.store.note_created(id);
         encode_node_id(id)
     }
 
     #[napi]
-    pub fn create_html_fragment(&mut self, html: String, context_name: String) -> Result<i64> {
-        self.reclaim_detached();
+    pub fn create_html_fragment(
+        &mut self,
+        env: Env,
+        html: String,
+        context_name: String,
+    ) -> Result<i64> {
+        self.reclaim_detached(&env);
         let id =
             create_html_fragment(&mut self.store, &html, &context_name).map_err(to_napi_error)?;
         self.store.note_created(id);
@@ -1954,13 +2040,14 @@ impl NativeDocument {
     #[napi]
     pub fn append_child_with_element_init(
         &mut self,
+        env: Env,
         parent_id: i64,
         child_id: i64,
         attribute_names: Vec<String>,
         attribute_values: Vec<String>,
         #[napi(ts_arg_type = "string | undefined | null")] text_content: Option<StrArg>,
     ) -> Result<i64> {
-        self.reclaim_detached();
+        self.reclaim_detached(&env);
         if attribute_names.len() != attribute_values.len() {
             return Err(invalid_arg_error(
                 "attribute name/value arrays must have the same length",
@@ -1981,11 +2068,12 @@ impl NativeDocument {
     #[napi]
     pub fn append_child_with_text_init(
         &mut self,
+        env: Env,
         parent_id: i64,
         child_id: i64,
         #[napi(ts_arg_type = "string | undefined | null")] text_content: Option<StrArg>,
     ) -> Result<i64> {
-        self.reclaim_detached();
+        self.reclaim_detached(&env);
         let child = self
             .store
             .append_child_with_text_init(
@@ -2000,13 +2088,14 @@ impl NativeDocument {
     #[napi]
     pub fn append_child_with_attribute_and_text_init(
         &mut self,
+        env: Env,
         parent_id: i64,
         child_id: i64,
         #[napi(ts_arg_type = "string")] attribute_name: StrArg,
         #[napi(ts_arg_type = "string")] attribute_value: StrArg,
         #[napi(ts_arg_type = "string | undefined | null")] text_content: Option<StrArg>,
     ) -> Result<i64> {
-        self.reclaim_detached();
+        self.reclaim_detached(&env);
         let child = self
             .store
             .append_child_with_element_init(
@@ -2022,10 +2111,11 @@ impl NativeDocument {
     #[napi]
     pub fn append_text_child(
         &mut self,
+        env: Env,
         parent_id: i64,
         #[napi(ts_arg_type = "string")] value: StrArg,
     ) -> Result<i64> {
-        self.reclaim_detached();
+        self.reclaim_detached(&env);
         let child = self
             .store
             .append_text_child(decode_node_id(parent_id)?, value.as_str())
@@ -2113,8 +2203,8 @@ impl NativeDocument {
     }
 
     #[napi]
-    pub fn clone_node(&mut self, node_id: i64, deep: bool) -> Result<i64> {
-        self.reclaim_detached();
+    pub fn clone_node(&mut self, env: Env, node_id: i64, deep: bool) -> Result<i64> {
+        self.reclaim_detached(&env);
         let clone = self
             .store
             .clone_node(decode_node_id(node_id)?, deep)
@@ -2131,8 +2221,8 @@ impl NativeDocument {
     }
 
     #[napi]
-    pub fn set_inner_html(&mut self, node_id: i64, html: String) -> Result<()> {
-        self.reclaim_detached();
+    pub fn set_inner_html(&mut self, env: Env, node_id: i64, html: String) -> Result<()> {
+        self.reclaim_detached(&env);
         let node_id = decode_node_id(node_id)?;
         let context_name = match &self.store.node(node_id).map_err(to_napi_error)?.kind {
             NodeKind::Element(element) => element.local_name.clone(),
@@ -2146,11 +2236,12 @@ impl NativeDocument {
     #[napi]
     pub fn set_inner_html_with_context(
         &mut self,
+        env: Env,
         node_id: i64,
         html: String,
         context_name: String,
     ) -> Result<()> {
-        self.reclaim_detached();
+        self.reclaim_detached(&env);
         let node_id = decode_node_id(node_id)?;
         match &self.store.node(node_id).map_err(to_napi_error)?.kind {
             NodeKind::Element(_) | NodeKind::Document | NodeKind::DocumentFragment => {}
@@ -2162,12 +2253,13 @@ impl NativeDocument {
     #[napi]
     pub fn insert_html_fragment(
         &mut self,
+        env: Env,
         parent_id: i64,
         reference_id: Option<i64>,
         html: String,
         context_name: String,
     ) -> Result<bool> {
-        self.reclaim_detached();
+        self.reclaim_detached(&env);
         insert_html_fragment(
             &mut self.store,
             decode_node_id(parent_id)?,
@@ -2181,11 +2273,12 @@ impl NativeDocument {
     #[napi]
     pub fn replace_with_html_fragment(
         &mut self,
+        env: Env,
         node_id: i64,
         html: String,
         context_name: String,
     ) -> Result<bool> {
-        self.reclaim_detached();
+        self.reclaim_detached(&env);
         replace_with_html_fragment(
             &mut self.store,
             decode_node_id(node_id)?,
@@ -2246,10 +2339,11 @@ impl NativeDocument {
     #[napi]
     pub fn set_text_content(
         &mut self,
+        env: Env,
         node_id: i64,
         #[napi(ts_arg_type = "string")] value: StrArg,
     ) -> Result<()> {
-        self.reclaim_detached();
+        self.reclaim_detached(&env);
         self.store
             .set_text_content(decode_node_id(node_id)?, value)
             .map_err(to_napi_error)
@@ -2510,9 +2604,10 @@ pub fn stylo_set_prefers_reduced_motion(reduce: bool) {
 }
 
 #[napi]
-pub fn parse_html_document_native(html: String) -> Result<NativeDocument> {
-    Ok(NativeDocument {
+pub fn parse_html_document_native(env: Env, html: String) -> Result<NativeDocument> {
+    let mut document = NativeDocument {
         store: parse_html_document_cached(&html).map_err(to_napi_error)?,
+        external_memory: 0,
         selector_cache: RefCell::new(HashMap::new()),
         #[cfg(feature = "stylo")]
         stylo: None,
@@ -2522,7 +2617,9 @@ pub fn parse_html_document_native(html: String) -> Result<NativeDocument> {
         layout: None,
         #[cfg(feature = "layout")]
         geometry: Default::default(),
-    })
+    };
+    document.report_external_memory(&env);
+    Ok(document)
 }
 
 impl Default for NativeDocument {

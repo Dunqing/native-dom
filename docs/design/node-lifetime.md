@@ -199,8 +199,41 @@ after collection fell from 7980 to 1108 B per `innerHTML` replace of a queried a
 trees go only when V8 runs a major GC, which can come late: without one, peak RSS of the
 touched-component churn rose from 13.1 to 15.2 KB per replace (the trees' wrapper groups wait
 for the collection), and with a full collection every 5000 replaces it stayed at 280 MB
-against base's 560 MB. Native memory isn't reported to V8, so it doesn't bring a
-collection sooner.
+against base's 560 MB. Reporting native memory to V8 (below) brings that collection sooner.
+
+## Reporting native memory to V8
+
+V8 sees only the wrappers, so a store growing with nodes brought no collection sooner, and
+the freed trees of the sections above waited for a major GC that V8 scheduled from its own
+heap alone (2026-11-30, t83, after t76's proposal). Each `NativeDocument` now reports an
+estimate of its nodes' native memory with `napi_adjust_external_memory`: 280 B per live
+slot (measured at 265-277 B per node of RSS growth minus JS heap growth, for script-created
+`div`s and parsed components alike), plus 190 B once the document has a style engine (a
+styled component's style entries, averaged over its nodes, text nodes included). Retired
+slots count as live; they keep an 80-byte record.
+
+- **When.** At the start of the N-API calls that create nodes, right after
+  `reclaim_detached`, so growth is reported at the next creating call and frees at once. A
+  report is made only when the estimate moved by 256 KB (about 550-900 nodes) since the
+  last one, so these calls make the extra N-API call about once per thousand nodes, and
+  nothing else on the hot paths changes. Parsing a whole document reports once. The
+  document's finalizer gives back whatever it reported.
+- **Observing it.** `reportedExternalMemory()` returns the document's reported bytes.
+  Node 22's `process.memoryUsage().external` and `v8.getHeapStatistics().external_memory`
+  don't include them, though V8 schedules collections by them.
+- **Not covered.** Stylesheets and the stylist (about 1.5 MB per document for Vuetify),
+  layout's boxes, and the link and held-bitmap chunks (shared as external array
+  buffers). Nodes the runtime defers (`pending-element-init.ts`)
+  have no native record until they need one.
+- **Effect.** Measured on d1494fd with and without the change, release bindings with
+  `layout`, interleaved with an A/A control (board `results/t83-a1.json`). A trace of 40k
+  `innerHTML` replacements with queries, no forced GC: peak RSS 591 to 379 MB, JS heap 348
+  to 144 MB, scavenge time 439 to 337 ms, mark-compacts 3 to 6 (22 to 36 ms). Churn probes
+  that free trees: RSS per operation down 21-82% (`innerHTMLQuery` 6.6 KB to 1.2 KB); the
+  others level. Real-world suites (react-query, solid-query, nuxt-ui, Ariakit; 12 profiled
+  runs per side) and browser mode: own cost and peak PSS within the A/A noise, except
+  bits-ui's browser-mode peak, 1624 to 1283 MB. Their workers keep few nodes, so the
+  estimate rarely reaches V8's limit.
 
 ## Links stored twice
 

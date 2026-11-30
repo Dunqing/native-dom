@@ -280,6 +280,10 @@ evaluation. So:
   ephemerons, and their backing stores grow by copying. `addEventListener`
   scans short listener lists and keeps a `WeakSet` of callbacks only for lists
   of 32 or more.
+- Each document reports its node store to V8 as external memory, so major GCs
+  that free detached trees come as native memory grows; a call that creates
+  nodes adds one N-API call only when the estimate moved by 256 KB
+  (`node-lifetime.md`, "Reporting native memory to V8").
 - Young-generation sizing comes from the `nativeDom()` plugin
   (`@native-dom/vitest/config`): `--min-semi-space-size=32
   --max-semi-space-size=64`, up to about 100 MB more peak heap per worker. It
