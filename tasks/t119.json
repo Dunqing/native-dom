@@ -8,11 +8,11 @@
   ],
   "brief": "t107 follow-up. :disabled in query/servo.rs checks only the disabled attribute, so a button inside <fieldset disabled> doesn't match :disabled (and matches :enabled). Make :disabled/:enabled match form controls disabled by an ancestor <fieldset disabled>, excluding descendants of its first <legend> child, as Chromium 158 does, for both querySelector/matches and CSS. bits-ui's fieldset trigger test depends on it. Also run what .github/workflows/native-core.yml runs (AGENTS.md lists it), and the WPT folders it reaches (html/semantics/selectors, html/semantics/forms, css/selectors at least); the full manifest if runtime element behavior changes. Fix to Chromium behavior (AGENTS.md 'Browser behavior'; Chromium 158), add a regression test, run the gate, and land on main. In a fresh container run pnpm install and pnpm -w build before pnpm -w test; rebuild the release binding before WPT or timing. Compare WPT per-file pass counts against the previous report.json (whole-file realGaps hide subtest regressions). CI not run (billing): record that.",
   "model": null,
-  "status": "running",
+  "status": "landed",
   "session": "session_018ogyda1fMzk7iA45RWX887",
   "attempts": 1,
-  "wip_branch": null,
+  "wip_branch": "wip/perf-2-t119",
   "approval": "The report session relayed (2026-11-30 13:54) that the user said \"Yes\" to queueing all three t107 follow-ups.",
   "blocked_by": null,
-  "archived": false
+  "archived": true
 }
