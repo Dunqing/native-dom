@@ -3,7 +3,8 @@
  "title": "pattern attribute in CSS :valid/:invalid and selector APIs via a runtime-evaluated RegExp cache",
  "depends_on": [
   "t106",
-  "t108"
+  "t108",
+  "t112"
  ],
  "files": [
   "packages/native-core/src/stylo/forms.rs, stylo/validity.rs, query/servo.rs form-state matching (t102's area; t108 changes quirks lines in servo.rs)",
