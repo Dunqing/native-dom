@@ -137,6 +137,8 @@ pub(super) fn init_prefs() {
         stylo_static_prefs::set_pref!("layout.css.font-synthesis.enabled", true);
         stylo_static_prefs::set_pref!("layout.css.font-size-adjust.enabled", true);
         stylo_static_prefs::set_pref!("layout.css.font-variant-emoji.enabled", true);
+        // all-small-caps, petite-caps, all-petite-caps, unicase and titling-caps.
+        stylo_static_prefs::set_pref!("layout.css.font-variant-caps.all-values.enabled", true);
         stylo_static_prefs::set_pref!("layout.css.forced-color-adjust.enabled", true);
         stylo_static_prefs::set_pref!("layout.css.dominant-baseline.enabled", true);
         stylo_static_prefs::set_pref!("layout.css.math-properties.enabled", true);
@@ -4304,7 +4306,8 @@ mod tests {
              </div><p id=em style='line-height: 2em; font-size: 10px'></p></div>\
              <div id=emphasis style='text-emphasis: filled red'></div>\
              <div id=plain style='counter-reset: a 2; writing-mode: vertical-rl; margin-inline-start: 5px; text-overflow: ellipsis; \
-             -webkit-text-fill-color: blue; scrollbar-width: thin; font-size-adjust: 0.5'></div>\
+             -webkit-text-fill-color: blue; scrollbar-width: thin; font-size-adjust: 0.5; \
+             font-variant-caps: all-petite-caps'></div>\
              <input id=input><input id=hidden type=hidden><button id=button></button>",
         )
         .unwrap();
@@ -4333,6 +4336,7 @@ mod tests {
         assert_eq!(value("plain", "-webkit-text-fill-color"), "rgb(0, 0, 255)");
         assert_eq!(value("plain", "scrollbar-width"), "thin");
         assert_eq!(value("plain", "font-size-adjust"), "0.5");
+        assert_eq!(value("plain", "font-variant-caps"), "all-petite-caps");
         assert_eq!(value("input", "appearance"), "auto");
         assert_eq!(value("button", "appearance"), "auto");
         assert_eq!(value("hidden", "appearance"), "none");

@@ -139,8 +139,9 @@ parses, computes and serializes as Chromium does (checked against Chromium's
 `text-underline-position`, `text-combine-upright`, `text-autospace`, `text-box`
 and its longhands, `text-decoration-inset`, `initial-letter`, `scrollbar-color`,
 `scrollbar-width`, `font-synthesis` and its longhands, `font-size-adjust`,
-`font-variant-emoji`, `forced-color-adjust`, `dominant-baseline`, `math-depth`,
-`math-style`, `appearance` (with `-webkit-appearance`), `view-transition-name`,
+`font-variant-emoji`, the `font-variant-caps` values past `small-caps`,
+`forced-color-adjust`, `dominant-baseline`, `math-depth`, `math-style`,
+`appearance` (with `-webkit-appearance`), `view-transition-name`,
 `view-transition-class`, `animation-timeline`, `animation-range-start`,
 `animation-range-end`, `offset-path`, the `corner-*-shape` properties and
 `flex-line-count`.
