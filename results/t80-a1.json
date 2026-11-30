@@ -1,0 +1,35 @@
+{
+ "task": "t80",
+ "attempt": 1,
+ "status": "landed",
+ "sha": {
+  "main": "fdda04a",
+  "main_commits": [
+   "23a3ba6 feat(native-core): add a feature-gated in-process sampling profiler",
+   "fdda04a perf(runtime): rewrite the code cache when a window closes"
+  ],
+  "base": "baadbf0",
+  "research": "adc77ec (research/browser-mode-on-native-dom, research/browser-mode/data/2026-11-30-t80-nuxt-ui/, scripts/perf/t80/)"
+ },
+ "measured_at_main": "70eefa3 (A) vs 70eefa3 + the runtime change (B), release binding 491af249 (stylo, no layout), Node 22.23.5 (nuxt-ui), 4-core machine, harness 710ff6a+",
+ "gate": "Passed on fdda04a (rebased on baadbf0), and before on the 4abcdf3 base: cargo fmt --check, pnpm -w check, typecheck, test, build, pack:js:check, test:consumer, the layout binding build + layout-gated package tests, cargo test/clippy --features layout, clippy --features native-profiler, napi release --features layout, runtime build+test, native-core build, typecheck:dts, pack --dry-run, release:packages:pack. WPT full manifest (release binding, on 4abcdf3 + the change): 99301/106580, 0 unexpected, equal to the recorded pass counts. happy-dom upstream: 5286 pass / 177 expected-fail, 0 unexpected. WPT and upstream were not rerun after the baadbf0 rebase (t110's change, no overlap). CI not run, billing.",
+ "summary": {
+  "ratio": "nuxt-ui own cost vs happy-dom, same --compare run with the change: native 17.34 s (env 5.92 + domCpu 11.42) vs happy-dom 52.11 s = 3.00x (before: A 19.25 s, about 2.71x against the same happy-dom). 4x needs 13.03 s: 4.31 s (25%) more.",
+  "fix": "The runtime's V8 code cache was written once, after the first Window, so it lacked every runtime function that a test file's DOM calls compile lazily, and each of nuxt-ui's 155 fresh workers compiled them again. The cache is now also written, synchronously, when a window closes (Vitest and Jest close it as the worker stops; only processes without a usable cache write). The cache grows from 748 to 949 KB.",
+  "ab": "6 interleaved rounds A B B A A B, 1 timed + 4 profiled each (12 profiled per side). domCpu median A 13.32 s, B 11.34 s (round medians A 14.54/12.94/13.19, B 11.77/11.18/11.56). Own cost A 19.25 s, B 17.22 s (-2.03 s, -10.5%). DOM share of worker CPU: A 5.78-5.83% in every round, B 4.94-4.97%; A/A spread 0.05 points vs a 0.85-point difference, so 3 rounds per side were enough (rule 1). domInEnvSetup CPU +0.7 s (larger cache to deserialize). With a warm cache, B A A B B A x 2 timed runs: wall median A 70.0 s vs B 69.1 s, env A 5.61 s vs B 5.74 s; memory rounds gave env +0.1-0.5 s. Net own-cost gain with a warm cache is about 1.5-1.9 s.",
+  "memory": "Peak whole-tree PSS (250 ms sampling, warm timed run, A B B A B A): A 1393/1384/1409 MB, B 1399/1374/1390 MB; mean A 978/954/967, B 952/962/968 MB. No regression.",
+  "profile_nuxt_ui": "V8 own cost at 70eefa3: 18.93 s = env 5.83 + domCpu 13.10. Entries: insertBefore 1.43 s, CSS declaration Proxy get 1.01, createElement 0.84, Proxy set 0.76, setAttribute 0.63, createTextNode 0.34, addEventListener 0.30, className 0.28, named-properties get 0.26, innerHTML 0.26, id 0.24, getBoundingClientRect 0.23, createHTMLDocument 0.23 s. Setup library time 4.2 s: loadRuntime 1.25, script top level 0.55, installWindowGlobals 0.33, findCache 0.24 (SHA-1 of the cache), requireNative 0.24, emitProfile 0.14 (harness artifact).",
+  "native_profiler": "native-profiler cargo feature (off by default, not published): pprof-rs via setitimer(ITIMER_PROF)/SIGPROF, no perf_event access; NATIVE_DOM_NATIVE_PROF_DIR writes native-<pid>.folded per process at exit. Use with --env=NODE_OPTIONS=--require=packages/bench/src/realworld-cpu-prof-exit.cjs, not with --cpu-prof. Rate is capped at CONFIG_HZ=250. Analysis: research scripts/perf/t80/rank-native.mjs. Documented in docs/design/performance.md 'Native profiling', for t122/t123.",
+  "native_breakdown_nuxt_ui": "180.6 s process CPU over 155 workers: JS execution 27.5%, parse/compile 21.5%, optimizing compilers 20.0%, other V8/node C++ 17.5%, GC 10.6%, regexp 1.6%, Rust binding 1.1% (2.05 s: stylo_computed_value 0.35, set_property_css_text 0.29, set_attribute 0.27, stylo_apply_sheets 0.08). Native work can't close the 4x gap.",
+  "native_breakdown_ariakit": "558 s process CPU over 405 workers (Node 26.13.1): JS 39.5%, other V8 C++ 22.1%, parse/compile 12.5%, compilers 12.1%, GC 10.0%, Rust 3.2% (17.6 s). t74's styloComputedStyleFor lead: native stylo_computed_value 5.76 s, of which StyleEngine::flush 4.77 s = restyle traversal 2.06, sync_subtree 1.04 + sync_node 0.94 (DOM-to-Stylo mirror; derive_from_attrs 1.17), reading values about 0.6 s. t74's CSS proxy/setProperty ~9 s: only 2.60 s native (parse_into 1.40); the rest is runtime JS. Also append_child_with_element_init 1.87 s (update_class_index 0.76 self), get_attribute 1.28 s, napi Unwrap of &self 1.68 s inclusive.",
+  "next": "Remaining nuxt-ui items over 2% are tree/attribute hot paths (t111's area) and Stylo computed style. For Ariakit, the native leads are the Stylo mirror sync (about 2 s) and napi Unwrap per method call (1.7 s). findCache's SHA-1 (0.24 s on nuxt-ui) could use a cheaper checksum."
+ },
+ "gotchas": [
+  "ITIMER_PROF fires at most once per kernel tick: requesting 997 Hz gives 250 Hz (CONFIG_HZ=250); convert samples at 250 Hz.",
+  "The code cache key includes NODE_OPTIONS, and --own-cost's --cpu-prof-dir differs per profiled run, so every profiled run starts with a cold cache; measure warm-cache env with plain timed runs after a warmup.",
+  "A PSS sampler walking pstree -p also lists threads; use pstree -p -T, or every process is counted once per thread.",
+  "rank-own-cost.mjs's entry filter compared with startsWith(filter + ' '), which never matches a full 'name url:line'; the t80 copy compares exactly.",
+  "The WPT and happy-dom upstream runs rewrite report.json/upstream-report.json with only timestamp and timeout-message changes; discard them."
+ ],
+ "wip_branch": "wip/perf-2-t80 (fdda04a, same as main; can be deleted)"
+}
