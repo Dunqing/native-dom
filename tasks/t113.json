@@ -9,10 +9,10 @@
   ],
   "brief": "Audit item C2 (research/browser-mode/data/2026-11-30-audit/README.md on research/browser-mode-on-native-dom, cbc29f8; probe W2_replaceChild_same_range in probes/probes.js) and t103's follow-up: dom/ranges/Range-mutations-replaceChild.html passes 50/60 in native-dom and 60/60 in Chromium 158. replaceChild(node, node) must run the remove and insert steps so live ranges update (Chromium and the spec give [1,1]; native-dom gives [2,2]). Fix it, drop or correct the realGaps entry t103 rewrote, and run WPT dom/ranges plus the full manifest. Done when the file passes 60/60. Fix to Chromium behavior (AGENTS.md 'Browser behavior'), add regression tests, run the gate, WPT (full manifest for runtime element/event changes, as AGENTS.md says; 0 unexpected) and happy-dom upstream for runtime DOM API changes, and land on main. Note results/t103-a1.json: realGaps now precede source rules, and whole-file realGaps can still hide per-subtest regressions, so compare per-subtest pass counts against the run before your change, not only 'unexpected'. In a fresh container run pnpm -w build before pnpm -w test (and after a rebase bringing runtime/environment commits). CI not run (billing): record that.",
   "model": null,
-  "status": "running",
+  "status": "landed",
   "session": "session_018ogyda89YPLJ7Nqj3ZHVNm",
   "attempts": 1,
-  "wip_branch": null,
+  "wip_branch": "wip/perf-2-t113",
   "approval": "The user said \"go, queue the audit fixes\" (2026-11-30 ~09:19); tasks added by the report session ~11:58 from t103's follow-ups.",
   "blocked_by": null,
   "archived": false
