@@ -339,6 +339,51 @@ export class TreeLinks {
     return undefined;
   }
 
+  /**
+   * Whether `ancestor` is `id` or one of its ancestors, crossing shadow roots to their
+   * hosts, as `hostIncludingContains`; undefined when native must answer. Like
+   * `isConnected`, it walks at most `MAX_CONNECTED_WALK` ancestors.
+   */
+  isHostIncludingInclusiveAncestor(ancestor: number, id: number): boolean | undefined {
+    return this.#isInclusiveAncestor(ancestor, id, true);
+  }
+
+  /** Whether `ancestor` is `id` or one of its ancestors; undefined when native must answer. */
+  isInclusiveAncestor(ancestor: number, id: number): boolean | undefined {
+    return this.#isInclusiveAncestor(ancestor, id, false);
+  }
+
+  #isInclusiveAncestor(ancestor: number, id: number, crossHosts: boolean): boolean | undefined {
+    const chunks = this.#chunks;
+    let current = id;
+    for (let depth = 0; depth < MAX_CONNECTED_WALK; depth++) {
+      if (current === ancestor) {
+        return true;
+      }
+      if (current > MAX_MIRRORED_ID) {
+        return undefined;
+      }
+      const index = (current & INDEX_MASK) - 1;
+      const chunk = chunks[index >>> CHUNK_SHIFT] ?? this.#load(index >>> CHUNK_SHIFT);
+      if (chunk === undefined) {
+        return undefined;
+      }
+      const base = (index & CHUNK_MASK) * SLOTS;
+      let next = chunk[base + LINK_PARENT]!;
+      if (next === 0 && crossHosts) {
+        next = chunk[base + LINK_HOST]!;
+      }
+      if (next === 0) {
+        return false;
+      }
+      if (next === UNKNOWN) {
+        return undefined;
+      }
+      current = next;
+    }
+    return undefined;
+  }
+
   #loadHeld(chunk: number): Uint32Array | undefined {
     const array = this.#native.heldChunk?.(chunk) ?? undefined;
     if (array === undefined) {

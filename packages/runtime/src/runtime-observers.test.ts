@@ -126,7 +126,7 @@ describe("runtime observers", () => {
     expect(records[0]?.attributeNamespace).toBeNull();
   });
 
-  it("matches subtree observers through one native ancestor path lookup per mutation", () => {
+  it("matches subtree observers through the link mirror, without native ancestor lookups", () => {
     resetRuntimeStats(true);
     try {
       const window = new Window("<main><section><span></span></section></main>");
@@ -143,7 +143,7 @@ describe("runtime observers", () => {
 
       const stats = getRuntimeStats();
       expect(stats.nativeCalls.contains ?? 0).toBe(0);
-      expect(stats.nativeCalls.ancestorPathIds).toBe(1);
+      expect(stats.nativeCalls.ancestorPathIds ?? 0).toBe(0);
       observer.disconnect();
     } finally {
       resetRuntimeStats(false);

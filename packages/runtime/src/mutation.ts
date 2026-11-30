@@ -148,25 +148,27 @@ export class MutationObserver {
     ancestryMatcher?: MutationAncestryMatcher
   ): MutationObserverInit | null {
     for (const [target, options] of this.#observed) {
-      if (
-        record.target !== target &&
-        !(options.subtree && (ancestryMatcher?.(target) ?? target.contains(record.target)))
-      ) {
-        continue;
-      }
-      if (record.type === "childList" && options.childList) {
-        return options;
-      }
-      if (record.type === "attributes" && options.attributes) {
+      // Check the options first: the ancestry check can cost a native call.
+      const type = record.type;
+      if (type === "childList") {
+        if (!options.childList) {
+          continue;
+        }
+      } else if (type === "attributes") {
         if (
-          options.attributeFilter &&
-          (!record.attributeName || !options.attributeFilter.includes(record.attributeName))
+          !options.attributes ||
+          (options.attributeFilter &&
+            (!record.attributeName || !options.attributeFilter.includes(record.attributeName)))
         ) {
           continue;
         }
-        return options;
+      } else if (type !== "characterData" || !options.characterData) {
+        continue;
       }
-      if (record.type === "characterData" && options.characterData) {
+      if (
+        record.target === target ||
+        (options.subtree && (ancestryMatcher?.(target) ?? target.contains(record.target)))
+      ) {
         return options;
       }
     }
@@ -346,6 +348,13 @@ function createMutationAncestryMatcher(target: Node): MutationAncestryMatcher {
       if (!document) {
         canUseNativePath = false;
         return candidate.contains(target);
+      }
+      if ((candidate.ownerDocument ?? candidate) === document) {
+        // A short walk over the link mirror costs less than the native ancestor list.
+        const linked = document._links.isInclusiveAncestor(candidate._nativeId, target._nativeId);
+        if (linked !== undefined) {
+          return linked;
+        }
       }
       try {
         ancestorIds = ancestorIdSetFor(document, target);

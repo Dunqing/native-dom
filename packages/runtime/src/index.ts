@@ -958,7 +958,8 @@ function ensurePreInsertionValidity(
     if (
       document !== null &&
       document === parentDocument &&
-      document._native.hostIncludingContains(node._nativeId, parent._nativeId)
+      (document._links.isHostIncludingInclusiveAncestor(node._nativeId, parent._nativeId) ??
+        document._native.hostIncludingContains(node._nativeId, parent._nativeId))
     ) {
       throw hierarchyRequestError(method, "The new child element contains the parent.");
     }
@@ -5288,9 +5289,13 @@ export class Node extends EventTarget {
       !(node instanceof HTMLStyleElement) &&
       !(node instanceof HTMLMetaElement)
     ) {
-      // One native call, which also asks whether this node is connected and returns null,
-      // allocating nothing, for the many insertions with no ids or forms.
-      document._installWindowNamedPropertiesForInsertion(this._id, node._nativeId);
+      // Frameworks build detached subtrees bottom-up before inserting the root, so the
+      // link mirror answers most insertions without a native call. Otherwise one native
+      // call, which also asks whether this node is connected and returns null, allocating
+      // nothing, for the many insertions with no ids or forms.
+      if (document._links.isConnected(this._id) !== false) {
+        document._installWindowNamedPropertiesForInsertion(this._id, node._nativeId);
+      }
       return;
     }
     if (!this.isConnected) {
