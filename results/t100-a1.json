@@ -1,0 +1,22 @@
+{
+ "task": "t100",
+ "attempt": 1,
+ "status": "landed",
+ "sha": "202b496 (fix(runtime): fail tests on errors from timers and async listeners, on main 01f9b14)",
+ "gate": "AGENTS.md gate plus release:packages:pack passed on 202b496 after rebasing on 01f9b14. WPT full manifest (on 39d844f, release binding): 99233/106588 subtests pass (93.1%), 0 unexpected. happy-dom upstream: 0 unexpected after adding one deliberate difference (5287 pass, 176 expected-fail). Real-world: all 14 suites, native-dom only, runs=1, release binding, on the pre-rebase build (same change as 202b496 minus main's 3 new commits): every suite passes. CI not run (billing).",
+ "summary": [
+  "Errors thrown in a timer, microtask or animation-frame callback, or in an event listener, now fire a cancelable window error event. A promise that an async listener or timer callback returns and that rejects now fires unhandledrejection, using a new PromiseRejectionEvent; before, it fired error. Both match Chromium.",
+  "New WindowOptions uncaughtErrors: \"host\" sends an event no handler canceled on to Node: errors via process.emit(\"uncaughtException\"), the way Vitest's and Jest's jsdom environments forward them; rejections as a new unhandled Promise.reject(reason). @native-dom/vitest, jest-environment (through register's createWindowGlobals) and register set it. A plain new Window() keeps errors in its virtual console as before. preventDefault() on the error or unhandledrejection event silences them, as in a browser.",
+  "Audit probe err.test.js under Vitest: native-dom now reports Unhandled Error boom-in-timer and Unhandled Rejection boom-in-listener, as happy-dom and jsdom do. A case that calls preventDefault stays quiet on native-dom (Chromium behavior); happy-dom and jsdom still report it.",
+  "Also covered, wider than the brief: errors thrown synchronously in listeners and custom-element reactions now fail tests too. This matches Chromium and both jsdom and happy-dom under Vitest.",
+  "Real-world: 0 newly surfaced errors in all 14 suites. ariakit 2160 pass with its 14 accepted runInPlace known failures, nuxt-ui 3485 with its 3, the same as t91's counts; the other 12 pass. No known-failure entries changed.",
+  "happy-dom upstream: 'Node dispatchEvent() Catches async errors thrown in event listeners' expects an error event for an async listener's rejection; added to manifest deliberateDifferences (Chromium fires unhandledrejection).",
+  "docs/migration.md: 'Fix: errors in microtasks' replaced by 'Fix: uncaught errors fail the test'."
+ ],
+ "gotchas": [
+  "The test environments make document.defaultView their own global, not the Window, so a per-window flag keyed on the Window misses; the runtime checks document._associatedWindow too.",
+  "Vitest 5 reports a forwarded unhandled rejection before a 0 ms timer's error, so tests that compare reported errors must not assume an order.",
+  "The real-world suites weren't installed in this container; cloning all 10 repos with --filter=blob:none at their pinned commits plus installs took about 15 min."
+ ],
+ "wip_branch": "wip/perf-2-t100 (at 202b496, same as main; can be deleted)"
+}
