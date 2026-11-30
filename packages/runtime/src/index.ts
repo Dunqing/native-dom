@@ -192,6 +192,10 @@ import {
   PointerEvent,
   PopStateEvent,
   ProgressEvent,
+  PromiseRejectionEvent,
+  reportException,
+  reportUncaughtErrorsToHost,
+  reportUnhandledRejection,
   StorageEvent,
   SubmitEvent,
   TextEvent,
@@ -567,6 +571,7 @@ export {
   ElementInternals,
   Event,
   ErrorEvent,
+  PromiseRejectionEvent,
   EventTarget,
   Blob,
   File,
@@ -703,6 +708,7 @@ export type { FormDataEntryValue } from "./form-data.js";
 export type { MutationObserverInit, MutationRecordType } from "./mutation.js";
 export type { NodeFilterCallback } from "./traversal.js";
 export type { HappyDOMDetachedWindowAPI, WindowOptions } from "./window-options.js";
+export type { PromiseRejectionEventInit } from "./events.js";
 export type {
   AddEventListenerOptions,
   AnimationEventInit,
@@ -1869,10 +1875,6 @@ function isThenable(value: unknown): value is PromiseLike<unknown> {
   );
 }
 
-function errorEventMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
 function throwInvalidBase64(message: string): never {
   throw new DOMException(message, "InvalidCharacterError");
 }
@@ -2631,6 +2633,7 @@ export class Window extends EventTarget {
   readonly BeforeUnloadEvent = BeforeUnloadEvent;
   readonly BlobEvent = BlobEvent;
   readonly ErrorEvent = ErrorEvent;
+  readonly PromiseRejectionEvent = PromiseRejectionEvent;
   readonly CloseEvent = CloseEvent;
   readonly AnimationEvent = AnimationEvent;
   readonly CompositionEvent = CompositionEvent;
@@ -2800,6 +2803,9 @@ export class Window extends EventTarget {
     const options = normalizeWindowOptions(htmlOrOptions, url);
     this._nativeLayout = options.layout;
     this.#nodeTimers = options.timers === "node";
+    if (options.uncaughtErrors === "host") {
+      reportUncaughtErrorsToHost(this);
+    }
     this._viewportWidth = options.width;
     this._viewportHeight = options.height;
     this.outerWidth = options.width;
@@ -3408,15 +3414,8 @@ export class Window extends EventTarget {
     );
   }
 
-  #reportAsyncError(error: unknown): void {
-    const errorEvent = new ErrorEvent("error", {
-      error,
-      message: errorEventMessage(error)
-    });
-    this[HAPPY_DOM_API].virtualConsolePrinter._write(error);
-    this.dispatchEvent(errorEvent);
-  }
-
+  // Chromium reports an exception a callback throws (an `error` event), and a
+  // promise an async callback returns that rejects as an unhandled rejection.
   #runTimerHandler(handler: TimerHandler, arguments_: unknown[]): void {
     let result: unknown;
     try {
@@ -3425,18 +3424,24 @@ export class Window extends EventTarget {
           ? handler(...arguments_)
           : globalThis.Function(String(handler)).call(this);
     } catch (error) {
-      this.#reportAsyncError(error);
+      reportException(this, error);
       return;
     }
-    this.#trackAsyncTask(result, (error) => this.#reportAsyncError(error));
+    this.#trackAsyncTask(result, (reason, promise) =>
+      reportUnhandledRejection(this, promise, reason)
+    );
   }
 
-  #trackAsyncTask(value: unknown, onError?: (error: unknown) => void): void {
+  #trackAsyncTask(
+    value: unknown,
+    onError?: (error: unknown, promise: Promise<unknown>) => void
+  ): void {
     if (!isThenable(value)) {
       return;
     }
+    const promise = value as Promise<unknown>;
     const task = Promise.resolve(value).catch((error) => {
-      onError?.(error);
+      onError?.(error, promise);
     });
     this.#asyncTasks.add(task);
     void task.finally(() => {

@@ -60,6 +60,37 @@ describe("@native-dom/jest-environment", () => {
     }
   });
 
+  it("fails the test on errors from timers and async listeners, unless the page cancels them", async () => {
+    // As under jsdom and happy-dom; Chromium reports them as uncaught.
+    const environment = createEnvironment();
+    await environment.setup();
+    try {
+      const reported = await captureHostErrors(async () => {
+        run(
+          environment,
+          `setTimeout(() => { throw new Error("timer"); }, 0);
+           const button = document.createElement("button");
+           button.addEventListener("click", async () => { throw new Error("listener"); });
+           button.click();`
+        );
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        run(
+          environment,
+          `addEventListener("error", (event) => event.preventDefault());
+           addEventListener("unhandledrejection", (event) => event.preventDefault());
+           setTimeout(() => { throw new Error("canceled timer"); }, 0);
+           const canceled = document.createElement("button");
+           canceled.addEventListener("click", async () => { throw new Error("canceled listener"); });
+           canceled.click();`
+        );
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      });
+      expect(reported.sort()).toEqual(["uncaughtException timer", "unhandledRejection listener"]);
+    } finally {
+      await environment.teardown();
+    }
+  });
+
   it("refuses nativeDom.layout on a binding without layout", async () => {
     const plain = createEnvironment();
     await plain.setup();
@@ -206,3 +237,32 @@ describe("@native-dom/jest-environment", () => {
     await second.teardown();
   });
 });
+
+/**
+ * Runs `body` with the process's uncaught exception and unhandled rejection listeners
+ * replaced by ones that record what reaches them, so the errors don't fail this run.
+ */
+async function captureHostErrors(body: () => Promise<void>): Promise<string[]> {
+  const reported: string[] = [];
+  const kinds = ["uncaughtException", "unhandledRejection"] as const;
+  const saved = kinds.map((kind) => [kind, process.listeners(kind)] as const);
+  const record = (kind: string) => (error: unknown) =>
+    reported.push(`${kind} ${(error as Error).message}`);
+  for (const kind of kinds) {
+    process.removeAllListeners(kind);
+    process.on(kind, record(kind));
+  }
+  try {
+    await body();
+    // Node reports unhandled rejections after the microtask queue drains.
+    await new Promise((resolve) => setImmediate(resolve));
+  } finally {
+    for (const [kind, listeners] of saved) {
+      process.removeAllListeners(kind);
+      for (const listener of listeners) {
+        process.on(kind, listener as (...args: unknown[]) => void);
+      }
+    }
+  }
+  return reported;
+}

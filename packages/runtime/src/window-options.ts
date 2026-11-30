@@ -35,6 +35,15 @@ export interface WindowOptions {
    * `unref()` or `ref()` on them once the window's timers are the globals.
    */
   timers?: "window" | "node";
+  /**
+   * Where errors nothing handled go: an exception a callback or listener throws, once its
+   * `error` event isn't canceled, and a rejection nothing handles, once its
+   * `unhandledrejection` event isn't. `"console"` (the default) writes them to the window's
+   * virtual console only; `"host"` also reports them to Node as an uncaught exception or an
+   * unhandled rejection, so a test runner fails the test, as under jsdom and happy-dom. The
+   * test environments use `"host"`.
+   */
+  uncaughtErrors?: "console" | "host";
   url?: string;
   width?: number;
 }
@@ -48,6 +57,7 @@ export interface NormalizedWindowOptions {
   navigatorUserAgent?: string;
   settings?: WindowOptions["settings"];
   timers: "window" | "node";
+  uncaughtErrors: "console" | "host";
   url: string;
   width: number;
 }
@@ -103,6 +113,7 @@ export function normalizeWindowOptions(
       navigatorUserAgent: htmlOrOptions.settings?.navigator?.userAgent,
       settings: htmlOrOptions.settings,
       timers: htmlOrOptions.timers === "node" ? "node" : "window",
+      uncaughtErrors: htmlOrOptions.uncaughtErrors === "host" ? "host" : "console",
       url: htmlOrOptions.url ?? url,
       width
     };
@@ -116,6 +127,7 @@ export function normalizeWindowOptions(
     layout: false,
     settings: undefined,
     timers: "window",
+    uncaughtErrors: "console",
     url,
     width: 1024
   };

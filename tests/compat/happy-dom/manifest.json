@@ -881,6 +881,11 @@
     },
     {
       "file": "packages/happy-dom/test/nodes/node/Node.test.ts",
+      "test": "Node dispatchEvent() Catches async errors thrown in event listeners.",
+      "reason": "A browser ignores a listener's return value, so a promise an async listener returns that rejects is an unhandled rejection: Chromium fires unhandledrejection at the window, not error; happy-dom reports it as an error event."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/node/Node.test.ts",
       "test": "Node insertBefore() Throws an error if the node to insert is the parent of the current node.",
       "reason": "Inserting a node into its own descendant throws HierarchyRequestError, per the DOM Standard and Chromium; happy-dom names the DOMException DOMException."
     },

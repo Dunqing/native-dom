@@ -886,14 +886,15 @@ describe("runtime events", () => {
     expect(state.calls).toEqual(["main", "span", "parsed"]);
   });
 
-  it("reports sync and async listener errors to window error events", async () => {
+  it("reports a listener's exception as an error and its rejection as an unhandledrejection", async () => {
+    // As Chromium: the listener's return value is ignored, so a rejected promise is an
+    // unhandled rejection, not an exception.
     const window = new Window();
     const button = window.document.createElement("button");
-    const events: InstanceType<typeof window.ErrorEvent>[] = [];
+    const events: Event[] = [];
 
-    window.addEventListener("error", (event) => {
-      events.push(event as InstanceType<typeof window.ErrorEvent>);
-    });
+    window.addEventListener("error", (event) => events.push(event));
+    window.addEventListener("unhandledrejection", (event) => events.push(event));
     button.addEventListener("click", () => {
       throw new Error("sync");
     });
@@ -906,10 +907,85 @@ describe("runtime events", () => {
     button.dispatchEvent(new window.Event("focus"));
     await new Promise((resolve) => setTimeout(resolve, 0));
 
-    expect(events.every((event) => event instanceof window.ErrorEvent)).toBe(true);
-    expect(events.map((event) => (event.error as Error).message)).toEqual(["sync", "async"]);
-    expect(events.map((event) => event.message)).toEqual(["sync", "async"]);
+    expect(events.map((event) => event.type)).toEqual(["error", "unhandledrejection"]);
+    const [error, rejection] = events as [
+      InstanceType<typeof window.ErrorEvent>,
+      InstanceType<typeof window.PromiseRejectionEvent>
+    ];
+    expect(error).toBeInstanceOf(window.ErrorEvent);
+    expect(error.message).toBe("sync");
+    expect(error.cancelable).toBe(true);
+    expect(rejection).toBeInstanceOf(window.PromiseRejectionEvent);
+    expect((rejection.reason as Error).message).toBe("async");
+    expect(rejection.promise).toBeInstanceOf(Promise);
+    expect(rejection.cancelable).toBe(true);
     expect(window[HAPPY_DOM_API].virtualConsolePrinter.readAsString()).toContain("Error: sync");
+  });
+
+  it("reports timer exceptions as errors and their rejections as unhandledrejections", async () => {
+    const window = new Window();
+    const events: string[] = [];
+    window.addEventListener("error", (event) =>
+      events.push(`error ${(event as InstanceType<typeof window.ErrorEvent>).message}`)
+    );
+    window.addEventListener("unhandledrejection", (event) =>
+      events.push(
+        `unhandledrejection ${((event as InstanceType<typeof window.PromiseRejectionEvent>).reason as Error).message}`
+      )
+    );
+
+    window.setTimeout(() => {
+      throw new Error("timer");
+    }, 0);
+    window.setTimeout(async () => {
+      throw new Error("async timer");
+    }, 0);
+    window.queueMicrotask(() => {
+      throw new Error("microtask");
+    });
+    await new Promise((resolve) => setTimeout(resolve, 10));
+
+    expect(events).toEqual(["error microtask", "error timer", "unhandledrejection async timer"]);
+  });
+
+  it("reports uncaught errors to the host only with uncaughtErrors: host", async () => {
+    const reported = await captureHostErrors(async () => {
+      for (const uncaughtErrors of ["console", "host"] as const) {
+        const window = new Window({ uncaughtErrors });
+        window.setTimeout(() => {
+          throw new Error(`timer ${uncaughtErrors}`);
+        }, 0);
+        const button = window.document.createElement("button");
+        button.addEventListener("click", async () => {
+          throw new Error(`listener ${uncaughtErrors}`);
+        });
+        button.click();
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+    });
+
+    // The listener's rejection is reported once microtasks drain, before the timer runs.
+    expect(reported.sort()).toEqual([
+      "uncaughtException timer host",
+      "unhandledRejection listener host"
+    ]);
+  });
+
+  it("keeps errors a page handler cancels from the host", async () => {
+    const reported = await captureHostErrors(async () => {
+      const window = new Window({ uncaughtErrors: "host" });
+      window.addEventListener("error", (event) => event.preventDefault());
+      window.addEventListener("unhandledrejection", (event) => event.preventDefault());
+      window.setTimeout(() => {
+        throw new Error("timer");
+      }, 0);
+      window.setTimeout(async () => {
+        throw new Error("async timer");
+      }, 0);
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+
+    expect(reported).toEqual([]);
   });
 
   it("calls window.onerror with the error's fields and cancels on true", () => {
@@ -949,8 +1025,7 @@ describe("runtime events", () => {
     window.setTimeout(() => {
       throw new window.Error("timer");
     });
-    window.queueMicrotask(async () => {
-      await Promise.resolve();
+    window.queueMicrotask(() => {
       throw new window.Error("microtask");
     });
 
@@ -1451,3 +1526,32 @@ describe(":focus-visible", () => {
     expect(results).toEqual([true, false, false, true, true, true, false, true]);
   });
 });
+
+/**
+ * Runs `body` with the process's uncaught exception and unhandled rejection listeners
+ * replaced by ones that record what reaches them, so the errors don't fail this run.
+ */
+async function captureHostErrors(body: () => Promise<void>): Promise<string[]> {
+  const reported: string[] = [];
+  const kinds = ["uncaughtException", "unhandledRejection"] as const;
+  const saved = kinds.map((kind) => [kind, process.listeners(kind)] as const);
+  const record = (kind: string) => (error: unknown) =>
+    reported.push(`${kind} ${(error as Error).message}`);
+  for (const kind of kinds) {
+    process.removeAllListeners(kind);
+    process.on(kind, record(kind));
+  }
+  try {
+    await body();
+    // Node reports unhandled rejections after the microtask queue drains.
+    await new Promise((resolve) => setImmediate(resolve));
+  } finally {
+    for (const [kind, listeners] of saved) {
+      process.removeAllListeners(kind);
+      for (const listener of listeners) {
+        process.on(kind, listener as (...args: unknown[]) => void);
+      }
+    }
+  }
+  return reported;
+}

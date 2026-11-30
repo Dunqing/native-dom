@@ -529,6 +529,27 @@ export class ErrorEvent extends Event {
   }
 }
 
+export interface PromiseRejectionEventInit extends EventInit {
+  promise: Promise<unknown>;
+  reason?: unknown;
+}
+
+export class PromiseRejectionEvent extends Event {
+  readonly promise: Promise<unknown>;
+  readonly reason: unknown;
+
+  constructor(type: string, init: PromiseRejectionEventInit) {
+    super(type, init);
+    if (init === null || typeof init !== "object" || !("promise" in init)) {
+      throw new TypeError(
+        "Failed to construct 'PromiseRejectionEvent': required member promise is undefined."
+      );
+    }
+    this.promise = init.promise;
+    this.reason = init.reason;
+  }
+}
+
 export class HashChangeEvent extends Event {
   readonly newURL: string;
   readonly oldURL: string;
@@ -2048,6 +2069,32 @@ function visibleComposedPath(
   return composed;
 }
 
+/**
+ * Where errors nothing handled go once the window has reported them: the host's
+ * uncaught exceptions and unhandled rejections, for windows created with
+ * `uncaughtErrors: "host"` (the test environments), so they fail the test as
+ * they do under jsdom and happy-dom. Other windows keep them in the virtual
+ * console.
+ */
+const hostErrorWindows = new WeakSet<object>();
+// Captured at load, so a test's fake timers can't hold an uncaught error back.
+const hostSetImmediate = globalThis.setImmediate.bind(globalThis);
+
+export function reportUncaughtErrorsToHost(window: object): void {
+  hostErrorWindows.add(window);
+}
+
+// The test environments make the document's defaultView their own global, so look
+// through it to the Window that created the document.
+function reportsToHost(window: object): boolean {
+  if (hostErrorWindows.has(window)) {
+    return true;
+  }
+  const associated = (window as { document?: { _associatedWindow?: object | null } }).document
+    ?._associatedWindow;
+  return associated != null && hostErrorWindows.has(associated);
+}
+
 /** Reports `error` as an uncaught exception of the window `target` belongs to. */
 export function reportException(target: EventTarget, error: unknown): void {
   reportListenerError(target, error);
@@ -2064,13 +2111,61 @@ function reportListenerError(target: EventTarget, error: unknown): void {
     return;
   }
   const message = error instanceof Error ? error.message : String(error);
-  const errorEvent = new ErrorEvent("error", { error, message });
+  // The event is cancelable: a page handler that calls preventDefault() marks the
+  // error handled, and Chromium then logs nothing.
+  const errorEvent = new ErrorEvent("error", { cancelable: true, error, message });
   reportingError = true;
+  let handled: boolean;
   try {
-    window.dispatchEvent(errorEvent);
+    handled = !window.dispatchEvent(errorEvent);
   } finally {
     reportingError = false;
   }
+  if (!handled && reportsToHost(window)) {
+    throwToHost(error);
+  }
+}
+
+/**
+ * Reports a rejected promise nothing handled, such as the one an async listener
+ * or timer callback returns: an `unhandledrejection` event at the window, as in
+ * Chromium, and the host's unhandled rejection unless a handler cancels it.
+ */
+export function reportUnhandledRejection(
+  target: EventTarget,
+  promise: Promise<unknown>,
+  reason: unknown
+): void {
+  const window = windowForEventTarget(target);
+  if (!window) {
+    return;
+  }
+  happyDOMApiOf(window)?.virtualConsolePrinter._write(reason);
+  const event = new PromiseRejectionEvent("unhandledrejection", {
+    cancelable: true,
+    promise,
+    reason
+  });
+  const handled = !window.dispatchEvent(event);
+  if (!handled && reportsToHost(window)) {
+    // A new rejected promise nothing handles: Node reports it as it would the
+    // original, the way jsdom and happy-dom leave a listener's promise unhandled.
+    void Promise.reject(reason);
+  }
+}
+
+function throwToHost(error: unknown): void {
+  // As jsdom's Vitest and Jest environments do: their runners listen for
+  // uncaught exceptions and fail the test. Without a listener, throw it from a
+  // task of its own, where Node treats it as uncaught.
+  const hostProcess = globalThis.process;
+  if (hostProcess && hostProcess.listenerCount("uncaughtException") > 0) {
+    hostProcess.emit("uncaughtException", error as Error, "uncaughtException");
+    return;
+  }
+  hostSetImmediate(() => {
+    throw error;
+  });
 }
 
 let reportingError = false;
@@ -2159,7 +2254,10 @@ function runListener(target: EventTarget, event: Event, record: ListenerRecord):
         ? record.callback.call(target, event)
         : record.callback.handleEvent(event);
     if (isPromiseLike(result)) {
-      result.catch((error: unknown) => reportListenerError(target, error));
+      // A browser ignores the listener's return value, so a rejection is an
+      // unhandled rejection, not an exception the listener threw.
+      const promise = result as unknown as Promise<unknown>;
+      result.catch((reason: unknown) => reportUnhandledRejection(target, promise, reason));
     }
   } catch (error) {
     reportListenerError(target, error);

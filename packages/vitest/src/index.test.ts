@@ -206,6 +206,36 @@ describe("native-dom Vitest environment", () => {
     }
   });
 
+  it("fails the test on errors from timers and async listeners, unless the page cancels them", async () => {
+    // As under jsdom and happy-dom; Chromium reports them as uncaught.
+    const { global, teardown } = await setupEnvironment();
+    try {
+      const reported = await captureHostErrors(async () => {
+        global.setTimeout(() => {
+          throw new Error("timer");
+        }, 0);
+        const button = global.document.createElement("button");
+        button.addEventListener("click", async () => {
+          throw new Error("listener");
+        });
+        button.click();
+        await new Promise((resolve) => setTimeout(resolve, 10));
+
+        const cancel = (event: Event) => event.preventDefault();
+        global.addEventListener("error", cancel);
+        global.addEventListener("unhandledrejection", cancel);
+        global.setTimeout(() => {
+          throw new Error("canceled timer");
+        }, 0);
+        button.click();
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      });
+      expect(reported.sort()).toEqual(["uncaughtException timer", "unhandledRejection listener"]);
+    } finally {
+      await teardown();
+    }
+  });
+
   it("binds global event target methods to the native-dom window", async () => {
     const { global, teardown } = await setupEnvironment();
     const calls: string[] = [];
@@ -631,4 +661,33 @@ async function setupEnvironment(options: Record<string, unknown> = {}): Promise<
       await result?.teardown?.(global);
     }
   };
+}
+
+/**
+ * Runs `body` with the process's uncaught exception and unhandled rejection listeners
+ * replaced by ones that record what reaches them, so the errors don't fail this run.
+ */
+async function captureHostErrors(body: () => Promise<void>): Promise<string[]> {
+  const reported: string[] = [];
+  const kinds = ["uncaughtException", "unhandledRejection"] as const;
+  const saved = kinds.map((kind) => [kind, process.listeners(kind)] as const);
+  const record = (kind: string) => (error: unknown) =>
+    reported.push(`${kind} ${(error as Error).message}`);
+  for (const kind of kinds) {
+    process.removeAllListeners(kind);
+    process.on(kind, record(kind));
+  }
+  try {
+    await body();
+    // Node reports unhandled rejections after the microtask queue drains.
+    await new Promise((resolve) => setImmediate(resolve));
+  } finally {
+    for (const [kind, listeners] of saved) {
+      process.removeAllListeners(kind);
+      for (const listener of listeners) {
+        process.on(kind, listener as (...args: unknown[]) => void);
+      }
+    }
+  }
+  return reported;
 }

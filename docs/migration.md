@@ -198,11 +198,23 @@ don't move it; jsdom's stamps follow `Date.now()`. Tests that advance fake time 
 expect event stamps to follow need to fake `performance.now()` and compare with that, or
 not depend on the stamp.
 
-### Fix: errors in microtasks
+### Fix: uncaught errors fail the test
 
-An error thrown in a `queueMicrotask()` callback is reported to the window's `error`
-event, as in Chromium. A test that listens for Node's `uncaughtException` doesn't see it;
-listen with `window.addEventListener("error", …)`.
+An error thrown in a timer, `queueMicrotask()`, animation frame or event listener callback
+is reported to the window's `error` event, and a promise that an async listener or timer
+callback returns and that rejects to its `unhandledrejection` event, as in Chromium. Unless
+a handler calls `event.preventDefault()`, the error then reaches Node as an uncaught
+exception or unhandled rejection, which fails the test run as under jsdom and happy-dom.
+A test that expects such an error either cancels the event:
+
+```ts
+window.addEventListener("error", (event) => event.preventDefault());
+window.addEventListener("unhandledrejection", (event) => event.preventDefault());
+```
+
+or catches it in the callback. A `new Window()` created outside the test environments
+keeps these errors in its virtual console; pass `uncaughtErrors: "host"` to report them to
+Node too.
 
 ### Fix: timer handles are integers
 
@@ -526,7 +538,7 @@ what fails, "do" is the change that makes the test portable.
 
 - Expect: one known failure at lexical `b753a6ad`: a test listens for Node's
   `uncaughtException` for an error thrown in a microtask ([errors in
-  microtasks](#fix-errors-in-microtasks)).
+  microtasks](#fix-uncaught-errors-fail-the-test)).
 - Do: nothing else; the rest of the unit project passes.
 
 ### VueUse

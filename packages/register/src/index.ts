@@ -54,6 +54,7 @@ import {
   Event,
   EventTarget,
   ErrorEvent,
+  PromiseRejectionEvent,
   FileList,
   FocusEvent,
   FormData,
@@ -383,6 +384,7 @@ export const nativeDomGlobalNames = [
   "FocusEvent",
   "SubmitEvent",
   "ErrorEvent",
+  "PromiseRejectionEvent",
   "HashChangeEvent",
   "MessageEvent",
   "PointerEvent",
@@ -557,7 +559,9 @@ export function createWindowGlobals(
     html: "<!DOCTYPE html>",
     url: "http://localhost:3000",
     layout: options.layout === true,
-    timers: options.timers === "node" ? "node" : "window"
+    timers: options.timers === "node" ? "node" : "window",
+    // Uncaught errors fail the test, as under jsdom and happy-dom.
+    uncaughtErrors: "host"
   });
   checkLayoutBinding(window, layoutSetting.subject, layoutSetting.option);
   const globals = new Map<string, unknown>();
@@ -602,6 +606,7 @@ export function createWindowGlobals(
   globals.set("FocusEvent", FocusEvent);
   globals.set("SubmitEvent", SubmitEvent);
   globals.set("ErrorEvent", ErrorEvent);
+  globals.set("PromiseRejectionEvent", PromiseRejectionEvent);
   globals.set("HashChangeEvent", HashChangeEvent);
   globals.set("MessageEvent", MessageEvent);
   globals.set("PointerEvent", PointerEvent);

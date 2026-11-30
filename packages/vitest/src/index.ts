@@ -435,7 +435,9 @@ export const environment: Environment = {
       html: "<!DOCTYPE html>",
       url: "http://localhost:3000",
       layout: layoutOption(options),
-      timers: timersOption(options)
+      timers: timersOption(options),
+      // Uncaught errors fail the test, as under jsdom and happy-dom.
+      uncaughtErrors: "host"
     });
     checkLayoutBinding(
       window,
