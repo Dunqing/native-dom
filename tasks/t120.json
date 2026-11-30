@@ -1,0 +1,18 @@
+{
+  "id": "t120",
+  "title": "Label activation's synthetic click copies the modifier keys",
+  "depends_on": [],
+  "files": [
+    "packages/runtime/src/forms.ts label activation only (1c54949's code; t110/t116 own the validity and radio-group code in the same file)",
+    "packages/runtime/src/runtime-elements.test.ts (a label test)"
+  ],
+  "brief": "t107 follow-up. The synthetic click a <label> dispatches to its control on activation doesn't copy the activating click's modifier keys; Chromium copies ctrlKey/shiftKey/altKey/metaKey. Make it do so (1c54949 added label focus in the same code). Run the gate and the WPT folders it reaches (html/semantics/forms/the-label-element, uievents); happy-dom upstream for runtime DOM changes (0 unexpected). Fix to Chromium behavior (AGENTS.md 'Browser behavior'; Chromium 158), add a regression test, run the gate, and land on main. In a fresh container run pnpm install and pnpm -w build before pnpm -w test; rebuild the release binding before WPT or timing. Compare WPT per-file pass counts against the previous report.json (whole-file realGaps hide subtest regressions). CI not run (billing): record that.",
+  "model": null,
+  "status": "running",
+  "session": null,
+  "attempts": 1,
+  "wip_branch": null,
+  "approval": "The report session relayed (2026-11-30 13:54) that the user said \"Yes\" to queueing all three t107 follow-ups.",
+  "blocked_by": null,
+  "archived": false
+}
