@@ -462,6 +462,31 @@ declare module "@native-dom/runtime" {
     happyDOM: Runtime.HappyDOMDetachedWindowAPI;
   }
 }
+// native-dom's window.location, window.top and Location's members are [LegacyUnforgeable],
+// as in Chromium. The shim emulates happy-dom's browser frames, which replace a frame window's
+// location and top and track location.hash, so it leaves those configurable.
+const shimNativeDefineProperties = Object.defineProperties;
+Object.defineProperties = function defineProperties<T>(
+  target: T,
+  descriptors: PropertyDescriptorMap & ThisType<unknown>
+): T {
+  const keys =
+    target instanceof Runtime.Window
+      ? ["location", "top"]
+      : target instanceof Runtime.Location
+        ? ["hash"]
+        : [];
+  if (keys.some((key) => key in descriptors)) {
+    descriptors = { ...descriptors };
+    for (const key of keys) {
+      if (descriptors[key]) {
+        descriptors[key] = { ...descriptors[key], configurable: true };
+      }
+    }
+  }
+  return shimNativeDefineProperties(target, descriptors) as T;
+};
+
 const shimHappyDOMApiKey = Symbol.for("nativeDom.happyDOM");
 Object.defineProperty(Runtime.Window.prototype, "happyDOM", {
   configurable: true,
@@ -1952,7 +1977,7 @@ function shimInstallHistory(
     }
   });
 
-  const nativeHash = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(location), "hash");
+  const nativeHash = Object.getOwnPropertyDescriptor(location, "hash");
   if (nativeHash?.get && nativeHash.set) {
     Object.defineProperty(location, "hash", {
       configurable: true,

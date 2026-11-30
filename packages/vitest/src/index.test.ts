@@ -430,6 +430,41 @@ describe("native-dom Vitest environment", () => {
       await enabledTeardown();
     }
   });
+
+  it("gives the global an unforgeable location, and keeps window and document replaceable", async () => {
+    const { global, teardown } = await setupEnvironment();
+    const writable = global as unknown as Record<string, unknown>;
+    try {
+      // window.location is [LegacyUnforgeable] in Chromium: a file can't replace it, so a
+      // replacement can't leak into the files a reused worker runs next.
+      expect(Object.getOwnPropertyDescriptor(global, "location")).toMatchObject({
+        configurable: false,
+        enumerable: true
+      });
+      expect(global.location).toBe(global.document.location);
+      expect(() =>
+        Object.defineProperty(global, "location", { value: new URL("https://example.com") })
+      ).toThrow(TypeError);
+      expect(Reflect.deleteProperty(global, "location")).toBe(false);
+      writable.location = "/next";
+      expect(global.location.href).toBe("http://localhost:3000/next");
+      // Suites delete or stub window and document to run code as it runs on a server.
+      const { document, window } = global;
+      expect(Reflect.deleteProperty(global, "document")).toBe(true);
+      expect(Reflect.deleteProperty(global, "window")).toBe(true);
+      writable.document = document;
+      writable.window = window;
+
+      // Another setup on the same global points location at its own window.
+      const second = await environment.setup(global, {});
+      expect(global.location).toBe(global.document.location);
+      expect(global.location.href).toBe("http://localhost:3000/");
+      await second?.teardown?.(global);
+    } finally {
+      await teardown();
+    }
+    expect(Object.getOwnPropertyDescriptor(global, "location")?.get?.()).toBeUndefined();
+  });
 });
 
 /** Runs `run` with NATIVE_DOM_VITEST_ALLOW_NO_LAYOUT set, as for a binding without layout. */

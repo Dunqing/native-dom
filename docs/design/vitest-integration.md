@@ -31,6 +31,20 @@ say which of them native-dom sets, which it recommends, and which are upstream's
   `isolate: false`. Nothing runs after teardown, so leaving Node's lazy globals deleted can't be
   observed (v02).
 
+- `location` is unforgeable, as in Chromium (decided 2026-11-30, v08). v07 found that two
+  tldraw-editor files replace `window.location` and, in a reused worker, the replacement
+  breaks the files after them. The runtime's `Window` has `window`, `document`, `location` and
+  `top` as own, non-configurable accessors (WebIDL `[LegacyUnforgeable]`), each document has
+  its own `location`, and each `Location` has its own members, `valueOf` and
+  `@@toPrimitive`. Assigning `location` navigates (`[PutForwards=href]`). On Vitest's global,
+  which is Node's global and not the window, only `location` is non-configurable. Suites delete
+  or stub `window` and `document` to run code as it runs on a server
+  (`vi.stubGlobal("window", undefined)`, `delete globalThis.document`), which no browser can do,
+  so those two stay replaceable there. Tests that redefine, delete or `vi.stubGlobal` the
+  location fail, as they do in Chromium; the real-world known failures list them. Teardown
+  can't remove a non-configurable property, so the global keeps the accessor, reading
+  `undefined`, and a later setup on the same global points it at its own window.
+
 ## What native-dom recommends
 
 - Reused workers. Set `isolate: false`, put `@native-dom/vitest/reset` first and a Testing

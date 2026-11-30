@@ -175,6 +175,16 @@ Chromium. Code that checks for it takes its animated path; tests that expect it 
 `window.event` holds the event being dispatched, as in Chromium and jsdom (happy-dom
 has none).
 
+### Fix: window.location can't be replaced
+
+`window.location` and its members are unforgeable, as in Chromium: `delete window.location`,
+`Object.defineProperty(window, "location", …)`, `vi.stubGlobal("location", …)` and
+`vi.spyOn(location, "reload")` throw. Vitest's jsdom environment copies the window's
+properties onto the global as configurable ones, so this works there. Navigate instead
+(`location.href = "https://example.com/page"`, or `history.replaceState` for the same
+origin), or move the code that reads `location` behind a function the test can mock.
+Assigning `window.location = url` navigates.
+
 ### Fix: validation messages
 
 `validationMessage` is Chromium's text ("Please fill out this field.", "Please select

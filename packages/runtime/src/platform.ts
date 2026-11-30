@@ -14,6 +14,7 @@ export class Location {
   readonly #eventTarget: LocationEventTarget | null;
 
   constructor(href = "about:blank", eventTarget: LocationEventTarget | null = null) {
+    Object.defineProperties(this, locationUnforgeables);
     this.#eventTarget = eventTarget;
     this.#href = "about:blank";
     this.href = href;
@@ -152,6 +153,47 @@ export class Location {
       globalThis.setTimeout(dispatch, 0);
     }
   }
+}
+
+// Location's members are [LegacyUnforgeable] (HTML, "The Location interface"): own,
+// non-configurable properties of each Location object rather than of Location.prototype,
+// so code can't redefine, delete or spy on them, as in Chromium. Each Location also has
+// its own valueOf and @@toPrimitive, which the spec defines the same way.
+const locationUnforgeables: Record<PropertyKey, PropertyDescriptor> = {
+  valueOf: {
+    value: Object.prototype.valueOf,
+    writable: false,
+    enumerable: false,
+    configurable: false
+  },
+  [Symbol.toPrimitive]: {
+    value: undefined,
+    writable: false,
+    enumerable: false,
+    configurable: false
+  }
+};
+for (const key of [
+  "href",
+  "origin",
+  "protocol",
+  "host",
+  "hostname",
+  "port",
+  "pathname",
+  "search",
+  "hash",
+  "assign",
+  "replace",
+  "reload",
+  "toString"
+] as const) {
+  const descriptor = Object.getOwnPropertyDescriptor(Location.prototype, key)!;
+  delete (Location.prototype as unknown as Record<string, unknown>)[key];
+  locationUnforgeables[key as string] =
+    "value" in descriptor
+      ? { value: descriptor.value, writable: false, enumerable: true, configurable: false }
+      : { get: descriptor.get, set: descriptor.set, enumerable: true, configurable: false };
 }
 
 const objectUrlRegistry = new Map<string, Blob>();

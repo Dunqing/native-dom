@@ -2833,6 +2833,68 @@ describe("runtime platform", () => {
     expect(other.createElement("div").ownerDocument).toBe(other);
   });
 
+  it("makes the window's and document's location and Location's members unforgeable", () => {
+    // [LegacyUnforgeable], as in Chromium: own, non-configurable properties.
+    const window = new Window({ url: "http://localhost/start" });
+    for (const key of ["window", "document", "location", "top"]) {
+      const descriptor = Object.getOwnPropertyDescriptor(window, key);
+      expect(descriptor, key).toMatchObject({ configurable: false, enumerable: true });
+      expect(typeof descriptor?.get, key).toBe("function");
+    }
+    expect(window.window).toBe(window);
+    expect(window.top).toBe(window);
+    expect(() => Object.defineProperty(window, "location", { value: {} })).toThrow(TypeError);
+    expect(Reflect.deleteProperty(window, "location")).toBe(false);
+    expect(Reflect.set(window, "document", null)).toBe(false);
+    // [PutForwards=href]: assigning location navigates.
+    (window as unknown as { location: unknown }).location = new URL("http://localhost/next");
+    expect(window.location.href).toBe("http://localhost/next");
+
+    const { document } = window;
+    expect(Object.getOwnPropertyDescriptor(document, "location")).toMatchObject({
+      configurable: false,
+      enumerable: true
+    });
+    expect(document.location).toBe(window.location);
+    expect(Reflect.deleteProperty(document, "location")).toBe(false);
+    (document as unknown as { location: unknown }).location = "/from-document";
+    expect(window.location.href).toBe("http://localhost/from-document");
+    const created = document.implementation.createHTMLDocument();
+    expect(created.location).toBeNull();
+    (created as unknown as { location: unknown }).location = "/ignored";
+    expect(window.location.href).toBe("http://localhost/from-document");
+
+    const { location } = window;
+    expect(Object.getOwnPropertyNames(window.Location.prototype)).toEqual(["constructor"]);
+    for (const key of ["href", "origin", "protocol", "host", "hostname", "port"]) {
+      expect(Object.getOwnPropertyDescriptor(location, key), key).toMatchObject({
+        configurable: false,
+        enumerable: true
+      });
+    }
+    for (const key of ["pathname", "search", "hash", "assign", "replace", "reload", "toString"]) {
+      expect(Object.getOwnPropertyDescriptor(location, key), key).toMatchObject({
+        configurable: false,
+        enumerable: true
+      });
+    }
+    expect(Object.getOwnPropertyDescriptor(location, "assign")?.writable).toBe(false);
+    expect(() => vi.spyOn(location, "reload")).toThrow(TypeError);
+    expect(Object.getOwnPropertyDescriptor(location, "valueOf")).toEqual({
+      value: Object.prototype.valueOf,
+      writable: false,
+      enumerable: false,
+      configurable: false
+    });
+    expect(Object.getOwnPropertyDescriptor(location, Symbol.toPrimitive)).toEqual({
+      value: undefined,
+      writable: false,
+      enumerable: false,
+      configurable: false
+    });
+    expect(String(location)).toBe("http://localhost/from-document");
+  });
+
   it("supports location and history state basics", async () => {
     const window = new Window();
     const states: unknown[] = [];

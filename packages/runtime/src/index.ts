@@ -2210,20 +2210,23 @@ export class Window extends EventTarget {
   readonly #selection: Selection;
   /** The URL and viewport the window started with, which `resetWindow` restores. */
   readonly #initialState: { url: string; width: number; height: number };
-  readonly document: Document;
+  #document!: Document;
+  #location!: Location;
+  // Own accessors from Window.#unforgeables.
+  declare readonly document: Document;
+  declare readonly window: Window;
+  declare readonly top: Window;
+  declare readonly location: Location;
   readonly Window = Window;
-  readonly window = this;
   readonly self = this;
   readonly globalThis = this;
   readonly global = (globalThis as Record<string, unknown>).global;
   readonly GLOBAL = (globalThis as Record<string, unknown>).GLOBAL;
   readonly root = (globalThis as Record<string, unknown>).root;
-  readonly top = this;
   readonly parent = this;
   readonly frames = this;
   readonly opener: Window | null = null;
   name = "";
-  readonly location: Location;
   readonly history: History;
   readonly [HAPPY_DOM_API]: HappyDOMDetachedWindowAPI;
   /** Whether this window's documents use native layout (the `layout` option). */
@@ -2687,10 +2690,48 @@ export class Window extends EventTarget {
   readonly StylePropertyMapReadOnly = StylePropertyMapReadOnly;
   readonly CustomElementRegistry = CustomElementRegistry;
 
+  // window, document, location and top are [LegacyUnforgeable] (HTML, "The Window
+  // object"): own, non-configurable accessors of each window, so code can't redefine or
+  // delete them, as in Chromium. Assigning location navigates ([PutForwards=href]).
+  static readonly #unforgeables: PropertyDescriptorMap = {
+    window: {
+      enumerable: true,
+      configurable: false,
+      get(this: Window) {
+        return this;
+      }
+    },
+    document: {
+      enumerable: true,
+      configurable: false,
+      get(this: Window) {
+        return this.#document;
+      }
+    },
+    location: {
+      enumerable: true,
+      configurable: false,
+      get(this: Window) {
+        return this.#location;
+      },
+      set(this: Window, value: unknown) {
+        this.#location.href = value as string;
+      }
+    },
+    top: {
+      enumerable: true,
+      configurable: false,
+      get(this: Window) {
+        return this;
+      }
+    }
+  };
+
   constructor(html?: string, url?: string);
   constructor(options?: WindowOptions);
   constructor(htmlOrOptions: string | WindowOptions = "", url = "about:blank") {
     super();
+    Object.defineProperties(this, Window.#unforgeables);
     // window.event is [Replaceable] and, as a [Global] interface's attribute, an own property.
     Object.defineProperty(this, "event", windowEventDescriptor);
     Object.defineProperties(this, windowViewportDescriptors);
@@ -2713,10 +2754,10 @@ export class Window extends EventTarget {
       userAgent: options.navigatorUserAgent
     });
     this.screen = new Screen(options.width, options.height);
-    this.location = new Location(options.url, this);
+    this.#location = new Location(options.url, this);
     this.history = new History(this.location, this);
     this.fetch = createFetchFunction(this.location);
-    this.document = new Document(this, options.html);
+    this.#document = new Document(this, options.html);
     this.customElements._setDocument(this.document);
     this.#selection = new Selection(this.document);
     this.#initialState = { url: this.location.href, width: options.width, height: options.height };
@@ -4953,6 +4994,26 @@ const WRAPPER_SWEEP_INTERVAL = 4096;
 /** Ancestors `#groupOfTree` reads before it asks native-core. */
 const MAX_GROUP_WALK = 32;
 
+// document.location is [LegacyUnforgeable] (HTML, "The Document object"): an own,
+// non-configurable accessor of each document, as in Chromium. It is null for a document
+// without a browsing context: one from createDocument(), createHTMLDocument(),
+// cloneNode() or DOMParser. Assigning it navigates ([PutForwards=href]).
+const documentLocationDescriptor: PropertyDescriptor = {
+  enumerable: true,
+  configurable: false,
+  get(this: Document): Location | null {
+    return this.defaultView && !this._withoutBrowsingContext
+      ? this._associatedWindow.location
+      : null;
+  },
+  set(this: Document, value: unknown) {
+    const location = this.location;
+    if (location) {
+      location.href = value as string;
+    }
+  }
+};
+
 export class Document extends Node {
   #children: HTMLCollection<Element> | null = null;
   readonly defaultView: Window;
@@ -5079,6 +5140,7 @@ export class Document extends Node {
     const native = prepareNativeDocument(parseHtmlDocumentNative(constructed ? "" : html));
     const documentNodeId = native.documentNode();
     super(ownDocument, documentNodeId, "#document");
+    Object.defineProperty(this, "location", documentLocationDescriptor);
     const window = constructed ? activeDocument()._associatedWindow : defaultView;
     this.defaultView = constructed ? (null as unknown as Window) : window;
     this._associatedWindow = window;
@@ -5209,13 +5271,8 @@ export class Document extends Node {
     }
   }
 
-  // Null for a document without a browsing context: one from
-  // createDocument(), createHTMLDocument(), cloneNode() or DOMParser.
-  get location(): Location | null {
-    return this.defaultView && !this._withoutBrowsingContext
-      ? this._associatedWindow.location
-      : null;
-  }
+  // An own accessor from documentLocationDescriptor.
+  declare readonly location: Location | null;
 
   /**
    * The document base URL: the frozen base URL of the first base element with an href,
