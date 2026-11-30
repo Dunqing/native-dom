@@ -1,25 +1,26 @@
 {
- "id": "t111",
- "title": "DOM CPU follow-up: tree build/mutation, attributes, matches/qSA/childNodes on Ariakit and react-query",
- "depends_on": [
-  "t85",
-  "t80",
-  "t105",
-  "t109",
-  "t115"
- ],
- "files": [
-  "packages/runtime/ DOM hot paths the profile points to (createElement/appendChild/insert/remove, attributes, matches/querySelectorAll, childNodes); NOT packages/runtime/src/css.ts or native-core computed-style code",
-  "packages/native-core/ only where the profile points (tree/attribute/selector paths)",
-  "research data on research/browser-mode-on-native-dom"
- ],
- "brief": "From the user's \"follow your recommendation\" (decisions.md ~11:45), item 3. Reduce native-dom's own DOM CPU on Ariakit and tanstack-react-query in the categories t79 (results/t79-a1.json, research 1975973: tree build/mutation +2.31 s, attributes +0.94 s, selectors, traversal on Ariakit) and t97 (results/t97-a1.json, research b522d53: createElement/fireEvent/appendChild ~48 ms each, matches 46, querySelectorAll 26, childNodes 24 per react-query run) ranked. Start from t97's candidate bde0b01 on wip/perf-2-t97 (matches() result table + childNodes from the link mirror; micro -12%, inside A/A on the suite). Excluded: computed style for accessibility checks (t85/t80 area). Measure with the lower-noise method t97 proposed: per-API profile share over 24+ profiled runs per side, an A/A control, release binding; batch changes so the combined effect is large enough (t97: 60+ ms/run on react-query) to clear the A/A spread. Land only changes that clear it, with no memory regression (peak PSS) and Chromium behavior intact (no laziness that breaks MutationObserver, computed style or WPT); a negative finding is fine (status landed, finding negative, research SHA). Follow docs/design/performance.md and decisions.md's measurement rules (2026-11-30 ~07:48: adaptive rounds, shared baselines in research/browser-mode/data/baselines/<main-sha>.json once t99 records one, bisects on subsets). Gate, WPT full manifest and happy-dom upstream 0 unexpected, real-world pass counts not lower. Report Ariakit and react-query own cost vs happy-dom before/after. CI not run (billing): record that.",
- "model": null,
- "status": "todo",
- "session": null,
- "attempts": 0,
- "wip_branch": "wip/perf-2-t97 (bde0b01, t97's candidate)",
- "approval": "The user said \"follow your recommendation\" (2026-11-30 ~11:45, relayed by the report session).",
- "blocked_by": null,
- "archived": false
+  "id": "t111",
+  "title": "DOM CPU follow-up: tree build/mutation, attributes, matches/qSA/childNodes on Ariakit and react-query",
+  "depends_on": [
+    "t85",
+    "t80",
+    "t105",
+    "t109",
+    "t115",
+    "t116"
+  ],
+  "files": [
+    "packages/runtime/ DOM hot paths the profile points to (createElement/appendChild/insert/remove, attributes, matches/querySelectorAll, childNodes); NOT packages/runtime/src/css.ts or native-core computed-style code",
+    "packages/native-core/ only where the profile points (tree/attribute/selector paths)",
+    "research data on research/browser-mode-on-native-dom"
+  ],
+  "brief": "From the user's \"follow your recommendation\" (decisions.md ~11:45), item 3. Reduce native-dom's own DOM CPU on Ariakit and tanstack-react-query in the categories t79 (results/t79-a1.json, research 1975973: tree build/mutation +2.31 s, attributes +0.94 s, selectors, traversal on Ariakit) and t97 (results/t97-a1.json, research b522d53: createElement/fireEvent/appendChild ~48 ms each, matches 46, querySelectorAll 26, childNodes 24 per react-query run) ranked. Start from t97's candidate bde0b01 on wip/perf-2-t97 (matches() result table + childNodes from the link mirror; micro -12%, inside A/A on the suite). Excluded: computed style for accessibility checks (t85/t80 area). Measure with the lower-noise method t97 proposed: per-API profile share over 24+ profiled runs per side, an A/A control, release binding; batch changes so the combined effect is large enough (t97: 60+ ms/run on react-query) to clear the A/A spread. Land only changes that clear it, with no memory regression (peak PSS) and Chromium behavior intact (no laziness that breaks MutationObserver, computed style or WPT); a negative finding is fine (status landed, finding negative, research SHA). Follow docs/design/performance.md and decisions.md's measurement rules (2026-11-30 ~07:48: adaptive rounds, shared baselines in research/browser-mode/data/baselines/<main-sha>.json once t99 records one, bisects on subsets). Gate, WPT full manifest and happy-dom upstream 0 unexpected, real-world pass counts not lower. Report Ariakit and react-query own cost vs happy-dom before/after. CI not run (billing): record that.",
+  "model": null,
+  "status": "todo",
+  "session": null,
+  "attempts": 0,
+  "wip_branch": "wip/perf-2-t97 (bde0b01, t97's candidate)",
+  "approval": "The user said \"follow your recommendation\" (2026-11-30 ~11:45, relayed by the report session).",
+  "blocked_by": null,
+  "archived": false
 }

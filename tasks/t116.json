@@ -1,0 +1,22 @@
+{
+  "id": "t116",
+  "title": "Uncheck group radios when a checked radio is inserted (t112 follow-up)",
+  "depends_on": [
+    "t110",
+    "t113"
+  ],
+  "files": [
+    "packages/runtime/ radio checkedness / radio-group code (t112's area)",
+    "the insertion path in packages/runtime/src/index.ts and mutation.ts (insert/append/replaceChild hooks; not t105's innerWidth/execCommand, t113's Range code or t115's timer code)",
+    "packages/native-core/src/stylo/forms.rs only if the group lookup needs it"
+  ],
+  "brief": "t112 (e6cf264) follow-up. When a checked radio is inserted into a form or a connected radio group (form owner changes or it becomes connected), uncheck the other radios in that group, as Chromium 158 does: the 2 failing subtests of html/semantics/forms/the-input-element/radio-disconnected-group-owner.html named in results/t112-a1.json. Group = same tree root, same form owner, same non-empty name (t112's rule in stylo/forms.rs). The hook sits on the tree-mutation hot path: it must bail out immediately unless the inserted subtree contains a checked radio; follow docs/design/performance.md. Before landing, show with a release-binding insertion microbenchmark that insertion cost stays within noise, per the user's measurement rules (decisions.md, 'apply 1, 2 and 5': adaptive rounds, A/A control first, shared baselines where recorded, release binding); if it does not stay within noise, write status blocked with the numbers and stop. Done when those 2 subtests pass, the realGaps entry for that file is dropped or corrected, and insertion cost is within the A/A spread. Fix to Chromium behavior (AGENTS.md 'Browser behavior'), add a regression test, run the gate, WPT full manifest (0 unexpected; compare per-file pass counts against the previous report.json, since whole-file realGaps hide subtest regressions) and happy-dom upstream (0 unexpected), and land on main. In a fresh container run pnpm install and pnpm -w build before pnpm -w test. CI not run (billing): record that.",
+  "model": null,
+  "status": "todo",
+  "session": null,
+  "attempts": 0,
+  "wip_branch": null,
+  "approval": "The report session relayed (2026-11-30 13:10) that the user said \"yes\" to t112's follow-up.",
+  "blocked_by": null,
+  "archived": false
+}
