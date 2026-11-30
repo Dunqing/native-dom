@@ -3883,6 +3883,23 @@ describe("runtime elements", () => {
     textLabel.click();
     expect(window.document.activeElement).toBe(textInput);
     expect(focusCalls).toEqual([]);
+
+    // Its click on the control carries the label click's modifier keys, as Chromium's does.
+    const controlClicks: boolean[][] = [];
+    textInput.addEventListener("click", (event) => {
+      const { ctrlKey, shiftKey, altKey, metaKey } = event as unknown as MouseEvent;
+      controlClicks.push([ctrlKey, shiftKey, altKey, metaKey]);
+    });
+    textLabel.dispatchEvent(
+      new window.MouseEvent("click", { bubbles: true, ctrlKey: true, shiftKey: true })
+    );
+    textLabel.dispatchEvent(
+      new window.MouseEvent("click", { bubbles: true, altKey: true, metaKey: true })
+    );
+    expect(controlClicks).toEqual([
+      [true, true, false, false],
+      [false, false, true, true]
+    ]);
     textLabel.remove();
 
     const form = window.document.createElement("form") as HTMLFormElement;

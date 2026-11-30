@@ -10817,7 +10817,7 @@ export class HTMLElement extends Element {
     ) {
       const result = super.dispatchEvent(event);
       if (result) {
-        runActivationBehavior(target, this);
+        runActivationBehavior(target, this, event);
       }
       return result;
     }
@@ -10851,7 +10851,7 @@ export class HTMLElement extends Element {
     if (!["checkbox", "radio"].includes(target.type.toLowerCase())) {
       // A listener changed the input's type: as in Chromium, the new type's
       // activation behavior runs (WPT form-double-submit-input-type-change.html).
-      runActivationBehavior(target, this);
+      runActivationBehavior(target, this, event);
     } else if (target.checked !== previousChecked && target.isConnected) {
       target.dispatchEvent(new Event("input", { bubbles: true }));
       target.dispatchEvent(new Event("change", { bubbles: true }));

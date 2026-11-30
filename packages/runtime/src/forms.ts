@@ -4,7 +4,7 @@ import {
   customElementFormDataEntries,
   isFormAssociatedCustomElement
 } from "./element-internals.js";
-import { FormDataEvent, SubmitEvent } from "./events.js";
+import { FormDataEvent, type MouseEvent, PointerEvent, SubmitEvent } from "./events.js";
 import { File } from "./file.js";
 import { FormData } from "./form-data.js";
 import { setSelectorFormState } from "./html-state.js";
@@ -81,7 +81,7 @@ export function setCheckedness(input: HTMLElement, checked: boolean): void {
   }
 }
 
-export function activateLabelControlForClick(target: HTMLElement): void {
+export function activateLabelControlForClick(target: HTMLElement, click: MouseEvent): void {
   const label = target instanceof HTMLLabelElement ? target : target.closest("label");
   if (!(label instanceof HTMLLabelElement)) {
     return;
@@ -108,7 +108,21 @@ export function activateLabelControlForClick(target: HTMLElement): void {
   // Chromium focuses the control, then clicks it (HTMLLabelElement::DefaultEventHandler),
   // through its own focusing steps, so an override of the control's focus() isn't called.
   HTMLElement.prototype.focus.call(control);
-  control.click();
+  // Chromium's simulated click carries the label click's modifier keys
+  // (MouseEvent::Create from the underlying event), so ctrl-clicking a label
+  // ctrl-clicks its control. Like the focus, it doesn't go through the control's click().
+  HTMLElement.prototype.dispatchEvent.call(
+    control,
+    new PointerEvent("click", {
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+      ctrlKey: click.ctrlKey,
+      shiftKey: click.shiftKey,
+      altKey: click.altKey,
+      metaKey: click.metaKey
+    })
+  );
 }
 
 /** The HTML Standard's interactive content, which a label's activation skips. */
@@ -273,14 +287,18 @@ function hasActivationBehavior(element: HTMLElement): boolean {
  * `clicked` that nothing canceled. Checkboxes and radios have their own pre-activation
  * steps, so their activation runs in `HTMLElement.dispatchEvent`.
  */
-export function runActivationBehavior(target: HTMLElement, clicked: HTMLElement): void {
+export function runActivationBehavior(
+  target: HTMLElement,
+  clicked: HTMLElement,
+  click: MouseEvent
+): void {
   switch (target.localName) {
     case "a":
     case "area":
       activateHyperlinkForClick(target);
       return;
     case "label":
-      activateLabelControlForClick(clicked);
+      activateLabelControlForClick(clicked, click);
       return;
     case "summary":
       activateDetailsForClick(target);
