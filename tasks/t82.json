@@ -8,10 +8,10 @@
   ],
   "brief": "The user's new priority (2026-11-30, relayed by the report session; decisions.md ~00:53): \"Actually i think we should focus on gaps that those harness repos relied\". Navigation/iframes stay out of scope. Research task G1: instrument (a feature-gated API-usage counter, or a JS Proxy/tracing shim in the bench only) to record which DOM/CSSOM/HTML APIs and selectors each real-world suite in benchmarks/realworld-baselines.json (and Vuetify/bits-ui browser mode) actually calls, with call counts. Cross-reference with (a) WPT files failing as real-gap/harness-limitation/needs-layout (tests/compat/wpt/report.json at main) mapped to the APIs they test, and (b) each suite's known failures whose cause is a native-dom gap (not Chromium-following differences like snapshots, detached computed style or jsdom's zero geometry), e.g. Ariakit's 19 role/accessible-name query failures, scroll lock scrollbar measurement. Output: a ranked list of gaps by suites affected x calls x failing tests, each with the WPT files and known failures it would fix, grouped into fix packages with non-overlapping files (name the files each package would change). Data in research data/2026-11-30-usage-gaps/ on research/browser-mode-on-native-dom; bench-only code changes land on main after the gate. Measure one fixed main SHA and name it. Gotchas (t75): bench:real:install without NATIVE_DOM_REALWORLD_ROOT installs into /tmp; suite install copies are hard links (write+rename); forked workers don't fire exit (write as you go); split runs over the 2 h background limit; Vuetify's browser project needs --setup with in-process custom commands (t68). t81 changes packages/bench real-world harness in parallel (happy-dom setups): coordinate, keep your instrumentation separate (own files) and rebase carefully.",
   "model": null,
-  "status": "running",
+  "status": "landed",
   "session": "session_018ogydbKrmnLCVY3y7AXpbg",
   "attempts": 1,
-  "wip_branch": null,
+  "wip_branch": "wip/perf-2-t82",
   "approval": "The user's priority (2026-11-30): \"Actually i think we should focus on gaps that those harness repos relied\"; G1 queued by the report session under it.",
   "blocked_by": null,
   "archived": false
