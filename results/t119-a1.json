@@ -1,0 +1,19 @@
+{
+ "task": "t119",
+ "attempt": 1,
+ "status": "landed",
+ "sha": "89750d7 fix(native-core): match controls disabled by a fieldset with :disabled (on b706937)",
+ "gate": "Full AGENTS.md gate plus native-core.yml steps on 89750d7, the tree pushed, after rebasing onto b706937 (fmt --check, check, typecheck, test, build, pack:js:check, test:consumer, debug layout build + package tests, cargo test --features layout, clippy -D warnings, release layout build, runtime build+test, native-core build, typecheck:dts, pack --dry-run): all 18 exit 0. Also green before each of the two rebases (710ff6a, c28edb3 bases). WPT full manifest on the pre-rebase tree (710ff6a base, release binding): 99270/106579, 0 unexpected, 1435 s, vs committed report 99258: per-file, only three files changed, all up (dom/nodes/Element-matches-disabled-pseudo-class 3->11/11, html/semantics/forms/the-fieldset-element/disabled-nested-legend 1->4/4, customizable-select/option-disabled-invalid-nesting 0->1/1); no file dropped. CI not run, billing.",
+ "summary": [
+  "querySelector/matches/closest :disabled was attribute-only in both selector matchers (the indexed one in query.rs and Servo's in query/servo.rs); stylesheets already used stylo/forms.rs is_disabled (fieldset ancestor except first legend, option in disabled optgroup).",
+  "Both matchers now call one helper, query::element_matches_disabled: own disabled attribute, else for HTML form controls stylo::forms::is_disabled (made pub(crate)); :enabled = form control and not that. Non-form-control elements (div/custom elements) keep matching :disabled by attribute, as runtime-query.test.ts already asserts (an existing deliberate deviation from Chromium, left as is).",
+  "Regression tests: native-core query/tests.rs matches_controls_disabled_by_a_fieldset (Chromium's lists, both matchers) and runtime-query.test.ts (querySelectorAll, matches, closest, computed style, attribute removal).",
+  "report.json updated by applying the three files' entries and count deltas onto main's report at each rebase (main's own entries for those files were unchanged)."
+ ],
+ "gotchas": [
+  "Elements that aren't form controls (div, non-form-associated custom elements) with a disabled attribute still match :disabled, unlike Chromium (which matches only form controls and form-associated custom elements). Kept because runtime-query.test.ts pins it as a compatibility rule; a Chromium fix needs form-associated knowledge in native-core and is a separate decision.",
+  "report.json conflicted on both rebases; resolved by merging per-file entries plus folder/total deltas with a small script rather than rerunning WPT (main had not touched the three files).",
+  "Main moved twice during the gate (c28edb3, then b706937), costing two extra gate runs of about 12 min each."
+ ],
+ "wip_branch": "wip/perf-2-t119 (= 89750d7, landed; can be deleted)"
+}
