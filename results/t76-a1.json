@@ -1,0 +1,31 @@
+{
+ "task": "t76",
+ "attempt": 1,
+ "status": "landed",
+ "sha": {
+  "main": "b238d06",
+  "commits": [
+   "b238d06 perf(native-core,runtime): release pins when their holders are done"
+  ]
+ },
+ "gate": "Full AGENTS.md gate + native-core.yml steps + release:packages:pack passed on b238d06 (rebased on 1e9f30d; pnpm install first) and before that on f2e9b21. WPT full manifest, release layout binding, b238d06: 99,052/106,472 subtests, 0 unexpected. happy-dom upstream: 5290 pass, 173 expected-fail, 0 unexpected (reports reverted). reka-ui-core whole suite through the harness: exit 0 on both sides. CI not run (billing).",
+ "summary": {
+  "change": "Pins are counted (Uint16Array per held chunk in TreeLinks; bit set while count > 0, saturates at 65535). Static lists pinWhileAlive: one process-wide FinalizationRegistry unpins their ids when collected. Id loops, custom element construction and lazy event paths pinBriefly: unpinned at the next microtask checkpoint; a cached event path pins again per dispatch that reuses it (pinning it while it lived made a cycle through the target's path cache, which kept reka-ui trees). Native releasePins records the released nodes' detached roots for reclaim and the wrapper sweep; a reclaim that fails on a still-detached root now hands it to the sweep (a parsed tree with a wrapper below an unwrapped root was never swept: t73 gap). Design: docs/design/node-lifetime.md 'Counted pins'.",
+  "memory": "Churn probe (one probe per process, 4 interleaved rounds, base 62c69e4 rebuilt in its own worktree vs final tree 61ff6f4 = b238d06's code, release+layout, Node 22): JS heap kept after collection, innerHTML replace + querySelectorAll('*') + touch 7980 -> 1108 B/op, mount + query + unmount 8426 -> 363 B/op; other probes level. RSS/op (process high-water): innerHTMLTouched 13140 -> 15200 B/op (regression: freed trees go only at a major GC and their wrapper groups wait for it), innerHTMLQuery 5920 -> 6259, mountQueryUnmount 15089 -> 14860, rest level. 40k-op trace: no forced GC base 558 MB RSS / 317 MB heap vs change 595 / 349 (one major GC at ~300 MB heap freed 240k nodes); gc() every 5000 ops base 560 / 310 vs change 281 / 85 (flat). reka-ui-core src/agent/contract.test.ts alone (t75 probe2, V8 heap at peak RSS; 1482/1482 pass every run): base 1131-1165 MB RSS / 918-959 MB heap, change 991-1122 / 793-915 uncapped (peak follows V8's GC timing); under --max-old-space-size=300 change passes (374 MB RSS, 176 MB heap) and base runs out of heap. Peak PSS, node processes in browser mode (3 rounds): bits-ui 1559 -> 1235 MB (-21%), Vuetify 1204 -> 1175 MB.",
+  "cpu": "Own cost (12 aggregates x 3 profiled runs per side for solid-query, 4 x 3 for react-query, alternating): react-query 1566 -> 1554 ms (domCpu 617 -> 625), solid-query 885 -> 855 ms (domCpu 311 -> 302); no regression. 2 rounds with happy-dom: react 1476 -> 1522 ms, solid 715 -> 747 ms (noisy, 2 rounds). Micro (us/op, medians of 4): innerHTMLQuery 26.7 -> 35.3 and innerHTMLTouched 76.2 -> 87.6 (base never freed these trees; the cost is the freeing and sweeping, connected-tree qsa micro shows no pin/register cost), mountUnmount 90.6 -> 95.3 (ranges overlap), others level. Browser mode vs Chromium (same run, 3 rotating rounds, all tests pass on every side): Vuetify base 27.9 s / change 27.4 s / Chromium 32.0 s (1.15x -> 1.17x); bits-ui 26.7 / 26.6 / 35.3 s (1.32x -> 1.33x). An earlier f2e9b21 Vuetify pair disagreed in sign (1.14x -> 1.10x, then 1.14x -> 1.17x).",
+  "targets": "Browser mode >= 1.5x Chromium: Vuetify 1.17x (needs 32.0/1.5 = 21.3 s, -6.1 s), bits-ui 1.33x (needs 23.5 s, -3.1 s). Real-world own cost >= 4x lower than happy-dom: react-query 4.40x, solid-query 4.43x (2 happy-dom rounds; met; base same run 4.51x / 4.75x).",
+  "not_done": "Freeing waits for V8 major GCs, which native memory doesn't bring sooner (store allocations aren't reported to V8): reporting the store's size as external memory (napi_adjust_external_memory) would make collections track native nodes; proposed for t75's follow-up, not done (changes GC cadence globally). The document's wrapper-group FinalizationRegistry is still per document; a per-store pin registry stalled every registry's cleanup in the process (below), and the group registry may be exposed to the same failure. Measured against 62c69e4; the rebase brought 1e9f30d (timer order) and 454a282 (bench harness), not re-measured."
+ },
+ "gotchas": [
+  "A FinalizationRegistry per store (per TreeLinks), collected with its document while entries were due, stopped every registry's cleanup in the process for good about half the time under CPU load (Node 22.23): pnpm -w test failed the lifetime tests 1 run in 2, t73's included; reproduced with 6 busy loops, 3-6 of 6-8 runs. Base didn't. One module-level registry fixed it (0/8). A probe registry must itself be kept reachable or it never fires.",
+  "Pins released only when a list is collected land only at a major GC: a probe must sweep again after the final collection (churn.mjs runs 200 trailing ops), and RSS/op is a high-water mark either way.",
+  "An event path cached on its target pinned its ancestors while the path lived: target wrapper -> path cache -> pins -> tree strong -> wrappers strong, a cycle GC can't break. Pin per dispatch instead.",
+  "note_detached queues an unmarked root only for reclaim, so a parsed tree with a wrapper below its root never reached the sweep (t73 gap, fixed here).",
+  "bench:real:install doesn't clone suites: clone each pinned checkout into the root (README commands); reinstalling drops the per-suite copies until the harness runs that suite again.",
+  "bits-ui setup: `npx svelte-kit sync` fails under npm 10 workspaces ('could not determine executable'); use `pnpm exec svelte-kit sync` (research README step 2).",
+  "No /usr/bin/time in this container. The auto-mode check denies `rm` of a relative glob in a data dir: write to a new directory instead.",
+  "Killing a gate mid napi build leaves .napi-rs-* temp files and a half-swapped binding: rebuild after."
+ ],
+ "wip_branch": "wip/perf-2-t76 (force-updated to the landed b238d06; can be deleted)",
+ "research": "research/browser-mode-on-native-dom 1794d71: research/browser-mode/data/2026-11-29-t76/ (README; final/ is the landed tree) and scripts/perf/t76/"
+}
