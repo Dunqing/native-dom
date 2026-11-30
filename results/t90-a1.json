@@ -1,0 +1,20 @@
+{
+ "task": "t90",
+ "attempt": 1,
+ "status": "landed",
+ "sha": "41727db (a6cbfb7 fix(runtime): integer timer handles; 41727db fix(vitest-browser): caret keys and fill sync), on 3c43c22",
+ "gate": "Full AGENTS.md gate on 41727db, the exact tree pushed (cargo fmt --check, pnpm -w check/typecheck/test/build/pack:js:check/test:consumer, release:packages:pack; each step exit 0); also before the rebase onto 3fd34f0+3c43c22 (check/typecheck failed once on two timer-handle types, fixed). native-core untouched, native-core.yml not run. WPT full manifest (pre-rebase tree, release binding): 99218/106585, 0 unexpected, 1497 s (= t87). happy-dom upstream: exit 0, 5288 pass, 175 expected-fail, 0 unexpected; reports restored. CI not run (billing).",
+ "summary": [
+  "bits-ui pin-input (package mode, layout binding, 951affd): 20/20 (16-15 before). Whole bits-ui suite, same install and binding: main 1582/1613, change 1587/1613; the change fixes pin-input 'selection-sync timers' and 'ArrowLeft and typing' plus scroll-area 'clear pending scroll timers ... on unmount (#2253)', and main's run also lost the two known flaky focus tests; no test fails only with the change. Vuetify (run-suite.sh package mode): 1410/1491, same as t84/t89.",
+  "setTimeout spy cause: not window/globalThis identity (window === globalThis === document.defaultView, and the spy did see bits-ui's call through domContext). Window.setTimeout/setInterval returned Node Timeout objects; the test's clearTimeout spy records only `typeof id === 'number'`. The window now returns the integer id (Number(Timeout), which Node's clearTimeout/clearInterval accept), as Chromium does.",
+  "Keyboard: user-event already moved ArrowLeft/Right/Home/End and deleted with Backspace/Delete (beforeinput/input with deleteContentBackward/Forward); the Backspace/ArrowLeft failures came from fill(): it called select() through user-event's interceptor and set the value behind it, so user-event kept a select-all of the old (empty) value. fill() now syncs user-event's copy and leaves the caret at the end.",
+  "Caret keys now done by the provider in text inputs/textareas (keydown, default action unless cancelled, keyup): ArrowLeft/Right (a selection collapses to that side), ArrowUp/Down (start/end of an input; between hard lines of a textarea with a kept goal column), Home/End (line start/end in a textarea), all with Shift extension and selection direction. Modifiers held across keyboard() calls are tracked. Ctrl/Alt+arrow word moves and number-input stepping still go to user-event."
+ ],
+ "gotchas": [
+  "Integer timer handles are a behavior change in node-mode @native-dom/vitest too (global timers are the window's): code calling .unref()/.ref() on a setTimeout result without optional chaining would now throw. Jest's jsdom env returns numbers as well, but Vitest's jsdom/happy-dom envs keep Node's timers. Real-world harness (bench:real) not run: no NATIVE_DOM_REALWORLD_ROOT suites in this container; worth one run in the next batch that has them.",
+  "In the whole-suite run on main only 2 pin-input tests failed (backspace and ArrowUp passed), while the file alone fails 4-5: pin-input's selection timing is order-dependent; compare pin-input on the file alone.",
+  "install.sh names the Vuetify install dir packages-vuetify (basename of dirname), not vuetify-vuetify.",
+  "Comparing against main with this binding: a second worktree at origin/main with packages/native-core/{index.js,index.d.ts,*.node} copied in and only runtime/vitest/vitest-browser built is enough for install.sh when native-core is unchanged."
+ ],
+ "wip_branch": "wip/perf-2-t90 (= 41727db, landed; can be deleted)"
+}
