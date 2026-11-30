@@ -1,7 +1,13 @@
 import { describe, expect, test } from "vitest";
 import { missingYoungGenerationFlags, nativeDom, youngGenerationFlags } from "./config.js";
 
-type Test = { execArgv?: string[]; pool?: string; projects?: unknown[] };
+type Test = {
+  execArgv?: string[];
+  isolate?: boolean;
+  pool?: string | { name: string };
+  projects?: unknown[];
+  setupFiles?: string | string[];
+};
 
 function apply(test: Test, options?: Parameters<typeof nativeDom>[0]): Test {
   const config = { test };
@@ -52,6 +58,70 @@ describe("nativeDom plugin", () => {
   test("missingYoungGenerationFlags ignores unrelated flags", () => {
     expect(missingYoungGenerationFlags(["--expose-gc", "--max-old-space-size=4096"])).toEqual(
       youngGenerationFlags
+    );
+  });
+});
+
+async function applyReuse(test: Test): Promise<Test> {
+  const config = { test };
+  await (nativeDom({ reuseWorkers: true }).config as (config: object) => Promise<void>)(config);
+  return config.test;
+}
+
+const poolName = (test: Test) => (test.pool as { name: string }).name;
+const setupNames = (test: Test) =>
+  (test.setupFiles as string[]).map((file) => file.replace(/^.*\//, "").replace(/\.[jt]s$/, ""));
+
+describe("nativeDom({ reuseWorkers: true })", () => {
+  test("sets isolate, the pool and the setup files at the root", async () => {
+    const test = await applyReuse({ pool: "threads", setupFiles: "./setup.ts" });
+    expect(test.isolate).toBe(false);
+    expect(poolName(test)).toBe("native-dom-threads");
+    expect(setupNames(test)).toEqual(["reset", "setup", "testing-library-cleanup"]);
+    expect(poolName(await applyReuse({}))).toBe("native-dom-forks");
+  });
+
+  test("sets each inline project up, following the pool it uses", async () => {
+    const projects = (
+      await applyReuse({
+        pool: "threads",
+        projects: [
+          { test: { name: "inherits" } },
+          { extends: false, test: { name: "own" } },
+          { test: { pool: "forks", setupFiles: ["./a.ts"] } }
+        ]
+      })
+    ).projects as { test: Test }[];
+    expect(projects.map(({ test }) => poolName(test))).toEqual([
+      "native-dom-threads",
+      "native-dom-forks",
+      "native-dom-forks"
+    ]);
+    expect(projects.every(({ test }) => test.isolate === false)).toBe(true);
+    expect(setupNames(projects[2]!.test)).toEqual(["reset", "a", "testing-library-cleanup"]);
+  });
+
+  test("is idempotent, and drops a reset the user already listed", async () => {
+    const once = await applyReuse({
+      pool: "threads",
+      setupFiles: ["vitest-environment-native-dom/reset", "./setup.ts"]
+    });
+    const twice = await applyReuse(once);
+    expect(poolName(twice)).toBe("native-dom-threads");
+    expect(setupNames(twice)).toEqual(["reset", "setup", "testing-library-cleanup"]);
+  });
+
+  test("keeps the young-generation flags off thread pools", async () => {
+    const threads = await applyReuse({ pool: "threads" });
+    expect(threads.execArgv).toBeUndefined();
+    expect((await applyReuse(threads)).execArgv).toBeUndefined();
+    expect((await applyReuse({ pool: "forks" })).execArgv).toEqual(youngGenerationFlags);
+  });
+
+  test("refuses the vm pools", async () => {
+    await expect(applyReuse({ pool: "vmThreads" })).rejects.toThrow(/not "vmThreads"/);
+    await expect(applyReuse({ projects: [{ test: { pool: "vmForks" } }] })).rejects.toThrow(
+      /not "vmForks"/
     );
   });
 });

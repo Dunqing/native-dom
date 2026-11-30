@@ -47,7 +47,7 @@
     "access": "public"
   },
   "scripts": {
-    "build": "vp pack src/index.ts src/reset.ts src/config.ts",
+    "build": "vp pack src/index.ts src/reset.ts src/config.ts src/testing-library-cleanup.ts",
     "test": "vp test run --passWithNoTests",
     "typecheck": "vp check --no-fmt --no-lint --no-error-on-unmatched-pattern"
   },

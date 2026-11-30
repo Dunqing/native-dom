@@ -174,6 +174,21 @@ Vitest settings for them. `deps.optimizer.client.enabled` is recommended outrigh
 changed no result in t09's runs and cut bits-ui's run by 12–13%. Data:
 `research/browser-mode/data/2026-11-29-reused-workers/` on the research branch.
 
+Decided 2026-11-30: ship `nativeDom({ reuseWorkers: true })`, opt-in, in
+`@native-dom/vitest/config`. It reuses workers but evaluates the project's modules again for
+each file through a pool that wraps Vitest's `threads` or `forks` worker, renames it to the
+pool's name (Vitest's `isEqualRunner`) and starts it with `isolate: true`, so the worker runs
+its per-file `resetModules()`. Without a Vitest patch, it cut native-dom's real-world
+suites to 0.23–0.83x the default's wall time, with the default's pass counts on five of
+ten. Vitest 5 only; the vm pools are refused (no `setupVM`); no worker recycling, since
+plain `isolate: false` grows memory the same way and Vitest recycles only vm pools; a
+warning at the end of a run that started a worker per file catches a Vitest change to
+either internal. Testing Library's cleanup is registered again per file by calling the
+`cleanup` of the adapter modules in the worker's module graph, not by importing the
+adapters: an import from the package resolves from where it is installed, which can be
+another copy or build (Preact and Solid ship separate `import` and `require` builds). Data:
+`research/vitest/data/2026-11-30-v09/` on the research branch.
+
 ## happy-dom's window API
 
 A native-dom window has no `window.happyDOM` (2026-11-29). Chromium has none,
