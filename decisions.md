@@ -147,3 +147,7 @@ The user said "queue both, and yes ship layout". (1) Two tasks like t80 (nuxt-ui
 ## 2026-11-30 ~14:58 Own-cost crash fix (relayed by the report session)
 
 The user said "queue the own-cost crash fix": the real-world harness's --own-cost pass crashes on a truncated .cpuprofile (packages/bench/src/realworld-own-cost.ts:152; t85's worker patched it locally, not committed). Skip or report the unreadable profile instead of crashing, and count it so a run with lost profiles says so (t81 found lost worker profiles undercount own cost); test with a truncated profile; gate. Added as t125 at the front of queue_order; the measurement tasks t80, t121, t122 and t123 depend on it.
+
+## 2026-11-30 ~15:49 Integer timer ids in browser mode (relayed by the report session)
+
+On t115's question (1), the user said "follow your recommendation": @native-dom/vitest-browser uses integer timer ids (timers: "window" internally, as Chromium); @native-dom/vitest, jest-environment, register and the standalone Window keep Node Timeout objects by default. t117 removes "window" as a user-facing option only and keeps it as an internal mode that vitest-browser selects (browser mode keeps the timer-free Agent and so has no fetch timeouts, as before t115; noted in docs/design/defaults.md and migration.md). vitest-browser follows @native-dom/vitest's default since f7e3407, so a small task before t117 makes it select the mode: t126 (done when bits-ui's pin-input 'should cancel pending selection-sync timers' passes in browser mode; gate + bits-ui). t117's brief and depends_on updated.

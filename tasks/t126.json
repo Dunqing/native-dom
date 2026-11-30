@@ -1,0 +1,19 @@
+{
+  "id": "t126",
+  "title": "vitest-browser selects integer timer ids (timers: 'window')",
+  "depends_on": [],
+  "files": [
+    "packages/vitest-browser/src/ (environment / window setup where the timers mode is chosen)",
+    "packages/vitest-browser tests and README",
+    "docs/design/defaults.md and docs/migration.md (the browser-mode timers note only)"
+  ],
+  "brief": "The user's decision (decisions.md ~15:49): @native-dom/vitest-browser uses integer timer ids, as Chromium (timers: 'window' internally); @native-dom/vitest, jest-environment, register and the standalone Window keep Node Timeout objects by default (t115, f7e3407). Since f7e3407 vitest-browser follows @native-dom/vitest's environment and so gets Timeout objects (results/t115-a1.json). Make vitest-browser select timers: 'window' (without depending on a user-facing option, since t117 will remove 'window' as a user option and keep it as an internal mode vitest-browser selects). Browser mode keeps the timer-free Agent and so has no fetch timeouts, as before t115: say so in docs/design/defaults.md and docs/migration.md. Done when bits-ui's pin-input 'should cancel pending selection-sync timers on value changes and unmount' passes in browser mode (it adds to its cleared set only when typeof id === 'number'); add a vitest-browser fixture asserting typeof setTimeout(...) === 'number'. Gate from AGENTS.md (+ release:packages:pack, published package) and the bits-ui browser-mode suite (pass count not lower than t118's 1591-1593/1620; the pin-input ArrowLeft tests are flaky under CPU load on both sides). Land on main. Gotchas: give each run its own --fsModuleCachePath (a copied install poisons Vitest 5's shared .vitest-cache); Playwright needs executablePath /opt/pw-browsers/chromium. CI not run (billing): record that.",
+  "model": null,
+  "status": "running",
+  "session": null,
+  "attempts": 1,
+  "wip_branch": null,
+  "approval": "The report session relayed (2026-11-30 15:49) that the user said \"follow your recommendation\" on t115's question (1): vitest-browser uses integer timer ids.",
+  "blocked_by": null,
+  "archived": false
+}
