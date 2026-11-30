@@ -10,7 +10,7 @@
   "brief": "The user said \"Yes, queue both\" (decisions.md ~00:42). Add happy-dom commands to the real-world harness for suites that lack one (tldraw-ui, element-plus, mui, mantine (Jest: happy-dom's Jest environment), lexical, reka-ui-core), recording happy-dom's known failures so pass counts compare like for like; then measure own cost native-dom vs happy-dom (and jsdom where present) on every suite in benchmarks/realworld-baselines.json at current main (release binding, interleaved, A/A control, separate install copies per side). Output a table of each suite's ratio and gap to 4x (README in research data), and update realworld-baselines.json own-cost baselines. Changes in packages/bench and benchmarks/ only; gate before landing. Name the main SHA measured; t74 (Ariakit hot paths) and t76 (counted pins) may land during the run, so measure one fixed SHA. Workers run in separate containers, so other tasks' timing doesn't share your machine. Gotchas (t75): bench:real:install without NATIVE_DOM_REALWORLD_ROOT installs into /tmp; suite install copies are hard links (write+rename); first run in a fresh suite root is warmup; forked workers don't fire exit; restore upstream-report.json; split runs over the 2 h background limit; suites pinning a node runtime run Vitest on that Node (Ariakit: 26.13.1). domCpu is bimodal: 12+ profiled runs per side where a number matters.",
   "model": null,
   "status": "running",
-  "session": null,
+  "session": "session_018ogydaMaBdctdEuHRDNnQb",
   "attempts": 1,
   "wip_branch": null,
   "approval": "The user said \"Yes, queue both\" (2026-11-30, relayed by the report session).",
