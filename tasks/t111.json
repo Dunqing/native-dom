@@ -5,7 +5,8 @@
   "t85",
   "t80",
   "t105",
-  "t109"
+  "t109",
+  "t115"
  ],
  "files": [
   "packages/runtime/ DOM hot paths the profile points to (createElement/appendChild/insert/remove, attributes, matches/querySelectorAll, childNodes); NOT packages/runtime/src/css.ts or native-core computed-style code",
