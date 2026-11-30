@@ -9,11 +9,12 @@
  ],
  "brief": "Audit items A3 and A4 (from the independent audit, research/browser-mode/data/2026-11-30-audit/README.md on research/browser-mode-on-native-dom (cbc29f8; measured at main 382ecfa vs Chromium 158; probe scripts in probes/ next to it, paths absolute to the audit container: adjust before running; run.mjs evaluates cases in Playwright Chromium and in new Window({layout:true}) side by side)). A3: querySelector()/matches() throw SyntaxError for :required :optional :read-only :read-write :placeholder-shown :indeterminate :default :in-range :out-of-range :valid :invalid :user-invalid :autofill :fullscreen :playing, though stylesheets support them (introduced by d1c4fee; WPT css/selectors/valid-invalid-pseudo.html). A4: CSS :invalid disagrees with the element's own validity: the stylesheet check skips pattern, step, length and date-range constraints (introduced by f247005). Done when both match Chromium (use one validity source for the selector and element.validity if possible) with regression tests. native-core change: also run the native-core.yml steps from AGENTS.md. t85 and t83 also change packages/native-core/src (other files): rebase carefully. Read the audit's section for your items, reproduce with the probe (or a minimal case run in Chromium via Playwright where no probe is named), fix to Chromium behavior (AGENTS.md 'Browser behavior'; keep Chromium-specific behavior labeled), add a regression test, run the gate plus the WPT folders the change can reach (the full manifest for runtime element/event changes, as AGENTS.md says) and happy-dom upstream for runtime DOM API changes (0 unexpected; a newly passing WPT subtest is fine, a newly failing one is a regression unless Chromium fails it too), and land on main. A behavior change users can observe gets a docs/migration.md note. Real-world suites: run the ones the change can reach (bench:real, one suite at a time when several may fail); a test that now fails because it relied on the old non-Chromium behavior and fails in Chromium too becomes a known failure with that reason. If timing anything, the measurement rules in decisions.md (~07:48) apply. CI not run (billing): record that.",
  "model": null,
- "status": "running",
+ "status": "landed",
  "session": "session_018ogydaZsbzybT1rnEYdGcr",
  "attempts": 1,
  "wip_branch": null,
  "approval": "The user said \"go, queue the audit fixes\" (2026-11-30 ~09:19, relayed by the report session).",
  "blocked_by": null,
- "archived": false
+ "archived": true,
+ "note": "Worker wrote 'blocked': 384aef5 landed A3 and A4 except the pattern constraint in CSS :invalid/:valid and selector APIs (needs an ECMAScript regex in native-core). Dispatcher 7 records t102 as landed so t108 can start; the open go/no-go (regress crate +1.34 MB binding, a runtime pattern cache ~1 day, or leave the gap) goes to the user, and becomes a new task if chosen."
 }
