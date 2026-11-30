@@ -243,7 +243,7 @@ import {
   documentTimeline
 } from "./animations.js";
 import { asciiLowercase } from "./element-names.js";
-import { SelectorResultCache } from "./selector-cache.js";
+import { SelectorMatchCache, SelectorResultCache } from "./selector-cache.js";
 import {
   DOMPoint,
   DOMPointReadOnly,
@@ -1617,6 +1617,10 @@ function storeElementIsValue(element: Element, value: unknown): Element {
 /** Whether a selector may contain `:target`, which needs the indicated element synced first. */
 function selectorMayMatchTarget(selector: string): boolean {
   return selector.length >= 7 && /:target/i.test(selector);
+}
+
+function selectorMayMatchTargetOrDirection(selector: string): boolean {
+  return /:(?:target|dir\()/i.test(selector);
 }
 
 function invalidSelectorError(
@@ -4142,7 +4146,8 @@ export class Node extends EventTarget {
       this._document,
       () => {
         flushPendingElementInit(this);
-        return this._document._native.childNodes(this._id);
+        const document = this._document;
+        return document._links.childIds(this._id) ?? document._native.childNodes(this._id);
       },
       undefined,
       { namedItemMode: "none", treeOnly: true, owner: this }
@@ -5441,11 +5446,7 @@ export class Document extends Node {
   #lastClassNameSelector = "";
   #lastClassNameVersion = -1;
   #lastClassNameIds: readonly NodeId[] = [];
-  #matchesCache = new SelectorResultCache<boolean>();
-  #lastMatchesId: NodeId | null = null;
-  #lastMatchesSelector = "";
-  #lastMatchesVersion = -1;
-  #lastMatchesResult = false;
+  #matchesCache = new SelectorMatchCache();
   #closestCache = new SelectorResultCache<NodeId | null>();
   #lastClosestId: NodeId | null = null;
   #lastClosestSelector = "";
@@ -6455,13 +6456,20 @@ export class Document extends Node {
   }
 
   #syncSelectorState(selector: string, subject?: NodeId): void {
+    // Each sync is for a pseudo-class; most selectors have none, and role queries
+    // match every element against about a hundred selectors.
+    if (!selector.includes(":")) {
+      return;
+    }
     // Form pseudo-classes read the runtime's control state (values, custom validity).
     if (styloDirtyControls.size > 0) {
       flushStyloControls();
     }
-    // Syncing the target can bump the mutation version, which the focus sync records.
-    this.#syncSelectorTarget(selector);
-    this.#syncSelectorDirection(selector, subject);
+    if (selectorMayMatchTargetOrDirection(selector)) {
+      // Syncing the target can bump the mutation version, which the focus sync records.
+      this.#syncSelectorTarget(selector);
+      this.#syncSelectorDirection(selector, subject);
+    }
     this.#syncSelectorFocus(selector);
   }
 
@@ -6629,7 +6637,6 @@ export class Document extends Node {
     this.#lastQueryAllRootId = null;
     this.#lastQueryOneRootId = null;
     this.#lastClassNameRootId = null;
-    this.#lastMatchesId = null;
     this.#lastClosestId = null;
     (this as unknown as { _id: NodeId })._id = this.#documentNodeId;
     this.#resetWindowNamedProperties();
@@ -6710,7 +6717,6 @@ export class Document extends Node {
     this.#lastQueryAllRootId = null;
     this.#lastQueryOneRootId = null;
     this.#lastClassNameRootId = null;
-    this.#lastMatchesId = null;
     this.#lastClosestId = null;
     this.#lastContainsAncestorId = null;
     this.#lastContainsNodeId = null;
@@ -8100,29 +8106,14 @@ export class Document extends Node {
 
   _matchesSelector(id: NodeId, selector: string): boolean {
     this.#syncSelectorState(selector, id);
-
-    if (
-      this.#lastMatchesVersion === this.#mutationVersion &&
-      this.#lastMatchesId === id &&
-      this.#lastMatchesSelector === selector
-    ) {
-      return this.#lastMatchesResult;
-    }
-
-    const cached = this.#matchesCache.get(this.#mutationVersion, selector, id);
+    const handle = compiledSelector(selector);
+    const version = this.#mutationVersion;
+    const cached = this.#matchesCache.get(version, handle, selector, id);
     if (cached !== undefined) {
-      this.#lastMatchesId = id;
-      this.#lastMatchesSelector = selector;
-      this.#lastMatchesVersion = this.#mutationVersion;
-      this.#lastMatchesResult = cached;
       return cached;
     }
-    const result = this._native.matchesSelectorCompiled(id, compiledSelector(selector));
-    this.#matchesCache.set(this.#mutationVersion, selector, id, result);
-    this.#lastMatchesId = id;
-    this.#lastMatchesSelector = selector;
-    this.#lastMatchesVersion = this.#mutationVersion;
-    this.#lastMatchesResult = result;
+    const result = this._native.matchesSelectorCompiled(id, handle);
+    this.#matchesCache.set(version, handle, selector, id, result);
     return result;
   }
 

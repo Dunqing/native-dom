@@ -180,6 +180,27 @@ describe("single-node selector caches", () => {
     expect(s1.matches(".a *")).toBe(false);
     expect(document.querySelector(".a span")?.id).toBe("s2");
   });
+
+  it("keep matches() results apart when slots collide and selector handles are reused", () => {
+    const { document } = new Window("");
+    const nodes: Element[] = [];
+    for (let index = 0; index < 64; index++) {
+      const node = document.createElement("i");
+      node.className = `c${index}`;
+      document.body.append(node);
+      nodes.push(node);
+    }
+    // More selectors than the compiled-selector cache keeps, so handles are released and
+    // reused, and more results than the matches() table has slots.
+    for (let round = 0; round < 2; round++) {
+      for (let selector = 0; selector < 1100; selector++) {
+        const target = selector % 64;
+        for (const index of [target, (target + 1) % 64]) {
+          expect(nodes[index].matches(`.c${target}, .unused${selector}`)).toBe(index === target);
+        }
+      }
+    }
+  });
 });
 
 describe("element name case", () => {

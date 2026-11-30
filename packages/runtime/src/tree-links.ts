@@ -269,6 +269,23 @@ export class TreeLinks {
   }
 
   /**
+   * The children of `id` in order, or undefined when native must answer. A short walk
+   * here costs less than the array a native call builds (about 130 ns per element).
+   */
+  childIds(id: number): number[] | undefined {
+    const ids: number[] = [];
+    let child = this.read(id, LINK_FIRST_CHILD);
+    while (child !== null) {
+      if (child === undefined) {
+        return undefined;
+      }
+      ids.push(child);
+      child = this.read(child, LINK_NEXT_SIBLING);
+    }
+    return ids;
+  }
+
+  /**
    * The parent of `id`, or a shadow root's host: 0 when it has neither, undefined when
    * native must answer.
    */
