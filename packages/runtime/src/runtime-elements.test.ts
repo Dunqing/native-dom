@@ -4625,6 +4625,28 @@ describe("runtime elements", () => {
     expect(window.document.createElement("input").checkValidity()).toBe(true);
   });
 
+  it("submits every selected, enabled option of a select multiple", () => {
+    const window = new Window();
+    window.document.body.innerHTML = `
+      <form>
+        <select name="s" multiple>
+          <option selected>a</option>
+          <option value="b" selected>B</option>
+          <option value="c">c</option>
+          <option value="d" selected disabled>d</option>
+          <optgroup disabled><option value="e" selected>e</option></optgroup>
+        </select>
+      </form>`;
+    const form = window.document.querySelector("form") as HTMLElement;
+    expect(new window.FormData(form).getAll("s")).toEqual(["a", "b"]);
+    const entries: unknown[] = [];
+    form.addEventListener("formdata", (event) => {
+      entries.push(...(event as unknown as { formData: FormData }).formData.getAll("s"));
+    });
+    (form as unknown as { requestSubmit(): void }).requestSubmit();
+    expect(entries).toEqual(["a", "b"]);
+  });
+
   it("supports FormData and basic constraint validation", async () => {
     const window = new Window(
       '<form id="profile"><input id="name" name="name" value="Ada" required><input name="skip" value="x" disabled><input name="agree" type="checkbox" checked><input name="off" type="checkbox"><textarea name="bio">Hello</textarea><select name="role"><option value="dev">Developer</option><option selected>Manager</option></select><button type="submit" name="button" value="save">Save</button></form><input id="external" form="profile" name="external" value="42">'

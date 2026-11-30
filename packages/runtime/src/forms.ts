@@ -584,12 +584,6 @@ function successfulFormEntries(
       entries.push([control.name, control.value]);
       continue;
     }
-    if (control.localName === "select") {
-      for (const option of control.selectedOptions ?? []) {
-        entries.push([control.name, option.value]);
-      }
-      continue;
-    }
     for (const entry of formDataEntriesFor(control)) {
       entries.push(entry);
     }
@@ -825,8 +819,29 @@ export function formDataEntriesFor(element: HTMLElement): Array<[string, string 
       return [[element.name, "on"]];
     }
   }
+  if (element.localName === "select") {
+    // Every selected option that isn't disabled, as the HTML Standard and Chromium do.
+    const entries: Array<[string, string]> = [];
+    for (const option of element.selectedOptions ?? []) {
+      if (!isDisabledOption(option)) {
+        entries.push([element.name, (option as HTMLOptionLike).value]);
+      }
+    }
+    return entries;
+  }
 
   return [[element.name, element.value]];
+}
+
+type HTMLOptionLike = HTMLElement & { value: string };
+
+/** An option is disabled by its own attribute or by a disabled parent optgroup. */
+function isDisabledOption(option: HTMLElement): boolean {
+  if (hasAttributeOf(option, "disabled")) {
+    return true;
+  }
+  const parent = option.parentElement;
+  return parent?.localName === "optgroup" && hasAttributeOf(parent, "disabled");
 }
 
 export function formDataEntryFor(element: HTMLElement): [string, string | File] | null {

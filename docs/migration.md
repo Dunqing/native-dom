@@ -312,6 +312,8 @@ Tests written against happy-dom's gaps fail where native-dom does what Chromium 
   `Event.timeStamp` uses the real clock under fake timers.
 - [Timer handles are integers](#fix-timer-handles-are-integers), not Node `Timeout`
   objects.
+- `new FormData(form)` and form submission include every selected option of a
+  `<select multiple>` (minus disabled options), not only the first as happy-dom does.
 - Snapshots differ in [CSS serialization](#fix-chromium-css-serialization-in-snapshots)
   and [attribute escaping](#fix-attribute-escaping-in-snapshots).
 - Resize observations are gathered at the rendering step, as Chromium does, so an
