@@ -13,11 +13,11 @@
   ],
   "brief": "From the user's \"ok\" (decisions.md ~12:13). t103 (results/t103-a1.json, 30bada5) found that whole-file classifications (realGaps and the other whole-file rules) hide per-subtest regressions: 384aef5 dropped radio-disconnected-group-owner 6->1/8 etc. with 0 unexpected. Extend the WPT runner and its known-gap data with an expected pass count per file (or per subtest where cheaper) for every file classified as a whole; seed the counts from a full-manifest run on current main (release binding, after t112 and t113 land); a run reports a file whose pass count drops below its recorded count as unexpected, and an increase as a note to update the count (a flag or script to refresh counts is welcome). Document it in packages/bench/README.md (WPT section) and tests/compat/wpt/README.md. Done when a full run on main is 0 unexpected and a deliberately lowered count (e.g. a test that drops one subtest) is reported as unexpected. Also: a one-line check of mui-material's known failure '<Select /> prop: multiple should serialize multiple select value' (may pass after t106's 7164b26): run it, drop the entry if it passes in native-dom (and Chromium), report the result. Gate; CI not run (billing): record that. In a fresh container run pnpm -w build before pnpm -w test; --reclassify paths are joined to packages/bench.",
   "model": null,
-  "status": "running",
+  "status": "landed",
   "session": "session_018ogydZZuJchnc7Frj9SyqK",
   "attempts": 1,
-  "wip_branch": null,
+  "wip_branch": "wip/perf-2-t114",
   "approval": "The user said \"ok\" (2026-11-30 ~12:13, relayed by the report session).",
   "blocked_by": null,
-  "archived": false
+  "archived": true
 }
