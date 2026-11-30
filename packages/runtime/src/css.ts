@@ -592,6 +592,15 @@ export function enableComputedDeclarations(
   usedValueFor = used;
 }
 
+// getComputedStyle's declarations are read-only (CSSOM's readonly flag), with
+// Chromium's message.
+function readonlyComputedStyle(action: string, what: string): DOMException {
+  return new DOMException(
+    `${action} on 'CSSStyleDeclaration': These styles are computed, and therefore ${what}.`,
+    "NoModificationAllowedError"
+  );
+}
+
 export class CSSStyleDeclaration {
   parentRule: CSSRule | null = null;
 
@@ -740,6 +749,9 @@ export class CSSStyleDeclaration {
   }
 
   set cssText(value: string) {
+    if (this.#computedElement) {
+      throw readonlyComputedStyle("Failed to set the 'cssText' property", "cannot be modified");
+    }
     this.#setCssText(value, true);
   }
 
@@ -1255,6 +1267,12 @@ export class CSSStyleDeclaration {
 
   setProperty(name: string, value: string | number | null, priority = ""): void {
     const normalized = normalizeStyleName(name);
+    if (this.#computedElement) {
+      throw readonlyComputedStyle(
+        "Failed to execute 'setProperty'",
+        `the '${normalized}' property is read-only`
+      );
+    }
     const lowerPriority = String(priority).toLowerCase();
     if (lowerPriority !== "" && lowerPriority !== "important") {
       return;
@@ -1288,6 +1306,12 @@ export class CSSStyleDeclaration {
 
   removeProperty(name: string): string {
     const normalized = normalizeStyleName(name);
+    if (this.#computedElement) {
+      throw readonlyComputedStyle(
+        "Failed to execute 'removeProperty'",
+        `the '${normalized}' property is read-only`
+      );
+    }
     const stylo = this.#stylo();
     if (stylo) {
       const result = stylo.removePropertyCssText(normalized);

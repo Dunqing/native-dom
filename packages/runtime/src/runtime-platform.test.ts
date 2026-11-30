@@ -2670,6 +2670,52 @@ describe("runtime platform", () => {
     expect(window.getComputedStyle(div, "::unknown")).toHaveLength(0);
   });
 
+  it("parses getComputedStyle's pseudoElt as Chromium does", () => {
+    const window = new Window();
+    const { document } = window;
+    const style = document.createElement("style");
+    style.textContent =
+      "div { color: rgb(9, 9, 9) } div::before { content: 'x'; color: rgb(1, 2, 3) } li::marker { color: rgb(0, 128, 0) }";
+    document.head.append(style);
+    document.body.innerHTML = "<div></div><ul><li>Item</li></ul>";
+    const div = document.querySelector("div")!;
+    const li = document.querySelector("li")!;
+
+    // Without a leading colon the argument is ignored: the element's own style.
+    expect(window.getComputedStyle(div, "before").color).toBe("rgb(9, 9, 9)");
+    expect(window.getComputedStyle(div, "totallynotapseudo").length).toBeGreaterThan(0);
+    // CSS syntax, including escapes.
+    expect(window.getComputedStyle(div, ":bef\\oRE").color).toBe("rgb(1, 2, 3)");
+    expect(window.getComputedStyle(div, "::\\000062efore").color).toBe("rgb(1, 2, 3)");
+    // Trailing tokens, and one colon for a pseudo-element that isn't legacy, name none.
+    for (const pseudo of ["::before ", "::before,::after", ":before0", ":marker"]) {
+      expect(window.getComputedStyle(div, pseudo), pseudo).toHaveLength(0);
+    }
+    expect(window.getComputedStyle(li, "::marker").color).toBe("rgb(0, 128, 0)");
+  });
+
+  it("makes getComputedStyle's declarations read-only", () => {
+    const window = new Window();
+    const { document } = window;
+    document.body.innerHTML = "<div></div>";
+    const div = document.querySelector("div")!;
+
+    for (const pseudo of [undefined, "::before", "::totallynotapseudo"]) {
+      const computed = window.getComputedStyle(div, pseudo);
+      for (const write of [
+        () => (computed.color = "red"),
+        () => computed.setProperty("margin", "1px"),
+        () => computed.removeProperty("color"),
+        () => (computed.cssText = "color: red")
+      ]) {
+        expect(write, String(pseudo)).toThrow(
+          expect.objectContaining({ name: "NoModificationAllowedError" })
+        );
+      }
+    }
+    expect(window.getComputedStyle(div).color).toBe("rgb(0, 0, 0)");
+  });
+
   it("applies prefers-reduced-motion stylesheet rules from the device setting", () => {
     const css =
       "div { transition-duration: 1s } " +

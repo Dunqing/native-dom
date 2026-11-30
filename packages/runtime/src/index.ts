@@ -3000,7 +3000,12 @@ export class Window extends EventTarget {
   }
 
   getComputedStyle(element: Element, pseudoElement?: string | null): CSSStyleDeclaration {
-    const pseudo = pseudoElement == null ? "" : String(pseudoElement);
+    // A pseudoElt that doesn't start with a colon is ignored, as in Chromium: the
+    // declaration reads the element's own style. native-core parses the rest.
+    let pseudo = pseudoElement == null ? "" : String(pseudoElement);
+    if (pseudo.charCodeAt(0) !== 58 /* ":" */) {
+      pseudo = "";
+    }
     return new CSSStyleDeclaration("", null, element, false, pseudo);
   }
 

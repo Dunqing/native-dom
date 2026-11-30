@@ -2620,11 +2620,35 @@ pub(super) fn carry_svg_pointer_events(css: &str) -> std::borrow::Cow<'_, str> {
     std::borrow::Cow::Owned(out)
 }
 
-/// The pseudo-element getComputedStyle's `pseudoElt` names, read as Chromium reads it:
-/// ASCII case-insensitive, with or without its leading colons.
-fn pseudo_element(name: &str) -> Option<PseudoElement> {
-    let name = name.strip_prefix(':').unwrap_or(name);
-    let name = name.strip_prefix(':').unwrap_or(name).to_ascii_lowercase();
+/// The pseudo-element getComputedStyle's `pseudoElt` names, or `None` when it names none
+/// (the declaration is then empty). Parsed as CSS, as Chromium does: escapes count,
+/// names are ASCII case-insensitive, and nothing may follow the name, not even
+/// whitespace. One colon is enough only for the legacy pseudo-elements. The runtime
+/// handles an argument that doesn't start with a colon, which means the element itself.
+fn pseudo_element(text: &str) -> Option<PseudoElement> {
+    use cssparser::Token;
+    let mut parser = cssparser::Parser::new(text);
+    if !matches!(parser.next_including_whitespace(), Ok(Token::Colon)) {
+        return None;
+    }
+    let mut double = false;
+    let name = loop {
+        match parser.next_including_whitespace() {
+            Ok(Token::Colon) if !double => double = true,
+            Ok(Token::Ident(name)) => break name.to_ascii_lowercase(),
+            _ => return None,
+        }
+    };
+    if parser.next_including_whitespace().is_ok() {
+        return None;
+    }
+    let legacy = matches!(
+        name.as_str(),
+        "before" | "after" | "first-line" | "first-letter"
+    );
+    if !double && !legacy {
+        return None;
+    }
     Some(match name.as_str() {
         "before" => PseudoElement::Before,
         "after" => PseudoElement::After,
@@ -2975,6 +2999,47 @@ mod tests {
         li:nth-child(2n) { margin-left: 3px } p:empty { width: 4px }
         .x ~ .y { height: 5px } [data-on] span { padding-left: 6px }
         :focus { outline-width: 7px } div:has(> .z) { border-left-width: 8px; border-left-style: solid }";
+
+    #[test]
+    fn parses_pseudo_elt_as_css() {
+        use super::{pseudo_element, PseudoElement};
+        for text in [
+            ":before",
+            "::before",
+            "::BEFORE",
+            ":bef\\oRE",
+            "::be/**/fore",
+        ] {
+            let parsed = pseudo_element(text);
+            if text.contains("/**/") {
+                assert_eq!(parsed, None, "{text:?}");
+            } else {
+                assert_eq!(parsed, Some(PseudoElement::Before), "{text:?}");
+            }
+        }
+        assert_eq!(pseudo_element("::\\000041fter"), Some(PseudoElement::After));
+        assert_eq!(pseudo_element("::marker"), Some(PseudoElement::Marker));
+        for text in [
+            "",
+            "before",
+            ":marker",
+            ":backdrop",
+            "::before ",
+            "::before,",
+            "::before,::after",
+            "::before@after",
+            "::\"before\"",
+            "::before\u{0}",
+            "::before-->",
+            "::before0",
+            ":::before",
+            ": :before",
+            "::before(test)",
+            "::totallynotapseudo",
+        ] {
+            assert_eq!(pseudo_element(text), None, "{text:?}");
+        }
+    }
 
     fn elements(store: &DocumentStore) -> Vec<NodeId> {
         let mut out = Vec::new();

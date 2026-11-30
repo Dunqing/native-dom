@@ -251,15 +251,11 @@
     },
     {
       "file": "css/cssom/computed-style-001.html",
-      "reason": "2 of 4 subtests fail; first: assert_throws_dom: do not allow setting cssText on a readonly CSSStyleDeclaration function \"function() { innerStyle.cssText = \"color: blue;\"; }\" did n…"
+      "reason": "1 of 4 subtests fail; first: assert_equals: expected \"100px\" but got \"50%\""
     },
     {
       "file": "css/cssom/computed-style-005.html",
       "reason": "3 of 4 subtests fail; first: assert_equals: expected \"10px\" but got \"auto\""
-    },
-    {
-      "file": "css/cssom/computed-style-set-property.html",
-      "reason": "4 of 5 subtests fail; first: assert_throws_dom: function \"function() { document.defaultView.getComputedStyle(document.body, null).color = \"blue\"; }\" did not throw"
     },
     {
       "file": "css/cssom/css-style-attr-decl-block.html",
@@ -310,10 +306,6 @@
       "reason": "1 of 1 subtests fail; first: assert_equals: Should be after all the non-custom properties expected \"--foo\" but got \"display\""
     },
     {
-      "file": "css/cssom/cssstyledeclaration-mutability.html",
-      "reason": "1 of 3 subtests fail; first: assert_throws_dom: function \"function(){ style.width = '10px'; }\" did not throw"
-    },
-    {
       "file": "css/cssom/cssstyledeclaration-nested.html",
       "reason": "1 of 1 subtests fail; first: CSSNestedDeclarations is not defined"
     },
@@ -344,10 +336,6 @@
     {
       "file": "css/cssom/functional-values-comma.html",
       "reason": "1 of 7 subtests fail; first: assert_equals: expected \"rgb(255, 255, 255)\" but got \"rgb(255,255,255)\""
-    },
-    {
-      "file": "css/cssom/getComputedStyle-basic.html",
-      "reason": "2 of 4 subtests fail; first: assert_equals: Computed CSS text is empty string. expected \"\" but got \"direction: ltr; font-size: 16px; font: 16px \\\"Times New Roman\\\"; display: block…"
     },
     {
       "file": "css/cssom/getComputedStyle-calc.html",
@@ -387,11 +375,11 @@
     },
     {
       "file": "css/cssom/getComputedStyle-pseudo-checkmark.html",
-      "reason": "2 of 3 subtests fail; first: assert_equals: expected \"\" but got \"321px\""
+      "reason": "1 of 3 subtests fail; first: assert_equals: expected \"13px\" but got \"\""
     },
     {
       "file": "css/cssom/getComputedStyle-pseudo-picker-icon.html",
-      "reason": "2 of 3 subtests fail; first: assert_equals: expected \"\" but got \"321px\""
+      "reason": "1 of 3 subtests fail; first: assert_equals: expected \"13px\" but got \"\""
     },
     {
       "file": "css/cssom/getComputedStyle-pseudo-picker.html",
@@ -403,7 +391,7 @@
     },
     {
       "file": "css/cssom/getComputedStyle-pseudo.html",
-      "reason": "19 of 28 subtests fail; first: assert_equals: :before expected \"\" but got \"100px\""
+      "reason": "12 of 28 subtests fail; first: assert_equals: expected \"50px\" but got \"50%\""
     },
     {
       "file": "css/cssom/getComputedStyle-resolved-min-size-auto.html",

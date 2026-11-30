@@ -125,6 +125,10 @@ Limits:
   dropped. querySelector() and matches() support it (the native selector path).
 - Vendor pseudo-elements such as `::-webkit-scrollbar` do not parse, so their
   rules are dropped (Chromium keeps them; they only style scrollbars).
+- Stylo's Servo build has no `::highlight()`, `::spelling-error`,
+  `::grammar-error`, `::view-transition*`, `::checkmark`, `::picker-icon` or
+  `::picker()`, so their rules are dropped and getComputedStyle with them returns
+  an empty declaration, where Chromium resolves their styles.
 
 ## Servo prefs
 
