@@ -408,8 +408,11 @@ impl DocumentStore {
             return Ok(0);
         }
 
-        let root = self.root_node(reference)?;
-        let other_root = self.root_node(other)?;
+        // One walk to the root from each node gives both roots and depths; then the deeper
+        // node climbs to the other's depth, and both climb until they are siblings. No
+        // path is collected, as this runs once per comparison of a sort.
+        let (root, reference_depth) = self.root_and_depth(reference)?;
+        let (other_root, other_depth) = self.root_and_depth(other)?;
         if root != other_root {
             // Disconnected trees are ordered by their roots, so that comparing
             // the other way gives the opposite answer, as the standard requires.
@@ -423,20 +426,51 @@ impl DocumentStore {
                 | DOCUMENT_POSITION_IMPLEMENTATION_SPECIFIC);
         }
 
-        if self.contains(reference, other)? {
-            return Ok(DOCUMENT_POSITION_FOLLOWING | DOCUMENT_POSITION_CONTAINED_BY);
+        let mut left = reference;
+        let mut right = other;
+        for _ in other_depth..reference_depth {
+            left = self
+                .node(left)?
+                .parent
+                .ok_or(StoreError::InvalidNode(left))?;
         }
-        if self.contains(other, reference)? {
+        for _ in reference_depth..other_depth {
+            right = self
+                .node(right)?
+                .parent
+                .ok_or(StoreError::InvalidNode(right))?;
+        }
+        if left == other {
             return Ok(DOCUMENT_POSITION_PRECEDING | DOCUMENT_POSITION_CONTAINS);
         }
+        if right == reference {
+            return Ok(DOCUMENT_POSITION_FOLLOWING | DOCUMENT_POSITION_CONTAINED_BY);
+        }
+        loop {
+            let left_parent = self.node(left)?.parent;
+            let right_parent = self.node(right)?.parent;
+            if left_parent == right_parent {
+                break;
+            }
+            left = left_parent.ok_or(StoreError::InvalidNode(left))?;
+            right = right_parent.ok_or(StoreError::InvalidNode(right))?;
+        }
+        Ok(if self.sibling_precedes(left, right)? {
+            DOCUMENT_POSITION_FOLLOWING
+        } else {
+            DOCUMENT_POSITION_PRECEDING
+        })
+    }
 
-        Ok(
-            if self.first_in_document_order(root, reference, other)? == Some(reference) {
-                DOCUMENT_POSITION_FOLLOWING
-            } else {
-                DOCUMENT_POSITION_PRECEDING
-            },
-        )
+    /// The node's root and its number of ancestors.
+    fn root_and_depth(&self, node_id: NodeId) -> Result<(NodeId, usize), StoreError> {
+        let mut root = node_id;
+        let mut depth = 0;
+        while let Some(parent) = self.node(root)?.parent {
+            root = parent;
+            depth += 1;
+        }
+        Ok((root, depth))
     }
 
     pub fn first_element_child(&self, node_id: NodeId) -> Result<Option<NodeId>, StoreError> {
