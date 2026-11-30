@@ -11,11 +11,11 @@
   ],
   "brief": "Decided by the report session under the user's delegation (decisions.md ~23:48). (1) Short attribution task after t76 (counted pins) lands: t75 measured Mantine (Jest) native workers 685 MB vs jsdom 637 at the median (V8 heap 507 vs 515, anon 563 vs 526, V8 external 52 vs 45; results/t75-a1.json remaining). Re-measure on main after t76 (pins may explain it), same-run with an A/A control, and attribute what remains; fix a native-dom-owned item only with a measured peak-PSS drop and no own-cost regression (gate, WPT full manifest and happy-dom upstream 0 unexpected before landing). (2) Docs: in docs/design/node-lifetime.md, record 'links stored once' (stage 3a) as decided not worth it, with t75's numbers (node storage ~5-10 MB per worker; links once would save ~2 MB per 100k live nodes; the excess is elsewhere). Gotchas from t75 apply (install copies, warmup first run, forked workers don't fire exit, 2 h background limit). State at start: main b238d06 (t76 counted pins; results/t76-a1.json: freeing waits for V8 major GCs since store allocations aren't reported to V8; napi_adjust_external_memory proposed but not done). Do not take on the external-memory change here; report whether Mantine's excess is that.",
   "model": null,
-  "status": "running",
+  "status": "landed",
   "session": "session_018ogydZ5LqTmrDkkw2GHNKj",
   "attempts": 1,
   "wip_branch": null,
   "approval": "Decided by the report session under the user's delegation (2026-11-29 ~23:48).",
   "blocked_by": null,
-  "archived": false
+  "archived": true
 }
