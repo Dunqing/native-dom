@@ -1,0 +1,14 @@
+{
+  "task": "t120",
+  "status": "landed",
+  "sha": "c28edb3",
+  "gate": "passed on c28edb3 (full AGENTS.md gate incl. layout build + package tests; rerun after rebase onto dbe70bd). CI not run, billing.",
+  "summary": "A label's activation now dispatches its click on the control with the activating click's ctrlKey/shiftKey/altKey/metaKey, as Chromium's simulated click does, via HTMLElement.prototype.dispatchEvent (not the control's own click(), matching the focus from 1c54949). runActivationBehavior takes the click event, so index.ts changed by one argument at its two call sites. Regression test in runtime-elements.test.ts ('activation defaults'), confirmed failing without the fix. WPT (release binding, on f3e4514 = same change before rebase) html/semantics/forms, dom/events, html/interaction/focus: 910 files, per-file pass counts identical to the previous report.json, 4532/5996, 0 unexpected. happy-dom upstream: 5286 pass, 177 expected-fail, 0 unexpected.",
+  "gotchas": [
+    "The WPT manifest has no uievents folder; the-label-element is under html/semantics/forms.",
+    "forms.ts must import the runtime's MouseEvent type from events.js; the DOM lib's MouseEvent doesn't match what index.ts passes (TS2739).",
+    "Run package tests with `pnpm exec vp test run`, not `vitest run` (the latter fails with 'reading config').",
+    "A partial WPT run rewrites report.json with only those folders; restore it rather than committing."
+  ],
+  "wip_branch": "wip/perf-2-t120"
+}
