@@ -1,0 +1,29 @@
+{
+ "task": "t83",
+ "attempt": 1,
+ "status": "landed",
+ "sha": {
+  "main": "2839770f",
+  "commits": [
+   "2839770f perf(native-core): report node-store memory to V8 as external memory"
+  ]
+ },
+ "gate": "Full AGENTS.md gate + native-core.yml steps + release:packages:pack passed on 2839770f (rebased on d21a7c01) and before that on 59cbe4d0 and 382aae80. WPT full manifest, release binding: 99,245/106,579 subtests, 0 unexpected, on 59cbe4d0 (after 30bada5f's runner change) and on 382aae80. happy-dom upstream on 382aae80: 5287 pass, 176 expected-fail, 0 unexpected (reports reverted). CI not run (billing).",
+ "summary": {
+  "change": "Each NativeDocument reports an estimate of its node store to V8 with napi_adjust_external_memory: 280 B per live slot (measured 265-277 B per node), +190 B with a style engine. It reports at the start of node-creating N-API calls, right after reclaim_detached, and only once the estimate has moved by 256 KB. The custom_finalize gives the amount back. reportedExternalMemory() exposes it for tests. Not covered: stylesheets/stylist, layout boxes, link/held chunks. Design: docs/design/node-lifetime.md 'Reporting native memory to V8'; GC note in performance.md.",
+  "micro": "Measured on base d1494fd vs change, release+layout bindings. Churn probes, 4 interleaved rounds, RSS/op in bytes: innerHTMLQuery 6642 -> 1210, mountUnmount 7044 -> 4175, innerHTMLTouched 15191 -> 11195 (heap/op 1108 -> 732), mountQueryUnmount 14922 -> 11698. createElement 649 -> 752 and appendRemove 688 -> 750 are V8 high-water artifacts, not per-op cost: at N=200k createElement is 598 -> 447, and an appendRemove rerun had change lower. us/op level, except innerHTMLQuery 26.2 -> 30.1 with overlapping ranges. Trace of 40k innerHTML+qsa ops, no forced GC: peak RSS 591 -> 379 MB, heap 348 -> 144 MB, 3.62 -> 3.44 s.",
+  "gc": "Trace: scavenges 52 (439 ms) -> 49 (337 ms); mark-compacts 3 (22 ms) -> 6 (36 ms). Churn probes: mark-compacts similar or +1-4, pause time similar or lower.",
+  "real_world": "Rotating base/change/A-A rounds, medians; own cost in ms from 4 aggregates x 3 profiled runs per side.\n- react-query: own 1572 / 1444 / A-A 1539; peak PSS 694 / 684 / A-A 688 MB.\n- solid-query: own 880 / 791 / A-A 827; peak PSS 555 / 554 / A-A 552 MB.\n- nuxt-ui: own 17508 / 17356 / A-A 16760; peak PSS 1324 / 1313 / A-A 1286 MB.\n- Ariakit, 12 profiled runs per side, no A-A: domCpu mean 58726 -> 58789 ms (Welch t 0.02); own cost per round, median 77003 -> 81177 ms, within base's 72257-83855 spread; peak PSS 2598 -> 2593 MB (2 rounds).\nNo regression beyond noise: workers keep few live nodes, so the estimate seldom reaches V8's limit.",
+  "browser_mode": "3 rotating rounds, Chromium in the same run, all tests pass on every side.\n- Vuetify: base 28.3 s / change 27.6 s / Chromium 34.2 s (1.21x -> 1.24x); peak total 1314 -> 1367 MB vs Chromium 2605 MB, within noise (base 1301-1399).\n- bits-ui: 28.0 / 27.4 / 36.4 s (1.30x -> 1.33x); peak total 1624 -> 1283 MB vs Chromium 2728 MB.",
+  "targets": "Browser mode >= 1.5x Chromium: Vuetify 1.24x (needs 22.8 s, -4.8 s), bits-ui 1.33x (needs 24.3 s, -3.1 s); this task doesn't move time. Real-world own cost >= 4x lower than happy-dom, change only, 2 rounds in the same run: react-query 4.24x (met), solid-query 3.71x (happy-dom 3363 vs change 906 ms). The solid gap is likely noise: change measured 791 ms in the 4-round A/B and t76 had 4.43x."
+ },
+ "gotchas": [
+  "Node 22's process.memoryUsage().external and v8.getHeapStatistics().external_memory don't show napi_adjust_external_memory amounts, though the call returns a growing total and GC scheduling changes. Test through the document's reportedExternalMemory().",
+  "Committing a data dir while a run writes into it, then git pull --rebase, replaces the tracked file's inode: the job writes to the orphan and the tree file stays truncated. This lost Ariakit base round 3. Commit data only between runs.",
+  "A session worker restart mid-run truncated an own-cost CPU profile (JSON.parse 'Unterminated string' in analyzeOwnCost); rerun that round.",
+  "The gate's pnpm -w test fails in a checkout without packages/register/dist ('Failed to resolve entry for package @native-dom/register'): run pnpm -w build first.",
+  "Ariakit real-world: about 9.7 min per profiled run. A base+change round with PSS takes about 96 min; own-cost only, 60-80 min."
+ ],
+ "wip_branch": "wip/perf-2-t83",
+ "research": "research/browser-mode-on-native-dom 1da3e03a: data/2026-11-30-t83 (churn, gc, rw, bm, hd) and scripts/perf/t83"
+}
