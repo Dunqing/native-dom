@@ -3,7 +3,7 @@
     "repository": "https://github.com/web-platform-tests/wpt",
     "commit": "9b7a0c053ee44a9dac18000b6872596e5ff024ca"
   },
-  "generatedAt": "2026-11-30T17:17:58.454Z",
+  "generatedAt": "2026-11-30T17:54:10.618Z",
   "skippedFiles": {
     "reason": "XHTML tests need an XML parser for the test page",
     "count": 51
@@ -11,14 +11,14 @@
   "environments": {
     "native-dom": {
       "dom": "native-dom",
-      "durationMs": 1419403,
+      "durationMs": 1391594,
       "totals": {
         "files": 2631,
         "subtests": 106580,
-        "pass": 99306,
+        "pass": 99307,
         "needs-layout": 330,
         "needs-navigation": 1434,
-        "real-gap": 4731,
+        "real-gap": 4730,
         "harness-limitation": 779,
         "unexpected": 0,
         "below-pass-count": 0,
@@ -52,10 +52,10 @@
         "custom-elements": {
           "files": 204,
           "subtests": 4728,
-          "pass": 3881,
+          "pass": 3882,
           "needs-layout": 0,
           "needs-navigation": 45,
-          "real-gap": 730,
+          "real-gap": 729,
           "harness-limitation": 72,
           "unexpected": 0,
           "below-pass-count": 0,
@@ -8288,13 +8288,13 @@
             {
               "name": "Adding/removing disabled content attribute",
               "status": "FAIL",
-              "message": "assert_true: expected true got false",
+              "message": "assert_array_equals: lengths differ, expected array [true, false] length 2, got [] length 0",
               "classification": "real-gap"
             },
             {
               "name": "Relationship with FIELDSET",
               "status": "FAIL",
-              "message": "assert_true: expected true got false",
+              "message": "assert_array_equals: lengths differ, expected array [true, false, true, false, true] length 5, got [] length 0",
               "classification": "real-gap"
             },
             {
@@ -8309,27 +8309,27 @@
           "file": "custom-elements/form-associated/form-disabled-legend.html",
           "harness": "OK",
           "subtests": 6,
-          "pass": 0,
+          "pass": 1,
           "failureCounts": {
-            "real-gap": 6
+            "real-gap": 5
           },
           "failureSamples": [
             {
               "name": "Custom element inside the first legend of a disabled fieldset is not disabled",
               "status": "FAIL",
-              "message": "assert_true: in legend :enabled expected true got false",
+              "message": "assert_array_equals: lengths differ, expected array [true] length 1, got [] length 0",
               "classification": "real-gap"
             },
             {
               "name": "Custom element inside a legend other than the first one is disabled",
               "status": "FAIL",
-              "message": "assert_true: expected true got false",
+              "message": "assert_array_equals: lengths differ, expected array [true] length 1, got [] length 0",
               "classification": "real-gap"
             },
             {
               "name": "Legend of an inner fieldset does not shield from an outer disabled fieldset",
               "status": "FAIL",
-              "message": "assert_true: expected true got false",
+              "message": "assert_array_equals: lengths differ, expected array [true] length 1, got [] length 0",
               "classification": "real-gap"
             }
           ]

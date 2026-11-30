@@ -229,6 +229,12 @@ would in Chromium. A form is also `:invalid` for an invalid control associated t
 its `form` attribute, and `validationMessage` for a pattern mismatch no longer appends
 the `title`. `:user-invalid`, `:user-valid`, `:autofill` and `:fullscreen` never match.
 
+`:disabled` and `:enabled` match only form controls (`button`, `input`, `select`,
+`textarea`, `optgroup`, `option`, `fieldset`) and form-associated custom elements
+(`static formAssociated = true`, once defined), as in Chromium. A `<div disabled>` or a
+custom element that isn't form-associated matches neither, even with a `disabled`
+property; select it with `[disabled]` or `[aria-disabled="true"]` instead.
+
 ### Fix: event timeStamp under fake timers
 
 `Event.timeStamp` comes from the real clock, as in Chromium, so Vitest's fake timers
@@ -339,6 +345,9 @@ Tests written against happy-dom's gaps fail where native-dom does what Chromium 
 - `MouseEvent` has `getModifierState()`, `KeyboardEvent` takes the modifier init keys,
   `appendChild()` on a `<template>` inserts into its children (not its content), and
   `Event.timeStamp` uses the real clock under fake timers.
+- `:disabled` doesn't match a custom element just because it has a `disabled` property,
+  as happy-dom's does: only form-associated custom elements match (see
+  [form pseudo-classes](#fix-form-pseudo-classes-and-constraints)).
 - `new FormData(form)` and form submission include every selected option of a
   `<select multiple>` (minus disabled options), not only the first as happy-dom does.
 - Snapshots differ in [CSS serialization](#fix-chromium-css-serialization-in-snapshots)

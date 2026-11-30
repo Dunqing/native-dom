@@ -898,19 +898,24 @@ fn matches_relative_has_selector(
     }
 }
 
-/// Whether `element` is an HTML form control that `:enabled` and `:disabled` apply to.
-fn is_disableable_control(element: &ElementData) -> bool {
+/// Whether `element` is an HTML form control or form-associated custom element, the
+/// elements `:enabled` and `:disabled` apply to in Chromium.
+pub(crate) fn is_disableable_control(
+    store: &DocumentStore,
+    id: NodeId,
+    element: &ElementData,
+) -> bool {
     element.namespace == ElementNamespace::Html
-        && matches!(
-            element.local_name.as_str(),
-            "button" | "input" | "select" | "textarea" | "optgroup" | "option" | "fieldset"
-        )
+        && match element.local_name.as_str() {
+            "button" | "input" | "select" | "textarea" | "optgroup" | "option" | "fieldset" => true,
+            local => local.contains('-') && store.is_form_associated_custom_element(id, local),
+        }
 }
 
-/// `:disabled`. A form control is disabled by its own attribute, a disabled `<optgroup>`
-/// parent (options) or a disabled `<fieldset>` ancestor outside its first `<legend>`, as in
-/// Chromium. Other elements keep the runtime's attribute rule, so custom controls that
-/// reflect `disabled` match too.
+/// `:disabled`. Only form controls and form-associated custom elements match, as in
+/// Chromium: one is disabled by its own attribute, a disabled `<optgroup>` parent
+/// (options) or a disabled `<fieldset>` ancestor outside its first `<legend>`. A `<div
+/// disabled>` does not match.
 pub(crate) fn element_matches_disabled(store: &DocumentStore, id: NodeId) -> bool {
     let Ok(node) = store.node(id) else {
         return false;
@@ -918,14 +923,28 @@ pub(crate) fn element_matches_disabled(store: &DocumentStore, id: NodeId) -> boo
     let NodeKind::Element(element) = &node.kind else {
         return false;
     };
-    if element.attributes.contains_key("disabled") {
-        return true;
+    if !is_disableable_control(store, id, element) {
+        return false;
     }
     #[cfg(feature = "stylo")]
-    if is_disableable_control(element) {
-        return crate::stylo::forms::is_disabled(store, id);
+    {
+        crate::stylo::forms::is_disabled(store, id)
     }
-    false
+    #[cfg(not(feature = "stylo"))]
+    {
+        element.attributes.contains_key("disabled")
+    }
+}
+
+/// `:enabled`: a form control or form-associated custom element that is not disabled.
+pub(crate) fn element_matches_enabled(store: &DocumentStore, id: NodeId) -> bool {
+    let Ok(node) = store.node(id) else {
+        return false;
+    };
+    let NodeKind::Element(element) = &node.kind else {
+        return false;
+    };
+    is_disableable_control(store, id, element) && !element_matches_disabled(store, id)
 }
 
 fn element_sibling_position(store: &DocumentStore, id: NodeId) -> Option<usize> {

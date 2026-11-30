@@ -101,7 +101,9 @@ fn is_text_like(kind: &str) -> bool {
     )
 }
 
-/// https://html.spec.whatwg.org/#concept-fe-disabled, with optgroup for options.
+/// https://html.spec.whatwg.org/#concept-fe-disabled, with optgroup for options. Covers
+/// form-associated custom elements, which Chromium disables like the other listed
+/// elements.
 pub(crate) fn is_disabled(store: &DocumentStore, id: NodeId) -> bool {
     let Some(e) = element(store, id) else {
         return false;
@@ -115,26 +117,41 @@ pub(crate) fn is_disabled(store: &DocumentStore, id: NodeId) -> bool {
         }
         "optgroup" => e.attributes.get("disabled").is_some(),
         "button" | "input" | "select" | "textarea" | "fieldset" => {
-            if e.attributes.get("disabled").is_some() {
-                return true;
-            }
-            // A disabled fieldset ancestor disables it, except inside its first legend.
-            let mut child = id;
-            let mut current = parent(store, id);
-            while let Some(p) = current {
-                if is(store, p, "fieldset") && attr(store, p, "disabled").is_some() {
-                    let first_legend = children(store, p).find(|c| is(store, *c, "legend"));
-                    if first_legend != Some(child) {
-                        return true;
-                    }
-                }
-                child = p;
-                current = parent(store, p);
-            }
-            false
+            e.attributes.get("disabled").is_some() || in_disabled_fieldset(store, id)
+        }
+        local if is_form_associated_custom_element(store, id, local) => {
+            e.attributes.get("disabled").is_some() || in_disabled_fieldset(store, id)
         }
         _ => false,
     }
+}
+
+/// Whether a disabled fieldset ancestor disables `id`: it does unless `id` is inside
+/// that fieldset's first legend.
+fn in_disabled_fieldset(store: &DocumentStore, id: NodeId) -> bool {
+    let mut child = id;
+    let mut current = parent(store, id);
+    while let Some(p) = current {
+        if is(store, p, "fieldset") && attr(store, p, "disabled").is_some() {
+            let first_legend = children(store, p).find(|c| is(store, *c, "legend"));
+            if first_legend != Some(child) {
+                return true;
+            }
+        }
+        child = p;
+        current = parent(store, p);
+    }
+    false
+}
+
+/// Whether the HTML element `id` named `local` is a form-associated custom element. The
+/// name check first keeps the lookup off other elements.
+pub(crate) fn is_form_associated_custom_element(
+    store: &DocumentStore,
+    id: NodeId,
+    local: &str,
+) -> bool {
+    local.contains('-') && store.is_form_associated_custom_element(id, local)
 }
 
 /// The root of `id`'s tree: the document, a shadow root, a fragment or the top of a
@@ -661,7 +678,7 @@ pub(crate) fn form_states_for(
     let form_control = matches!(
         local,
         "button" | "input" | "select" | "textarea" | "optgroup" | "option" | "fieldset"
-    );
+    ) || is_form_associated_custom_element(store, id, local);
     let disabled = form_control && is_disabled(store, id);
     if form_control {
         state |= if disabled {

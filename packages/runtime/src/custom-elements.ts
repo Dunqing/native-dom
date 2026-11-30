@@ -246,7 +246,7 @@ export class CustomElementRegistry {
     constructorDefinitions.set(constructor, { definition, registry: this });
     // Elements created with this name from now on are defined; existing
     // ones become defined as they are upgraded.
-    this.#document?._native.defineCustomElement(normalizedName);
+    this.#document?._native.defineCustomElement(normalizedName, definition.formAssociated);
     this.#version++;
     this.#whenDefined.get(normalizedName)?.resolve(constructor);
     this.#whenDefined.delete(normalizedName);
@@ -297,8 +297,8 @@ export class CustomElementRegistry {
 
   _setDocument(document: Document): void {
     this.#document = document;
-    for (const name of this.#definitions.keys()) {
-      document._native.defineCustomElement(name);
+    for (const [name, definition] of this.#definitions) {
+      document._native.defineCustomElement(name, definition.formAssociated);
     }
   }
 

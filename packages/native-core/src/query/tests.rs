@@ -363,11 +363,9 @@ fn matches_child_position_pseudo_classes() {
         query_selector(&store, body, "li:nth-last-of-type(2n)").unwrap(),
         Some(two)
     );
+    // `checked` and `disabled` attributes on an <li> don't make it a form control.
     assert_eq!(query_selector(&store, body, ":checked").unwrap(), None);
-    assert_eq!(
-        query_selector(&store, body, ":disabled").unwrap(),
-        Some(two)
-    );
+    assert_eq!(query_selector(&store, body, ":disabled").unwrap(), None);
 }
 
 #[test]
@@ -720,7 +718,7 @@ fn matches_defined_by_each_elements_custom_element_state() {
 
     // Defining a name changes elements created afterwards; existing ones
     // stay undefined until their constructor runs.
-    store.define_custom_element("x-a".to_owned());
+    store.define_custom_element("x-a".to_owned(), false);
     assert!(!defined(&store, a));
     let created = store.create_element("x-a");
     assert!(defined(&store, created));
@@ -831,7 +829,7 @@ fn matches_modal_and_open() {
 fn template_contents_and_failed_custom_elements_do_not_match_defined() {
     let mut store =
         parse_html_document("<x-a id=out></x-a><template><x-a id=in></x-a></template>").unwrap();
-    store.define_custom_element("x-a".to_owned());
+    store.define_custom_element("x-a".to_owned(), false);
     let body = store.body();
     let outside = query_selector(&store, body, "#out").unwrap().unwrap();
     let template = query_selector(&store, store.document_node(), "template")
@@ -974,13 +972,51 @@ fn matches_controls_disabled_by_a_fieldset() {
             })
             .collect()
     };
-    // #d keeps the runtime's attribute rule for elements that aren't form controls.
-    let disabled = ["fs", "legend2", "b", "s", "og", "o1", "inner", "t", "d"];
+    // #d isn't a form control, so it matches neither.
+    let disabled = ["fs", "legend2", "b", "s", "og", "o1", "inner", "t"];
     // The indexed matcher and Servo's matcher agree.
     assert_eq!(ids(":disabled"), disabled);
     assert_eq!(ids(":is(:disabled)"), disabled);
     assert_eq!(ids(":enabled"), ["legend1", "o2", "out"]);
     assert_eq!(ids("fieldset :enabled"), ["legend1", "o2"]);
+}
+
+/// `:disabled`/`:enabled` apply to form-associated custom elements once defined, by
+/// attribute or fieldset ancestor, and not to other custom elements, as in Chromium.
+#[test]
+fn matches_form_associated_custom_elements_disabled() {
+    let mut store = parse_html_document(
+        "<fieldset id=fs disabled><x-f id=f1></x-f></fieldset><x-f id=f2 disabled></x-f>\
+         <x-f id=f3></x-f><x-p id=p disabled></x-p><div id=d disabled></div>",
+    )
+    .unwrap();
+    let doc = store.document_node();
+    let ids = |store: &DocumentStore, selector: &str| -> Vec<String> {
+        query_selector_all(store, doc, selector)
+            .unwrap()
+            .into_iter()
+            .map(|id| match &store.node(id).unwrap().kind {
+                crate::NodeKind::Element(e) => e.attributes.get("id").unwrap_or("").to_owned(),
+                _ => unreachable!(),
+            })
+            .collect()
+    };
+    // Undefined, they are not form-associated yet.
+    assert_eq!(ids(&store, ":disabled"), ["fs"]);
+    assert!(ids(&store, ":enabled").is_empty());
+    store.define_custom_element("x-f".to_owned(), true);
+    store.define_custom_element("x-p".to_owned(), false);
+    for selector in ["x-f", "x-p"] {
+        for id in query_selector_all(&store, doc, selector).unwrap() {
+            store.set_custom_element_defined(id);
+        }
+    }
+    for selector in [":disabled", ":is(:disabled)"] {
+        assert_eq!(ids(&store, selector), ["fs", "f1", "f2"], "{selector}");
+    }
+    for selector in [":enabled", ":is(:enabled)"] {
+        assert_eq!(ids(&store, selector), ["f3"], "{selector}");
+    }
 }
 
 /// In quirks mode (no doctype) class and ID selectors match case-insensitively, as in

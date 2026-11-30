@@ -590,14 +590,43 @@ describe("querySelectorAll result storage", () => {
     expect(xhtml.querySelector("input[type=CHECKBOX i]:empty")).not.toBeNull();
   });
 
-  it("retains the same disabled matches with and without Servo pseudos", () => {
-    const { document } = new Window(
-      '<main><div id="d" disabled></div><my-el id="custom" disabled></my-el></main>'
+  it("matches :disabled and :enabled only on form controls and form-associated custom elements", () => {
+    // Chromium: a disabled attribute on any other element matches neither.
+    const window = new Window(
+      '<main><div id="d" disabled></div><my-el id="custom" disabled></my-el>' +
+        '<fieldset disabled><x-face id="in-fieldset"></x-face></fieldset>' +
+        '<x-face id="face" disabled></x-face><x-face id="enabled"></x-face></main>' +
+        "<style>x-face:disabled { width: 7px }</style>"
     );
-    expect(ids(document.querySelectorAll("div:disabled"))).toEqual(["d"]);
-    expect(ids(document.querySelectorAll("div:disabled:first-child"))).toEqual(["d"]);
-    expect(ids(document.querySelectorAll("my-el:disabled"))).toEqual(["custom"]);
-    expect(ids(document.querySelectorAll("my-el:disabled:not(:focus)"))).toEqual(["custom"]);
+    const { document } = window;
+    expect(ids(document.querySelectorAll("div:disabled"))).toEqual([]);
+    expect(ids(document.querySelectorAll("div:disabled:first-child"))).toEqual([]);
+    expect(ids(document.querySelectorAll("div:enabled"))).toEqual([]);
+    expect(ids(document.querySelectorAll("my-el:disabled"))).toEqual([]);
+    expect(ids(document.querySelectorAll("x-face:disabled, x-face:enabled"))).toEqual([]);
+
+    window.customElements.define("my-el", class extends window.HTMLElement {});
+    window.customElements.define(
+      "x-face",
+      class extends window.HTMLElement {
+        static formAssociated = true;
+      }
+    );
+    expect(ids(document.querySelectorAll("my-el:disabled, my-el:enabled"))).toEqual([]);
+    expect(ids(document.querySelectorAll("x-face:disabled"))).toEqual(["in-fieldset", "face"]);
+    expect(ids(document.querySelectorAll("x-face:disabled:not(:focus)"))).toEqual([
+      "in-fieldset",
+      "face"
+    ]);
+    expect(ids(document.querySelectorAll("x-face:enabled"))).toEqual(["enabled"]);
+    const face = document.getElementById("face")!;
+    expect(window.getComputedStyle(face).width).toBe("7px");
+    face.removeAttribute("disabled");
+    expect(face.matches(":enabled")).toBe(true);
+    expect(window.getComputedStyle(face).width).toBe("auto");
+    const created = document.createElement("x-face");
+    created.setAttribute("disabled", "");
+    expect(created.matches(":disabled")).toBe(true);
   });
 
   it("matches controls disabled by a fieldset, except in its first legend", () => {

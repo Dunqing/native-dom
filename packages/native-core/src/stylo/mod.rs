@@ -1556,7 +1556,10 @@ impl StyleEngine {
             self.inline_may_animate = true;
         }
         let state = element_state(store, id, &local, &ns, &element.attributes, focus_within);
-        if ns == ns!(html) && forms::has_dependent_state(&local) {
+        if ns == ns!(html)
+            && (forms::has_dependent_state(&local)
+                || forms::is_form_associated_custom_element(store, id, &local))
+        {
             self.stateful.insert(id);
         }
         let mut affects_descendants = false;

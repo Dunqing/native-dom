@@ -828,20 +828,13 @@ impl<'a> Element for El<'a> {
         context: &mut MatchingContext<Impl>,
     ) -> bool {
         let data = self.data();
-        let form_control = data.namespace == ElementNamespace::Html
-            && matches!(
-                data.local_name.as_str(),
-                "button" | "input" | "select" | "textarea" | "optgroup" | "option" | "fieldset"
-            );
         match pc {
             PseudoClass::Checked => self.checked(context),
             PseudoClass::Focus => self.store.selector_focus_matches(self.id),
             PseudoClass::FocusVisible => self.store.selector_focus_visible_matches(self.id),
             PseudoClass::Target => self.store.selector_target_matches(self.id),
             PseudoClass::Disabled => crate::query::element_matches_disabled(self.store, self.id),
-            PseudoClass::Enabled => {
-                form_control && !crate::query::element_matches_disabled(self.store, self.id)
-            }
+            PseudoClass::Enabled => crate::query::element_matches_enabled(self.store, self.id),
             PseudoClass::Link | PseudoClass::AnyLink => self.is_link(),
             PseudoClass::FocusWithin => self.store.selector_focus_within_matches(self.id),
             // There is no pointer, so nothing is hovered or active, and no

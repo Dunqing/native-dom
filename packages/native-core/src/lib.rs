@@ -1828,11 +1828,13 @@ impl NativeDocument {
         Ok(())
     }
 
-    /// Records a custom element name defined in this document's registry.
+    /// Records a custom element name defined in this document's registry, and
+    /// whether its definition is form-associated (`:disabled`/`:enabled` apply).
     /// Elements created with it afterwards match `:defined`.
     #[napi]
-    pub fn define_custom_element(&mut self, name: String) {
-        self.store.define_custom_element(name);
+    pub fn define_custom_element(&mut self, name: String, form_associated: Option<bool>) {
+        self.store
+            .define_custom_element(name, form_associated.unwrap_or(false));
     }
 
     /// Records that the element's custom element constructor threw, so

@@ -122,6 +122,8 @@ pub struct DocumentStore {
     shadow_hosts: FxHashMap<NodeId, NodeId>,
     /// Custom element names defined in the registry of this document's window.
     defined_custom_elements: FxHashSet<String>,
+    /// The defined names whose definition is form-associated (`static formAssociated`).
+    form_associated_custom_elements: FxHashSet<String>,
     /// Elements whose custom element state is "undefined" or "failed", which
     /// `:defined` does not match: custom element candidates created while
     /// their name had no definition, until a constructor runs for them.
@@ -292,6 +294,7 @@ impl DocumentStore {
             shadow_roots: FxHashMap::default(),
             shadow_hosts: FxHashMap::default(),
             defined_custom_elements: FxHashSet::default(),
+            form_associated_custom_elements: FxHashSet::default(),
             undefined_custom_elements: FxHashSet::default(),
             custom_states: FxHashMap::default(),
             modal_dialogs: Vec::new(),
@@ -358,6 +361,7 @@ impl DocumentStore {
             shadow_roots: FxHashMap::default(),
             shadow_hosts: FxHashMap::default(),
             defined_custom_elements: FxHashSet::default(),
+            form_associated_custom_elements: FxHashSet::default(),
             undefined_custom_elements: FxHashSet::default(),
             custom_states: FxHashMap::default(),
             modal_dialogs: Vec::new(),
@@ -661,8 +665,20 @@ impl DocumentStore {
     /// Records a name defined in this document's registry. Elements created
     /// with it afterwards count as defined, since the runtime constructs them
     /// when it first wraps them; existing ones stay undefined until upgraded.
-    pub(crate) fn define_custom_element(&mut self, name: String) {
+    pub(crate) fn define_custom_element(&mut self, name: String, form_associated: bool) {
+        if form_associated {
+            self.form_associated_custom_elements.insert(name.clone());
+        }
         self.defined_custom_elements.insert(name);
+    }
+
+    /// Whether the HTML element `id` named `local_name` is a form-associated custom
+    /// element: its definition is form-associated and it is defined (Chromium checks
+    /// the "custom" state). Only autonomous custom elements can be form-associated.
+    pub(crate) fn is_form_associated_custom_element(&self, id: NodeId, local_name: &str) -> bool {
+        !self.form_associated_custom_elements.is_empty()
+            && self.form_associated_custom_elements.contains(local_name)
+            && self.element_is_defined(id)
     }
 
     /// Records that a custom element constructor ran for `id`, which moves it
