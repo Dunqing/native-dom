@@ -1,0 +1,33 @@
+{
+  "task": "t124",
+  "attempt": 1,
+  "status": "blocked",
+  "sha": "893c215",
+  "wip_branch": "wip/perf-2-t124",
+  "gate": "pass at 893c215 (Linux x64, this container): cargo fmt --check; npm run release:unified:check (napi version sync + cargo check, check, typecheck, test, build, pack:js:check, test:consumer, release:packages:pack, native-core pack --dry-run); debug layout build + './packages/*' tests; native-core.yml steps (cargo test --features layout 179 passed, clippy --features layout -D warnings, release napi build --features layout, runtime build+test, native-core default build, typecheck:dts, pack --dry-run). CI not run: GitHub Actions doesn't start jobs (billing). The release matrix's --features layout build on macOS/Windows/aarch64/musl targets was not built here (only linux-x64-gnu); it first runs when the native-core tag's workflow runs.",
+  "summary": "Landed on main (765194e..893c215, all Dunqing as %an and %cn): db4f105 ci(native-core): publish bindings built with the layout feature (native-core.yml release matrix build adds --features layout; jest-environment and vitest-browser READMEs no longer say the published binding lacks layout); 8024f6d fix(release): bump vitest-browser and cli in the unified release (scripts/release-unified.mjs left them out, and packages.yml rejects a tag whose versions differ); 893c215 release: native-dom v0.0.11 (all 8 published package.json files, native-core npm/* platform packages, Cargo.toml, Cargo.lock). Tags created locally only, not pushed. No main commits landed during the task, so the tags include everything up to 765194e (t117's breaking option removals) and nothing from t111/t116/t121/t122/t123.",
+  "plan": {
+    "commits_on_main": [
+      "db4f105 ci(native-core): publish bindings built with the layout feature",
+      "8024f6d fix(release): bump vitest-browser and cli in the unified release",
+      "893c215 release: native-dom v0.0.11"
+    ],
+    "tags": {
+      "native-core-v0.0.11": "annotated tag object 1906cf8, message 'release: native-dom v0.0.11', points to 893c215 (same shape as native-core-v0.0.10)",
+      "packages-v0.0.11": "lightweight, points to 893c215 (same shape as packages-v0.0.10)"
+    },
+    "push_order": "git push origin native-core-v0.0.11, then git push origin packages-v0.0.11 (packages.yml's publish waits up to 60 min for @native-dom/native-core@0.0.11 on npm). The tags exist only in the t124 worker's container; if it is gone, recreate them at 893c215 (or run them from the plan above) before pushing.",
+    "dist_tag": "latest. Both publish steps use --tag next only for a version with a prerelease suffix ('-'); 0.0.11 has none, so npm publishes it as latest, as 0.0.10 was. If the user wants it on 'next' instead, the version needs a prerelease suffix (e.g. 0.0.11-next.0) or a later npm dist-tag change.",
+    "workflows": {
+      "native-core-v0.0.11": ".github/workflows/native-core.yml: build (8 targets, napi build --profile dist --features layout), smoke (node 22/24/26 on linux-x64, win-x64, mac-arm64), publish (@native-dom/native-core + 8 platform packages via npm trusted publishing, GitHub release 'native-core-v0.0.11')",
+      "packages-v0.0.11": ".github/workflows/packages.yml: publish job validates every package version == 0.0.11, waits for native-core@0.0.11 on npm, builds, packs and publishes @native-dom/runtime, register, vitest, vitest-browser, cli, vitest-environment-native-dom, @native-dom/jest-environment, smoke-tests the published packages, creates GitHub release 'packages-v0.0.11'"
+    },
+    "ci_billing": "GitHub Actions currently doesn't start jobs (billing): pushing the tags will not publish until that is resolved; the user said not to block on it.",
+    "release_notes": "The repo keeps no CHANGELOG; the workflows write fixed GitHub release text. 0.0.11 is breaking (t117, 765194e: removed options, see docs/migration.md#removed-options and docs/options.md); consider adding that to the GitHub release notes after publishing."
+  },
+  "gotchas": [
+    "In a fresh checkout, pnpm -w test (and release:packages:check, which runs test before build) fails in @native-dom/jest-environment: 'Failed to resolve entry for package @native-dom/register' because register has no dist yet. Run pnpm -w build once first.",
+    "scripts/release-unified.mjs (pnpm release) bumped only 7 of the 10 version files before 8024f6d; for 0.0.10 vitest-browser and cli had been bumped separately.",
+    "The stop hook asks for a remote branch with the local branch's name; name the local branch wip/perf-2-<task>."
+  ]
+}
