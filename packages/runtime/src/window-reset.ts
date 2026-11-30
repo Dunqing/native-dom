@@ -50,9 +50,10 @@ export function resetWindow(window: Window): WindowPendingTasks {
   if (active && active !== document.body) {
     active.blur?.();
   }
-  if (window.scrollX !== 0 || window.scrollY !== 0) {
-    window.scrollTo({ left: 0, top: 0, behavior: "instant" });
-  }
+  // Through the runtime's own scroll offset, not scrollX/scrollY/scrollTo: test code replaces
+  // those (reka-ui defines window.scrollY, and a read-only HTMLElement.prototype.scrollTop,
+  // without restoring them), and a throwing setter here skipped the rest of the reset.
+  document.documentElement?._setScrollOffset(0, 0);
   resetDocumentTree(document);
   document._clearCookies();
 

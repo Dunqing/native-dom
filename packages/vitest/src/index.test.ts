@@ -375,6 +375,28 @@ describe("native-dom Vitest environment", () => {
     }
   });
 
+  it("resets the window when a test replaced its scroll accessors", async () => {
+    const { global, teardown } = await setupEnvironment();
+    const window = global.window;
+    const document = global.document;
+    const fileReset = (global as unknown as Record<symbol, FileReset>)[fileResetKey];
+    const prototype = window.HTMLElement.prototype;
+    try {
+      // As reka-ui's tests leave them: a read-only scrollTop on HTMLElement.prototype and a
+      // window.scrollY that is not 0.
+      Object.defineProperty(prototype, "scrollTop", { configurable: true, value: 20 });
+      Object.defineProperty(window, "scrollY", { configurable: true, writable: true, value: 120 });
+      document.body.innerHTML = "<p>left behind</p>";
+
+      expect(() => fileReset.end("a.test.ts")).not.toThrow();
+      expect(document.body.innerHTML).toBe("");
+    } finally {
+      delete (prototype as { scrollTop?: unknown }).scrollTop;
+      delete (window as { scrollY?: unknown }).scrollY;
+      await teardown();
+    }
+  });
+
   it("installs window global aliases", async () => {
     const { global, teardown } = await setupEnvironment();
 
