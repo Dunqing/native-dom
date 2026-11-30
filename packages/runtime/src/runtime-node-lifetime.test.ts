@@ -83,6 +83,23 @@ describe("node lifetime", () => {
     expect(reclaim()).toBeGreaterThanOrEqual(6);
   });
 
+  it("collects a dropped document whose selection has a range", async () => {
+    // The live range registry held each range's slot, which reaches its document and the
+    // document's selection range: a cycle through the registry that kept every such
+    // document (each Jest test file's, t78).
+    const documents = [false, true].map((select) => {
+      const { document } = new Window();
+      document.body.innerHTML = "<p>text</p>";
+      if (select) {
+        document.getSelection()!.selectAllChildren(document.body);
+        (document as unknown as { range: unknown }).range = document.createRange();
+      }
+      return new WeakRef(document);
+    });
+    await collect();
+    expect(documents.map((document) => document.deref() === undefined)).toEqual([true, true]);
+  });
+
   it("gives nodes in reused slots new ids that stay small integers", () => {
     const { document, host } = setup();
     const seen = new Set<number>();

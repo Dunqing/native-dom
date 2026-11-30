@@ -667,7 +667,7 @@ export class Range {
     writeSlot(slot, [startNode, startOffset, endNode, endOffset]);
     if (!this.#finalized && slot.store) {
       this.#finalized = true;
-      liveRangeFinalizer.register(this, slot);
+      liveRangeFinalizer.register(this, new WeakRef(slot));
     }
   }
 
@@ -1593,9 +1593,18 @@ interface LiveRangeSlot {
 
 // Live ranges by store and handle, so a range can follow its nodes when they
 // are adopted into another document. A range the program drops releases its
-// native live range when it is collected.
+// native live range when it is collected. The registry holds its slot weakly: a
+// held value stays reachable until its range is collected, and the slot reaches its
+// store, which reaches its selection's range, so a strong one never let that document go.
+// While the store lives, `liveRangesByStore` keeps the slot; once the store is gone, so
+// is its native range.
 const liveRangesByStore = new WeakMap<Document, Map<number, LiveRangeSlot>>();
-const liveRangeFinalizer = new FinalizationRegistry<LiveRangeSlot>(releaseSlot);
+const liveRangeFinalizer = new FinalizationRegistry<WeakRef<LiveRangeSlot>>((slot) => {
+  const live = slot.deref();
+  if (live) {
+    releaseSlot(live);
+  }
+});
 
 function readSlot(slot: LiveRangeSlot): RangePoints {
   const store = slot.store;
