@@ -16,6 +16,8 @@ mod document;
 #[cfg(feature = "layout")]
 mod layout;
 mod napi_helpers;
+#[cfg(all(feature = "native-profiler", unix, not(test)))]
+mod native_profiler;
 mod node;
 mod parser;
 mod query;

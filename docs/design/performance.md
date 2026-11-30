@@ -306,3 +306,33 @@ research branch (`research/browser-mode-on-native-dom`): it keeps samples of
 collected objects, which `node --heap-prof` drops. Time with interleaved runs
 of a release binding, as `AGENTS.md` describes, and report a microbenchmark as
 one, not as an end-to-end result.
+
+### Native profiling
+
+A binding built with the `native-profiler` cargo feature samples its whole
+process with pprof-rs, driven by `setitimer(ITIMER_PROF)` and SIGPROF, so it
+needs no `perf_event` access. The feature is off by default and is never part
+of a published binding. When the binding loads with
+`NATIVE_DOM_NATIVE_PROF_DIR` set, each process writes
+`native-<pid>.folded` there as it exits (folded stacks, root first):
+
+```sh
+(cd packages/native-core && pnpm exec napi build --platform --release --features native-profiler)
+pnpm --filter @native-dom/bench bench:real:install
+pnpm --filter @native-dom/bench bench:real:raw -- --suite=nuxt-ui --dom=native-dom --runs=1 --warmup=0 \
+  --env=NATIVE_DOM_NATIVE_PROF_DIR=/tmp/native-prof \
+  --env=NODE_OPTIONS=--require=$PWD/packages/bench/src/realworld-cpu-prof-exit.cjs
+```
+
+The preload makes Vitest's workers exit on SIGTERM, so they write their
+files. Don't combine the feature with `--cpu-prof`, since V8's profiler also
+uses SIGPROF. The kernel delivers at most one SIGPROF per tick, so the sampling
+rate is `CONFIG_HZ` (250 Hz on the cloud machines) whatever
+`NATIVE_DOM_NATIVE_PROF_HZ` asks for. JavaScript frames have no unwind info,
+so a sample taken in JavaScript has no frames, and one taken in Rust stops at
+the napi entry point. The research branch's `scripts/perf/t80/rank-native.mjs`
+splits the samples into Rust, JS execution, compilers, GC and other V8 work,
+and ranks the binding's entry points. On Nuxt UI and Ariakit at 70eefa3, Rust
+was 1.1% and 3.2% of the worker processes' CPU, so own cost there is mostly
+the runtime's JavaScript and V8's per-worker compile
+(`research/browser-mode/data/2026-11-30-t80-nuxt-ui/`).

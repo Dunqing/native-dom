@@ -51,6 +51,9 @@ stylo_taffy = { version = "=0.3.0-beta.6", optional = true, default-features = f
 # and other targets keep the system allocator. `skip_collect_on_exit` leaves cleanup at
 # process exit to the OS. On Linux the addon is loaded with dlopen, so mimalloc must use
 # dynamic TLS, and `no_opt_arch` keeps aarch64 builds compatible with ARMv8.0 CPUs.
+[target.'cfg(unix)'.dependencies]
+pprof = { version = "0.15", optional = true, default-features = false, features = ["cpp"] }
+
 [target.'cfg(target_os = "macos")'.dependencies]
 mimalloc-safe = { version = "0.1.70", features = ["skip_collect_on_exit"] }
 
@@ -68,6 +71,9 @@ mimalloc-safe = { version = "0.1.70", features = [
 default = ["stylo"]
 # Counts Rust allocator calls for the zero-allocation binding check.
 alloc-counter = []
+# In-process SIGPROF sampling profiler for performance research
+# (src/native_profiler.rs). Never part of a published binding.
+native-profiler = ["dep:pprof"]
 # Computes styles with Stylo (Servo's style engine): getComputedStyle, CSSOM
 # declarations and stylesheets. The runtime requires it.
 stylo = [
