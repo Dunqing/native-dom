@@ -16,6 +16,78 @@ test("clicks and types through locators", async () => {
   await expect.element(page.getByRole("button")).toBeInTheDocument();
 });
 
+test("keys after fill edit at the caret", async () => {
+  document.body.innerHTML = `<input>`;
+  const input = document.querySelector("input")!;
+  await page.getByRole("textbox").fill("1234");
+  expect([input.selectionStart, input.selectionEnd]).toEqual([4, 4]);
+  await userEvent.keyboard("{Backspace}");
+  expect(input.value).toBe("123");
+  await userEvent.keyboard("{ArrowLeft}{ArrowLeft}5");
+  expect(input.value).toBe("1523");
+});
+
+test("arrow keys, Home and End move and extend the caret as in Chromium", async () => {
+  document.body.innerHTML = `<input value="abcdef"><textarea>one\ntwo three\nsix</textarea>`;
+  const input = document.querySelector("input")!;
+  const keys: string[] = [];
+  input.addEventListener("keydown", (event) => keys.push(`${event.key}:${event.shiftKey}`));
+  input.focus();
+  input.setSelectionRange(2, 4);
+  await userEvent.keyboard("{ArrowLeft}");
+  expect([input.selectionStart, input.selectionEnd]).toEqual([2, 2]);
+  await userEvent.keyboard("{Shift>}{ArrowRight}{ArrowRight}{/Shift}");
+  expect([input.selectionStart, input.selectionEnd, input.selectionDirection]).toEqual([
+    2,
+    4,
+    "forward"
+  ]);
+  await userEvent.keyboard("{Shift>}{Home}{/Shift}");
+  expect([input.selectionStart, input.selectionEnd, input.selectionDirection]).toEqual([
+    0,
+    2,
+    "backward"
+  ]);
+  await userEvent.keyboard("{ArrowDown}");
+  expect([input.selectionStart, input.selectionEnd]).toEqual([6, 6]);
+  await userEvent.keyboard("{ArrowUp}");
+  expect([input.selectionStart, input.selectionEnd]).toEqual([0, 0]);
+  expect(keys).toEqual([
+    "ArrowLeft:false",
+    "Shift:true",
+    "ArrowRight:true",
+    "ArrowRight:true",
+    "Shift:true",
+    "Home:true",
+    "ArrowDown:false",
+    "ArrowUp:false"
+  ]);
+
+  const textarea = document.querySelector("textarea")!;
+  textarea.focus();
+  textarea.setSelectionRange(6, 6);
+  await userEvent.keyboard("{Home}");
+  expect(textarea.selectionStart).toBe(4);
+  await userEvent.keyboard("{End}");
+  expect(textarea.selectionStart).toBe(13);
+  await userEvent.keyboard("{ArrowDown}");
+  expect(textarea.selectionStart).toBe(17);
+  // Up keeps the column Down started from (9), as Chromium does.
+  await userEvent.keyboard("{ArrowUp}");
+  expect(textarea.selectionStart).toBe(13);
+  await userEvent.keyboard("{ArrowUp}");
+  expect(textarea.selectionStart).toBe(3);
+  await userEvent.keyboard("{ArrowUp}");
+  expect(textarea.selectionStart).toBe(0);
+
+  // A page that cancels the keydown keeps the caret.
+  input.addEventListener("keydown", (event) => event.preventDefault());
+  input.focus();
+  input.setSelectionRange(3, 3);
+  await userEvent.keyboard("{ArrowLeft}{Home}");
+  expect(input.selectionStart).toBe(3);
+});
+
 test("viewport resizes the window", async () => {
   await page.viewport(400, 300);
   expect([innerWidth, innerHeight]).toEqual([400, 300]);

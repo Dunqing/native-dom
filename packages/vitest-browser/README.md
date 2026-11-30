@@ -51,6 +51,8 @@ The plugin sets:
 
 The keyboard and pointer actions run through `@testing-library/user-event`, which the package loads on the first action of a test file, not with its setup file.
 
+Where user-event and Chromium differ, the package performs Chromium's default action itself: in text inputs and textareas, the arrow keys, Home and End move the caret (Shift extends the selection; ArrowUp and ArrowDown go to the start and end of an input, and between the hard lines of a textarea), and Ctrl or Meta with V, X, C, Backspace and Delete paste, cut, copy and delete a word.
+
 ## Custom commands
 
 A project's `test.browser.commands` run in the browser provider's Node process, which isn't there. Register in-process versions from a setup file:

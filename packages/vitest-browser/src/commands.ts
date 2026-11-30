@@ -71,6 +71,8 @@ async function user(): Promise<UserEvent> {
 /** Forgets the keyboard and pointer state between tests (setup.ts). */
 export function resetUser(): void {
   ue = undefined;
+  heldModifiers.clear();
+  lastVertical = null;
   resetPointer();
 }
 
@@ -205,8 +207,16 @@ async function fill(el: any, text: string) {
     if (el.disabled || el.readOnly) {
       throw new Error("fill: element is not editable");
     }
+    // user-event keeps its own copy of the value and selection it last
+    // displayed. Assigning the value through the element (user-event's
+    // interceptor) resets that copy; the prototype setter below then changes it
+    // behind React's value tracker, so React sees the input.
+    el.value = el.value;
     el.select?.();
     setNativeValue(el, text);
+    // Chromium leaves the caret after the inserted text. Through the element, so
+    // user-event drops the select-all it recorded for the old value.
+    el.setSelectionRange?.(text.length, text.length);
   } else {
     throw new Error("fill: element is not an <input>, <textarea> or [contenteditable]");
   }
@@ -309,13 +319,17 @@ async function pressAndRelease(target: Element, coords: object, keys: string) {
 // the clipboard (user-event types a "v"), and Ctrl+Backspace and Ctrl+Delete
 // delete a word. Vitest's userEvent.paste(), cut() and copy() send these
 // chords with Playwright's "ControlOrMeta", which user-event does not know.
-type KeyToken = { raw: string; key: string; release: boolean; hold: boolean };
+type KeyToken = { raw: string; key: string; release: boolean; hold: boolean; plain: boolean };
 
 const keyForCode: Record<string, string> = {
   ControlLeft: "Control",
   ControlRight: "Control",
   MetaLeft: "Meta",
   MetaRight: "Meta",
+  ShiftLeft: "Shift",
+  ShiftRight: "Shift",
+  AltLeft: "Alt",
+  AltRight: "Alt",
   KeyV: "v",
   KeyX: "x",
   KeyC: "c",
@@ -328,14 +342,20 @@ function keyTokens(text: string): KeyToken[] {
   for (let index = 0; index < text.length;) {
     const char = text[index]!;
     if ((char === "{" || char === "[") && text[index + 1] === char) {
-      tokens.push({ raw: char + char, key: char, release: false, hold: false });
+      tokens.push({ raw: char + char, key: char, release: false, hold: false, plain: true });
       index += 2;
       continue;
     }
     if (char === "{" || char === "[") {
       const end = text.indexOf(char === "{" ? "}" : "]", index + 1);
       if (end === -1) {
-        tokens.push({ raw: text.slice(index), key: "", release: false, hold: false });
+        tokens.push({
+          raw: text.slice(index),
+          key: "",
+          release: false,
+          hold: false,
+          plain: false
+        });
         break;
       }
       const match = /^(\/)?([^>]*)(>\d*(\/)?)?$/.exec(text.slice(index + 1, end))!;
@@ -348,47 +368,69 @@ function keyTokens(text: string): KeyToken[] {
           raw,
           key: " ",
           release: Boolean(match[1]),
-          hold: Boolean(match[3]) && !match[4]
+          hold: Boolean(match[3]) && !match[4],
+          plain: !match[1] && !match[3]
         });
         index = end + 1;
         continue;
       }
       const key = char === "[" ? (keyForCode[name] ?? name) : name;
       const raw = `${char}${match[1] ?? ""}${name}${match[3] ?? ""}${char === "{" ? "}" : "]"}`;
-      tokens.push({ raw, key, release: Boolean(match[1]), hold: Boolean(match[3]) && !match[4] });
+      tokens.push({
+        raw,
+        key,
+        release: Boolean(match[1]),
+        hold: Boolean(match[3]) && !match[4],
+        plain: !match[1] && !match[3]
+      });
       index = end + 1;
       continue;
     }
-    tokens.push({ raw: char, key: char, release: false, hold: false });
+    tokens.push({ raw: char, key: char, release: false, hold: false, plain: true });
     index++;
   }
   return tokens;
 }
 
+// Modifiers held down by an earlier keyboard() call stay held, as they do in
+// user-event's own keyboard state, until released or the test ends.
+const heldModifiers = new Set<string>();
+const modifierKeys = new Set(["Control", "Meta", "Shift", "Alt"]);
+
 async function keyboardWithEditingShortcuts(text: string) {
-  const held = new Set<string>();
+  const held = heldModifiers;
   let pending = "";
   const flush = async () => {
     if (pending) await (await user()).keyboard(pending);
     pending = "";
   };
   for (const token of keyTokens(text)) {
-    const modifier = token.key === "Control" || token.key === "Meta";
+    const modifier = modifierKeys.has(token.key);
     if (token.release) {
       held.delete(token.key);
     } else if (modifier && token.hold) {
       held.add(token.key);
     }
     const shortcut = token.key.length === 1 ? token.key.toLowerCase() : token.key;
+    const control = held.has("Control") || held.has("Meta");
     if (
       !token.release &&
       !modifier &&
-      (held.has("Control") || held.has("Meta")) &&
+      control &&
       ["v", "x", "c", "Backspace", "Delete"].includes(shortcut)
     ) {
       await flush();
       await editingShortcut(shortcut, held);
       continue;
+    }
+    if (token.plain && !control && !held.has("Alt") && token.key in caretMoves) {
+      let target = (globalThis as any).document.activeElement;
+      while (target?.shadowRoot?.activeElement) target = target.shadowRoot.activeElement;
+      if (caretControl(target)) {
+        await flush();
+        moveCaretByKey(target, token.key, held.has("Shift"));
+        continue;
+      }
     }
     pending += token.raw;
   }
@@ -479,6 +521,141 @@ function deleteWord(target: any, direction: "backward" | "forward") {
   target.value = value.slice(0, from) + value.slice(to);
   target.setSelectionRange(from, from);
   target.dispatchEvent(new InputEventCtor("input", eventInit));
+}
+
+// Caret movement in text controls, as Chromium's default actions do it.
+// user-event moves the caret for ArrowLeft/Right and Home/End only, ignores
+// Shift, and takes Home/End to the ends of a whole <textarea>; it leaves
+// ArrowUp/Down to the page. Lines here are the value's hard lines: there is no
+// soft wrapping to follow.
+const caretMoves: Record<string, true> = {
+  ArrowLeft: true,
+  ArrowRight: true,
+  ArrowUp: true,
+  ArrowDown: true,
+  Home: true,
+  End: true
+};
+const caretKeyCodes: Record<string, number> = {
+  ArrowLeft: 37,
+  ArrowUp: 38,
+  ArrowRight: 39,
+  ArrowDown: 40,
+  Home: 36,
+  End: 35
+};
+const selectableInputTypes = new Set(["text", "search", "url", "tel", "password"]);
+
+function caretControl(target: any): target is HTMLInputElement | HTMLTextAreaElement {
+  if (!target) return false;
+  if (target.localName === "textarea") return true;
+  return target.localName === "input" && selectableInputTypes.has(target.type);
+}
+
+/** Where the caret goes for `key` from `focus`, in `value`; `start`/`end` bound a selection. */
+export function caretDestination(
+  value: string,
+  key: string,
+  focus: number,
+  start: number,
+  end: number,
+  multiline: boolean,
+  extend: boolean,
+  goalColumn?: number
+): number {
+  const lineStart = (position: number) => value.lastIndexOf("\n", position - 1) + 1;
+  const lineEnd = (position: number) => {
+    const next = value.indexOf("\n", position);
+    return next === -1 ? value.length : next;
+  };
+  switch (key) {
+    case "ArrowLeft":
+      // A selection collapses to its start; Shift moves its focus.
+      return !extend && start !== end ? start : Math.max(0, focus - 1);
+    case "ArrowRight":
+      return !extend && start !== end ? end : Math.min(value.length, focus + 1);
+    case "Home":
+      return multiline ? lineStart(focus) : 0;
+    case "End":
+      return multiline ? lineEnd(focus) : value.length;
+    case "ArrowUp": {
+      // On the first line (or in an <input>) the caret goes to the start.
+      const from = !extend && start !== end ? start : focus;
+      const current = lineStart(from);
+      if (!multiline || current === 0) return 0;
+      const previous = lineStart(current - 1);
+      return Math.min(previous + (goalColumn ?? from - current), current - 1);
+    }
+    default: {
+      // ArrowDown: on the last line (or in an <input>) the caret goes to the end.
+      const from = !extend && start !== end ? end : focus;
+      const currentEnd = lineEnd(from);
+      if (!multiline || currentEnd === value.length) return value.length;
+      const next = currentEnd + 1;
+      return Math.min(next + (goalColumn ?? from - lineStart(from)), lineEnd(next));
+    }
+  }
+}
+
+let lastVertical: { target: Element; position: number; column: number } | null = null;
+
+function moveCaretByKey(
+  target: HTMLInputElement | HTMLTextAreaElement,
+  key: string,
+  shift: boolean
+) {
+  const KeyboardEventCtor = (globalThis as any).KeyboardEvent;
+  const init = {
+    key,
+    code: key,
+    keyCode: caretKeyCodes[key],
+    which: caretKeyCodes[key],
+    shiftKey: shift,
+    bubbles: true,
+    cancelable: true,
+    composed: true
+  };
+  if (target.dispatchEvent(new KeyboardEventCtor("keydown", init))) {
+    const start = target.selectionStart ?? 0;
+    const end = target.selectionEnd ?? 0;
+    const backward = target.selectionDirection === "backward";
+    const anchor = backward ? end : start;
+    const focus = backward ? start : end;
+    const multiline = target.localName === "textarea";
+    const vertical = multiline && (key === "ArrowUp" || key === "ArrowDown");
+    // Up and Down keep the column the first of them started from, as long as
+    // nothing else moved the caret in between.
+    const goal =
+      vertical && lastVertical?.target === target && lastVertical.position === focus
+        ? lastVertical.column
+        : undefined;
+    const destination = caretDestination(
+      target.value,
+      key,
+      focus,
+      start,
+      end,
+      multiline,
+      shift,
+      goal
+    );
+    lastVertical = vertical
+      ? {
+          target,
+          position: destination,
+          column: goal ?? focus - (target.value.lastIndexOf("\n", focus - 1) + 1)
+        }
+      : null;
+    // Through the element, so user-event's record of the selection follows.
+    if (!shift) {
+      target.setSelectionRange(destination, destination);
+    } else if (destination < anchor) {
+      target.setSelectionRange(destination, anchor, "backward");
+    } else {
+      target.setSelectionRange(anchor, destination, destination === anchor ? "none" : "forward");
+    }
+  }
+  target.dispatchEvent(new KeyboardEventCtor("keyup", init));
 }
 
 const builtins: Record<string, Handler> = {
