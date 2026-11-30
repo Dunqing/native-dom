@@ -1,0 +1,13 @@
+{
+  "task": "t113",
+  "status": "landed",
+  "sha": "dbe70bd",
+  "gate": "pass (full AGENTS.md gate incl. layout tests, rerun after rebasing onto 710ff6a); CI not run, billing",
+  "summary": "Node.replaceChild(node, node) returned early, so live ranges and mutation observers missed the change. It now removes the node and inserts it before its next sibling, as the DOM Standard and Chromium do (range at (div,2) -> [1,1]; observers get a removal and an addition record). Regression test in runtime-core.test.ts. WPT full manifest (release binding, on the pre-rebase commit; rebase brought only bench commits): 99271/106580 subtests, 0 unexpected. Per-file vs main's report.json: Range-mutations-replaceChild 50->60/60, MutationObserver-childList 23->24/40, selection-range-after-editinghost-removed 2->4/4; no file dropped. realGaps entries for the replaceChild and selection files removed; MutationObserver-childList reason updated. happy-dom upstream: unchanged (only a timing value in a message differed; not committed).",
+  "gotchas": [
+    "pnpm -w check typechecks tests with noUncheckedIndexedAccess-style rules: HTMLCollection[1] is TS7053; use .item(1).",
+    "Rewriting tests/compat/wpt/manifest.json through json.dumps reformats it; delete entries with a line edit instead.",
+    "The stop hook flags napi .swp/.tmp staging files while a gate is building; they are not work to commit."
+  ],
+  "wip_branch": "wip/perf-2-t113"
+}
