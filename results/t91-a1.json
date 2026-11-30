@@ -1,0 +1,25 @@
+{
+ "task": "t91",
+ "attempt": 1,
+ "status": "landed",
+ "sha": {
+  "main": "c22bae0 (docs(migration): note that timer handles are integers, on 8eb523e)",
+  "research": "bdaf835 (research/browser-mode/data/2026-11-30-t91-timer-handles)"
+ },
+ "gate": "Docs-only: pnpm -w fmt exit 0 on c22bae0 (rebased on origin/main 8eb523e). CI not run (billing).",
+ "summary": [
+  "Every real-world suite (14), native-dom only, release binding, runs=1, at main 41727db; vueuse, reka-ui-core and tanstack-lit-query also at 3c43c22 (before a6cbfb7; native-core identical). Pass counts at 41727db: tanstack-react-query 447, tanstack-solid-query 259, tanstack-query-core 1658, tanstack-lit-query 307 + 1 fail, nuxt-ui 3485 (+3 accepted runInPlace known failures), vueuse 900 (31 skipped, 1 todo), tldraw-editor 1185, tldraw-ui 395, element-plus 2478, mui-material 5330, lexical 11854 (+15 expected fail), reka-ui-core 7073, ariakit 2160 (+14 accepted known failures), mantine 15352. Against the baseline (the harness's 'passes with known failures skipped'), 11 suites pass as before; vueuse and reka-ui-core now fail; tanstack-lit-query failed before t90 as well.",
+  "BREAK, caused by t90 (vueuse and reka-ui-core: same pass counts at 3c43c22 and exit 0 there; at 41727db every test passes but the run exits 1 on unhandled errors, 2 in vueuse, 14 in reka-ui-core): TypeError: this.timeout.unref is not a function at Parser.setTimeout (node:internal/deps/undici/undici:6148, Node 22.23.5). Node's bundled undici calls the global setTimeout, which in @native-dom/vitest is the window's and now returns an integer, then unrefs it. The path is native-dom's own network stack: window.fetch (packages/runtime/src/window-options.ts hostFetch) and XMLHttpRequest (xml-http-request.ts, which calls window.fetch). So any real (unmocked) HTTP request from a test through native-dom's fetch or XHR now throws in Node, not only user code calling .unref().",
+  "Call sites: reka-ui-core, @iconify/vue 4.3.0 (dist/iconify.mjs send) fetches api.iconify.design icons from story components; errors in Select (4), Combobox (2), Autocomplete, Checkbox, ContextMenu, NumberField, Popover, Rating, TagsInput, Tree test files. vueuse, packages/integrations/useAxios/index.test.ts: axios XHR adapter -> @mswjs/interceptors 0.41.9 passthrough -> native-dom XMLHttpRequest -> window.fetch to jsonplaceholder.typicode.com. Found with a preload that logs a stack per fetch (scripts/fetch-hook.mjs on the research branch).",
+  "Not changed (brief: user decides). Options for the user: (a) have the runtime's host fetch/XHR run undici with Node's timers (e.g. keep Node's globalThis.setTimeout for host code and give only page code the integer-returning window timer; global timers are the window's, so this means separating them), (b) return an integer-valued handle that still has unref/ref (typeof would no longer be 'number', which is what bits-ui's spy needed), (c) record the two suites' errors as accepted. A static grep of all ten repos found no direct .unref()/.ref()/.hasRef()/.refresh() on timer handles; TanStack's ManagedTimerId type already accepts number.",
+  "tanstack-lit-query: 'createQueryController > should rebind cleanly with later recovery when reconnecting under a different provider' fails 3/3 at 41727db and at 3c43c22 (expected 3 queryCalls, got 2): not t90. main 8eb523e (landed meanwhile) records it as a known failure.",
+  "Migration note: docs/migration.md 'Fix: timer handles are integers' under From jsdom, linked from the happy-dom list. It doesn't mention the undici break, which is a native-dom defect pending the user's decision; update the note if a compat option lands."
+ ],
+ "gotchas": [
+  "bench:real JSON and text output have no pass counts and logs are written only for failing runs; for counts I patched realworld.ts locally (write the log when T91_LOG is set) and reverted it. A --log-all flag would help (t81's area).",
+  "A run with only unhandled errors shows 'N passed' and no failed tests but exits 1; the harness still treats it as a failing suite.",
+  "The undici break needs network reaching the host (here through the agent proxy); in an offline container the request may fail earlier and the error may not show, so a pass there doesn't clear it.",
+  "Cloning by --filter=blob:none and checking out the pinned commits for all 10 repos plus installs took about 15 min here; suites total about 20 min native-dom-only (ariakit 524 s)."
+ ],
+ "wip_branch": null
+}
