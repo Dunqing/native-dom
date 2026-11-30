@@ -202,6 +202,11 @@ for the collection), and with a full collection every 5000 replaces it stayed at
 against base's 560 MB. Native memory isn't reported to V8, so it doesn't bring a
 collection sooner.
 
-## Not done yet
+## Links stored twice
 
-- Links are still stored twice (the node record and the mirror; t48 design 2).
+Links stay stored twice, in the node record and in the mirror (t48 design 2). Storing
+them once (stage 3a) was decided not worth it (2026-11-29, t75): per worker, node storage
+(native heap outside V8) is about 5-10 MB on the real-world suites, against jsdom's 4-5
+MB, and storing links once would save about 20 B per node, about 2 MB per 100k live
+nodes. Where native-dom's peak memory is above jsdom's or happy-dom's, the excess is
+elsewhere (board `results/t75-a1.json`).
