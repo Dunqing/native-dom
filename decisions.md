@@ -115,3 +115,7 @@ The user said "follow your recommendation", answering: (1) t104's gate question:
 ## 2026-11-30 ~11:58 t103 follow-ups (relayed by the report session)
 
 Under the user's "go, queue the audit fixes" (~09:19), the report session added: (1) fix t102's (384aef5) WPT subtest regressions that whole-file realGaps hid (radio-disconnected-group-owner 6->1/8, moveBefore-radio-groups 6->5, radio.html 9->8, form-validation-validity-valid 35->34, valueMissing 77->76): t112, front of queue_order, after t106 (forms.ts overlap); t110 now also depends on t112. (2) audit C2, Range live ranges for replaceChild(node, node): t113 (after t105, index.ts overlap). Item (3), per-subtest or pass-count realGaps entries, is a mechanism change put to the user; not added.
+
+## 2026-11-30 ~12:13 WPT expected pass counts (relayed by the report session)
+
+The user said "ok" to: queue per-file expected pass counts for WPT known gaps (realGaps and the other whole-file classifications), so a run reports a file whose pass count drops below its recorded count as unexpected (increases are a note to update the count); seeded from a full run on current main; documented in packages/bench/README.md. Added as t114, after t112 and t113 (they change counts in the same files) and t81 (owns packages/bench, including its README). Folded in: a one-line check of mui-material's known failure '<Select /> prop: multiple should serialize multiple select value' (may pass after t106).
