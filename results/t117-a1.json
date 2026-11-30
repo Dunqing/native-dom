@@ -1,0 +1,24 @@
+{
+  "task": "t117",
+  "status": "landed",
+  "sha": "765194e",
+  "wip_branch": "wip/perf-2-t117",
+  "gate": "Passed on the pre-rebase commit (38ab757 + follow-up): cargo fmt, check, typecheck, test, build, pack:js:check, test:consumer, layout build + package tests, all native-core.yml steps, release:packages:pack. Rerun after rebasing on 45b3d0b (765194e): everything passed except 2 tests in packages/bench/src/realworld-own-cost.test.ts, which time out for an environmental reason unrelated to the change (see gotchas). CI not run, billing.",
+  "summary": [
+    "Item 1 done: timers 'window' removed as a user option (Window, @native-dom/vitest, jest-environment, register throw with the replacement). vitest-browser selects integer ids through an internal channel, environmentOptions['@native-dom/vitest-browser'].integerTimerIds, mapped to a runtime Symbol.for option. The timer-free Agent / dispatcher swap stays, because browser mode still needs it.",
+    "Item 2 DROPPED: the cost check passed with reuseWorkers (tanstack-react-query B 2.69-2.74 s vs A/A 2.62-2.82 s; vueuse B 5.42-5.70 s vs A/A 5.35-5.89 s, 3 interleaved rounds, same release install). It failed 'not noisy': VueUse printed 83-110 lines for its 131 files, TanStack React Query 18-19 for 24, mostly {timeouts:1}, interleaved with the dot reporter. The report stays opt-in (NATIVE_DOM_VITEST_LEFTOVERS=1).",
+    "Item 3 done: environmentOptions.nativeDom.url/html in @native-dom/vitest (and so vitest-environment), testEnvironmentOptions.nativeDom.url/html in jest-environment, register({url, html}).",
+    "Item 4 partly done: Window innerWidth/innerHeight options removed (throw, naming width/height); the happy-dom compat shim maps happy-dom's deprecated options. settings.viewport kept with the settings object (item 5).",
+    "Item 5 DROPPED: the happy-dom upstream comparison passes happy-dom's settings through new Window({settings}) (BrowserFrame shim), and the runtime reads settings flags (enableJavaScriptEvaluation, disableCSSFileLoading, disableComputedStyleRendering, device.*). Window.test.ts's 12 tests pass on it.",
+    "Item 6 done: NATIVE_DOM_CODE_CACHE and NATIVE_DOM_SHARE_SHEETS removed (no bench script used them); setting either throws at runtime load.",
+    "Item 7 done: no real-world suite sets NATIVE_DOM_VITEST_DISABLE_MATCH_MEDIA/_RESIZE_OBSERVER, and all pass without them. Both now throw, naming the replacements vi.stubGlobal('matchMedia', undefined) and delete globalThis.ResizeObserver (checked in a real Vitest run: both also clear window.*).",
+    "Item 8 DROPPED: pnpm -w test, CI's check job and test:consumer run on the default binding without layout, so NATIVE_DOM_VITEST_ALLOW_NO_LAYOUT stays (documented developer-only).",
+    "Docs: new docs/options.md (every option and env var, user-facing vs developer-only), docs/migration.md 'Removed options', defaults.md 'Options' decision, READMEs.",
+    "Verification on 38ab757 (pre-rebase, same code): happy-dom upstream 5286/5463 pass, 177 expected, 0 unexpected (unchanged); all 14 real-world suites run one at a time on native-dom with a release install, each exit 0 (no failures beyond known failures). WPT not run: runtime behavior with default options is unchanged (option parsing and env-var checks only)."
+  ],
+  "gotchas": [
+    "packages/bench realworld-own-cost.test.ts uses fake PIDs 101/102 as 'running worker' markers; in this container (after a worker restart) PIDs 100-102 are live environment-manager processes, hidden from ps but visible in /proc. process.kill(pid,0) succeeds, settledProfiles waits 60 s and both tests time out. Fix: use PIDs that can't exist (e.g. above /proc/sys/kernel/pid_max). Not fixed here (outside t117's files).",
+    "Removed env vars are checked at runtime module load (window-options.ts); a test that spawns the runtime must blank NATIVE_DOM_CODE_CACHE/SHARE_SHEETS with '' (empty is allowed), not inherit them."
+  ],
+  "finding": "Items 2, 5 and 8 dropped with reasons (noise, happy-dom compat dependency, gate on a no-layout binding); item 4 partial (settings.viewport kept with settings)."
+}
