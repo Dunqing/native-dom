@@ -79,3 +79,7 @@ After t90 made window timers return integer ids (as Chromium), run every real-wo
 ## 2026-11-30 ~05:51 tanstack-lit-query triage; reka-ui nonce known failure (report session, under the user's delegation)
 
 Queue a triage of tanstack-lit-query 'should rebind cleanly ... under a different provider' (fails on main and before t88; not a known failure): bisect, fix with Chromium behavior, or record a known failure with the cause if Chromium fails it too or the suite/harness causes it. Added as t92. t88's reka-ui-core known failure (Viewport nonce attribute; Chromium fails it too) is accepted as recorded.
+
+## 2026-11-30 ~06:25 Host timers vs window timers (t90 regression)
+
+The user said "Go with (a), queue it as a task" (typed in dispatcher 6's session) and "Yes, queue (a) with the opt-in option" (relayed by the report session). Native-dom's own host networking (hostFetch, XMLHttpRequest, other runtime code reaching undici) uses Node's timers; page code keeps the window's integer-returning timers (Chromium). Plus an opt-in environment option (e.g. nativeDom.timers: 'window' default | 'node') in @native-dom/vitest and @native-dom/jest-environment, documented in docs/migration.md. Added as t93.
