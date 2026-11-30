@@ -1,0 +1,18 @@
+{
+  "model": null,
+  "session": null,
+  "wip_branch": null,
+  "blocked_by": null,
+  "archived": false,
+  "id": "t84",
+  "title": "Vuetify browser-mode pass count check (976 vs 1410) and threads crash",
+  "depends_on": [],
+  "status": "running",
+  "attempts": 1,
+  "approval": "The user said \"Yes, go ahead with that order\" (2026-11-30, relayed by the report session).",
+  "files": [
+    "bisect fix wherever the culprit is (outside t74's hot paths and t83's store accounting; coordinate if it lands there)",
+    "packages/bench/README.md or packages/vitest-browser README, research configs"
+  ],
+  "brief": "From the user's \"Yes, go ahead with that order\" (decisions.md ~01:47), item 1. t82 found Vuetify's browser project at main's install passed only 976/1491 (t68 had 1410 at d130337; results/t68-a1.json) and the threads pool crashed ('Worker exited unexpectedly'); forks ran. Rerun Vuetify via @native-dom/vitest-browser at main with t58's/t68's config and install (separate install copy, its own fsModuleCachePath; t68: --setup with in-process custom commands from research/browser-mode/scripts/perf/t58/configs/vuetify/vuetify-commands.ts; layout binding), threads and forks. If it's really below t68's count at d130337, bisect d130337..main to the culprit, fix it (Chromium behavior), and confirm threads no longer crash. If it's a config/install difference, document it in packages/bench/README.md or the vitest-browser README and fix the research configs. Gate, WPT full manifest and happy-dom upstream 0 unexpected for any runtime change. Gotchas: pnpm -w build rebuilds native-core without layout over a layout build, so build napi --features layout last (t68); with a shared CARGO_TARGET_DIR touch sources and compare .node md5s per bisect step (t72); runtime-only commits can be bisected by swapping runtime+vitest dist from the same commit (t77)."
+}

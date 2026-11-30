@@ -1,0 +1,21 @@
+{
+  "model": null,
+  "session": null,
+  "wip_branch": null,
+  "blocked_by": null,
+  "archived": false,
+  "id": "t87",
+  "title": "Package E: text-control selectionchange and setRangeText",
+  "depends_on": [
+    "t86"
+  ],
+  "status": "todo",
+  "attempts": 0,
+  "approval": "The user said \"Yes, go ahead with that order\" (2026-11-30, relayed by the report session).",
+  "files": [
+    "packages/runtime/src/html-interaction.ts",
+    "packages/runtime/src/input-values.ts",
+    "range.ts only for text-control selection"
+  ],
+  "brief": "From the user's \"Yes, go ahead with that order\" (decisions.md ~01:47), item 4 (G1 package E). Text-control selectionchange (fires per Chromium, including setRangeText on empty controls) and setRangeText selection updates. Done: selection/textcontrols/selectionchange.html (4 of 60 real-gap) and related textcontrols files pass; check bits-ui pin-input failures ('should correctly replace characters when navigating with Arrow' x2, 'should cancel pending selection-sync timers', 'should handle backspace appropriately'; link unverified) and turn green those it fixes. Depends on t86 only for order (forms/activation code is adjacent). Each fix task: listed known failures/WPT subtests green, WPT full manifest and happy-dom upstream 0 unexpected, real-world pass counts not lower; gate (+ native-core.yml steps if native-core changes). G1's data: results/t82-a1.json and research 08a929b (research/browser-mode/data/2026-11-30-usage-gaps/ranked-gaps.json). Gotchas (t82/t75): suite install copies are hard links (write+rename); bench:real:install doesn't clone suites; research browser configs need the layout binding (copy the .so via cp+mv over the hard-linked .node); first run in a fresh suite root is warmup; the usage counter (packages/bench/src/realworld-usage-hook.mjs) is available to confirm calls."
+}

@@ -1,0 +1,21 @@
+{
+  "model": null,
+  "session": null,
+  "wip_branch": null,
+  "blocked_by": null,
+  "archived": false,
+  "id": "t85",
+  "title": "Package A: pseudo-element computed style (getComputedStyle ::before/::after)",
+  "depends_on": [
+    "t74"
+  ],
+  "status": "todo",
+  "attempts": 0,
+  "approval": "The user said \"Yes, go ahead with that order\" (2026-11-30, relayed by the report session).",
+  "files": [
+    "packages/runtime/src/css.ts (pseudo-element computed declarations)",
+    "packages/native-core/src/ (Stylo pseudo-element cascade, native computed-style entry points)",
+    "benchmarks/realworld-known-failures (Ariakit entries it fixes)"
+  ],
+  "brief": "From the user's \"Yes, go ahead with that order\" (decisions.md ~01:47), item 2 (G1 package A). After t74, which works on the same style code (CSS style proxy, styloComputedStyleFor). First triage Ariakit's 19 accessible-name ('role or accessible name query fails') known failures in Chromium (Ariakit has a browser project) to confirm they come from pseudo-element computed style; then implement getComputedStyle(el, '::before'/'::after') per Chromium (content, visibility, resolved values) and turn green the Ariakit failures it fixes plus the getComputedStyle-pseudo*.html WPT subtests that don't need layout (css/cssom/getComputedStyle-pseudo.html 19 real-gap, -with-argument 5, -picker 3, -picker-icon 2, -checkmark 2; css/selectors/webkit-pseudo-element.html 3). Measure Ariakit own cost before/after (getComputedStyle is 442k calls there; no regression). t83 (store memory reported to V8) may touch native-core: rebase carefully. Each fix task: listed known failures/WPT subtests green, WPT full manifest and happy-dom upstream 0 unexpected, real-world pass counts not lower; gate (+ native-core.yml steps if native-core changes). G1's data: results/t82-a1.json and research 08a929b (research/browser-mode/data/2026-11-30-usage-gaps/ranked-gaps.json). Gotchas (t82/t75): suite install copies are hard links (write+rename); bench:real:install doesn't clone suites; research browser configs need the layout binding (copy the .so via cp+mv over the hard-linked .node); first run in a fresh suite root is warmup; the usage counter (packages/bench/src/realworld-usage-hook.mjs) is available to confirm calls."
+}

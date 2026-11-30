@@ -1,0 +1,20 @@
+{
+  "model": null,
+  "session": null,
+  "wip_branch": null,
+  "blocked_by": null,
+  "archived": false,
+  "id": "t88",
+  "title": "Package G: HTML reflection and event handler attributes",
+  "depends_on": [
+    "t87"
+  ],
+  "status": "todo",
+  "attempts": 0,
+  "approval": "The user said \"Yes, go ahead with that order\" (2026-11-30, relayed by the report session).",
+  "files": [
+    "packages/runtime/src/html-constants.ts (reflected attributes, event handler names)",
+    "packages/runtime/src/select-options.ts"
+  ],
+  "brief": "From the user's \"Yes, go ahead with that order\" (decisions.md ~01:47), item 5 (G1 package G). Reflected attributes and handlers native-dom lacks that the suites probe: select.size, autocapitalize, nonce, Document.onreadystatechange (all 14 suites), webkit-prefixed animation/transition handlers; the WPT subtests G1 mapped (8). Done: those members exist and behave as in Chromium, the mapped WPT subtests pass. Each fix task: listed known failures/WPT subtests green, WPT full manifest and happy-dom upstream 0 unexpected, real-world pass counts not lower; gate (+ native-core.yml steps if native-core changes). G1's data: results/t82-a1.json and research 08a929b (research/browser-mode/data/2026-11-30-usage-gaps/ranked-gaps.json). Gotchas (t82/t75): suite install copies are hard links (write+rename); bench:real:install doesn't clone suites; research browser configs need the layout binding (copy the .so via cp+mv over the hard-linked .node); first run in a fresh suite root is warmup; the usage counter (packages/bench/src/realworld-usage-hook.mjs) is available to confirm calls."
+}

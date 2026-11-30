@@ -1,0 +1,20 @@
+{
+  "model": null,
+  "session": null,
+  "wip_branch": null,
+  "blocked_by": null,
+  "archived": false,
+  "id": "t89",
+  "title": "Perf: Vuetify getAnimations polling (Animation.effect/replaceState reads)",
+  "depends_on": [
+    "t84"
+  ],
+  "status": "todo",
+  "attempts": 0,
+  "approval": "The user said \"Yes, go ahead with that order\" (2026-11-30, relayed by the report session).",
+  "files": [
+    "the runtime's Web Animations code (getAnimations, Animation, KeyframeEffect)",
+    "research data"
+  ],
+  "brief": "From the user's \"Yes, go ahead with that order\" (decisions.md ~01:47), item 6. G1 measured Vuetify reading Animation.effect/replaceState 15.6M times (getAnimations polling). Make those reads cheap (cache animation lists/effects between changes, invalidate on change), keeping Chromium behavior; measure Vuetify browser mode vs Chromium in the same run (and bits-ui), plus memory (no regression). After t84 so Vuetify's pass count is settled first. Each fix task: listed known failures/WPT subtests green, WPT full manifest and happy-dom upstream 0 unexpected, real-world pass counts not lower; gate (+ native-core.yml steps if native-core changes). G1's data: results/t82-a1.json and research 08a929b (research/browser-mode/data/2026-11-30-usage-gaps/ranked-gaps.json). Gotchas (t82/t75): suite install copies are hard links (write+rename); bench:real:install doesn't clone suites; research browser configs need the layout binding (copy the .so via cp+mv over the hard-linked .node); first run in a fresh suite root is warmup; the usage counter (packages/bench/src/realworld-usage-hook.mjs) is available to confirm calls."
+}

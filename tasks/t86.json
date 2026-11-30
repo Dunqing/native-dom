@@ -1,0 +1,19 @@
+{
+  "model": null,
+  "session": null,
+  "wip_branch": null,
+  "blocked_by": null,
+  "archived": false,
+  "id": "t86",
+  "title": "Package C: single activation behavior and no double submit",
+  "depends_on": [],
+  "status": "running",
+  "attempts": 1,
+  "approval": "The user said \"Yes, go ahead with that order\" (2026-11-30, relayed by the report session).",
+  "files": [
+    "packages/runtime/src/forms.ts (activation behavior, submission)",
+    "event dispatch activation hooks only as needed",
+    "benchmarks/realworld-known-failures (Ariakit image-submitter entry)"
+  ],
+  "brief": "From the user's \"Yes, go ahead with that order\" (decisions.md ~01:47), item 3 (G1 package C), started early in a free slot because package A waits on t74's style-code overlap. A click activates only the nearest activatable target, and a form submits once (image submitter, requestSubmit, default action vs preventDefault), per Chromium. Done: dom/events/Event-dispatch-single-activation-behavior.html (26 of 132 real-gap) and html/semantics/forms/form-submission-0/form-double-submit-*.html (5 files) pass; Ariakit's 'Enter on an image submitter submits the form twice' known failure removed. Each fix task: listed known failures/WPT subtests green, WPT full manifest and happy-dom upstream 0 unexpected, real-world pass counts not lower; gate (+ native-core.yml steps if native-core changes). G1's data: results/t82-a1.json and research 08a929b (research/browser-mode/data/2026-11-30-usage-gaps/ranked-gaps.json). Gotchas (t82/t75): suite install copies are hard links (write+rename); bench:real:install doesn't clone suites; research browser configs need the layout binding (copy the .so via cp+mv over the hard-linked .node); first run in a fresh suite root is warmup; the usage counter (packages/bench/src/realworld-usage-hook.mjs) is available to confirm calls."
+}
