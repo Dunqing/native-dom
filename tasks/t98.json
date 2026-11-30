@@ -1,0 +1,19 @@
+{
+  "id": "t98",
+  "title": "Node-version safety: tests on 22/24/26, CI matrices, engines",
+  "depends_on": [],
+  "files": [
+    "packages/vitest/ and packages/runtime/ tests for t93's fetch/XHR-in-node-mode and the undici-callback recognition (fixes only for undici name mismatches)",
+    ".github/workflows/ci.yml (test job matrix) and .github/workflows/native-core.yml (release test matrix)",
+    "engines fields in every published package.json"
+  ],
+  "brief": "From the user's \"Yes, queue all three\" (decisions.md ~08:37), item 2. (a) Run t93's fetch/XHR-in-node-mode tests (and the undici-callback recognition: onParserTimeout/onTick/onHttp2SendPing confirmed by an undici stack frame; results/t93-a1.json, 32b379f) on Node 22, 24 and 26; fix any undici name mismatch. (b) Add Node 22 and 26 to ci.yml's test job next to 24 (matrix). (c) Correct engines in all published packages to Vitest 5's range (^22.12.0 || ^24.0.0 || >=26.0.0). (d) Change native-core.yml's release test matrix from 20/22 to 22/24/26. Gate; note CI can't confirm the workflow changes until billing is fixed (validate the YAML locally, e.g. actionlint if available). Node versions: use the repo's toolchain manager or download official builds; Ariakit pins node 26.13.1 via devEngines, which shows how a runtime gets installed here.",
+  "model": null,
+  "status": "running",
+  "session": null,
+  "attempts": 1,
+  "wip_branch": null,
+  "approval": "The user said \"Yes, queue all three\" (2026-11-30, relayed by the report session).",
+  "blocked_by": null,
+  "archived": false
+}
