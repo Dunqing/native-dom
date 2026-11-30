@@ -2,12 +2,14 @@
 // jsdom and happy-dom, in Node, and writes tests/compat/wpt/report.json.
 //
 //   pnpm --filter @native-dom/bench wpt [--dom native-dom,jsdom,happy-dom] [--folders dom/nodes]
-//     [--jobs 4] [--timeout 10000] [--report path] [--no-fetch]
+//     [--jobs 4] [--timeout 10000] [--report path] [--no-fetch] [--update-pass-counts]
 //
 // Each test file runs in its own child process (see worker.ts), so a native
 // crash or abort loses only that file. Failures are
 // classified by tests/compat/wpt/manifest.json; anything it does not list is
-// reported as unexpected.
+// reported as unexpected. tests/compat/wpt/pass-counts.json records how many
+// subtests each file passes; a native-dom file that passes fewer counts the
+// difference as unexpected too, so a classification cannot hide a regression.
 import { execFileSync, fork } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
@@ -52,6 +54,10 @@ const projectRoot = fileURLToPath(new URL("../../../..", import.meta.url));
 const compatRoot = join(projectRoot, "tests", "compat", "wpt");
 const manifest = JSON.parse(readFileSync(join(compatRoot, "manifest.json"), "utf8")) as Manifest;
 const defaultReportPath = join(compatRoot, "report.json");
+const passCountsPath = join(compatRoot, "pass-counts.json");
+const passCounts: Record<string, number> = existsSync(passCountsPath)
+  ? (JSON.parse(readFileSync(passCountsPath, "utf8")) as Record<string, number>)
+  : {};
 const options = parseArguments(process.argv.slice(2));
 const wptRoot = join(projectRoot, ".cache", "wpt");
 // The committed report keeps its raw failures out of the tree; any other
@@ -66,6 +72,7 @@ interface SummaryFile {
   file: string;
   subtests: number;
   pass: number;
+  expectedPass?: number;
   failures?: { name: string; status: string; message?: string; classification: string }[];
 }
 
@@ -129,9 +136,12 @@ for (const { results } of runs.values()) {
 }
 
 for (const [dom, { results, durationMs }] of runs) {
-  (report.environments as Record<string, unknown>)[dom] = summarize(dom, results, durationMs);
-  const totals = (report.environments as Record<string, { totals: Record<string, number> }>)[dom]
-    .totals;
+  const environment = summarize(dom, results, durationMs);
+  (report.environments as Record<string, unknown>)[dom] = environment;
+  if (dom === "native-dom") {
+    checkPassCounts(environment);
+  }
+  const totals = environment.totals;
   console.log(
     `${dom}: ${totals.pass}/${totals.subtests} subtests pass (${percent(totals.pass, totals.subtests)}), ` +
       `${totals.unexpected} unexpected failures, ${(durationMs / 1000).toFixed(0)} s`
@@ -139,6 +149,84 @@ for (const [dom, { results, durationMs }] of runs) {
 }
 
 writeReports(report);
+if (options.updatePassCounts) {
+  updatePassCounts(report);
+}
+
+// Compares each native-dom file's pass count with pass-counts.json. A file
+// below its count adds the missing passes to the unexpected counts, whatever
+// classified its failures; a file above it, or one with no count, is a note to
+// refresh the counts with --update-pass-counts.
+function checkPassCounts(environment: {
+  totals: Record<string, number>;
+  folders: Record<string, Record<string, number>>;
+  files: SummaryFile[];
+}): void {
+  const below: string[] = [];
+  const above: string[] = [];
+  const unrecorded: string[] = [];
+  for (const file of environment.files) {
+    delete file.expectedPass;
+    const expected = passCounts[file.file];
+    if (expected === undefined) {
+      unrecorded.push(file.file);
+      continue;
+    }
+    if (file.pass > expected) {
+      above.push(`${file.file} ${expected} -> ${file.pass}`);
+      continue;
+    }
+    if (file.pass === expected) {
+      continue;
+    }
+    file.expectedPass = expected;
+    below.push(`${file.file} ${expected} -> ${file.pass}`);
+    const folder = manifest.folders.find((candidate) => file.file.startsWith(`${candidate}/`))!;
+    for (const bucket of [environment.totals, environment.folders[folder]]) {
+      bucket.unexpected += expected - file.pass;
+      bucket["below-pass-count"] += expected - file.pass;
+    }
+  }
+  if (below.length > 0) {
+    console.log(`Files passing fewer subtests than pass-counts.json records (unexpected):`);
+    for (const line of below) console.log(`  ${line}`);
+  }
+  if (above.length > 0 || unrecorded.length > 0) {
+    if (above.length > 0) {
+      console.log(`Files passing more subtests than pass-counts.json records:`);
+      for (const line of above) console.log(`  ${line}`);
+    }
+    if (unrecorded.length > 0) {
+      const shown = unrecorded.slice(0, 10).join(", ");
+      const more = unrecorded.length > 10 ? `, and ${unrecorded.length - 10} more` : "";
+      console.log(`${unrecorded.length} files with no recorded pass count: ${shown}${more}`);
+    }
+    if (!options.updatePassCounts) {
+      console.log(
+        `Rerun with --update-pass-counts (or --reclassify=... --update-pass-counts) to record them.`
+      );
+    }
+  }
+}
+
+// Records this run's native-dom pass counts for the files it ran, keeping the
+// others, so a per-folder run refreshes only its folders.
+function updatePassCounts(full: Record<string, unknown>): void {
+  const environment = (full.environments as Record<string, { files: SummaryFile[] } | undefined>)[
+    "native-dom"
+  ];
+  if (!environment) {
+    console.log("No native-dom results; pass-counts.json left unchanged.");
+    return;
+  }
+  const counts = { ...passCounts };
+  for (const file of environment.files) counts[file.file] = file.pass;
+  const sorted = Object.fromEntries(
+    Object.entries(counts).sort(([left], [right]) => left.localeCompare(right))
+  );
+  writeFileSync(passCountsPath, `${JSON.stringify(sorted, null, 2)}\n`);
+  console.log(`wrote ${relative(projectRoot, passCountsPath)} (${environment.files.length} files)`);
+}
 
 // The raw report keeps every failure, for --reclassify; the committed report
 // keeps per-file counts and the first failures of each file, so it stays small.
@@ -395,8 +483,14 @@ function reclassify(path: string): void {
     }
     environment.totals = totals;
     environment.folders = folders;
+    if (dom === "native-dom") {
+      checkPassCounts(environment);
+    }
   }
   writeReports(saved);
+  if (options.updatePassCounts) {
+    updatePassCounts(saved);
+  }
 }
 
 function emptyCounts(): Record<string, number> {
@@ -409,6 +503,7 @@ function emptyCounts(): Record<string, number> {
     "real-gap": 0,
     "harness-limitation": 0,
     unexpected: 0,
+    "below-pass-count": 0,
     unclassified: 0
   };
 }
@@ -514,12 +609,17 @@ function parseArguments(args: string[]) {
     timeoutMs: 10_000,
     report: defaultReportPath,
     reclassify: undefined as string | undefined,
-    fetch: true
+    fetch: true,
+    updatePassCounts: false
   };
   for (const arg of args) {
     if (arg === "--") continue;
     if (arg === "--no-fetch") {
       parsed.fetch = false;
+      continue;
+    }
+    if (arg === "--update-pass-counts") {
+      parsed.updatePassCounts = true;
       continue;
     }
     const [name, value = ""] = arg.split(/=(.*)/s);

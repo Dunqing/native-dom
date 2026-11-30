@@ -3,7 +3,7 @@
     "repository": "https://github.com/web-platform-tests/wpt",
     "commit": "9b7a0c053ee44a9dac18000b6872596e5ff024ca"
   },
-  "generatedAt": "2026-11-30T15:12:51.546Z",
+  "generatedAt": "2026-11-30T15:45:08.015Z",
   "skippedFiles": {
     "reason": "XHTML tests need an XML parser for the test page",
     "count": 51
@@ -11,7 +11,7 @@
   "environments": {
     "native-dom": {
       "dom": "native-dom",
-      "durationMs": 1380511,
+      "durationMs": 1359998,
       "totals": {
         "files": 2631,
         "subtests": 106580,
@@ -21,6 +21,7 @@
         "real-gap": 4736,
         "harness-limitation": 779,
         "unexpected": 0,
+        "below-pass-count": 0,
         "unclassified": 0
       },
       "folders": {
@@ -33,6 +34,7 @@
           "real-gap": 395,
           "harness-limitation": 7,
           "unexpected": 0,
+          "below-pass-count": 0,
           "unclassified": 0
         },
         "css/selectors": {
@@ -44,6 +46,7 @@
           "real-gap": 678,
           "harness-limitation": 47,
           "unexpected": 0,
+          "below-pass-count": 0,
           "unclassified": 0
         },
         "custom-elements": {
@@ -55,6 +58,7 @@
           "real-gap": 730,
           "harness-limitation": 72,
           "unexpected": 0,
+          "below-pass-count": 0,
           "unclassified": 0
         },
         "dom/events": {
@@ -66,6 +70,7 @@
           "real-gap": 90,
           "harness-limitation": 30,
           "unexpected": 0,
+          "below-pass-count": 0,
           "unclassified": 0
         },
         "dom/nodes": {
@@ -77,6 +82,7 @@
           "real-gap": 1771,
           "harness-limitation": 11,
           "unexpected": 0,
+          "below-pass-count": 0,
           "unclassified": 0
         },
         "dom/ranges": {
@@ -88,6 +94,7 @@
           "real-gap": 195,
           "harness-limitation": 0,
           "unexpected": 0,
+          "below-pass-count": 0,
           "unclassified": 0
         },
         "dom/traversal": {
@@ -99,6 +106,7 @@
           "real-gap": 0,
           "harness-limitation": 0,
           "unexpected": 0,
+          "below-pass-count": 0,
           "unclassified": 0
         },
         "html/browsers/the-window-object/named-access-on-the-window-object": {
@@ -110,6 +118,7 @@
           "real-gap": 6,
           "harness-limitation": 0,
           "unexpected": 0,
+          "below-pass-count": 0,
           "unclassified": 0
         },
         "html/interaction/focus": {
@@ -121,6 +130,7 @@
           "real-gap": 97,
           "harness-limitation": 229,
           "unexpected": 0,
+          "below-pass-count": 0,
           "unclassified": 0
         },
         "html/semantics/document-metadata": {
@@ -132,6 +142,7 @@
           "real-gap": 91,
           "harness-limitation": 20,
           "unexpected": 0,
+          "below-pass-count": 0,
           "unclassified": 0
         },
         "html/semantics/forms": {
@@ -143,6 +154,7 @@
           "real-gap": 559,
           "harness-limitation": 254,
           "unexpected": 0,
+          "below-pass-count": 0,
           "unclassified": 0
         },
         "intersection-observer": {
@@ -154,6 +166,7 @@
           "real-gap": 8,
           "harness-limitation": 0,
           "unexpected": 0,
+          "below-pass-count": 0,
           "unclassified": 0
         },
         "resize-observer": {
@@ -165,6 +178,7 @@
           "real-gap": 0,
           "harness-limitation": 0,
           "unexpected": 0,
+          "below-pass-count": 0,
           "unclassified": 0
         },
         "screen-orientation": {
@@ -176,6 +190,7 @@
           "real-gap": 1,
           "harness-limitation": 13,
           "unexpected": 0,
+          "below-pass-count": 0,
           "unclassified": 0
         },
         "selection": {
@@ -187,6 +202,7 @@
           "real-gap": 115,
           "harness-limitation": 96,
           "unexpected": 0,
+          "below-pass-count": 0,
           "unclassified": 0
         }
       },
@@ -17477,7 +17493,7 @@
         {
           "file": "dom/nodes/NodeList-static-length-getter-tampered-2.html",
           "harness": "TIMEOUT",
-          "harnessMessage": "worker did not finish",
+          "harnessMessage": "runner timeout",
           "subtests": 1,
           "pass": 0,
           "failureCounts": {
@@ -17485,9 +17501,9 @@
           },
           "failureSamples": [
             {
-              "name": "(harness)",
-              "status": "TIMEOUT",
-              "message": "worker did not finish",
+              "name": "NodeList (static collection) \"length\" getter tampered",
+              "status": "FAIL",
+              "message": "target.namedItem is not a function",
               "classification": "real-gap"
             }
           ]

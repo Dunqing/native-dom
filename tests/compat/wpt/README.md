@@ -5,7 +5,7 @@ native-dom's correctness reference, next to the [happy-dom upstream suite](../ha
 - Upstream: https://github.com/web-platform-tests/wpt (BSD-3-Clause)
 - Pinned commit: `9b7a0c053ee44a9dac18000b6872596e5ff024ca`
 - Runner: [`packages/bench/src/wpt/run.ts`](../../../packages/bench/src/wpt/run.ts)
-- Results: [`report.json`](report.json); classifications: [`manifest.json`](manifest.json)
+- Results: [`report.json`](report.json); classifications: [`manifest.json`](manifest.json); expected pass counts: [`pass-counts.json`](pass-counts.json)
 
 ## Running
 
@@ -13,8 +13,11 @@ native-dom's correctness reference, next to the [happy-dom upstream suite](../ha
 pnpm --filter @native-dom/bench wpt                          # native-dom, all folders
 pnpm --filter @native-dom/bench wpt -- --dom=native-dom,jsdom,happy-dom
 pnpm --filter @native-dom/bench wpt -- --folders=dom/nodes --dom=native-dom
-pnpm --filter @native-dom/bench wpt -- --reclassify=tmp/wpt-raw-report.json
+pnpm --filter @native-dom/bench wpt -- --reclassify=../../tmp/wpt-raw-report.json
+pnpm --filter @native-dom/bench wpt -- --update-pass-counts   # also records pass counts
 ```
+
+`--report` and `--reclassify` paths are joined to `packages/bench`, even when absolute.
 
 The runner makes a sparse checkout of the pinned commit in `.cache/wpt`, with the selected folders, `resources/`, and the helper scripts tests load by absolute path. Each testharness.js test (`.html`, `.any.js` and `.window.js`) runs in its own child process: the test page becomes a DOM window, its properties are installed on the process's global as Vitest environments do, and the page's scripts run in that global in document order. Results come from testharness.js's completion callbacks. A file that does not finish in 10 s counts as a timeout, and a process that crashes counts as a harness error for that file only.
 
@@ -32,6 +35,10 @@ Categories are tried in this order:
 2. `real-gap` covers files that `realGaps` lists with a reason, whatever else the file uses. Most reasons were generated from the run at the pinned commit; remove an entry once its file passes.
 3. `harness-limitation`, `needs-navigation` and `needs-layout` rules that match the test file's source: testdriver.js input, iframes and other browsing contexts, workers and navigation, and geometry, hit testing and observers. Such a rule only says the file uses something the runner lacks, so it skips failures whose message names a missing API or a wrong result (`exceptMessage`: "is not a function", "is not defined", "did not throw", "is not a valid selector", a wrong exception type), unless the message goes through an iframe or testdriver.js.
 4. Anything else is `unexpected`: a file that starts failing, or a new kind of failure in a file no rule covers.
+
+5. A native-dom file that passes fewer subtests than [`pass-counts.json`](pass-counts.json) records adds the difference to `unexpected` (and to `below-pass-count`, which counts only these), whatever categories its failures got, and the file's entry in `report.json` gets `expectedPass`. Classifications are by file or by message, so without the counts a subtest that starts failing in a file `realGaps` lists, or with a message a rule matches, would count as classified: 384aef5 dropped `radio-disconnected-group-owner.html` from 6 to 1 of 8 with 0 unexpected.
+
+The run prints the files below their count, and the files above it or with no count. Raise a count once its file passes more; lower one only when the drop is understood and accepted, and say why in the commit. `--update-pass-counts` writes this run's native-dom counts for every file it ran and keeps the rest, so a per-folder run refreshes only its folders; with `--reclassify` it records the counts of a saved run without rerunning it. The counts come from the release binding without layout; a layout binding passes more, which shows as files above their count.
 
 "0 unexpected" therefore means every failure is classified, not that native-dom has none. `real-gap` failures count against native-dom; the other three categories are failures the runner cannot tell apart from a missing capability, and a file in them can still hide a real gap behind an assertion that only fails for lack of layout or a second document. The runner uses the default binding, without layout, so observer and geometry assertions count as `needs-layout`.
 
@@ -71,5 +78,7 @@ Of native-dom's 8,456 failing subtests, 5,303 are `real-gap` (in 758 files), 1,8
 The whole manifest (2,631 files) was rerun with native-dom only after a custom element upgrade fix (t60, release binding without layout): 99,052 of 106,472 subtests (93.0%) with 0 unexpected, in about 25 minutes, and `report.json` now holds every folder from that run. Per-folder runs since ad002d7 had missed 12 unexpected failures in `custom-elements/state` and `dom/events/EventTarget-add-listener-platform-object.html`: once window named properties were looked up live, elements parsed before `customElements.define()` no longer had wrappers, and the first wrapper, created by the upgrade scan, ran the constructor directly and skipped `connectedCallback`. A change that can reach more than one folder is checked against the whole manifest before it lands (see `AGENTS.md`).
 
 Before t103, source rules were tried before `realGaps` and matched a file whatever its failure said, so any file with an `<iframe`, `srcdoc`, `scrollTop`, `test_driver.click` or an observer filed every failure as navigation, layout or harness (audit C1). Reclassifying the full-manifest run at 382ecfa (release binding without layout) with the order above moved 597 failures in 47 files to `real-gap` (from 405 `needs-navigation`, 102 `needs-layout` and 90 `harness-limitation`), each file with a reason checked against Chromium 158: selector parsing (`[foo i ='bar']`, 194), scoped custom element registries (179), `createValueRange()` (98), `showPopover()` (23), `caretPositionFromPoint()`/`caretRangeFromPoint()` (18), the form validity pseudo-classes (21), `setHTMLUnsafe()` (13), `:filtered` and `:active-option` (10, which Chromium rejects too), customized-builtin names in `define()` (8), `IntersectionObserver` constructor errors (7), `appendChild(null)` (6), `requestClose()` (5), and single files for `CSSStyleSheet` base URLs, form named properties, `setFormValue()`, `showPicker()` and two tentative APIs Chromium lacks. Three failures in `constructor-from-another-window.window.js` need the iframe's window but read as a missing throw, so they count as `real-gap` too. The whole manifest was then rerun at 384aef5, which makes the form validity pseudo-classes valid selectors: those files now fail only on testdriver.js input and left `realGaps`, as did six older entries whose files pass now. That run, which `report.json` holds, passes 99,245 of 106,579 subtests (93.1%) with 0 unexpected: 4,791 `real-gap`, 1,434 `needs-navigation`, 330 `needs-layout` and 779 `harness-limitation`. `dom/ranges` and `selection` hold 74,632 of the subtests; without them native-dom passes 25,109 of 31,947 (78.6%). 1,151 of the 2,631 files pass whole. `report.json` now holds a later full-manifest run, at `7164b26` plus the radio group fix: 99,257 passing, 4,779 `real-gap`, the other classifications unchanged, 0 unexpected.
+
+`pass-counts.json` was seeded from full-manifest runs at dbe70bd and c28edb3 (release binding without layout, 4 jobs on 4 cores), which gave the same pass count for every file (99,271 of 106,580, as t113's run at dbe70bd did), and refreshed from runs at f7e3407 (99,300; ten `css/cssom` and form files passing more after the computed style and fieldset `:disabled` fixes, none fewer) and 80b26d5: 99,301 of 106,580, 0 unexpected. `report.json` holds the 80b26d5 run.
 
 The previous three-environment run, at 9ebd7b7 without `custom-elements` (1,936 files), had native-dom at 32,222 of 66,182 subtests (48.7%), jsdom 55,487 of 68,205 (81.4%) and happy-dom 7,210 of 66,722 (10.8%). On those same 1,936 files, native-dom now passes 59,900 of 67,345 (88.9%), while jsdom (55,487 of 68,879) and happy-dom (7,210 of 67,396) pass the same number of subtests as before.
