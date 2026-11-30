@@ -1926,8 +1926,11 @@ describe("runtime platform", () => {
     expect(animation.currentTime).toBe(20);
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(events).toEqual(["finish", "onfinish 20"]);
-    // A finished animation without fill is no longer relevant.
+    // A finished animation without fill is no longer relevant, until a seek back.
     expect(document.getAnimations()).toEqual([]);
+    animation.currentTime = 5;
+    expect(document.getAnimations()).toEqual([animation]);
+    animation.cancel();
 
     // pause(), currentTime seeks, finish(), and cancel().
     const infinite = span.animate(
@@ -1974,6 +1977,19 @@ describe("runtime platform", () => {
     // The effect does not replace other properties.
     expect(style.getPropertyValue("translate")).toBe("-100px");
     move.currentTime = 150;
+    expect(style.transform).toBe("matrix(1, 0, 0, 1, 50, 0)");
+    // The effect follows its target when it is removed and reinserted, or retargeted.
+    div.remove();
+    expect(style.transform).toBe("");
+    document.body.append(div);
+    expect(style.transform).toBe("matrix(1, 0, 0, 1, 50, 0)");
+    const moveEffect = move.effect as InstanceType<typeof window.KeyframeEffect>;
+    const other = document.body.appendChild(document.createElement("div"));
+    moveEffect.target = other;
+    expect(style.transform).toBe("none");
+    expect(window.getComputedStyle(other).transform).toBe("matrix(1, 0, 0, 1, 50, 0)");
+    moveEffect.target = div;
+    other.remove();
     expect(style.transform).toBe("matrix(1, 0, 0, 1, 50, 0)");
 
     // Implicit from keyframes take the underlying value; inherited values reach children.

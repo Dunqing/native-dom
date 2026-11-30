@@ -223,8 +223,8 @@ export class AnimationEffect {
 }
 
 export class KeyframeEffect extends AnimationEffect {
-  target: AnimationTarget | null;
-  pseudoElement: string | null = null;
+  #target: AnimationTarget | null;
+  #pseudoElement: string | null = null;
   composite = "replace";
   #keyframes: Keyframe[];
 
@@ -235,16 +235,40 @@ export class KeyframeEffect extends AnimationEffect {
   ) {
     if (target instanceof KeyframeEffect) {
       super(target.getTiming());
-      this.target = target.target;
+      this.#target = target.target;
       this.#keyframes = target.getKeyframes();
       return;
     }
     super(typeof options === "number" ? { duration: options } : (options ?? {}));
-    this.target = target;
+    this.#target = target;
     this.#keyframes = normalizeKeyframes(keyframes);
     if (typeof options === "object" && options?.composite !== undefined) {
       this.composite = String(options.composite);
     }
+  }
+
+  get target(): AnimationTarget | null {
+    return this.#target;
+  }
+
+  set target(target: AnimationTarget | null) {
+    const animation = this._animation;
+    if (animation) {
+      animation._retarget(() => {
+        this.#target = target;
+      });
+    } else {
+      this.#target = target;
+    }
+  }
+
+  get pseudoElement(): string | null {
+    return this.#pseudoElement;
+  }
+
+  set pseudoElement(pseudoElement: string | null) {
+    this.#pseudoElement = pseudoElement;
+    trackedVersion++;
   }
 
   #keyframesVersion = 0;
@@ -345,8 +369,28 @@ function deferred(): Deferred {
   return { promise, resolve, reject, settled: false };
 }
 
-/** Animations that are running, paused, or finished and filling, by document. */
-const relevantAnimations = new WeakMap<object, Set<Animation>>();
+/**
+ * Animations that are running, paused, or finished and filling, by document, and the
+ * keyframe effects among them that can apply to the document's elements.
+ */
+interface TrackedAnimations {
+  /** In creation order while `ordered`. */
+  set: Set<Animation>;
+  ordered: boolean;
+  /** The highest `_sequence` added since the set was last ordered. */
+  last: number;
+  /**
+   * The animations whose keyframe effects target a connected element and no
+   * pseudo-element, in composite order, as of `treeVersion` and `version`.
+   */
+  candidates: Animation[] | null;
+  treeVersion: number;
+  version: number;
+}
+
+const trackedAnimations = new WeakMap<object, TrackedAnimations>();
+/** Advances when a tracked set, an animation's effect or an effect's target changes. */
+let trackedVersion = 0;
 let effectIds = 0;
 let animationSequence = 0;
 
@@ -365,6 +409,8 @@ export class Animation extends EventTarget {
   #finished = deferred();
   #finishTimer: ReturnType<typeof hostSetTimeout> | null = null;
   #replaceState: "active" | "removed" | "persisted" = "active";
+  /** The document whose tracked set holds this animation, if any. */
+  #trackedIn: object | null = null;
   /** @internal Creation order, which is the composite order of script animations. */
   readonly _sequence = ++animationSequence;
 
@@ -383,13 +429,15 @@ export class Animation extends EventTarget {
   }
 
   set effect(effect: AnimationEffect | null) {
-    if (this.#effect) {
-      this.#effect._animation = null;
-    }
-    this.#effect = effect;
-    if (effect) {
-      effect._animation = this;
-    }
+    this._retarget(() => {
+      if (this.#effect) {
+        this.#effect._animation = null;
+      }
+      this.#effect = effect;
+      if (effect) {
+        effect._animation = this;
+      }
+    });
     this._timingChanged();
   }
 
@@ -600,6 +648,7 @@ export class Animation extends EventTarget {
 
   persist(): void {
     this.#replaceState = "persisted";
+    trackedVersion++;
   }
 
   commitStyles(): void {
@@ -621,6 +670,11 @@ export class Animation extends EventTarget {
    * for when it will be.
    */
   _timingChanged(): void {
+    // A seek or timing change can make an animation relevant again after it was
+    // dropped from its document's set for being idle or finished without fill.
+    if (this.#trackedIn === null && isRelevant(this)) {
+      this.#track();
+    }
     this.#clearFinishTimer();
     if (this.#pendingTask) {
       return;
@@ -755,21 +809,59 @@ export class Animation extends EventTarget {
 
   #track(): void {
     const document = documentOf(this._target);
+    if (this.#trackedIn === document) {
+      return;
+    }
+    this.#untrack();
     if (!document) {
       return;
     }
-    let animations = relevantAnimations.get(document);
-    if (!animations) {
-      animations = new Set();
-      relevantAnimations.set(document, animations);
+    let tracked = trackedAnimations.get(document);
+    if (!tracked) {
+      tracked = {
+        set: new Set(),
+        ordered: true,
+        last: 0,
+        candidates: null,
+        treeVersion: -1,
+        version: -1
+      };
+      trackedAnimations.set(document, tracked);
     }
-    animations.add(this);
+    if (this._sequence < tracked.last) {
+      tracked.ordered = false;
+    } else {
+      tracked.last = this._sequence;
+    }
+    tracked.set.add(this);
+    this.#trackedIn = document;
+    trackedVersion++;
+  }
+
+  /** @internal Removes this animation from its document's set. */
+  _untrack(): void {
+    this.#untrack();
   }
 
   #untrack(): void {
-    const document = documentOf(this._target);
+    const document = this.#trackedIn;
     if (document) {
-      relevantAnimations.get(document)?.delete(this);
+      trackedAnimations.get(document)?.set.delete(this);
+      this.#trackedIn = null;
+      trackedVersion++;
+    }
+  }
+
+  /**
+   * @internal Changes the effect or its target with `change`, moving the animation to
+   * the new target's document if it was tracked.
+   */
+  _retarget(change: () => void): void {
+    const tracked = this.#trackedIn !== null;
+    change();
+    trackedVersion++;
+    if (tracked) {
+      this.#track();
     }
   }
 }
@@ -813,18 +905,18 @@ export function animationsOf(
   document: object,
   include: (target: AnimationTarget) => boolean
 ): Animation[] {
-  const animations = relevantAnimations.get(document);
-  if (!animations) {
+  const tracked = trackedAnimations.get(document);
+  if (!tracked) {
     return [];
   }
   const result: Animation[] = [];
-  for (const animation of animations) {
+  for (const animation of orderedSet(tracked)) {
     const target = animation._target;
     if (!target || !target.isConnected) {
       continue;
     }
     if (!isRelevant(animation)) {
-      animations.delete(animation);
+      animation._untrack();
       continue;
     }
     if (include(target)) {
@@ -846,31 +938,76 @@ export interface WebAnimationEffect {
  * The keyframe effects of `document`'s animations that are in effect on elements, in
  * composite order. Effects that target pseudo-elements are not applied.
  */
-export function webAnimationEffects(document: object): WebAnimationEffect[] {
-  const animations = relevantAnimations.get(document);
-  if (!animations || animations.size === 0) {
+export function webAnimationEffects(document: { _treeVersion(): number }): WebAnimationEffect[] {
+  const tracked = trackedAnimations.get(document);
+  if (!tracked || tracked.set.size === 0) {
     return [];
   }
+  const treeVersion = document._treeVersion();
+  // Style reads call this every time, and animations of removed elements stay in the
+  // set while they can still apply if reinserted, so the connected keyframe effects are
+  // listed once per tree change instead of on every read.
+  let candidates = tracked.candidates;
+  if (
+    candidates === null ||
+    tracked.treeVersion !== treeVersion ||
+    tracked.version !== trackedVersion
+  ) {
+    candidates = [];
+    for (const animation of orderedSet(tracked)) {
+      const effect = animation.effect;
+      if (
+        !(effect instanceof KeyframeEffect) ||
+        effect.pseudoElement !== null ||
+        animation.replaceState === "removed"
+      ) {
+        continue;
+      }
+      const target = effect.target;
+      if (target && target.isConnected) {
+        candidates.push(animation);
+      }
+    }
+    tracked.candidates = candidates;
+    tracked.treeVersion = treeVersion;
+    tracked.version = trackedVersion;
+  }
   const result: WebAnimationEffect[] = [];
-  for (const animation of [...animations].sort((a, b) => a._sequence - b._sequence)) {
-    const effect = animation.effect;
-    if (
-      !(effect instanceof KeyframeEffect) ||
-      effect.pseudoElement !== null ||
-      animation.replaceState === "removed"
-    ) {
+  let untracked = false;
+  for (const animation of candidates) {
+    if (!isRelevant(animation)) {
+      // Idle, or finished without fill: it applies again only after a play or a
+      // timing change, which tracks it again.
+      animation._untrack();
+      untracked = true;
       continue;
     }
-    const target = effect.target;
-    if (!target || !target.isConnected || !isRelevant(animation)) {
-      continue;
-    }
+    const effect = animation.effect as KeyframeEffect;
     const progress = effect._directedProgress();
     if (progress) {
-      result.push({ effect, target, progress: progress[0], before: progress[1] });
+      result.push({
+        effect,
+        target: effect.target as AnimationTarget,
+        progress: progress[0],
+        before: progress[1]
+      });
     }
   }
+  if (untracked) {
+    tracked.candidates = null;
+  }
   return result;
+}
+
+/** The tracked set in creation order, which is the composite order of script animations. */
+function orderedSet(tracked: TrackedAnimations): Set<Animation> {
+  if (!tracked.ordered) {
+    const sorted = [...tracked.set].sort((a, b) => a._sequence - b._sequence);
+    tracked.set = new Set(sorted);
+    tracked.ordered = true;
+    tracked.last = sorted.length > 0 ? sorted[sorted.length - 1]._sequence : 0;
+  }
+  return tracked.set;
 }
 
 /** A keyframe's property name as CSS writes it: `marginTop` is `margin-top`. */
