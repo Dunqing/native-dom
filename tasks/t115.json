@@ -12,11 +12,11 @@
   ],
   "brief": "From the user's answer \"d\" to t109's question (decisions.md ~13:00): global timers default to Node's Timeout objects (timers: \"node\" becomes the default; typeof id becomes \"object\"), reversing the Chromium-integer decision (a6cbfb7/t90, t93's 32b379f option). Context: results/t90-a1.json, t91-a1.json, t93-a1.json, t98-a1.json, t109-a1.json (d21a7c0). (1) Make timers: \"node\" the default in runtime (Window/createWindowGlobals), @native-dom/vitest and jest-environment (and register); keep timers: \"window\" as the opt-in for Chromium integer ids. (2) Delete every workaround that becomes unnecessary and say which must stay and why: the host-caller detection in packages/runtime/src/index.ts (~775-823; likely stays because window close skips page timer callbacks and undici's long-lived timers would die with the window \u2014 verify); check whether the timer-free Agent / dispatcher swap in window-options.ts (~332-384) can go so window fetch gets its connect/headers/body timeouts and keep-alive back (if it can't, restore the timeouts as t109's option B described). (3) Record the decision in docs/design/defaults.md, labeled as a deliberate deviation from Chromium with the reason (Node ecosystem code calls .unref() and expects Timeout objects; Vitest's jsdom/happy-dom environments do the same), and a docs/migration.md note (reverses c22bae0's 'timer handles are integers' note for the default). Verify: gate, full WPT manifest (report tests that depended on integer ids and how they are classified), happy-dom upstream, all real-world suites (bits-ui pin-input's setTimeout spy from t90: check it still passes or why), and Node 22/24/26 for the fetch path (t98's tests). If deleting the detection turns out impossible and D brings no simplification beyond unref(), write status 'blocked' with the findings before landing, so the user can choose B instead. CI not run (billing): record that. In a fresh container run pnpm -w build before pnpm -w test.",
   "model": null,
-  "status": "running",
+  "status": "landed",
   "session": "session_018ogydbpzEAtCjgFPqTQftY",
   "attempts": 1,
-  "wip_branch": null,
+  "wip_branch": "wip/perf-2-t115",
   "approval": "The user answered \"d\" to t109's question (2026-11-30 ~13:00, relayed by the report session).",
   "blocked_by": null,
-  "archived": false
+  "archived": true
 }
