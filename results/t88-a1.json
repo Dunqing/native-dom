@@ -1,0 +1,20 @@
+{
+  "task": "t88",
+  "status": "landed",
+  "sha": "2b869520b9109ab1d55530c3fcd72cafc3baf293",
+  "gate": "Passed on 2b86952 after rebasing onto 41727db (7/7: cargo fmt --check, check, typecheck, test, build, pack:js:check, test:consumer). native-core untouched. CI not run (billing).",
+  "summary": [
+    "Added, each checked against Chromium 158 (Playwright): HTMLSelectElement.size (unsigned long reflection, default 0), HTMLElement.autocapitalize (keywords, off->none, invalid->sentences; button/fieldset/input/output/select/textarea default to the form owner's), nonce on HTML/SVG/MathML elements (the property doesn't write the attribute; changing the attribute sets it), Document.onreadystatechange (Document only).",
+    "Events: onwebkitanimation{end,iteration,start}/onwebkittransitionend now listen for the camel-cased webkit* types; the DOM Standard's invoke runs webkit-prefixed listeners for a trusted animation/transition event when the target has none of the unprefixed type; CSS animation/transition events are now trusted (rendering.ts), as in Chromium.",
+    "WPT full manifest 99233/106588 (t87: 99218), 0 unexpected: webkit-transition-end-event 8->13/13, webkit-animation-{end,iteration,start} 3->4 each (harness still times out: a 1ms animation set through style.animation fires no events, pre-existing), EventListener-invoke-legacy 3->6/6, select-ask-for-reset 1->3/4, select-attribute-change-reset 7->8/8, select-validity 5->6/6. 3 realGaps entries removed, 4 reasons updated. Not fixed (out of scope): moveBefore/nonce.html needs header-delivered CSP (Chromium hides nonce only then), style-element-csp-nonce-allowed.html needs CSS module scripts.",
+    "happy-dom upstream: 5288 pass, 175 expected-fail, 0 unexpected (same as t87).",
+    "Real-world (release binding, native-dom, 1 run each, ae5e8e8+manifest change): all 14 suites exit 0 except tanstack-lit-query, which fails 'should rebind cleanly ... under a different provider' identically on main's runtime (pre-existing, not a known failure there). reka-ui-core: one new known failure (Viewport 'puts nonce attribute on the style tag'): Vue now sets nonce as a property, so the attribute stays unset; fails in Chromium too. That's reka-ui-core's pass count -1, by Chromium behavior; every other suite unchanged."
+  ],
+  "gotchas": [
+    "The real-world suites weren't cloned in a fresh container: the README's clone commands (git clone --filter=blob:none + checkout + install) took ~4 min for all 10 repos.",
+    "bench:real:raw output has no pass counts (only exit and timings); 'not lower' was checked as exit 0 with known failures skipped.",
+    "Vue's `key in el` test means adding a reflected property can move a value from the attribute to the property; check jsdom-calibrated suite tests that read the attribute (reka-ui nonce).",
+    "tanstack-lit-query fails one test on main (3b6c46e runtime) with the release binding; worth its own triage."
+  ],
+  "wip_branch": "wip/perf-2-t88"
+}
