@@ -11,7 +11,7 @@
  "brief": "From t103's follow-up (results/t103-a1.json): 384aef5 (t102, results/t102-a1.json) regressed WPT subtests that whole-file realGaps hid, compared against the 202b496 run: html/semantics/forms radio-disconnected-group-owner 6->1 of 8, moveBefore-radio-groups 6->5, radio.html 9->8, form-validation-validity-valid 35->34, form-validation-validity-valueMissing 77->76. Triage each against Chromium 158 (the likely area is t102's 'any required radio makes its group need a checked one' and the native validity()), fix, and restore or exceed the old counts. Done when each file's pass count is at least the 202b496 count and every remaining failure is checked against Chromium. Fix to Chromium behavior (AGENTS.md 'Browser behavior'), add regression tests, run the gate, WPT (full manifest for runtime element/event changes, as AGENTS.md says; 0 unexpected) and happy-dom upstream for runtime DOM API changes, and land on main. Note results/t103-a1.json: realGaps now precede source rules, and whole-file realGaps can still hide per-subtest regressions, so compare per-subtest pass counts against the run before your change, not only 'unexpected'. In a fresh container run pnpm -w build before pnpm -w test (and after a rebase bringing runtime/environment commits). CI not run (billing): record that.",
  "model": null,
  "status": "running",
- "session": null,
+ "session": "session_018ogydYezNohvs2q2WVXiMH",
  "attempts": 1,
  "wip_branch": null,
  "approval": "The user said \"go, queue the audit fixes\" (2026-11-30 ~09:19); tasks added by the report session ~11:58 from t103's follow-ups.",
