@@ -1,0 +1,25 @@
+{
+  "task": "t89",
+  "attempt": 1,
+  "status": "landed",
+  "sha": {
+    "main": "c38784c perf(runtime): list Web Animations effects once per tree change (on 3b6c46e)",
+    "research": "e0e0812 on research/browser-mode-on-native-dom (research/browser-mode/data/2026-11-30-t89-animations/, scripts/perf/t89/)"
+  },
+  "gate": "Full AGENTS.md gate passed on c38784c, the exact tree pushed (cargo fmt --check, pnpm -w check/typecheck/test/build/pack:js:check/test:consumer, release:packages:pack; each step exit 0), and before on 2d09d57 (pre-rebase). Runtime only: no native-core or workspace config change, so native-core.yml not run. WPT full manifest on 2d09d57 (release binding): 99052/106472, 0 unexpected, 1470 s. happy-dom upstream on 2d09d57: exit 0, 0 unexpected (reports changed only in timestamps and expected-failure messages, reverted). The rebase brought 3 runtime commits (808dabb, 59c9bb0, 3b6c46e) outside the animation code; gate rerun on the rebased tree, WPT/happy-dom not rerun. CI not run (billing).",
+  "summary": [
+    "Cause: the reads were the runtime's own. syncWebAnimations runs on every style read and webAnimationEffects copied and sorted every tracked animation and read effect/pseudoElement/replaceState/target.isConnected on each; animations of removed elements stay tracked (still relevant if reinserted), so Vuetify walked hundreds per read. Vuetify itself calls animate() 470 times and getAnimations 13 times in the 12 files.",
+    "Fix: per document, the connected keyframe-effect candidates are cached by tree version + a version bumped on track/untrack, effect/target/pseudoElement change and persist(); the set is kept in creation order (sorted only after an out-of-order re-track); idle/finished-without-fill animations are dropped and re-tracked in _timingChanged (which also fixes getAnimations() missing a finished animation after a seek back; regression test fails at main). KeyframeEffect.target/pseudoElement are prototype accessors now (as WebIDL).",
+    "Animation reads (packages/bench usage hook, 12 Vuetify files that animate, package mode): effect 12.6M -> 154k, replaceState 12.5M -> 51k. Cost (anim.mjs microbench, release build): a style read with 300 removed fill-forwards animations 8.5 us -> 0.21 us (none connected), 36 -> 16 us (3 running connected; the rest is native restyle), a read after a tree change 56 -> 37 us; no-animation reads unchanged (~0.25-0.34 us, noise).",
+    "Browser mode, same run, release --features layout binding (same .node md5 for both), package mode, maxWorkers 4, rounds rotated with an A/A main copy. Vuetify 12 animating files, 5 rounds: Chromium 52.9 s; main 42.56 s (1.24x), A/A 42.42 s (1.25x), change 41.45 s (1.28x), fastest in 4/5 rounds. Vuetify whole suite, 3 rounds: Chromium 150.3 s; main 120.3 s (1.25x), A/A 123.4 s (1.22x), change 122.2 s (1.23x): within noise; 1410/1491 in every native run (not lower than t84). Gap to 1.5x: Vuetify -0.22 to -0.27x, not met. bits-ui whole suite, 3 rounds: Chromium 79.2 s; main 49.5 s (1.60x), A/A 51.1 s (1.55x), change 51.3 s (1.54x): no difference beyond A/A (bits-ui barely animates); 1.5x met.",
+    "bits-ui pass counts: 1583 (change) vs 1585 (main) in those rounds, two focus tests (date-range-field 'keep PM ... tabbing away', dropdown-menu 'focus ... via keyboard'); not the change: no animation code runs in them (logged), and later whole-suite runs with the Vitest results cache restored gave main 1583 with the same two failures, as the change. Also the change passing them alone. State-dependent.",
+    "Memory (PSS of the Vitest tree, median peak/mean MB): Vuetify 12 files main 1631/1024, A/A 1592/1012, change 1600/1008; whole Vuetify main 3264/1772, A/A 3306/1822, change 3224/1876; bits-ui main 1848/1114, A/A 1533/824, change 1570/845. No regression beyond A/A spread."
+  ],
+  "gotchas": [
+    "Animations of removed elements stay tracked (and keep their elements alive) while relevant, e.g. fill: forwards; Chromium-equivalent, not changed. Idle/finished-without-fill ones on removed elements are dropped only by getAnimations, as before.",
+    "bits-ui's date-range-field 'should keep PM when typing one hour digit and then tabbing away' and dropdown-menu 'should maintain correct focus when opening dropdown via keyboard' flip between pass and fail between runs of the same install (both main and the change); compare failing test names, not counts, across variants.",
+    "A gate wrapped in `( set -e; ...; echo ok )` printed 'check ok' after `pnpm -w check` reported 'Formatting issues found' / ELIFECYCLE; run each step and check its exit code explicitly.",
+    "The usage hook works in package browser mode: NODE_OPTIONS=--import=<packages/bench/src/realworld-usage-hook.mjs> NATIVE_DOM_USAGE_DIR=<dir> on the vitest command."
+  ],
+  "wip_branch": "wip/perf-2-t89 (= c38784c, landed; can be deleted)"
+}
