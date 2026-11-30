@@ -1,0 +1,17 @@
+{
+  "task": "t126",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "0159195 fix(vitest-browser): return integer timer ids, as Chromium (on 80b26d5)",
+  "gate": "Full AGENTS.md gate (cargo fmt --check, pnpm -w check/typecheck/test/build/pack:js:check/test:consumer, layout debug build + package tests) plus release:packages:pack: exit 0 on 0159195, the tree pushed (main did not move, no rebase needed). native-core untouched, native-core.yml not run. No WPT or happy-dom run (no runtime change). CI not run, billing.",
+  "summary": [
+    "nativeDomBrowser() now sets environmentOptions.nativeDom.timers = 'window' (forced, like layout: true), so browser mode returns integer timer ids as Chromium; @native-dom/vitest and the other environments keep Node Timeout objects. It goes through the existing timers option; t117 should switch this to its internal channel when it removes 'window' as a user option.",
+    "New fixture test/fixture/timers.test.ts (typeof setTimeout/setInterval/window.setTimeout === 'number'), run by the in-process test; it fails without the change ('expected object to be number') and passes with it. Docs: README bullet, migration.md 'From Vitest browser mode' bullet, defaults.md 'Browser mode' bullet + a pointer in 'Timer handles' (window fetch() keeps the timer-free Agent, no fetch timeouts in browser mode, as before t115).",
+    "bits-ui browser mode (package mode, release layout binding built from the change, same install for both sides, own fsModuleCachePath each, run one after the other): A (plugin without timers:'window', = main) 1593/1620, B 1596/1620. B passes pin-input 'should cancel pending selection-sync timers on value changes and unmount' and scroll-area 'should clear pending scroll timers and the thumb rAF loop on unmount (#2253)', which fail on A; the third difference is the known pin-input ArrowLeft flake. No test fails on B that passes on A."
+  ],
+  "gotchas": [
+    "In a fresh bits-ui checkout `cd docs && npx svelte-kit sync` fails ('could not determine executable'); use `pnpm exec svelte-kit sync` in docs, else docs/search.browser.test.ts fails to load ($app/tsconfig) and the total drops to 1613.",
+    "To get an A side without a second pack/install, copy the installed package dir and edit its dist/index.js; same binding on both sides."
+  ],
+  "wip_branch": "wip/perf-2-t126 (= 0159195, landed; can be deleted)"
+}
