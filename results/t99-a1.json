@@ -1,0 +1,26 @@
+{
+  "task": "t99",
+  "attempt": 1,
+  "status": "landed",
+  "sha": {
+    "main": "45b3d0b docs(bench): document the shared baseline file format (on 705ab54)",
+    "research": "55aef49 (research/browser-mode-on-native-dom: research/browser-mode/data/baselines/c28edb354054bc37e981c7eb1e75201f0a48b748.json, raw data in the folder of the same name, scripts in research/browser-mode/scripts/perf/t99/)"
+  },
+  "measured_at_main": "c28edb3 (runtime, native-core, harness 710ff6a+). Real-world: release binding (stylo, layout off, 16506064 B, md5 f2944107...). Browser mode: release + layout build of the same tree (17198464 B). Machine: 4-core Claude Code cloud container (Intel Xeon 2.30GHz, 15 GiB), Node v22.23.5.",
+  "gate": "Docs-only change to main: pnpm -w fmt passed before and after rebasing onto 705ab54 (the docs gate in AGENTS.md). CI not run, billing.",
+  "summary": {
+    "own_cost": "Native-dom own cost, happy/native and jsdom/native ratios, A/A spread: tanstack-solid-query 0.78 s 3.69x/9.42x (-0.2%); tanstack-react-query 1.41 s 3.93x/9.02x (+2.1%); vueuse 4.80 s 5.56x/13.87x (-4.2%); tldraw-editor 2.83 s 4.80x/13.62x (+4.9%); tldraw-ui 11.78 s 1.35x/2.53x (-3.3%); nuxt-ui 16.43 s 2.60x happy only (-1.4%); element-plus 16.60 s 4.18x/5.34x (+1.7%); mui-material 20.76 s 2.65x/5.19x (+1.5%). The 4x target is met by vueuse, tldraw-editor and element-plus. Ratios are within 0.1x of t81's (1e9f30d). Absolute times are about 10% lower for every DOM, so the machine was faster, not native-dom.",
+    "browser_mode": "Chromium / native-dom wall time, medians of 3 rotating rounds, on the d8e3211 file lists with --maxWorkers=4: Vuetify 26.07 / 21.31 s = 1.22x (A/A 1.24x); bits-ui 30.78 / 19.04 s = 1.62x (A/A 1.59x). All 423 and 792 tests pass on native-dom; Chromium bits-ui flaked one test in 1 of 3 runs. Whole browser projects: Vuetify 0.98x (native-dom 119.5 s, 1410/1491 passing, where its failing tests wait out timeouts), bits-ui 1.60x (1587/1620). Peak PSS on the file lists: Vuetify 1246 vs 1971 MB (Chromium), bits-ui 1519 vs 2121 MB.",
+    "peak_pss": "Medians of 2 runs, native-dom / happy-dom / jsdom in MB: solid-query 603/603/717, react-query 667/686/807, vueuse 599/632/773, tldraw-editor 641/1076/775 (bimodal: one run per side spiked), tldraw-ui 1503/1969/2066, nuxt-ui 1293/1540/-, element-plus 1244/1695/1404, mui-material 1050/1179/1114. A/A spread is -1% to +7% (tldraw-editor and solid-query had outlier runs).",
+    "method": "Own cost: t81's measure.sh (3 rounds x 4 profiled runs for the cheap suites, 2 x 2 for the rest; A/A on a cp -al root with its own install). Peak PSS: t75 mem-run2.mjs, 2 rotating rounds with an A/A run. Browser mode: bm.sh/bm2.sh, package mode, two install copies (nd, aa) plus Chromium, a warmup each, then 3 rotating rounds.",
+    "not_covered": "reka-ui-core, mantine, lexical and ariakit (t121). Main moved from c28edb3 to 705ab54 during the measurement (16 commits, including runtime and native-core); those commits need their own baseline."
+  },
+  "gotchas": [
+    "Background Bash commands stop at 2 h, and killing a measure.sh only made all.sh start the next suite. Run long chains detached with setsid nohup, and wait with a re-armed `until grep -q END log` background loop.",
+    "Deleting `.vite` directories under node_modules in an A/A copy also deletes @vitest/browser's shipped dist/client/.vite. Limit cache deletion to the caches, or restore them with cp -al.",
+    "Full Vuetify browser project: native-dom 119.5 s against Chromium 116.7 s, because its 81 failing tests wait out action timeouts. Use the pass-in-both file lists (d8e3211) for browser mode against Chromium.",
+    "element-plus on happy-dom, single runs: an unhandled rejection in virtual-list scrollbar.test.ts (expected 'display: block') fails the run after every file has run. It passed in every --compare run.",
+    "With the vitest default dot reporter, harness JSON has no pass counts; the baseline records allRunsPassed instead."
+  ],
+  "wip_branch": "wip/perf-2-t99 (d93cc01, superseded by main 45b3d0b; can be deleted)"
+}
