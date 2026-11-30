@@ -87,3 +87,7 @@ The user said "Go with (a), queue it as a task" (typed in dispatcher 6's session
 ## 2026-11-30 ~07:48 Measurement rules and cached bindings (relayed by the report session)
 
 The user said "Yes, apply 1, 2 and 5, and queue 4". Applied to every new brief from now on (and appended to t80's brief): 1. adaptive rounds (2-3 interleaved A/B rounds + A/A first; stop when the difference is clearly outside the A/A spread; 6 rounds only when the effect is within ~2x the A/A spread); 2. reuse baselines recorded per main commit in research/browser-mode/data/baselines/<main-sha>.json (own cost per suite, browser mode vs Chromium, peak PSS, A/A spread, machine, binding build); a worker on a recorded base times only B plus a 1-round A re-check; 5. bisects on a shortened reproducing file subset, culprit confirmed once with the full method. Running tasks keep their method unless about to start new rounds. Item 4 queued as t94 (cached release bindings per main commit, sccache if it works, scripts/fetch-binding.sh, AGENTS.md docs, cold vs cached timing).
+
+## 2026-11-30 ~08:06 turbo-dom rematch (relayed by the report session)
+
+The user said "Yes, queue the turbo-dom comparison": same-run own cost at current main, native-dom vs @miaskiewicz/turbo-dom (latest) vs happy-dom (and jsdom) on tanstack-react-query and solid-query, interleaved with A/A, separate installs and fsModuleCachePaths per side, adaptive rounds; plus a recheck of turbo-dom on vueuse/nuxt-ui. Research data only. Added as t95.
