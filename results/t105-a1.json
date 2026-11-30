@@ -1,0 +1,21 @@
+{
+  "task": "t105",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "49d6156",
+  "measured_on": "49d6156 (WPT on its parent rebase onto e6cf264; the last rebase over b705255/1c54949 left report.json untouched, gate rerun)",
+  "wip_branch": "wip/perf-2-t105",
+  "gate": "AGENTS.md gate passes at 49d6156 including main's new layout steps (napi --features layout + package tests) and release:packages:pack. WPT full manifest: 99258/106579 pass, 0 unexpected, +1 vs main (the execCommand selection/maxlength subtest; two real-gap messages changed from 'execCommand is not a function' to assertion failures). happy-dom upstream (at 1f5feb0's base 202b496): 5287/5463 pass, 176 expected-fail, 0 unexpected, report unchanged apart from a timing value. Real-world (release binding, native-dom only, one suite at a time, at the pre-rebase commit on 202b496): all 14 suites pass after adding 2 MUI known failures; mui-material with --layout on a release stylo+layout binding passes, so the 8 tests 978a15a un-knew still pass with innerWidth [Replaceable]. CI not run (billing).",
+  "summary": [
+    "A8: innerWidth/innerHeight are [Replaceable] own accessors (assigning defines a data property, no resize), as Chromium 158; resizeTo()/resizeBy(), the width/height options and page.viewport() resize. jest-environment test now expects matchMedia unchanged after innerWidth = 500.",
+    "A10: document.execCommand() exists and returns false; queryCommandEnabled/State/Indeterm return false, queryCommandValue ''; queryCommandSupported() returns Chromium 158's set (case-insensitive, 47 commands probed with Playwright). All throw TypeError with no argument.",
+    "A11: default UA is Chrome 158's reduced UA for the host OS (Linux: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36'), navigator.platform Linux x86_64/MacIntel/Win32, vendor 'Google Inc.', productSub '20030107'; labeled Chromium in platform.ts and browser-profiles.md. The happy-dom settings API's HappyDOM UA (window-options.ts) is unchanged.",
+    "MUI: 2 new known failures (density contract > overlays > {horizontal,vertical} slider labels ... on a coarse pointer): they run only when the UA names Chrome and import vitest/browser CDP, which only browser mode has. No other suite changed. Migration notes added (innerWidth, execCommand, user agent)."
+  ],
+  "gotchas": [
+    "main's d21a7c0 added undici; after rebasing run pnpm install --frozen-lockfile or pnpm -w check fails with TS2307 in packages/vitest.",
+    "tests/compat/wpt/report.json conflicts on every rebase over a commit that updated it; take main's and rerun the full manifest.",
+    "In a fresh checkout, pnpm -w test fails jest-environment ('Failed to resolve entry for package @native-dom/register') until the JS packages are built (vp run --filter './packages/*' --filter '!@native-dom/native-core' build).",
+    "Playwright's require('playwright') from a scratch .mjs needs createRequire; a bare ESM import fails to resolve the global package."
+  ]
+}
