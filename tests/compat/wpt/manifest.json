@@ -2514,16 +2514,8 @@
       "reason": "17 of 73 subtests fail; first: assert_false: The willValidate attribute should be false. expected false got true"
     },
     {
-      "file": "html/semantics/forms/constraints/infinite_backtracking.tentative.html",
-      "reason": "1 of 1 subtests fail; first: Failed to execute 'querySelectorAll' on 'Document': ':invalid' is not a valid selector."
-    },
-    {
       "file": "html/semantics/forms/constraints/input-maxlength-emoji.html",
       "reason": "1 of 1 subtests fail; first: document.execCommand is not a function"
-    },
-    {
-      "file": "html/semantics/forms/constraints/input-pattern-dynamic-value.html",
-      "reason": "1 of 1 subtests fail; first: Failed to execute 'matches' on 'HTMLInputElement': ':invalid' is not a valid selector."
     },
     {
       "file": "html/semantics/forms/constraints/radio-group-valueMissing.html",
@@ -2848,14 +2840,6 @@
     {
       "file": "html/semantics/forms/the-input-element/number.html",
       "reason": "7 of 34 subtests fail; first: assert_equals: expected \"\" but got \"1.\""
-    },
-    {
-      "file": "html/semantics/forms/the-input-element/pattern_attribute.html",
-      "reason": "4 of 4 subtests fail; first: Failed to execute 'matches' on 'HTMLInputElement': ':invalid' is not a valid selector."
-    },
-    {
-      "file": "html/semantics/forms/the-input-element/pattern_attribute_v_flag.html",
-      "reason": "3 of 3 subtests fail; first: assert_false: expected false got true"
     },
     {
       "file": "html/semantics/forms/the-input-element/radio-disconnected-group-owner.html",

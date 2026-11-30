@@ -2,6 +2,11 @@
 //! sanitization, values as numbers (dates and times in milliseconds) and the valid email
 //! address check.
 
+use std::cell::RefCell;
+use std::collections::HashMap;
+
+use napi::bindgen_prelude::{FnArgs, Function, FunctionRef};
+
 /// The HTML Standard's value sanitization for an input of type `kind`. `multiple` is the
 /// email input's `multiple` attribute. Range and color values are never invalid, so they
 /// are returned as they are.
@@ -348,4 +353,108 @@ mod tests {
         assert!(!is_valid_email("a b@example.com"));
         assert!(!is_valid_email("a@-b.com"));
     }
+}
+
+/// What the runtime's pattern evaluator answers for a `(pattern, value)` pair.
+const PATTERN_MATCH: u32 = 0;
+const PATTERN_MISMATCH: u32 = 1;
+const PATTERN_INVALID: u32 = 2;
+
+/// A cached pattern: whether it compiles, and its results by value.
+#[derive(Default)]
+struct CachedPattern {
+    invalid: bool,
+    mismatches: HashMap<Box<str>, bool>,
+}
+
+/// Bounds on the cache, so values typed one character at a time can't grow it forever.
+const MAX_CACHED_PATTERNS: usize = 256;
+const MAX_CACHED_VALUES: usize = 1024;
+
+/// The runtime's pattern evaluator, called with a pattern and a value.
+type PatternEvaluator = FunctionRef<FnArgs<(String, String)>, u32>;
+
+thread_local! {
+    /// The runtime's pattern evaluator: a JavaScript function `(pattern, value)` that
+    /// returns 0 (match), 1 (mismatch) or 2 (invalid pattern), using V8's RegExp. The
+    /// `napi_env` is the one it was registered from: every native call that reaches
+    /// constraint validation comes from JavaScript on this thread, so it is live then.
+    static PATTERN_EVALUATOR: RefCell<Option<(napi::sys::napi_env, PatternEvaluator)>> =
+        const { RefCell::new(None) };
+    /// Evaluator results by pattern and value, shared by every document on the thread.
+    static PATTERN_CACHE: RefCell<HashMap<Box<str>, CachedPattern>> =
+        RefCell::new(HashMap::new());
+}
+
+/// Registers the runtime's pattern evaluator for this thread (see `PATTERN_EVALUATOR`).
+pub(crate) fn set_pattern_evaluator(
+    env: napi::Env,
+    evaluator: Function<FnArgs<(String, String)>, u32>,
+) -> napi::Result<()> {
+    let evaluator = evaluator.create_ref()?;
+    drop(PATTERN_EVALUATOR.with(|e| e.replace(Some((env.raw(), evaluator)))));
+    PATTERN_CACHE.with(|c| c.borrow_mut().clear());
+    Ok(())
+}
+
+/// Whether `value` fails to match the `pattern` attribute `pattern`, as the HTML Standard
+/// says: the pattern compiled with the `v` flag, anchored as `^(?:pattern)$`, and ignored
+/// when it doesn't compile. The pattern is an ECMAScript regular expression, so the
+/// runtime evaluates it with V8's RegExp, once per pattern and value: later checks read
+/// the cache. Without an evaluator (native tests), nothing mismatches.
+pub(super) fn pattern_mismatch(pattern: &str, value: &str) -> bool {
+    let cached = PATTERN_CACHE.with(|c| {
+        let cache = c.borrow();
+        let entry = cache.get(pattern)?;
+        if entry.invalid {
+            return Some(false);
+        }
+        entry.mismatches.get(value).copied()
+    });
+    if let Some(mismatch) = cached {
+        return mismatch;
+    }
+    let Some(answer) = evaluate_pattern(pattern, value) else {
+        return false;
+    };
+    PATTERN_CACHE.with(|c| {
+        let mut cache = c.borrow_mut();
+        if cache.len() >= MAX_CACHED_PATTERNS && !cache.contains_key(pattern) {
+            cache.clear();
+        }
+        let entry = cache.entry(pattern.into()).or_default();
+        if answer == PATTERN_INVALID {
+            entry.invalid = true;
+            entry.mismatches.clear();
+        } else {
+            if entry.mismatches.len() >= MAX_CACHED_VALUES {
+                entry.mismatches.clear();
+            }
+            entry
+                .mismatches
+                .insert(value.into(), answer == PATTERN_MISMATCH);
+        }
+    });
+    answer == PATTERN_MISMATCH
+}
+
+/// Calls the runtime's evaluator; `None` without one, or when the call fails. Rust tests
+/// have no evaluator, and their binary can't link the napi calls (no Node to resolve them).
+#[cfg(test)]
+fn evaluate_pattern(_pattern: &str, _value: &str) -> Option<u32> {
+    None
+}
+
+#[cfg(not(test))]
+fn evaluate_pattern(pattern: &str, value: &str) -> Option<u32> {
+    PATTERN_EVALUATOR.with(|e| {
+        let evaluator = e.borrow();
+        let (raw_env, evaluator) = evaluator.as_ref()?;
+        let env = napi::Env::from_raw(*raw_env);
+        let answer = evaluator
+            .borrow_back(&env)
+            .and_then(|f| f.call((pattern.to_owned(), value.to_owned()).into()))
+            .ok()?;
+        matches!(answer, PATTERN_MATCH | PATTERN_MISMATCH | PATTERN_INVALID).then_some(answer)
+    })
 }

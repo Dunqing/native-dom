@@ -763,6 +763,7 @@ const require = createRequire(import.meta.url);
 const nativeCore = require("@native-dom/native-core") as typeof import("@native-dom/native-core");
 const nodeStream = require("node:stream") as typeof import("node:stream");
 const { parseHtmlDocumentNative } = nativeCore;
+nativeCore.setPatternEvaluator?.(evaluatePattern);
 const hostSetTimeout = globalThis.setTimeout.bind(globalThis);
 const hostClearTimeout = globalThis.clearTimeout.bind(globalThis);
 const hostSetInterval = globalThis.setInterval.bind(globalThis);
@@ -10716,8 +10717,7 @@ export class HTMLElement extends Element {
     return new ValidityState({
       badInput: false,
       customError: (flags & 512) !== 0,
-      // An ECMAScript regular expression, which native-core doesn't evaluate.
-      patternMismatch: this.#isPatternMismatch(),
+      patternMismatch: (flags & 4) !== 0,
       rangeOverflow: (flags & 64) !== 0,
       rangeUnderflow: (flags & 32) !== 0,
       stepMismatch: (flags & 128) !== 0,
@@ -10726,29 +10726,6 @@ export class HTMLElement extends Element {
       typeMismatch: (flags & 2) !== 0,
       valueMissing: (flags & 1) !== 0
     });
-  }
-
-  #isPatternMismatch(): boolean {
-    if (this.localName !== "input" || this.value === "") {
-      return false;
-    }
-    const type = canonicalInputType(this);
-    const pattern = getAttributeOf(this, "pattern");
-    if (!pattern || !PATTERN_INPUT_TYPES.has(type)) {
-      return false;
-    }
-    let regExp: RegExp;
-    try {
-      // The pattern must compile by itself, so it can't close the wrapping group.
-      new RegExp(pattern, "v");
-      regExp = new RegExp(`^(?:${pattern})$`, "v");
-    } catch {
-      // An invalid pattern is ignored.
-      return false;
-    }
-    return type === "email" && hasAttributeOf(this, "multiple")
-      ? this.value.split(",").some((address) => !regExp.test(address))
-      : !regExp.test(this.value);
   }
 
   get validationMessage(): string {
@@ -11093,10 +11070,8 @@ function chromiumValidationMessage(element: HTMLElement, validity: ValidityState
     return type === "url" ? "Please enter a URL." : emailTypeMismatchMessage(element, value);
   }
   if (validity.patternMismatch) {
-    const title = getAttributeOf(element, "title");
-    return title
-      ? `Please match the requested format.\n${title}`
-      : "Please match the requested format.";
+    // Chromium shows the title in the bubble, not in validationMessage.
+    return "Please match the requested format.";
   }
   const characters = (count: number): string => `${count} character${count === 1 ? "" : "s"}`;
   if (validity.tooLong) {
@@ -11158,8 +11133,62 @@ function emailTypeMismatchMessage(element: HTMLElement, value: string): string {
   return "Please enter an email address.";
 }
 
-/** The input types the pattern attribute applies to. */
-const PATTERN_INPUT_TYPES = new Set(["email", "password", "search", "tel", "text", "url"]);
+/** Compiled `pattern` attributes by source, `null` for one that doesn't compile. */
+const compiledPatterns = new Map<string, RegExp | null>();
+
+/**
+ * native-core's evaluator for the `pattern` attribute (`setPatternEvaluator`): 0 when
+ * `value` matches `pattern`, 1 when it doesn't, 2 when the pattern doesn't compile and
+ * is ignored. As in Chromium, the pattern takes the `v` flag and must match the whole
+ * value. native-core caches each answer, so this runs once per pattern and value.
+ */
+function evaluatePattern(pattern: string, value: string): number {
+  let regExp = compiledPatterns.get(pattern);
+  if (regExp === undefined) {
+    try {
+      // The pattern must compile by itself, so it can't close the wrapping group.
+      new RegExp(pattern, "v");
+      regExp = new RegExp(`^(?:${pattern})$`, "v");
+    } catch {
+      regExp = null;
+    }
+    if (compiledPatterns.size >= 256) {
+      compiledPatterns.clear();
+    }
+    compiledPatterns.set(pattern, regExp);
+  }
+  if (regExp === null) {
+    return 2;
+  }
+  if (!QUANTIFIED_GROUP.test(pattern)) {
+    return regExp.test(value) ? 0 : 1;
+  }
+  // A quantified group can backtrack exponentially ((\d+)*$). Chromium runs patterns
+  // with a backtrack limit and treats reaching it as a mismatch; V8's RegExp has no limit
+  // in JavaScript, so the test runs under a time limit instead.
+  const test = (patternTest ??= createPatternTest());
+  test.context.regExp = regExp;
+  test.context.value = value;
+  try {
+    return test.script.runInContext(test.context, { timeout: PATTERN_TIME_LIMIT_MS }) ? 0 : 1;
+  } catch {
+    return 1;
+  } finally {
+    test.context.regExp = null;
+  }
+}
+
+/** A group followed by a quantifier, in a pattern's source. */
+const QUANTIFIED_GROUP = /\)[*+?{]/;
+const PATTERN_TIME_LIMIT_MS = 50;
+let patternTest: ReturnType<typeof createPatternTest> | undefined;
+
+function createPatternTest() {
+  const vm = require("node:vm") as typeof import("node:vm");
+  const context = { regExp: null as RegExp | null, value: "" };
+  vm.createContext(context);
+  return { context, script: new vm.Script("regExp.test(value)") };
+}
 
 /** The HTML Standard's valid email address. */
 const VALID_EMAIL =

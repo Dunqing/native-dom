@@ -6,6 +6,7 @@
 use stylo_dom::ElementState;
 
 use super::validity;
+pub(crate) use super::validity::set_pattern_evaluator;
 use crate::{DocumentStore, ElementData, ElementNamespace, NodeId, NodeKind};
 
 fn element(store: &DocumentStore, id: NodeId) -> Option<&ElementData> {
@@ -311,6 +312,7 @@ fn will_validate(store: &DocumentStore, id: NodeId) -> bool {
 // ValidityState flags, as `validity()` returns them.
 pub(crate) const VALUE_MISSING: u32 = 1 << 0;
 pub(crate) const TYPE_MISMATCH: u32 = 1 << 1;
+pub(crate) const PATTERN_MISMATCH: u32 = 1 << 2;
 pub(crate) const TOO_LONG: u32 = 1 << 3;
 pub(crate) const TOO_SHORT: u32 = 1 << 4;
 pub(crate) const RANGE_UNDERFLOW: u32 = 1 << 5;
@@ -490,10 +492,8 @@ fn is_text_field(kind: &str) -> bool {
 
 /// The element's ValidityState as flags (`VALUE_MISSING`, ...), whether or not it is a
 /// candidate for constraint validation: the single source for `:valid`, `:invalid` and the
-/// runtime's `validity`, except `patternMismatch` (flag 4). The `pattern` attribute is an
-/// ECMAScript regular expression, which only the runtime evaluates, so `:invalid` doesn't
-/// see a pattern mismatch yet (an ECMAScript regex engine here would add about 1.3 MB to the
-/// binding).
+/// runtime's `validity`. `patternMismatch` comes from the runtime's evaluator (see
+/// `validity::pattern_mismatch`).
 pub(crate) fn validity(store: &DocumentStore, id: NodeId) -> u32 {
     let mut flags = 0;
     if store.control_state(id).is_some_and(|s| s.custom_error) {
@@ -557,6 +557,19 @@ pub(crate) fn validity(store: &DocumentStore, id: NodeId) -> u32 {
             }
             if is_text_field(kind) {
                 flags |= length_flags(store, id, &value);
+                if let Some(pattern) = e.attributes.get("pattern") {
+                    // Each address of a multiple email input must match on its own.
+                    let mismatch = if kind == "email" && multiple {
+                        value
+                            .split(',')
+                            .any(|v| validity::pattern_mismatch(pattern, v))
+                    } else {
+                        validity::pattern_mismatch(pattern, &value)
+                    };
+                    if mismatch {
+                        flags |= PATTERN_MISMATCH;
+                    }
+                }
             }
         }
         _ => {}
@@ -805,14 +818,22 @@ pub(crate) fn form_states_for(
             };
         }
     } else if matches!(local, "form" | "fieldset") {
-        let invalid = descendants(store, id).any(|c| {
+        let invalid_control = |c: NodeId| {
             matches!(
                 element(store, c).map(|e| e.local_name.as_str()),
                 Some("input" | "textarea" | "select" | "button")
             ) && (local == "fieldset" || form_of(store, c) == Some(id))
                 && will_validate(store, c)
                 && is_invalid(store, c)
-        });
+        };
+        let mut invalid = descendants(store, id).any(invalid_control);
+        // A form also owns the controls elsewhere in its tree that name its id in their
+        // `form` attribute.
+        if !invalid && local == "form" && attr(store, id, "id").is_some_and(|i| !i.is_empty()) {
+            let root = tree_root(store, id);
+            invalid = descendants(store, root)
+                .any(|c| attr(store, c, "form").is_some() && invalid_control(c));
+        }
         state |= if invalid {
             ElementState::INVALID
         } else {

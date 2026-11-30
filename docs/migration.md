@@ -221,13 +221,13 @@ wording; check `validity` flags instead of text where you can.
 
 `querySelector()`, `matches()` and `closest()` accept the form pseudo-classes
 (`:required`, `:valid`, `:invalid`, `:in-range`, `:placeholder-shown`, `:default`, …)
-and match them as stylesheets do, from the element's own `validity`: `step`, date
-`min`/`max`, a value the input type rejects (`type=number value=abc` is empty) and, once
-the user edited the value, `minlength`/`maxlength`. A test that expected one of these
+and match them as stylesheets do, from the element's own `validity`: `pattern`, `step`,
+date `min`/`max`, a value the input type rejects (`type=number value=abc` is empty) and,
+once the user edited the value, `minlength`/`maxlength`. A test that expected one of these
 selectors to throw, or an input to stay valid against those constraints, fails as it
-would in Chromium. `:user-invalid`, `:user-valid`, `:autofill` and `:fullscreen` never
-match. Not yet: `:invalid` doesn't see a `pattern` mismatch, though
-`validity.patternMismatch` does.
+would in Chromium. A form is also `:invalid` for an invalid control associated through
+its `form` attribute, and `validationMessage` for a pattern mismatch no longer appends
+the `title`. `:user-invalid`, `:user-valid`, `:autofill` and `:fullscreen` never match.
 
 ### Fix: event timeStamp under fake timers
 

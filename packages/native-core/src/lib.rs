@@ -55,6 +55,27 @@ thread_local! {
         const { RefCell::new(SelectorRegistry::new()) };
 }
 
+/// Registers the function constraint validation uses for the `pattern` attribute on this
+/// thread: `(pattern, value)` returns 0 when `value` matches, 1 when it doesn't, and 2 when
+/// the pattern doesn't compile. native-core has no ECMAScript regular expressions, so the
+/// runtime evaluates patterns with V8's RegExp; native-core caches each answer.
+#[napi(ts_args_type = "evaluator: (pattern: string, value: string) => number")]
+pub fn set_pattern_evaluator(
+    env: Env,
+    evaluator: napi::bindgen_prelude::Function<
+        napi::bindgen_prelude::FnArgs<(String, String)>,
+        u32,
+    >,
+) -> Result<()> {
+    #[cfg(feature = "stylo")]
+    return stylo::forms::set_pattern_evaluator(env, evaluator);
+    #[cfg(not(feature = "stylo"))]
+    {
+        let _ = (env, evaluator);
+        Ok(())
+    }
+}
+
 /// Compiles `selector` for the current thread and returns a handle for
 /// `querySelectorCompiled`, `querySelectorAllInto`, `matchesSelectorCompiled`,
 /// and `closestCompiled`. Throws for the selectors `querySelector` rejects.
@@ -1745,8 +1766,8 @@ impl NativeDocument {
 
     /// An HTML form control's ValidityState as flags: 1 valueMissing, 2 typeMismatch,
     /// 8 tooLong, 16 tooShort, 32 rangeUnderflow, 64 rangeOverflow,
-    /// 128 stepMismatch, 512 customError. The same check `:valid` and `:invalid` use;
-    /// the runtime adds patternMismatch.
+    /// 4 patternMismatch, 128 stepMismatch, 512 customError. The same check `:valid` and
+    /// `:invalid` use.
     #[napi]
     pub fn validity_flags(&self, element_id: i64) -> Result<u32> {
         let id = decode_node_id(element_id)?;

@@ -703,12 +703,11 @@ describe("form pseudo-classes", () => {
   it("match in selector APIs as in stylesheets, from the element's own validity", () => {
     const window = new Window({ html });
     const { document } = window;
-    // Chromium also matches #pat (a pattern mismatch), which native-core doesn't check yet.
-    expect(ids(document.querySelectorAll(":invalid"))).toEqual(["f", "num", "date"]);
+    expect(ids(document.querySelectorAll(":invalid"))).toEqual(["f", "pat", "num", "date"]);
     expect(ids(document.querySelectorAll(":out-of-range"))).toEqual(["date"]);
     expect(ids(document.querySelectorAll(":in-range"))).toEqual(["num"]);
     expect(ids(document.querySelectorAll(":paused"))).toEqual(["v"]);
-    for (const element of document.querySelectorAll("input:not([pattern])")) {
+    for (const element of document.querySelectorAll("input")) {
       const input = element as HTMLInputElement;
       const invalid = input.validity?.valid === false;
       expect(input.matches(":invalid"), input.id).toBe(invalid);
@@ -749,5 +748,66 @@ describe("form pseudo-classes", () => {
     const video = document.getElementById("v") as HTMLVideoElement;
     void video.play();
     expect(ids(document.querySelectorAll(":playing"))).toEqual(["v"]);
+  });
+
+  it("evaluate the pattern attribute as Chromium does, after every change", () => {
+    const window = new Window({
+      html: `<style>input:invalid, form:invalid { color: rgb(255, 0, 0) }</style>
+        <form id=f></form><input id=a form=f pattern="\\d+" value=12>
+        <input id=b type=email multiple pattern="[a-z]+@x\\.com" value="a@x.com, b@y.com">`
+    });
+    const { document } = window;
+    const a = document.getElementById("a") as HTMLInputElement;
+    const form = document.getElementById("f")!;
+    const color = (element: Element) => window.getComputedStyle(element).color;
+    const red = "rgb(255, 0, 0)";
+    // Each address of a multiple email input must match by itself.
+    expect(ids(document.querySelectorAll(":invalid"))).toEqual(["b"]);
+    expect([a.matches(":valid"), color(a), color(form)]).toEqual([
+      true,
+      "rgb(0, 0, 0)",
+      "rgb(0, 0, 0)"
+    ]);
+    a.value = "1a";
+    expect([a.matches(":invalid"), a.validity?.patternMismatch, color(a)]).toEqual([
+      true,
+      true,
+      red
+    ]);
+    // A form owns a control associated through the form attribute.
+    expect([form.matches(":invalid"), color(form)]).toEqual([true, red]);
+    expect(a.validationMessage).toBe("Please match the requested format.");
+    // Anchored, with the v flag; a pattern that doesn't compile is ignored.
+    for (const [pattern, value, invalid] of [
+      ["1", "1a", true],
+      ["\\d|a", "1a", true],
+      ["[\\p{L}--[a-z]]+", "AB", false],
+      ["[\\p{L}--[a-z]]+", "ab", true],
+      ["[(]", "(", false],
+      ["(", "x", false],
+      ["a)(b", "x", false],
+      // Chromium's backtrack limit makes a runaway pattern a mismatch.
+      ["(\\d+)*$", "12345678901234567890123456789123456789z", true]
+    ] as const) {
+      a.setAttribute("pattern", pattern);
+      a.value = value;
+      expect([a.matches(":invalid"), color(a)], `${pattern} ${value}`).toEqual([
+        invalid,
+        invalid ? red : "rgb(0, 0, 0)"
+      ]);
+    }
+    a.removeAttribute("pattern");
+    expect(a.matches(":invalid")).toBe(false);
+    a.type = "number";
+    a.setAttribute("pattern", "x");
+    expect(a.matches(":invalid")).toBe(false);
+
+    // A detached control, before its attributes reach native-core.
+    const detached = document.createElement("input") as HTMLInputElement;
+    detached.pattern = "a";
+    detached.value = "b";
+    expect([detached.matches(":invalid"), detached.checkValidity()]).toEqual([true, false]);
+    detached.value = "a";
+    expect(detached.matches(":invalid")).toBe(false);
   });
 });
