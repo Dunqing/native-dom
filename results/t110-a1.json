@@ -1,0 +1,28 @@
+{
+ "task": "t110",
+ "attempt": 1,
+ "status": "landed",
+ "sha": "baadbf0 (fix(native-core): see pattern mismatches in :invalid and selector APIs), on 4abcdf3",
+ "gate": "Full AGENTS.md gate (incl. layout build + layout-gated package tests) plus every native-core.yml step and release:packages:pack, on the rebased tree (31d6e85 = baadbf0 minus docs/WPT data) after pnpm install + pnpm -w build: all exit 0. cargo test --features layout 178 passed, runtime 442 passed, clippy -D warnings clean. The final amend added only README/WPT data (pnpm -w fmt clean). CI not run, billing.",
+ "verification": [
+  "Probe, 29 cases (Playwright Chromium 158.0.8127.36 vs new Window({layout:true})): the audit's A4 case plus pattern per type, anchoring, v flag, invalid patterns, email multiple, value/attribute/type changes, detached createElement and innerHTML, form/fieldset :invalid, closest/:not, shadow root, validationMessage, setCustomValidity, runaway backtracking. Before: 17 DIFF. After, at 4abcdf3 + this change: 29/29 same. Probe file: research audit runner (run.mjs) with a new cases file, not committed.",
+  "WPT full manifest, release binding without layout, at 4abcdf3 + this change, with --update-pass-counts: 99,306/106,580, 0 unexpected, 0 below-pass-count. Per file vs main's report: only infinite_backtracking.tentative 0->1, input-pattern-dynamic-value 0->1, pattern_attribute 3->4, pattern_attribute_v_flag 1->3; their realGaps entries removed and pass counts raised.",
+  "happy-dom upstream (pre-rebase tree, 24ac636-equivalent code): 5286 pass, 177 expected-fail, 0 unexpected; the report changed only in a timing value inside an assertion message (reverted).",
+  "Real-world, native-dom only, 1 run each, release binding, pre-rebase tree (f49ae1c on dbe70bd): ariakit, element-plus, mui-material, nuxt-ui all exit 0. Not rerun after the rebase (the rebase brought no change to this code path). No timing claims."
+ ],
+ "summary": [
+  "native-core asks the runtime to evaluate patterns: setPatternEvaluator(fn) registers a JS (pattern, value) => 0 match / 1 mismatch / 2 invalid pattern; stylo/validity.rs calls it on a cache miss and caches answers per thread (by pattern, then value; bounded at 256 patterns x 1024 values), so restyles and repeated queries don't run RegExp. No native regex dependency; binding size unchanged.",
+  "validity() sets flag 4 (patternMismatch) for text/search/tel/url/email/password with a non-empty value; each address of email multiple must match. element.validity.patternMismatch now reads the native flag, so :invalid, selector APIs and validity agree.",
+  "Evaluator follows Chromium: v flag, ^(?:pattern)$, pattern must compile alone. Chromium's backtrack limit makes runaway patterns ((\\d+)*$) a mismatch; JS has no limit, so patterns with a quantified group run in a vm context with a 50 ms timeout (about 109 us per evaluation vs 0.07 us plain; only on cache misses), a timeout counts as a mismatch.",
+  "Also fixed (found by the probe, same area): form:invalid now counts controls associated by the form attribute; validationMessage for patternMismatch no longer appends the title (Chromium shows it only in the bubble).",
+  "Regression test: packages/runtime/src/runtime-query.test.ts 'evaluate the pattern attribute as Chromium does, after every change'; the form pseudo-class test now expects #pat in :invalid. docs/migration.md pattern-gap note replaced."
+ ],
+ "gotchas": [
+  "napi-rs 3.10 passes a Rust tuple to a JS function as one array argument; use FnArgs<(A, B)> to spread arguments.",
+  "Native code that calls napi functions from a path the Rust unit tests reach breaks linking of the cargo test binary (undefined napi_* symbols); keep such calls behind cfg(not(test)).",
+  "A WPT --folders run rewrites report.json with only those folders; take main's report.json back before committing, or rerun the full manifest.",
+  "Real-world bench:real without --dom runs every environment; ariakit alone with happy-dom exceeds a 30-minute background limit. Use --dom=native-dom for correctness checks.",
+  "Real-world checkouts aren't in a fresh container; cloning + installing ariakit, element-plus, mui and nuxt-ui took about 10 minutes."
+ ],
+ "wip_branch": "wip/perf-2-t110 (= baadbf0, landed; can be deleted)"
+}
