@@ -9,8 +9,8 @@
   "depends_on": [
     "t86"
   ],
-  "status": "todo",
-  "attempts": 0,
+  "status": "running",
+  "attempts": 1,
   "approval": "The user said \"Yes, go ahead with that order\" (2026-11-30, relayed by the report session).",
   "files": [
     "packages/runtime/src/html-interaction.ts",

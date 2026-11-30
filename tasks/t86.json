@@ -3,11 +3,11 @@
   "session": "session_018ogydYZEr5hRsv1MNrw5y9",
   "wip_branch": null,
   "blocked_by": null,
-  "archived": false,
+  "archived": true,
   "id": "t86",
   "title": "Package C: single activation behavior and no double submit",
   "depends_on": [],
-  "status": "running",
+  "status": "landed",
   "attempts": 1,
   "approval": "The user said \"Yes, go ahead with that order\" (2026-11-30, relayed by the report session).",
   "files": [
