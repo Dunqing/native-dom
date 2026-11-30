@@ -1,0 +1,24 @@
+{
+ "task": "t107",
+ "attempt": 1,
+ "status": "landed",
+ "sha": "1c54949 fix(runtime): focus a label's control when the label is activated; b705255 fix(vitest-browser): click through pointer.ts and fail actions that time out (on e6cf264)",
+ "gate": "Full AGENTS.md gate on b705255, the tree pushed, after rebasing onto e6cf264 (fmt --check, check, typecheck, test, build, pack:js:check, test:consumer, the new layout-binding build + layout tests, release:packages:pack: each exit 0). native-core untouched, native-core.yml not run. WPT full manifest (pre-rebase tree, release binding): 99245/106579, 0 unexpected, 1420 s. happy-dom upstream: exit 0, 5287 pass, 176 expected-fail, 0 unexpected (same totals as main's committed report); reports restored. Both ran with the label fix calling control.focus(); the landed version calls HTMLElement.prototype.focus (skips an own override), not rerun. CI not run (billing).",
+ "summary": [
+  "A19: clicks, dblClick and tripleClick go through pointer.ts: one move, press/release with Chromium's click count in detail, held modifiers (option and keyboard()), no mouse events/click on disabled form controls, caret/word/line selection on presses in text controls and document text. user-event now only drives keyboard, selectOptions and upload.",
+  "A20/A21/B5: actions wait for Playwright's actionability on the located element (visible; enabled/editable after retargeting to the enclosing button or label control; receives events at the point), scroll it into view first, and throw TimeoutError at options.timeout ?? providerOptions.actionTimeout; no acting on whatever is hit, no user.click fallback for box-less elements. fill/clear/selectOptions wait too; waitForSelector uses the action timeout instead of 2 s. Without layout (gate binding) the visible/hit checks are skipped.",
+  "Regression test packages/vitest-browser/test/fixture/actions.test.ts (10 cases, also passes under @vitest/browser-playwright 5.1.1 in Chromium; 5 of the first 7 failed on the old provider); runtime test for label focus. Docs: migration.md 'Fix: actions that time out', README, defaults.md.",
+  "Runtime: label activation now focuses its control before clicking it (Chromium); user-event had masked the gap. bits-ui label 'focus the associated input on click' needed it.",
+  "Suites (package mode, layout binding, main 384aef5-based vs change): Vuetify 9a5ca3b 1409 -> 1410/1491 (VSelect divider scroll fixed, nothing new failing). bits-ui 951affd 1589 -> 1587/1620: +2 rating-group disabled tests; -3 dropdown-menu CheckboxGroup tests (see gotchas: viewport); pin-input 'ArrowLeft navigation' flaky on the change (1/6 and 2/6 failures over file-only reruns, main 0/6). Real-world (node mode, label change): element-plus, reka-ui-core, ariakit pass with known failures only."
+ ],
+ "gotchas": [
+  "Viewport follow-up: the provider runs at native-dom's 1024x768 window and ignores Vitest's browser.viewport (default 414x896, which Chromium uses). bits-ui's three dropdown-menu CheckboxGroup tests put a position:fixed menu below y=768, so with A20 fixed the click times out ('element is not visible'); they passed on main only through the old fallback and pass in Chromium (dropdown-menu 90/90). Applying browser.viewport would fix them but changes layout for every suite: proposed as a separate task.",
+  "Selector :disabled (query/servo.rs) is attribute-only, so a button in <fieldset disabled> doesn't match :disabled; bits-ui's fieldset trigger test now depends on it because pointerdown reaches disabled controls as in Chromium (it passed in the final run). Worth a native-core follow-up.",
+  "Label activation's synthetic click doesn't copy the activating click's modifier keys (Chromium does); fixture asserts on the label's own click instead. Runtime follow-up.",
+  "bits-ui pin-input ArrowLeft: its 0/10/50 ms selection-sync timers make it wall-clock sensitive; the provider's press/release now yields a macrotask (setImmediate) between press and release like Playwright's separate input events.",
+  "After rebasing onto d21a7c0 run pnpm install (undici devDependency), or pnpm -w check fails with TS2307.",
+  "Comparing against @vitest/browser-playwright here: Playwright 1.64.1 wants chromium_headless_shell-1248, not pre-installed; pass launchOptions.executablePath=/opt/pw-browsers/chromium, or install it with PLAYWRIGHT_BROWSERS_PATH (bits-ui runs did). Vitest getByText is exact by default.",
+  "Real-world suite runs leave tests/compat reports modified; WPT and happy-dom reports were restored, not committed."
+ ],
+ "wip_branch": "wip/perf-2-t107 (= b705255, landed; can be deleted)"
+}
