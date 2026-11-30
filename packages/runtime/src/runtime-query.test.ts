@@ -600,6 +600,24 @@ describe("querySelectorAll result storage", () => {
     expect(ids(document.querySelectorAll("my-el:disabled:not(:focus)"))).toEqual(["custom"]);
   });
 
+  it("matches controls disabled by a fieldset, except in its first legend", () => {
+    const window = new Window(
+      '<fieldset disabled><legend><button id="in-legend"></button></legend>' +
+        '<button id="trigger"></button></fieldset><button id="out"></button>' +
+        "<style>button:disabled { width: 7px }</style>"
+    );
+    const { document } = window;
+    const trigger = document.getElementById("trigger")!;
+    expect(ids(document.querySelectorAll("button:disabled"))).toEqual(["trigger"]);
+    expect(ids(document.querySelectorAll("button:enabled"))).toEqual(["in-legend", "out"]);
+    expect(trigger.matches(":disabled")).toBe(true);
+    expect(trigger.closest(":enabled")).toBeNull();
+    expect(window.getComputedStyle(trigger).width).toBe("7px");
+    document.querySelector("fieldset")!.removeAttribute("disabled");
+    expect(trigger.matches(":disabled")).toBe(false);
+    expect(window.getComputedStyle(trigger).width).toBe("auto");
+  });
+
   it("uses consistent scope for documents, elements and fragments", () => {
     const { document } = new Window('<ul><li id="a"></li><li id="b"></li></ul>');
     const tags = (selector: string) =>

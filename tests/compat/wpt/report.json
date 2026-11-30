@@ -15,10 +15,10 @@
       "totals": {
         "files": 2631,
         "subtests": 106580,
-        "pass": 99288,
+        "pass": 99300,
         "needs-layout": 330,
         "needs-navigation": 1434,
-        "real-gap": 4749,
+        "real-gap": 4737,
         "harness-limitation": 779,
         "unexpected": 0,
         "unclassified": 0
@@ -71,10 +71,10 @@
         "dom/nodes": {
           "files": 369,
           "subtests": 10786,
-          "pass": 8390,
+          "pass": 8398,
           "needs-layout": 9,
           "needs-navigation": 597,
-          "real-gap": 1779,
+          "real-gap": 1771,
           "harness-limitation": 11,
           "unexpected": 0,
           "unclassified": 0
@@ -137,10 +137,10 @@
         "html/semantics/forms": {
           "files": 522,
           "subtests": 4662,
-          "pass": 3749,
+          "pass": 3753,
           "needs-layout": 23,
           "needs-navigation": 73,
-          "real-gap": 563,
+          "real-gap": 559,
           "harness-limitation": 254,
           "unexpected": 0,
           "unclassified": 0
@@ -13938,19 +13938,19 @@
             {
               "name": "Text.replaceData() splitting and creating surrogate pairs",
               "status": "FAIL",
-              "message": "assert_equals: expected \"U+d83c--st \ud83c\udf20 TEST\" but got \"\\ufffd--st \ud83c\udf20 TEST\"",
+              "message": "assert_equals: expected \"U+d83c--st 🌠 TEST\" but got \"\\ufffd--st 🌠 TEST\"",
               "classification": "real-gap"
             },
             {
               "name": "Text.deleteData() splitting and creating surrogate pairs",
               "status": "FAIL",
-              "message": "assert_equals: expected \"U+d83cst \ud83c\udf20 TEST\" but got \"\\ufffdst \ud83c\udf20 TEST\"",
+              "message": "assert_equals: expected \"U+d83cst 🌠 TEST\" but got \"\\ufffdst 🌠 TEST\"",
               "classification": "real-gap"
             },
             {
               "name": "Text.insertData() splitting and creating surrogate pairs",
               "status": "FAIL",
-              "message": "assert_equals: expected \"U+d83c--U+df20 test \ud83c\udf20 TEST\" but got \"\\ufffd--\\ufffd test \ud83c\udf20 TEST\"",
+              "message": "assert_equals: expected \"U+d83c--U+df20 test 🌠 TEST\" but got \"\\ufffd--\\ufffd test 🌠 TEST\"",
               "classification": "real-gap"
             }
           ]
@@ -14972,30 +14972,7 @@
           "file": "dom/nodes/Element-matches-disabled-pseudo-class.html",
           "harness": "OK",
           "subtests": 11,
-          "pass": 3,
-          "failureCounts": {
-            "real-gap": 8
-          },
-          "failureSamples": [
-            {
-              "name": "Input in disabled fieldset should match :disabled pseudo-class",
-              "status": "FAIL",
-              "message": "assert_true: expected true got false",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Select in disabled fieldset should match :disabled pseudo-class",
-              "status": "FAIL",
-              "message": "assert_true: expected true got false",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Button in disabled fieldset should match :disabled pseudo-class",
-              "status": "FAIL",
-              "message": "assert_true: expected true got false",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 11
         },
         {
           "file": "dom/nodes/Element-matches-namespaced-elements.html",
@@ -17716,9 +17693,9 @@
               "classification": "real-gap"
             },
             {
-              "name": "\"zero\ufffd\" should match with \"#zero\\\\0\"",
+              "name": "\"zero�\" should match with \"#zero\\\\0\"",
               "status": "FAIL",
-              "message": "assert_equals: expected Element node <span id=\"zero\ufffd\"></span> but got null",
+              "message": "assert_equals: expected Element node <span id=\"zero�\"></span> but got null",
               "classification": "real-gap"
             }
           ]
@@ -25415,7 +25392,7 @@
             {
               "name": "Emoji gets truncated due to maxlength attribute",
               "status": "FAIL",
-              "message": "assert_equals: expected \"\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67\u200d\" but got \"\"",
+              "message": "assert_equals: expected \"👨‍👩‍👧‍\" but got \"\"",
               "classification": "real-gap"
             }
           ]
@@ -27180,30 +27157,7 @@
           "file": "html/semantics/forms/the-fieldset-element/disabled-nested-legend.html",
           "harness": "OK",
           "subtests": 4,
-          "pass": 1,
-          "failureCounts": {
-            "real-gap": 3
-          },
-          "failureSamples": [
-            {
-              "name": "Inner fieldset's legend doesn't shield from an outer disabled fieldset",
-              "status": "FAIL",
-              "message": "assert_true: b expected true got false",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Descendants of the first legend aren't disabled",
-              "status": "FAIL",
-              "message": "assert_true: i4: inside second legend expected true got false",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Changing the first legend updates the disabled state",
-              "status": "FAIL",
-              "message": "assert_true: d after legend change expected true got false",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 4
         },
         {
           "file": "html/semantics/forms/the-fieldset-element/fieldset-checkvalidity.html",
@@ -27974,19 +27928,19 @@
           },
           "failureSamples": [
             {
-              "name": "Invalid type wee\u212a is treated as text (HTML)",
+              "name": "Invalid type weeK is treated as text (HTML)",
               "status": "FAIL",
               "message": "assert_equals: expected \"text\" but got \"week\"",
               "classification": "real-gap"
             },
             {
-              "name": "Invalid type wee\u212a is treated as text (DOM)",
+              "name": "Invalid type weeK is treated as text (DOM)",
               "status": "FAIL",
               "message": "assert_equals: expected \"text\" but got \"week\"",
               "classification": "real-gap"
             },
             {
-              "name": "Invalid type chec\u212abox is treated as text (HTML)",
+              "name": "Invalid type checKbox is treated as text (HTML)",
               "status": "FAIL",
               "message": "assert_equals: expected \"text\" but got \"checkbox\"",
               "classification": "real-gap"
@@ -28041,19 +27995,19 @@
             {
               "name": "IDN domain in parser-created email value attribute is converted to ASCII",
               "status": "FAIL",
-              "message": "assert_equals: expected \"test@xn--exmle-hra.com\" but got \"test@ex\u00e4mle.com\"",
+              "message": "assert_equals: expected \"test@xn--exmle-hra.com\" but got \"test@exämle.com\"",
               "classification": "real-gap"
             },
             {
               "name": "IDN domain in dynamically-set email value attribute is converted to ASCII",
               "status": "FAIL",
-              "message": "assert_equals: expected \"user@xn--t8j.com\" but got \"user@\u304a.com\"",
+              "message": "assert_equals: expected \"user@xn--t8j.com\" but got \"user@お.com\"",
               "classification": "real-gap"
             },
             {
               "name": "IDN domains in multiple email value attribute are converted to ASCII",
               "status": "FAIL",
-              "message": "assert_equals: expected \"test@xn--exmle-hra.com,user@xn--t8j.com\" but got \"test@ex\u00e4mle.com,user@\u304a.com\"",
+              "message": "assert_equals: expected \"test@xn--exmle-hra.com,user@xn--t8j.com\" but got \"test@exämle.com,user@お.com\"",
               "classification": "real-gap"
             }
           ]
@@ -30067,18 +30021,7 @@
           "file": "html/semantics/forms/the-select-element/customizable-select/option-disabled-invalid-nesting.html",
           "harness": "OK",
           "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "options should not inherit disabledness when nested in invalid elements.",
-              "status": "FAIL",
-              "message": "assert_true: Valid option without nesting should be disabled. expected true got false",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 1
         },
         {
           "file": "html/semantics/forms/the-select-element/customizable-select/option-disabled-optgroup-wrapper.html",

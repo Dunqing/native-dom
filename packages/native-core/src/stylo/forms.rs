@@ -101,7 +101,7 @@ fn is_text_like(kind: &str) -> bool {
 }
 
 /// https://html.spec.whatwg.org/#concept-fe-disabled, with optgroup for options.
-pub(super) fn is_disabled(store: &DocumentStore, id: NodeId) -> bool {
+pub(crate) fn is_disabled(store: &DocumentStore, id: NodeId) -> bool {
     let Some(e) = element(store, id) else {
         return false;
     };

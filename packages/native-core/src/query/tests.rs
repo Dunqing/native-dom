@@ -949,3 +949,36 @@ fn matches_form_pseudo_classes_as_stylesheets_do() {
         Err(SelectorError::Unsupported(_))
     ));
 }
+
+#[cfg(feature = "stylo")]
+#[test]
+fn matches_controls_disabled_by_a_fieldset() {
+    // Expected lists from Chromium.
+    let store = parse_html_document(
+        "<fieldset id=fs disabled><legend><button id=legend1></button></legend>\
+         <legend><input id=legend2></legend><button id=b></button>\
+         <div><select id=s><optgroup id=og disabled><option id=o1></option></optgroup>\
+         <option id=o2></option></select></div>\
+         <fieldset id=inner><textarea id=t></textarea></fieldset></fieldset>\
+         <button id=out></button><div id=d disabled></div>",
+    )
+    .unwrap();
+    let doc = store.document_node();
+    let ids = |selector: &str| -> Vec<String> {
+        query_selector_all(&store, doc, selector)
+            .unwrap()
+            .into_iter()
+            .map(|id| match &store.node(id).unwrap().kind {
+                crate::NodeKind::Element(e) => e.attributes.get("id").unwrap_or("").to_owned(),
+                _ => unreachable!(),
+            })
+            .collect()
+    };
+    // #d keeps the runtime's attribute rule for elements that aren't form controls.
+    let disabled = ["fs", "legend2", "b", "s", "og", "o1", "inner", "t", "d"];
+    // The indexed matcher and Servo's matcher agree.
+    assert_eq!(ids(":disabled"), disabled);
+    assert_eq!(ids(":is(:disabled)"), disabled);
+    assert_eq!(ids(":enabled"), ["legend1", "o2", "out"]);
+    assert_eq!(ids("fieldset :enabled"), ["legend1", "o2"]);
+}

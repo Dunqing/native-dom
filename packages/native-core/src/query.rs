@@ -780,7 +780,7 @@ fn matches_pseudo_class_selector(
     scope: Option<NodeId>,
 ) -> bool {
     match selector {
-        PseudoClassSelector::Disabled => element_has_attribute(store, id, "disabled"),
+        PseudoClassSelector::Disabled => element_matches_disabled(store, id),
         PseudoClassSelector::FirstChild => element_sibling_position(store, id) == Some(1),
         PseudoClassSelector::FirstOfType => element_type_position(store, id) == Some(1),
         PseudoClassSelector::Has(parsed) => query_selector_first(store, id, parsed)
@@ -854,14 +854,34 @@ fn matches_relative_has_selector(
     }
 }
 
-fn element_has_attribute(store: &DocumentStore, id: NodeId, attribute: &str) -> bool {
+/// Whether `element` is an HTML form control that `:enabled` and `:disabled` apply to.
+fn is_disableable_control(element: &ElementData) -> bool {
+    element.namespace == ElementNamespace::Html
+        && matches!(
+            element.local_name.as_str(),
+            "button" | "input" | "select" | "textarea" | "optgroup" | "option" | "fieldset"
+        )
+}
+
+/// `:disabled`. A form control is disabled by its own attribute, a disabled `<optgroup>`
+/// parent (options) or a disabled `<fieldset>` ancestor outside its first `<legend>`, as in
+/// Chromium. Other elements keep the runtime's attribute rule, so custom controls that
+/// reflect `disabled` match too.
+pub(crate) fn element_matches_disabled(store: &DocumentStore, id: NodeId) -> bool {
     let Ok(node) = store.node(id) else {
         return false;
     };
-    match &node.kind {
-        NodeKind::Element(element) => element.attributes.contains_key(attribute),
-        _ => false,
+    let NodeKind::Element(element) = &node.kind else {
+        return false;
+    };
+    if element.attributes.contains_key("disabled") {
+        return true;
     }
+    #[cfg(feature = "stylo")]
+    if is_disableable_control(element) {
+        return crate::stylo::forms::is_disabled(store, id);
+    }
+    false
 }
 
 fn element_sibling_position(store: &DocumentStore, id: NodeId) -> Option<usize> {
