@@ -75,3 +75,7 @@ The user said "Yes, add it" to a follow-up for bits-ui pin-input's 4 failures (t
 ## 2026-11-30 ~05:48 Real-world check of integer timer handles (report session, under the user's delegation)
 
 After t90 made window timers return integer ids (as Chromium), run every real-world suite at 41727db+ and compare pass counts with the baseline; report any break (library, test, call site) without changing the behavior (the user decides any compat option); add the change to docs/migration.md. Added as t91.
+
+## 2026-11-30 ~05:51 tanstack-lit-query triage; reka-ui nonce known failure (report session, under the user's delegation)
+
+Queue a triage of tanstack-lit-query 'should rebind cleanly ... under a different provider' (fails on main and before t88; not a known failure): bisect, fix with Chromium behavior, or record a known failure with the cause if Chromium fails it too or the suite/harness causes it. Added as t92. t88's reka-ui-core known failure (Viewport nonce attribute; Chromium fails it too) is accepted as recorded.

@@ -1,0 +1,19 @@
+{
+  "id": "t92",
+  "title": "Triage tanstack-lit-query 'should rebind cleanly ... under a different provider'",
+  "depends_on": [],
+  "files": [
+    "the runtime code the bisect points to (not packages/runtime/src/css.ts or native-core, which t85 owns)",
+    "benchmarks/realworld-known-failures: only the tanstack-lit-query entry, and only if it is recorded as a known failure (t81 also edits benchmarks/: rebase carefully, touch nothing else)",
+    "research data on research/browser-mode-on-native-dom"
+  ],
+  "brief": "Requested by the report session (2026-11-30 ~05:51, under the user's delegation). t88 (results/t88-a1.json) found tanstack-lit-query failing 'should rebind cleanly ... under a different provider' with the release binding on main and on 3b6c46e's runtime (before t88); it isn't a known failure. Bisect to the commit that broke it, from the last baseline where lit-query passed (benchmarks/realworld-baselines.json, earlier results), find the cause, and fix it with Chromium behavior. If it fails in Chromium too or is caused by the suite or harness, record it as a known failure with the cause instead. Done: the test passes (fix landed, gate, WPT full manifest and happy-dom upstream 0 unexpected, real-world pass counts not lower) or a known-failure entry with the cause. Runtime-only bisect works by swapping runtime+vitest dist from the same commit into the suite install copy (t77).",
+  "model": null,
+  "status": "running",
+  "session": null,
+  "attempts": 1,
+  "wip_branch": null,
+  "approval": "Report session request 2026-11-30 ~05:51 under the user's delegation.",
+  "blocked_by": null,
+  "archived": false
+}
