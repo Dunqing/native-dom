@@ -1,0 +1,33 @@
+{
+  "task": "t121",
+  "attempt": 1,
+  "status": "landed",
+  "sha": {
+    "main": "f698210",
+    "main_commits": [
+      "53b7dfe fix(bench): skip happy-dom's select-multiple failures and exclude LexicalElementNode for real",
+      "f698210 chore(bench): set own-cost baselines for reka-ui-core, mantine, lexical and ariakit"
+    ],
+    "research": "1a8d9fa (research/browser-mode-on-native-dom, research/browser-mode/data/2026-11-30-t121-own-cost)"
+  },
+  "measured_at_main": "70eefa3, release binding (stylo, layout off, 16508208 B), 4-core machine, Node 22; t81's harness and method (710ff6a + t125's 70eefa3), with the two bench fixes of 53b7dfe applied",
+  "gate": "On f698210 (rebased on a35dce6): cargo fmt --check, pnpm -w check, typecheck, build, pack:js:check, test:consumer and the layout binding build pass. Two failures in code this change doesn't touch: (1) packages/bench realworld-own-cost.test.ts, 2 tests time out every run in this container: the test's fake worker pids 101 and 102 are live processes here after a worker restart (pid 101 = environment-manager), so settledProfiles waits 60 s for them; environmental, not a regression. (2) jest-environment 'takes the document's URL and markup from testEnvironmentOptions.nativeDom' failed once in pnpm -w test (which then stopped before the remaining packages) and passed 4 times since, including the layout-binding package run. native-core and published packages untouched, so native-core.yml steps and release:packages:pack not run. CI not run, billing.",
+  "summary": {
+    "table": [
+      {"suite": "reka-ui-core", "native_own_s": 56.41, "native_aa_own_s": 57.96, "happy_own_s": 88.6, "jsdom_own_s": 170.16, "happy_native": 1.57, "jsdom_native": 3.02, "gap_to_4x": "native must fall 34.25 s (61%)", "profiled_runs_per_side": 4},
+      {"suite": "mantine", "native_own_s": 45.46, "native_aa_own_s": 47.61, "happy_own_s": 84.8, "jsdom_own_s": 89.5, "happy_native": 1.87, "jsdom_native": 1.97, "gap_to_4x": "native must fall 24.27 s (53%)", "profiled_runs_per_side": 4},
+      {"suite": "lexical", "native_own_s": 41.05, "native_aa_own_s": 40.95, "happy_own_s": 110.59, "jsdom_own_s": 284.72, "happy_native": 2.69, "jsdom_native": 6.94, "gap_to_4x": "native must fall 13.40 s (33%)", "profiled_runs_per_side": 2},
+      {"suite": "ariakit", "native_own_s": 93.45, "native_aa_own_s": 101.92, "happy_own_s": 211.67, "jsdom_own_s": null, "happy_native": 2.27, "jsdom_native": null, "gap_to_4x": "native must fall 40.53 s (43%)", "profiled_runs_per_side": 2}
+    ],
+    "notes": "All four are below 4x. A/A within 0-9% of main (ariakit's A/A DOM CPU 78-83 s vs main's 72-73 s, so ariakit native is +-9%); every ratio is far outside that, so 2 rounds sufficed (adaptive rounds). No lost or unreadable profiles in kept runs. baseline{Native,Happy,Jsdom}OwnCostMs set for the four suites (mantine's first; the others replace undercounted values).",
+    "fixes": "reka-ui-core: 4 'given a multiple Select in a form' tests fail on happy-dom 20.9.0 (FormData keeps one selected option); 7164b26 exposed them by removing native-dom's known failures; added to the happy-dom group. lexical: LexicalElementNode.test.tsx's excludedFiles entry never applied (Vitest's CLI --exclude doesn't reach projects), so happy-dom still ran it and sometimes crashed; the suite config now excludes it, and happy-dom passed both rounds. mantine: native-dom's DatePicker arrow-key failure (c200def) skipped via --skip-tests for these runs; main's 4abcdf3 lists the same test, so workloads match."
+  },
+  "gotchas": [
+    "Vitest's CLI --exclude doesn't reach projects: excludedFiles of suites run through a projects config (lexical) were silently ignored; check that a suite's exclusion actually applies.",
+    "realworld-own-cost.test.ts uses fixed fake pids 101/102; in a container where those pids are live (after a worker restart, pid 101 is environment-manager) two tests time out. Worth a fix: use pids that can't exist.",
+    "A worker restart kills setsid/nohup background jobs too; measure.sh resumes from complete files, but a half-written run must be moved aside first.",
+    "One mantine run exited 0 with only the header in its JSON (no results); measure.sh's ownCost check caught it on resume. Check each JSON for ownCost, not just the exit code.",
+    "Background waits are capped at 2 h; re-arm them for ariakit-length chains."
+  ],
+  "wip_branch": "wip/perf-2-t121 (now equal to main f698210; can be deleted)"
+}
