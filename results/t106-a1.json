@@ -1,0 +1,19 @@
+{
+  "task": "t106",
+  "status": "landed",
+  "sha": "7164b26",
+  "gate": "pass: cargo fmt, check, typecheck, test, build, pack:js:check, test:consumer, run at fb60c6c (7164b26 is the same change rebased over the CI/AGENTS.md-only commit 870dc81). Docs fmt pass. CI not run (billing).",
+  "summary": [
+    "new FormData(form) and form submission now append every selected option of a <select multiple>, skipping options disabled by their own attribute or a disabled optgroup (HTML Standard, Chromium 158 verified via Playwright: getAll('s') -> ['a','b']). Before: ['a'] only, as happy-dom also does.",
+    "Regression test in packages/runtime/src/runtime-elements.test.ts covers FormData and requestSubmit's formdata entry list; it fails on the old code.",
+    "reka-ui-core: the 5 'given a multiple Select in a form' known failures pass now and are removed (55 -> 50 known failures, suite exit 0 at fb60c6c, release binding). The entries were in packages/bench/src/realworld.ts, not a JSON file.",
+    "WPT full manifest at the pre-rebase commit (on 75111f1-era main + fix): 99234/106587, 0 unexpected. After rebasing on 384aef5/30bada5: html/semantics/forms 3740/4662, 0 unexpected. happy-dom upstream: 5287 pass, 176 expected-fail, 0 unexpected.",
+    "docs/migration.md: one bullet under 'Chromium behavior happy-dom lacks'."
+  ],
+  "gotchas": [
+    "A per-folder WPT run rewrites tests/compat/wpt/report.json with only that folder; restore it before committing.",
+    "compat:happy-dom:upstream rewrites upstream-report.json with a new timestamp and timing noise even when nothing changed.",
+    "Possibly related, outside this task's files: mui-material known failure '<Select /> > prop: multiple > should serialize multiple select value' may pass now; not checked."
+  ],
+  "wip_branch": "wip/perf-2-t106"
+}
