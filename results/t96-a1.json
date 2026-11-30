@@ -1,0 +1,10 @@
+{
+  "task": "t96",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "ce930b7968292f05c02c1679eb10b0392edb97ac",
+  "gate": "pnpm -w fmt passed (docs-only). CI not run (billing).",
+  "summary": "AGENTS.md Performance measurements: reuse one Cargo target dir per container (~29 s warm rebuild vs ~140 s cold, c22bae0); sccache not worth it (~10%, container-local cache).",
+  "gotchas": [],
+  "wip_branch": null
+}
