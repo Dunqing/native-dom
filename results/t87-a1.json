@@ -1,0 +1,18 @@
+{
+  "task": "t87",
+  "status": "landed",
+  "sha": "3b6c46e5457bdaad054b81e25669e72763c1c13b",
+  "gate": "passed on 59c9bb0 + change (cargo fmt, check, typecheck, test, build, pack:js:check, test:consumer); no rebase needed (main unchanged). native-core untouched. CI not run (billing).",
+  "summary": [
+    "Text-control selectionchange now fires only when the selection ends up moved (checked in Chromium with Playwright): setRangeText() that leaves the offsets in place (empty control, range after the caret) fires none; the value set inside setRangeText no longer counts. A control in a shadow tree fires a non-bubbling selectionchange at its document instead of at itself, coalesced with the document's Selection event (Chromium, connected or detached host).",
+    "WPT: selection/textcontrols/selectionchange.html 56 -> 60/60, selectionchange-on-shadow-dom.html 0 -> 1/1; full manifest 99218/106585 (t86: 99213), 0 unexpected. Both realGaps entries removed. fire-selectionchange-event-on-document-if-textcontrol-element-is-in-shadow-tree.html still fails: it needs document.execCommand (out of scope).",
+    "happy-dom upstream 0 unexpected (5288 pass, 175 expected-fail). Ariakit (the suite with the most shadow roots + setSelectionRange): exit 0, the same 14 accepted known failures as t86. No harness suite calls setRangeText (t82 usage data).",
+    "bits-ui pin-input (package mode, layout binding, 951affd): NOT fixed, 16 pass / same 4 fail before and after. They aren't selectionchange: ArrowLeft/ArrowUp/Backspace go through @testing-library/user-event's keyboard (caret moves and deletion of the selected char don't happen), and 'selection-sync timers' spies window.setTimeout while bits-ui calls the window from its domContext. Needs its own triage in packages/vitest-browser (user-event) and window timers."
+  ],
+  "gotchas": [
+    "Don't run plain prettier on runtime files: it reflows them differently from vp fmt, and vp fmt accepts both, so the noise stays. Use pnpm exec vp fmt <files>.",
+    "Runtime unit tests run with `pnpm exec vp test run <file>` in packages/runtime; plain `vitest run` fails with 'Cannot read properties of undefined (reading config)'.",
+    "bits-ui package mode: research branch scripts/perf/t58/install.sh <checkout> <out> <bits-ui>/tests, then ND_BROWSER_PACKAGE=<printed path> npx vitest run --config vitest.package.config.ts <path> from bits-ui/tests."
+  ],
+  "wip_branch": "wip/perf-2-t87"
+}
