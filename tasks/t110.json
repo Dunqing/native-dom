@@ -12,7 +12,7 @@
   ],
   "brief": "From the user's answer \"b\" to t102's pattern question (decisions.md ~11:41). t102 (384aef5, results/t102-a1.json) made native validity drive :valid/:invalid/:in-range and element.validity, but CSS :invalid and querySelector/matches miss pattern mismatches because native-core has no ECMAScript regex; element.validity.patternMismatch uses the runtime's JS RegExp. Implement option (b): evaluate the pattern in JS with V8's RegExp (Chromium semantics: the 'v' flag, anchored ^(?:pattern)$, invalid patterns ignored) and cache the result for the native side (e.g. native records (pattern, value) needs or a per-control patternMismatch flag the runtime sets alongside setControlState, so style/query/validity read it without a native regex). No new native regex dependency (the user rejected the regress crate, +1.34 MB). Keep it correct on value/attribute changes, detached elements (flushPendingElementInit, see t102's gotchas), and restyles; keep the per-query cost low (no RegExp per match when unchanged). Done when all 29 audit probe cases (t102's probe run: Playwright Chromium 158 vs new Window({layout:true})) match Chromium, with a regression test. Gate plus the native-core.yml steps, WPT folders it reaches (html/semantics/forms, css/selectors; full manifest if the runtime element code changes broadly), happy-dom upstream, and the real-world suites t102 ran (ariakit, element-plus, mui-material, nuxt-ui). Land on main. CI not run (billing): record that. In a fresh container run pnpm -w build before pnpm -w test.",
   "model": null,
-  "status": "running",
+  "status": "landed",
   "session": "session_018ogydZzCZGnUTDMUA1PHvi",
   "attempts": 1,
   "wip_branch": null,
