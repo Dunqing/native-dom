@@ -1,0 +1,18 @@
+{
+  "task": "t101",
+  "status": "landed",
+  "sha": "c200def",
+  "gate": "pass on c200def (cargo fmt, check, typecheck, test, build, pack:js:check, test:consumer). CI not run (billing).",
+  "summary": [
+    "Restored 44bf88e's rule: focus() leaves an element unfocused when it isn't rendered (visibility hidden/collapse, under display: none, inside another element's content-visibility: hidden). Restored the deleted test; the audit markup now gives [false,false,false,true,true], as Chromium.",
+    "Adjusted to Chromium 158 (checked with Playwright): an element with display: contents doesn't take focus (its children do), so 44bf88e's opposite comment was wrong; an <area> focuses only when an img using its map is rendered (the restored rule alone would have made every area unfocusable, since the UA sheet gives area display: none). Second test covers these: [false,true,false,true,true,false], same as Chromium.",
+    "Layout-off binding: the check reads only Stylo computed display/visibility/content-visibility, which the default (stylo, no layout) binding computes; both tests use new Window() without layout and pass under pnpm -w test's default debug binding.",
+    "WPT full manifest (release binding): 99234/106587 subtests, 0 unexpected, on 2c5e557 (the commit rebased onto 01f9b14) and before that on 296a60a. happy-dom upstream: no status changes (report unchanged except its timestamp and one timing message). Real-world (native-dom, runs=1, correctness only): ariakit, reka-ui-core, mui-material all exit 0, no new failures. docs/migration.md: new 'Fix: focus on hidden elements'."
+  ],
+  "gotchas": [
+    "In a fresh container, pnpm -w test fails jest-environment with 'Failed to resolve entry for package @native-dom/register' until pnpm -w build has run once; run build before test in the gate.",
+    "reka-ui's pinned short SHA 0f0dfe60 can't be fetched with --depth 1 (git needs a full SHA for a shallow fetch); use a --filter=blob:none clone.",
+    "main moved twice during landing; the second rebase conflicted in runtime-events.test.ts (both sides appended at the end of the file)."
+  ],
+  "wip_branch": "wip/perf-2-t101"
+}
