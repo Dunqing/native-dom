@@ -136,26 +136,45 @@ pub(super) fn is_disabled(store: &DocumentStore, id: NodeId) -> bool {
     }
 }
 
-/// The form owner: the `form` attribute's target or the nearest form ancestor; otherwise
-/// the document element, as the scope for radio groups.
-fn form_scope(store: &DocumentStore, id: NodeId) -> NodeId {
+/// The root of `id`'s tree: the document, a shadow root, a fragment or the top of a
+/// disconnected subtree.
+fn tree_root(store: &DocumentStore, id: NodeId) -> NodeId {
+    let mut current = id;
+    while let Some(p) = parent(store, current) {
+        current = p;
+    }
+    current
+}
+
+/// The form owner (https://html.spec.whatwg.org/#reset-the-form-owner): with a `form`
+/// attribute and connected, the form with that ID in the element's tree, or none;
+/// otherwise the nearest form ancestor in its tree.
+fn form_owner(store: &DocumentStore, id: NodeId, root: NodeId) -> Option<NodeId> {
     if let Some(form_id) = attr(store, id, "form") {
-        if let Some(form) = store
-            .elements_by_id(form_id)
-            .into_iter()
-            .find(|f| is(store, *f, "form"))
+        if store
+            .node(root)
+            .is_ok_and(|n| matches!(n.kind, NodeKind::Document))
         {
-            return form;
+            return store
+                .element_by_id(root, form_id)
+                .ok()
+                .flatten()
+                .filter(|f| is(store, *f, "form"));
         }
     }
     let mut current = parent(store, id);
     while let Some(p) = current {
         if is(store, p, "form") {
-            return p;
+            return Some(p);
         }
         current = parent(store, p);
     }
-    store.document_element()
+    None
+}
+
+/// `id`'s form owner.
+fn form_of(store: &DocumentStore, id: NodeId) -> Option<NodeId> {
+    form_owner(store, id, tree_root(store, id))
 }
 
 fn is_checked(store: &DocumentStore, id: NodeId) -> bool {
@@ -165,19 +184,11 @@ fn is_checked(store: &DocumentStore, id: NodeId) -> bool {
         .unwrap_or_else(|| attr(store, id, "checked").is_some())
 }
 
-/// Whether any radio in `id`'s group (same name, same form owner) is checked.
+/// Whether any radio in `id`'s group is checked.
 fn radio_group_checked(store: &DocumentStore, id: NodeId) -> bool {
-    let Some(name) = attr(store, id, "name").filter(|n| !n.is_empty()) else {
-        return is_checked(store, id);
-    };
-    let scope = form_scope(store, id);
-    descendants(store, scope).any(|other| {
-        is(store, other, "input")
-            && input_type(store, other) == "radio"
-            && attr(store, other, "name") == Some(name)
-            && form_scope(store, other) == scope
-            && is_checked(store, other)
-    })
+    radio_group(store, id)
+        .into_iter()
+        .any(|r| is_checked(store, r))
 }
 
 fn control_value(store: &DocumentStore, id: NodeId) -> String {
@@ -323,18 +334,22 @@ fn input_value(store: &DocumentStore, id: NodeId, kind: &str) -> String {
     )
 }
 
-/// The radios in `id`'s group: same name, same form owner (only itself when unnamed).
+/// The radios in `id`'s group (https://html.spec.whatwg.org/#radio-button-group): same
+/// tree, same form owner and same non-empty name; only itself when unnamed.
 fn radio_group(store: &DocumentStore, id: NodeId) -> Vec<NodeId> {
     let Some(name) = attr(store, id, "name").filter(|n| !n.is_empty()) else {
         return vec![id];
     };
-    let scope = form_scope(store, id);
-    descendants(store, scope)
+    let root = tree_root(store, id);
+    let owner = form_owner(store, id, root);
+    std::iter::once(root)
+        .chain(descendants(store, root))
         .filter(|other| {
-            is(store, *other, "input")
-                && input_type(store, *other) == "radio"
-                && attr(store, *other, "name") == Some(name)
-                && form_scope(store, *other) == scope
+            *other == id
+                || (is(store, *other, "input")
+                    && input_type(store, *other) == "radio"
+                    && attr(store, *other, "name") == Some(name)
+                    && form_owner(store, *other, root) == owner)
         })
         .collect()
 }
@@ -502,8 +517,9 @@ pub(crate) fn validity(store: &DocumentStore, id: NodeId) -> u32 {
             let value = input_value(store, id, kind);
             let missing = match kind {
                 "checkbox" => required && !is_checked(store, id),
-                // Any required radio in the group makes the group need a checked one.
-                "radio" => {
+                // Any required radio in the group makes the group need a checked one. As
+                // in Chromium, a radio without a name is never in a required group.
+                "radio" if attr(store, id, "name").is_some_and(|n| !n.is_empty()) => {
                     let group = radio_group(store, id);
                     group.iter().any(|r| attr(store, *r, "required").is_some())
                         && !group.iter().any(|r| is_checked(store, *r))
@@ -590,11 +606,10 @@ fn is_default_button(store: &DocumentStore, id: NodeId) -> bool {
     if !is_submit(id) {
         return false;
     }
-    let form = form_scope(store, id);
-    if !is(store, form, "form") {
+    let Some(form) = form_of(store, id) else {
         return false;
-    }
-    descendants(store, form).find(|b| is_submit(*b) && form_scope(store, *b) == form) == Some(id)
+    };
+    descendants(store, form).find(|b| is_submit(*b) && form_of(store, *b) == Some(form)) == Some(id)
 }
 
 /// Whether `id` is editable through `contenteditable` on itself or an ancestor.
@@ -794,7 +809,7 @@ pub(crate) fn form_states_for(
             matches!(
                 element(store, c).map(|e| e.local_name.as_str()),
                 Some("input" | "textarea" | "select" | "button")
-            ) && (local == "fieldset" || form_scope(store, c) == id)
+            ) && (local == "fieldset" || form_of(store, c) == Some(id))
                 && will_validate(store, c)
                 && is_invalid(store, c)
         });

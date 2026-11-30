@@ -1507,6 +1507,57 @@ describe("runtime elements", () => {
     expect(shadowed[1].checked).toBe(true);
   });
 
+  it("checks a required radio group within its own tree and form owner", () => {
+    const window = new Window();
+    const document = window.document;
+    const radio = (name: string, { checked = false, required = false } = {}) => {
+      const input = document.createElement("input") as HTMLInputElement;
+      input.type = "radio";
+      input.name = name;
+      input.checked = checked;
+      input.required = required;
+      return input;
+    };
+
+    // A detached radio is its own group's tree, not the document's.
+    const required = radio("g", { required: true });
+    const checked = radio("g", { checked: true });
+    document.body.append(required, checked);
+    expect(required.validity?.valueMissing).toBe(false);
+    checked.remove();
+    expect(required.validity?.valueMissing).toBe(true);
+    expect(required.matches(":invalid")).toBe(true);
+    const lone = radio("g", { required: true });
+    expect(lone.validity?.valueMissing).toBe(true);
+
+    // A disconnected subtree, and a shadow root, each hold their own group.
+    const container = document.createElement("div");
+    container.append(lone);
+    container.append(radio("g", { checked: true }));
+    expect(lone.validity?.valueMissing).toBe(false);
+    const host = document.createElement("div");
+    document.body.append(host);
+    const shadowRoot = host.attachShadow({ mode: "open" });
+    const shadowed = radio("g", { required: true });
+    shadowRoot.append(shadowed);
+    expect(shadowed.matches(":invalid")).toBe(true);
+    shadowRoot.append(radio("g", { checked: true }));
+    expect(shadowed.matches(":valid")).toBe(true);
+    expect(required.validity?.valueMissing).toBe(true);
+
+    // A form splits the group; an unnamed radio is never in a required group (Chromium).
+    const form = document.createElement("form");
+    const inForm = radio("g", { required: true });
+    form.append(inForm);
+    document.body.append(form, radio("g", { checked: true }));
+    expect(required.validity?.valueMissing).toBe(false);
+    expect(inForm.validity?.valueMissing).toBe(true);
+    const unnamed = radio("", { required: true });
+    document.body.append(unnamed);
+    expect(unnamed.validity?.valueMissing).toBe(false);
+    expect(unnamed.matches(":valid")).toBe(true);
+  });
+
   it("selects only radios through RadioNodeList.value", () => {
     const { document } = new Window();
     const form = document.createElement("form");

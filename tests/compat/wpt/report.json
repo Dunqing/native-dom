@@ -3,7 +3,7 @@
     "repository": "https://github.com/web-platform-tests/wpt",
     "commit": "9b7a0c053ee44a9dac18000b6872596e5ff024ca"
   },
-  "generatedAt": "2026-11-30T11:29:58.237Z",
+  "generatedAt": "2026-11-30T12:32:33.501Z",
   "skippedFiles": {
     "reason": "XHTML tests need an XML parser for the test page",
     "count": 51
@@ -11,14 +11,14 @@
   "environments": {
     "native-dom": {
       "dom": "native-dom",
-      "durationMs": 1377262,
+      "durationMs": 1410146,
       "totals": {
         "files": 2631,
         "subtests": 106579,
-        "pass": 99245,
+        "pass": 99257,
         "needs-layout": 330,
         "needs-navigation": 1434,
-        "real-gap": 4791,
+        "real-gap": 4779,
         "harness-limitation": 779,
         "unexpected": 0,
         "unclassified": 0
@@ -71,10 +71,10 @@
         "dom/nodes": {
           "files": 369,
           "subtests": 10785,
-          "pass": 8386,
+          "pass": 8389,
           "needs-layout": 9,
           "needs-navigation": 597,
-          "real-gap": 1782,
+          "real-gap": 1779,
           "harness-limitation": 11,
           "unexpected": 0,
           "unclassified": 0
@@ -137,10 +137,10 @@
         "html/semantics/forms": {
           "files": 522,
           "subtests": 4662,
-          "pass": 3740,
+          "pass": 3749,
           "needs-layout": 23,
           "needs-navigation": 73,
-          "real-gap": 572,
+          "real-gap": 563,
           "harness-limitation": 254,
           "unexpected": 0,
           "unclassified": 0
@@ -16484,30 +16484,7 @@
           "file": "dom/nodes/moveBefore/moveBefore-radio-groups.html",
           "harness": "OK",
           "subtests": 8,
-          "pass": 5,
-          "failureCounts": {
-            "real-gap": 3
-          },
-          "failureSamples": [
-            {
-              "name": "Required radio group validity is updated when the checked radio moves to another tree",
-              "status": "FAIL",
-              "message": "assert_false: the moved radio is checked in its new group expected false got true",
-              "classification": "real-gap"
-            },
-            {
-              "name": "A required radio moved into a group with a checked radio matches :valid",
-              "status": "FAIL",
-              "message": "assert_true: the shadow root's group has a checked radio expected true got false",
-              "classification": "real-gap"
-            },
-            {
-              "name": "A required radio moved into a group without a checked radio matches :invalid",
-              "status": "FAIL",
-              "message": "assert_true: no radio in the shadow root's group is checked expected true got false",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 8
         },
         {
           "file": "dom/nodes/moveBefore/moveBefore-selector-matching.html",
@@ -17593,7 +17570,7 @@
         {
           "file": "dom/nodes/NodeList-static-length-getter-tampered-2.html",
           "harness": "TIMEOUT",
-          "harnessMessage": "runner timeout",
+          "harnessMessage": "worker did not finish",
           "subtests": 1,
           "pass": 0,
           "failureCounts": {
@@ -17601,9 +17578,9 @@
           },
           "failureSamples": [
             {
-              "name": "NodeList (static collection) \"length\" getter tampered",
-              "status": "FAIL",
-              "message": "target.namedItem is not a function",
+              "name": "(harness)",
+              "status": "TIMEOUT",
+              "message": "worker did not finish",
               "classification": "real-gap"
             }
           ]
@@ -25476,18 +25453,7 @@
           "file": "html/semantics/forms/constraints/form-validation-validity-valid.html",
           "harness": "OK",
           "subtests": 35,
-          "pass": 34,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "[INPUT in RADIO status] validity.valid must be false if validity.valueMissing is true",
-              "status": "FAIL",
-              "message": "assert_false: The validity.valid should be false. expected false got true",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 35
         },
         {
           "file": "html/semantics/forms/constraints/form-validation-validity-valueMissing-weekmonth.html",
@@ -25499,24 +25465,7 @@
           "file": "html/semantics/forms/constraints/form-validation-validity-valueMissing.html",
           "harness": "OK",
           "subtests": 78,
-          "pass": 76,
-          "failureCounts": {
-            "real-gap": 2
-          },
-          "failureSamples": [
-            {
-              "name": "[INPUT in RADIO status] The checked attribute is false",
-              "status": "FAIL",
-              "message": "assert_true: The validity.valueMissing should be true. expected true got false",
-              "classification": "real-gap"
-            },
-            {
-              "name": "[INPUT in RADIO status] The checked attribute is false and the name attribute is empty",
-              "status": "FAIL",
-              "message": "assert_false: The validity.valueMissing should be false. expected false got true",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 78
         },
         {
           "file": "html/semantics/forms/constraints/form-validation-willValidate-datalist.html",
@@ -28909,9 +28858,9 @@
           "file": "html/semantics/forms/the-input-element/radio-disconnected-group-owner.html",
           "harness": "OK",
           "subtests": 8,
-          "pass": 1,
+          "pass": 6,
           "failureCounts": {
-            "real-gap": 7
+            "real-gap": 2
           },
           "failureSamples": [
             {
@@ -28921,15 +28870,9 @@
               "classification": "real-gap"
             },
             {
-              "name": "Disconnected radio buttons should be contained by their tree root.",
+              "name": "Appending input radio input into a disconnect form should update the other radio inputs in the same radio group.",
               "status": "FAIL",
-              "message": "assert_true: Element should suffer from value missing expected true got false",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Disconnected radio buttons can serve as radio group containers.",
-              "status": "FAIL",
-              "message": "assert_true: Element should suffer from value missing expected true got false",
+              "message": "assert_false: radio1 should no longer be checked expected false got true",
               "classification": "real-gap"
             }
           ]
@@ -29158,9 +29101,9 @@
           "file": "html/semantics/forms/the-input-element/radio.html",
           "harness": "OK",
           "subtests": 12,
-          "pass": 8,
+          "pass": 9,
           "failureCounts": {
-            "real-gap": 4
+            "real-gap": 3
           },
           "failureSamples": [
             {

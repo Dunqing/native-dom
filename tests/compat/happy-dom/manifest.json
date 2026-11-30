@@ -971,6 +971,11 @@
     },
     {
       "file": "packages/happy-dom/test/validity-state/ValidityState.test.ts",
+      "test": "ValidityState get valueMissing() Returns \"true\" when required is set to \"true\" for a \"radio\" input element where \"checked\" is set to \"false\".",
+      "reason": "The radio has no name, and as in Chromium (and WPT's form-validation-validity-valueMissing.html) a radio without a name is never in a required group, so it never misses a value; happy-dom reports it missing."
+    },
+    {
+      "file": "packages/happy-dom/test/validity-state/ValidityState.test.ts",
       "test": "ValidityState get badInput() Returns \"true\" for a \"number\" input field with non digit characters in the value.",
       "reason": "Changing an input's type sanitizes its value for the new type, as the HTML Standard and Chromium do, so the out-of-range or non-numeric value set before the change is gone; happy-dom keeps it."
     },
