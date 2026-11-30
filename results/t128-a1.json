@@ -1,0 +1,20 @@
+{
+ "task": "t128",
+ "attempt": 1,
+ "status": "landed",
+ "sha": "705ab54 fix(native-core): match :disabled/:enabled only on form controls and FACEs (on fdda04a)",
+ "gate": "Full AGENTS.md gate plus native-core.yml steps and release:packages:pack (17 steps) on 705ab54, the tree pushed: all exit 0. Also green on the earlier bases (5056ea4, 4abcdf3, baadbf0). WPT full manifest (release binding, no layout) on the baadbf0-based tree: 99307/106580, 0 unexpected, below-pass-count 0; vs main's report (99306) the only per-file change is custom-elements/form-associated/form-disabled-legend.html 0->1/1, recorded in pass-counts.json; no file dropped (the 5056ea4-based run gave the same single change, 99302 vs 99301). happy-dom upstream: 5286/5463 pass, 177 expected-fail, unchanged. Real-world: all 14 suites run one at a time, native-dom only, 1 run, on the 5056ea4-based tree: 13 pass; mantine fails only '@mantine/dates/DatePicker > handles month arrow keyboard events correctly (numberOfColumns=2)', the existing regression t127 covers (main's 4abcdf3 since lists it as a known failure). CI not run, billing.",
+ "summary": [
+  ":disabled/:enabled now match only button, input, select, textarea, optgroup, option, fieldset and form-associated custom elements, as Chromium 158; <div disabled>, <li disabled> and non-form-associated custom elements match neither (query.rs element_matches_disabled/element_matches_enabled, used by both matchers).",
+  "customElements.define() passes the definition's formAssociated to NativeDocument.defineCustomElement(name, formAssociated?) (also on _setDocument); the store keeps a set of form-associated names. A defined element with such a name is disableable: own attribute or disabled fieldset ancestor (outside the first legend), in selector APIs and in style sheets (stylo forms::form_states_for/is_disabled; FACEs join the stateful set so fieldset changes restyle them). No per-match JS call; the lookup runs only for names containing '-' once a form-associated name exists.",
+  "Tests: native-core query/tests.rs matches_form_associated_custom_elements_disabled (both matchers, before/after define); runtime-query.test.ts's pinned compatibility test replaced by one for div/custom/FACE (selectors, fieldset, computed style, attribute removal, createElement). Migration note in docs/migration.md (form pseudo-classes; happy-dom section).",
+  "No real-world suite relied on div[disabled] or custom-element :disabled."
+ ],
+ "gotchas": [
+  "A fresh container has no /tmp/native-dom-realworld: cloned the 10 repos with git clone --filter=blob:none --no-checkout + checkout of the README SHAs (short SHAs work this way) and the README install commands, about 10 min in parallel.",
+  "Main moved three times during landing (4abcdf3, baadbf0, then 23a3ba6+fdda04a): four gate runs of about 7 min; report.json conflicted with baadbf0 (took main's, reran full WPT).",
+  "Running vitest directly in packages/runtime fails with \"reading 'config'\"; use pnpm exec vp test run.",
+  "compat:happy-dom:upstream rewrites upstream-report.json with a timing value even when nothing changed; revert it."
+ ],
+ "wip_branch": "wip/perf-2-t128 (= 705ab54, landed; can be deleted)"
+}
