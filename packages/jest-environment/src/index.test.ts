@@ -147,4 +147,42 @@ describe("@native-dom/jest-environment", () => {
     await environment.teardown();
     await expect(result).resolves.toEqual(["object", "P"]);
   });
+
+  it("undoes a file's patches to the shared interface objects at teardown", async () => {
+    const patch = `
+      const patched = Symbol("patched");
+      const { focus } = HTMLElement.prototype;
+      Object.defineProperty(HTMLElement.prototype, patched, { configurable: true, get: () => focus });
+      HTMLElement.prototype.focus = function () { return focus.call(this); };
+      HTMLElement.prototype.scrollIntoView = () => {};
+      HTMLElement.extra = 1;
+      Element.prototype.fileGetter = undefined;
+      Object.defineProperty(Element.prototype, "fileGetter", { configurable: true, get: () => 1 });
+    `;
+    const first = createEnvironment();
+    await first.setup();
+    const before = run<unknown[]>(
+      first,
+      `[HTMLElement.prototype.focus, HTMLElement.prototype.scrollIntoView,
+        Object.getOwnPropertySymbols(HTMLElement.prototype).length]`
+    );
+    run(first, patch);
+    await first.teardown();
+    const second = createEnvironment();
+    await second.setup();
+    expect(
+      run<unknown[]>(
+        second,
+        `[HTMLElement.prototype.focus, HTMLElement.prototype.scrollIntoView,
+          Object.getOwnPropertySymbols(HTMLElement.prototype).length]`
+      )
+    ).toEqual(before);
+    // A value that isn't a function or object made by the file stays, as the runtime's own.
+    expect(run(second, `["fileGetter" in Element.prototype, HTMLElement.extra]`)).toEqual([
+      false,
+      1
+    ]);
+    run(second, `delete HTMLElement.extra`);
+    await second.teardown();
+  });
 });

@@ -43,6 +43,8 @@ Setup creates a window with `createWindowGlobals()` from `@native-dom/register` 
 
 Teardown closes the window, which stops its timers, and leaves the globals defined: tasks a test queued, such as React's scheduler `setImmediate`, still find `window` and `document` when they run. The host process's global object is never touched.
 
+The interface objects (`HTMLElement`, `Element.prototype`, …) are shared by every test file in a worker, where jsdom makes new ones per window. Teardown undoes a file's changes to them: a property whose value, getter or setter the test file made goes back to what it was, or is removed if the file added it. So a patch such as `HTMLElement.prototype.scrollIntoView = () => {}` in a setup file, or Testing Library's user-event wrapping `focus`, doesn't reach the next file or keep its context alive.
+
 ## Development
 
 ```sh

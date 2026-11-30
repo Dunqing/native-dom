@@ -26,6 +26,7 @@ export default class NativeDomEnvironment extends TestEnvironment {
   readonly #layout: boolean;
   readonly #projectConfig: EnvironmentConfig["projectConfig"];
   #window: { close(): void } | null = null;
+  #restoreInterfaces: (() => void) | null = null;
 
   /** `testEnvironmentOptions: { nativeDom: { layout: true } }` turns native layout on. */
   constructor(config: EnvironmentConfig, context: EnvironmentContext) {
@@ -47,6 +48,7 @@ export default class NativeDomEnvironment extends TestEnvironment {
       }
     );
     this.#window = window;
+    this.#restoreInterfaces = recordInterfaces(this.global, globals);
     installWindow(this.global as unknown as Record<string, unknown>, window, globals);
     // The modern fake timers pick the timers they fake from the global when they are
     // created, which jest-environment-node does before the window is installed, so
@@ -69,8 +71,86 @@ export default class NativeDomEnvironment extends TestEnvironment {
   async teardown(): Promise<void> {
     this.#window?.close();
     this.#window = null;
+    this.#restoreInterfaces?.();
+    this.#restoreInterfaces = null;
     await super.teardown();
   }
+}
+
+/**
+ * The interface objects (`HTMLElement`, its prototype, …) belong to the runtime, so every
+ * test file in the worker shares them, where jsdom makes new ones per window. A file
+ * that patches one leaves its patch to the next files, and the patch keeps the file's
+ * whole context alive: Testing Library's user-event wraps `HTMLElement.prototype.focus`
+ * once per file, as its marker symbol is new in each one, so each file's wrapper calls
+ * the previous file's. Teardown undoes what the file did: an own property whose value,
+ * getter or setter the file's context made goes back to the worker's baseline, or is
+ * deleted if the baseline has none. The baseline is taken at the first setup, and a
+ * property the runtime adds later joins it when a teardown first sees it, so each file
+ * pays for one scan, not a copy.
+ */
+let interfaceBaseline: Map<object, Map<PropertyKey, PropertyDescriptor>> | null = null;
+
+function recordInterfaces(global: object, globals: ReadonlyMap<string, unknown>): () => void {
+  if (!interfaceBaseline) {
+    const baseline = new Map<object, Map<PropertyKey, PropertyDescriptor>>();
+    const record = (target: unknown) => {
+      if ((typeof target === "function" || typeof target === "object") && target !== null) {
+        if (!baseline.has(target)) {
+          const descriptors = Object.getOwnPropertyDescriptors(target);
+          baseline.set(
+            target,
+            new Map(Reflect.ownKeys(descriptors).map((key) => [key, descriptors[key as string]]))
+          );
+        }
+      }
+    };
+    for (const [name, value] of globals) {
+      if (typeof value === "function" && isClassLike(name)) {
+        record(value);
+        record((value as { prototype?: unknown }).prototype);
+      }
+    }
+    interfaceBaseline = baseline;
+  }
+  const baseline = interfaceBaseline;
+  const contextFunction = (global as { Function: FunctionConstructor }).Function;
+  const contextObject = (global as { Object: ObjectConstructor }).Object;
+  // Most values are the runtime's own methods and accessors: one prototype read rules
+  // them out before the walk up the chain.
+  const madeInContext = (value: unknown) => {
+    if ((typeof value !== "function" && typeof value !== "object") || value === null) {
+      return false;
+    }
+    const proto: unknown = Object.getPrototypeOf(value);
+    if (proto === Function.prototype || proto === Object.prototype) {
+      return false;
+    }
+    return value instanceof contextFunction || value instanceof contextObject;
+  };
+  return () => {
+    for (const [target, before] of baseline) {
+      for (const key of Reflect.ownKeys(target)) {
+        const descriptor = Reflect.getOwnPropertyDescriptor(target, key)!;
+        if (
+          !madeInContext(descriptor.value) &&
+          !madeInContext(descriptor.get) &&
+          !madeInContext(descriptor.set)
+        ) {
+          if (!before.has(key)) {
+            before.set(key, descriptor);
+          }
+          continue;
+        }
+        const original = before.get(key);
+        if (original) {
+          Reflect.defineProperty(target, key, original);
+        } else {
+          Reflect.deleteProperty(target, key);
+        }
+      }
+    }
+  };
 }
 
 function installWindow(
