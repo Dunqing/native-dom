@@ -27,6 +27,7 @@ catalog:
   react: 19.2.6
   react-dom: 19.2.6
   tsx: 4.21.0
+  undici: 7.25.0
   vite-plus: 1.8.0
   vitest: 5.1.1
 

@@ -72,6 +72,9 @@ catalogs:
     tsx:
       specifier: 4.21.0
       version: 4.21.0
+    undici:
+      specifier: 7.25.0
+      version: 7.25.0
     vite-plus:
       specifier: 1.8.0
       version: 1.8.0
@@ -224,6 +227,9 @@ importers:
         specifier: workspace:^
         version: link:../runtime
     devDependencies:
+      undici:
+        specifier: 'catalog:'
+        version: 7.25.0
       vitest:
         specifier: 'catalog:'
         version: 5.1.1(@types/node@25.6.2)(@vitest/browser-playwright@5.1.1)(@vitest/browser-preview@5.1.1)(@vitest/ui@5.1.1)(happy-dom@20.9.0)(jsdom@29.1.1)(vite@8.0.11(@types/node@25.6.2)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))

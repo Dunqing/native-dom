@@ -58,6 +58,7 @@
     "vitest": "catalog:peer"
   },
   "devDependencies": {
+    "undici": "catalog:",
     "vitest": "catalog:"
   }
 }

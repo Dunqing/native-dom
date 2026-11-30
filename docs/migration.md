@@ -252,7 +252,9 @@ native-dom's own networking stays off the page's timers: Node's bundled undici, 
 `fetch()` and `XMLHttpRequest`, calls the global `setTimeout()` and unrefs the timer, so
 the window's `fetch()` runs it without timeouts or kept-alive connections, which works
 under fake timers too, and its other timers get a Node `Timeout`. A dispatcher the suite
-installs (an undici `MockAgent` or `ProxyAgent`) is used as it is. When a suite's other Node libraries (database clients, `ws`,
+installs (an undici `MockAgent` or `ProxyAgent`) is used as it is. undici installed from
+npm, called directly or installed with `setGlobalDispatcher()`, gets Node `Timeout`
+objects as well. When a suite's other Node libraries (database clients, `ws`,
 `node-fetch`) call `.unref()` or `.ref()` on the global timers' handles, set the `timers`
 option to `"node"`, which makes the global timers return Node's `Timeout` objects:
 

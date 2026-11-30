@@ -776,10 +776,12 @@ function timerId(handle: unknown): number {
 // setTimeout and setInterval, which test environments make the window's, and calls
 // unref() and refresh() on the Timeout it gets back. The window's fetch runs it without
 // timers (window-options.ts); this covers its other uses, such as WebSocket's connect
-// timeout and HTTP/2 sessions. These are the names of the callbacks it passes (Node 22,
-// 24 and 26; the last three are undici 8's HTTP/2 session timers), so a page timer pays
-// one Set lookup; a match is confirmed by the caller's file before the call gets a Node
-// Timeout of its own, untracked by the window.
+// timeout and HTTP/2 sessions. undici installed from npm does the same, and a suite can
+// make its Agent the global dispatcher, behind the window's fetch too. These are the
+// names of the callbacks both pass (Node 22, 24 and 26 and npm undici 7; the last three
+// are undici 8's HTTP/2 session timers), so a page timer pays one Set lookup; a match is
+// confirmed by the caller's file, Node's bundled undici or an npm undici package, before
+// the call gets a Node Timeout of its own, untracked by the window.
 const hostTimerCallbackNames = new Set([
   "onParserTimeout",
   "onTick",
@@ -789,6 +791,8 @@ const hostTimerCallbackNames = new Set([
   "onHttp2SessionIdleTimeout"
 ]);
 const hostTimerCallerPrefix = "node:internal/deps/undici/";
+// A path (CommonJS) or file URL (ESM) inside an npm undici package, on any platform.
+const npmUndiciCallerPattern = /[\\/]node_modules[\\/]undici[\\/]/;
 const hostTimerStackHolder: { stack?: unknown } = {};
 
 function isHostTimerCall(handler: unknown): boolean {
@@ -804,7 +808,14 @@ function isHostTimerCall(handler: unknown): boolean {
   // around the window's method.
   Error.stackTraceLimit = 8;
   errorConstructor.prepareStackTrace = (_, frames) =>
-    frames.some((frame) => frame.getFileName()?.startsWith(hostTimerCallerPrefix) === true);
+    frames.some((frame) => {
+      const file = frame.getFileName();
+      return (
+        file !== undefined &&
+        file !== null &&
+        (file.startsWith(hostTimerCallerPrefix) || npmUndiciCallerPattern.test(file))
+      );
+    });
   try {
     Error.captureStackTrace(hostTimerStackHolder, isHostTimerCall);
     return hostTimerStackHolder.stack === true;

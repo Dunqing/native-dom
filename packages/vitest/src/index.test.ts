@@ -179,6 +179,41 @@ describe("native-dom Vitest environment", () => {
     }
   });
 
+  it("runs requests through undici installed from npm on Node's timers", async () => {
+    // npm undici calls the global setTimeout, the window's here, and unrefs what it gets
+    // back, as Node's bundled copy does; a suite can make its Agent the global dispatcher,
+    // which the window's fetch then uses.
+    const [{ createServer }, undici] = await Promise.all([import("node:http"), import("undici")]);
+    const server = createServer((_request, response) => response.end("ok"));
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
+    const errors: unknown[] = [];
+    const record = (error: unknown) => errors.push(error);
+    process.on("uncaughtException", record);
+    process.on("unhandledRejection", record);
+    const dispatcherKey = Symbol.for("undici.globalDispatcher.1");
+    const global = globalThis as unknown as Record<symbol, unknown>;
+    const previousDispatcher = global[dispatcherKey];
+    const result = environment.setup(globalThis, {}) as { teardown(global: object): void };
+    const agent = new undici.Agent({ keepAliveTimeout: 1000 });
+    try {
+      expect(await (await undici.request(url)).body.text()).toBe("ok");
+      expect(await (await undici.fetch(url)).text()).toBe("ok");
+      undici.setGlobalDispatcher(agent);
+      expect(await (await fetch(url)).text()).toBe("ok");
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(errors).toEqual([]);
+    } finally {
+      global[dispatcherKey] = previousDispatcher;
+      await agent.close();
+      result.teardown(globalThis);
+      process.off("uncaughtException", record);
+      process.off("unhandledRejection", record);
+      server.closeAllConnections();
+      server.close();
+    }
+  });
+
   it("refuses nativeDom.layout on a binding without layout", async () => {
     const { global, teardown } = await setupEnvironment();
     const layoutBinding = hasLayoutBinding(global.document);
