@@ -1,0 +1,22 @@
+{
+  "task": "t104",
+  "attempt": 1,
+  "status": "blocked",
+  "sha": null,
+  "measured_on": "main 202b496",
+  "research": "research/browser-mode-on-native-dom 6ac00c8, research/browser-mode/data/2026-11-30-t104-layout-gate/",
+  "wip_branch": "wip/perf-2-t104",
+  "gate": "Not run for landing (nothing lands on main). On a debug layout binding at 202b496 every JS package's tests pass (runtime 430 incl. runtime-layout.test.ts 44/44, register 4, jest-environment 28, vitest-browser/vitest/cli/bench pass). CI not run (billing).",
+  "summary": [
+    "(1) Layout-gated tests at 202b496: no failures, so no bisect and no fixes to list (978a15a, 150ae36, 813a110, 5cc6811, dcaf733 all hold).",
+    "(2) The 8 MUI tests 978a15a un-knew (6 MenuList adjustStyleForScrollbar, 2 ModalManager overflow) pass in Chromium 158, native-dom layout on and off, and jsdom (mui a26374c0).",
+    "(3) Proposal, wip/perf-2-t104 8e5f7c0 (not landed): AGENTS.md Gate +2 commands after test:consumer: `(cd packages/native-core && pnpm exec napi build --platform --features layout)` and `pnpm exec vp run --filter './packages/*' --filter '!@native-dom/native-core' test`, plus a note that this leaves a debug layout binding (rebuild build:native before WPT/timing). ci.yml workspace job +2 steps at the end, Node 24 only: 'Build layout binding' (working-directory packages/native-core, vp exec napi build --platform --features layout) and 'Layout tests' (same vp run). Cost: ~37 s warm CI-like (CARGO_INCREMENTAL=0: build 20 s + tests 16.5 s), ~47 s the first time in a container (layout build 28 s), ~31 s locally incremental; one CI job only. Cheaper alternative: run only runtime-layout.test.ts (2.4 s) but that misses the layout branches in vitest/register/jest-environment/vitest-browser tests.",
+    "Question: land the proposal as is (gate + ci.yml Node 24 job), CI-only, or the runtime-layout-only variant?"
+  ],
+  "gotchas": [
+    "Flipping --features layout rebuilds only the native-core crate (~13-20 s debug); dependencies stay cached, so switching costs little.",
+    "In a fresh worktree, running package tests before any JS build fails jest-environment with 'Failed to resolve entry for package @native-dom/register'; build the JS packages first (vp run --filter './packages/*' --filter '!@native-dom/native-core' build keeps the binding).",
+    "MUI a26374c0 pins Playwright 1.65.1, whose headless shell isn't in /opt/pw-browsers: a throwaway config wrapping vitest.shared.mts with launchOptions.executablePath=/opt/pw-browsers/chromium runs its browser project.",
+    "Out-of-tree @native-dom/vitest needs the suite's vitest symlinked into .native-dom-install/node_modules (resolve it with readlink -f from the repo root's node_modules, not the package's)."
+  ]
+}
