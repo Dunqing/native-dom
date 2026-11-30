@@ -1,0 +1,20 @@
+{
+  "task": "t127",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "4abcdf3 test(bench): know Mantine's DatePicker arrow-key test as a jsdom focus case (on 5056ea4)",
+  "culprit": "c200def fix(runtime): leave elements that are not rendered unfocused, as Chromium does. Not 1c54949/c28edb3/49d6156. Bisect 202b496 (verified pass) .. 0159195 on the single test, then confirmed with the full mantine suite through the harness.",
+  "cause": "The test runs userEvent.type(secondMonthDays[0], '{ArrowDown}'), and secondMonthDays[0] is the May grid's hidden outside day '25 April 2022', rendered as <button style=\"display: none\" data-hidden>. jsdom focuses it when user-event clicks it, so ArrowDown goes to '2 May'. native-dom since c200def, like Chromium 158 (checked with Playwright: focus() on a display:none button leaves the previous element focused), doesn't focus it, so ArrowDown starts from '4 April' and lands on '11 April'. native-dom matches Chromium, so per the brief the test became a known failure; no runtime change.",
+  "gate": "Full AGENTS.md gate (fmt --check, check, typecheck, test, build, pack:js:check, test:consumer, layout debug build + package tests) exit 0 on 4abcdf3, the exact tree pushed, after rebasing onto 5056ea4 (also exit 0 before the rebase on 0159195). mantine via bench:real:raw (release binding, native-dom only, warmup + 1 run): exit 0 both runs with the new known failure (32 known failures skipped). No runtime change, so no WPT, happy-dom upstream or other suites run. No regression test added: the change is a known-failure entry, and c200def already tests display:none focus. CI not run, billing.",
+  "summary": [
+    "Bisected the mantine DatePicker failure to c200def (not the t105/t107/t120 suspects).",
+    "The test relies on jsdom focusing a display:none button; Chromium 158 doesn't, and neither does native-dom.",
+    "Added it to benchmarks/realworld-known-failures/mantine.json with that reason; mantine passes on 4abcdf3."
+  ],
+  "gotchas": [
+    "Bisecting in a second worktree with CARGO_TARGET_DIR shared with the main checkout leaves a stale native binding: workspace members collide in the target dir, and cargo treats the main checkout's older-mtime sources as fresh, so build:native there silently reuses the bisect's artifact (symptom: 'Failed to convert napi value into rust type bool' in flushStyloControls in every suite). Touch packages/native-core/**/*.rs and Cargo.toml before rebuilding, or give the worktree its own target dir.",
+    "bench:real keeps tmp/realworld/<suite>-<dom>-N.log only for failing runs; an old failing log stays after a passing rerun, so don't grep it for counts.",
+    "Fast single-test mantine repro without bench:real:install: --testEnvironment <checkout>/packages/jest-environment/dist/index.js after pnpm -w build (about 5 s)."
+  ],
+  "wip_branch": "wip/perf-2-t127 (= 4abcdf3, landed; can be deleted)"
+}
