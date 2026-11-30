@@ -2,7 +2,7 @@
   "id": "t80",
   "title": "nuxt-ui own cost: fresh profile at main, fix the top items",
   "depends_on": [
-    "t74"
+    "t85"
   ],
   "files": [
     "decided by the profile; after t74 lands, so style/CSS-proxy code is free",

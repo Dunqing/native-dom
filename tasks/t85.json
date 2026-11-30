@@ -6,11 +6,9 @@
   "archived": false,
   "id": "t85",
   "title": "Package A: pseudo-element computed style (getComputedStyle ::before/::after)",
-  "depends_on": [
-    "t74"
-  ],
-  "status": "todo",
-  "attempts": 0,
+  "depends_on": [],
+  "status": "running",
+  "attempts": 1,
   "approval": "The user said \"Yes, go ahead with that order\" (2026-11-30, relayed by the report session).",
   "files": [
     "packages/runtime/src/css.ts (pseudo-element computed declarations)",

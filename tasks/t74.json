@@ -11,11 +11,11 @@
   ],
   "brief": "Decided by the report session under the user's delegation (decisions.md ~19:00). After t73 (node lifetime stage 3) lands: re-profile Ariakit at main (release binding; Ariakit runs Vitest on its pinned Node 26.13.1, see results/t69-a1.json), then fix the top DOM hot paths from research ffdbd12's ranking (research/browser-mode/data/2026-11-29-t69-ariakit-own-cost/README.md) that still show up: CSS proxy get/set, getPropertyValue, styloComputedStyleFor, appendChild, setAttribute; keep each change only with a measured own-cost gain (interleaved, A/A control, base rebuilt from the exact parent), and memory (PSS/RSS) no regression per the user's memory direction. Same checks as t69: full gate (+ release:packages:pack; native-core.yml steps if native-core changes), WPT full manifest and happy-dom upstream 0 unexpected. Also check the Node versions the real-world suites pin (node@runtime in their node_modules/.bin, process.execPath in a worker) for other lazy undici globals like t69's ErrorEvent/CloseEvent, and add any to hostLazyGlobalNames with a test. Report Ariakit's ratio vs happy-dom and the gap to 4x. Gotchas (t69): to run packages/vitest tests on another Node: PATH=<node dir>:$PATH pnpm exec vp test run src/index.test.ts; run pnpm -w build before pnpm -w test after a rebase; WPT --report=/abs/path writes under packages/bench. State at start: main 62c69e4 (t73: dense wrapper array, weak wrappers for detached trees; _wrap's tree walk costs ~12 ms/run on react-query; results/t73-a1.json). t75 (real-world peak PSS) runs in parallel and may change memory-related runtime code: rebase carefully and keep to the hot paths.",
   "model": null,
-  "status": "running",
+  "status": "failed",
   "session": "session_018ogydcHnXbxJymGFuP5t4x",
   "attempts": 1,
-  "wip_branch": null,
+  "wip_branch": "wip/perf-2-t74",
   "approval": "Decided by the report session under the user's delegation (2026-11-29 ~19:00).",
   "blocked_by": null,
-  "archived": false
+  "archived": true
 }
