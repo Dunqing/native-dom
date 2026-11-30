@@ -1,0 +1,22 @@
+{
+  "task": "t108",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "80b26d5",
+  "main_before": "b5b4ed1",
+  "gate": "passed on 80b26d5 (AGENTS.md gate + native-core.yml steps; rerun after rebasing onto b5b4ed1). CI not run, billing.",
+  "summary": [
+    "A5: computed font shorthand quotes only the family list (16px \"Times New Roman\"), matching Chromium 158.",
+    "A6: <input type=submit|reset|button> lays out its label (value, or Submit/Reset) as one line with a text-control baseline; sizes match Chromium within 1/64px (Go: 33.78x21).",
+    "A7: quirks mode (no doctype) now reaches Stylist, StyleEngine dom quirks_mode, the selector MatchingContext and style-attribute parsing: case-insensitive class/ID in style rules and querySelector/matches/closest (compiled path falls back to a lazily parsed Servo selector in quirks docs; Servo candidates skip the case-sensitive id/class indexes), unitless lengths and hashless colors in style attributes. A quirks-mode change drops the synced entries and re-syncs the document.",
+    "Not done (defaults.md now says so): quirks in style sheets and CSSOM setters (Chromium applies both; needs the document's mode passed to StyloStyleSheet/CssomSheet parse contexts and the contents-cache key, plus the runtime sheet factory; ~0.5 day, outside this task's files), case-insensitive getElementsByClassName, quirks UA rules, layout quirks (body height). Suggest a follow-up task.",
+    "WPT full manifest at 80b26d5's tree (base 89750d7): 99301/106580, 0 unexpected; per-file vs previous report: only css/selectors/class-prefix-selector-matching-quirks.tentative.html 1->2/5. happy-dom upstream: 5286/5463, 0 unexpected (only failure messages changed). Real-world suites not run: not checked out in this container; the change reaches them only via the computed font text (layout off by default, environments start with a doctype).",
+    "docs/migration.md note on quirks mode for new Window() without a doctype."
+  ],
+  "gotchas": [
+    "pnpm -w build rebuilds the default (no-layout) binding: build the layout binding after it, not before, or layout probes read 0x0.",
+    "Rust tests that parse markup without a doctype now run in quirks mode (class/ID case-insensitive).",
+    "The stop hook wants a remote branch named after the local branch; a remote branch t108 was created alongside wip/perf-2-t108 (both for cleanup)."
+  ],
+  "wip_branch": "wip/perf-2-t108 (also t108); both can be deleted"
+}
