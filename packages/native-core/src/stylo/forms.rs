@@ -37,6 +37,39 @@ fn children(store: &DocumentStore, id: NodeId) -> impl Iterator<Item = NodeId> +
     })
 }
 
+/// The child of `parent` that is `id` or its ancestor, if `id` is below `parent`.
+fn child_below(store: &DocumentStore, id: NodeId, parent: NodeId) -> Option<NodeId> {
+    let mut current = id;
+    loop {
+        let p = self::parent(store, current)?;
+        if p == parent {
+            return Some(current);
+        }
+        current = p;
+    }
+}
+
+/// Whether `child` of `parent` is from `first` to `last` (`None`: the first or last child).
+fn in_sibling_range(
+    store: &DocumentStore,
+    parent: NodeId,
+    child: NodeId,
+    first: Option<NodeId>,
+    last: Option<NodeId>,
+) -> bool {
+    let mut current = first.or_else(|| children(store, parent).next());
+    while let Some(id) = current {
+        if id == child {
+            return true;
+        }
+        if Some(id) == last {
+            return false;
+        }
+        current = store.node(id).ok().and_then(|n| n.next_sibling);
+    }
+    false
+}
+
 /// Elements below `root` in tree order (not entering shadow trees).
 fn descendants(store: &DocumentStore, root: NodeId) -> impl Iterator<Item = NodeId> + '_ {
     let mut stack: Vec<NodeId> = children(store, root).collect();
@@ -371,6 +404,64 @@ fn radio_group(store: &DocumentStore, id: NodeId) -> Vec<NodeId> {
                     && form_owner(store, *other, root) == owner)
         })
         .collect()
+}
+
+/// The radios that inserting the children of `parent` from `first` to `last` unchecks
+/// (`None`: from its first child, to its last child). As in Chromium, an inserted checked
+/// radio joins its group when it is connected or has a form owner, and joining checked
+/// unchecks the group's other radios; of several checked radios inserted into one group, the
+/// last in tree order stays checked. A disconnected radio without a form owner unchecks
+/// nothing.
+pub(crate) fn radios_unchecked_by_insertion(
+    store: &DocumentStore,
+    parent: NodeId,
+    first: Option<NodeId>,
+    last: Option<NodeId>,
+) -> Vec<NodeId> {
+    let is_named_radio = |id: NodeId| {
+        is(store, id, "input")
+            && input_type(store, id) == "radio"
+            && attr(store, id, "name").is_some_and(|n| !n.is_empty())
+    };
+    // The store knows every checked element, so look among those for inserted ones
+    // instead of walking the inserted subtrees.
+    let mut inserted: Vec<NodeId> = store
+        .checked_candidates()
+        .filter(|&id| {
+            // Tree links first: they rule out most candidates without an attribute lookup.
+            child_below(store, id, parent).is_some_and(|child| {
+                first == Some(child)
+                    || last == Some(child)
+                    || in_sibling_range(store, parent, child, first, last)
+            }) && is_named_radio(id)
+                && is_checked(store, id)
+        })
+        .collect();
+    if inserted.len() > 1 {
+        // Tree order: Node.DOCUMENT_POSITION_FOLLOWING is 4.
+        inserted.sort_by(
+            |a, b| match store.compare_document_position(*a, *b).unwrap_or(0) & 4 {
+                0 => std::cmp::Ordering::Greater,
+                _ => std::cmp::Ordering::Less,
+            },
+        );
+    }
+    let mut unchecked: Vec<NodeId> = Vec::new();
+    let checked =
+        |id: NodeId, unchecked: &[NodeId]| is_checked(store, id) && !unchecked.contains(&id);
+    for &radio in inserted.iter().rev() {
+        if !checked(radio, &unchecked)
+            || !(store.is_connected(radio).unwrap_or(false) || form_of(store, radio).is_some())
+        {
+            continue;
+        }
+        for other in radio_group(store, radio) {
+            if other != radio && checked(other, &unchecked) {
+                unchecked.push(other);
+            }
+        }
+    }
+    unchecked
 }
 
 /// A steppable input's value against its range and step, as the HTML Standard defines

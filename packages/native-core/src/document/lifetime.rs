@@ -466,6 +466,7 @@ impl DocumentStore {
 
     fn forget_side_tables(&mut self, id: NodeId) {
         self.selector_form_states.remove(&id);
+        self.checked_candidates.remove(&id);
         self.control_states.remove(&id);
         self.selector_focus.retain(|&focus| focus != id);
         if let Some(shadow) = self.shadow_roots.remove(&id) {

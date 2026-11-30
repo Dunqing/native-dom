@@ -43,6 +43,9 @@ impl DocumentStore {
                 if is_event_handler_attribute(name) {
                     self.event_handler_attributes += 1;
                 }
+                if name == "checked" {
+                    self.checked_candidates.insert(element_id);
+                }
                 if is_id {
                     self.update_id_index(element_id, None, Some(value));
                 } else if indexed {
@@ -107,6 +110,12 @@ impl DocumentStore {
 
         if old_value.is_some() && is_event_handler_attribute(name) {
             self.event_handler_attributes -= 1;
+        }
+        if old_value.is_some()
+            && name == "checked"
+            && self.selector_form_state(element_id).checked != Some(true)
+        {
+            self.checked_candidates.remove(&element_id);
         }
         if name.eq_ignore_ascii_case("id") {
             self.update_id_index(element_id, old_value.as_deref(), None);

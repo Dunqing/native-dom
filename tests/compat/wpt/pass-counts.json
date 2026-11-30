@@ -2034,7 +2034,7 @@
   "html/semantics/forms/the-input-element/pattern_attribute_v_flag.html": 3,
   "html/semantics/forms/the-input-element/pattern_attribute.html": 4,
   "html/semantics/forms/the-input-element/radio-click-events.html": 4,
-  "html/semantics/forms/the-input-element/radio-disconnected-group-owner.html": 6,
+  "html/semantics/forms/the-input-element/radio-disconnected-group-owner.html": 8,
   "html/semantics/forms/the-input-element/radio-double-activate-pseudo.html": 0,
   "html/semantics/forms/the-input-element/radio-focus-navigation-checked.html": 1,
   "html/semantics/forms/the-input-element/radio-focus-navigation-disabled.html": 0,

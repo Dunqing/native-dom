@@ -2842,10 +2842,6 @@
       "reason": "7 of 34 subtests fail; first: assert_equals: expected \"\" but got \"1.\""
     },
     {
-      "file": "html/semantics/forms/the-input-element/radio-disconnected-group-owner.html",
-      "reason": "7 of 8 subtests fail; first: assert_false: Element should not suffer from value missing expected false got true"
-    },
-    {
       "file": "html/semantics/forms/the-input-element/radio-focus-navigation-checked.html",
       "reason": "1 of 5 subtests fail; first: assert_false: expected false got true"
     },

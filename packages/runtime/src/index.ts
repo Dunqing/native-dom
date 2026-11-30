@@ -4099,16 +4099,20 @@ export class Node extends EventTarget {
         const formInsertion = this._document._formNamedPropertiesForInsertion(this._id, [
           child._nativeId
         ]);
-        let moved = false;
+        // False when nothing moved, else true or the radios the insertion unchecks.
+        let moved: boolean | NodeId[] = false;
         try {
           moved = this._document._native.appendDocumentFragment(this._id, child._nativeId);
         } catch (error) {
           this.#rethrowAppendMutationError(child, error);
         }
-        if (moved) {
+        if (moved !== false) {
           this._document._bumpMutationVersion();
           if (formInsertion) {
             addFormNamedProperties(formInsertion);
+          }
+          if (moved !== true) {
+            this._document._uncheckRadios(moved);
           }
           if (childMayHaveCustomElementCandidates) {
             markCustomElementCandidateSubtree(this);
@@ -4126,11 +4130,12 @@ export class Node extends EventTarget {
     }
     if (!hasObservers && !hasCustomElements) {
       let appendedPendingInit = false;
+      let uncheckedRadios: NodeId[] | null = null;
       try {
         appendedPendingInit = appendPendingElementInit(this, child);
         if (!appendedPendingInit) {
           flushPendingElementInit(child);
-          this._document._native.appendChild(this._id, child._nativeId);
+          uncheckedRadios = this._document._native.appendChild(this._id, child._nativeId);
         }
       } catch (error) {
         this.#rethrowAppendMutationError(child, error);
@@ -4138,6 +4143,14 @@ export class Node extends EventTarget {
       this._document._bumpMutationVersion();
       this.#installWindowNamedPropertiesForInsertedNode(child);
       this.#addInsertedFormNamedProperties(child);
+      if (appendedPendingInit) {
+        // A new element without element children: only an input can be a checked radio.
+        if (child instanceof HTMLInputElement) {
+          this.#uncheckRadiosForInsertedNode(child);
+        }
+      } else if (uncheckedRadios !== null) {
+        this._document._uncheckRadios(uncheckedRadios);
+      }
       notifySlotChanges(slotSnapshot);
       notifyConnectedSlotChanges(child);
       if (childMayHaveCustomElementCandidates) {
@@ -4155,14 +4168,18 @@ export class Node extends EventTarget {
     const oldParent = hasCustomElements ? child.parentNode : null;
     const wasConnected = hasCustomElements && child.isConnected;
     const removal = hasObservers ? removalRecordForMove(child) : null;
+    let uncheckedRadios: NodeId[] | null = null;
     try {
-      this._document._native.appendChild(this._id, child._nativeId);
+      uncheckedRadios = this._document._native.appendChild(this._id, child._nativeId);
     } catch (error) {
       this.#rethrowAppendMutationError(child, error);
     }
     this._document._bumpMutationVersion();
     this.#installWindowNamedPropertiesForInsertedNode(child);
     this.#addInsertedFormNamedProperties(child);
+    if (uncheckedRadios !== null) {
+      this._document._uncheckRadios(uncheckedRadios);
+    }
     if (hasCustomElements) {
       notifyCustomElementReparented(child, oldParent, wasConnected);
     }
@@ -4198,17 +4215,20 @@ export class Node extends EventTarget {
         for (const child of children) {
           flushPendingElementInit(child);
         }
-        if (
-          this._document._native.appendChildren(
-            this._id,
-            children.map((node) => node._nativeId)
-          )
-        ) {
+        // False when nothing moved, else true or the radios the insertion unchecks.
+        const moved = this._document._native.appendChildren(
+          this._id,
+          children.map((node) => node._nativeId)
+        );
+        if (moved !== false) {
           this._document._bumpMutationVersion();
           for (const child of children) {
             this.#installWindowNamedPropertiesForInsertedNode(child);
           }
           this.#addInsertedFormNamedPropertiesForAll(children);
+          if (moved !== true) {
+            this._document._uncheckRadios(moved);
+          }
         }
         return;
       }
@@ -4339,15 +4359,19 @@ export class Node extends EventTarget {
         const formInsertion = this._document._formNamedPropertiesForInsertion(this._id, [
           child._nativeId
         ]);
+        // False when nothing moved, else true or the radios the insertion unchecks.
         const moved = this._document._native.insertDocumentFragment(
           this._id,
           child._nativeId,
           referenceNode?._nativeId ?? null
         );
-        if (moved) {
+        if (moved !== false) {
           this._document._bumpMutationVersion();
           if (formInsertion) {
             addFormNamedProperties(formInsertion);
+          }
+          if (moved !== true) {
+            this._document._uncheckRadios(moved);
           }
           runConnectedScripts(scripts);
         }
@@ -4360,7 +4384,7 @@ export class Node extends EventTarget {
     }
     flushPendingElementInit(child);
     if (!hasObservers && !hasCustomElements) {
-      this._document._native.insertBefore(
+      const uncheckedRadios = this._document._native.insertBefore(
         this._id,
         child._nativeId,
         referenceNode?._nativeId ?? null
@@ -4368,12 +4392,15 @@ export class Node extends EventTarget {
       this._document._bumpMutationVersion();
       this.#installWindowNamedPropertiesForInsertedNode(child);
       this.#addInsertedFormNamedProperties(child);
+      if (uncheckedRadios !== null) {
+        this._document._uncheckRadios(uncheckedRadios);
+      }
       return child;
     }
     const oldParent = hasCustomElements ? child.parentNode : null;
     const wasConnected = hasCustomElements && child.isConnected;
     const removal = hasObservers ? removalRecordForMove(child) : null;
-    this._document._native.insertBefore(
+    const uncheckedRadios = this._document._native.insertBefore(
       this._id,
       child._nativeId,
       referenceNode?._nativeId ?? null
@@ -4381,6 +4408,9 @@ export class Node extends EventTarget {
     this._document._bumpMutationVersion();
     this.#installWindowNamedPropertiesForInsertedNode(child);
     this.#addInsertedFormNamedProperties(child);
+    if (uncheckedRadios !== null) {
+      this._document._uncheckRadios(uncheckedRadios);
+    }
     if (hasCustomElements) {
       notifyCustomElementReparented(child, oldParent, wasConnected);
     }
@@ -4506,10 +4536,17 @@ export class Node extends EventTarget {
       const oldWasConnected = hasCustomElements && oldChild.isConnected;
       const newOldParent = hasCustomElements ? newChild.parentNode : null;
       const newWasConnected = hasCustomElements && newChild.isConnected;
-      this._document._native.replaceChild(this._id, newChild._nativeId, oldChild._nativeId);
+      const uncheckedRadios = this._document._native.replaceChild(
+        this._id,
+        newChild._nativeId,
+        oldChild._nativeId
+      );
       this._document._bumpMutationVersion();
       this.#installWindowNamedPropertiesForInsertedNode(newChild);
       this.#addInsertedFormNamedProperties(newChild);
+      if (uncheckedRadios !== null) {
+        this._document._uncheckRadios(uncheckedRadios);
+      }
       if (hasCustomElements && oldWasConnected) {
         notifyCustomElementDisconnected(oldChild);
       }
@@ -4539,17 +4576,20 @@ export class Node extends EventTarget {
         for (const child of children) {
           flushPendingElementInit(child);
         }
-        if (
-          this._document._native.replaceChildren(
-            this._id,
-            children.map((node) => node._nativeId)
-          )
-        ) {
+        // False when nothing moved, else true or the radios the insertion unchecks.
+        const moved = this._document._native.replaceChildren(
+          this._id,
+          children.map((node) => node._nativeId)
+        );
+        if (moved !== false) {
           this._document._bumpMutationVersion();
           for (const child of children) {
             this.#installWindowNamedPropertiesForInsertedNode(child);
           }
           this.#addInsertedFormNamedPropertiesForAll(children);
+          if (moved !== true) {
+            this._document._uncheckRadios(moved);
+          }
         }
         return;
       }
@@ -5064,6 +5104,11 @@ export class Node extends EventTarget {
         inserted.map((node) => node._nativeId)
       );
     }
+  }
+
+  /** Unchecks the radios an inserted checked radio takes out of their group. */
+  #uncheckRadiosForInsertedNode(inserted: Node): void {
+    this._document._uncheckRadiosForInsertion(this._id, inserted._nativeId, inserted._nativeId);
   }
 
   #adoptForMutation<T extends Node>(node: T): T {
@@ -7309,6 +7354,75 @@ export class Document extends Node {
   }
 
   /**
+   * Unchecks the radios that inserting the children of `parentId` from `firstId` to `lastId`
+   * (null: from its first child, to its last child, as after `innerHTML`) takes the
+   * checkedness from: as in Chromium, a checked radio that is connected or has a form owner
+   * unchecks the rest of its group when inserted, and of several inserted together the last
+   * stays checked. One native call, which returns null at once when no element in the store
+   * may be checked.
+   */
+  _uncheckRadiosForInsertion(
+    parentId: NodeId,
+    firstId: NodeId | null,
+    lastId: NodeId | null
+  ): void {
+    const ids = this._native.radiosUncheckedByInsertion(parentId, firstId, lastId);
+    if (ids !== null) {
+      this._uncheckRadios(ids);
+    }
+  }
+
+  /**
+   * Clears the checkedness of the radios an insertion took out of their groups, as
+   * `radiosUncheckedByInsertion` and the native `appendChild`, `insertBefore` and
+   * `replaceChild` return them.
+   */
+  _uncheckRadios(ids: readonly NodeId[]): void {
+    for (const id of ids) {
+      setSelectorFormState(this._wrap(id) as HTMLElement, "checked", false);
+    }
+  }
+
+  /** The children of `parentId` after `previousSiblingId` and before `referenceId`. */
+  #childIdsBetween(
+    parentId: NodeId,
+    previousSiblingId: NodeId | null,
+    referenceId: NodeId | null
+  ): NodeId[] {
+    const ids: NodeId[] = [];
+    let current: NodeId | null =
+      previousSiblingId == null
+        ? (this._native.firstChild(parentId) ?? null)
+        : (this._native.nextSibling(previousSiblingId) ?? null);
+    while (current != null && current !== referenceId) {
+      ids.push(current);
+      current = this._native.nextSibling(current) ?? null;
+    }
+    return ids;
+  }
+
+  /** `_uncheckRadiosForInsertion` for children inserted from HTML between two siblings. */
+  _uncheckRadiosForInsertedRange(
+    parentId: NodeId,
+    previousSiblingId: NodeId | null,
+    referenceId: NodeId | null
+  ): void {
+    if (!this._native.mayHaveCheckedElements()) {
+      return;
+    }
+    const firstId =
+      previousSiblingId == null ? null : (this._native.nextSibling(previousSiblingId) ?? null);
+    const lastId = referenceId == null ? null : (this._native.previousSibling(referenceId) ?? null);
+    if (
+      (previousSiblingId != null && (firstId == null || firstId === referenceId)) ||
+      (referenceId != null && (lastId == null || lastId === previousSiblingId))
+    ) {
+      return;
+    }
+    this._uncheckRadiosForInsertion(parentId, firstId, lastId);
+  }
+
+  /**
    * Installs named properties on the wrapped forms at or above `parentId` for the controls in
    * its children after `previousSiblingId` and before `referenceId`, just inserted from HTML.
    */
@@ -7320,16 +7434,10 @@ export class Document extends Node {
     if (!this.#hasFormWrappers) {
       return;
     }
-    const ids: NodeId[] = [];
-    let current: NodeId | null =
-      previousSiblingId == null
-        ? (this._native.firstChild(parentId) ?? null)
-        : (this._native.nextSibling(previousSiblingId) ?? null);
-    while (current != null && current !== referenceId) {
-      ids.push(current);
-      current = this._native.nextSibling(current) ?? null;
-    }
-    this._addFormNamedPropertiesForInsertion(parentId, ids);
+    this._addFormNamedPropertiesForInsertion(
+      parentId,
+      this.#childIdsBetween(parentId, previousSiblingId, referenceId)
+    );
   }
 
   /** Whether some form has a wrapper, so insertions may need to update its named properties. */
@@ -8264,6 +8372,7 @@ export class Element extends Node {
         this._document._installWindowNamedPropertiesForSubtree(this);
       }
       this._document._addFormNamedPropertiesForInsertion(this._id, [this._id]);
+      this._document._uncheckRadiosForInsertion(this._id, null, null);
       return;
     }
 
@@ -8274,6 +8383,7 @@ export class Element extends Node {
       this._document._installWindowNamedPropertiesForSubtree(this);
     }
     this._document._addFormNamedPropertiesForInsertion(this._id, [this._id]);
+    this._document._uncheckRadiosForInsertion(this._id, null, null);
     const addedNodes = [...this.childNodes];
     if (hasCustomElements && this.isConnected) {
       for (const removedNode of removedNodes) {
@@ -8320,14 +8430,18 @@ export class Element extends Node {
     }
     blurRemovedFocus(this);
     if (!hasMutationObservers() && !this._document._hasCustomElementDefinitions()) {
-      // The replacement lands between these siblings, which only matter to wrapped forms.
+      // The replacement lands between these siblings, which only matter to wrapped forms and
+      // to checked radios.
       const hasFormsAbove = this._document._hasFormWrappers();
-      const previousSiblingId = hasFormsAbove
-        ? (this._document._native.previousSibling(this._id) ?? null)
-        : null;
-      const nextSiblingId = hasFormsAbove
-        ? (this._document._native.nextSibling(this._id) ?? null)
-        : null;
+      const mayUncheckRadios = this._document._native.mayHaveCheckedElements();
+      const previousSiblingId =
+        hasFormsAbove || mayUncheckRadios
+          ? (this._document._native.previousSibling(this._id) ?? null)
+          : null;
+      const nextSiblingId =
+        hasFormsAbove || mayUncheckRadios
+          ? (this._document._native.nextSibling(this._id) ?? null)
+          : null;
       if (this._document._native.replaceWithHtmlFragment(this._id, html, "div")) {
         this._document._bumpMutationVersion();
         const parent = this._document._wrap(parentId);
@@ -8340,6 +8454,9 @@ export class Element extends Node {
             previousSiblingId,
             nextSiblingId
           );
+        }
+        if (mayUncheckRadios) {
+          this._document._uncheckRadiosForInsertedRange(parentId, previousSiblingId, nextSiblingId);
         }
       }
       return;
@@ -9319,6 +9436,11 @@ export class Element extends Node {
             );
           }
           this._document._addFormNamedPropertiesForInsertedRange(
+            installRootId,
+            previousSiblingId,
+            referenceId
+          );
+          this._document._uncheckRadiosForInsertedRange(
             installRootId,
             previousSiblingId,
             referenceId
@@ -15929,6 +16051,7 @@ export class DocumentFragment extends Node {
       const previousChildren = wasConnected ? [...this.childNodes] : [];
       this._document._native.setInnerHtmlWithContext(this._id, html, contextName);
       this._document._bumpMutationVersion();
+      this._document._uncheckRadiosForInsertion(this._id, null, null);
       for (const child of previousChildren) {
         notifyCustomElementDisconnected(child);
       }

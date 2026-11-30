@@ -809,6 +809,46 @@ fn tracks_whether_event_handler_attributes_may_exist() {
 }
 
 #[test]
+fn tracks_whether_checked_elements_may_exist() {
+    let mut store = DocumentStore::new();
+    let input = store.create_element("input");
+    store.set_attribute(input, "type", "radio").unwrap();
+    assert!(!store.may_have_checked_elements());
+    store.set_attribute(input, "checked", "").unwrap();
+    store.set_attribute(input, "checked", "x").unwrap();
+    assert!(store.may_have_checked_elements());
+    store.remove_attribute(input, "checked").unwrap();
+    store.remove_attribute(input, "checked").unwrap();
+    assert!(!store.may_have_checked_elements());
+
+    use crate::document::SelectorFormState;
+    let checked = SelectorFormState {
+        checked: Some(true),
+        ..SelectorFormState::default()
+    };
+    store.set_selector_form_state(input, checked).unwrap();
+    store.set_selector_form_state(input, checked).unwrap();
+    assert!(store.may_have_checked_elements());
+    store
+        .set_selector_form_state(
+            input,
+            SelectorFormState {
+                checked: Some(false),
+                ..SelectorFormState::default()
+            },
+        )
+        .unwrap();
+    assert!(!store.may_have_checked_elements());
+
+    assert!(crate::parse_html_document("<input type=radio checked>")
+        .unwrap()
+        .may_have_checked_elements());
+    assert!(!crate::parse_html_document("<input type=radio>")
+        .unwrap()
+        .may_have_checked_elements());
+}
+
+#[test]
 fn children_stamp_changes_with_child_list_and_child_text() {
     let mut store = DocumentStore::new();
     let style = store.create_element("style");

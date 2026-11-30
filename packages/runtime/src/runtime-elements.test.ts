@@ -1558,6 +1558,70 @@ describe("runtime elements", () => {
     expect(unnamed.matches(":valid")).toBe(true);
   });
 
+  it("unchecks the group's other radios when a checked radio joins it by insertion", () => {
+    const { document } = new Window();
+    const radio = (checked: boolean, name = "g") => {
+      const input = document.createElement("input") as HTMLInputElement;
+      input.type = "radio";
+      input.name = name;
+      input.checked = checked;
+      return input;
+    };
+
+    // Becoming connected joins the document's group.
+    const connected = radio(true);
+    document.body.append(connected);
+    const moving = radio(true);
+    const holder = document.createElement("div");
+    holder.append(moving);
+    expect(connected.checked).toBe(true);
+    document.body.appendChild(holder);
+    expect(connected.checked).toBe(false);
+    expect(moving.checked).toBe(true);
+
+    // A disconnected tree without a form owner keeps both checked; a form owner doesn't.
+    const container = document.createElement("div");
+    const [first, second] = [radio(true), radio(true)];
+    container.append(first, second);
+    expect([first.checked, second.checked]).toEqual([true, true]);
+    const form = document.createElement("form");
+    const owned = radio(true);
+    form.appendChild(owned);
+    form.insertBefore(radio(true), null);
+    expect(owned.checked).toBe(false);
+    // An unnamed radio is in no group.
+    const unnamed = radio(true, "");
+    form.append(unnamed, radio(true, ""));
+    expect(unnamed.checked).toBe(true);
+
+    // Of several inserted together, the last checked one in tree order stays checked.
+    const fragment = document.createDocumentFragment();
+    const [a, b] = [radio(true, "f"), radio(true, "f")];
+    fragment.append(a, b);
+    form.appendChild(fragment);
+    expect([a.checked, b.checked]).toEqual([false, true]);
+    const [c, d] = [radio(true, "f"), radio(true, "f")];
+    form.append(c, d);
+    expect([b.checked, c.checked, d.checked]).toEqual([false, false, true]);
+    form.innerHTML = '<input type="radio" name="h" checked><input type="radio" name="h" checked>';
+    expect([...form.children].map((input) => (input as HTMLInputElement).checked)).toEqual([
+      false,
+      true
+    ]);
+    form.insertAdjacentHTML("beforeend", '<input type="radio" name="h" checked>');
+    expect([...form.children].map((input) => (input as HTMLInputElement).checked)).toEqual([
+      false,
+      false,
+      true
+    ]);
+    container.innerHTML =
+      '<input type="radio" name="h" checked><input type="radio" name="h" checked>';
+    expect([...container.children].map((input) => (input as HTMLInputElement).checked)).toEqual([
+      true,
+      true
+    ]);
+  });
+
   it("selects only radios through RadioNodeList.value", () => {
     const { document } = new Window();
     const form = document.createElement("form");

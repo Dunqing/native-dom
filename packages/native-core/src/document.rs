@@ -159,6 +159,10 @@ pub struct DocumentStore {
     /// Upper bound on the `on*` attributes in the store; it is never decremented for
     /// removed nodes, so zero means none exist anywhere.
     event_handler_attributes: usize,
+    /// The elements with a `checked` content attribute or a checked selector state: every
+    /// checked element, so insertion finds inserted checked radios without walking the
+    /// inserted subtree.
+    checked_candidates: FxHashSet<NodeId>,
     stats: StoreStats,
     /// Tree links JavaScript reads directly; see `link_mirror`.
     link_mirror: LinkMirror,
@@ -307,6 +311,7 @@ impl DocumentStore {
             content_language: None,
             page_color_scheme_dark: false,
             event_handler_attributes: 0,
+            checked_candidates: FxHashSet::default(),
             stats: StoreStats::default(),
             link_mirror: LinkMirror::default(),
             live_ranges: LiveRanges::default(),
@@ -374,6 +379,7 @@ impl DocumentStore {
             content_language: None,
             page_color_scheme_dark: false,
             event_handler_attributes: 0,
+            checked_candidates: FxHashSet::default(),
             stats: StoreStats::default(),
             link_mirror: LinkMirror::default(),
             live_ranges: LiveRanges::default(),
@@ -438,6 +444,16 @@ impl DocumentStore {
         self.event_handler_attributes != 0
     }
 
+    /// Whether any element may be checked, by its `checked` attribute or its state.
+    pub fn may_have_checked_elements(&self) -> bool {
+        !self.checked_candidates.is_empty()
+    }
+
+    /// The elements that may be checked: see `checked_candidates`.
+    pub(crate) fn checked_candidates(&self) -> impl Iterator<Item = NodeId> + '_ {
+        self.checked_candidates.iter().copied()
+    }
+
     pub fn stats(&self) -> &StoreStats {
         &self.stats
     }
@@ -457,8 +473,16 @@ impl DocumentStore {
         if !matches!(self.node(id)?.kind, NodeKind::Element(_)) {
             return Err(StoreError::InvalidNode(id));
         }
-        if self.selector_form_state(id) == state {
+        let previous = self.selector_form_state(id);
+        if previous == state {
             return Ok(false);
+        }
+        if state.checked == Some(true) {
+            self.checked_candidates.insert(id);
+        } else if previous.checked == Some(true)
+            && !matches!(&self.node(id)?.kind, NodeKind::Element(e) if e.attributes.get("checked").is_some())
+        {
+            self.checked_candidates.remove(&id);
         }
         if state == SelectorFormState::default() {
             self.selector_form_states.remove(&id);
@@ -1082,6 +1106,15 @@ impl DocumentStore {
     }
 
     fn insert_node(&mut self, kind: NodeKind) -> NodeId {
+        let checked = matches!(&kind, NodeKind::Element(element) if element.attributes.get("checked").is_some());
+        let id = self.insert_node_slot(kind);
+        if checked {
+            self.checked_candidates.insert(id);
+        }
+        id
+    }
+
+    fn insert_node_slot(&mut self, kind: NodeKind) -> NodeId {
         if let NodeKind::Element(element) = &kind {
             self.event_handler_attributes += element
                 .attributes

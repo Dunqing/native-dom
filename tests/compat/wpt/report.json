@@ -3,7 +3,7 @@
     "repository": "https://github.com/web-platform-tests/wpt",
     "commit": "9b7a0c053ee44a9dac18000b6872596e5ff024ca"
   },
-  "generatedAt": "2026-11-30T17:54:10.618Z",
+  "generatedAt": "2026-11-30T20:52:58.291Z",
   "skippedFiles": {
     "reason": "XHTML tests need an XML parser for the test page",
     "count": 51
@@ -11,14 +11,14 @@
   "environments": {
     "native-dom": {
       "dom": "native-dom",
-      "durationMs": 1391594,
+      "durationMs": 1408691,
       "totals": {
         "files": 2631,
         "subtests": 106580,
-        "pass": 99307,
+        "pass": 99309,
         "needs-layout": 330,
         "needs-navigation": 1434,
-        "real-gap": 4730,
+        "real-gap": 4728,
         "harness-limitation": 779,
         "unexpected": 0,
         "below-pass-count": 0,
@@ -148,10 +148,10 @@
         "html/semantics/forms": {
           "files": 522,
           "subtests": 4662,
-          "pass": 3758,
+          "pass": 3760,
           "needs-layout": 23,
           "needs-navigation": 73,
-          "real-gap": 554,
+          "real-gap": 552,
           "harness-limitation": 254,
           "unexpected": 0,
           "below-pass-count": 0,
@@ -28685,24 +28685,7 @@
           "file": "html/semantics/forms/the-input-element/radio-disconnected-group-owner.html",
           "harness": "OK",
           "subtests": 8,
-          "pass": 6,
-          "failureCounts": {
-            "real-gap": 2
-          },
-          "failureSamples": [
-            {
-              "name": "Removed elements are moved into separate radio groups.",
-              "status": "FAIL",
-              "message": "assert_false: Element should be unchecked expected false got true",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Appending input radio input into a disconnect form should update the other radio inputs in the same radio group.",
-              "status": "FAIL",
-              "message": "assert_false: radio1 should no longer be checked expected false got true",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 8
         },
         {
           "file": "html/semantics/forms/the-input-element/radio-double-activate-pseudo.html",

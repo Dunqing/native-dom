@@ -26,7 +26,7 @@ mod serializer;
 mod stylo;
 
 use document::{BoundaryPoint, IteratorPointer};
-use napi::bindgen_prelude::Result;
+use napi::bindgen_prelude::{Either, Result};
 use napi::Env;
 use napi_derive::napi;
 use napi_helpers::{
@@ -2042,24 +2042,33 @@ impl NativeDocument {
             .map_err(to_napi_error)
     }
 
+    /// Appends `child_id` and returns the radios the insertion unchecks, as
+    /// `radios_unchecked_by_insertion` does, in the same call.
     #[napi]
-    pub fn append_child(&mut self, parent_id: i64, child_id: i64) -> Result<i64> {
-        let child = self
-            .store
-            .append_child(decode_node_id(parent_id)?, decode_node_id(child_id)?)
+    pub fn append_child(&mut self, parent_id: i64, child_id: i64) -> Result<Option<Vec<i64>>> {
+        let (parent, child) = (decode_node_id(parent_id)?, decode_node_id(child_id)?);
+        self.store
+            .append_child(parent, child)
             .map_err(to_napi_error)?;
-        Ok(encode_node_id(child))
+        Ok(self.radios_unchecked_by(parent, Some(child), Some(child)))
     }
 
     #[napi]
-    pub fn append_children(&mut self, parent_id: i64, child_ids: Vec<i64>) -> Result<bool> {
+    pub fn append_children(
+        &mut self,
+        parent_id: i64,
+        child_ids: Vec<i64>,
+    ) -> Result<Either<bool, Vec<i64>>> {
         let children = child_ids
             .into_iter()
             .map(decode_node_id)
             .collect::<Result<Vec<_>>>()?;
-        self.store
-            .append_children(decode_node_id(parent_id)?, &children)
-            .map_err(to_napi_error)
+        let parent = decode_node_id(parent_id)?;
+        let moved = self
+            .store
+            .append_children(parent, &children)
+            .map_err(to_napi_error)?;
+        Ok(self.insertion_result(moved, parent, children.first(), children.last()))
     }
 
     #[napi]
@@ -2149,10 +2158,18 @@ impl NativeDocument {
     }
 
     #[napi]
-    pub fn append_document_fragment(&mut self, parent_id: i64, fragment_id: i64) -> Result<bool> {
-        self.store
-            .append_document_fragment(decode_node_id(parent_id)?, decode_node_id(fragment_id)?)
-            .map_err(to_napi_error)
+    pub fn append_document_fragment(
+        &mut self,
+        parent_id: i64,
+        fragment_id: i64,
+    ) -> Result<Either<bool, Vec<i64>>> {
+        let (parent, fragment) = (decode_node_id(parent_id)?, decode_node_id(fragment_id)?);
+        let (first, last) = self.child_range(fragment)?;
+        let moved = self
+            .store
+            .append_document_fragment(parent, fragment)
+            .map_err(to_napi_error)?;
+        Ok(self.insertion_result(moved, parent, first.as_ref(), last.as_ref()))
     }
 
     #[napi]
@@ -2161,14 +2178,18 @@ impl NativeDocument {
         parent_id: i64,
         fragment_id: i64,
         reference_id: Option<i64>,
-    ) -> Result<bool> {
-        self.store
+    ) -> Result<Either<bool, Vec<i64>>> {
+        let (parent, fragment) = (decode_node_id(parent_id)?, decode_node_id(fragment_id)?);
+        let (first, last) = self.child_range(fragment)?;
+        let moved = self
+            .store
             .insert_document_fragment(
-                decode_node_id(parent_id)?,
-                decode_node_id(fragment_id)?,
+                parent,
+                fragment,
                 reference_id.map(decode_node_id).transpose()?,
             )
-            .map_err(to_napi_error)
+            .map_err(to_napi_error)?;
+        Ok(self.insertion_result(moved, parent, first.as_ref(), last.as_ref()))
     }
 
     #[napi]
@@ -2177,16 +2198,12 @@ impl NativeDocument {
         parent_id: i64,
         child_id: i64,
         reference_id: Option<i64>,
-    ) -> Result<i64> {
-        let child = self
-            .store
-            .insert_before(
-                decode_node_id(parent_id)?,
-                decode_node_id(child_id)?,
-                reference_id.map(decode_node_id).transpose()?,
-            )
+    ) -> Result<Option<Vec<i64>>> {
+        let (parent, child) = (decode_node_id(parent_id)?, decode_node_id(child_id)?);
+        self.store
+            .insert_before(parent, child, reference_id.map(decode_node_id).transpose()?)
             .map_err(to_napi_error)?;
-        Ok(encode_node_id(child))
+        Ok(self.radios_unchecked_by(parent, Some(child), Some(child)))
     }
 
     #[napi]
@@ -2204,27 +2221,30 @@ impl NativeDocument {
         parent_id: i64,
         new_child_id: i64,
         old_child_id: i64,
-    ) -> Result<i64> {
-        let old_child = self
-            .store
-            .replace_child(
-                decode_node_id(parent_id)?,
-                decode_node_id(new_child_id)?,
-                decode_node_id(old_child_id)?,
-            )
+    ) -> Result<Option<Vec<i64>>> {
+        let (parent, new_child) = (decode_node_id(parent_id)?, decode_node_id(new_child_id)?);
+        self.store
+            .replace_child(parent, new_child, decode_node_id(old_child_id)?)
             .map_err(to_napi_error)?;
-        Ok(encode_node_id(old_child))
+        Ok(self.radios_unchecked_by(parent, Some(new_child), Some(new_child)))
     }
 
     #[napi]
-    pub fn replace_children(&mut self, parent_id: i64, child_ids: Vec<i64>) -> Result<bool> {
+    pub fn replace_children(
+        &mut self,
+        parent_id: i64,
+        child_ids: Vec<i64>,
+    ) -> Result<Either<bool, Vec<i64>>> {
         let children = child_ids
             .into_iter()
             .map(decode_node_id)
             .collect::<Result<Vec<_>>>()?;
-        self.store
-            .replace_children(decode_node_id(parent_id)?, &children)
-            .map_err(to_napi_error)
+        let parent = decode_node_id(parent_id)?;
+        let moved = self
+            .store
+            .replace_children(parent, &children)
+            .map_err(to_napi_error)?;
+        Ok(self.insertion_result(moved, parent, children.first(), children.last()))
     }
 
     #[napi]
@@ -2323,6 +2343,33 @@ impl NativeDocument {
         self.store
             .set_attribute(decode_node_id(element_id)?, name, value)
             .map_err(to_napi_error)
+    }
+
+    /// Whether any element may be checked; false means insertions uncheck no radio.
+    #[napi]
+    pub fn may_have_checked_elements(&self) -> bool {
+        self.store.may_have_checked_elements()
+    }
+
+    /// The radios that inserting the children of `parent_id` from `first_id` to `last_id`
+    /// unchecks (null: from its first child, to its last child), or null, allocating
+    /// nothing, when no element may be checked or none is unchecked. The runtime clears
+    /// their checkedness.
+    #[napi]
+    pub fn radios_unchecked_by_insertion(
+        &self,
+        parent_id: i64,
+        first_id: Option<i64>,
+        last_id: Option<i64>,
+    ) -> Result<Option<Vec<i64>>> {
+        if !self.store.may_have_checked_elements() {
+            return Ok(None);
+        }
+        Ok(self.radios_unchecked_by(
+            decode_node_id(parent_id)?,
+            first_id.map(decode_node_id).transpose()?,
+            last_id.map(decode_node_id).transpose()?,
+        ))
     }
 
     #[napi]
@@ -2657,3 +2704,44 @@ impl Default for NativeDocument {
 mod tests;
 #[cfg(test)]
 mod zero_alloc_tests;
+
+impl NativeDocument {
+    /// What the insertions that return whether they moved anything return: false when they
+    /// didn't, else the radios inserting the children from `first` to `last` unchecks (see
+    /// `radios_unchecked_by_insertion`), or true when none.
+    fn insertion_result(
+        &self,
+        moved: bool,
+        parent: NodeId,
+        first: Option<&NodeId>,
+        last: Option<&NodeId>,
+    ) -> Either<bool, Vec<i64>> {
+        let (Some(&first), Some(&last), true) = (first, last, moved) else {
+            return Either::A(moved);
+        };
+        match self.radios_unchecked_by(parent, Some(first), Some(last)) {
+            Some(ids) => Either::B(ids),
+            None => Either::A(true),
+        }
+    }
+
+    /// The first and last children of `parent`.
+    fn child_range(&self, parent: NodeId) -> Result<(Option<NodeId>, Option<NodeId>)> {
+        let node = self.store.node(parent).map_err(to_napi_error)?;
+        Ok((node.first_child, node.last_child))
+    }
+
+    /// See `radios_unchecked_by_insertion`; null without a walk when no element may be checked.
+    fn radios_unchecked_by(
+        &self,
+        parent: NodeId,
+        first: Option<NodeId>,
+        last: Option<NodeId>,
+    ) -> Option<Vec<i64>> {
+        if !self.store.may_have_checked_elements() {
+            return None;
+        }
+        let ids = stylo::forms::radios_unchecked_by_insertion(&self.store, parent, first, last);
+        (!ids.is_empty()).then(|| ids.into_iter().map(encode_node_id).collect())
+    }
+}
