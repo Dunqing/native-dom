@@ -105,6 +105,9 @@ export function activateLabelControlForClick(target: HTMLElement): void {
       return;
     }
   }
+  // Chromium focuses the control, then clicks it (HTMLLabelElement::DefaultEventHandler),
+  // through its own focusing steps, so an override of the control's focus() isn't called.
+  HTMLElement.prototype.focus.call(control);
   control.click();
 }
 

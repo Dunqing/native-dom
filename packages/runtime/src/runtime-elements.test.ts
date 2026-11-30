@@ -3858,6 +3858,18 @@ describe("runtime elements", () => {
     expect(changeCount).toBe(1);
     expect(label.form).toBeNull();
 
+    // Activating a label focuses its control, as Chromium does.
+    const textLabel = window.document.createElement("label");
+    const textInput = window.document.createElement("input");
+    textLabel.append("Name ", textInput);
+    window.document.body.appendChild(textLabel);
+    const focusCalls: unknown[] = [];
+    textInput.focus = (...args: unknown[]) => focusCalls.push(args);
+    textLabel.click();
+    expect(window.document.activeElement).toBe(textInput);
+    expect(focusCalls).toEqual([]);
+    textLabel.remove();
+
     const form = window.document.createElement("form") as HTMLFormElement;
     const submitButton = window.document.createElement("button") as HTMLButtonElement;
     const resetButton = window.document.createElement("button") as HTMLButtonElement;
