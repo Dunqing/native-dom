@@ -42,9 +42,14 @@ pub fn set_prefers_reduced_motion(reduce: bool) {
     REDUCE_MOTION.with(|cell| cell.set(reduce));
 }
 
+/// This thread's `prefers-reduced-motion` setting, which parsing bakes into a sheet.
+pub(super) fn prefers_reduced_motion() -> bool {
+    REDUCE_MOTION.with(Cell::get)
+}
+
 /// Whether the carried feature `CARRIED[form]` matches.
 fn form_matches(form: usize) -> bool {
-    let reduce = REDUCE_MOTION.with(Cell::get);
+    let reduce = prefers_reduced_motion();
     match form {
         0 | 1 => reduce,
         2 => !reduce,

@@ -173,13 +173,19 @@ cold, once per file, and count in full towards own cost.
   own Stylo sheet, media list and CSSOM state, and clones the contents onto its
   own lock before its first edit or before handing out a rule's declarations.
   The text is the whole key, because the URL data, origin, quirks mode and
-  prefs are the same for every sheet; sheets under 1 KB or with `@import` rules
-  aren't shared. The cache is process-wide, because Vitest's threads pool runs
+  prefs are the same for every sheet; sheets with `@import` rules aren't
+  shared. Short sheets are shared too, as Chromium caches a document's inline
+  sheets by text whatever their size: Emotion writes a `<style>` per rule
+  (about 200 bytes), and MUI's tests write the same rules again after each
+  test's cleanup, so its suite parsed each text about five times per test file
+  before (t123: `#replaceRules` 1.0-1.35 s down to 0.44-0.60 s of DOM CPU). The cache is process-wide, because Vitest's threads pool runs
   each test file on a new thread, so the cached copy is held under Stylo's
   read-only lock, which any thread can read and none can write. Stylo's deep
   clone keeps a nested-declarations rule's block under its old lock, so those
   blocks are rewrapped before the clone. Contents no sheet holds stay cached up
-  to 2 MB of text. Stylo builds cascade data per document, so the stylist (1.5 MB
+  to 2 MB, counting each entry's text plus 256 bytes; an eviction pass walks
+  every entry, so it runs once per 512 KB of newly cached text. Stylo builds
+  cascade data per document, so the stylist (1.5 MB
   for Vuetify) isn't shared.
 
 ## Closing a window

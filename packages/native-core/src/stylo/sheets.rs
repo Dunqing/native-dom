@@ -221,10 +221,21 @@ fn parse_contents(
 /// out a rule's declarations, so a CSSOM change never reaches another document.
 /// Sheets with `@import` rules aren't shared: the runtime loads text into their
 /// imported sheets.
+///
+/// Short texts are shared too, as Chromium caches a document's inline sheets by text
+/// whatever their size: CSS-in-JS libraries write a `<style>` per rule, and test
+/// utilities that flush them between tests write the same rules again (MUI's suite
+/// parsed each text about five times per test file).
+///
+/// Parsing rewrites `prefers-reduced-motion` queries as the parsing thread's setting
+/// says (`media.rs`), so there is one map per setting: `entries[reduce as usize]`.
 struct ContentsCache {
-    entries: rustc_hash::FxHashMap<Box<str>, CachedContents>,
+    entries: [rustc_hash::FxHashMap<Box<str>, CachedContents>; 2],
     /// Advanced on every lookup, to evict the entries no sheet has used for longest.
     clock: u64,
+    /// The cost (`entry_cost`) of the entries added since the last eviction pass. A pass
+    /// walks every entry, so it runs once this reaches `EVICT_EVERY`, not on every miss.
+    added_since_evict: usize,
 }
 
 struct CachedContents {
@@ -232,15 +243,25 @@ struct CachedContents {
     used: u64,
 }
 
-/// Texts shorter than this parse quickly, and CSS-in-JS libraries write many of them.
-const SHARE_MIN_LEN: usize = 1024;
-/// Entries no sheet holds are kept while their texts total at most this, so that the
-/// next test file finds them; the oldest go first beyond it.
+/// Entries no sheet holds are kept while their costs (`entry_cost`) total at most this,
+/// so that the next test file finds them; the oldest go first beyond it.
 const UNUSED_TEXT_BUDGET: usize = 2 * 1024 * 1024;
+/// How much newly cached text (`entry_cost`) triggers an eviction pass.
+const EVICT_EVERY: usize = UNUSED_TEXT_BUDGET / 4;
+
+/// What an entry counts against the budget: its text, plus a fixed amount for the
+/// parsed rules' allocations, which dominate a short rule's memory.
+fn entry_cost(text: &str) -> usize {
+    text.len() + 256
+}
 
 static CONTENTS: std::sync::Mutex<ContentsCache> = std::sync::Mutex::new(ContentsCache {
-    entries: rustc_hash::FxHashMap::with_hasher(rustc_hash::FxBuildHasher),
+    entries: [
+        rustc_hash::FxHashMap::with_hasher(rustc_hash::FxBuildHasher),
+        rustc_hash::FxHashMap::with_hasher(rustc_hash::FxBuildHasher),
+    ],
     clock: 0,
+    added_since_evict: 0,
 });
 
 fn cache() -> std::sync::MutexGuard<'static, ContentsCache> {
@@ -251,11 +272,13 @@ fn cache() -> std::sync::MutexGuard<'static, ContentsCache> {
 
 impl ContentsCache {
     fn evict_unused(&mut self) {
+        self.added_since_evict = 0;
         let mut unused: Vec<(u64, usize)> = self
             .entries
             .iter()
+            .flatten()
             .filter(|(_, entry)| entry.contents.is_unique())
-            .map(|(text, entry)| (entry.used, text.len()))
+            .map(|(text, entry)| (entry.used, entry_cost(text)))
             .collect();
         let mut total: usize = unused.iter().map(|&(_, len)| len).sum();
         if total <= UNUSED_TEXT_BUDGET {
@@ -271,8 +294,9 @@ impl ContentsCache {
             cutoff = used;
             total -= len;
         }
-        self.entries
-            .retain(|_, entry| entry.used > cutoff || !entry.contents.is_unique());
+        for entries in &mut self.entries {
+            entries.retain(|_, entry| entry.used > cutoff || !entry.contents.is_unique());
+        }
     }
 }
 
@@ -339,14 +363,15 @@ fn rewrap_nested_declarations(rules: &Arc<Locked<CssRules>>, lock: &SharedRwLock
 /// Parsed, font-normalized contents for `css`, and whether they are shared.
 fn contents_for(css: &str, lock: &SharedRwLock) -> (Arc<StylesheetContents>, bool) {
     let parse = || parse_normalized(css, lock);
-    if css.len() < SHARE_MIN_LEN || css.contains("@import") {
+    if css.is_empty() || css.contains("@import") {
         return (parse(), false);
     }
+    let setting = usize::from(super::media::prefers_reduced_motion());
     {
         let mut cache = cache();
         cache.clock += 1;
         let clock = cache.clock;
-        if let Some(entry) = cache.entries.get_mut(css) {
+        if let Some(entry) = cache.entries[setting].get_mut(css) {
             entry.used = clock;
             return (entry.contents.clone(), true);
         }
@@ -361,13 +386,18 @@ fn contents_for(css: &str, lock: &SharedRwLock) -> (Arc<StylesheetContents>, boo
     let mut cache = cache();
     cache.clock += 1;
     let clock = cache.clock;
-    let entry = cache.entries.entry(css.into()).or_insert(CachedContents {
-        contents,
-        used: clock,
-    });
+    let entry = cache.entries[setting]
+        .entry(css.into())
+        .or_insert(CachedContents {
+            contents,
+            used: clock,
+        });
     entry.used = clock;
     let contents = entry.contents.clone();
-    cache.evict_unused();
+    cache.added_since_evict += entry_cost(css);
+    if cache.added_since_evict >= EVICT_EVERY {
+        cache.evict_unused();
+    }
     (contents, true)
 }
 
@@ -1136,7 +1166,7 @@ mod tests {
         sheet.sheet.contents.read_with(&guard).clone()
     }
 
-    /// CSS at least `SHARE_MIN_LEN` long, unique to `tag`.
+    /// CSS at least 1 KB long, unique to `tag`.
     fn long_css(tag: &str) -> String {
         let mut css = format!(".{tag} {{ color: red; font-family: 'Arial' }} ");
         css += "@keyframes k { from { opacity: 0 } to { opacity: 1 } } ";
@@ -1144,7 +1174,7 @@ mod tests {
         css += &format!(
             "@layer l {{ @media all {{ .{tag}-n {{ color: red; & b {{ top: 0 }} margin: 1px; }} }} }} "
         );
-        while css.len() < SHARE_MIN_LEN {
+        while css.len() < 1024 {
             css += &format!(".{tag}-{} {{ margin: 1px }} ", css.len());
         }
         css
@@ -1159,11 +1189,11 @@ mod tests {
         assert!(Arc::ptr_eq(&contents(&a), &contents(&b)));
         assert!(!Arc::ptr_eq(&a.sheet, &b.sheet), "each keeps its own sheet");
         assert!(
-            !Arc::ptr_eq(
+            Arc::ptr_eq(
                 &contents(&CssomSheet::new(".x {}")),
                 &contents(&CssomSheet::new(".x {}"))
             ),
-            "short texts aren't shared"
+            "short texts are shared too"
         );
         let import = format!("@import url(data:text/css,p{{}}); {css}");
         assert!(!Arc::ptr_eq(
@@ -1204,7 +1234,7 @@ mod tests {
 
     #[test]
     fn unused_shared_contents_are_evicted_past_the_budget() {
-        let count = |css: &str| cache().entries.contains_key(css);
+        let count = |css: &str| cache().entries[0].contains_key(css);
         let held = CssomSheet::new(&long_css("held"));
         let first = long_css("evict-0");
         drop(CssomSheet::new(&first));
@@ -1215,7 +1245,7 @@ mod tests {
             n += 1;
             assert!(n < 10_000);
         }
-        assert!(n * SHARE_MIN_LEN > UNUSED_TEXT_BUDGET / 2);
+        assert!(n * entry_cost(&first) > UNUSED_TEXT_BUDGET / 2);
         assert!(count(&long_css("held")), "a held entry stays");
         drop(held);
     }
@@ -1235,8 +1265,7 @@ mod tests {
                     let p = store.node(store.document_element()).unwrap().last_child;
                     let p = store.node(p.unwrap()).unwrap().first_child.unwrap();
                     let mut sheet = CssomSheet::new(&css);
-                    let shared = cache()
-                        .entries
+                    let shared = cache().entries[0]
                         .get(css.as_str())
                         .map(|e| e.contents.clone());
                     assert!(Arc::ptr_eq(&contents(&sheet), &shared.unwrap()));
