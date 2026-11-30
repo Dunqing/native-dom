@@ -11,7 +11,8 @@ type XMLHttpRequestResponseType =
   | "json"
   | "text"
   | (string & {});
-type TimerHandle = ReturnType<typeof globalThis.setTimeout>;
+// A window returns integer handles; the host fallback (no window) returns its own.
+type TimerHandle = ReturnType<typeof globalThis.setTimeout> | number;
 
 type XMLHttpRequestWindow = Pick<
   Window,

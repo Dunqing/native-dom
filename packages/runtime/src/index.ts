@@ -751,6 +751,10 @@ const hostSetTimeout = globalThis.setTimeout.bind(globalThis);
 const hostClearTimeout = globalThis.clearTimeout.bind(globalThis);
 const hostSetInterval = globalThis.setInterval.bind(globalThis);
 const hostClearInterval = globalThis.clearInterval.bind(globalThis);
+/** A host timer's integer id: Node's Timeout converts to it, browsers return it. */
+function timerId(handle: unknown): number {
+  return typeof handle === "number" ? handle : Number(handle);
+}
 const hostQueueMicrotask = globalThis.queueMicrotask.bind(globalThis);
 const simpleElementNamePattern = /^[a-z][a-z0-9-]*$/i;
 const asciiAlphaStartedNamePattern = /^[a-z][^\t\n\f\r \0/>]*$/i;
@@ -2204,8 +2208,8 @@ export class Window extends EventTarget {
   >();
   #cancelIdlePeriodTask: (() => void) | null = null;
   #idlePeriodAfterFrame = false;
-  readonly #timeouts = new Set<TimerHandle>();
-  readonly #intervals = new Set<TimerHandle>();
+  readonly #timeouts = new Set<TimerHandle | number>();
+  readonly #intervals = new Set<TimerHandle | number>();
   readonly #asyncTasks = new Set<Promise<unknown>>();
   #waitUntilCompletePromise: Promise<void> | null = null;
   #closed = false;
@@ -2803,20 +2807,25 @@ export class Window extends EventTarget {
     notifyWindowCreated();
   }
 
-  setTimeout(handler: TimerHandler, timeout?: number, ...arguments_: unknown[]): TimerHandle {
+  // Timer handles are integers, as in browsers: code compares them with
+  // `typeof id === "number"` or keys maps by them. Node's Timeout converts to
+  // its id, and Node's clearTimeout and clearInterval take that id.
+  setTimeout(handler: TimerHandler, timeout?: number, ...arguments_: unknown[]): number {
     this.#timeoutCount++;
-    const handle = hostSetTimeout(() => {
-      this.#timeouts.delete(handle);
-      if (this.#closed) {
-        return;
-      }
-      this.#runTimerHandler(handler, arguments_);
-    }, timeout);
+    const handle = timerId(
+      hostSetTimeout(() => {
+        this.#timeouts.delete(handle);
+        if (this.#closed) {
+          return;
+        }
+        this.#runTimerHandler(handler, arguments_);
+      }, timeout)
+    );
     this.#timeouts.add(handle);
     return handle;
   }
 
-  clearTimeout(handle?: TimerHandle): void {
+  clearTimeout(handle?: TimerHandle | number): void {
     if (handle === undefined) {
       return;
     }
@@ -2824,18 +2833,20 @@ export class Window extends EventTarget {
     hostClearTimeout(handle);
   }
 
-  setInterval(handler: TimerHandler, timeout?: number, ...arguments_: unknown[]): TimerHandle {
-    const handle = hostSetInterval(() => {
-      if (this.#closed) {
-        return;
-      }
-      this.#runTimerHandler(handler, arguments_);
-    }, timeout);
+  setInterval(handler: TimerHandler, timeout?: number, ...arguments_: unknown[]): number {
+    const handle = timerId(
+      hostSetInterval(() => {
+        if (this.#closed) {
+          return;
+        }
+        this.#runTimerHandler(handler, arguments_);
+      }, timeout)
+    );
     this.#intervals.add(handle);
     return handle;
   }
 
-  clearInterval(handle?: TimerHandle): void {
+  clearInterval(handle?: TimerHandle | number): void {
     if (handle === undefined) {
       return;
     }

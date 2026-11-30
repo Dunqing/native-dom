@@ -2120,6 +2120,17 @@ describe("runtime platform", () => {
     expect(calls.map(([name]) => name)).toEqual(["first", "second", "after-error", "nested"]);
     expect(calls[3][1]).toBeGreaterThanOrEqual(frameTime);
 
+    // Timer handles are integers, as in browsers, and clear the timer they name.
+    const fired: string[] = [];
+    const timeout = window.setTimeout(() => fired.push("cleared timeout"), 0);
+    const interval = window.setInterval(() => fired.push("cleared interval"), 0);
+    expect([typeof timeout, typeof interval]).toEqual(["number", "number"]);
+    expect(Number.isInteger(timeout) && timeout > 0 && timeout !== interval).toBe(true);
+    window.clearTimeout(timeout);
+    window.clearInterval(interval);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(fired).toEqual([]);
+
     // A zero-delay timeout set before a frame was requested runs first.
     const order: string[] = [];
     window.setTimeout(() => order.push("timeout"), 0);

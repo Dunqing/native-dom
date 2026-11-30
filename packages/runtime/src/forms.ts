@@ -321,7 +321,7 @@ interface FormSubmissionState {
   /** The HTML Standard's "constructing entry list" flag. */
   constructingEntryList: boolean;
   /** The task of the form's planned navigation, which a later submission replaces. */
-  plannedNavigation: ReturnType<typeof setTimeout> | null;
+  plannedNavigation: number | null;
 }
 
 const formSubmissionStates = new WeakMap<HTMLElement, FormSubmissionState>();
