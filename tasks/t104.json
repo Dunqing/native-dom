@@ -9,11 +9,11 @@
  ],
  "brief": "Audit item B4 (from the independent audit, research/browser-mode/data/2026-11-30-audit/README.md on research/browser-mode-on-native-dom (cbc29f8; measured at main 382ecfa vs Chromium 158; probe scripts in probes/ next to it, paths absolute to the audit container: adjust before running; run.mjs evaluates cases in Playwright Chromium and in new Window({layout:true}) side by side)): layout tests in runtime-only commits never run in the gate or workspace CI: `pnpm -w test` builds the binding without the layout feature, so every describe.skipIf(!hasLayout) block skips; native-core.yml builds with layout but runs only on native-core/Cargo/config changes. Affected commits: 978a15a, 150ae36, 813a110, 5cc6811, dcaf733. (1) Run the layout-gated tests now on a layout build at current main and report failures (each with the commit that broke it, bisecting on the test subset). (2) Re-verify the 8 MUI known failures 978a15a removed on that basis (in Chromium and native-dom, layout on and off). (3) Propose the gate change with its measured time cost (the global guide: a gate change gets proposed with its cost), e.g. a layout build + layout-test step in the gate and ci.yml's workspace job, and write status 'blocked' with the exact plan (diff summary of AGENTS.md and ci.yml, added minutes cold/warm) before landing it. Fixes for layout-test failures found in (1) are not in this task: list them. You may land nothing but research data before approval. Read the audit's section for your items, reproduce with the probe (or a minimal case run in Chromium via Playwright where no probe is named), fix to Chromium behavior (AGENTS.md 'Browser behavior'; keep Chromium-specific behavior labeled), add a regression test, run the gate plus the WPT folders the change can reach (the full manifest for runtime element/event changes, as AGENTS.md says) and happy-dom upstream for runtime DOM API changes (0 unexpected; a newly passing WPT subtest is fine, a newly failing one is a regression unless Chromium fails it too), and land on main. A behavior change users can observe gets a docs/migration.md note. Real-world suites: run the ones the change can reach (bench:real, one suite at a time when several may fail); a test that now fails because it relied on the old non-Chromium behavior and fails in Chromium too becomes a known failure with that reason. If timing anything, the measurement rules in decisions.md (~07:48) apply. CI not run (billing): record that.",
  "model": null,
- "status": "running",
+ "status": "blocked",
  "session": "session_018ogydc6fYE1aZjPryKoQpP",
  "attempts": 1,
- "wip_branch": null,
+ "wip_branch": "wip/perf-2-t104",
  "approval": "The user said \"go, queue the audit fixes\" (2026-11-30 ~09:19, relayed by the report session).",
  "blocked_by": null,
- "archived": false
+ "archived": true
 }
