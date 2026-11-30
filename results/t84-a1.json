@@ -1,0 +1,26 @@
+{
+  "task": "t84",
+  "attempt": 1,
+  "status": "landed",
+  "sha": {
+    "main": "e8c4365 (docs(bench): run browser-mode suites through the package), on d23f81c",
+    "research": "6aab29a on research/browser-mode-on-native-dom (run-suite.sh package mode, README, data/2026-11-30-t84-vuetify-config/)"
+  },
+  "gate": "Docs-only change (packages/bench/README.md): pnpm -w fmt passed before and after rebasing on d23f81c. No runtime or native change, so no full gate, WPT or happy-dom upstream run. CI not run (billing).",
+  "summary": [
+    "No regression: it's a config difference. Vuetify 9a5ca3b browser project, Vitest 4.1.11, release --features layout binding per commit, packages packed and installed outside the suite (t58 install.sh). Through @native-dom/vitest-browser (t58/t68 vitest.package.config.ts + in-process vuetify-commands.ts): d130337 threads 1410/1491 (142 s); main 1ddb783 threads 1410 (146 s), forks 1409 (154 s; the extra failure is the timing-sensitive 'VMenu gliding activator ... position transition is interrupted').",
+    "t82's 976 came from research/browser-mode/scripts/run-suite.sh vuetify native-dom, which runs the frozen research shim (configs/vuetify/vitest.native-dom.config.ts + shim/) on @native-dom/vitest, not the package. That config gives 976/1491 with forks at both d130337 and main (313 s / 300 s), and its threads pool exits with 'Worker exited unexpectedly' at both commits (~300 s, no report). Its top failures are commands the shim lacks or approximates (drag, toHaveStyle, pointer-events, listbox/option queries, media).",
+    "Threads: the package's threads pool runs at main with no crash (1410). The crash is the shim's only, at d130337 too, so not chased (the shim isn't shipped).",
+    "Fix: run-suite.sh gained a `package` mode (ND_BROWSER_PACKAGE, copies t58's package config and Vuetify's commands; it gave 1410 at main) and warns in native-dom mode; the research README says to use package mode for main's counts; main's packages/bench/README.md has a 'Browser-mode suites' section saying the same."
+  ],
+  "gotchas": [
+    "Vuetify's Vitest is 4.1.11: --fsModuleCachePath is an unknown CLI option there (CACError); drop it.",
+    "The research shim config's threads crash leaves no JSON report and nothing in the log beyond 'Worker exited unexpectedly'.",
+    "This container's /home/user/native-dom had a local main that had split off from origin/main (74711c0, Stylo spike line, '50 unpushed commits'); a Stop hook kept asking to push it. Not pushed: I detached that checkout at origin/main and left local main alone. The next worker should work from a fresh worktree on origin/main.",
+    "fetch of an abbreviated sha (9a5ca3b9) fails; Vuetify's full pin is 9a5ca3b983d23b771581fe2974d2f1b9da0a27de (research/browser-mode/scripts/perf/t72/setup-suites.sh)."
+  ],
+  "follow_ups": [
+    "t89 (Vuetify getAnimations perf) and later Vuetify measurements should use run-suite.sh vuetify package."
+  ],
+  "wip_branch": "wip/perf-2-t84 (= e8c4365, landed; can be deleted)"
+}
