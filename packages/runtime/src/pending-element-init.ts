@@ -1,5 +1,5 @@
 import { Element, Node } from "./index.js";
-import { hasMutationObservers } from "./mutation.js";
+import { hasMutationObservers, mayObserveParentlessNode } from "./mutation.js";
 
 export interface PendingElementInit {
   // Parallel arrays rather than a Map: most elements get a few attributes before insertion,
@@ -46,6 +46,11 @@ export function hasPendingElementInit(target: object): boolean {
   return (target as { _pendingInit?: PendingElementInit | null })._pendingInit != null;
 }
 
+/**
+ * Whether a change to `node` can wait in its pending init: an element without a parent,
+ * which no custom element reaction and no mutation observer can see. Observers of other
+ * nodes don't see it, as it has no ancestors.
+ */
 export function canDeferElementInit(
   node: Node,
   hasObservers = hasMutationObservers(),
@@ -55,9 +60,9 @@ export function canDeferElementInit(
   return (
     node instanceof Element &&
     document !== null &&
-    !hasObservers &&
     !hasCustomElements &&
-    (node._pendingInit !== null || node._parentId() === null)
+    (node._pendingInit !== null || node._parentId() === null) &&
+    !(hasObservers && mayObserveParentlessNode(node))
   );
 }
 

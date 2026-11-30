@@ -150,6 +150,58 @@ describe("runtime observers", () => {
     }
   });
 
+  it("defers a parentless element's attributes while observers watch other nodes", async () => {
+    resetRuntimeStats(true);
+    const window = new Window("<main></main>");
+    const main = window.document.querySelector("main") as HTMLElement;
+    const records: NativeMutationRecord[] = [];
+    const observer = new window.MutationObserver((list) => records.push(...list));
+    observer.observe(window.document, { attributes: true, childList: true, subtree: true });
+
+    resetRuntimeStats(true);
+    try {
+      // In React's order: children first, then the element's own attributes.
+      const label = window.document.createElement("span");
+      label.setAttribute("class", "label");
+      const card = window.document.createElement("div");
+      card.appendChild(label);
+      card.setAttribute("id", "card");
+      card.style.color = "red";
+      main.appendChild(card);
+
+      const stats = getRuntimeStats();
+      expect(stats.nativeCalls.setAttribute ?? 0).toBe(0);
+      expect(stats.nativeCalls.appendChildWithAttributeAndTextInit).toBe(1);
+      expect(stats.nativeCalls.appendChildWithElementInit).toBe(1);
+    } finally {
+      resetRuntimeStats(false);
+    }
+    expect(main.innerHTML).toBe(
+      '<div id="card" style="color: red;"><span class="label"></span></div>'
+    );
+
+    // A parentless element passed to observe() still gets its records.
+    const detached = window.document.createElement("p");
+    observer.observe(detached, { attributes: true, attributeOldValue: true });
+    detached.setAttribute("title", "a");
+    detached.setAttribute("title", "b");
+
+    await Promise.resolve();
+    expect(
+      records.map((record) => [
+        record.type,
+        record.target.nodeName,
+        record.attributeName,
+        record.oldValue
+      ])
+    ).toEqual([
+      ["childList", "MAIN", null, null],
+      ["attributes", "P", "title", null],
+      ["attributes", "P", "title", "a"]
+    ]);
+    observer.disconnect();
+  });
+
   it("disconnects document mutation observers when the window closes", async () => {
     const window = new Window();
     const target = window.document.createElement("div");

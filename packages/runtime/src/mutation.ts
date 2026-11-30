@@ -52,6 +52,18 @@ type MutationAncestryMatcher = (target: Node) => boolean;
 
 const mutationObservers = new Set<MutationObserver>();
 let hasActiveMutationObservers = false;
+// Every node passed to observe(), never cleared. A node without a parent has no ancestors,
+// so (with no transient registered observers) only an observer of the node itself sees
+// its mutations.
+const directlyObservedNodes = new WeakSet<Node>();
+
+/**
+ * Whether a mutation of `node`, while it has no parent, may be recorded: some observer is
+ * active and `node` was itself passed to observe().
+ */
+export function mayObserveParentlessNode(node: Node): boolean {
+  return hasActiveMutationObservers && directlyObservedNodes.has(node);
+}
 
 export function hasMutationObservers(): boolean {
   if (runtimeStats.enabled) {
@@ -77,6 +89,7 @@ export class MutationObserver {
       );
     }
     this.#observed.set(target, normalizeMutationObserverOptions(options));
+    directlyObservedNodes.add(target);
     mutationObservers.add(this);
     hasActiveMutationObservers = true;
   }

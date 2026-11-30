@@ -1622,6 +1622,32 @@ describe("runtime elements", () => {
     ]);
   });
 
+  it("unchecks the group when a checked radio joins inside an element that took its init in the append", () => {
+    for (const observed of [false, true]) {
+      const window = new Window("<form id='f'><input type='radio' name='g' checked id='a'></form>");
+      const { document } = window;
+      const observer = new window.MutationObserver(() => {});
+      if (observed) {
+        observer.observe(document.body, { childList: true, subtree: true });
+      }
+      // As React builds it: the row's children first, then its own attributes.
+      const row = document.createElement("div");
+      const input = document.createElement("input") as HTMLInputElement;
+      input.setAttribute("type", "radio");
+      input.setAttribute("name", "g");
+      input.setAttribute("checked", "");
+      row.appendChild(input);
+      row.setAttribute("class", "row");
+      document.getElementById("f")!.appendChild(row);
+
+      expect([(document.getElementById("a") as HTMLInputElement).checked, input.checked]).toEqual([
+        false,
+        true
+      ]);
+      observer.disconnect();
+    }
+  });
+
   it("selects only radios through RadioNodeList.value", () => {
     const { document } = new Window();
     const form = document.createElement("form");

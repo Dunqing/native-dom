@@ -344,6 +344,7 @@ import {
   deliverAttributeMutation,
   disconnectMutationObserversForDocument,
   hasMutationObservers,
+  mayObserveParentlessNode,
   MutationObserver,
   MutationRecord,
   notifyMutation,
@@ -4144,10 +4145,7 @@ export class Node extends EventTarget {
       this.#installWindowNamedPropertiesForInsertedNode(child);
       this.#addInsertedFormNamedProperties(child);
       if (appendedPendingInit) {
-        // A new element without element children: only an input can be a checked radio.
-        if (child instanceof HTMLInputElement) {
-          this.#uncheckRadiosForInsertedNode(child);
-        }
+        this.#uncheckRadiosForInitAppend(child);
       } else if (uncheckedRadios !== null) {
         this._document._uncheckRadios(uncheckedRadios);
       }
@@ -4164,20 +4162,33 @@ export class Node extends EventTarget {
       }
       return child;
     }
-    flushPendingElementInit(child);
+    // A child that deferred its init while observers were active (it had no parent, so
+    // none could see it) still takes it in the append's native call.
+    const withPendingInit = !hasCustomElements && child._pendingInit !== null;
+    if (!withPendingInit) {
+      flushPendingElementInit(child);
+    }
     const oldParent = hasCustomElements ? child.parentNode : null;
     const wasConnected = hasCustomElements && child.isConnected;
     const removal = hasObservers ? removalRecordForMove(child) : null;
     let uncheckedRadios: NodeId[] | null = null;
+    let appendedPendingInit = false;
     try {
-      uncheckedRadios = this._document._native.appendChild(this._id, child._nativeId);
+      if (withPendingInit && appendPendingElementInit(this, child)) {
+        appendedPendingInit = true;
+      } else {
+        flushPendingElementInit(child);
+        uncheckedRadios = this._document._native.appendChild(this._id, child._nativeId);
+      }
     } catch (error) {
       this.#rethrowAppendMutationError(child, error);
     }
     this._document._bumpMutationVersion();
     this.#installWindowNamedPropertiesForInsertedNode(child);
     this.#addInsertedFormNamedProperties(child);
-    if (uncheckedRadios !== null) {
+    if (appendedPendingInit) {
+      this.#uncheckRadiosForInitAppend(child);
+    } else if (uncheckedRadios !== null) {
       this._document._uncheckRadios(uncheckedRadios);
     }
     if (hasCustomElements) {
@@ -5107,6 +5118,21 @@ export class Node extends EventTarget {
   }
 
   /** Unchecks the radios an inserted checked radio takes out of their group. */
+  /**
+   * After an append that applied the child's pending init: a checked radio in the child's
+   * subtree unchecks its group. A childless element other than an input has none, and the
+   * tree-link mirror tells without a napi call; React sets an element's attributes after
+   * appending its children, so the child may have a subtree.
+   */
+  #uncheckRadiosForInitAppend(child: Node): void {
+    if (
+      child instanceof HTMLInputElement ||
+      this._document._links.read(child._id, LINK_FIRST_CHILD) !== null
+    ) {
+      this.#uncheckRadiosForInsertedNode(child);
+    }
+  }
+
   #uncheckRadiosForInsertedNode(inserted: Node): void {
     this._document._uncheckRadiosForInsertion(this._id, inserted._nativeId, inserted._nativeId);
   }
@@ -8833,10 +8859,14 @@ export class Element extends Node {
         setStoredAttributeNode(this, normalizedName, inferredNamespace, stringValue);
       }
     }
-    if (!hasObservers && !hasCustomElements) {
-      // An element without a parent defers its init; one with a pending init has none.
-      // Both reads come from the tree-link mirror, without a napi call when it answers.
-      const parentless = this._pendingInit !== null || this._parentId() === null;
+    // An element without a parent defers its init; one with a pending init has none.
+    // Both reads come from the tree-link mirror, without a napi call when it answers.
+    // Observers of other nodes can't see a parentless element, so it defers with them too.
+    const parentless =
+      !hasCustomElements &&
+      (this._pendingInit !== null || this._parentId() === null) &&
+      !(hasObservers && mayObserveParentlessNode(this));
+    if (parentless || (!hasObservers && !hasCustomElements)) {
       const connected = !parentless && this.isConnected;
       if (parentless) {
         setPendingElementAttribute(this, normalizedName, stringValue);
@@ -9227,8 +9257,9 @@ export class Element extends Node {
     }
     const hasObservers = hasMutationObservers();
     const hasCustomElements = this._document._hasCustomElementDefinitions();
-    if (!hasObservers && !hasCustomElements) {
-      if (canDeferElementInit(this, hasObservers, hasCustomElements)) {
+    const deferred = canDeferElementInit(this, hasObservers, hasCustomElements);
+    if (deferred || (!hasObservers && !hasCustomElements)) {
+      if (deferred) {
         setPendingElementAttribute(this, normalizedName, null);
         this.#syncStyleObjectFromAttribute(normalizedName, null);
         // Not rendered: a deferred element has no parent.
