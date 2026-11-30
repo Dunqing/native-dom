@@ -195,6 +195,16 @@ pub(super) fn url_data() -> UrlExtraData {
     UrlExtraData(Arc::new(url::Url::parse("about:blank").unwrap()))
 }
 
+/// The document's quirks mode for selector matching and CSS parsing. The store records
+/// only full quirks mode; limited quirks mode changes neither.
+pub(crate) fn quirks_mode(store: &DocumentStore) -> QuirksMode {
+    if store.quirks_mode {
+        QuirksMode::Quirks
+    } else {
+        QuirksMode::NoQuirks
+    }
+}
+
 fn make_device(width: f32, height: f32) -> Device {
     let size = euclid::Size2D::new(width, height);
     Device::new(
@@ -515,6 +525,17 @@ impl StyleEngine {
             std::mem::take(&mut self.change_scratch),
         );
         let overflowed = std::mem::take(&mut store.style_log.overflowed);
+        // The quirks mode changes the selector maps (case-insensitive classes and IDs)
+        // and how style attributes parse. It changes only with the whole document (a new
+        // parse or document.open()), so the synced entries go and the document re-syncs.
+        let quirks = quirks_mode(store);
+        if self.stylist.quirks_mode() != quirks {
+            self.stylist.set_quirks_mode(quirks);
+            self.nodes.clear();
+            self.synced_in.clear();
+            self.sheets_dirty = true;
+            self.epoch = None;
+        }
         let full = overflowed || self.epoch != Some(store.style_log.epoch);
         if !full
             && changes.is_empty()
@@ -1554,7 +1575,13 @@ impl StyleEngine {
         if fresh {
             let mut sty = StyNode::new(local, ns);
             sty.containing_shadow = self.containing_shadow_of(store, node.parent);
-            apply_attrs(&mut sty, attrs, &self.shared.lock, &self.url);
+            apply_attrs(
+                &mut sty,
+                attrs,
+                &self.shared.lock,
+                &self.url,
+                quirks_mode(store),
+            );
             sty.state = state;
             sty.custom_states = custom_states;
             sty.children = children.clone();
@@ -1622,9 +1649,15 @@ impl StyleEngine {
                             value.push_str(new);
                         }
                     }
-                    derive_from_attrs(sty, Some(&changed), &self.shared.lock, &self.url);
+                    derive_from_attrs(
+                        sty,
+                        Some(&changed),
+                        &self.shared.lock,
+                        &self.url,
+                        quirks_mode(store),
+                    );
                 } else {
-                    apply_attrs(sty, attrs, &self.shared.lock, &self.url);
+                    apply_attrs(sty, attrs, &self.shared.lock, &self.url, quirks_mode(store));
                 }
                 // Snapshots only drive selector invalidation; a new style attribute or
                 // presentational attribute needs its own hint, as in Servo.
@@ -2376,9 +2409,10 @@ fn apply_attrs(
     attrs: Vec<(LocalName, String)>,
     lock: &SharedRwLock,
     url: &UrlExtraData,
+    quirks: QuirksMode,
 ) {
     sty.attrs = attrs;
-    derive_from_attrs(sty, None, lock, url);
+    derive_from_attrs(sty, None, lock, url, quirks);
 }
 
 /// Recomputes what the engine derives from the synced attributes: presentational hints
@@ -2389,6 +2423,7 @@ fn derive_from_attrs(
     changed: Option<&[style::LocalName]>,
     lock: &SharedRwLock,
     url: &UrlExtraData,
+    quirks: QuirksMode,
 ) {
     fn value(sty: &StyNode, name: LocalName) -> Option<&str> {
         sty.attrs
@@ -2417,7 +2452,7 @@ fn derive_from_attrs(
                 &carry_unsupported(value),
                 url,
                 None,
-                QuirksMode::NoQuirks,
+                quirks,
                 CssRuleType::Style,
             );
             Arc::new(lock.wrap(block))
@@ -2737,6 +2772,9 @@ fn serialize_property(styles: &ComputedValues, name: &str, property_id: &Propert
     if name == "line-height" && !styles.effective_zoom.is_one() {
         return unzoom_pixels(styles, css);
     }
+    if name == "font" {
+        return chromium_font_shorthand(styles, css);
+    }
     patch_chromium(name, css)
 }
 
@@ -2849,12 +2887,24 @@ fn serialize_shorthand(styles: &ComputedValues, shorthand: ShorthandId) -> Strin
 fn patch_chromium(name: &str, css: String) -> String {
     match name {
         // Chromium quotes family names that contain spaces.
-        "font-family" | "font" => quote_font_families(&css),
+        "font-family" => quote_font_families(&css),
         // Chromium names the legacy alignment keywords -webkit-left/center/right.
         "text-align" => match css.strip_prefix("-moz-") {
             Some(keyword) => format!("-webkit-{keyword}"),
             None => css,
         },
+        _ => css,
+    }
+}
+
+/// The `font` shorthand with its family list quoted as Chromium quotes `font-family`. The
+/// list ends the shorthand, after the size, so only that suffix is quoted: the rest has
+/// no family names, and splitting the whole text on ", " would quote across them.
+fn chromium_font_shorthand(styles: &ComputedValues, css: String) -> String {
+    let families =
+        styles.computed_value_to_string(PropertyDeclarationId::Longhand(LonghandId::FontFamily));
+    match css.strip_suffix(families.as_str()) {
+        Some(head) if !families.is_empty() => format!("{head}{}", quote_font_families(&families)),
         _ => css,
     }
 }
@@ -4407,6 +4457,65 @@ mod tests {
         assert_eq!(value("button", "appearance"), "auto");
         assert_eq!(value("hidden", "appearance"), "none");
         assert_eq!(value("plain", "appearance"), "none");
+    }
+
+    /// The computed `font` shorthand quotes family names with spaces, as `font-family`
+    /// does in Chromium, not the whole value.
+    #[test]
+    fn font_shorthand_quotes_only_family_names() {
+        let mut store = parse_html_document(
+            "<!doctype html><p id=p></p><p id=list style=\"font: italic bold 12px/30px Georgia, \
+             'Times New Roman', serif\"></p>",
+        )
+        .unwrap();
+        let mut engine = StyleEngine::new(1024, 768);
+        engine.flush(&mut store, 0.0);
+        let value = |id: &str| {
+            let node = store
+                .element_by_id(store.document_node(), id)
+                .unwrap()
+                .unwrap();
+            engine.value(&store, node, "font").unwrap()
+        };
+        assert_eq!(value("p"), "16px \"Times New Roman\"");
+        assert_eq!(
+            value("list"),
+            "italic 700 12px / 30px Georgia, \"Times New Roman\", serif"
+        );
+    }
+
+    /// Without a doctype the document is in quirks mode: class and ID selectors in style
+    /// rules match case-insensitively, and a style attribute takes unitless lengths and
+    /// hex colors without `#`, as in Chromium. A doctype turns both off.
+    #[test]
+    fn quirks_mode_applies_to_selectors_and_style_attributes() {
+        let html = "<div id=p class=Foo style='margin-top: 7; color: ff0000'></div><div id=q class=Foo></div>";
+        for (doctype, quirks) in [("", true), ("<!doctype html>", false)] {
+            let mut store = parse_html_document(&format!("{doctype}{html}")).unwrap();
+            let mut engine = StyleEngine::new(1024, 768);
+            engine.set_author_sheets(vec![
+                ".foo { color: rgb(0, 0, 255) } #Q { margin-left: 3px }".into(),
+            ]);
+            engine.flush(&mut store, 0.0);
+            let value = |id: &str, property: &str| {
+                let node = store
+                    .element_by_id(store.document_node(), id)
+                    .unwrap()
+                    .unwrap();
+                engine.value(&store, node, property).unwrap()
+            };
+            if quirks {
+                assert_eq!(value("p", "margin-top"), "7px");
+                assert_eq!(value("p", "color"), "rgb(255, 0, 0)");
+                assert_eq!(value("q", "color"), "rgb(0, 0, 255)");
+                assert_eq!(value("q", "margin-left"), "3px");
+            } else {
+                assert_eq!(value("p", "margin-top"), "0px");
+                assert_eq!(value("p", "color"), "rgb(0, 0, 0)");
+                assert_eq!(value("q", "color"), "rgb(0, 0, 0)");
+                assert_eq!(value("q", "margin-left"), "0px");
+            }
+        }
     }
 
     #[test]

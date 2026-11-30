@@ -982,3 +982,29 @@ fn matches_controls_disabled_by_a_fieldset() {
     assert_eq!(ids(":enabled"), ["legend1", "o2", "out"]);
     assert_eq!(ids("fieldset :enabled"), ["legend1", "o2"]);
 }
+
+/// In quirks mode (no doctype) class and ID selectors match case-insensitively, as in
+/// Chromium, on the compiled path, its indexes and Servo's; with a doctype they don't.
+#[test]
+fn quirks_mode_matches_classes_and_ids_case_insensitively() {
+    let html = "<p id=Bar class='Foo x'></p><p class=foo></p>";
+    let quirks = parse_html_document(html).unwrap();
+    let standards = parse_html_document(&format!("<!doctype html>{html}")).unwrap();
+    let count = |store: &DocumentStore, selector: &str| {
+        query_selector_all(store, store.document_node(), selector)
+            .unwrap()
+            .len()
+    };
+    for selector in [".FOO", "#bar", "p.fOo", ".foo:not(.y)", "body > .FOO"] {
+        assert!(count(&quirks, selector) > 0, "{selector} in quirks mode");
+    }
+    assert_eq!(count(&quirks, ".FOO"), 2);
+    assert_eq!(count(&standards, ".FOO"), 0);
+    assert_eq!(count(&standards, "#bar"), 0);
+    assert_eq!(count(&standards, ".foo"), 1);
+    let p = query_selector(&quirks, quirks.document_node(), "p")
+        .unwrap()
+        .unwrap();
+    assert!(matches_selector(&quirks, p, "#BAR.FOO").unwrap());
+    assert!(!matches_selector(&standards, p, "#BAR").unwrap());
+}

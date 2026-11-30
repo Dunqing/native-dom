@@ -473,3 +473,21 @@ fn reused_inline_blocks_keep_their_baselines() {
     doc.relayout(2.0);
     assert_eq!(doc.rect("line").3, height);
 }
+
+/// An input button lays out its label (its value, or the default label of a submit or
+/// reset button), as Chromium does: 13.33px Arial, 6px + 2px of padding and border.
+#[test]
+fn input_buttons_lay_out_their_label() {
+    let doc = layout(
+        "<!doctype html><input id=go type=submit value=Go><input id=submit type=submit>\
+         <input id=empty type=button><input id=wide type=submit value=Go style='width:100px'>",
+        "",
+    );
+    let (_, _, go, go_height) = doc.rect("go");
+    let (_, _, submit, _) = doc.rect("submit");
+    assert!((go - 33.78).abs() < 0.1, "{go}");
+    assert_eq!(go_height, 21.0);
+    assert!((submit - 57.48).abs() < 0.1, "{submit}");
+    assert_eq!(doc.rect("empty").2, 16.0);
+    assert_eq!(doc.rect("wide").2, 100.0);
+}

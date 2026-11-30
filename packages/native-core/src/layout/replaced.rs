@@ -30,6 +30,10 @@ pub(crate) enum Replaced {
     Select {
         text_width: f32,
     },
+    /// An `<input type=submit|reset|button>`: one line of its label.
+    Button {
+        text_width: f32,
+    },
     Range,
     Color,
 }
@@ -138,8 +142,24 @@ pub(crate) fn classify(
                 "range" => Replaced::Range,
                 "color" => Replaced::Color,
                 "image" => image(0.0, 0.0),
-                // Buttons lay out their value as content.
-                "button" | "submit" | "reset" => return None,
+                // An input button has no child nodes; its label is its value, or the
+                // default label of a submit or reset button (Chromium's "Submit" and
+                // "Reset"). The UA sheet gives it `white-space: pre`.
+                "button" | "submit" | "reset" => {
+                    let value = control_text(store, id);
+                    let has_value = store
+                        .control_state(id)
+                        .is_some_and(|state| state.value.is_some())
+                        || attr(store, id, "value").is_some();
+                    let label = match kind.as_str() {
+                        "submit" if !has_value => "Submit",
+                        "reset" if !has_value => "Reset",
+                        _ => value.as_str(),
+                    };
+                    Replaced::Button {
+                        text_width: font.measure(label),
+                    }
+                }
                 _ => Replaced::TextField {
                     size: attr_px(store, id, "size")
                         .filter(|s| *s > 0.0)
@@ -347,7 +367,10 @@ pub(crate) fn compute(
     // Text controls have the baseline of their (vertically centered) line of text.
     if matches!(
         replaced,
-        Replaced::TextField { .. } | Replaced::Select { .. } | Replaced::TextArea { .. }
+        Replaced::TextField { .. }
+            | Replaced::Select { .. }
+            | Replaced::TextArea { .. }
+            | Replaced::Button { .. }
     ) {
         let content = output.size.height - pb_vertical;
         let first_line = if matches!(replaced, Replaced::TextArea { .. }) {
@@ -480,6 +503,10 @@ fn intrinsic_size(
         Replaced::Select { text_width } => Size {
             width: text_width + 20.0,
             height: line.max(font.normal_line_height()),
+        },
+        Replaced::Button { text_width } => Size {
+            width: text_width,
+            height: line,
         },
         Replaced::Range => Size {
             width: 129.0,

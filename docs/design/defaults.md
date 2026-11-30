@@ -114,6 +114,14 @@ a doctype, is in quirks mode (`"BackCompat"`), as Chromium puts a page without
 a doctype; documents created by script (`createHTMLDocument()`,
 `createDocument()`, `new Document()`) are in no-quirks mode.
 
+Quirks mode applies only in part. As in Chromium, class and ID selectors match
+case-insensitively (style rules, `querySelector()`, `matches()`, `closest()`),
+and a `style` attribute accepts unitless lengths and hex colors without `#`.
+Not yet applied: those parsing quirks in style sheets and in CSSOM setters
+(`element.style.width = "100"`), case-insensitive `getElementsByClassName()`,
+Chromium's quirks UA rules, and layout quirks (such as `body` filling the
+viewport's height).
+
 ## Timer handles
 
 `setTimeout()` and `setInterval()` return Node's `Timeout` objects by default, not the

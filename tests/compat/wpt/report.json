@@ -3,7 +3,7 @@
     "repository": "https://github.com/web-platform-tests/wpt",
     "commit": "9b7a0c053ee44a9dac18000b6872596e5ff024ca"
   },
-  "generatedAt": "2026-11-30T13:41:37.812Z",
+  "generatedAt": "2026-11-30T15:12:51.546Z",
   "skippedFiles": {
     "reason": "XHTML tests need an XML parser for the test page",
     "count": 51
@@ -11,14 +11,14 @@
   "environments": {
     "native-dom": {
       "dom": "native-dom",
-      "durationMs": 1375276,
+      "durationMs": 1380511,
       "totals": {
         "files": 2631,
         "subtests": 106580,
-        "pass": 99300,
+        "pass": 99301,
         "needs-layout": 330,
         "needs-navigation": 1434,
-        "real-gap": 4737,
+        "real-gap": 4736,
         "harness-limitation": 779,
         "unexpected": 0,
         "unclassified": 0
@@ -38,10 +38,10 @@
         "css/selectors": {
           "files": 300,
           "subtests": 5900,
-          "pass": 4737,
+          "pass": 4738,
           "needs-layout": 8,
           "needs-navigation": 429,
-          "real-gap": 679,
+          "real-gap": 678,
           "harness-limitation": 47,
           "unexpected": 0,
           "unclassified": 0
@@ -4206,17 +4206,11 @@
           "file": "css/selectors/class-prefix-selector-matching-quirks.tentative.html",
           "harness": "OK",
           "subtests": 5,
-          "pass": 1,
+          "pass": 2,
           "failureCounts": {
-            "real-gap": 4
+            "real-gap": 3
           },
           "failureSamples": [
-            {
-              "name": "sanity check: a regular class selector matches case-insensitively in quirks mode, regardless of the case used in the selector or the markup",
-              "status": "FAIL",
-              "message": "assert_true: expected true got false",
-              "classification": "real-gap"
-            },
             {
               "name": "class=\"foo-bar\" matches .foo-* in quirks mode",
               "status": "FAIL",
@@ -4227,6 +4221,12 @@
               "name": "class=\"FOO-bar\" matches .foo-* in quirks mode (the class attribute value itself is ASCII-lowercased by the quirks mode class-matching quirk)",
               "status": "FAIL",
               "message": "Failed to execute 'matches' on 'HTMLDivElement': '.foo-*' is not a valid selector.",
+              "classification": "real-gap"
+            },
+            {
+              "name": "class=\"FOO-bar\" does not match .FOO-* in quirks mode: unlike a regular class selector, the class prefix selector itself is never case-folded, so writing it in a different case than the (quirks-mode-lowercased) class attribute never matches",
+              "status": "FAIL",
+              "message": "Failed to execute 'matches' on 'HTMLDivElement': '.FOO-*' is not a valid selector.",
               "classification": "real-gap"
             }
           ]

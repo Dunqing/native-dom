@@ -343,6 +343,11 @@ Tests written against happy-dom's gaps fail where native-dom does what Chromium 
   `<select multiple>` (minus disabled options), not only the first as happy-dom does.
 - Snapshots differ in [CSS serialization](#fix-chromium-css-serialization-in-snapshots)
   and [attribute escaping](#fix-attribute-escaping-in-snapshots).
+- A `new Window()` whose markup has no doctype is in quirks mode, as Chromium puts such
+  a page: class and ID selectors match case-insensitively there (`.foo` matches
+  `class="Foo"`) and a `style` attribute accepts `width: 100` and `color: ff0000`. Add
+  `<!doctype html>` to the markup for standards mode (the Vitest and Jest environments
+  already start with one).
 - Resize observations are gathered at the rendering step, as Chromium does, so an
   observer re-attached from a frame callback reports one frame later; happy-dom's never
   report. Wait for the value to settle across frames instead of counting updates.

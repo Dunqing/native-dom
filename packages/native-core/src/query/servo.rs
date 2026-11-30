@@ -586,12 +586,15 @@ impl Selector {
         let [selector] = self.0.slice() else {
             return None;
         };
+        // The id and class indexes are case-sensitive; quirks mode matches both
+        // case-insensitively.
+        let quirks = store.quirks_mode;
         selector
             .iter()
             .filter_map(|component| {
                 Some(match component {
-                    Component::ID(id) => store.indexed_elements_by_id(&id.0),
-                    Component::Class(class) => store.indexed_elements_by_class(&class.0),
+                    Component::ID(id) if !quirks => store.indexed_elements_by_id(&id.0),
+                    Component::Class(class) if !quirks => store.indexed_elements_by_class(&class.0),
                     Component::LocalName(name) => {
                         store.indexed_elements_by_tag_name(&name.lower_name.0)
                     }
@@ -614,7 +617,12 @@ impl Selector {
             MatchingMode::Normal,
             None,
             &mut caches,
-            QuirksMode::NoQuirks,
+            // Class and ID selectors match case-insensitively in quirks mode.
+            if store.quirks_mode {
+                QuirksMode::Quirks
+            } else {
+                QuirksMode::NoQuirks
+            },
             NeedsSelectorFlags::No,
             MatchingForInvalidation::No,
         );

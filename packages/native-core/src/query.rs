@@ -200,8 +200,52 @@ pub struct ParsedSelector(SelectorEngine);
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 enum SelectorEngine {
-    Indexed(Vec<SelectorChain>),
+    /// The compiled chains, and for a selector with class or ID selectors the Servo
+    /// selector quirks-mode documents match with instead: there they match
+    /// case-insensitively, which the chains and the id and class indexes don't.
+    Indexed(Vec<SelectorChain>, Option<Box<QuirksFallback>>),
     Servo(servo::Selector),
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+struct QuirksFallback {
+    source: Box<str>,
+    servo: std::cell::OnceCell<Option<servo::Selector>>,
+}
+
+impl QuirksFallback {
+    fn for_selector(source: &str) -> Option<Box<Self>> {
+        (source.contains('.') || source.contains('#')).then(|| {
+            Box::new(Self {
+                source: source.into(),
+                servo: std::cell::OnceCell::new(),
+            })
+        })
+    }
+}
+
+enum Engine<'a> {
+    Indexed(&'a [SelectorChain]),
+    Servo(&'a servo::Selector),
+}
+
+impl ParsedSelector {
+    /// The engine that matches in `store`'s document.
+    fn engine(&self, store: &DocumentStore) -> Engine<'_> {
+        match &self.0 {
+            SelectorEngine::Indexed(chains, Some(fallback)) if store.quirks_mode => {
+                match fallback
+                    .servo
+                    .get_or_init(|| servo::Selector::parse(&fallback.source))
+                {
+                    Some(selector) => Engine::Servo(selector),
+                    None => Engine::Indexed(chains),
+                }
+            }
+            SelectorEngine::Indexed(chains, _) => Engine::Indexed(chains),
+            SelectorEngine::Servo(selector) => Engine::Servo(selector),
+        }
+    }
 }
 
 /// A slot that holds one query result in caller-owned storage.
@@ -248,9 +292,9 @@ pub fn query_selector_first(
     parsed: &ParsedSelector,
 ) -> Result<Option<NodeId>, SelectorError> {
     store.node(root)?;
-    let chains = match &parsed.0 {
-        SelectorEngine::Indexed(chains) => chains,
-        SelectorEngine::Servo(selector) => {
+    let chains = match parsed.engine(store) {
+        Engine::Indexed(chains) => chains,
+        Engine::Servo(selector) => {
             let mut found = None;
             visit_servo_matches(store, root, selector, &mut |id, ordered| {
                 if found
@@ -323,9 +367,9 @@ pub fn matches_selector_with_parsed(
     id: NodeId,
     parsed: &ParsedSelector,
 ) -> bool {
-    match &parsed.0 {
-        SelectorEngine::Indexed(chains) => matches_selector_chains(store, id, chains, Some(id)),
-        SelectorEngine::Servo(selector) => selector.with_matcher(store, id, |matches| matches(id)),
+    match parsed.engine(store) {
+        Engine::Indexed(chains) => matches_selector_chains(store, id, chains, Some(id)),
+        Engine::Servo(selector) => selector.with_matcher(store, id, |matches| matches(id)),
     }
 }
 
@@ -345,11 +389,11 @@ pub fn closest_with_parsed(
     parsed: &ParsedSelector,
 ) -> Result<Option<NodeId>, SelectorError> {
     store.node(id)?;
-    match &parsed.0 {
-        SelectorEngine::Indexed(chains) => closest_matching(store, id, &mut |candidate| {
+    match parsed.engine(store) {
+        Engine::Indexed(chains) => closest_matching(store, id, &mut |candidate| {
             matches_selector_chains(store, candidate, chains, Some(id))
         }),
-        SelectorEngine::Servo(selector) => {
+        Engine::Servo(selector) => {
             selector.with_matcher(store, id, |matches| closest_matching(store, id, matches))
         }
     }
@@ -430,9 +474,9 @@ fn for_each_match(
     emit: &mut impl FnMut(NodeId),
 ) -> Result<bool, SelectorError> {
     store.node(root)?;
-    let chains = match &parsed.0 {
-        SelectorEngine::Indexed(chains) => chains,
-        SelectorEngine::Servo(selector) => {
+    let chains = match parsed.engine(store) {
+        Engine::Indexed(chains) => chains,
+        Engine::Servo(selector) => {
             return visit_servo_matches(store, root, selector, &mut |id, _| {
                 emit(id);
                 true

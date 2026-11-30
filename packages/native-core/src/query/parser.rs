@@ -16,7 +16,10 @@ pub fn parse_selector_list(selector: &str) -> Result<ParsedSelector, SelectorErr
         }
     }
     match parse_selector(selector) {
-        Ok(chains) => Ok(ParsedSelector(SelectorEngine::Indexed(chains))),
+        Ok(chains) => Ok(ParsedSelector(SelectorEngine::Indexed(
+            chains,
+            QuirksFallback::for_selector(selector),
+        ))),
         Err(error) => servo::Selector::parse(selector)
             .map(|parsed| ParsedSelector(SelectorEngine::Servo(parsed)))
             .ok_or(error),

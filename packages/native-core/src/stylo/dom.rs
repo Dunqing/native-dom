@@ -31,6 +31,7 @@ use style::values::{AtomIdent, AtomString, GenericAtomIdent};
 use style::{Atom, CaseSensitivityExt};
 use stylo_dom::ElementState;
 
+use super::quirks_mode;
 use crate::{DocumentStore, NodeData, NodeId, NodeKind};
 
 /// Per-element style state, kept by the engine in a table indexed by node slot.
@@ -275,7 +276,7 @@ impl<'a> TDocument for SN<'a> {
         self.store().is_html_document
     }
     fn quirks_mode(&self) -> QuirksMode {
-        QuirksMode::NoQuirks
+        quirks_mode(self.store())
     }
     fn shared_lock(&self) -> &SharedRwLock {
         &self.shared().lock
