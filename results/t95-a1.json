@@ -1,0 +1,24 @@
+{
+  "status": "landed",
+  "sha": { "research": "dace540", "main": null },
+  "main_commit": "c22bae0",
+  "binding": "release build:native at c22bae0, 16,479,752 B, md5 df58f0c3402ba653a6459c10c2cf096a, stylo, layout off; installed with bench:real:install",
+  "summary": [
+    "turbo-dom @miaskiewicz/turbo-dom 0.8.7: still the latest on npm (2026-11-27), the same version as t31.",
+    "Method: one bench:real:raw invocation per suite, side and round (1 timed + 1 profiled run). 5 sides in rotated order: native-dom, turbo-dom, happy-dom, jsdom, and native-dom-aa (the A/A control). Each side had its own fsModuleCachePath (local uncommitted harness tweak) and its own install. 1 warmup per side, then 6 rounds: after 3, the wall gaps were within 2x of the A/A gap. solid-query skips turbo-dom's 109 failing tests in every environment.",
+    "Pass counts: react-query 447/447 for every side. solid-query: 150 pass + 109 skipped for every side.",
+    "react-query, median of 6 rounds, own (env + domCpu) and wall: native 1.81 s (1.08 + 0.76), 9.15 s; native-aa 1.82 s, 9.34 s; turbo 1.62 s (1.29 + 0.34), 9.17 s; happy 7.36 s (6.56 + 0.87), 10.57 s; jsdom 16.97 s, 14.09 s. Own cost vs happy-dom: native 0.25, turbo 0.22, jsdom 2.31. Wall vs happy-dom: native 0.87, turbo 0.87, jsdom 1.33.",
+    "solid-query, same measures: native 0.83 s (0.68 + 0.14), 3.30 s; native-aa 0.81 s, 3.37 s; turbo 0.77 s (0.71 + 0.07), 3.19 s; happy 3.53 s, 4.03 s; jsdom 7.14 s, 5.45 s. Own cost vs happy-dom: native 0.24, turbo 0.22, jsdom 2.03. Wall vs happy-dom: native 0.82, turbo 0.79, jsdom 1.35.",
+    "native-dom vs turbo-dom: react-query own cost BEHIND by 0.19 s (1.12x). The A/A median gap is 0.01 s, with paired A/A differences of ±0.27 s, and native-dom cost more in 11 of 12 pairs. native-dom has the lower env time (1.08 vs 1.29 s) but about 2x the DOM CPU (0.76 vs 0.34 s). react-query wall LEVEL (0.998x; A/A gap 0.19 s). solid-query own cost LEVEL (1.08x, +0.06 s; A/A gap 0.03 s, paired ±0.1 s, native higher in 6 of 12 pairs). solid-query wall LEVEL (1.03x; A/A gap 0.08 s).",
+    "Since t31 (9c28b36), turbo-dom's own-cost advantage shrank from 1.65x to 1.12x on react-query and from 1.43x to level on solid-query. happy/native own cost is now 4.1x and 4.3x (t31: 2.6x and 3.0x).",
+    "vueuse/nuxt-ui recheck: unchanged. On vueuse, 128 of 131 files fail to load (14 tests pass), and on nuxt-ui, 155 of 155 fail to load. Both come from turbo-dom's atob recursion (RangeError: maximum call stack size). solid-query with nothing skipped: 109 fail / 150 pass, from currentTarget 'only a getter'.",
+    "Report: research/browser-mode-on-native-dom dace540, research/browser-mode/data/2026-11-30-turbo-dom-rematch/README.md."
+  ],
+  "gotchas": [
+    "No research/browser-mode/data/baselines/ directory exists, so there was no baseline for c22bae0 to reuse. None was written either: this run didn't measure browser mode or PSS.",
+    "The harness's own-cost environmentMs comes from the timed run's Vitest environment phase, not from the profiled run.",
+    "The harness can't run the same dom twice in one invocation, so the A/A control used an external driver, one invocation per side (scripts/rematch.sh). Both native sides share the suite's install copy and have separate fsModuleCache paths.",
+    "The fresh container had no rsync."
+  ],
+  "wip_branch": null
+}
