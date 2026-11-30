@@ -3,7 +3,7 @@
   "session": "session_018ogydavSMzL91VpkKhAo84",
   "wip_branch": null,
   "blocked_by": null,
-  "archived": false,
+  "archived": true,
   "id": "t88",
   "title": "Package G: HTML reflection and event handler attributes",
   "depends_on": [
