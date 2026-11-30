@@ -159,3 +159,7 @@ The user said "yes" to the report session's recommendations: (1) bisect and fix 
 ## 2026-11-30 ~17:36 Start t117 without t99 (relayed by the report session)
 
 The user said "yes" to starting t117 without waiting for t99. t99 is removed from t117's depends_on; for item 2 (leftover-report cost check) t117 measures base and change itself with an A/A control, or reuses t99's shared baseline if t99 has landed by then.
+
+## 2026-11-30 ~18:23 Start t111 now (relayed by the report session)
+
+The user said "同时启动 t111" ("start t111 at the same time", i.e. now, alongside the running tasks). t116 is removed from t111's depends_on; both edit the insertion path (runtime/src/index.ts, mutation.ts): whichever lands second rebases and resolves conflicts, and t111's final A/B is taken on a base that includes t116 if t116 has landed by then. run_limit goes from 7 to 8 so t111 starts now, back to 7 when the next task finishes. t111's brief carries t80's and t97's findings.
