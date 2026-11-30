@@ -1,0 +1,19 @@
+{
+  "task": "t86",
+  "status": "landed",
+  "sha": "59c9bb0c04936cc48c9482111e4dae00be6f3359",
+  "gate": "passed after rebase onto 808dabb (cargo fmt, check, typecheck, test, build, pack:js:check, test:consumer, release:packages:pack); native-core untouched. CI not run (billing).",
+  "summary": [
+    "A click activates only the nearest element on its path with activation behavior (links with href, button, label, summary, non-hidden input); form submission follows the HTML algorithm: submit() skips validation and the submit event, re-entrant submissions do nothing, formdata fires (new FormDataEvent, also from new FormData(form)), a planned iframe navigation is replaced by a later submission, a detached form doesn't submit, requestSubmit() checks its submitter, submit/reset stop at an enclosing form (Chromium).",
+    "WPT: Event-dispatch-single-activation-behavior.html 106 -> 132/132 (Chromium 125); all 5 target form-double-submit files pass (plus -2, -3 and form-double-submit.html); +153 subtests in dom/events + html/semantics/forms; full manifest 99213/106585, 0 unexpected (measured before the rebase; the two folders re-run after it, unchanged). 8 fixed realGaps entries removed.",
+    "happy-dom upstream 0 unexpected (5288 pass, 175 expected-fail): the two 'submit a detached form' tests recorded as deliberate differences (Chromium cancels the submission).",
+    "Ariakit: 2160 passed, 14 accepted, 87 skipped, same as main at 1ddb783. The image-submitter known failure is NOT removed: the test expects 1 invalid event; Chromium (checked with Playwright) and native-dom fire 2 (the test's own + interactive validation) and don't submit, so it isn't a double submit. Ariakit runs that file only under happy-dom, which skips image activation. Reason rewritten instead."
+  ],
+  "gotchas": [
+    "scripts/happy-dom-upstream-compat.mjs wraps HTMLFormElement.prototype.requestSubmit to route submissions into happy-dom Browser frames, so activation keeps calling form.requestSubmit(button); calling the internal submission directly broke 14 upstream tests.",
+    "tests/compat/wpt/manifest.json realGaps keeps ~80 entries for files that now fully pass (not from this task); only this task's files were pruned.",
+    "BrowserWindow 'setTimeout() Catches async errors thrown in the callback' timed out once in the happy-dom upstream run and passed on rerun (flake).",
+    "The WPT --folders list takes manifest folders only (html/semantics/forms, not its subfolders)."
+  ],
+  "wip_branch": "wip/perf-2-t86"
+}
