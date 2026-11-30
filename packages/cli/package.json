@@ -1,6 +1,6 @@
 {
   "name": "@native-dom/cli",
-  "version": "0.0.10",
+  "version": "0.0.11",
   "description": "Command-line tools for moving test suites to native-dom.",
   "type": "module",
   "bin": {
