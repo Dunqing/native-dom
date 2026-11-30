@@ -1,0 +1,25 @@
+{
+  "task": "t112",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "e6cf264 (fix(native-core): keep radio groups within their tree and form owner), on 2839770",
+  "gate": "Full AGENTS.md gate (incl. layout build + layout tests) plus every native-core.yml step and release:packages:pack on e6cf264 after rebasing on d21a7c0/2839770 (pnpm install + pnpm -w build first): all exit 0. cargo test --features layout 172 passed, runtime 437 passed. CI not run (billing).",
+  "wpt": "Full manifest, release binding without layout, at 7164b26 + this fix: 99,257/106,579 (93.1%), 0 unexpected (+12 vs 99,245); only the five target files changed. Per file vs the 384aef5 run (202b496 counts in brackets): radio-disconnected-group-owner 1->6 (6), moveBefore-radio-groups 5->8 (6), radio.html 8->9 (9), form-validation-validity-valid 34->35 (35), valueMissing 76->78 (77). report.json holds this run; README.md and tests/compat/wpt/README.md updated (25,121/31,947 without ranges+selection, 1,154 files whole, 4,779 real-gap).",
+  "happy_dom_upstream": "5286 pass, 177 expected-fail, 0 unexpected. One new deliberate difference in tests/compat/happy-dom/manifest.json: ValidityState valueMissing for an unnamed required radio (happy-dom true; Chromium 158 and WPT false).",
+  "summary": [
+    "Cause: 384aef5's native radio_group searched under the document element when a radio had no form, so detached radios, disconnected subtrees, fragments and shadow roots shared the document's group (and the radio itself was left out when not in the document).",
+    "Fix (stylo/forms.rs): group = same tree root, same form owner (form attribute only while connected, per the HTML Standard), same non-empty name; :default and form :invalid use the same form owner.",
+    "As in Chromium (probed, 158.0.8127.36), a radio without a name is never in a required group, so it is never valueMissing/:invalid.",
+    "Regression test in packages/runtime/src/runtime-elements.test.ts (detached, disconnected subtree, shadow root, form, unnamed); fails on the old code.",
+    "Remaining failures, all real-gap and failing at 202b496 too, checked in Chromium 158 (passes there): radio-disconnected-group-owner x2 (inserting a checked radio into a form/connected group must uncheck the others; needs a runtime insertion hook in index.ts/mutation.ts, outside this task's files and on the tree-mutation hot path; follow-up); radio.html x3 (click() input/change not trusted; non-mutable radio fires input/change), unrelated to grouping."
+  ],
+  "gotchas": [
+    "main's d21a7c0 adds undici as a dependency: run pnpm install after rebasing onto it, or pnpm -w check fails with TS2307 in packages/vitest.",
+    "compat:happy-dom:upstream exits 1 on an unexpected failure; expectations live in tests/compat/happy-dom/manifest.json (deliberateDifferences/knownGaps).",
+    "WPT report.json has environments['native-dom'].files with pass/subtests per file; compare per file against the previous report to catch hidden subtest regressions."
+  ],
+  "follow_ups": [
+    "Uncheck other radios in the group when a checked radio is inserted into a form or connected tree (form owner change / becomes connected), 2 subtests in radio-disconnected-group-owner.html."
+  ],
+  "wip_branch": "wip/perf-2-t112 (= e6cf264, landed; can be deleted)"
+}
