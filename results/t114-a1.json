@@ -1,0 +1,21 @@
+{
+  "task": "t114",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "5056ea4 (feat(bench): check each WPT file's pass count against a recorded count), on 0159195",
+  "gate": "Full AGENTS.md gate (incl. debug layout build + package tests) passed on 5056ea4 after the last rebase onto 0159195; also passed on the earlier rebases (49d97d6, e3d42c8, 220e2d4). No native-core/config files touched, so native-core.yml/packages.yml steps not needed. CI not run, billing.",
+  "wpt": "Counts in tests/compat/wpt/pass-counts.json (all 2,631 files). Full-manifest runs (release binding without layout, 4 jobs): dbe70bd 99,271 and c28edb3 99,271 with identical per-file counts (also identical to t113's run) -> stable; reseeded at f7e3407 (99,300; 10 files above, none below) and at 80b26d5 (99,301; 1 file above, none below), 0 unexpected each. report.json holds the 80b26d5 run; 0159195 (vitest-browser only) doesn't reach WPT.",
+  "summary": [
+    "run.ts compares each native-dom file's pass count with pass-counts.json: a drop adds the missing passes to unexpected (and to a new below-pass-count bucket) and sets expectedPass on the file's report entry; increases and unrecorded files are printed as notes.",
+    "--update-pass-counts records the run's counts for the files it ran (keeps the rest); works with --reclassify too, so a saved raw report can reseed without rerunning.",
+    "Verified: a deliberately raised recorded count (radio-disconnected-group-owner 6->7) gives 1 unexpected via --reclassify; a live dom/traversal run with a raised count reports it as unexpected; the live runs after t119/computed-style fixes listed the increases.",
+    "Documented in tests/compat/wpt/README.md (classification step 5, running, results) and a new WPT section in packages/bench/README.md.",
+    "mui-material '<Select /> > prop: multiple > should serialize multiple select value': still fails on native-dom at dbe70bd (installed release binding, layout off) with vitest-fail-on-console's anchorEl warning (zero-size anchor rect), which is the reason of the 589-test group it sits in; passes on jsdom. Entry kept; no change to realworld files. Not run in Chromium (no layout-off cause there)."
+  ],
+  "gotchas": [
+    "Main moved four times during the task (t120, t115/t119/computed styles, 80b26d5, 0159195); each runtime/native-core landing needs a full-manifest reseed (~23 min) before the counts match main. Workers landing WPT-visible fixes should now run with --update-pass-counts (or --reclassify=../../tmp/wpt-raw-report.json --update-pass-counts) and commit pass-counts.json; a drop they accept needs a reason in the commit.",
+    "Merging report.json on rebase: take main's copy and rerun; pass-counts.json, being sorted one-line-per-file, merges cleanly unless the same file changes.",
+    "Running one real-world test by hand: link the install per suite with linkNativeDomForSuite (realworld-native-dom.ts) and pass .native-dom-install/suites/<suite>/node_modules/@native-dom/vitest/dist/index.js to --environment."
+  ],
+  "wip_branch": "wip/perf-2-t114 (= 5056ea4, landed; can be deleted)"
+}
