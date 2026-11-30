@@ -1,0 +1,24 @@
+{
+ "task": "t85",
+ "attempt": 1,
+ "status": "landed",
+ "sha": "9b41776 (fix(native-core,runtime): parse getComputedStyle's pseudoElt as CSS and make computed styles read-only), on c28edb3",
+ "gate": "Passed on the pushed tree (on c28edb3): cargo fmt --check, pnpm -w check, typecheck, test, build, pack:js:check, test:consumer, the layout binding build + layout-gated package tests, cargo test/clippy --features layout, napi release --features layout, runtime build+test, native-core build, typecheck:dts, pack --dry-run, release:packages:pack. The same gate also passed on the 870dc81 and 49d6156 bases. WPT full manifest on 49d6156: 99275/106579, 0 unexpected (+17 vs main's report). On c28edb3, css/cssom+css/selectors were rerun and merged into main's report: 99288/106580, 0 unexpected (+17). happy-dom upstream: 5286 pass / 177 expected-fail, 0 unexpected, identical to main. CI not run (billing).",
+ "summary": [
+  "Implemented: getComputedStyle's pseudoElt is parsed as CSS as Chromium does (escapes, ASCII case-insensitive, no trailing tokens, single colon only for before/after/first-line/first-letter, an argument not starting with ':' means the element itself, an unknown name gives an empty declaration). Computed declarations are read-only (NoModificationAllowedError from setProperty/removeProperty/cssText/named setters). ::before/::after content, visibility and non-layout resolved values already came from Stylo; percentage widths need layout.",
+  "WPT: +17 subtests (getComputedStyle-pseudo 9->16, computed-style-set-property 1->5, getComputedStyle-basic 2->4, computed-style-001 2->3, cssstyledeclaration-mutability 2->3, pseudo-checkmark 1->2, pseudo-picker-icon 1->2). Still failing: width 50% (needs layout), and ::highlight/::spelling-error/::grammar-error/::view-transition*/::checkmark/::picker, which Stylo's Servo build can't parse (recorded in docs/design/stylo-servo-gaps.md). css/selectors/webkit-pseudo-element.html (3) not fixed: Stylo drops ::-webkit-* rules, so it needs a Stylo fork change.",
+  "Ariakit known failures fixed: 0. Triage in Chromium (Playwright, testing-library + CDP AX tree): the 19 'accessible name' failures don't involve pseudo-elements (dom-accessibility-api's computedStyleSupportsPseudoElements is false). 15 come from happy-dom returning '' for display where Chromium and native-dom return 'inline' (the tests load no stylesheets), which changes dom-accessibility-api's separator; Chromium gives 'Open3', like native-dom. 3 are downstream of the duplicate-Solid warning group (moved there), and 1 (textarea mention listbox after backspaces) needs triage. ariakit.json is regrouped with these reasons.",
+  "Ariakit CPU (same-machine A/B, base 59c9bb0 vs the change on 59c9bb0, release bindings, 12 base / 15 change profiled runs including 4 interleaved single-run pairs): domCpu median 61.5 s vs 67.3 s, but whole-worker CPU moved as much (631.7 vs 704.4 s), and DOM's share of worker CPU is unchanged (0.0965 vs 0.0970). The gap is machine drift: the sides ran in ~45 min blocks. Interleaved pairs: base 65.0/72.5/65.1/62.3, change 67.0/65.6/72.0/69.2, paired diffs -6.8..+6.9 s. No measurable regression; the hot path adds one charCodeAt per getComputedStyle call and a field check per declaration write.",
+  "Own cost: base median 88.3 s, change 93.2 s (same drift). Ratio vs happy-dom's 172.06 s (from t74's run, not this one, and measured before f87102c's worker-CPU fix, so both undercount): about 1.85-1.95x; 4x needs about 43 s, a gap of about 45-50 s.",
+  "Memory (peak/mean PSS, mem-run2, 3 runs per side): base peak 2373/2650/2612 MB, change 2278/2531/2371 MB; mean about 1096 vs 1103 MB. No regression.",
+  "Real-world pass counts: only Ariakit checked (change 2162 passed vs base 2160; the 3 extra failures are the accepted Solid-group ones). Other suites were not rerun; the read-only change can only affect a suite that writes to a getComputedStyle result."
+ ],
+ "gotchas": [
+  "An --own-cost pass can crash with 'Unterminated string in JSON' when a worker's .cpuprofile is truncated (analyzeOwnCost's JSON.parse, realworld-own-cost.ts:152), losing the pass's JSON. I patched it locally to skip such files (not committed); the per-run 'own cost profile:' lines in the log survive.",
+  "A/B sides run in ~45 min blocks drift a lot on this machine (worker CPU +25% over a few hours). Compare DOM's share of worker CPU, or interleave single profiled runs.",
+  "A fresh worktree needs pnpm -w build before pnpm -w test: @native-dom/register's test resolves its dist.",
+  "WPT --folders without --report overwrites tests/compat/wpt/report.json with only those folders (no merge). Merge the folders, files and totals into main's report by hand.",
+  "main moves fast: both rebases brought a new report.json. Take main's report and rerun the folders the change reaches."
+ ],
+ "wip_branch": "wip/perf-2-t85 (1fb4b7c, before the rebase; can be deleted)"
+}
