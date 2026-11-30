@@ -15,5 +15,5 @@
   "wip_branch": "wip/perf-2-t113",
   "approval": "The user said \"go, queue the audit fixes\" (2026-11-30 ~09:19); tasks added by the report session ~11:58 from t103's follow-ups.",
   "blocked_by": null,
-  "archived": false
+  "archived": true
 }
