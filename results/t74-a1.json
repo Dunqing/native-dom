@@ -1,0 +1,30 @@
+{
+ "task": "t74",
+ "attempt": 1,
+ "status": "failed",
+ "sha": {
+  "main": null,
+  "candidates": [
+   "7b4de7e perf(native-core): diff Stylo child lists in linear time (wip/perf-2-t74, not landed)",
+   "33e048e perf(native-core,runtime): skip the stylesheet owner query when no style or link exists (wip/perf-2-t74, not landed)"
+  ]
+ },
+ "gate": "Not run: no change passed the keep rule, so nothing was landed. The candidates passed their own Rust and runtime tests (added_children_matches_a_full_comparison, tracks_whether_style_sheet_owners_may_exist) and a behavioral styleSheets check against the base runtime. WPT, happy-dom upstream and memory were not run. CI not run (billing).",
+ "summary": {
+  "baseline": "Main 62c69e4, release binding, Ariakit on its pinned Node 26.13.1. Own cost 66.96 s (env 17.48 + domCpu 49.48) against happy-dom 172.06 s: 2.57x. Reaching 4x needs own cost 43.0 s, 23.95 s less.",
+  "profile": "Top entry points (domCpu 49.5 s): appendChild 4.7, CSS declaration proxy get 4.1, setAttribute 3.0, checkVisibility 2.7, getPropertyValue 2.6, setProperty 2.5, proxy set 2.4, createElement 2.3 s. Self time: styloComputedStyleFor 4.7 s (native restyle), setProperty 2.7 s (native setPropertyCssText), appendPendingElementInit 2.1 s, getAttribute 1.4 s. styloBindingFor is about 2.4 s inclusive: styleSheets 0.7 (of which querySelectorAll 0.5), pushSheetsTo 0.5, pushShadowSheets 0.4. Environment setup is 11.0 s, including loadRuntime 2.9 s.",
+  "changes_tried": "(1) Stylo sync_node computed added children with an O(n*m) contains scan; a prefix/suffix diff took a 2000-append micro's sync from 611 ms to 22 ms. (2) A native upper-bound counter of style/link elements lets document/ShadowRoot.styleSheets skip querySelectorAll('style,link').",
+  "ab": "6 interleaved rounds (B A A B B A), 12 profiled runs per side. A is base 62c69e4 (md5 a5a65acb), B is 33e048e (md5 ab6a5a65). domCpu median A 44.43 s vs B 47.00 s; per worker A 0.1319 vs B 0.1390. There was no gain (B reads 3-5% higher, inside the bimodal spread of 39.9-52.3 s), so both changes were dropped. Ariakit trees are small, and its tests insert few style/link elements, so neither path is hot there. No A/A control was run: the A/B already showed no gain, so a control could not change the outcome. After own cost: unchanged at 66.96 s, 2.57x.",
+  "memory": "Not measured, because nothing landed.",
+  "lazy_undici_globals": "Probed by first read per Node version, with module counts taken before and after. Node 22.23.5: FormData, Headers, Request, Response, MessageEvent, WebSocket. Node 24.22.3: adds CloseEvent. Node 26.13.1: adds ErrorEvent. All are already in hostLazyGlobalNames, so no change was needed. Node 26 also loads modules on first read of Storage/localStorage, navigator and File, each under 0.1 ms. Only Ariakit pins a runtime (devEngines.runtime 26.13.1); the other suites run on the shell's Node 22.23.5.",
+  "next": "Ariakit's remaining cost is spread across many small entries. Native restyle (styloComputedStyleFor 4.7 s) and the CSS declaration proxy/setProperty path (about 9 s together) are the largest targets, and are worth a native-side profile once perf_event access is allowed."
+ },
+ "gotchas": [
+  "samply needs kernel.perf_event_paranoid lowered; writing /proc/sys/kernel/perf_event_paranoid was denied by the permission check, so native self time came from EngineStats (styloStats) instead.",
+  "A lazy-global probe that uses performance.now() for timing loads modules itself; capture process.hrtime.bigint before taking the baseline module count.",
+  "One A/B round of Ariakit (1 timed + 4 profiled runs) takes about 55 min; two rounds fit in one 2 h background command, so split 6 rounds into 3 invocations.",
+  "bench:real:raw --json writes progress text before the JSON to stdout; grep the 'own cost profile' lines instead of parsing it."
+ ],
+ "wip_branch": "wip/perf-2-t74 (33e048e; can be deleted)",
+ "research": "research/browser-mode-on-native-dom 69ae30a: research/browser-mode/data/2026-11-30-t74/ and scripts/perf/t74/"
+}
