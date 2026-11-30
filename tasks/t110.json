@@ -1,23 +1,22 @@
 {
- "id": "t110",
- "title": "pattern attribute in CSS :valid/:invalid and selector APIs via a runtime-evaluated RegExp cache",
- "depends_on": [
-  "t106",
-  "t108",
-  "t112"
- ],
- "files": [
-  "packages/native-core/src/stylo/forms.rs, stylo/validity.rs, query/servo.rs form-state matching (t102's area; t108 changes quirks lines in servo.rs)",
-  "packages/runtime/ validity / form-control glue (patternMismatch, setControlState flags; t106 owns forms.ts entry-list code)",
-  "docs/migration.md (remove the pattern-gap note)"
- ],
- "brief": "From the user's answer \"b\" to t102's pattern question (decisions.md ~11:41). t102 (384aef5, results/t102-a1.json) made native validity drive :valid/:invalid/:in-range and element.validity, but CSS :invalid and querySelector/matches miss pattern mismatches because native-core has no ECMAScript regex; element.validity.patternMismatch uses the runtime's JS RegExp. Implement option (b): evaluate the pattern in JS with V8's RegExp (Chromium semantics: the 'v' flag, anchored ^(?:pattern)$, invalid patterns ignored) and cache the result for the native side (e.g. native records (pattern, value) needs or a per-control patternMismatch flag the runtime sets alongside setControlState, so style/query/validity read it without a native regex). No new native regex dependency (the user rejected the regress crate, +1.34 MB). Keep it correct on value/attribute changes, detached elements (flushPendingElementInit, see t102's gotchas), and restyles; keep the per-query cost low (no RegExp per match when unchanged). Done when all 29 audit probe cases (t102's probe run: Playwright Chromium 158 vs new Window({layout:true})) match Chromium, with a regression test. Gate plus the native-core.yml steps, WPT folders it reaches (html/semantics/forms, css/selectors; full manifest if the runtime element code changes broadly), happy-dom upstream, and the real-world suites t102 ran (ariakit, element-plus, mui-material, nuxt-ui). Land on main. CI not run (billing): record that. In a fresh container run pnpm -w build before pnpm -w test.",
- "model": null,
- "status": "todo",
- "session": null,
- "attempts": 0,
- "wip_branch": null,
- "approval": "The user answered \"b\" to t102's pattern question (2026-11-30 ~11:41, relayed by the report session).",
- "blocked_by": null,
- "archived": false
+  "id": "t110",
+  "title": "pattern attribute in CSS :valid/:invalid and selector APIs via a runtime-evaluated RegExp cache",
+  "depends_on": [
+    "t106",
+    "t112"
+  ],
+  "files": [
+    "packages/native-core/src/stylo/forms.rs, stylo/validity.rs, query/servo.rs form-state matching (t102's area; t108 changes quirks lines in servo.rs)",
+    "packages/runtime/ validity / form-control glue (patternMismatch, setControlState flags; t106 owns forms.ts entry-list code)",
+    "docs/migration.md (remove the pattern-gap note)"
+  ],
+  "brief": "From the user's answer \"b\" to t102's pattern question (decisions.md ~11:41). t102 (384aef5, results/t102-a1.json) made native validity drive :valid/:invalid/:in-range and element.validity, but CSS :invalid and querySelector/matches miss pattern mismatches because native-core has no ECMAScript regex; element.validity.patternMismatch uses the runtime's JS RegExp. Implement option (b): evaluate the pattern in JS with V8's RegExp (Chromium semantics: the 'v' flag, anchored ^(?:pattern)$, invalid patterns ignored) and cache the result for the native side (e.g. native records (pattern, value) needs or a per-control patternMismatch flag the runtime sets alongside setControlState, so style/query/validity read it without a native regex). No new native regex dependency (the user rejected the regress crate, +1.34 MB). Keep it correct on value/attribute changes, detached elements (flushPendingElementInit, see t102's gotchas), and restyles; keep the per-query cost low (no RegExp per match when unchanged). Done when all 29 audit probe cases (t102's probe run: Playwright Chromium 158 vs new Window({layout:true})) match Chromium, with a regression test. Gate plus the native-core.yml steps, WPT folders it reaches (html/semantics/forms, css/selectors; full manifest if the runtime element code changes broadly), happy-dom upstream, and the real-world suites t102 ran (ariakit, element-plus, mui-material, nuxt-ui). Land on main. CI not run (billing): record that. In a fresh container run pnpm -w build before pnpm -w test.",
+  "model": null,
+  "status": "running",
+  "session": null,
+  "attempts": 1,
+  "wip_branch": null,
+  "approval": "The user answered \"b\" to t102's pattern question (2026-11-30 ~11:41, relayed by the report session).",
+  "blocked_by": null,
+  "archived": false
 }

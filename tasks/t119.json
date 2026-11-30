@@ -1,10 +1,7 @@
 {
   "id": "t119",
   "title": "native-core :disabled matches controls disabled by a fieldset",
-  "depends_on": [
-    "t108",
-    "t110"
-  ],
+  "depends_on": [],
   "files": [
     "packages/native-core/src/query/servo.rs (:disabled/:enabled matching only; t108 owns its quirks lines, t110 its form-state pattern matching)",
     "packages/native-core/src/stylo/ form-control disabled state for CSS matching, where needed"
