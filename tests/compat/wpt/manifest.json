@@ -3234,14 +3234,6 @@
       "reason": "1 of 1 subtests fail; first: Cannot read properties of null (reading 'getElementById')"
     },
     {
-      "file": "selection/textcontrols/selectionchange-on-shadow-dom.html",
-      "reason": "1 of 1 subtests fail; first: assert_equals: expected 1 but got 0"
-    },
-    {
-      "file": "selection/textcontrols/selectionchange.html",
-      "reason": "4 of 60 subtests fail; first: assert_equals: expected 0 but got 1"
-    },
-    {
       "file": "selection/toString-user-select-none.html",
       "reason": "3 of 3 subtests fail; first: assert_equals: Basic user-select: none content should be excluded expected \"ac\" but got \"\\n abc\\n \""
     }

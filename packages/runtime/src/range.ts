@@ -533,6 +533,17 @@ export class Selection {
 const pendingSelectionChanges = new WeakSet<Document>();
 const hostSetTimeout = globalThis.setTimeout.bind(globalThis);
 
+/**
+ * Queues `selectionchange` at `document` unless one is already queued. Text
+ * controls in a shadow tree report their selection changes this way, as in
+ * Chromium, sharing the event with the document's own selection.
+ */
+export function queueDocumentSelectionChange(document: Document): void {
+  if (!pendingSelectionChanges.has(document)) {
+    queueSelectionChange(document);
+  }
+}
+
 function queueSelectionChange(document: Document): void {
   pendingSelectionChanges.add(document);
   // Host timers carry it, so fake timers do not hold it back.

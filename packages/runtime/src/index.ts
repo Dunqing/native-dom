@@ -281,6 +281,7 @@ import {
   noteInputModality,
   noteSelectEvent,
   noteSelectionChange,
+  updateSelectionAtomically,
   selectionKey,
   setSelectionToEnd,
   syncSelectionForCurrentValue
@@ -10250,58 +10251,58 @@ export class HTMLElement extends Element {
         "InvalidStateError"
       );
     }
-    const value = this.value;
-    const oldSelectionStart = this.selectionStart ?? value.length;
-    const oldSelectionEnd = this.selectionEnd ?? value.length;
-    // The HTML Standard's setRangeText(): with only a replacement, the range
-    // is the selection.
-    const rangeStart =
-      arguments.length < 3 ? oldSelectionStart : clampSelectionOffset(start, value.length);
-    const rangeEnd =
-      arguments.length < 3 ? oldSelectionEnd : clampSelectionOffset(end, value.length);
-    if (arguments.length >= 3 && Number(start) >>> 0 > Number(end) >>> 0) {
-      throw new DOMException(
-        `Failed to execute 'setRangeText' on 'HTMLInputElement': The provided start value (${start}) is larger than the provided end value (${end}).`,
-        "IndexSizeError"
-      );
-    }
-    const text = String(replacement);
-    const nextValue = `${value.slice(0, rangeStart)}${text}${value.slice(rangeEnd)}`;
-    const delta = text.length - (rangeEnd - rangeStart);
-    const newEnd = rangeStart + text.length;
+    const argumentCount = arguments.length;
+    // Chromium fires selectionchange only when the selection ends up moved.
+    updateSelectionAtomically(this, () => {
+      const value = this.value;
+      const oldSelectionStart = this.selectionStart ?? value.length;
+      const oldSelectionEnd = this.selectionEnd ?? value.length;
+      // The HTML Standard's setRangeText(): with only a replacement, the range
+      // is the selection.
+      const rangeStart =
+        argumentCount < 3 ? oldSelectionStart : clampSelectionOffset(start, value.length);
+      const rangeEnd =
+        argumentCount < 3 ? oldSelectionEnd : clampSelectionOffset(end, value.length);
+      if (argumentCount >= 3 && Number(start) >>> 0 > Number(end) >>> 0) {
+        throw new DOMException(
+          `Failed to execute 'setRangeText' on 'HTMLInputElement': The provided start value (${start}) is larger than the provided end value (${end}).`,
+          "IndexSizeError"
+        );
+      }
+      const text = String(replacement);
+      const nextValue = `${value.slice(0, rangeStart)}${text}${value.slice(rangeEnd)}`;
+      const delta = text.length - (rangeEnd - rangeStart);
+      const newEnd = rangeStart + text.length;
 
-    this.value = nextValue;
-    // Chromium reports a selection change for every setRangeText(), even
-    // one that leaves the offsets where they were.
-    noteSelectionChange(this, null);
-
-    let selectionStart = rangeStart;
-    let selectionEnd = newEnd;
-    switch (selectionMode) {
-      case "select":
-        break;
-      case "start":
-        selectionEnd = rangeStart;
-        break;
-      case "end":
-        selectionStart = newEnd;
-        break;
-      default:
-        selectionStart =
-          oldSelectionStart > rangeEnd
-            ? oldSelectionStart + delta
-            : oldSelectionStart > rangeStart
-              ? rangeStart
-              : oldSelectionStart;
-        selectionEnd =
-          oldSelectionEnd > rangeEnd
-            ? oldSelectionEnd + delta
-            : oldSelectionEnd > rangeStart
-              ? newEnd
-              : oldSelectionEnd;
-        break;
-    }
-    this.setSelectionRange(selectionStart, selectionEnd, "none");
+      this.value = nextValue;
+      let selectionStart = rangeStart;
+      let selectionEnd = newEnd;
+      switch (selectionMode) {
+        case "select":
+          break;
+        case "start":
+          selectionEnd = rangeStart;
+          break;
+        case "end":
+          selectionStart = newEnd;
+          break;
+        default:
+          selectionStart =
+            oldSelectionStart > rangeEnd
+              ? oldSelectionStart + delta
+              : oldSelectionStart > rangeStart
+                ? rangeStart
+                : oldSelectionStart;
+          selectionEnd =
+            oldSelectionEnd > rangeEnd
+              ? oldSelectionEnd + delta
+              : oldSelectionEnd > rangeStart
+                ? newEnd
+                : oldSelectionEnd;
+          break;
+      }
+      this.setSelectionRange(selectionStart, selectionEnd, "none");
+    });
   }
 
   get valueAsDate(): Date | null {

@@ -4,6 +4,7 @@ import { isDisabledFormElement } from "./forms.js";
 import { getHTMLElementState, htmlElementState } from "./html-state.js";
 import { elementShadowRootSymbol } from "./element-symbols.js";
 import { Element, HTMLElement, ShadowRoot, type Node } from "./index.js";
+import { queueDocumentSelectionChange } from "./range.js";
 
 const MODIFIER_KEYS = new Set(["Alt", "AltGraph", "CapsLock", "Control", "Meta", "Shift"]);
 
@@ -443,13 +444,8 @@ export function selectionKey(state: {
 
 const hostSetTimeout = globalThis.setTimeout.bind(globalThis);
 const pendingSelectionChanges = new WeakSet<HTMLElement>();
+let selectionChangesHeld = 0;
 
-/**
- * Fires `selectionchange` at a text control whose selection differs from
- * `before` (any selection when it is null), on a later task. Like Chromium, it bubbles, and a control with an
- * event already pending gets no second one. Host timers carry it, so fake
- * timers do not hold it back.
- */
 const pendingSelectEvents = new WeakSet<HTMLElement>();
 
 /**
@@ -470,9 +466,25 @@ export function noteSelectEvent(element: HTMLElement, before: string): void {
   }, 0);
 }
 
-export function noteSelectionChange(element: HTMLElement, before: string | null): void {
+/**
+ * Fires `selectionchange` at a text control whose selection differs from
+ * `before`, on a later task. Like Chromium, it bubbles, and a control with an
+ * event already pending gets no second one; a control in a shadow tree fires
+ * it at its document instead, without bubbling. Host timers carry it, so fake
+ * timers do not hold it back.
+ */
+export function noteSelectionChange(element: HTMLElement, before: string): void {
   const state = htmlElementState.get(element);
-  if (!state || selectionKey(state) === before || pendingSelectionChanges.has(element)) {
+  if (selectionChangesHeld > 0 || !state || selectionKey(state) === before) {
+    return;
+  }
+  // Checked before the control's own pending event, which it may have
+  // queued before it moved into the shadow tree.
+  if (element.getRootNode() instanceof ShadowRoot) {
+    queueDocumentSelectionChange(element.ownerDocument!);
+    return;
+  }
+  if (pendingSelectionChanges.has(element)) {
     return;
   }
   pendingSelectionChanges.add(element);
@@ -480,6 +492,23 @@ export function noteSelectionChange(element: HTMLElement, before: string | null)
     pendingSelectionChanges.delete(element);
     element.dispatchEvent(new Event("selectionchange", { bubbles: true }));
   }, 0);
+}
+
+/**
+ * Runs `update` without noting selection changes, then notes one if the
+ * selection ends up different: Chromium fires `selectionchange` for
+ * setRangeText() only when the selection moved, not for the steps between.
+ */
+export function updateSelectionAtomically(element: HTMLElement, update: () => void): void {
+  syncSelectionForCurrentValue(element);
+  const before = selectionKey(getHTMLElementState(element));
+  selectionChangesHeld += 1;
+  try {
+    update();
+  } finally {
+    selectionChangesHeld -= 1;
+  }
+  noteSelectionChange(element, before);
 }
 
 export function syncSelectionForCurrentValue(element: HTMLElement): void {

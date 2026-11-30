@@ -3585,7 +3585,13 @@ describe("runtime elements", () => {
     expect(await step(() => (input.value = "hello"))).toEqual([]);
     expect(input.selectionStart).toBe(1);
     expect(await step(() => (input.value = "world"))).toHaveLength(2);
-    expect(await step(() => input.setRangeText("W", 0, 1))).toHaveLength(2);
+    // setRangeText() fires only when the selection ends up moved, not for
+    // the value change in between.
+    expect(await step(() => input.setRangeText("W", 0, 1))).toEqual([]);
+    expect(await step(() => input.setRangeText("ab", 0, 1, "select"))).toHaveLength(2);
+    input.value = "";
+    await task();
+    expect(await step(() => input.setRangeText("foo"))).toEqual([]);
     expect(await step(() => textarea.setSelectionRange(1, 1))).toEqual(["textarea", "document t"]);
     const detached = document.createElement("input");
     detached.value = "abc";
@@ -3594,6 +3600,23 @@ describe("runtime elements", () => {
     detached.setSelectionRange(1, 2);
     await task();
     expect(detachedEvents).toBe(1);
+    // A control in a shadow tree fires it at its document instead, sharing
+    // the event with the document's own selection.
+    const host = document.createElement("div");
+    document.body.append(host);
+    const shadowInput = document.createElement("input");
+    shadowInput.value = "abc";
+    host.attachShadow({ mode: "open" }).append(shadowInput);
+    await task();
+    let shadowInputEvents = 0;
+    shadowInput.addEventListener("selectionchange", () => shadowInputEvents++);
+    expect(
+      await step(() => {
+        shadowInput.setSelectionRange(0, 1);
+        document.getSelection()!.collapse(textarea, 0);
+      })
+    ).toEqual(["document undefined"]);
+    expect(shadowInputEvents).toBe(0);
   });
 
   it("supports common reflected element affordances and activation defaults", async () => {
