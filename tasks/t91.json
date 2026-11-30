@@ -1,0 +1,19 @@
+{
+  "id": "t91",
+  "title": "Real-world check of t90's integer timer handles + migration note",
+  "depends_on": [],
+  "files": [
+    "docs/migration.md (timer-handle note only)",
+    "research data on research/browser-mode-on-native-dom",
+    "no changes to packages/bench/ or benchmarks/ (t81 owns them) and no runtime behavior change"
+  ],
+  "brief": "Requested by the report session (2026-11-30 ~05:48, under the user's delegation) after t90 (a6cbfb7, 41727db) made window.setTimeout/setInterval return integer ids, so in node-mode @native-dom/vitest the global timers no longer return Node Timeout objects. Run every real-world suite (bench:real, one suite at a time so every failure shows, release binding) at main 41727db or later and compare pass counts with the previous baseline (benchmarks/realworld-baselines.json and known failures; t75/t81 numbers). Look for breaks such as code calling .unref()/.ref()/.hasRef()/.refresh() or Symbol.toPrimitive on a timer handle. If something breaks, report which library/test and the call site; don't change the behavior (Chromium returns integers; the user decides any compat option). Docs: add the behavior change to docs/migration.md ('timer handles are integers, as in Chromium; use clearTimeout, not .unref()'). t81 (running) owns packages/bench/ and benchmarks/: don't edit them; it runs in its own container, so there's no shared install, and this task takes no timing. Done: every suite's pass count vs baseline with any breaks attributed, the migration note landed (docs-only gate: pnpm -w fmt / check as AGENTS.md says).",
+  "model": null,
+  "status": "running",
+  "session": null,
+  "attempts": 1,
+  "wip_branch": null,
+  "approval": "Report session request 2026-11-30 ~05:48 under the user's delegation.",
+  "blocked_by": null,
+  "archived": false
+}

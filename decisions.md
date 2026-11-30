@@ -71,3 +71,7 @@ The user said "Yes, add it to t80's brief". Added to t80: native profiling witho
 ## 2026-11-30 ~04:37 bits-ui pin-input follow-up (relayed by the report session)
 
 The user said "Yes, add it" to a follow-up for bits-ui pin-input's 4 failures (t87): keyboard default actions (arrows/Home/End caret moves, Shift extension, Backspace/Delete with beforeinput/input inputType) under user-event in @native-dom/vitest-browser, and the 'selection-sync timers' window.setTimeout spy vs bits-ui's domContext window (fix if native-dom differs from Chromium, else document a known failure). Added as t90.
+
+## 2026-11-30 ~05:48 Real-world check of integer timer handles (report session, under the user's delegation)
+
+After t90 made window timers return integer ids (as Chromium), run every real-world suite at 41727db+ and compare pass counts with the baseline; report any break (library, test, call site) without changing the behavior (the user decides any compat option); add the change to docs/migration.md. Added as t91.
