@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import { missingYoungGenerationFlags, nativeDom, youngGenerationFlags } from "./config.js";
 
@@ -116,6 +117,20 @@ describe("nativeDom({ reuseWorkers: true })", () => {
     expect(threads.execArgv).toBeUndefined();
     expect((await applyReuse(threads)).execArgv).toBeUndefined();
     expect((await applyReuse({ pool: "forks" })).execArgv).toEqual(youngGenerationFlags);
+  });
+
+  test("allows Vite to serve the setup files from wherever the package is", () => {
+    const resolved = { server: { fs: { allow: ["/workspace"] } } };
+    const hook = nativeDom({ reuseWorkers: true }).configResolved as (config: object) => void;
+    hook(resolved);
+    hook(resolved);
+    expect(resolved.server.fs.allow).toHaveLength(2);
+    expect(resolved.server.fs.allow[1]).toBe(
+      fileURLToPath(new URL(".", import.meta.url)).replace(/\/$/, "")
+    );
+    const off = { server: { fs: { allow: ["/workspace"] } } };
+    (nativeDom().configResolved as (config: object) => void)(off);
+    expect(off.server.fs.allow).toEqual(["/workspace"]);
   });
 
   test("refuses the vm pools", async () => {

@@ -1,3 +1,4 @@
+import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setFlagsFromString } from "node:v8";
 import type { Plugin } from "vitest/config";
@@ -75,6 +76,7 @@ const sibling = (name: string) =>
   );
 const resetFile = sibling("reset");
 const cleanupFile = sibling("testing-library-cleanup");
+const setupDir = dirname(resetFile);
 const resetSpecifiers = new Set([
   resetFile,
   cleanupFile,
@@ -122,6 +124,15 @@ export function nativeDom(options: NativeDomPluginOptions = {}): Plugin {
   const reuse = options.reuseWorkers ?? false;
   return {
     name: "native-dom",
+    // Vite serves files outside `server.fs.allow` to no one, the module runner included, and
+    // the setup files sit wherever the package really is: in pnpm's global virtual store, or
+    // a harness's install outside the project. Appended to the resolved list, so Vite's
+    // default (the workspace root) or the user's own list still applies.
+    configResolved(config) {
+      if (!reuse) return;
+      const allow = config.server.fs.allow;
+      if (!allow.includes(setupDir)) allow.push(setupDir);
+    },
     async config(config) {
       // Edited in place: Vitest resolves projects from this object.
       const root = ((config as { test?: TestOptions }).test ??= {});
