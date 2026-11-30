@@ -1,0 +1,22 @@
+{
+  "id": "t124",
+  "title": "Release 0.0.11: native-core with --features layout, prepare tags",
+  "depends_on": [
+    "t115",
+    "t117"
+  ],
+  "files": [
+    "package.json versions of every published package and packages/native-core (npm/ platform packages, Cargo.toml version)",
+    "release build scripts and .github/workflows/ release jobs (build flags only)",
+    "CHANGELOG / release notes if the repo keeps them"
+  ],
+  "brief": "The user's release decision (decisions.md ~14:11, \"yes ship layout\"): @native-dom/native-core publishes with --features layout (+650 KB / +7.5% .node, +21 s build; measured in t70, results/t70-a1.json). (1) Bump all published packages and native-core to 0.0.11. (2) Make the release builds (native-core.yml release matrix, release scripts) use --features layout. (3) Run release:unified:check and the pack checks (pack:js:check, release:packages:pack, native-core pack --dry-run) plus the gate and the native-core.yml steps. (4) Land the version/flag commits on main after the gate (verified pushes need no approval). (5) Prepare tags packages-v0.0.11 and native-core-v0.0.11 for the next dist-tag locally but DO NOT push them: pushing the tags publishes to npm and is not pre-approved. Write status 'blocked' with the exact plan: commits and SHAs on main, tag names and the SHA each points to, the dist-tag, and the workflows the tags trigger. State in the plan that GitHub Actions currently doesn't start jobs (billing); the user said not to worry about it, so don't block on it. Commit as Dunqing (check %an/%cn). CI not run (billing): record that.",
+  "model": null,
+  "status": "todo",
+  "session": null,
+  "attempts": 0,
+  "wip_branch": null,
+  "approval": "The report session relayed (2026-11-30 14:11) that the user said \"queue both, and yes ship layout\". Covers landing the version bump and layout flag on main; pushing the tags is NOT approved (block with the plan).",
+  "blocked_by": null,
+  "archived": false
+}

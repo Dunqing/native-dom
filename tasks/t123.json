@@ -1,0 +1,21 @@
+{
+  "id": "t123",
+  "title": "mui-material own cost: fresh profile at main, fix the top items",
+  "depends_on": [
+    "t85",
+    "t80"
+  ],
+  "files": [
+    "decided by the profile (runtime/native-core hot paths; see the brief for coordination with t111, t85, t80)",
+    "research data on research/browser-mode-on-native-dom"
+  ],
+  "brief": "Like t80 (nuxt-ui), for mui-material. t81 (results/t81-a1.json, at 1e9f30d, 710ff6a harness) measured mui-material own cost 24.2 s native vs 66.88 s happy-dom = 2.76x; 4x needs native to fall 7.48 s (31%). Fresh release-binding profile at current main, rank DOM CPU and setup costs (env vs domCpu), fix the top items. t122 (tldraw-ui) may run at the same time: check its files on the board. Measurement rules (decisions.md, the user's 'apply 1, 2 and 5'): adaptive interleaved rounds with the A/A control first (stop when clearly outside the A/A spread; 6 rounds only when within ~2x of it), reuse the shared baseline for a recorded main commit (research/browser-mode/data/baselines/<main-sha>.json; t99 records them) and t81's baselines in benchmarks/realworld-baselines.json (710ff6a harness: own cost from earlier harnesses is not comparable), bisect on shortened subsets, release binding. Native profiling: use t80's feature-gated profiler/counters if landed (don't try perf_event_paranoid). Fix packages cut by file: before editing a file, check the board (tasks/*.json with status running) for tasks whose files include it and coordinate by keeping your change to separate regions and rebasing over theirs; t111 owns DOM tree/attribute/selector hot paths, t85/t80 style and CSS-proxy code. Keep Chromium behavior; land only fixes with a measured own-cost gain outside the A/A spread and no memory regression; gate, WPT full manifest and happy-dom upstream 0 unexpected, the suite's pass count not lower. If nothing clears noise, report the ranking with finding 'negative' and stop. Report the ratio vs happy-dom and the gap to 4x. CI not run (billing): record that.",
+  "model": null,
+  "status": "todo",
+  "session": null,
+  "attempts": 0,
+  "wip_branch": null,
+  "approval": "The report session relayed (2026-11-30 14:11) that the user said \"queue both, and yes ship layout\".",
+  "blocked_by": null,
+  "archived": false
+}
