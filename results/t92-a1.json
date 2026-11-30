@@ -1,0 +1,18 @@
+{
+  "task": "t92",
+  "status": "landed",
+  "sha": "8eb523e9dcdf6257a54f4d4c4c61cd39ab0ee742",
+  "gate": "Passed on 8eb523e (7/7: cargo fmt --check, check, typecheck, test, build, pack:js:check, test:consumer). Main had not moved (2b86952), so no rebase. Bench data only: no runtime or native-core change, so WPT and happy-dom upstream weren't run. CI not run (billing).",
+  "summary": [
+    "No commit broke it: the test fails identically (queryCalls 2, expected 3) on 6333da5, main's first commit and the one that added the suite (its message already records lit-query 307/308), rebuilt from that exact commit with a release binding, and on 2b86952.",
+    "Cause: a jsdom bug the test is calibrated to. After providerA.removeChild(consumer) and container.append(consumer), jsdom still routes events dispatched on the consumer through providerA's old <slot> (path span>slot>#document-fragment>providerA>div even though assignedSlot is null), so the consumer's context-request reaches providerA and binds client A. That fetch is the test's call 2. Traced with the suite's BaseController: jsdom gets 'CTX cb value=A' for the request from the plain div; native-dom gets no answer ('missing').",
+    "Chromium: fails too. Chromium 158 (Playwright) running the same steps with the suite's own QueryClientProvider and createQueryController (bundled from source, real timers) gives queryCalls 2, refetch rejected with 'No QueryClient available', observers A=0, B=1, the same as native-dom. A minimal shadow-DOM repro (slot, remove the slotted child, re-append it elsewhere, dispatch a composed bubbling event) shows Chromium and native-dom leaving the host out of the path and jsdom including it.",
+    "Fix: recorded it as a known failure in benchmarks/realworld-known-failures/tanstack-lit-query.json (new file, only that entry) with the cause. tanstack-lit-query (release binding, native-dom, 8eb523e) now exits 0: 307 pass, 1 known failure skipped; pass count unchanged."
+  ],
+  "gotchas": [
+    "In a current install, run a single suite test directly with --environment <suite root>/.native-dom-install/suites/<suite>/node_modules/@native-dom/vitest/dist/index.js; the root install copy has no vitest symlink and fails with 'Cannot find package vitest'. Commits as old as 6333da5 have no per-suite copy, so use bench:real:raw there.",
+    "bench:real:raw takes --dom=native-dom, not --variant.",
+    "To check a Lit suite in Chromium, bundle the test steps with the suite's own esbuild (alias @tanstack/query-core to packages/query-core/src/index.ts, conditions ['development']) and load it with page.addScriptTag; fake timers aren't needed."
+  ],
+  "wip_branch": "wip/perf-2-t92 (at 8eb523e, landed; can be deleted)"
+}
