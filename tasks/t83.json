@@ -1,0 +1,20 @@
+{
+  "id": "t83",
+  "title": "Report native node-store memory to V8 (napi_adjust_external_memory)",
+  "depends_on": [],
+  "files": [
+    "packages/native-core/ (store accounting, external-memory reporting; Stylo sheets / layout if cheap)",
+    "the runtime glue that batches reports, if any",
+    "docs/design/node-lifetime.md and docs/design/performance.md (notes)",
+    "NOT t74's hot paths (CSS style proxy, getPropertyValue/setProperty, styloComputedStyleFor, appendChild, setAttribute) beyond the accounting hook; coordinate"
+  ],
+  "brief": "The user said \"Yes, queue it\" (2026-11-30, relayed by the report session; decisions.md ~01:37) to t76's proposal (results/t76-a1.json not_done). Report native node-store memory to V8 via napi_adjust_external_memory: freed trees and their wrapper groups wait for a V8 major GC because the native store isn't visible to V8 (innerHTMLTouched RSS/op high-water 13140 -> 15200 B, innerHTMLQuery 5920 -> 6259; with gc() every 5000 ops RSS 560 -> 281 MB). Report growth and shrink as the store grows/frees (batched, not per node, to keep the call cost off hot paths; follow docs/design/performance.md), and cover other large native allocations that wrappers own if cheap (Stylo sheets, layout). Measure before/after (base rebuilt from the exact parent, interleaved, A/A, same-run only): t76's microbenchmarks' RSS/op and peak (research/browser-mode/scripts/perf/t76 and t73 churn.mjs), real-world peak PSS and own cost (react-query, solid-query, nuxt-ui, Ariakit; 12+ profiled runs per side, domCpu is bimodal), browser mode (Vuetify, bits-ui vs Chromium, same run), and GC counts/pause time. Land only with no regression in memory or CPU beyond noise. Gate + native-core.yml steps, WPT full manifest and happy-dom upstream 0 unexpected. Workers run in separate containers, so other tasks' timing doesn't share your machine. Gotchas (t76): one module-level FinalizationRegistry only (per-store registries stalled cleanup process-wide under load); pins released at collection land only at a major GC, so probes sweep again after the final collection; RSS/op is a high-water mark; bench:real:install doesn't clone suites; killing a gate mid napi build leaves .napi-rs-* temp files (rebuild after); auto-mode denied rm of a relative glob in a data dir. t74, t78, t79, t81, t82 run in parallel: stay out of their areas.",
+  "model": null,
+  "status": "running",
+  "session": null,
+  "attempts": 1,
+  "wip_branch": null,
+  "approval": "The user said \"Yes, queue it\" (2026-11-30, relayed by the report session).",
+  "blocked_by": null,
+  "archived": false
+}
