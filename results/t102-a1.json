@@ -1,0 +1,30 @@
+{
+  "task": "t102",
+  "attempt": 1,
+  "status": "blocked",
+  "sha": "384aef5 (fix(runtime): match form pseudo-classes in selector APIs, from one validity), on c200def",
+  "question": "A3 and A4 landed except one piece: CSS :invalid/:valid (and querySelector/matches) don't see a pattern mismatch; element.validity.patternMismatch does (the runtime's JS RegExp, v flag). Doing it in native-core needs an ECMAScript regex engine. Measured option: the regress crate (0.12, v flag supported; prototype passed the A4 probe, all 29 cases matching Chromium): release .node 16,509,968 -> 17,848,616 bytes (+1.34 MB, +8.1%; the rest of t102 adds ~29 KB). The added pages are file-backed and only touched when a pattern is evaluated (RSS impact not measured). Alternative without size cost: a runtime-evaluated pattern cache (native records (pattern, value) misses during style/query/validity, the runtime evaluates them with RegExp and re-runs/restyles); more moving parts across every style-flush and query path, roughly a day. Recommendation: regress. Go/no-go for the user: add regress (+1.34 MB binding), build the runtime cache, or leave the gap (documented in docs/migration.md).",
+  "gate": "Full AGENTS.md gate on 384aef5's tree, run after `pnpm -w build`: cargo fmt --check, pnpm -w check (0 errors; 7 lint warnings are already on main), typecheck, test, build, pack:js:check, test:consumer, plus every native-core.yml step (cargo test --features layout 172 passed, clippy -D warnings, napi release --features layout, runtime build+test 428 passed, native-core build, typecheck:dts, pack --dry-run) and release:packages:pack; all exit 0. The commit was rebased twice (onto 202b496, then c200def) and the gate rerun each time. CI not run (billing).",
+  "verification": [
+    "Audit probe cases (Playwright Chromium vs new Window({layout:true})), 29 cases: every form pseudo-class in querySelectorAll/matches, :invalid and :in-range colors, sync after value/attribute/setCustomValidity changes. At main 382ecfa: 27 DIFF (SyntaxError, wrong colors). With the regress prototype: 0 DIFF. As landed (no regress), only the pattern cases differ.",
+    "WPT full manifest, release binding, at the pre-rebase tree (= 384aef5 minus main's 202b496/718aea2/01f9b14/6205cf2/c200def): 99244/106580 subtests pass, 0 unexpected. css/selectors/valid-invalid-pseudo.html now 4/4 (was SyntaxError). An intermediate run caught html/semantics/forms/the-select-element/select-validity.html (a size=2 required select fell back to its first option); fixed before landing.",
+    "happy-dom upstream: files 211, tests 5463, pass 5288, expected-fail 175; the report changed only in a timing value inside an assertion message (reverted).",
+    "Real-world suites, native-dom only, 1 run each, release binding, pre-rebase tree: ariakit, element-plus, mui-material, nuxt-ui all exit 0 (no new failures). Not run: mantine, reka-ui-core, tanstack, tldraw, lexical, vueuse. No timing claims."
+  ],
+  "summary": [
+    "A3: query/servo.rs parses :required :optional :read-only :read-write :placeholder-shown :indeterminate :default :in-range :out-of-range :valid :invalid and matches them through stylo::forms::form_states_for, the code stylesheets use (with a want mask so :required doesn't compute validity). :user-invalid :user-valid :autofill :-webkit-autofill :fullscreen parse and never match; :playing/:paused match audio/video from play()/pause() (selector APIs only: Stylo's parser has neither).",
+    "A4: stylo/forms.rs validity() computes ValidityState flags (valueMissing, typeMismatch, tooLong/tooShort after a user edit, rangeUnderflow/Overflow, stepMismatch, customError) from a new stylo/validity.rs (value sanitization, date/time/month/week/datetime-local as numbers, spec email check). It feeds :valid/:invalid/:in-range/:out-of-range and a new NativeDocument.validityFlags(); the runtime's validity getter reads it (removed its own TS checks except patternMismatch).",
+    "Chromium details now matched: empty steppable value is :in-range; :in-range/:out-of-range need min or max once a value is set; button is :optional; any required radio makes its group need a checked one; a select with display size > 1 has no default option; required <select multiple> needs a selected option.",
+    "setControlState(id, value, flags) replaces the boolean arguments (1 indeterminate, 2 custom error, 4 user edited, 8 playing); the runtime flushes dirty control state before selector matching and validity reads, and flushes pending createElement attributes before validity.",
+    "docs/migration.md: 'Fix: form pseudo-classes and constraints', including the pattern gap."
+  ],
+  "gotchas": [
+    "Elements made with createElement keep their attributes in JS (pending init) until a tree read: call flushPendingElementInit before any native read of a detached element's attributes.",
+    "After a rebase that brings in runtime or environment commits, run pnpm -w build before the gate: pnpm -w test runs before pnpm -w build and loads the packages' dist, so a stale dist fails main's new tests (jest-environment's error-forwarding test did).",
+    "Real-world checkouts aren't in a fresh container: bench:real skips missing suites with exit 0 ('skip <suite>: missing ...'). Clone them per packages/bench/README.md first.",
+    "napi impl methods can't be #[cfg]-gated (the macro's callback symbol goes missing); gate the body instead.",
+    "Remaining :user-invalid/:user-valid WPT failures need real user actions (clicks, typing): user-invalid.html also expects :user-invalid after a submit attempt, which native-dom doesn't track; still filed as harness-limitation.",
+    "I force-pushed wip/perf-2-t102 after squashing and each rebase; only that wip branch."
+  ],
+  "wip_branch": "wip/perf-2-t102 (= 384aef5, landed; can be deleted)"
+}
