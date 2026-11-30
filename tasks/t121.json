@@ -1,7 +1,9 @@
 {
   "id": "t121",
   "title": "Finish t81's own-cost measurements (reka-ui-core, mantine, lexical, ariakit)",
-  "depends_on": [],
+  "depends_on": [
+    "t125"
+  ],
   "files": [
     "benchmarks/realworld-baselines.json (baseline*OwnCostMs of the suites below)",
     "benchmarks/realworld-known-failures/ happy-dom groups of these suites only if a run shows they are wrong",

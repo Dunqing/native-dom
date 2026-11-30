@@ -3,7 +3,8 @@
   "title": "mui-material own cost: fresh profile at main, fix the top items",
   "depends_on": [
     "t85",
-    "t80"
+    "t80",
+    "t125"
   ],
   "files": [
     "decided by the profile (runtime/native-core hot paths; see the brief for coordination with t111, t85, t80)",
