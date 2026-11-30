@@ -3,7 +3,7 @@ import { HAPPY_DOM_API } from "./internal-symbols.js";
 import { isDisabledFormElement } from "./forms.js";
 import { getHTMLElementState, htmlElementState } from "./html-state.js";
 import { elementShadowRootSymbol } from "./element-symbols.js";
-import { Element, HTMLElement, ShadowRoot, type Node } from "./index.js";
+import { Element, HTMLElement, ShadowRoot, type Document, type Node } from "./index.js";
 import { queueDocumentSelectionChange } from "./range.js";
 
 const MODIFIER_KEYS = new Set(["Alt", "AltGraph", "CapsLock", "Control", "Meta", "Shift"]);
@@ -254,6 +254,31 @@ export function blurRemovedFocus(node: Node): void {
     return;
   }
   blurFocusedElement(focused, null);
+}
+
+const DISABLEABLE_CONTROLS = new Set(["button", "input", "select", "textarea"]);
+
+/**
+ * Chromium's focus fixup for `disabled`: after a `disabled` attribute changes, the end
+ * of the next rendering step (after animation frame callbacks and resize observations)
+ * moves focus from a form control that is now disabled, itself or through a fieldset,
+ * to the body, firing blur and then a bubbling focusout with no relatedTarget.
+ */
+export function queueDisabledFocusCheck(document: Document): void {
+  document._associatedWindow._scheduleFocusFixup(document);
+}
+
+/** The rendering step's part of queueDisabledFocusCheck. */
+export function runDisabledFocusFixup(document: Document): void {
+  const focused = document._activeElementRaw();
+  if (
+    focused instanceof HTMLElement &&
+    DISABLEABLE_CONTROLS.has(focused.localName) &&
+    isConnectedForFocus(focused) &&
+    isDisabledFormElement(focused)
+  ) {
+    blurFocusedElement(focused, null);
+  }
 }
 
 /** blurRemovedFocus for all of `parent`'s children, as innerHTML and replaceChildren remove. */

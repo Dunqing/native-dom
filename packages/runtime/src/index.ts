@@ -283,6 +283,8 @@ import {
   reportInvalidIframeSandboxFlags,
   blurRemovedFocus,
   blurRemovedFocusInChildren,
+  queueDisabledFocusCheck,
+  runDisabledFocusFixup,
   noteInputModality,
   noteSelectEvent,
   noteSelectionChange,
@@ -2257,6 +2259,8 @@ export class Window extends EventTarget {
   >();
   #cancelIdlePeriodTask: (() => void) | null = null;
   #idlePeriodAfterFrame = false;
+  // Documents whose focused element the next rendering step checks (queueDisabledFocusCheck).
+  readonly #focusFixups = new Set<Document>();
   readonly #timeouts = new Set<TimerHandle | number>();
   readonly #intervals = new Set<TimerHandle | number>();
   readonly #nodeTimers: boolean;
@@ -2990,6 +2994,15 @@ export class Window extends EventTarget {
     this.#frameTaskTimeoutCount = -1;
   }
 
+  /** Runs runDisabledFocusFixup for `document` at the end of the next rendering step. */
+  _scheduleFocusFixup(document: Document): void {
+    if (this.#closed || this.#focusFixups.has(document)) {
+      return;
+    }
+    this.#focusFixups.add(document);
+    this._scheduleRenderingFrame();
+  }
+
   /** Schedules the next frame on the next macrotask. */
   #scheduleFrameTask(): void {
     this.#cancelAnimationFrameTask = hostScheduleTask(() => this.#runAnimationFrame());
@@ -3002,7 +3015,8 @@ export class Window extends EventTarget {
       this.#animationFrames.size === 0 &&
       this.#cancelAnimationFrameTask &&
       !hasPendingScrollWork(this) &&
-      !hasPendingObservationSteps(this)
+      !hasPendingObservationSteps(this) &&
+      this.#focusFixups.size === 0
     ) {
       this.#cancelAnimationFrameTask();
       this.#cancelAnimationFrameTask = null;
@@ -3042,6 +3056,14 @@ export class Window extends EventTarget {
     }
     // Resize and intersection observations follow the frame's callbacks.
     runWindowObservationSteps(this, this.#invokeObserverCallback);
+    // Focus fixup ends the rendering update.
+    if (this.#focusFixups.size > 0 && !this.#closed) {
+      const documents = [...this.#focusFixups];
+      this.#focusFixups.clear();
+      for (const document of documents) {
+        runDisabledFocusFixup(document);
+      }
+    }
   }
 
   readonly #invokeObserverCallback = (callback: () => void): void => {
@@ -3381,6 +3403,7 @@ export class Window extends EventTarget {
       this.#animationFrames.size +
       (hasPendingScrollWork(this) ? 1 : 0) +
       (hasPendingObservationSteps(this) ? 1 : 0) +
+      this.#focusFixups.size +
       this.#asyncTasks.size
     );
   }
@@ -8543,6 +8566,9 @@ export class Element extends Node {
       this.localName === "iframe"
     ) {
       reportInvalidIframeSandboxFlags(this, stringValue);
+    }
+    if (normalizedName === "disabled" && this._document._activeElementRaw() !== null) {
+      queueDisabledFocusCheck(this._document);
     }
     const slotSnapshot =
       normalizedName === "slot"

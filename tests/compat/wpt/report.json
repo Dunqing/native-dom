@@ -3,7 +3,7 @@
     "repository": "https://github.com/web-platform-tests/wpt",
     "commit": "9b7a0c053ee44a9dac18000b6872596e5ff024ca"
   },
-  "generatedAt": "2026-11-30T04:49:54.480Z",
+  "generatedAt": "2026-11-30T09:38:37.414Z",
   "skippedFiles": {
     "reason": "XHTML tests need an XML parser for the test page",
     "count": 51
@@ -11,14 +11,14 @@
   "environments": {
     "native-dom": {
       "dom": "native-dom",
-      "durationMs": 1394064,
+      "durationMs": 1408019,
       "totals": {
         "files": 2631,
         "subtests": 106588,
         "pass": 99233,
-        "needs-layout": 435,
+        "needs-layout": 433,
         "needs-navigation": 1838,
-        "real-gap": 4222,
+        "real-gap": 4224,
         "harness-limitation": 860,
         "unexpected": 0,
         "unclassified": 0
@@ -115,10 +115,10 @@
         "html/interaction/focus": {
           "files": 206,
           "subtests": 575,
-          "pass": 200,
-          "needs-layout": 19,
+          "pass": 198,
+          "needs-layout": 17,
           "needs-navigation": 34,
-          "real-gap": 74,
+          "real-gap": 78,
           "harness-limitation": 248,
           "unexpected": 0,
           "unclassified": 0
@@ -137,10 +137,10 @@
         "html/semantics/forms": {
           "files": 522,
           "subtests": 4663,
-          "pass": 3733,
+          "pass": 3735,
           "needs-layout": 23,
           "needs-navigation": 78,
-          "real-gap": 562,
+          "real-gap": 560,
           "harness-limitation": 267,
           "unexpected": 0,
           "unclassified": 0
@@ -22566,9 +22566,9 @@
           "file": "html/interaction/focus/focusreset/focusreset-cancelled-by-focus-update.tentative.html",
           "harness": "OK",
           "subtests": 13,
-          "pass": 5,
+          "pass": 6,
           "failureCounts": {
-            "real-gap": 8
+            "real-gap": 7
           },
           "failureSamples": [
             {
@@ -22716,21 +22716,27 @@
           "file": "html/interaction/focus/processing-model/focus-fixup-rule-disabled.tentative.html",
           "harness": "OK",
           "subtests": 7,
-          "pass": 5,
+          "pass": 0,
           "failureCounts": {
-            "real-gap": 2
+            "real-gap": 7
           },
           "failureSamples": [
             {
-              "name": "#fieldset-button disabled via #fieldset",
+              "name": "#button",
               "status": "FAIL",
-              "message": "assert_true: Element is disabled expected true got false",
+              "message": "assert_equals: Element retains focus expected Element node <button id=\"button\" disabled=\"\">Button</button> but got Element node <body><div>\n  <button id=\"button",
               "classification": "real-gap"
             },
             {
-              "name": "Other focus fixup triggers still apply to disabled elements",
+              "name": "#input",
               "status": "FAIL",
-              "message": "assert_equals: Hiding still runs focus fixup expected Element node <body><div>\n  <button id=\"button\" disabled=\"\" hidden=\"\">B... but got Element node <button id=",
+              "message": "assert_equals: Element retains focus expected Element node <input id=\"input\" disabled=\"\"></input> but got Element node <body><div>\n  <button id=\"button\">Button<",
+              "classification": "real-gap"
+            },
+            {
+              "name": "#date",
+              "status": "FAIL",
+              "message": "assert_equals: Element retains focus expected Element node <input id=\"date\" type=\"date\" disabled=\"\"></input> but got Element node <body><div>\n  <button id=\"butt",
               "classification": "real-gap"
             }
           ]
@@ -22739,17 +22745,11 @@
           "file": "html/interaction/focus/processing-model/focus-fixup-rule-one-no-dialogs.html",
           "harness": "OK",
           "subtests": 8,
-          "pass": 1,
+          "pass": 3,
           "failureCounts": {
-            "needs-layout": 7
+            "needs-layout": 5
           },
           "failureSamples": [
-            {
-              "name": "#button1",
-              "status": "FAIL",
-              "message": "assert_not_equals: focus is fixed up got disallowed value Element node <button id=\"button1\" disabled=\"\">Button 1</button>",
-              "classification": "needs-layout"
-            },
             {
               "name": "#button2",
               "status": "FAIL",
@@ -22757,9 +22757,15 @@
               "classification": "needs-layout"
             },
             {
-              "name": "#button4",
+              "name": "#button5",
               "status": "FAIL",
-              "message": "assert_not_equals: focus is fixed up got disallowed value Element node <button id=\"button4\">Button 4</button>",
+              "message": "assert_not_equals: focus is fixed up got disallowed value Element node <button id=\"button5\">Button 5</button>",
+              "classification": "needs-layout"
+            },
+            {
+              "name": "#div",
+              "status": "FAIL",
+              "message": "assert_not_equals: focus is fixed up got disallowed value Element node <div id=\"div\">Div</div>",
               "classification": "needs-layout"
             }
           ]
@@ -22902,7 +22908,8 @@
         },
         {
           "file": "html/interaction/focus/sequential-focus-navigation-after-disabled.html",
-          "harness": "OK",
+          "harness": "TIMEOUT",
+          "harnessMessage": "runner timeout",
           "subtests": 1,
           "pass": 0,
           "failureCounts": {
@@ -22910,9 +22917,9 @@
           },
           "failureSamples": [
             {
-              "name": "Tab after disabling a focused button moves focus to the next focusable element",
-              "status": "FAIL",
-              "message": "assert_not_equals: Disabled button must not be focused got disallowed value Element node <button id=\"target\" tabindex=\"2\" disabled=\"\">Target</button>",
+              "name": "(harness)",
+              "status": "TIMEOUT",
+              "message": "runner timeout",
               "classification": "harness-limitation"
             }
           ]
@@ -27363,24 +27370,7 @@
           "file": "html/semantics/forms/the-fieldset-element/disabled-003.html",
           "harness": "OK",
           "subtests": 2,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 2
-          },
-          "failureSamples": [
-            {
-              "name": "Disable light-nested fieldsets should not crash",
-              "status": "FAIL",
-              "message": "assert_not_equals: got disallowed value Element node <input id=\"input1\"></input>",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Disable deep-nested fieldsets should not hang",
-              "status": "FAIL",
-              "message": "assert_not_equals: got disallowed value Element node <input id=\"input2\"></input>",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 2
         },
         {
           "file": "html/semantics/forms/the-fieldset-element/disabled-nested-legend.html",

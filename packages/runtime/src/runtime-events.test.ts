@@ -1323,6 +1323,71 @@ describe("removing the focused element", () => {
       expect(document.activeElement).toBe(document.body);
     }
   });
+
+  // Checked against Chromium 158: after a `disabled` change, focus fixup runs at the end
+  // of the next rendering step, after animation frame callbacks and resize observations,
+  // and fires blur and focusout.
+  it("blurs a focused control that becomes disabled, at the end of the rendering step", async () => {
+    const window = new Window();
+    const { document } = window;
+    document.body.innerHTML = `<fieldset id=f><div id=p><button id=b>b</button></div></fieldset><input id=i>`;
+    const b = document.getElementById("b") as unknown as HTMLButtonElement;
+    const log: string[] = [];
+    const active = () => document.activeElement?.id || document.activeElement?.tagName;
+    for (const type of ["blur", "focusout"]) {
+      b.addEventListener(type, () => log.push(`${type} ${active()}`));
+    }
+    document.getElementById("p")!.addEventListener("focusout", () => log.push("bubbled"));
+    const frame = () => new Promise((resolve) => window.requestAnimationFrame(resolve));
+    const task = async () => {
+      await frame();
+      await frame();
+    };
+
+    b.focus();
+    b.disabled = true;
+    log.push(`sync ${active()}`);
+    window.setTimeout(() => log.push(`timeout ${active()}`), 0);
+    window.requestAnimationFrame(() => log.push(`raf ${active()}`));
+    new window.ResizeObserver(() => log.push(`ro ${active()}`)).observe(
+      document.documentElement as never
+    );
+    await task();
+    expect(log).toEqual([
+      "sync b",
+      "timeout b",
+      "raf b",
+      "ro b",
+      "blur BODY",
+      "focusout BODY",
+      "bubbled"
+    ]);
+    expect(document.activeElement).toBe(document.body);
+
+    // Re-enabled before the rendering step: focus stays.
+    log.length = 0;
+    b.disabled = false;
+    b.focus();
+    b.disabled = true;
+    b.disabled = false;
+    await task();
+    expect(log).toEqual([]);
+    expect(document.activeElement).toBe(b);
+
+    // A disabled fieldset disables the controls in it.
+    document.getElementById("f")!.setAttribute("disabled", "");
+    await task();
+    expect(log).toEqual(["blur BODY", "focusout BODY", "bubbled"]);
+
+    // Other elements keep focus: `disabled` does not apply to them.
+    const div = document.createElement("div");
+    div.tabIndex = 0;
+    document.body.append(div);
+    div.focus();
+    div.setAttribute("disabled", "");
+    await task();
+    expect(document.activeElement).toBe(div);
+  });
 });
 
 describe("link activation", () => {
