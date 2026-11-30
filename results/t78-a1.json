@@ -1,0 +1,42 @@
+{
+  "task": "t78",
+  "attempt": 1,
+  "status": "landed",
+  "sha": {
+    "main": "3c43c22",
+    "commits": [
+      "d1494fd docs(design): record links stored once as not worth it",
+      "3fd34f0 fix(runtime): let documents with a live range be collected",
+      "3c43c22 fix(jest-environment): undo a test file's patches to the interface objects"
+    ],
+    "research": "1b44f47"
+  },
+  "gate": "Full AGENTS.md gate + release:packages:pack passed on 3c43c22 (rebased on c38784c). WPT full manifest, release binding: 99218/106585 subtests, 0 unexpected. happy-dom upstream: 5288 pass, 175 expected-fail, 0 unexpected (reports reverted). native-core not touched. d1494fd docs-only: pnpm -w fmt. CI not run (billing).",
+  "summary": {
+    "mantine_after_t76": "Main b238d06, release binding, rounds 1-3 (d1): tree peak PSS native 2035 MB (A/A 2080) vs jsdom 1997; worker peak median 672 vs 637. Per worker the V8 heap is level (Mantine recycles a worker when heapUsed passes 512 MB, so the heap is capped) and the excess is non-V8 RSS, 184 vs 142 MB, of which the binding's pages are 3.6 MB. t76's pins don't explain it.",
+    "attribution": "Live memory piled up across test files: with a forced GC every second, native workers still held 407 MB of heap at peak against jsdom's 194; run in band with --logHeapUsage, native's heap after GC climbed to 1.7 GB and ran out of memory after 286 of 781 files (jsdom flat at 150-300 MB). Two retainers, from heap snapshots: (1) the interface objects are shared by every file in a worker, and user-event's patchFocus wraps HTMLElement.prototype.focus once per file (its marker Symbol is per module registry), so each file's wrapper calls the previous file's and keeps its context; (2) the live range FinalizationRegistry held slot -> document -> selection range, its own target, so any document with a selection range was never collected. Mantine's 512 MB recycling hides both from peak PSS.",
+    "fixes": [
+      {
+        "sha": "3fd34f0",
+        "change": "The live range registry holds its slot through a WeakRef (liveRangesByStore keeps the slot while the document lives). Regression test: a dropped document with a selection range is collected (failed before)."
+      },
+      {
+        "sha": "3c43c22",
+        "change": "@native-dom/jest-environment teardown restores each own property of the shared interface objects whose value, getter or setter the file's context made, from a baseline taken at the worker's first setup (properties the runtime adds later join it), or deletes it if the file added it. Unit test added; README notes it."
+      }
+    ],
+    "before_after": "In band (after-GC heap per file): base 1.7 GB, OOM at file 286; both fixes flat ~205 MB over 781 files. Harness with Mantine's 512 MB limit (d3, 3 rounds): peak PSS level within A/A noise (fix 2022, A/A 2123, base 2104, jsdom 1978); fewer worker restarts (12-13 vs 15). Limit lifted, as in Jest's default config (d5, 3 rounds, all 15352 tests pass on every side): tree peak base 4248 / fix 2865 (-33%) / jsdom 4176 MB, wall 118 / 105 / 120 s. Forced GC (d4): fix 1282 vs jsdom 1652 MB.",
+    "own_cost": "--own-cost on Mantine (d6, base vs fix alternating; rounds where all worker profiles were captured): own cost 41.5 / 39.3 s base vs 40.9 / 40.1 s fix, level; environment time +1.2-1.4 s (the teardown scan, ~1.7 ms/file), DOM CPU -0.6 to -1.7 s; timed wall ~1.5 s faster. Micro: setup+teardown 5.1 -> 6.2 ms per file. Two fix rounds lost worker profiles and are excluded.",
+    "remaining": "With the fixes, the default-run excess is ~44 MB of non-V8 RSS per worker (185 vs 140), which a forced GC every second doesn't reduce (189), and MIMALLOC_PURGE_DELAY=0 doesn't either: it is not garbage waiting for a major GC, so napi_adjust_external_memory wouldn't remove it. Not attributed further (store, Stylo and runtime native allocations).",
+    "node_lifetime_note": "d1494fd: docs/design/node-lifetime.md 'Links stored twice' records stage 3a as decided not worth it, with t75's numbers."
+  },
+  "gotchas": [
+    "The real-world harness refuses an install whose runtime/jest-environment dist differs from the workspace build: to time a variant, swap both the install's dist (rename a fresh directory in; the suite copies are hard links) and the workspace dist.",
+    "Jest's --reporters takes a list and swallows a following path pattern; put the pattern first.",
+    "Running Mantine's Jest command in band without the harness's --testNamePattern makes the known style-prop tests fail, and Jest's test results then keep each failed file's context alive (error stack getters): an apparent leak that is the setup's.",
+    "V8 heap snapshot retainer paths through WeakMap ephemeron edges ('part of key') are often not the real holder; exclude them and BaseObjectList edges to find it.",
+    "--own-cost on Mantine can lose worker profiles when workers live long (workerCpuMs 212-242 s vs ~300 s): check workerCpuMs before comparing.",
+    "Mantine's workerIdleMemoryLimit recycles on heapUsed, so native memory and cross-file leaks don't show in its peak PSS; lift it to compare retention."
+  ],
+  "wip_branch": "wip/perf-2-t78"
+}
