@@ -33,9 +33,9 @@ export default {
 };
 ```
 
-With layout on, setup throws when the binding has none. The published binding is built
-without it for now; build one with `napi build --platform --release --features layout` in
-native-dom's `packages/native-core`.
+With layout on, setup throws when the binding has none. The published binding includes
+layout from 0.0.11; a local `napi build` in native-dom's `packages/native-core` needs
+`--features layout`.
 
 `testEnvironmentOptions.nativeDom` also takes `url` (default `http://localhost:3000`) and
 `html` (default `<!DOCTYPE html>`), the test document's URL and markup. Every option is
