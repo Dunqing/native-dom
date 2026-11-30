@@ -58,7 +58,7 @@ turns `test.browser` off for that project (see the package README). Decided
   pointer boundary-event order, clicks at the element hit at the action point,
   and clipboard paste through `ControlOrMeta+V`. Actions wait for Playwright's
   actionability checks and fail when the action times out, as in Chromium (t107).
-- Timers return integer ids, as in Chromium (internally `timers: "window"`), not the Node
+- Timers return integer ids, as in Chromium (an internal mode, not a user option), not the Node
   `Timeout` objects of the other test environments ([Timer handles](#timer-handles)):
   browser-mode tests are written against a browser, and bits-ui's pin-input test counts
   only `typeof id === "number"` handles as cleared. The window's `fetch()` keeps the
@@ -139,10 +139,11 @@ Node's timers in place, so suites moving from them expect `Timeout` objects. Int
 broke real suites (vueuse, reka-ui-core: undici's `this.timeout.unref is not a function`),
 and keeping them took an undici-specific timer-free Agent behind the window's `fetch()`,
 which dropped undici's connect, headers and body timeouts, kept-alive connections and
-HTTP/2. The window still tracks a `Timeout` it returns and clears it on close. The
-`timers: "window"` option returns integer ids, as Chromium does, for tests that compare
-them with `typeof id === "number"`; with it, the window's `fetch()` keeps the timer-free
-Agent. `@native-dom/vitest-browser` selects it ([Browser mode](#browser-mode)).
+HTTP/2. The window still tracks a `Timeout` it returns and clears it on close. Integer
+ids, as Chromium returns, are an internal mode only `@native-dom/vitest-browser` selects
+([Browser mode](#browser-mode)); with it, the window's `fetch()` keeps the timer-free Agent.
+The `timers: "window"` user option was removed (t117, the user's decision of 2026-11-30
+~15:49): Node `Timeout` objects are the only user-facing mode.
 
 Callbacks of undici's own timers (Node's bundled copy and npm's) still get a Node
 `Timeout` the window doesn't track: a closed window skips the callbacks of its timers,
@@ -244,6 +245,23 @@ waits 150 ms instead of 4 ms after each interaction. On ariakit 5ad09adb this
 added 37 known failures and took the summed test time from 685 s to 1,579 s
 (wall 290 s to 640 s against happy-dom's 387 s), so compare Ariakit timings only with runs from after
 this change.
+
+## Options
+
+Decided 2026-11-30 (t117, the user's "Verify and queue" to the options cleanup): one
+user-facing timer mode (Node `Timeout` objects; integer ids only inside browser mode), `url` and `html` as environment options, and no
+A/B switches for settled features (`NATIVE_DOM_CODE_CACHE`, `NATIVE_DOM_SHARE_SHEETS`) or
+compatibility switches a setup file can replace (`NATIVE_DOM_VITEST_DISABLE_MATCH_MEDIA`,
+`_DISABLE_RESIZE_OBSERVER`). Removed options throw with their replacement rather than
+being ignored. Kept, after checking: the Window's happy-dom `settings` object (the happy-dom
+upstream comparison passes happy-dom's settings through it, and the runtime reads its
+script and style sheet flags), with its `viewport`; and
+`NATIVE_DOM_VITEST_ALLOW_NO_LAYOUT`, developer-only, since the gate's `pnpm -w test`, CI's
+check job and the consumer smoke test run on the default binding without layout. Not
+made the default: the leftover report of reused workers, which printed a line for most files
+(83-110 of VueUse's 131 and 18-19 of TanStack React Query's 24, mostly one pending
+timeout), at no measurable cost. Every
+option and variable: [`docs/options.md`](../options.md).
 
 ## Window named properties
 

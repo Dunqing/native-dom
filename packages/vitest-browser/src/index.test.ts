@@ -20,7 +20,10 @@ describe("nativeDomBrowser()", () => {
       browser: { enabled: true, locators: { testIdAttribute: "data-test" } }
     });
     expect(test.browser).toEqual({ enabled: false, locators: { testIdAttribute: "data-test" } });
-    expect(test.environmentOptions).toEqual({ nativeDom: { layout: true, timers: "window" } });
+    expect(test.environmentOptions).toEqual({
+      nativeDom: { layout: true },
+      "@native-dom/vitest-browser": { integerTimerIds: true }
+    });
     expect(test.pool).toBe("threads");
     expect(test.css).toEqual({ include: /.+/ });
     expect(test.deps.optimizer.client).toEqual({ enabled: true });
@@ -41,7 +44,8 @@ describe("nativeDomBrowser()", () => {
     expect(test.pool).toBe("forks");
     expect(test.css).toBe(false);
     expect(test.environmentOptions).toEqual({
-      nativeDom: { url: "http://localhost/", layout: true, timers: "window" }
+      nativeDom: { url: "http://localhost/", layout: true },
+      "@native-dom/vitest-browser": { integerTimerIds: true }
     });
     expect(test.server.deps.inline).toContain("my-lib");
     expect(test.server.deps.inline.length).toBeGreaterThan(1);

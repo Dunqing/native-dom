@@ -1,5 +1,5 @@
 import { TestEnvironment } from "jest-environment-node";
-import { createWindowGlobals } from "@native-dom/register";
+import { createWindowGlobals, type RegisterOptions } from "@native-dom/register";
 
 type EnvironmentConfig = ConstructorParameters<typeof TestEnvironment>[0];
 type EnvironmentContext = ConstructorParameters<typeof TestEnvironment>[1];
@@ -23,36 +23,42 @@ const skippedNames = new Set(["GLOBAL", "root", ...windowSelfNames]);
  * uses `setImmediate`) still find `window` and `document` when they run.
  */
 export default class NativeDomEnvironment extends TestEnvironment {
-  readonly #layout: boolean;
-  readonly #timers: "window" | "node";
+  readonly #options: RegisterOptions;
   readonly #projectConfig: EnvironmentConfig["projectConfig"];
   #window: { close(): void } | null = null;
   #restoreInterfaces: (() => void) | null = null;
 
   /**
    * `testEnvironmentOptions: { nativeDom: { layout: true } }` turns native layout on, and
-   * `nativeDom: { timers: "window" }` makes the timers return integer ids, as browsers
-   * do, instead of Node's `Timeout` objects.
+   * `nativeDom: { url, html }` set the test document's URL and markup.
    */
   constructor(config: EnvironmentConfig, context: EnvironmentContext) {
     super(config, context);
     const options = config.projectConfig.testEnvironmentOptions as {
-      nativeDom?: { layout?: unknown; timers?: unknown };
+      nativeDom?: { layout?: unknown; timers?: unknown; url?: unknown; html?: unknown };
     };
-    this.#layout = options?.nativeDom?.layout === true;
-    this.#timers = options?.nativeDom?.timers === "window" ? "window" : "node";
+    const nativeDom = options?.nativeDom;
+    if (nativeDom?.timers !== undefined && nativeDom.timers !== "node") {
+      throw new Error(
+        "@native-dom/jest-environment: testEnvironmentOptions.nativeDom.timers " +
+          `${JSON.stringify(nativeDom.timers)} was removed; timers return Node's Timeout ` +
+          "objects. Remove the option."
+      );
+    }
+    this.#options = {
+      layout: nativeDom?.layout === true,
+      url: nativeDom?.url === undefined ? undefined : String(nativeDom.url),
+      html: nativeDom?.html === undefined ? undefined : String(nativeDom.html)
+    };
     this.#projectConfig = config.projectConfig;
   }
 
   async setup(): Promise<void> {
     await super.setup();
-    const { window, globals } = createWindowGlobals(
-      { layout: this.#layout, timers: this.#timers },
-      {
-        subject: "@native-dom/jest-environment: testEnvironmentOptions.nativeDom.layout",
-        option: "nativeDom.layout"
-      }
-    );
+    const { window, globals } = createWindowGlobals(this.#options, {
+      subject: "@native-dom/jest-environment: testEnvironmentOptions.nativeDom.layout",
+      option: "nativeDom.layout"
+    });
     this.#window = window;
     this.#restoreInterfaces = recordInterfaces(this.global, globals);
     installWindow(this.global as unknown as Record<string, unknown>, window, globals);

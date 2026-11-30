@@ -179,8 +179,7 @@ cold, once per file, and count in full towards own cost.
   read-only lock, which any thread can read and none can write. Stylo's deep
   clone keeps a nested-declarations rule's block under its old lock, so those
   blocks are rewrapped before the clone. Contents no sheet holds stay cached up
-  to 2 MB of text. `NATIVE_DOM_SHARE_SHEETS=0` turns sharing off for
-  comparisons. Stylo builds cascade data per document, so the stylist (1.5 MB
+  to 2 MB of text. Stylo builds cascade data per document, so the stylist (1.5 MB
   for Vuetify) isn't shared.
 
 ## Closing a window
@@ -212,8 +211,7 @@ since Vitest runs every test file in a fresh worker.
   the package is installed in (in the workspace, the package's own
   `node_modules`), else `<tmpdir>/native-dom-<uid>/`. Cached data is
   executable code, so the temporary directory is used only when it is the
-  user's own and writable by no one else. `NATIVE_DOM_CODE_CACHE=0` turns the
-  cache off.
+  user's own and writable by no one else.
 - **Key and checks.** The file name is a hash of the script's build hash, the
   Node and V8 versions, the platform and architecture, `process.execArgv` and
   `NODE_OPTIONS`, and the file repeats the key in its header. V8 itself rejects

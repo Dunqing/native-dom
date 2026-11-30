@@ -38,7 +38,7 @@ const script = (dist: string) => `
 function run(env: Record<string, string> = {}, execArgv: string[] = []) {
   return spawnSync(process.execPath, [...execArgv, "--input-type=module", "-e", script(distDir)], {
     encoding: "utf8",
-    env: { ...process.env, NATIVE_DOM_CODE_CACHE: "", ...env }
+    env: { ...process.env, NATIVE_DOM_CODE_CACHE: "", NATIVE_DOM_SHARE_SHEETS: "", ...env }
   });
 }
 
@@ -182,10 +182,12 @@ describe("runtime code cache", () => {
     expectRuns(run(), "after");
   }, 60_000);
 
-  it("is off with NATIVE_DOM_CODE_CACHE=0", () => {
-    rmSync(cacheDir, { recursive: true, force: true });
-    expectRuns(run({ NATIVE_DOM_CODE_CACHE: "0" }), "off");
-    expect(cacheFiles()).toEqual([]);
+  it("fails with a clear error for the removed NATIVE_DOM_CODE_CACHE and NATIVE_DOM_SHARE_SHEETS", () => {
+    for (const name of ["NATIVE_DOM_CODE_CACHE", "NATIVE_DOM_SHARE_SHEETS"]) {
+      const result = run({ [name]: "0" });
+      expect(result.status, name).not.toBe(0);
+      expect(result.stderr, name).toContain(`${name} was removed`);
+    }
   });
 
   it("reports a class V8 before 13.7 miscompiles from a cache", () => {

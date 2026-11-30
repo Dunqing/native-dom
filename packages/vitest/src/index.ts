@@ -15,8 +15,12 @@ import {
   resetRuntimeStats,
   resetWindow,
   setRuntimeStatsEnabled,
+  type WindowOptions,
   type WindowPendingTasks
 } from "@native-dom/runtime";
+
+// The runtime's internal Window option for integer timer ids (its window-options.ts).
+const integerTimerIdsOption = Symbol.for("@native-dom/runtime.integerTimerIds");
 
 export {
   fileResetKey,
@@ -391,15 +395,63 @@ function layoutOption(options: unknown): boolean {
 }
 
 /**
- * `environmentOptions: { nativeDom: { timers: "window" } }` makes the global timers return
- * integer ids, as browsers do. The default, `"node"`, returns Node's `Timeout` objects, as
- * Vitest's jsdom and happy-dom environments do, for Node code that calls `unref()` or
- * `ref()` on them.
+ * Timers return Node's `Timeout` objects, as under Vitest's jsdom and happy-dom environments,
+ * for Node code that calls `unref()` or `ref()` on them. @native-dom/vitest-browser sets the
+ * internal `environmentOptions["@native-dom/vitest-browser"].integerTimerIds` for integer ids,
+ * as Chromium returns; it isn't a user option (docs/design/defaults.md, "Timer handles").
  */
-function timersOption(options: unknown): "window" | "node" {
-  const nativeDom = (options as { nativeDom?: { timers?: unknown } } | undefined)?.nativeDom;
-  return nativeDom?.timers === "window" ? "window" : "node";
+function integerTimerIds(options: unknown): boolean {
+  const browser = (
+    options as Record<string, { integerTimerIds?: unknown } | undefined> | undefined
+  )?.["@native-dom/vitest-browser"];
+  return browser?.integerTimerIds === true;
 }
+
+/** `environmentOptions: { nativeDom: { url, html } }`: the test document's URL and markup. */
+function documentOptions(options: unknown): { url: string; html: string } {
+  const nativeDom = (options as { nativeDom?: { url?: unknown; html?: unknown } } | undefined)
+    ?.nativeDom;
+  return {
+    url: nativeDom?.url === undefined ? "http://localhost:3000" : String(nativeDom.url),
+    // A doctype keeps the test document in standards mode, as app pages are
+    // (docs/design/defaults.md).
+    html: nativeDom?.html === undefined ? "<!DOCTYPE html>" : String(nativeDom.html)
+  };
+}
+
+/**
+ * Throws for an option or environment variable that was removed, naming its replacement
+ * (docs/migration.md, "Removed options").
+ */
+function checkRemovedOptions(options: unknown): void {
+  const nativeDom = (options as { nativeDom?: { timers?: unknown } } | undefined)?.nativeDom;
+  if (nativeDom?.timers !== undefined && nativeDom.timers !== "node") {
+    throw new Error(
+      `@native-dom/vitest: environmentOptions.nativeDom.timers ${JSON.stringify(nativeDom.timers)} ` +
+        "was removed; timers return Node's Timeout objects. Remove the option; browser mode " +
+        "(@native-dom/vitest-browser) returns integer timer ids."
+    );
+  }
+  if (typeof process === "undefined") {
+    return;
+  }
+  for (const [name, replacement] of removedEnvironmentVariables) {
+    if (process.env[name] !== undefined) {
+      throw new Error(`@native-dom/vitest: ${name} was removed; ${replacement}`);
+    }
+  }
+}
+
+const removedEnvironmentVariables: [string, string][] = [
+  [
+    "NATIVE_DOM_VITEST_DISABLE_MATCH_MEDIA",
+    'remove matchMedia in a setup file instead: vi.stubGlobal("matchMedia", undefined).'
+  ],
+  [
+    "NATIVE_DOM_VITEST_DISABLE_RESIZE_OBSERVER",
+    "remove ResizeObserver in a setup file instead: delete globalThis.ResizeObserver."
+  ]
+];
 
 const timerKeys = [
   "setTimeout",
@@ -413,11 +465,6 @@ const timerKeys = [
   "queueMicrotask"
 ];
 
-const resizeObserverKeys = ["ResizeObserver", "ResizeObserverEntry", "ResizeObserverSize"];
-const additionalKeysWithoutResizeObserver = additionalKeys.filter(
-  (key) => !resizeObserverKeys.includes(key)
-);
-
 export const environment: Environment = {
   name: "native-dom",
   viteEnvironment: "client",
@@ -429,43 +476,25 @@ export const environment: Environment = {
       resetRuntimeStats(true);
     }
 
+    checkRemovedOptions(options);
     const createWindowStart = mark(profile);
-    // A doctype keeps the test document in standards mode, as app pages are
-    // (docs/design/defaults.md).
     const window = new Window({
-      html: "<!DOCTYPE html>",
-      url: "http://localhost:3000",
+      ...documentOptions(options),
       layout: layoutOption(options),
-      timers: timersOption(options),
+      [integerTimerIdsOption]: integerTimerIds(options),
       // Uncaught errors fail the test, as under jsdom and happy-dom.
       uncaughtErrors: "host"
-    });
+    } as WindowOptions);
     checkLayoutBinding(
       window,
       "@native-dom/vitest: environmentOptions.nativeDom.layout",
       "nativeDom.layout"
     );
-    if (isMatchMediaDisabled()) {
-      Object.defineProperty(window, "matchMedia", {
-        configurable: true,
-        writable: true,
-        value: undefined
-      });
-    }
-    const resizeObserverDisabled = isResizeObserverDisabled();
-    if (resizeObserverDisabled) {
-      // Remove the constructors outright: suites written for jsdom feature-test
-      // with `"ResizeObserver" in window`, which an undefined value still passes.
-      for (const key of resizeObserverKeys) {
-        delete (window as unknown as Record<string, unknown>)[key];
-      }
-    }
     profileRecord(profile, "createWindowMs", createWindowStart);
 
     // The descriptors of the globals setup replaces, which teardown restores.
     const globalDescriptors = new Map<string | symbol, PropertyDescriptor | undefined>();
     const installed = installWindowGlobals(global, window, {
-      resizeObserverDisabled,
       profile,
       originals: globalDescriptors
     });
@@ -567,7 +596,6 @@ export function installWindowGlobals(
   global: object,
   window: Window,
   options: {
-    resizeObserverDisabled?: boolean;
     profile?: EnvironmentProfile | null;
     originals?: Map<string | symbol, PropertyDescriptor | undefined>;
   } = {}
@@ -624,7 +652,7 @@ export function installWindowGlobals(
   const keys = populateWindowGlobals(
     global as Record<string | symbol, unknown>,
     window,
-    options.resizeObserverDisabled ? additionalKeysWithoutResizeObserver : additionalKeys,
+    additionalKeys,
     leftToHost,
     originals
   );
@@ -1018,20 +1046,10 @@ function isProfileEnabled(): boolean {
   );
 }
 
-function isMatchMediaDisabled(): boolean {
-  return (
-    typeof process !== "undefined" &&
-    /^(1|true|yes)$/i.test(process.env.NATIVE_DOM_VITEST_DISABLE_MATCH_MEDIA ?? "")
-  );
-}
-
-function isResizeObserverDisabled(): boolean {
-  return (
-    typeof process !== "undefined" &&
-    /^(1|true|yes)$/i.test(process.env.NATIVE_DOM_VITEST_DISABLE_RESIZE_OBSERVER ?? "")
-  );
-}
-
+/**
+ * The leftover report is opt-in (`NATIVE_DOM_VITEST_LEFTOVERS=1`): on by default it printed a
+ * line for most files of real suites (t117: 83-110 of VueUse's 131 under reuseWorkers).
+ */
 function isLeftoverReportEnabled(): boolean {
   return (
     typeof process !== "undefined" &&

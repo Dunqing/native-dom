@@ -75,6 +75,12 @@ scroll events, smooth scrolling and scroll snapping. This needs a binding built 
 published binding is built without it for now. `NATIVE_DOM_LAYOUT=1` or `0` turns layout
 on or off for every window, overriding the option.
 
+## Options
+
+`environmentOptions.nativeDom` also takes `url` (default `http://localhost:3000`) and
+`html` (default `<!DOCTYPE html>`), the test document's URL and markup. Every option and
+environment variable is listed in [`docs/options.md`](../../docs/options.md).
+
 ## Reused workers (`isolate: false`)
 
 By default Vitest gives every test file a fresh worker state: its modules are imported
@@ -220,19 +226,6 @@ NATIVE_DOM_VITEST_PROFILE=1 pnpm exec vitest run
 ```
 
 The benchmark harness parses these records to track environment overhead in real-world suites.
-
-## Compatibility Switches
-
-Set `NATIVE_DOM_VITEST_DISABLE_MATCH_MEDIA=1` when a suite installs its own
-`matchMedia` mock only if the API is missing. This keeps those suites on their
-existing mock path while still using native-dom for the rest of the environment.
-
-Set `NATIVE_DOM_VITEST_DISABLE_RESIZE_OBSERVER=1` when a suite was written
-against jsdom, which has no `ResizeObserver`, and relies on its absence. Browsers
-deliver an initial observation for every observed element, so code that measures
-on that callback sees native-dom's unlaid-out 0x0 boxes, for example picking a
-phone layout. The switch removes `ResizeObserver`, `ResizeObserverEntry`, and
-`ResizeObserverSize` from the environment so `"ResizeObserver" in window` is false.
 
 ## Development
 

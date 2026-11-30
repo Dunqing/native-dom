@@ -521,11 +521,30 @@ export class Window extends Runtime.Window {
   }
 
   constructor(...args: ConstructorParameters<typeof Runtime.Window>) {
-    super(...args);
+    super(...shimWindowArguments(args));
     (this as unknown as { SVGUnitTypes: typeof SVGUnitTypes }).SVGUnitTypes = SVGUnitTypes;
   }
 }
 export const BrowserWindow = Window;
+
+// happy-dom's deprecated innerWidth and innerHeight options; native-dom's Window takes
+// width and height.
+function shimWindowArguments(
+  args: ConstructorParameters<typeof Runtime.Window>
+): ConstructorParameters<typeof Runtime.Window> {
+  const [options] = args;
+  if (typeof options !== "object" || options === null) {
+    return args;
+  }
+  const { innerWidth, innerHeight, ...rest } = options as Record<string, unknown>;
+  return [
+    {
+      ...rest,
+      width: rest.width ?? innerWidth,
+      height: rest.height ?? innerHeight
+    } as Runtime.WindowOptions
+  ];
+}
 export const GlobalWindow = Window;
 export const CrossOriginBrowserWindow = Window;
 

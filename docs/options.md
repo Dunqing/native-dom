@@ -1,0 +1,88 @@
+# Options and environment variables
+
+Every option and environment variable native-dom reads, by package. Options and
+variables marked developer-only are for native-dom's own development and benchmarks;
+they can change without a migration note. Options removed in 0.0.11 fail with an
+error naming their replacement; see
+[Removed options](migration.md#removed-options).
+
+## User-facing
+
+### `@native-dom/vitest` and `vitest-environment-native-dom`
+
+`environmentOptions.nativeDom`:
+
+| Option   | Default                 | Meaning                                                                                                                                                                |
+| -------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `layout` | `false`                 | Lay documents out with the native layout engine (a binding built with the `layout` feature): real geometry, hit testing and scrolling. Off: jsdom-style zero geometry. |
+| `url`    | `http://localhost:3000` | The test document's URL.                                                                                                                                               |
+| `html`   | `<!DOCTYPE html>`       | The test document's markup. Without a doctype the document is in quirks mode, as in Chromium.                                                                          |
+
+`nativeDom(options)`, the Vitest plugin from `@native-dom/vitest/config`:
+
+| Option            | Default | Meaning                                                                                       |
+| ----------------- | ------- | --------------------------------------------------------------------------------------------- |
+| `youngGeneration` | `true`  | Size the workers' young generation (`--min-semi-space-size`, `--max-semi-space-size`).        |
+| `reuseWorkers`    | `false` | Reuse each worker for many test files, evaluating the project's modules again for every file. |
+
+| Variable                      | Meaning                                                                                                                                                                                                                                               |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NATIVE_DOM_VITEST_LEFTOVERS` | The leftover report of reused workers (`reuseWorkers`, `@native-dom/vitest/reset`): one `[native-dom:leftovers]` line per file that ended with timers, frames or idle callbacks pending. Off by default; `1` turns it on. A warning, never a failure. |
+
+### `@native-dom/vitest-browser`
+
+`nativeDomBrowser()` takes no options. It sets `environmentOptions.nativeDom.layout` to
+`true` and keeps the project's other `nativeDom` options. It also sets
+`environmentOptions["@native-dom/vitest-browser"]`, an internal channel to
+`@native-dom/vitest` (integer timer ids, as Chromium returns), which isn't a user option.
+
+### `@native-dom/jest-environment`
+
+`testEnvironmentOptions.nativeDom`: `layout`, `url` and `html`, as for
+`@native-dom/vitest`.
+
+### `@native-dom/register`
+
+`register(options)` and `createWindowGlobals(options)`: `layout`, `url` and `html`, as for
+`@native-dom/vitest`.
+
+### `@native-dom/runtime`: `new Window(options)`
+
+`new Window(html, url)` takes the markup and URL; `new Window(options)` takes:
+
+| Option           | Default       | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ---------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `html`           | `""`          | The document's markup. Without a doctype the document is in quirks mode.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `url`            | `about:blank` | The document's URL.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `width`          | `1024`        | The viewport width (`innerWidth`, `outerWidth`, `screen.width`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `height`         | `768`         | The viewport height.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `layout`         | `false`       | Native layout, as above.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `uncaughtErrors` | `"console"`   | Where errors nothing handled go: `"console"` writes them to the window's console; `"host"` also reports them to Node as uncaught, so a test runner fails the test. The test environments use `"host"`.                                                                                                                                                                                                                                                                                                                                                                    |
+| `console`        | `console`     | The console the window writes to.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `timers`         | `"node"`      | Timers return Node's `Timeout` objects. `"node"` is the only value.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `settings`       | happy-dom's   | happy-dom's browser settings, for code written against happy-dom's `Window`: `device.mediaType`, `device.prefersColorScheme`, `device.prefersReducedMotion`, `navigator.userAgent`, `viewport.width` and `.height` (`width` and `height` win), and happy-dom's flags the runtime reads (`enableJavaScriptEvaluation`, `disableJavaScriptEvaluation`, `disableCSSFileLoading`, `handleDisabledFileLoadingAsSuccess`, `disableComputedStyleRendering`). There is no `window.happyDOM`; the happy-dom upstream comparison's shim exposes them as `window.happyDOM.settings`. |
+
+### All packages
+
+| Variable            | Meaning                                                                       |
+| ------------------- | ----------------------------------------------------------------------------- |
+| `NATIVE_DOM_LAYOUT` | `1` or `0` turns layout on or off for every window, over the `layout` option. |
+
+## Developer-only
+
+| Variable                                                                                            | Read by                               | Meaning                                                                                                                                                 |
+| --------------------------------------------------------------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NATIVE_DOM_STYLE_VERIFY`                                                                           | native-core                           | After each style flush, restyle the whole document from scratch and panic where the incremental flush differs (always on in the Rust tests).            |
+| `NATIVE_DOM_LAYOUT_VERIFY`                                                                          | native-core                           | Compare incremental layout with a full layout (always on in debug builds).                                                                              |
+| `NATIVE_DOM_RUNTIME_STATS`                                                                          | `@native-dom/vitest`                  | Print the runtime's counters per file (`[native-dom:runtime-profile]`).                                                                                 |
+| `NATIVE_DOM_VITEST_PROFILE`                                                                         | `@native-dom/vitest`                  | Print setup and teardown timing records (`[native-dom:vitest-profile]`), which the benchmark harness reads.                                             |
+| `NATIVE_DOM_VITEST_ALLOW_NO_LAYOUT`                                                                 | runtime, `@native-dom/vitest-browser` | Keep geometry stubbed when layout is on and the binding has none, instead of throwing: native-dom's own tests run on the gate's binding without layout. |
+| `NATIVE_DOM_REALWORLD_ROOT`                                                                         | bench                                 | Where the real-world suites are checked out (default `/tmp/native-dom-realworld`).                                                                      |
+| `NATIVE_DOM_REALWORLD_DOM`, `NATIVE_DOM_REALWORLD_ENVIRONMENT`                                      | bench configs                         | Set by the harness for each run: the DOM and its environment module.                                                                                    |
+| `NATIVE_DOM_REALWORLD_TURBO_DOM`                                                                    | bench                                 | The turbo-dom package directory, for `--dom=turbo-dom`.                                                                                                 |
+| `NATIVE_DOM_USAGE_DIR`, `NATIVE_DOM_USAGE_CHROMIUM`                                                 | bench usage hook                      | Where the usage hook writes its counts, and Chromium's interface list to compare with.                                                                  |
+| `NATIVE_DOM_HAPPY_DISABLE_MATCH_MEDIA`                                                              | bench's happy-dom environment         | Remove happy-dom's `matchMedia` in the harness's happy-dom runs.                                                                                        |
+| `NATIVE_DOM_KEEP_CONSUMER_SMOKE`                                                                    | bench                                 | Keep the consumer smoke test's temporary project.                                                                                                       |
+| `NATIVE_DOM_PUBLISHED_VERSION`, `NATIVE_DOM_NATIVE_CORE_VERSION`, `NATIVE_DOM_KEEP_PUBLISHED_SMOKE` | `scripts/smoke-published.mjs`         | The published versions to smoke-test, and keeping its temporary project.                                                                                |
+| `NATIVE_DOM_COMPARE_OPTIONS`                                                                        | `@native-dom/cli`                     | Set by `native-dom compare` for its wrapped runs.                                                                                                       |
+| `NATIVE_DOM_FIXTURE_POOL`, `NATIVE_DOM_FIXTURE_OUT`                                                 | `@native-dom/vitest` tests            | Set by the reused-worker fixture tests.                                                                                                                 |

@@ -84,7 +84,7 @@ const app = window.document.getElementById("app");
 console.log(app?.textContent);
 ```
 
-The runtime compiles its bundle with a V8 code cache, kept in `node_modules/.cache/native-dom/` (or a private directory under the system temporary directory), so each new test worker skips most of compiling it. Only native-dom's own code is cached; your modules are not. Set `NATIVE_DOM_CODE_CACHE=0` to turn it off. Stack traces name `@native-dom/runtime/dist/index.script.js`; Vitest maps them to the sources. See [Code caching](docs/design/performance.md#code-caching).
+The runtime compiles its bundle with a V8 code cache, kept in `node_modules/.cache/native-dom/` (or a private directory under the system temporary directory), so each new test worker skips most of compiling it. Only native-dom's own code is cached; your modules are not. Stack traces name `@native-dom/runtime/dist/index.script.js`; Vitest maps them to the sources. See [Code caching](docs/design/performance.md#code-caching).
 
 Install globals when a test expects `window`, `document`, `HTMLElement`, and friends:
 

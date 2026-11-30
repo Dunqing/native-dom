@@ -530,12 +530,10 @@ export interface RegisterOptions {
    * feature): real geometry, hit testing and scrolling. Off by default.
    */
   layout?: boolean;
-  /**
-   * What setTimeout and setInterval return: `"node"` (the default) returns Node's `Timeout`
-   * objects, for Node code that calls `unref()` or `ref()` on them; `"window"` returns
-   * integer ids, as browsers do.
-   */
-  timers?: "window" | "node";
+  /** The document's markup. Defaults to `<!DOCTYPE html>`, a standards-mode document. */
+  html?: string;
+  /** The document's URL. Defaults to `http://localhost:3000`. */
+  url?: string;
 }
 
 /**
@@ -557,10 +555,11 @@ export function createWindowGlobals(
   // A doctype keeps the test document in standards mode, as app pages are
   // (docs/design/defaults.md).
   const window = new Window({
-    html: "<!DOCTYPE html>",
-    url: "http://localhost:3000",
+    html: options.html ?? "<!DOCTYPE html>",
+    url: options.url ?? "http://localhost:3000",
     layout: options.layout === true,
-    timers: options.timers === "window" ? "window" : "node",
+    // Throws for the removed `timers: "window"`, naming the replacement.
+    timers: (options as { timers?: "node" }).timers,
     // Uncaught errors fail the test, as under jsdom and happy-dom.
     uncaughtErrors: "host"
   });

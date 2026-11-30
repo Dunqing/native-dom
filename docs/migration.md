@@ -16,6 +16,9 @@ to from tooling and issue reports. Rename one only together with its references.
 - [Speed settings](#speed-settings)
 - [Tests that stay on a real browser](#tests-that-stay-on-a-real-browser)
 - [Notes per library](#notes-per-library)
+- [Removed options](#removed-options)
+
+Every option and environment variable is listed in [`docs/options.md`](options.md).
 
 Switching the environment is one line:
 
@@ -170,8 +173,8 @@ and without layout every box measures 0×0, so a component may pick its smallest
 and every `IntersectionObserver` target reports not intersecting.
 
 Turn layout on, wrap the work in `act()`/`waitFor`, or, for a suite written against
-jsdom's absence of `ResizeObserver`, set `NATIVE_DOM_VITEST_DISABLE_RESIZE_OBSERVER=1`
-to remove it.
+jsdom's absence of `ResizeObserver`, remove it in a setup file with
+`delete globalThis.ResizeObserver`.
 
 ### Fix: ARIA reflection
 
@@ -281,24 +284,13 @@ by the id doesn't. Cancel with `clearTimeout(id)` or `clearInterval(id)`, which 
 `Timeout`, or `Number(id)`, which is its integer id. Why this deviates from Chromium:
 [Timer handles](design/defaults.md#timer-handles).
 
-For integer ids, as in Chromium, set the `timers` option to `"window"`:
-
-```ts
-// vitest.config.ts
-export default defineConfig({
-  test: { environment: "native-dom", environmentOptions: { nativeDom: { timers: "window" } } }
-});
-```
-
-With Jest, set `testEnvironmentOptions: { nativeDom: { timers: "window" } }`. Node code
-that calls `.unref()` on the global timers' handles (database clients, `ws`, `node-fetch`)
-then throws a `TypeError`; call `.unref?.()` or import the timers from `node:timers`.
-native-dom's own networking stays off the page's timers either way: Node's bundled undici,
-behind `fetch()` and `XMLHttpRequest`, and undici installed from npm get Node `Timeout`
-objects the window doesn't track. With `"window"` the window's `fetch()` also runs undici
-without timeouts or kept-alive connections, so it works under fake timers, which return
-integers too then; a dispatcher the suite installs (an undici `MockAgent` or `ProxyAgent`)
-is used as it is.
+There is no option for integer ids: Node code that calls `.unref()` on the global
+timers' handles (database clients, `ws`, `node-fetch`) would throw a `TypeError` with
+them. Only browser mode, `@native-dom/vitest-browser`, returns integer ids, as Chromium
+does ([From Vitest browser mode](#from-vitest-browser-mode)). native-dom's own networking
+stays off the page's timers either way: Node's bundled undici, behind `fetch()` and
+`XMLHttpRequest`, and undici installed from npm get Node `Timeout` objects the window
+doesn't track.
 
 ### Fix: DOMRect in mocks
 
@@ -661,3 +653,21 @@ what fails, "do" is the change that makes the test portable.
   geometry](#fix-tests-calibrated-to-zero-geometry) fail (Element Plus scroll mocks,
   reka-ui's 39, which fail in Chromium too, and tldraw's palette and click at `(0, 0)`).
 - Do: keep layout off for those files, or drop the geometry mocks.
+
+## Removed options
+
+These options and environment variables were removed in 0.0.11. Each one now fails with an
+error that names its replacement.
+
+| Removed                                                                                                                                                                                    | Replacement                                                                                                                                                                                           |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `environmentOptions.nativeDom.timers: "window"` (Vitest), `testEnvironmentOptions.nativeDom.timers: "window"` (Jest), `register({ timers: "window" })`, `new Window({ timers: "window" })` | None: timers return Node's `Timeout` objects ([timer handles](#fix-timer-handles-are-node-timeout-objects)). Browser mode (`@native-dom/vitest-browser`) still returns integer ids, as Chromium does. |
+| `new Window({ innerWidth, innerHeight })`                                                                                                                                                  | `new Window({ width, height })`.                                                                                                                                                                      |
+| `NATIVE_DOM_VITEST_DISABLE_MATCH_MEDIA=1`                                                                                                                                                  | In a setup file: `vi.stubGlobal("matchMedia", undefined)`.                                                                                                                                            |
+| `NATIVE_DOM_VITEST_DISABLE_RESIZE_OBSERVER=1`                                                                                                                                              | In a setup file: `delete globalThis.ResizeObserver`.                                                                                                                                                  |
+| `NATIVE_DOM_CODE_CACHE=0`                                                                                                                                                                  | None: the runtime's V8 code cache is always on. Unset the variable.                                                                                                                                   |
+| `NATIVE_DOM_SHARE_SHEETS=0`                                                                                                                                                                | None: style sheet sharing is always on. Unset the variable.                                                                                                                                           |
+
+New in 0.0.11: `environmentOptions.nativeDom.url` and `.html` (and the same in Jest's
+`testEnvironmentOptions.nativeDom` and `register()`) set the test document's URL and
+markup.

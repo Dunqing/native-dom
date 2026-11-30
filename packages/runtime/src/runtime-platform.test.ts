@@ -41,6 +41,7 @@ import {
   XMLHttpRequestEventTarget,
   type ShadowRootInit
 } from "./index.js";
+import { integerTimerIdsOption, type WindowOptions } from "./window-options.js";
 
 describe("runtime platform", () => {
   it("supports adjacent insertion, outerHTML replacement, toggleAttribute, and innerText", () => {
@@ -801,7 +802,6 @@ describe("runtime platform", () => {
     const viewportWindow = new Window({
       settings: { viewport: { width: 320, height: 480 } }
     });
-    const deprecatedSizeWindow = new Window({ innerWidth: 640, innerHeight: 360 });
     const request = new window.Request("child?x=1");
 
     expect(window.innerWidth).toBe(800);
@@ -927,8 +927,15 @@ describe("runtime platform", () => {
     expect(request.url).toBe("https://example.test/base/child?x=1");
     expect(viewportWindow.innerWidth).toBe(320);
     expect(viewportWindow.innerHeight).toBe(480);
-    expect(deprecatedSizeWindow.innerWidth).toBe(640);
-    expect(deprecatedSizeWindow.innerHeight).toBe(360);
+    expect(() => new Window({ innerWidth: 640 } as unknown as WindowOptions)).toThrow(
+      "the Window option `innerWidth` was removed; use `width`"
+    );
+    expect(() => new Window({ innerHeight: 360 } as unknown as WindowOptions)).toThrow(
+      "the Window option `innerHeight` was removed; use `height`"
+    );
+    expect(() => new Window({ timers: "window" } as unknown as WindowOptions)).toThrow(
+      'the Window option `timers: "window"` was removed'
+    );
   });
 
   it("supports basic window open and closed lifecycle", () => {
@@ -2160,8 +2167,9 @@ describe("runtime platform", () => {
     await new Promise((resolve) => setTimeout(resolve, 5));
     expect(fired).toEqual([]);
 
-    // timers: "window" returns integers, as Chromium does, which clear the timer they name.
-    const windowTimers = new Window({ timers: "window" });
+    // The internal integer-id mode (browser mode's) returns integers, as Chromium does,
+    // which clear the timer they name.
+    const windowTimers = new Window({ [integerTimerIdsOption]: true } as WindowOptions);
     const timeout = windowTimers.setTimeout(() => fired.push("cleared timeout"), 0);
     const interval = windowTimers.setInterval(() => fired.push("cleared interval"), 0);
     expect([typeof timeout, typeof interval]).toEqual(["number", "number"]);

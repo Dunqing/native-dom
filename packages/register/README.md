@@ -24,7 +24,8 @@ try {
 `register({ layout: true })` turns on native layout (real geometry, hit testing and
 scrolling, with a binding built with the `layout` feature). It is off by default. With
 layout on, `register()` and `createWindowGlobals()` throw when the binding has none; the
-published binding is built without it for now.
+published binding is built without it for now. `url` (default `http://localhost:3000`) and
+`html` (default `<!DOCTYPE html>`) set the document's URL and markup.
 
 ## Behavior
 

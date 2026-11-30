@@ -95,9 +95,10 @@ export function nativeDomBrowser(): Plugin {
       test.environment ??= createRequire(import.meta.url).resolve("@native-dom/vitest");
       test.environmentOptions = {
         ...test.environmentOptions,
-        // Integer timer ids, as Chromium returns: browser-mode tests are written
-        // against a browser (docs/design/defaults.md, "Timer handles").
-        nativeDom: { ...test.environmentOptions?.nativeDom, layout: true, timers: "window" }
+        nativeDom: { ...test.environmentOptions?.nativeDom, layout: true },
+        // Integer timer ids, as Chromium returns: browser-mode tests are written against a
+        // browser (docs/design/defaults.md, "Timer handles"). Internal, not a user option.
+        "@native-dom/vitest-browser": { integerTimerIds: true }
       };
       // Threads: as fast as forks or faster in browser-mode suites, with less memory.
       test.pool ??= "threads";

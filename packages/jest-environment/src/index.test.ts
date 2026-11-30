@@ -40,11 +40,8 @@ describe("@native-dom/jest-environment", () => {
     await environment.teardown();
   });
 
-  it.each([
-    [{}, ["object", "function"]],
-    [{ nativeDom: { timers: "window" } }, ["number", "undefined"]]
-  ])("returns the timer handles nativeDom.timers names (%j)", async (options, expected) => {
-    const environment = createEnvironment(options);
+  it("returns Node's Timeout objects from the timers", async () => {
+    const environment = createEnvironment();
     await environment.setup();
     try {
       expect(
@@ -54,7 +51,27 @@ describe("@native-dom/jest-environment", () => {
            clearTimeout(timer);
            [typeof timer, typeof timer.unref]`
         )
-      ).toEqual(expected);
+      ).toEqual(["object", "function"]);
+    } finally {
+      await environment.teardown();
+    }
+  });
+
+  it("fails with the replacement for the removed nativeDom.timers: 'window'", () => {
+    expect(() => createEnvironment({ nativeDom: { timers: "window" } })).toThrow(
+      'testEnvironmentOptions.nativeDom.timers "window" was removed'
+    );
+  });
+
+  it("takes the document's URL and markup from testEnvironmentOptions.nativeDom", async () => {
+    const environment = createEnvironment({
+      nativeDom: { url: "https://example.test/app/", html: "<!DOCTYPE html><main>ready</main>" }
+    });
+    await environment.setup();
+    try {
+      expect(
+        run(environment, `[location.href, document.querySelector("main").textContent]`)
+      ).toEqual(["https://example.test/app/", "ready"]);
     } finally {
       await environment.teardown();
     }

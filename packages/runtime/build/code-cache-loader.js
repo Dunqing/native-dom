@@ -47,7 +47,6 @@ export function loadRuntime(entryUrl, bundle) {
 }
 
 function codeCacheEnabled(hazard) {
-  if (process.env.NATIVE_DOM_CODE_CACHE === "0") return false;
   if (!hazard) return true;
   // V8 aac159d7de4a (13.7) fixed the miscompile; Node 22 and 24 ship older V8s.
   const [major, minor] = process.versions.v8.split(".").map(Number);

@@ -6,8 +6,6 @@ export interface WindowOptions {
   height?: number;
   /** The document's markup. Without a doctype the document is in quirks mode, as in Chromium. */
   html?: string;
-  innerHeight?: number;
-  innerWidth?: number;
   /**
    * Lay documents out with the native layout engine (bindings built with the `layout`
    * feature): real geometry, hit testing and scrolling. Off by default, so geometry stays
@@ -30,11 +28,12 @@ export interface WindowOptions {
     };
   };
   /**
-   * What setTimeout and setInterval return: `"node"` (the default) returns Node's Timeout
-   * objects, for Node code that calls `unref()` or `ref()` on them once the window's timers
-   * are the globals; `"window"` returns integer ids, as browsers do.
+   * What setTimeout and setInterval return: Node's Timeout objects, for Node code that calls
+   * `unref()` or `ref()` on them once the window's timers are the globals. `"node"` is the
+   * only value; `"window"` (integer ids) was removed, and only @native-dom/vitest-browser
+   * selects integer ids, internally, for browser mode.
    */
-  timers?: "window" | "node";
+  timers?: "node";
   /**
    * Where errors nothing handled go: an exception a callback or listener throws, once its
    * `error` event isn't canceled, and a rejection nothing handles, once its
@@ -47,6 +46,13 @@ export interface WindowOptions {
   url?: string;
   width?: number;
 }
+
+/**
+ * The internal switch to integer timer ids, as Chromium returns. Not a user option:
+ * @native-dom/vitest selects it for @native-dom/vitest-browser's browser mode
+ * (docs/design/defaults.md, "Timer handles").
+ */
+export const integerTimerIdsOption = Symbol.for("@native-dom/runtime.integerTimerIds");
 
 export interface NormalizedWindowOptions {
   console: typeof globalThis.console;
@@ -95,15 +101,10 @@ export function normalizeWindowOptions(
   url: string
 ): NormalizedWindowOptions {
   if (isWindowOptions(htmlOrOptions)) {
+    checkRemovedWindowOptions(htmlOrOptions);
     const viewport = htmlOrOptions.settings?.viewport;
-    const width = numberOption(
-      htmlOrOptions.width ?? htmlOrOptions.innerWidth ?? viewport?.width,
-      1024
-    );
-    const height = numberOption(
-      htmlOrOptions.height ?? htmlOrOptions.innerHeight ?? viewport?.height,
-      768
-    );
+    const width = numberOption(htmlOrOptions.width ?? viewport?.width, 1024);
+    const height = numberOption(htmlOrOptions.height ?? viewport?.height, 768);
     return {
       console: htmlOrOptions.console ?? globalThis.console,
       consoleProvided: "console" in htmlOrOptions && htmlOrOptions.console !== undefined,
@@ -112,7 +113,10 @@ export function normalizeWindowOptions(
       layout: htmlOrOptions.layout === true,
       navigatorUserAgent: htmlOrOptions.settings?.navigator?.userAgent,
       settings: htmlOrOptions.settings,
-      timers: htmlOrOptions.timers === "window" ? "window" : "node",
+      timers:
+        (htmlOrOptions as Record<symbol, unknown>)[integerTimerIdsOption] === true
+          ? "window"
+          : "node",
       uncaughtErrors: htmlOrOptions.uncaughtErrors === "host" ? "host" : "console",
       url: htmlOrOptions.url ?? url,
       width
@@ -131,6 +135,28 @@ export function normalizeWindowOptions(
     url,
     width: 1024
   };
+}
+
+/** Throws for an option that was removed, naming its replacement (docs/migration.md). */
+function checkRemovedWindowOptions(options: WindowOptions): void {
+  const removed = options as { innerHeight?: unknown; innerWidth?: unknown; timers?: unknown };
+  for (const [name, replacement] of [
+    ["innerWidth", "width"],
+    ["innerHeight", "height"]
+  ] as const) {
+    if (removed[name] !== undefined) {
+      throw new TypeError(
+        `@native-dom/runtime: the Window option \`${name}\` was removed; use \`${replacement}\`.`
+      );
+    }
+  }
+  if (removed.timers !== undefined && removed.timers !== "node") {
+    throw new TypeError(
+      `@native-dom/runtime: the Window option \`timers: ${JSON.stringify(removed.timers)}\` was ` +
+        "removed; timers return Node's Timeout objects. Leave `timers` out, or browser mode " +
+        "(@native-dom/vitest-browser) for integer timer ids."
+    );
+  }
 }
 
 function isWindowOptions(value: unknown): value is WindowOptions {
@@ -302,6 +328,19 @@ export function createRequestConstructor(location: { href: string }): typeof glo
   return NativeDOMRequest as typeof globalThis.Request;
 }
 
+// Switches that were removed once their features settled (docs/migration.md, "Removed
+// options"): fail loudly rather than ignore a setting that no longer does anything.
+for (const [name, replacement] of [
+  ["NATIVE_DOM_CODE_CACHE", "the runtime's V8 code cache is always on"],
+  ["NATIVE_DOM_SHARE_SHEETS", "style sheet sharing is always on"]
+] as const) {
+  const value = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process
+    ?.env?.[name];
+  if (value !== undefined && value !== "") {
+    throw new Error(`@native-dom/runtime: ${name} was removed; ${replacement}. Unset it.`);
+  }
+}
+
 // Node's own fetch, before test code or libraries replace the global.
 const nodeFetch = globalThis.fetch;
 
@@ -339,7 +378,7 @@ interface UndiciDispatcher {
   dispatch(options: object, handler: object): boolean;
 }
 
-// With `timers: "window"`, host networking runs off the page's timers. Node's bundled
+// With integer timer ids (browser mode's internal mode), host networking runs off the page's timers. Node's bundled
 // undici, behind fetch and so behind the window's fetch and XMLHttpRequest, calls the
 // global setTimeout, which test environments make the window's (integer ids) and
 // fake-timer libraries replace (with integer ids too, once the global returns them), and

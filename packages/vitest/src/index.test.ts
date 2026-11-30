@@ -65,7 +65,7 @@ describe("native-dom Vitest environment", () => {
 
   it.each([
     [{}, "object", 1],
-    [{ nativeDom: { timers: "window" } }, "number", 2]
+    [{ "@native-dom/vitest-browser": { integerTimerIds: true } }, "number", 2]
   ])(
     "runs real fetch and XMLHttpRequest requests on Node's timers (%j)",
     async (options, handle, connections) => {
@@ -131,7 +131,7 @@ describe("native-dom Vitest environment", () => {
     Number.parseInt(process.versions.undici ?? "", 10) >= 8 ? "ok 2.0" : "ok 1.1";
   it.each([
     [{}, nodeFetchVersion],
-    [{ nativeDom: { timers: "window" } }, "ok 1.1"]
+    [{ "@native-dom/vitest-browser": { integerTimerIds: true } }, "ok 1.1"]
   ])(
     "runs HTTPS requests that could use HTTP/2 on Node's timers (%j)",
     async (options, version) => {
@@ -659,36 +659,41 @@ describe("native-dom Vitest environment", () => {
     }
   });
 
-  it("removes ResizeObserver when NATIVE_DOM_VITEST_DISABLE_RESIZE_OBSERVER is set", async () => {
-    const previous = process.env.NATIVE_DOM_VITEST_DISABLE_RESIZE_OBSERVER;
-    process.env.NATIVE_DOM_VITEST_DISABLE_RESIZE_OBSERVER = "1";
-    let environmentResult: Awaited<ReturnType<typeof setupEnvironment>>;
-    try {
-      environmentResult = await setupEnvironment();
-    } finally {
-      if (previous === undefined) {
-        delete process.env.NATIVE_DOM_VITEST_DISABLE_RESIZE_OBSERVER;
-      } else {
-        process.env.NATIVE_DOM_VITEST_DISABLE_RESIZE_OBSERVER = previous;
+  it("fails with the replacement for removed options and environment variables", async () => {
+    await expect(setupEnvironment({ nativeDom: { timers: "window" } })).rejects.toThrow(
+      'environmentOptions.nativeDom.timers "window" was removed'
+    );
+    for (const name of [
+      "NATIVE_DOM_VITEST_DISABLE_MATCH_MEDIA",
+      "NATIVE_DOM_VITEST_DISABLE_RESIZE_OBSERVER"
+    ]) {
+      process.env[name] = "1";
+      try {
+        await expect(setupEnvironment()).rejects.toThrow(`${name} was removed; remove`);
+      } finally {
+        delete process.env[name];
       }
     }
-    const { global, teardown } = environmentResult;
+  });
 
+  it("takes the document's URL and markup from environmentOptions.nativeDom", async () => {
+    const { global, teardown } = await setupEnvironment({
+      nativeDom: { url: "https://example.test/app/", html: "<main id=app>ready</main>" }
+    });
     try {
-      for (const key of ["ResizeObserver", "ResizeObserverEntry", "ResizeObserverSize"]) {
-        expect(key in global).toBe(false);
-        expect(key in global.window).toBe(false);
-      }
-      expect(typeof global.MutationObserver).toBe("function");
+      expect(global.location.href).toBe("https://example.test/app/");
+      expect(global.document.getElementById("app")?.textContent).toBe("ready");
+      // Without a doctype the document is in quirks mode, as in Chromium.
+      expect(global.document.compatMode).toBe("BackCompat");
     } finally {
       await teardown();
     }
-
-    const { global: enabledGlobal, teardown: enabledTeardown } = await setupEnvironment();
+    const { global: defaults, teardown: defaultsTeardown } = await setupEnvironment();
     try {
-      expect(typeof enabledGlobal.ResizeObserver).toBe("function");
+      expect(defaults.location.href).toBe("http://localhost:3000/");
+      expect(defaults.document.compatMode).toBe("CSS1Compat");
     } finally {
-      await enabledTeardown();
+      await defaultsTeardown();
     }
   });
 

@@ -339,7 +339,7 @@ fn rewrap_nested_declarations(rules: &Arc<Locked<CssRules>>, lock: &SharedRwLock
 /// Parsed, font-normalized contents for `css`, and whether they are shared.
 fn contents_for(css: &str, lock: &SharedRwLock) -> (Arc<StylesheetContents>, bool) {
     let parse = || parse_normalized(css, lock);
-    if css.len() < SHARE_MIN_LEN || css.contains("@import") || !shared_contents_enabled() {
+    if css.len() < SHARE_MIN_LEN || css.contains("@import") {
         return (parse(), false);
     }
     {
@@ -369,12 +369,6 @@ fn contents_for(css: &str, lock: &SharedRwLock) -> (Arc<StylesheetContents>, boo
     let contents = entry.contents.clone();
     cache.evict_unused();
     (contents, true)
-}
-
-/// NATIVE_DOM_SHARE_SHEETS=0 turns sharing off, to compare against.
-fn shared_contents_enabled() -> bool {
-    static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ENABLED.get_or_init(|| std::env::var_os("NATIVE_DOM_SHARE_SHEETS").is_none_or(|v| v != "0"))
 }
 
 /// Gives each `@import` rule an empty sheet holding its media list. The runtime loads

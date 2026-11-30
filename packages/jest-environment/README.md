@@ -37,6 +37,10 @@ With layout on, setup throws when the binding has none. The published binding is
 without it for now; build one with `napi build --platform --release --features layout` in
 native-dom's `packages/native-core`.
 
+`testEnvironmentOptions.nativeDom` also takes `url` (default `http://localhost:3000`) and
+`html` (default `<!DOCTYPE html>`), the test document's URL and markup. Every option is
+listed in [`docs/options.md`](../../docs/options.md).
+
 ## Behavior
 
 Setup creates a window with `createWindowGlobals()` from `@native-dom/register` and installs its members on Jest's global, which is also `window`, `self`, `top`, `parent` and `document.defaultView`. So `jest.useFakeTimers()` reaches `window.setTimeout`, and `jest.spyOn(window, …)` or `Object.defineProperty(window, …)` reaches the globals. Methods are data properties; window state such as `innerWidth` forwards to the window. Node's own globals, such as `fetch` and `URL`, stay in place.
